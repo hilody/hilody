@@ -24,6 +24,45 @@ class _Live {
 
 const _width = 360.0;
 
+/// A page that draws the line of a deck page, or [draw] instead.
+class _Page extends KDeckPage {
+  const _Page({
+    required this.id,
+    required this.label,
+    required this.text,
+    this.action,
+    this.leading,
+    this.draw,
+    this.onOpen,
+  });
+
+  @override
+  final String id;
+  @override
+  final String label;
+  final String text;
+  final String? action;
+  final Widget? leading;
+  final Widget Function(Widget line, KDeckRoom room)? draw;
+  @override
+  final VoidCallback? onOpen;
+
+  @override
+  String get spoken => action == null ? text : '$text · $action';
+
+  @override
+  Widget build(BuildContext context, KDeckRoom room) {
+    final line = KDeckLine(
+      label: label,
+      text: text,
+      action: action,
+      icon: KIcons.info,
+      leading: leading,
+    );
+    return draw == null ? line : draw!(line, room);
+  }
+}
+
 class _Counter extends StatefulWidget {
   const _Counter();
 
@@ -63,11 +102,10 @@ Future<_Live> _pump(
               builder: (context, _) => KBottomDeck(
                 pages: [
                   for (final id in live.ids.value)
-                    KDeckPage(
+                    _Page(
                       id: id,
                       label: 'Label $id',
                       text: 'Text $id',
-                      icon: KIcons.info,
                       onOpen: () => live.opened.add(id),
                     ),
                 ],
@@ -454,13 +492,13 @@ void main() {
   ) async {
     final node = FocusNode();
     addTearDown(node.dispose);
-    final b = KDeckPage(
+    final b = _Page(
       id: 'b',
       label: 'b',
       text: 'b',
       leading: Focus(focusNode: node, child: const _Counter()),
     );
-    const a = KDeckPage(id: 'a', label: 'a', text: 'a');
+    const a = _Page(id: 'a', label: 'a', text: 'a');
     Future<void> pump(List<KDeckPage> pages) => tester.pumpWidget(
       host(
         KBottomDeck(
@@ -519,12 +557,11 @@ void main() {
                   width: 312,
                   child: KBottomDeck(
                     pages: [
-                      KDeckPage(
+                      _Page(
                         id: 'a',
                         label: 'Lời bài hát',
                         text: text,
                         action: action,
-                        icon: KIcons.lyrics,
                       ),
                     ],
                     page: 'a',
@@ -561,9 +598,7 @@ void main() {
       await tester.pumpWidget(
         host(
           KBottomDeck(
-            pages: const [
-              KDeckPage(id: 'a', label: 'L', text: 'S', action: 'Do'),
-            ],
+            pages: const [_Page(id: 'a', label: 'L', text: 'S', action: 'Do')],
             page: 'a',
             onChanged: (_) {},
             fallback: 'a',
@@ -581,7 +616,6 @@ void main() {
     Future<void> pump(
       WidgetTester tester, {
       required double? row,
-      bool fade = true,
       bool tall = true,
       double textScale = 1,
     }) async {
@@ -593,20 +627,16 @@ void main() {
             alignment: Alignment.bottomCenter,
             child: KBottomDeck(
               pages: [
-                KDeckPage(
+                _Page(
                   id: 'a',
                   label: 'L',
                   text: 'S',
-                  icon: KIcons.info,
-                  fade: fade,
-                  tall: tall
-                      ? (context, first, height) => Column(
-                          children: [
-                            first,
-                            const KDeckRow(text: 'more'),
-                          ],
-                        )
-                      : null,
+                  draw: (line, room) => !tall || room.line
+                      ? line
+                      : KDeckTall(
+                          first: line,
+                          rows: const [KDeckRow(text: 'more')],
+                        ),
                 ),
               ],
               page: 'a',
@@ -642,26 +672,10 @@ void main() {
       expect(radius.topLeft, isNot(Radius.zero));
     });
 
-    testWidgets('a page that fits itself does not fade', (tester) async {
-      await pump(tester, row: 144, fade: false);
-      expect(find.byType(ShaderMask), findsNothing);
-    });
-
     testWidgets('the compact row stays as it is', (tester) async {
       await pump(tester, row: 46);
       expect(tester.getSize(find.byType(KBottomDeck)).height, 27 + 46 + 24);
       expect(find.text('more'), findsNothing);
-    });
-
-    testWidgets('a page without tall content keeps its row at the top', (
-      tester,
-    ) async {
-      await pump(tester, row: 144, tall: false);
-      final deck = tester.getRect(find.byType(KBottomDeck));
-      expect(
-        tester.getRect(find.text('S')).bottom,
-        lessThan(deck.top + 27 + 46),
-      );
     });
 
     testWidgets('rows grow with the text', (tester) async {

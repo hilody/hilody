@@ -13,54 +13,29 @@ import '../../tokens/k_space.dart';
 import '../k_pressable.dart';
 import '../k_skeleton_line.dart';
 
-/// One page of a [KBottomDeck]: a small [label] over one line of [text].
-class KDeckPage {
-  const KDeckPage({
-    required this.id,
-    required this.label,
-    required this.text,
-    this.action,
-    this.icon,
-    this.leading,
-    this.content,
-    this.tall,
-    this.fade = true,
-    this.onOpen,
-  });
+/// What a [KBottomDeck] gives a page to draw in: [size] is the area of the
+/// page, [foot] the part of it under the system bar (text and taps stop above
+/// it) and [line] whether there is room for one line only.
+typedef KDeckRoom = ({Size size, double foot, bool line});
 
-  final String id;
-  final String label;
+/// One page of a [KBottomDeck].
+abstract class KDeckPage {
+  const KDeckPage();
 
-  /// Null while it is not known yet: a skeleton line of the same height,
-  /// unless [content] is given.
-  final String? text;
+  String get id;
 
-  /// What a tap does, after [text] and a dot. It is always shown whole: where
-  /// both do not fit, [text] is cut.
-  final String? action;
+  /// Name of the page.
+  String get label;
 
-  /// Drawn on a tinted tile; [leading] replaces the whole tile.
-  final IconData? icon;
-  final Widget? leading;
-
-  /// Drawn as the line in place of [text], with its style and height: for a
-  /// line that changes by itself, so the deck is not rebuilt for it. A screen
-  /// reader hears [text] only.
-  final Widget? content;
-
-  /// What a row higher than the compact one shows: given the usual row and
-  /// the size of the page, it draws the whole page. Null keeps the usual row
-  /// at the top.
-  final Widget Function(BuildContext context, Widget row, Size size)? tall;
-
-  /// Whether the lower edge of a [tall] page fades; a page that fits what it
-  /// draws to the height turns it off.
-  final bool fade;
+  /// What a screen reader hears after [label]; null while it is not known.
+  String? get spoken;
 
   /// A tap or Enter on the page.
-  final VoidCallback? onOpen;
+  VoidCallback? get onOpen;
 
-  String get _line => action == null ? text! : '$text · $action';
+  /// Draws the page. It runs once for each build of the deck, not for each
+  /// frame of a swipe.
+  Widget build(BuildContext context, KDeckRoom room);
 }
 
 /// The card peeking over the bottom edge of a player page: dots, the card
@@ -306,17 +281,6 @@ class _KBottomDeckState extends State<KBottomDeck>
     final text = theme.textTheme;
     final compact = KBottomDeck._rowHeight(scaler, text);
     final row = math.max(widget.row ?? compact, compact);
-    final tall = row > compact;
-    final twoLines =
-        KBottomDeck._line(scaler, text.labelSmall!, KBottomDeck._labelHeight) +
-            KBottomDeck._line(
-              scaler,
-              text.titleSmall!,
-              KBottomDeck._textHeight,
-            ) +
-            // At least 2 above and below, clear of the card's top line.
-            KSpace.x1 <=
-        compact;
     final index = _index;
     final page = widget.pages[index];
     final rtl = Directionality.of(context) == TextDirection.rtl;
@@ -383,9 +347,9 @@ class _KBottomDeckState extends State<KBottomDeck>
                         child: MergeSemantics(
                           child: Semantics(
                             button: true,
-                            label: page.text == null
+                            label: page.spoken == null
                                 ? page.label
-                                : '${page.label}, ${page._line}',
+                                : '${page.label}, ${page.spoken}',
                             customSemanticsActions: {
                               if (previous)
                                 CustomSemanticsAction(
@@ -407,16 +371,11 @@ class _KBottomDeckState extends State<KBottomDeck>
                               child: ExcludeSemantics(
                                 child: ExcludeFocus(
                                   child: ClipRect(
-                                    child: _strip(
-                                      rtl,
-                                      tall
-                                          ? Size(constraints.maxWidth, row)
-                                          : null,
-                                      compact,
-                                      twoLines,
-                                      ink,
-                                      theme.colorScheme.onSurfaceVariant,
-                                    ),
+                                    child: _strip(rtl, (
+                                      size: Size(constraints.maxWidth, row),
+                                      foot: 0,
+                                      line: row <= compact,
+                                    )),
                                   ),
                                 ),
                               ),
@@ -442,50 +401,14 @@ class _KBottomDeckState extends State<KBottomDeck>
     );
   }
 
-  Widget _strip(
-    bool rtl,
-    Size? tall,
-    double compact,
-    bool twoLines,
-    Color ink,
-    Color labelColor,
-  ) {
-    final scaler = MediaQuery.textScalerOf(context);
-    final text = Theme.of(context).textTheme;
-    Widget usual(KDeckPage page, {bool two = false}) => _DeckRow(
-      page: page,
-      twoLines: two || twoLines,
-      ink: ink,
-      labelColor: labelColor,
-    );
-    Widget pageOf(KDeckPage page) {
-      if (tall == null) return usual(page);
-      final build = page.tall;
-      if (build == null) {
-        return Align(
-          alignment: Alignment.topCenter,
-          child: SizedBox(height: compact, child: usual(page)),
-        );
-      }
-      final first = SizedBox(
-        height: KBottomDeck.firstRowHeight(scaler, text),
-        child: usual(page, two: true),
-      );
-      final drawn = build(context, first, tall);
-      if (!page.fade) return drawn;
-      // A last row a hair too tall fades at the edge with the rest.
-      return _fadeAtBottom(
-        OverflowBox(
-          alignment: Alignment.topCenter,
-          maxHeight: double.infinity,
-          child: drawn,
-        ),
-      );
-    }
-
+  Widget _strip(bool rtl, KDeckRoom room) {
     // Built here, not per frame: a swipe only moves them.
     final rows = [
-      for (final page in widget.pages) (id: page.id, child: pageOf(page)),
+      for (final page in widget.pages)
+        (
+          id: page.id,
+          child: Builder(builder: (context) => page.build(context, room)),
+        ),
     ];
     return AnimatedBuilder(
       animation: _position,
@@ -506,17 +429,6 @@ class _KBottomDeckState extends State<KBottomDeck>
       ),
     );
   }
-
-  static Widget _fadeAtBottom(Widget child) => ShaderMask(
-    blendMode: BlendMode.dstIn,
-    shaderCallback: (bounds) => LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: const [Color(0xFF000000), Color(0xFF000000), Color(0x40000000)],
-      stops: [0, math.max(0, 1 - 20 / bounds.height), 1],
-    ).createShader(bounds),
-    child: child,
-  );
 
   Widget _dots(BuildContext context, Color ink, int index) => SizedBox(
     height: KBottomDeck._dotsHeight,
@@ -626,22 +538,58 @@ class KDeckRow extends StatelessWidget {
   }
 }
 
-class _DeckRow extends StatelessWidget {
-  const _DeckRow({
-    required this.page,
-    required this.twoLines,
-    required this.ink,
-    required this.labelColor,
+/// The row of a page: a square, then [label] over one line of [text].
+class KDeckLine extends StatelessWidget {
+  const KDeckLine({
+    super.key,
+    required this.label,
+    required this.text,
+    this.action,
+    this.icon,
+    this.leading,
+    this.content,
+    this.twoLines = false,
   });
 
-  final KDeckPage page;
+  final String label;
+
+  /// Null while it is not known yet: a skeleton line of the same height,
+  /// unless [content] is given.
+  final String? text;
+
+  /// What a tap does, after [text] and a dot. It is always shown whole: where
+  /// both do not fit, [text] is cut.
+  final String? action;
+
+  /// Drawn on a tinted tile; [leading] replaces the whole tile.
+  final IconData? icon;
+  final Widget? leading;
+
+  /// Drawn as the line in place of [text], with its style and height: for a
+  /// line that changes by itself, so the deck is not rebuilt for it. A screen
+  /// reader hears [text] only.
+  final Widget? content;
+
+  /// Shows the label however high the compact row is.
   final bool twoLines;
-  final Color ink;
-  final Color labelColor;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final ink = scheme.onSurface;
     final theme = Theme.of(context).textTheme;
+    final scaler = MediaQuery.textScalerOf(context);
+    final two =
+        twoLines ||
+        KBottomDeck._line(scaler, theme.labelSmall!, KBottomDeck._labelHeight) +
+                KBottomDeck._line(
+                  scaler,
+                  theme.titleSmall!,
+                  KBottomDeck._textHeight,
+                ) +
+                // At least 2 above and below, clear of the card's top line.
+                KSpace.x1 <=
+            KBottomDeck._rowHeight(scaler, theme);
     final main = theme.titleSmall!.copyWith(
       height: KBottomDeck._textHeight,
       fontWeight: FontWeight.w600,
@@ -654,13 +602,13 @@ class _DeckRow extends StatelessWidget {
           SizedBox.square(
             dimension: KBottomDeck.leadingSize,
             child:
-                page.leading ??
+                leading ??
                 DecoratedBox(
                   decoration: BoxDecoration(
                     color: ink.withValues(alpha: 0.1),
                     borderRadius: KRadius.xs,
                   ),
-                  child: Icon(page.icon, size: KIconSize.sm, color: ink),
+                  child: Icon(icon, size: KIconSize.sm, color: ink),
                 ),
           ),
           const SizedBox(width: KSpace.x2),
@@ -669,30 +617,27 @@ class _DeckRow extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (twoLines)
+                if (two)
                   Text(
-                    page.label,
+                    label,
                     maxLines: 1,
                     softWrap: false,
                     overflow: TextOverflow.fade,
                     style: theme.labelSmall!.copyWith(
                       height: KBottomDeck._labelHeight,
-                      color: labelColor,
+                      color: scheme.onSurfaceVariant,
                     ),
                   ),
-                if (page.content case final content?)
+                if (content case final content?)
                   SizedBox(
                     height: KBottomDeck._line(
-                      MediaQuery.textScalerOf(context),
+                      scaler,
                       main,
                       KBottomDeck._textHeight,
                     ),
                     child: DefaultTextStyle(style: main, child: content),
                   )
-                else if ((page.text, page.action) case (
-                  final text?,
-                  final action?,
-                ))
+                else if ((text, action) case (final text?, final action?))
                   // The action takes its width first; only a row narrower
                   // than the action alone scales it down.
                   LayoutBuilder(
@@ -717,7 +662,7 @@ class _DeckRow extends StatelessWidget {
                       ],
                     ),
                   )
-                else if (page.text case final text?)
+                else if (text case final text?)
                   Text(
                     text,
                     maxLines: 1,
@@ -735,6 +680,46 @@ class _DeckRow extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// A page higher than the compact row: [first], then [rows] under it. Its
+/// lower edge fades.
+class KDeckTall extends StatelessWidget {
+  const KDeckTall({super.key, required this.first, required this.rows});
+
+  final Widget first;
+  final List<Widget> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final column = Column(
+      children: [
+        SizedBox(
+          height: KBottomDeck.firstRowHeight(
+            MediaQuery.textScalerOf(context),
+            Theme.of(context).textTheme,
+          ),
+          child: first,
+        ),
+        ...rows,
+      ],
+    );
+    // A last row a hair too tall fades at the edge with the rest.
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (bounds) => LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: const [Color(0xFF000000), Color(0xFF000000), Color(0x40000000)],
+        stops: [0, math.max(0, 1 - 20 / bounds.height), 1],
+      ).createShader(bounds),
+      child: OverflowBox(
+        alignment: Alignment.topCenter,
+        maxHeight: double.infinity,
+        child: column,
       ),
     );
   }
