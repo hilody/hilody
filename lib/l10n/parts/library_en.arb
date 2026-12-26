@@ -1488,5 +1488,6 @@
     }
   },
   "libraryFavoriteAddedWithLibrary": "Added to Favorites and library",
-  "libraryAiNotForSong": "The source of this song does not allow its data to be used with AI."
+  "libraryAiNotForSong": "The source of this song does not allow its data to be used with AI.",
+  "libraryAiNotForSongs": "The source of these songs does not allow their data to be used with AI."
 }

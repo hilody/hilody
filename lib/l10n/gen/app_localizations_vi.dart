@@ -3641,6 +3641,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Nguồn của bài này không cho dùng dữ liệu với AI.';
 
   @override
+  String get libraryAiNotForSongs =>
+      'Nguồn của các bài này không cho dùng dữ liệu với AI.';
+
+  @override
   String get playlistFavoritesName => 'Yêu thích';
 
   @override
@@ -13523,6 +13527,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get aiChatSkillButtonTooltip => 'Chọn skill (hoặc gõ / trong ô nhập)';
+
+  @override
+  String aiChatNoticeChipNotForAi(String chip) {
+    return 'Nguồn nhạc của thẻ “$chip” không cho dùng dữ liệu với AI. Chưa gửi gì.';
+  }
 
   @override
   String get aiSetServicesTitle => 'Dịch vụ AI';

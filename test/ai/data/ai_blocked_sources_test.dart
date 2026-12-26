@@ -11,6 +11,7 @@ import 'package:hilody/src/ai/domain/variables/chip_resolver.dart';
 import 'package:hilody/src/ai/domain/variables/variable_catalog.dart';
 import 'package:hilody/src/ai/domain/variables/variable_values.dart';
 import 'package:hilody/src/ai/state/chat_providers.dart';
+import 'package:hilody/src/ai/state/chat_send.dart';
 import 'package:hilody/src/ai/state/tool_env_provider.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
@@ -363,6 +364,20 @@ void main() {
     );
     final r = await chip(ChipRef(kind: ChipKind.playlist, ref: secretOnly));
     expect((r as ChipMissing).notForAi, isTrue);
+  });
+
+  test('a refused send says the chip is not for the AI', () async {
+    final prepared = await prepareMessage(
+      text: 'hi',
+      chips: [const ChipPart(kind: ChipKind.genre, ref: 'secretgenre')],
+      env: env(),
+      scopes: container.read(chipScopeProvider),
+      groupEnabled: (_) => true,
+      varBypass: true,
+      shortVersion: false,
+    );
+    final issues = (prepared.failure! as SendMissingData).issues;
+    expect((issues.single as ChipUnavailable).notForAi, isTrue);
   });
 
   test('a mixed chip sends the other songs and counts only those', () async {

@@ -1830,5 +1830,13 @@
   "aiChatSkillNoticeUnavailable": "Skill {skill} cần {variable} nhưng AI không đọc được bài đang phát. Chưa gửi gì; chữ vẫn ở đây.",
   "@aiChatSkillNoticeUnavailable": {"placeholders": {"skill": {"type": "String"}, "variable": {"type": "String"}}},
   "aiChatSkillButtonTooltip": "Chọn skill (hoặc gõ / trong ô nhập)",
-  "@aiChatSkillButtonTooltip": {}
+  "@aiChatSkillButtonTooltip": {},
+  "aiChatNoticeChipNotForAi": "Nguồn nhạc của thẻ “{chip}” không cho dùng dữ liệu với AI. Chưa gửi gì.",
+  "@aiChatNoticeChipNotForAi": {
+    "placeholders": {
+      "chip": {
+        "type": "String"
+      }
+    }
+  }
 }

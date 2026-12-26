@@ -39,6 +39,7 @@ import '../../state/cloud/cloud_account_states_impl.dart'
 import '../../state/favorites_providers.dart';
 import '../../state/membership/membership_providers.dart';
 import '../../state/music_folders_providers.dart';
+import '../../state/track_search_provider.dart';
 import '../browse/group_play.dart';
 import '../browse/library_labels.dart';
 import '../folders/folder_play.dart';
@@ -125,6 +126,25 @@ Future<MenuEnv> loadMenuEnv(
   );
 }
 
+/// [env] with "Ask AI" dimmed, with its reason, when every one of [ids] is of
+/// a source kept from the AI. [song]: the menu of one song.
+Future<MenuEnv> menuEnvForAi(
+  ProviderContainer container,
+  MenuEnv env,
+  List<TrackId> ids, {
+  bool song = false,
+}) async {
+  if (env.askAi == null) return env;
+  final blocked = await allBlockedFromAi(
+    container.read(aiSourceFilterProvider),
+    [for (final id in ids) id.value],
+  );
+  if (!blocked) return env;
+  return env.withAiBlocked(
+    song ? env.l10n.libraryAiNotForSong : env.l10n.libraryAiNotForSongs,
+  );
+}
+
 /// The item of a menu (a song, an album, an artist, later a playlist) left
 /// the library before its data was read. Not a fault: the menu shows "no
 /// longer in your library" instead of a load failure.
@@ -198,6 +218,7 @@ Future<MenuSpec> songMenuSpec(
     limit: env.optionalLimit ?? const Duration(milliseconds: 500),
   );
   final keep = await keepRows;
+  final aiEnv = await menuEnvForAi(container, env, [info.id], song: true);
   return buildSongMenu(
     SongMenuData(
       info: info,
@@ -232,7 +253,7 @@ Future<MenuSpec> songMenuSpec(
                     entry.open(ctx, info.id, beforeNavigate: beforeNavigate)),
     ),
     origin,
-    env,
+    aiEnv,
     useActionBar: useActionBar,
   );
 }
@@ -261,6 +282,7 @@ Future<MenuSpec> albumMenuSpec(
     '',
   );
   final ids = await idsNow();
+  final aiEnv = await menuEnvForAi(container, env, ids);
   return buildAlbumMenu(
     AlbumMenuData(
       album: album,
@@ -281,7 +303,7 @@ Future<MenuSpec> albumMenuSpec(
       kinds: await container.read(libraryMembershipProvider).kindsOf(scope),
     ),
     origin,
-    env,
+    aiEnv,
   );
 }
 
@@ -320,25 +342,27 @@ Future<MenuSpec> artistMenuSpec(
   final scope = found != null
       ? SongScope.artist(key)
       : SongScope.albumArtist(key);
+  // Play takes the songs in the sort the artist page shows.
+  final ids = await songIds(
+    db,
+    scope,
+    container.read(
+      detailSortProvider((list: BrowseList.detailSongs, item: encoded)),
+    ),
+    '',
+  );
+  final aiEnv = await menuEnvForAi(container, env, ids);
   return buildArtistMenu(
     ArtistMenuData(
       artist: artist,
       key: key,
       albums: albums,
-      // Play takes the songs in the sort the artist page shows.
-      ids: await songIds(
-        db,
-        scope,
-        container.read(
-          detailSortProvider((list: BrowseList.detailSongs, item: encoded)),
-        ),
-        '',
-      ),
+      ids: ids,
       folders: await foldersOf(db, scope),
       kinds: await container.read(libraryMembershipProvider).kindsOf(scope),
     ),
     origin,
-    env,
+    aiEnv,
   );
 }
 
@@ -541,6 +565,6 @@ Future<MenuSpec> selectionMenuSpec(
       covers: covers,
       keep: await loadKeepRows(container, env, ids),
     ),
-    env,
+    await menuEnvForAi(container, env, ids),
   );
 }

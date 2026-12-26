@@ -25,3 +25,17 @@ class NoAiSourceFilter implements AiSourceFilter {
   @override
   Future<Map<String, int>> blockedPlaylistCounts() async => const {};
 }
+
+/// Ids asked about at a time by [allBlockedFromAi].
+const _askedAtOnce = 500;
+
+/// Whether there are songs in [ids] and every one is kept from the AI. Stops
+/// at the first one that is not.
+Future<bool> allBlockedFromAi(AiSourceFilter filter, List<int> ids) async {
+  final unique = ids.toSet().toList();
+  for (var i = 0; i < unique.length; i += _askedAtOnce) {
+    final chunk = unique.skip(i).take(_askedAtOnce).toList();
+    if ((await filter.blockedOf(chunk)).length < chunk.length) return false;
+  }
+  return unique.isNotEmpty;
+}

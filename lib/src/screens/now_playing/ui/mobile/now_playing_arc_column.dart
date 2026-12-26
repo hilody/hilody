@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../library/domain/ask_ai_target.dart';
+import '../../../../library/state/track_search_provider.dart';
 import '../../../../library/ui/menus/ask_ai_entry.dart';
 import '../../../../media/domain/track_id.dart';
 import '../../../../playback/state/sleep_timer_provider.dart';
@@ -42,6 +43,10 @@ class NowPlayingArcColumn extends ConsumerWidget {
       ),
     );
     final id = trackId;
+    final aiBlocked =
+        askAi != null &&
+        id != null &&
+        (ref.watch(aiBlockedTrackProvider(id)).value ?? false);
     Widget slot(Widget? child) =>
         SizedBox.square(dimension: _side, child: child);
     return Column(
@@ -59,10 +64,14 @@ class NowPlayingArcColumn extends ConsumerWidget {
                   icon: KIcons.ai,
                   padding: _padding,
                   color: color,
-                  tooltip: l10n.playbackAskAi,
-                  onPressed: () => unawaited(
-                    askAi.ask(context, const AskAiTarget.nowPlaying()),
-                  ),
+                  tooltip: aiBlocked
+                      ? l10n.libraryAiNotForSong
+                      : l10n.playbackAskAi,
+                  onPressed: aiBlocked
+                      ? null
+                      : () => unawaited(
+                          askAi.ask(context, const AskAiTarget.nowPlaying()),
+                        ),
                 ),
         ),
         slot(

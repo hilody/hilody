@@ -2534,6 +2534,7 @@
   },
   "libraryFavoriteAddedWithLibrary": "Đã thêm vào Yêu thích và Thư viện",
   "libraryAiNotForSong": "Nguồn của bài này không cho dùng dữ liệu với AI.",
+  "libraryAiNotForSongs": "Nguồn của các bài này không cho dùng dữ liệu với AI.",
   "playlistFavoritesName": "Yêu thích",
   "playlistDefaultName": "Playlist mới",
   "playlistCopyName": "{name} (bản sao)",
@@ -11165,6 +11166,14 @@
   },
   "aiChatSkillButtonTooltip": "Chọn skill (hoặc gõ / trong ô nhập)",
   "@aiChatSkillButtonTooltip": {},
+  "aiChatNoticeChipNotForAi": "Nguồn nhạc của thẻ “{chip}” không cho dùng dữ liệu với AI. Chưa gửi gì.",
+  "@aiChatNoticeChipNotForAi": {
+    "placeholders": {
+      "chip": {
+        "type": "String"
+      }
+    }
+  },
   "aiSetServicesTitle": "Dịch vụ AI",
   "aiSetServicesHint": "Bấm một dịch vụ để mở cài đặt của plugin (API key, model mặc định). Cuộc mới dùng dịch vụ bạn chọn gần nhất trong chat.",
   "aiSetServicesEmpty": "Chưa cài dịch vụ AI nào. Trò chuyện AI cần một plugin AI và API key của bạn.",
