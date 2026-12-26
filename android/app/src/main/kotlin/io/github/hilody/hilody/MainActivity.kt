@@ -61,9 +61,9 @@ class MainActivity : AudioServiceActivity() {
     }
 
     // Back on the first page. Finishing would destroy the engine, and the
-    // running task with it.
+    // running tasks with it.
     override fun popSystemNavigator(): Boolean =
-        BackgroundTaskChannel.wanted != null && moveTaskToBack(true)
+        BackgroundTaskChannel.running().isNotEmpty() && moveTaskToBack(true)
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {

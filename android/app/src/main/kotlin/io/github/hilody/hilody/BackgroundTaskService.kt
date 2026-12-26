@@ -7,7 +7,6 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -18,26 +17,24 @@ import android.util.Log
 
 /**
  * The foreground service (type dataSync) behind [BackgroundTaskChannel], which
- * holds what it shows. It holds a wake lock of [LOCK_MS], renewed by every
- * update, and never outlives the Flutter engine or the app's task.
+ * holds the tasks. One notice per task; the service is in the foreground with
+ * one of them. It holds a wake lock of [LOCK_MS], renewed by every update, and
+ * never outlives the Flutter engine or the app's task.
  */
 class BackgroundTaskService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private var lock: PowerManager.WakeLock? = null
-    private var postedAt = 0L
-    private var postQueued = false
-    private val postLater = Runnable {
-        postQueued = false
-        post()
-    }
+
+    /** The task whose notice keeps the service in the foreground. */
+    private var shown: BackgroundTask? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when {
             intent == null -> stopSelf()
-            intent.action == ACTION_BUTTON -> {
-                BackgroundTaskChannel.emit("action")
+            intent.action?.startsWith(ACTION_BUTTON) == true -> {
+                BackgroundTaskChannel.emit(intent.action!!.removePrefix(ACTION_BUTTON), "action")
                 // With the id: a start that came meanwhile keeps the service.
                 if (BackgroundTaskChannel.service !== this) stopSelf(startId)
             }
@@ -46,19 +43,15 @@ class BackgroundTaskService : Service() {
         return START_NOT_STICKY
     }
 
-    // A started foreground service must call startForeground, also when the
+    // A started foreground service must call startForeground, also when every
     // task was ended meanwhile.
     private fun start() {
-        val wanted = BackgroundTaskChannel.wanted
-        val notice = wanted ?: BackgroundTaskChannel.latest
-            ?: BackgroundNotice("", "", null, null, false, null)
+        val wanted = BackgroundTaskChannel.running()
+        val first = wanted.firstOrNull()
+            ?: BackgroundTaskChannel.latest
+            ?: BackgroundTask("", 0)
         try {
-            val built = running(this, notice)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                startForeground(ID, built, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-            } else {
-                startForeground(ID, built)
-            }
+            enterForeground(first)
         } catch (e: RuntimeException) {
             // SecurityException, or ForegroundServiceStartNotAllowedException
             // (the daily time is used up, or the app left the screen).
@@ -67,46 +60,85 @@ class BackgroundTaskService : Service() {
             stopSelf()
             return
         }
-        postedAt = SystemClock.uptimeMillis()
-        if (wanted == null) {
+        if (wanted.isEmpty()) {
             finish()
         } else {
             BackgroundTaskChannel.service = this
             holdAwake()
+            for (task in wanted.drop(1)) post(task)
         }
         BackgroundTaskChannel.started(true)
     }
 
-    /** A new notice: posted at most once a second, the last one always. */
-    fun update() {
-        holdAwake()
-        if (postQueued) return
-        val wait = postedAt + POST_EVERY_MS - SystemClock.uptimeMillis()
-        if (wait <= 0) {
-            post()
+    // Again with another task: the system swaps the notice, the service stays in
+    // the foreground.
+    private fun enterForeground(task: BackgroundTask) {
+        val built = running(this, task)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(task.noticeId, built, task.work.serviceType)
         } else {
-            postQueued = true
-            main.postDelayed(postLater, wait)
+            startForeground(task.noticeId, built)
+        }
+        shown = task
+        task.postedAt = SystemClock.uptimeMillis()
+    }
+
+    /** A new notice of [task]: posted at most once a second, the last one always. */
+    fun update(task: BackgroundTask) {
+        holdAwake()
+        if (task.postQueued) return
+        val wait = task.postedAt + POST_EVERY_MS - SystemClock.uptimeMillis()
+        if (wait <= 0) {
+            post(task)
+        } else {
+            task.postQueued = true
+            main.postDelayed(task.postLater, wait)
         }
     }
 
-    private fun post() {
-        val notice = BackgroundTaskChannel.wanted ?: return
-        postedAt = SystemClock.uptimeMillis()
-        manager(this).notify(ID, running(this, notice))
+    fun post(task: BackgroundTask) {
+        if (!task.wanted) return
+        task.postedAt = SystemClock.uptimeMillis()
+        manager(this).notify(task.noticeId, running(this, task))
     }
 
-    /** Leaves the foreground, removes the ongoing notice and stops. */
+    /** [task] ended: the others go on, or the service stops with the last one. */
+    fun drop(task: BackgroundTask) {
+        unschedule(task)
+        val next = BackgroundTaskChannel.running().firstOrNull() ?: return finish()
+        if (task === shown) {
+            try {
+                enterForeground(next)
+            } catch (e: RuntimeException) {
+                Log.w("BackgroundTask", "lost the foreground: ${e.javaClass.simpleName}")
+                BackgroundTaskChannel.endAll()
+                return
+            }
+        }
+        manager(this).cancel(task.noticeId)
+    }
+
+    private fun unschedule(task: BackgroundTask) {
+        main.removeCallbacks(task.postLater)
+        task.postQueued = false
+        task.postedAt = 0
+    }
+
+    /** Leaves the foreground, removes the ongoing notices and stops. */
     fun finish() {
-        release()
         stopForeground(STOP_FOREGROUND_REMOVE)
+        release()
         stopSelf()
     }
 
     private fun release() {
-        if (BackgroundTaskChannel.service === this) BackgroundTaskChannel.service = null
-        main.removeCallbacks(postLater)
-        postQueued = false
+        if (BackgroundTaskChannel.service === this) {
+            BackgroundTaskChannel.service = null
+            for (task in BackgroundTaskChannel.tasks.values) {
+                unschedule(task)
+                manager(this).cancel(task.noticeId)
+            }
+        }
         lock?.let { if (it.isHeld) it.release() }
     }
 
@@ -118,7 +150,9 @@ class BackgroundTaskService : Service() {
         held.acquire(LOCK_MS)
     }
 
-    override fun onTaskRemoved(rootIntent: Intent?) = BackgroundTaskChannel.stop()
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        BackgroundTaskChannel.endAll()
+    }
 
     override fun onDestroy() {
         release()
@@ -131,19 +165,21 @@ class BackgroundTaskService : Service() {
     override fun onTimeout(startId: Int, fgsType: Int) = timedOut()
 
     private fun timedOut() {
-        BackgroundTaskChannel.stop()
+        val ended = BackgroundTaskChannel.endAll()
         // Also when this instance is not the current one: Android ends an app
         // whose timed-out service stays.
         finish()
-        BackgroundTaskChannel.emit("timedOut")
+        for (task in ended) {
+            if (task.work == BackgroundWork.TRANSFER) {
+                BackgroundTaskChannel.emit(task.id, "timedOut")
+            }
+        }
     }
 
     companion object {
-        // Apart from audio_service's notification (1124) and its channel.
-        private const val ID = 2001
-        private const val LAST_ID = 2002
-        private const val CHANNEL_ID = "io.github.hilody.hilody.background_task"
-        private const val ACTION_BUTTON = "io.github.hilody.hilody.BACKGROUND_TASK_ACTION"
+        // Apart from audio_service's channel; one per task.
+        private const val CHANNEL_ID = "io.github.hilody.hilody.background_task."
+        private const val ACTION_BUTTON = "io.github.hilody.hilody.BACKGROUND_TASK_ACTION."
         private const val LOCK_MS = 11 * 60 * 1000L
         private const val POST_EVERY_MS = 1000L
 
@@ -151,14 +187,19 @@ class BackgroundTaskService : Service() {
             context.getSystemService(NotificationManager::class.java)
 
         /** The plain notice left after the task: swiped away or gone on tap. */
-        fun showLast(context: Context, notice: BackgroundNotice) {
-            manager(context).notify(LAST_ID, builder(context, notice).setAutoCancel(true).build())
+        fun showLast(context: Context, task: BackgroundTask, notice: BackgroundNotice) {
+            manager(context).notify(
+                task.lastId,
+                builder(context, task.id, notice).setAutoCancel(true).build(),
+            )
         }
 
-        fun cancelLast(context: Context) = manager(context).cancel(LAST_ID)
+        fun cancelLast(context: Context, task: BackgroundTask) =
+            manager(context).cancel(task.lastId)
 
-        private fun running(context: Context, notice: BackgroundNotice): Notification {
-            val builder = builder(context, notice).setOngoing(true)
+        private fun running(context: Context, task: BackgroundTask): Notification {
+            val notice = task.notice
+            val builder = builder(context, task.id, notice).setOngoing(true)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
             }
@@ -166,7 +207,8 @@ class BackgroundTaskService : Service() {
                 val press = PendingIntent.getService(
                     context,
                     0,
-                    Intent(context, BackgroundTaskService::class.java).setAction(ACTION_BUTTON),
+                    Intent(context, BackgroundTaskService::class.java)
+                        .setAction(ACTION_BUTTON + task.id),
                     PendingIntent.FLAG_IMMUTABLE,
                 )
                 builder.addAction(Notification.Action.Builder(null, it, press).build())
@@ -174,10 +216,14 @@ class BackgroundTaskService : Service() {
             return builder.build()
         }
 
-        private fun builder(context: Context, notice: BackgroundNotice): Notification.Builder {
+        private fun builder(
+            context: Context,
+            id: String,
+            notice: BackgroundNotice,
+        ): Notification.Builder {
             // Low: no sound, no heads-up. An empty name would throw.
             val channel = NotificationChannel(
-                CHANNEL_ID,
+                CHANNEL_ID + id,
                 notice.channel.ifBlank { context.applicationInfo.loadLabel(context.packageManager) },
                 NotificationManager.IMPORTANCE_LOW,
             )
@@ -187,10 +233,10 @@ class BackgroundTaskService : Service() {
             val tap = PendingIntent.getActivity(
                 context,
                 0,
-                BackgroundTaskChannel.openIntent(context),
+                BackgroundTaskChannel.openIntent(context, id),
                 PendingIntent.FLAG_IMMUTABLE,
             )
-            val builder = Notification.Builder(context, CHANNEL_ID)
+            val builder = Notification.Builder(context, CHANNEL_ID + id)
                 .setSmallIcon(R.drawable.ic_stat_hilody)
                 .setContentTitle(notice.title)
                 .setContentText(notice.text)

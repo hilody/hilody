@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -26,19 +27,47 @@ data class BackgroundNotice(
     val action: String?,
 )
 
+/** What the system counts the work as; the one place a service type comes from. */
+enum class BackgroundWork(val wire: String, val serviceType: Int) {
+    TRANSFER("transfer", ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC),
+}
+
+/** Everything about one task; kept for the whole run, so its ids are stable. */
+class BackgroundTask(val id: String, index: Int) {
+    // Two ids per task, all above audio_service's 1124.
+    val noticeId = 2001 + 2 * index
+    val lastId = noticeId + 1
+
+    var work = BackgroundWork.TRANSFER
+
+    /** The last notice asked for: a start that was ended at once still needs one. */
+    var notice = BackgroundNotice("", "", null, null, false, null)
+
+    /** True from `show` until the task ends. */
+    var wanted = false
+
+    var postedAt = 0L
+    var postQueued = false
+    val postLater = Runnable {
+        postQueued = false
+        BackgroundTaskChannel.service?.post(this)
+    }
+}
+
 /**
  * Keeps the app running through [BackgroundTaskService] (method channel
  * `hilody/background_task`: show, end, askForNotices; event channel
- * `hilody/background_task/events`: action, opened, timedOut).
+ * `hilody/background_task/events`: {task, event} with action, opened,
+ * timedOut). Each task has an id; one service serves them all.
  *
  * A process-level object, main thread only: the engine outlives its activity,
- * so an engine is registered once and the activity is held weakly. The task
- * stops when the engine that asked for it is destroyed.
+ * so an engine is registered once and the activity is held weakly. All tasks
+ * end when the engine that asked last is destroyed.
  */
 object BackgroundTaskChannel {
     private const val CHANNEL = "hilody/background_task"
     private const val EVENTS = "hilody/background_task/events"
-    private const val OPENED_ACTION = "io.github.hilody.hilody.BACKGROUND_TASK_OPENED"
+    private const val OPENED_ACTION = "io.github.hilody.hilody.BACKGROUND_TASK_OPENED."
     // Permission requests of this channel only; DocumentChannel's 0x7000 range
     // is for activity results.
     private const val PERMISSION_REQUEST = 0x7801
@@ -50,12 +79,11 @@ object BackgroundTaskChannel {
     private val engines = HashSet<FlutterEngine>()
     private val sinks = HashMap<FlutterEngine, EventChannel.EventSink>()
 
-    /** The notice to show while the task should run; null once it ended. */
-    var wanted: BackgroundNotice? = null
-        private set
+    /** By id, in the order first seen. */
+    val tasks = LinkedHashMap<String, BackgroundTask>()
 
-    /** The last notice asked for: a start that was ended at once still needs one. */
-    var latest: BackgroundNotice? = null
+    /** The task of the last `show`. */
+    var latest: BackgroundTask? = null
         private set
 
     /** Set by the service once it is in the foreground. */
@@ -66,8 +94,8 @@ object BackgroundTaskChannel {
     private val waitingShows = ArrayList<MethodChannel.Result>()
     private val waitingAsks = ArrayList<MethodChannel.Result>()
 
-    // A notice tapped before Dart listened (a start from the notice).
-    private var pendingOpened = false
+    // Notices tapped before Dart listened (a start from the notice).
+    private val pendingOpened = LinkedHashSet<String>()
     private var activity: WeakReference<Activity>? = null
     private var asker: WeakReference<Activity>? = null
 
@@ -83,10 +111,9 @@ object BackgroundTaskChannel {
             object : EventChannel.StreamHandler {
                 override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
                     sinks[engine] = events
-                    if (pendingOpened) {
-                        pendingOpened = false
-                        events.success("opened")
-                    }
+                    // Dart keeps each until its own task is listened to.
+                    for (id in pendingOpened) events.success(event(id, "opened"))
+                    pendingOpened.clear()
                 }
 
                 override fun onCancel(arguments: Any?) {
@@ -103,39 +130,52 @@ object BackgroundTaskChannel {
                 if (owner === engine) {
                     owner = null
                     waitingShows.clear()
-                    stop()
+                    endAll()
                 }
             }
         })
     }
 
-    /** The intent of a tap on a notice of the task. */
-    fun openIntent(context: Context): Intent =
+    /** The intent of a tap on a notice of the task [id]. */
+    fun openIntent(context: Context, id: String): Intent =
         Intent(context, MainActivity::class.java)
-            .setAction(OPENED_ACTION)
+            // The id is in the action: it keeps the PendingIntents of the tasks
+            // apart, and a data URI would be taken for a deep link.
+            .setAction(OPENED_ACTION + id)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     fun onIntent(intent: Intent?) {
-        if (intent?.action != OPENED_ACTION) return
+        val action = intent?.action ?: return
+        if (!action.startsWith(OPENED_ACTION)) return
         // Recents replays the intent that started a task: not a new tap.
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-        if (sinks.isEmpty()) pendingOpened = true else emit("opened")
+        val id = action.removePrefix(OPENED_ACTION)
+        if (sinks.isEmpty()) pendingOpened.add(id) else emit(id, "opened")
     }
 
-    fun emit(event: String) {
-        for (sink in sinks.values.toList()) sink.success(event)
+    fun emit(id: String, name: String) {
+        for (sink in sinks.values.toList()) sink.success(event(id, name))
     }
 
-    /** Ends the task, also one that is still starting. */
-    fun stop() {
-        wanted = null
+    private fun event(id: String, name: String) = mapOf("task" to id, "event" to name)
+
+    /** The tasks that run or wait for the service. */
+    fun running(): List<BackgroundTask> = tasks.values.filter { it.wanted }
+
+    private fun taskOf(id: String) = tasks.getOrPut(id) { BackgroundTask(id, tasks.size) }
+
+    /** Ends every task, also those still starting; returns the ones ended. */
+    fun endAll(): List<BackgroundTask> {
+        val ended = running()
+        for (task in ended) task.wanted = false
         service?.finish()
+        return ended
     }
 
     /** The service answered the start: in the foreground, or refused. */
     fun started(ok: Boolean) {
         starting = false
-        if (!ok) wanted = null
+        if (!ok) for (task in tasks.values) task.wanted = false
         for (result in waitingShows) result.success(ok)
         waitingShows.clear()
     }
@@ -148,15 +188,27 @@ object BackgroundTaskChannel {
     ) {
         when (call.method) {
             "show" -> {
+                val id = call.argument<String>("id")
+                val work = BackgroundWork.values()
+                    .firstOrNull { it.wire == call.argument<String>("work") }
                 val notice = noticeOf(call.arguments as? Map<*, *>)
-                    ?: return result.error("bad_arguments", "missing notice", null)
+                if (id == null || work == null || notice == null) {
+                    return result.error("bad_arguments", "missing id, work or notice", null)
+                }
                 owner = engine
-                show(context, notice, result)
+                val task = taskOf(id)
+                task.work = work
+                task.notice = notice
+                show(context, task, result)
             }
             "end" -> {
-                stop()
+                val id = call.argument<String>("id")
+                    ?: return result.error("bad_arguments", "missing id", null)
+                val task = taskOf(id)
+                task.wanted = false
+                service?.drop(task)
                 noticeOf(call.argument<Map<*, *>>("last"))?.let {
-                    BackgroundTaskService.showLast(context, it)
+                    BackgroundTaskService.showLast(context, task, it)
                 }
                 result.success(true)
             }
@@ -177,12 +229,12 @@ object BackgroundTaskChannel {
         )
     }
 
-    private fun show(context: Context, notice: BackgroundNotice, result: MethodChannel.Result) {
-        wanted = notice
-        latest = notice
-        BackgroundTaskService.cancelLast(context)
+    private fun show(context: Context, task: BackgroundTask, result: MethodChannel.Result) {
+        task.wanted = true
+        latest = task
+        BackgroundTaskService.cancelLast(context, task)
         service?.let {
-            it.update()
+            it.update(task)
             result.success(true)
             return
         }

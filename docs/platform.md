@@ -20,7 +20,7 @@ For module DAG rules and Android backup exclusions, see
 | `MediaControls` | `mediaControlsProvider` | `AndroidMediaControls` (`audio_service` + `audio_session`) | `AndroidMediaControls` (`audio_service` + `audio_session`) | `MprisMediaControls` (D-Bus MPRIS 2.2) |
 | `SystemAudio` | `systemAudioProvider` | `AndroidSystemAudio` (`hilody/system_audio` + `/events`) | `NoSystemAudio` (`available: false`) | `NoSystemAudio` (`available: false`) |
 | `NetworkCost` | `networkCostProvider` | `ChannelNetworkCost` (`hilody/network_cost`) | `ChannelNetworkCost` (`hilody/network_cost`) | `LinuxNetworkCost` (D-Bus NetworkManager) |
-| `BackgroundTask` | `backgroundTaskProvider` | `ChannelBackgroundTask` (`hilody/background_task` + `/events`) | `UnsupportedBackgroundTask` (`supported: false`) | `UnsupportedBackgroundTask` (`supported: false`) |
+| `BackgroundTasks` | `backgroundTasksProvider` | `ChannelBackgroundTasks` (`hilody/background_task` + `/events`) | `UnsupportedBackgroundTasks` (`supported: false`) | `UnsupportedBackgroundTasks` (`supported: false`) |
 | `DocumentPicker` | `documentPickerProvider` (`documentPickerSupported`) | `AndroidDocumentPicker` (`hilody/documents` SAF) | `IosDocumentPicker` (`hilody/documents` UIDocumentPicker) | `LinuxDocumentPicker` (`file_selector` + `dart:io`) |
 | `ImageFilePicker` | `imageFilePickerProvider` | `GalleryImageFilePicker` (`image_picker`) | `GalleryImageFilePicker` (`image_picker`) | `LinuxImageFilePicker` (`file_selector`) |
 | `FileManager` | `fileManagerProvider` | `UnsupportedFileManager` (`canReveal: false`, `canTrash: false`) | `UnsupportedFileManager` (`canReveal: false`, `canTrash: false`) | `LinuxFileManager` (`org.freedesktop.FileManager1` + `xdg-open` fallback; `canTrash: true`) |
@@ -83,49 +83,32 @@ registers its channels in `configureFlutterEngine`:
 ### Background task
 
 `hilody/background_task` (`BackgroundTaskChannel.kt`: `show`, `end`,
-`askForNotices`; `/events`: `action`, `opened`, `timedOut`) runs
-`BackgroundTaskService`, a foreground service of type `dataSync` (not exported,
-`START_NOT_STICKY`). All words of the notice come from the Dart caller.
+`askForNotices`; `/events`: `{task, event}` with `action`, `opened`,
+`timedOut`) runs `BackgroundTaskService`, one foreground service for all tasks
+(not exported, `START_NOT_STICKY`). All words of a notice come from the Dart
+caller.
 
-- The service holds a partial wake lock of 11 minutes, renewed by every `show`.
-  A caller doing long work calls `show` more often than that.
-- It never outlives the Flutter engine: it stops when the task is removed from
-  Recents, when the engine is destroyed and on the system's time limit
-  (`timedOut`).
+- A caller takes `backgroundTasksProvider.task(id, work: ...)`. Each task has its
+  own notice, notice channel (`<app id>.background_task.<id>`), button, tap,
+  `last` notice and events. The id is a fixed name, not one per run, or channels
+  pile up in the system settings.
+- `BackgroundWork` decides the service type, so the system's limits
+  (`transfer`: `dataSync`).
+- The service is in the foreground with the notice of one task. When that task
+  ends it moves to another one's; the last `end` stops the service.
+- It holds a partial wake lock of 11 minutes, renewed by every `show` of any
+  task. A caller doing long work calls `show` more often than that.
+- It never outlives the Flutter engine: all tasks end when the app is removed
+  from Recents and when the engine is destroyed. On the system's time limit every
+  `transfer` task gets `timedOut`.
+- Back on the first page moves the app to the background while a task runs.
 - `show` answers `false` when Android refuses the start (app not on screen, or
   the daily `dataSync` time used up).
-- The notice channel is low importance (no sound, no vibration), apart from the
-  playback one. Updates are posted at most once a second, the last one always.
-- `opened` from a tap that started the app is held until Dart listens.
-- `askForNotices` asks for `POST_NOTIFICATIONS` once (Android 13+, remembered in
-  SharedPreferences); before that it answers whether notices are enabled.
-
-`hilody/web_data` (`WebDataChannel.kt`, called from
-`lib/src/platform/data/web_data_channel.dart`) has one method, `clear`: it
-removes the data of all web pages with `WebStorageCompat.deleteBrowsingData`
-and answers `true`, `false` when the installed WebView cannot (Dart then deletes
-cookies, web storage and cache through the package), or an error.
-
-`hilody/web_view` (`WebViewChannel.kt`, called from
-`lib/src/platform/data/web_view_channel.dart`) has two methods, both with
-the id of the platform view. `blockFullscreen` wraps the package's chrome client
-in one without the full screen callbacks, so the page reports `fullscreenEnabled`
-false and nothing can cover the app. It is called before the first load; when it
-fails, nothing is loaded and the screen gets `unavailable`. iOS does it with
-`isElementFullscreenEnabled: false`. The same call makes sure the view is
-destroyed right after the package disposed it: the package waits for an empty
-page, and a render process that dies meanwhile takes the app down.
-`terminateRenderer` ends the render process of a page that no longer answers.
-
-`OutputSwitcher.kt` selects the system output picker by Android API level and
-falls through on failure: API 34+ `MediaRouter2.showSystemOutputSwitcher()`,
-API 31-33 SystemUI broadcast, API 30 system Settings media-output panel, and
-Bluetooth settings as final fallback.
-
-`initAndroidMediaSession` (`lib/src/platform/state/media_controls_provider.dart`)
-runs once per process for Android and iOS, keeping
-`androidStopForegroundOnPause: false` so Android 12+ can resume from the
-background without foreground-service restrictions.
+- Notice channels are low importance (no sound, no vibration), apart from the
+  playback one. Each task's updates are posted at most once a second, the last
+  one always.
+- `opened` is held until its task's `events` is listened to, also after a tap
+  that started the app.
 
 ## iOS native channels and runtime notes
 
