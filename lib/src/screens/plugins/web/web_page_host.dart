@@ -187,8 +187,8 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
     unawaited(_session!.reload());
   }
 
-  /// The only way out. The page slides away while it is closed, and leaves the
-  /// tree once both are done.
+  /// The only way out. The page slides away, is closed, and only then leaves
+  /// the tree.
   Future<void> _leave({WebPageExit? exit, String? toast}) async {
     final session = _session;
     if (_leaving != null || session == null) return;
@@ -198,12 +198,9 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
     try {
       setState(() {});
       _popOwnRoutes();
-      final gone = _sheet.currentState!.close().timeout(
-        _slideLimit,
-        onTimeout: () {},
-      );
+      // Closed only once out of sight: closing turns the page white.
+      await _sheet.currentState!.close().timeout(_slideLimit, onTimeout: () {});
       await session.close();
-      await gone;
       if (mounted) {
         session.removeListener(_onSession);
         _stopEditing();
