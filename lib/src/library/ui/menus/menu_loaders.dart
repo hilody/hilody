@@ -3,11 +3,14 @@ import 'dart:async';
 import 'package:flutter/widgets.dart'
     show BuildContext, ValueNotifier, VoidCallback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hilody_source_api/hilody_source_api.dart'
+    show CloudSourceTraits;
 import 'package:logging/logging.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 // reuse-ok: ui-no-data: appDatabaseProvider, for the menu queries
 import '../../../database/state/database_providers.dart';
+import '../../../extension/state/extension_providers.dart';
 import '../../../foundation/path/posix_path.dart' show normalizeRootPath;
 import '../../../media/domain/library_keys.dart';
 import '../../../media/domain/track_art.dart';
@@ -151,7 +154,7 @@ Future<MenuSpec> songMenuSpec(
   bool Function()? abandoned,
 }) async {
   final db = container.read(appDatabaseProvider);
-  final links = await trackLinks(db, info.id);
+  final links = await trackLinks(db, info.id, traitsOf: _traitsOf(container));
   if (links == null) throw ItemGoneException('track ${info.id}');
   final favorites = await _first(
     container,
@@ -277,13 +280,22 @@ Future<MenuSpec> albumMenuSpec(
         key: encoded,
         title: album.title,
       ),
-      folders: await foldersOf(db, scope),
+      folders: await foldersOf(db, scope, traitsOf: _traitsOf(container)),
       kinds: await container.read(libraryMembershipProvider).kindsOf(scope),
     ),
     origin,
     env,
   );
 }
+
+CloudSourceTraits? Function(String kind) _traitsOf(
+  ProviderContainer container,
+) =>
+    (kind) => container
+        .read(extensionRegistryProvider)
+        .cloudSource(kind)
+        ?.source
+        .traits;
 
 Future<MenuSpec> artistMenuSpec(
   ProviderContainer container,
@@ -334,7 +346,7 @@ Future<MenuSpec> artistMenuSpec(
         ),
         '',
       ),
-      folders: await foldersOf(db, scope),
+      folders: await foldersOf(db, scope, traitsOf: _traitsOf(container)),
       kinds: await container.read(libraryMembershipProvider).kindsOf(scope),
     ),
     origin,
@@ -401,7 +413,7 @@ Future<MenuSpec> _groupMenuSpec(
       name: name,
       ids: await songIds(db, scope, sort, ''),
       albums: await albumSummaries(db, scope: scope, newestFirst: true),
-      folders: await foldersOf(db, scope),
+      folders: await foldersOf(db, scope, traitsOf: _traitsOf(container)),
       durationMs: totals.durationMs,
     ),
     origin,
@@ -457,7 +469,7 @@ Future<MenuSpec> folderMenuSpec(
   final sort = SortOrder.by(SortCriterion.title);
   final direct = await songIds(
     db,
-    folderPlayScope(folder.sourceId, key, flat: true),
+    folderPlayScope(folder.sourceId, key, flat: folder.directOnly(key)),
     sort,
     '',
   );
@@ -468,7 +480,7 @@ Future<MenuSpec> folderMenuSpec(
   // its own songs in the flat view).
   final totals = await groupTotals(
     db,
-    folderPlayScope(folder.sourceId, key, flat: flat),
+    folderPlayScope(folder.sourceId, key, flat: flat && folder.directOnly(key)),
   );
   return buildFolderMenu(
     FolderMenuData(

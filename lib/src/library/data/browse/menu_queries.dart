@@ -1,10 +1,14 @@
 import 'package:drift/drift.dart';
+import 'package:hilody_source_api/hilody_source_api.dart'
+    show CloudSourceTraits;
 
 import '../../../database/database.dart';
+import '../../../database/remote_library_folders.dart';
 import '../../../media/domain/library_keys.dart';
 import '../../../media/domain/track_id.dart';
 import '../../domain/browse/menu_targets.dart';
 import '../../domain/browse/song_scope.dart';
+import '../../domain/cloud/song_folder.dart';
 import '../track_path_sql.dart';
 import 'scope_sql.dart';
 
@@ -12,14 +16,26 @@ const _chunk = 500;
 
 String _lastSegment(String key) => key.substring(key.lastIndexOf('/') + 1);
 
+bool _songsDirectly(
+  CloudSourceTraits? Function(String kind)? traitsOf,
+  String kind,
+) =>
+    kind != SourceKind.local &&
+    kind != SourceKind.plugin &&
+    (traitsOf?.call(kind)?.songsDirectlyInFolder ?? false);
+
 /// Where "Đi tới" of [id] leads. Null when the track is gone or hidden; a
 /// remote (plugin) row is found too, with no artists or file path (its folder
 /// is not a library folder; the menu leaves the folder links out).
-Future<TrackLinks?> trackLinks(AppDatabase db, TrackId id) async {
+Future<TrackLinks?> trackLinks(
+  AppDatabase db,
+  TrackId id, {
+  CloudSourceTraits? Function(String kind)? traitsOf,
+}) async {
   final row = await db
       .customSelect(
         'SELECT t.source_id, t.lib, s.uid AS source_uid, s.name AS source_name, '
-        's.deleted_at IS NOT NULL AS source_removed, '
+        's.kind AS source_kind, s.deleted_at IS NOT NULL AS source_removed, '
         't.album, t.album_artist, t.album_display_artist, t.album_artist_key, t.album_title_key, '
         '(SELECT aa.artist_key FROM track_album_artists aa '
         'WHERE aa.track_id = t.id ORDER BY aa.position LIMIT 1) AS owner_key, '
@@ -70,10 +86,20 @@ Future<TrackLinks?> trackLinks(AppDatabase db, TrackId id) async {
       ),
   ];
   final titleKey = row.readNullable<String>('album_title_key');
-  final dir = row.read<String>('dir');
   final sourceId = row.read<int>('source_id');
   final path = row.read<String>('rel_path');
-  final siblings = path.isEmpty ? 0 : await _directCount(db, sourceId, dir);
+  final directly = _songsDirectly(traitsOf, row.read<String>('source_kind'));
+  final dir = directly
+      ? songFolderOf(path, directly: true).folder
+      : row.read<String>('dir');
+  final folderName = directly && dir.isNotEmpty
+      ? await libraryFolderName(db, sourceId, dir)
+      : dir.isEmpty
+      ? row.read<String>('source_name')
+      : _lastSegment(dir);
+  final siblings = path.isEmpty
+      ? 0
+      : await _directCount(db, sourceId, dir, directly: directly);
   return TrackLinks(
     inLibrary: row.read<int>('lib') == 1,
     albumKey: titleKey == null || aKey == null
@@ -82,15 +108,15 @@ Future<TrackLinks?> trackLinks(AppDatabase db, TrackId id) async {
     albumTitle: row.readNullable<String>('album'),
     artists: artists,
     albumArtists: albumArtists,
-    folder: path.isEmpty
+    // A folder that never had a name cannot be linked without showing its id.
+    folder: path.isEmpty || folderName == null
         ? null
         : FolderRef(
             sourceId: sourceId,
             sourceUid: row.read<String>('source_uid'),
             folderKey: dir,
-            name: dir.isEmpty
-                ? row.read<String>('source_name')
-                : _lastSegment(dir),
+            name: folderName,
+            wholeName: directly && dir.isNotEmpty,
             songCount: siblings,
           ),
     filePath: path.isEmpty
@@ -101,9 +127,17 @@ Future<TrackLinks?> trackLinks(AppDatabase db, TrackId id) async {
   );
 }
 
-Future<int> _directCount(AppDatabase db, int sourceId, String dir) async {
+Future<int> _directCount(
+  AppDatabase db,
+  int sourceId,
+  String dir, {
+  required bool directly,
+}) async {
   final where = SqlWhere()..add(localFileWhere('t'));
-  addScope(where, SongScope.folder(sourceId, dir, direct: true));
+  addScope(
+    where,
+    SongScope.folder(sourceId, dir, direct: !(directly && dir.isNotEmpty)),
+  );
   final row = await db
       .customSelect(
         'SELECT COUNT(*) AS n FROM tracks t WHERE ${where.sql}',
@@ -128,7 +162,7 @@ Future<int> _directCount(AppDatabase db, int sourceId, String dir) async {
   return (
     sql:
         'SELECT t.source_id, s.uid AS source_uid, s.name AS source_name, '
-        '$trackDirSql AS dir, COUNT(*) AS n '
+        's.kind AS source_kind, $trackDirSql AS dir, COUNT(*) AS n '
         'FROM tracks t JOIN sources s ON s.id = t.source_id '
         'WHERE ${where.sql} GROUP BY t.source_id, dir',
     vars: where.vars,
@@ -137,7 +171,11 @@ Future<int> _directCount(AppDatabase db, int sourceId, String dir) async {
 
 /// The folders that hold the tracks of [scope], each with how many of them
 /// sit directly in it; most files first.
-Future<List<FolderRef>> foldersOf(AppDatabase db, SongScope scope) async {
+Future<List<FolderRef>> foldersOf(
+  AppDatabase db,
+  SongScope scope, {
+  CloudSourceTraits? Function(String kind)? traitsOf,
+}) async {
   final q = foldersOfQuery(scope);
   final rows = await db
       .customSelect(
@@ -146,18 +184,40 @@ Future<List<FolderRef>> foldersOf(AppDatabase db, SongScope scope) async {
         readsFrom: {db.tracks, ...scopeTables(db, scope), db.sources},
       )
       .get();
-  final out = [
-    for (final r in rows)
+  // The directories of a source with `songsDirectlyInFolder` are its ids, so
+  // their counts add up under the first part.
+  final folders =
+      <(int, String), ({String uid, String name, bool directly, int songs})>{};
+  for (final r in rows) {
+    final directly = _songsDirectly(traitsOf, r.read<String>('source_kind'));
+    final dir = r.read<String>('dir');
+    final key = (r.read<int>('source_id'), directly ? firstPartOf(dir) : dir);
+    folders[key] = (
+      uid: r.read<String>('source_uid'),
+      name: r.read<String>('source_name'),
+      directly: directly,
+      songs: (folders[key]?.songs ?? 0) + r.read<int>('n'),
+    );
+  }
+  final out = <FolderRef>[];
+  for (final MapEntry(key: (sourceId, dir), value: folder) in folders.entries) {
+    final name = dir.isEmpty
+        ? folder.name
+        : folder.directly
+        ? await libraryFolderName(db, sourceId, dir)
+        : _lastSegment(dir);
+    if (name == null) continue;
+    out.add(
       FolderRef(
-        sourceId: r.read<int>('source_id'),
-        sourceUid: r.read<String>('source_uid'),
-        folderKey: r.read<String>('dir'),
-        name: r.read<String>('dir').isEmpty
-            ? r.read<String>('source_name')
-            : _lastSegment(r.read<String>('dir')),
-        songCount: r.read<int>('n'),
+        sourceId: sourceId,
+        sourceUid: folder.uid,
+        folderKey: dir,
+        name: name,
+        wholeName: folder.directly && dir.isNotEmpty,
+        songCount: folder.songs,
       ),
-  ];
+    );
+  }
   out.sort((a, b) {
     final c = b.songCount.compareTo(a.songCount);
     return c != 0 ? c : a.folderKey.compareTo(b.folderKey);

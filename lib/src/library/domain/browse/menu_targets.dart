@@ -28,12 +28,16 @@ class FolderRef {
     required this.folderKey,
     required this.name,
     required this.songCount,
+    this.wholeName = false,
   });
 
   final int sourceId;
   final String sourceUid;
   final String folderKey;
   final String name;
+
+  /// [name] is the whole line of the folder: [folderKey] is an id.
+  final bool wholeName;
 
   /// Files of the request that sit directly in this folder.
   final int songCount;
@@ -45,11 +49,12 @@ class FolderRef {
       other.sourceUid == sourceUid &&
       other.folderKey == folderKey &&
       other.name == name &&
+      other.wholeName == wholeName &&
       other.songCount == songCount;
 
   @override
   int get hashCode =>
-      Object.hash(sourceId, sourceUid, folderKey, name, songCount);
+      Object.hash(sourceId, sourceUid, folderKey, name, wholeName, songCount);
 }
 
 /// Where "Đi tới" of a track leads.

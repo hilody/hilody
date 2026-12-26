@@ -68,6 +68,20 @@ Future<List<RemoteLibraryFolder>> liveRemoteLibraryFolders(
       .get();
 }
 
+/// The name of folder [key], also of a removed one: a source with
+/// `songsDirectlyInFolder` has no other text for it.
+Future<String?> libraryFolderName(
+  DatabaseConnectionUser db,
+  int sourceId,
+  String key,
+) => db
+    .customSelect(
+      'SELECT display_path FROM remote_library_folders WHERE source_id=? AND folder_key=?',
+      variables: [Variable(sourceId), Variable(key)],
+    )
+    .map((row) => row.read<String>('display_path'))
+    .getSingleOrNull();
+
 Future<void> clearRemoteScanNodes(
   DatabaseConnectionUser db,
   int id,

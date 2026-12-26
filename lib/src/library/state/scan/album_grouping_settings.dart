@@ -3,6 +3,7 @@ import 'package:logging/logging.dart';
 
 import '../../../database/database.dart';
 import '../../../database/state/database_providers.dart';
+import '../../../extension/state/extension_providers.dart';
 import '../../../foundation/async/serial_chain.dart';
 import '../../../platform/domain/setting.dart';
 import '../../../platform/state/settings_providers.dart';
@@ -46,8 +47,21 @@ final currentAlbumGroupingProvider = Provider<AlbumGrouping>(
   (ref) => AlbumGrouping(
     byAlbumArtist: ref.watch(albumByAlbumArtistProvider),
     byYear: ref.watch(albumByYearProvider),
+    songsDirectlyKinds: _songsDirectlyKinds(ref),
   ),
 );
+
+Set<String> _songsDirectlyKinds(Ref ref) {
+  try {
+    return {
+      for (final entry in ref.watch(extensionRegistryProvider).cloudSources)
+        if (entry.source.traits.songsDirectlyInFolder) entry.source.kind,
+    };
+  } on Object {
+    // No registry (a container that only reads the settings): no such source.
+    return const {};
+  }
+}
 
 /// Runs [runLibraryPasses] one at a time, reading the latest [AlbumGrouping]
 /// when each run starts.
