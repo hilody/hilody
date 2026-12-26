@@ -432,6 +432,8 @@ void main() {
 /// alternatives (one canary line each).
 const _alternatives = {
   'raw-snack-bar': 2,
+  'raw-page-route': 3,
+  'raw-alert-dialog': 2,
   'serial-chain': 3,
   'clock-text': 3,
   'time-of-day': 5,

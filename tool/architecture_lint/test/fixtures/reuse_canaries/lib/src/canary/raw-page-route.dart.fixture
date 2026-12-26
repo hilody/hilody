@@ -1,0 +1,3 @@
+final materialRouteCanary = MaterialPageRoute<void>(builder: build);
+final cupertinoRouteCanary = CupertinoPageRoute(builder: build);
+final builderRouteCanary = PageRouteBuilder<int>(pageBuilder: build);
