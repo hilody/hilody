@@ -13,6 +13,7 @@ import '../../../plugins/domain/package/seekbar_spec.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
 import '../lyrics_text_styles.dart';
+import 'code_font.dart' show lyricsFace;
 import 'lyric_rows.dart';
 import 'lyrics_skin_paint.dart';
 
@@ -395,11 +396,14 @@ class _ChatRowState extends State<ChatRow> {
                     child: AnimatedDefaultTextStyle(
                       duration: widget.duration,
                       curve: KMotion.lyricStepCurve,
-                      style: theme.textTheme.bodyMedium!.copyWith(
-                        fontSize: reply.size,
-                        height: 1.4,
-                        fontWeight: FontWeight.w500,
-                        color: ink.withValues(alpha: alpha),
+                      style: lyricsFace(
+                        theme.textTheme.bodyMedium!.copyWith(
+                          fontSize: reply.size,
+                          height: 1.4,
+                          fontWeight: FontWeight.w500,
+                          color: ink.withValues(alpha: alpha),
+                        ),
+                        reply.text,
                       ),
                       child: Text(
                         reply.text,

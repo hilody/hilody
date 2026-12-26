@@ -322,6 +322,121 @@ void main() {
     });
   }
 
+  Future<LyricsUiHost> screen(
+    WidgetTester tester,
+    LyricsSpec spec,
+    Lyrics song,
+    String translated,
+  ) async {
+    final host = LyricsUiHost(
+      lyrics: LyricsShown(song),
+      line: song.synced ? 1 : -1,
+      extra: [
+        ...translationOverrides(),
+        trackInfoProvider.overrideWith((ref, id) => Stream.value(null)),
+        installedLyricsSkinsSourceProvider.overrideWith(() => _Skins(spec)),
+      ],
+    );
+    await host.container
+        .read(lyricsStyleChoiceProvider.notifier)
+        .set(const SkinLyricsStyle(_id));
+    await host.container.read(lyricsChatReplyProvider.notifier).set(true);
+    await host.pump(
+      tester,
+      const LyricsBody(surface: KLyricsSurface.screen),
+      size: const Size(400, 800),
+    );
+    host.container.read(viewBox.notifier).set(readyView({translated: 'Dịch'}));
+    await turnTranslationOn(host.container);
+    await settleScroll(tester);
+    return host;
+  }
+
+  TextStyle styleOf(WidgetTester tester, String text) => tester
+      .renderObject<RenderParagraph>(
+        find.textContaining(text, findRichText: true).first,
+      )
+      .text
+      .style!;
+
+  // The faces of the two skins "Thư tay" and "Bảng giờ ga".
+  for (final (font, scale) in [
+    (LyricsSkinFont.alegreya, 1.1),
+    (LyricsSkinFont.vt323, 1.28),
+  ]) {
+    testWidgets('${font.name}: the reply bubble is set $scale times as large, '
+        'whatever its line is written in', (tester) async {
+      for (final line in ['Line 1', '夜明け']) {
+        final song = Lyrics(
+          lines: [
+            const LyricLine(Duration.zero, 'Line 0'),
+            LyricLine(const Duration(seconds: 4), line),
+          ],
+          synced: true,
+          origin: LyricsOrigin.tag,
+        );
+        Future<TextStyle> drawn(LyricsSkinFont face) async {
+          await screen(
+            tester,
+            LyricsSpec(kind: LyricsSkinKind.chat, font: face),
+            song,
+            line,
+          );
+          final style = styleOf(tester, 'Dịch');
+          await tester.pumpWidget(const SizedBox());
+          return style;
+        }
+
+        final plain = await drawn(LyricsSkinFont.sans);
+        final faced = await drawn(font);
+        expect(
+          faced.fontSize,
+          moreOrLessEquals(plain.fontSize! * scale, epsilon: .01),
+          reason: line,
+        );
+        expect(
+          faced.fontSize! * faced.height!,
+          moreOrLessEquals(plain.fontSize! * plain.height!, epsilon: .01),
+          reason: line,
+        );
+        if (font == LyricsSkinFont.vt323) {
+          expect(faced.fontWeight, FontWeight.w400, reason: line);
+        }
+      }
+    });
+  }
+
+  testWidgets('lyrics without times under a chat or a train line skin are the '
+      'plain ones of the app, in its own font and size', (tester) async {
+    final song = Lyrics(
+      lines: const [
+        LyricLine(Duration.zero, 'Line 0'),
+        LyricLine(Duration.zero, 'Line 1'),
+      ],
+      synced: false,
+      origin: LyricsOrigin.tag,
+    );
+    for (final kind in [LyricsSkinKind.chat, LyricsSkinKind.route]) {
+      Future<(String?, double?)> drawn(LyricsSkinFont face) async {
+        await screen(
+          tester,
+          LyricsSpec(kind: kind, font: face),
+          song,
+          'Line 1',
+        );
+        final style = styleOf(tester, 'Line 1');
+        await tester.pumpWidget(const SizedBox());
+        return (style.fontFamily, style.fontSize);
+      }
+
+      expect(
+        await drawn(LyricsSkinFont.vt323),
+        await drawn(LyricsSkinFont.sans),
+        reason: kind.name,
+      );
+    }
+  });
+
   testWidgets('a chat skin colours the bubble and sets the words in its font '
       'at the same height', (tester) async {
     Future<(Color?, TextStyle, double)> open(LyricsSpec spec) async {
