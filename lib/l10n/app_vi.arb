@@ -8363,12 +8363,6 @@
       }
     }
   },
-  "pluginsPageUseLyrics": "Tự tìm lời",
-  "pluginsPageUseTranslate": "Dịch vụ dịch mặc định",
-  "pluginsPageUseTranslateAt": "Đổi ở Cài đặt › Lời bài › Dịch lời",
-  "pluginsPageUseTranslateHint": "Bài chưa chọn dịch vụ riêng dùng dịch vụ mặc định.",
-  "pluginsPageUseTranslateIs": "Mặc định",
-  "pluginsPageUseTranslateSet": "Đặt làm mặc định",
   "pluginsRemoveKeepTranslations": "Bản dịch đã lưu, cho đến khi bạn chọn Xoá các bản dịch đã lưu",
   "pluginsRemoveKeepSongInfo": "Thông tin đã điền và lưu vào bài",
   "pluginsPageConnection": "Kết nối",
@@ -8478,18 +8472,6 @@
       }
     }
   },
-  "pluginsPageUseLyricsOn": "Đang dùng · thứ {position} / {total} · đổi ở Cài đặt › Lời bài › Nguồn lời",
-  "@pluginsPageUseLyricsOn": {
-    "placeholders": {
-      "position": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsPageUseLyricsOff": "Tắt: chỉ tìm khi bạn bấm “Tìm lời trực tuyến…” · đổi ở Cài đặt › Lời bài › Nguồn lời",
   "pluginsDataStorageValue": "{used} KB / {quota} KB",
   "@pluginsDataStorageValue": {
     "placeholders": {
@@ -11346,9 +11328,6 @@
   "aiSetConfirmDesc": "Bạn đã tắt hộp này trong chat: chọn Tự động thì bật ngay, không hỏi. Bật lại để được hỏi mỗi lần.",
   "aiSetConfirmOn": "Bật lại",
   "aiSetConfirmToast": "Chọn Tự động trong chat sẽ hỏi lại",
-  "aiSetPluginUse": "Dùng trong Trò chuyện AI",
-  "aiSetPluginUseDesc": "Chọn ở ô nhập của chat; cuộc mới dùng dịch vụ chọn gần nhất.",
-  "aiSetPluginUseAt": "Đổi ở Cài đặt › Trò chuyện AI",
   "aiSetRemoveKeepChats": "Các cuộc trò chuyện đã dùng plugin này (đọc được, chọn plugin khác để tiếp tục)",
   "aiSetEdTitleEdit": "Sửa prompt",
   "aiSetEdTitleNew": "Prompt mới",

@@ -877,12 +877,6 @@
       }
     }
   },
-  "pluginsPageUseLyrics": "Find lyrics automatically",
-  "pluginsPageUseTranslate": "Default translation service",
-  "pluginsPageUseTranslateAt": "Change in Settings › Lyrics › Translation",
-  "pluginsPageUseTranslateHint": "Songs with no service of their own use the default service.",
-  "pluginsPageUseTranslateIs": "Default",
-  "pluginsPageUseTranslateSet": "Set as default",
   "pluginsRemoveKeepTranslations": "Saved translations, until you choose “Delete saved translations”",
   "pluginsRemoveKeepSongInfo": "Information filled in and saved to songs",
   "pluginsPageConnection": "Connection",
@@ -992,18 +986,6 @@
       }
     }
   },
-  "pluginsPageUseLyricsOn": "In use · {position} of {total} · change in Settings › Lyrics › Sources",
-  "@pluginsPageUseLyricsOn": {
-    "placeholders": {
-      "position": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsPageUseLyricsOff": "Off: searches only when you tap “Find lyrics online…” · change in Settings › Lyrics › Sources",
   "pluginsDataStorageValue": "{used} KB / {quota} KB",
   "@pluginsDataStorageValue": {
     "placeholders": {

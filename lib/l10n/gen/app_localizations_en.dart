@@ -11907,26 +11907,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get pluginsPageUseLyrics => 'Find lyrics automatically';
-
-  @override
-  String get pluginsPageUseTranslate => 'Default translation service';
-
-  @override
-  String get pluginsPageUseTranslateAt =>
-      'Change in Settings › Lyrics › Translation';
-
-  @override
-  String get pluginsPageUseTranslateHint =>
-      'Songs with no service of their own use the default service.';
-
-  @override
-  String get pluginsPageUseTranslateIs => 'Default';
-
-  @override
-  String get pluginsPageUseTranslateSet => 'Set as default';
-
-  @override
   String get pluginsRemoveKeepTranslations =>
       'Saved translations, until you choose “Delete saved translations”';
 
@@ -12091,15 +12071,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String pluginsCfgStepUp(String step) {
     return 'Increase by $step';
   }
-
-  @override
-  String pluginsPageUseLyricsOn(int position, int total) {
-    return 'In use · $position of $total · change in Settings › Lyrics › Sources';
-  }
-
-  @override
-  String get pluginsPageUseLyricsOff =>
-      'Off: searches only when you tap “Find lyrics online…” · change in Settings › Lyrics › Sources';
 
   @override
   String pluginsDataStorageValue(int used, int quota) {
@@ -15121,16 +15092,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get aiSetConfirmToast =>
       'Choosing Automatic in the chat will ask again';
-
-  @override
-  String get aiSetPluginUse => 'Use in AI chat';
-
-  @override
-  String get aiSetPluginUseDesc =>
-      'Pick it in the chat input; new chats use the service picked last.';
-
-  @override
-  String get aiSetPluginUseAt => 'Change in Settings › AI chat';
 
   @override
   String get aiSetRemoveKeepChats =>

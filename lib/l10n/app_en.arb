@@ -8609,12 +8609,6 @@
       }
     }
   },
-  "pluginsPageUseLyrics": "Find lyrics automatically",
-  "pluginsPageUseTranslate": "Default translation service",
-  "pluginsPageUseTranslateAt": "Change in Settings › Lyrics › Translation",
-  "pluginsPageUseTranslateHint": "Songs with no service of their own use the default service.",
-  "pluginsPageUseTranslateIs": "Default",
-  "pluginsPageUseTranslateSet": "Set as default",
   "pluginsRemoveKeepTranslations": "Saved translations, until you choose “Delete saved translations”",
   "pluginsRemoveKeepSongInfo": "Information filled in and saved to songs",
   "pluginsPageConnection": "Connection",
@@ -8724,18 +8718,6 @@
       }
     }
   },
-  "pluginsPageUseLyricsOn": "In use · {position} of {total} · change in Settings › Lyrics › Sources",
-  "@pluginsPageUseLyricsOn": {
-    "placeholders": {
-      "position": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsPageUseLyricsOff": "Off: searches only when you tap “Find lyrics online…” · change in Settings › Lyrics › Sources",
   "pluginsDataStorageValue": "{used} KB / {quota} KB",
   "@pluginsDataStorageValue": {
     "placeholders": {
@@ -11717,9 +11699,6 @@
   "aiSetConfirmDesc": "You turned this box off in the chat: choosing Automatic turns it on at once, without asking. Turn it back on to be asked every time.",
   "aiSetConfirmOn": "Turn on",
   "aiSetConfirmToast": "Choosing Automatic in the chat will ask again",
-  "aiSetPluginUse": "Use in AI chat",
-  "aiSetPluginUseDesc": "Pick it in the chat input; new chats use the service picked last.",
-  "aiSetPluginUseAt": "Change in Settings › AI chat",
   "aiSetRemoveKeepChats": "Chats that used this plugin (readable; pick another plugin to continue)",
   "aiSetEdTitleEdit": "Edit prompt",
   "aiSetEdTitleNew": "New prompt",

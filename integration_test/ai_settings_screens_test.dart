@@ -581,9 +581,7 @@ void main() {
     });
 
     group('AI rows on the plugin screens, $shell', () {
-      testWidgets('12a plugin page: Dùng trong Trò chuyện AI row', (
-        tester,
-      ) async {
+      testWidgets('12a plugin page of an ai-chat plugin', (tester) async {
         await pumpPlugins(
           tester,
           StoreFixture(),
@@ -594,8 +592,7 @@ void main() {
             AsyncData(pageData(row: pageRow(kind: 'ai-chat'))),
           ),
         );
-        expect(find.text(_l.aiSetPluginUse), findsOneWidget);
-        expect(find.text(_l.aiSetPluginUseAt), findsOneWidget);
+        expect(find.text(_l.pluginsPageDetails), findsOneWidget);
         await shot(tester, '12a-plugin-page-ai-row');
       });
 

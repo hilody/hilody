@@ -11014,25 +11014,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get pluginsPageUseLyrics => 'Tự tìm lời';
-
-  @override
-  String get pluginsPageUseTranslate => 'Dịch vụ dịch mặc định';
-
-  @override
-  String get pluginsPageUseTranslateAt => 'Đổi ở Cài đặt › Lời bài › Dịch lời';
-
-  @override
-  String get pluginsPageUseTranslateHint =>
-      'Bài chưa chọn dịch vụ riêng dùng dịch vụ mặc định.';
-
-  @override
-  String get pluginsPageUseTranslateIs => 'Mặc định';
-
-  @override
-  String get pluginsPageUseTranslateSet => 'Đặt làm mặc định';
-
-  @override
   String get pluginsRemoveKeepTranslations =>
       'Bản dịch đã lưu, cho đến khi bạn chọn Xoá các bản dịch đã lưu';
 
@@ -11193,15 +11174,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String pluginsCfgStepUp(String step) {
     return 'Tăng $step';
   }
-
-  @override
-  String pluginsPageUseLyricsOn(int position, int total) {
-    return 'Đang dùng · thứ $position / $total · đổi ở Cài đặt › Lời bài › Nguồn lời';
-  }
-
-  @override
-  String get pluginsPageUseLyricsOff =>
-      'Tắt: chỉ tìm khi bạn bấm “Tìm lời trực tuyến…” · đổi ở Cài đặt › Lời bài › Nguồn lời';
 
   @override
   String pluginsDataStorageValue(int used, int quota) {
@@ -13918,16 +13890,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get aiSetConfirmToast => 'Chọn Tự động trong chat sẽ hỏi lại';
-
-  @override
-  String get aiSetPluginUse => 'Dùng trong Trò chuyện AI';
-
-  @override
-  String get aiSetPluginUseDesc =>
-      'Chọn ở ô nhập của chat; cuộc mới dùng dịch vụ chọn gần nhất.';
-
-  @override
-  String get aiSetPluginUseAt => 'Đổi ở Cài đặt › Trò chuyện AI';
 
   @override
   String get aiSetRemoveKeepChats =>

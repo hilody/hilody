@@ -16385,42 +16385,6 @@ abstract class AppLocalizations {
   /// **'{kind} · AI · plugin API {api}'**
   String pluginsPageTypeValueAi(String kind, int api);
 
-  /// No description provided for @pluginsPageUseLyrics.
-  ///
-  /// In en, this message translates to:
-  /// **'Find lyrics automatically'**
-  String get pluginsPageUseLyrics;
-
-  /// No description provided for @pluginsPageUseTranslate.
-  ///
-  /// In en, this message translates to:
-  /// **'Default translation service'**
-  String get pluginsPageUseTranslate;
-
-  /// No description provided for @pluginsPageUseTranslateAt.
-  ///
-  /// In en, this message translates to:
-  /// **'Change in Settings › Lyrics › Translation'**
-  String get pluginsPageUseTranslateAt;
-
-  /// No description provided for @pluginsPageUseTranslateHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Songs with no service of their own use the default service.'**
-  String get pluginsPageUseTranslateHint;
-
-  /// No description provided for @pluginsPageUseTranslateIs.
-  ///
-  /// In en, this message translates to:
-  /// **'Default'**
-  String get pluginsPageUseTranslateIs;
-
-  /// No description provided for @pluginsPageUseTranslateSet.
-  ///
-  /// In en, this message translates to:
-  /// **'Set as default'**
-  String get pluginsPageUseTranslateSet;
-
   /// No description provided for @pluginsRemoveKeepTranslations.
   ///
   /// In en, this message translates to:
@@ -16696,18 +16660,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Increase by {step}'**
   String pluginsCfgStepUp(String step);
-
-  /// No description provided for @pluginsPageUseLyricsOn.
-  ///
-  /// In en, this message translates to:
-  /// **'In use · {position} of {total} · change in Settings › Lyrics › Sources'**
-  String pluginsPageUseLyricsOn(int position, int total);
-
-  /// No description provided for @pluginsPageUseLyricsOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Off: searches only when you tap “Find lyrics online…” · change in Settings › Lyrics › Sources'**
-  String get pluginsPageUseLyricsOff;
 
   /// No description provided for @pluginsDataStorageValue.
   ///
@@ -20802,24 +20754,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Choosing Automatic in the chat will ask again'**
   String get aiSetConfirmToast;
-
-  /// No description provided for @aiSetPluginUse.
-  ///
-  /// In en, this message translates to:
-  /// **'Use in AI chat'**
-  String get aiSetPluginUse;
-
-  /// No description provided for @aiSetPluginUseDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Pick it in the chat input; new chats use the service picked last.'**
-  String get aiSetPluginUseDesc;
-
-  /// No description provided for @aiSetPluginUseAt.
-  ///
-  /// In en, this message translates to:
-  /// **'Change in Settings › AI chat'**
-  String get aiSetPluginUseAt;
 
   /// No description provided for @aiSetRemoveKeepChats.
   ///
