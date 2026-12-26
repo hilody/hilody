@@ -201,14 +201,17 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   backoff runs on the next permitted listing. Edits retain a pending Wi-Fi wait.
   Scheduler passes run serially, launching each idle scanning account without
   awaiting it (a per-account busy check stops duplicate queueing), and skip
-  missing accounts. Unexpected scheduler, background scan, reconcile, paged list
+  missing accounts. A network the system reports again after none starts a pass
+  at once, under the same metered rule, and drops an offline failure (the only
+  way out for a source with no scan). Unexpected scheduler, background scan, reconcile, paged list
   and search errors log operation and type only.
   Account totals follow live visible library membership (including saved remote
   songs), while tag progress uses completed plus remaining work.
 - **Connection recovery:** a successful stream open, online browse or retry
   clears the account's stale unreachable status immediately. Dimmed unreachable
-  songs still attempt playback on tap, swipe, grid card, and queue row. Offline,
-  login, removed and gone rows keep their existing actions. An `unusable` row
+  songs still attempt playback on tap, swipe, grid card, and queue row. Login,
+  removed and gone rows keep their existing actions; an offline row says there is
+  no network, and a tap (not a swipe) offers Try again. An `unusable` row
   (`cloudTrackBlock`) says why (not in this build, or needs Hilody Pro) in the
   secondary colour and has no button; a removed account of such a source is not
   offered "Add again". A gone row is checked again on a tap only when its source

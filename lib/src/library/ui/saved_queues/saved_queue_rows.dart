@@ -51,6 +51,8 @@ List<Widget> savedQueueSlivers(BuildContext context, PlaylistDetail detail) {
     if (seen.add(e.info.id.value)) firstRow.add(i);
   }
   final gutter = libraryRowGutter(context);
+  // Outlives the rows: "Try again" may come after the page is gone.
+  final root = Navigator.of(context, rootNavigator: true).context;
   final big = isBigText(MediaQuery.textScalerOf(context));
   return [
     KStickyBarSliver(
@@ -79,6 +81,13 @@ List<Widget> savedQueueSlivers(BuildContext context, PlaylistDetail detail) {
           (context, i) {
             final entry = detail.entries[i];
             final playable = entry.available;
+            void play() {
+              if (!root.mounted) return;
+              unawaited(
+                playSavedQueue(root, detail.summary.uid, entryUid: entry.uid),
+              );
+            }
+
             return SongTile(
               // Keyed by entry: a row whose place now holds another entry
               // starts over, so a swipe never acts on the wrong one.
@@ -89,13 +98,8 @@ List<Widget> savedQueueSlivers(BuildContext context, PlaylistDetail detail) {
               playContext: playContext,
               // A plain play would let the replaced queue push this one, when
               // it is the oldest, out of the saved queues.
-              onPlay: () => unawaited(
-                playSavedQueue(
-                  context,
-                  detail.summary.uid,
-                  entryUid: entry.uid,
-                ),
-              ),
+              onPlay: play,
+              retry: play,
               markCurrent: firstRow.contains(i),
               unavailable: !playable,
               onUnavailableTap: () =>

@@ -309,18 +309,20 @@ CloudAvailability cloudAvailabilityOf({
   required CloudSourceBlock? block,
   required bool gone,
   required CloudSyncStatus? status,
+  bool offline = false,
 }) => removed
     ? CloudAvailability.removed
     : block != null
     ? CloudAvailability.unusable
     : gone
     ? CloudAvailability.gone
+    // The system's word wins over what the last sync saw.
+    : offline
+    ? CloudAvailability.offline
     : switch (status?.phase) {
         SyncPhase.needsLogin => CloudAvailability.needsLogin,
-        SyncPhase.failed =>
-          status?.error?.kind == SourceErrorKind.offline
-              ? CloudAvailability.offline
-              : CloudAvailability.unreachable,
+        // Even a "no route" error: the device does have a network here.
+        SyncPhase.failed => CloudAvailability.unreachable,
         _ => CloudAvailability.available,
       };
 
@@ -381,6 +383,11 @@ Future<CloudAccountState?> readCloudAccountState(
       block: block,
       gone: info.cloudGone,
       status: status,
+      // Without cloud set up there is no network source to ask either.
+      offline:
+          container.read(cloudAccountResolverProvider) != null &&
+          container.read(networkCostProvider).current ==
+              NetworkCostLevel.offline,
     ),
     block: block,
     refreshesSongs: refreshesSongs,
@@ -407,6 +414,7 @@ Override cloudAccountStatesOverride(
     block: block,
     gone: identity.gone,
     status: status,
+    offline: ref.watch(networkOfflineProvider),
   );
   return (
     uid: uid,

@@ -346,6 +346,10 @@ class _SongSliversState extends ConsumerState<SongSlivers>
             // Keyed by track: a row whose index now holds another song
             // starts over, so a swipe begun on the old one never acts on
             // the new one.
+            final onPlayed = widget.onPlayed;
+            final later = onPlayed == null
+                ? null
+                : playFromLater(context, ids, i, widget.playContext);
             final tile = SongTile(
               key: ValueKey(info.id),
               info: info,
@@ -356,13 +360,20 @@ class _SongSliversState extends ConsumerState<SongSlivers>
               showAlbum: widget.showAlbum,
               numberMax: widget.numberMax,
               origin: origin,
-              onPlay: widget.onPlayed == null
+              onPlay: onPlayed == null
                   ? null
                   : () {
-                      widget.onPlayed!();
+                      onPlayed();
                       unawaited(
                         playFrom(ref, context, ids, i, widget.playContext),
                       );
+                    },
+              retry: later == null
+                  ? null
+                  : () {
+                      // The page that records the use may be gone.
+                      if (mounted) onPlayed!();
+                      later();
                     },
             );
             return target == null
