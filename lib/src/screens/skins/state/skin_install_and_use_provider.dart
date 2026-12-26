@@ -71,6 +71,14 @@ class SkinInstallAndUse {
       return SkinInstallAndUseOutcome(result: result);
     }
     final installId = result.installId;
+    // A reinstall may find the skin already chosen for a part.
+    final had = {
+      for (final part in chooseIfUntouched.keys)
+        if (_ref.read(
+          skinInUseProvider((part: part.name, installId: installId)),
+        ))
+          part,
+    };
     return SkinInstallAndUseOutcome(
       result: result,
       used: useSkinParts(
@@ -79,7 +87,7 @@ class SkinInstallAndUse {
             key: () => value(installId),
         },
         set: set,
-        fresh: true,
+        had: had,
       ),
     );
   }

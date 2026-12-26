@@ -315,13 +315,14 @@ card.
   - **A package of both parts:** **Dùng cả bộ** (not installed: **Cài và dùng
     cả bộ**) takes both and one Hoàn tác gives both back; **Chỉ lời** or **Chỉ
     thanh tua** takes the part shown alone.
-  - **Lyrics** (opened for lyrics, or a package without a seek bar):
+  - **Lyrics** (any package with lyrics, also opened from the seek bar side):
     `LyricsPreviewStage` runs a made-up song in `SyncedLyricsView` on a
     `LyricsSample` over the ground of a sample cover, with light/dark and
     original/translated toggles. Play, previous and next stand under it, and a
     package of both parts has its seek bar between them, on the same
     `SeekPreviewClock`. A scene whose pictures cannot be decoded shows as
-    unreadable and cannot be installed or chosen.
+    unreadable and cannot be installed or chosen. The part the page was opened
+    for only decides the "only" button and what an export draws.
   - **Xuất ảnh xem trước** (`skin_preview_export_flow.dart`, hidden when
     `documentPickerSupported` is false) renders both Light and Dark canonical
     previews off-screen and exports them in one deterministic `.zip`

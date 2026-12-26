@@ -93,15 +93,15 @@ class LyricsSceneLayer extends ConsumerWidget {
     final tint =
         lyricsSkinColour(scene.restTint, scheme) ?? scheme.onSurfaceVariant;
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    return LayoutBuilder(
-      builder: (context, constraints) => Consumer(
+    return KAreaBuilder(
+      builder: (context, area) => Consumer(
         builder: (context, ref, _) {
           final pictures = ref
               .watch(
                 lyricsSceneProvider((
                   files: files,
                   scene: scene,
-                  under: under(constraints.maxWidth),
+                  under: under(area.width),
                   dpr: normalizeSkinDpr(dpr),
                 )),
               )

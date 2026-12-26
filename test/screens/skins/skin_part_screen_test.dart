@@ -73,7 +73,7 @@ void main() {
         const SeekbarPartScreen(): () => taken,
       },
       set: true,
-      fresh: true,
+      had: const {},
     )!;
     expect(used.message(l10n, 'Hill'), l10n.skinsUsingSeekbarOfSet('Hill'));
   });
