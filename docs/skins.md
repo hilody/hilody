@@ -66,8 +66,11 @@ is refused with `CodeNotAllowed`.
 | `author` | Optional cleaned string `<= 40` code points |
 | `license` | Required cleaned string `1..64` code points |
 | `description` | Optional cleaned string `<= 200` code points |
-| `preview` | Optional `{seekbar: "<path>" | {light, dark}}` |
-| `seekbar` | Required seekbar spec block |
+| `preview` | Optional `{<part>: "<path>" | {light, dark}}` |
+| `seekbar` | Seekbar spec block |
+| `lyrics` | Lyrics block (see [Parts](#parts-skin_partsdart)); hidden in this build |
+
+A package needs at least one part the build can draw.
 
 `seekbar` block keys: `track` (required), `colors` (`{primary?, secondary?}`,
 theme role `primary`/`secondary`/`tertiary`/`onSurface`/`onSurfaceVariant` or
@@ -122,6 +125,43 @@ Install parsing of `skin.json` uses lenient warning collection for unknown
 optional fields while strictly enforcing required structure, asset integrity,
 and thumb/emitter caps. Stored `skin.json` text is preserved verbatim in `skins`.
 
+### Parts (`skin_parts.dart`)
+
+Each part is one `SkinPart` class (its block, the files it names, header checks
+and the decode list); `appSkinParts` lists them. The manifest holds
+`parts: {name: parsed block}`, and the `skins.parts` column names the parts
+whose files were stored: that column, not `skin.json`, says what an installed
+skin has.
+
+| Package | Result |
+|---|---|
+| Only parts the build draws | installed with all of them |
+| A lyrics `kind` the build cannot draw, lyrics only | `NeedsNewerApp` |
+| Same, beside a seek bar | seek bar installed, one `droppedPart` warning |
+| Broken lyrics block or picture, lyrics only | broken package |
+| Same, beside a seek bar | seek bar installed, one `droppedPart` warning |
+| A picture that fails to decode | not installed (`SkinDecodeFailed`) |
+| No part, or only unknown keys | `InvalidManifest('seekbar')` |
+
+A broken `seekbar` block is never dropped in favour of another part.
+
+### `lyrics` block (`lyrics_spec_read.dart`)
+
+This build draws no lyrics kind yet (`LyricsSkinPart.kinds` is empty), so a
+lyrics-only package needs a newer app. A wrong optional value gives its default
+with a warning; a missing or unreadable required one breaks the block.
+
+| Key | For | Value | Default |
+|---|---|---|---|
+| `kind` | required | `chat` \| `route` \| `scene` | |
+| `font` | every kind | `sans` \| `serif` \| `mono` | `sans` |
+| `colors.primary`, `colors.secondary` | `chat`, `route` | theme role or `#rrggbb` | the app's |
+| `rest`, `played` | `scene`, required | `assets/<name>.png\|webp`, same pixel size, caps as above | |
+| `tileHeight` | `scene`, required | `240..480` dp (clamped) | |
+| `restTint` | `scene` | theme role or `#rrggbb` | the app's |
+
+`preview.lyrics` follows the rules of `preview.seekbar`.
+
 ## Catalog `skins` array
 
 Repositories share one catalog JSON (`plugin_repos.catalog_json`) that may carry
@@ -131,11 +171,12 @@ Repositories share one catalog JSON (`plugin_repos.catalog_json`) that may carry
 the empty Skin Store and the Repositories page (`RepoSuggestions`).
 
 Each `skins[]` entry declares `id`, `version`, `schema`, `name`, `author`,
-`description`, `parts` (1–8 names matching `skinPartNamePattern`; currently
-`supportedSkinParts = {'seekbar'}`), relative `path`, `size`, `sha256`, and
+`description`, `parts` (1–8 names matching `skinPartNamePattern`; this build
+draws `seekbar`), relative `path`, `size`, `sha256`, and
 optional `preview`. Entries with an unsupported `schema` or no supported part
 remain as `needsNewerApp` (counted in the store footer, not installable). On
-download, `SkinHeldPackages` verifies `id`, `version`, `schema`, `parts`,
+download, `SkinHeldPackages` verifies `id`, `version`, `schema`, `parts` (those
+the build draws must be the ones the package has blocks for),
 `size`, and `sha256` against the catalog entry before preview or install
 (`SkinCatalogDiffers`).
 
