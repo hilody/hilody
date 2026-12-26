@@ -16868,4 +16868,50 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get skinsBothParts => 'Lời + thanh tua';
+
+  @override
+  String get skinsPreviewUseSet => 'Dùng cả bộ';
+
+  @override
+  String get skinsPreviewInstallAndUseSet => 'Cài và dùng cả bộ';
+
+  @override
+  String get skinsPreviewSetInUse => 'Đang dùng cả bộ';
+
+  @override
+  String get skinsPreviewOnlyLyrics => 'Chỉ lời';
+
+  @override
+  String get skinsPreviewOnlySeekbar => 'Chỉ thanh tua';
+
+  @override
+  String get skinsPreviewLyricsInUse => 'Đang dùng phần lời.';
+
+  @override
+  String get skinsPreviewSeekbarInUse => 'Đang dùng phần thanh tua.';
+
+  @override
+  String skinsUsingSet(String name) {
+    return 'Đang dùng cả bộ “$name”.';
+  }
+
+  @override
+  String skinsUsingSetRandomOff(String name) {
+    return 'Đang dùng cả bộ “$name”. Đã tắt đổi ngẫu nhiên.';
+  }
+
+  @override
+  String skinsUsingLyricsOfSet(String name) {
+    return 'Đang dùng lời của “$name”.';
+  }
+
+  @override
+  String skinsUsingSeekbarOfSet(String name) {
+    return 'Đang dùng thanh tua của “$name”.';
+  }
+
+  @override
+  String skinsUsingSeekbarOfSetRandomOff(String name) {
+    return 'Đang dùng thanh tua của “$name”. Đã tắt đổi ngẫu nhiên.';
+  }
 }

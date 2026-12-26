@@ -16,7 +16,6 @@ import 'package:hilody/src/plugins/domain/skins/skin_package_reader.dart';
 import 'package:hilody/src/plugins/domain/package/skin_warning.dart';
 
 import '../fixtures/image_bytes.dart';
-import '../fixtures/lyrics_parts.dart';
 import '../fixtures/zip_builders.dart';
 
 Map<String, Object?> _skinJson([Map<String, Object?>? over]) => {
@@ -631,7 +630,6 @@ void main() {
     }
 
     test('keeps its pictures and preview beside the seek bar', () {
-      showLyricsPart();
       final pkg = _ok(zip(played: pngBytes(16, 32)));
       expect(pkg.manifest.parts.keys, ['seekbar', 'lyrics']);
       expect(pkg.assets.keys, unorderedEquals(['rest.png', 'played.png']));
@@ -640,7 +638,6 @@ void main() {
     });
 
     test('a missing picture or two sizes: dropped, or broken when alone', () {
-      showLyricsPart();
       for (final played in [null, pngBytes(16, 48)]) {
         final pkg = _ok(zip(played: played));
         expect(pkg.manifest.parts.keys, ['seekbar']);

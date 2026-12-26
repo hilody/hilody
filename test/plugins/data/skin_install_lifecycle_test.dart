@@ -39,6 +39,7 @@ import 'package:hilody/src/plugins/domain/skins/skin_install_rules.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_limits.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_package.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_package_reader.dart';
+import 'package:hilody/src/plugins/domain/skins/skin_parts.dart';
 import 'package:hilody/src/plugins/state/skins/installed_skin_seek_source.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
 
@@ -1663,7 +1664,6 @@ void main() {
     test(
       'a lyrics-only skin installs, updates, repairs and restores',
       () async {
-        showLyricsPart();
         final v1 = _lyricsZip(preview: true);
         final repoId = await saveRepo([
           skinEntry(id: 'words', parts: const ['lyrics'], zip: v1),
@@ -1716,7 +1716,6 @@ void main() {
     );
 
     test('a lyrics-only skin is no seek bar style', () async {
-      showLyricsPart();
       picker.files['l'] = _lyricsZip();
       final prep =
           (await held
@@ -1764,6 +1763,8 @@ void main() {
     test(
       'a skin installed before lyrics were drawn keeps only the seek bar',
       () async {
+        final drawing = appSkinParts;
+        hideLyricsPart();
         final zip = _lyricsZip(seekbar: true);
         final repoId = await saveRepo([
           skinEntry(id: 'words', parts: const ['seekbar', 'lyrics'], zip: zip),
@@ -1774,7 +1775,7 @@ void main() {
           isA<SkinInstalled>(),
         );
 
-        showLyricsPart();
+        appSkinParts = drawing;
         final row = (await rows.liveById(prep.installId))!;
         expect(rows.manifestOf(row)!.parts.keys, ['seekbar']);
         expect(row.skinParts, ['seekbar']);
@@ -1782,7 +1783,6 @@ void main() {
     );
 
     test('a catalog that lists lyrics the package lacks is refused', () async {
-      showLyricsPart();
       final repoId = await saveRepo([
         skinEntry(
           id: 'neon',
@@ -1801,7 +1801,6 @@ void main() {
     });
 
     test('a listed part of a newer kind is left out, not refused', () async {
-      showLyricsPart();
       final repoId = await saveRepo([
         skinEntry(
           id: 'words',
@@ -1815,6 +1814,7 @@ void main() {
     test(
       'a lyrics-only catalog entry needs a newer app while hidden',
       () async {
+        hideLyricsPart();
         final repoId = await saveRepo([
           skinEntry(id: 'words', parts: const ['lyrics'], zip: _lyricsZip()),
         ]);
@@ -1830,7 +1830,6 @@ void main() {
     );
 
     test('a broken lyrics picture is named at install', () async {
-      showLyricsPart();
       final pkg = (readSkinPackage(
         _lyricsZip(seekbar: true, played: pngBytes(1, 1)),
       ) as Ok<SkinPackage, dynamic>).value;

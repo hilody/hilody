@@ -33,6 +33,7 @@ export 'k_strands_seek_bar.dart';
 export 'k_seek_gesture_area.dart';
 export 'k_seek_skin.dart';
 export 'k_seek_skin_layer.dart';
+export 'scene_painter.dart' show withSkinTiles;
 export 'lottie_skin_thumb.dart';
 export 'k_seek_time_bubble.dart';
 export 'k_source_avatar.dart';

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../media/domain/track_art.dart';
 import '../../media/domain/track_id.dart';
+import '../../playback/state/playback_position_provider.dart';
 import '../../plugins/domain/package/lyrics_spec.dart';
 import '../../text/domain/romanizer.dart';
 import '../domain/lyrics.dart';
@@ -200,6 +201,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     super.initState();
     initPlayback();
     revealAfterLayout();
+    if (widget.sample case final sample?) _look.songLasts(sample.length);
     if (widget.sample == null &&
         (_look.clocksEveryLine ||
             widget.lyrics.lines.any((line) => line.words.isNotEmpty))) {
@@ -208,6 +210,15 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
         entryId: ref.read(playingLyricsProvider).entryId,
       );
       activeLine.addListener(_watchLine);
+      // The length may arrive after the line it ends.
+      ref.listenManual(
+        playbackPositionProvider.select((report) => report.value?.duration),
+        (before, length) {
+          _look.songLasts(length);
+          if (before != length) _watchLine();
+        },
+        fireImmediately: true,
+      );
     }
     _look.attach(
       active: activeLine,
@@ -238,8 +249,10 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
   void _watchLine() {
     final index = activeLine.value;
     _clock?.watch(
-      (_still && !_look.clocksStill(index)) || _covered || index < 0
+      (_still && !_look.clocksStill(index)) || _covered
           ? null
+          : index < 0
+          ? _look.introRange
           : _look.clockRange(
               index,
               lyricSweepRange(widget.lyrics.lines[index].words),
@@ -388,19 +401,19 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
             : scaler.scale(widget.lineSize * trSize.translation) * 1.3 +
                   _look.translationExtra(replies: _replies));
     final side = _look.listPadding(widget.sidePadding, centered: centered);
-    final over = _look.over(
-      LyricsOverParts(
-        built: _built,
-        list: listController,
-        size: widget.lineSize,
-        ruby: (i) => _hasRuby(reading, i),
-        centered: centered,
-        scaler: scaler,
-        scheme: Theme.of(context).colorScheme,
-        still: _still,
-        context: context,
-      ),
+    final drawn = LyricsOverParts(
+      built: _built,
+      list: listController,
+      size: widget.lineSize,
+      ruby: (i) => _hasRuby(reading, i),
+      centered: centered,
+      scaler: scaler,
+      scheme: Theme.of(context).colorScheme,
+      still: _still,
+      context: context,
     );
+    final under = _look.under(drawn);
+    final over = _look.over(drawn);
     final topRoom = _look.topRoom;
     Widget listFor(double height) => SyncedLyricsList(
       scroll: scroll,
@@ -412,8 +425,10 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
       onBackToLine: backToLine,
       estimateExtent: _estimateExtent,
       sidePadding: side,
+      endPadding: _look.listEnd(scaler),
       viewportHeight: height,
       fadeTopOnlyScrolled: topRoom != null,
+      under: under,
       over: over,
       topRoom: topRoom ?? height * anchor,
       bottomRoom: height * (1 - anchor),
@@ -434,6 +449,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
       lyrics: lyrics,
       height: height,
       size: widget.lineSize,
+      dim: widget.dim,
       activeLine: activeLine,
       paused: pausedChanges,
       clock: _time,

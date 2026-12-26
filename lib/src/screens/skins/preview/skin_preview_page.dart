@@ -154,11 +154,12 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
     _pop();
   }
 
-  Future<void> _installAndUse(String part) async {
+  Future<void> _installAndUse(List<String> parts, {required bool set}) async {
     final outcome = await _session.installHeld(
-      installAndUse: (token) =>
-          ref.read(skinInstallAndUseProvider).installAndUse(token, part: part),
-      onReadyInstall: () => _installAndUse(part),
+      installAndUse: (token) => ref
+          .read(skinInstallAndUseProvider)
+          .installAndUse(token, parts: parts, set: set),
+      onReadyInstall: () => _installAndUse(parts, set: set),
     );
     if (outcome == null || !mounted) return;
     final (installOutcome, name) = outcome;
@@ -219,17 +220,20 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
         ),
       ),
     );
+    // Before the stage is built, so before anything listens to the clock.
+    if (data.partPreview case final part?) _clock.play(part.length);
     final showExport = ref.watch(documentPickerSupportedProvider);
     final decodedReady =
         data.decoded != null &&
         !data.decoded!.isLoading &&
         data.decoded!.hasValue;
     final canExport =
+        !data.broken &&
         !_session.preparing &&
         !_session.downloadFailed &&
         !_session.busyAction &&
         !_exporting &&
-        (data.partPreview != null || data.draw != null && decodedReady);
+        (data.ownPreview != null || data.draw != null && decodedReady);
     final stage = SkinPreviewStageArea(
       target: widget.target,
       data: data,
@@ -287,6 +291,9 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
               Expanded(
                 child: KPreviewSplitLayout(
                   stage: stage,
+                  minStageHeight: data.partPreview == null
+                      ? KPreviewSplitLayout.defaultMinStageHeight
+                      : skinPartStageMinHeight,
                   panel: SkinPreviewPanel(
                     data: data,
                     desktop: desktop,
@@ -301,12 +308,15 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
                         setState(() => _previewDark = v),
                     onHasWaveformChanged: (v) =>
                         setState(() => _hasWaveform = v),
-                    onInstallAndUse: () => unawaited(_installAndUse(data.part)),
-                    onUseInstalled: (id, name) => useSkinFromPreview(
+                    onInstallAndUse: (parts) => unawaited(
+                      _installAndUse(parts, set: data.set.isNotEmpty),
+                    ),
+                    onUseInstalled: (id, name, parts) => useSkinFromPreview(
                       context,
                       installId: id,
                       name: name,
-                      part: data.part,
+                      parts: parts,
+                      set: data.set.isNotEmpty,
                     ),
                     onUpdateInstalled: (id, name) => unawaited(
                       _session.runBusy(

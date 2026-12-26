@@ -5,12 +5,28 @@ import '../../domain/package/lyrics_spec.dart';
 import '../../domain/skins/skin_store_models.dart';
 import 'installed_skin_source.dart';
 
+/// The pictures of one lyrics scene: [read] takes a bare file name. Two of the
+/// same [id] read the same files.
+class LyricsSceneFiles {
+  const LyricsSceneFiles(this.id, this.read);
+
+  final Object id;
+  final SkinFileBytesReader read;
+
+  @override
+  bool operator ==(Object other) => other is LyricsSceneFiles && other.id == id;
+
+  @override
+  int get hashCode => id.hashCode;
+}
+
 /// Validated installed skin with a lyrics part.
 class InstalledLyricsSkinRecord {
   const InstalledLyricsSkinRecord({
     required this.installId,
     required this.name,
     required this.spec,
+    this.scene,
     required this.readPreview,
     required this.previewLight,
     required this.previewDark,
@@ -22,6 +38,9 @@ class InstalledLyricsSkinRecord {
 
   /// Null when the skin cannot be read.
   final LyricsSpec? spec;
+
+  /// Null when the skin cannot be read.
+  final LyricsSceneFiles? scene;
   final SkinFileBytesReader? readPreview;
   final String? previewLight;
   final String? previewDark;
@@ -51,6 +70,12 @@ class InstalledLyricsSkinsSourceNotifier
         installId: view.installId,
         name: view.name,
         spec: dir == null ? null : view.manifest?.specOf<LyricsSpec>(),
+        scene: dir == null
+            ? null
+            : LyricsSceneFiles((
+                view.installId,
+                dir,
+              ), (name) => files.readAssetAt(view.installId, dir, name)),
         readPreview: dir == null
             ? null
             : (path) => files.readPreviewAt(view.installId, dir, path),

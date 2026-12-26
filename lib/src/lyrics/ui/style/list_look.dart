@@ -28,6 +28,9 @@ const Key lyricsLineFillKey = ValueKey('lyrics-line-fill');
 class ListLyricsLook extends LyricsStyleLook {
   const ListLyricsLook();
 
+  /// Opacity of the next lines on the card.
+  double get deckNextAlpha => 0.4;
+
   /// The pressable area, the fill behind the current line and its slight
   /// growth.
   @override
@@ -104,13 +107,13 @@ class ListLyricsLook extends LyricsStyleLook {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ...deckSungRows(context, card, mainLines: mainLines),
+        ...deckSungRows(context, card, mainLines: mainLines, veils: veils),
         if (next.isNotEmpty) const SizedBox(height: KSpace.x1),
         for (final l in next)
           SungLineRow.deckNext.deckText(
             context,
             l.text,
-            color: scheme.onSurface.withValues(alpha: 0.4),
+            color: scheme.onSurface.withValues(alpha: deckNextAlpha),
             locale: card.locale,
           ),
       ],

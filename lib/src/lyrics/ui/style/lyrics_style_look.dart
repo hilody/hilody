@@ -22,6 +22,7 @@ import 'dialog_look.dart';
 import 'list_look.dart';
 import 'lyric_rows.dart';
 import 'route_look.dart';
+import 'scene_look.dart';
 
 /// The style of a place that offers no choice: the lyrics on the cover, the
 /// card of a song without synced lyrics.
@@ -36,7 +37,11 @@ LyricsStyleLook lyricsStyleLook(
   List<LyricLine> lines, {
   LyricsSpec? skin,
 }) => switch (style) {
-  LyricsStyle.list => const ListLyricsLook(),
+  // A scrolling scene is the list with its own rows and pictures.
+  LyricsStyle.list =>
+    skin?.scene == null
+        ? const ListLyricsLook()
+        : SceneLyricsLook(lines, skin!),
   LyricsStyle.chat => ChatLyricsLook(lines, skin: skin),
   LyricsStyle.route => RouteLyricsLook(lines, skin: skin),
   LyricsStyle.code => CodeLyricsLook(lines),
@@ -151,6 +156,7 @@ class LyricsStage {
     required this.lyrics,
     required this.height,
     required this.size,
+    required this.dim,
     required this.activeLine,
     required this.paused,
     required this.clock,
@@ -176,6 +182,9 @@ class LyricsStage {
   /// Height of the area, and the font size of a line.
   final double height;
   final double size;
+
+  /// The dim level of the setting.
+  final LyricsDim dim;
   final ValueListenable<int> activeLine;
 
   /// The user has the scroll.
@@ -316,6 +325,9 @@ abstract class LyricsStyleLook {
   double listPadding(double side, {required bool centered}) =>
       (side - lyricsLineInset).clamp(0.0, double.infinity);
 
+  /// Space the list leaves at its right when that is not [listPadding].
+  double? listEnd(TextScaler scaler) => null;
+
   /// Size of the words, against the line size.
   double get wordScale => 1;
 
@@ -337,6 +349,12 @@ abstract class LyricsStyleLook {
   /// The next row shown has readings above its words.
   bool nextRuby(int index, bool Function(int index) ruby) => false;
 
+  /// The song is [length] long, when the player knows it.
+  void songLasts(Duration? length) {}
+
+  /// See-through colours the style puts between the ground and the words.
+  List<Color> get veils => const [];
+
   /// The row of one line.
   Widget row(BuildContext context, LyricsRowParts parts);
 
@@ -355,6 +373,23 @@ abstract class LyricsStyleLook {
     required ReadingSize readingSize,
     required Locale? locale,
   }) => null;
+
+  /// Lays out the list without times, [side] being its space at each side;
+  /// [list] makes it, with another space at the right or null for the same.
+  Widget plainFrame(double side, Widget Function(double? end) list) =>
+      list(null);
+
+  /// Lays out the tall card's page: [page] makes it for the space it leaves at
+  /// its right, [side] without anything there.
+  Widget deckFrame({
+    required TrackId trackId,
+    required Lyrics lyrics,
+    required bool visible,
+    required double width,
+    required double side,
+    required TextScaler scaler,
+    required Widget Function(double end) page,
+  }) => page(side);
 
   /// Space the list without times leaves beside its rows.
   double plainPadding(double side) => side;
@@ -380,6 +415,9 @@ abstract class LyricsStyleLook {
   /// The stretch of line [index] the clock runs over; [words] is that of its
   /// word times.
   LyricRange? clockRange(int index, LyricRange? words) => words;
+
+  /// The stretch the clock runs over before the first line.
+  LyricRange? get introRange => null;
 
   /// The card names its page.
   bool get deckLabelled => true;
@@ -424,6 +462,9 @@ abstract class LyricsStyleLook {
 
   /// The sung [row] of a still picture, with what [over] would draw by it.
   Widget stillRow(Widget row, {required double size}) => row;
+
+  /// Drawn behind the lines; see `SyncedLyricsList.under`.
+  Widget? under(LyricsOverParts parts) => null;
 
   /// Drawn over the lines; see `SyncedLyricsList.over`.
   Widget? over(LyricsOverParts parts) => null;

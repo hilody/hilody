@@ -281,7 +281,7 @@ class RouteLyricsLook extends LyricsStyleLook {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ...deckSungRows(context, card, mainLines: mainLines),
+        ...deckSungRows(context, card, mainLines: mainLines, veils: veils),
         if (leg)
           RepaintBoundary(
             child: ExcludeSemantics(

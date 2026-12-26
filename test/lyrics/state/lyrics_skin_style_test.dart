@@ -5,15 +5,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style_choice.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
+import 'package:hilody/src/lyrics/state/lyrics_style_follows_skins_provider.dart';
 import 'package:hilody/src/lyrics/state/resolved_lyrics_style_provider.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/plugins/data/skins/skin_files.dart';
+import 'package:hilody/src/plugins/domain/skins/skin_manifest.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_manifest_parser.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
 import 'package:hilody/src/plugins/state/skins/skin_store_providers.dart';
 import 'package:hilody/src/plugins/state/skins/skin_views_provider.dart';
 
-import '../../plugins/fixtures/lyrics_parts.dart';
+import '../../screens/skins/support/skin_store_fixtures.dart';
 import '../../support/memory_settings_store.dart';
 
 const _id = 'skin-00000000000000000000000000000001';
@@ -21,6 +23,7 @@ const _id = 'skin-00000000000000000000000000000001';
 InstalledSkinView _view({
   String kind = 'route',
   SkinUnreadableReason? unreadable,
+  SkinManifest? without,
 }) {
   final manifest = parseSkinManifest(
     '{"schema":1,"id":"x","version":1,"name":"X","license":"CC0",'
@@ -41,7 +44,7 @@ InstalledSkinView _view({
     packageDir: 'v1-1',
     installedAt: 1,
     updatedAt: 1,
-    manifest: manifest,
+    manifest: without ?? manifest,
     unreadableReason: unreadable,
   );
 }
@@ -89,7 +92,6 @@ void main() {
 
   test('a skin draws over its kind; one that cannot be read shows the list '
       'and stays chosen', () async {
-    showLyricsPart();
     final c = await container('skin:$_id');
     final sub = c.listen(resolvedLyricsStyleProvider, (_, _) {});
     ResolvedLyricsStyle now() => sub.read();
@@ -114,6 +116,24 @@ void main() {
       await c.pump();
       expect((now().style, now().pending), (LyricsStyle.list, false));
       expect(store.read('lyrics.style'), 'skin:$_id');
+    }
+  });
+
+  test('a new version without lyrics leaves the style the old one stood on; '
+      'a removed skin leaves the choice', () async {
+    for (final (next, stored) in [
+      (
+        [_view(without: sampleSkinManifest(id: 'x'))],
+        const BuiltinLyricsStyle(LyricsStyle.chat),
+      ),
+      (const <InstalledSkinView>[], const SkinLyricsStyle(_id)),
+    ]) {
+      final c = await container('skin:$_id');
+      c.read(_list.notifier).set(AsyncData([_view(kind: 'chat')]));
+      followLyricsStyle(c);
+      c.read(_list.notifier).set(AsyncData(next));
+      await Future<void>.delayed(Duration.zero);
+      expect(c.read(lyricsStyleChoiceProvider), stored);
     }
   });
 }

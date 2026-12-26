@@ -23,6 +23,7 @@ List<Widget> deckSungRows(
   BuildContext context,
   LyricsDeckCard card, {
   required int mainLines,
+  List<Color> veils = const [],
 }) {
   final LyricsDeckCard(
     :original,
@@ -59,6 +60,8 @@ List<Widget> deckSungRows(
     TextDirection? direction,
     Locale? locale,
   }) => KGroundAccent(
+    key: ValueKey(veils.length),
+    veils: veils,
     builder: (context, accent) => swept(
       main.deckText(
         context,
@@ -80,6 +83,8 @@ List<Widget> deckSungRows(
         child: Align(
           alignment: AlignmentDirectional.centerStart,
           child: KGroundAccent(
+            key: ValueKey(veils.length),
+            veils: veils,
             builder: (context, accent) => LyricsGapMark(
               active: card.visible && card.line != null,
               color: accent,

@@ -26,6 +26,21 @@ class SeekbarPartScreen extends SkinPartScreen {
   String kindLabel(AppLocalizations l10n) => l10n.skinsFilterKindSeekbar;
 
   @override
+  String onlyLabel(AppLocalizations l10n) => l10n.skinsPreviewOnlySeekbar;
+
+  @override
+  String inUseLine(AppLocalizations l10n) => l10n.skinsPreviewSeekbarInUse;
+
+  @override
+  String usedOfSet(
+    AppLocalizations l10n,
+    String name, {
+    required bool randomOff,
+  }) => randomOff
+      ? l10n.skinsUsingSeekbarOfSetRandomOff(name)
+      : l10n.skinsUsingSeekbarOfSet(name);
+
+  @override
   CatalogSkinPreview? catalogPreview(SkinStoreItem item) => item.preview;
 
   @override
@@ -43,6 +58,7 @@ class SeekbarPartScreen extends SkinPartScreen {
     if (!selection.changed) return null;
     logSkinWrite('choosing seek bar skin', selection.persisted);
     return SkinUsed(
+      turnedOffRandom: selection.turnedOffRandom,
       message: (l10n, name) => selection.turnedOffRandom
           ? l10n.skinsSeekBarUsingRandomOff(name)
           : l10n.skinsSeekBarUsing(name),

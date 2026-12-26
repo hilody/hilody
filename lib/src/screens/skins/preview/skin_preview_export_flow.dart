@@ -60,7 +60,7 @@ Future<void> exportSkinPreviewZip(
 }) async {
   final draw = data.draw;
   final currentDecoded = data.decoded;
-  final partPreview = data.partPreview;
+  final partPreview = data.ownPreview;
   if (partPreview == null &&
       (draw == null ||
           currentDecoded == null ||

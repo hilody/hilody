@@ -8,12 +8,16 @@ import '../../../lyrics/domain/lyrics_style.dart';
 import '../../../lyrics/domain/lyrics_style_choice.dart';
 import '../../../lyrics/state/lyrics_settings.dart';
 import '../../../lyrics/state/resolved_lyrics_style_provider.dart';
+import '../../../lyrics/ui/style/scene_layer.dart' show LyricsSceneScope;
 import '../../../plugins/domain/package/lyrics_spec.dart';
 import '../../../plugins/domain/skins/skin_manifest.dart';
+import '../../../plugins/state/skins/installed_skin_lyrics_source.dart';
 import '../../../plugins/state/skins/skin_views_provider.dart';
 import '../../settings/settings_routes.dart';
 import '../../settings/ui/lyrics/lyrics_style_page.dart' show lyricsStyleName;
+import '../../settings/ui/appearance/seek_bar_preview_clock.dart';
 import '../preview/lyrics_preview_frame.dart';
+import '../preview/lyrics_preview_sample.dart';
 import '../preview/lyrics_preview_stage.dart';
 import '../preview/skin_preview_capture.dart';
 import 'skin_part_preview.dart';
@@ -33,14 +37,27 @@ class LyricsPartScreen extends SkinPartScreen {
   String kindLabel(AppLocalizations l10n) => l10n.skinsFilterKindLyrics;
 
   @override
+  String onlyLabel(AppLocalizations l10n) => l10n.skinsPreviewOnlyLyrics;
+
+  @override
+  String inUseLine(AppLocalizations l10n) => l10n.skinsPreviewLyricsInUse;
+
+  @override
+  String usedOfSet(
+    AppLocalizations l10n,
+    String name, {
+    required bool randomOff,
+  }) => l10n.skinsUsingLyricsOfSet(name);
+
+  @override
   bool watchInUse(Ref ref, String installId) =>
       ref.watch(lyricsStyleChoiceProvider) == SkinLyricsStyle(installId);
 
   @override
-  SkinPartPreview? previewOf(SkinManifest manifest) =>
+  SkinPartPreview? previewOf(SkinManifest manifest, LyricsSceneFiles? files) =>
       switch (manifest.specOf<LyricsSpec>()) {
         null => null,
-        final spec => _LyricsPartPreview(spec),
+        final spec => _LyricsPartPreview(spec, files),
       };
 
   Future<void> _write(ProviderContainer container, LyricsStyleChoice next) =>
@@ -108,18 +125,37 @@ class LyricsPartScreen extends SkinPartScreen {
 }
 
 class _LyricsPartPreview extends SkinPartPreview {
-  const _LyricsPartPreview(this.spec);
+  const _LyricsPartPreview(this.spec, this.files);
 
   final LyricsSpec spec;
+
+  /// The pictures of a scene; null for the other kinds.
+  final LyricsSceneFiles? files;
 
   @override
   String get part => 'lyrics';
 
   @override
-  Widget stage({required bool translated}) =>
-      LyricsPreviewStage(spec: spec, translated: translated);
+  Duration get length => lyricsPreviewLength;
+
+  @override
+  Widget stage({
+    required bool translated,
+    required SeekPreviewClock clock,
+    required String cover,
+  }) {
+    final stage = LyricsPreviewStage(
+      spec: spec,
+      translated: translated,
+      clock: clock,
+      cover: cover,
+    );
+    return files == null
+        ? stage
+        : LyricsSceneScope(files: files!, child: stage);
+  }
 
   @override
   Future<SkinPreviewPngPair> capture(ui.FlutterView? view) =>
-      captureLyricsPreviewPair(spec, view: view);
+      captureLyricsPreviewPair(spec, files: files, view: view);
 }

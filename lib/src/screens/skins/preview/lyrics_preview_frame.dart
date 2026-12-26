@@ -6,11 +6,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../lyrics/domain/lyrics_display_prefs.dart';
+import '../../../lyrics/state/lyrics_scene_provider.dart';
 import '../../../lyrics/state/resolved_lyrics_style_provider.dart';
 import '../../../lyrics/ui/lyrics_line.dart';
 import '../../../lyrics/ui/style/lyrics_skin_paint.dart';
 import '../../../lyrics/ui/style/lyrics_style_look.dart';
+import '../../../lyrics/ui/style/scene_layer.dart';
 import '../../../plugins/domain/package/lyrics_spec.dart';
+import '../../../plugins/state/skins/installed_skin_lyrics_source.dart';
 import 'lyrics_preview_sample.dart';
 import 'skin_preview_capture.dart';
 import 'skin_preview_frame.dart';
@@ -26,7 +29,11 @@ class LyricsPreviewFrame extends StatelessWidget {
     super.key,
     required this.spec,
     required this.brightness,
+    this.scene,
   });
+
+  /// The decoded pictures of a scene skin, owned by the caller.
+  final LyricsScenePictures? scene;
 
   final LyricsSpec spec;
   final Brightness brightness;
@@ -73,21 +80,27 @@ class LyricsPreviewFrame extends StatelessWidget {
             color: theme.colorScheme.surface,
             child: SizedBox.fromSize(
               size: skinPreviewLogicalSize,
-              child: ClipRect(
-                // The sung line stays in the middle; the others run off.
-                child: OverflowBox(
-                  maxHeight: double.infinity,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: KSpace.x4),
-                    child: lyricsSkinFace(
-                      spec,
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (var i = -1; i <= 1; i++)
-                            _row(look, active, lyricsPreviewStillLine + i),
-                        ],
+              child: _behind(
+                theme.colorScheme,
+                ClipRect(
+                  // The sung line stays in the middle; the others run off.
+                  child: OverflowBox(
+                    maxHeight: double.infinity,
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        left: KSpace.x4,
+                        right: scene == null ? KSpace.x4 : lyricsSceneRoom,
+                      ),
+                      child: lyricsSkinFace(
+                        spec,
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (var i = -1; i <= 1; i++)
+                              _row(look, active, lyricsPreviewStillLine + i),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -99,24 +112,64 @@ class LyricsPreviewFrame extends StatelessWidget {
       ),
     );
   }
+
+  /// [rows] with the scene behind them, lit down to the middle.
+  Widget _behind(ColorScheme scheme, Widget rows) => switch (scene) {
+    null => rows,
+    final pictures => CustomPaint(
+      painter: LyricsScenePainter(
+        pictures: pictures,
+        tileHeight: spec.scene!.tileHeight,
+        tint:
+            lyricsSkinColour(spec.scene!.restTint, scheme) ??
+            scheme.onSurfaceVariant,
+        pixel: 1 / skinPreviewPixelRatio,
+        place: () => (shift: 0, edge: skinPreviewLogicalSize.height / 2),
+      ),
+      child: rows,
+    ),
+  };
 }
 
 /// Light and dark 800×320 PNG pictures of the lyrics skin [spec].
 Future<SkinPreviewPngPair> captureLyricsPreviewPair(
   LyricsSpec spec, {
+  LyricsSceneFiles? files,
   ui.FlutterView? view,
+  Future<LyricsScenePictures?> Function(LyricsSceneKey key) decode =
+      decodeLyricsScene,
 }) async {
+  LyricsScenePictures? scene;
+  if (spec.scene != null && files != null) {
+    scene = await decode((
+      files: files,
+      scene: spec.scene!,
+      under: lyricsSceneBeside,
+      dpr: skinPreviewPixelRatio,
+    ));
+    // A picture without its scene is not the picture of the skin.
+    if (scene == null) throw StateError('the scene took too long to decode');
+  }
   Future<Uint8List> capture(Brightness brightness) => captureWidgetPng(
     Directionality(
       textDirection: TextDirection.ltr,
-      child: LyricsPreviewFrame(spec: spec, brightness: brightness),
+      child: LyricsPreviewFrame(
+        spec: spec,
+        brightness: brightness,
+        scene: scene,
+      ),
     ),
     logicalSize: skinPreviewLogicalSize,
     pixelRatio: skinPreviewPixelRatio,
     view: view,
   );
-  return (
-    light: await capture(Brightness.light),
-    dark: await capture(Brightness.dark),
-  );
+  try {
+    return (
+      light: await capture(Brightness.light),
+      dark: await capture(Brightness.dark),
+    );
+  } finally {
+    scene?.rest.dispose();
+    scene?.played.dispose();
+  }
 }

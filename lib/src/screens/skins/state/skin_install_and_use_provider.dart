@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
+import '../../../lyrics/state/lyrics_style_follows_skins_provider.dart';
 import '../../../plugins/domain/install/install_result.dart';
 import '../../../plugins/domain/skins/skin_install_result.dart';
 import '../../../plugins/state/skins/skin_ops.dart';
@@ -35,16 +36,22 @@ class SkinInstallAndUse {
   int _latestOpId = 0;
 
   /// Installs the held package under [token] and, on [SkinInstalled], chooses
-  /// the installed skin for [part] unless superseded by a later choice or a
-  /// newer install-and-use. The other parts keep their settings.
+  /// the installed skin for each of [parts] unless superseded by a later choice
+  /// or a newer install-and-use. The other parts keep their settings. [set]:
+  /// the package has more parts than one.
   Future<SkinInstallAndUseOutcome> installAndUse(
     String token, {
-    String part = 'seekbar',
+    List<String> parts = const ['seekbar'],
+    bool set = false,
   }) async {
     final opId = ++_latestOpId;
-    final chooseIfUntouched = skinPartScreen(part)
-        .beforeInstall(_ref.container);
+    final chooseIfUntouched = {
+      for (final part in parts.map(skinPartScreen))
+        part: part.beforeInstall(_ref.container),
+    };
     final ops = _ref.read(skinOpsProvider);
+    // A newer version of the chosen skin may come without its lyrics.
+    followLyricsStyle(_ref.container);
 
     final SkinInstallResult result;
     try {
@@ -63,9 +70,25 @@ class SkinInstallAndUse {
     if (result is! SkinInstalled || !_ref.mounted || opId != _latestOpId) {
       return SkinInstallAndUseOutcome(result: result);
     }
+    final installId = result.installId;
+    // A reinstall may find the skin already chosen for a part.
+    final had = {
+      for (final part in chooseIfUntouched.keys)
+        if (_ref.read(
+          skinInUseProvider((part: part.name, installId: installId)),
+        ))
+          part,
+    };
     return SkinInstallAndUseOutcome(
       result: result,
-      used: chooseIfUntouched(result.installId),
+      used: useSkinParts(
+        {
+          for (final MapEntry(:key, :value) in chooseIfUntouched.entries)
+            key: () => value(installId),
+        },
+        set: set,
+        had: had,
+      ),
     );
   }
 }

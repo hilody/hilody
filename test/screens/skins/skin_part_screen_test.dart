@@ -11,9 +11,10 @@ import 'package:hilody/src/playback/state/seek_skin_random_provider.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_manifest_parser.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
 import 'package:hilody/src/plugins/state/skins/skin_views_provider.dart';
+import 'package:hilody/src/screens/skins/parts/lyrics_part_screen.dart';
+import 'package:hilody/src/screens/skins/parts/seekbar_part_screen.dart';
 import 'package:hilody/src/screens/skins/parts/skin_part_screen.dart';
 
-import '../../plugins/fixtures/lyrics_parts.dart';
 import '../../support/memory_settings_store.dart';
 
 const _id = 'skin-00000000000000000000000000000001';
@@ -46,7 +47,6 @@ InstalledSkinView _view(String kind) {
 }
 
 ProviderContainer _container([String kind = 'chat']) {
-  showLyricsPart();
   final c = ProviderContainer(
     overrides: [
       settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
@@ -64,6 +64,20 @@ Future<void> _choose(ProviderContainer c, LyricsStyleChoice choice) =>
     c.read(lyricsStyleChoiceProvider.notifier).set(choice);
 
 void main() {
+  test('a set of which only one part was taken names that part', () {
+    final l10n = AppLocalizationsEn();
+    final taken = SkinUsed(message: (_, _) => '', undo: () {});
+    final used = useSkinParts(
+      {
+        const LyricsPartScreen(): () => null,
+        const SeekbarPartScreen(): () => taken,
+      },
+      set: true,
+      had: const {},
+    )!;
+    expect(used.message(l10n, 'Hill'), l10n.skinsUsingSeekbarOfSet('Hill'));
+  });
+
   test('installing a lyrics skin chooses it and leaves the seek bar and '
       'random alone', () async {
     final c = _container();
