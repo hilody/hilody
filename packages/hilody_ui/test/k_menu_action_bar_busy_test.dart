@@ -37,7 +37,12 @@ void main() {
       showKLayeredMenu(
         host,
         root: KMenuPage(
-          groups: const [],
+          groups: [
+            [
+              for (final title in ['One', 'Two', 'Three'])
+                KMenuRow(title: title, icon: KIcons.play, onTap: () {}),
+            ],
+          ],
           actions: [
             KMenuAction(
               icon: KIcons.queueMusic,
@@ -122,5 +127,14 @@ void main() {
     expect(find.text('Could not add').hitTestable(), findsOneWidget);
     expect(tile('Add to playlist'), findsOneWidget);
     expect(find.byType(KSpinner), findsNothing);
+    // The words leave the bar free: the slot can be tried again at once.
+    expect(
+      tester.getRect(find.text('Could not add')).bottom,
+      lessThanOrEqualTo(tester.getRect(find.byType(KMenuActionBar)).top),
+    );
+    load = Completer();
+    await tester.tap(tile('Add to playlist'));
+    await tester.pump();
+    expect(loads, 2);
   });
 }

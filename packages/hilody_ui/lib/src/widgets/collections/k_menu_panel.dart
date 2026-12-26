@@ -49,6 +49,9 @@ class KMenuPanel extends StatefulWidget {
 }
 
 class KMenuPanelState extends State<KMenuPanel> {
+  /// The rows: a load that fails says so over them, right above the bar.
+  final _noticeKey = GlobalKey();
+
   final _scroll = ScrollController(keepScrollOffset: false);
 
   /// Moves the lazy list toward [rowId] when its tile has been recycled so the
@@ -92,7 +95,14 @@ class KMenuPanelState extends State<KMenuPanel> {
       menuRowIdsUnique(page),
       'Two menu rows share a sub-page and title: give them a KMenuRow.key.',
     );
-    final panel = Column(
+    Widget body = _body(page);
+    if (page.actions.any((a) => a.onLoad != null)) {
+      body = KSheetToastHost(
+        overBottom: true,
+        child: KeyedSubtree(key: _noticeKey, child: body),
+      );
+    }
+    return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -111,11 +121,13 @@ class KMenuPanelState extends State<KMenuPanel> {
             ),
             child: KMenuHeader(page: page, onTap: widget.onHeader),
           ),
-        Flexible(child: _body(page)),
+        Flexible(child: body),
         if (page.actions.isNotEmpty)
           KMenuActionBar(
             onToggle: widget.onStay,
             onRunOver: widget.onRunOver,
+            onNotice: (message) =>
+                KSheetToastHost.show(_noticeKey.currentContext!, message),
             actions: page.actions,
             onActivate: widget.onActivate,
           )
@@ -146,10 +158,6 @@ class KMenuPanelState extends State<KMenuPanel> {
           ),
       ],
     );
-    // A load that fails says so while the menu is still open.
-    return page.actions.any((a) => a.onLoad != null)
-        ? KSheetToastHost(overBottom: true, child: panel)
-        : panel;
   }
 
   Widget _body(KMenuPage page) {

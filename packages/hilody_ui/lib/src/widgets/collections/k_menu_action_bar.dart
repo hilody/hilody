@@ -8,11 +8,11 @@ import '../../tokens/k_icon_size.dart';
 import '../../tokens/k_layout.dart';
 import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
+import '../app_snack_bar.dart';
 import '../k_focus_ink_well.dart';
 import '../k_gap.dart';
 import '../k_row_edges.dart';
 import '../k_spinner.dart';
-import '../setup/k_sheet_toast_host.dart';
 
 /// Thrown by [KMenuAction.onLoad] when what it loads could not be had: the
 /// bar says [KMenuAction.loadFailedLabel] over the menu.
@@ -95,12 +95,16 @@ class KMenuActionBar extends StatefulWidget {
     required this.onActivate,
     this.onToggle,
     this.onRunOver,
+    this.onNotice,
   });
 
   final List<KMenuAction> actions;
   final ValueChanged<VoidCallback> onActivate;
   final ValueChanged<VoidCallback>? onToggle;
   final ValueChanged<Future<bool> Function()>? onRunOver;
+
+  /// Shows [KMenuAction.loadFailedLabel]; null shows a plain snack bar.
+  final ValueChanged<String>? onNotice;
 
   @override
   State<KMenuActionBar> createState() => _KMenuActionBarState();
@@ -120,7 +124,11 @@ class _KMenuActionBarState extends State<KMenuActionBar> {
       if (error is! KMenuLoadFailed) {
         _report(error, stack, 'while running a KMenuAction.onLoad callback');
       }
-      if (mounted) KSheetToastHost.show(context, action.loadFailedLabel!);
+      if (mounted) {
+        final notice = widget.onNotice;
+        final message = action.loadFailedLabel!;
+        notice == null ? showAppSnackBar(context, message) : notice(message);
+      }
     }
     if (!mounted) return;
     setState(() => _busy.remove(slot));
