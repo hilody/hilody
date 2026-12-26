@@ -4671,6 +4671,21 @@ void main() {
       expect(shown(container).hasMore, isFalse);
     });
 
+    test('a page of only what is listed already ends the list', () async {
+      final (container, asked) = await openAlbums({
+        null: albums(['x'], '1'),
+        '1': albums(['x'], '2'),
+        '2': albums(['x'], '3'),
+      });
+      await container
+          .read(cloudAlbumsProvider(SourceKind.subsonic).notifier)
+          .loadMore();
+      expect(asked, [null, '1']);
+      expect(shown(container).items.single.id, 'x');
+      expect(shown(container).hasMore, isFalse);
+      expect(shown(container).error, isNull);
+    });
+
     test('a failure on the way is retried from the page that failed', () async {
       final pages = {
         null: albums(['x'], '1'),
