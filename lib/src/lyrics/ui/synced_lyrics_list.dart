@@ -31,6 +31,7 @@ class SyncedLyricsList extends StatelessWidget {
     required this.lineBuilder,
     this.creditBuilder,
     this.fadeTopOnlyScrolled = false,
+    this.locates = true,
     this.under,
     this.over,
   });
@@ -56,6 +57,9 @@ class SyncedLyricsList extends StatelessWidget {
   /// The top edge fades only what has scrolled away, so a list that starts at
   /// the top does not dim its first line.
   final bool fadeTopOnlyScrolled;
+
+  /// The back button is shown; false: the caller has its own.
+  final bool locates;
 
   /// Drawings behind and in front of the lines: inside the soft edges, under
   /// the back button, never taking a press.
@@ -161,18 +165,19 @@ class SyncedLyricsList extends StatelessWidget {
               ),
             ),
           ),
-          Positioned(
-            right: KSpace.x4,
-            bottom: KSpace.x4,
-            child: ValueListenableBuilder<KLocateSide>(
-              valueListenable: locateSide,
-              builder: (context, side, _) => KLocateButton(
-                side: side,
-                tooltip: AppLocalizations.of(context).lyricsBackToLine,
-                onPressed: onBackToLine,
+          if (locates)
+            Positioned(
+              right: KSpace.x4,
+              bottom: KSpace.x4,
+              child: ValueListenableBuilder<KLocateSide>(
+                valueListenable: locateSide,
+                builder: (context, side, _) => KLocateButton(
+                  side: side,
+                  tooltip: AppLocalizations.of(context).lyricsBackToLine,
+                  onPressed: onBackToLine,
+                ),
               ),
             ),
-          ),
         ],
       ),
     );

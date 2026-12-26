@@ -279,6 +279,7 @@ class _SungState extends ConsumerState<_Sung> {
           return look.deckBody(
             context,
             LyricsDeckCard(
+              trackId: trackId,
               lines: lines,
               index: index,
               at: at,
