@@ -1,4 +1,5 @@
 import 'skin_limits.dart';
+import 'skin_parts.dart';
 
 /// Why the `skins` section of a catalog was dropped as a whole (never
 /// invalidating the plugin `data` section).
@@ -71,11 +72,8 @@ class CatalogSkinEntry {
   /// Resolved preview image addresses keyed by part name.
   final Map<String, CatalogSkinPreview> preview;
 
-  /// True when this skin includes a seekbar part.
-  bool get hasSeekbar => parts.contains('seekbar');
-
   /// True when the skin needs a newer Hilody (newer schema or no part this
   /// build supports).
   bool get needsNewerApp =>
-      schema > supportedSkinSchema || !parts.any(supportedSkinParts.contains);
+      schema > supportedSkinSchema || !parts.any(isDrawableSkinPart);
 }

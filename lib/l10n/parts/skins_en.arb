@@ -624,7 +624,19 @@
   },
   "skinsWarnDroppedPart": "{path}: invalid, dropped {part}",
   "@skinsWarnDroppedPart": {
-    "description": "Localized skin.json warning when an optional seekbar part (thumb or emitter) was dropped.",
+    "description": "Localized skin.json warning when a broken optional part (thumb, emitter or a whole skin part) was dropped.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "part": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnUnsupportedPart": "{path}: needs a newer app, dropped {part}",
+  "@skinsWarnUnsupportedPart": {
+    "description": "Localized skin.json warning when a whole skin part needs a newer app and was left out.",
     "placeholders": {
       "path": {
         "type": "String"

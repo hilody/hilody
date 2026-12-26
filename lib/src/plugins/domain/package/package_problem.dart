@@ -31,9 +31,11 @@ final class UnknownConfigFormat extends PackageProblem {
   const UnknownConfigFormat(super.path);
 }
 
-/// `metadata.apiVersion` is newer than this app understands.
+/// The package is made for a newer app: a plugin's `metadata.apiVersion`, or a
+/// skin's `schema` or the name of its only part (`lyrics`). The detail is
+/// that value.
 final class NeedsNewerApp extends PackageProblem {
-  const NeedsNewerApp(super.apiVersion);
+  const NeedsNewerApp(super.version);
 }
 
 /// `metadata.type` is not one this app runs; the detail is the type when it

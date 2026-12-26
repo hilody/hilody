@@ -32,9 +32,6 @@ const skinDescriptionMaxRunes = 200;
 /// Most part names one catalog skin entry may list.
 const maxSkinParts = 8;
 
-/// Skin parts this app can render.
-const supportedSkinParts = <String>{'seekbar'};
-
 /// Skin identifier: lowercase ASCII slug starting with a letter or digit,
 /// 1..64 characters.
 final skinIdPattern = RegExp(r'^[a-z0-9][a-z0-9_-]{0,63}$');

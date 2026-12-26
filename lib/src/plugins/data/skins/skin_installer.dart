@@ -166,7 +166,7 @@ class SkinInstaller {
       }
       final entry = _catalogs.skinEntryOf(repo, repoGen.skinId);
       if (entry == null) return InstallFailure.entryGone;
-      if (entry.needsNewerApp || !entry.hasSeekbar) {
+      if (entry.needsNewerApp) {
         return InstallFailure.needsNewerApp;
       }
       if (!repoGen.matches(repoId: repo.id, repoUrl: repo.url, entry: entry)) {

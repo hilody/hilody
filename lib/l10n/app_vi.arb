@@ -13545,6 +13545,17 @@
       }
     }
   },
+  "skinsWarnUnsupportedPart": "{path}: cần bản app mới, bỏ phần {part}",
+  "@skinsWarnUnsupportedPart": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "part": {
+        "type": "String"
+      }
+    }
+  },
   "skinsWarnPreviewNotFound": "{path}: không có ảnh này trong gói, {fallback}",
   "@skinsWarnPreviewNotFound": {
     "placeholders": {
