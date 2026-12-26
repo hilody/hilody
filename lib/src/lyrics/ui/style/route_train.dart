@@ -1,0 +1,215 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:super_sliver_list/super_sliver_list.dart';
+
+import '../../domain/lyric_stanzas.dart';
+import '../../domain/lyrics.dart';
+import 'chat_layout.dart';
+import 'lyrics_row_geometry.dart';
+import 'route_row.dart';
+
+/// Finds the layer of the train (tests read its painter and its [RouteTrain]).
+const Key routeTrainKey = ValueKey('route-train');
+
+/// How much of [line], that ends at [end], has been sung [at] this position;
+/// nothing without an end.
+double routeShare(LyricLine line, Duration? end, Duration at) {
+  if (end == null) return 0;
+  final length = (end - line.time).inMicroseconds;
+  if (length <= 0) return 0;
+  return clampDouble((at - line.time).inMicroseconds / length, 0, 1);
+}
+
+/// Says when the train has to be drawn again: after a scroll, a change of the
+/// sung line or of the rows' heights, and for the [clock] only once the train
+/// has moved by a pixel of the screen.
+class RouteTrain extends ChangeNotifier {
+  RouteTrain({
+    required this.lines,
+    required this.rows,
+    required this.active,
+    required this.scroll,
+    required this.clock,
+  }) : ends = lyricLineEnds(lines) {
+    active.addListener(moved);
+    scroll.addListener(moved);
+    clock?.addListener(_tick);
+  }
+
+  final List<LyricLine> lines;
+  final List<ChatLine> rows;
+  final List<Duration?> ends;
+  final ValueListenable<int> active;
+  final Listenable scroll;
+  final ValueListenable<Duration>? clock;
+
+  /// The box the layer is drawn in.
+  final GlobalKey frame = GlobalKey();
+
+  /// Reduced motion: the train waits at the station of the sung line.
+  bool still = false;
+
+  /// One pixel of the screen.
+  double pixel = 1;
+
+  /// Where the train was last drawn; null when it was not.
+  Offset? drawn;
+
+  /// How often the layer has been drawn.
+  @visibleForTesting
+  int paints = 0;
+
+  /// The height of the sung row and how far down it the train was, as drawn.
+  double _height = 0;
+  double _travel = 0;
+
+  /// The sung line, the first before any.
+  int get index => active.value < 0 ? 0 : active.value;
+
+  double get share {
+    final at = active.value;
+    if (still || clock == null || at < 0 || rows[at].last) return 0;
+    return routeShare(lines[at], ends[at], clock!.value);
+  }
+
+  /// The rows may stand elsewhere.
+  void moved() => notifyListeners();
+
+  void _tick() {
+    if (drawn != null && (share * _height - _travel).abs() >= pixel) moved();
+  }
+
+  @override
+  void dispose() {
+    active.removeListener(moved);
+    scroll.removeListener(moved);
+    clock?.removeListener(_tick);
+    super.dispose();
+  }
+}
+
+/// The part of the track being run and the train on it, over the rows: the
+/// train lies across two of them. Rows are measured while it paints, so it
+/// stands with them in every frame.
+class RouteTrainPainter extends CustomPainter {
+  RouteTrainPainter({
+    required this.train,
+    required this.built,
+    required this.list,
+    required this.station,
+    required this.centered,
+    required this.scaler,
+    required this.scheme,
+  }) : super(repaint: train);
+
+  final RouteTrain train;
+  final Map<int, BuildContext> built;
+  final ListController list;
+
+  /// [routeStation] of a line.
+  final double Function(int index) station;
+  final bool centered;
+  final TextScaler scaler;
+  final ColorScheme scheme;
+
+  static const double _side = 28;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    train.paints++;
+    train.drawn = null;
+    final box = train.frame.currentContext?.findRenderObject();
+    if (box is! RenderBox || train.rows.isEmpty) return;
+    final index = train.index;
+    final rect = lyricsRowPlace(
+      index,
+      built: built,
+      list: list,
+      frame: box,
+    ).rect;
+    if (rect == null) return;
+    final row = train.rows[index];
+    final gap = train.lines[index].isGap;
+    final from = station(index);
+    final travel = train.share * rect.height;
+    final x =
+        rect.left + routeTrackX(scaler, width: rect.width, centered: centered);
+    train
+      .._height = rect.height
+      .._travel = travel
+      ..drawn = Offset(x, rect.top + from + travel);
+    canvas.clipRect(Offset.zero & size);
+
+    if (travel > 0) {
+      // Not across the station it left.
+      final ring = row.again != null
+          ? 10.0
+          : gap
+          ? 5.0
+          : 8.0;
+      final rail = Paint()..color = scheme.primary;
+      for (final (top, bottom) in routeRail(
+        height: rect.height,
+        station: from,
+        centered: centered,
+        gap: gap,
+      )) {
+        final start = math.max(top, from + ring);
+        final end = math.min(bottom, from + travel);
+        if (end <= start) continue;
+        paintRouteRail(
+          canvas,
+          x,
+          rect.top + start,
+          rect.top + end,
+          rail,
+          dashed: gap,
+          from: rect.top + top,
+        );
+      }
+    }
+
+    // A centred name stands on the track; the train goes behind it.
+    if (centered &&
+        travel > math.max(32, scaler.scale(16)) - from - _side / 2 &&
+        travel < rect.height - (gap ? 30 : 16)) {
+      return;
+    }
+    paintRouteTrain(
+      canvas,
+      Rect.fromCenter(center: train.drawn!, width: _side, height: _side),
+      scheme,
+    );
+  }
+
+  @override
+  bool shouldRepaint(RouteTrainPainter old) => true;
+}
+
+/// The train: a rounded box with a note, ringed in the surface colour.
+void paintRouteTrain(Canvas canvas, Rect rect, ColorScheme scheme) {
+  final shape = RRect.fromRectAndRadius(
+    rect,
+    Radius.circular(rect.height * .32),
+  );
+  final at = rect.center;
+  // The note is drawn on a box of 28.
+  final k = rect.height / 28;
+  Offset p(double dx, double dy) => at + Offset(dx * k, dy * k);
+  canvas
+    ..drawRRect(shape.inflate(3), Paint()..color = scheme.surface)
+    ..drawRRect(shape, Paint()..color = scheme.primary)
+    ..drawCircle(p(-2.8, 4.2), 3.6 * k, Paint()..color = scheme.onPrimary)
+    ..drawPath(
+      Path()
+        ..moveTo(p(.6, 4.2).dx, p(.6, 4.2).dy)
+        ..lineTo(p(.6, -5.6).dx, p(.6, -5.6).dy)
+        ..lineTo(p(6.2, -7).dx, p(6.2, -7).dy),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2 * k
+        ..color = scheme.onPrimary,
+    );
+}
