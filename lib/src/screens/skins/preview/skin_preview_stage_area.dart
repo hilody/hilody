@@ -154,11 +154,11 @@ class SkinPreviewStageArea extends StatelessWidget {
       color: Theme.of(context).colorScheme.surface,
       child: Stack(
         children: [
-          LayoutBuilder(
+          KAreaBuilder(
             // A short stage scrolls instead of losing its buttons.
-            builder: (context, constraints) => SingleChildScrollView(
+            builder: (context, area) => SingleChildScrollView(
               child: SizedBox(
-                height: math.max(constraints.maxHeight, _minPartStage),
+                height: math.max(area.height, _minPartStage),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

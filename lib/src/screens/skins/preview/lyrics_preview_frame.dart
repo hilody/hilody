@@ -12,7 +12,6 @@ import '../../../lyrics/ui/lyrics_line.dart';
 import '../../../lyrics/ui/style/lyrics_skin_paint.dart';
 import '../../../lyrics/ui/style/lyrics_style_look.dart';
 import '../../../lyrics/ui/style/scene_layer.dart';
-import '../../../playback/data/seek_skin_loader.dart';
 import '../../../plugins/domain/package/lyrics_spec.dart';
 import '../../../plugins/state/skins/installed_skin_lyrics_source.dart';
 import 'lyrics_preview_sample.dart';
@@ -137,16 +136,17 @@ Future<SkinPreviewPngPair> captureLyricsPreviewPair(
   LyricsSpec spec, {
   LyricsSceneFiles? files,
   ui.FlutterView? view,
-  SeekSkinLoader loader = const SeekSkinLoader(),
+  Future<LyricsScenePictures?> Function(LyricsSceneKey key) decode =
+      decodeLyricsScene,
 }) async {
   LyricsScenePictures? scene;
   if (spec.scene != null && files != null) {
-    scene = await decodeLyricsScene((
+    scene = await decode((
       files: files,
       scene: spec.scene!,
       under: lyricsSceneBeside,
       dpr: skinPreviewPixelRatio,
-    ), loader);
+    ));
     // A picture without its scene is not the picture of the skin.
     if (scene == null) throw StateError('the scene took too long to decode');
   }

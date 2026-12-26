@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -9,7 +8,6 @@ import 'package:hilody/src/lyrics/state/lyrics_scene_provider.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
-import 'package:hilody/src/playback/data/seek_skin_loader.dart';
 import 'package:hilody/src/playback/domain/seek_style_choice.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
@@ -306,11 +304,7 @@ void main() {
         captureLyricsPreviewPair(
           manifest.specOf<LyricsSpec>()!,
           files: LyricsSceneFiles('hill', (_) async => bytes),
-          loader: SeekSkinLoader(
-            codecFactory: (_, {targetWidth, targetHeight}) =>
-                Completer<ui.Codec>().future,
-            timeBox: const Duration(milliseconds: 1),
-          ),
+          decode: (_) async => null,
           view: tester.view,
         ),
         throwsStateError,

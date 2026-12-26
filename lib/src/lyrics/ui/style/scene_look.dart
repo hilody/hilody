@@ -83,9 +83,9 @@ class SceneLyricsLook extends ListLyricsLook {
 
   @override
   Widget frame(LyricsStage stage, Widget Function(double height) list) =>
-      LayoutBuilder(
-        builder: (context, constraints) {
-          _width = constraints.maxWidth;
+      KAreaBuilder(
+        builder: (context, area) {
+          _width = area.width;
           // Above the rows: what a line reads for the rows added under the
           // sung one is the theme over it.
           final theme = Theme.of(context);
@@ -193,10 +193,10 @@ class SceneLyricsLook extends ListLyricsLook {
   // Without times the pictures stand still and are lit as far as the song is.
   @override
   Widget plainFrame(double side, Widget Function(double? end) list) =>
-      LayoutBuilder(
-        builder: (context, constraints) {
+      KAreaBuilder(
+        builder: (context, area) {
           final scaler = MediaQuery.textScalerOf(context);
-          final full = lyricsSceneFull(constraints.maxWidth, side, scaler);
+          final full = lyricsSceneFull(area.width, side, scaler);
           return Stack(
             children: [
               Positioned.fill(
