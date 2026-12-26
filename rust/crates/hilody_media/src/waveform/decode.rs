@@ -5,15 +5,21 @@
 //! length (see [`super::levels::LevelAccumulator`]).
 
 use std::io::{ErrorKind, Read, Seek, SeekFrom};
+use std::sync::OnceLock;
 
 use symphonia::core::codecs::audio::{AudioDecoder, AudioDecoderOptions};
 use symphonia::core::errors::Error;
-use symphonia::core::formats::probe::Hint;
+use symphonia::core::formats::probe::{Hint, Probe};
 use symphonia::core::formats::{FormatOptions, FormatReader};
 use symphonia::core::io::{MediaSource, MediaSourceStream};
 use symphonia::core::meta::MetadataOptions;
 use symphonia::core::units::TimeBase;
+use symphonia::default::formats::{
+    AdtsReader, FlacReader, IsoMp4Reader, MpaReader, OggReader, WavReader,
+};
 
+use crate::tags::id3_recovery::prefix::{audio_start, id3_prefixes};
+use crate::tags::id3_recovery::views::OffsetView;
 use crate::{Cancel, MediaError};
 
 use super::limits::{check_shape, refuse_undecodable, ErrorBudget, Streaming};
@@ -65,14 +71,17 @@ pub(crate) fn decode_stream(
     let read_magic = source.read_exact(&mut magic).is_ok();
     refuse_undecodable(ext_hint, if read_magic { &magic } else { &[0; 4] })?;
     source.seek(SeekFrom::Start(0))?;
+    if read_magic && magic.starts_with(b"ID3") {
+        source = skip_id3(source)?;
+    }
+    cancel.check()?;
 
     let stream = MediaSourceStream::new(source, Default::default());
     let mut hint = Hint::new();
     if let Some(ext) = ext_hint {
         hint.with_extension(ext);
     }
-    // Memory spent on tags is bounded by the tag sizes in the file.
-    let mut format = symphonia::default::get_probe()
+    let mut format = probe()
         .probe(
             &hint,
             stream,
@@ -140,6 +149,37 @@ pub(crate) fn decode_stream(
         }
     }
     Ok(())
+}
+
+/// `source` from where the ID3v2 tags at its start end, or from its start
+/// when they are of no known version. Their headers alone are read: nothing
+/// here wants their frames, and a tag may declare 256 MiB.
+fn skip_id3(mut source: Box<dyn MediaSource>) -> Result<Box<dyn MediaSource>, MediaError> {
+    let prefixes = id3_prefixes(&mut source)?;
+    if prefixes.is_empty() {
+        source.seek(SeekFrom::Start(0))?;
+        return Ok(source);
+    }
+    let at = audio_start(&prefixes).ok_or_else(|| MediaError::Corrupt("truncated file".into()))?;
+    Ok(Box::new(OffsetView::new(source, at)?))
+}
+
+/// The containers of this build and no metadata reader: symphonia's ID3v2
+/// reader keeps every frame of every tag it meets, without a limit and without
+/// looking at `cancel`. Register here whatever format is enabled in
+/// `Cargo.toml`, in the order of `register_enabled_formats`.
+fn probe() -> &'static Probe {
+    static PROBE: OnceLock<Probe> = OnceLock::new();
+    PROBE.get_or_init(|| {
+        let mut probe = Probe::default();
+        probe.register_format::<AdtsReader<'_>>();
+        probe.register_format::<FlacReader<'_>>();
+        probe.register_format::<IsoMp4Reader<'_>>();
+        probe.register_format::<MpaReader<'_>>();
+        probe.register_format::<WavReader<'_>>();
+        probe.register_format::<OggReader<'_>>();
+        probe
+    })
 }
 
 fn time_base_of(format: &dyn FormatReader, track_id: u32) -> Option<TimeBase> {
