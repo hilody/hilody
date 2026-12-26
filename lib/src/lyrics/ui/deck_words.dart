@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -298,13 +296,17 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
     final big = widget.big;
     final scaler = MediaQuery.textScalerOf(context);
     // At 17 the accents of large text are taller than its row.
-    final size = big ? 16.0 : 23.0;
+    var size = big ? 16.0 : 23.0;
     var row = scaler.scale(size) * (big ? 20 / 16 : 30 / 23);
-    // Two large rows of words have to fit where there is nothing else.
-    if (big) row = math.min(row, (widget.room / 2).floorToDouble());
+    // Two large rows of words have to fit where there is nothing else; in a
+    // lower row the letters are smaller, so tails and accents stay in it.
+    if (big && widget.room / 2 < row) {
+      row = (widget.room / 2).floorToDouble();
+      size *= row / 1.3 / scaler.scale(size);
+    }
     final addedSize = big ? 14.0 : 16.0;
     final added = theme.textTheme.bodyLarge!.copyWith(
-      height: big ? 1.25 : 1.3,
+      height: 1.3,
       fontWeight: FontWeight.w600,
       letterSpacing: 0,
       color: onSurface.withValues(alpha: .82),
