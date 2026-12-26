@@ -206,12 +206,12 @@ void main() {
   test('an instrumental result first ends the search', () async {
     h.runner.answer(a, 'search', searchAnswer([searchItem()]));
     h.runner.answer(a, 'lyrics', lyricsAnswer(instrumental: true));
-    answerWith(b, syncedText);
+    h.runner.blockUntilCancelled(b, 'search');
     final seen = record(h.container);
     h.play(t);
     await h.advance(const Duration(seconds: 5));
     expect(seen.last, 'instrumental:$a');
-    expect(h.runner.callsOf(b), 0);
+    expect(h.runner.cancelled.single.installId, b);
   });
 
   test('an instrumental result after plain lyrics changes nothing and closes '

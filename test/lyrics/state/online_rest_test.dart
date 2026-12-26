@@ -15,7 +15,9 @@ import '../support/lyrics_harness.dart';
 import '../support/online_lookup_rig.dart' show songTarget;
 
 /// Sources that fail over shown lyrics rest for the song; nothing waits for
-/// the end of a rest and no failure turns the area into a spinner.
+/// the end of a rest and no failure turns the area into a spinner. A later
+/// source is asked four times: once beside the first, while nothing shows yet
+/// (not counted), then three times over its lyrics.
 void main() {
   late LyricsHarness h;
   late TrackId t;
@@ -54,7 +56,7 @@ void main() {
     h.container.listen(trackLyricsProvider(t), (_, s) => states.add(s));
     h.play(t);
     await h.advance(const Duration(minutes: 10));
-    expect(h.runner.callsOf(b, 'search'), 3);
+    expect(h.runner.callsOf(b, 'search'), 4);
     expect(wantedIdle(), isFalse);
     final from = states.indexWhere((s) => s is LyricsShown);
     expect(from, isNonNegative);
@@ -62,7 +64,7 @@ void main() {
     // Hours later nothing wakes it: still 3.
     h.clock = h.clock.add(const Duration(hours: 3));
     await h.advance(const Duration(seconds: 30));
-    expect(h.runner.callsOf(b, 'search'), 3);
+    expect(h.runner.callsOf(b, 'search'), 4);
   });
 
   test('a result over the size limit counts: asked three times over plain '
@@ -76,11 +78,11 @@ void main() {
     h.container.listen(trackLyricsProvider(t), (_, _) {});
     h.play(t);
     await h.advance(const Duration(minutes: 10));
-    expect(h.runner.callsOf(b, 'search'), 3);
+    expect(h.runner.callsOf(b, 'search'), 4);
     expect(wantedIdle(), isFalse);
     h.clock = h.clock.add(const Duration(hours: 3));
     await h.advance(const Duration(seconds: 30));
-    expect(h.runner.callsOf(b, 'search'), 3);
+    expect(h.runner.callsOf(b, 'search'), 4);
   });
 
   test('a database error while the answer is written counts: asked three '
@@ -97,10 +99,10 @@ void main() {
     h.container.listen(trackLyricsProvider(t), (_, _) {});
     h.play(t);
     await h.advance(const Duration(minutes: 10));
-    expect(h.runner.callsOf(b, 'search'), 3);
+    expect(h.runner.callsOf(b, 'search'), 4);
     h.clock = h.clock.add(const Duration(hours: 3));
     await h.advance(const Duration(seconds: 30));
-    expect(h.runner.callsOf(b, 'search'), 3);
+    expect(h.runner.callsOf(b, 'search'), 4);
   });
 
   test('a source that asks for a wait longer than 15 minutes rests after '
@@ -116,7 +118,7 @@ void main() {
     h.container.listen(trackLyricsProvider(t), (_, _) {});
     h.play(t);
     await h.advanceFar(const Duration(minutes: 100));
-    expect(h.runner.callsOf(b, 'search'), 3);
+    expect(h.runner.callsOf(b, 'search'), 4);
   });
 
   test(
@@ -137,7 +139,7 @@ void main() {
       h.container.listen(trackLyricsProvider(t), (_, _) {});
       h.play(t);
       await h.advanceFar(const Duration(minutes: 100));
-      expect(h.runner.callsOf(b, 'search'), 3);
+      expect(h.runner.callsOf(b, 'search'), 4);
     },
   );
 
@@ -162,7 +164,7 @@ void main() {
     var sub = h.container.listen(trackLyricsProvider(t), (_, _) {});
     h.play(t);
     await h.advance(const Duration(minutes: 6));
-    expect(h.runner.callsOf(b, 'search'), 3);
+    expect(h.runner.callsOf(b, 'search'), 4);
     sub.close();
     h.play(other, entryId: 2);
     await h.advance(const Duration(minutes: 20));

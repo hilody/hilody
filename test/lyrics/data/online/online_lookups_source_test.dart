@@ -70,26 +70,36 @@ void main() {
       );
 
   group('the order of the questions', () {
-    for (final (name, build, expected) in <(String, int, List<String>)>[
+    for (final (name, place, expected) in <(String, int, List<String>)>[
       ('first', 0, ['own', 'a', 'b']),
       ('in the middle', 1, ['a', 'own', 'b']),
-      ('last', 2, ['a', 'b', 'own']),
+      ('last', 3, ['a', 'b', 'c']),
     ]) {
       test('the own source $name is asked at its place', () async {
-        final order = <String>[];
-        trace(order, ['a', 'b']);
-        final list = [fakeSource('a'), fakeSource('b')]
-          ..insert(build, ownSource());
-        r.sources = list;
+        final plugins = ['a', 'b', 'c'];
+        for (final id in plugins) {
+          r.runner.blockUntilCancelled(id, 'search');
+        }
+        r.sourceLyrics.block('own');
+        r.sources = [for (final id in plugins) fakeSource(id)]
+          ..insert(place, ownSource());
         r.lookups.watch(target);
         await r.settle();
-        expect(order, expected);
+        expect({
+          for (final c in r.runner.calls) c.installId,
+          if (r.sourceLyrics.calls.isNotEmpty) 'own',
+        }, expected.toSet());
       });
     }
 
     test('lyrics found above: the own source below is never asked', () async {
-      r.sources = [fakeSource('a'), ownSource()];
+      r.sources = [
+        for (final id in ['a', 'b', 'c']) fakeSource(id),
+        ownSource(),
+      ];
       found('a', durationMs: 200000);
+      r.runner.blockUntilCancelled('b', 'search');
+      r.runner.blockUntilCancelled('c', 'search');
       r.lookups.watch(target);
       await r.settle();
       expect(r.sourceLyrics.calls, isEmpty);
