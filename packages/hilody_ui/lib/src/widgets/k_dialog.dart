@@ -120,14 +120,7 @@ Future<bool?> chooseAction(
       return AlertDialog(
         scrollable: true,
         title: Text(title),
-        content: message == null && details == null
-            ? null
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: KSpace.x3,
-                children: [if (message != null) KHeartText(message), ?details],
-              ),
+        content: _question(message, details),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -143,6 +136,41 @@ Future<bool?> chooseAction(
         ],
       );
     },
+  );
+}
+
+Widget? _question(String? message, Widget? details) =>
+    message == null && details == null
+    ? null
+    : Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: KSpace.x3,
+        children: [if (message != null) KHeartText(message), ?details],
+      );
+
+/// Says something and closes: one button, nothing to decide.
+Future<void> showNotice(
+  BuildContext context, {
+  required String title,
+  String? message,
+  Widget? details,
+  FocusNode? returnFocus,
+}) {
+  return showKDialog<void>(
+    context,
+    returnFocus: returnFocus,
+    builder: (context) => AlertDialog(
+      scrollable: true,
+      title: Text(title),
+      content: _question(message, details),
+      actions: [
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(MaterialLocalizations.of(context).closeButtonLabel),
+        ),
+      ],
+    ),
   );
 }
 
@@ -183,6 +211,19 @@ class KHeartText extends StatelessWidget {
   }
 }
 
+/// A page over the whole app, on the root navigator. Esc closes it like Back.
+/// The page draws its own ground and safe area.
+Future<T?> showKFullPage<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+  bool fullscreenDialog = false,
+}) => Navigator.of(context, rootNavigator: true).push<T>(
+  MaterialPageRoute<T>(
+    fullscreenDialog: fullscreenDialog,
+    builder: (_) => KModalEscScope(child: Builder(builder: builder)),
+  ),
+);
+
 /// Full-screen dialog on the root navigator, for forms on the mobile shell.
 /// App bar: [closeTooltip] close button, [title], then the [actionLabel]
 /// text button. The [body] scrolls and resizes with the keyboard, so the
@@ -210,18 +251,17 @@ Future<T?> showKFullScreenDialog<T>(
   ValueListenable<bool>? actionEnabledListenable,
   required WidgetBuilder body,
 }) {
-  return Navigator.of(context, rootNavigator: true).push<T>(
-    MaterialPageRoute<T>(
-      fullscreenDialog: true,
-      builder: (context) => _FullScreenDialog(
-        title: title,
-        closeTooltip: closeTooltip,
-        actionLabel: actionLabel,
-        onAction: onAction,
-        actionEnabled: actionEnabled,
-        actionEnabledListenable: actionEnabledListenable,
-        body: body,
-      ),
+  return showKFullPage<T>(
+    context,
+    fullscreenDialog: true,
+    builder: (_) => _FullScreenDialog(
+      title: title,
+      closeTooltip: closeTooltip,
+      actionLabel: actionLabel,
+      onAction: onAction,
+      actionEnabled: actionEnabled,
+      actionEnabledListenable: actionEnabledListenable,
+      body: body,
     ),
   );
 }
@@ -297,38 +337,34 @@ class _FullScreenDialogState extends State<_FullScreenDialog> {
   @override
   Widget build(BuildContext context) {
     final listenable = widget.actionEnabledListenable;
-    return KModalEscScope(
-      child: Builder(
-        builder: (scoped) => KBusyModalScope(
-          busy: _busy,
-          child: Scaffold(
-            resizeToAvoidBottomInset: true,
-            appBar: AppBar(
-              automaticallyImplyLeading: false,
-              leading: KIconButton(
-                icon: KIcons.close,
-                tooltip: widget.closeTooltip,
-                onPressed: _busy.value
-                    ? null
-                    : () => Navigator.of(context).maybePop(),
-              ),
-              title: Text(widget.title),
-              actions: [
-                listenable == null
-                    ? _action(widget.actionEnabled)
-                    : ValueListenableBuilder<bool>(
-                        valueListenable: listenable,
-                        builder: (context, enabled, _) => _action(enabled),
-                      ),
-              ],
-            ),
-            // The scaffold answers Esc with a disabled drawer action: pass it on.
-            body: KEscForward(
-              from: scoped,
-              child: SafeArea(
-                child: SingleChildScrollView(child: widget.body(context)),
-              ),
-            ),
+    return KBusyModalScope(
+      busy: _busy,
+      child: Scaffold(
+        resizeToAvoidBottomInset: true,
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          leading: KIconButton(
+            icon: KIcons.close,
+            tooltip: widget.closeTooltip,
+            onPressed: _busy.value
+                ? null
+                : () => Navigator.of(context).maybePop(),
+          ),
+          title: Text(widget.title),
+          actions: [
+            listenable == null
+                ? _action(widget.actionEnabled)
+                : ValueListenableBuilder<bool>(
+                    valueListenable: listenable,
+                    builder: (context, enabled, _) => _action(enabled),
+                  ),
+          ],
+        ),
+        // The scaffold answers Esc with a disabled drawer action: pass it on.
+        body: KEscForward(
+          from: context,
+          child: SafeArea(
+            child: SingleChildScrollView(child: widget.body(context)),
           ),
         ),
       ),

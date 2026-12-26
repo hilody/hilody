@@ -160,6 +160,15 @@ from `package:hilody/`. General Dart rules live in
   exactly `maxWidth` whatever its content (no shrinking to an empty field, no
   growing with a pasted link), narrower only when the window minus the
   dialog's side insets (40 each by default) is. Default `KLayout.dialog` (440).
+- **Full pages** over the whole app go through `showKFullPage` (root
+  navigator, Esc closes like Back); the page draws its own ground and safe
+  area.
+- **Notices** (something to say, nothing to decide) use `showNotice`.
+- **Dialog titles:** a question and a notice keep the default `AlertDialog`
+  title; a dialog with choices or fields uses `KFormDialog`.
+- **Dialog buttons:** the two-button foot of a dialog uses Material buttons;
+  `KModalButton` is for a button in the body of a modal and for the full-width
+  main button on the phone.
 - **Input dialogs** use `KInputDialog` inside `showKDialog`. On mobile with
   the keyboard open, the card fills the safe area above the keyboard when the
   title, one field and the actions would no longer fit. The title and actions

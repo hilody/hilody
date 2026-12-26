@@ -3,9 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../tokens/k_layout.dart';
 import '../../tokens/k_modal.dart';
-import '../../tokens/k_motion.dart';
 import '../../tokens/k_space.dart';
-import '../k_modal_esc_scope.dart';
 import '../k_modal_surface.dart';
 import '../k_modal_title.dart';
 import '../picker_frame.dart';
@@ -47,39 +45,28 @@ Future<void> showKSortDialog<T>(
   ValueChanged<Route<dynamic>>? onRoute,
   FocusNode? returnFocus,
 }) {
-  // The route is built here (what `showDialog` does) so the caller can be
-  // handed the exact route that was pushed.
-  final navigator = Navigator.of(context, rootNavigator: true);
-  final route = DialogRoute<void>(
-    context: context,
-    barrierColor: KModalScrim.of(
-      Theme.of(context).colorScheme,
-      KModalScrim.dim,
-    ),
-    animationStyle: KMotion.routeAnimationStyle(context),
-    themes: InheritedTheme.capture(from: context, to: navigator.context),
-    builder: (context) => KModalEscScope(
-      child: Dialog(
-        backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
-        shape: KModal.dialogShape,
-        insetPadding: const EdgeInsets.all(KSpace.x4),
-        clipBehavior: Clip.antiAlias,
-        constraints: const BoxConstraints(maxWidth: KLayout.sortDialog),
-        child: _SortDialogBody<T>(
-          options: options,
-          chosen: chosen,
-          onAdd: onAdd,
-          onRemove: onRemove,
-          onFlip: onFlip,
-          onMove: onMove,
-          onReset: onReset,
-          strings: strings,
-        ),
+  return kShowDialogRoute<void>(
+    context,
+    returnFocus: returnFocus,
+    onRoutePushed: onRoute,
+    builder: (context) => Dialog(
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+      shape: KModal.dialogShape,
+      insetPadding: const EdgeInsets.all(KSpace.x4),
+      clipBehavior: Clip.antiAlias,
+      constraints: const BoxConstraints(maxWidth: KLayout.sortDialog),
+      child: _SortDialogBody<T>(
+        options: options,
+        chosen: chosen,
+        onAdd: onAdd,
+        onRemove: onRemove,
+        onFlip: onFlip,
+        onMove: onMove,
+        onReset: onReset,
+        strings: strings,
       ),
     ),
   );
-  onRoute?.call(route);
-  return kReturnFocusAfter<void>(navigator.push(route), returnFocus);
 }
 
 class _SortDialogBody<T> extends StatelessWidget {
@@ -122,22 +109,18 @@ class _SortDialogBody<T> extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(
-          header: true,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              KSpace.x6,
-              KSpace.x6,
-              KSpace.x6,
-              KSpace.x2,
-            ),
-            child: kModalTitleRow(
-              context,
-              Text(
-                strings.title,
-                style: pickerTitleStyle(text)
-                    ?.copyWith(color: scheme.onSurface),
-              ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            KSpace.x6,
+            KSpace.x6,
+            KSpace.x6,
+            KSpace.x2,
+          ),
+          child: kModalTitleRow(
+            context,
+            Text(
+              strings.title,
+              style: pickerTitleStyle(text)?.copyWith(color: scheme.onSurface),
             ),
           ),
         ),
