@@ -6,8 +6,9 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
+import '../../foundation/format/duration_clock.dart';
 import '../../media/domain/track_id.dart';
-import '../domain/lyric_stanzas.dart' show lyricGapShown;
+import '../domain/lyric_stanzas.dart' show lyricGapShown, lyricLineEnds;
 import '../domain/lyrics.dart';
 import '../domain/lyrics_status.dart';
 import '../domain/lyrics_style.dart';
@@ -27,6 +28,7 @@ import 'now_playing_sung_line.dart';
 import 'reading/reading_text_styles.dart' show readingLangLocale;
 import 'style/chat_layout.dart';
 import 'style/chat_row.dart' show ChatGapContent, LyricPhase;
+import 'style/route_train.dart' show RouteLegPainter;
 import 'sung_clock.dart';
 import 'translation/line_translation.dart';
 import 'translation/shown_translation.dart';
@@ -51,6 +53,12 @@ const double _bigBubbleTop = 4;
 /// Room above and below the words of a reply bubble, and the gap over it.
 const double _replyPad = 5;
 const double _replyGap = KSpace.x1;
+
+/// Room of the route style's leg of track.
+const double _legHeight = 28;
+
+/// Finds the leg of the route style (tests read its painter).
+const Key deckLegKey = ValueKey('deck-leg');
 
 const BorderRadius _bubbleRadius = BorderRadius.only(
   topLeft: Radius.circular(6),
@@ -96,9 +104,11 @@ class DeckLyrics extends ConsumerWidget {
     final lyrics = playing.lyrics;
     final id = playing.trackId;
     final synced = lyrics is LyricsShown && lyrics.lyrics.synced && id != null;
-    final chat = synced && ref.watch(lyricsStyleProvider) == LyricsStyle.chat;
+    final style = synced ? ref.watch(lyricsStyleProvider) : LyricsStyle.list;
+    final chat = style == LyricsStyle.chat;
+    final route = style == LyricsStyle.route;
     final big = scaler.scale(10) >= 10 * _bigText;
-    final labelled = !(chat && big);
+    final labelled = !((chat || route) && big);
     final room =
         size.height -
         _top -
@@ -140,6 +150,8 @@ class DeckLyrics extends ConsumerWidget {
               width: size.width - 2 * _side,
               visible: visible,
               chat: chat,
+              route: route,
+              big: big,
               bubbleTop: big ? _bigBubbleTop : _bubbleTop,
             )
           else if (state.text.isNotEmpty)
@@ -203,10 +215,14 @@ class _Sung extends ConsumerStatefulWidget {
     required this.width,
     required this.visible,
     required this.chat,
+    required this.route,
+    required this.big,
     required this.bubbleTop,
   });
 
   final bool chat;
+  final bool route;
+  final bool big;
   final double bubbleTop;
   final TrackId trackId;
   final Lyrics lyrics;
@@ -332,7 +348,23 @@ class _SungState extends ConsumerState<_Sung> {
     final others =
         (readingText == null ? 0.0 : small.heightIn(context)) +
         (translated == null && !shown.pending ? 0.0 : extra.heightIn(context));
-    final mainLines = others + 2 * main.heightIn(context) <= room ? 2 : 1;
+
+    // The route style: the leg takes its room first, then the next line when
+    // there is some left; large text shows no next line.
+    final end = widget.route && line != null
+        ? lyricLineEnds(lines)[index]
+        : null;
+    final after = lines.skip(index + 1).where((l) => !l.isGap).firstOrNull;
+    final nextHeight = SungLineRow.deckNext.heightIn(context);
+    final used = main.heightIn(context) + others;
+    final leg = widget.route && used + _legHeight <= room + 1e-6;
+    final nextRow =
+        leg &&
+        !widget.big &&
+        after != null &&
+        used + _legHeight + nextHeight <= room + 1e-6;
+    final free = room - (leg ? _legHeight : 0) - (nextRow ? nextHeight : 0);
+    final mainLines = others + 2 * main.heightIn(context) <= free ? 2 : 1;
     final drawn = replace ? translated : original;
 
     // The next lines go by what the sung one really takes.
@@ -347,11 +379,13 @@ class _SungState extends ConsumerState<_Sung> {
           );
     final left =
         room - others - taken * main.heightIn(context) - KSpace.x1 + 1e-6;
-    final next = lines
-        .skip(index + 1)
-        .where((l) => !l.isGap)
-        .take(math.max(0, left ~/ SungLineRow.deckNext.heightIn(context)))
-        .toList();
+    final next = widget.route
+        ? const <LyricLine>[]
+        : lines
+              .skip(index + 1)
+              .where((l) => !l.isGap)
+              .take(math.max(0, left ~/ nextHeight))
+              .toList();
 
     return TranslationPresence(
       trackId: trackId,
@@ -360,6 +394,7 @@ class _SungState extends ConsumerState<_Sung> {
         lyrics: lyrics,
         line: sung,
         visible: visible,
+        span: end == null ? null : (from: line!.time, to: end),
         builder: (context, position) {
           final words = position == null || sung == null
               ? const <LyricWord>[]
@@ -454,6 +489,46 @@ class _SungState extends ConsumerState<_Sung> {
                       centered: false,
                     ),
                   ),
+                ),
+              if (leg)
+                RepaintBoundary(
+                  child: ExcludeSemantics(
+                    child: CustomPaint(
+                      key: deckLegKey,
+                      size: const Size(double.infinity, _legHeight),
+                      painter: RouteLegPainter(
+                        line: line,
+                        end: end,
+                        position: position,
+                        scheme: scheme,
+                      ),
+                    ),
+                  ),
+                ),
+              if (nextRow)
+                Row(
+                  spacing: KSpace.x4,
+                  children: [
+                    ExcludeSemantics(
+                      child: SungLineRow.deckNext.deckText(
+                        context,
+                        formatClock(after.time),
+                        color: quiet,
+                      ),
+                    ),
+                    Expanded(
+                      child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: SungLineRow.deckNext.deckText(
+                          context,
+                          after.text,
+                          color: quiet,
+                          locale: locale,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               if (next.isNotEmpty) const SizedBox(height: KSpace.x1),
               for (final l in next)

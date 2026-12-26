@@ -213,3 +213,70 @@ void paintRouteTrain(Canvas canvas, Rect rect, ColorScheme scheme) {
         ..color = scheme.onPrimary,
     );
 }
+
+/// One level leg of the track for the bottom card: the train runs to the
+/// station of the next line. Without a [position] it waits at the start.
+class RouteLegPainter extends CustomPainter {
+  RouteLegPainter({
+    required this.line,
+    required this.end,
+    required this.position,
+    required this.scheme,
+  }) : super(repaint: position);
+
+  /// The sung line; null before the first.
+  final LyricLine? line;
+  final Duration? end;
+  final ValueListenable<Duration>? position;
+  final ColorScheme scheme;
+
+  static const Size trainSize = Size(28, 20);
+
+  double get share => line == null || position == null
+      ? 0
+      : routeShare(line!, end, position!.value);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final y = size.height / 2;
+    final track = RRect.fromLTRBR(
+      6,
+      y - 3,
+      size.width - 6,
+      y + 3,
+      const Radius.circular(3),
+    );
+    final left = share * (size.width - trainSize.width - 2);
+    canvas
+      ..drawRRect(
+        track,
+        Paint()..color = scheme.onSurface.withValues(alpha: .24),
+      )
+      ..drawRect(
+        Rect.fromLTRB(track.left, track.top, math.max(6, left), track.bottom),
+        Paint()..color = scheme.primary,
+      )
+      ..drawCircle(
+        Offset(size.width - 8, y),
+        8,
+        Paint()..color = scheme.onSurfaceVariant,
+      )
+      ..drawCircle(
+        Offset(size.width - 8, y),
+        4,
+        Paint()..color = scheme.surface,
+      );
+    paintRouteTrain(
+      canvas,
+      Offset(left + 1, y - trainSize.height / 2) & trainSize,
+      scheme,
+    );
+  }
+
+  @override
+  bool shouldRepaint(RouteLegPainter old) =>
+      old.line != line ||
+      old.end != end ||
+      old.position != position ||
+      old.scheme != scheme;
+}

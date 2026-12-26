@@ -1,14 +1,19 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
+import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_body.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
+import 'package:hilody/src/lyrics/ui/now_playing_deck_lyrics.dart';
+import 'package:hilody/src/lyrics/ui/now_playing_lyric_state.dart';
 import 'package:hilody/src/lyrics/ui/style/route_row.dart';
 import 'package:hilody/src/lyrics/ui/style/route_train.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -273,6 +278,84 @@ void main() {
     host.setLine(1);
     await settleScroll(tester);
     expect([for (var i = 0; i < 4; i++) tester.getSize(_row(i))], heights);
+  });
+
+  Future<void> card(
+    WidgetTester tester, {
+    bool visible = true,
+    bool disableAnimations = false,
+    double textScale = 1,
+  }) async {
+    playback = LyricPlayback();
+    addTearDown(playback.dispose);
+    playback
+      ..playing.value = true
+      ..report(0);
+    final lyrics = LyricsShown(_song);
+    host = LyricsUiHost(lyrics: lyrics, line: 0, extra: playback.overrides);
+    await host.container
+        .read(lyricsStyleProvider.notifier)
+        .set(LyricsStyle.route);
+    final playing = PlayingLyrics(
+      entryId: 1,
+      trackId: const TrackId(1),
+      lyrics: lyrics,
+    );
+    await host.pump(
+      tester,
+      Align(
+        alignment: Alignment.topCenter,
+        child: SizedBox(
+          width: 312,
+          height: 200,
+          child: DeckLyrics(
+            playing: playing,
+            state: NowPlayingLyricState.of(AppLocalizationsEn(), playing),
+            size: const Size(312, 200),
+            visible: visible,
+          ),
+        ),
+      ),
+      textScale: textScale,
+      disableAnimations: disableAnimations,
+    );
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  }
+
+  RouteLegPainter leg(WidgetTester tester) =>
+      tester.widget<CustomPaint>(find.byKey(deckLegKey)).painter!
+          as RouteLegPainter;
+
+  testWidgets('the card runs the train on a leg, over the next line', (
+    tester,
+  ) async {
+    await card(tester);
+    expect(find.text('0:04'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(leg(tester).share, greaterThan(.15));
+    playback.playing.value = false;
+    await tester.pump();
+  });
+
+  testWidgets('a hidden or still card asks for no frame', (tester) async {
+    for (final still in [false, true]) {
+      await card(tester, visible: still, disableAnimations: still);
+      await tester.pumpAndSettle();
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      await tester.pump(const Duration(seconds: 1));
+      expect(leg(tester).share, 0);
+      await tester.pumpWidget(const SizedBox());
+    }
+    // A timer left running fails the test on its own.
+  });
+
+  testWidgets('large text keeps the line and the leg only', (tester) async {
+    await card(tester, textScale: 2);
+    expect(find.byKey(deckLegKey), findsOneWidget);
+    expect(find.text('0:04'), findsNothing);
+    playback.playing.value = false;
+    await tester.pump();
   });
 
   testWidgets('the sung station stands 34 percent down', (tester) async {
