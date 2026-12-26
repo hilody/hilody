@@ -13948,6 +13948,10 @@
   "@skinsPreviewInstallAndUse": {
     "description": "Primary action button in Preview for an uninstalled skin."
   },
+  "skinsPreviewLoading": "Loading the skin…",
+  "@skinsPreviewLoading": {
+    "description": "Screen reader label of the spinner over a skin preview while its pictures are still being read"
+  },
   "skinsPreviewInstalling": "Installing…",
   "@skinsPreviewInstalling": {
     "description": "Primary action button label while installing a skin from Preview."
@@ -14126,6 +14130,18 @@
   "skinsWarnUnknownValue": "{path}: unknown value, {fallback}",
   "@skinsWarnUnknownValue": {
     "description": "Localized skin.json warning for an unrecognized enum value.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnLowContrast": "{path}: hard to read, {fallback}",
+  "@skinsWarnLowContrast": {
+    "description": "Localized skin.json warning for a colour that does not read on its ground.",
     "placeholders": {
       "path": {
         "type": "String"

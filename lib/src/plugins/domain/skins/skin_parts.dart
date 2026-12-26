@@ -9,7 +9,13 @@ import 'skin_part.dart';
 List<SkinPart> appSkinParts = const [
   SeekbarSkinPart(),
   LyricsSkinPart(
-    kinds: {LyricsSkinKind.chat, LyricsSkinKind.route, LyricsSkinKind.scene},
+    kinds: {
+      LyricsSkinKind.chat,
+      LyricsSkinKind.route,
+      LyricsSkinKind.scene,
+      LyricsSkinKind.code,
+      LyricsSkinKind.dialog,
+    },
   ),
 ];
 

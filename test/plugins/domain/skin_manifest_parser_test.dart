@@ -369,7 +369,7 @@ void main() {
 
   group('parts', () {
     const chat = {'kind': 'chat'};
-    const unknown = {'kind': 'code'};
+    const unknown = {'kind': 'hologram'};
 
     test('a package with a seek bar, lyrics, or both', () {
       expect(_ok(_validSkin()).manifest.parts.keys, ['seekbar']);

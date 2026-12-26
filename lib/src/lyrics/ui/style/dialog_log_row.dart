@@ -7,6 +7,7 @@ import '../../../foundation/format/duration_clock.dart';
 import '../lyric_sweep.dart';
 import '../reading/reading_text_styles.dart' show toKRubySpans;
 import 'dialog_box.dart';
+import 'dialog_skin.dart';
 import 'lyrics_style_look.dart';
 
 /// Finds the tinted box of the sung line's row (tests read it).
@@ -24,7 +25,10 @@ class DialogLogRow extends StatelessWidget {
     required this.open,
     required this.shown,
     required this.hidden,
+    this.drawing = const DialogDrawing(),
   });
+
+  final DialogDrawing drawing;
 
   final LyricsRowParts parts;
   final ValueListenable<bool> open;
@@ -66,10 +70,11 @@ class DialogLogRow extends StatelessWidget {
     final original = reading?.shownText(line.text) ?? line.text;
     final style = dialogTextStyle(
       context,
-      _textSize,
+      _textSize * drawing.type.scale,
       parts.locale,
-    ).copyWith(fontWeight: FontWeight.w600);
-    final sub = dialogSubStyle(context);
+      weight: drawing.rowWeight,
+    );
+    final sub = dialogSubStyle(context, scale: drawing.subScale);
     final text = line.isGap ? '• • •' : (replace ? translated : original);
 
     final words = !line.isGap && !replace && reading != null && reading.hasRuby

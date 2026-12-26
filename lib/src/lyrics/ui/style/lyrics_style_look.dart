@@ -14,6 +14,7 @@ import '../../domain/lyrics_style.dart';
 import '../../domain/reading/reading_prefs.dart';
 import '../../state/translation/translation_layout_provider.dart';
 import '../lyric_clock.dart';
+import '../synced_lyrics_playback.dart' show LyricsSample;
 import '../synced_lyrics_scroll.dart' show lyricsAnchor;
 import '../translation/line_translation.dart';
 import 'chat_look.dart';
@@ -44,8 +45,8 @@ LyricsStyleLook lyricsStyleLook(
         : SceneLyricsLook(lines, skin!),
   LyricsStyle.chat => ChatLyricsLook(lines, skin: skin),
   LyricsStyle.route => RouteLyricsLook(lines, skin: skin),
-  LyricsStyle.code => CodeLyricsLook(lines),
-  LyricsStyle.dialog => DialogLyricsLook(lines),
+  LyricsStyle.code => CodeLyricsLook(lines, skin: skin),
+  LyricsStyle.dialog => DialogLyricsLook(lines, skin: skin),
 };
 
 /// What the row of one line is made of.
@@ -175,9 +176,14 @@ class LyricsStage {
     required this.readingSize,
     required this.locale,
     required this.wideScene,
+    this.sample,
   });
 
   final Lyrics lyrics;
+
+  /// The made-up song of a preview, which has no track and so no translation
+  /// of its own; null for a song that plays.
+  final LyricsSample? sample;
 
   /// Height of the area, and the font size of a line.
   final double height;
@@ -459,6 +465,13 @@ abstract class LyricsStyleLook {
     required double height,
     required bool still,
   }) => want;
+
+  /// [view], a part that shows lines, on the style's own ground.
+  Widget backdrop(Widget view) => view;
+
+  /// [lines] of a still picture, which is built with nothing of the app's
+  /// state around it.
+  Widget stillPicture(Widget lines) => lines;
 
   /// The sung [row] of a still picture, with what [over] would draw by it.
   Widget stillRow(Widget row, {required double size}) => row;

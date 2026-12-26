@@ -20,6 +20,7 @@ import '../lyric_clock.dart';
 import '../lyric_sweep.dart' show lyricSweepRange;
 import '../lyrics_text_styles.dart' show LyricsDimFloor;
 import '../sung_clock.dart';
+import 'chat_row.dart' show ChatGapContent;
 import 'list_look.dart';
 import 'lyric_rows.dart';
 import 'lyrics_row_geometry.dart';
@@ -64,6 +65,7 @@ class SceneLyricsLook extends ListLyricsLook {
   final List<LyricLine> lines;
   final LyricsSpec skin;
   late final List<Duration> _ends = sceneLineEnds(lines, null);
+  late final List<LyricRow> _rows = lyricRows(lines);
   SceneDrift? _drift;
 
   /// Space left of the words, as the area last asked for it.
@@ -178,7 +180,11 @@ class SceneLyricsLook extends ListLyricsLook {
                               : inner.colorScheme.onSurface,
                         ),
                       ),
-                      child: Builder(builder: parts.words),
+                      child: Builder(
+                        builder: parts.line.isGap
+                            ? (context) => _stretch(context, parts)
+                            : parts.words,
+                      ),
                     );
                   },
                 ),
@@ -189,6 +195,51 @@ class SceneLyricsLook extends ListLyricsLook {
       ),
     );
   }
+
+  /// A wordless stretch counts down; one too short for that stays empty.
+  Widget _stretch(BuildContext context, LyricsRowParts parts) {
+    final end = _rows[parts.index].gapEnd;
+    return Semantics(
+      label: AppLocalizations.of(context).lyricsGapLabel,
+      child: Align(
+        alignment: parts.align == LyricsAlign.center
+            ? Alignment.center
+            : Alignment.centerLeft,
+        child: end == null
+            ? const SizedBox(height: KSpace.x6)
+            : ChatGapContent(end: end, line: parts.line, phase: parts.phase),
+      ),
+    );
+  }
+
+  @override
+  Widget Function(Color accent) deckGap(LyricsDeckCard card) => (accent) {
+    final stretch = lyricStretch(lines, card.index);
+    if (stretch == null) return const SizedBox.shrink();
+    return Builder(
+      builder: (context) {
+        final theme = Theme.of(context);
+        return Theme(
+          data: theme.copyWith(
+            colorScheme: theme.colorScheme.copyWith(onSurface: accent),
+            extensions: [
+              ...theme.extensions.values,
+              const LyricsDimFloor(1, added: 1),
+            ],
+          ),
+          // Large text shrinks to the card instead of wrapping out of it.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: ChatGapContent(
+              end: stretch.end,
+              line: stretch.line,
+              phase: LyricPhase.current,
+            ),
+          ),
+        );
+      },
+    );
+  };
 
   // Without times the pictures stand still and are lit as far as the song is.
   @override

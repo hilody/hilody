@@ -8,8 +8,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../playback/state/track_info_providers.dart';
+import '../../state/lyric_portrait_provider.dart';
 import '../../domain/lyric_speaker.dart';
 import '../../domain/lyric_stanzas.dart';
+import '../../../plugins/domain/package/lyrics_spec.dart';
 import '../../domain/lyrics.dart';
 import '../../state/reading/lyrics_reading_provider.dart';
 import '../../state/reading/reading_prefs_provider.dart';
@@ -21,6 +23,7 @@ import '../translation/line_translation.dart';
 import 'dialog_art.dart';
 import 'dialog_box.dart';
 import 'dialog_look.dart';
+import 'dialog_skin_art.dart';
 import 'lyrics_style_look.dart';
 
 /// Finds the button of the log, the column of the lines just sung and the row
@@ -44,7 +47,6 @@ const double _bigText = 1.6;
 
 /// Most lines of the column, the oldest of them fainter.
 const int _columnLines = 3;
-const double _oldest = 0.55;
 
 /// The area of the dialog style, from the back: the cover as a scene, a veil
 /// for the log, the log (the view's own list), the lines just sung, the box and
@@ -198,35 +200,74 @@ class _DialogStageState extends ConsumerState<DialogStage> {
       0.0,
       math.min(area.width - 2 * KSpace.x2, dialogMaxWidth),
     );
-    final textSize = dialogTextSize(stage.size);
+    final drawing = look.drawing;
+    var portrait = drawing.spec.portrait;
+    final textSize = dialogTextSize(stage.size) * drawing.type.scale;
     final shown = look.shown(active);
 
     final trackId = stage.trackId;
     final info = trackId == null
         ? null
         : ref.watch(trackInfoProvider(trackId)).value;
+    // Only a picture of the singer stands behind the box; a cover faded at its
+    // edge would be a blur, so it goes in a round ring above the frame.
+    if (portrait.place == DialogPlace.stand &&
+        trackId != null &&
+        ref.watch(
+          lyricPortraitProvider(trackId)
+              .select((p) => !p.searching && p.artist == null),
+        )) {
+      portrait = (
+        place: DialogPlace.above,
+        shape: DialogShape.round,
+        cells: portrait.cells,
+        duotone: portrait.duotone,
+        hard: portrait.hard,
+      );
+    }
+    // A small picture above the frame stands in for the rest with large text.
+    final stands = !big && portrait.place == DialogPlace.stand;
+    final inside = !big && portrait.place == DialogPlace.inside;
     final face = DialogFace(
-      name: lyricSpeaker(
-        title: info?.title ?? '',
-        artist: info?.artist,
-        artists: info?.artists ?? const [],
-      ),
-      picture: trackId == null
+      name:
+          stage.sample?.speaker ??
+          lyricSpeaker(
+            title: info?.title ?? '',
+            artist: info?.artist,
+            artists: info?.artists ?? const [],
+          ),
+      picture: trackId == null || stands
           ? null
-          : (side) => DialogPortrait(trackId: trackId, side: side),
+          : (side) => DialogPortrait(
+              trackId: trackId,
+              side: side,
+              height: !big && !inside && portrait.shape == DialogShape.arch
+                  ? side + 12
+                  : side,
+              spec: portrait,
+              corner: drawing.corner,
+            ),
+      inside: inside,
+      shape: portrait.shape,
+      insideSide: 72,
     );
-    final chrome = dialogChrome(context, face);
+    final chrome = dialogChrome(context, face, drawing.spec.frame);
     final textWidth = math.max(1.0, boxWidth - chrome.width);
     final rise = face.rise(big: big, scaler: scaler);
-    final nextHeight = math.max(32.0, scaler.scale(13) * 1.4 + 14);
+    final nextHeight = math.max(
+      32.0,
+      scaler.scale(13 * drawing.type.scale) * 1.4 + 14,
+    );
     final boxBottom = nextHeight + KSpace.x4;
 
     final layout = stage.layout;
     final view = layout == null || trackId == null
         ? null
         : ref.watch(trackTranslationProvider(trackId));
+    // The sample song of a preview brings its own translation.
+    final made = stage.sample?.translation;
     // In place of the words, a translation leaves the original a small row.
-    final translated = layout != null;
+    final translated = layout != null || made != null;
 
     final room = (
       textWidth,
@@ -236,6 +277,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
       translated,
       stage.readingSize,
       MediaQuery.boldTextOf(context),
+      rise,
     );
     // Readings that arrive do not move the box under an open log.
     if (_room != room) {
@@ -250,16 +292,17 @@ class _DialogStageState extends ConsumerState<DialogStage> {
         dialogFit(
           context,
           lines: lines,
-          line: (i) => _said(i, null).rubyText(
-            dialogTextStyle(context, textSize, stage.locale),
-            stage.readingSize.lineScale,
-          ),
+          line: (i) => _said(
+            i,
+            null,
+          ).rubyText(_words(context, textSize), stage.readingSize.lineScale),
           reading: (i) {
             final reading = stage.reading(i);
             return reading != null && reading.hasText ? reading.text : null;
           },
           ruby: (i) => stage.reading(i)?.hasRuby ?? false,
           translated: translated,
+          subScale: drawing.subScale,
           minReadingRows: expects ? 1 : 0,
           width: textWidth,
           maxHeight: math.max(
@@ -271,7 +314,11 @@ class _DialogStageState extends ConsumerState<DialogStage> {
     }
     final fit = _fit!.$2;
 
-    final of = shown < 0 || view == null
+    final of = shown < 0 || lines[shown].isGap
+        ? (text: null, pending: false)
+        : made != null
+        ? (text: made(shown), pending: false)
+        : view == null
         ? (text: null, pending: false)
         : lineTranslationOf(lines[shown], view);
     final said = _said(
@@ -280,8 +327,8 @@ class _DialogStageState extends ConsumerState<DialogStage> {
           ? null
           : LineTranslation(
               text: of.text,
-              replace: layout!.replace,
-              rtl: layout.rtl,
+              replace: layout?.replace ?? false,
+              rtl: layout?.rtl ?? false,
             ),
     );
 
@@ -292,10 +339,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
     if (shown >= 0 && said.gap == null) {
       final rows = dialogRows(
         context,
-        said.rubyText(
-          dialogTextStyle(context, textSize, stage.locale),
-          stage.readingSize.lineScale,
-        ),
+        said.rubyText(_words(context, textSize), stage.readingSize.lineScale),
         width: textWidth,
       );
       if (said.words.isNotEmpty) {
@@ -308,6 +352,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
         );
       }
     }
+    height = math.max(height, face.leastHeight);
     if (open) {
       height = _height ??= height;
     } else {
@@ -344,7 +389,13 @@ class _DialogStageState extends ConsumerState<DialogStage> {
       children: [
         Positioned.fill(
           child: ExcludeSemantics(
-            child: DialogScene(art: stage.art, wide: stage.wideScene),
+            child: drawing.spec.scene.isEmpty
+                ? DialogScene(art: stage.art, wide: stage.wideScene)
+                : DialogSkinScene(
+                    layers: drawing.spec.scene,
+                    clock: stage.clock,
+                    frozen: open,
+                  ),
           ),
         ),
         Positioned.fill(
@@ -356,6 +407,24 @@ class _DialogStageState extends ConsumerState<DialogStage> {
             ),
           ),
         ),
+        // Behind the words, its foot under the frame.
+        if (stands && trackId != null)
+          Positioned(
+            right: (area.width - boxWidth) / 2 - 6,
+            bottom: boxBottom + chrome.height + height - 22,
+            child: IgnorePointer(
+              child: faded(
+                visible: !open,
+                child: DialogPortrait(
+                  trackId: trackId,
+                  side: low ? 160 : 210,
+                  height: low ? 176 : 236,
+                  spec: portrait,
+                  stands: true,
+                ),
+              ),
+            ),
+          ),
         Positioned(
           top: listTop,
           bottom: listBottom,
@@ -370,7 +439,8 @@ class _DialogStageState extends ConsumerState<DialogStage> {
           top: listTop,
           bottom: listBottom,
           left: side,
-          right: math.max(side, listRight),
+          // Room for who stands at the right.
+          right: math.max(stands ? boxWidth * .36 : side, listRight),
           child: IgnorePointer(
             ignoring: open,
             child: ExcludeSemantics(
@@ -382,7 +452,9 @@ class _DialogStageState extends ConsumerState<DialogStage> {
                   shown: shown,
                   width: math.max(
                     0,
-                    area.width - side - math.max(side, listRight),
+                    area.width -
+                        side -
+                        math.max(stands ? boxWidth * .36 : side, listRight),
                   ),
                   height: listHeight,
                   view: view,
@@ -394,7 +466,10 @@ class _DialogStageState extends ConsumerState<DialogStage> {
         Positioned(
           // The target is 4 dp taller than the button on each side.
           top: _buttonTop - 4,
-          right: math.max(KSpace.x3, (area.width - boxWidth) / 2),
+          right: math.max(
+            math.max(KSpace.x3, (area.width - boxWidth) / 2),
+            stage.sample?.endCorner ?? 0,
+          ),
           child: _logButton(l10n, open),
         ),
         Positioned(
@@ -405,7 +480,9 @@ class _DialogStageState extends ConsumerState<DialogStage> {
             said: said,
             fit: fit,
             face: face,
-            showPicture: !open,
+            // A picture inside the frame is part of it; one above it would
+            // stand in the log.
+            showPicture: !open || inside,
             height: height,
             width: textWidth,
             size: textSize,
@@ -414,6 +491,8 @@ class _DialogStageState extends ConsumerState<DialogStage> {
             running: shown == active,
             big: big,
             readingScale: stage.readingSize.lineScale,
+            drawing: drawing,
+            playing: stage.sample?.playing,
             pending: of.pending,
             onTap: shown < 0 || line.isGap
                 ? null
@@ -468,6 +547,14 @@ class _DialogStageState extends ConsumerState<DialogStage> {
       ),
     );
   }
+
+  TextStyle _words(BuildContext context, double size) => dialogTextStyle(
+    context,
+    size,
+    _stage.locale,
+    weight: widget.look.drawing.type.weight,
+    height: widget.look.drawing.type.height,
+  );
 
   /// A line of reading is set to show: its row is kept before it arrives.
   bool _expectsReading() {
@@ -554,11 +641,13 @@ class _DialogStageState extends ConsumerState<DialogStage> {
   }) {
     final lines = _stage.lyrics.lines;
     final scheme = Theme.of(context).colorScheme;
+    final drawing = widget.look.drawing;
     final style = dialogTextStyle(
       context,
-      15,
+      15 * drawing.type.scale,
       _stage.locale,
-    ).copyWith(fontWeight: FontWeight.w600);
+      weight: drawing.rowWeight,
+    );
     final scaler = MediaQuery.textScalerOf(context);
     final rows = <Widget>[];
     var left = height;
@@ -578,10 +667,10 @@ class _DialogStageState extends ConsumerState<DialogStage> {
       if (left < 0) break;
       final index = i;
       Widget row = Material(
-        color: scheme.surface.withValues(alpha: .86),
-        borderRadius: KRadius.sm,
+        color: scheme.surface.withValues(alpha: drawing.rowAlpha(scheme)),
+        borderRadius: widget.look.drawing.corner ?? KRadius.sm,
         child: InkWell(
-          borderRadius: KRadius.sm,
+          borderRadius: widget.look.drawing.corner ?? KRadius.sm,
           // The log button is the way in from the keyboard.
           canRequestFocus: false,
           onTap: () => _stage.seekToLine(index),
@@ -603,10 +692,15 @@ class _DialogStageState extends ConsumerState<DialogStage> {
           ),
         ),
       );
-      if (taken == _columnLines - 1) {
-        row = Opacity(opacity: _oldest, child: row);
+      // A row drawn solid has no contrast to spare for a fade.
+      if (taken == _columnLines - 1 && drawing.rowAlpha(scheme) < 1) {
+        row = Opacity(
+          opacity: widget.look.drawing.oldestRow(scheme),
+          child: row,
+        );
       }
-      rows.insert(0, _passedOn(row));
+      // At the side its words start from, as in the box.
+      rows.insert(0, Align(alignment: _side(text), child: _passedOn(row)));
       taken++;
     }
     return Column(
@@ -653,8 +747,12 @@ class _DialogStageState extends ConsumerState<DialogStage> {
         !lyricGapShown(lines, widget.look.ends, next)) {
       next++;
     }
-    final style = dialogSubStyle(context)
-        .copyWith(fontSize: 13, color: scheme.onSurface);
+    final drawing = widget.look.drawing;
+    final style = dialogSubStyle(context).copyWith(
+      fontSize: 13 * drawing.type.scale,
+      fontWeight: drawing.skin == null ? null : drawing.type.weight,
+      color: scheme.onSurface,
+    );
     final String? label;
     final String text;
     if (next >= lines.length) {
@@ -670,15 +768,15 @@ class _DialogStageState extends ConsumerState<DialogStage> {
     final index = next;
     return Material(
       key: dialogNextKey,
-      color: scheme.surface.withValues(alpha: .86),
-      borderRadius: KRadius.sm,
+      color: scheme.surface.withValues(alpha: drawing.rowAlpha(scheme)),
+      borderRadius: widget.look.drawing.corner ?? KRadius.sm,
       child: InkWell(
-        borderRadius: KRadius.sm,
+        borderRadius: widget.look.drawing.corner ?? KRadius.sm,
         onTap: label == null ? null : () => _stage.seekToLine(index),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: KSpace.x3),
           child: Align(
-            alignment: Alignment.centerLeft,
+            alignment: _side(text),
             child: Text.rich(
               TextSpan(
                 style: style,
@@ -691,6 +789,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
                   TextSpan(text: text),
                 ],
               ),
+              textDirection: lyricDirectionOf(text),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -699,4 +798,9 @@ class _DialogStageState extends ConsumerState<DialogStage> {
       ),
     );
   }
+
+  static Alignment _side(String text) =>
+      lyricDirectionOf(text) == TextDirection.rtl
+      ? Alignment.centerRight
+      : Alignment.centerLeft;
 }

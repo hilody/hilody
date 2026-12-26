@@ -181,6 +181,9 @@ class PreviewFullscreenButton extends StatelessWidget {
   final bool fullscreen;
   final VoidCallback onPressed;
 
+  /// Width of the corner it takes, its inset on both sides with it.
+  static const double corner = KLayout.minTarget + 2 * KSpace.x2;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);

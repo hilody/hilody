@@ -233,7 +233,10 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
         !_session.downloadFailed &&
         !_session.busyAction &&
         !_exporting &&
-        (data.ownPreview != null || data.draw != null && decodedReady);
+        // Every part of a set, or none: never a zip short of its seek bar.
+        (data.draw == null
+            ? data.partPreview != null && !data.set.contains('seekbar')
+            : decodedReady);
     final stage = SkinPreviewStageArea(
       target: widget.target,
       data: data,

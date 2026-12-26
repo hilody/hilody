@@ -16,6 +16,9 @@ enum SkinWarningProblem {
 
   /// A whole part made for a newer app was left out.
   unsupportedPart,
+
+  /// A colour that does not read on its ground was replaced.
+  lowContrast,
   previewNotFound,
   previewTooLarge,
   previewUnreadable,

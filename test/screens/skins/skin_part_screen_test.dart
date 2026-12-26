@@ -113,6 +113,7 @@ void main() {
       ('chat', LyricsStyle.chat, 'Two-sided chat'),
       ('route', LyricsStyle.route, 'Train line'),
       ('scene', LyricsStyle.list, 'List'),
+      ('code', LyricsStyle.code, 'Code'),
     ]) {
       final c = _container(kind);
       await _choose(c, const SkinLyricsStyle(_id));

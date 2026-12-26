@@ -652,5 +652,29 @@ void main() {
       final pair = _refused(zip(seekbar: false, played: pngBytes(16, 48)));
       expect((pair as InvalidAsset).reason, 'pair');
     });
+
+    test('a picture of a code skin over 96 pixels is refused', () {
+      Uint8List code(Uint8List picture) {
+        final json = _skinJson({
+          'lyrics': {
+            'kind': 'code',
+            'caret': {'image': 'assets/caret.png'},
+            'pictures': ['assets/cat.png'],
+          },
+          'preview': <String, Object?>{},
+        })..remove('seekbar');
+        return buildZip({
+          'skin.json': jsonEncode(json),
+          'assets/caret.png': pngBytes(16, 16),
+          'assets/cat.png': picture,
+        });
+      }
+
+      final kept = _ok(code(pngBytes(96, 96)));
+      expect(kept.assets.keys, unorderedEquals(['caret.png', 'cat.png']));
+      for (final picture in [pngBytes(97, 16), pngBytes(16, 97)]) {
+        expect((_refused(code(picture)) as InvalidAsset).reason, 'side');
+      }
+    });
   });
 }

@@ -1,14 +1,19 @@
 import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../media/domain/track_id.dart';
+import '../../../plugins/domain/package/lyrics_spec.dart';
 import '../../../text/domain/line_reading.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
 import '../../domain/reading/reading_prefs.dart';
 import '../translation/line_translation.dart';
+import 'code_art.dart';
+import 'code_ground.dart';
 import 'code_row.dart';
+import 'code_skin.dart';
 import 'deck_code.dart';
 import 'lyric_rows.dart';
 import 'lyrics_style_look.dart';
@@ -18,12 +23,13 @@ import 'lyrics_style_look.dart';
 const double _anchor = 0.46;
 const double _edge = 0.12;
 
-/// Size of the words, against the line size.
-const double codeWordScale = 0.8;
-
 /// The lyrics as code: a line is a statement, typed as it is sung.
 class CodeLyricsLook extends LyricsStyleLook {
-  CodeLyricsLook(this.lines);
+  CodeLyricsLook(this.lines, {LyricsSpec? skin})
+    : drawing = CodeDrawing.of(skin);
+
+  /// What a skin changes; the built-in style is drawn without one.
+  final CodeDrawing drawing;
 
   final List<LyricLine> lines;
   late final List<LyricRow> _rows = lyricRows(lines);
@@ -51,7 +57,41 @@ class CodeLyricsLook extends LyricsStyleLook {
   double listPadding(double side, {required bool centered}) => 0;
 
   @override
-  double get wordScale => codeWordScale;
+  Widget backdrop(Widget view) {
+    final ground = CodeGround(drawing: drawing, child: view);
+    return drawing.art.isEmpty ? ground : CodeArt.of(drawing, child: ground);
+  }
+
+  // Its rows are consumers, which read nothing in a still picture.
+  @override
+  Widget stillPicture(Widget lines) => ProviderScope(
+    // The pictures of a still are decoded by whoever draws it.
+    child: CodeStillScope(
+      child: CodeGround(drawing: drawing, child: lines),
+    ),
+  );
+
+  @override
+  Widget frame(LyricsStage stage, Widget Function(double height) list) =>
+      backdrop(list(stage.height));
+
+  @override
+  Widget plainFrame(double side, Widget Function(double? end) list) =>
+      backdrop(list(null));
+
+  @override
+  Widget deckFrame({
+    required TrackId trackId,
+    required Lyrics lyrics,
+    required bool visible,
+    required double width,
+    required double side,
+    required TextScaler scaler,
+    required Widget Function(double end) page,
+  }) => backdrop(page(side));
+
+  @override
+  double get wordScale => drawing.face.scale;
 
   @override
   bool get marksPast => true;
@@ -72,6 +112,7 @@ class CodeLyricsLook extends LyricsStyleLook {
   Widget row(BuildContext context, LyricsRowParts parts) => CodeRow(
     parts: parts,
     data: _rows[parts.index],
+    drawing: drawing,
     browsing: _browsing,
     onCaret: _caretMoved,
   );
@@ -96,6 +137,7 @@ class CodeLyricsLook extends LyricsStyleLook {
     required Locale? locale,
   }) => CodeRow(
     pressable: false,
+    drawing: drawing,
     data: LyricRow(index: index),
     parts: codeRowParts(
       index: index,
@@ -165,5 +207,5 @@ class CodeLyricsLook extends LyricsStyleLook {
 
   @override
   Widget deckBody(BuildContext context, LyricsDeckCard card) =>
-      CodeDeck(card: card, rows: _rows);
+      CodeDeck(card: card, rows: _rows, drawing: drawing);
 }

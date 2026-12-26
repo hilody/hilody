@@ -78,6 +78,10 @@ class ListLyricsLook extends LyricsStyleLook {
     );
   }
 
+  /// What stands for the sung line on the card while there are no words, in
+  /// the accent given; null shows the gap mark.
+  Widget Function(Color accent)? deckGap(LyricsDeckCard card) => null;
+
   /// The sung line, then as many next lines, dimmed, as there is room for.
   @override
   Widget deckBody(BuildContext context, LyricsDeckCard card) {
@@ -107,7 +111,13 @@ class ListLyricsLook extends LyricsStyleLook {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ...deckSungRows(context, card, mainLines: mainLines, veils: veils),
+        ...deckSungRows(
+          context,
+          card,
+          mainLines: mainLines,
+          veils: veils,
+          gap: deckGap(card),
+        ),
         if (next.isNotEmpty) const SizedBox(height: KSpace.x1),
         for (final l in next)
           SungLineRow.deckNext.deckText(
