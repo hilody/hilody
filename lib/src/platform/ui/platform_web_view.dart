@@ -70,6 +70,9 @@ class WebViewSession extends ChangeNotifier {
   /// Whether the engine has a page to go back to.
   var _historyBack = false;
 
+  /// Whether the engine has a page to go forward to.
+  var _historyForward = false;
+
   /// Host and port whose certificate was last refused.
   (String, int)? _rejected;
 
@@ -127,6 +130,15 @@ class WebViewSession extends ChangeNotifier {
     _emit(_state.copyWith(failure: () => null));
     if (pending) return;
     await _quiet(() async => _controller?.goBack());
+  }
+
+  /// Like [goBack], towards the pages left by going back.
+  Future<void> goForward() async {
+    if (!_state.canGoForward || _state.error == WebErrorKind.unavailable)
+      return;
+    _loadFailed = false;
+    _emit(_state.copyWith(failure: () => null));
+    await _quiet(() async => _controller?.goForward());
   }
 
   Future<void> reload() async {
@@ -274,14 +286,12 @@ class WebViewSession extends ChangeNotifier {
 
   void _emit(WebViewState next) {
     if (closed) return;
+    // An error of a load that never got on screen.
+    final pending = next.errorUrl != null && !_errorCommitted && !_errorPage;
     _state = next.copyWith(
       errorPage: _errorPage,
-      canGoBack:
-          _historyBack ||
-          (next.errorUrl != null &&
-              !_errorCommitted &&
-              !_errorPage &&
-              next.url != null),
+      canGoForward: _historyForward && !pending,
+      canGoBack: _historyBack || (pending && next.url != null),
     );
     notifyListeners();
   }
@@ -334,8 +344,11 @@ class WebViewSession extends ChangeNotifier {
     }
     _emit(next);
     var back = false;
+    var forward = false;
     await _quiet(() async => back = await controller.canGoBack());
+    await _quiet(() async => forward = await controller.canGoForward());
     _historyBack = back;
+    _historyForward = forward;
     _emit(_state);
   }
 

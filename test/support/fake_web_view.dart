@@ -91,6 +91,7 @@ class FakeWebController extends PlatformInAppWebViewController {
   final FakeWebViewPlatform platform;
   final FakeWebView? view;
   var back = false;
+  var forward = false;
 
   @override
   Future<void> loadUrl({
@@ -119,6 +120,12 @@ class FakeWebController extends PlatformInAppWebViewController {
 
   @override
   Future<bool> canGoBack() async => back;
+
+  @override
+  Future<void> goForward() async => platform.log.add('goForward');
+
+  @override
+  Future<bool> canGoForward() async => forward;
 
   @override
   Future<void> reload() async => platform.log.add('reload');

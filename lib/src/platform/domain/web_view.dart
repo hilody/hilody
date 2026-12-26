@@ -102,6 +102,7 @@ class WebViewState {
   const WebViewState({
     this.url,
     this.canGoBack = false,
+    this.canGoForward = false,
     this.loading = false,
     this.progress = 0,
     this.error,
@@ -117,6 +118,10 @@ class WebViewState {
   /// Back does something: there is a page before this one, or an error of a
   /// load that never got on screen to leave.
   final bool canGoBack;
+
+  /// There is a page after this one, and no error of a load that never got on
+  /// screen is shown over it.
+  final bool canGoForward;
   final bool loading;
 
   /// Load progress, 0 to 100.
@@ -139,6 +144,7 @@ class WebViewState {
   WebViewState copyWith({
     Uri? url,
     bool? canGoBack,
+    bool? canGoForward,
     bool? loading,
     int? progress,
     ({WebErrorKind kind, Uri url})? Function()? failure,
@@ -150,6 +156,7 @@ class WebViewState {
     return WebViewState(
       url: url ?? this.url,
       canGoBack: canGoBack ?? this.canGoBack,
+      canGoForward: canGoForward ?? this.canGoForward,
       loading: loading ?? this.loading,
       progress: progress ?? this.progress,
       error: failure == null ? error : failed?.kind,

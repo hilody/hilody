@@ -497,6 +497,32 @@ void main() {
     expect(platform.log, ['load https://b.test/x']);
   });
 
+  testWidgets('forward follows the history of the engine', (tester) async {
+    final session = await open(tester);
+    commit(_home);
+    await tester.pump();
+    expect(session.state.canGoForward, isFalse);
+    await session.goForward();
+    expect(platform.log, isEmpty);
+
+    // As after a step back.
+    controller().forward = true;
+    commit(_home);
+    await tester.pump();
+    expect(session.state.canGoForward, isTrue);
+    await session.goForward();
+    expect(platform.log, ['goForward']);
+
+    // A load that never got on screen covers the page: nothing to go to.
+    platform.log.clear();
+    await badCertificate('https://b.test/x');
+    expect(session.state.canGoForward, isFalse);
+    await session.goForward();
+    expect(platform.log, isEmpty);
+    await session.goBack();
+    expect(session.state.canGoForward, isTrue);
+  });
+
   testWidgets('a bad certificate after a redirect is reported', (tester) async {
     final session = await open(tester);
     await badCertificate('https://www.a.test/');
