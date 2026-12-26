@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../playback/state/track_info_providers.dart';
+import '../../state/lyric_portrait_provider.dart';
 import '../../domain/lyric_speaker.dart';
 import '../../domain/lyric_stanzas.dart';
 import '../../../plugins/domain/package/lyrics_spec.dart';
@@ -200,7 +201,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
       math.min(area.width - 2 * KSpace.x2, dialogMaxWidth),
     );
     final drawing = look.drawing;
-    final portrait = drawing.spec.portrait;
+    var portrait = drawing.spec.portrait;
     final textSize = dialogTextSize(stage.size) * drawing.type.scale;
     final shown = look.shown(active);
 
@@ -208,6 +209,21 @@ class _DialogStageState extends ConsumerState<DialogStage> {
     final info = trackId == null
         ? null
         : ref.watch(trackInfoProvider(trackId)).value;
+    // Only a picture of the singer stands behind the box; a cover faded at its
+    // edge would be a blur, so it goes in a round ring above the frame.
+    if (portrait.place == DialogPlace.stand &&
+        trackId != null &&
+        ref.watch(
+          lyricPortraitProvider(trackId).select((p) => p.artist == null),
+        )) {
+      portrait = (
+        place: DialogPlace.above,
+        shape: DialogShape.round,
+        cells: portrait.cells,
+        duotone: portrait.duotone,
+        hard: portrait.hard,
+      );
+    }
     // A small picture above the frame stands in for the rest with large text.
     final stands = !big && portrait.place == DialogPlace.stand;
     final inside = !big && portrait.place == DialogPlace.inside;

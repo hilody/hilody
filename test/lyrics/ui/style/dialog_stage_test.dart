@@ -29,6 +29,7 @@ import 'package:hilody/src/lyrics/ui/style/dialog_stage.dart';
 import 'package:hilody/src/lyrics/ui/style/scene_layer.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_list.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
+import 'package:hilody/src/media/domain/track_art.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/media/domain/track_info.dart';
 import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
@@ -1533,6 +1534,50 @@ void main() {
     expect(words.style!.color, const Color(0xFFFAFAFA));
   });
 
+  for (final drawn in [true, false]) {
+    final source = drawn ? 'a picture of the singer' : 'the cover alone';
+    testWidgets('a standing portrait with $source', (tester) async {
+      await openSkin(
+        tester,
+        trackId: const TrackId(1),
+        extra: [
+          ..._singer().skip(1),
+          customCoverFileProvider.overrideWith(
+            (ref, item) => Stream.value(drawn ? File('singer.png') : null),
+          ),
+        ],
+        dialog: const LyricsDialog(
+          portrait: (
+            place: DialogPlace.stand,
+            shape: DialogShape.soft,
+            cells: 0,
+            duotone: null,
+            hard: false,
+          ),
+        ),
+      );
+      final picture = tester.widget<DialogPortrait>(
+        find.byType(DialogPortrait),
+      );
+      expect(picture.stands, drawn);
+      expect(picture.spec.shape, drawn ? DialogShape.soft : DialogShape.round);
+      expect(picture.spec.place, drawn ? DialogPlace.stand : DialogPlace.above);
+      // The size of a round picture above the frame.
+      if (!drawn) expect(picture.side, 84);
+      await tester.tap(button);
+      await settle(tester);
+      final fade = tester.widget<AnimatedOpacity>(
+        find
+            .ancestor(
+              of: find.byType(DialogPortrait),
+              matching: find.byType(AnimatedOpacity),
+            )
+            .first,
+      );
+      expect(fade.opacity, 0);
+    });
+  }
+
   for (final place in DialogPlace.values) {
     final stays = place == DialogPlace.inside;
     testWidgets('with the log open the ${place.name} portrait '
@@ -1575,6 +1620,11 @@ void main() {
         extra: [
           trackInfoProvider.overrideWith((ref, id) => Stream.value(null)),
           portraitTonesProvider.overrideWith((ref, id) async => tones),
+          // Only a picture of the singer stands.
+          lyricPortraitProvider.overrideWith(
+            (ref, id) =>
+                (artist: File('singer.png'), cover: TrackArt.ofOrNone(null)),
+          ),
         ],
         dialog: LyricsDialog(
           frame: const (
