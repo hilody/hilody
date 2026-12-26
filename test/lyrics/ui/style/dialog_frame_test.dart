@@ -51,7 +51,7 @@ Future<Color Function(int x, int y)> _painted(
   final drawn = await recorder.endRecording().toImage(width, height);
   final ByteData bytes = (await drawn.toByteData())!;
   drawn.dispose();
-  return (x, y) {
+  return (int x, int y) {
     final at = (y * width + x) * 4;
     return Color.fromARGB(
       bytes.getUint8(at + 3),
