@@ -18,6 +18,7 @@ import 'package:hilody/src/library/data/cloud/playback/cloud_remote_playback.dar
 import 'package:hilody/src/library/data/cloud/playback/cloud_track_bytes.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
+import 'package:hilody/src/library/state/cloud/cloud_login_vault_provider.dart';
 import 'package:hilody/src/library/state/cloud/cloud_play_touch.dart';
 import 'package:hilody/src/library/state/edit/track_edits_providers.dart';
 import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
@@ -84,6 +85,7 @@ void main() {
 
       var playerCreated = false;
       var bootstrapWatched = false;
+      var cleanupWatched = false;
       late WidgetRef capturedRef;
 
       await tester.pumpWidget(
@@ -100,6 +102,9 @@ void main() {
             }),
             cloudPlayTouchBootstrapProvider.overrideWith((ref) {
               bootstrapWatched = true;
+            }),
+            cloudLoginCleanupProvider.overrideWith((ref) {
+              cleanupWatched = true;
             }),
           ],
           child: Consumer(
@@ -118,6 +123,7 @@ void main() {
           isTrue,
           reason: 'root Consumer must watch cloudPlayTouchBootstrapProvider',
         );
+        expect(cleanupWatched, isTrue);
         expect(playerCreated, isFalse);
         expect(
           capturedRef.read(pluginTrackRebuilderProvider),
