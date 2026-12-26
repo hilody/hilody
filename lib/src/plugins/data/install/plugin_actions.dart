@@ -57,7 +57,12 @@ class PluginActions {
       queue: queue,
       rows: rows,
       held: held,
-      writer: PackageWriter(rows: rows, files: files, config: config),
+      writer: PackageWriter(
+        rows: rows,
+        files: files,
+        config: config,
+        forgetSession: forgetSession,
+      ),
       gate: gate,
       runGate: runGate,
       activity: activity,

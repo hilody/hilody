@@ -20,11 +20,15 @@ class PackageWriter {
     required this._rows,
     required this._files,
     required this._config,
+    required this._forgetSession,
   });
 
   final PluginRows _rows;
   final PluginFiles _files;
   final PluginConfigStore _config;
+
+  /// Takes back the web sign-in permission of a plugin.
+  final Future<void> Function(String installId) _forgetSession;
 
   /// Writes [package] for [installId]. [mode] `install` inserts or revives the
   /// row from [source];
@@ -82,6 +86,12 @@ class PackageWriter {
       if (switched == null) {
         await _files.deleteFolder(installId, dir);
         return const InstallRefused(InstallFailure.pluginGone);
+      }
+      // Another site: the permission was for the old one, and a later return
+      // to that one must not switch it on again.
+      if (_rows.manifestOf(switched.old)?.webPage?.host !=
+          package.manifest.webPage?.host) {
+        await _forgetSession(installId);
       }
       final old = switched.old.packageDir;
       if (old != null && old != dir) await _files.deleteFolder(installId, old);
