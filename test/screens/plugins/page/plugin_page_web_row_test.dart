@@ -19,7 +19,8 @@ Future<void> _pump(
 }) async {
   await pumpPlugins(
     tester,
-    StoreFixture(),
+    // The web page closes itself when its plugin is not in the installed list.
+    StoreFixture(live: [liveRow('id-demo')]),
     location: pagePath,
     size: const Size(400, 2400),
     textScale: 2,
