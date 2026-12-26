@@ -7,6 +7,8 @@ import 'package:hilody/src/platform/state/web_view_provider.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:hilody/src/plugins/state/web_session_provider.dart';
+
 import '../../../plugins/domain/plugin_test_support.dart';
 import '../../../support/fake_web_cookie_store.dart';
 import '../support/page_fixtures.dart';
@@ -155,9 +157,16 @@ void main() {
 
   testWidgets('Clear all removes cookies and site storage', (tester) async {
     final store = await _pump(tester);
+    final container = ProviderScope.containerOf(
+      tester.element(find.text('Cookie')),
+    );
+    final grants = container.read(webSessionProvider.notifier);
+    await grants.allow('id-demo', (installedAt: 1, host: _host));
+    await grants.allow('other-site', (installedAt: 1, host: 'x.example.com'));
     await _open(tester);
     await _tap(tester, 'Clear all');
     await _tap(tester, 'Clear');
+    expect(container.read(webSessionProvider).keys, ['other-site']);
     expect(store.cookies, isEmpty);
     expect(store.clearedStorage, [Uri.parse('https://$_host')]);
     expect(find.byType(TextField), findsNothing);

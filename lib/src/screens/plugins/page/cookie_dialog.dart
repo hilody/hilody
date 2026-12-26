@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../platform/domain/web_cookies.dart';
 import '../../../platform/state/web_view_provider.dart';
+import '../../../plugins/state/web_session_provider.dart';
 
 final _log = Logger('plugins.cookies');
 
@@ -33,7 +34,14 @@ Future<void> showCookieDialog(
   if (!context.mounted) return;
   await showKDialog<void>(
     context,
-    builder: (_) => _CookieDialog(store: store, url: url, cookies: cookies),
+    builder: (_) => _CookieDialog(
+      store: store,
+      url: url,
+      cookies: cookies,
+      // The next sign-in may be another account.
+      onClearAll: () =>
+          container.read(webSessionProvider.notifier).revokeHost(url.host),
+    ),
   );
   container.invalidate(siteCookiesProvider(url));
 }
@@ -43,11 +51,13 @@ class _CookieDialog extends StatefulWidget {
     required this.store,
     required this.url,
     required this.cookies,
+    required this.onClearAll,
   });
 
   final WebCookieStore store;
   final Uri url;
   final List<WebCookie> cookies;
+  final Future<void> Function() onClearAll;
 
   @override
   State<_CookieDialog> createState() => _CookieDialogState();
@@ -102,7 +112,11 @@ class _CookieDialogState extends State<_CookieDialog>
       destructive: true,
     );
     if (!ok || !mounted) return;
-    await _run(() => clearSiteData(widget.store, widget.url));
+    // Before the delete: a failed one still leaves no session allowed.
+    await _run(() async {
+      await widget.onClearAll();
+      return clearSiteData(widget.store, widget.url);
+    });
   }
 
   Future<void> _save(List<(String, String)> after) async {
