@@ -49,7 +49,9 @@ final toolEnvFactoryProvider = Provider<ToolEnv Function(Ref ref)>(
 /// the defaults here are English text and "nothing used".
 ToolEnv buildToolEnv(Ref ref) {
   final lookup = ref.read(aiTrackLookupProvider);
+  final aiFilter = ref.read(aiSourceFilterProvider);
   return ToolEnv(
+    aiFilter: aiFilter,
     library: LibraryPortImpl(
       trackSearch: ref.read(aiTrackSearchProvider),
       trackLookup: lookup,
@@ -60,6 +62,7 @@ ToolEnv buildToolEnv(Ref ref) {
       readNowPlaying: () => ref.read(nowPlayingProvider.future),
       readPosition: () => ref.read(playbackPositionProvider.future),
       readQueue: () => ref.read(queueViewProvider.future),
+      aiFilter: aiFilter,
     ),
     lyrics: LyricsPortImpl((id) => _storedLyrics(ref, id)),
     history: HistoryPortImpl(
@@ -70,6 +73,7 @@ ToolEnv buildToolEnv(Ref ref) {
     playlists: PlaylistsPortImpl(
       store: ref.read(playlistStoreProvider),
       lookup: lookup,
+      aiFilter: aiFilter,
     ),
     playbackWrite: PlaybackWritePortImpl(
       playTracks: (visible, {required contextLabel, startIndex = 0}) {

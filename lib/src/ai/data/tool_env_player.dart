@@ -1,3 +1,4 @@
+import '../../library/domain/search/ai_source_filter.dart';
 import '../../lyrics/domain/lyrics_status.dart';
 import '../../media/domain/track_id.dart';
 import '../../playback/domain/now_playing.dart';
@@ -11,7 +12,10 @@ class PlaybackPortImpl implements PlaybackPort {
     required this.readNowPlaying,
     required this.readPosition,
     required this.readQueue,
+    this.aiFilter = const NoAiSourceFilter(),
   });
+
+  final AiSourceFilter aiFilter;
 
   final Future<NowPlaying> Function() readNowPlaying;
   final Future<PlaybackPosition> Function() readPosition;
@@ -22,8 +26,12 @@ class PlaybackPortImpl implements PlaybackPort {
     final now = await readNowPlaying();
     if (!now.hasTrack) return NowPlayingSnapshot.none;
     final position = await readPosition();
-    // The position belongs to the loaded entry; a stale one counts as 0.
-    final fresh = position.entryId == now.entryId;
+    final id = now.trackId?.value;
+    // The position belongs to the loaded entry; a stale one counts as 0. So
+    // does one of a song kept from the AI: its length is its data too.
+    final fresh =
+        position.entryId == now.entryId &&
+        (id == null || (await aiFilter.blockedOf([id])).isEmpty);
     return NowPlayingSnapshot(
       trackId: now.trackId?.value,
       playing: now.playing,

@@ -214,5 +214,6 @@ final chipScopeProvider = Provider<ChipScopePort>((ref) {
     ],
     lookup: ref.watch(aiTrackLookupProvider),
     playlists: ref.watch(playlistStoreProvider),
+    aiFilter: ref.watch(aiSourceFilterProvider),
   );
 });

@@ -2,6 +2,7 @@ import '../../library/domain/history/history_ranges.dart';
 import '../../library/domain/history/history_store.dart';
 import '../../library/domain/overview/library_overview.dart';
 import '../../library/domain/playlists/playlist_store.dart';
+import '../../library/domain/search/ai_source_filter.dart';
 import '../../library/domain/search/track_hit.dart';
 import '../../library/domain/search/track_lookup.dart';
 import '../../library/domain/search/track_search.dart';
@@ -119,10 +120,15 @@ class LibraryPortImpl implements LibraryPort {
 /// [PlaylistsPort] over the playlist store. Entries whose track is not
 /// visible are left out, like everywhere a track id reaches the model.
 class PlaylistsPortImpl implements PlaylistsPort {
-  PlaylistsPortImpl({required this.store, required this.lookup});
+  PlaylistsPortImpl({
+    required this.store,
+    required this.lookup,
+    this.aiFilter = const NoAiSourceFilter(),
+  });
 
   final PlaylistStore store;
   final TrackLookup lookup;
+  final AiSourceFilter aiFilter;
 
   @override
   Future<List<PlaylistRow>> list() async {
@@ -132,9 +138,14 @@ class PlaylistsPortImpl implements PlaylistsPort {
       summaries.favorites.uid: summaries.favorites.trackCount,
       for (final p in summaries.playlists) p.uid: p.trackCount,
     };
+    final blocked = await aiFilter.blockedPlaylistCounts();
     return [
       for (final p in writable)
-        PlaylistRow(id: p.id, name: p.name, trackCount: counts[p.uid] ?? 0),
+        PlaylistRow(
+          id: p.id,
+          name: p.name,
+          trackCount: (counts[p.uid] ?? 0) - (blocked[p.uid] ?? 0),
+        ),
     ];
   }
 

@@ -3,11 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../database/state/database_providers.dart';
 import '../../database/tables.dart' show SourceKind;
 import '../../extension/state/registry_entries.dart' show CloudSourceEntry;
+import '../data/search/ai_source_filter_query.dart';
 import '../data/search/track_lookup_query.dart';
 import '../data/search/track_search_query.dart';
+import '../domain/search/ai_source_filter.dart';
 import '../domain/search/track_lookup.dart';
 import '../domain/search/track_search.dart';
 
+export '../domain/search/ai_source_filter.dart';
 export '../domain/search/track_hit.dart';
 export '../domain/search/track_lookup.dart';
 export '../domain/search/track_search.dart';
@@ -51,5 +54,13 @@ final aiTrackLookupProvider = Provider<TrackLookup>(
   (ref) => TrackLookupQuery(
     ref.watch(appDatabaseProvider),
     kinds: ref.watch(aiSourceKindsProvider),
+  ),
+);
+
+/// What [aiSourceKindsProvider] leaves out.
+final aiSourceFilterProvider = Provider<AiSourceFilter>(
+  (ref) => AiSourceFilterQuery(
+    ref.watch(appDatabaseProvider),
+    ref.watch(aiSourceKindsProvider),
   ),
 );
