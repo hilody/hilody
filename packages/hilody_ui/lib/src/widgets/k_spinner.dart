@@ -30,6 +30,7 @@ class KSpinner extends StatelessWidget {
     final ring = ExcludeSemantics(
       child: SizedBox.square(
         dimension: size,
+        // reuse-ok: raw-progress: KSpinner itself
         child: CircularProgressIndicator(
           strokeWidth: strokeWidth,
           value: MediaQuery.disableAnimationsOf(context) ? stillFill : null,

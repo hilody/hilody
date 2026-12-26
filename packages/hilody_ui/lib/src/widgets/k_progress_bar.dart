@@ -37,6 +37,7 @@ class KProgressBar extends StatelessWidget {
     final still =
         MediaQuery.disableAnimationsOf(context) || (error && v == null);
     final shown = v ?? (still ? stillFill : null);
+    // reuse-ok: raw-progress: KProgressBar itself
     Widget indicator(double? fill) => LinearProgressIndicator(
       value: fill,
       minHeight: thickness,
