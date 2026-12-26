@@ -252,6 +252,35 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   offered "Add again". A gone row is checked again on a tap only when its source
   `refreshesSongs`.
 
+## Pro lapse and local copies
+
+A source locked because the licence **lapsed** (the device did not reach the
+licence server in time) still plays the songs already kept on the device.
+Signing out of Pro or a revocation locks them too.
+
+A `LicenseService` says so by also implementing `LicenseLapse`
+(`extension/domain/license.dart`); without it nothing ever lapses.
+`cloudSourceLapsedProvider(kind)` follows `changes`, and the player
+(`LocalCopyResolver`), rows and song menus (`shownWithCopy`) and the offline
+note all ask it, so a lit row always plays.
+
+What a Pro build's `lapsed(feature)` returns:
+
+| Account state | `statusOf` | `lapsed` |
+|---|---|---|
+| Pro active, or grace ending | `granted` | false |
+| Signed in, grace expired, the old token had the feature | `locked` | **true** |
+| Signed in, grace expired, no readable token, or one without the feature | `locked` | false |
+| Pro revoked, no Pro | `locked` | false |
+| Signed out, session ended | `locked` | false |
+
+- "Grace expired" alone is not enough: the app also shows it when no token can
+  be read, so the old token must be checked. After a restart with an expired
+  token, that is the payload the verifier returns with its "expired" rejection.
+- Every change of the answer is emitted on `changes`, also from lapsed to
+  revoked, where `statusOf` stays `locked`.
+- The keeper must still list the copies in `LocalCopies.ready` while lapsed.
+
 ## Logins in the device keyring
 
 For a source with `CloudSourceTraits.loginInKeyring`; Subsonic and WebDAV keep

@@ -8,6 +8,7 @@ import 'package:logging/logging.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 // reuse-ok: ui-no-data: appDatabaseProvider, for the menu queries
 import '../../../database/state/database_providers.dart';
+import '../../../extension/domain/cloud_source_block.dart';
 import '../../../extension/state/extension_providers.dart';
 import '../../../foundation/path/posix_path.dart' show normalizeRootPath;
 import '../../../media/domain/library_keys.dart';
@@ -228,6 +229,9 @@ Future<MenuSpec> songMenuSpec(
                       ?.ready
                       .containsKey(info.id.value) ??
                   false,
+              lapsed:
+                  cloud.block == CloudSourceBlock.locked &&
+                  container.read(cloudSourceLapsedProvider(cloud.kind)),
             ),
       openLyrics:
           openLyrics ??
