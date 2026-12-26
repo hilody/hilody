@@ -45,6 +45,7 @@ class _PageState extends State<_Page> {
             child: SizedBox(height: 56, width: double.infinity),
           ),
         ),
+        const Hero(tag: 'hero', child: Text('cover')),
         TextButton(
           onPressed: () => setState(() => count++),
           child: Text('count $count'),
@@ -76,6 +77,7 @@ Future<_Host> _pump(
           behind: Scaffold(
             body: Column(
               children: [
+                const Hero(tag: 'hero', child: Text('cover')),
                 TextButton(
                   key: _behind,
                   focusNode: host.behindFocus,
@@ -93,6 +95,7 @@ Future<_Host> _pump(
           page: host.page.value ? const _Page() : null,
           strip: host.strip.value ? const Center(child: Text('strip')) : null,
           stripLabel: 'Web page',
+          label: 'Open page',
           onPhase: (phase) {
             host.phases.add(phase);
             final hook = host.onNextPhase;
@@ -504,5 +507,76 @@ void main() {
     await tester.pump(const Duration(milliseconds: 60));
     expect(_frame(tester).width, 400);
     await tester.pumpAndSettle();
+  });
+
+
+  testWidgets('a route can be pushed over either side with the same hero', (
+    tester,
+  ) async {
+    final host = await _pump(tester);
+    final navigator = Navigator.of(tester.element(find.byKey(_page)));
+
+    for (final minimized in [false, true]) {
+      if (minimized) await _minimize(tester, host);
+      navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Hero(tag: 'hero', child: Text('pushed')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      navigator.pop();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('caught during its first open it can still shrink to the strip', (
+    tester,
+  ) async {
+    final host = await _pump(tester);
+    host.page.value = false;
+    await tester.pumpAndSettle();
+    host.page.value = true;
+    // One frame to build the page, one to start its spring.
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(_frame(tester).top, inExclusiveRange(0, _travel));
+
+    final finger = await tester.startGesture(const Offset(200, 790));
+    await finger.moveBy(const Offset(0, 800));
+    await tester.pump();
+
+    // The way down ends at the strip, not below the screen.
+    expect(_frame(tester).top, moreOrLessEquals(_travel, epsilon: 1));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(host.phases.last, KMorphPhase.strip);
+  });
+
+  testWidgets('a screen reader hears the name of the open page', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _pump(tester);
+
+    expect(
+      find.semantics.byLabel('Open page'),
+      isSemantics(namesRoute: true, scopesRoute: true),
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('close() is done when the sheet is disposed midway', (
+    tester,
+  ) async {
+    final host = await _pump(tester);
+    var done = false;
+    host.sheet.close().then((_) => done = true);
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(done, isFalse);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+
+    expect(done, isTrue);
   });
 }
