@@ -119,8 +119,10 @@ Identity is `queue_entries.id` (duplicate tracks allowed). Schema:
 (`data/local_copy_resolver.dart`), otherwise it is used as is.
 
 - The inner resolver answers first. Only a cloud `RemoteStream`,
-  `Unplayable(remote)`, or `Unplayable(missing)` with a cloud origin can become
-  a `LocalCopy` (a `LocalFile` with the format to pin). Plugin tracks never do.
+  `Unplayable(remote)`, `Unplayable(missing)` with a cloud origin, or
+  `Unplayable(sourceLocked)` while the licence has only lapsed
+  ([Pro lapse](cloud.md#pro-lapse-and-local-copies)) can become a `LocalCopy`
+  (a `LocalFile` with the format to pin). Plugin tracks never do.
 - The keeper is not trusted. One query per batch requires a live source that is
   neither `local` nor `plugin` and a `present`/`remote` track. The file must be
   `<trackId>.<extension>`, a plain file (not a link) directly in
@@ -143,8 +145,8 @@ Identity is `queue_entries.id` (duplicate tracks allowed). Schema:
   handed next stay.
 - Rows and song menu heads: `shownWithCopy` (`ui/track_block.dart`) shows a
   track with a copy as available when its account is `needsLogin`,
-  `unreachable`, `offline` or the song is `gone`. Any other state stays
-  blocked. Rows follow `changes` through `localCopiesReadyProvider`, each
+  `unreachable`, `offline` or the song is `gone`, and when it is `unusable`
+  because the licence only lapsed. Any other state stays blocked. Rows follow `changes` through `localCopiesReadyProvider`, each
   selecting its own track.
 - `resetRefusedDatabaseData` deletes `<dataDir>/offline` with the database (a
   linked folder, even a dangling link, loses only the link). The iOS
