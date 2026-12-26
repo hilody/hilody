@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/lyrics/ui/style/code_art.dart';
 import 'package:hilody/src/lyrics/ui/style/dialog_skin_art.dart';
 import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
 
@@ -60,6 +61,46 @@ void main() {
 
   testWidgets('a scene stands still with animations off', (tester) async {
     expect(await frames(tester, still: true), 0);
+  });
+
+  testWidgets('a tile drawn larger stays smooth unless it says it is dots', (
+    tester,
+  ) async {
+    final image = (await tester.runAsync(
+      () => createTestImage(width: 48, height: 52, cache: false),
+    ))!;
+    addTearDown(image.dispose);
+    for (final (pixelated, quality) in [
+      (false, FilterQuality.medium),
+      (true, FilterQuality.none),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CodeArtScope(
+            images: {'assets/a.png': image},
+            child: DialogSkinScene(
+              layers: [
+                (
+                  image: 'assets/a.png',
+                  darkImage: null,
+                  drift: 0,
+                  pixelated: pixelated,
+                ),
+              ],
+              clock: null,
+            ),
+          ),
+        ),
+      );
+      expect(
+        find.byType(DialogSkinScene),
+        paints..something((method, arguments) {
+          if (method != #drawImageRect) return false;
+          return (arguments[3] as Paint).filterQuality == quality;
+        }),
+        reason: 'pixelated: $pixelated',
+      );
+    }
   });
 
   test('a time of the song has one offset however it was reached', () {

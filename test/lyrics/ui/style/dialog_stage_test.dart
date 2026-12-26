@@ -45,9 +45,12 @@ Duration _s(num seconds) => Duration(milliseconds: (seconds * 1000).round());
 
 /// Gives [image] for every picture of a skin.
 class _Loader extends SeekSkinLoader {
-  const _Loader(this.image);
+  _Loader([this.image]);
 
-  final ui.Image image;
+  ui.Image? image;
+
+  /// The widths of the boxes pictures were asked for.
+  final boxes = <double>[];
 
   @override
   Future<SkinImageResult> decode(
@@ -57,7 +60,10 @@ class _Loader extends SeekSkinLoader {
     required double boxHeight,
     required double dpr,
     int frames = 1,
-  }) async => SkinImageDecoded(image.clone());
+  }) async {
+    boxes.add(boxWidth);
+    return SkinImageDecoded(image!.clone());
+  }
 }
 
 /// A scene that slides fast and a mark that moves.
@@ -1028,6 +1034,7 @@ void main() {
     Brightness brightness = Brightness.light,
     TrackId? trackId,
     List<Override> extra = const [],
+    _Loader? loader,
   }) async {
     final image = (await tester.runAsync(
       () => createTestImage(width: 48, height: 52, cache: false),
@@ -1038,7 +1045,9 @@ void main() {
       trackId: trackId,
       brightness: brightness,
       extra: [
-        seekSkinLoaderProvider.overrideWithValue(_Loader(image)),
+        seekSkinLoaderProvider.overrideWithValue(
+          (loader?..image = image) ?? _Loader(image),
+        ),
         ...extra,
       ],
       around: (view) => LyricsSceneScope(
@@ -1159,6 +1168,18 @@ void main() {
     );
     expect(painted, isNot(contains(frame)));
     expect(painted, isNot(contains(log)));
+  });
+
+  testWidgets('the scene is decoded at the size a tall area draws it', (
+    tester,
+  ) async {
+    final loader = _Loader();
+    await openSkin(tester, loader: loader);
+    final display = tester.view.display;
+    final grow =
+        display.size.longestSide / display.devicePixelRatio / dialogTileHeight;
+    expect(grow, greaterThan(1));
+    expect(loader.boxes, contains(closeTo(dialogTileWidth * grow, .01)));
   });
 
   testWidgets('a picture of a skin that cannot be read drops the skin', (
@@ -1300,6 +1321,14 @@ void main() {
           ),
         ),
       );
+      // A frame 30 dp thick: the words, the mark and the page stand further in.
+      final painter =
+          tester.widget<CustomPaint>(box).painter! as DialogFramePainter;
+      expect(painter.words.left, 22.5);
+      expect(painter.words.top, 22.5);
+      final mark = tester.getRect(find.byKey(dialogMarkKey));
+      expect(tester.getRect(box).bottom - mark.bottom, 15);
+      expect(tester.getRect(box).right - mark.right, 22.5);
       final portrait = find.byType(DialogPortrait);
       final shown = tester.widget<DialogPortrait>(portrait);
       expect(shown.stands, place == DialogPlace.stand);
@@ -1322,6 +1351,29 @@ void main() {
           expect(picture.height, picture.width + 12);
         case DialogPlace.stand:
           expect(picture.top, lessThan(top));
+          // The fade is over before it reaches any side.
+          final mask = tester.widget<ShaderMask>(
+            find.descendant(of: portrait, matching: find.byType(ShaderMask)),
+          );
+          await tester.runAsync(() async {
+            final area = Offset.zero & picture.size;
+            final recorder = ui.PictureRecorder();
+            Canvas(recorder)
+                .drawRect(area, Paint()..shader = mask.shaderCallback(area));
+            final drawn = await recorder.endRecording().toImage(
+              area.width.toInt(),
+              area.height.toInt(),
+            );
+            final bytes = (await drawn.toByteData())!;
+            int alpha(int x, int y) =>
+                bytes.getUint8((y * drawn.width + x) * 4 + 3);
+            final (wide, high) = (drawn.width, drawn.height);
+            expect(alpha(0, (high * .56).round()), lessThan(8));
+            expect(alpha(wide - 1, (high * .56).round()), lessThan(8));
+            expect(alpha(wide ~/ 2, 0), lessThan(8));
+            expect(alpha(wide ~/ 2, high ~/ 2), 255);
+            drawn.dispose();
+          });
       }
       expect(
         tester
