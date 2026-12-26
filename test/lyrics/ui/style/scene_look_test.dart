@@ -245,12 +245,12 @@ void main() {
       'nothing', (tester) async {
     await open(tester, playing: true);
     await report(tester, 8700);
-    for (var i = 0; i < 4; i++) {
+    for (var i = 0; i < 8; i++) {
       await tester.drag(find.byType(SuperListView), const Offset(0, -600));
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
     }
-    await tester.pump(const Duration(seconds: 1));
-    expect(_row(1), findsNothing);
+    // The sung line is far above, not even built.
+    expect(_painter(tester).drawn!.edge, double.negativeInfinity);
     final painter = _painter(tester)..drawn = null;
     for (var i = 0; i < 20; i++) {
       await tester.pump(const Duration(milliseconds: 50));
