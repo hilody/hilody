@@ -6290,6 +6290,14 @@
       }
     }
   },
+  "lyricsRouteAgain": "Time {count} around",
+  "@lyricsRouteAgain": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "lyricsGapLabel": "Instrumental break",
   "lyricsHide": "Hide",
   "lyricsHideLabel": "Hide lyrics until the next song",

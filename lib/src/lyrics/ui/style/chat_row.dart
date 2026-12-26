@@ -446,6 +446,26 @@ class _Avatar extends StatelessWidget {
   );
 }
 
+/// Whole seconds of the stretch from [start] to [end], and those still to
+/// come; only a [running] one listens to the position.
+({int total, int left}) lyricGapSeconds(
+  WidgetRef ref, {
+  required Duration start,
+  required Duration end,
+  required bool running,
+}) {
+  int seconds(Duration d) => (d.inMilliseconds / 1000).ceil();
+  final total = seconds(end - start);
+  if (!running) return (total: total, left: total);
+  final left = ref.watch(
+    playbackPositionProvider.select((p) {
+      final at = p.value?.position;
+      return at == null ? total : seconds(end - at).clamp(0, total);
+    }),
+  );
+  return (total: total, left: left);
+}
+
 /// Three dots that fill over a music-only stretch, and the seconds left.
 class ChatGapContent extends ConsumerWidget {
   const ChatGapContent({
@@ -462,17 +482,12 @@ class ChatGapContent extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    int seconds(Duration d) => (d.inMilliseconds / 1000).ceil();
-    final total = seconds(end - line.time);
-    // Only the running stretch listens, and only to whole seconds.
-    final left = phase == LyricPhase.current
-        ? ref.watch(
-            playbackPositionProvider.select((p) {
-              final at = p.value?.position;
-              return at == null ? total : seconds(end - at).clamp(0, total);
-            }),
-          )
-        : total;
+    final (:total, :left) = lyricGapSeconds(
+      ref,
+      start: line.time,
+      end: end,
+      running: phase == LyricPhase.current,
+    );
     final filled = switch (phase) {
       LyricPhase.past => 1.0,
       LyricPhase.upcoming => 0.0,

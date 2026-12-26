@@ -23,6 +23,7 @@
   },
   "lyricsChatGapLeft": "{seconds} giây",
   "lyricsChatAgain": "Hát lại lần {count}",
+  "lyricsRouteAgain": "Qua lần {count}",
   "lyricsGapLabel": "Khoảng nhạc không lời",
   "lyricsHide": "Ẩn",
   "lyricsHideLabel": "Ẩn lời tới bài sau",

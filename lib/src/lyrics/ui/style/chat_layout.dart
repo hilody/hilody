@@ -1,7 +1,8 @@
 import '../../domain/lyric_stanzas.dart';
 import '../../domain/lyrics.dart';
 
-/// What the chat style shows around line [index]; worked out once per lyrics.
+/// What the chat and route styles show around line [index]; worked out once
+/// per lyrics.
 class ChatLine {
   const ChatLine({
     required this.index,
@@ -9,6 +10,7 @@ class ChatLine {
     this.first = false,
     this.header = false,
     this.hidden = false,
+    this.last = false,
     this.again,
     this.gapEnd,
   });
@@ -27,6 +29,9 @@ class ChatLine {
   /// An empty line with no row of its own.
   final bool hidden;
 
+  /// No row is shown after this one.
+  final bool last;
+
   /// Which time the whole stanza is sung, on its first line, from 2.
   final int? again;
 
@@ -40,11 +45,20 @@ List<ChatLine> chatLines(List<LyricLine> lines) {
   final ends = lyricLineEnds(lines);
   final repeats = lyricStanzaRepeats(lines, stanzas);
   final rows = <ChatLine>[];
+  var last = lines.length - 1;
+  while (last >= 0 && lines[last].isGap && !lyricGapShown(lines, ends, last)) {
+    last--;
+  }
   for (var i = 0; i < lines.length; i++) {
     if (lines[i].isGap) {
       final shown = lyricGapShown(lines, ends, i);
       rows.add(
-        ChatLine(index: i, hidden: !shown, gapEnd: shown ? ends[i] : null),
+        ChatLine(
+          index: i,
+          hidden: !shown,
+          last: i == last,
+          gapEnd: shown ? ends[i] : null,
+        ),
       );
       continue;
     }
@@ -56,6 +70,7 @@ List<ChatLine> chatLines(List<LyricLine> lines) {
         index: i,
         second: sides[i],
         first: first,
+        last: i == last,
         header: first && stanzas[i] > 0 && !afterBubble,
         again: repeats[i],
       ),

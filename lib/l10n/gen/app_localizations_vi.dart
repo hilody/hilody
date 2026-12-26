@@ -7953,6 +7953,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String lyricsRouteAgain(int count) {
+    return 'Qua lần $count';
+  }
+
+  @override
   String get lyricsGapLabel => 'Khoảng nhạc không lời';
 
   @override

@@ -14,6 +14,7 @@ import 'lyrics_gap_mark.dart';
 import 'lyrics_text_styles.dart';
 import 'style/chat_layout.dart';
 import 'style/chat_row.dart';
+import 'style/route_row.dart';
 import 'reading/reading_text_styles.dart';
 import 'translation/line_translation.dart';
 import 'translation/translated_line_text.dart';
@@ -38,7 +39,8 @@ const Key lyricsLineFillKey = ValueKey('lyrics-line-fill');
 /// One line of synced lyrics, line [index] of its list. Every built line
 /// listens to the one [active] index and rebuilds only when it becomes or
 /// stops being the current line, never on a position tick: a line change
-/// rebuilds two lines (in the chat style, also the lines jumped over).
+/// rebuilds two lines (in the chat and route styles, also the lines jumped
+/// over).
 /// Pressing it seeks to the line. A timed blank line is a gap (three music
 /// notes). Its own repaint boundary keeps a scroll past it, or
 /// a neighbour changing style, from laying the text out again.
@@ -59,9 +61,10 @@ class LyricsLine extends StatefulWidget {
     this.locale,
     this.chat,
     this.chatLine,
+    this.route = false,
     this.clock,
     this.unsung = lyricUnsung,
-  }) : assert((chat == null) == (chatLine == null));
+  }) : assert((chat != null || route) == (chatLine != null));
 
   final int index;
   final LyricLine line;
@@ -92,6 +95,9 @@ class LyricsLine extends StatefulWidget {
   final ChatStyle? chat;
   final ChatLine? chatLine;
 
+  /// The line is a station of the route style.
+  final bool route;
+
   /// The position words are swept by; null sweeps nothing. A line with word
   /// times is wrapped whether it is the current one or not.
   final ValueListenable<Duration>? clock;
@@ -115,7 +121,7 @@ class _LyricsLineState extends State<LyricsLine> {
   LyricPhase _phaseNow() {
     final active = widget.active.value;
     if (active == widget.index) return LyricPhase.current;
-    return widget.chat != null && widget.index < active
+    return widget.chatLine != null && widget.index < active
         ? LyricPhase.past
         : LyricPhase.upcoming;
   }
@@ -272,6 +278,20 @@ class _LyricsLineState extends State<LyricsLine> {
     final duration = snap || MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : KMotion.lyricStep;
+    if (widget.route) {
+      return RouteRow(
+        data: widget.chatLine!,
+        line: widget.line,
+        phase: _phase,
+        dim: widget.dim,
+        align: widget.align,
+        size: widget.size,
+        ruby: widget.reading?.hasRuby ?? false,
+        duration: duration,
+        onTap: widget.onTap,
+        words: (context) => _words(context, duration: duration),
+      );
+    }
     final chat = widget.chat;
     if (chat == null) {
       return _listShell(
@@ -304,7 +324,7 @@ class _LyricsLineState extends State<LyricsLine> {
       context,
       size: chat ? widget.size * _bubbleScale : widget.size,
       current: isCurrent,
-      dim: chat ? LyricsDim.light : widget.dim,
+      dim: chat || widget.route ? LyricsDim.light : widget.dim,
     );
     return AnimatedDefaultTextStyle(
       style: style,
