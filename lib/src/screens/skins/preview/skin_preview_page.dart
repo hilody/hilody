@@ -11,7 +11,6 @@ import '../../../platform/state/document_picker_provider.dart';
 import '../../../plugins/domain/skins/skin_install_result.dart';
 import '../../../plugins/state/skins/skin_ops.dart';
 import '../../settings/ui/appearance/seek_bar_preview_clock.dart';
-import '../parts/skin_part_screen.dart';
 import '../problems/skin_problem_dialog.dart';
 import '../skin_paths.dart';
 import '../state/skin_install_and_use_provider.dart';
@@ -155,20 +154,11 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
     _pop();
   }
 
-  Future<void> _installAndUse() async {
+  Future<void> _installAndUse(String part) async {
     final outcome = await _session.installHeld(
-      installAndUse: (token) => ref
-          .read(skinInstallAndUseProvider)
-          .installAndUse(
-            token,
-            part:
-                skinPartPreviewOf(
-                  _session.previewPackage?.manifest,
-                  widget.target.part,
-                )?.part ??
-                'seekbar',
-          ),
-      onReadyInstall: _installAndUse,
+      installAndUse: (token) =>
+          ref.read(skinInstallAndUseProvider).installAndUse(token, part: part),
+      onReadyInstall: () => _installAndUse(part),
     );
     if (outcome == null || !mounted) return;
     final (installOutcome, name) = outcome;
@@ -313,7 +303,7 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
                         setState(() => _previewDark = v),
                     onHasWaveformChanged: (v) =>
                         setState(() => _hasWaveform = v),
-                    onInstallAndUse: () => unawaited(_installAndUse()),
+                    onInstallAndUse: () => unawaited(_installAndUse(data.part)),
                     onUseInstalled: (id, name) => useSkinFromPreview(
                       context,
                       installId: id,
