@@ -21,11 +21,15 @@ class LyricsSample {
     required this.line,
     required this.position,
     required this.seek,
+    this.length,
     this.translation,
   });
 
   final ValueListenable<int> line;
   final ValueListenable<Duration> position;
+
+  /// How long the made-up song is.
+  final Duration? length;
 
   /// A line was pressed.
   final void Function(int index) seek;

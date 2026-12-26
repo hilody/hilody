@@ -180,6 +180,26 @@ void main() {
     );
   });
 
+  testWidgets('the last line is lit as far as the song is', (tester) async {
+    // The last line starts at 160 s; the song ends at 180 s.
+    await open(tester, line: 39, at: 170000);
+    expect(_edgeShare(tester, 39), moreOrLessEquals(.5, epsilon: .03));
+  });
+
+  test('the last line ends with its words, else with the song, else after '
+      'five seconds', () {
+    Duration end(List<LyricWord> words, Duration? length) => sceneLineEnds([
+      const LyricLine(Duration(seconds: 4), 'a'),
+      LyricLine(const Duration(seconds: 8), 'b', words: words),
+    ], length).last;
+    const word = LyricWord(Duration(seconds: 8), Duration(seconds: 9), 0, 1);
+    expect(end(const [word], const Duration(seconds: 30)).inSeconds, 9);
+    expect(end(const [], const Duration(seconds: 30)).inSeconds, 30);
+    expect(end(const [], null).inSeconds, 13);
+    // A length that ends before the line says nothing.
+    expect(end(const [], const Duration(seconds: 8)).inSeconds, 13);
+  });
+
   testWidgets('with animations off the light stands at the end of the line', (
     tester,
   ) async {

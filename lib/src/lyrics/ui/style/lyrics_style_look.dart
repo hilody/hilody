@@ -345,6 +345,9 @@ abstract class LyricsStyleLook {
   /// The next row shown has readings above its words.
   bool nextRuby(int index, bool Function(int index) ruby) => false;
 
+  /// The song is [length] long, when the player knows it.
+  void songLasts(Duration? length) {}
+
   /// The row of one line.
   Widget row(BuildContext context, LyricsRowParts parts);
 

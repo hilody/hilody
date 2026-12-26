@@ -82,6 +82,7 @@ class _LyricsPreviewStageState extends State<LyricsPreviewStage>
       line: _line,
       position: _position,
       seek: _seek,
+      length: lyricsPreviewLength,
       translation: widget.translated ? lyricsPreviewTranslation : null,
     );
     return ColoredBox(

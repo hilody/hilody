@@ -17,6 +17,7 @@ import '../../domain/lyrics_display_prefs.dart';
 import '../../state/lyrics_scene_provider.dart';
 import '../../state/playing_lyrics_providers.dart';
 import '../lyric_clock.dart';
+import '../lyric_sweep.dart' show lyricSweepRange;
 import '../lyrics_text_styles.dart' show LyricsDimFloor;
 import '../sung_clock.dart';
 import 'list_look.dart';
@@ -41,6 +42,20 @@ const List<Color> sceneVeils = [
   Color.fromRGBO(0, 0, 0, lyricsSceneUnder),
 ];
 
+/// How long the last line is sung when nothing says when it ends.
+const Duration _lastLine = Duration(seconds: 5);
+
+/// Where each line stops being sung. The last one stops with its last word,
+/// else with the song, [length] long, else a while after it starts.
+List<Duration> sceneLineEnds(List<LyricLine> lines, Duration? length) {
+  if (lines.isEmpty) return const [];
+  final last = lines.last;
+  final end =
+      lyricSweepRange(last.words)?.to ??
+      (length != null && length > last.time ? length : last.time + _lastLine);
+  return [for (final at in lyricLineEnds(lines)) at ?? end];
+}
+
 /// A scrolling scene: the list without fills, with two tiled pictures behind it
 /// that move with the lines and are lit as far as the song is sung.
 class SceneLyricsLook extends ListLyricsLook {
@@ -48,7 +63,7 @@ class SceneLyricsLook extends ListLyricsLook {
 
   final List<LyricLine> lines;
   final LyricsSpec skin;
-  late final List<Duration?> _ends = lyricLineEnds(lines);
+  late final List<Duration> _ends = sceneLineEnds(lines, null);
   SceneDrift? _drift;
 
   /// Space left of the words, as the area last asked for it.
@@ -76,6 +91,10 @@ class SceneLyricsLook extends ListLyricsLook {
       );
 
   @override
+  void songLasts(Duration? length) =>
+      _ends.setAll(0, sceneLineEnds(lines, length));
+
+  @override
   double unsung(double place) => sceneUnsung;
 
   // The sung line is recoloured; the rows added under it are not.
@@ -89,7 +108,6 @@ class SceneLyricsLook extends ListLyricsLook {
   @override
   LyricRange? clockRange(int index, LyricRange? words) {
     final end = _ends[index];
-    if (end == null) return words;
     final time = lines[index].time;
     return (
       from: words == null || time < words.from ? time : words.from,
@@ -297,13 +315,16 @@ class _DeckScene extends ConsumerWidget {
     final index = ref.watch(playingLyricsLineProvider);
     final lines = lyrics.lines;
     final line = index < 0 || index >= lines.length ? null : lines[index];
-    final end = line == null ? null : lyricLineEnds(lines)[index];
+    final length = ref.watch(
+      playbackPositionProvider.select((report) => report.value?.duration),
+    );
+    final end = line == null ? null : sceneLineEnds(lines, length)[index];
     return ExcludeSemantics(
       child: SungClock(
         lyrics: lyrics,
         line: null,
         visible: visible,
-        span: end == null ? null : (from: line!.time, to: end),
+        span: line == null ? null : (from: line.time, to: end!),
         builder: (context, position) => LyricsSceneLayer(
           skin: skin,
           under: (_) => under,

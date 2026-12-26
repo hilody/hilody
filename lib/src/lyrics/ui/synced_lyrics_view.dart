@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../media/domain/track_art.dart';
 import '../../media/domain/track_id.dart';
+import '../../playback/state/playback_position_provider.dart';
 import '../../plugins/domain/package/lyrics_spec.dart';
 import '../../text/domain/romanizer.dart';
 import '../domain/lyrics.dart';
@@ -200,6 +201,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     super.initState();
     initPlayback();
     revealAfterLayout();
+    if (widget.sample case final sample?) _look.songLasts(sample.length);
     if (widget.sample == null &&
         (_look.clocksEveryLine ||
             widget.lyrics.lines.any((line) => line.words.isNotEmpty))) {
@@ -237,6 +239,9 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
 
   void _watchLine() {
     final index = activeLine.value;
+    if (_clock != null) {
+      _look.songLasts(ref.read(playbackPositionProvider).value?.duration);
+    }
     _clock?.watch(
       (_still && !_look.clocksStill(index)) || _covered
           ? null
