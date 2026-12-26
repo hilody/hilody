@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/loop/loop_state.dart';
 import 'package:hilody/src/ai/domain/output/chat_readiness.dart';
@@ -7,17 +8,16 @@ import 'package:hilody/src/ai/ui/chat_auto_confirm_provider.dart';
 import 'package:hilody/src/ai/ui/composer/model_picker.dart'
     show contextSizeText;
 import 'package:hilody/src/platform/state/settings_providers.dart';
-import 'package:hilody_ui/hilody_ui.dart' show KChip, KModal, SelectionRow;
+import 'package:hilody_ui/hilody_ui.dart'
+    show KChip, KIcons, KModal, SelectionRow;
 import 'package:material_ui/material_ui.dart';
 
-import '../../../support/icon_button_finders.dart';
 import '../../../support/hilody_ui_finders.dart';
 import '../../../support/memory_settings_store.dart';
+import '../support/chat_ui_support.dart';
 import 'composer_harness.dart';
 
-const _pluginButton = 'AI service: Claude';
-const _permissionButton =
-    'Permission: Ask first · Asks before changing anything';
+const _title = 'Options for this chat';
 
 final _plugins = [
   chatPlugin(),
@@ -29,10 +29,10 @@ void main() {
     testWidgets('selected rows via bySemanticsSelected', (tester) async {
       final handle = tester.ensureSemantics();
       final setup = await pumpComposer(tester, plugins: _plugins);
-      await tester.tap(byIconButton(_pluginButton));
-      await tester.pumpAndSettle();
+      await openOptions(tester, 'AI service');
 
-      expect(find.text('AI service'), findsOneWidget);
+      // The panel's row and the picker's title.
+      expect(find.text('AI service'), findsNWidgets(2));
       expect(bySemanticsSelected('Claude'), findsOneWidget);
       expect(bySemanticsSelected('Gemini'), findsNothing);
       expect(find.text('API key set'), findsOneWidget);
@@ -50,18 +50,17 @@ void main() {
 
     testWidgets('the footer opens the plugin store', (tester) async {
       final setup = await pumpComposer(tester, plugins: _plugins);
-      await tester.tap(byIconButton(_pluginButton));
-      await tester.pumpAndSettle();
+      await openOptions(tester, 'AI service');
       await tester.tap(find.text('Add an AI service…'));
       await tester.pumpAndSettle();
       expect(setup.host.calls, ['openSettings /settings/plugins?kind=aiChat']);
       expect(find.text('Add an AI service…'), findsNothing);
+      expect(find.text(_title), findsNothing);
     });
 
     testWidgets('the phone shows it as a sheet', (tester) async {
       await pumpComposer(tester, size: const Size(400, 800), plugins: _plugins);
-      await tester.tap(byIconButton(_pluginButton));
-      await tester.pumpAndSettle();
+      await openOptions(tester, 'AI service');
       expect(find.text('Gemini'), findsOneWidget);
       expect(find.text('Add an AI service…'), findsOneWidget);
     });
@@ -72,35 +71,37 @@ void main() {
         readiness: const ChatPluginReinstalled(),
         plugins: [chatPlugin()],
       );
-      await tester.tap(byIconButton(_pluginButton));
-      await tester.pumpAndSettle();
+      await openOptions(tester, 'AI service');
+      // A reinstalled plugin reads as gone, on the button and in the panel.
+      expect(find.text('Choose an AI service'), findsNWidgets(2));
       await tester.tap(find.text('Claude'));
       await tester.pumpAndSettle();
       expect(setup.session.calls, contains('switchPlugin p1'));
     });
   });
 
-  group('permission picker', () {
+  group('permission rows', () {
     testWidgets('selected rows via bySemanticsSelected', (tester) async {
       final handle = tester.ensureSemantics();
       final setup = await pumpComposer(tester);
-      await tester.tap(byIconButton(_permissionButton));
-      await tester.pumpAndSettle();
+      await openOptions(tester);
 
       expect(bySemanticsSelected('Ask first'), findsOneWidget);
       expect(bySemanticsSelected('Read only'), findsNothing);
-      expect(find.text('Permission in this chat'), findsOneWidget);
-      expect(find.text('For this conversation only.'), findsOneWidget);
+      expect(find.text(_title), findsOneWidget);
+      expect(find.text('Permission'), findsOneWidget);
 
       // Read only needs no confirmation.
       await tester.tap(find.text('Read only'));
       await tester.pumpAndSettle();
       expect(setup.session.calls, contains('permission readOnly'));
+      expect(find.text(_title), findsOneWidget);
+      expect(bySemanticsSelected('Read only'), findsOneWidget);
       handle.dispose();
     });
 
-    testWidgets('Tự động uses the shared confirm and cancel keeps the picker '
-        'open', (tester) async {
+    testWidgets('Tự động uses the shared confirm; cancel keeps the old '
+        'permission, confirm puts ⚡ on the button', (tester) async {
       final scopes = <AutoModeScope>[];
       var allow = false;
       final setup = await pumpComposer(
@@ -116,26 +117,31 @@ void main() {
           }),
         ],
       );
-      await tester.tap(byIconButton(_permissionButton));
-      await tester.pumpAndSettle();
+      await openOptions(tester);
 
-      // Cancel: the picker stays, nothing changes.
+      // Cancel: the panel stays, nothing changes.
       await tester.tap(find.text('Automatic'));
       await tester.pumpAndSettle();
       expect(scopes, [AutoModeScope.conversation]);
-      expect(find.text('For this conversation only.'), findsOneWidget);
+      expect(find.text(_title), findsOneWidget);
       expect(
         setup.session.calls.where((c) => c.startsWith('permission')),
         isEmpty,
       );
 
-      // Confirm: the picker closes and the permission changes.
+      final bolt = find.descendant(
+        of: optionsButton,
+        matching: find.byIcon(KIcons.bolt),
+      );
+      expect(bolt, findsNothing);
+      // Confirm: the permission changes and the panel stays.
       allow = true;
       await tester.tap(find.text('Automatic'));
       await tester.pumpAndSettle();
       expect(scopes, hasLength(2));
-      expect(find.text('For this conversation only.'), findsNothing);
+      expect(find.text(_title), findsOneWidget);
       expect(setup.session.calls, contains('permission auto'));
+      expect(bolt, findsOneWidget);
     });
   });
 
@@ -148,8 +154,7 @@ void main() {
           tester,
           overrides: [settingsStoreProvider.overrideWithValue(store)],
         );
-        await tester.tap(byIconButton(_permissionButton));
-        await tester.pumpAndSettle();
+        await openOptions(tester);
         await tester.tap(find.text('Automatic'));
         await tester.pumpAndSettle();
         expect(find.byType(AlertDialog), findsOneWidget);
@@ -157,7 +162,7 @@ void main() {
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
         expect(find.byType(AlertDialog), findsNothing);
-        expect(find.text('For this conversation only.'), findsOneWidget);
+        expect(find.text(_title), findsOneWidget);
         expect(
           setup.session.calls.where((c) => c.startsWith('permission')),
           isEmpty,
@@ -167,7 +172,7 @@ void main() {
     );
 
     testWidgets(
-      'mobile: Turn on Automatic? opens centered over permission picker sheet with 1 dark barrier and Mochy parent recede',
+      'mobile: Turn on Automatic? opens centered over the options sheet with 1 dark barrier and Mochy parent recede',
       (tester) async {
         final store = MemorySettingsStore();
         await pumpComposer(
@@ -175,8 +180,7 @@ void main() {
           size: const Size(400, 800),
           overrides: [settingsStoreProvider.overrideWithValue(store)],
         );
-        await tester.tap(byIconButton(_permissionButton));
-        await tester.pumpAndSettle();
+        await openOptions(tester);
 
         final sheets = find.byType(BottomSheet);
         expect(sheets, findsOneWidget);
@@ -212,8 +216,7 @@ void main() {
     ) async {
       final handle = tester.ensureSemantics();
       final setup = await pumpComposer(tester);
-      await tester.tap(find.text('m1'));
-      await tester.pumpAndSettle();
+      await openOptions(tester, 'Model');
 
       expect(find.text('Model · Claude'), findsOneWidget);
       expect(find.text('Applies from the next message.'), findsOneWidget);
@@ -243,6 +246,8 @@ void main() {
       await tester.tap(find.text('Model 2'));
       await tester.pumpAndSettle();
       expect(setup.session.calls, contains('switchModel m2'));
+      expect(find.text(_title), findsOneWidget);
+      expect(find.text('Model 2'), findsNothing);
       handle.dispose();
     });
 
@@ -261,17 +266,9 @@ void main() {
       setup.session.setTurn(TurnState.streaming);
       await tester.pump();
 
-      await tester.tap(byIconButton(_pluginButton));
+      await tester.tap(optionsButton);
       await tester.pumpAndSettle();
-      expect(find.text('Add an AI service…'), findsNothing);
-
-      await tester.tap(byIconButton(_permissionButton));
-      await tester.pumpAndSettle();
-      expect(find.text('For this conversation only.'), findsNothing);
-
-      await tester.tap(find.text('m1'));
-      await tester.pumpAndSettle();
-      expect(find.text('Model 2'), findsNothing);
+      expect(find.text(_title), findsNothing);
 
       // A request meanwhile is dropped, not kept for later.
       setup.container.read(modelPickerRequestProvider.notifier).request();
@@ -286,9 +283,113 @@ void main() {
       final setup = await pumpComposer(tester);
       setup.session.setTurn(TurnState.awaitingConfirm);
       await tester.pump();
-      await tester.tap(byIconButton(_permissionButton));
+      await openOptions(tester);
+      expect(find.text(_title), findsOneWidget);
+    });
+  });
+
+  group('options panel', () {
+    testWidgets('another service: the panel stays and the Model row shows its '
+        'model', (tester) async {
+      await pumpComposer(
+        tester,
+        plugins: [
+          chatPlugin(),
+          chatPlugin(id: 'p2', name: 'Gemini', defaultModel: 'm2'),
+        ],
+      );
+      // A chat whose model is its plugin's own.
+      await openOptions(tester, 'AI service');
+      await tester.tap(find.text('Gemini'));
       await tester.pumpAndSettle();
-      expect(find.text('For this conversation only.'), findsOneWidget);
+
+      expect(find.text(_title), findsOneWidget);
+      expect(find.text('Add an AI service…'), findsNothing);
+      expect(find.text('m1'), findsNothing);
+      // The row and the button.
+      expect(find.text('m2'), findsNWidgets(2));
+    });
+
+    testWidgets('a gone plugin: choose a service, the Model row is dimmed, and '
+        'another service brings the chat back', (tester) async {
+      final handle = tester.ensureSemantics();
+      final setup = await pumpComposer(
+        tester,
+        readiness: const ChatPluginRemoved(),
+      );
+      setup.container
+          .read(fakeChatBindingProvider.notifier)
+          .set(installId: 'gone', model: null);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: optionsButton,
+          matching: find.text('Choose an AI service'),
+        ),
+        findsOneWidget,
+      );
+
+      await openOptions(tester);
+      // The button and the service row.
+      expect(find.text('Choose an AI service'), findsNWidgets(2));
+      expect(
+        tester.getSemantics(find.text('Model')),
+        isSemantics(isEnabled: false),
+      );
+      await tester.tap(find.text('Model'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.text('Model · Claude'), findsNothing);
+
+      await tester.tap(find.text('AI service'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Claude'));
+      await tester.pumpAndSettle();
+      expect(setup.session.calls, contains('switchPlugin p1'));
+      setup.container
+          .read(fakeChatReadinessProvider.notifier)
+          .set(const ChatReady());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Model'));
+      await tester.pumpAndSettle();
+      expect(find.text('Model · Claude'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('desktop: Esc closes one layer at a time', (tester) async {
+      await pumpComposer(tester);
+      await openOptions(tester, 'Model');
+      expect(find.text('Model · Claude'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('Model · Claude'), findsNothing);
+      expect(find.text(_title), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text(_title), findsNothing);
+    });
+
+    testWidgets('200 % text on 320: the panel scrolls without overflow', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpComposer(tester, size: const Size(320, 640));
+      await openOptions(tester);
+      expect(tester.takeException(), isNull);
+      await tester.scrollUntilVisible(
+        find.text('Automatic'),
+        100,
+        scrollable: find
+            .descendant(
+              of: find.byType(BottomSheet),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text('Automatic').hitTestable(), findsOneWidget);
     });
   });
 

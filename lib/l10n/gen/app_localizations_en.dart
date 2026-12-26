@@ -13094,17 +13094,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Stop (the running tool finishes, later ones do not run)';
 
   @override
-  String aiChatPluginTooltip(String plugin) {
-    return 'AI service: $plugin';
-  }
-
-  @override
   String get aiChatPluginGone => 'Plugin removed · choose another';
-
-  @override
-  String aiChatPermissionTooltip(String mode, String description) {
-    return 'Permission: $mode · $description';
-  }
 
   @override
   String aiChatPermissionLabel(String mode) {
@@ -13131,15 +13121,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiChatPermissionAutoHint => 'Makes changes without asking';
 
   @override
-  String get aiChatPermissionPickerCaption => 'For this conversation only.';
-
-  @override
   String get aiChatModelNeeded => 'Choose a model';
-
-  @override
-  String aiChatModelLabel(String model) {
-    return 'Model: $model';
-  }
 
   @override
   String get aiChatModelCustom => 'Custom';
@@ -13156,6 +13138,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get aiChatOptionsTitle => 'Options for this chat';
+
+  @override
+  String get aiChatOptionsModel => 'Model';
+
+  @override
+  String get aiChatOptionsPickService => 'Choose an AI service';
+
+  @override
   String get aiChatPluginPickerTitle => 'AI service';
 
   @override
@@ -13165,9 +13156,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiChatModelPickerCaption => 'Applies from the next message.';
-
-  @override
-  String get aiChatPermissionPickerTitle => 'Permission in this chat';
 
   @override
   String get aiChatPluginPickerCaption =>

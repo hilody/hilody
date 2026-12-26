@@ -3,19 +3,17 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
-import '../../state/chat_view/composer_inputs.dart';
+import '../../domain/permission.dart';
 import '../../state/chat_view/composer_skill.dart';
 import '../../state/chat_view/composer_view.dart';
 import 'chat_plugin_icon.dart';
-import 'model_picker.dart';
+import 'options_panel.dart';
 import 'permission_picker.dart';
-import 'plugin_picker.dart';
 import 'send_button.dart';
 import 'skill_picker.dart';
 
-/// The button row under the field: plugin icon, permission icon with a
-/// chevron, the model, the skill, then Send / Stop. The pickers open from here
-/// (a dropdown above the button on desktop, a sheet on the phone).
+/// The button row under the field: the chat's options (service, model and
+/// permission in one button), then Send / Stop.
 class ComposerButtons extends ConsumerStatefulWidget {
   const ComposerButtons({
     super.key,
@@ -33,9 +31,6 @@ class ComposerButtons extends ConsumerStatefulWidget {
 }
 
 class _ComposerButtonsState extends ConsumerState<ComposerButtons> {
-  final _pluginKey = GlobalKey();
-  final _permissionKey = GlobalKey();
-  final _modelKey = GlobalKey();
   final _skillKey = GlobalKey();
 
   /// The skill button: a light icon, the tonal disc of the same box while a
@@ -72,115 +67,24 @@ class _ComposerButtonsState extends ConsumerState<ComposerButtons> {
   }
 
   @override
-  void initState() {
-    super.initState();
-    ref.listenManual(modelPickerRequestProvider, (_, pending) {
-      if (pending) _takeModelRequest();
-    }, fireImmediately: true);
-  }
-
-  /// Opens the model picker for a request ("Đổi model" on an error card),
-  /// after the frame so the button is laid out. A locked chat drops it.
-  void _takeModelRequest() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (!ref.read(modelPickerRequestProvider.notifier).consume()) return;
-      if (!widget.view.modelPickerEnabled) return;
-      showModelPicker(context, ref, anchor: _modelKey);
-    });
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
     final view = widget.view;
-    final plugin = view.plugin;
-    // Only an uninstalled plugin reads as gone; while plugins load, or when
-    // none is installed yet, the button shows the AI glyph.
-    final removed = plugin == null && view.notice is NoticeRemoved;
-    final permission = permissionName(l10n, view.permission);
-    final modelText = view.modelNeeded || view.model == null
-        ? l10n.aiChatModelNeeded
-        : view.model!;
     return Row(
       children: [
-        KeyedSubtree(
-          key: _pluginKey,
-          child: KIconButton(
-            tooltip: plugin != null
-                ? l10n.aiChatPluginTooltip(plugin.name)
-                : removed
-                ? l10n.aiChatPluginGone
-                : l10n.aiChatActionPickPlugin,
-            onPressed: view.pluginPickerEnabled
-                ? () => showPluginPicker(context, ref, anchor: _pluginKey)
-                : null,
-            child: ChatPluginIcon(
-              installId: plugin?.installId,
-              removed: removed,
-            ),
-          ),
-        ),
-        KeyedSubtree(
-          key: _permissionKey,
-          child: KIconButton(
-            tooltip: l10n.aiChatPermissionTooltip(
-              permission,
-              permissionDescription(l10n, view.permission),
-            ),
-            semanticLabel: l10n.aiChatPermissionLabel(permission),
-            onPressed: view.permissionPickerEnabled
-                ? () =>
-                      showPermissionPicker(context, ref, anchor: _permissionKey)
-                : null,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(permissionIcon(view.permission), size: KIconSize.sm),
-                const Icon(KIcons.collapse, size: KIconSize.xs),
-              ],
-            ),
-          ),
-        ),
         Expanded(
           child: Align(
             alignment: Alignment.centerLeft,
-            child: KeyedSubtree(
-              key: _modelKey,
-              child: Semantics(
-                button: true,
-                label: l10n.aiChatModelLabel(modelText),
-                excludeSemantics: true,
-                enabled: view.modelPickerEnabled,
-                onTap: view.modelPickerEnabled
-                    ? () => showModelPicker(context, ref, anchor: _modelKey)
-                    : null,
-                child: TextButton(
-                  onPressed: view.modelPickerEnabled
-                      ? () => showModelPicker(context, ref, anchor: _modelKey)
-                      : null,
-                  style: TextButton.styleFrom(
-                    foregroundColor: view.modelNeeded
-                        ? scheme.primary
-                        : scheme.onSurfaceVariant,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Text(modelText, overflow: TextOverflow.ellipsis),
-                      ),
-                      const Icon(KIcons.collapse, size: KIconSize.xs),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+            child: _OptionsButton(view: view),
           ),
         ),
         if (view.fieldEditable)
-          KeyedSubtree(key: _skillKey, child: _skillButton(l10n, scheme)),
+          KeyedSubtree(
+            key: _skillKey,
+            child: _skillButton(
+              AppLocalizations.of(context),
+              Theme.of(context).colorScheme,
+            ),
+          ),
         SendButton(
           action: view.action,
           canSend: view.canSend,
@@ -189,6 +93,98 @@ class _ComposerButtonsState extends ConsumerState<ComposerButtons> {
           onStop: widget.onStop,
         ),
       ],
+    );
+  }
+}
+
+class _OptionsButton extends StatefulWidget {
+  const _OptionsButton({required this.view});
+
+  final ComposerView view;
+
+  @override
+  State<_OptionsButton> createState() => _OptionsButtonState();
+}
+
+class _OptionsButtonState extends State<_OptionsButton> {
+  final _key = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final view = widget.view;
+    final plugin = view.plugin;
+    final gone = !view.fieldEditable;
+    final needed = view.modelNeeded || view.model == null;
+    final text = gone
+        ? l10n.aiChatOptionsPickService
+        : needed
+        ? l10n.aiChatModelNeeded
+        : view.model!;
+    final service = gone
+        ? l10n.aiChatPluginGone
+        : plugin?.name ?? l10n.aiChatActionPickPlugin;
+    final label =
+        '${l10n.aiChatOptionsTitle}: $service · $text · '
+        '${l10n.aiChatPermissionLabel(permissionName(l10n, view.permission))}';
+    // Locked while a turn runs: nothing in the panel could be changed.
+    final open = view.permissionPickerEnabled
+        ? () => showChatOptions(context, anchor: _key)
+        : null;
+    return KeyedSubtree(
+      key: _key,
+      child: Semantics(
+        button: true,
+        label: label,
+        enabled: open != null,
+        onTap: open,
+        excludeSemantics: true,
+        child: Tooltip(
+          message: label,
+          excludeFromSemantics: true,
+          child: TextButton(
+            onPressed: open,
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: KSpace.x2),
+              foregroundColor: gone || view.modelNeeded
+                  ? scheme.primary
+                  : scheme.onSurfaceVariant,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ChatPluginIcon(
+                  installId: plugin?.installId,
+                  removed: gone && plugin == null,
+                  size: KIconSize.sm,
+                ),
+                const KGap(KSpace.x2),
+                Flexible(child: Text(text, overflow: TextOverflow.ellipsis)),
+                if (view.permission == AiPermission.auto) ...[
+                  const KGap(KSpace.x2),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: scheme.tertiaryContainer,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(KSpace.x1),
+                      child: Icon(
+                        permissionIcon(AiPermission.auto),
+                        size: KIconSize.xs,
+                        color: scheme.onTertiaryContainer,
+                      ),
+                    ),
+                  ),
+                ],
+                const KGap(KSpace.x1),
+                const Icon(KIcons.collapse, size: KIconSize.xs),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

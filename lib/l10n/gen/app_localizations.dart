@@ -18088,23 +18088,11 @@ abstract class AppLocalizations {
   /// **'Stop (the running tool finishes, later ones do not run)'**
   String get aiChatStopTools;
 
-  /// Tooltip and label of the plugin button.
-  ///
-  /// In en, this message translates to:
-  /// **'AI service: {plugin}'**
-  String aiChatPluginTooltip(String plugin);
-
   /// Tooltip of the plugin button when the chat's plugin was uninstalled.
   ///
   /// In en, this message translates to:
   /// **'Plugin removed · choose another'**
   String get aiChatPluginGone;
-
-  /// Tooltip of the icon-only permission button.
-  ///
-  /// In en, this message translates to:
-  /// **'Permission: {mode} · {description}'**
-  String aiChatPermissionTooltip(String mode, String description);
 
   /// Screen-reader label of the permission button.
   ///
@@ -18148,23 +18136,11 @@ abstract class AppLocalizations {
   /// **'Makes changes without asking'**
   String get aiChatPermissionAutoHint;
 
-  /// Caption under the permission picker.
-  ///
-  /// In en, this message translates to:
-  /// **'For this conversation only.'**
-  String get aiChatPermissionPickerCaption;
-
   /// Text of the model button while no model is chosen.
   ///
   /// In en, this message translates to:
   /// **'Choose a model'**
   String get aiChatModelNeeded;
-
-  /// Screen-reader label of the model button.
-  ///
-  /// In en, this message translates to:
-  /// **'Model: {model}'**
-  String aiChatModelLabel(String model);
 
   /// Tag of a model the user added.
   ///
@@ -18190,6 +18166,24 @@ abstract class AppLocalizations {
   /// **'{cap}: unavailable'**
   String aiChatCapUnavailable(String cap);
 
+  /// No description provided for @aiChatOptionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Options for this chat'**
+  String get aiChatOptionsTitle;
+
+  /// No description provided for @aiChatOptionsModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model'**
+  String get aiChatOptionsModel;
+
+  /// No description provided for @aiChatOptionsPickService.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an AI service'**
+  String get aiChatOptionsPickService;
+
   /// Title of the plugin picker in the composer.
   ///
   /// In en, this message translates to:
@@ -18207,12 +18201,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Applies from the next message.'**
   String get aiChatModelPickerCaption;
-
-  /// Title of the permission picker in the composer.
-  ///
-  /// In en, this message translates to:
-  /// **'Permission in this chat'**
-  String get aiChatPermissionPickerTitle;
 
   /// Caption under the plugin picker.
   ///

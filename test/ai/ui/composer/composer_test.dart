@@ -85,16 +85,18 @@ void main() {
       expect(setup.session.calls, contains('stop'));
     });
 
-    testWidgets('permission control shows only its icon with the mode '
-        'tooltip and semantics label', (tester) async {
+    testWidgets('the options button says service, model and permission', (
+      tester,
+    ) async {
       final handle = tester.ensureSemantics();
       await pumpComposer(tester);
       expect(
-        byIconButton('Permission: Ask first · Asks before changing anything'),
+        find.semantics.byLabel(
+          'Options for this chat: Claude · m1 · Permission: Ask first',
+        ),
         findsOneWidget,
       );
       expect(find.text('Ask first'), findsNothing);
-      expect(find.semantics.byLabel('Permission: Ask first'), findsOneWidget);
       handle.dispose();
     });
   });
@@ -552,17 +554,17 @@ void main() {
       expect(find.text('Choose a model'), findsNWidgets(2));
     });
 
-    testWidgets('the model button opens its picker from a screen reader', (
+    testWidgets('a screen reader opens the options panel from the button', (
       tester,
     ) async {
       final handle = tester.ensureSemantics();
       await pumpComposer(tester);
       tester.semantics.performAction(
-        find.semantics.byLabel('Model: m1'),
+        find.semantics.byLabel(RegExp('^Options for this chat:')),
         SemanticsAction.tap,
       );
       await tester.pumpAndSettle();
-      expect(find.text('Model · Claude'), findsOneWidget);
+      expect(find.text('Options for this chat'), findsOneWidget);
       handle.dispose();
     });
 

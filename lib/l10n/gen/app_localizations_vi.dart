@@ -12111,17 +12111,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Dừng (việc đang chạy làm xong, việc sau không chạy)';
 
   @override
-  String aiChatPluginTooltip(String plugin) {
-    return 'Dịch vụ AI: $plugin';
-  }
-
-  @override
   String get aiChatPluginGone => 'Plugin đã gỡ · chọn plugin khác';
-
-  @override
-  String aiChatPermissionTooltip(String mode, String description) {
-    return 'Quyền: $mode · $description';
-  }
 
   @override
   String aiChatPermissionLabel(String mode) {
@@ -12148,15 +12138,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get aiChatPermissionAutoHint => 'Thực hiện thay đổi mà không cần hỏi';
 
   @override
-  String get aiChatPermissionPickerCaption => 'Chỉ cho cuộc trò chuyện này.';
-
-  @override
   String get aiChatModelNeeded => 'Chọn model';
-
-  @override
-  String aiChatModelLabel(String model) {
-    return 'Model: $model';
-  }
 
   @override
   String get aiChatModelCustom => 'Tuỳ chỉnh';
@@ -12173,6 +12155,15 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get aiChatOptionsTitle => 'Tuỳ chọn cho cuộc này';
+
+  @override
+  String get aiChatOptionsModel => 'Model';
+
+  @override
+  String get aiChatOptionsPickService => 'Chọn dịch vụ AI';
+
+  @override
   String get aiChatPluginPickerTitle => 'Dịch vụ AI';
 
   @override
@@ -12182,9 +12173,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get aiChatModelPickerCaption => 'Áp dụng từ tin nhắn tiếp theo.';
-
-  @override
-  String get aiChatPermissionPickerTitle => 'Quyền trong cuộc này';
 
   @override
   String get aiChatPluginPickerCaption =>
