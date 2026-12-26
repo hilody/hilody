@@ -31,7 +31,6 @@ import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 import 'package:hilody/src/plugins/state/store_ops.dart'
     show pluginIconProvider;
-import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 

@@ -147,18 +147,6 @@ class SoundSpeedFieldState extends State<SoundSpeedField>
     if (_focus.hasFocus) _focus.unfocus();
   }
 
-  KeyEventResult _onKey(FocusNode _, KeyEvent event) {
-    if (event is! KeyDownEvent ||
-        event.logicalKey != LogicalKeyboardKey.escape ||
-        !widget.editing) {
-      return KeyEventResult.ignored;
-    }
-    // Esc closes the typing only; the next one closes the sheet.
-    if (!KEscClaim.take(event)) return KeyEventResult.handled;
-    _cancel();
-    return KeyEventResult.handled;
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -254,8 +242,11 @@ class SoundSpeedFieldState extends State<SoundSpeedField>
 
   Widget _editor(AppLocalizations l10n, TextStyle? style) {
     final scheme = Theme.of(context).colorScheme;
-    return Focus(
-      onKeyEvent: _onKey,
+    // Esc closes the typing only; the next one closes the sheet.
+    return KFieldEscape(
+      controller: _controller,
+      onEscape: _cancel,
+      canEscape: () => widget.editing,
       // reuse-ok: raw-text-field: a centred number edited in place
       child: TextField(
         controller: _controller,

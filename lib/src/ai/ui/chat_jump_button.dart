@@ -36,8 +36,8 @@ class ChatJumpButton extends StatelessWidget {
               color: Theme.of(context).colorScheme.surfaceContainerHighest,
               shape: const CircleBorder(),
               elevation: 2,
-              child: InkWell(
-                customBorder: const CircleBorder(),
+              child: KFocusInkWell(
+                borderRadius: KRadius.full,
                 onTap: onPressed,
                 child: SizedBox.square(
                   dimension: size,

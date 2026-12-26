@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -44,7 +45,7 @@ class ComposerField extends ConsumerStatefulWidget {
   /// False while the chat's plugin is gone: the field only shows its hint.
   final bool editable;
 
-  /// Enter on the desktop shell; the caller decides whether a send happens.
+  /// Enter on a keyboard device; the caller decides whether a send happens.
   final VoidCallback onSubmit;
 
   /// The message box around the field: what the list is anchored to.
@@ -169,8 +170,16 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
     ];
   }
 
+  /// Whether Enter sends and a row is tinted: any computer, and a wide window.
+  bool get _keyboardDevice =>
+      FormFactor.of(context) == FormFactor.desktop ||
+      switch (defaultTargetPlatform) {
+        TargetPlatform.android || TargetPlatform.iOS => false,
+        _ => true,
+      };
+
   /// The row Enter would use: the one the arrow keys marked, or the first
-  /// usable one once that is gone. Unmarked, the first on the desktop shell
+  /// usable one once that is gone. Unmarked, the first on a keyboard device
   /// and none on the phone.
   int? _highlightedSkill(List<AiSkill> skills) {
     final usable = _usable(skills);
@@ -182,7 +191,7 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
         orElse: () => usable.first,
       );
     }
-    return FormFactor.of(context) == FormFactor.desktop ? usable.first : null;
+    return _keyboardDevice ? usable.first : null;
   }
 
   void _chooseSkill(AiSkill skill) {
@@ -220,16 +229,17 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
       return KeyEventResult.handled;
     }
     // The phone chooses by tap: its Enter stays a new line.
-    final desktop = FormFactor.of(context) == FormFactor.desktop;
     final enter =
         key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter;
-    if (desktop && (enter || key == LogicalKeyboardKey.tab) && at != null) {
+    if (_keyboardDevice &&
+        (enter || key == LogicalKeyboardKey.tab) &&
+        at != null) {
       _chooseSkill(skills[at]);
       return KeyEventResult.handled;
     }
     // While the list has rows Enter never sends, also when none can be chosen.
-    if (desktop &&
+    if (_keyboardDevice &&
         enter &&
         skills.isNotEmpty &&
         !HardwareKeyboard.instance.isShiftPressed) {
@@ -253,11 +263,10 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
     widget.focusNode.requestFocus();
   }
 
-  /// The tinted row: the first one on the desktop shell, none on the phone
+  /// The tinted row: the first one on a keyboard device, none on the phone
   /// (rows are tapped there) until an arrow key is used.
   int? _highlighted(List<AiVariable> matches) {
-    final selected =
-        _selected ?? (FormFactor.of(context) == FormFactor.desktop ? 0 : null);
+    final selected = _selected ?? (_keyboardDevice ? 0 : null);
     return selected?.clamp(0, matches.length - 1);
   }
 
@@ -304,9 +313,7 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
     final enter =
         key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter;
-    if (enter &&
-        FormFactor.of(context) == FormFactor.desktop &&
-        !HardwareKeyboard.instance.isShiftPressed) {
+    if (enter && _keyboardDevice && !HardwareKeyboard.instance.isShiftPressed) {
       // A key held since it chose a row must not send.
       if (event is KeyDownEvent) widget.onSubmit();
       return KeyEventResult.handled;

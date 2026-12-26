@@ -13,6 +13,7 @@ import '../../domain/contract/online_card.dart';
 import '../../state/actions/online_copy_link.dart';
 import '../../state/actions/online_favorite_locators_provider.dart';
 import '../../state/actions/online_library_state.dart';
+import '../../state/actions/online_track_resolve.dart';
 import '../../state/online_data_providers.dart';
 import 'online_menu_actions.dart';
 import 'online_menu_footer.dart';
@@ -152,7 +153,10 @@ Future<void> openOnlineSongMenu(
         ),
       );
       // One per menu, so its guard covers every tap on this menu's header.
-      final infoTap = OnlineSongInfoTap(container, installId, card);
+      final infoTap = RemoteSongInfoOpener(
+        container,
+        () => resolveOnlineTrack(container, installId, card),
+      );
       return (
         renderMenu(
           spec,

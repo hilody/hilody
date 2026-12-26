@@ -166,6 +166,7 @@ class _StatsRow extends ConsumerWidget {
 
   /// One decimal; a chat that holds anything never reads "0".
   String _megabytes(int bytes, String locale) {
+    // reuse-ok: byte-size: the sentence has its own MB
     final mb = bytes / (1024 * 1024);
     final shown = bytes > 0 && mb < 0.1 ? 0.1 : mb;
     return NumberFormat('0.0', locale).format(shown);

@@ -15,7 +15,6 @@ import 'package:hilody/src/ai/ui/composer/variable_list.dart';
 import 'package:hilody/src/ai/ui/empty_states.dart';
 import 'package:hilody/src/ai/ui/history_page.dart';
 import 'package:hilody/src/ai/ui/message_list.dart';
-import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_cover.dart';
 import 'package:hilody/src/screens/screens_extension.dart';

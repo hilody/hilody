@@ -1,0 +1,3 @@
+final dayPattern = DateFormat('dd/MM/yyyy');
+final dayLocale = DateFormat.yMd(locale);
+final dayByHand = '${two(date.day)}';

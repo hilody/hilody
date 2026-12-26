@@ -91,8 +91,10 @@ Future<PackageExit?> _showPackageScreen(
     onInstalledAfterClose: onInstalledAfterClose,
   );
   if (full) {
-    return Navigator.of(context, rootNavigator: true).push<PackageExit>(
-      MaterialPageRoute(fullscreenDialog: true, builder: (_) => screen()),
+    return showKFullPage<PackageExit>(
+      context,
+      fullscreenDialog: true,
+      builder: (_) => screen(),
     );
   }
   return showKDialog<PackageExit>(

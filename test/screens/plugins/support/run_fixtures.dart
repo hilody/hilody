@@ -34,11 +34,13 @@ class FakeDataOps implements PluginDataOps {
 
 /// A file manager that records what it was asked to show.
 class FakeFileManager implements FileManager {
+  FakeFileManager({this.canReveal = true});
+
   final revealed = <String>[];
   bool fails = false;
 
   @override
-  bool get canReveal => true;
+  final bool canReveal;
 
   @override
   bool get canTrash => true;

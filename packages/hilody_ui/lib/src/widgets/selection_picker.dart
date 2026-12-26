@@ -448,26 +448,19 @@ class _PickerBodyState<T> extends State<_PickerBody<T>>
               KSpace.x6,
               KSpace.x2,
             ),
-            child: Row(
+            child: kModalTitleRow(
+              context,
+              DefaultTextStyle.merge(
+                style: pickerTitleStyle(textTheme, compact: widget.compact),
+                child: widget.title!,
+              ),
+              compact: widget.compact,
+              busy: modalBusy,
+              closeTooltip: widget.closeTooltip,
               // A taller close button must not add space below the title.
-              crossAxisAlignment: widget.header == null
+              align: widget.header == null
                   ? CrossAxisAlignment.center
                   : CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: DefaultTextStyle.merge(
-                    style: pickerTitleStyle(textTheme, compact: widget.compact),
-                    child: widget.title!,
-                  ),
-                ),
-                if (!widget.compact &&
-                    FormFactor.of(context) == FormFactor.desktop)
-                  kModalCloseButton(
-                    context,
-                    tooltip: widget.closeTooltip,
-                    busy: modalBusy,
-                  ),
-              ],
             ),
           ),
         if (widget.header != null)

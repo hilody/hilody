@@ -9,7 +9,7 @@ import '../../../ai/state/ai_settings_providers.dart';
 import '../../../ai/state/chat_providers.dart';
 import '../../../ai/state/store_skill_providers.dart';
 import '../../../ai/ui/ai_builtin_texts.dart';
-import '../../plugins/common/plugin_labels.dart';
+import '../../../foundation/format/size_text.dart';
 import '../../settings/state/ai_skill_editor.dart' show groupSkillTools;
 import '../../settings/ui/ai/ai_tools_section.dart' show aiToolGroupTexts;
 import '../skill_tile.dart';
@@ -63,7 +63,8 @@ class SkillHero extends StatelessWidget {
                     [
                       if (author.isNotEmpty) author,
                       l10n.aiSetStoreByline(version),
-                      if (size case final size?) formatPackageSize(size),
+                      if (size case final size?)
+                        formatBytes(size, l10n.localeName),
                     ].join(' · '),
                     style: secondary,
                   ),

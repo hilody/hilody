@@ -6357,9 +6357,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get settingsLibraryGotIt => 'Đã hiểu';
-
-  @override
   String settingsLibraryExclusionRemoved(String name) {
     return 'Thôi loại trừ “$name” · đang quét lại';
   }
@@ -10341,7 +10338,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsAddDialogHelper =>
-      'Địa chỉ tệp plugins.json. Phải là https, trừ máy trong mạng nhà (localhost, 192.168.x…).';
+      'Địa chỉ danh mục của repository. Phải là https, trừ máy trong mạng nhà (localhost, 192.168.x…).';
 
   @override
   String get pluginsAddDialogConfirm => 'Thêm';

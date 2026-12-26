@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
 
+import '../../../foundation/format/date_text.dart';
 import '../../../foundation/format/time_of_day_text.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/history/history_days.dart';
@@ -8,8 +9,7 @@ import '../browse/library_labels.dart';
 
 /// `dd/MM/yyyy` of an epoch-ms time, in the local zone.
 String historyDate(int epochMs) =>
-    DateFormat('dd/MM/yyyy')
-        .format(DateTime.fromMillisecondsSinceEpoch(epochMs));
+    dayText(DateTime.fromMillisecondsSinceEpoch(epochMs));
 
 /// `Saturday, November 14, 2026` of a local day, as the add-to-playlist
 /// picker and the day menu name it.
@@ -29,12 +29,12 @@ String historyDayLabel(AppLocalizations l10n, DateTime day, DateTime today) =>
       DayLabelKind.weekday => historyCapitalizeWords(
         DateFormat.EEEE(l10n.localeName).format(day),
       ),
-      DayLabelKind.date => DateFormat('dd/MM').format(day),
+      DayLabelKind.date => dayMonthText(day),
     };
 
 /// `dd/MM/yyyy · 6 plays · 4 songs · 1 h 5 min`, the figures line of a day.
 String historyDayStats(AppLocalizations l10n, HistoryDay day) => [
-  DateFormat('dd/MM/yyyy').format(day.start),
+  dayText(day.start),
   l10n.historyDayPlays(day.playCount),
   l10n.librarySongCount(day.songCount),
   formatTotalDuration(l10n, day.listenedMs),

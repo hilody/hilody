@@ -21,7 +21,6 @@ import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/platform/state/window_close_provider.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
-import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody/src/router/ui/hilody_app.dart';
 import 'package:hilody/src/screens/first_run/ui/first_run_page.dart';
 import 'package:hilody_ui/hilody_ui.dart';

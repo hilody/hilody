@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import 'package:hilody/hilody.dart';
 import 'package:hilody/src/library/ui/detail/detail_header.dart';
 import 'package:hilody/src/library/ui/detail/detail_tint.dart';
-import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 

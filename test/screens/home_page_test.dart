@@ -100,6 +100,17 @@ void main() {
     });
   });
 
+  testWidgets('the home body has its own ink layer', (tester) async {
+    await pumpHilodyApp(tester);
+    expect(
+      find.ancestor(
+        of: find.byType(CustomScrollView),
+        matching: find.byType(KScrollInkSurface),
+      ),
+      findsOneWidget,
+    );
+  });
+
   group('scan card', () {
     testWidgets('shows progress from the scan status', (tester) async {
       await pumpHilodyApp(

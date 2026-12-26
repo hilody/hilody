@@ -2,7 +2,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
-import '../../../library/ui/downloads/download_status.dart';
+import '../../../foundation/format/size_text.dart';
 import '../../../plugins/domain/install/prepare_result.dart';
 
 /// The framed bar of a package being downloaded and checked, with [Cancel]

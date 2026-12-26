@@ -109,7 +109,10 @@ void main() {
     controller.text = '5';
     await tester.pumpWidget(number(onStepped: seen.add));
     final field = tester.widget<TextField>(find.byType(TextField));
-    expect(field.style?.fontFeatures, contains(const FontFeature.tabularFigures()));
+    expect(
+      field.style?.fontFeatures,
+      contains(const FontFeature.tabularFigures()),
+    );
     await tester.tap(byIconButton('Tăng'));
     await tester.pump();
     expect(controller.text, '6');
@@ -298,6 +301,43 @@ void main() {
     );
     expect(find.text('one\ntwo'), findsOneWidget);
   });
+
+  Widget pair(List<String> submitted) => host(
+    Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        KTextFieldRow(
+          label: 'A',
+          controller: controller,
+          next: true,
+          onSubmitted: submitted.add,
+        ),
+        KTextFieldRow(label: 'B', controller: TextEditingController()),
+      ],
+    ),
+  );
+
+  testWidgets('next moves on and does not submit on a phone', (tester) async {
+    final submitted = <String>[];
+    await tester.pumpWidget(pair(submitted));
+    await tester.showKeyboard(find.byType(TextField).first);
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await tester.pump();
+    final second = tester.widget<EditableText>(find.byType(EditableText).last);
+    expect(second.focusNode.hasFocus, isTrue);
+    expect(submitted, isEmpty);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('next still submits on a desktop', (tester) async {
+    final submitted = <String>[];
+    await tester.pumpWidget(pair(submitted));
+    final first = tester.widget<TextField>(find.byType(TextField).first);
+    expect(first.textInputAction, TextInputAction.done);
+    await tester.showKeyboard(find.byType(TextField).first);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(submitted, ['']);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 }
 
 void _ignore(String _) {}

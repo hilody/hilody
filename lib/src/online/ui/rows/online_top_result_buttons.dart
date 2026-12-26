@@ -104,9 +104,6 @@ class _PlayButton extends StatelessWidget {
     onPressed: onPressed,
     icon: Icon(KIcons.play, size: KIconSize.xs),
     label: Text(AppLocalizations.of(context).onlinePlay),
-    style: FilledButton.styleFrom(
-      minimumSize: const Size(0, KLayout.compactButton),
-    ),
   );
 }
 

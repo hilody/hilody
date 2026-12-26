@@ -125,10 +125,6 @@ String _problem(AppLocalizations l10n, AddressProblem problem) =>
       AddressProblem.localNameOnPublic => l10n.pluginsAddressLocalNamePublic,
     };
 
-/// A package size as the screen writes it: whole KB, at least 1.
-String formatPackageSize(int bytes) =>
-    '${(bytes / 1024).round().clamp(1, 1 << 30)} KB';
-
 /// Count line of a repository: the non-zero counts joined by `" · "`, and
 /// "0 plugin" when it lists nothing.
 String repoCountsLabel(
