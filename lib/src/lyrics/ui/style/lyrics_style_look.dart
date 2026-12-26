@@ -381,6 +381,9 @@ abstract class LyricsStyleLook {
   /// word times.
   LyricRange? clockRange(int index, LyricRange? words) => words;
 
+  /// The card names its page.
+  bool get deckLabelled => true;
+
   /// Large text takes the room of the card's label.
   bool get deckLabelYields => false;
 

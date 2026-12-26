@@ -32,6 +32,10 @@ const Key dialogNextKey = ValueKey('dialog-next');
 /// Room above the log and the column, for the button.
 const double _top = 56;
 
+/// The log button, and how far it stands below the top of the area.
+const Size _buttonSize = Size(97, 40);
+const double _buttonTop = 10;
+
 /// Room a phone held sideways keeps beside them, for the button.
 const double _lowSide = 148;
 
@@ -77,8 +81,9 @@ class _DialogStageState extends ConsumerState<DialogStage> {
   /// The finger on the column, passed to the list.
   Drag? _drag;
 
-  /// The button has focus only so that Esc is heard.
+  /// The button has focus only so that Esc is heard, and what had it before.
   bool _tookFocus = false;
+  FocusNode? _before;
 
   /// The log, made once for a height: a new line must not build it again.
   (double, Widget)? _list;
@@ -113,15 +118,27 @@ class _DialogStageState extends ConsumerState<DialogStage> {
   void _onOpen() {
     if (!_stage.paused.value) {
       if (_tookFocus && _button.hasPrimaryFocus) {
-        _button.unfocus(disposition: UnfocusDisposition.previouslyFocusedChild);
+        // Its own scope forgets a node of another one.
+        final before = _before;
+        if (before != null &&
+            before is! FocusScopeNode &&
+            before.context != null) {
+          before.requestFocus();
+        } else {
+          _button.unfocus(
+            disposition: UnfocusDisposition.previouslyFocusedChild,
+          );
+        }
       }
       _tookFocus = false;
+      _before = null;
       return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_stage.paused.value || textInputFocused()) return;
       if (_button.hasPrimaryFocus) return;
       _tookFocus = true;
+      _before = FocusManager.instance.primaryFocus;
       _button.requestFocus();
     });
   }
@@ -138,25 +155,29 @@ class _DialogStageState extends ConsumerState<DialogStage> {
   }
 
   @override
-  Widget build(BuildContext context) => Focus(
-    canRequestFocus: false,
-    skipTraversal: true,
-    onKeyEvent: _onKey,
-    child: ValueListenableBuilder<bool>(
-      valueListenable: _stage.paused,
-      builder: (context, open, _) => PopScope(
-        // Not PageLayerScope: it leaves Esc to any route the root navigator
-        // can still close, and the lyrics screen is one.
-        canPop: !(open && TickerMode.valuesOf(context).enabled),
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _stage.backToLine();
-        },
-        child: KAreaBuilder(
-          builder: (context, area) => ValueListenableBuilder<int>(
-            valueListenable: _stage.activeLine,
-            builder: (context, active, _) =>
-                _layers(context, area, active, open),
-          ),
+  Widget build(BuildContext context) => FocusTraversalGroup(
+    // Tab goes through the stage before what stands beside it.
+    child: Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: _onKey,
+      child: _area(),
+    ),
+  );
+
+  Widget _area() => ValueListenableBuilder<bool>(
+    valueListenable: _stage.paused,
+    builder: (context, open, _) => PopScope(
+      // Not PageLayerScope: it leaves Esc to any route the root navigator
+      // can still close, and the lyrics screen is one.
+      canPop: !(open && TickerMode.valuesOf(context).enabled),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _stage.backToLine();
+      },
+      child: KAreaBuilder(
+        builder: (context, area) => ValueListenableBuilder<int>(
+          valueListenable: _stage.activeLine,
+          builder: (context, active, _) => _layers(context, area, active, open),
         ),
       ),
     ),
@@ -194,7 +215,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
           ? null
           : (side) => DialogPortrait(trackId: trackId, side: side),
     );
-    final chrome = dialogChrome(face);
+    final chrome = dialogChrome(context, face);
     final textWidth = math.max(1.0, boxWidth - chrome.width);
     final rise = face.rise(big: big, scaler: scaler);
     final nextHeight = math.max(32.0, scaler.scale(13) * 1.4 + 14);
@@ -371,15 +392,10 @@ class _DialogStageState extends ConsumerState<DialogStage> {
           ),
         ),
         Positioned(
-          top: low ? KSpace.x1 : KSpace.x2,
+          // The target is 4 dp taller than the button on each side.
+          top: _buttonTop - 4,
           right: math.max(KSpace.x3, (area.width - boxWidth) / 2),
-          child: FilledButton.tonalIcon(
-            key: dialogLogButtonKey,
-            focusNode: _button,
-            onPressed: open ? stage.backToLine : stage.takeOver,
-            icon: Icon(open ? Icons.my_location : Icons.notes),
-            label: Text(open ? l10n.lyricsDialogBack : l10n.lyricsDialogLog),
-          ),
+          child: _logButton(l10n, open),
         ),
         Positioned(
           bottom: boxBottom,
@@ -413,6 +429,43 @@ class _DialogStageState extends ConsumerState<DialogStage> {
           child: _next(context, shown, view),
         ),
       ],
+    );
+  }
+
+  /// One widget in both states, so it keeps the focus it has.
+  Widget _logButton(AppLocalizations l10n, bool open) {
+    const style = ButtonStyle(
+      minimumSize: WidgetStatePropertyAll(_buttonSize),
+      // The sizes above on a desktop too.
+      visualDensity: VisualDensity.standard,
+      tapTargetSize: MaterialTapTargetSize.padded,
+    );
+    if (open) {
+      return FilledButton(
+        key: dialogLogButtonKey,
+        focusNode: _button,
+        style: style,
+        onPressed: _stage.backToLine,
+        child: Text(l10n.lyricsDialogBack),
+      );
+    }
+    return FilledButton.tonal(
+      key: dialogLogButtonKey,
+      focusNode: _button,
+      style: style.copyWith(
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: 11),
+        ),
+      ),
+      onPressed: _stage.takeOver,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: KSpace.x2,
+        children: [
+          const Icon(Icons.notes, size: 18),
+          Text(l10n.lyricsDialogLog),
+        ],
+      ),
     );
   }
 

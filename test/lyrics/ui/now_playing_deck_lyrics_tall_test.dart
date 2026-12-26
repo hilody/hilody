@@ -16,6 +16,7 @@ import 'package:hilody/src/lyrics/ui/lyrics_gap_mark.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_deck_lyrics.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_lyric_state.dart';
 import 'package:hilody/src/lyrics/ui/style/chat_look.dart';
+import 'package:hilody/src/lyrics/ui/style/dialog_box.dart';
 import 'package:hilody/src/lyrics/ui/translation/translation_placeholder.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
@@ -383,4 +384,32 @@ void main() {
       expect(find.text('Next'), shown ? findsOneWidget : findsNothing);
     });
   }
+  testWidgets('the dialog card has no name, and its clock runs with '
+      'animations off', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await _pump(
+      tester,
+      200,
+      style: LyricsStyle.dialog,
+      timed: const Lyrics(
+        lines: [
+          LyricLine(
+            Duration.zero,
+            'Sung',
+            words: [LyricWord(Duration.zero, Duration(seconds: 1), 0, 4)],
+          ),
+        ],
+        synced: true,
+        origin: LyricsOrigin.lrc,
+      ),
+    );
+    await tester.pump();
+    expect(find.text(AppLocalizationsEn().playbackLyricsCard), findsNothing);
+    expect(
+      tester.widget<DialogBox>(find.byType(DialogBox)).position,
+      isNotNull,
+    );
+  });
 }
