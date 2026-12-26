@@ -11,6 +11,16 @@ void main() {
     expect(find.text('Library'), findsOneWidget);
   });
 
+  testWidgets('the title is a heading', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(_host(const PageHeader(title: 'Library')));
+    expect(
+      tester.getSemantics(find.text('Library')),
+      isSemantics(label: 'Library', isHeader: true),
+    );
+    semantics.dispose();
+  });
+
   testWidgets('child page shows back and calls onBack', (tester) async {
     var backs = 0;
     await tester.pumpWidget(
@@ -159,6 +169,24 @@ void main() {
     );
     expect(find.text('Nothing here'), findsOneWidget);
     expect(find.text('Add'), findsOneWidget);
+  });
+
+  testWidgets('a title shown in the content is not read twice', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      _host(
+        const KDetailTitleHost(
+          child: Column(
+            children: [
+              PageHeader(title: 'Album', titleInContent: true),
+              KDetailTitle('Album', style: TextStyle()),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.semantics.byLabel('Album'), findsOne);
+    semantics.dispose();
   });
 
   group('titleInContent', () {
