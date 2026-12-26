@@ -18928,17 +18928,11 @@ abstract class AppLocalizations {
   /// **'Plugin'**
   String get aiChatErrPluginFallback;
 
-  /// Title of the network error card.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not reach {host}'**
-  String aiChatErrNetworkTitle(String host);
-
-  /// Title of the network error card when the host is not known.
+  /// Title of the network error card. It names no host.
   ///
   /// In en, this message translates to:
   /// **'Could not reach the server'**
-  String get aiChatErrNetworkTitleNoHost;
+  String get aiChatErrNetworkTitle;
 
   /// No description provided for @aiChatErrNetworkBody.
   ///

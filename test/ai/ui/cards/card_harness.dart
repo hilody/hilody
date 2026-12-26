@@ -109,7 +109,6 @@ Future<CardSetup> pumpCard(
   ToolPreview? preview,
   Future<ToolPreview?>? previewFuture,
   Map<int, TrackInfo> library = const {},
-  String? pluginHost = 'api.anthropic.com',
   List<Override> extra = const [],
 }) async {
   tester.view.devicePixelRatio = 1;
@@ -130,7 +129,6 @@ Future<CardSetup> pumpCard(
       chatConfirmPreviewProvider.overrideWith(
         (ref, call) => previewFuture ?? Future.value(preview),
       ),
-      chatCardHostProvider.overrideWith((ref, installId) async => pluginHost),
       chatPlaylistLocationProvider.overrideWithValue(
         (id) async => id == null ? '/playlists' : '/playlists/p$id',
       ),
