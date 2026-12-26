@@ -20731,12 +20731,6 @@ abstract class AppLocalizations {
   /// **'Prompt templates, skills and settings stay. Cannot be undone'**
   String get aiSetHistClearDesc;
 
-  /// No description provided for @aiSetHistClearButton.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete'**
-  String get aiSetHistClearButton;
-
   /// No description provided for @aiSetHistDialogTitle.
   ///
   /// In en, this message translates to:

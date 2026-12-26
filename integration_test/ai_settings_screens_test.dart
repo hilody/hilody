@@ -89,6 +89,11 @@ MemorySettingsStore _promptStore(List<PromptTemplate> list) {
   return store;
 }
 
+/// The trash of the chat history's "delete all" row.
+Finder get _historyTrash => find.byWidgetPredicate(
+  (w) => w is KIconButton && w.tooltip == _l.aiSetHistClearTitle,
+);
+
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -470,14 +475,7 @@ void main() {
           stats: () async => const AiChatStats(conversations: 0, bytes: 0),
         );
         await aiSettingsReveal(tester, find.text(_l.aiSetHistNone));
-        expect(
-          tester
-              .widget<TextButton>(
-                find.widgetWithText(TextButton, _l.aiSetHistClearButton),
-              )
-              .onPressed,
-          isNull,
-        );
+        expect(tester.widget<KIconButton>(_historyTrash).onPressed, isNull);
         await shot(tester, '08b-history-zero');
       });
 
@@ -527,10 +525,7 @@ void main() {
               chatSessionProvider.overrideWith(() => _FakeSession(turn)),
             ],
           );
-          final button = find.widgetWithText(
-            TextButton,
-            _l.aiSetHistClearButton,
-          );
+          final button = _historyTrash;
           await aiSettingsReveal(tester, button);
           await tester.tap(button);
           await tester.pumpAndSettle();

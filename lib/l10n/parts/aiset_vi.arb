@@ -216,7 +216,6 @@
   "aiSetHistWhere": "Lưu trên máy này",
   "aiSetHistClearTitle": "Xoá tất cả cuộc trò chuyện",
   "aiSetHistClearDesc": "Prompt mẫu, skill và cài đặt giữ nguyên. Không hoàn tác được",
-  "aiSetHistClearButton": "Xoá",
   "aiSetHistDialogTitle": "Xoá tất cả cuộc trò chuyện?",
   "aiSetHistDialogWhat": "{count, plural, other{{count} cuộc trò chuyện AI}}",
   "aiSetHistDialogWhatAll": "Mọi cuộc trò chuyện AI",

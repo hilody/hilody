@@ -15070,9 +15070,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Prompt templates, skills and settings stay. Cannot be undone';
 
   @override
-  String get aiSetHistClearButton => 'Delete';
-
-  @override
   String get aiSetHistDialogTitle => 'Delete all conversations?';
 
   @override

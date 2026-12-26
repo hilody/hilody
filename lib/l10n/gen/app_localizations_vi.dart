@@ -13869,9 +13869,6 @@ class AppLocalizationsVi extends AppLocalizations {
       'Prompt mẫu, skill và cài đặt giữ nguyên. Không hoàn tác được';
 
   @override
-  String get aiSetHistClearButton => 'Xoá';
-
-  @override
   String get aiSetHistDialogTitle => 'Xoá tất cả cuộc trò chuyện?';
 
   @override

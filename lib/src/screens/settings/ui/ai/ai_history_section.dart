@@ -12,7 +12,7 @@ import '../../../../ai/state/chat_session.dart';
 final _log = Logger('settings.ai_history');
 
 /// "Lịch sử trò chuyện": how many conversations are stored and their size,
-/// and "Xoá tất cả cuộc trò chuyện" (disabled with none stored or while the
+/// and the trash button of "Xoá tất cả cuộc trò chuyện" (disabled with none stored or while the
 /// numbers load; usable when reading them failed).
 class AiHistorySection extends ConsumerStatefulWidget {
   const AiHistorySection({super.key});
@@ -22,7 +22,7 @@ class AiHistorySection extends ConsumerStatefulWidget {
 }
 
 class _AiHistorySectionState extends ConsumerState<AiHistorySection> {
-  /// True from the confirm until the delete ends: [Xoá] is off meanwhile.
+  /// True from the confirm until the delete ends: the trash is off meanwhile.
   bool _deleting = false;
 
   @override
@@ -42,15 +42,13 @@ class _AiHistorySectionState extends ConsumerState<AiHistorySection> {
           failed: stats.hasError,
         ),
         SetupRowFrame(
-          leading: const Icon(KIcons.delete),
           title: Text(l10n.aiSetHistClearTitle),
           subtitle: Text(l10n.aiSetHistClearDesc),
-          trailing: TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(context).colorScheme.error,
-            ),
+          trailing: KIconButton(
+            icon: KIcons.delete,
+            emphasis: KIconEmphasis.critical,
+            tooltip: l10n.aiSetHistClearTitle,
             onPressed: canClear ? () => _clearAll(count) : null,
-            child: Text(l10n.aiSetHistClearButton),
           ),
         ),
       ],

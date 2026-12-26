@@ -11681,7 +11681,6 @@
   "aiSetHistWhere": "Stored on this device",
   "aiSetHistClearTitle": "Delete all conversations",
   "aiSetHistClearDesc": "Prompt templates, skills and settings stay. Cannot be undone",
-  "aiSetHistClearButton": "Delete",
   "aiSetHistDialogTitle": "Delete all conversations?",
   "aiSetHistDialogWhat": "{count, plural, one{{count} AI conversation} other{{count} AI conversations}}",
   "@aiSetHistDialogWhat": {
