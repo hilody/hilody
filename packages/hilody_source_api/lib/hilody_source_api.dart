@@ -22,6 +22,7 @@ export 'src/cloud/scan_cursor.dart';
 export 'src/cloud/scan_probe.dart';
 export 'src/cloud/scan_scope.dart';
 export 'src/cloud/scan_state_reader.dart';
+export 'src/cloud/sign_out_provider.dart';
 export 'src/cloud/song_refresh_provider.dart';
 export 'src/cloud/source_error.dart';
 export 'src/cloud/storage_provider.dart';
