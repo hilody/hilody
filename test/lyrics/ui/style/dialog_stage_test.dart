@@ -317,6 +317,27 @@ void main() {
     expect(isOpen(tester), isFalse);
   });
 
+  testWidgets('the log button is 97 by 40, 10 down, and the way back stands '
+      'out without an icon', (tester) async {
+    await open(tester);
+    final shape = find.descendant(of: button, matching: find.byType(Material));
+    expect(tester.getSize(shape), const Size(97, 40));
+    expect(
+      tester.getTopLeft(shape).dy -
+          tester.getTopLeft(find.byType(DialogStage)).dy,
+      10,
+    );
+    await tester.tap(button);
+    await settle(tester);
+    final scheme = Theme.of(tester.element(button)).colorScheme;
+    expect(tester.widget<Material>(shape).color, scheme.primary);
+    expect(tester.widget<Material>(shape).textStyle!.color, scheme.onPrimary);
+    expect(
+      find.descendant(of: button, matching: find.byType(Icon)),
+      findsNothing,
+    );
+  });
+
   testWidgets('a row of the log seeks to its line and closes it', (
     tester,
   ) async {
@@ -485,21 +506,25 @@ void main() {
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
     addTearDown(mouse.removePointer);
+    // A highlight rounds its alpha to a byte.
+    PaintPattern shows(double alpha) => paints
+      ..something((method, arguments) {
+        if (method != #drawRRect) return false;
+        final color = (arguments[1] as Paint).color;
+        return (color.a - alpha).abs() < .005 &&
+            color.withValues(alpha: 1).toARGB32() == surface.toARGB32();
+      });
     await mouse.moveTo(tester.getCenter(box));
     await settle(tester);
-    expect(
-      Material.of(tester.element(ink)),
-      paints..rect(color: surface.withValues(alpha: .08)),
-    );
-    await mouse.down(tester.getCenter(box));
+    expect(Material.of(tester.element(ink)), shows(.08));
+    expect(Material.of(tester.element(ink)), isNot(shows(.16)));
+    await mouse.moveTo(Offset.zero);
+    final finger = await tester.press(box);
+    // The press is told after a moment, then fades in.
     await settle(tester);
-    expect(
-      Material.of(tester.element(ink)),
-      paints
-        ..rect()
-        ..rect(color: surface.withValues(alpha: .16)),
-    );
-    await mouse.up();
+    await settle(tester);
+    expect(Material.of(tester.element(ink)), shows(.16));
+    await finger.up();
   });
 
   testWidgets('a translation in place of the line leaves the original above, '

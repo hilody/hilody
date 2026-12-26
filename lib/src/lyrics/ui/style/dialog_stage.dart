@@ -32,6 +32,10 @@ const Key dialogNextKey = ValueKey('dialog-next');
 /// Room above the log and the column, for the button.
 const double _top = 56;
 
+/// The log button, and how far it stands below the top of the area.
+const Size _buttonSize = Size(97, 40);
+const double _buttonTop = 10;
+
 /// Room a phone held sideways keeps beside them, for the button.
 const double _lowSide = 148;
 
@@ -375,15 +379,10 @@ class _DialogStageState extends ConsumerState<DialogStage> {
           ),
         ),
         Positioned(
-          top: low ? KSpace.x1 : KSpace.x2,
+          // The target is 4 dp taller than the button on each side.
+          top: _buttonTop - 4,
           right: math.max(KSpace.x3, (area.width - boxWidth) / 2),
-          child: FilledButton.tonalIcon(
-            key: dialogLogButtonKey,
-            focusNode: _button,
-            onPressed: open ? stage.backToLine : stage.takeOver,
-            icon: Icon(open ? Icons.my_location : Icons.notes),
-            label: Text(open ? l10n.lyricsDialogBack : l10n.lyricsDialogLog),
-          ),
+          child: _logButton(l10n, open),
         ),
         Positioned(
           bottom: boxBottom,
@@ -417,6 +416,43 @@ class _DialogStageState extends ConsumerState<DialogStage> {
           child: _next(context, shown, view),
         ),
       ],
+    );
+  }
+
+  /// One widget in both states, so it keeps the focus it has.
+  Widget _logButton(AppLocalizations l10n, bool open) {
+    const style = ButtonStyle(
+      minimumSize: WidgetStatePropertyAll(_buttonSize),
+      // The sizes above on a desktop too.
+      visualDensity: VisualDensity.standard,
+      tapTargetSize: MaterialTapTargetSize.padded,
+    );
+    if (open) {
+      return FilledButton(
+        key: dialogLogButtonKey,
+        focusNode: _button,
+        style: style,
+        onPressed: _stage.backToLine,
+        child: Text(l10n.lyricsDialogBack),
+      );
+    }
+    return FilledButton.tonal(
+      key: dialogLogButtonKey,
+      focusNode: _button,
+      style: style.copyWith(
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: 11),
+        ),
+      ),
+      onPressed: _stage.takeOver,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: KSpace.x2,
+        children: [
+          const Icon(Icons.notes, size: 18),
+          Text(l10n.lyricsDialogLog),
+        ],
+      ),
     );
   }
 
