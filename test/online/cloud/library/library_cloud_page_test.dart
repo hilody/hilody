@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
@@ -12,7 +13,11 @@ import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/library/data/cloud/browse/browse_track_writer.dart';
 import 'package:hilody/src/library/data/membership/saved_item_writes.dart';
+import 'package:hilody/src/library/domain/info/song_details.dart';
 import 'package:hilody/src/library/domain/membership/saved_items.dart';
+import 'package:hilody/src/library/state/info/song_details_providers.dart';
+import 'package:hilody/src/library/ui/info/song_info_view.dart';
+import 'package:hilody/src/platform/state/file_manager_provider.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_browse_providers.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_search_controller.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_prefs_provider.dart';
@@ -42,7 +47,9 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
+import '../../../library/ui/menus/menu_fakes.dart' show FakeFileManager;
 import '../../../library/ui/membership/membership_invariant.dart';
+import '../../ui/menus/menu_support.dart' show pressAltEnterOn;
 import '../../../support/cloud_kinds.dart';
 import '../../../support/fake_playback_commands.dart';
 import '../../../support/hilody_ui_finders.dart';
@@ -325,6 +332,17 @@ class _GatedPlaylistWriter extends BrowseTrackWriter {
   }
 }
 
+class _FailingWriter extends BrowseTrackWriter {
+  _FailingWriter(super.db) : super(traitsOf: testTraitsOf);
+
+  @override
+  Future<List<TrackId>> ensureTrack(
+    String accountUid,
+    List<CloudSongItem> items, {
+    int? priorityIndex,
+  }) async => throw StateError('no write');
+}
+
 Future<_Env> _pumpSubsonic(
   WidgetTester tester, {
   List<CloudAccountView>? accounts,
@@ -340,6 +358,7 @@ Future<_Env> _pumpSubsonic(
   double width = 412,
   double textScale = 1,
   Brightness brightness = Brightness.light,
+  List<Override> overrides = const [],
 }) async {
   tester.view.physicalSize = Size(width, 840);
   tester.view.devicePixelRatio = 1;
@@ -405,6 +424,7 @@ Future<_Env> _pumpSubsonic(
       playbackCommandsProvider.overrideWithValue(commands),
       isCurrentTrackProvider.overrideWith((ref, id) => false),
       isPlayingProvider.overrideWithValue(false),
+      ...overrides,
     ],
   );
   addTearDown(container.dispose);
@@ -689,6 +709,64 @@ void main() {
       );
     });
   }
+
+  Future<_Env> altEnterOnSong(
+    WidgetTester tester, {
+    BrowseTrackWriter Function(AppDatabase db)? buildWriter,
+  }) async {
+    final browse = _FakeLibraryBrowse(
+      onSearch: (query, token) async => Ok(
+        CloudLibrarySearchResult(
+          songs: BrowsePage(
+            items: [_song('sub-1', 'song-1', 'Shape of You', 'Ed Sheeran')],
+          ),
+          albums: const BrowsePage(items: []),
+          artists: const BrowsePage(items: []),
+        ),
+      ),
+    );
+    final env = await _pumpSubsonic(
+      tester,
+      adapters: {'sub-1': browse},
+      buildWriter: buildWriter,
+      overrides: [
+        songDetailsProvider.overrideWith(
+          (ref, id) => Stream<SongDetails?>.value(null),
+        ),
+        favoriteTrackIdsProvider.overrideWith(
+          (ref) => const Stream<Set<TrackId>>.empty(),
+        ),
+        fileManagerProvider.overrideWithValue(FakeFileManager()),
+      ],
+    );
+    await tester.enterText(find.byType(TextField), 'Shape');
+    await tester.pump(CloudSearchController.debounceDuration);
+    await tester.pumpAndSettle();
+    await pressAltEnterOn(tester, 'Shape of You');
+    return env;
+  }
+
+  testWidgets('Alt+Enter opens the info of the focused cloud song', (
+    tester,
+  ) async {
+    final env = await altEnterOnSong(tester);
+    final rows = await env.db.select(env.db.tracks).get();
+    expect(rows.map((r) => r.locator), ['song-1']);
+    expect(find.byType(SongInfoView), findsOneWidget);
+  });
+
+  testWidgets('Alt+Enter on a cloud song that cannot be written says so', (
+    tester,
+  ) async {
+    await altEnterOnSong(tester, buildWriter: _FailingWriter.new);
+    expect(find.byType(SongInfoView), findsNothing);
+    expect(
+      find.text(
+        lookupAppLocalizations(const Locale('vi')).libraryInfoLoadFailed,
+      ),
+      findsOneWidget,
+    );
+  });
 
   testWidgets(
     'tab pagination keeps page 1 cards when page 2 fails and retries cleanly',

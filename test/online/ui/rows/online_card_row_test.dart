@@ -1,10 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/database/tables.dart' show PluginRow;
+import 'package:hilody/src/library/domain/info/song_details.dart';
+import 'package:hilody/src/library/state/browse/song_list_providers.dart';
+import 'package:hilody/src/library/state/info/song_details_providers.dart';
+import 'package:hilody/src/library/ui/info/song_info_view.dart';
+import 'package:hilody/src/media/domain/track_info.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/state/online_data_providers.dart';
 import 'package:hilody/src/online/state/search/online_play.dart';
 import 'package:hilody/src/online/ui/rows/online_card_row.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
@@ -12,6 +20,9 @@ import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../router/online_over_tabs_support.dart'
+    show OverTabsRig, pumpOverTabs;
+import '../../state/detail/detail_support.dart' show song;
 import '../menus/menu_support.dart';
 import '../online_ui_support.dart' show audius, sourceId;
 
@@ -314,6 +325,86 @@ void main() {
       final card = _cards(tester).single;
       expect(card.current, isFalse);
       expect(card.playMark, KPlayMark.playing);
+    });
+  });
+
+  testWidgets('Alt+Enter opens the info of the focused song, not of the '
+      'playing one', (tester) async {
+    final rig = MenuRig();
+    await rig.pump(
+      tester,
+      OnlineCardRow(card: _song('a', 'Perfect'), listKey: _list, onPlay: () {}),
+      extra: [
+        ...songInfoOverrides('Perfect'),
+        isCurrentTrackProvider(const TrackId(7)).overrideWithValue(true),
+      ],
+    );
+    await pressAltEnterOn(tester, 'Perfect');
+    expect(rig.writer.written, [
+      ['a'],
+    ]);
+    expect(find.byType(SongInfoView), findsOneWidget);
+  });
+
+  group('the info of a row that is still loading', () {
+    Future<(OverTabsRig, CountingWriter)> start(WidgetTester tester) async {
+      final writer = CountingWriter()..gate = Completer<void>();
+      final rig = await pumpOverTabs(
+        tester,
+        wide: true,
+        overrides: [
+          onlineTrackWriterProvider.overrideWithValue(writer),
+          trackRowLoaderProvider.overrideWithValue(
+            (ids) async => [
+              TrackInfo(
+                id: ids.first,
+                title: 'Song 1',
+                status: TrackAvailability.remote,
+                relPath: '1',
+              ),
+            ],
+          ),
+          songDetailsProvider.overrideWith(
+            (ref, id) => Stream<SongDetails?>.value(null),
+          ),
+        ],
+      );
+      await rig.go('/online');
+      await rig.pushAlbum();
+      await pressAltEnterOn(tester, song('1').title);
+      expect(writer.written, [
+        ['1'],
+      ]);
+      return (rig, writer);
+    }
+
+    Future<void> finish(WidgetTester tester, CountingWriter writer) async {
+      writer.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(SongInfoView, skipOffstage: false), findsNothing);
+    }
+
+    testWidgets('changing tab while the song loads opens nothing', (
+      tester,
+    ) async {
+      final (rig, writer) = await start(tester);
+      await rig.leaveTab();
+      await finish(tester, writer);
+    });
+
+    testWidgets('a dialog opened while the song loads keeps the info closed', (
+      tester,
+    ) async {
+      final (_, writer) = await start(tester);
+      unawaited(
+        showDialog<void>(
+          context: tester.element(find.byType(OnlineCardRow)),
+          builder: (_) => const Dialog(child: Text('dialog')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await finish(tester, writer);
+      expect(find.text('dialog'), findsOneWidget);
     });
   });
 }
