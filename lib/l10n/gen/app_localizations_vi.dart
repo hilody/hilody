@@ -7999,6 +7999,13 @@ class AppLocalizationsVi extends AppLocalizations {
       'Mỗi câu một bong bóng, đổi phía theo từng khổ.';
 
   @override
+  String get lyricsStyleRoute => 'Tuyến tàu';
+
+  @override
+  String get lyricsStyleRouteDesc =>
+      'Mỗi câu một ga. Tàu tới ga sau đúng lúc câu sau bắt đầu.';
+
+  @override
   String get lyricsStyleReply => 'Câu dịch là tin trả lời';
 
   @override

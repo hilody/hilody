@@ -11610,6 +11610,18 @@ abstract class AppLocalizations {
   /// **'Each line is a bubble, changing sides with every stanza.'**
   String get lyricsStyleChatDesc;
 
+  /// No description provided for @lyricsStyleRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Train line'**
+  String get lyricsStyleRoute;
+
+  /// No description provided for @lyricsStyleRouteDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Each line is a station. The train reaches the next one as the next line starts.'**
+  String get lyricsStyleRouteDesc;
+
   /// No description provided for @lyricsStyleReply.
   ///
   /// In en, this message translates to:

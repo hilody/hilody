@@ -86,10 +86,17 @@ mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
   /// that keeps its top at [_tallTop].
   bool get anchorsFoot => false;
 
+  /// True: the line's top edge stands at [anchor].
+  bool get anchorsTop => false;
+
   static const double _tallTop = 0.12;
 
   double _revealOffset(RenderObject object) {
     final viewport = RenderAbstractViewport.of(object);
+    if (anchorsTop) {
+      return viewport.getOffsetToReveal(object, 0).offset -
+          anchor * scroll.position.viewportDimension;
+    }
     if (!anchorsFoot) {
       return viewport.getOffsetToReveal(object, anchor).offset;
     }
@@ -235,8 +242,8 @@ mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
       if (paused) return;
       if (!instant) {
         _reveal(animate: true, approached: true);
-      } else if (anchorsFoot && !footed) {
-        // The jump put a point of the line at the anchor, not its foot.
+      } else if ((anchorsFoot || anchorsTop) && !footed) {
+        // The jump put a point of the line at the anchor, not its edge.
         _reveal(animate: false, approached: true, footed: true);
       }
     });

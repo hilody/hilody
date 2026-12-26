@@ -134,15 +134,15 @@ class LyricsBody extends ConsumerWidget {
         dictPrompt: surface != KLyricsSurface.cover,
       );
     }
-    // A new style lays the rows out again from the sung line. Alignment and
-    // the reply bubble change the shape of chat rows only.
+    // A new style lays the rows out again from the sung line. Alignment changes
+    // the shape of chat and route rows, the reply bubble of chat rows.
     final chat = style == LyricsStyle.chat;
     return SyncedLyricsView(
       key: ValueKey((
         playing.entryId,
         lyrics,
         style,
-        chat ? align : null,
+        style == LyricsStyle.list ? null : align,
         reply,
       )),
       style: style,
