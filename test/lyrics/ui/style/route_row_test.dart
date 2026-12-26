@@ -349,6 +349,93 @@ void main() {
     );
   }
 
+  testWidgets('the sung name is in the accent colour', (tester) async {
+    await open(tester);
+    expect(_scheme(tester).primary, isNot(_scheme(tester).onSurface));
+    expect(_color(tester, 'Line 0'), _scheme(tester).primary);
+  });
+
+  testWidgets('other names are as faint as the dim setting says', (
+    tester,
+  ) async {
+    await open(tester);
+    for (final (dim, alpha) in [
+      (LyricsDim.light, .7),
+      (LyricsDim.strong, .58),
+      (LyricsDim.off, 1.0),
+    ]) {
+      await host.container.read(lyricsDimProvider.notifier).set(dim);
+      await settleScroll(tester);
+      expect(
+        _color(tester, 'Line 3'),
+        _scheme(tester).onSurface.withValues(alpha: alpha),
+        reason: dim.name,
+      );
+    }
+  });
+
+  testWidgets('other names are drawn smaller than the room they have', (
+    tester,
+  ) async {
+    await open(tester);
+    double drawn(String text) {
+      final name = find.text(text, findRichText: true);
+      return tester.getRect(name).width / tester.getSize(name).width;
+    }
+
+    expect(drawn('Line 0'), moreOrLessEquals(1, epsilon: .001));
+    expect(drawn('Line 3'), moreOrLessEquals(.8, epsilon: .001));
+  });
+
+  testWidgets('a stanza sung again says so and has a double station', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      lyrics: Lyrics(
+        lines: [
+          for (final (s, t) in [(0, 'La'), (4, ''), (6, 'La')])
+            LyricLine(Duration(seconds: s), t),
+        ],
+        synced: true,
+        origin: LyricsOrigin.tag,
+      ),
+    );
+    expect(find.text(AppLocalizationsEn().lyricsRouteAgain(2)), findsOneWidget);
+    expect(_station(tester, 0).hub, isFalse);
+    expect(_station(tester, 2).hub, isTrue);
+  });
+
+  testWidgets('the track of a music-only stretch is dashed', (tester) async {
+    await open(tester);
+    final row = find.descendant(
+      of: _row(2),
+      matching: find.byKey(routeStationKey),
+    );
+    final rail = _station(tester, 2);
+    final length = tester.getSize(row).height + rail.next - rail.station;
+    expect(row, paintsExactlyCountTimes(#drawRect, (length / 14).ceil()));
+  });
+
+  testWidgets('a blank line ending the song keeps the train at the last name', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      lyrics: Lyrics(
+        lines: [
+          for (final (s, t) in [(0, 'A'), (4, 'B'), (8, '')])
+            LyricLine(Duration(seconds: s), t),
+        ],
+        synced: true,
+        origin: LyricsOrigin.tag,
+      ),
+      line: 1,
+      at: 6000,
+    );
+    expect(_share(tester, 1), moreOrLessEquals(0, epsilon: .01));
+  });
+
   testWidgets('a mouse over another line brings its name up', (tester) async {
     await open(tester);
     final ink = _scheme(tester).onSurface;
