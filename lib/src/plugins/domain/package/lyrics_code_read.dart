@@ -1,3 +1,4 @@
+import '../../../foundation/text/unsafe_text.dart';
 import 'json_read.dart';
 import 'lyrics_spec.dart';
 import 'seekbar_field_read.dart';
@@ -54,12 +55,14 @@ void _warn(
   String path, {
   SkinWarningProblem problem = SkinWarningProblem.unknownValue,
   SkinWarningFallback fallback = SkinWarningFallback.defaultValue,
+  SkinExpectedType? expectedType,
   Object? replacement,
 }) => f.warn(
   SkinWarning(
     path: path,
     problem: problem,
     fallback: fallback,
+    expectedType: expectedType,
     replacement: replacement,
   ),
 );
@@ -73,7 +76,12 @@ CodeTexture? _texture(Object? value, SeekbarFields f) {
 bool _numbers(JsonObject raw, SeekbarFields f) {
   if (!raw.containsKey('numbers')) return true;
   if (raw['numbers'] case final bool numbers) return numbers;
-  _warn(f, 'lyrics.numbers', problem: SkinWarningProblem.wrongType);
+  _warn(
+    f,
+    'lyrics.numbers',
+    problem: SkinWarningProblem.wrongType,
+    expectedType: SkinExpectedType.boolean,
+  );
   return true;
 }
 
@@ -82,7 +90,12 @@ bool _numbers(JsonObject raw, SeekbarFields f) {
 ({String before, String after})? _template(Object? value, int cap) {
   if (value is! String) return null;
   final text = cleanText(value);
-  if (text.runes.length > cap || _rightToLeft.hasMatch(text)) return null;
+  // Half a character cannot be laid out.
+  if (text.runes.length > cap ||
+      _rightToLeft.hasMatch(text) ||
+      hasUnpairedSurrogate(text)) {
+    return null;
+  }
   final parts = text.split('{text}');
   return parts.length == 2 ? (before: parts[0], after: parts[1]) : null;
 }
@@ -93,14 +106,17 @@ CodeStatement _statement(JsonObject raw, SeekbarFields f) {
   if (found != null && found.before.runes.length <= 32) {
     final (:before, :after) = found;
     final names = [for (final m in _token.allMatches('$before\n$after')) m[1]];
-    final braces = '$before$after'.replaceAll(_token, '');
+    // Apart, so that what stands around the words cannot make a name.
+    final braces = '$before\n$after'.replaceAll(_token, '');
     if (!braces.contains('{') &&
         !braces.contains('}') &&
         names.where((n) => n == 'artist').length <= 1 &&
         names.where((n) => n == 'fn').length <= 2) {
       final quoted =
           before.isNotEmpty && '"\'“'.contains(before[before.length - 1]);
-      final close = quoted && after.isNotEmpty ? after[0] : '';
+      final close = quoted && after.isNotEmpty && '"\'”'.contains(after[0])
+          ? after[0]
+          : '';
       return (
         head: quoted ? before.substring(0, before.length - 1) : before,
         open: quoted ? before[before.length - 1] : '',
@@ -128,12 +144,15 @@ List<String> _functions(JsonObject raw, SeekbarFields f) {
   if (!raw.containsKey('functions')) return const [];
   final value = raw['functions'];
   if (value is! List) {
-    _warn(f, 'lyrics.functions', problem: SkinWarningProblem.wrongType);
+    _warn(f, 'lyrics.functions');
     return const [];
   }
   final names = [
     for (final name in value)
-      if (name is String && _function.hasMatch(name)) name,
+      if (name is String &&
+          _function.hasMatch(name) &&
+          !_rightToLeft.hasMatch(name))
+        name,
   ];
   if (names.length != value.length || names.length > 16 || names.isEmpty) {
     _warn(f, 'lyrics.functions');
@@ -161,7 +180,7 @@ List<String> _pictures(JsonObject raw, SeekbarFields f) {
   if (!raw.containsKey('pictures')) return const [];
   final value = raw['pictures'];
   if (value is! List) {
-    _warn(f, 'lyrics.pictures', problem: SkinWarningProblem.wrongType);
+    _warn(f, 'lyrics.pictures');
     return const [];
   }
   final paths = [for (final path in value) ?_imagePath(path)];
@@ -181,7 +200,12 @@ List<String> _pictures(JsonObject raw, SeekbarFields f) {
     if (!raw.containsKey(key)) return const {};
     final value = asObject(raw[key]);
     if (value == null) {
-      _warn(f, 'lyrics.$key', problem: SkinWarningProblem.wrongType);
+      _warn(
+        f,
+        'lyrics.$key',
+        problem: SkinWarningProblem.wrongType,
+        expectedType: SkinExpectedType.object,
+      );
     }
     return value ?? const {};
   }
@@ -238,12 +262,9 @@ LyricsCodeColours? _colours(
   var pattern = fixed('pattern');
   final asked = fixed('text');
 
-  List<int> patterned() => [
-    if (texture != null && pattern != null)
-      for (final ground in background)
-        skinBlend(pattern!, codeTextureDensity(texture), ground),
-  ];
-  List<int> grounds() => [...background, ?line, ...patterned()];
+  List<int> bare() => codeGroundSteps(background);
+  List<int> patterned() => codeTexturedGrounds(bare(), texture, pattern);
+  List<int> grounds() => [...bare(), ?line, ...patterned()];
 
   /// The words' colour that reads on every ground, or null.
   int? readable() {
@@ -298,13 +319,18 @@ LyricsCodeColours? _colours(
 
   // Under a marker only the words stand on the line's colour.
   final beside = [
-    ...background,
+    ...bare(),
     if (activeLine != CodeActiveLine.marker) ?line,
     ...patterned(),
   ];
-  SkinColor? side(String key, [double least = codeSideContrast]) {
+  SkinColor? side(
+    String key, {
+    double least = codeSideContrast,
+    List<int>? on,
+  }) {
     final colour = f.optionalColour(map, key, path);
-    if (colour is SkinRgbColor && lowestContrast(colour.rgb, beside) < least) {
+    if (colour is SkinRgbColor &&
+        lowestContrast(colour.rgb, on ?? beside) < least) {
       _warn(f, '$path.$key', problem: SkinWarningProblem.lowContrast);
       return null;
     }
@@ -318,8 +344,10 @@ LyricsCodeColours? _colours(
     secondary: side('secondary'),
     function: side('function'),
     code: side('code'),
-    comment: side('comment', codeTextContrast),
-    accent: f.optionalColour(map, 'accent', path),
+    comment: side('comment', least: codeTextContrast),
+    // A caret and a bar, not letters: the ground alone, a rule or a dot
+    // passing behind them.
+    accent: side('accent', on: bare()),
     line: line,
     pattern: pattern,
   );

@@ -243,5 +243,243 @@ void main() {
         ]),
       );
     });
+
+    test('the five sample skins of the mockup read without a warning', () {
+      for (final MapEntry(:key, :value) in _samples.entries) {
+        final (read, warned) = code(value);
+        expect(warned, isEmpty, reason: key);
+        expect(read.light, isNotNull, reason: key);
+      }
+    });
+
+    test('the middle between two stops is measured, not only the ends', () {
+      // Black reads on both ends and not halfway between them.
+      final (_, warned) = code({
+        'colors': {
+          'background': ['#ff0000', '#0080ff'],
+          'text': '#000000',
+        },
+      });
+      expect(warned, contains('lyrics.colors.background'));
+    });
+
+    test('an accent that hides on the ground is not kept', () {
+      final (read, warned) = code({
+        'colors': {'background': '#101010', 'accent': '#111111'},
+      });
+      expect(read.light!.accent, isNull);
+      expect(warned, ['lyrics.colors.accent']);
+    });
+
+    test('only a quote mark closes, so no character is cut in half', () {
+      final (read, _) = code({'statement': '{fn} "{text}\u{1F600}'});
+      expect(read.statement.close, '');
+      expect(read.statement.tail, '\u{1F600}');
+      final (broken, warned) = code({'statement': '{fn} {text}\uD800'});
+      expect(broken.statement, codeDefaultStatement);
+      expect(warned, ['lyrics.statement']);
+    });
+
+    test('a right to left name is not a function, and a brace cannot make a '
+        'name across the words', () {
+      final (read, warned) = code({
+        'functions': ['قل', 'ok'],
+        'statement': '{{text}artist}(',
+      });
+      expect(read.functions, ['ok']);
+      expect(read.statement, codeDefaultStatement);
+      expect(warned, unorderedEquals(['lyrics.functions', 'lyrics.statement']));
+    });
+
+    test('a wrong type says what was expected', () {
+      final warnings = <SkinWarning>[];
+      readLyricsSpec(
+        {
+          'kind': 'code',
+          'numbers': 'no',
+          'colors': 'red',
+          'dark': 3,
+          'functions': 'sing',
+          'pictures': 'a.png',
+        },
+        kinds: {LyricsSkinKind.code},
+        onWarning: warnings.add,
+      );
+      expect(
+        {for (final w in warnings) w.path: (w.problem, w.expectedType)},
+        {
+          'lyrics.numbers': (
+            SkinWarningProblem.wrongType,
+            SkinExpectedType.boolean,
+          ),
+          'lyrics.colors': (
+            SkinWarningProblem.wrongType,
+            SkinExpectedType.object,
+          ),
+          'lyrics.dark': (
+            SkinWarningProblem.wrongType,
+            SkinExpectedType.object,
+          ),
+          // No list type to name: not "must be text".
+          'lyrics.functions': (SkinWarningProblem.unknownValue, null),
+          'lyrics.pictures': (SkinWarningProblem.unknownValue, null),
+        },
+      );
+    });
   });
 }
+
+Map<String, Object?> _colors(
+  List<String> background,
+  String text,
+  String primary,
+  String secondary,
+  String function,
+  String code,
+  String comment,
+  String line,
+  String accent,
+  String pattern,
+) => {
+  'background': background,
+  'text': text,
+  'primary': primary,
+  'secondary': secondary,
+  'function': function,
+  'code': code,
+  'comment': comment,
+  'line': line,
+  'accent': accent,
+  'pattern': pattern,
+};
+
+/// The sample skins of `mockups/mobile/00-lyrics-code.html`.
+final Map<String, Map<String, Object?>> _samples = {
+  'neon': {
+    'font': 'jetbrainsMono',
+    'statement': '{artist}.{fn}("{text}");',
+    'comment': '// {text}',
+    'functions': ['glow', 'drift', 'spark'],
+    'activeLine': 'band',
+    'texture': 'halo',
+    'glow': 6,
+    'colors': _colors(
+      ['#1a0c2e', '#2b0f3f', '#120a24'],
+      '#fff3fb',
+      '#8fdcff',
+      '#ffc98a',
+      '#ff8ed2',
+      '#a78cc6',
+      '#c3b0e4',
+      '#57206c',
+      '#ff4fb4',
+      '#7a2a86',
+    ),
+  },
+  'term': {
+    'font': 'vt323',
+    'statement': r'$ {fn} "{text}"',
+    'comment': '# {text}',
+    'numbers': false,
+    'activeLine': 'none',
+    'caret': 'block',
+    'texture': 'scanlines',
+    'colors': _colors(
+      ['#040a06'],
+      '#c8ffd4',
+      '#7ee29a',
+      '#7ee29a',
+      '#5fe08a',
+      '#4fae6c',
+      '#79c492',
+      '#0f2a18',
+      '#5fff97',
+      '#0a1a0f',
+    ),
+  },
+  'paper': {
+    'font': 'xanhMono',
+    'statement': '{fn} “{text}”',
+    'comment': '— {text}',
+    'functions': ['hát', 'ngân', 'kể'],
+    'activeLine': 'marker',
+    'caret': 'underline',
+    'texture': 'ruled',
+    'colors': _colors(
+      ['#fdf9ee'],
+      '#1c2a63',
+      '#8c3b2c',
+      '#256a52',
+      '#a13a2a',
+      '#6d6a78',
+      '#5a5f6b',
+      '#ffe88a',
+      '#d9574a',
+      '#cfdceb',
+    ),
+    'dark': _colors(
+      ['#20242b'],
+      '#f3ecd9',
+      '#f0a58f',
+      '#8fd0b4',
+      '#f2a08c',
+      '#a3a0a8',
+      '#b8b6b0',
+      '#5a4c14',
+      '#e8776a',
+      '#323945',
+    ),
+  },
+  'web': {
+    'font': 'plexMono',
+    'statement': '<{fn} class="{artist}">{text}</{fn}>',
+    'comment': '<!-- {text} -->',
+    'functions': ['p', 'em', 'li'],
+    'texture': 'guides',
+    'colors': _colors(
+      ['#f6f9fd'],
+      '#101a26',
+      '#9a4708',
+      '#7a3aa8',
+      '#0a5fc0',
+      '#5a6878',
+      '#466150',
+      '#dceafc',
+      '#0a6be0',
+      '#c3d3e6',
+    ),
+    'dark': _colors(
+      ['#0e161f'],
+      '#f3f8fd',
+      '#f3b37c',
+      '#cfa6ff',
+      '#76bdff',
+      '#8b9cad',
+      '#92b79c',
+      '#17304a',
+      '#4aa8ff',
+      '#2b3f55',
+    ),
+  },
+  'cake': {
+    'font': 'mplusCode',
+    'statement': '{fn}({artist}, "{text}")',
+    'comment': '# {text}',
+    'functions': ['hug', 'bake', 'sip'],
+    'activeLine': 'pill',
+    'caret': {'image': 'assets/berry.png'},
+    'texture': 'dots',
+    'colors': _colors(
+      ['#fff4e4', '#ffe9e0'],
+      '#4a1f16',
+      '#a8326a',
+      '#2f6b74',
+      '#a84a12',
+      '#94695a',
+      '#7a5546',
+      '#ffd0d8',
+      '#e2486e',
+      '#ffe0cc',
+    ),
+  },
+};

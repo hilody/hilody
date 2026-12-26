@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../plugins/domain/package/lyrics_spec.dart';
 import '../../../plugins/domain/package/seekbar_spec.dart';
+import '../../../plugins/domain/package/skin_contrast.dart';
 import '../../domain/code_name.dart' show codeFunctions;
 import 'code_colors.dart' show codeFaintest;
 import 'code_font.dart';
@@ -66,6 +67,7 @@ CodeFace codeFace(LyricsSkinFont font) => switch (font) {
 /// fade and still read.
 typedef CodePalette = ({
   List<Color> grounds,
+  List<Color> measured,
   Color text,
   Color name,
   Color call,
@@ -113,23 +115,31 @@ class CodeDrawing {
     final grounds = [for (final g in colours.background) rgb(g)];
     final text = rgb(colours.text);
     final line = colours.line == null ? null : rgb(colours.line!);
+    final bare = codeGroundSteps(colours.background);
+    final measured = [
+      for (final g in [
+        ...bare,
+        ...codeTexturedGrounds(bare, code.texture, colours.pattern),
+      ])
+        rgb(g),
+    ];
     final beside = [
-      ...grounds,
+      ...measured,
       if (code.activeLine != CodeActiveLine.marker) ?line,
     ];
     // The readers cannot know what a theme role is.
-    Color side(SkinColor? colour, double least) {
+    Color side(SkinColor? colour, double least, [List<Color>? on]) {
       final found = lyricsSkinColour(colour, scheme);
       return found != null &&
               (colour is! SkinRoleColor ||
-                  beside.every((g) => contrastRatio(found, g) >= least))
+                  (on ?? beside).every((g) => contrastRatio(found, g) >= least))
           ? found
           : text;
     }
 
     var faintest = codeFaintest;
     while (faintest < 1 &&
-        !grounds.every(
+        !measured.every(
           (g) =>
               contrastRatio(
                 Color.alphaBlend(text.withValues(alpha: faintest), g),
@@ -141,12 +151,13 @@ class CodeDrawing {
     }
     return (
       grounds: grounds,
+      measured: measured,
       text: text,
       name: side(colours.primary, 3),
       call: side(colours.function, 3),
       code: side(colours.code, 3),
       comment: side(colours.comment, 4.5),
-      accent: lyricsSkinColour(colours.accent, scheme) ?? text,
+      accent: side(colours.accent, 3, [for (final g in bare) rgb(g)]),
       line: line,
       pattern: colours.pattern == null ? null : rgb(colours.pattern!),
       faintest: faintest > 1 ? 1 : faintest,
