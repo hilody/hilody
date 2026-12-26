@@ -228,7 +228,11 @@ List<String> skinCatalogMatches(CatalogSkinEntry entry, SkinPackage package) {
   if (entry.schema != package.manifest.schema) mismatches.add('schema');
   // Only the parts this build draws: the rest are not read from the package.
   final listed = entry.parts.where(isDrawableSkinPart).toSet();
-  final packed = package.manifest.parts.keys.toSet();
+  final manifest = package.manifest;
+  final packed = {
+    ...manifest.parts.keys,
+    ...manifest.skippedParts,
+  }.where(isDrawableSkinPart).toSet();
   if (listed.length != packed.length || !listed.containsAll(packed)) {
     mismatches.add('parts');
   }

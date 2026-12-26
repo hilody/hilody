@@ -46,6 +46,7 @@ class SkinManifest {
     required this.license,
     required this.description,
     required this.parts,
+    this.skippedParts = const {},
   });
 
   final int schema;
@@ -59,6 +60,26 @@ class SkinManifest {
   /// The parts this app reads, by name.
   final Map<String, SkinManifestPart> parts;
 
+  /// Known parts whose block is in `skin.json` but was left out: of a kind
+  /// this build cannot draw, or broken.
+  final Set<String> skippedParts;
+
+  /// This manifest with [names] moved from [parts] to [skippedParts].
+  SkinManifest without(Set<String> names) => SkinManifest(
+    schema: schema,
+    id: id,
+    version: version,
+    name: name,
+    author: author,
+    license: license,
+    description: description,
+    parts: Map.unmodifiable({
+      for (final MapEntry(:key, :value) in parts.entries)
+        if (!names.contains(key)) key: value,
+    }),
+    skippedParts: {...skippedParts, ...names},
+  );
+
   /// The parsed block of type [T], or null.
   T? specOf<T>() {
     for (final entry in parts.values) {
@@ -70,7 +91,8 @@ class SkinManifest {
   SkinPreviewPaths previewPathsOf(String part) =>
       parts[part]?.preview ?? SkinPreviewPaths.empty;
 
-  SeekbarSpec get seekbar => specOf<SeekbarSpec>()!;
+  /// Null for a package without a seek bar.
+  SeekbarSpec? get seekbar => specOf<SeekbarSpec>();
 
   SkinPreviewPaths get seekbarPreview => previewPathsOf('seekbar');
 }

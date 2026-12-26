@@ -188,12 +188,12 @@ void main() {
           final pkg =
               (readSkinPackage(zip) as Ok<SkinPackage, PackageProblem>).value;
           final noEmitterSpec = SeekbarSpec(
-            track: pkg.manifest.seekbar.track,
-            primary: pkg.manifest.seekbar.primary,
-            secondary: pkg.manifest.seekbar.secondary,
-            baseline: pkg.manifest.seekbar.baseline,
-            glow: pkg.manifest.seekbar.glow,
-            thumb: pkg.manifest.seekbar.thumb,
+            track: pkg.manifest.seekbar!.track,
+            primary: pkg.manifest.seekbar!.primary,
+            secondary: pkg.manifest.seekbar!.secondary,
+            baseline: pkg.manifest.seekbar!.baseline,
+            glow: pkg.manifest.seekbar!.glow,
+            thumb: pkg.manifest.seekbar!.thumb,
             emitter: null,
           );
           final styleNoEmitter = InstalledSkinSeekStyle(
@@ -274,7 +274,7 @@ void main() {
 
       await tester.runAsync(() async {
         final decoded = (await decodeSkin(
-          pkg.manifest.seekbar,
+          pkg.manifest.seekbar!,
           pkg.assets,
           skinPreviewPixelRatio,
         ))!;
@@ -357,7 +357,7 @@ void main() {
             renderSkinPreviewPair(
               draw: draw,
               decode: () => decodeSkin(
-                pkg.manifest.seekbar,
+                pkg.manifest.seekbar!,
                 const {},
                 skinPreviewPixelRatio,
               ),

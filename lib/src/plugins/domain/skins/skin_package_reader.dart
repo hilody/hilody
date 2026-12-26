@@ -42,24 +42,37 @@ SkinPackage _read(Uint8List bytes) {
     Ok(:final value) => value,
     Err(:final error) => throw PackageProblemError(error),
   };
-  final manifest = parsed.manifest;
+  var manifest = parsed.manifest;
   final warnings = SkinWarningCollector()..addAll(parsed.warnings);
 
   // Referenced assets are required and must pass header/Lottie checks.
   final assets = <String, Uint8List>{};
-  for (final MapEntry(value: entry) in manifest.parts.entries) {
+  final dropped = <String>{};
+  for (final MapEntry(key: part, value: entry) in manifest.parts.entries) {
     final found = <String, Uint8List>{};
-    for (final path in entry.part.assetsOf(entry.spec)) {
-      final name = assetNameOf(path);
-      final header = name == null ? null : contents.assetHeaders[name];
-      if (name == null || header == null) {
-        throw PackageProblemError(MissingAsset(path));
+    try {
+      for (final path in entry.part.assetsOf(entry.spec)) {
+        final name = assetNameOf(path);
+        final header = name == null ? null : contents.assetHeaders[name];
+        if (name == null || header == null) {
+          throw PackageProblemError(MissingAsset(path));
+        }
+        found[name] = header.inflate(assetByteCap(name));
       }
-      found[name] = header.inflate(assetByteCap(name));
+      entry.part.checkAssets(entry.spec, found);
+    } on PackageProblemError {
+      // Left out only while another part remains to install.
+      if (!entry.part.dropsWhenBroken ||
+          manifest.parts.length - dropped.length == 1) {
+        rethrow;
+      }
+      dropped.add(part);
+      warnings.add(droppedSkinPart(part));
+      continue;
     }
-    entry.part.checkAssets(entry.spec, found);
     assets.addAll(found);
   }
+  if (dropped.isNotEmpty) manifest = manifest.without(dropped);
 
   // Preview images are validated non-fatally: wrong dimensions warn and keep;
   // missing/corrupt/oversized warn and fall back to an empty tile.

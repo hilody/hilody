@@ -28,6 +28,14 @@ String cleanSkinParagraph(String raw) => raw
     .replaceAll(_whitespaceRun, ' ')
     .trim();
 
+/// The one line a part that is left out reports.
+SkinWarning droppedSkinPart(String name) => SkinWarning(
+  path: name,
+  problem: SkinWarningProblem.droppedPart,
+  part: name,
+  fallback: SkinWarningFallback.dropped,
+);
+
 /// Parses raw UTF-8 bytes of `skin.json`. Refuses inputs over
 /// [maxSkinManifestBytes] (256 KiB) with [PackageTooLarge].
 Result<ParsedSkinManifest, PackageProblem> parseSkinManifestBytes(
@@ -46,7 +54,8 @@ Result<ParsedSkinManifest, PackageProblem> parseSkinManifestBytes(
 }
 
 /// Parses the text of `skin.json`. Enforces the 256 KiB UTF-8 byte cap,
-/// checks required fields (`schema`, `id`, `version`, `name`, `seekbar`),
+/// checks required fields (`schema`, `id`, `version`, `name`, one drawable
+/// part),
 /// ignores unknown keys silently, and collects bounded lenient warnings for
 /// wrong optional / seekbar values.
 Result<ParsedSkinManifest, PackageProblem> parseSkinManifest(String text) {
@@ -119,18 +128,41 @@ ParsedSkinManifest _read(String text) {
   );
 
   final parts = <String, SkinManifestPart>{};
+  final skipped = <String>{};
+  PackageProblem? broken;
   for (final part in appSkinParts) {
-    if (!part.isDrawable || !root.containsKey(part.name)) continue;
+    if (!root.containsKey(part.name)) continue;
     // Buffered so a part that is left out reports one line, not the values
     // read before it failed.
     final found = SkinWarningCollector();
-    final preview = _readPreviewPaths(root, part.name, found);
-    final spec = part.read(root[part.name], found.add);
-    if (spec == null) continue;
+    final SkinPreviewPaths preview;
+    final Object? spec;
+    try {
+      preview = _readPreviewPaths(root, part.name, found);
+      spec = part.read(root[part.name], found.add);
+    } on PackageProblemError catch (e) {
+      if (!part.dropsWhenBroken) rethrow;
+      broken ??= e.problem;
+      skipped.add(part.name);
+      continue;
+    }
+    if (spec == null) {
+      skipped.add(part.name);
+      continue;
+    }
     parts[part.name] = SkinManifestPart(part, spec, preview: preview);
     warnings.addAll(found.build());
   }
-  if (parts.isEmpty) invalid('seekbar');
+  if (parts.isEmpty) {
+    if (broken != null) throw PackageProblemError(broken);
+    if (skipped.isNotEmpty) {
+      throw PackageProblemError(NeedsNewerApp(skipped.first));
+    }
+    invalid('seekbar');
+  }
+  for (final name in skipped) {
+    warnings.add(droppedSkinPart(name));
+  }
 
   return ParsedSkinManifest(
     manifest: SkinManifest(
@@ -142,6 +174,7 @@ ParsedSkinManifest _read(String text) {
       license: license,
       description: description,
       parts: Map.unmodifiable(parts),
+      skippedParts: Set.unmodifiable(skipped),
     ),
     warnings: warnings.build(),
   );

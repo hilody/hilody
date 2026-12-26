@@ -16,6 +16,7 @@ import 'package:hilody/src/plugins/domain/skins/skin_package_reader.dart';
 import 'package:hilody/src/plugins/domain/package/skin_warning.dart';
 
 import '../fixtures/image_bytes.dart';
+import '../fixtures/lyrics_parts.dart';
 import '../fixtures/zip_builders.dart';
 
 Map<String, Object?> _skinJson([Map<String, Object?>? over]) => {
@@ -599,6 +600,57 @@ void main() {
         for (var i = 0; i < 49; i++) 'other/$i.txt': 'x',
       });
       expect(_refused(fiftyOneEntries), isA<TooManyEntries>());
+    });
+  });
+
+  group('lyrics part', () {
+    const scene = {
+      'kind': 'scene',
+      'rest': 'assets/rest.png',
+      'played': 'assets/played.png',
+      'tileHeight': 360,
+    };
+
+    Uint8List zip({bool seekbar = true, Uint8List? played}) {
+      final json = _skinJson({
+        'lyrics': scene,
+        'preview': {
+          'seekbar': 'preview/seekbar-light.webp',
+          'lyrics': 'preview/lyrics.webp',
+        },
+      });
+      if (!seekbar) json.remove('seekbar');
+      return buildZip({
+        'skin.json': jsonEncode(json),
+        'assets/rest.png': pngBytes(16, 32),
+        'assets/played.png': ?played,
+        'preview/seekbar-light.webp': previewOk,
+        'preview/lyrics.webp': previewOk,
+      });
+    }
+
+    test('keeps its pictures and preview beside the seek bar', () {
+      showLyricsPart();
+      final pkg = _ok(zip(played: pngBytes(16, 32)));
+      expect(pkg.manifest.parts.keys, ['seekbar', 'lyrics']);
+      expect(pkg.assets.keys, unorderedEquals(['rest.png', 'played.png']));
+      expect(pkg.previewImagesOf('lyrics').dark, previewOk);
+      expect(pkg.warnings.isEmpty, isTrue);
+    });
+
+    test('a missing picture or two sizes: dropped, or broken when alone', () {
+      showLyricsPart();
+      for (final played in [null, pngBytes(16, 48)]) {
+        final pkg = _ok(zip(played: played));
+        expect(pkg.manifest.parts.keys, ['seekbar']);
+        expect(pkg.manifest.skippedParts, {'lyrics'});
+        expect(pkg.assets, isEmpty);
+        expect(pkg.previews.keys, ['seekbar']);
+        expect(pkg.warnings.items.single.part, 'lyrics');
+      }
+      expect(_refused(zip(seekbar: false)), isA<MissingAsset>());
+      final pair = _refused(zip(seekbar: false, played: pngBytes(16, 48)));
+      expect((pair as InvalidAsset).reason, 'pair');
     });
   });
 }

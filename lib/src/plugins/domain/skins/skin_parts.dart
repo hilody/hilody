@@ -1,9 +1,10 @@
+import 'lyrics_skin_part.dart';
 import 'seekbar_skin_part.dart';
 import 'skin_part.dart';
 
-/// Every skin part this app knows, in stored order. Not const so a test can
-/// add a part this build cannot draw yet, then put the list back.
-List<SkinPart> appSkinParts = const [SeekbarSkinPart()];
+/// Every skin part this app knows, in stored order. Not final so a test can
+/// turn a hidden part on, then put the list back.
+List<SkinPart> appSkinParts = const [SeekbarSkinPart(), LyricsSkinPart()];
 
 /// Whether this build can draw the part called [name].
 bool isDrawableSkinPart(String name) =>

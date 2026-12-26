@@ -39,10 +39,13 @@ import 'package:hilody/src/plugins/domain/skins/skin_install_rules.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_limits.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_package.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_package_reader.dart';
+import 'package:hilody/src/plugins/state/skins/installed_skin_seek_source.dart';
+import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
 
 import '../../database/support/test_db.dart';
 import '../../support/fake_document_picker.dart';
 import '../fixtures/image_bytes.dart';
+import '../fixtures/lyrics_parts.dart';
 import '../fixtures/zip_builders.dart';
 import 'services_test_support.dart';
 
@@ -114,6 +117,36 @@ Uint8List _skinZip({
     'assets/spark.png': ?emitterPng,
   });
 }
+
+/// A package with a lyrics scene, beside a flat seek bar when [seekbar].
+Uint8List _lyricsZip({
+  int version = 1,
+  bool seekbar = false,
+  Uint8List? played,
+}) => buildZip({
+  'skin.json': utf8.encode(
+    jsonEncode({
+      'schema': 1,
+      'id': 'words',
+      'version': version,
+      'name': 'Words',
+      'author': 'hilody',
+      'license': 'CC0-1.0',
+      if (seekbar)
+        'seekbar': {
+          'track': {'kind': 'flat'},
+        },
+      'lyrics': {
+        'kind': 'scene',
+        'rest': 'assets/rest.png',
+        'played': 'assets/played.png',
+        'tileHeight': 360,
+      },
+    }),
+  ),
+  'assets/rest.png': _realPng1x1,
+  'assets/played.png': played ?? _realPng1x1,
+});
 
 class _PassDecoder implements SkinAssetDecoder {
   SkinDecodeProblem? nextProblem;
@@ -1614,6 +1647,167 @@ void main() {
 
       expect(await actions.installer.install(prep.token), isA<SkinInstalled>());
       expect(await rows.liveById(prep.installId), isNotNull);
+    });
+  });
+
+  group('skin parts', () {
+    Future<HeldSkinPackage> prepare(int repoId) async =>
+        (await held.prepareFromRepo(repoId, 'words').result
+                as Ok<HeldSkinPackage, dynamic>)
+            .value;
+
+    test(
+      'a lyrics-only skin installs, updates, repairs and restores',
+      () async {
+        showLyricsPart();
+        final v1 = _lyricsZip();
+        final repoId = await saveRepo([
+          skinEntry(id: 'words', parts: const ['lyrics'], zip: v1),
+        ]);
+        final prep = await prepare(repoId);
+        expect(
+          await actions.installer.install(prep.token),
+          isA<SkinInstalled>(),
+        );
+        var row = (await rows.liveById(prep.installId))!;
+        expect(row.skinParts, ['lyrics']);
+        expect(await files.readAsset(row, 'played.png'), _realPng1x1);
+
+        expect(
+          await actions.repairer.repair(prep.installId),
+          isA<SkinInstalled>(),
+        );
+
+        await saveRepo([
+          skinEntry(
+            id: 'words',
+            version: 2,
+            parts: const ['lyrics'],
+            zip: _lyricsZip(version: 2),
+          ),
+        ]);
+        expect(
+          await actions.updater.update(prep.installId),
+          isA<SkinInstalled>(),
+        );
+        row = (await rows.liveById(prep.installId))!;
+        expect(row.version, 2);
+
+        Directory('${files.root.path}/${row.installId}')
+            .deleteSync(recursive: true);
+        await actions.restorer.restoreAtStartup();
+        expect(
+          await files.exists((await rows.liveById(prep.installId))!),
+          isTrue,
+        );
+      },
+    );
+
+    test('a lyrics-only skin is no seek bar style', () async {
+      showLyricsPart();
+      picker.files['l'] = _lyricsZip();
+      final prep =
+          (await held
+                      .prepareFromFile(
+                        const PickedDocument(name: 'words.zip', handle: 'l'),
+                      )
+                      .result
+                  as Ok<HeldSkinPackage, dynamic>)
+              .value;
+      expect(await actions.installer.install(prep.token), isA<SkinInstalled>());
+      final row = (await rows.liveById(prep.installId))!;
+      final records = buildInstalledSeekbarSkinRecords(
+        [
+          InstalledSkinView(
+            installId: row.installId,
+            id: row.id,
+            version: row.version,
+            parts: row.skinParts,
+            name: 'Words',
+            author: '',
+            description: '',
+            license: '',
+            size: row.size,
+            origin: row.originKind,
+            repoUrl: row.repoUrl,
+            packageDir: row.packageDir,
+            packageSha256: row.packageSha256,
+            installedAt: row.installedAt,
+            updatedAt: row.updatedAt,
+            manifest: rows.manifestOf(row),
+          ),
+        ],
+        updateIds: const {},
+        files: files,
+      );
+      expect(records, isEmpty);
+    });
+
+    test(
+      'a skin installed before lyrics were drawn keeps only the seek bar',
+      () async {
+        final zip = _lyricsZip(seekbar: true);
+        final repoId = await saveRepo([
+          skinEntry(id: 'words', parts: const ['seekbar', 'lyrics'], zip: zip),
+        ]);
+        final prep = await prepare(repoId);
+        expect(
+          await actions.installer.install(prep.token),
+          isA<SkinInstalled>(),
+        );
+
+        showLyricsPart();
+        final row = (await rows.liveById(prep.installId))!;
+        expect(rows.manifestOf(row)!.parts.keys, ['seekbar', 'lyrics']);
+        expect(row.skinParts, ['seekbar']);
+      },
+    );
+
+    test('a catalog that lists lyrics the package lacks is refused', () async {
+      showLyricsPart();
+      final repoId = await saveRepo([
+        skinEntry(
+          id: 'neon',
+          parts: const ['seekbar', 'lyrics'],
+          zip: _skinZip(),
+        ),
+      ]);
+      final prep =
+          (await held.prepareFromRepo(repoId, 'neon').result
+                  as Ok<HeldSkinPackage, dynamic>)
+              .value;
+      expect(
+        prep.problems.single,
+        isA<SkinCatalogDiffers>().having((p) => p.fields, 'fields', ['parts']),
+      );
+    });
+
+    test(
+      'a lyrics-only catalog entry needs a newer app while hidden',
+      () async {
+        final repoId = await saveRepo([
+          skinEntry(id: 'words', parts: const ['lyrics'], zip: _lyricsZip()),
+        ]);
+        expect(
+          await held.prepareFromRepo(repoId, 'words').result,
+          isA<Err<HeldSkinPackage, PrepareFailure>>().having(
+            (e) => e.error,
+            'error',
+            isA<EntryNeedsNewerApp>(),
+          ),
+        );
+      },
+    );
+
+    test('a broken lyrics picture is named at install', () async {
+      showLyricsPart();
+      final pkg = (readSkinPackage(
+        _lyricsZip(seekbar: true, played: pngBytes(1, 1)),
+      ) as Ok<SkinPackage, dynamic>).value;
+      expect(
+        await const FlutterSkinAssetDecoder().checkPackage(pkg),
+        const SkinDecodeProblem(asset: 'assets/played.png', reason: 'decode'),
+      );
     });
   });
 }
