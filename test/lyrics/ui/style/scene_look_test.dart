@@ -174,6 +174,178 @@ void main() {
     expect(end(const [], const Duration(seconds: 8)).inSeconds, 13);
   });
 
+  testWidgets('a stretch without words counts down in dots and seconds on '
+      'the page', (tester) async {
+    final song = Lyrics(
+      lines: const [
+        LyricLine(Duration(seconds: 4), 'One'),
+        LyricLine(Duration(seconds: 8), ''),
+        LyricLine(Duration(seconds: 20), 'Two'),
+        LyricLine(Duration(seconds: 24), ''),
+        LyricLine(Duration(seconds: 25), 'Three'),
+      ],
+      synced: true,
+      origin: LyricsOrigin.tag,
+    );
+    final left = find.text(AppLocalizationsEn().lyricsChatGapLeft(12));
+    await open(tester, song: song, line: 1, at: 8000);
+    expect(left, findsOneWidget);
+    // The short stretch has no dots, and neither one has notes.
+    expect(find.byType(ChatGapContent), findsOneWidget);
+    expect(find.byType(LyricsGapMark), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a drag moves the pictures exactly as far as the rows', (
+    tester,
+  ) async {
+    await open(tester, line: 5, at: 24000);
+    final shift = _painter(tester).drawn!.shift;
+    final top = tester.getTopLeft(_row(7)).dy;
+    final drag = await tester.startGesture(tester.getCenter(_row(7)));
+    for (var i = 0; i < 10; i++) {
+      await drag.moveBy(const Offset(0, -30));
+      await tester.pump();
+    }
+    final moved = tester.getTopLeft(_row(7)).dy - top;
+    expect(moved, lessThan(-200));
+    expect(
+      _painter(tester).drawn!.shift - shift,
+      moreOrLessEquals(moved, epsilon: 1),
+    );
+    await drag.up();
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the light ends as far down the sung line as it has been sung, '
+      'also after a seek back', (tester) async {
+    await open(tester);
+    expect(_edgeShare(tester, 1), moreOrLessEquals(0, epsilon: .02));
+    await report(tester, 10000);
+    expect(_edgeShare(tester, 1), moreOrLessEquals(.5, epsilon: .02));
+    await report(tester, 9000);
+    expect(_edgeShare(tester, 1), moreOrLessEquals(.25, epsilon: .02));
+  });
+
+  testWidgets('with the sung line scrolled away the playing clock draws '
+      'nothing', (tester) async {
+    await open(tester, playing: true);
+    await report(tester, 8700);
+    for (var i = 0; i < 8; i++) {
+      await tester.drag(find.byType(SuperListView), const Offset(0, -600));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    // The sung line is far above, not even built.
+    expect(_painter(tester).drawn!.edge, double.negativeInfinity);
+    final painter = _painter(tester)..drawn = null;
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(_painter(tester), same(painter));
+    expect(painter.drawn, isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('before the first line the playing light comes down by itself', (
+    tester,
+  ) async {
+    await open(tester, line: -1, at: 1000, playing: true);
+    final edge = _painter(tester).drawn!.edge;
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(_painter(tester).drawn!.edge, greaterThan(edge));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a stretch without words is lit as it goes by', (tester) async {
+    await open(
+      tester,
+      at: 14000,
+      song: Lyrics(
+        lines: const [
+          LyricLine(Duration(seconds: 4), 'Line 0'),
+          LyricLine(Duration(seconds: 8), ''),
+          LyricLine(Duration(seconds: 20), 'Line 2'),
+        ],
+        synced: true,
+        origin: LyricsOrigin.tag,
+      ),
+    );
+    expect(_edgeShare(tester, 1), moreOrLessEquals(.5, epsilon: .03));
+  });
+
+  testWidgets('without times the pictures stand still and are lit as far as '
+      'the song is', (tester) async {
+    await open(
+      tester,
+      at: 90000,
+      song: Lyrics(
+        lines: [
+          for (var i = 0; i < 60; i++) LyricLine(Duration.zero, 'Plain $i'),
+        ],
+        synced: false,
+        origin: LyricsOrigin.lrc,
+      ),
+    );
+    final height = tester.getSize(find.byKey(lyricsSceneKey)).height;
+    expect(
+      _painter(tester).drawn!.edge,
+      moreOrLessEquals(height / 2, epsilon: 1),
+    );
+    await tester.drag(find.text('Plain 5'), const Offset(0, -200));
+    await tester.pumpAndSettle();
+    expect(_painter(tester).drawn!.shift, 0);
+    expect(
+      _painter(tester).drawn!.edge,
+      moreOrLessEquals(height / 2, epsilon: 1),
+    );
+    await report(tester, 120000);
+    await tester.pump();
+    expect(
+      _painter(tester).drawn!.edge,
+      moreOrLessEquals(height * 2 / 3, epsilon: 1),
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('before the first line the light comes down to it', (
+    tester,
+  ) async {
+    await open(tester, line: -1, at: 2000);
+    final top = tester.getTopLeft(find.byKey(lyricsSceneKey)).dy;
+    expect(
+      _painter(tester).drawn!.edge,
+      moreOrLessEquals((tester.getTopLeft(_row(0)).dy - top) / 2, epsilon: 2),
+    );
+  });
+
+  testWidgets('the last line is lit as far as the song is', (tester) async {
+    // The last line starts at 160 s; the song ends at 180 s.
+    await open(tester, line: 39, at: 170000);
+    expect(_edgeShare(tester, 39), moreOrLessEquals(.5, epsilon: .03));
+  });
+
+  testWidgets('a song length that arrives under the last line lets the light '
+      'go on coming down', (tester) async {
+    // Without a length the line is over after five seconds: the clock stands.
+    await open(tester, line: 39, at: 170000, playing: true, lengthKnown: false);
+    expect(_edgeShare(tester, 39), moreOrLessEquals(1, epsilon: .03));
+    // Now 40 s to sing it in.
+    playback.position.value = const PlaybackPosition(
+      entryId: 1,
+      position: Duration(seconds: 170),
+      duration: Duration(seconds: 200),
+    );
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(_edgeShare(tester, 39), moreOrLessEquals(.25, epsilon: .03));
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(_edgeShare(tester, 39), greaterThan(.26));
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('with animations off the light stands at the end of the line', (
     tester,
   ) async {
