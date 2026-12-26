@@ -783,4 +783,26 @@ void main() {
     expect(sizeOf('// Cô ấy'), closeTo(14 * 0.75 / 0.62, 0.01));
     expect(sizeOf('// shi sed'), closeTo(14 * 0.42 / 0.5, 0.01));
   });
+
+  testWidgets('a statement set beside its call stays on that row', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      width: 393,
+      lines: [for (var n = 1; n <= 30; n++) LyricLine(_s(n), 'a' * n)],
+    );
+    var beside = 0;
+    for (var i = 0; i < 30; i++) {
+      final head = find.descendant(
+        of: row(i),
+        matching: find.textContaining('song.', findRichText: true),
+      );
+      final words = tester.getRect(within(i, KTextSweep));
+      if (words.top - tester.getRect(head).top > 10) continue;
+      beside++;
+      expect(words.height, lessThan(20 * 1.45 * 1.5), reason: '${i + 1}');
+    }
+    expect(beside, greaterThan(3));
+  });
 }

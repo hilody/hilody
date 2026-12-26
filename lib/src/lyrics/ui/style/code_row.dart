@@ -533,6 +533,15 @@ class _CodeRowState extends ConsumerState<CodeRow> {
       child: child,
     );
     final closingQuote = TextSpan(text: '"', style: quote);
+    // The words as one row draws them: what is measured is what is drawn.
+    final sentence = TextSpan(
+      style: lyric,
+      children: [
+        TextSpan(text: text),
+        closingQuote,
+        if (!own) TextSpan(text: close, style: small.copyWith(height: null)),
+      ],
+    );
     final sung = swept(
       spans: spans,
       ruby: ruby,
@@ -548,15 +557,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
               trailing: closingQuote,
             )
           : Text.rich(
-              TextSpan(
-                style: lyric,
-                children: [
-                  TextSpan(text: text),
-                  closingQuote,
-                  if (!own)
-                    TextSpan(text: close, style: small.copyWith(height: null)),
-                ],
-              ),
+              sentence,
               locale: _parts.locale,
               textDirection: direction,
             ),
@@ -568,8 +569,8 @@ class _CodeRowState extends ConsumerState<CodeRow> {
       head: _width(context, head),
       whole:
           _width(context, head) +
-          _width(context, TextSpan(text: '"$text', style: lyric)) +
-          _width(context, TextSpan(text: '"$close', style: small)),
+          _width(context, TextSpan(text: '"', style: quote)) +
+          _width(context, sentence),
       column: column,
       own: own,
     );
