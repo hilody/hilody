@@ -5,6 +5,7 @@ import '../../tokens/k_space.dart';
 import '../k_gap.dart';
 import '../k_row_edges.dart';
 import '../k_sheet_back_header.dart';
+import '../setup/k_sheet_toast_host.dart';
 import 'k_layered_menu_header.dart';
 import 'k_menu_action_bar.dart';
 import 'k_menu_row.dart';
@@ -91,7 +92,7 @@ class KMenuPanelState extends State<KMenuPanel> {
       menuRowIdsUnique(page),
       'Two menu rows share a sub-page and title: give them a KMenuRow.key.',
     );
-    return Column(
+    final panel = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -145,6 +146,10 @@ class KMenuPanelState extends State<KMenuPanel> {
           ),
       ],
     );
+    // A load that fails says so while the menu is still open.
+    return page.actions.any((a) => a.onLoad != null)
+        ? KSheetToastHost(overBottom: true, child: panel)
+        : panel;
   }
 
   Widget _body(KMenuPage page) {
