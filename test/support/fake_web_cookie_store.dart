@@ -14,6 +14,9 @@ class FakeWebCookieStore implements WebCookieStore {
   /// Deletes are accepted and do nothing.
   bool deleteFails = false;
 
+  /// Writes throw an error that carries the value, as a channel error may.
+  bool throwsValue = false;
+
   final writes = <WebCookie>[];
   final deletes = <WebCookie>[];
   final clearedStorage = <Uri>[];
@@ -37,6 +40,7 @@ class FakeWebCookieStore implements WebCookieStore {
 
   @override
   Future<void> set(Uri url, WebCookie cookie) async {
+    if (throwsValue) throw StateError('rejected ${cookie.value}');
     writes.add(cookie);
     final at = _find(url, cookie);
     if (at < 0) {

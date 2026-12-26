@@ -9047,6 +9047,40 @@
     }
   },
   "pluginsWebOpenInApp": "Open in app",
+  "pluginsCookie": "Cookie",
+  "pluginsCookieCount": "{host} · {count, plural, =1{1 cookie} other{{count} cookies}}",
+  "@pluginsCookieCount": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pluginsCookieNone": "{host} · None yet",
+  "@pluginsCookieNone": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsCookieHint": "name=value; name=value",
+  "pluginsCookieFormat": "Use name=value, separated by ;",
+  "pluginsCookieClearAll": "Clear all",
+  "pluginsCookieSave": "Save",
+  "pluginsCookieClearTitle": "Clear all cookies?",
+  "pluginsCookieClearBody": "You may be signed out of {host}.",
+  "@pluginsCookieClearBody": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsCookieFailed": "Could not change all the cookies",
   "fontsBuiltInTitle": "Built in",
   "@fontsBuiltInTitle": {
     "description": "Title of the block of fonts shipped with the app."

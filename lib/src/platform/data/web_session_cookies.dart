@@ -79,7 +79,7 @@ class WebViewCookieStore implements WebCookieStore {
       await storage.deleteOrigin(origin: url.origin);
       return;
     }
-    const types = {WebsiteDataType.WKWebsiteDataTypeLocalStorage};
+    final types = {WebsiteDataType.WKWebsiteDataTypeLocalStorage};
     // iOS names a record by the registrable domain.
     final records = [
       for (final r in await storage.fetchDataRecords(dataTypes: types))

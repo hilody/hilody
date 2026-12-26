@@ -45,13 +45,22 @@ class DetailsBlock extends ConsumerWidget {
                   fontFamilyFallback: KFont.monoFallback,
                 ),
               ),
-              onTap: () => unawaited(
-                openPluginWebPage(
+              onTap: () {
+                final container = ProviderScope.containerOf(
                   context,
-                  installId: data.row.installId,
-                  url: webPage,
-                ),
-              ),
+                  listen: false,
+                );
+                unawaited(
+                  openPluginWebPage(
+                    context,
+                    installId: data.row.installId,
+                    url: webPage,
+                    // The page may have signed in or out.
+                  ).then(
+                    (_) => container.invalidate(siteCookiesProvider(webPage)),
+                  ),
+                );
+              },
             ),
           ),
       ],
