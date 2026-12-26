@@ -60,17 +60,16 @@ const _sayReadingAfter = Duration(seconds: 1);
 final _keeping = Expando<Map<Object, VoidCallback>>('online keeps running');
 
 /// [load] as a [KeepTarget.loadIds] for [id], with a bar while it takes long.
-/// Its Cancel, and leaving [originRoute], cancel the token and give null at once,
-/// whatever [load] does later. A second call while the first runs brings the
+/// Only its Cancel cancels the token and gives null at once, whatever [load]
+/// does later: leaving the page the user pressed on does not. A second call while the first runs brings the
 /// bar back and gives null, so nothing is kept twice. [root] is the root
 /// navigator's context.
 Future<List<int>?> Function() guardedKeepIds(
   ProviderContainer container,
   BuildContext root,
   Object id,
-  Future<List<int>?> Function(CancelToken cancel) load, {
-  ModalRoute<Object?>? originRoute,
-}) => () async {
+  Future<List<int>?> Function(CancelToken cancel) load,
+) => () async {
   final running = _keeping[container] ??= {};
   if (running[id] case final showAgain?) {
     showAgain();
@@ -81,9 +80,6 @@ Future<List<int>?> Function() guardedKeepIds(
   final cancel = CancelToken();
   final cancelled = Completer<List<int>?>();
   cancel.listen(() => cancelled.complete(null));
-  if (originRoute != null && !originRoute.isFirst) {
-    unawaited(originRoute.popped.then((_) => cancel.cancel()));
-  }
   final done = Completer<void>();
   Timer? timer;
   void showBar() {

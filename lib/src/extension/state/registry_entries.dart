@@ -261,8 +261,8 @@ class KeepTarget {
 
   /// Set for something browsed on a server: reads its songs, makes the rows
   /// they lack and gives all their ids. To be called only once the user chose
-  /// to keep it. Null when that failed, which the app has then said, or when
-  /// the user left.
+  /// to keep it. It goes on when the user leaves the page. Null when that
+  /// failed, which the app has then said, or when the user cancelled it.
   final Future<List<int>?> Function()? loadIds;
 }
 

@@ -535,9 +535,11 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   exist (`BrowseTrackWriter.existingIds`, songs only); opening writes and
   fetches nothing. `loadIds` reads the songs and calls `ensureTrack` (rows stay
   outside the Library), one run at a time. A read longer than a second shows a
-  bar with Cancel (`guardedKeepIds`): Cancel or leaving the page gives null at
-  once and starts no further server call; choosing keep again brings the bar
-  back. A folder is walked whole with
+  bar with Cancel (`guardedKeepIds`): only Cancel gives null at once and starts
+  no further server call; leaving the page does not stop the read, and choosing
+  keep again brings the bar back. Switching or deleting the account does stop
+  it, with `libraryActionFailed`; the read listens to the browse service so this
+  still happens once the page is gone. A folder is walked whole with
   `walkFolderSongs` over `FolderBrowseService.listPage` (no cache, page
   generation or account touch); any failure keeps nothing. More than
   `maxBrowseLibraryAdd` (1000) songs stops the walk at that page and is

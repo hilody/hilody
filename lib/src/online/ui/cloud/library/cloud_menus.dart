@@ -99,7 +99,6 @@ Future<void> openCloudSongMenu(
   String? ownArtistId,
   bool viaKeyboard = false,
 }) {
-  final originRoute = pageRouteOf(context);
   final watch = MenuFavoriteWatch();
   return presentMenuPage(
     context,
@@ -110,7 +109,6 @@ Future<void> openCloudSongMenu(
       final loadIds = _keepIds(
         container,
         root,
-        originRoute: originRoute,
         accountUid: accountUid,
         kind: 'song',
         id: song.locator,
@@ -386,7 +384,7 @@ Future<void> openCloudCardMenu(
     final l10n = AppLocalizations.of(root);
     Future<List<CloudSongItem>?> fetchTracks({
       VoidCallback? onFailed,
-      CancelToken? cancel,
+      CancelToken? keep,
     }) {
       return _loadCardTracks(
         container,
@@ -396,7 +394,8 @@ Future<void> openCloudCardMenu(
         accountName: accountName,
         id: id,
         isPlaylist: isPlaylist,
-        cancel: cancel ?? _cancelOnPop(originRoute),
+        cancel: keep ?? _cancelOnPop(originRoute),
+        keep: keep != null,
         onFailed: onFailed,
       );
     }
@@ -426,11 +425,10 @@ Future<void> openCloudCardMenu(
         loadIds: _keepIds(
           container,
           root,
-          originRoute: originRoute,
           accountUid: accountUid,
           kind: isPlaylist ? 'playlist' : 'album',
           id: id,
-          load: (cancel) => fetchTracks(cancel: cancel),
+          load: (cancel) => fetchTracks(keep: cancel),
         ),
       ),
     ).wait;
@@ -669,7 +667,6 @@ Future<void> openCloudPageMenu(
   final SavedRef? savedRef = savedKind == null
       ? null
       : (sourceUid: accountUid, kind: savedKind, remoteId: remoteId!);
-  final originRoute = pageRouteOf(context);
   return presentMenuPage(context, (container, root) async {
     final runner = MenuActionRunner(container, root);
     final l10n = AppLocalizations.of(root);
@@ -703,7 +700,6 @@ Future<void> openCloudPageMenu(
               loadIds: _keepIds(
                 container,
                 root,
-                originRoute: originRoute,
                 accountUid: accountUid,
                 kind: isPlaylist ? 'playlist' : 'album',
                 id: remoteId,
@@ -970,13 +966,20 @@ Future<List<CloudSongItem>?> _loadCardTracks(
   required String id,
   required bool isPlaylist,
   required CancelToken cancel,
+  bool keep = false,
   VoidCallback? onFailed,
 }) async {
   final l10n = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.maybeOf(context);
   void say(String message) => _sayLoadFailed(messenger, message, onFailed);
-  final service = container.read(libraryBrowseServiceProvider(kind.name));
+  final failed = keep ? l10n.libraryActionFailed : l10n.libraryPlayFailed;
+  // A keep outlives the page: listened to for the whole read, else Riverpod
+  // pauses the runner and it would miss an account switch.
+  final held = keep
+      ? container.listen(libraryBrowseServiceProvider(kind.name), (_, _) {})
+      : null;
   try {
+    final service = container.read(libraryBrowseServiceProvider(kind.name));
     final BrowseResult<List<CloudSongItem>> result;
     if (isPlaylist) {
       final res = await service.playlist(accountUid, id, cancel: cancel);
@@ -1013,7 +1016,7 @@ Future<List<CloudSongItem>?> _loadCardTracks(
         say(
           error.kind == SourceErrorKind.authFailed
               ? l10n.cloudAccountNeedsLoginTitle(accountName)
-              : l10n.libraryPlayFailed,
+              : failed,
         );
         return null;
       case BrowseItems(:final value):
@@ -1025,8 +1028,10 @@ Future<List<CloudSongItem>?> _loadCardTracks(
     }
   } on Object catch (e) {
     _log.warning('cloud card load failed: ${e.runtimeType}');
-    if (!cancel.isCancelled) say(l10n.libraryPlayFailed);
+    if (!cancel.isCancelled) say(failed);
     return null;
+  } finally {
+    held?.close();
   }
 }
 
@@ -1035,38 +1040,31 @@ Future<List<CloudSongItem>?> _loadCardTracks(
 Future<List<int>?> Function() _keepIds(
   ProviderContainer container,
   BuildContext root, {
-  required ModalRoute<Object?>? originRoute,
   required String accountUid,
   required String kind,
   required String id,
   required Future<List<CloudSongItem>?> Function(CancelToken cancel) load,
-}) => guardedKeepIds(
-  container,
-  root,
-  (accountUid, kind, id),
-  originRoute: originRoute,
-  (cancel) async {
-    final l10n = AppLocalizations.of(root);
-    final messenger = ScaffoldMessenger.maybeOf(root);
-    final songs = await load(cancel);
-    if (songs == null || cancel.isCancelled) return null;
-    if (songs.isEmpty) {
-      _sayLoadFailed(messenger, l10n.libraryNothingToPlay, null);
-      return null;
-    }
-    try {
-      final ids = await container
-          .read(browseTrackWriterProvider)
-          .ensureTrack(accountUid, songs);
-      return [for (final id in ids) id.value];
-    } on Object catch (e) {
-      _log.warning('cloud keep write failed: ${e.runtimeType}');
-      if (cancel.isCancelled) return null;
-      _sayLoadFailed(messenger, l10n.libraryActionFailed, null);
-      return null;
-    }
-  },
-);
+}) => guardedKeepIds(container, root, (accountUid, kind, id), (cancel) async {
+  final l10n = AppLocalizations.of(root);
+  final messenger = ScaffoldMessenger.maybeOf(root);
+  final songs = await load(cancel);
+  if (songs == null || cancel.isCancelled) return null;
+  if (songs.isEmpty) {
+    _sayLoadFailed(messenger, l10n.libraryNothingToPlay, null);
+    return null;
+  }
+  try {
+    final ids = await container
+        .read(browseTrackWriterProvider)
+        .ensureTrack(accountUid, songs);
+    return [for (final id in ids) id.value];
+  } on Object catch (e) {
+    _log.warning('cloud keep write failed: ${e.runtimeType}');
+    if (cancel.isCancelled) return null;
+    _sayLoadFailed(messenger, l10n.libraryActionFailed, null);
+    return null;
+  }
+});
 
 Future<void> _setFavorite(
   ProviderContainer container,

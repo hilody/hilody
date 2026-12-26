@@ -116,6 +116,7 @@ Future<_Env> _pump(
   Future<Result<FolderBrowsePage, SourceError>> Function(String? folderId)?
   level,
   Future<String?>? coverKey,
+  Future<CloudAlbumDetail>? album,
 }) async {
   final db = openTestDb();
   addTearDown(db.close);
@@ -144,6 +145,8 @@ Future<_Env> _pump(
       onlineLibraryLocatorsProvider.overrideWithValue(_NotInLibrary()),
       viewedCloudAccountUidProvider('webdav')
           .overrideWith((ref) => ref.watch(_viewed)),
+      viewedCloudAccountUidProvider('subsonic')
+          .overrideWith((ref) => ref.watch(_viewed)),
       cloudBrowseAuthProvider.overrideWithValue((
         isNeedsLogin: (_) => false,
         reportAuthFailed: (_) {},
@@ -151,6 +154,7 @@ Future<_Env> _pump(
       cloudBrowseTouchProvider.overrideWithValue((_) async {}),
       cloudBrowseLookupProvider.overrideWithValue(
         (uid, cancel) async => FakeCloudBrowse(
+          onAlbum: (_, _) async => Ok(await album!),
           onLevel: (folderId, _, _) async {
             levels.add(folderId);
             if (level != null) return level(folderId);
@@ -579,57 +583,101 @@ void main() {
     });
   }
 
-  for (final leave in ['the page is left', 'the account changes']) {
-    testWidgets('folder: $leave mid-walk, nothing said or written', (
-      tester,
-    ) async {
-      final port = _Port();
-      final held = Completer<FolderBrowsePage>();
-      final env = await _pump(
-        tester,
-        port: port,
-        level: (_) async => Ok(await held.future),
-      );
-      late BuildContext page;
-      unawaited(
-        Navigator.of(env.context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => Scaffold(
-              body: Builder(
-                builder: (c) {
-                  page = c;
-                  return const SizedBox.shrink();
-                },
+  // Nothing but the keep itself listens to the services here: the pushed page
+  // is a bare one.
+  for (final from in ['folder', 'album card', 'album page']) {
+    for (final switched in [false, true]) {
+      // A page menu already holds its songs: no account read to stop.
+      if (switched && from == 'album page') continue;
+      final does = switched ? 'the account changes' : 'the page is left';
+      testWidgets('$from: $does mid-read', (tester) async {
+        final port = _Port();
+        final held = Completer<void>();
+        final songs = [_song('a/1'), _song('a/2')];
+        final env = await _pump(
+          tester,
+          port: port,
+          album: held.future.then(
+            (_) => CloudAlbumDetail(
+              album: const CloudAlbumCard(
+                accountUid: 'sub-1',
+                id: 'al-1',
+                title: 'Tides',
+              ),
+              songs: songs,
+            ),
+          ),
+          level: (_) async {
+            await held.future;
+            return Ok(FolderBrowsePage(folders: const [], files: songs));
+          },
+        );
+        late BuildContext page;
+        unawaited(
+          Navigator.of(env.context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => Scaffold(
+                body: Builder(
+                  builder: (c) {
+                    page = c;
+                    return const SizedBox.shrink();
+                  },
+                ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      // The folder page under the menu keeps the service listening.
-      final service = ProviderScope.containerOf(env.context)
-          .listen(folderBrowseServiceProvider('webdav'), (_, _) {});
-      addTearDown(service.close);
-      _openFolder(page, NoCover());
-      await tester.pumpAndSettle();
-      Navigator.of(env.context).pop();
-      await tester.pumpAndSettle();
-      final ids = port.targets.single.loadIds!();
-      await tester.pump();
-      if (leave == 'the page is left') {
+        );
+        await tester.pumpAndSettle();
+        switch (from) {
+          case 'folder':
+            _openFolder(page, NoCover());
+          case 'album card':
+            unawaited(
+              openCloudCardMenu(
+                page,
+                kind: subsonicKind,
+                accountUid: 'sub-1',
+                accountName: 'Nhà',
+                id: 'al-1',
+                title: 'Tides',
+                isPlaylist: false,
+              ),
+            );
+          default:
+            unawaited(
+              openCloudPageMenu(
+                page,
+                kind: subsonicKind,
+                accountUid: 'sub-1',
+                accountName: 'Nhà',
+                remoteId: 'al-1',
+                title: 'Tides',
+                isPlaylist: false,
+                loadSongs: ({onFailed}) => held.future.then((_) => songs),
+              ),
+            );
+        }
+        await tester.pumpAndSettle();
         Navigator.of(env.context).pop();
-      } else {
-        ProviderScope.containerOf(env.context)
-            .read(_viewed.notifier)
-            .switchTo('other');
-      }
-      await tester.pumpAndSettle();
-      expect(await ids, isNull);
-      held.complete(FolderBrowsePage(folders: const [], files: [_song('a/1')]));
-      await tester.pumpAndSettle(const Duration(seconds: 2));
-      expect(find.byType(SnackBar), findsNothing);
-      expect(await _rows(env.db), isEmpty);
-    });
+        await tester.pumpAndSettle();
+        final ids = port.targets.single.loadIds!();
+        await tester.pump();
+        Navigator.of(env.context).pop();
+        await tester.pumpAndSettle();
+        if (switched) {
+          ProviderScope.containerOf(env.context)
+              .read(_viewed.notifier)
+              .switchTo('other');
+          await tester.pumpAndSettle();
+          expect(find.text(_en.libraryActionFailed), findsOneWidget);
+          expect(find.byType(SnackBar), findsOneWidget);
+        }
+        held.complete();
+        await tester.pumpAndSettle();
+        expect((await ids)?.length, switched ? null : 2);
+        expect(await _rows(env.db), hasLength(switched ? 0 : 2));
+      });
+    }
   }
 
   group('reading bar', () {
@@ -641,7 +689,7 @@ void main() {
       List<CancelToken> tokens,
       Completer<List<int>?> read,
     })
-    guarded(BuildContext context, {ModalRoute<Object?>? originRoute}) {
+    guarded(BuildContext context) {
       final read = Completer<List<int>?>();
       final tokens = <CancelToken>[];
       final run = guardedKeepIds(
@@ -652,7 +700,6 @@ void main() {
           tokens.add(cancel);
           return read.future;
         },
-        originRoute: originRoute,
       );
       return (run: run, tokens: tokens, read: read);
     }
@@ -769,22 +816,36 @@ void main() {
       expect(bar, findsNothing);
     });
 
-    testWidgets('leaving the page takes the bar and gives null', (
-      tester,
-    ) async {
+    testWidgets('leaving the page keeps the bar and the read', (tester) async {
       final env = await _pump(tester);
-      final route = MaterialPageRoute<void>(builder: (_) => const Scaffold());
-      unawaited(Navigator.of(env.context).push(route));
+      late BuildContext page;
+      unawaited(
+        Navigator.of(env.context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => Scaffold(
+              body: Builder(
+                builder: (c) {
+                  page = c;
+                  return const SizedBox.shrink();
+                },
+              ),
+            ),
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
-      final keep = guarded(env.context, originRoute: route);
+      final keep = guarded(page);
       final ids = keep.run();
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
-      expect(bar, findsOneWidget);
       Navigator.of(env.context).pop();
       await tester.pumpAndSettle();
+      expect(bar, findsOneWidget);
+      expect(keep.tokens.single.isCancelled, isFalse);
+      keep.read.complete([1]);
+      await tester.pumpAndSettle();
       expect(bar, findsNothing);
-      expect(await ids, isNull);
+      expect(await ids, [1]);
     });
 
     testWidgets('folder: Cancel stops the walk and writes nothing', (

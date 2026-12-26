@@ -17,6 +17,8 @@ import '../../../../library/data/cloud/cloud_account_repository.dart';
 // reuse-ok: ui-no-data: maxBrowseLibraryAdd
 import '../../../../library/data/cloud/browse/browse_track_writer.dart'
     show maxBrowseLibraryAdd;
+// reuse-ok: ui-no-data: FolderBrowseService
+import '../../../../library/data/cloud/browse/folder_browse_service.dart';
 // reuse-ok: ui-no-data: walkFolderSongs
 import '../../../../library/data/cloud/browse/folder_keep_walk.dart';
 import '../../../../library/domain/cloud/browse/browse_result.dart';
@@ -28,7 +30,6 @@ import '../../../../library/ui/menus/keep_rows.dart';
 import '../../../../library/ui/menus/menu_model.dart';
 import '../../../../library/ui/menus/menu_page_presenter.dart';
 import '../../../../library/ui/menus/menu_renderer.dart';
-import '../../menus/online_page_cancel.dart' show pageRouteOf;
 import '../../menus/online_save_flow.dart' show guardedKeepIds;
 import '../cloud_kinds.dart';
 import 'folder_cloud_row.dart';
@@ -55,7 +56,6 @@ Future<void> openCloudFolderMenu(
   String? parentPath,
   bool viaKeyboard = false,
 }) {
-  final originRoute = pageRouteOf(context);
   return presentMenuPage(context, (container, root) async {
     final runner = MenuActionRunner(container, root);
     final l10n = AppLocalizations.of(root);
@@ -127,7 +127,6 @@ Future<void> openCloudFolderMenu(
           accountName: accountName,
           folderId: folder.id,
         ),
-        originRoute: originRoute,
       ),
     );
     final spec = MenuSpec(
@@ -160,9 +159,16 @@ Future<List<int>?> _keepFolder(
     return null;
   }
 
+  // Listened to for the whole walk: with no page left, Riverpod pauses the
+  // runner and it would miss an account switch.
+  ProviderSubscription<FolderBrowseService>? service;
   try {
+    service = container.listen(
+      folderBrowseServiceProvider(kind.name),
+      (_, _) {},
+    );
     final result = await walkFolderSongs(
-      container.read(folderBrowseServiceProvider(kind.name)),
+      service.read(),
       accountUid,
       folderId,
       max: maxBrowseLibraryAdd,
@@ -174,8 +180,6 @@ Future<List<int>?> _keepFolder(
         return say(l10n.cloudOfflineTitle);
       case BrowseFailure(:final error):
         return switch (error.kind) {
-          // The viewed account changed: the user left.
-          SourceErrorKind.cancelled => null,
           SourceErrorKind.authFailed => say(
             l10n.cloudAccountNeedsLoginTitle(accountName),
           ),
@@ -195,6 +199,8 @@ Future<List<int>?> _keepFolder(
   } on Object catch (e) {
     _log.warning('cloud folder keep failed: ${e.runtimeType}');
     return cancel.isCancelled ? null : say(l10n.libraryActionFailed);
+  } finally {
+    service?.close();
   }
 }
 
