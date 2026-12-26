@@ -1035,6 +1035,7 @@ void main() {
     TrackId? trackId,
     List<Override> extra = const [],
     _Loader? loader,
+    Lyrics? lyrics,
   }) async {
     final image = (await tester.runAsync(
       () => createTestImage(width: 48, height: 52, cache: false),
@@ -1044,6 +1045,7 @@ void main() {
       tester,
       trackId: trackId,
       brightness: brightness,
+      lyrics: lyrics,
       extra: [
         seekSkinLoaderProvider.overrideWithValue(
           (loader?..image = image) ?? _Loader(image),
@@ -1102,6 +1104,8 @@ void main() {
     await tester.tap(button);
     await settle(tester);
     at = sceneAt(tester);
+    // The song runs on under the log.
+    await moving(13500);
     await play(tester);
     expect(sceneAt(tester), at);
     await tester.tap(button);
@@ -1128,6 +1132,19 @@ void main() {
     expect(sceneAt(tester), at);
   });
 
+  testWidgets('the scene slides under lyrics without a word time', (
+    tester,
+  ) async {
+    await openSkin(tester, lyrics: syncedLyrics(12));
+    playback.report(12500);
+    await tester.pump();
+    playback.report(12600);
+    await tester.pump();
+    final at = sceneAt(tester);
+    await play(tester);
+    expect(sceneAt(tester), isNot(at));
+  });
+
   testWidgets('a sliding scene and a moving mark build nothing and repaint '
       'neither the box nor the log', (tester) async {
     await openSkin(tester);
@@ -1144,6 +1161,12 @@ void main() {
     );
     final frame = tester.renderObject(box);
     final log = tester.renderObject(find.byType(SyncedLyricsList));
+    final mark = tester.renderObject(
+      find.descendant(
+        of: find.byKey(dialogMarkKey),
+        matching: find.byType(CustomPaint),
+      ),
+    );
     final scene = sceneAt(tester);
     final built = <Type>{};
     final painted = <RenderObject>{};
@@ -1166,6 +1189,7 @@ void main() {
       }),
       isEmpty,
     );
+    expect(painted, contains(mark));
     expect(painted, isNot(contains(frame)));
     expect(painted, isNot(contains(log)));
   });
