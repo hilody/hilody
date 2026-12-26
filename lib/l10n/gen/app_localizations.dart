@@ -17428,6 +17428,18 @@ abstract class AppLocalizations {
   /// **'Open in app'**
   String get pluginsWebOpenInApp;
 
+  /// No description provided for @pluginsWebSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the signed-in account'**
+  String get pluginsWebSession;
+
+  /// No description provided for @pluginsWebSessionHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses the cookies of {host}'**
+  String pluginsWebSessionHost(String host);
+
   /// No description provided for @pluginsCookie.
   ///
   /// In en, this message translates to:
@@ -22206,6 +22218,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{source} needs this field before it can load anything.'**
   String onlineNeedsConfigMessage(String source);
+
+  /// No description provided for @onlineAuthRefusedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} did not accept the saved sign-in or key. Open the plugin page to fix it.'**
+  String onlineAuthRefusedMessage(String source);
 
   /// No description provided for @onlineOpenPluginSettings.
   ///

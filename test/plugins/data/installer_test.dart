@@ -371,6 +371,7 @@ void main() {
         rows: _ThrowingRows(h.db),
         files: h.files,
         config: h.config,
+        forgetSession: (_) async {},
       );
       final held = await h.prepareFile(InstallHarness.zipOf());
       final result = await writer.write(
@@ -392,6 +393,7 @@ void main() {
           rows: h.rows,
           files: h.files,
           config: _RefusingConfig(h),
+          forgetSession: (_) async {},
         );
         final held = await h.prepareFile(InstallHarness.zipOf(version: 4));
 

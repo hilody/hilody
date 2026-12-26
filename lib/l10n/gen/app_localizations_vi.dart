@@ -11658,6 +11658,14 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsWebOpenInApp => 'Mở trong app';
 
   @override
+  String get pluginsWebSession => 'Dùng tài khoản đã đăng nhập';
+
+  @override
+  String pluginsWebSessionHost(String host) {
+    return 'Sử dụng cookie của $host';
+  }
+
+  @override
   String get pluginsCookie => 'Cookie';
 
   @override
@@ -14821,6 +14829,11 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String onlineNeedsConfigMessage(String source) {
     return '$source cần ô này trước khi tải được nội dung.';
+  }
+
+  @override
+  String onlineAuthRefusedMessage(String source) {
+    return '$source không nhận đăng nhập hoặc khoá đã lưu. Mở trang plugin để sửa.';
   }
 
   @override

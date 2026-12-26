@@ -256,7 +256,10 @@ optional `PluginPauses` update. `PluginRunner.run` never throws.
   (`StreamOptions {idle, onEvent}`), `persistStorage` (default `true`; `false`
   for `ai-chat`, `autocomplete` and `song`), `urgent` (priority admission, 5 s wait),
   `forPlayback` (default `false`; may use the reserved slot, 5 s wait),
-  and `pausesOnRateLimit` (default `true`; `false` for streaming `lyrics` runs).
+  `pausesOnRateLimit` (default `true`; `false` for streaming `lyrics` runs),
+  and `webSession` (default `false`; `true` for the user's own `home` / `tab`
+  in `browse_run.dart` and for `lyrics` plugins in `lyrics_run_client.dart`,
+  never for an AI run).
 - **`RunGate` (`run_gate.dart`).** Shared leases per `installId` for runs;
   exclusive lease around install/update/repair/remove cancels active runs'
   `changed` token (`RunCancelled(pluginChanged)`), waits up to 2 s, and reopens
@@ -466,6 +469,31 @@ where there is a WebView). It opens `cookie_dialog.dart`: every cookie of
   removes the cookies of the host and the localStorage of the registrable
   domain. A WebView that cannot remove one site's data loses the cookies only,
   and the box says that not everything changed.
+
+### Signed-in requests
+
+The "Chi tiết" switch (`details_block.dart`) stores, per install id,
+`(installedAt, host of webPage)` in the setting `plugins.webSession`
+(`state/web_session_provider.dart`). The plugin-facing contract is in
+[plugin-host-api.md](plugin-host-api.md#signed-in-requests). Five guards:
+
+1. The user turns it on, for that plugin. Off by default.
+2. The permission holds for that install and that host only: a reinstall or an
+   update declaring another `webPage` loses it (`grantedSessionHost`).
+3. The script asks on each request; an ordinary request never carries a cookie.
+4. `judgeFetch`: `GET`, `https`, 443, exactly that host; redirects are not
+   followed. Cookies are read per request URL (`readSiteCookies`).
+5. The script never sees them: its `cookie` header is replaced, `set-cookie` is
+   removed, and each cookie is masked in the run log.
+
+It is turned off by "Clear all" in the Cookie box (plugins of that host), by
+clearing website data (every plugin), by an update or repair that declares
+another `webPage` host, and for a plugin whose package folder
+went missing (restore), since the copy brought back may be newer. A permission
+taken back is flushed to disk at once and also stops a run already going: the
+handler asks again before and after it reads the cookies. A plugin can
+still read a signed-in page and send what it read elsewhere, and can keep it in
+its own storage, which later runs (AI ones included) can read.
 
 ## Fixture maintenance
 

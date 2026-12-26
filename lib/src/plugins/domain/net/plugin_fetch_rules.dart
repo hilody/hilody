@@ -1,3 +1,4 @@
+import '../run/web_session.dart';
 import 'address_class.dart';
 
 /// Largest response body a plugin fetch may read (4 MiB).
@@ -98,12 +99,14 @@ const _droppedHeaders = {
   'keep-alive',
   'trailer',
   'expect',
+  webSessionHeader,
 };
 
 // RFC 9110 token.
 final _tokenName = RegExp(r"^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$");
 
-bool _validValue(String value) {
+/// Whether [value] may go in a request header.
+bool isSendableHeaderValue(String value) {
   for (final unit in value.codeUnits) {
     // ASCII only, no control character (CR and LF included) except tab, no DEL.
     if ((unit < 0x20 && unit != 0x09) || unit >= 0x7f) return false;
@@ -134,7 +137,9 @@ PluginRequestHeaders? pluginRequestHeaders(List<(String, String)> requested) {
   final headers = <String, String>{};
   for (final (rawName, value) in requested) {
     final name = rawName.toLowerCase();
-    if (!_tokenName.hasMatch(name) || !_validValue(value)) return null;
+    if (!_tokenName.hasMatch(name) || !isSendableHeaderValue(value)) {
+      return null;
+    }
     if (_droppedHeaders.contains(name) || name.startsWith('proxy-')) continue;
     headers[name] = value;
   }

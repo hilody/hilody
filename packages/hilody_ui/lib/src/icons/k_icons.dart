@@ -61,6 +61,9 @@ abstract final class KIcons {
   /// Restore defaults (not [history], which means listening history).
   static const IconData reset = FluentIcons.arrow_reset_24_regular;
   static const IconData keymap = FluentIcons.keyboard_24_regular;
+
+  /// The switch that lets a plugin use the signed-in account.
+  static const IconData webSession = FluentIcons.key_24_regular;
   static const IconData ai = FluentIcons.sparkle_24_regular;
   static const IconData clock = FluentIcons.clock_24_regular;
 

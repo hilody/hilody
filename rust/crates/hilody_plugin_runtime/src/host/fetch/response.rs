@@ -16,11 +16,11 @@ fn describe(kind: Kind) -> (&'static str, &'static str) {
         Kind::Network => ("NetworkError", "the network request failed"),
         Kind::BlockedHost => (
             "BlockedHostError",
-            "the host is not allowed for this plugin",
+            "the address is not allowed (plain http only works on a local network)",
         ),
         Kind::NotConsented => (
             "NotConsentedError",
-            "the user has not allowed this plugin to use the network",
+            "the user has not allowed this plugin to use the web sign-in",
         ),
         Kind::Abandoned => ("AbortError", "the request was abandoned"),
         Kind::InvalidRequest => ("InvalidRequestError", "the request was refused"),

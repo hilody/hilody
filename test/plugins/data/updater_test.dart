@@ -130,6 +130,30 @@ void main() {
     expect(h.tokens.length, 0);
   });
 
+  test('an update to another site takes the web sign-in back', () async {
+    final (repo, id) = await installedV3();
+    Future<void> update(int version, String? webPage) async {
+      await h.setCatalog(repo, {
+        'netease': {'version': version},
+      });
+      h.zips['https://cdn.example.com/netease/plugin.zip'] =
+          InstallHarness.zipOf(
+            manifest: withMeta((m) {
+              m['version'] = version;
+              if (webPage != null) m['webPage'] = webPage;
+            }),
+          );
+      expect(await h.actions.updater.update(id), isA<Installed>());
+    }
+
+    await update(4, 'https://a.example.com/');
+    h.forgotten.clear();
+    await update(5, 'https://a.example.com/other');
+    expect(h.forgotten, isEmpty, reason: 'the same site');
+    await update(6, 'https://b.example.com/');
+    expect(h.forgotten, [id]);
+  });
+
   test('a failed download is a typed failure and the plugin stays', () async {
     final (repo, id) = await installedV3();
     await h.setCatalog(repo, {

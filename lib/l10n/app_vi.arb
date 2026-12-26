@@ -8805,6 +8805,15 @@
     }
   },
   "pluginsWebOpenInApp": "Mở trong app",
+  "pluginsWebSession": "Dùng tài khoản đã đăng nhập",
+  "pluginsWebSessionHost": "Sử dụng cookie của {host}",
+  "@pluginsWebSessionHost": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
   "pluginsCookie": "Cookie",
   "pluginsCookieCount": "{host} · {count} cookie",
   "pluginsCookieNone": "{host} · Chưa có",
@@ -12105,6 +12114,14 @@
   },
   "onlineNeedsConfigMessage": "{source} cần ô này trước khi tải được nội dung.",
   "@onlineNeedsConfigMessage": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineAuthRefusedMessage": "{source} không nhận đăng nhập hoặc khoá đã lưu. Mở trang plugin để sửa.",
+  "@onlineAuthRefusedMessage": {
     "placeholders": {
       "source": {
         "type": "String"

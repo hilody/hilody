@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/platform/domain/link_opener.dart';
 import 'package:hilody/src/platform/domain/network_cost.dart';
@@ -17,6 +18,7 @@ import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 import 'package:hilody/src/screens/plugins/web/web_page_screen.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
+import '../../../support/memory_settings_store.dart';
 import '../../../support/fake_web_view.dart';
 import '../../../support/icon_button_finders.dart';
 import '../support/page_fixtures.dart';
@@ -100,6 +102,7 @@ class WebRig {
         }),
         networkCostProvider.overrideWithValue(network),
         linkOpenerProvider.overrideWithValue(opener),
+        settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
         ...overrides,
       ],
     );

@@ -9051,6 +9051,15 @@
     }
   },
   "pluginsWebOpenInApp": "Open in app",
+  "pluginsWebSession": "Use the signed-in account",
+  "pluginsWebSessionHost": "Uses the cookies of {host}",
+  "@pluginsWebSessionHost": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
   "pluginsCookie": "Cookie",
   "pluginsCookieCount": "{host} · {count, plural, =1{1 cookie} other{{count} cookies}}",
   "@pluginsCookieCount": {
@@ -12500,6 +12509,14 @@
   },
   "onlineNeedsConfigMessage": "{source} needs this field before it can load anything.",
   "@onlineNeedsConfigMessage": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineAuthRefusedMessage": "{source} did not accept the saved sign-in or key. Open the plugin page to fix it.",
+  "@onlineAuthRefusedMessage": {
     "placeholders": {
       "source": {
         "type": "String"

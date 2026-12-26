@@ -12599,6 +12599,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsWebOpenInApp => 'Open in app';
 
   @override
+  String get pluginsWebSession => 'Use the signed-in account';
+
+  @override
+  String pluginsWebSessionHost(String host) {
+    return 'Uses the cookies of $host';
+  }
+
+  @override
   String get pluginsCookie => 'Cookie';
 
   @override
@@ -16074,6 +16082,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String onlineNeedsConfigMessage(String source) {
     return '$source needs this field before it can load anything.';
+  }
+
+  @override
+  String onlineAuthRefusedMessage(String source) {
+    return '$source did not accept the saved sign-in or key. Open the plugin page to fix it.';
   }
 
   @override

@@ -74,7 +74,7 @@ pub enum FetchOutcome {
     Ok,
     /// Connection, TLS, timeout or similar.
     Network,
-    /// The host is not on the plugin's allowlist.
+    /// The address is refused (plain http to a public host, not a web URL).
     BlockedHost,
     /// The user has not allowed this plugin to use the network.
     NotConsented,
