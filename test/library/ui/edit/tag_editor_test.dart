@@ -360,6 +360,42 @@ void main() {
     expect(find.text('Info of 2 songs saved'), findsOneWidget);
   });
 
+  testWidgets('a Subsonic song shows its title and no empty path row', (
+    tester,
+  ) async {
+    final h = await pumpLibrary(tester);
+    final server = await addSource(
+      h.db,
+      kind: SourceKind.subsonic,
+      name: 'Server',
+    );
+    final a = await _add(tester, h, 'a.mp3', _song);
+    final b = await _add(
+      tester,
+      h,
+      'song-2',
+      const TagFields(title: 'Two'),
+      sourceId: server,
+    );
+    // The Subsonic scan stores no path.
+    await h.db.customStatement("UPDATE tracks SET rel_path = '' WHERE id = $b");
+    await _open(tester, h, [b]);
+    expect(
+      find.byWidgetPredicate((w) => w is Text && w.data == 'Two'),
+      findsWidgets,
+    );
+    expect(find.text('Path'), findsNothing);
+    Navigator.of(tester.element(find.byType(TagFileRows))).pop();
+    await _io(tester);
+    await _open(tester, h, [a, b]);
+    // The song list is built as it scrolls into view.
+    await tester.dragUntilVisible(
+      find.widgetWithText(TagInfoRow, 'Two'),
+      find.byType(CustomScrollView).last,
+      const Offset(0, -200),
+    );
+  });
+
   testWidgets('↶ shows the original and Save gives the field back', (
     tester,
   ) async {
