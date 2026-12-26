@@ -11294,8 +11294,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get pluginsRootAlertLabel =>
-      'A plugin has a problem or an update needs review';
+  String get pluginsRootAlertLabel => 'A plugin has a problem';
 
   @override
   String get pluginsPkgClose => 'Close';

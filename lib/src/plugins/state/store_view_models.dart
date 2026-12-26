@@ -42,7 +42,7 @@ class StoreView {
   final List<StoreRowView> installed;
   final List<StoreRowView> notInstalled;
 
-  /// Updates "Cập nhật tất cả" installs (the ones without new hosts).
+  /// Updates "Cập nhật tất cả" installs.
   final int updateAllCount;
 
   /// Matching entries that need a newer Hilody: listed by count only.

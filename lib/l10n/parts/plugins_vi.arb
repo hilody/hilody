@@ -294,7 +294,7 @@
       }
     }
   },
-  "pluginsRootAlertLabel": "Có plugin lỗi hoặc bản cập nhật cần xem",
+  "pluginsRootAlertLabel": "Có plugin lỗi",
   "pluginsPkgClose": "Đóng",
   "pluginsPkgCheckingTitle": "Đang kiểm gói…",
   "pluginsPkgChecking": "Kiểm tên tệp và script",

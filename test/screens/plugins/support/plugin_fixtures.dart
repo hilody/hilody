@@ -185,7 +185,7 @@ class StoreFixture {
   final List<RepoView> repos;
   final Map<String, Set<PluginAlert>> alerts;
 
-  /// Install ids of updates that add hosts.
+  /// What "Update all (n)" shows.
   final int updateAllCount;
   final FakeStoreOps ops;
 

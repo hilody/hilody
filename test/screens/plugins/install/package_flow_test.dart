@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:hilody_ui/hilody_ui.dart' show KIcons;
 
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
-import 'package:flutter/widgets.dart' show BuildContext, FontWeight, Size, Text;
+import 'package:flutter/widgets.dart' show BuildContext, Size;
 import 'package:material_ui/material_ui.dart'
     show Dialog, FilledButton, Material, TextButton, Tooltip;
 import 'package:flutter_test/flutter_test.dart';
@@ -365,10 +365,7 @@ void main() {
         await tester.pump();
         await tester.pump();
         expect(find.text('Checking the package…'), findsOneWidget);
-        expect(
-          find.text('Checking file names and scripts'),
-          findsOneWidget,
-        );
+        expect(find.text('Checking file names and scripts'), findsOneWidget);
         expect(_frameCancel, findsNothing);
         expect(_footerCancel, findsOneWidget);
       });
@@ -456,7 +453,7 @@ void main() {
           ops: ops,
           size: size,
           onTap: (c) =>
-              reviewPluginUpdate(c, ops, installId: 'id-demo', name: 'Demo'),
+              openPluginUpdate(c, ops, installId: 'id-demo', name: 'Demo'),
         );
         expect(find.text('Update Demo'), findsOneWidget);
         expect(

@@ -70,8 +70,7 @@ class InstallSnapshot {
   /// The install source of the installed plugin; null for a damaged row.
   final HeldSource? source;
 
-  /// Whether [other] describes the same installed state (hosts compare as
-  /// sets).
+  /// Whether [other] describes the same installed state.
   bool sameAs(InstallSnapshot? other) =>
       other != null &&
       other.installId == installId &&

@@ -113,8 +113,7 @@ class DetailsBlock extends ConsumerWidget {
   }
 
   /// The declared hosts, one per line (a wildcard as `*.example.com`). Then
-  /// a line per address field the user fills in. The consent sentence of the
-  /// install screen is not repeated here.
+  /// a line per address field the user fills in.
   List<DetailLine> _sendTo(AppLocalizations l10n) {
     final hosts = data.hosts;
     final lines = [

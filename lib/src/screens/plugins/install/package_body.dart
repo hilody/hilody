@@ -5,7 +5,6 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/domain/install/free_rule.dart';
 import '../../../plugins/domain/install/held_package.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
-import '../../../plugins/domain/package/plugin_manifest.dart';
 import '../../settings/ui/soon_row.dart';
 import 'package_controller.dart';
 import 'package_band.dart';

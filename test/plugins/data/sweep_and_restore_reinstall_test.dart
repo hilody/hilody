@@ -254,7 +254,7 @@ void main() {
       final candidates = await h.actions.repairer.repair(id);
       expect(candidates, isA<Installed>());
       await h.actions.remover.remove(id);
-      final result = await h.actions.repairer.repair(id, restore: true);
+      final result = await h.actions.repairer.repair(id);
       expect((result as InstallRefused).failure, InstallFailure.pluginGone);
     });
   });

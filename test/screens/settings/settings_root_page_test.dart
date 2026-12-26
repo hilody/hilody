@@ -138,9 +138,8 @@ void main() {
   });
 
   group('Plugins row', () {
-    Finder dotLabel() => find.bySemanticsLabel(
-      RegExp('A plugin has a problem or an update needs review'),
-    );
+    Finder dotLabel() =>
+        find.bySemanticsLabel(RegExp('A plugin has a problem'));
 
     testWidgets('opens the plugin store', (tester) async {
       final h = await pumpPlugins(

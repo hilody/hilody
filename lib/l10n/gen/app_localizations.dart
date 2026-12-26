@@ -15464,7 +15464,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsRootAlertLabel.
   ///
   /// In en, this message translates to:
-  /// **'A plugin has a problem or an update needs review'**
+  /// **'A plugin has a problem'**
   String get pluginsRootAlertLabel;
 
   /// No description provided for @pluginsPkgClose.

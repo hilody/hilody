@@ -7,7 +7,7 @@ import '../data/install/held_packages.dart';
 import '../data/install/plugin_actions.dart';
 import '../data/install/plugin_activity.dart';
 import '../data/install/remover.dart';
-import '../data/store/plugin_row_types.dart' show PluginOrigin, PluginRowView;
+import '../data/store/plugin_row_types.dart' show PluginOrigin;
 import '../domain/install/held_package.dart';
 import '../domain/install/install_result.dart';
 import '../domain/install/prepare_result.dart';

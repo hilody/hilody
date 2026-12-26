@@ -3,14 +3,20 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/plugins/data/repos/catalog_codec.dart';
 import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
+import 'package:hilody/src/plugins/domain/install/held_package.dart';
 import 'package:hilody/src/plugins/domain/install/install_id.dart';
+import 'package:hilody/src/plugins/domain/install/prepare_result.dart';
 import 'package:hilody/src/plugins/domain/net/address_rules.dart';
+import 'package:hilody/src/plugins/state/install_ops.dart';
 import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 import 'package:hilody/src/plugins/state/updates_provider.dart';
 
+import '../data/install_test_support.dart' show InstallHarness;
+import '../data/services_test_support.dart' show served;
 import '../data/store_test_support.dart';
 import '../domain/plugin_test_support.dart';
 import '../fixtures/catalog_support.dart';
@@ -80,6 +86,38 @@ void main() {
     expect(u.count, 2);
   });
 
+  // The row of an update opens the update screen with this package.
+  test('prepareUpdate holds the new version of that plugin', () async {
+    await h.dispose();
+    final asked = <Uri>[];
+    h = StateHarness(
+      fetch: (url) async {
+        asked.add(url);
+        return served(InstallHarness.zipOf(version: 4));
+      },
+    );
+    const path = 'https://cdn.example.com/b/plugin.zip';
+    await setUpRepo([
+      {'slug': 'a'},
+      {'slug': 'b', 'version': 4, 'path': path},
+    ]);
+    await install('a');
+    await install('b');
+    expect((await updates()).count, 1);
+    final ops = h.container.read(installOpsProvider);
+
+    final result = await ops.prepareUpdate(repoInstallId(_url, 'b')).result;
+
+    final held = (result as Ok<HeldPackage, PrepareFailure>).value;
+    expect(asked, [Uri.parse(path)]);
+    expect(held.installId, repoInstallId(_url, 'b'));
+    expect(held.package.manifest.version, 4);
+    expect(held.review, isA<UpdateReview>());
+
+    final none = await ops.prepareUpdate(repoInstallId(_url, 'a')).result;
+    expect((none as Err<HeldPackage, PrepareFailure>).error, isA<EntryGone>());
+  });
+
   test('a streaming plugin without a slot is no update', () async {
     final entry = {
       'type': 'streaming',
@@ -145,7 +183,7 @@ void main() {
       final u = await updates();
 
       expect([
-        for (final x in u.silent) x.entry.slug,
+        for (final x in u.updates) x.entry.slug,
       ], unorderedEquals(['b', 'c']));
       expect(u.count, 2);
     },

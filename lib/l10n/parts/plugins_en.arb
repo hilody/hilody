@@ -294,7 +294,7 @@
       }
     }
   },
-  "pluginsRootAlertLabel": "A plugin has a problem or an update needs review",
+  "pluginsRootAlertLabel": "A plugin has a problem",
   "pluginsPkgClose": "Close",
   "pluginsPkgCheckingTitle": "Checking the package…",
   "pluginsPkgChecking": "Checking file names and scripts",

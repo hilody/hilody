@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../foundation/text/text_fold.dart';
 import '../../database/tables.dart';
-import '../data/install/update_candidates.dart';
 import '../domain/search/store_search.dart';
 import '../data/store/plugin_row_types.dart';
 import 'alerts_provider.dart';

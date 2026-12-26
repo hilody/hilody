@@ -10422,7 +10422,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get pluginsRootAlertLabel => 'Có plugin lỗi hoặc bản cập nhật cần xem';
+  String get pluginsRootAlertLabel => 'Có plugin lỗi';
 
   @override
   String get pluginsPkgClose => 'Đóng';
