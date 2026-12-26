@@ -592,7 +592,7 @@ void main() {
           uid,
           (_, _) async => throw const SourceError(SourceErrorKind.timeout),
         );
-        expect((thrown as Err).error, isA<SourceError>());
+        expect((thrown as Err<void, SourceError>).error, isA<SourceError>());
         await expectLater(
           withCloudAccount<void>(ref, uid, (_, _) => throw StateError('bug')),
           throwsStateError,
@@ -622,7 +622,10 @@ void main() {
           uid,
           (_, _) => fail('not lent'),
         );
-        expect((again as Err).error.kind, SourceErrorKind.authFailed);
+        expect(
+          (again as Err<void, SourceError>).error.kind,
+          SourceErrorKind.authFailed,
+        );
         await app.settled();
       });
     });
@@ -674,7 +677,7 @@ void main() {
             (_, _) => fail('not lent'),
           );
 
-          expect((result as Err).error.kind, kind);
+          expect((result as Err<void, SourceError>).error.kind, kind);
           expect(app.server.opened, opened);
         });
       });
@@ -709,7 +712,10 @@ void main() {
           (_, _) => fail('not lent'),
         );
 
-        expect((result as Err).error.kind, SourceErrorKind.protocol);
+        expect(
+          (result as Err<void, SourceError>).error.kind,
+          SourceErrorKind.protocol,
+        );
         expect(app.server.opened, 0);
       });
     });
