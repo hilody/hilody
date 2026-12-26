@@ -115,11 +115,9 @@ class CloudTrackBytes implements TrackBytes {
           policy,
           track.read<String>('locator'),
           cancel,
+          end,
         );
-        if (kept != null) {
-          end();
-          return kept;
-        }
+        if (kept != null) return kept;
       }
       final result = await provider.openRange(
         track.read<String>('locator'),
@@ -152,11 +150,13 @@ class CloudTrackBytes implements TrackBytes {
   }
 
   /// Null when the source lets [locator] be kept. Neither a silent source nor
-  /// one that ignores [cancel] holds the caller.
+  /// one that ignores [cancel] holds the caller. A refusal gives the borrowed
+  /// connection back with [end], once the question itself has ended.
   Future<TrackBytesRefused?> _refusedToKeep(
     KeepPolicyProvider policy,
     String locator,
     CancelToken cancel,
+    void Function() end,
   ) async {
     final stop = CancelToken();
     final cancelled = Completer<Result<bool, SourceError>>();
@@ -166,13 +166,17 @@ class CloudTrackBytes implements TrackBytes {
         cancelled.complete(const Err(SourceError(SourceErrorKind.cancelled)));
       }
     });
+    // A call that was given up may still be using the connection.
+    var over = false;
+    final asked = Future.sync(() => policy.mayKeep(locator, cancel: stop))
+        .whenComplete(() => over = true);
+    var mayRead = false;
     try {
-      final answer = await Future.any([
-        policy.mayKeep(locator, cancel: stop),
-        cancelled.future,
-      ]).timeout(limits.openDeadline);
+      final answer = await Future.any([asked, cancelled.future])
+          .timeout(limits.openDeadline);
       switch (answer) {
         case Ok(:final value):
+          mayRead = value;
           return value
               ? null
               : const TrackBytesRefused(TrackBytesFailure.denied);
@@ -184,8 +188,19 @@ class CloudTrackBytes implements TrackBytes {
     } on TimeoutException {
       stop.cancel();
       return _unreachable;
+    } on Object catch (e) {
+      // Caught here, so the connection is given back once.
+      _log.warning('keep policy threw (${e.runtimeType})');
+      return _unreachable;
     } finally {
       unlisten();
+      if (!mayRead) {
+        if (over) {
+          end();
+        } else {
+          asked.whenComplete(end).ignore();
+        }
+      }
     }
   }
 

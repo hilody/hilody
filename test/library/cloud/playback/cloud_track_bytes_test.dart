@@ -660,18 +660,30 @@ void main() {
     });
 
     test('a silent source runs out of time and is told to stop', () async {
-      keeper.answer = (_) => Completer<Result<bool, SourceError>>().future;
+      final answer = Completer<Result<bool, SourceError>>();
+      keeper.answer = (_) => answer.future;
       expect((await open('a.flac')).kind, TrackBytesFailure.unreachable);
       expect(keeper.cancel!.isCancelled, isTrue);
       expect(keeper.read, isEmpty);
+      // The question still runs on the connection.
+      expect(sessions.lent, 1);
+      answer.complete(const Ok(true));
+      await pumpEventQueue();
+      expect(sessions.lent, 0);
+    });
+
+    test('a question that throws gives the connection back once', () async {
+      keeper.answer = (_) async => throw StateError('broken policy');
+      expect((await open('a.flac')).kind, TrackBytesFailure.unreachable);
       expect(sessions.lent, 0);
     });
 
     test('cancel ends the wait for a source that ignores it', () async {
       final cancel = CancelToken();
+      final answer = Completer<Result<bool, SourceError>>();
       keeper.answer = (_) {
         scheduleMicrotask(cancel.cancel);
-        return Completer<Result<bool, SourceError>>().future;
+        return answer.future;
       };
       bytes = CloudTrackBytes(db: db, sessions: sessions, usable: (_) => true);
       final refused = await open(
@@ -681,6 +693,9 @@ void main() {
       expect(refused.kind, TrackBytesFailure.unreachable);
       expect(keeper.cancel!.isCancelled, isTrue);
       expect(keeper.read, isEmpty);
+      expect(sessions.lent, 1);
+      answer.completeError(StateError('late'));
+      await pumpEventQueue();
       expect(sessions.lent, 0);
     });
   });
