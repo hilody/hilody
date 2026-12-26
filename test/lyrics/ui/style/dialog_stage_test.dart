@@ -288,6 +288,37 @@ void main() {
     expect(isOpen(tester), isFalse);
   });
 
+  for (final (size, share) in [
+    (const Size(360, 800), .56),
+    (const Size(852, 340), .7),
+    (const Size(900, 600), .56),
+  ]) {
+    testWidgets('at 200 % in $size the box stays within its share', (
+      tester,
+    ) async {
+      await open(tester, line: 6, size: size, textScale: 2);
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getSize(box).height,
+        lessThanOrEqualTo(size.height * share),
+      );
+    });
+  }
+
+  testWidgets('the box reads as one button: who, then the whole line', (
+    tester,
+  ) async {
+    await open(tester, line: 6);
+    final handle = tester.ensureSemantics();
+    playback.report(25000);
+    await settle(tester);
+    expect(
+      find.bySemanticsLabel(': ${_long(24).text}'),
+      findsOneWidget,
+    );
+    handle.dispose();
+  });
+
   testWidgets('short of room, added rows go before rows of words', (
     tester,
   ) async {

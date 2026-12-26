@@ -30,6 +30,9 @@ const Key dialogNextKey = ValueKey('dialog-next');
 /// Room above the log and the column, for the button.
 const double _top = 56;
 
+/// Room a phone held sideways keeps beside them, for the button.
+const double _lowSide = 148;
+
 /// From this text scale on the picture is small.
 const double _bigText = 1.6;
 
@@ -272,6 +275,8 @@ class _DialogStageState extends ConsumerState<DialogStage> {
     final listTop = low ? 0.0 : _top;
     final listBottom = boxBottom + boxHeight + KSpace.x2;
     final listHeight = math.max(0.0, area.height - listTop - listBottom);
+    final side = (area.width - boxWidth) / 2 + KSpace.x1;
+    final listRight = low ? _lowSide : 0.0;
     stage.onHeight(listHeight);
 
     final line = shown >= 0 ? lines[shown] : const LyricLine(Duration.zero, '');
@@ -307,7 +312,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
           top: listTop,
           bottom: listBottom,
           left: 0,
-          right: 0,
+          right: listRight,
           child: faded(visible: open, child: widget.list(listHeight)),
         ),
         // Stays in the tree while the log is open: a drag that began on it is
@@ -316,8 +321,8 @@ class _DialogStageState extends ConsumerState<DialogStage> {
           key: dialogColumnKey,
           top: listTop,
           bottom: listBottom,
-          left: (area.width - boxWidth) / 2 + KSpace.x1,
-          right: (area.width - boxWidth) / 2 + KSpace.x1,
+          left: side,
+          right: math.max(side, listRight),
           child: IgnorePointer(
             ignoring: open,
             child: ExcludeSemantics(
@@ -327,7 +332,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
                 child: _column(
                   context,
                   shown: shown,
-                  width: boxWidth - KSpace.x2,
+                  width: math.max(0, area.width - side - math.max(side, listRight)),
                   height: listHeight,
                   view: view,
                 ),
