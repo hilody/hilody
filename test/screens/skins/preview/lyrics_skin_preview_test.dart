@@ -9,6 +9,8 @@ import 'package:hilody/src/lyrics/state/lyrics_scene_provider.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
+import 'package:hilody/src/lyrics/ui/style/code_font.dart';
+import 'package:hilody/src/lyrics/ui/style/dialog_skin_art.dart';
 import 'package:hilody/src/lyrics/ui/style/scene_layer.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
 import 'package:hilody/src/playback/domain/seek_style_choice.dart';
@@ -93,6 +95,12 @@ SkinStoreItem _item({
       unreadableReason: unreadable,
     ),
   );
+}
+
+Future<ui.Image> _square() {
+  final recorder = ui.PictureRecorder();
+  Canvas(recorder).drawRect(const Rect.fromLTWH(0, 0, 48, 48), Paint());
+  return recorder.endRecording().toImage(48, 48);
 }
 
 Future<Uint8List> _green() async {
@@ -616,6 +624,75 @@ void main() {
         throwsStateError,
       );
     });
+  });
+
+  const dialog = LyricsSpec(
+    kind: LyricsSkinKind.dialog,
+    font: LyricsSkinFont.vt323,
+    dialog: LyricsDialog(
+      frame: (
+        image: 'assets/frame.png',
+        darkImage: 'assets/frame-dark.png',
+        slice: 18,
+        inset: 9,
+        edge: DialogFrameEdge.stretch,
+      ),
+      mark: (image: 'assets/mark.png', bob: null, spin: false),
+      scene: [
+        (
+          image: 'assets/sky.png',
+          darkImage: 'assets/night.png',
+          drift: 2,
+          pixelated: false,
+        ),
+      ],
+    ),
+  );
+
+  testWidgets('the picture of a dialog skin holds every picture it brings, '
+      'of both themes', (tester) async {
+    await tester.runAsync(() async {
+      final files = LyricsSceneFiles('game', (_) async => null);
+      final asked = <String>{};
+      await captureLyricsPreviewPair(
+        dialog,
+        files: files,
+        decodeArt: (_, request, _) async {
+          asked.add(request.path);
+          return _square();
+        },
+        view: tester.view,
+      );
+      expect(asked, dialog.dialog!.images);
+      await expectLater(
+        captureLyricsPreviewPair(
+          dialog,
+          files: files,
+          decodeArt: (_, request, _) async =>
+              request.path == 'assets/night.png' ? null : _square(),
+          view: tester.view,
+        ),
+        throwsStateError,
+      );
+    });
+  });
+
+  testWidgets('the picture of a dialog skin is set in its font', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const Directionality(
+        textDirection: TextDirection.ltr,
+        child: LyricsPreviewFrame(spec: dialog, brightness: Brightness.light),
+      ),
+    );
+    final words = tester.widget<Text>(
+      find.descendant(
+        of: find.byType(DialogStill),
+        matching: find.byType(Text),
+      ),
+    );
+    expect(words.style!.fontFamily, lyricsSkinFamily(LyricsSkinFont.vt323));
   });
 
   testWidgets('both kinds draw their 800 x 320 pictures', (tester) async {
