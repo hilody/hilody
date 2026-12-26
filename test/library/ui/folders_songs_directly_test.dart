@@ -60,6 +60,18 @@ void main() {
     await tester.tap(byIconButton('Play'));
     await expectPlaysBoth(1);
 
+    // The folder's menu counts the same songs.
+    await tester.tap(
+      find.descendant(
+        of: find.byType(FolderTile),
+        matching: byIconButton('More options'),
+      ),
+    );
+    await pumpMenu(tester);
+    expect(find.textContaining('2 songs •'), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await pumpMenu(tester);
+
     await tester.tap(find.byType(FolderTile));
     await h.settle(tester, rounds: 3);
     expect(h.songTitles(tester), ['a.mp3', 'b.mp3']);
@@ -67,6 +79,15 @@ void main() {
       tester.widget<FolderSongsHeader>(find.byType(FolderSongsHeader)).pathLine,
       'Account/News',
     );
+    expect(find.textContaining('100'), findsNothing);
+
+    // "Go to" of a song, from the list of all songs: the folder by its name.
+    h.router.go('/library/songs');
+    await h.settle(tester, rounds: 3);
+    await tester.tap(byIconButton('More options').first);
+    await pumpMenu(tester);
+    // The only place the song can go to is named on the menu itself.
+    expect(find.textContaining('News'), findsOneWidget);
     expect(find.textContaining('100'), findsNothing);
     await unmountApp(tester);
   });

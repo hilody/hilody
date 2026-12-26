@@ -7,6 +7,7 @@ import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/library/data/cloud/cloud_account_repository.dart';
 import 'package:hilody/src/library/data/cloud/cloud_connections.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
+import 'package:hilody/src/library/state/scan/album_grouping_settings.dart';
 import 'package:hilody/src/online/ui/cloud/accounts/library_section.dart';
 import 'package:hilody/src/online/ui/cloud/cloud_folder_picker_page.dart';
 import 'package:hilody/src/online/ui/cloud/cloud_kinds.dart';
@@ -122,6 +123,13 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    // Albums group the songs of one chat as one folder.
+    expect(
+      ProviderScope.containerOf(tester.element(find.byType(Scaffold)))
+          .read(currentAlbumGroupingProvider)
+          .songsDirectlyKinds,
+      {'fake-cloud'},
+    );
     final l = await AppLocalizations.delegate.load(const Locale('en'));
 
     router.push('/pick');
