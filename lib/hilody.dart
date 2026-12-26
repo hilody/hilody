@@ -321,11 +321,15 @@ export 'src/library/data/cloud/cloud_account_repository.dart'
         NeedsPassword;
 export 'src/library/data/cloud/cloud_accounts_query.dart' show CloudAccountView;
 export 'src/library/state/cloud/cloud_account_states_impl.dart'
-    show checkingRepository;
+    show checkingRepository, cloudStatusProvider, withCloudAccount;
 export 'src/library/state/cloud/cloud_accounts_providers.dart'
     show cloudAccountRepositoryProvider, cloudAccountsProvider;
+export 'src/library/state/cloud/cloud_sync_controller.dart'
+    show CloudSyncStatus, SyncPhase;
 export 'src/online/ui/cloud/accounts/account_list_page.dart'
     show CloudAccountPage;
+export 'src/online/ui/cloud/accounts/account_status_band.dart'
+    show AccountStatusBand;
 export 'src/online/ui/cloud/accounts/delete_account_dialog.dart'
     show deleteAccount;
 export 'src/online/ui/cloud/cloud_routes.dart' show openCloudAccountPage;
