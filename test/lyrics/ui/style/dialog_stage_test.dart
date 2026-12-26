@@ -1447,6 +1447,30 @@ void main() {
       square,
     );
     expect(tester.widget<ButtonStyleButton>(button).style!.shape, isNull);
+    final row = find.descendant(
+      of: find.byKey(dialogColumnKey),
+      matching: find.byType(Material),
+    );
+    expect(tester.widget<Material>(row.first).borderRadius, square);
+    final ring = find.descendant(
+      of: find.byType(DialogPortraitFrame),
+      matching: find.byType(DecoratedBox),
+    );
+    expect(
+      (tester.widget<DecoratedBox>(ring.first).decoration as BoxDecoration)
+          .borderRadius,
+      square,
+    );
+    expect(
+      tester
+          .widget<ClipRRect>(
+            find
+                .descendant(of: ring.first, matching: find.byType(ClipRRect))
+                .first,
+          )
+          .borderRadius,
+      square,
+    );
   });
 
   testWidgets('the faces of the skins keep rows of 29 and do not cut stacked '
