@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
@@ -23,6 +24,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../lyric_playback.dart';
 import '../lyrics_ui_host.dart';
+import '../translation/translation_ui_host.dart';
 
 const _id = 'skin-00000000000000000000000000000001';
 
@@ -245,6 +247,80 @@ void main() {
     // Still mostly the skin's: not thrown away for the app's.
     expect(track.primary.r, greaterThan(track.primary.b));
   });
+
+  for (final (kind, font, scale) in [
+    (LyricsSkinKind.route, LyricsSkinFont.vt323, 1.28),
+    (LyricsSkinKind.chat, LyricsSkinFont.alegreya, 1.1),
+  ]) {
+    testWidgets('${font.name} on the lyrics screen: words times $scale with '
+        'their translation, rows as high, the app size for a script it lacks', (
+      tester,
+    ) async {
+      for (final line in ['Line 1', '夜明け']) {
+        final song = Lyrics(
+          lines: [
+            const LyricLine(Duration.zero, 'Line 0'),
+            LyricLine(const Duration(seconds: 4), line),
+          ],
+          synced: true,
+          origin: LyricsOrigin.tag,
+        );
+        Future<(double, double, double)> drawn(LyricsSkinFont face) async {
+          final host = LyricsUiHost(
+            lyrics: LyricsShown(song),
+            line: 1,
+            extra: [
+              ...translationOverrides(),
+              trackInfoProvider.overrideWith((ref, id) => Stream.value(null)),
+              installedLyricsSkinsSourceProvider.overrideWith(
+                () => _Skins(LyricsSpec(kind: kind, font: face)),
+              ),
+            ],
+          );
+          await host.container
+              .read(lyricsStyleChoiceProvider.notifier)
+              .set(const SkinLyricsStyle(_id));
+          await host.pump(
+            tester,
+            const LyricsBody(surface: KLyricsSurface.screen),
+            size: const Size(400, 800),
+          );
+          host.container.read(viewBox.notifier).set(readyView({line: 'Dịch'}));
+          await turnTranslationOn(host.container);
+          await settleScroll(tester);
+          final row = find.byWidgetPredicate(
+            (w) => w is LyricsLine && w.index == 1,
+          );
+          RenderParagraph of(String text) => tester.renderObject(
+            find
+                .descendant(
+                  of: row,
+                  matching: find.textContaining(text, findRichText: true),
+                )
+                .first,
+          );
+          final result = (
+            of(line).text.style!.fontSize!,
+            of('Dịch').text.style!.fontSize!,
+            of(line).size.height,
+          );
+          await tester.pumpWidget(const SizedBox());
+          return result;
+        }
+
+        final (size, added, high) = await drawn(LyricsSkinFont.sans);
+        final (faced, facedAdded, facedHigh) = await drawn(font);
+        final k = line == 'Line 1' ? scale : 1;
+        expect(faced, moreOrLessEquals(size * k, epsilon: .01), reason: line);
+        expect(
+          facedAdded,
+          moreOrLessEquals(added * k, epsilon: .01),
+          reason: line,
+        );
+        expect(facedHigh, moreOrLessEquals(high, epsilon: 1), reason: line);
+      }
+    });
+  }
 
   testWidgets('a chat skin colours the bubble and sets the words in its font '
       'at the same height', (tester) async {

@@ -13,6 +13,7 @@ import '../domain/translation/translation_size.dart';
 import 'lyric_sweep.dart';
 import 'lyrics_gap_mark.dart';
 import 'lyrics_text_styles.dart';
+import 'style/code_font.dart' show lyricsFaceScale, lyricsFaceWeight;
 import 'style/lyric_rows.dart';
 import 'style/lyrics_style_look.dart';
 import 'reading/reading_text_styles.dart';
@@ -188,6 +189,12 @@ class _LyricsLineState extends State<LyricsLine> {
     );
   }
 
+  /// The words the line shows large.
+  String get _shown => switch (widget.translation) {
+    LineTranslation(:final text?, replace: true) => text,
+    _ => widget.line.text,
+  };
+
   /// The text of a line that is not a gap: original alone, with readings,
   /// and/or with its translation (under or replacing it).
   Widget _text(
@@ -199,7 +206,10 @@ class _LyricsLineState extends State<LyricsLine> {
     final scale = widget.look.wordScale;
     // A style may set the words smaller; the rows added to them keep the
     // sizes they have in the list.
-    final base = scale == 1 ? style : style.copyWith(fontSize: widget.size);
+    final face = lyricsFaceScale(style.fontFamily, _shown);
+    final base = scale == 1
+        ? style
+        : style.copyWith(fontSize: widget.size * face);
     // A translation that stands apart is not among the words.
     final translation = _reply == null ? widget.translation : null;
     final reading = widget.reading;
@@ -260,6 +270,7 @@ class _LyricsLineState extends State<LyricsLine> {
                 size: widget.translationSize,
               ),
               deck?.translationSize,
+              face,
             ),
       originalStyle: translation == null
           ? null
@@ -283,6 +294,7 @@ class _LyricsLineState extends State<LyricsLine> {
                 size: widget.readingSize,
               ),
               deck?.readingSize,
+              face,
             ),
       rubyColor: reading == null
           ? null
@@ -297,9 +309,12 @@ class _LyricsLineState extends State<LyricsLine> {
     );
   }
 
-  TextStyle _onDeck(TextStyle style, double? size) => size == null
+  /// [style] at the [size] of the deck, [face] times that in a skin's font.
+  TextStyle _onDeck(TextStyle style, double? size, double face) => size == null
       ? style
-      : style.copyWith(fontSize: size, fontWeight: FontWeight.w600);
+      : lyricsFaceWeight(
+          style.copyWith(fontSize: size * face, fontWeight: FontWeight.w600),
+        );
 
   /// A line not sung yet shows its first rows, a sung one its last, and the
   /// sung one those the voice is on.
@@ -365,6 +380,7 @@ class _LyricsLineState extends State<LyricsLine> {
       size: widget.size * widget.look.wordScale,
       current: isCurrent,
       dim: widget.look.wordsDim(widget.dim),
+      text: _shown,
     );
     return AnimatedDefaultTextStyle(
       style: style,

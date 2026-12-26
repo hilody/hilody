@@ -508,6 +508,86 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isFalse);
   });
 
+  // A skin's face is set as large as it looks, on rows of the same height.
+  for (final (style, font, scale) in [
+    (LyricsStyle.route, LyricsSkinFont.vt323, 1.28),
+    (LyricsStyle.chat, LyricsSkinFont.alegreya, 1.1),
+    (LyricsStyle.chat, LyricsSkinFont.itim, 1.06),
+    (LyricsStyle.route, LyricsSkinFont.jetbrainsMono, .88),
+  ]) {
+    testWidgets('${font.name} on the deck: sizes times $scale, rows as high, '
+        'the app size for a script it lacks, and no faked bold', (
+      tester,
+    ) async {
+      for (final (height, lyrics) in [
+        (43.0, LyricsShown(syncedLyrics(4))),
+        (144.0, LyricsShown(syncedLyrics(4))),
+        (144.0, LyricsShown(plainLyrics(4))),
+        (43.0, LyricsShown(syncedLyrics(4, text: (i) => '夜明け$i'))),
+        (144.0, LyricsShown(syncedLyrics(4, text: (i) => '夜明け$i'))),
+        (144.0, LyricsShown(plainLyrics(4, text: (i) => '夜明け$i'))),
+      ]) {
+        final line = lyrics.lyrics.lines[1].text;
+        Future<(TextStyle, TextStyle, double)> drawn(
+          LyricsSkinFont face,
+        ) async {
+          await _page(
+            tester,
+            resolved: ResolvedLyricsStyle(
+              style,
+              skin: LyricsSpec(
+                kind: style == LyricsStyle.chat
+                    ? LyricsSkinKind.chat
+                    : LyricsSkinKind.route,
+                font: face,
+              ),
+            ),
+            lyrics: lyrics,
+            height: height,
+            translation: 'Dịch',
+          );
+          Finder shown(String text) =>
+              find.textContaining(text, findRichText: true).first;
+          TextStyle of(String text) =>
+              tester.renderObject<RenderParagraph>(shown(text)).text.style!;
+          // The rows it rolls in; lyrics without times stand still.
+          final rows = find.ancestor(
+            of: shown(line),
+            matching: find.byType(KRollRows),
+          );
+          final high = tester
+              .getSize(rows.evaluate().isEmpty ? shown(line) : rows.first)
+              .height;
+          final result = (of(line), of('Dịch'), high);
+          await tester.pumpWidget(const SizedBox());
+          return result;
+        }
+
+        final (plain, plainAdded, plainHigh) = await drawn(LyricsSkinFont.sans);
+        final (faced, added, high) = await drawn(font);
+        final k = line.startsWith('夜') ? 1 : scale;
+        final reason = '$line in $height, ${lyrics.lyrics.synced}';
+        expect(
+          faced.fontSize,
+          moreOrLessEquals(plain.fontSize! * k, epsilon: .01),
+          reason: reason,
+        );
+        expect(high, moreOrLessEquals(plainHigh, epsilon: 1), reason: reason);
+        if (lyrics.lyrics.synced && k != 1) {
+          // The translation under the words grows the same.
+          expect(
+            added.fontSize,
+            moreOrLessEquals(plainAdded.fontSize! * k, epsilon: .01),
+            reason: reason,
+          );
+        }
+        if (font == LyricsSkinFont.vt323 || font == LyricsSkinFont.itim) {
+          expect(added.fontWeight, FontWeight.w400, reason: reason);
+        }
+      }
+    });
+  }
+
   final ground = find.byKey(codeGroundKey);
 
   for (final height in [43.0, 144.0]) {

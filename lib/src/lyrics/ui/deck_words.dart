@@ -21,7 +21,7 @@ import 'lyric_clock.dart' show LyricRange;
 import 'lyric_sweep.dart';
 import 'lyrics_gap_mark.dart';
 import 'lyrics_text_styles.dart' show LyricsDimFloor;
-import 'style/code_font.dart' show lyricsFaceWeight;
+import 'style/code_font.dart' show lyricsFace;
 import 'style/chat_row.dart' show ChatGapContent;
 import 'style/lyric_rows.dart' show LyricPhase;
 import 'translation/line_translation.dart';
@@ -161,14 +161,12 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
     final scaler = MediaQuery.textScalerOf(context);
     final row = (scaler.scale(_nextRow) - 1e-6).ceilToDouble();
     final onSurface = Theme.of(context).colorScheme.onSurface;
-    final next = lyricsFaceWeight(
-      Theme.of(context).textTheme.bodyLarge!.copyWith(
-        fontSize: _nextSize,
-        height: 1,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 0,
-        color: onSurface.withValues(alpha: .72),
-      ),
+    final next = Theme.of(context).textTheme.bodyLarge!.copyWith(
+      fontSize: _nextSize,
+      height: 1,
+      fontWeight: FontWeight.w600,
+      letterSpacing: 0,
+      color: onSurface.withValues(alpha: .72),
     );
     final layout = widget.layout;
     final view = widget.view;
@@ -181,6 +179,7 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
           replaced ??
           widget.reading?.readingFor(line)?.shownText(line.text) ??
           line.text;
+      final style = lyricsFace(next, text);
       return SizedBox(
         height: row,
         child: Text(
@@ -191,8 +190,8 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
               ? TextDirection.rtl
               : lyricDirectionOf(text),
           locale: replaced == null ? widget.locale : null,
-          style: next,
-          strutStyle: kRollStrut(next, row, scaler),
+          style: style,
+          strutStyle: kRollStrut(style, row, scaler),
         ),
       );
     }
@@ -304,15 +303,16 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
     // Two large rows of words have to fit where there is nothing else.
     if (big) row = math.min(row, (widget.room / 2).floorToDouble());
     final addedSize = big ? 14.0 : 16.0;
-    final added = lyricsFaceWeight(
-      theme.textTheme.bodyLarge!.copyWith(
-        height: big ? 1.25 : 1.3,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 0,
-        color: onSurface.withValues(alpha: .82),
-      ),
+    final added = theme.textTheme.bodyLarge!.copyWith(
+      height: big ? 1.25 : 1.3,
+      fontWeight: FontWeight.w600,
+      letterSpacing: 0,
+      color: onSurface.withValues(alpha: .82),
     );
-    final original = added.copyWith(fontSize: 14 * read);
+    final original = lyricsFace(
+      added.copyWith(fontSize: 14 * read),
+      reading?.text ?? sung.text,
+    );
     // Large text gives the words one row where something stands with them.
     final beside =
         translation.text != null ||
@@ -324,7 +324,7 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
       veils: widget.veils,
       unsung: lyricUnsungOnCover,
       builder: (context, accent) => DefaultTextStyle.merge(
-        style: lyricsFaceWeight(
+        style: lyricsFace(
           theme.textTheme.bodyLarge!.copyWith(
             fontSize: size,
             height: row / scaler.scale(size),
@@ -332,13 +332,17 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
             letterSpacing: 0,
             color: accent,
           ),
+          shown,
         ),
         child: TranslatedLineText(
           original: sung.text,
           reading: reading,
           readingSize: readingSize,
           translation: translation,
-          translationStyle: added.copyWith(fontSize: addedSize * translated),
+          translationStyle: lyricsFace(
+            added.copyWith(fontSize: addedSize * translated),
+            translation.text ?? sung.text,
+          ),
           originalStyle: original,
           readingStyle: original,
           rubyColor: accent.withValues(alpha: .82),

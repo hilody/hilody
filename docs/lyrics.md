@@ -508,7 +508,11 @@ the previous availability. Errors are reported through `DictStatus`.
     style. A synced view can follow a `LyricsSample` instead of the player,
     which is how the skin preview runs.
     A skin font the app ships in one weight (VT323, Xanh Mono, Itim) is never
-    emboldened (`lyricsFaceWeight`, `code_font.dart`).
+    emboldened (`lyricsFaceWeight`, `code_font.dart`). Chat, Train line and the
+    words of the deck set a face as large as it looks next to the app's (VT323
+    1.28, Alegreya 1.1, Itim 1.06, JetBrains Mono 0.88) on rows of the same
+    height; a line with letters the face lacks keeps the app's size
+    (`lyricsFace`). Code and the game dialog scale their faces themselves.
   - **Scrolling scene** (`scene_look.dart`, `scene_layer.dart`): a skin of
     kind `scene` is the list without its fills, over two tiled pictures 168 dp
     wide along the right edge. `rest` (tinted) lies below the lit edge and

@@ -11,7 +11,7 @@ import '../state/reading/reading_settings.dart';
 import 'deck_translation.dart';
 import 'lyric_sweep.dart';
 import 'reading/reading_text_styles.dart' show readingLangLocale;
-import 'style/code_font.dart' show lyricsFaceWeight;
+import 'style/code_font.dart' show lyricsFace;
 import 'style/lyrics_style_look.dart';
 import 'translation/line_translation.dart';
 
@@ -62,14 +62,12 @@ class DeckPlain extends ConsumerWidget {
     // Two large lines have to fit.
     if (big) row = math.min(row, (room / 2).floorToDouble());
     row = (row - 1e-6).ceilToDouble();
-    final line = lyricsFaceWeight(
-      theme.textTheme.bodyLarge!.copyWith(
-        fontSize: size,
-        height: 1,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 0,
-        color: onSurface,
-      ),
+    final line = theme.textTheme.bodyLarge!.copyWith(
+      fontSize: size,
+      height: 1,
+      fontWeight: FontWeight.w600,
+      letterSpacing: 0,
+      color: onSurface,
     );
     final under = line.copyWith(
       fontSize: 14,
@@ -83,18 +81,21 @@ class DeckPlain extends ConsumerWidget {
       double height, {
       TextDirection? direction,
       Locale? locale,
-    }) => SizedBox(
-      height: height,
-      child: Text(
-        text,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        textDirection: direction ?? lyricDirectionOf(text),
-        locale: locale,
-        style: style,
-        strutStyle: kRollStrut(style, height, scaler),
-      ),
-    );
+    }) {
+      final face = lyricsFace(style, text);
+      return SizedBox(
+        height: height,
+        child: Text(
+          text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textDirection: direction ?? lyricDirectionOf(text),
+          locale: locale,
+          style: face,
+          strutStyle: kRollStrut(face, height, scaler),
+        ),
+      );
+    }
 
     final lines = [...lyrics.lines.where((l) => !l.isGap).take(big ? 2 : 5)];
     return DeckTranslation(
