@@ -4,9 +4,9 @@ import 'dart:typed_data';
 import '../../../foundation/result.dart';
 import '../package/json_read.dart';
 import '../package/package_problem.dart';
-import '../package/seekbar_spec_read.dart';
 import 'skin_limits.dart';
 import 'skin_manifest.dart';
+import 'skin_parts.dart';
 import '../package/skin_warning.dart';
 
 // Format characters (Cf: bidi overrides/isolates, zero-width chars, BOM).
@@ -28,6 +28,18 @@ String cleanSkinParagraph(String raw) => raw
     .replaceAll(_whitespaceRun, ' ')
     .trim();
 
+/// The one line a part that is left out reports: broken by default, or
+/// [SkinWarningProblem.unsupportedPart].
+SkinWarning droppedSkinPart(
+  String name, [
+  SkinWarningProblem problem = SkinWarningProblem.droppedPart,
+]) => SkinWarning(
+  path: name,
+  problem: problem,
+  part: name,
+  fallback: SkinWarningFallback.dropped,
+);
+
 /// Parses raw UTF-8 bytes of `skin.json`. Refuses inputs over
 /// [maxSkinManifestBytes] (256 KiB) with [PackageTooLarge].
 Result<ParsedSkinManifest, PackageProblem> parseSkinManifestBytes(
@@ -46,7 +58,8 @@ Result<ParsedSkinManifest, PackageProblem> parseSkinManifestBytes(
 }
 
 /// Parses the text of `skin.json`. Enforces the 256 KiB UTF-8 byte cap,
-/// checks required fields (`schema`, `id`, `version`, `name`, `seekbar`),
+/// checks required fields (`schema`, `id`, `version`, `name`, one drawable
+/// part),
 /// ignores unknown keys silently, and collects bounded lenient warnings for
 /// wrong optional / seekbar values.
 Result<ParsedSkinManifest, PackageProblem> parseSkinManifest(String text) {
@@ -118,15 +131,67 @@ ParsedSkinManifest _read(String text) {
     warnings: warnings,
   );
 
-  final seekbarRaw = asObject(root['seekbar']);
-  if (seekbarRaw == null) invalid('seekbar');
+  // Once here, not once per part that looks for its pictures.
+  if (root.containsKey('preview') && asObject(root['preview']) == null) {
+    warnings.add(
+      const SkinWarning(
+        path: 'preview',
+        problem: SkinWarningProblem.wrongType,
+        expectedType: SkinExpectedType.object,
+        fallback: SkinWarningFallback.emptyPreview,
+      ),
+    );
+  }
 
-  final seekbarPreview = _readSeekbarPreview(root, warnings);
-  final seekbar = readSeekbarSpec(
-    seekbarRaw,
-    strict: false,
-    onWarning: warnings.add,
-  );
+  final parts = <String, SkinManifestPart>{};
+  final skipped = <String, SkinWarningProblem>{};
+  PackageProblem? broken;
+  for (final part in appSkinParts) {
+    if (!root.containsKey(part.name)) continue;
+    // Buffered so a part that is left out reports one line, not the values
+    // read before it failed.
+    final found = SkinWarningCollector();
+    final SkinPreviewPaths preview;
+    final Object? spec;
+    try {
+      preview = _readPreviewPaths(root, part.name, found);
+      spec = part.read(root[part.name], found.add);
+    } on PackageProblemError catch (e) {
+      if (!part.dropsWhenBroken) rethrow;
+      broken ??= e.problem;
+      skipped[part.name] = SkinWarningProblem.droppedPart;
+      continue;
+    }
+    if (spec == null) {
+      skipped[part.name] = SkinWarningProblem.unsupportedPart;
+      continue;
+    }
+    parts[part.name] = SkinManifestPart(
+      part,
+      spec,
+      preview: preview,
+      warnings: found.build(),
+    );
+  }
+  if (parts.isEmpty) {
+    if (broken != null) throw PackageProblemError(broken);
+    if (skipped.isNotEmpty) {
+      throw PackageProblemError(NeedsNewerApp(skipped.keys.first));
+    }
+    invalid('seekbar');
+  }
+  final leftOut = [
+    for (final MapEntry(key: name, value: problem) in skipped.entries)
+      droppedSkinPart(name, problem),
+  ];
+  final outside = SkinWarningCollector()..addAll(warnings.build());
+  for (final entry in parts.values) {
+    warnings.addAll(entry.warnings);
+  }
+  for (final line in leftOut) {
+    warnings.add(line);
+    outside.add(line);
+  }
 
   return ParsedSkinManifest(
     manifest: SkinManifest(
@@ -137,10 +202,11 @@ ParsedSkinManifest _read(String text) {
       author: author,
       license: license,
       description: description,
-      seekbarPreview: seekbarPreview,
-      seekbar: seekbar,
+      parts: Map.unmodifiable(parts),
+      skippedParts: Set.unmodifiable(skipped.keys),
     ),
     warnings: warnings.build(),
+    outsideParts: outside.build(),
   );
 }
 
@@ -225,14 +291,16 @@ String _capRunes(
   return '$head…';
 }
 
-SkinPreviewPaths _readSeekbarPreview(
+SkinPreviewPaths _readPreviewPaths(
   JsonObject root,
+  String part,
   SkinWarningCollector warnings,
 ) {
+  final key = 'preview.$part';
   if (!root.containsKey('preview')) {
     warnings.add(
-      const SkinWarning(
-        path: 'preview.seekbar',
+      SkinWarning(
+        path: key,
         problem: SkinWarningProblem.missing,
         fallback: SkinWarningFallback.emptyPreview,
       ),
@@ -240,33 +308,23 @@ SkinPreviewPaths _readSeekbarPreview(
     return SkinPreviewPaths.empty;
   }
   final preview = asObject(root['preview']);
-  if (preview == null) {
+  if (preview == null) return SkinPreviewPaths.empty;
+  if (!preview.containsKey(part)) {
     warnings.add(
-      const SkinWarning(
-        path: 'preview',
-        problem: SkinWarningProblem.wrongType,
-        expectedType: SkinExpectedType.object,
-        fallback: SkinWarningFallback.emptyPreview,
-      ),
-    );
-    return SkinPreviewPaths.empty;
-  }
-  if (!preview.containsKey('seekbar')) {
-    warnings.add(
-      const SkinWarning(
-        path: 'preview.seekbar',
+      SkinWarning(
+        path: key,
         problem: SkinWarningProblem.missing,
         fallback: SkinWarningFallback.emptyPreview,
       ),
     );
     return SkinPreviewPaths.empty;
   }
-  final entry = preview['seekbar'];
+  final entry = preview[part];
   if (entry is String) {
     if (!_isValidPreviewPath(entry)) {
       warnings.add(
-        const SkinWarning(
-          path: 'preview.seekbar',
+        SkinWarning(
+          path: key,
           problem: SkinWarningProblem.invalidPath,
           fallback: SkinWarningFallback.emptyPreview,
         ),
@@ -278,8 +336,8 @@ SkinPreviewPaths _readSeekbarPreview(
   final map = asObject(entry);
   if (map == null) {
     warnings.add(
-      const SkinWarning(
-        path: 'preview.seekbar',
+      SkinWarning(
+        path: key,
         problem: SkinWarningProblem.wrongType,
         expectedType: SkinExpectedType.previewSpec,
         fallback: SkinWarningFallback.emptyPreview,
@@ -287,17 +345,17 @@ SkinPreviewPaths _readSeekbarPreview(
     );
     return SkinPreviewPaths.empty;
   }
-  final light = _readPreviewMode(map, 'light', warnings);
-  final dark = _readPreviewMode(map, 'dark', warnings);
+  final light = _readPreviewMode(map, '$key.light', 'light', warnings);
+  final dark = _readPreviewMode(map, '$key.dark', 'dark', warnings);
   return SkinPreviewPaths(light: light, dark: dark);
 }
 
 String? _readPreviewMode(
   JsonObject map,
+  String path,
   String mode,
   SkinWarningCollector warnings,
 ) {
-  final path = 'preview.seekbar.$mode';
   if (!map.containsKey(mode)) {
     warnings.add(
       SkinWarning(

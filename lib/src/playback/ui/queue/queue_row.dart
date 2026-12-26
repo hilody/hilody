@@ -88,7 +88,12 @@ class _QueueRowState extends ConsumerState<QueueRow> {
       case SongClick.play:
         if (widget.role == QueueRowRole.current) return;
         if (block != null && block.blocksPlayback) {
-          showTrackBlock(context, block);
+          final player = ref.read(playerControllerProvider);
+          showTrackBlock(
+            context,
+            block,
+            retry: () => player.playEntry(item.entryId),
+          );
           return;
         }
         ref.read(playerControllerProvider).playEntry(item.entryId);

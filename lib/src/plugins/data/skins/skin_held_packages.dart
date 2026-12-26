@@ -107,7 +107,7 @@ class SkinHeldPackages {
     if (repo == null) return const Err(EntryGone());
     final entry = _catalogs.skinEntryOf(repo, skinId);
     if (entry == null) return const Err(EntryGone());
-    if (entry.needsNewerApp || !entry.hasSeekbar) {
+    if (entry.needsNewerApp) {
       return const Err(EntryNeedsNewerApp());
     }
     final installId = repoSkinInstallId(repo.url, skinId);

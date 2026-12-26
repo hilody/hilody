@@ -38,7 +38,7 @@ class SkinPackage {
     required this.manifestText,
     required this.manifest,
     required this.assets,
-    required this.seekbarPreview,
+    required this.previews,
     required this.warnings,
     required this.sha256,
     required this.size,
@@ -56,8 +56,14 @@ class SkinPackage {
   /// Referenced `assets/` files by bare file name (`t.png`, `vinyl.json`).
   final Map<String, Uint8List> assets;
 
-  /// Validated seekbar preview images (light/dark, or empty tile slots).
-  final SkinPreviewImages seekbarPreview;
+  /// Validated preview images of each part, by name (light/dark, or empty
+  /// tile slots).
+  final Map<String, SkinPreviewImages> previews;
+
+  SkinPreviewImages previewImagesOf(String part) =>
+      previews[part] ?? SkinPreviewImages.empty;
+
+  SkinPreviewImages get seekbarPreview => previewImagesOf('seekbar');
 
   /// Bounded non-fatal warnings from `skin.json` and preview image checks.
   final SkinWarnings warnings;

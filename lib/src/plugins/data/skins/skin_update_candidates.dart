@@ -34,7 +34,7 @@ class SkinUpdate {
   if (repo == null) return (update: null, failure: InstallFailure.repoRemoved);
   final entry = catalogs.skinEntryOf(repo, row.id);
   if (entry == null) return (update: null, failure: InstallFailure.entryGone);
-  if (entry.needsNewerApp || !entry.hasSeekbar) {
+  if (entry.needsNewerApp) {
     return (update: null, failure: InstallFailure.needsNewerApp);
   }
   if (!row.hasSupportedPart) {

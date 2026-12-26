@@ -12,9 +12,12 @@ import 'package:hilody/src/library/ui/menus/menu_origin.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/media/domain/track_info.dart';
 import 'package:hilody/src/online/online_extension.dart';
+import 'package:hilody/src/platform/domain/network_cost.dart';
+import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/playback/state/playback_data_providers.dart';
 
 import '../../../database/support/test_db.dart';
+import '../../../online/proxy/support/scripted_network_cost.dart';
 import '../../../playback/support/fake_local_copies.dart';
 import '../../browse/support/library_fixture.dart';
 import 'menu_fixtures.dart';
@@ -43,6 +46,9 @@ void main() {
             ),
             localCopiesProvider.overrideWithValue(copies),
             cloudAccountStatesOverride((_) => null),
+            networkCostProvider.overrideWithValue(
+              ScriptedCost()..current = NetworkCostLevel.offline,
+            ),
             cloudStatusProvider.overrideWith(
               (_, _) => Stream.value(
                 const CloudSyncStatus(

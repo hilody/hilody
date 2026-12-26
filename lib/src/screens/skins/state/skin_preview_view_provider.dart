@@ -13,6 +13,7 @@ import '../../../plugins/domain/skins/skin_package.dart';
 import '../../../plugins/domain/skins/skin_store_models.dart';
 import '../../../plugins/state/skins/skin_ops.dart' show isHilodySkinRepo;
 import '../../../plugins/state/skins/skin_views_provider.dart';
+import '../preview/skin_preview_capture.dart';
 import '../preview/skin_preview_target.dart';
 
 /// Resolved state for `SkinPreviewPage`, combining store metadata with the
@@ -137,7 +138,7 @@ SeekStyleDraw _drawFromPackage(String installId, SkinPackage package) {
     revision: 0,
     author: m.author,
     description: m.description,
-    spec: m.seekbar,
+    spec: seekbarSpecForPreview(m),
   );
   return seekStyleDrawOf(DrawnSkin(style), SeekStyleTuning.empty);
 }

@@ -30,3 +30,13 @@ String? selectedNavId(List<NavItem> items, String location) {
   }
   return best?.id;
 }
+
+/// Whether [location], the page a tab last showed, belongs to a sidebar child
+/// of [tab] (History under Playlists). Choosing the tab then opens its root:
+/// the child has its own row. A tab the sidebar replaces by its children
+/// (Library) keeps the list it showed.
+bool leftOnChildItem(List<NavItem> items, NavItem tab, String? location) {
+  if (location == null || !tab.sidebar) return false;
+  final id = selectedNavId(items, location);
+  return items.any((i) => i.id == id && i.parentId == tab.id);
+}

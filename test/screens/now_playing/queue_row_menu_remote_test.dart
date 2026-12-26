@@ -238,7 +238,7 @@ void main() {
     );
 
     testWidgets(
-      'offline Rclone row in queue shows "6:18 · Network required · Rclone" in muted colour',
+      'Rclone row whose server has no route shows "6:18 · Can’t connect · Rclone" in muted colour',
       (tester) async {
         await openCloudQueueMenu(
           tester,
@@ -252,7 +252,7 @@ void main() {
         );
         final line3Finder = find.descendant(
           of: find.byType(MenuHeaderView),
-          matching: find.text('6:18 · Network required · Rclone'),
+          matching: find.text('6:18 · Can’t connect · Rclone'),
         );
         expect(line3Finder, findsOneWidget);
         final scheme = Theme.of(tester.element(find.byType(MenuHeaderView)))
