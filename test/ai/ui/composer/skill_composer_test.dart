@@ -147,13 +147,17 @@ void main() {
           composing: composing ?? TextRange.empty,
         );
 
-    test('takes the whole field as one word with the caret at its end', () {
+    test('takes the "/word" before the caret, whatever follows it', () {
       expect(slashQuery(value('/')), '');
       expect(slashQuery(value('/pl')), 'pl');
       expect(slashQuery(value('/pl x')), isNull);
       expect(slashQuery(value(' /pl')), isNull);
       expect(slashQuery(value('a/pl')), isNull);
-      expect(slashQuery(value('/pl', caret: 1)), isNull);
+      expect(slashQuery(value('/pl', caret: 1)), '');
+      expect(slashQuery(value('/plmưa chiều', caret: 3)), 'pl');
+      expect(slashQuery(value('/pl mưa', caret: 4)), isNull);
+      expect(slashQuery(value('/pl x', caret: 5)), isNull);
+      expect(slashQuery(value('/pl', caret: 0)), isNull);
     });
 
     test('counts the text still being composed', () {
@@ -236,6 +240,47 @@ void main() {
     );
     await _settle(t);
     expect(_row(_run.name), findsOneWidget);
+  });
+
+  testWidgets('"/" in front of a draft paints only the "/word" and keeps '
+      'the underline of the input method', (t) async {
+    final s = await _pump(t, size: _phone);
+    await t.showKeyboard(find.byType(TextField));
+    t.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: '/nhacmưa chiều',
+        selection: TextSelection.collapsed(offset: 5),
+        composing: TextRange(start: 1, end: 8),
+      ),
+    );
+    await _settle(t);
+    expect(_row(_run.name), findsOneWidget);
+
+    final context = t.element(find.byType(EditableText));
+    final pieces = s.controller
+        .buildTextSpan(context: context, withComposing: true)
+        .children!
+        .cast<TextSpan>();
+    final primary = Theme.of(context).colorScheme.primary;
+    expect(
+      [
+        for (final p in pieces)
+          (p.text, p.style?.color == primary, p.style?.decoration),
+      ],
+      [
+        ('/', true, null),
+        ('nhac', true, TextDecoration.underline),
+        ('mưa', false, TextDecoration.underline),
+        (' chiều', false, null),
+      ],
+    );
+
+    await t.tap(_row(_run.name));
+    await t.pump();
+    await t.pump();
+    expect(s.controller.text, 'mưa chiều');
+    expect(s.controller.selection, const TextSelection.collapsed(offset: 0));
+    expect(_choice(s), SkillChoice.skill(_run.id));
   });
 
   testWidgets('"/" wins over the variable list', (t) async {
