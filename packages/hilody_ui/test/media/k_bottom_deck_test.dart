@@ -1,4 +1,7 @@
-import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'dart:math' as math;
+
+import 'package:flutter/rendering.dart'
+    show RenderParagraph, RenderRepaintBoundary;
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -780,6 +783,101 @@ void main() {
         expect(deck, 27 + (row ?? (scale == 2 ? 49 : 46)) + 24);
       });
     }
+  });
+
+  testWidgets('a fade that a swipe carries stays the colour of the ground '
+      'under it', (tester) async {
+    useWindow(tester, const Size(393, 852));
+    const boundary = ValueKey('boundary');
+    final page = ValueNotifier('blank');
+    addTearDown(page.dispose);
+    await tester.pumpWidget(
+      host(
+        RepaintBoundary(
+          key: boundary,
+          child: CoverTintBackground(
+            palette: const [
+              Color(0xFFFF0000),
+              Color(0xFF00FF00),
+              Color(0xFF0000FF),
+              Color(0xFFFFFF00),
+            ],
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: ValueListenableBuilder(
+                valueListenable: page,
+                builder: (context, shown, _) => KBottomDeck(
+                  row: 144,
+                  pages: [
+                    _Page(
+                      id: 'blank',
+                      label: 'Label',
+                      text: '',
+                      draw: (_) => const SizedBox.shrink(),
+                    ),
+                    _Page(
+                      id: 'fade',
+                      label: 'Label',
+                      text: '',
+                      draw: (room) => KGroundFade(moves: room.moves),
+                    ),
+                  ],
+                  page: shown,
+                  onChanged: (id) => page.value = id,
+                  fallback: 'blank',
+                  bottomInset: 0,
+                  previousLabel: 'Previous page',
+                  nextLabel: 'Next page',
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    /// The pixels under the name row.
+    Future<Uint8List> ground() async {
+      final deck = tester.getRect(find.byType(KBottomDeck));
+      late Uint8List rows;
+      await tester.runAsync(() async {
+        final image = await tester
+            .renderObject<RenderRepaintBoundary>(find.byKey(boundary))
+            .toImage();
+        final data = (await image.toByteData())!;
+        rows = Uint8List.fromList(
+          data.buffer.asUint8List(
+            (deck.top.ceil() + 40) * 393 * 4,
+            (deck.height.floor() - 41) * 393 * 4,
+          ),
+        );
+        image.dispose();
+      });
+      return rows;
+    }
+
+    final bare = await ground();
+    void same(Uint8List now) {
+      var far = 0;
+      for (var i = 0; i < bare.length; i++) {
+        far = math.max(far, (bare[i] - now[i]).abs());
+      }
+      expect(far, lessThanOrEqualTo(2));
+    }
+
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byType(KBottomDeck)),
+    );
+    await finger.moveBy(const Offset(-40, 0));
+    await finger.moveBy(const Offset(-160, 0));
+    await tester.pump();
+    expect(find.byType(KGroundFade), findsOneWidget);
+    same(await ground());
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(page.value, 'fade');
+    same(await ground());
   });
 }
 
