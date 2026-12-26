@@ -11,6 +11,8 @@
     <exclude domain="file" path="data/dicts"/>
     <exclude domain="file" path="data/offline"/>
     <exclude domain="root" path="app_webview/"/>
+    <!-- Whether this install asked for the right to show notices. -->
+    <exclude domain="sharedpref" path="background_task.xml"/>
     <!-- State of extensions belongs to one install. -->
     <exclude domain="file" path="config/extensions"/>
 </full-backup-content>

@@ -27,6 +27,12 @@ pub const MAX_ERROR_STACK_BYTES: usize = 16 * 1024;
 /// Largest request body a script may hand to `fetch`, for every plugin kind
 /// (a chat keeps its whole conversation in the body); fits the heap above.
 pub const MAX_FETCH_REQUEST_BODY_BYTES: usize = 1024 * 1024;
+/// Most properties of the `headers` object, and of the `queries` object, one
+/// `fetch` may take, `null` ones included.
+pub const MAX_FETCH_PAIRS: usize = 256;
+/// Largest `headers`, and largest `queries`, of one `fetch`: keys plus values,
+/// UTF-8 bytes before encoding. Copied to Rust, where the heap cap sees nothing.
+pub const MAX_FETCH_PAIRS_BYTES: usize = 256 * 1024;
 /// HTTP sends (retries included) one call may use; the next `fetch` is refused.
 pub const MAX_FETCH_SENDS: u32 = 10;
 /// Rust-side bytes one job may hold in fetch bodies that were not read yet.
@@ -189,6 +195,8 @@ mod tests {
         assert_eq!(MAX_ERROR_MESSAGE_CHARS, 1000);
         assert_eq!(MAX_ERROR_STACK_BYTES, 16 * 1024);
         assert_eq!(MAX_FETCH_REQUEST_BODY_BYTES, 1024 * 1024);
+        assert_eq!(MAX_FETCH_PAIRS, 256);
+        assert_eq!(MAX_FETCH_PAIRS_BYTES, 256 * 1024);
         assert_eq!(MAX_FETCH_SENDS, 10);
         assert_eq!(RUST_BYTE_BUDGET, 16 * MIB);
         assert_eq!(MAX_HTML_INPUT_BYTES, 4 * MIB);

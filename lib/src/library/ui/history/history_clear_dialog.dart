@@ -136,49 +136,48 @@ class _HistoryClearDialogState extends ConsumerState<HistoryClearDialog>
     // A clear in flight cannot be taken back: Esc, Back and the scrim wait.
     return KBusyModalScope(
       busy: _busy,
-      child: AlertDialog(
-        title: Text(l10n.historyClearTitle),
+      child: KFormDialog(
+        title: l10n.historyClearTitle,
+        busy: busy,
         content: SizedBox(
           width: historyDialogWidth(context),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final scope in ClearScope.values)
-                  SelectionRow(
-                    title: Text(_label(l10n, scope)),
-                    subtitle: counts == null
-                        ? null
-                        : Text(l10n.historyHeroPlays(counts[scope] ?? 0)),
-                    selected: picked == scope,
-                    enabled: !busy,
-                    onTap: () => setState(() {
-                      _picked = scope;
-                      _failed = false;
-                    }),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final scope in ClearScope.values)
+                SelectionRow(
+                  title: Text(_label(l10n, scope)),
+                  subtitle: counts == null
+                      ? null
+                      : Text(l10n.historyHeroPlays(counts[scope] ?? 0)),
+                  selected: picked == scope,
+                  enabled: !busy,
+                  onTap: () => setState(() {
+                    _picked = scope;
+                    _failed = false;
+                  }),
+                ),
+              if (_countFailed) ...[
+                const SizedBox(height: KSpace.x2),
+                Text(
+                  l10n.historyClearCountFailed,
+                  style: TextStyle(color: scheme.error),
+                ),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: KErrorAction(
+                    label: l10n.historyClearRetry,
+                    onPressed: () => unawaited(_load()),
                   ),
-                if (_countFailed) ...[
-                  const SizedBox(height: KSpace.x2),
-                  Text(
-                    l10n.historyClearCountFailed,
-                    style: TextStyle(color: scheme.error),
-                  ),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: KErrorAction(
-                      label: l10n.historyClearRetry,
-                      onPressed: () => unawaited(_load()),
-                    ),
-                  ),
-                ],
-                if (_failed)
-                  KErrorLine(
-                    l10n.historyClearFailed,
-                    padding: const EdgeInsets.only(top: KSpace.x2),
-                  ),
+                ),
               ],
-            ),
+              if (_failed)
+                KErrorLine(
+                  l10n.historyClearFailed,
+                  padding: const EdgeInsets.only(top: KSpace.x2),
+                ),
+            ],
           ),
         ),
         actions: [

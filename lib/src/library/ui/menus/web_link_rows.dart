@@ -19,20 +19,3 @@ MenuItemSpec openOnSourceRow(
   enabled: enabled,
   action: open == null ? null : MenuAction.run(open),
 );
-
-/// The two rows of a menu that touch an item's web page: "Sao chép link" and
-/// "Mở trên <source>". Used by online album/artist/playlist card menus.
-List<MenuItemSpec> webLinkRows(
-  AppLocalizations l10n, {
-  required String sourceName,
-  required Future<void> Function(BuildContext context) copy,
-  required Future<void> Function(BuildContext context) open,
-}) => [
-  MenuItemSpec(
-    MenuItemId.copyLink,
-    icon: KIcons.installLink,
-    title: l10n.onlineMenuCopyLink,
-    action: MenuAction.run(copy),
-  ),
-  openOnSourceRow(l10n, sourceName: sourceName, open: open),
-];

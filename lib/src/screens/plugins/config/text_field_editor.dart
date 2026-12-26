@@ -100,6 +100,7 @@ class _TextFieldEditorState extends State<TextFieldEditor>
     // A change made elsewhere shows up, but never over a box being typed in
     // or one whose own save is still going.
     if (old.stored == widget.stored) return;
+    commit.sawStored(widget.stored);
     _storedMoved = true;
     _awaitingEcho = false;
     if (_focus.hasFocus || commit.busy) return;
@@ -169,14 +170,18 @@ class _TextFieldEditorState extends State<TextFieldEditor>
         issue: !backToDefault && field.required
             ? const ConfigIssue(ConfigIssueKind.required)
             : null,
-        send: widget.stored != null,
+        send: widget.stored != null || commit.unseen,
         value: null,
       );
     }
     if (!check.ok) return (issue: check.issue, send: false, value: null);
     // The default is no override: a value equal to it clears the stored one.
     final wanted = configOverride(field, check.value);
-    return (issue: null, send: wanted != widget.stored, value: wanted);
+    return (
+      issue: null,
+      send: wanted != widget.stored || commit.unseen,
+      value: wanted,
+    );
   }
 
   /// The user left the box, pressed Enter or stepped a number.

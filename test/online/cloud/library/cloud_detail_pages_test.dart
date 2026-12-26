@@ -490,13 +490,13 @@ void main() {
       // The ⋮ of a cloud page has no radio and no link rows.
       await tester.tap(byIconButton('Tùy chọn khác').first);
       await tester.pumpAndSettle();
-      for (final row in [
+      expect(find.text('Lưu thành playlist mới'), findsOneWidget);
+      for (final slot in [
         'Thêm vào playlist…',
-        'Lưu thành playlist mới',
         'Phát tiếp theo',
-        'Thêm vào hàng đợi',
+        'Thêm vào cuối hàng đợi',
       ]) {
-        expect(find.text(row), findsOneWidget, reason: row);
+        expect(byMenuAction(slot), findsOneWidget, reason: slot);
       }
       expect(find.text('Phát radio'), findsNothing);
       expect(find.text('Sao chép link'), findsNothing);
@@ -1791,7 +1791,7 @@ void main() {
 
     await tester.tap(byIconButton('Tùy chọn khác').first);
     await tester.pumpAndSettle();
-    expect(find.text('Thêm vào playlist…'), findsOneWidget);
+    expect(byMenuAction('Thêm vào playlist…'), findsOneWidget);
     expect(albumFetches, 0);
 
     await tester.tap(find.text('Lưu thành playlist mới'));

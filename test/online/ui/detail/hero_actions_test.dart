@@ -19,7 +19,7 @@ import 'package:hilody/src/plugins/data/run/run_cancel.dart';
 
 import '../../../support/icon_button_finders.dart';
 
-import 'package:hilody_ui/hilody_ui.dart' show KIcons;
+import 'package:hilody_ui/hilody_ui.dart' show KIcons, KMenuActionBar;
 
 import 'detail_support.dart';
 
@@ -172,11 +172,10 @@ void main() {
     await _openMenu(tester);
     final rows = [
       _l10n.libraryMenuAddToLibrary,
-      _l10n.libraryMenuAddToPlaylist,
       _l10n.onlineSaveAsNewPlaylist,
       _l10n.onlinePageRadio,
-      _l10n.onlineMenuCopyLink,
-      _l10n.libraryInfoOpenOn('Audius'),
+      _l10n.libraryMenuCopy,
+      _l10n.libraryMenuAdvanced,
     ];
     final tops = [for (final t in rows) tester.getTopLeft(_row(t)).dy];
     expect(tops, [...tops]..sort());
@@ -184,8 +183,14 @@ void main() {
       _row(_l10n.onlinePageRadioHint('After Hours', 'Audius')),
       findsOneWidget,
     );
-    expect(_row(_l10n.libraryMenuPlayNext), findsOneWidget);
-    expect(_row(_l10n.libraryMenuAddToQueue), findsOneWidget);
+    for (final slot in [
+      _l10n.libraryMenuPlayNext,
+      _l10n.libraryMenuAddToQueueEnd,
+      '${_l10n.libraryMenuFavoriteAll}, ${_l10n.onlinePageBarNoFavoriteAll}',
+      _l10n.libraryMenuAddToPlaylist,
+    ]) {
+      expect(byMenuAction(slot), findsOneWidget, reason: slot);
+    }
     expect(find.byIcon(KIcons.startRadio), findsOneWidget);
   });
 
@@ -197,7 +202,9 @@ void main() {
     expect(_row(_l10n.onlineSaveAsNewPlaylist), findsOneWidget);
   });
 
-  testWidgets('no track loaded: only the link rows', (tester) async {
+  testWidgets('no track loaded: only copy and Advanced, no bar', (
+    tester,
+  ) async {
     final r = _Rig();
     await r.open(tester, rows: 0, sections: _shelfOnly);
     final actions = tester.widget<DetailHeroActions>(
@@ -205,9 +212,10 @@ void main() {
     );
     expect(actions.canPlay, isFalse);
     await _openMenu(tester);
-    expect(_row(_l10n.onlineMenuCopyLink), findsOneWidget);
+    expect(_row(_l10n.libraryMenuCopy), findsOneWidget);
+    expect(_row(_l10n.libraryMenuAdvanced), findsOneWidget);
     expect(_row(_l10n.onlineSaveAsNewPlaylist), findsNothing);
-    expect(_row(_l10n.libraryMenuPlayNext), findsNothing);
+    expect(find.byType(KMenuActionBar), findsNothing);
   });
 
   testWidgets('a saved page with no track and no link keeps the ⋮ to leave '
@@ -287,7 +295,9 @@ void main() {
     final r = _Rig();
     await r.open(tester);
     await _openMenu(tester);
-    await tester.tap(_row(_l10n.onlineMenuCopyLink));
+    await tester.tap(_row(_l10n.libraryMenuCopy));
+    await tester.pumpAndSettle();
+    await tester.tap(_row(_link));
     await tester.pumpAndSettle();
     expect(r.clipboard, [_link]);
     expect(find.text(_l10n.onlineMenuLinkCopied), findsOneWidget);
@@ -299,14 +309,22 @@ void main() {
     final r = _Rig(copyable: false);
     await r.open(tester);
     await _openMenu(tester);
-    expect(_row(_l10n.onlineMenuCopyLink), findsNothing);
-    expect(_row(_l10n.libraryInfoOpenOn('Audius')), findsNothing);
+    expect(_row(_l10n.libraryMenuAdvanced), findsNothing);
+    // The album's name is the only thing left to copy: a direct row.
+    expect(
+      _row(
+        _l10n.libraryMenuCopyItem(
+          _l10n.libraryMenuCopyFieldAlbumName.toLowerCase(),
+        ),
+      ),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('a page with no link has no link rows', (tester) async {
+  testWidgets('a page with no link has no Advanced', (tester) async {
     final r = _Rig();
     await r.open(tester, head: const DetailHeader(title: 'After Hours'));
     await _openMenu(tester);
-    expect(_row(_l10n.onlineMenuCopyLink), findsNothing);
+    expect(_row(_l10n.libraryMenuAdvanced), findsNothing);
   });
 }

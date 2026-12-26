@@ -8559,6 +8559,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsOnlineAuto => 'tự tìm';
 
   @override
+  String get lyricsOnlineKept => 'đã giữ';
+
+  @override
   String get lyricsOnlineRemoved => 'plugin đã gỡ';
 
   @override
@@ -8633,24 +8636,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsAddSourceSub => 'Chưa cài plugin lời nào · mở kho plugin';
 
   @override
-  String lyricsBarAutoTitle(String plugin) {
-    return 'Tự tìm thấy trên $plugin';
-  }
+  String get lyricsChoiceReject => 'Không đúng bài';
 
   @override
-  String get lyricsBarAutoSub => 'Giữ để lần sau không tìm lại';
-
-  @override
-  String get lyricsBarKeptTitle => 'Đang dùng bản đã giữ';
-
-  @override
-  String get lyricsBarKeptSub => 'Chỉ cho bài này';
-
-  @override
-  String get lyricsBarReject => 'Không đúng bài';
-
-  @override
-  String get lyricsBarKeep => 'Giữ bản này';
+  String get lyricsChoiceKeep => 'Giữ bản này';
 
   @override
   String get lyricsStatusEnableAuto => 'Bật tự tìm';
@@ -15513,6 +15502,15 @@ class AppLocalizationsVi extends AppLocalizations {
   String onlineFromLinkLine(String source, String link) {
     return '$source · $link';
   }
+
+  @override
+  String get onlineMenuBarNoFavoriteAll => 'Mở trang để thích từng bài';
+
+  @override
+  String get onlinePageBarNoFavoriteAll => 'Bấm ♥ ở từng bài trong trang';
+
+  @override
+  String get onlineMenuBarLoading => 'Đang tải bài';
 
   @override
   String get cloudTitle => 'Đám mây';

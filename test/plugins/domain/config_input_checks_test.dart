@@ -112,6 +112,18 @@ void main() {
       expect(configNumberText(2.0), '2');
       expect(configNumberText(7), '7');
     });
+    test('a large number keeps its value as text', () {
+      for (final n in [
+        1e9,
+        1234567890.5,
+        -1234567890.5,
+        1e300,
+        double.maxFinite,
+      ]) {
+        expect(double.parse(configNumberText(n)), n);
+      }
+      expect(configNumberText(1e9), '1000000000');
+    });
   });
 
   group('url', () {

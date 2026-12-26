@@ -134,7 +134,10 @@ class _CloudArtistBodyState extends ConsumerState<_CloudArtistBody> {
 
   /// The songs of every album, for a ⋮ row; null once the page is left. It has
   /// its own cancel token: a tap on Shuffle must not stop a save silently.
-  Future<List<CloudSongItem>?> _menuSongs(CloudArtistDetail detail) async {
+  Future<List<CloudSongItem>?> _menuSongs(
+    CloudArtistDetail detail, {
+    VoidCallback? onFailed,
+  }) async {
     if (!mounted) return null;
     final songs = await loadCloudArtistSongs(
       ProviderScope.containerOf(context, listen: false),
@@ -144,6 +147,7 @@ class _CloudArtistBodyState extends ConsumerState<_CloudArtistBody> {
       accountName: widget.account.name,
       detail: detail,
       preferTopSongs: false,
+      onFailed: onFailed,
     );
     return mounted ? songs : null;
   }
@@ -161,7 +165,7 @@ class _CloudArtistBodyState extends ConsumerState<_CloudArtistBody> {
     accountName: widget.account.name,
     title: detail.artist.name,
     isPlaylist: false,
-    loadSongs: () => _menuSongs(detail),
+    loadSongs: ({onFailed}) => _menuSongs(detail, onFailed: onFailed),
   );
 
   @override
