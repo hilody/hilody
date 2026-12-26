@@ -28,7 +28,7 @@ typedef CloudBrowseLookup = Future<T> Function<T>(
 );
 
 /// The adapter of [uid] for one call of the account browse runner, borrowed
-/// until that call has ended or [cancel] fires.
+/// until that call has ended. With any other token: until [cancel] fires.
 Future<A?> lendBrowseAdapter<A>(
   CloudBrowseLookup lookup,
   String uid,
@@ -41,8 +41,12 @@ Future<A?> lendBrowseAdapter<A>(
       if (!ended.isCompleted) ended.complete();
     }
 
-    cancel.listen(end);
-    if (cancel is BrowseCallToken) cancel.ended.then((_) => end());
+    // A cancelled call may still be running.
+    if (cancel is BrowseCallToken) {
+      cancel.ended.then((_) => end());
+    } else {
+      cancel.listen(end);
+    }
     lent.complete(adapter is A ? adapter : null);
     return ended.future;
   }).catchError((Object error, StackTrace stack) {
