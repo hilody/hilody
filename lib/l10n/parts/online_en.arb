@@ -534,6 +534,18 @@
       }
     }
   },
+  "onlineSavedCutShort": "Saved {count, plural, =1{1 song} other{{count} songs}} to “{name}”. The source has more, but they could not be loaded.",
+  "@onlineSavedCutShort": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "onlineSaved": "Saved “{name}” as a playlist ({count, plural, =1{1 song} other{{count} songs}})",
   "@onlineSaved": {
     "placeholders": {

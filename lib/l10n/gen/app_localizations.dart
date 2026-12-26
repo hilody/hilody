@@ -23071,6 +23071,12 @@ abstract class AppLocalizations {
   /// **'Saved the first {cap} songs as playlist “{name}” (up to {cap} songs per save).'**
   String onlineSavedCapped(String name, int cap);
 
+  /// No description provided for @onlineSavedCutShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved {count, plural, =1{1 song} other{{count} songs}} to “{name}”. The source has more, but they could not be loaded.'**
+  String onlineSavedCutShort(String name, int count);
+
   /// No description provided for @onlineSaved.
   ///
   /// In en, this message translates to:

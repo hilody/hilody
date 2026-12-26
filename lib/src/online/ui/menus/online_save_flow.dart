@@ -326,6 +326,7 @@ Future<void> _saveAsNewPlaylist(
       fallback,
       cards,
       overflow: overflow,
+      stoppedEarly: loaded.stoppedEarly,
     );
     return;
   }
@@ -354,6 +355,7 @@ Future<void> _saveAndSay(
   String fallback,
   List<OnlineCard> cards, {
   required bool overflow,
+  bool stoppedEarly = false,
 }) async {
   final saver = container.read(onlineSavePlaylistProvider);
   final result = await saver.save(
@@ -374,6 +376,8 @@ Future<void> _saveAndSay(
         messenger,
         capped
             ? l10n.onlineSavedCapped(name, maxPagedRows)
+            : stoppedEarly
+            ? l10n.onlineSavedCutShort(name, count)
             : l10n.onlineSaved(name, count),
         actionLabel: l10n.libraryMenuUndo,
         onAction: () => unawaited(_undo(saver, messenger, l10n, result)),
