@@ -22,11 +22,9 @@ final _control = RegExp(r'\p{Cc}', unicode: true);
 /// The link in [text] for the install [installId], or null when it is not a
 /// public `https` (or `http`, rewritten) link. Never throws for user text.
 ///
-/// This imports the plugin fetch rules (an allowed domain dependency) and
-/// uses the link's own host as the manifest and the consented set, so only
-/// the rules about the URL's shape decide. Exposing that shape rule as a
-/// public function would replace the trick. The plugin's own link pattern
-/// decides whether it takes the link; no host list is checked here.
+/// Narrower than what a plugin may fetch: a link the user pasted or is looking
+/// at must be a public `https` page, no port, no IP address, no local name.
+/// The plugin's own link pattern decides whether it takes the link.
 CheckedLink? checkPastedLink(String installId, String text) {
   try {
     // A browser reads `\` as `/`; do it before checking so the string
@@ -47,15 +45,9 @@ CheckedLink? checkPastedLink(String installId, String text) {
     }
     final uri = Uri.tryParse(candidate);
     if (uri == null || !uri.hasAuthority || writesPort(candidate)) return null;
-    final judged = judgePluginUrl(
-      candidate,
-      manifestHosts: {uri.host},
-      consentedHosts: {uri.host},
-      userEndpoints: const {},
-    );
-    final out = judged.uri;
+    final out = publicHttpsUrl(candidate)?.removeFragment();
     if (_numericLast.hasMatch(uri.host.split('.').last)) return null;
-    if (judged.verdict != PluginUrlVerdict.allowed || out == null) return null;
+    if (out == null) return null;
     final normalized = out.toString();
     if (Uri.tryParse(normalized)?.host != uri.host) return null;
     return CheckedLink._(installId, normalized);
