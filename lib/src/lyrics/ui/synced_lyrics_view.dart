@@ -151,6 +151,10 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
   double get anchor => _look.anchor(replies: _replies);
 
   @override
+  void setActiveIndex(int index) =>
+      super.setActiveIndex(_look.shownLine(index));
+
+  @override
   bool get anchorsFoot => _look.anchorsFoot;
 
   @override

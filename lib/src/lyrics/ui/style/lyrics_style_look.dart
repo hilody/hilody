@@ -302,6 +302,10 @@ abstract class LyricsStyleLook {
   /// of one line of words.
   double extent(int? index, double line, TextScaler scaler) => line;
 
+  /// The line that stands as the sung one while line [index] is the current
+  /// one.
+  int shownLine(int index) => index;
+
   /// The clock runs for every line, word times or not.
   bool get clocksEveryLine => false;
 
@@ -313,7 +317,7 @@ abstract class LyricsStyleLook {
   bool get deckLabelYields => false;
 
   /// The line the card shows while line [index] is the current one.
-  int deckLine(int index) => index;
+  int deckLine(int index) => shownLine(index);
 
   /// The card drops what it can.
   bool deckBare(bool big) => false;

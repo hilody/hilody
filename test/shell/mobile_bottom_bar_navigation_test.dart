@@ -46,6 +46,25 @@ void main() {
     expect(bottomBar(), findsNothing);
   });
 
+  testWidgets('a tab left on a sidebar child opens its root; Library keeps its '
+      'list', (tester) async {
+    final c = await pumpHilodyApp(tester, width: w, height: h);
+    final router = c.read(routerProvider);
+    for (final (page, label, lands) in [
+      ('/playlists/history', 'Playlists', '/playlists'),
+      ('/library/albums', 'Library', '/library/albums'),
+    ]) {
+      router.go(page);
+      await tester.pumpAndSettle();
+      router.go('/');
+      await tester.pumpAndSettle();
+      await tester.tap(bottomBarButton(label));
+      await tester.pumpAndSettle();
+      expect(_location(tester, router), lands, reason: page);
+    }
+    await unmountApp(tester);
+  });
+
   group('Search from the header', () {
     for (final (label, path) in [
       ('Home', '/'),

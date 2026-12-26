@@ -350,17 +350,19 @@ class _RouteRowState extends State<RouteRow> {
                 trackX: (width) =>
                     routeTrackX(scaler, width: width, centered: centered),
               ),
-              child: Padding(
-                padding: EdgeInsets.only(
-                  bottom: gap
-                      ? 0
-                      : centered
-                      ? _centeredRowGap
-                      : _rowGap,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: gap ? _stretchHeight : 0,
                 ),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: gap ? _stretchHeight : 0,
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    bottom: switch ((gap, centered)) {
+                      // The track goes on 36 above the end of the row.
+                      (true, true) => 40,
+                      (true, false) => 0,
+                      (false, true) => _centeredRowGap,
+                      (false, false) => _rowGap,
+                    },
                   ),
                   child: body,
                 ),

@@ -22,6 +22,19 @@ double routeShare(LyricLine line, Duration? end, Duration at) {
   return clampDouble((at - line.time).inMicroseconds / length, 0, 1);
 }
 
+/// Where the leg from each line ends: the time of the next station shown, so a
+/// short stretch without words does not bring the train in early.
+List<Duration?> routeLegEnds(List<LyricLine> lines, List<LyricRow> rows) {
+  final ends = lyricLineEnds(lines);
+  Duration? end;
+  for (var i = lines.length - 1; i >= 0; i--) {
+    // Nothing is shown after these: they keep their own end.
+    ends[i] = end == null || end <= lines[i].time ? ends[i] : end;
+    if (!rows[i].hidden) end = lines[i].time;
+  }
+  return ends;
+}
+
 /// Says when the train has to be drawn again: after a scroll, a change of the
 /// sung line or of the rows' heights, and for the [clock] only once the train
 /// has moved by a pixel of the screen.
@@ -29,10 +42,11 @@ class RouteTrain extends ChangeNotifier {
   RouteTrain({
     required this.lines,
     required this.rows,
+    required this.ends,
     required this.active,
     required this.scroll,
     required this.clock,
-  }) : ends = lyricLineEnds(lines) {
+  }) {
     active.addListener(moved);
     scroll.addListener(moved);
     clock?.addListener(_tick);
