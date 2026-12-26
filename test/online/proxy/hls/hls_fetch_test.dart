@@ -109,6 +109,15 @@ void main() {
     expect(await up.settledSockets(), 0);
   });
 
+  test('every content-encoding header is read, whatever its case', () async {
+    up.put('/a', data);
+    up.encodings = ['Identity'];
+    expect((await fetch(url) as WholeOk).bytes, data);
+    up.encodings = ['identity', 'gzip'];
+    expect(codeOf(await fetch(url)), 'bad-answer');
+    expect(await up.settledSockets(), 0);
+  });
+
   test('a non-2xx status is reported with its Retry-After', () async {
     up.answer('/a', 429, {'retry-after': '7'});
     final r = await fetch(url) as WholeStatus;

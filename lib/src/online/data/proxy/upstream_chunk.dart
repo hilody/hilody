@@ -223,12 +223,7 @@ Future<UpstreamResult<ChunkResult>> openChunk(
   int to,
   ProxyLimits limits,
 ) {
-  for (final (name, value) in handle.headers) {
-    if (name == 'content-encoding' &&
-        value.trim().toLowerCase() != 'identity') {
-      return null;
-    }
-  }
+  if (isEncodedBody(handle.headers)) return null;
   final length = int.tryParse(headerOf(handle.headers, 'content-length') ?? '');
   final parsed = parseContentRange(headerOf(handle.headers, 'content-range'));
   final total = parsed?.total;

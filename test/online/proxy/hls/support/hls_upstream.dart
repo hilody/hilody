@@ -44,6 +44,10 @@ class HlsUpstream {
   /// Answer with `content-encoding: gzip`.
   bool gzip = false;
 
+  /// Extra `content-encoding` headers, sent as they are (the body is not
+  /// changed).
+  var encodings = <String>[];
+
   /// `content-length` header to send instead of the real length.
   int? lieLength;
 
@@ -154,6 +158,9 @@ class HlsUpstream {
     if (gzip) {
       response.headers.set('content-encoding', 'gzip');
       slice = Uint8List.fromList(GZipCodec().encode(slice));
+    }
+    for (final e in encodings) {
+      response.headers.add('content-encoding', e);
     }
     if (!omitLength && !gzip) {
       response.contentLength = lieLength ?? slice.length;
