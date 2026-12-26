@@ -21,6 +21,13 @@ double kRollRowHeight(double size, {double ratio = 1.3, double ruby = 0}) {
   return (row - 1e-6).ceilToDouble();
 }
 
+/// How far above its row the accents of a capital reach, for font size [size]
+/// (scaled) in rows of [row]: none where the row is generous.
+// shortcut: fitted to Nunito and Inter Bold at 23 in 30 and 34 in 39; a face
+// with taller accents needs its own numbers.
+double _rise(double size, double row) =>
+    math.max(0, .76 * size - .48 * row).ceilToDouble();
+
 /// The strut that holds every row of [style] at [row] (scaled by [scaler]),
 /// whatever fonts the text falls back to. Give the text itself `height: 1`,
 /// so a ruby cluster is no taller than its row.
@@ -37,6 +44,7 @@ class KRollText extends ParentDataWidget<_RollData> {
     super.key,
     required this.kind,
     required this.row,
+    this.size = 0,
     this.most,
     required this.sung,
     required super.child,
@@ -44,6 +52,9 @@ class KRollText extends ParentDataWidget<_RollData> {
 
   final KRollKind kind;
   final double row;
+
+  /// The font size (scaled), for accents that reach above a row.
+  final double size;
 
   /// Most rows it may take; null: as many as there is room for.
   final int? most;
@@ -59,6 +70,7 @@ class KRollText extends ParentDataWidget<_RollData> {
     final sized = data.kind != kind || data.row != row || data.most != most;
     data
       ..kind = kind
+      ..rise = _rise(size, row)
       ..row = row
       ..most = most
       ..sung = sung;
@@ -165,6 +177,7 @@ class _Rows extends MultiChildRenderObjectWidget {
 class _RollData extends ContainerBoxParentData<RenderBox> {
   KRollKind? kind;
   double row = 0;
+  double rise = 0;
   int? most;
   int Function(int rows)? sung;
 
@@ -459,9 +472,9 @@ class _RenderRollRows extends RenderBox
         offset,
         Rect.fromLTWH(
           -bleed,
-          data.offset.dy,
+          data.offset.dy - data.rise,
           size.width + 2 * bleed,
-          data.shown * data.row,
+          data.shown * data.row + data.rise,
         ),
         (context, offset) => context.paintChild(child, offset + at),
         oldLayer: data.clip.layer,

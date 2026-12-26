@@ -314,6 +314,7 @@ class TranslatedLineText extends StatelessWidget {
       return KRollText(
         kind: kind,
         row: row,
+        size: size,
         most: roll.most[kind],
         sung: (rows) {
           final at = sweep?.position == null ? null : marks?.value;

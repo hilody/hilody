@@ -1,6 +1,14 @@
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart' show FontLoader;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'support/nunito.dart';
 
 const _row = 20.0;
 
@@ -197,5 +205,136 @@ void main() {
       ),
     );
     expect(tester.getSize(find.byType(KRollRows)).width, 40);
+  });
+
+  group('pixels', () {
+    setUpAll(() async {
+      await loadBundledNunito();
+      final inter = File('../../assets/fonts/Inter-Bold.ttf').readAsBytesSync();
+      await (FontLoader(
+        'Inter',
+      )..addFont(Future.value(ByteData.sublistView(inter)))).load();
+    });
+
+    const above = 40;
+    const width = 120;
+
+    /// Three rows of "Ấg" at [size] in rows of [row], [limit] of them in
+    /// sight with row [sung] sung, as alpha values with [above] rows of pixels
+    /// over the text.
+    Future<List<int>> draw(
+      WidgetTester tester,
+      String family,
+      double size,
+      double row,
+      double limit,
+      int sung,
+    ) async {
+      final key = GlobalKey();
+      final style = TextStyle(
+        fontFamily: family,
+        fontWeight: FontWeight.w700,
+        fontSize: size,
+        height: 1,
+        color: const Color(0xFF000000),
+      );
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Align(
+            alignment: Alignment.topLeft,
+            child: RepaintBoundary(
+              key: key,
+              child: SizedBox(
+                width: width.toDouble(),
+                height: above + 3 * row + above,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: above + 0.0),
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: KRollRows(
+                      limit: limit,
+                      children: [
+                        KRollText(
+                          kind: KRollKind.words,
+                          row: row,
+                          size: size,
+                          sung: (_) => sung,
+                          child: Text(
+                            'Ấg\nẤg\nẤg',
+                            style: style,
+                            strutStyle: kRollStrut(
+                              style,
+                              row,
+                              TextScaler.noScaling,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final boundary =
+          key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final bytes = await tester.runAsync(() async {
+        final ui.Image image = await boundary.toImage();
+        final data = await image.toByteData();
+        image.dispose();
+        return data!;
+      });
+      return [
+        for (var i = 3; i < bytes!.lengthInBytes; i += 4) bytes.getUint8(i),
+      ];
+    }
+
+    for (final family in ['Nunito', 'Inter']) {
+      for (final (size, row) in [(23.0, 30.0), (34.0, 39.0)]) {
+        testWidgets('$family $size in $row: the accents of the row in sight '
+            'are whole, the other rows are not drawn', (tester) async {
+          final full = await draw(tester, family, size, row, 3 * row, 0);
+          List<int> lines(List<int> of, int from, int to) =>
+              of.sublist(from * width, to * width);
+          // The first and the last row, each alone in sight.
+          for (final sung in [0, 2]) {
+            final one = await draw(tester, family, size, row, row, sung);
+            // Where row [sung] stands in the whole text.
+            final at = above + sung * row.toInt();
+            var top = at - 12;
+            while (lines(full, top, top + 1).every((a) => a == 0)) {
+              top++;
+            }
+            // Its highest pixel, at or under [top], is drawn in the window.
+            final shift = sung * row.toInt();
+            final from = sung == 0 ? top : at - (size == 23 ? 2 : 7);
+            final seen = lines(one, from - shift, above + row.toInt());
+            final whole = lines(full, from, at + row.toInt());
+            // Blending in two layers may round an edge pixel one step away.
+            expect(
+              [
+                for (var i = 0; i < whole.length; i++)
+                  (seen[i] - whole[i]).abs(),
+              ],
+              everyElement(lessThan(3)),
+              reason: 'row $sung',
+            );
+            expect(
+              lines(one, above + row.toInt(), one.length ~/ width),
+              everyElement(0),
+              reason: 'under row $sung',
+            );
+            expect(
+              lines(one, 0, above - 12),
+              everyElement(0),
+              reason: 'over row $sung',
+            );
+          }
+        });
+      }
+    }
   });
 }

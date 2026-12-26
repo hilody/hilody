@@ -181,6 +181,18 @@ class KBottomDeck extends StatefulWidget {
   State<KBottomDeck> createState() => _KBottomDeckState();
 }
 
+/// The pages are cut at their edges, but for the accents of a first line that
+/// reach a little up under the name.
+class _StripClip extends CustomClipper<Rect> {
+  const _StripClip();
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(0, -8, size.width, size.height);
+
+  @override
+  bool shouldReclip(_StripClip old) => false;
+}
+
 class _PageShown extends InheritedWidget {
   const _PageShown({required this.shown, required super.child});
 
@@ -363,6 +375,7 @@ class _KBottomDeckState extends State<KBottomDeck>
                   child: ExcludeSemantics(
                     child: ExcludeFocus(
                       child: ClipRect(
+                        clipper: const _StripClip(),
                         child: _strip(rtl, (
                           size: Size(
                             constraints.maxWidth,

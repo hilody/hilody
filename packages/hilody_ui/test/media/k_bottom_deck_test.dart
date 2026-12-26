@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart'
-    show RenderParagraph, RenderRepaintBoundary;
+    show RenderClipRect, RenderParagraph, RenderRepaintBoundary;
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -466,6 +466,21 @@ void main() {
       expect(live.opened, ['b']);
     });
   }
+
+  testWidgets('a page may paint the accents of its first line a little over '
+      'its top, and no further', (tester) async {
+    await _pump(tester);
+    final clip = find.descendant(
+      of: find.byType(KBottomDeck),
+      matching: find.byType(ClipRect),
+    );
+    final size = tester.getSize(clip);
+    final box = tester.renderObject<RenderClipRect>(clip);
+    expect(
+      box.clipper!.getClip(size),
+      Rect.fromLTRB(0, -8, size.width, size.height),
+    );
+  });
 
   testWidgets('heightOf is what the deck takes', (tester) async {
     for (final (scale, inset) in [(1.0, 34.0), (4.0, 0.0)]) {
