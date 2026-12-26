@@ -1,4 +1,5 @@
 import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations_en.dart';
@@ -12,10 +13,12 @@ import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_lyric_state.dart';
 import 'package:hilody/src/lyrics/ui/style/chat_row.dart';
 import 'package:hilody/src/lyrics/ui/style/code_ground.dart';
+import 'package:hilody/src/lyrics/ui/style/scene_layer.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
 import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
+import 'package:hilody/src/plugins/state/skins/installed_skin_lyrics_source.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/deck_lyrics_page.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -50,6 +53,11 @@ final _code = ResolvedLyricsStyle(
   ),
 );
 
+class _NoSkins extends InstalledLyricsSkinsSourceNotifier {
+  @override
+  AsyncValue<List<InstalledLyricsSkinRecord>> build() => const AsyncData([]);
+}
+
 /// The lyrics page of the deck, [height] tall above the foot.
 Future<LyricsUiHost> _page(
   WidgetTester tester, {
@@ -71,6 +79,7 @@ Future<LyricsUiHost> _page(
       if (playback == null)
         playbackPositionProvider.overrideWith((ref) => const Stream.empty()),
       resolvedLyricsStyleProvider.overrideWithValue(resolved),
+      installedLyricsSkinsSourceProvider.overrideWith(_NoSkins.new),
     ],
   );
   final playing = PlayingLyrics(
@@ -126,6 +135,19 @@ Future<LyricsUiHost> _page(
 
 const _chat = ResolvedLyricsStyle(LyricsStyle.chat);
 
+const _scene = ResolvedLyricsStyle(
+  LyricsStyle.list,
+  skin: LyricsSpec(
+    kind: LyricsSkinKind.scene,
+    scene: (
+      rest: 'assets/r.png',
+      played: 'assets/p.png',
+      tileHeight: 300,
+      restTint: null,
+    ),
+  ),
+);
+
 /// Lines of [rows] rows or so each, "Line 0 ...", in one stanza.
 Lyrics _long(int rows, {bool timed = false}) => Lyrics(
   lines: [
@@ -160,7 +182,12 @@ Rect _bubble(WidgetTester tester, String start) => tester.getRect(
 );
 
 void main() {
-  for (final style in [LyricsStyle.chat, LyricsStyle.route]) {
+  for (final resolved in [
+    _chat,
+    const ResolvedLyricsStyle(LyricsStyle.route),
+    _scene,
+  ]) {
+    final name = resolved.skin == null ? resolved.style.name : 'scene';
     for (final height in [79.0, 87.0, 141.0]) {
       for (final foot in [0.0, 24.0, 48.0]) {
         for (final rows in [1, 3, 10]) {
@@ -170,7 +197,7 @@ void main() {
             (false, true),
             (true, true),
           ]) {
-            testWidgets('${style.name} $height high, foot $foot, $rows rows, '
+            testWidgets('$name $height high, foot $foot, $rows rows, '
                 'translated $translated, timed $timed: the words end above the '
                 'fade and no row over them is cut', (tester) async {
               final playback = LyricPlayback();
@@ -178,7 +205,7 @@ void main() {
               playback.report(17500);
               await _page(
                 tester,
-                resolved: ResolvedLyricsStyle(style),
+                resolved: resolved,
                 lyrics: LyricsShown(_long(rows, timed: timed)),
                 line: 4,
                 height: height,
@@ -331,6 +358,38 @@ void main() {
     // The margin, the picture, the gap and the padding of the bubble.
     expect(tester.getRect(find.text('مرحبا 1')).right, closeTo(360 - 82, 2));
   });
+
+  testWidgets(
+    'a short stretch takes no room in a low scene, and lyrics without '
+    'times keep its pictures',
+    (tester) async {
+      final song = Lyrics(
+        lines: const [
+          LyricLine(Duration.zero, 'A'),
+          LyricLine(Duration(seconds: 4), ''),
+          LyricLine(Duration(seconds: 5), 'B'),
+        ],
+        synced: true,
+        origin: LyricsOrigin.lrc,
+      );
+      await _page(tester, resolved: _scene, lyrics: LyricsShown(song), line: 2);
+      expect(
+        tester
+            .getSize(
+              find.byWidgetPredicate((w) => w is LyricsLine && w.index == 1),
+            )
+            .height,
+        0,
+      );
+      await tester.pumpWidget(const SizedBox());
+      await _page(
+        tester,
+        resolved: _scene,
+        lyrics: LyricsShown(plainLyrics(4)),
+      );
+      expect(find.byType(LyricsSceneLayer), findsOneWidget);
+    },
+  );
 
   final ground = find.byKey(codeGroundKey);
 

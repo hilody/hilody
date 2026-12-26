@@ -393,12 +393,9 @@ abstract class LyricsStyleLook {
   /// takes the whole area given, to the edge of the screen.
   Widget deckGround(Widget page) => page;
 
-  /// Lays out the tall card's page: [page] makes it for the space it leaves at
-  /// its right, [side] without anything there.
-  Widget deckFrame({
-    required TrackId trackId,
-    required Lyrics lyrics,
-    required bool visible,
+  /// Lays out the deck's page of lyrics without times: [page] makes it for the
+  /// space it leaves at its right, [side] without anything there.
+  Widget deckPlain({
     required double width,
     required double side,
     required TextScaler scaler,

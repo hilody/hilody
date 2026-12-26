@@ -8,20 +8,17 @@ import 'package:super_sliver_list/super_sliver_list.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../foundation/format/duration_clock.dart';
-import '../../../media/domain/track_id.dart';
 import '../../../playback/state/playback_position_provider.dart';
 import '../../../plugins/domain/package/lyrics_spec.dart';
 import '../../domain/lyric_stanzas.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
 import '../../state/lyrics_scene_provider.dart';
-import '../../state/playing_lyrics_providers.dart';
 import '../lyric_clock.dart';
 import '../lyric_sweep.dart' show lyricSweepRange;
 import '../lyrics_text_styles.dart' show LyricsDimFloor;
-import '../sung_clock.dart';
 import 'chat_row.dart' show ChatGapContent;
-import 'list_look.dart';
+import 'list_look.dart' show lyricsLineInset;
 import 'lyric_rows.dart';
 import 'lyrics_row_geometry.dart';
 import 'lyrics_style_look.dart';
@@ -59,7 +56,7 @@ List<Duration> sceneLineEnds(List<LyricLine> lines, Duration? length) {
 
 /// A scrolling scene: the list without fills, with two tiled pictures behind it
 /// that move with the lines and are lit as far as the song is sung.
-class SceneLyricsLook extends ListLyricsLook {
+class SceneLyricsLook extends LyricsStyleLook {
   SceneLyricsLook(this.lines, this.skin);
 
   final List<LyricLine> lines;
@@ -146,6 +143,10 @@ class SceneLyricsLook extends ListLyricsLook {
     final theme = Theme.of(context);
     final current = parts.phase == LyricPhase.current;
     final alpha = sceneDimAlpha(parts.dim);
+    // A stretch too short to count takes no room low on the deck.
+    if (parts.deck != null && _rows[parts.index].hidden) {
+      return const SizedBox.shrink();
+    }
     return Padding(
       padding: const EdgeInsets.only(bottom: KSpace.x1),
       child: RepaintBoundary(
@@ -212,35 +213,6 @@ class SceneLyricsLook extends ListLyricsLook {
     );
   }
 
-  @override
-  Widget Function(Color accent) deckGap(LyricsDeckCard card) => (accent) {
-    final stretch = lyricStretch(lines, card.index);
-    if (stretch == null) return const SizedBox.shrink();
-    return Builder(
-      builder: (context) {
-        final theme = Theme.of(context);
-        return Theme(
-          data: theme.copyWith(
-            colorScheme: theme.colorScheme.copyWith(onSurface: accent),
-            extensions: [
-              ...theme.extensions.values,
-              const LyricsDimFloor(1, added: 1),
-            ],
-          ),
-          // Large text shrinks to the card instead of wrapping out of it.
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: ChatGapContent(
-              end: stretch.end,
-              line: stretch.line,
-              phase: LyricPhase.current,
-            ),
-          ),
-        );
-      },
-    );
-  };
-
   // Without times the pictures stand still and are lit as far as the song is.
   @override
   Widget plainFrame(double side, Widget Function(double? end) list) =>
@@ -260,13 +232,18 @@ class SceneLyricsLook extends ListLyricsLook {
       );
 
   @override
-  double get deckNextAlpha => sceneDimAlpha(LyricsDim.light);
+  bool get scrollsOnDeck => true;
+
+  // The padding of a row, over and under its words.
+  @override
+  double wordsRoom(bool low) => KSpace.x2;
 
   @override
-  Widget deckFrame({
-    required TrackId trackId,
-    required Lyrics lyrics,
-    required bool visible,
+  double deckTail(bool low) => KSpace.x3;
+
+  // Without times the pictures stand beside the words of the deck too.
+  @override
+  Widget deckPlain({
     required double width,
     required double side,
     required TextScaler scaler,
@@ -276,14 +253,9 @@ class SceneLyricsLook extends ListLyricsLook {
     return Stack(
       children: [
         Positioned.fill(
-          child: _DeckScene(
-            skin: skin,
-            lyrics: lyrics,
-            visible: visible,
-            under: _under(full),
-          ),
+          child: _PlainScene(skin: skin, under: _under(full)),
         ),
-        page(full ? side : deckSceneRoom),
+        page(full ? side : lyricsSceneRoom),
       ],
     );
   }
@@ -355,124 +327,6 @@ class _PlainScene extends ConsumerWidget {
         under: (_) => under,
         place: (box) => (shift: 0, edge: share * box.size.height),
       ),
-    );
-  }
-}
-
-/// How far the pictures move for each line on the card, and where the light
-/// stands there, as a share of the height.
-const double _cardDrift = 48;
-const double _cardEdge = 0.55;
-
-class _DeckScene extends ConsumerWidget {
-  const _DeckScene({
-    required this.skin,
-    required this.lyrics,
-    required this.visible,
-    required this.under,
-  });
-
-  final LyricsSpec skin;
-  final Lyrics lyrics;
-  final bool visible;
-  final double under;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final index = ref.watch(playingLyricsLineProvider);
-    final lines = lyrics.lines;
-    final line = index < 0 || index >= lines.length ? null : lines[index];
-    final length = ref.watch(
-      playbackPositionProvider.select((report) => report.value?.duration),
-    );
-    final end = line == null ? null : sceneLineEnds(lines, length)[index];
-    return ExcludeSemantics(
-      child: SungClock(
-        lyrics: lyrics,
-        line: null,
-        visible: visible,
-        span: line == null ? null : (from: line.time, to: end!),
-        builder: (context, position) => _DeckLight(
-          skin: skin,
-          under: under,
-          index: math.max(0, index),
-          line: line,
-          end: end,
-          position: position,
-        ),
-      ),
-    );
-  }
-}
-
-/// The pictures of the card, drawn again only once they have moved a pixel of
-/// the screen.
-class _DeckLight extends StatefulWidget {
-  const _DeckLight({
-    required this.skin,
-    required this.under,
-    required this.index,
-    required this.line,
-    required this.end,
-    required this.position,
-  });
-
-  final LyricsSpec skin;
-  final double under;
-  final int index;
-  final LyricLine? line;
-  final Duration? end;
-  final ValueListenable<Duration>? position;
-
-  @override
-  State<_DeckLight> createState() => _DeckLightState();
-}
-
-class _DeckLightState extends State<_DeckLight> {
-  /// Where the pictures stand, in pixels.
-  final _pixels = ValueNotifier(0);
-  double _ratio = 1;
-
-  double get _shift {
-    final line = widget.line;
-    final position = widget.position;
-    final share = line == null || position == null
-        ? 0.0
-        : routeShare(line, widget.end, position.value);
-    return -_cardDrift * (widget.index + share);
-  }
-
-  void _moved() => _pixels.value = (_shift * _ratio).round();
-
-  @override
-  void initState() {
-    super.initState();
-    widget.position?.addListener(_moved);
-  }
-
-  @override
-  void didUpdateWidget(_DeckLight old) {
-    super.didUpdateWidget(old);
-    if (old.position == widget.position) return;
-    old.position?.removeListener(_moved);
-    widget.position?.addListener(_moved);
-  }
-
-  @override
-  void dispose() {
-    widget.position?.removeListener(_moved);
-    _pixels.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    _ratio = MediaQuery.devicePixelRatioOf(context);
-    return LyricsSceneLayer(
-      skin: widget.skin,
-      under: (_) => widget.under,
-      repaint: _pixels,
-      place: (box) => (shift: _shift, edge: _cardEdge * box.size.height),
     );
   }
 }

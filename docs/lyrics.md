@@ -417,7 +417,7 @@ the previous availability. Errors are reported through `DictStatus`.
     `LyricsCreditLine` at the end when showing online lyrics or a translation.
 - **The synced view low on the deck (`deck_scrolling.dart`,
   `SyncedLyricsView.deck`, `lyrics_low_anchor.dart`):** a style that
-  `scrollsOnDeck` (chat, train line) is shown by the view of the lyrics screen, running on
+  `scrollsOnDeck` (chat, train line, scene) is shown by the view of the lyrics screen, running on
   to the edge of the screen. The sung line stands as low as its words still end
   14 above the foot (6 for a view that does not fade), with as many lines before
   it as fit whole; what stands over the words of a line too tall alone (a time,
@@ -512,21 +512,20 @@ the previous availability. Errors are reported through `DictStatus`.
     `played` above it, crossing over 48 dp; each picture must be complete on
     its own. The pictures follow a row on the screen, not the scroll offset,
     which the list corrects while nothing moves. A wordless stretch of 3 s or
-    more is three filling dots and the seconds left, on the page and the tall
-    card (no music notes; a shorter one stays empty). The edge is as far down
+    more is three filling dots and the seconds left, on the page and on the deck
+    (no music notes; a shorter one stays empty, and takes no room on the deck). The edge is as far down
     the sung line as it has been sung (the last line ends with its words, else
     with the song, else 5 s after it starts), comes down to the first line
     before it, and with animations off stands at the line's end. Under the
     words the picture
     is baked to 10 % once after decoding (again for another width mode or pixel
     ratio; `lyrics_scene_provider.dart`), and the words stop 96 dp from the
-    edge (90 dp on the tall card, and the baked dimming is the card's, so one
-    decode serves both); with text from 1.6× or a column under 200 dp they take
+    edge (the baked strip is a little wider); with text from 1.6× or a column under 200 dp they take
     the width and the whole strip is 10 %. Other lines and the rows added under
     every line are 70 % (68 % strong dim), the unsung part 80 %, the sung line
     in the accent when it reads over the veil, else `onSurface`. Lines
-    without times: the pictures stand still, lit to the song's progress. Tall
-    card: the edge stands at 55 %, the pictures drift 48 dp a line. A picture
+    without times: the pictures stand still, lit to the song's progress, on the
+    deck too. On the deck synced lines are this same view, low (below). A picture
     that fails to decode shows the list and keeps the choice, and the style page
     says the skin cannot be read. A read or a decode that times out (a busy
     machine) marks nothing: the lines stand without the pictures and the

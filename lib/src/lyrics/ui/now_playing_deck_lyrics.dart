@@ -190,11 +190,8 @@ class DeckLyrics extends ConsumerWidget {
         ],
       ),
     );
-    if (!synced || resolved.pending) return page(_side);
-    return look.deckFrame(
-      trackId: id,
-      lyrics: lyrics.lyrics,
-      visible: visible,
+    if (!plain || resolved.pending) return page(_side);
+    return look.deckPlain(
       width: size.width,
       side: _side,
       scaler: scaler,
