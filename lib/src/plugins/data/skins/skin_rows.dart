@@ -288,6 +288,7 @@ class SkinRows {
             if (!saved.contains(part)) part,
         }),
         warnings: parsed.warnings,
+        outsideParts: parsed.outsideParts,
       );
     }
     _manifests[row.installId] = (updatedAt: row.updatedAt, parsed: parsed);
