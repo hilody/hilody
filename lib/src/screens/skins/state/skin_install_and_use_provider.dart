@@ -70,11 +70,12 @@ class SkinInstallAndUse {
     if (result is! SkinInstalled || !_ref.mounted || opId != _latestOpId) {
       return SkinInstallAndUseOutcome(result: result);
     }
+    final installId = result.installId;
     return SkinInstallAndUseOutcome(
       result: result,
       used: useSkinParts({
         for (final MapEntry(:key, :value) in chooseIfUntouched.entries)
-          key: () => value(result.installId),
+          key: () => value(installId),
       }, set: set),
     );
   }
