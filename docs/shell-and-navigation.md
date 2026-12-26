@@ -53,7 +53,8 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   lost.
 - **Mobile shell (`mobile_shell.dart`, `mobile_dock.dart`, `mobile_push_layout.dart`):**
   - `MobileDock` sits in `Scaffold.bottomNavigationBar` (`extendBody: true`),
-    stacking selection slot, `MiniPlayer`, and `KBottomBar` with keyed children
+    stacking selection slot, the strip of a minimised web page
+    ([plugins](plugins.md), `KMorphStrip`, 48 dp), `MiniPlayer`, and `KBottomBar` with keyed children
     to preserve state across block changes and rotation. `KBottomBar` renders
     only below `KBreakpoints.compactSheet` (after horizontal insets); wider
     mobile layouts omit it and navigate via `MobilePushLayout` / `MobileSidebar`
@@ -61,7 +62,8 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   - Bottom-bar tabs (`mobileOrder`): Home, Library, Playlists, Online, Settings.
     Settings (`/settings`, `footer: true`) is the last shell branch and renders
     full screen on mobile with `MobileDock == null` (preserving system bottom
-    inset) and a back arrow to Home. Search (`sidebar: false`, `mobileTab: false`)
+    inset; with a minimised web page the dock holds only its strip) and a back
+    arrow to Home. Search (`sidebar: false`, `mobileTab: false`)
     opens from the mobile header. When the keyboard opens, `MobileDock` goes
     `Offstage` (state kept, zero padding).
 - **Desktop shell (`desktop_shell.dart`, `desktop_top_bar.dart`, `player_bar.dart`):**
@@ -124,7 +126,8 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   1. Routes above the shell (lyrics screen, chat, dialogs/sheets/menus).
      Then the plugin web page, when open ([plugins](plugins.md)): it covers the
      shell, so `MobileShell` and `SelectionBackScope` leave Back alone while
-     their `TickerMode` is off.
+     their `TickerMode` is off. A minimised one takes no Back; `MobileShell`
+     closes it before leaving the app from Home.
   2. `MobilePlayerPanel.handleBack` (steps down one stage: queue -> Now Playing
      -> mini player).
   3. `returnToChatIfPending` (Settings opened from the phone chat returns to

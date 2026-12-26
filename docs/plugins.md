@@ -431,11 +431,23 @@ a `KMorphSheet`: not a route, so the pages behind stay as they are and a change
 of layout keeps the page. It runs one `WebViewSession`
 ([platform](platform.md)). Invariants:
 
-- **One way out.** ✕, Back, a pull down on the top bar, 🧩, a route change
-  behind the page, a dead render process and a removed plugin all go through
-  `_leave`: the page slides away while `session.close()` runs, and leaves the
+- **Minimise** (the phone layout, `canMinimise`; the shell decides, screens do
+  not read the width): a pull down on the top bar, ⋮ › Thu nhỏ, 🧩 and a route
+  change behind the page shrink it into a strip in the dock
+  (`web_page_strip.dart`). The session stays; the page is paused once it has
+  shrunk and runs again as soon as it starts to open. While minimised, dialogs
+  and downloads of the page are refused, Back ignores it, and no route is
+  popped on its behalf. A render process that dies then ends the session but
+  keeps the strip ("Chạm để tải lại"): opening it loads the address in a new
+  session. From 1200 dp there is no strip: 🧩, a route change and a pull close
+  the page, and an already minimised one stays until the window is narrow again.
+- **One way out.** ✕, Back, a dead render process of an open page and a removed
+  plugin (and, without a strip, a pull down, 🧩 and a route change) all go
+  through `_leave`: the page slides away while `session.close()` runs, and leaves the
   tree once both are done (the slide is waited for one second at most: under an
   opaque route it has no ticker).
+- **App exit.** Back at Home closes the page before `SystemNavigator.pop`: the
+  engine can outlive the screen, the WebView cannot.
 - **One page.** Asking for another one closes the page first; a page that is
   leaving, or whose data is being removed, is waited for.
 - **Back** closes a dialog or menu, then stops editing the address, then goes
@@ -444,7 +456,8 @@ of layout keeps the page. It runs one `WebViewSession`
 - **A pull** does nothing while the address is edited; one that starts hides
   the keyboard.
 - **🧩** asks `linkTargetsProvider` once the committed address has stayed
-  300 ms. The page is closed, then `openOnlineLink` is called.
+  300 ms. With a strip, `openOnlineLink` is called and the page shrinks over
+  it; without one the page is closed first.
 - **Clearing website data** closes the session, removes every site's data and
   opens a new session on the same address.
 - **Page dialogs** are drawn by the app; from the third one in a page the user
