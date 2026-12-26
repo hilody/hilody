@@ -173,8 +173,8 @@ bool _sceneFailed(Ref ref, LyricsSceneFiles? files) =>
       lyricsSceneFailuresProvider.select((failed) => failed.contains(files.id)),
     );
 
-/// The pictures of a package that is not installed yet.
-LyricsSceneFiles _heldScene(SkinPackage package) =>
+/// The pictures of a scene in a package that is not installed.
+LyricsSceneFiles heldSceneFiles(SkinPackage package) =>
     LyricsSceneFiles(package, (name) async => package.assets[name]);
 
 SeekStyleDraw _drawFromPackage(String installId, SkinPackage package) {
@@ -246,7 +246,7 @@ SkinPreviewViewData _resolveInstalled(
                     ?.scene,
               ),
             ) ??
-            (heldPackage == null ? null : _heldScene(heldPackage));
+            (heldPackage == null ? null : heldSceneFiles(heldPackage));
   final shown = skinPartPreviewOf(manifest, input.target.part, files: files);
   final broken = shown?.part == 'lyrics' && _sceneFailed(ref, files);
   if (shown != null) {
@@ -324,7 +324,7 @@ SkinPreviewViewData _resolveUninstalled(Ref ref, SkinPreviewInput input) {
   final SkinManifest? manifest = previewPackage?.manifest;
   SeekStyleDraw? draw;
   AsyncValue<playback_skin.DecodedSkin>? decoded;
-  final files = previewPackage == null ? null : _heldScene(previewPackage);
+  final files = previewPackage == null ? null : heldSceneFiles(previewPackage);
   final shown = skinPartPreviewOf(manifest, input.target.part, files: files);
   final broken =
       manifest?.specOf<LyricsSpec>()?.scene != null &&

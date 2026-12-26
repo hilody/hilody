@@ -1,8 +1,13 @@
+import 'dart:async';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style_choice.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
+import 'package:hilody/src/playback/data/seek_skin_loader.dart';
 import 'package:hilody/src/playback/domain/seek_style_choice.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
@@ -12,6 +17,8 @@ import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_manifest.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_manifest_parser.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
+import 'package:hilody/src/plugins/state/skins/installed_skin_lyrics_source.dart';
+import 'package:hilody/src/screens/skins/parts/skin_part_screen.dart';
 import 'package:hilody/src/screens/skins/preview/lyrics_preview_frame.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_stage.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_target.dart';
@@ -68,6 +75,18 @@ SkinStoreItem _item({bool set = false, SkinUnreadableReason? unreadable}) {
       unreadableReason: unreadable,
     ),
   );
+}
+
+Future<Uint8List> _green() async {
+  final recorder = ui.PictureRecorder();
+  Canvas(recorder).drawRect(
+    const Rect.fromLTWH(0, 0, 168, 360),
+    Paint()..color = const Color(0xFF00FF00),
+  );
+  final image = await recorder.endRecording().toImage(168, 360);
+  final data = await image.toByteData(format: ui.ImageByteFormat.png);
+  image.dispose();
+  return data!.buffer.asUint8List();
 }
 
 void main() {
@@ -173,6 +192,40 @@ void main() {
         .set(SkinLyricsStyle(_id));
     await tester.pump();
     expect(find.widgetWithText(FilledButton, 'In use'), findsOneWidget);
+  });
+
+  testWidgets('the pictures of a scene package hold its scene', (tester) async {
+    final manifest = parseSkinManifest(
+      '{"schema":1,"id":"hill","version":1,"name":"Hill","license":"CC0",'
+      '"lyrics":{"kind":"scene","rest":"assets/r.png",'
+      '"played":"assets/p.png","tileHeight":360}}',
+    ).fold((m) => m.manifest, (e) => throw StateError('$e'));
+    await tester.runAsync(() async {
+      final bytes = await _green();
+      Future<Uint8List> light(LyricsSceneFiles? files) async {
+        final preview = skinPartScreen('lyrics').previewOf(manifest, files)!;
+        return (await preview.capture(tester.view)).light;
+      }
+
+      expect(
+        await light(LyricsSceneFiles('hill', (_) async => bytes)),
+        isNot(await light(null)),
+      );
+      // Too slow to decode: no picture without its scene.
+      await expectLater(
+        captureLyricsPreviewPair(
+          manifest.specOf<LyricsSpec>()!,
+          files: LyricsSceneFiles('hill', (_) async => bytes),
+          loader: SeekSkinLoader(
+            codecFactory: (_, {targetWidth, targetHeight}) =>
+                Completer<ui.Codec>().future,
+            timeBox: const Duration(milliseconds: 1),
+          ),
+          view: tester.view,
+        ),
+        throwsStateError,
+      );
+    });
   });
 
   testWidgets('both kinds draw their 800 x 320 pictures', (tester) async {

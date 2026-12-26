@@ -6,6 +6,7 @@ import 'package:hilody/src/plugins/domain/package/package_problem.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_package_reader.dart';
 import 'package:hilody/src/screens/skins/parts/skin_part_screen.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_capture.dart';
+import 'package:hilody/src/screens/skins/state/skin_preview_view_provider.dart';
 
 const _outDir = String.fromEnvironment('SKIN_PREVIEW_OUT');
 const _manifestPath = String.fromEnvironment('SKIN_PREVIEW_MANIFEST');
@@ -65,7 +66,8 @@ void main() {
               view: tester.view,
             ),
           for (final part in skinPartScreens)
-            if (part.previewOf(manifest, null) case final preview?)
+            if (part.previewOf(manifest, heldSceneFiles(package))
+                case final preview?)
               preview.part: await preview.capture(tester.view),
         };
         final skinDir = Directory('$_outDir/${manifest.id}');
