@@ -155,7 +155,8 @@ with a warning; a missing or unreadable required one breaks the block.
 |---|---|---|---|
 | `kind` | required | `chat` \| `route` \| `scene` | |
 | `font` | every kind | `sans` \| `serif` \| `mono` | `sans` |
-| `colors.primary`, `colors.secondary` | `chat`, `route` | theme role or `#rrggbb` | the app's |
+| `colors.primary` | `chat`, `route` | theme role or `#rrggbb` | the app's |
+| `colors.secondary` | `chat` | theme role or `#rrggbb` | the app's |
 | `rest`, `played` | `scene`, required | `assets/<name>.png\|webp`, same pixel size, caps as above | |
 | `tileHeight` | `scene`, required | `240..480` dp (clamped) | |
 | `restTint` | `scene` | theme role or `#rrggbb` | the app's |
