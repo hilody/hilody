@@ -83,9 +83,9 @@ class DialogStill extends StatelessWidget {
     final chrome = dialogChrome(context, face, spec.frame);
     final rise = face.rise(big: false, scaler: TextScaler.noScaling);
     return ProviderScope(
-      child: LayoutBuilder(
+      child: KAreaBuilder(
         builder: (context, area) {
-          final width = area.maxWidth - 2 * KSpace.x2;
+          final width = area.width - 2 * KSpace.x2;
           return Stack(
             fit: StackFit.expand,
             children: [
