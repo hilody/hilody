@@ -543,18 +543,14 @@ class _DialogStageState extends ConsumerState<DialogStage> {
 
   /// A drag or a wheel on a row of the column scrolls the log under it.
   Widget _passedOn(Widget row) {
-    void wheel(PointerEvent event, double delta) {
-      final scroll = _stage.scroll;
-      if (!scroll.hasClients) return;
-      _stage.onPointerInput(event);
-      scroll.position.pointerScroll(delta);
-    }
-
+    // A trackpad pan is a drag of the detector below, flung like any other.
     return Listener(
       onPointerSignal: (event) {
-        if (event is PointerScrollEvent) wheel(event, event.scrollDelta.dy);
+        final scroll = _stage.scroll;
+        if (event is! PointerScrollEvent || !scroll.hasClients) return;
+        _stage.onPointerInput(event);
+        scroll.position.pointerScroll(event.scrollDelta.dy);
       },
-      onPointerPanZoomUpdate: (event) => wheel(event, -event.panDelta.dy),
       child: GestureDetector(
         // The list moves as far as the finger, the slop included.
         dragStartBehavior: DragStartBehavior.down,
