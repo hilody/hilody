@@ -12299,7 +12299,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String aiChatActionSendShortQueue(int count) {
-    return 'Gửi bản rút gọn: $count bài quanh bài đang phát';
+    return 'Gửi $count bài gần bài đang phát';
   }
 
   @override

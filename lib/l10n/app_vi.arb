@@ -9649,7 +9649,7 @@
       }
     }
   },
-  "aiChatActionSendShortQueue": "Gửi bản rút gọn: {count} bài quanh bài đang phát",
+  "aiChatActionSendShortQueue": "Gửi {count} bài gần bài đang phát",
   "@aiChatActionSendShortQueue": {
     "description": "Button of a note: sends the queue shortened to {count} songs around the playing one.",
     "placeholders": {

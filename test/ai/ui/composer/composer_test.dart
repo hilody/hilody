@@ -465,8 +465,9 @@ void main() {
       );
 
       setup.session.sendResult = null;
+      // The main thing to do here: a filled button, not one more text button.
       await tester.tap(
-        find.text('Send the short version: 50 songs around the playing one'),
+        find.widgetWithText(FilledButton, 'Send 50 songs near this one'),
       );
       await tester.pump();
       expect(setup.sends, [
