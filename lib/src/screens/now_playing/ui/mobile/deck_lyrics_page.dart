@@ -69,6 +69,7 @@ class DeckLyricsPage extends KDeckPage {
             trackId: id,
             lyrics: lyrics.lyrics,
             visible: visible,
+            room: room.size.height - room.foot,
           ),
         ),
       );

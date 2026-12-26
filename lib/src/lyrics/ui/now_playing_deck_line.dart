@@ -29,6 +29,7 @@ class DeckLyricLine extends ConsumerWidget {
     required this.trackId,
     required this.lyrics,
     required this.visible,
+    this.room = double.infinity,
   });
 
   final TrackId trackId;
@@ -36,6 +37,9 @@ class DeckLyricLine extends ConsumerWidget {
 
   /// Whether this page of the deck is the one shown.
   final bool visible;
+
+  /// Height the rows may take.
+  final double room;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -80,7 +84,7 @@ class DeckLyricLine extends ConsumerWidget {
         kRollRowHeight(scaler.scale(13), ratio: ratio);
     final still = MediaQuery.disableAnimationsOf(context);
 
-    Widget page(double room) => DeckTranslation(
+    return DeckTranslation(
       trackId: trackId,
       visible: visible,
       builder: (context, layout, view) {
@@ -160,6 +164,5 @@ class DeckLyricLine extends ConsumerWidget {
         );
       },
     );
-    return LayoutBuilder(builder: (context, box) => page(box.maxHeight));
   }
 }
