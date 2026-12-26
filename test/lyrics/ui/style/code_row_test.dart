@@ -912,4 +912,21 @@ void main() {
       greaterThanOrEqualTo(24),
     );
   });
+
+  testWidgets('on a wide screen a row is pressed only within its column', (
+    tester,
+  ) async {
+    await pump(tester, width: 1200);
+    active.value = 0;
+    await tester.pumpAndSettle();
+    final well = tester.getRect(
+      find.descendant(of: row(0), matching: find.byType(InkWell)),
+    );
+    expect(well.width, 760);
+    expect(well.center.dx, 600);
+    await tester.tapAt(Offset(100, well.center.dy));
+    expect(taps, isEmpty);
+    await tester.tapAt(Offset(300, well.center.dy));
+    expect(taps, [0]);
+  });
 }

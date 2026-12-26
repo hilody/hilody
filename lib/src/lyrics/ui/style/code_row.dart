@@ -221,72 +221,79 @@ class _CodeRowState extends ConsumerState<CodeRow> {
       );
     }
 
-    // Built once here: a line change only turns the opacity of its words.
-    Widget content = Center(
+    // The column the row, its hover, focus and taps are held to.
+    Widget column(Widget child) => Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(
           maxWidth: KLyricsMetrics.codeMaxColumn,
         ),
-        child: KGroundAccent(
-          builder: (context, accent) {
-            final scheme = Theme.of(context).colorScheme;
-            return KGroundColors<CodeColors>(
-              resolve: (grounds) => codeColors(
-                scheme,
-                accent: accent,
-                grounds: grounds,
-                phase: _parts.phase,
-                dim: _parts.dim,
-              ),
-              builder: (context, colors) =>
-                  _content(context, accent, colors, blink, faded),
-            );
-          },
-        ),
+        child: child,
       ),
     );
+
+    // Built once here: a line change only turns the opacity of its words.
+    Widget content = KGroundAccent(
+      builder: (context, accent) {
+        final scheme = Theme.of(context).colorScheme;
+        return KGroundColors<CodeColors>(
+          resolve: (grounds) => codeColors(
+            scheme,
+            accent: accent,
+            grounds: grounds,
+            phase: _parts.phase,
+            dim: _parts.dim,
+          ),
+          builder: (context, colors) =>
+              _content(context, accent, colors, blink, faded),
+        );
+      },
+    );
     if (!widget.pressable) {
-      return Semantics(
-        container: true,
-        label: _parts.line.isGap ? null : label,
-        child: ExcludeSemantics(child: content),
+      return column(
+        Semantics(
+          container: true,
+          label: _parts.line.isGap ? null : label,
+          child: ExcludeSemantics(child: content),
+        ),
       );
     }
 
     final onSurface = Theme.of(context).colorScheme.onSurface;
     return RepaintBoundary(
-      child: Semantics(
-        container: true,
-        button: true,
-        selected: _current,
-        label: label,
-        onTap: _parts.onTap,
-        onTapHint: l10n.lyricsSeekHint(formatClock(_parts.line.time)),
-        child: ExcludeSemantics(
-          child: ListenableBuilder(
-            listenable: changes,
-            child: content,
-            // A line nobody can see takes no tap; a screen reader's still
-            // does.
-            builder: (context, child) => InkWell(
-              onTap: !upcoming || browsed() ? _parts.onTap : null,
-              excludeFromSemantics: true,
-              hoverColor: onSurface.withValues(alpha: .08),
-              highlightColor: onSurface.withValues(alpha: .16),
-              onHover: (on) => setState(() => _hovered = on),
-              onHighlightChanged: (on) => setState(() => _pressed = on),
-              onFocusChange: (on) => setState(() => _focused = on),
-              child: DecoratedBox(
-                position: DecorationPosition.foreground,
-                decoration: BoxDecoration(
-                  border: _focused
-                      ? Border.all(
-                          color: Theme.of(context).colorScheme.primary,
-                          width: 2,
-                        )
-                      : null,
+      child: column(
+        Semantics(
+          container: true,
+          button: true,
+          selected: _current,
+          label: label,
+          onTap: _parts.onTap,
+          onTapHint: l10n.lyricsSeekHint(formatClock(_parts.line.time)),
+          child: ExcludeSemantics(
+            child: ListenableBuilder(
+              listenable: changes,
+              child: content,
+              // A line nobody can see takes no tap; a screen reader's still
+              // does.
+              builder: (context, child) => InkWell(
+                onTap: !upcoming || browsed() ? _parts.onTap : null,
+                excludeFromSemantics: true,
+                hoverColor: onSurface.withValues(alpha: .08),
+                highlightColor: onSurface.withValues(alpha: .16),
+                onHover: (on) => setState(() => _hovered = on),
+                onHighlightChanged: (on) => setState(() => _pressed = on),
+                onFocusChange: (on) => setState(() => _focused = on),
+                child: DecoratedBox(
+                  position: DecorationPosition.foreground,
+                  decoration: BoxDecoration(
+                    border: _focused
+                        ? Border.all(
+                            color: Theme.of(context).colorScheme.primary,
+                            width: 2,
+                          )
+                        : null,
+                  ),
+                  child: child,
                 ),
-                child: child,
               ),
             ),
           ),
