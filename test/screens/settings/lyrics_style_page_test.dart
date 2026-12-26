@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_style_choice.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
@@ -48,12 +49,18 @@ void main() {
     );
     await tester.tap(_card('Two-sided chat'));
     await tester.pumpAndSettle();
-    expect(h.container.read(lyricsStyleProvider), LyricsStyle.chat);
+    expect(
+      h.container.read(lyricsStyleChoiceProvider),
+      const BuiltinLyricsStyle(LyricsStyle.chat),
+    );
     expect(_selected(tester, 'Two-sided chat'), isTrue);
     expect(find.text('Using Two-sided chat.'), findsOneWidget);
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
-    expect(h.container.read(lyricsStyleProvider), LyricsStyle.list);
+    expect(
+      h.container.read(lyricsStyleChoiceProvider),
+      const BuiltinLyricsStyle(LyricsStyle.list),
+    );
   });
 
   testWidgets('the reply switch shows for the chat style and keeps its value', (
@@ -131,7 +138,10 @@ void main() {
     }
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
-    expect(h.container.read(lyricsStyleProvider), LyricsStyle.chat);
+    expect(
+      h.container.read(lyricsStyleChoiceProvider),
+      const BuiltinLyricsStyle(LyricsStyle.chat),
+    );
   });
 
   testWidgets('a failed save is logged and nothing is thrown', (tester) async {

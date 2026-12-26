@@ -7,7 +7,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../lyrics/domain/lyrics_style.dart';
+import '../../../../lyrics/domain/lyrics_style_choice.dart';
 import '../../../../lyrics/state/lyrics_settings.dart';
+import '../../../../lyrics/state/resolved_lyrics_style_provider.dart';
 import '../../../../lyrics/ui/style/lyrics_style_look.dart';
 import '../../settings_routes.dart';
 import '../settings_scaffold.dart';
@@ -37,13 +39,13 @@ class LyricsStylePage extends ConsumerWidget {
   }
 
   void _choose(BuildContext context, WidgetRef ref, LyricsStyle next) {
-    final before = ref.read(lyricsStyleProvider);
-    if (next == before) return;
+    final before = ref.read(lyricsStyleChoiceProvider);
+    if (before == BuiltinLyricsStyle(next)) return;
     final l10n = AppLocalizations.of(context);
     // The snack bar may outlive this page.
     final style = ProviderScope.containerOf(context)
-        .read(lyricsStyleProvider.notifier);
-    unawaited(_store(style.set(next)));
+        .read(lyricsStyleChoiceProvider.notifier);
+    unawaited(_store(style.set(BuiltinLyricsStyle(next))));
     showAppSnackBar(
       context,
       l10n.lyricsStyleUsing(lyricsStyleName(l10n, next)),
@@ -56,7 +58,7 @@ class LyricsStylePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final selected = ref.watch(lyricsStyleProvider);
+    final selected = ref.watch(resolvedLyricsStyleProvider).style;
     return SettingsScaffold(
       title: l10n.lyricsStyleSetting,
       parentPath: SettingsPaths.lyrics,

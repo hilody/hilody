@@ -6,10 +6,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../foundation/format/duration_clock.dart';
+import '../../../plugins/domain/package/lyrics_spec.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
 import '../lyrics_text_styles.dart';
 import 'lyric_rows.dart';
+import 'lyrics_skin_paint.dart';
 import 'chat_row.dart' show lyricGapSeconds;
 
 /// Finds the station and rail drawing of a row (tests read its painter).
@@ -94,8 +96,11 @@ class RouteRow extends StatefulWidget {
     required this.duration,
     required this.onTap,
     required this.words,
+    this.skin,
   });
 
+  /// The skin whose colour the track takes.
+  final LyricsSpec? skin;
   final LyricRow data;
   final LyricLine line;
   final LyricPhase phase;
@@ -335,34 +340,37 @@ class _RouteRowState extends State<RouteRow> {
             onTap: onTap,
             onHover: (over) => setState(() => _hover = over),
             borderRadius: KRadius.md,
-            child: CustomPaint(
-              key: routeStationKey,
-              painter: RouteStationPainter(
-                station: station,
-                next: next,
-                centered: centered,
-                gap: gap,
-                hub: again != null,
-                last: data.last,
-                reached: phase != LyricPhase.upcoming,
-                passed: phase == LyricPhase.past,
-                scheme: scheme,
-                trackX: (width) =>
-                    routeTrackX(scaler, width: width, centered: centered),
-              ),
-              child: Padding(
-                padding: EdgeInsets.only(
-                  bottom: gap
-                      ? 0
-                      : centered
-                      ? _centeredRowGap
-                      : _rowGap,
+            child: lyricsSkinTrack(
+              widget.skin,
+              (context, track) => CustomPaint(
+                key: routeStationKey,
+                painter: RouteStationPainter(
+                  station: station,
+                  next: next,
+                  centered: centered,
+                  gap: gap,
+                  hub: again != null,
+                  last: data.last,
+                  reached: phase != LyricPhase.upcoming,
+                  passed: phase == LyricPhase.past,
+                  scheme: track,
+                  trackX: (width) =>
+                      routeTrackX(scaler, width: width, centered: centered),
                 ),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: gap ? _stretchHeight : 0,
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    bottom: gap
+                        ? 0
+                        : centered
+                        ? _centeredRowGap
+                        : _rowGap,
                   ),
-                  child: body,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: gap ? _stretchHeight : 0,
+                    ),
+                    child: body,
+                  ),
                 ),
               ),
             ),

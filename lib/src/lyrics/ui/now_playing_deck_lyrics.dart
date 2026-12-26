@@ -4,13 +4,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../../media/domain/track_id.dart';
+import '../../plugins/domain/package/lyrics_spec.dart';
 import '../domain/lyrics.dart';
 import '../domain/lyrics_status.dart';
 import '../domain/lyrics_style.dart';
 import '../domain/reading/reading_sweep.dart';
 import '../domain/translation/translation_status.dart';
-import '../state/lyrics_settings.dart';
 import '../state/playing_lyrics_providers.dart';
+import '../state/resolved_lyrics_style_provider.dart';
 import '../state/reading/lyrics_reading_provider.dart';
 import '../state/translation/translation_layout_provider.dart';
 import '../state/translation/translation_providers.dart';
@@ -19,6 +20,7 @@ import 'lyric_sweep.dart';
 import 'now_playing_lyric_state.dart';
 import 'now_playing_sung_line.dart';
 import 'reading/reading_text_styles.dart' show readingLangLocale;
+import 'style/lyrics_skin_paint.dart';
 import 'style/lyrics_style_look.dart';
 import 'sung_clock.dart';
 import 'translation/line_translation.dart';
@@ -64,7 +66,10 @@ class DeckLyrics extends ConsumerWidget {
     final lyrics = playing.lyrics;
     final id = playing.trackId;
     final synced = lyrics is LyricsShown && lyrics.lyrics.synced && id != null;
-    final style = synced ? ref.watch(lyricsStyleProvider) : plainLyricsStyle;
+    final resolved = synced
+        ? ref.watch(resolvedLyricsStyleProvider)
+        : const ResolvedLyricsStyle(plainLyricsStyle);
+    final style = resolved.style;
     final big = scaler.scale(10) >= 10 * _bigText;
     final labelled = !(big && lyricsStyleLook(style, const []).deckLabelYields);
     final room =
@@ -100,7 +105,9 @@ class DeckLyrics extends ConsumerWidget {
             ),
             const SizedBox(height: KSpace.x1),
           ],
-          if (synced)
+          if (synced && resolved.pending)
+            SizedBox(height: room)
+          else if (synced)
             _Sung(
               trackId: id,
               lyrics: lyrics.lyrics,
@@ -108,6 +115,7 @@ class DeckLyrics extends ConsumerWidget {
               width: size.width - 2 * _side,
               visible: visible,
               style: style,
+              skin: resolved.skin,
               big: big,
             )
           else if (state.text.isNotEmpty)
@@ -171,9 +179,11 @@ class _Sung extends ConsumerStatefulWidget {
     required this.width,
     required this.visible,
     required this.style,
+    required this.skin,
     required this.big,
   });
 
+  final LyricsSpec? skin;
   final LyricsStyle style;
   final bool big;
   final TrackId trackId;
@@ -192,18 +202,25 @@ class _SungState extends ConsumerState<_Sung> {
   ({TrackId id, TranslationView view})? _held;
 
   /// The look of the style, kept for the song.
-  ({Lyrics of, LyricsStyle style, LyricsStyleLook look})? _kept;
+  ({Lyrics of, LyricsStyle style, LyricsSpec? skin, LyricsStyleLook look})?
+  _kept;
 
   LyricsStyleLook _look() {
     var kept = _kept;
     if (kept == null ||
         kept.style != widget.style ||
+        !identical(kept.skin, widget.skin) ||
         !identical(kept.of, widget.lyrics)) {
       kept?.look.dispose();
       kept = _kept = (
         of: widget.lyrics,
         style: widget.style,
-        look: lyricsStyleLook(widget.style, widget.lyrics.lines),
+        skin: widget.skin,
+        look: lyricsStyleLook(
+          widget.style,
+          widget.lyrics.lines,
+          skin: widget.skin,
+        ),
       );
     }
     return kept.look;
@@ -276,33 +293,34 @@ class _SungState extends ConsumerState<_Sung> {
           final words = position == null || sung == null
               ? const <LyricWord>[]
               : lyricShownWords(sung.words, sung.text, original!);
-          return look.deckBody(
-            context,
-            LyricsDeckCard(
-              trackId: trackId,
-              lines: lines,
-              index: index,
-              at: at,
-              sung: sung,
-              room: room,
-              width: width,
-              visible: visible,
-              big: widget.big,
-              bare: bare,
-              replies: replies,
-              original: original,
-              readingText: readingText,
-              translated: translated,
-              pending: pending,
-              replace: replace,
-              rtl: rtl,
-              locale: locale,
-              position: position,
-              words: words,
-              readingWords: readingText == null
-                  ? const []
-                  : readingSweep(words, lineReading!.segments),
-            ),
+          final body = LyricsDeckCard(
+            trackId: trackId,
+            lines: lines,
+            index: index,
+            at: at,
+            sung: sung,
+            room: room,
+            width: width,
+            visible: visible,
+            big: widget.big,
+            bare: bare,
+            replies: replies,
+            original: original,
+            readingText: readingText,
+            translated: translated,
+            pending: pending,
+            replace: replace,
+            rtl: rtl,
+            locale: locale,
+            position: position,
+            words: words,
+            readingWords: readingText == null
+                ? const []
+                : readingSweep(words, lineReading!.segments),
+          );
+          return lyricsSkinFace(
+            widget.skin,
+            Builder(builder: (context) => look.deckBody(context, body)),
           );
         },
       ),

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_style_choice.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
@@ -41,7 +42,9 @@ void main() {
     await host.pump(tester, const LyricsBody(surface: KLyricsSurface.screen));
     final keys = <Object?>{};
     for (final style in LyricsStyle.values) {
-      await host.container.read(lyricsStyleProvider.notifier).set(style);
+      await host.container
+          .read(lyricsStyleChoiceProvider.notifier)
+          .set(BuiltinLyricsStyle(style));
       await tester.pump();
       keys.add(
         tester.widget<SyncedLyricsView>(find.byType(SyncedLyricsView)).key,

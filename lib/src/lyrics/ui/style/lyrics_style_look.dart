@@ -6,6 +6,7 @@ import 'package:super_sliver_list/super_sliver_list.dart';
 
 import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_id.dart';
+import '../../../plugins/domain/package/lyrics_spec.dart';
 import '../../../text/domain/line_reading.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
@@ -30,14 +31,17 @@ const LyricsStyle plainLyricsStyle = LyricsStyle.list;
 const LyricsStyleLook plainLyricsLook = ListLyricsLook();
 
 /// The one place that turns a style into what draws it.
-LyricsStyleLook lyricsStyleLook(LyricsStyle style, List<LyricLine> lines) =>
-    switch (style) {
-      LyricsStyle.list => const ListLyricsLook(),
-      LyricsStyle.chat => ChatLyricsLook(lines),
-      LyricsStyle.route => RouteLyricsLook(lines),
-      LyricsStyle.code => CodeLyricsLook(lines),
-      LyricsStyle.dialog => DialogLyricsLook(lines),
-    };
+LyricsStyleLook lyricsStyleLook(
+  LyricsStyle style,
+  List<LyricLine> lines, {
+  LyricsSpec? skin,
+}) => switch (style) {
+  LyricsStyle.list => const ListLyricsLook(),
+  LyricsStyle.chat => ChatLyricsLook(lines, skin: skin),
+  LyricsStyle.route => RouteLyricsLook(lines, skin: skin),
+  LyricsStyle.code => CodeLyricsLook(lines),
+  LyricsStyle.dialog => DialogLyricsLook(lines),
+};
 
 /// What the row of one line is made of.
 class LyricsRowParts {

@@ -5,6 +5,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../foundation/format/duration_clock.dart';
+import '../../../plugins/domain/package/lyrics_spec.dart';
 import '../../domain/lyric_stanzas.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
@@ -13,6 +14,7 @@ import '../lyric_sweep.dart';
 import '../now_playing_sung_line.dart';
 import 'deck_rows.dart';
 import 'lyric_rows.dart';
+import 'lyrics_skin_paint.dart';
 import 'lyrics_style_look.dart';
 import 'route_row.dart';
 import 'route_train.dart';
@@ -33,9 +35,10 @@ const double _inset = 28;
 
 /// The train line: a station per line, and a train that runs between them.
 class RouteLyricsLook extends LyricsStyleLook {
-  RouteLyricsLook(this.lines);
+  RouteLyricsLook(this.lines, {this.skin});
 
   final List<LyricLine> lines;
+  final LyricsSpec? skin;
   late final List<LyricRow> _rows = lyricRows(lines);
   late final List<Duration?> _ends = lyricLineEnds(lines);
   RouteTrain? _train;
@@ -87,6 +90,7 @@ class RouteLyricsLook extends LyricsStyleLook {
     duration: parts.duration,
     onTap: parts.onTap,
     words: parts.words,
+    skin: skin,
   );
 
   @override
@@ -143,21 +147,24 @@ class RouteLyricsLook extends LyricsStyleLook {
       ..pixel = 1 / MediaQuery.devicePixelRatioOf(parts.context);
     return RepaintBoundary(
       key: routeTrainKey,
-      child: CustomPaint(
-        key: train.frame,
-        painter: RouteTrainPainter(
-          train: train,
-          built: parts.built,
-          list: parts.list,
-          station: (i) => routeStation(
-            parts.scaler,
-            size: parts.size,
-            ruby: parts.ruby(i),
+      child: lyricsSkinTrack(
+        skin,
+        (context, scheme) => CustomPaint(
+          key: train.frame,
+          painter: RouteTrainPainter(
+            train: train,
+            built: parts.built,
+            list: parts.list,
+            station: (i) => routeStation(
+              parts.scaler,
+              size: parts.size,
+              ruby: parts.ruby(i),
+              centered: parts.centered,
+            ),
             centered: parts.centered,
+            scaler: parts.scaler,
+            scheme: scheme,
           ),
-          centered: parts.centered,
-          scaler: parts.scaler,
-          scheme: parts.scheme,
         ),
       ),
     );
@@ -223,14 +230,17 @@ class RouteLyricsLook extends LyricsStyleLook {
         if (leg)
           RepaintBoundary(
             child: ExcludeSemantics(
-              child: CustomPaint(
-                key: deckLegKey,
-                size: const Size(double.infinity, _legHeight),
-                painter: RouteLegPainter(
-                  line: card.line,
-                  end: _legEnd(card.index),
-                  position: card.position,
-                  scheme: scheme,
+              child: lyricsSkinTrack(
+                skin,
+                (context, scheme) => CustomPaint(
+                  key: deckLegKey,
+                  size: const Size(double.infinity, _legHeight),
+                  painter: RouteLegPainter(
+                    line: card.line,
+                    end: _legEnd(card.index),
+                    position: card.position,
+                    scheme: scheme,
+                  ),
                 ),
               ),
             ),

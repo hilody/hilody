@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../media/domain/track_art.dart';
 import '../../media/domain/track_id.dart';
+import '../../plugins/domain/package/lyrics_spec.dart';
 import '../../text/domain/romanizer.dart';
 import '../domain/lyrics.dart';
 import '../domain/lyrics_display_prefs.dart';
@@ -19,6 +20,7 @@ import 'lyric_clock.dart';
 import 'lyric_sweep.dart';
 import 'lyrics_credit_line.dart' show hasCreditItem;
 import 'lyrics_line.dart';
+import 'style/lyrics_skin_paint.dart';
 import 'style/lyrics_style_look.dart';
 import 'reading/lyrics_dict_prompt.dart';
 import 'reading/reading_text_styles.dart' show readingLangLocale;
@@ -51,6 +53,7 @@ class SyncedLyricsView extends ConsumerStatefulWidget {
     required this.align,
     required this.autoReturn,
     this.style = plainLyricsStyle,
+    this.skin,
     this.reply = false,
     this.art = TrackArt.none,
     this.bubbleMax = _anyWidth,
@@ -76,6 +79,9 @@ class SyncedLyricsView extends ConsumerStatefulWidget {
 
   /// Fixed for the life of the view: the owner keys it by the style.
   final LyricsStyle style;
+
+  /// The skin over [style], fixed like it.
+  final LyricsSpec? skin;
 
   /// The setting for a translation as a reply, for a style that can.
   final bool reply;
@@ -146,6 +152,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
   late final LyricsStyleLook _look = lyricsStyleLook(
     widget.style,
     widget.lyrics.lines,
+    skin: widget.skin,
   );
 
   /// Replies show: the setting is on and a translation is shown under the
@@ -437,7 +444,9 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
               sidePadding: widget.sidePadding,
               onDownload: widget.onDownloadDict,
             ),
-          Expanded(child: _look.frame(stage, listFor)),
+          Expanded(
+            child: lyricsSkinFace(widget.skin, _look.frame(stage, listFor)),
+          ),
         ],
       ),
     );

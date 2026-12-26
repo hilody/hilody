@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_style_choice.dart';
 import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
@@ -69,7 +70,9 @@ Future<LyricsUiHost> _pump(
     ],
   );
   if (style != null) {
-    await host.container.read(lyricsStyleProvider.notifier).set(style);
+    await host.container
+        .read(lyricsStyleChoiceProvider.notifier)
+        .set(BuiltinLyricsStyle(style));
     await host.container.read(lyricsChatReplyProvider.notifier).set(reply);
   }
   final playing = PlayingLyrics(

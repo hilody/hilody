@@ -7,6 +7,7 @@ import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../lyrics/domain/lyrics_display_prefs.dart';
 import '../../../../lyrics/state/lyrics_settings.dart';
 import '../../../../lyrics/state/reading/reading_settings.dart';
+import '../../../../lyrics/state/resolved_lyrics_style_provider.dart';
 import '../../../../lyrics/ui/lyrics_place_names.dart';
 import '../../../../lyrics/ui/reading/reading_names.dart';
 import '../../../../lyrics/ui/style/lyrics_style_look.dart';
@@ -47,7 +48,9 @@ class LyricsDisplaySection extends ConsumerWidget {
         SetupValueRow(
           icon: KIcons.lyricsStyle,
           title: Text(l10n.lyricsStyleSetting),
-          value: Text(lyricsStyleName(l10n, ref.watch(lyricsStyleProvider))),
+          value: Text(
+            lyricsStyleName(l10n, ref.watch(resolvedLyricsStyleProvider).style),
+          ),
           onTap: () => context.push(SettingsPaths.lyricsStyle),
         ),
         LyricsChoiceRow<LyricsAlign>(
@@ -57,7 +60,7 @@ class LyricsDisplaySection extends ConsumerWidget {
           provider: lyricsAlignProvider,
           disabledReason:
               lyricsStyleLook(
-                ref.watch(lyricsStyleProvider),
+                ref.watch(resolvedLyricsStyleProvider).style,
                 const [],
               ).alignsLeft
               ? l10n.lyricsSettingsAlignLeftStyle
