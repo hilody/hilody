@@ -246,6 +246,63 @@ void main() {
     },
   );
 
+  testWidgets('a scroll offset that changes while the rows stand moves '
+      'nothing', (tester) async {
+    final top = ValueNotifier(100.0);
+    final offset = ValueNotifier(0.0);
+    final built = <int, BuildContext>{};
+    addTearDown(top.dispose);
+    addTearDown(offset.dispose);
+    final frame = GlobalKey();
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: ValueListenableBuilder(
+          valueListenable: top,
+          builder: (context, y, _) => Stack(
+            key: frame,
+            children: [
+              Positioned(
+                top: y,
+                width: 100,
+                height: 40,
+                child: Builder(
+                  builder: (context) {
+                    built[0] = context;
+                    return const SizedBox();
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final list = ListController();
+    final drift = SceneDrift(
+      lines: _song.lines,
+      ends: List.filled(_song.lines.length, null),
+      active: ValueNotifier(0),
+      scroll: offset,
+      clock: null,
+    );
+    addTearDown(list.dispose);
+    addTearDown(drift.dispose);
+    double shift() => drift
+        .place(
+          frame.currentContext!.findRenderObject()! as RenderBox,
+          built,
+          list,
+        )
+        .shift;
+    expect(shift(), 0);
+    offset.value = 500;
+    expect(shift(), 0);
+    top.value = -200;
+    await tester.pump();
+    expect(shift(), -300);
+  });
+
   test('above the edge the lit picture, below it the tinted one, with no gap '
       'between two tiles', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
