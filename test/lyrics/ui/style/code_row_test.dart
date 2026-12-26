@@ -5,6 +5,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/domain/online/online_lyrics_ref.dart';
 import 'package:hilody/src/lyrics/domain/reading/reading_prefs.dart';
 import 'package:hilody/src/lyrics/domain/translation/translation_size.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
@@ -292,9 +294,39 @@ void main() {
     active.value = 3;
     await tester.pumpAndSettle();
     expect(find.textContaining('10 s', findRichText: true), findsOneWidget);
-    expect(within(3, DecoratedBox), findsAtLeastNWidgets(8));
+    final cells = find.descendant(of: row(3), matching: find.byKey(codeGapKey));
+    expect(
+      cells,
+      paints
+        ..rect()
+        ..rect()
+        ..rect()
+        ..rect()
+        ..rect()
+        ..rect()
+        ..rect()
+        ..rect(),
+    );
+    final text = find.descendant(of: row(3), matching: find.byType(RichText));
+    expect(
+      tester.getCenter(cells).dy,
+      closeTo(tester.getCenter(text.last).dy, 2),
+    );
+    // The caret after the seconds blinks.
+    final caret = find.byKey(codeGapCaretKey);
+    final seen = <bool>{};
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 530));
+      seen.add(
+        ((paints..rect()) as Matcher).matches(tester.renderObject(caret), {}),
+      );
+    }
+    expect(seen, {true, false});
     expect(tester.getSize(row(5)).height, greaterThan(20));
-    expect(within(5, DecoratedBox).evaluate().length, lessThan(8));
+    expect(
+      find.descendant(of: row(5), matching: find.byKey(codeGapKey)),
+      findsNothing,
+    );
   });
 
   testWidgets(
@@ -819,5 +851,65 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(sweep(tester, 2).caret!.on.value, isTrue);
+  });
+
+  testWidgets('comments stand right under right to left words, and large text '
+      'indents nothing', (tester) async {
+    await pump(
+      tester,
+      lines: const [LyricLine(Duration.zero, 'اللي فات')],
+      translation: 'Đã qua',
+    );
+    final comment = find.textContaining('// Đã qua', findRichText: true);
+    expect(tester.widget<RichText>(comment).textAlign, TextAlign.right);
+    await tester.pumpWidget(const SizedBox());
+
+    final long = [_lines[1]];
+    await pump(tester, lines: long, textScale: 2);
+    final head = find.textContaining('song.', findRichText: true);
+    final opening = find.descendant(
+      of: row(0),
+      matching: find.textContaining(RegExp(r'^"$'), findRichText: true),
+    );
+    expect(
+      tester.getTopLeft(opening).dx,
+      closeTo(tester.getTopLeft(head).dx, 0.5),
+    );
+  });
+
+  testWidgets('the credit under lyrics without times keeps its margin', (
+    tester,
+  ) async {
+    host = LyricsUiHost(
+      extra: [trackInfoProvider.overrideWith((ref, id) => Stream.value(null))],
+    );
+    await host.pump(
+      tester,
+      PlainLyricsView(
+        lyrics: Lyrics(
+          lines: const [LyricLine(Duration.zero, 'one')],
+          synced: false,
+          origin: LyricsOrigin.online,
+          online: const OnlineLyricsRef(
+            providerId: 'somewhere',
+            providerName: 'Somewhere',
+            remoteId: '1',
+            how: OnlineHow.auto,
+          ),
+        ),
+        lineSize: 25,
+        sidePadding: 24,
+        align: LyricsAlign.start,
+        look: CodeLyricsLook(const []),
+        column: 400,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .getTopLeft(find.textContaining('Somewhere', findRichText: true))
+          .dx,
+      greaterThanOrEqualTo(24),
+    );
   });
 }

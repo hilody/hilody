@@ -30,6 +30,10 @@ import 'lyrics_style_look.dart';
 /// Finds the tinted box of a row (tests read it).
 const Key codeRowKey = ValueKey('code-row');
 
+/// Finds the eight cells of a stretch without words, and its caret.
+const Key codeGapKey = ValueKey('code-gap');
+const Key codeGapCaretKey = ValueKey('code-gap-caret');
+
 /// Finds the number of a line.
 const Key codeNumberKey = ValueKey('code-number');
 
@@ -375,7 +379,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
           Expanded(
             child: faded(
               _parts.line.isGap
-                  ? _gap(context, comment, accent)
+                  ? _gap(context, comment, accent, blink)
                   : _statement(
                       context,
                       style: style,
@@ -386,6 +390,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
                       accent: accent,
                       blink: blink,
                       column: _columnWidth(big: big),
+                      big: big,
                     ),
             ),
           ),
@@ -409,7 +414,12 @@ class _CodeRowState extends ConsumerState<CodeRow> {
 
   /// A stretch without words: eight cells that fill and the seconds left. One
   /// too short to count is an empty row.
-  Widget _gap(BuildContext context, TextStyle comment, Color accent) {
+  Widget _gap(
+    BuildContext context,
+    TextStyle comment,
+    Color accent,
+    _Blink? blink,
+  ) {
     final end = widget.data.gapEnd;
     final height = _parts.size * codeWordScale * _rowHeight;
     return ConstrainedBox(
@@ -424,6 +434,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
                 phase: _parts.phase,
                 style: comment,
                 accent: accent,
+                caret: blink,
               ),
             ),
     );
@@ -439,6 +450,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     required Color accent,
     required _Blink? blink,
     required double column,
+    required bool big,
   }) {
     final trackId = _parts.trackId;
     final info = trackId == null
@@ -593,7 +605,9 @@ class _CodeRowState extends ConsumerState<CodeRow> {
           TextSpan(style: const TextStyle(height: 1.5), children: [head]),
         ),
         Padding(
-          padding: EdgeInsetsDirectional.only(start: rtl ? 0 : lyric.fontSize!),
+          padding: EdgeInsetsDirectional.only(
+            start: rtl || big ? 0 : lyric.fontSize!,
+          ),
           child: Row(
             textDirection: direction,
             crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -626,13 +640,15 @@ class _CodeRowState extends ConsumerState<CodeRow> {
           TextSpan(text: text),
         ],
       ),
+      // Under right to left words they stand on their side.
+      textAlign: rtl ? TextAlign.right : null,
     );
     final readingText = reading != null && reading.hasText
         ? reading.text
         : null;
     final indent = shape == CodeShape.hang
         ? _width(context, head)
-        : shape == CodeShape.broken && !rtl
+        : shape == CodeShape.broken && !rtl && !big
         ? lyric.fontSize!
         : 0.0;
     final comments = [
@@ -807,7 +823,11 @@ class _CodeGap extends ConsumerWidget {
     required this.phase,
     required this.style,
     required this.accent,
+    required this.caret,
   });
+
+  /// Blinks after the seconds of the stretch being sung.
+  final ValueListenable<bool>? caret;
 
   final Duration end;
   final LyricLine line;
@@ -834,25 +854,79 @@ class _CodeGap extends ConsumerWidget {
         style: style,
         children: [
           const TextSpan(text: '// '),
-          for (var i = 0; i < 8; i++)
-            WidgetSpan(
-              child: Padding(
-                padding: const EdgeInsets.only(right: 4),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: i < filled ? accent : null,
-                    border: Border.all(
-                      color: i < filled ? accent : style.color!,
-                    ),
-                  ),
-                  child: const SizedBox.square(dimension: 9),
-                ),
-              ),
+          // One drawing: cells of their own would each land on the pixels in
+          // their own way.
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: CustomPaint(
+              key: codeGapKey,
+              size: const Size(8 * _Cells.step - _Cells.gap, _Cells.side),
+              painter: _Cells(filled, accent, style.color!),
             ),
+          ),
           if (phase == LyricPhase.current)
             TextSpan(text: ' ${l10n.lyricsChatGapLeft(left)}'),
+          if (caret != null)
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: CustomPaint(
+                key: codeGapCaretKey,
+                size: Size(5, style.fontSize! * 1.2),
+                painter: _Bar(caret!, accent),
+              ),
+            ),
         ],
       ),
     );
   }
+}
+
+/// The eight cells, the first [filled] of them full.
+class _Cells extends CustomPainter {
+  const _Cells(this.filled, this.fill, this.line);
+
+  static const double side = 9;
+  static const double gap = 4;
+  static const double step = side + gap;
+
+  final int filled;
+  final Color fill;
+  final Color line;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (var i = 0; i < 8; i++) {
+      final cell = Rect.fromLTWH(i * step, 0, side, side);
+      canvas.drawRect(
+        i < filled ? cell : cell.deflate(0.5),
+        Paint()
+          ..color = i < filled ? fill : line
+          ..style = i < filled ? PaintingStyle.fill : PaintingStyle.stroke,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Cells old) =>
+      old.filled != filled || old.fill != fill || old.line != line;
+}
+
+/// The caret after the seconds.
+class _Bar extends CustomPainter {
+  _Bar(this.on, this.color) : super(repaint: on);
+
+  final ValueListenable<bool> on;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (!on.value) return;
+    canvas.drawRect(
+      Rect.fromLTWH(size.width - 3, 0, 3, size.height),
+      Paint()..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Bar old) => old.on != on || old.color != color;
 }
