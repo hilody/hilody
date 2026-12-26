@@ -90,11 +90,17 @@ class _TimedLine extends Notifier<int> {
 
   @override
   int build() {
-    final playing = ref.watch(playingLyricsProvider);
-    final shown = playing.lyrics;
-    if (shown is! LyricsShown || !shown.lyrics.synced) return -1;
-    _lyrics = shown.lyrics;
-    _entryId = playing.entryId;
+    // Not the whole state: a change of `searching` alone must not time the
+    // line again from the last report.
+    final (entryId, lyrics) = ref.watch(
+      playingLyricsProvider.select((p) {
+        final shown = p.lyrics;
+        return (p.entryId, shown is LyricsShown ? shown.lyrics : null);
+      }),
+    );
+    if (lyrics == null || !lyrics.synced) return -1;
+    _lyrics = lyrics;
+    _entryId = entryId;
     _reported = null;
     _held = false;
     _line = -1;
