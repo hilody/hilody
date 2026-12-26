@@ -179,7 +179,10 @@ class CloudTrackBytes implements TrackBytes {
           mayRead = value;
           return value
               ? null
-              : const TrackBytesRefused(TrackBytesFailure.denied);
+              : const TrackBytesRefused(
+                  TrackBytesFailure.denied,
+                  keepForbidden: true,
+                );
         case Err(:final error):
           return _askFailed(error);
       }

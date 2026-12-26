@@ -365,7 +365,9 @@ void main() {
                         '"error":{"code":50}}}'
                     .codeUnits,
           );
-          expect((await refused(track)).kind, TrackBytesFailure.denied);
+          final outcome = await refused(track);
+          expect(outcome.kind, TrackBytesFailure.denied);
+          expect(outcome.keepForbidden, isFalse);
           expect(authFailed, isEmpty);
         });
       }
@@ -630,7 +632,9 @@ void main() {
 
     test('a song it forbids is denied and never read', () async {
       keeper.answer = (_) async => const Ok(false);
-      expect((await open('a.flac')).kind, TrackBytesFailure.denied);
+      final refused = await open('a.flac');
+      expect(refused.kind, TrackBytesFailure.denied);
+      expect(refused.keepForbidden, isTrue);
       expect(keeper.read, isEmpty);
       expect(sessions.lent, 0);
     });

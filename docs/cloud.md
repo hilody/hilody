@@ -343,10 +343,14 @@ For a source with `CloudSourceTraits.loginInKeyring`; Subsonic and WebDAV keep
 - **Keep policy (`KeepPolicyProvider`, optional):** a provider whose source
   forbids keeping some songs. `CloudTrackBytes.open`, the one way a kept copy
   is read (single song, folder or automatic), asks `mayKeep(locator)` before
-  every read. "No" answers `denied`. A failed or unanswered question
+  every read. "No" answers `denied` with `keepForbidden` set. A downloader
+  (the Pro offline queue) must mark such a song failed and must not count it
+  as the server or account refusing: no requeue, no account hold. A server's
+  own refusal is `denied` without the flag. A failed or unanswered question
   (`ProxyLimits.openDeadline`) keeps nothing this time: `needsLogin`, `busy`
-  and `offline` pass through, anything else is `unreachable`. A provider
-  without it is asked nothing.
+  and `offline` pass through, anything else is `unreachable`. A question given
+  up (timeout, cancel) keeps the connection lent until it really ends. A
+  provider without it is asked nothing.
 
 ## Subsonic adapter
 
