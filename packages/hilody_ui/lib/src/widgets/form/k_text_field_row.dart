@@ -27,6 +27,8 @@ import 'k_text_field_footer.dart';
 ///   its text up to three times as many.
 /// - [number]: number / integer field with in-field − / + buttons, see
 ///   [KNumberSpec].
+/// - [verbatim]: a secret kept in the open (a cookie): the keyboard neither
+///   corrects, suggests nor learns it. For [rows] fields too.
 /// - [latin]: Latin-only text (url, email, code): matching keyboard, no
 ///   autocorrect or personalised learning, and no suggestions but for email.
 /// - [isRequired]: a `*` after the label.
@@ -62,6 +64,7 @@ class KTextFieldRow extends StatelessWidget {
     this.maxLength,
     this.warning,
     this.autofillHints,
+    this.verbatim = false,
   }) : assert(label != null || hint != null, 'needs a label or a hint'),
        assert(!obscure || rows == null && number == null),
        assert(!obscure || visibilityLabels != null),
@@ -123,6 +126,9 @@ class KTextFieldRow extends StatelessWidget {
 
   /// What the platform may fill in, see [AutofillHints].
   final Iterable<String>? autofillHints;
+
+  /// See the class note.
+  final bool verbatim;
 
   static const double height = 56;
   static const double denseHeight = 48;
@@ -204,7 +210,7 @@ class KTextFieldRow extends StatelessWidget {
     final lines = rows;
     final grow = lines != null && FormFactor.of(context) == FormFactor.desktop;
     final text = label;
-    final plain = obscure
+    final plain = obscure || verbatim
         ? KLatinInput.code
         : lines == null
         ? latin
