@@ -237,9 +237,15 @@ object BackgroundTaskChannel {
         task.wanted = true
         latest = task
         service?.let {
-            BackgroundTaskService.cancelLast(context, task)
-            it.update(task)
-            result.success(true)
+            val ok = it.update(task)
+            if (ok) {
+                BackgroundTaskService.cancelLast(context, task)
+            } else {
+                // Its daily time is used up; what else runs goes on.
+                task.wanted = false
+                it.drop(task)
+            }
+            result.success(ok)
             return
         }
         waitingShows.add(result)

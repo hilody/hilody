@@ -94,11 +94,15 @@ class BackgroundTaskService : Service() {
         task.postedAt = SystemClock.uptimeMillis()
     }
 
-    /** A new notice of [task]: posted at most once a second, the last one always. */
-    fun update(task: BackgroundTask) {
-        holdAwake()
+    /**
+     * A new notice of [task]: posted at most once a second, the last one always.
+     * False when the system does not give the type its work needs.
+     */
+    fun update(task: BackgroundTask): Boolean {
         matchTypes()
-        if (task.postQueued) return
+        if ((given and task.work.serviceType) == 0) return false
+        holdAwake()
+        if (task.postQueued) return true
         val wait = task.postedAt + POST_EVERY_MS - SystemClock.uptimeMillis()
         if (wait <= 0) {
             post(task)
@@ -106,6 +110,7 @@ class BackgroundTaskService : Service() {
             task.postQueued = true
             main.postDelayed(task.postLater, wait)
         }
+        return true
     }
 
     fun post(task: BackgroundTask) {
