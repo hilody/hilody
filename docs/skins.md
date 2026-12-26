@@ -176,28 +176,37 @@ is set in JetBrains Mono.
 | `colors.text` | `#rrggbb` | black or white |
 | `colors.primary`, `secondary` | theme role or `#rrggbb`; the singer's name (`secondary` is read, not drawn yet) | the words' |
 | `colors.function`, `code`, `comment` | theme role or `#rrggbb` | the words' |
-| `colors.accent` | theme role or `#rrggbb`; caret and bar of the sung line | the words' |
+| `colors.accent` | theme role or `#rrggbb`; caret, bar and focus ring of the sung line | the words' |
 | `colors.line`, `pattern` | `#rrggbb`; fill of the sung line, colour of the texture | none |
 | `dark` | keys of `colors` laid over it in the dark theme | one set for both |
 | `statement` | at most 48 characters: `{text}` once, `{artist}` at most once, `{fn}` at most twice, no other braces, at most 32 before `{text}` | `{artist}.{fn}("{text}");` |
 | `comment` | at most 16 characters with `{text}` once | `// {text}` |
-| `functions` | 1 to 16 names of 1 to 12 letters or digits | the app's |
+| `functions` | 1 to 16 names of 1 to 12 letters or digits, left to right | the app's |
 | `numbers` | boolean | `true` |
 | `activeLine` | `band` \| `marker` \| `pill` \| `none` | `band` |
 | `caret` | `bar` \| `block` \| `underline` \| `{ "image": "assets/…" }` | `bar` |
 | `texture` | `halo` \| `scanlines` \| `ruled` \| `guides` \| `dots` | none |
 | `glow` | number 0 to 8 (clamped): the words of the sung line glow once typed to their end | 0 |
-| `pictures` | at most 6 images, drawn 24 dp at the end of about one sung line in three | none |
+| `pictures` | at most 6 images, drawn 24 dp after the last row of about one line in three, once typed and only where there is room; none with large text, on right to left words or on the card's sung line | none |
+
+A quote mark against `{text}` is one of `"` `'` `“` before it and `"` `'` `”`
+after it. With `ruled`, rows lose their vertical padding and every part of a row
+is a whole number of lines tall; a line with readings above its words is not.
 
 Images are at most 96 pixels a side. Control and direction characters are
-removed from every string, and right-to-left text is refused.
+removed from every string; right-to-left text and unpaired surrogates are
+refused.
 
 Contrast is held in the reader, so install, preview and load give the same
-colours: words and comments at least 4.5 : 1 and the other colours 3 : 1 on
-every ground they can stand on (background stops, `line`, `pattern` at the
-density it is painted). Words that cannot reach it on several grounds keep only
-the first background stop, then lose `line`, then `pattern`. A theme role is
-checked when drawn instead.
+colours. The ground is measured at each background stop and seven points between
+neighbours, bare and, except under `guides` (a rule beside the words), with
+`pattern` at the density it is painted. Words and comments must read at least
+4.5 : 1 and `primary`, `function` and `code` 3 : 1 on all of those and on `line`
+(under a `marker` only the words stand on `line`). `accent` marks, it is not
+read: 3 : 1 on the bare ground. Words that cannot reach their ratio keep only
+the first background stop, then lose `line`, then `pattern`. A theme role cannot
+be checked in the reader: it is measured on the same grounds when drawn, and the
+words' colour takes its place where it does not read.
 
 ## Catalog `skins` array
 
