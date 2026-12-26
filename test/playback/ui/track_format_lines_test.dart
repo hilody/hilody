@@ -28,6 +28,15 @@ void main() {
     },
   );
 
+  test('the sample rate follows the language of the screen', () {
+    expect(lines(f: 'FLAC', r: 96000).first, 'FLAC · 96 kHz');
+    expect(
+      trackFormatLines(AppLocalizationsVi(), format: 'FLAC', sampleRate: 44100)
+          .first,
+      'FLAC · 44,1 kHz',
+    );
+  });
+
   test('no bitrate: duplicates are removed', () {
     expect(lines(f: 'FLAC', r: 44100), ['FLAC · 44.1 kHz', 'FLAC']);
   });
