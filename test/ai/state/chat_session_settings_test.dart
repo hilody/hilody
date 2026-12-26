@@ -46,6 +46,36 @@ void main() {
     expect(await t.session.newConversation(), isNot(first));
   });
 
+  test('a chat made with no plugin takes the one installed later', () async {
+    await t.dispose();
+    t = await ChatHarness.create(installed: false);
+    final id = await t.session.newConversation();
+    expect((await t.store.conversation(id))!.installId, isNull);
+
+    await t.installPlugin();
+    await t.configure();
+    await until(
+      () async => (await t.store.conversation(id))!.installId != null,
+    );
+
+    expect((await t.store.conversation(id))!.installId, t.installId);
+    await t.sendAndWait('hi');
+    final roles = [
+      for (final m in await t.store.messages(id, limit: 10)) m.message.role,
+    ];
+    expect(roles.first, AiMessageRole.user, reason: 'no switch line');
+  });
+
+  test('opening an unbound chat binds it', () async {
+    final conversation = await t.store.create(
+      title: '',
+      permission: AiPermission.ask,
+    );
+    await t.session.open(conversation.id);
+    final bound = (await t.store.conversation(conversation.id))!;
+    expect(bound.installId, t.installId);
+  });
+
   test('a new conversation takes the plugin and its model', () async {
     final id = await t.session.newConversation();
     final c = (await t.store.conversation(id))!;

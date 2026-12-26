@@ -71,7 +71,9 @@ class ChatSessionController extends Notifier<ChatSessionState> {
     // that no later request may send: flatten those turns.
     ref.listen(installedPluginsProvider, (_, next) {
       final rows = next.value;
-      if (rows != null) unawaited(_clearBlobsOfChangedInstalls(rows));
+      if (rows == null) return;
+      unawaited(_clearBlobsOfChangedInstalls(rows));
+      unawaited(_exclusive(_bindFirstPlugin));
     }, fireImmediately: true);
     return const ChatSessionState();
   }
@@ -407,7 +409,32 @@ class ChatSessionController extends Notifier<ChatSessionState> {
     return conversation.id;
   }
 
+  /// A chat made before any chat plugin was installed takes the first one to
+  /// appear. A chat whose plugin was removed keeps its install id and is left.
+  Future<void> _bindFirstPlugin() async {
+    // Also called while the provider builds, before there is a state.
+    await null;
+    if (!ref.mounted) return;
+    final id = state.conversationId;
+    if (id != null) await _bindIfUnbound(id);
+  }
+
+  /// A failure leaves the chat unbound, with its note; it still opens.
+  Future<void> _bindIfUnbound(int id) async {
+    try {
+      final conversation = await _store.conversation(id);
+      if (conversation == null || conversation.installId != null) return;
+      final row = await defaultChatRow(ref);
+      if (row != null) {
+        await rebindChatPlugin(ref, _store, conversation, row);
+      }
+    } on Object catch (e, s) {
+      _log.warning('could not bind the chat: ${e.runtimeType}', e, s);
+    }
+  }
+
   Future<void> _start(int id) async {
+    await _bindIfUnbound(id);
     if (!_swept) {
       _swept = true;
       try {
