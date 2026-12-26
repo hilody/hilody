@@ -5,12 +5,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../lyrics/domain/lyrics_display_prefs.dart';
+import '../../../../lyrics/domain/lyrics_style_choice.dart';
 import '../../../../lyrics/state/lyrics_settings.dart';
 import '../../../../lyrics/state/reading/reading_settings.dart';
 import '../../../../lyrics/state/resolved_lyrics_style_provider.dart';
 import '../../../../lyrics/ui/lyrics_place_names.dart';
 import '../../../../lyrics/ui/reading/reading_names.dart';
 import '../../../../lyrics/ui/style/lyrics_style_look.dart';
+import '../../../../plugins/state/skins/installed_skin_lyrics_source.dart';
 import '../../settings_routes.dart';
 import '../soon_row.dart';
 import 'lyrics_choice_row.dart';
@@ -27,6 +29,17 @@ class LyricsDisplaySection extends ConsumerWidget {
     final form = FormFactor.of(context);
     final mobile = form != FormFactor.desktop;
     final dflt = l10n.lyricsSettingsDefault;
+    final resolved = ref.watch(resolvedLyricsStyleProvider);
+    // A drawn skin is named, not the built-in style it draws over.
+    final choice = ref.watch(lyricsStyleChoiceProvider);
+    final skinName = resolved.skin == null || choice is! SkinLyricsStyle
+        ? null
+        : ref
+              .watch(installedLyricsSkinsSourceProvider)
+              .value
+              ?.where((s) => s.installId == choice.installId)
+              .firstOrNull
+              ?.name;
     return SetupSection(
       title: Text(l10n.lyricsSettingsDisplay),
       children: [
@@ -48,9 +61,7 @@ class LyricsDisplaySection extends ConsumerWidget {
         SetupValueRow(
           icon: KIcons.lyricsStyle,
           title: Text(l10n.lyricsStyleSetting),
-          value: Text(
-            lyricsStyleName(l10n, ref.watch(resolvedLyricsStyleProvider).style),
-          ),
+          value: Text(skinName ?? lyricsStyleName(l10n, resolved.style)),
           onTap: () => context.push(SettingsPaths.lyricsStyle),
         ),
         LyricsChoiceRow<LyricsAlign>(
@@ -58,11 +69,7 @@ class LyricsDisplaySection extends ConsumerWidget {
           title: l10n.lyricsSettingsAlign,
           caption: l10n.lyricsSettingsAlignCaption,
           provider: lyricsAlignProvider,
-          disabledReason:
-              lyricsStyleLook(
-                ref.watch(resolvedLyricsStyleProvider).style,
-                const [],
-              ).alignsLeft
+          disabledReason: lyricsStyleLook(resolved.style, const []).alignsLeft
               ? l10n.lyricsSettingsAlignLeftStyle
               : null,
           choices: [
