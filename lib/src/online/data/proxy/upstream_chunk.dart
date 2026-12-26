@@ -110,9 +110,8 @@ class _PluginBody implements UpstreamBody {
 ///
 /// [start] is where to ask; [origin] is the stream URL with the plugin's
 /// headers. A cached [start] that answers 403 or 410 is replaced once by
-/// [origin], following its redirects again. A cached [start] may be on any
-/// public host (a redirect led there), but [origin] must still be allowed for
-/// [site]. Accepted: a `206` that starts at
+/// [origin], following its redirects again. Every hop is judged by the
+/// request URL rules (`openFollowing`). Accepted: a `206` that starts at
 /// [from], ends within [to], knows the total, is not encoded and makes the
 /// minimum progress unless it reaches the end; a `416` is [ChunkPastEnd].
 /// A `200` to a ranged request is refused (the upstream ignores `Range`).

@@ -97,7 +97,7 @@ void main() {
       expect(await copyable('https://music.audius.co/s3cr3t/track'), isFalse);
     });
 
-    test('a host the manifest does not list is not', () async {
+    test('a local name is not', () async {
       await install();
       expect(await copyable('https://nas.lan/track'), isFalse);
     });

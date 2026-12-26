@@ -21,7 +21,7 @@ enum CoverFetchFailure {
   /// The link or a redirect hop is not allowed for this install.
   refused(definite: true),
 
-  /// The name resolved to a private or reserved address.
+  /// `http` to a public address.
   blockedAddress(definite: true),
   tooLarge(definite: true),
 

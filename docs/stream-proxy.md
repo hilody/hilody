@@ -217,7 +217,7 @@ determined from the playlist and init alone (`format = mov`, `total = layout.tot
 - **Segment fetch, AES-128, and key store (`hls_segment_fetch.dart`, `hls_aes.dart`, `hls_key_store.dart`, `fmp4_segment_check.dart`):**
   - `HlsKeyStore` is per-playthrough, single-flight per key URI, caches valid
     16-byte keys only (never caches failures/cancels; never logs keys, URIs, or
-    IVs), fetches with `originHost` headers (cap 64 B, must be 16 B else
+    IVs), fetches with the headers and header origin its caller passes (cap 64 B, must be 16 B else
     `bad-answer`), and exposes `forget(uri, stale)` by object identity so a
     decrypt/check failure evicts only the exact failing key instance.
   - Keyed segments allow +16 bytes for PKCS7, decrypt via `decryptAes128Cbc` in
