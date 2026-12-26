@@ -13,13 +13,14 @@ import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
 import 'package:hilody/src/screens/skins/preview/lyrics_preview_frame.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_stage.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_target.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../plugins/fixtures/lyrics_parts.dart';
 import '../support/skin_store_fixtures.dart';
 
 final _id = skinInstallIdOf(7);
 
-SkinStoreItem _item() {
+SkinStoreItem _item({SkinUnreadableReason? unreadable}) {
   final manifest = parseSkinManifest(
     '{"schema":1,"id":"letters","version":1,"name":"Letters",'
     '"license":"CC0","lyrics":{"kind":"chat"}}',
@@ -49,6 +50,7 @@ SkinStoreItem _item() {
       installedAt: 1,
       updatedAt: 1,
       manifest: manifest,
+      unreadableReason: unreadable,
     ),
   );
 }
@@ -103,6 +105,27 @@ void main() {
     expect(h.container.read(seekStyleChoiceProvider), seek);
     expect(player, 0);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a lyrics skin with its files gone cannot be used, and the '
+      'chosen one still says it is in use', (tester) async {
+    showLyricsPart();
+    final h = await pumpSkinPreview(
+      tester,
+      SkinStoreFixture(
+        items: [_item(unreadable: SkinUnreadableReason.packageMissing)],
+      ),
+      target: InstalledSkinPreviewTarget(_id, part: 'lyrics'),
+    );
+    expect(find.byType(SyncedLyricsView), findsNothing);
+    final use = find.widgetWithText(FilledButton, 'Use');
+    expect(tester.widget<FilledButton>(use).onPressed, isNull);
+
+    await h.container
+        .read(lyricsStyleChoiceProvider.notifier)
+        .set(SkinLyricsStyle(_id));
+    await tester.pump();
+    expect(find.widgetWithText(FilledButton, 'In use'), findsOneWidget);
   });
 
   testWidgets('both kinds draw their 800 x 320 pictures', (tester) async {

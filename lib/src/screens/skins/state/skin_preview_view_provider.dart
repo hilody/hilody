@@ -199,11 +199,13 @@ SkinPreviewViewData _resolveInstalled(
     );
   }
 
-  final partPreview = skinPartPreviewOf(manifest, input.target.part);
-  if (partPreview != null) {
+  final shown = skinPartPreviewOf(manifest, input.target.part);
+  if (shown != null) {
     draw = null;
     decoded = null;
   }
+  // A skin that cannot be read has nothing to show or use.
+  final partPreview = installedView?.unreadableReason == null ? shown : null;
 
   final repoUrl = storeItem?.sourceRepoUrl ?? installedView?.repoUrl;
   final externalRepo =
@@ -218,10 +220,10 @@ SkinPreviewViewData _resolveInstalled(
     installId: installedId,
     skinId: manifest?.id ?? installedView?.id ?? storeItem?.id,
     isInstalled: true,
-    inUse: partPreview == null
+    inUse: shown == null
         ? isManuallySelectedSeekSkin(selectedSkinId, installedId)
         : ref.watch(
-            skinInUseProvider((part: partPreview.part, installId: installedId)),
+            skinInUseProvider((part: shown.part, installId: installedId)),
           ),
     partPreview: partPreview,
     hasUpdate: hasUpdate,
