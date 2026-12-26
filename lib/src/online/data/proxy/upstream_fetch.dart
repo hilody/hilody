@@ -39,6 +39,12 @@ String? headerOf(List<(String, String)> headers, String name) {
   return null;
 }
 
+/// Whether any `content-encoding` value of [headers] is not `identity`: such a
+/// body is refused.
+bool isEncodedBody(List<(String, String)> headers) => headers.any(
+  (h) => h.$1 == 'content-encoding' && h.$2.trim().toLowerCase() != 'identity',
+);
+
 /// Opens `GET url` for the closed [range] on [client]'s pinned transport and
 /// follows at most `limits.maxRedirects` redirects by hand. Every URL is
 /// judged before it is requested: the first against the hosts of [site], a

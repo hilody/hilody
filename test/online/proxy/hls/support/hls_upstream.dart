@@ -44,6 +44,9 @@ class HlsUpstream {
   /// Answer with `content-encoding: gzip`.
   bool gzip = false;
 
+  /// `content-encoding` values to send, the body itself left as it is.
+  List<String> encodings = const [];
+
   /// `content-length` header to send instead of the real length.
   int? lieLength;
 
@@ -150,6 +153,9 @@ class HlsUpstream {
         'bytes ${span.start}-${span.end}/${body.length}',
       );
       slice = Uint8List.sublistView(body, span.start, span.end + 1);
+    }
+    for (final encoding in encodings) {
+      response.headers.add('content-encoding', encoding);
     }
     if (gzip) {
       response.headers.set('content-encoding', 'gzip');
