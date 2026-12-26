@@ -11032,7 +11032,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsSandboxNote =>
-      'Plugins run in a sandbox and can only connect to the addresses declared when installed. Music and covers may load from other servers those addresses redirect to.';
+      'Plugins run in a sandbox and choose where they connect. Music and covers may load from other servers those addresses redirect to.';
 
   @override
   String get pluginsNoMatch => 'No matching plugins.';
@@ -12056,7 +12056,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get pluginsCfgBadUrl => 'Enter an https address';
+  String get pluginsCfgBadUrl =>
+      'Enter an https address, or http for a device on your home network';
 
   @override
   String pluginsCfgTooFew(String n) {
@@ -12867,7 +12868,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiChatGuideFoot =>
-      'Installing a plugin lets it send data to the addresses it declares. The chat does not ask again.';
+      'Installing a plugin lets it choose where it sends data. The chat does not ask again.';
 
   @override
   String get aiChatCopy => 'Copy';
@@ -13916,7 +13917,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiChatErrHostBody =>
-      'This address is not in the list the plugin declared at install, so Hilody blocks it.';
+      'A public address must use https. http works only for a device on your home network.';
 
   @override
   String get aiChatErrUpdatedTitle => 'The plugin was just updated';

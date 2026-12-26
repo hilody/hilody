@@ -43,6 +43,9 @@ final _leaves = <String, Future<void> Function(WidgetTester)>{
   'unfocus': leaveBox,
 };
 
+const _badUrl =
+    'Enter an https address, or http for a device on your home network';
+
 void main() {
   for (final (shell, size) in [
     ('phone', phoneSize),
@@ -59,12 +62,12 @@ void main() {
           await tester.enterText(boxOf('Server'), 'http://8.8.8.8');
           await tester.pump();
           await leave(tester);
-          expect(find.text('Enter an https address'), findsOneWidget);
+          expect(find.text(_badUrl), findsOneWidget);
           expect(h.calls, isEmpty);
           await tester.enterText(boxOf('Server'), 'https://example.com');
           await tester.pump();
           await leave(tester);
-          expect(find.text('Enter an https address'), findsNothing);
+          expect(find.text(_badUrl), findsNothing);
           expect(h.calls, ['set:server="https://example.com"']);
           expect(textIn(tester, 'Server'), 'https://example.com');
         });

@@ -15068,7 +15068,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsSandboxNote.
   ///
   /// In en, this message translates to:
-  /// **'Plugins run in a sandbox and can only connect to the addresses declared when installed. Music and covers may load from other servers those addresses redirect to.'**
+  /// **'Plugins run in a sandbox and choose where they connect. Music and covers may load from other servers those addresses redirect to.'**
   String get pluginsSandboxNote;
 
   /// No description provided for @pluginsNoMatch.
@@ -16616,7 +16616,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsCfgBadUrl.
   ///
   /// In en, this message translates to:
-  /// **'Enter an https address'**
+  /// **'Enter an https address, or http for a device on your home network'**
   String get pluginsCfgBadUrl;
 
   /// No description provided for @pluginsCfgTooFew.
@@ -17839,7 +17839,7 @@ abstract class AppLocalizations {
   /// Consent line at the foot of the no-plugin guide.
   ///
   /// In en, this message translates to:
-  /// **'Installing a plugin lets it send data to the addresses it declares. The chat does not ask again.'**
+  /// **'Installing a plugin lets it choose where it sends data. The chat does not ask again.'**
   String get aiChatGuideFoot;
 
   /// Tooltip of the copy button under a message.
@@ -19117,7 +19117,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiChatErrHostBody.
   ///
   /// In en, this message translates to:
-  /// **'This address is not in the list the plugin declared at install, so Hilody blocks it.'**
+  /// **'A public address must use https. http works only for a device on your home network.'**
   String get aiChatErrHostBody;
 
   /// No description provided for @aiChatErrUpdatedTitle.
