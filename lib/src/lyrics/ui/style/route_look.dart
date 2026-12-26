@@ -202,7 +202,7 @@ class RouteLyricsLook extends LyricsStyleLook {
               ruby: false,
               centered: false,
             ) +
-            KSpace.x4,
+            KSpace.x2,
         child: lyricsSkinTrack(
           skin,
           (context, scheme) => CustomPaint(
