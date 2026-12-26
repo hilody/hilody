@@ -32,8 +32,9 @@ final class BrowseOffline<T> extends BrowseResult<T> {
 /// Reads on from [from] while a page brings nothing but a new token, as a
 /// source that walks message ids often does. Stops at a page with content, at
 /// the last page and at a failure; a cancelled call answers one.
-/// `asked` is the token of the answered page, so a retry goes on from there. `looped`: the source handed a
-/// token back again, so its token leads nowhere.
+///
+/// `asked` is the token of the answered page, so a retry goes on from there.
+/// `looped`: the source handed a token back again, so its token leads nowhere.
 Future<({BrowseResult<T> result, String? asked, bool looped})>
 readPastEmptyPages<T>({
   String? from,
