@@ -168,8 +168,7 @@ final chatLiveOutcomeProvider = Provider.autoDispose
       return position.seq == edges.newestSeq ? view : null;
     });
 
-/// The first host a plugin declared at install: the one a network or
-/// permission card names. Null when the plugin is gone or declared none.
+/// The first host a plugin declared: the one a network card names. Null when the plugin is gone or declared none.
 final chatCardHostProvider = FutureProvider.autoDispose.family<String?, String>(
   (ref, installId) async {
     final rows = ref.read(pluginRowsProvider);

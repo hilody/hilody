@@ -7624,7 +7624,7 @@
       }
     }
   },
-  "pluginsSandboxNote": "Plugin chạy trong hộp cát và tự chọn nơi nó kết nối. Nhạc và ảnh bìa có thể tải từ máy chủ khác mà các địa chỉ đó chuyển tới.",
+  "pluginsSandboxNote": "Plugin chạy trong hộp cát và tự chọn nơi nó kết nối. Nhạc và ảnh bìa có thể tải từ máy chủ khác.",
   "pluginsNoMatch": "Không có plugin khớp.",
   "pluginsClearFilters": "Xoá bộ lọc",
   "pluginsLoadFailed": "Không đọc được danh sách plugin.",
@@ -10355,15 +10355,7 @@
       }
     }
   },
-  "aiChatErrHostTitle": "Plugin không được phép gọi {host}",
-  "@aiChatErrHostTitle": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatErrHostTitleNoHost": "Plugin không được phép gọi địa chỉ này",
+  "aiChatErrHostTitle": "Plugin không được phép gọi địa chỉ này",
   "aiChatErrHostBody": "Địa chỉ công khai phải dùng https. http chỉ dùng được với máy trong mạng nhà.",
   "aiChatErrUpdatedTitle": "Plugin vừa được cập nhật",
   "aiChatErrUpdatedBody": "{plugin} cập nhật trong lúc trả lời nên lượt này dừng. Phần đã nhận vẫn ở trên.",

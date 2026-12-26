@@ -138,7 +138,7 @@
       }
     }
   },
-  "pluginsSandboxNote": "Plugin chạy trong hộp cát và tự chọn nơi nó kết nối. Nhạc và ảnh bìa có thể tải từ máy chủ khác mà các địa chỉ đó chuyển tới.",
+  "pluginsSandboxNote": "Plugin chạy trong hộp cát và tự chọn nơi nó kết nối. Nhạc và ảnh bìa có thể tải từ máy chủ khác.",
   "pluginsNoMatch": "Không có plugin khớp.",
   "pluginsClearFilters": "Xoá bộ lọc",
   "pluginsLoadFailed": "Không đọc được danh sách plugin.",

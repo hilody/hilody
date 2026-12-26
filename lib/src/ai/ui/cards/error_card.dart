@@ -132,8 +132,7 @@ class _ErrorCardState extends ConsumerState<ErrorCard> {
     );
     final kind = liveView?.card ?? stored.card;
     final installId = message.installId;
-    final needsHost =
-        kind == ChatCardKind.network || kind == ChatCardKind.hostNotAllowed;
+    final needsHost = kind == ChatCardKind.network;
     final host =
         liveView?.host ??
         (needsHost && installId != null

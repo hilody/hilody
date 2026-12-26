@@ -15068,7 +15068,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsSandboxNote.
   ///
   /// In en, this message translates to:
-  /// **'Plugins run in a sandbox and choose where they connect. Music and covers may load from other servers those addresses redirect to.'**
+  /// **'Plugins run in a sandbox and choose where they connect. Music and covers may load from other servers.'**
   String get pluginsSandboxNote;
 
   /// No description provided for @pluginsNoMatch.
@@ -19105,14 +19105,8 @@ abstract class AppLocalizations {
   /// No description provided for @aiChatErrHostTitle.
   ///
   /// In en, this message translates to:
-  /// **'The plugin is not allowed to call {host}'**
-  String aiChatErrHostTitle(String host);
-
-  /// No description provided for @aiChatErrHostTitleNoHost.
-  ///
-  /// In en, this message translates to:
   /// **'The plugin is not allowed to call this address'**
-  String get aiChatErrHostTitleNoHost;
+  String get aiChatErrHostTitle;
 
   /// No description provided for @aiChatErrHostBody.
   ///

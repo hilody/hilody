@@ -11032,7 +11032,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsSandboxNote =>
-      'Plugins run in a sandbox and choose where they connect. Music and covers may load from other servers those addresses redirect to.';
+      'Plugins run in a sandbox and choose where they connect. Music and covers may load from other servers.';
 
   @override
   String get pluginsNoMatch => 'No matching plugins.';
@@ -13907,12 +13907,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String aiChatErrHostTitle(String host) {
-    return 'The plugin is not allowed to call $host';
-  }
-
-  @override
-  String get aiChatErrHostTitleNoHost =>
+  String get aiChatErrHostTitle =>
       'The plugin is not allowed to call this address';
 
   @override

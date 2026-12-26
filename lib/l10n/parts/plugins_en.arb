@@ -138,7 +138,7 @@
       }
     }
   },
-  "pluginsSandboxNote": "Plugins run in a sandbox and choose where they connect. Music and covers may load from other servers those addresses redirect to.",
+  "pluginsSandboxNote": "Plugins run in a sandbox and choose where they connect. Music and covers may load from other servers.",
   "pluginsNoMatch": "No matching plugins.",
   "pluginsClearFilters": "Clear filters",
   "pluginsLoadFailed": "Couldn't read the plugin list.",

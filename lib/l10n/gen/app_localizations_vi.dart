@@ -10162,7 +10162,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsSandboxNote =>
-      'Plugin chạy trong hộp cát và tự chọn nơi nó kết nối. Nhạc và ảnh bìa có thể tải từ máy chủ khác mà các địa chỉ đó chuyển tới.';
+      'Plugin chạy trong hộp cát và tự chọn nơi nó kết nối. Nhạc và ảnh bìa có thể tải từ máy chủ khác.';
 
   @override
   String get pluginsNoMatch => 'Không có plugin khớp.';
@@ -12777,13 +12777,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String aiChatErrHostTitle(String host) {
-    return 'Plugin không được phép gọi $host';
-  }
-
-  @override
-  String get aiChatErrHostTitleNoHost =>
-      'Plugin không được phép gọi địa chỉ này';
+  String get aiChatErrHostTitle => 'Plugin không được phép gọi địa chỉ này';
 
   @override
   String get aiChatErrHostBody =>
