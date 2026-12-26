@@ -99,6 +99,36 @@ void main() {
     expect(h.location, '/online');
   });
 
+  testWidgets('holding Esc clears the text and stays on the page', (
+    tester,
+  ) async {
+    final h = await pumpOnline(tester, width: 1280);
+    await tester.enterText(field(), 'Blinding Lights');
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.escape);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.escape);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.escape);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(editable(tester).controller.text, '');
+    expect(h.location, '/online/search/$sourceId');
+  });
+
+  testWidgets('Esc while composing keeps the text', (tester) async {
+    await pumpOnline(tester, width: 1280);
+    await tester.showKeyboard(field());
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: 'xin',
+        selection: TextSelection.collapsed(offset: 3),
+        composing: TextRange(start: 0, end: 3),
+      ),
+    );
+    await tester.pump();
+    await key(tester, LogicalKeyboardKey.escape);
+    expect(editable(tester).controller.text, 'xin');
+  });
+
   testWidgets('text is limited to 2000 characters', (tester) async {
     await pumpOnline(tester);
     await tester.enterText(field(), 'a' * 2000);

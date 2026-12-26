@@ -66,7 +66,7 @@ void main() {
     expect(spec.header.title, 'Today · 21:17');
     expect(spec.header.subtitle, '3 songs · 3 min');
     expect(spec.header.note, '1 song gone');
-    expect(spec.header.image, MenuImage.playlist);
+    expect(spec.header.image, MenuImage.savedQueue);
     expect(spec.header.itemKey, 'a');
   });
 

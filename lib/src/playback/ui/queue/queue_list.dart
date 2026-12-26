@@ -258,6 +258,12 @@ class _QueueListBodyState extends ConsumerState<_QueueListBody> {
               bottom: queueListBottomPadding + widget.bottomInset,
             ),
             itemCount: view.items.length,
+            proxyDecorator: (child, _, _) => kRowLift(
+              context,
+              child,
+              radius: BorderRadius.zero,
+              color: Theme.of(context).colorScheme.surfaceContainerHigh,
+            ),
             onReorderStart: (i) => _dragged = view.items[i].entryId,
 
             onReorderItem: _drop,

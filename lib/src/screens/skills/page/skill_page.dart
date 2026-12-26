@@ -344,10 +344,10 @@ class _SkillPageState extends ConsumerState<SkillPage> {
         Material(
           color: Theme.of(context).colorScheme.surface,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              KLayout.gutterMobile,
+            padding: EdgeInsets.fromLTRB(
+              KLayout.gutterOf(context),
               KSpace.x3,
-              KLayout.gutterMobile,
+              KLayout.gutterOf(context),
               KSpace.x4,
             ),
             child: action,

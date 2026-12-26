@@ -1,6 +1,7 @@
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../foundation/format/date_text.dart';
 import '../../../foundation/format/time_of_day_text.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/state/plugin_logs_provider.dart';
@@ -9,10 +10,9 @@ import '../../../plugins/state/plugin_logs_provider.dart';
 /// log keeps seven days).
 String logTimeLabel(DateTime time, DateTime now) {
   final t = time.toLocal();
-  String two(int n) => n.toString().padLeft(2, '0');
   final clock = timeOfDayText(t);
   final today = t.year == now.year && t.month == now.month && t.day == now.day;
-  return today ? clock : '${two(t.day)}/${two(t.month)}\n$clock';
+  return today ? clock : '${dayMonthText(t)}\n$clock';
 }
 
 /// What the run was about: the song title the run was asked for, else the

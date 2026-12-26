@@ -1,4 +1,3 @@
-import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
@@ -8,7 +7,7 @@ import '../../../plugins/domain/install/prepare_result.dart';
 import '../../../plugins/domain/package/package_problem.dart';
 import '../../../plugins/domain/skins/skin_install_result.dart';
 import '../../../plugins/domain/skins/skin_install_rules.dart';
-import '../../plugins/common/reason_box.dart';
+import '../../plugins/problems/package_problem_dialog.dart';
 import '../../plugins/problems/problem_texts.dart';
 
 /// Which problem dialog to show when a skin cannot be previewed or installed.
@@ -206,123 +205,37 @@ String _mismatchFieldText(AppLocalizations l10n, String field) =>
 
 /// Shows the skin problem dialog. Returns true only when a mismatch dialog
 /// asked to refresh the repository and retry.
-Future<bool> showSkinProblemDialog(
-  BuildContext context,
-  SkinProblem problem,
-) async {
-  // reuse-ok: confirm-dialog: skin problem notice with optional retry choice
-  final result = await showKDialog<bool>(
-    context,
-    builder: (_) => switch (problem.kind) {
-      SkinProblemKind.invalid => _SkinInvalidDialog(problem: problem),
-      SkinProblemKind.newerApp => _SkinNewerAppDialog(problem: problem),
-      SkinProblemKind.mismatch => _SkinMismatchDialog(problem: problem),
-    },
-  );
-  return result ?? false;
-}
-
-class _SkinInvalidDialog extends StatelessWidget {
-  const _SkinInvalidDialog({required this.problem});
-
-  final SkinProblem problem;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return AlertDialog(
-      title: Text(l10n.skinsProblemTitle),
-      content: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: KSpace.x3,
-          children: [
-            Text(
-              problem.subjectIsFile
-                  ? l10n.skinsProblemFileBody(problem.subject)
-                  : l10n.skinsProblemSkinBody(problem.subject),
-            ),
-            if (problem.reasons.isNotEmpty)
-              ReasonBox(
-                error: true,
-                title: l10n.pluginsProblemReasons,
-                lines: problem.reasons,
-              ),
-          ],
-        ),
-      ),
-      actions: [
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text(l10n.pluginsPkgClose),
-        ),
-      ],
-    );
-  }
-}
-
-class _SkinNewerAppDialog extends StatelessWidget {
-  const _SkinNewerAppDialog({required this.problem});
-
-  final SkinProblem problem;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return AlertDialog(
-      title: Text(l10n.pluginsProblemNewerTitle),
-      content: Text(l10n.skinsProblemNewerBody(problem.subject)),
-      actions: [
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text(l10n.pluginsPkgClose),
-        ),
-      ],
-    );
-  }
-}
-
-class _SkinMismatchDialog extends StatelessWidget {
-  const _SkinMismatchDialog({required this.problem});
-
-  final SkinProblem problem;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final repo = problem.repoLabel;
-    return AlertDialog(
-      title: Text(l10n.pluginsMismatchTitle),
-      content: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: KSpace.x3,
-          children: [
-            if (repo != null)
-              Text(l10n.skinsMismatchBody(problem.subject, repo))
-            else
-              Text(problem.subject),
-            if (problem.reasons.isNotEmpty)
-              ReasonBox(
-                error: true,
-                title: l10n.pluginsMismatchDiffs,
-                lines: problem.reasons,
-              ),
-            Text(l10n.pluginsMismatchHint),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text(l10n.pluginsPkgClose),
-        ),
-        if (problem.held != null)
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l10n.pluginsMismatchRetry),
-          ),
-      ],
-    );
+Future<bool> showSkinProblemDialog(BuildContext context, SkinProblem problem) {
+  final l10n = AppLocalizations.of(context);
+  switch (problem.kind) {
+    case SkinProblemKind.invalid:
+      return showPackageProblem(
+        context,
+        title: l10n.skinsProblemTitle,
+        body: problem.subjectIsFile
+            ? l10n.skinsProblemFileBody(problem.subject)
+            : l10n.skinsProblemSkinBody(problem.subject),
+        reasonsTitle: l10n.pluginsProblemReasons,
+        reasons: problem.reasons,
+      );
+    case SkinProblemKind.newerApp:
+      return showPackageProblem(
+        context,
+        title: l10n.pluginsProblemNewerTitle,
+        body: l10n.skinsProblemNewerBody(problem.subject),
+      );
+    case SkinProblemKind.mismatch:
+      final repo = problem.repoLabel;
+      return showPackageProblem(
+        context,
+        title: l10n.pluginsMismatchTitle,
+        body: repo != null
+            ? l10n.skinsMismatchBody(problem.subject, repo)
+            : problem.subject,
+        reasonsTitle: l10n.pluginsMismatchDiffs,
+        reasons: problem.reasons,
+        after: Text(l10n.pluginsMismatchHint),
+        retryLabel: problem.held == null ? null : l10n.pluginsMismatchRetry,
+      );
   }
 }

@@ -30,13 +30,11 @@ Future<void> openPluginWebPage(
   required String installId,
   required Uri url,
 }) async {
-  final exit = await Navigator.of(context, rootNavigator: true)
-      .push<WebPageExit>(
-        MaterialPageRoute(
-          fullscreenDialog: true,
-          builder: (_) => PluginWebPageScreen(installId: installId, url: url),
-        ),
-      );
+  final exit = await showKFullPage<WebPageExit>(
+    context,
+    fullscreenDialog: true,
+    builder: (_) => PluginWebPageScreen(installId: installId, url: url),
+  );
   if (exit == null || !context.mounted) return;
   openOnlineLink(context, exit.installId, exit.url);
 }

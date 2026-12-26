@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
@@ -8,6 +9,7 @@ import '../../state/browse/browse_key.dart';
 import '../../state/browse/source_page_controller.dart';
 import '../../state/browse/source_page_state.dart';
 import '../states/failure_style.dart';
+import '../states/first_page_states.dart' show aboveDock;
 import '../states/online_failure_band.dart';
 import '../states/online_failure_view.dart';
 import '../states/results_skeleton.dart';
@@ -57,8 +59,8 @@ class SourcePageStateView extends ConsumerWidget {
     Widget strip(OnlineFailureBand band) => SingleChildScrollView(
       padding: EdgeInsets.symmetric(
         horizontal: libraryGutter(context),
-        vertical: 8,
-      ).copyWith(bottom: 8 + MediaQuery.paddingOf(context).bottom),
+        vertical: KSpace.x2,
+      ).copyWith(bottom: KSpace.x2 + MediaQuery.paddingOf(context).bottom),
       child: band,
     );
     switch (state) {
@@ -82,19 +84,26 @@ class SourcePageStateView extends ConsumerWidget {
         // abandoned home) has no strip with a retry: both get the retry view.
         if (failure.kind == OnlineFailureKind.busy ||
             failure.kind == OnlineFailureKind.internal) {
-          return TabFailureView(
-            tabTitle: AppLocalizations.of(context).onlineDiscoverTab,
-            onRetry: retry,
+          return aboveDock(
+            context,
+            TabFailureView(
+              tabTitle: AppLocalizations.of(context).onlineDiscoverTab,
+              onRetry: retry,
+            ),
           );
         }
         return switch (failureStyleOf(failure.kind)) {
           OnlineFailureStyle.pluginMissing => const SizedBox.shrink(),
-          OnlineFailureStyle.offline => OnlineFailureView.offline(
-            onRetry: retry,
+          OnlineFailureStyle.offline => aboveDock(
+            context,
+            OnlineFailureView.offline(onRetry: retry),
           ),
-          OnlineFailureStyle.serverDown => OnlineFailureView.serverDown(
-            sourceName: sourceName,
-            onRetry: retry,
+          OnlineFailureStyle.serverDown => aboveDock(
+            context,
+            OnlineFailureView.serverDown(
+              sourceName: sourceName,
+              onRetry: retry,
+            ),
           ),
           _ => strip(
             OnlineFailureBand(

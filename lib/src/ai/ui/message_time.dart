@@ -5,8 +5,8 @@ import '../../foundation/format/time_of_day_text.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../state/chat_view/time_format.dart';
 
-/// Tells the footer time of a message that the pointer is over the message
-/// (desktop): the time then shows its date too.
+/// Tells the footer time of a message that the pointer is over the message:
+/// the time then shows its date too.
 class MessageHoverScope extends StatefulWidget {
   const MessageHoverScope({super.key, required this.child});
 
@@ -65,9 +65,7 @@ class _MessageTimeState extends State<MessageTime> {
     final open =
         _tapped ||
         _focused ||
-        (desktop &&
-            widget.opensOnHover &&
-            MessageHoverScope.hoveredOf(context));
+        (widget.opensOnHover && MessageHoverScope.hoveredOf(context));
     final full = chatClockWithDate(widget.at);
     final style = Theme.of(context).textTheme.bodySmall
         ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
@@ -77,7 +75,7 @@ class _MessageTimeState extends State<MessageTime> {
       label: full,
       excludeSemantics: true,
       onTap: () => setState(() => _tapped = !_tapped),
-      child: InkWell(
+      child: KFocusInkWell(
         borderRadius: KRadius.xxs,
         onTap: () => setState(() => _tapped = !_tapped),
         onFocusChange: (f) => setState(() => _focused = f),

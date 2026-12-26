@@ -320,8 +320,7 @@ class _SettingsScaffoldState extends ConsumerState<SettingsScaffold> {
     Widget? pinned,
   ) {
     final parent = widget.parentPath;
-    final desktop = FormFactor.of(context) == FormFactor.desktop;
-    final gutter = desktop ? KLayout.gutterDesktop : KLayout.gutterMobile;
+    final gutter = KLayout.gutterOf(context);
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/platform/state/system_audio_provider.dart';
 import 'package:hilody/src/playback/ui/sound/sound_volume_section.dart';
@@ -90,6 +91,28 @@ void main() {
     await host.tap(tester, byIconButton('Mute'));
     expect(find.text('0 %'), findsOneWidget);
     expect(audio.calls, isNot(contains('mute')), reason: 'the app level');
+  });
+
+  testWidgets('the system line shows a focus ring', (tester) async {
+    final audio = RecordingSystemAudio(index: 9, max: 15);
+    final host = await pumpSound(
+      tester,
+      section,
+      overrides: [systemAudioProvider.overrideWithValue(audio)],
+    );
+    await host.run(tester, () => host.h.c.setOwnVolume(true));
+    await host.run(tester, () => host.h.c.setVolume(72));
+    final line = find.text('System volume 60 %');
+    final ring = find.ancestor(of: line, matching: find.byType(KFocusRing));
+    var focused = false;
+    for (var i = 0; i < 12 && !focused; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      focused =
+          ring.evaluate().isNotEmpty &&
+          tester.widget<KFocusRing>(ring.first).focused;
+    }
+    expect(focused, isTrue);
   });
 
   testWidgets('a fixed-volume output dims the slider and the mute button', (

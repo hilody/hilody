@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/ui/info/song_info_view.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/domain/contract/online_page.dart';
@@ -395,4 +396,22 @@ void main() {
       expect(track.height, greaterThan(plain.height));
     });
   });
+
+  for (final (card, opens) in [(_track, true), (_album, false)]) {
+    testWidgets('Alt+Enter on a ${card.kind.name} card of a shelf', (
+      tester,
+    ) async {
+      final rig = MenuRig();
+      await rig.pump(
+        tester,
+        _cell(card, [card], onPlay: (_) {}),
+        extra: songInfoOverrides(card.title),
+      );
+      await pressAltEnterOn(tester, card.title);
+      expect(rig.writer.written, [
+        if (opens) [card.id],
+      ]);
+      expect(find.byType(SongInfoView), opens ? findsOneWidget : findsNothing);
+    });
+  }
 }

@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -96,8 +95,9 @@ class WebAddressBar extends StatelessWidget {
         ),
       );
     }
-    return CallbackShortcuts(
-      bindings: {const SingleActivator(LogicalKeyboardKey.escape): onDone},
+    return KFieldEscape(
+      controller: controller,
+      onEscape: onDone,
       child: Focus(
         onFocusChange: (focused) {
           if (!focused) onDone();

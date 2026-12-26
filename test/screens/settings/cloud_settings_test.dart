@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/cloud/cloud_settings.dart';
+import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/screens/settings/ui/library/cloud_settings_section.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -13,14 +14,16 @@ import '../first_run/support/first_run_host.dart';
 void main() {
   for (final kind in ['subsonic', 'webdav']) {
     for (final mobile in [true, false]) {
-      testWidgets('$kind settings, mobile $mobile', (t) async {
+      testWidgets('$kind settings, mobile data $mobile', (t) async {
         final h = await pumpFirstRun(
           t,
           settings: MemorySettingsStore()..write('app.language', 'vi'),
-          android: mobile,
+          // Crossed on purpose: the width must not decide.
+          android: !mobile,
           height: 920,
           child: const Scaffold(body: CloudSettingsSection()),
           overrides: [
+            mobileDataDeviceProvider.overrideWithValue(mobile),
             extensionRegistryProvider.overrideWithValue(testCloudRegistry),
             cloudAccountsProvider.overrideWith(
               (_) => Stream.value([
@@ -52,8 +55,8 @@ void main() {
         }
         await t.tap(find.text('Quét lại toàn bộ định kỳ'));
         await t.pumpAndSettle();
-        if (mobile) {
-          // Opens at 60 %: pull it up to see every row.
+        if (!mobile) {
+          // The narrow window has a sheet. It opens at 60 %: pull it up to see every row.
           await t.fling(find.text('15 phút'), const Offset(0, -60), 1500);
           await t.pumpAndSettle();
         }

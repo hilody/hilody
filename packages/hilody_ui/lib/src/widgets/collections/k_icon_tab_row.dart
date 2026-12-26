@@ -94,10 +94,10 @@ class KIconTabRow extends StatelessWidget {
           ],
         ),
         if (hasSelection)
-          AnimatedPositioned(
+          AnimatedPositionedDirectional(
             duration: duration,
             curve: Curves.ease,
-            left: left + KSpace.x4,
+            start: left + KSpace.x4,
             width: widths[selectedIndex] - 2 * KSpace.x4,
             bottom: 0,
             height: _underline,
@@ -157,17 +157,19 @@ class _Tab extends StatelessWidget {
             height: KLayout.minTarget,
             child: ClipRect(
               child: OverflowBox(
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 minWidth: 0,
                 maxWidth: double.infinity,
                 child: Padding(
-                  padding: const EdgeInsets.only(left: KSpace.x4),
+                  padding: const EdgeInsetsDirectional.only(start: KSpace.x4),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(icon, size: KIconSize.sm, color: color),
                       Padding(
-                        padding: const EdgeInsets.only(left: KIconTabRow._gap),
+                        padding: const EdgeInsetsDirectional.only(
+                          start: KIconTabRow._gap,
+                        ),
                         child: AnimatedOpacity(
                           duration: duration,
                           opacity: selected ? 1 : 0,

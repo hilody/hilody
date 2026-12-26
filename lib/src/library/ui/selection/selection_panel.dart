@@ -356,6 +356,14 @@ class _SelectedListState extends ConsumerState<_SelectedList> {
       // inset.
       padding: EdgeInsets.fromLTRB(sideInset, 0, sideInset, KSpace.x2),
       itemCount: ids.length,
+      proxyDecorator: (child, _, _) => kRowLift(
+        context,
+        child,
+        radius: FormFactor.of(context) == FormFactor.desktop
+            ? KRadius.md
+            : BorderRadius.zero,
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      ),
       // `to` is already the index after the moved row left its place.
       onReorderItem: (from, to) =>
           ref.read(librarySelectionProvider.notifier).reorder(from, to),

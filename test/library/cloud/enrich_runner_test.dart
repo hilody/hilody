@@ -747,6 +747,7 @@ void main() {
     var remoteFetches = 0;
     final container = ProviderContainer(
       overrides: [
+        mobileDataDeviceProvider.overrideWithValue(true),
         appDatabaseProvider.overrideWithValue(f.db),
         settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
         cloudCoverMissDebounceProvider.overrideWithValue(Duration.zero),
@@ -823,6 +824,7 @@ void main() {
       final cost = ScriptedCost(sync: true);
       final container = ProviderContainer(
         overrides: [
+          mobileDataDeviceProvider.overrideWithValue(true),
           appDatabaseProvider.overrideWithValue(f.db),
           settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
           networkCostProvider.overrideWithValue(cost),

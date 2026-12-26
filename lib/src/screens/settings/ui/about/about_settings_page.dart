@@ -32,17 +32,25 @@ class AboutSettingsPage extends ConsumerWidget {
         ),
         SetupCard(
           children: [
-            KListRow(
+            SetupRowFrame(
               leading: const Icon(KIcons.license),
               title: Text(l10n.settingsAboutLicense),
               subtitle: const Text(hilodyLicenseId),
             ),
-            KListRow(
-              leading: const Icon(KIcons.openSourceLicenses),
-              title: Text(l10n.settingsAboutLicenses),
-              trailing: const Icon(KIcons.chevronRight),
-              onTap: () =>
-                  showLicensePage(context: context, applicationName: 'Hilody'),
+            MergeSemantics(
+              child: Semantics(
+                button: true,
+                enabled: true,
+                child: SetupRowFrame(
+                  leading: const Icon(KIcons.openSourceLicenses),
+                  title: Text(l10n.settingsAboutLicenses),
+                  trailing: const Icon(KIcons.chevronRight),
+                  onTap: () => showLicensePage(
+                    context: context,
+                    applicationName: 'Hilody',
+                  ),
+                ),
+              ),
             ),
           ],
         ),

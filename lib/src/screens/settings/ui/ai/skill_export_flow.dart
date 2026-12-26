@@ -41,19 +41,10 @@ Future<void> exportSkillFile(
   } on Object catch (e, st) {
     _log.warning('exporting a skill failed: ${e.runtimeType}', null, st);
     if (context.mounted) {
-      await showKDialog<void>(
+      await showNotice(
         context,
-        builder: (context) => AlertDialog(
-          scrollable: true,
-          title: Text(l10n.aiSetSkillExpErrTitle),
-          content: Text(l10n.aiSetSkillExpErrOther(skill.name)),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(MaterialLocalizations.of(context).closeButtonLabel),
-            ),
-          ],
-        ),
+        title: l10n.aiSetSkillExpErrTitle,
+        message: l10n.aiSetSkillExpErrOther(skill.name),
       );
     }
   } finally {

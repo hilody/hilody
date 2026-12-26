@@ -92,12 +92,10 @@ List<Widget> tabBodySlivers(
     if (body.isEmpty)
       SliverFillRemaining(
         hasScrollBody: true,
-        // Centres the message above a floating dock.
-        child: Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.paddingOf(context).bottom,
-          ),
-          child: KEmpty(icon: KIcons.musicOff, message: emptyMessage),
+        child: KEmpty(
+          aboveDock: true,
+          icon: KIcons.musicOff,
+          message: emptyMessage,
         ),
       )
     else

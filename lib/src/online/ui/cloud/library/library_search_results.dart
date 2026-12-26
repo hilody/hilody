@@ -195,7 +195,6 @@ class _ResultsList extends ConsumerWidget {
                   kind: kind,
                   account: account,
                   artist: artists[i],
-                  forceKindSubtitle: true,
                 ),
               ),
             ),

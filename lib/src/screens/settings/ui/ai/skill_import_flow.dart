@@ -15,8 +15,8 @@ import '../../../../ai/domain/skills/ai_skill.dart';
 import '../../../../ai/domain/skills/skill_md_codec.dart';
 import '../../../../ai/domain/skills/skill_validation.dart';
 import '../../../../ai/state/skill_ops.dart';
+import '../../../../foundation/format/size_text.dart';
 import '../../../../foundation/result.dart';
-import '../../../../library/ui/info/song_info_formats.dart' show formatBytes;
 import '../../../../platform/domain/document_picker.dart';
 import '../../../../platform/state/document_picker_provider.dart';
 import '../../../../plugins/domain/package/package_limits.dart';
@@ -207,17 +207,8 @@ Future<void> _import(
   );
 }
 
-Future<void> _refuse(BuildContext context, String message) => showKDialog<void>(
+Future<void> _refuse(BuildContext context, String message) => showNotice(
   context,
-  builder: (context) => AlertDialog(
-    scrollable: true,
-    title: Text(AppLocalizations.of(context).aiSetSkillImpErrTitle),
-    content: Text(message),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.of(context).pop(),
-        child: Text(MaterialLocalizations.of(context).closeButtonLabel),
-      ),
-    ],
-  ),
+  title: AppLocalizations.of(context).aiSetSkillImpErrTitle,
+  message: message,
 );

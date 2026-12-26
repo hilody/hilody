@@ -123,7 +123,8 @@ class _SystemVolumeLine extends ConsumerWidget {
       onTap: ref.read(systemAudioProvider).showVolumePanel,
       child: Material(
         type: MaterialType.transparency,
-        child: InkWell(
+        child: KFocusInkWell(
+          borderRadius: BorderRadius.zero,
           onTap: ref.read(systemAudioProvider).showVolumePanel,
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: density.systemRowHeight),

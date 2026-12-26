@@ -36,8 +36,7 @@ class RepositoriesPage extends ConsumerWidget {
     final repos = ref.watch(repoViewsProvider);
     final suggestions = ref.watch(repoSuggestionsProvider);
     final ops = ref.read(storeOpsProvider);
-    final desktop = FormFactor.of(context) == FormFactor.desktop;
-    final gutter = desktop ? KLayout.gutterDesktop : KLayout.gutterMobile;
+    final gutter = KLayout.gutterOf(context);
     final rows = repos.value ?? const <RepoView>[];
     return Stack(
       children: [
