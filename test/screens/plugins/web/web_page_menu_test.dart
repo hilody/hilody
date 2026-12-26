@@ -26,7 +26,7 @@ void main() {
     await rig.settle();
   }
 
-  testWidgets('the menu has its four rows', (tester) async {
+  testWidgets('the menu has its rows in order, none twice', (tester) async {
     final rig = await openMenu(tester);
     const rows = ['Reload', 'Copy link', _title];
     final tops = [

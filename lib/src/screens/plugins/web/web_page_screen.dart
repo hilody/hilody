@@ -72,16 +72,14 @@ class WebPageView extends StatelessWidget {
             builder: (context) {
               // The height of the pill and its margin (extendBody).
               final bar = MediaQuery.paddingOf(context).bottom;
-              // The page ends at the system bar or the keyboard, not at the
-              // pill: it runs under it. extendBody would also put its end
-              // behind a keyboard taller than the pill.
-              final shown = math.max(keyboard, system);
+              // The page runs under the pill and ends at the system bar or
+              // the keyboard. The body already ends at a keyboard taller than
+              // the pill.
+              final shown = keyboard > bar ? 0.0 : math.max(keyboard, system);
               return ColoredBox(
                 color: scheme.surface,
                 child: Padding(
-                  padding: EdgeInsets.only(
-                    bottom: bar - math.max(keyboard, bar) + shown,
-                  ),
+                  padding: EdgeInsets.only(bottom: shown),
                   child: _body(
                     context,
                     state,

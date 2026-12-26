@@ -22,6 +22,12 @@ class WebPagePill extends StatelessWidget {
   static const double maxWidth = 332;
   static const double _padding = 9;
 
+  /// Of every button: its target fills the height of the pill.
+  static const buttonPadding = EdgeInsets.symmetric(
+    horizontal: KSpace.x2,
+    vertical: (height - KIconSize.md) / 2,
+  );
+
   final VoidCallback? onBack;
   final VoidCallback? onForward;
   final VoidCallback? onShare;
@@ -56,22 +62,26 @@ class WebPagePill extends StatelessWidget {
                     KIconButton(
                       icon: KIcons.back,
                       tooltip: l10n.pluginsWebBack,
+                      padding: buttonPadding,
                       onPressed: onBack,
                     ),
                     KIconButton(
                       icon: KIcons.forward,
                       tooltip: l10n.pluginsWebForward,
+                      padding: buttonPadding,
                       onPressed: onForward,
                     ),
                     KIconButton(
                       icon: KIcons.share,
                       tooltip: l10n.pluginsWebShare,
+                      padding: buttonPadding,
                       onPressed: onShare,
                     ),
                     openInApp,
                     KIconButton(
                       icon: KIcons.openInNew,
                       tooltip: l10n.pluginsWebOpenBrowser,
+                      padding: buttonPadding,
                       onPressed: onOpenBrowser,
                     ),
                   ],

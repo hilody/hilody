@@ -553,6 +553,17 @@ void main() {
     expect(rig.view.touches, 2);
   });
 
+  testWidgets('a button takes the whole height of the pill', (tester) async {
+    final rig = WebRig(tester);
+    await rig.open();
+    await rig.commit(homeUrl);
+
+    final x = tester.getCenter(byIconButton('Open in browser')).dx;
+    await tester.tapAt(Offset(x, tester.getRect(pill()).top + 4));
+    await rig.settle();
+    expect(rig.opener.opened, hasLength(1));
+  });
+
   testWidgets('the page ends at the keyboard', (tester) async {
     final rig = WebRig(tester);
     await rig.open(bottomInset: 24);

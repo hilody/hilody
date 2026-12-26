@@ -38,15 +38,16 @@ enum LinkChannel {
   }
 
   /// Presents the share sheet over whatever is on screen. False when there is
-  /// no active scene or view controller, or a share sheet is already up.
+  /// no active scene or view controller.
   private static func share(_ url: URL) -> Bool {
     let scene = UIApplication.shared.connectedScenes
       .compactMap { $0 as? UIWindowScene }
       .first { $0.activationState == .foregroundActive }
     var host = scene?.windows.first { $0.isKeyWindow }?.rootViewController
     while let next = host?.presentedViewController { host = next }
-    guard let top = host, top.viewIfLoaded?.window != nil, !top.isBeingDismissed,
-      !(top is UIActivityViewController)
+    // A second tap while the sheet is up: it is there, nothing failed.
+    if host is UIActivityViewController { return true }
+    guard let top = host, top.viewIfLoaded?.window != nil, !top.isBeingDismissed
     else { return false }
     let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
     // iPad shows it as a popover and crashes without an anchor.

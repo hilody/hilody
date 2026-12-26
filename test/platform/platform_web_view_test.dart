@@ -523,6 +523,19 @@ void main() {
     expect(session.state.canGoForward, isTrue);
   });
 
+  testWidgets('going forward drops the error page on screen', (tester) async {
+    final session = await open(tester);
+    fail('https://a.test/x');
+    controller().forward = true;
+    commit('https://a.test/x');
+    await tester.pump();
+    expect(session.state.error, isNotNull);
+
+    await session.goForward();
+    expect(session.state.error, isNull);
+    expect(platform.log, ['goForward']);
+  });
+
   testWidgets('a bad certificate after a redirect is reported', (tester) async {
     final session = await open(tester);
     await badCertificate('https://www.a.test/');
