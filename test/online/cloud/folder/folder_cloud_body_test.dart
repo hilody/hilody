@@ -1363,13 +1363,13 @@ void main() {
     );
     await pumpFolderCloudPage(tester, adapters: {'dav-1': browse});
     expect(calls, 20);
-    expect(find.textContaining('Chưa thấy bài nào'), findsOneWidget);
+    expect(find.textContaining('Chưa thấy gì'), findsOneWidget);
     expect(find.text('Thư mục này trống.'), findsNothing);
 
     await tester.tap(find.text('Tải tiếp'));
     await tester.pumpAndSettle();
     expect(calls, 40);
-    expect(find.textContaining('Chưa thấy bài nào'), findsOneWidget);
+    expect(find.textContaining('Chưa thấy gì'), findsOneWidget);
   });
 
   testWidgets('scrolling to the end again reads on after the page limit', (
