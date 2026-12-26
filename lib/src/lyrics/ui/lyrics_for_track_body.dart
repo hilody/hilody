@@ -10,16 +10,13 @@ import '../state/online/online_lookup_providers.dart';
 import '../state/track_lyrics_providers.dart';
 import 'lyrics_choice_rows.dart';
 import 'lyrics_find_rows.dart';
-import 'lyrics_online_bar.dart';
 import 'lyrics_settings_link.dart';
 import 'lyrics_status_line.dart';
 import 'online/online_row_info.dart';
 
 /// The content of "Lời cho bài này": header with a close button, a status line
 /// when the track has no lyrics to show, the choice rows (file, online copy,
-/// none), the online and not-yet-built features, and, when there is something
-/// to do with the online copy that shows, the bar to keep or refuse it.
-/// [close] is the modal's guarded close; [onFindOnline] is what the "Tìm lời
+/// none) and the online and not-yet-built features. [close] is the modal's guarded close; [onFindOnline] is what the "Tìm lời
 /// trực tuyến…" row opens (null leaves it dimmed until the search exists).
 class LyricsForTrackBody extends ConsumerWidget {
   const LyricsForTrackBody({
@@ -75,7 +72,6 @@ class LyricsForTrackBody extends ConsumerWidget {
             ),
           ),
         ),
-        LyricsOnlineBar(trackId: trackId, info: online, close: close),
       ],
     );
   }

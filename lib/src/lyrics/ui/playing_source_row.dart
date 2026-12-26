@@ -48,11 +48,15 @@ class PlayingSourceRow extends ConsumerWidget {
     required this.trackId,
     required this.info,
     required this.close,
+    this.below,
   });
 
   final TrackId trackId;
   final PlayingSourceInfo info;
   final bool Function() close;
+
+  /// [SelectionRow.below].
+  final Widget? below;
 
   /// Starts the one-off fetch. The run belongs to the app, not to this row.
   void _fetch(BuildContext context, WidgetRef ref) {
@@ -155,6 +159,7 @@ class PlayingSourceRow extends ConsumerWidget {
               onPressed: () => _fetch(context, ref),
             )
           : null,
+      below: below,
     );
   }
 
