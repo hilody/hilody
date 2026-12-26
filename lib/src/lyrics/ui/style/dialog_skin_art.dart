@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../plugins/domain/package/lyrics_spec.dart';
 import 'code_art.dart';
-import 'dialog_skin.dart';
 
 /// [value] on a whole device pixel of the box drawn in.
 double _snap(double value, double dpr) => (value * dpr).roundToDouble() / dpr;
