@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../library/state/track_search_provider.dart';
 import '../../../media/domain/track_id.dart';
+import '../../../plugins/domain/package/plugin_kind.dart';
+import '../../../plugins/state/plugin_page_provider.dart';
 import '../../data/translation/translation_job_types.dart';
 import '../../domain/lyrics_status.dart';
 import '../../domain/lyrics_content_hash.dart';
@@ -20,7 +23,12 @@ class TranslationPlan {
     required this.target,
     required this.service,
     required this.song,
+    this.aiBlocked = false,
   });
+
+  /// The song is kept from the AI and the run would be an AI one: [service]
+  /// is null and nothing is sent.
+  final bool aiBlocked;
 
   final String hash;
 
@@ -38,6 +46,20 @@ class TranslationPlan {
   JobRequest get request => JobRequest(lines: lines, song: song);
 }
 
+/// Whether the chosen service is an AI plugin that must not get the song of a
+/// track; null while that is not known, and then nothing is sent.
+final translationAiBlockedProvider = Provider.autoDispose
+    .family<bool?, TrackId>((ref, id) {
+      final service = ref.watch(effectiveTranslationServiceProvider).value;
+      if (service == null) return false;
+      final installed = ref.watch(installedByKindProvider).value;
+      if (installed == null) return null;
+      final ai = installed
+          .of(PluginKind.aiTranslate)
+          .any((e) => e.row.installId == service);
+      return ai ? ref.watch(aiBlockedTrackProvider(id)).value : false;
+    });
+
 /// The inputs of [trackId], or null when nothing may run: translation off, no
 /// shown lyrics, or an input still unknown (never a run on a guess).
 ///
@@ -51,6 +73,8 @@ TranslationPlan? readTranslationPlan(Ref ref, TrackId trackId) {
   if (lines.isEmpty) return null;
   final service = ref.read(effectiveTranslationServiceProvider);
   if (!service.hasValue) return null;
+  final aiBlocked = ref.read(translationAiBlockedProvider(trackId));
+  if (aiBlocked == null) return null;
   final pref = ref.read(trackTranslationTargetProvider(trackId));
   if (pref.isLoading && !pref.hasValue) return null;
   final facts = ref.read(lyricsFactsProvider(trackId)).value;
@@ -62,7 +86,8 @@ TranslationPlan? readTranslationPlan(Ref ref, TrackId trackId) {
       global: ref.read(translationTargetProvider),
       appLanguage: ref.read(translationAppLanguageProvider),
     ),
-    service: service.value,
+    service: aiBlocked ? null : service.value,
+    aiBlocked: aiBlocked,
     song: SongContext(title: facts?.title, artist: facts?.artist),
   );
 }

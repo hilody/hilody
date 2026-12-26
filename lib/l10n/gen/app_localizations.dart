@@ -5060,6 +5060,12 @@ abstract class AppLocalizations {
   /// **'Added to Favorites and library'**
   String get libraryFavoriteAddedWithLibrary;
 
+  /// No description provided for @libraryAiNotForSong.
+  ///
+  /// In en, this message translates to:
+  /// **'The source of this song does not allow its data to be used with AI.'**
+  String get libraryAiNotForSong;
+
   /// No description provided for @playlistFavoritesName.
   ///
   /// In en, this message translates to:
@@ -14776,6 +14782,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{skin} cannot be read, so lyrics show as a list. They go back to {skin} once it can be read.'**
   String lyricsStyleUnreadableNote(String skin);
+
+  /// No description provided for @lyricsTranslateNotForAiTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot translate with AI'**
+  String get lyricsTranslateNotForAiTitle;
+
+  /// No description provided for @lyricsReadingNotForAiTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot add pronunciation with AI'**
+  String get lyricsReadingNotForAiTitle;
 
   /// No description provided for @pluginsStoreTitle.
   ///

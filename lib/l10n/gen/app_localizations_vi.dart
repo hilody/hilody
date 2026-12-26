@@ -3637,6 +3637,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Đã thêm vào Yêu thích và Thư viện';
 
   @override
+  String get libraryAiNotForSong =>
+      'Nguồn của bài này không cho dùng dữ liệu với AI.';
+
+  @override
   String get playlistFavoritesName => 'Yêu thích';
 
   @override
@@ -9969,6 +9973,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String lyricsStyleUnreadableNote(String skin) {
     return '$skin không đọc được nên lời đang hiện kiểu Danh sách. Khi skin đọc lại được, lời tự quay về $skin.';
   }
+
+  @override
+  String get lyricsTranslateNotForAiTitle => 'Không dịch bằng AI được';
+
+  @override
+  String get lyricsReadingNotForAiTitle => 'Không phiên âm bằng AI được';
 
   @override
   String get pluginsStoreTitle => 'Kho plugin';

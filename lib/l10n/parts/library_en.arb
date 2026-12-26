@@ -1487,5 +1487,6 @@
       }
     }
   },
-  "libraryFavoriteAddedWithLibrary": "Added to Favorites and library"
+  "libraryFavoriteAddedWithLibrary": "Added to Favorites and library",
+  "libraryAiNotForSong": "The source of this song does not allow its data to be used with AI."
 }

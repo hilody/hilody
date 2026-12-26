@@ -2605,6 +2605,7 @@
     }
   },
   "libraryFavoriteAddedWithLibrary": "Added to Favorites and library",
+  "libraryAiNotForSong": "The source of this song does not allow its data to be used with AI.",
   "playlistFavoritesName": "Favorites",
   "playlistDefaultName": "New playlist",
   "playlistCopyName": "{name} (copy)",
@@ -7731,6 +7732,8 @@
       }
     }
   },
+  "lyricsTranslateNotForAiTitle": "Cannot translate with AI",
+  "lyricsReadingNotForAiTitle": "Cannot add pronunciation with AI",
   "pluginsStoreTitle": "Plugin store",
   "pluginsFilterTooltip": "Filter",
   "pluginsFilterDiffersLabel": "differs from default",

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../database/state/database_providers.dart';
 import '../../database/tables.dart' show SourceKind;
 import '../../extension/state/registry_entries.dart' show CloudSourceEntry;
+import '../../media/domain/track_id.dart';
 import '../data/search/ai_source_filter_query.dart';
 import '../data/search/track_lookup_query.dart';
 import '../data/search/track_search_query.dart';
@@ -63,4 +64,11 @@ final aiSourceFilterProvider = Provider<AiSourceFilter>(
     ref.watch(appDatabaseProvider),
     ref.watch(aiSourceKindsProvider),
   ),
+);
+
+/// Whether the source of one track keeps it from the AI.
+final aiBlockedTrackProvider = FutureProvider.autoDispose.family<bool, TrackId>(
+  (ref, id) async =>
+      (await ref.watch(aiSourceFilterProvider).blockedOf([id.value]))
+          .isNotEmpty,
 );

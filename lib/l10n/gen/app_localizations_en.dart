@@ -3974,6 +3974,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Added to Favorites and library';
 
   @override
+  String get libraryAiNotForSong =>
+      'The source of this song does not allow its data to be used with AI.';
+
+  @override
   String get playlistFavoritesName => 'Favorites';
 
   @override
@@ -10834,6 +10838,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String lyricsStyleUnreadableNote(String skin) {
     return '$skin cannot be read, so lyrics show as a list. They go back to $skin once it can be read.';
   }
+
+  @override
+  String get lyricsTranslateNotForAiTitle => 'Cannot translate with AI';
+
+  @override
+  String get lyricsReadingNotForAiTitle => 'Cannot add pronunciation with AI';
 
   @override
   String get pluginsStoreTitle => 'Plugin store';

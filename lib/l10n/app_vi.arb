@@ -2533,6 +2533,7 @@
     }
   },
   "libraryFavoriteAddedWithLibrary": "Đã thêm vào Yêu thích và Thư viện",
+  "libraryAiNotForSong": "Nguồn của bài này không cho dùng dữ liệu với AI.",
   "playlistFavoritesName": "Yêu thích",
   "playlistDefaultName": "Playlist mới",
   "playlistCopyName": "{name} (bản sao)",
@@ -7485,6 +7486,8 @@
   "lyricsReadingBarDiffTitle": "Lựa chọn khác bản đang hiện",
   "lyricsReadingBarModel": "Bản đã lưu dùng {plugin} · {from}, đang chọn {to}",
   "lyricsStyleUnreadableNote": "{skin} không đọc được nên lời đang hiện kiểu Danh sách. Khi skin đọc lại được, lời tự quay về {skin}.",
+  "lyricsTranslateNotForAiTitle": "Không dịch bằng AI được",
+  "lyricsReadingNotForAiTitle": "Không phiên âm bằng AI được",
   "pluginsStoreTitle": "Kho plugin",
   "pluginsFilterTooltip": "Lọc",
   "pluginsFilterDiffersLabel": "đang lọc khác mặc định",
