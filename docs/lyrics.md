@@ -415,6 +415,44 @@ the previous availability. Errors are reported through `DictStatus`.
     line put right: rows laid out on the way may not be the estimated height.
   - Plain lyrics render in `PlainLyricsView`. Both views mount
     `LyricsCreditLine` at the end when showing online lyrics or a translation.
+- **The deck's lyrics page as words (`now_playing_deck_lyrics.dart`,
+  `deck_words.dart`; the list style):** the line being sung at 23 in the
+  accent colour (only one that still reads 4.5 : 1 where it is dimmed until
+  sung), with its reading and translation, then up to three next lines (with
+  "replace line" they show their translations too, once there); the
+  first that does not fit fades out towards the edge of the screen. At the end
+  of the song the lines before fill the room, a long stretch without words
+  counts in the place of the line, and right to left text stands on the right.
+  - **A line that does not fit rolls** (`TranslatedLineText.roll`,
+    `KRollRows`): words, translation, reading and original share the height a
+    whole row at a time, and each rolls inside its own rows, so the
+    translation stays beside the words. Words with times go by the row the
+    voice is on; any other text by the share of the line's time that has passed
+    (`lyricRollRange`). Only such a line runs the clock without word times.
+    With animations off rows jump and nothing is swept.
+  - **Lyrics without times (`deck_plain.dart`):** the first five lines stand
+    still under the name "Lyrics without times", each with its translation
+    (the translation instead of it with "replace line"), two lines and no
+    translation with large text.
+  - **The low row (`DeckLyricLine`):** one row of the line and one of its
+    translation, or of its reading without one, inside the height the page
+    has: the rows close up first, then the second one is left out; large text
+    has the words alone. A longer text rolls its row. Without times it holds
+    the first line and the action, as the name already says the state.
+  - A translation is asked for and kept by `DeckTranslation`: only while the
+    lyrics page shows.
+  - **Large text (from 160 %)** draws every style this way, with no label of
+    its own and no next lines: one large row of the words and one of the
+    translation or reading, or two of the words. The row of the deck wants
+    `55 × scale − 21` for it and may take the room over a square cover down to
+    8 (`KBottomDeck.tallRowHeights`, `tallGap`).
+  - Every row has one height (a forced strut, `kRollRowHeight`), ruby and
+    fallback fonts included. A rolling window is exactly the rows in sight; the
+    text is drawn a little under each row's top (`KRollRows`) so the accents
+    of a capital stay in it. A face taller than its row (Inter; any at 34 in
+    39, text ×1.5) still loses a few pixels at the edges. The edge of a deck
+    page is a little higher, for first lines that do not roll. A line with a translation on a row under 120 dp
+    at 100 % text drops its ruby (`deckReading`).
 - **Lyrics styles:** `LyricsBody` reads the chosen style (`lyrics.style`);
   the lyrics on the cover stay the list. The tall bottom card
   follows the style (`DeckLyrics`), the one-line card does not.

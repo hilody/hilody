@@ -230,8 +230,9 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   (`songCardDetailsProvider`, which refreshes nothing from a server and is read
   only while that page shows), a missing fact leaving no tile; album, genre and
   source take what the short facts, as wide as their text, leave; the lyrics page
-  shows the sung line, its reading and translation and the next lines
-  (`DeckLyrics`). Hiding the lyrics leaves
+  shows the sung line, its reading and translation and the next lines, or the
+  first lines of lyrics without times, under the name "Lyrics without times"
+  (`DeckLyrics`; `docs/lyrics.md`). Hiding the lyrics leaves
   the cover and the row as they are. The page keeps one watcher of the
   playing lyrics, so the automatic search runs in every case. With the
   lyrics on the cover (`NowPlayingCoverSides`; a cover of 192 or more, sharing

@@ -644,6 +644,10 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                   text: Theme.of(context).textTheme,
                   lyrics: false,
                 ),
+                // Large text needs the room over the cover.
+                tallGap: MediaQuery.textScalerOf(context).scale(10) >= 16
+                    ? 8
+                    : 16,
                 deck: (context, drawn, row) => KPanelFade(
                   key: _deckKey,
                   progress: widget.panelProgress,

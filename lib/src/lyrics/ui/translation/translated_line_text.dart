@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +6,7 @@ import '../../../text/domain/line_reading.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/reading/reading_prefs.dart';
 import '../../domain/reading/reading_sweep.dart';
+import '../lyric_clock.dart' show LyricRange;
 import '../lyric_sweep.dart';
 import '../reading/reading_text_styles.dart';
 import 'line_translation.dart';
@@ -12,6 +14,38 @@ import 'translation_placeholder.dart';
 
 /// Space between stacked rows within a single lyric line.
 const double _gap = 2;
+
+/// Makes a [TranslatedLineText] keep within [limit]: its texts share the rows
+/// there are and roll the ones they cannot show ([KRollRows]).
+class LineRoll {
+  const LineRoll({
+    required this.limit,
+    required this.position,
+    required this.range,
+    this.most = const {},
+    this.onRolls,
+  });
+
+  /// Most rows a kind of text may take; a kind not named takes all it can.
+  final Map<KRollKind, int> most;
+
+  final double limit;
+
+  /// Where the track is; the words go by their marks while they are swept, any
+  /// other text by the share of [range] that has passed.
+  final ValueListenable<Duration>? position;
+  final LyricRange range;
+
+  /// See [KRollRows.onRolls].
+  final ValueChanged<bool>? onRolls;
+
+  double get passed {
+    final at = position?.value;
+    final length = (range.to - range.from).inMicroseconds;
+    if (at == null || length <= 0) return 0;
+    return ((at - range.from).inMicroseconds / length).clamp(0.0, 1.0);
+  }
+}
 
 /// A lyric line with optional phonetic readings (ruby above text and/or a
 /// reading line below) and optional translation (under the line or replacing
@@ -46,6 +80,7 @@ class TranslatedLineText extends StatelessWidget {
     this.curve = KMotion.emphasized,
     this.hug = false,
     this.rubyUp = 1,
+    this.roll,
   }) : assert(
          translation == null ||
              (translationStyle != null && originalStyle != null),
@@ -103,18 +138,27 @@ class TranslatedLineText extends StatelessWidget {
   /// Scales ruby up where the line is set smaller than its readings.
   final double rubyUp;
 
+  /// Null: every row is shown, as tall as it comes.
+  final LineRoll? roll;
+
   Widget _added(
     String text,
     TextStyle style, {
     TextDirection? direction,
     TextAlign? align,
     Locale? locale,
+    StrutStyle? strut,
   }) => AnimatedDefaultTextStyle(
     style: locale == null ? style : style.copyWith(locale: locale),
     duration: duration,
     curve: curve,
     textAlign: align ?? textAlign,
-    child: Text(text, textDirection: direction, locale: locale),
+    child: Text(
+      text,
+      textDirection: direction,
+      locale: locale,
+      strutStyle: strut,
+    ),
   );
 
   /// The line's words on [shown] of the original.
@@ -126,6 +170,7 @@ class TranslatedLineText extends StatelessWidget {
     Widget child,
     List<LyricWord> words, [
     List<KRubySpan> rubySpans = const [],
+    ValueChanged<double>? reached,
   ]) => words.isEmpty
       ? child
       : sweptText(
@@ -134,6 +179,7 @@ class TranslatedLineText extends StatelessWidget {
           position: sweep!.position,
           unsung: sweep!.unsung,
           ruby: rubySpans,
+          reached: reached,
         );
 
   /// [color], or the full one for a swept row of the current line.
@@ -142,17 +188,29 @@ class TranslatedLineText extends StatelessWidget {
       ? color
       : addedSung ?? sweep!.sung;
 
-  Widget _originalRow(String shown, List<KRubySpan> rubySpans) {
+  Widget _originalRow(
+    String shown,
+    List<KRubySpan> rubySpans, {
+    StrutStyle? strut,
+    ValueChanged<double>? reached,
+  }) {
+    // Rows of one height: the strut sets it, not the text's own.
+    final height = strut == null ? null : 1.0;
     if (rubySpans.isEmpty) {
       return _swept(
         Text(
           shown,
-          style: locale == null ? null : TextStyle(locale: locale),
+          style: locale == null && height == null
+              ? null
+              : TextStyle(locale: locale, height: height),
           locale: locale,
           textDirection: originalDirection,
           textAlign: originalAlign,
+          strutStyle: strut,
         ),
         _words(shown),
+        const [],
+        reached,
       );
     }
     final words = _words(shown);
@@ -161,6 +219,8 @@ class TranslatedLineText extends StatelessWidget {
       spans: rubySpans,
       readingScale: readingSize.lineScale * rubyUp,
       rubyColor: color,
+      style: height == null ? null : TextStyle(height: height),
+      strutStyle: strut,
       locale: locale,
       textDirection: originalDirection,
       textAlign: originalAlign ?? textAlign,
@@ -172,7 +232,8 @@ class TranslatedLineText extends StatelessWidget {
       tween: ColorTween(end: _sung(words, rubyColor)),
       duration: duration,
       curve: curve,
-      builder: (context, color, _) => _swept(ruby(color), words, rubySpans),
+      builder: (context, color, _) =>
+          _swept(ruby(color), words, rubySpans, reached),
     );
   }
 
@@ -184,19 +245,30 @@ class TranslatedLineText extends StatelessWidget {
     TextDirection? direction,
     TextAlign? align,
     Locale? locale,
+    StrutStyle? strut,
+    ValueChanged<double>? reached,
   }) => _swept(
     _added(
       text,
-      style.copyWith(color: _sung(words, style.color)),
+      style.copyWith(
+        color: _sung(words, style.color),
+        height: strut == null ? null : 1,
+      ),
       direction: direction,
       align: align,
       locale: locale,
+      strut: strut,
     ),
     words,
+    const [],
+    reached,
   );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      roll == null ? _build(context, null) : _Rolled(this);
+
+  Widget _build(BuildContext context, _RolledState? rolled) {
     final tr = translation;
     final trText = tr?.text;
     final waiting = (tr?.pending ?? false) && original.trim().isNotEmpty;
@@ -208,7 +280,7 @@ class TranslatedLineText extends StatelessWidget {
         ? reading!.text
         : null;
 
-    if (trText == null && !waiting && readingText == null) {
+    if (rolled == null && trText == null && !waiting && readingText == null) {
       return _originalRow(shownOriginal, rubySpans);
     }
 
@@ -218,58 +290,163 @@ class TranslatedLineText extends StatelessWidget {
 
     final direction = (tr?.rtl ?? false) ? TextDirection.rtl : null;
     final replace = trText != null && (tr?.replace ?? false);
+    final scaler = MediaQuery.textScalerOf(context);
+    final own = DefaultTextStyle.of(context).style;
+
+    /// [child] built as one text of the rolling rows: of [kind], in [style],
+    /// with ruby [ruby] times its size above it, going by the marks heard in
+    /// [marks] when there are some.
+    Widget part(
+      KRollKind kind,
+      TextStyle style,
+      Widget Function(StrutStyle? strut, ValueChanged<double>? reached) child, {
+      double ruby = 0,
+      ValueNotifier<double?>? marks,
+    }) {
+      if (rolled == null) return child(null, null);
+      final size = scaler.scale(style.fontSize!);
+      final row = kRollRowHeight(
+        size,
+        ratio: style.height ?? 1.3,
+        ruby: size * ruby,
+      );
+      final roll = this.roll!;
+      return KRollText(
+        kind: kind,
+        row: row,
+        size: size,
+        most: roll.most[kind],
+        sung: (rows) {
+          final at = sweep?.position == null ? null : marks?.value;
+          return at == null ? (roll.passed * rows).floor() : (at / row).floor();
+        },
+        child: child(
+          kRollStrut(style, row, scaler),
+          marks == null ? null : (at) => marks.value = at,
+        ),
+      );
+    }
+
+    final rubyScale = rubySpans.isEmpty
+        ? 0.0
+        : readingSize.lineScale * rubyUp * KRubyText.rubySizeRatio;
+    Widget words() => part(
+      KRollKind.words,
+      own,
+      (strut, reached) => _originalRow(
+        shownOriginal,
+        rubySpans,
+        strut: strut,
+        reached: reached,
+      ),
+      ruby: rubyScale,
+      marks: rolled?.wordsAt,
+    );
+    Widget readingRow(TextStyle style) => part(
+      KRollKind.reading,
+      style,
+      (strut, reached) => _smallRow(
+        readingText!,
+        style,
+        readingWords,
+        strut: strut,
+        reached: reached,
+      ),
+      marks: rolled?.readingAt,
+    );
+    Widget translated(TextStyle style) => part(
+      KRollKind.translation,
+      style,
+      (strut, _) => _added(
+        trText!,
+        strut == null ? style : style.copyWith(height: 1),
+        direction: direction,
+        strut: strut,
+      ),
+    );
+
     final children = <Widget>[
       if (replace) ...[
-        _smallRow(
-          shownOriginal,
+        part(
+          KRollKind.original,
           originalStyle!,
-          _words(shownOriginal),
-          direction: originalDirection,
-          align: originalAlign,
-          locale: locale,
+          (strut, reached) => _smallRow(
+            shownOriginal,
+            originalStyle!,
+            _words(shownOriginal),
+            direction: originalDirection,
+            align: originalAlign,
+            locale: locale,
+            strut: strut,
+            reached: reached,
+          ),
+          marks: rolled?.originalAt,
         ),
-        if (readingText != null)
-          _smallRow(readingText, originalStyle!, readingWords),
-        Text(trText, textDirection: direction),
+        if (readingText != null) readingRow(originalStyle!),
+        part(
+          KRollKind.words,
+          own,
+          (strut, _) => Text(
+            trText,
+            textDirection: direction,
+            style: strut == null ? null : const TextStyle(height: 1),
+            strutStyle: strut,
+          ),
+        ),
       ] else ...[
-        _originalRow(shownOriginal, rubySpans),
+        words(),
         if (readingText != null) ...[
           const SizedBox(height: _gap),
-          _smallRow(readingText, readingStyle ?? originalStyle!, readingWords),
+          readingRow(readingStyle ?? originalStyle!),
         ],
         if (trText != null) ...[
-          if (hug)
+          if (hug && rolled == null)
             Container(
               margin: const EdgeInsets.only(top: 6),
               padding: const EdgeInsets.only(top: 5),
-              decoration: BoxDecoration(
-                border: Border(
-                  top: BorderSide(
-                    color: translationStyle!.color!.withValues(alpha: .35),
-                  ),
-                ),
-              ),
-              child: _added(trText, translationStyle!, direction: direction),
+              decoration: BoxDecoration(border: Border(top: _rule())),
+              child: translated(translationStyle!),
             )
-          else ...[
+          else if (hug) ...[
+            // The rule of the box above, as a child of its own.
+            Padding(
+              padding: const EdgeInsets.only(top: 6, bottom: 5),
+              child: DecoratedBox(
+                decoration: BoxDecoration(border: Border(top: _rule())),
+                child: const SizedBox(height: 1),
+              ),
+            ),
+            translated(translationStyle!),
+          ] else ...[
             const SizedBox(height: _gap),
-            _added(trText, translationStyle!, direction: direction),
+            translated(translationStyle!),
           ],
         ] else if (waiting) ...[
           const SizedBox(height: _gap),
-          TranslationPlaceholder(
-            style: translationStyle!,
-            centered: textAlign == TextAlign.center,
+          part(
+            KRollKind.translation,
+            translationStyle!,
+            (strut, _) => TranslationPlaceholder(
+              style: translationStyle!,
+              centered: textAlign == TextAlign.center,
+            ),
           ),
         ],
       ],
     ];
 
-    Widget column = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: children,
-    );
+    Widget column = rolled == null
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          )
+        : KRollRows(
+            limit: roll!.limit,
+            moves: rolled.moves,
+            onRolls: roll!.onRolls,
+            children: children,
+          );
     if (hug) column = IntrinsicWidth(child: column);
     if (trText != null) {
       return Semantics(
@@ -287,4 +464,34 @@ class TranslatedLineText extends StatelessWidget {
     }
     return column;
   }
+
+  BorderSide _rule() =>
+      BorderSide(color: translationStyle!.color!.withValues(alpha: .35));
+}
+
+/// [TranslatedLineText] with a [TranslatedLineText.roll]: it keeps the rows
+/// the voice was last heard on.
+class _Rolled extends StatefulWidget {
+  const _Rolled(this.line);
+
+  final TranslatedLineText line;
+
+  @override
+  State<_Rolled> createState() => _RolledState();
+}
+
+class _RolledState extends State<_Rolled> {
+  final wordsAt = ValueNotifier<double?>(null);
+  final readingAt = ValueNotifier<double?>(null);
+  final originalAt = ValueNotifier<double?>(null);
+
+  Listenable get moves => Listenable.merge([
+    widget.line.roll!.position,
+    wordsAt,
+    readingAt,
+    originalAt,
+  ]);
+
+  @override
+  Widget build(BuildContext context) => widget.line._build(context, this);
 }

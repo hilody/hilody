@@ -98,6 +98,8 @@ typedef TallRow = ({double want, double min});
 /// lyrics), the cover giving up to 40 for it, or stays compact where even its
 /// least does not fit. With neither, the row is always compact.
 ///
+/// Over a square cover a tall row leaves at least [tallGap].
+///
 /// With [arc] (and [bleed]: an upright window) the round cover is tried first
 /// (see [nowPlayingArcLayout]); where it does not fit the page is laid out as
 /// above. Its lyrics block is [titleLine] high, whatever [chosen] says of
@@ -113,6 +115,7 @@ NowPlayingLayout nowPlayingLayout({
   required double deck,
   TallRow? cardRow,
   TallRow? blockRow,
+  double tallGap = 16,
   NowPlayingLyricsKind chosen = NowPlayingLyricsKind.under,
   bool bleed = false,
   double topInset = 0,
@@ -178,8 +181,8 @@ NowPlayingLayout nowPlayingLayout({
     if (grows) {
       final give = (tall.want + 24 - (all - cap)).clamp(0.0, 40.0);
       final left = all - cap + give;
-      if (left >= 16 + tall.min) {
-        final gap = (left - tall.want).clamp(16.0, 40.0);
+      if (left >= tallGap + tall.min) {
+        final gap = (left - tall.want).clamp(tallGap, 40.0);
         return (
           gap: gap,
           side: (cap - give).floorToDouble(),
@@ -315,6 +318,7 @@ class NowPlayingScrollPage extends StatelessWidget {
     required this.deckHeight,
     this.cardRow,
     this.blockRow,
+    this.tallGap = 16,
     this.bleed = false,
     this.scrim,
     this.lyricsSideUp = false,
@@ -455,6 +459,9 @@ class NowPlayingScrollPage extends StatelessWidget {
   /// [nowPlayingLayout].
   final TallRow? cardRow;
   final TallRow? blockRow;
+
+  /// See [nowPlayingLayout].
+  final double tallGap;
 
   /// The turntable's stage; it draws its own status bar shade, so that the
   /// shade goes with it in a flight.
@@ -654,6 +661,7 @@ class NowPlayingScrollPage extends StatelessWidget {
             // Kept while the lyrics are hidden: the cover must not move.
             cardRow: cardRow,
             blockRow: blockRow,
+            tallGap: tallGap,
             chosen: chosen,
             arc: arc?.needs,
           );
