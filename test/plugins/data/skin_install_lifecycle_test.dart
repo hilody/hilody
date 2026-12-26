@@ -123,6 +123,8 @@ Uint8List _lyricsZip({
   int version = 1,
   bool seekbar = false,
   Uint8List? played,
+  String kind = 'scene',
+  bool preview = false,
 }) => buildZip({
   'skin.json': utf8.encode(
     jsonEncode({
@@ -136,8 +138,9 @@ Uint8List _lyricsZip({
         'seekbar': {
           'track': {'kind': 'flat'},
         },
+      if (preview) 'preview': {'lyrics': 'preview/lyrics.png'},
       'lyrics': {
-        'kind': 'scene',
+        'kind': kind,
         'rest': 'assets/rest.png',
         'played': 'assets/played.png',
         'tileHeight': 360,
@@ -146,6 +149,7 @@ Uint8List _lyricsZip({
   ),
   'assets/rest.png': _realPng1x1,
   'assets/played.png': played ?? _realPng1x1,
+  if (preview) 'preview/lyrics.png': _realPng1x1,
 });
 
 class _PassDecoder implements SkinAssetDecoder {
@@ -1660,7 +1664,7 @@ void main() {
       'a lyrics-only skin installs, updates, repairs and restores',
       () async {
         showLyricsPart();
-        final v1 = _lyricsZip();
+        final v1 = _lyricsZip(preview: true);
         final repoId = await saveRepo([
           skinEntry(id: 'words', parts: const ['lyrics'], zip: v1),
         ]);
@@ -1672,6 +1676,14 @@ void main() {
         var row = (await rows.liveById(prep.installId))!;
         expect(row.skinParts, ['lyrics']);
         expect(await files.readAsset(row, 'played.png'), _realPng1x1);
+        expect(
+          await files.readPreviewAt(
+            row.installId,
+            row.packageDir!,
+            'preview/lyrics.png',
+          ),
+          _realPng1x1,
+        );
 
         expect(
           await actions.repairer.repair(prep.installId),
@@ -1716,31 +1728,37 @@ void main() {
               .value;
       expect(await actions.installer.install(prep.token), isA<SkinInstalled>());
       final row = (await rows.liveById(prep.installId))!;
-      final records = buildInstalledSeekbarSkinRecords(
-        [
-          InstalledSkinView(
-            installId: row.installId,
-            id: row.id,
-            version: row.version,
-            parts: row.skinParts,
-            name: 'Words',
-            author: '',
-            description: '',
-            license: '',
-            size: row.size,
-            origin: row.originKind,
-            repoUrl: row.repoUrl,
-            packageDir: row.packageDir,
-            packageSha256: row.packageSha256,
-            installedAt: row.installedAt,
-            updatedAt: row.updatedAt,
-            manifest: rows.manifestOf(row),
-          ),
-        ],
-        updateIds: const {},
-        files: files,
+      List<InstalledSeekbarSkinRecord> recordsFor(List<String> parts) =>
+          buildInstalledSeekbarSkinRecords(
+            [
+              InstalledSkinView(
+                installId: row.installId,
+                id: row.id,
+                version: row.version,
+                parts: parts,
+                name: 'Words',
+                author: '',
+                description: '',
+                license: '',
+                size: row.size,
+                origin: row.originKind,
+                repoUrl: row.repoUrl,
+                packageDir: row.packageDir,
+                packageSha256: row.packageSha256,
+                installedAt: row.installedAt,
+                updatedAt: row.updatedAt,
+                manifest: rows.manifestOf(row),
+              ),
+            ],
+            updateIds: const {},
+            files: files,
+          );
+      expect(recordsFor(row.skinParts), isEmpty);
+      // A column that says seek bar over a manifest without one is broken.
+      expect(
+        recordsFor(['seekbar']).single.unreadableReason,
+        SkinUnreadableReason.broken,
       );
-      expect(records, isEmpty);
     });
 
     test(
@@ -1780,6 +1798,18 @@ void main() {
         prep.problems.single,
         isA<SkinCatalogDiffers>().having((p) => p.fields, 'fields', ['parts']),
       );
+    });
+
+    test('a listed part of a newer kind is left out, not refused', () async {
+      showLyricsPart();
+      final repoId = await saveRepo([
+        skinEntry(
+          id: 'words',
+          parts: const ['seekbar', 'lyrics'],
+          zip: _lyricsZip(seekbar: true, kind: 'code'),
+        ),
+      ]);
+      expect((await prepare(repoId)).problems, isEmpty);
     });
 
     test(
