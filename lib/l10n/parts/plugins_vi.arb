@@ -367,8 +367,6 @@
     }
   },
   "pluginsPkgFromLink": "Từ đường dẫn",
-  "pluginsPkgSendTo": "Gửi dữ liệu tới",
-  "pluginsPkgNoHosts": "Không có địa chỉ cố định.",
   "pluginsPkgConsentInstall": "Plugin tự chọn nơi gửi dữ liệu. Chỉ cài plugin bạn tin.",
   "pluginsPkgMetadataSends": "Khi bạn bấm tìm thông tin cho một bài, tên bài và nghệ sĩ được gửi tới dịch vụ của plugin. Tệp nhạc và danh sách nhạc ở lại trong máy.",
   "pluginsPkgFacts": "Dữ kiện tĩnh",
@@ -802,81 +800,7 @@
     }
   },
   "pluginsPageDetails": "Chi tiết",
-  "pluginsPageFrom": "Cài từ",
-  "pluginsPageFromRepo": "Repo: {name}",
-  "@pluginsPageFromRepo": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsPageFromFile": "File: {name}",
-  "@pluginsPageFromFile": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsPageFromLink": "Đường dẫn: {name}",
-  "@pluginsPageFromLink": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsPageNoUpdatesFile": "Plugin này cài từ file nên không có cập nhật. Hãy gỡ rồi cài file mới.",
-  "pluginsPageNoUpdatesLink": "Plugin này cài từ đường dẫn nên không có cập nhật. Hãy gỡ rồi cài bản mới.",
-  "pluginsPageNotEntered": "(chưa nhập)",
-  "pluginsPageEndpointLine": "Địa chỉ bạn nhập ở ô {field}: {hosts}",
-  "@pluginsPageEndpointLine": {
-    "placeholders": {
-      "field": {
-        "type": "String"
-      },
-      "hosts": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsPageInstalledAt": "Cài lúc",
-  "pluginsPageInstalledDates": "{installed} · cập nhật {updated}",
-  "@pluginsPageInstalledDates": {
-    "placeholders": {
-      "installed": {
-        "type": "String"
-      },
-      "updated": {
-        "type": "String"
-      }
-    }
-  },
   "pluginsPageDescription": "Mô tả",
-  "pluginsPageType": "Loại",
-  "pluginsPageTypeValue": "{kind} · API plugin {api}",
-  "@pluginsPageTypeValue": {
-    "placeholders": {
-      "kind": {
-        "type": "String"
-      },
-      "api": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsPageTypeValueAi": "{kind} · AI · API plugin {api}",
-  "@pluginsPageTypeValueAi": {
-    "placeholders": {
-      "kind": {
-        "type": "String"
-      },
-      "api": {
-        "type": "int"
-      }
-    }
-  },
   "pluginsRemoveKeepTranslations": "Bản dịch đã lưu, cho đến khi bạn chọn Xoá các bản dịch đã lưu",
   "pluginsRemoveKeepSongInfo": "Thông tin đã điền và lưu vào bài",
   "pluginsPageConnection": "Kết nối",

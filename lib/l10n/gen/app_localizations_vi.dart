@@ -10472,12 +10472,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsPkgFromLink => 'Từ đường dẫn';
 
   @override
-  String get pluginsPkgSendTo => 'Gửi dữ liệu tới';
-
-  @override
-  String get pluginsPkgNoHosts => 'Không có địa chỉ cố định.';
-
-  @override
   String get pluginsPkgConsentInstall =>
       'Plugin tự chọn nơi gửi dữ liệu. Chỉ cài plugin bạn tin.';
 
@@ -10956,62 +10950,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsPageDetails => 'Chi tiết';
 
   @override
-  String get pluginsPageFrom => 'Cài từ';
-
-  @override
-  String pluginsPageFromRepo(String name) {
-    return 'Repo: $name';
-  }
-
-  @override
-  String pluginsPageFromFile(String name) {
-    return 'File: $name';
-  }
-
-  @override
-  String pluginsPageFromLink(String name) {
-    return 'Đường dẫn: $name';
-  }
-
-  @override
-  String get pluginsPageNoUpdatesFile =>
-      'Plugin này cài từ file nên không có cập nhật. Hãy gỡ rồi cài file mới.';
-
-  @override
-  String get pluginsPageNoUpdatesLink =>
-      'Plugin này cài từ đường dẫn nên không có cập nhật. Hãy gỡ rồi cài bản mới.';
-
-  @override
-  String get pluginsPageNotEntered => '(chưa nhập)';
-
-  @override
-  String pluginsPageEndpointLine(String field, String hosts) {
-    return 'Địa chỉ bạn nhập ở ô $field: $hosts';
-  }
-
-  @override
-  String get pluginsPageInstalledAt => 'Cài lúc';
-
-  @override
-  String pluginsPageInstalledDates(String installed, String updated) {
-    return '$installed · cập nhật $updated';
-  }
-
-  @override
   String get pluginsPageDescription => 'Mô tả';
-
-  @override
-  String get pluginsPageType => 'Loại';
-
-  @override
-  String pluginsPageTypeValue(String kind, int api) {
-    return '$kind · API plugin $api';
-  }
-
-  @override
-  String pluginsPageTypeValueAi(String kind, int api) {
-    return '$kind · AI · API plugin $api';
-  }
 
   @override
   String get pluginsRemoveKeepTranslations =>

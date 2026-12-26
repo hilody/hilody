@@ -64,7 +64,6 @@ PluginPageData pageData({
   Set<PluginAlert> alerts = const {},
   bool updating = false,
   PluginPageUpdate? update,
-  List<PageEndpoint> endpoints = const [],
   List<String> missingConfig = const [],
   RestoreAction? missing,
 }) => PluginPageData(
@@ -74,7 +73,6 @@ PluginPageData pageData({
   updating: updating,
   missing: missing,
   update: update,
-  endpoints: endpoints,
   missingConfig: missingConfig,
 );
 

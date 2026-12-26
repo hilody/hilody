@@ -367,8 +367,6 @@
     }
   },
   "pluginsPkgFromLink": "From link",
-  "pluginsPkgSendTo": "Sends data to",
-  "pluginsPkgNoHosts": "No fixed address.",
   "pluginsPkgConsentInstall": "The plugin chooses where it sends data. Only install plugins you trust.",
   "pluginsPkgMetadataSends": "When you search for a song's info, its title and artist are sent to the plugin's service. Your music files and music list stay on your device.",
   "pluginsPkgFacts": "Static facts",
@@ -802,81 +800,7 @@
     }
   },
   "pluginsPageDetails": "Details",
-  "pluginsPageFrom": "Installed from",
-  "pluginsPageFromRepo": "Repo: {name}",
-  "@pluginsPageFromRepo": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsPageFromFile": "File: {name}",
-  "@pluginsPageFromFile": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsPageFromLink": "Link: {name}",
-  "@pluginsPageFromLink": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsPageNoUpdatesFile": "This plugin was installed from a file, so it gets no updates. Remove it and install the new file.",
-  "pluginsPageNoUpdatesLink": "This plugin was installed from a link, so it gets no updates. Remove it and install the new version.",
-  "pluginsPageNotEntered": "(not entered)",
-  "pluginsPageEndpointLine": "Address you enter in {field}: {hosts}",
-  "@pluginsPageEndpointLine": {
-    "placeholders": {
-      "field": {
-        "type": "String"
-      },
-      "hosts": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsPageInstalledAt": "Installed",
-  "pluginsPageInstalledDates": "{installed} · updated {updated}",
-  "@pluginsPageInstalledDates": {
-    "placeholders": {
-      "installed": {
-        "type": "String"
-      },
-      "updated": {
-        "type": "String"
-      }
-    }
-  },
   "pluginsPageDescription": "Description",
-  "pluginsPageType": "Type",
-  "pluginsPageTypeValue": "{kind} · plugin API {api}",
-  "@pluginsPageTypeValue": {
-    "placeholders": {
-      "kind": {
-        "type": "String"
-      },
-      "api": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsPageTypeValueAi": "{kind} · AI · plugin API {api}",
-  "@pluginsPageTypeValueAi": {
-    "placeholders": {
-      "kind": {
-        "type": "String"
-      },
-      "api": {
-        "type": "int"
-      }
-    }
-  },
   "pluginsRemoveKeepTranslations": "Saved translations, until you choose “Delete saved translations”",
   "pluginsRemoveKeepSongInfo": "Information filled in and saved to songs",
   "pluginsPageConnection": "Connection",

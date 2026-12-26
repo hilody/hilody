@@ -24,16 +24,6 @@ class PluginPageUpdate {
   final int repoId;
 }
 
-/// A field the user types a web address into, with the hosts typed so far.
-class PageEndpoint {
-  const PageEndpoint({required this.label, required this.hosts});
-
-  final String label;
-
-  /// Host names of the addresses entered; empty when none is entered.
-  final List<String> hosts;
-}
-
 /// One installed plugin as the page of the plugin shows it.
 class PluginPageData {
   const PluginPageData({
@@ -43,7 +33,6 @@ class PluginPageData {
     required this.updating,
     required this.missing,
     this.update,
-    this.endpoints = const [],
     this.missingConfig = const [],
   });
 
@@ -61,9 +50,6 @@ class PluginPageData {
   /// removed repository or when there is none.
   final PluginPageUpdate? update;
 
-  /// One entry per address field of the manifest.
-  final List<PageEndpoint> endpoints;
-
   /// Titles of the required settings that have no value.
   final List<String> missingConfig;
 
@@ -72,12 +58,6 @@ class PluginPageData {
 
   /// Where the package came from; null for a row that names no known origin.
   PluginOrigin? get origin => row.originKind;
-
-  /// The repository address (repository install) or the file name / link.
-  String? get originLabel => row.repoUrl ?? row.originLabel;
-
-  /// The hosts the manifest declares.
-  List<String> get hosts => manifest?.hosts ?? const [];
 }
 
 /// The live plugin [installId]; data null when it is not installed.
@@ -113,14 +93,6 @@ final pluginPageProvider = Provider.autoDispose
                   version: candidate.entry.version,
                   repoId: candidate.repo.id,
                 ),
-          endpoints: [
-            for (final field
-                in manifest?.userEndpointFields ?? const <ConfigField>[])
-              PageEndpoint(
-                label: field.title.isEmpty ? field.key : field.title,
-                hosts: _hostsOf(config?.data.values[field.key]),
-              ),
-          ],
           missingConfig: [
             for (final field
                 in config?.missingRequired ?? const <ConfigField>[])
@@ -132,21 +104,6 @@ final pluginPageProvider = Provider.autoDispose
         ),
       );
     });
-
-/// Host names of the address, or of each address of a list; entries that do
-/// not parse are left out.
-List<String> _hostsOf(Object? value) {
-  final texts = switch (value) {
-    final String text => [text],
-    final List<Object?> list => list.whereType<String>(),
-    _ => const <String>[],
-  };
-  return [
-    for (final text in texts)
-      if (Uri.tryParse(text.trim())?.host case final host? when host.isNotEmpty)
-        host,
-  ];
-}
 
 /// An installed plugin in a list, with the state the list shows.
 class InstalledEntry {

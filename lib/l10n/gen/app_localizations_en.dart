@@ -11344,12 +11344,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsPkgFromLink => 'From link';
 
   @override
-  String get pluginsPkgSendTo => 'Sends data to';
-
-  @override
-  String get pluginsPkgNoHosts => 'No fixed address.';
-
-  @override
   String get pluginsPkgConsentInstall =>
       'The plugin chooses where it sends data. Only install plugins you trust.';
 
@@ -11849,62 +11843,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsPageDetails => 'Details';
 
   @override
-  String get pluginsPageFrom => 'Installed from';
-
-  @override
-  String pluginsPageFromRepo(String name) {
-    return 'Repo: $name';
-  }
-
-  @override
-  String pluginsPageFromFile(String name) {
-    return 'File: $name';
-  }
-
-  @override
-  String pluginsPageFromLink(String name) {
-    return 'Link: $name';
-  }
-
-  @override
-  String get pluginsPageNoUpdatesFile =>
-      'This plugin was installed from a file, so it gets no updates. Remove it and install the new file.';
-
-  @override
-  String get pluginsPageNoUpdatesLink =>
-      'This plugin was installed from a link, so it gets no updates. Remove it and install the new version.';
-
-  @override
-  String get pluginsPageNotEntered => '(not entered)';
-
-  @override
-  String pluginsPageEndpointLine(String field, String hosts) {
-    return 'Address you enter in $field: $hosts';
-  }
-
-  @override
-  String get pluginsPageInstalledAt => 'Installed';
-
-  @override
-  String pluginsPageInstalledDates(String installed, String updated) {
-    return '$installed · updated $updated';
-  }
-
-  @override
   String get pluginsPageDescription => 'Description';
-
-  @override
-  String get pluginsPageType => 'Type';
-
-  @override
-  String pluginsPageTypeValue(String kind, int api) {
-    return '$kind · plugin API $api';
-  }
-
-  @override
-  String pluginsPageTypeValueAi(String kind, int api) {
-    return '$kind · AI · plugin API $api';
-  }
 
   @override
   String get pluginsRemoveKeepTranslations =>

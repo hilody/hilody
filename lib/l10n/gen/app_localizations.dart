@@ -15533,18 +15533,6 @@ abstract class AppLocalizations {
   /// **'From link'**
   String get pluginsPkgFromLink;
 
-  /// No description provided for @pluginsPkgSendTo.
-  ///
-  /// In en, this message translates to:
-  /// **'Sends data to'**
-  String get pluginsPkgSendTo;
-
-  /// No description provided for @pluginsPkgNoHosts.
-  ///
-  /// In en, this message translates to:
-  /// **'No fixed address.'**
-  String get pluginsPkgNoHosts;
-
   /// No description provided for @pluginsPkgConsentInstall.
   ///
   /// In en, this message translates to:
@@ -16301,89 +16289,11 @@ abstract class AppLocalizations {
   /// **'Details'**
   String get pluginsPageDetails;
 
-  /// No description provided for @pluginsPageFrom.
-  ///
-  /// In en, this message translates to:
-  /// **'Installed from'**
-  String get pluginsPageFrom;
-
-  /// No description provided for @pluginsPageFromRepo.
-  ///
-  /// In en, this message translates to:
-  /// **'Repo: {name}'**
-  String pluginsPageFromRepo(String name);
-
-  /// No description provided for @pluginsPageFromFile.
-  ///
-  /// In en, this message translates to:
-  /// **'File: {name}'**
-  String pluginsPageFromFile(String name);
-
-  /// No description provided for @pluginsPageFromLink.
-  ///
-  /// In en, this message translates to:
-  /// **'Link: {name}'**
-  String pluginsPageFromLink(String name);
-
-  /// No description provided for @pluginsPageNoUpdatesFile.
-  ///
-  /// In en, this message translates to:
-  /// **'This plugin was installed from a file, so it gets no updates. Remove it and install the new file.'**
-  String get pluginsPageNoUpdatesFile;
-
-  /// No description provided for @pluginsPageNoUpdatesLink.
-  ///
-  /// In en, this message translates to:
-  /// **'This plugin was installed from a link, so it gets no updates. Remove it and install the new version.'**
-  String get pluginsPageNoUpdatesLink;
-
-  /// No description provided for @pluginsPageNotEntered.
-  ///
-  /// In en, this message translates to:
-  /// **'(not entered)'**
-  String get pluginsPageNotEntered;
-
-  /// No description provided for @pluginsPageEndpointLine.
-  ///
-  /// In en, this message translates to:
-  /// **'Address you enter in {field}: {hosts}'**
-  String pluginsPageEndpointLine(String field, String hosts);
-
-  /// No description provided for @pluginsPageInstalledAt.
-  ///
-  /// In en, this message translates to:
-  /// **'Installed'**
-  String get pluginsPageInstalledAt;
-
-  /// No description provided for @pluginsPageInstalledDates.
-  ///
-  /// In en, this message translates to:
-  /// **'{installed} · updated {updated}'**
-  String pluginsPageInstalledDates(String installed, String updated);
-
   /// No description provided for @pluginsPageDescription.
   ///
   /// In en, this message translates to:
   /// **'Description'**
   String get pluginsPageDescription;
-
-  /// No description provided for @pluginsPageType.
-  ///
-  /// In en, this message translates to:
-  /// **'Type'**
-  String get pluginsPageType;
-
-  /// No description provided for @pluginsPageTypeValue.
-  ///
-  /// In en, this message translates to:
-  /// **'{kind} · plugin API {api}'**
-  String pluginsPageTypeValue(String kind, int api);
-
-  /// No description provided for @pluginsPageTypeValueAi.
-  ///
-  /// In en, this message translates to:
-  /// **'{kind} · AI · plugin API {api}'**
-  String pluginsPageTypeValueAi(String kind, int api);
 
   /// No description provided for @pluginsRemoveKeepTranslations.
   ///
