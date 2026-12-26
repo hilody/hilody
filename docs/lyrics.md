@@ -442,9 +442,15 @@ the previous availability. Errors are reported through `DictStatus`.
     outer 12 %, any other line that does not fit stands as high as it has to,
     its top no higher than 12 %. A line not sung is laid out and not shown (it
     takes no press unless the user is scrolling). Translation and reading are
-    comments under the line. Lyrics without times are the same rows with no
-    caret. The code font is JetBrains Mono cut to Latin and Vietnamese
-    (`tool/subset_code_font.sh`).
+    comments under the line, 0.56 of the line size (14 at least) at the medium
+    of their size settings. The quieter colours of a row are lifted until they
+    read 3 to 1 on the page ground it is drawn on (`code_colors.dart`). Words
+    that are right to left or have readings above them take a row of their own,
+    closed by `);` under them. The tall card holds whole rows of the sung line:
+    it follows a timed caret, else stands at the start. Lyrics without times are
+    the same rows with no caret. The code font is JetBrains Mono cut to Latin
+    and Vietnamese (`tool/subset_code_font.sh`); a text with letters of another
+    script is written in the app font, as the list does (`code_font.dart`).
   - **Chat** (`ui/style/`): one bubble per line. `lyricStanzas`
     (`domain/lyric_stanzas.dart`) ends a stanza at a timed empty line and cuts
     a run of more than six lines at its longest wait; stanzas take sides. A
