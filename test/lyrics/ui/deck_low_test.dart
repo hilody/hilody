@@ -8,6 +8,7 @@ import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/resolved_lyrics_style_provider.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_lyric_state.dart';
 import 'package:hilody/src/lyrics/ui/style/chat_row.dart';
 import 'package:hilody/src/lyrics/ui/style/code_ground.dart';
@@ -159,53 +160,95 @@ Rect _bubble(WidgetTester tester, String start) => tester.getRect(
 );
 
 void main() {
-  for (final height in [79.0, 87.0, 141.0]) {
-    for (final foot in [0.0, 24.0, 48.0]) {
-      for (final rows in [1, 3, 10]) {
-        for (final (translated, timed) in [
-          (false, false),
-          (true, false),
-          (false, true),
-          (true, true),
-        ]) {
-          testWidgets('chat $height high, foot $foot, $rows rows, translated '
-              '$translated, timed $timed: the words end above the fade and no '
-              'row over them is cut', (tester) async {
-            final playback = LyricPlayback();
-            addTearDown(playback.dispose);
-            playback.report(17500);
-            await _page(
-              tester,
-              resolved: _chat,
-              lyrics: LyricsShown(_long(rows, timed: timed)),
-              line: 4,
-              height: height,
-              foot: foot,
-              translation: translated ? 'Dịch${' dài' * rows * 3}' : null,
-              playback: playback,
-            );
-            final low = height < 120;
-            final sung = _bubble(tester, 'Line 4');
-            expect(
-              sung.bottom - (low ? 7 : 10),
-              lessThanOrEqualTo(height - 14 + .5),
-            );
-            expect(sung.top, greaterThanOrEqualTo(-.5));
-            final top = low ? 4.0 : 8.0;
-            for (final bubble in find.byKey(chatBubbleKey).evaluate()) {
-              final box = bubble.renderObject! as RenderBox;
-              final at = box.localToGlobal(Offset.zero) & box.size;
-              expect(
-                at.bottom <= top + .5 || at.top >= top - .5,
-                isTrue,
-                reason: 'cut at the top: $at',
+  for (final style in [LyricsStyle.chat, LyricsStyle.route]) {
+    for (final height in [79.0, 87.0, 141.0]) {
+      for (final foot in [0.0, 24.0, 48.0]) {
+        for (final rows in [1, 3, 10]) {
+          for (final (translated, timed) in [
+            (false, false),
+            (true, false),
+            (false, true),
+            (true, true),
+          ]) {
+            testWidgets('${style.name} $height high, foot $foot, $rows rows, '
+                'translated $translated, timed $timed: the words end above the '
+                'fade and no row over them is cut', (tester) async {
+              final playback = LyricPlayback();
+              addTearDown(playback.dispose);
+              playback.report(17500);
+              await _page(
+                tester,
+                resolved: ResolvedLyricsStyle(style),
+                lyrics: LyricsShown(_long(rows, timed: timed)),
+                line: 4,
+                height: height,
+                foot: foot,
+                translation: translated ? 'Dịch${' dài' * rows * 3}' : null,
+                playback: playback,
               );
-            }
-          });
+              final low = height < 120;
+              final top = low ? 4.0 : 8.0;
+              final words = tester.getRect(
+                find.ancestor(
+                  of: find.textContaining('Line 4'),
+                  matching: find.byType(KRollRows),
+                ),
+              );
+              expect(words.bottom, lessThanOrEqualTo(height - 14 + .5));
+              expect(words.top, greaterThanOrEqualTo(top - .5));
+              for (final line in find.byType(LyricsLine).evaluate()) {
+                if ((line.widget as LyricsLine).index == 4) continue;
+                final box = line.renderObject! as RenderBox;
+                final at = box.localToGlobal(Offset.zero) & box.size;
+                expect(
+                  at.bottom <= top + .5 || at.top >= top - .5,
+                  isTrue,
+                  reason: 'cut at the top: $at',
+                );
+              }
+            });
+          }
         }
       }
     }
   }
+
+  testWidgets('a train line stretch is lower on the deck, and a low row does '
+      'not count the times a stanza was sung', (tester) async {
+    final song = Lyrics(
+      lines: [
+        for (final (second, text) in [
+          (0, 'A'),
+          (4, 'B'),
+          (8, ''),
+          (20, 'A'),
+          (24, 'B'),
+        ])
+          LyricLine(Duration(seconds: second), text),
+      ],
+      synced: true,
+      origin: LyricsOrigin.lrc,
+    );
+    await _page(
+      tester,
+      resolved: const ResolvedLyricsStyle(LyricsStyle.route),
+      lyrics: LyricsShown(song),
+      line: 2,
+      height: 87,
+    );
+    expect(
+      tester
+          .getSize(
+            find.byWidgetPredicate((w) => w is LyricsLine && w.index == 2),
+          )
+          .height,
+      56,
+    );
+    expect(
+      find.text(AppLocalizationsEn().lyricsRouteAgain(2), skipOffstage: false),
+      findsNothing,
+    );
+  });
 
   testWidgets('a low chat row holds one row of words and one of the '
       'translation', (tester) async {

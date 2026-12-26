@@ -9,6 +9,7 @@ import '../../../foundation/format/duration_clock.dart';
 import '../../../plugins/domain/package/lyrics_spec.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
+import '../lyric_sweep.dart' show lyricUnsungOnCover;
 import '../lyrics_text_styles.dart';
 import 'lyric_rows.dart';
 import 'lyrics_skin_paint.dart';
@@ -27,6 +28,7 @@ const double _columnGap = 6;
 const double _rowGap = 22;
 const double _centeredRowGap = 30;
 const double _stretchHeight = 100;
+const double _deckStretchHeight = 56;
 
 /// Top of a centred name: the track stops above it.
 const double _centeredName = 32;
@@ -97,7 +99,12 @@ class RouteRow extends StatefulWidget {
     required this.onTap,
     required this.words,
     this.skin,
+    this.deck,
   });
+
+  /// Set on the Now Playing deck: rows stand closer, a stretch is lower, and a
+  /// low row says nothing of a stanza sung again.
+  final ({bool low, bool rtl})? deck;
 
   /// The skin whose colour the track takes.
   final LyricsSpec? skin;
@@ -165,7 +172,13 @@ class _RouteRowState extends State<RouteRow> {
       ruby: nextRuby,
       centered: centered,
     );
+    final deck = widget.deck;
     final again = data.again;
+    final rowGap = deck == null
+        ? _rowGap
+        : deck.low
+        ? 10.0
+        : 14.0;
 
     final time = big
         ? null
@@ -198,6 +211,8 @@ class _RouteRowState extends State<RouteRow> {
         ],
       ),
       child: KGroundAccent(
+        // A name not sung yet has to read too.
+        unsung: lyricUnsungOnCover,
         builder: (context, accent) {
           final inner = Theme.of(context);
           // There for every line, so the words keep their state when they
@@ -242,7 +257,7 @@ class _RouteRowState extends State<RouteRow> {
             : CrossAxisAlignment.start,
         children: [
           name,
-          if (again != null)
+          if (again != null && !(deck?.low ?? false))
             ExcludeSemantics(
               child: Padding(
                 padding: const EdgeInsets.only(top: 6),
@@ -359,7 +374,11 @@ class _RouteRowState extends State<RouteRow> {
                 ),
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
-                    minHeight: gap ? _stretchHeight : 0,
+                    minHeight: !gap
+                        ? 0
+                        : deck == null
+                        ? _stretchHeight
+                        : _deckStretchHeight,
                   ),
                   child: Padding(
                     padding: EdgeInsets.only(
@@ -368,7 +387,7 @@ class _RouteRowState extends State<RouteRow> {
                         (true, true) => 40,
                         (true, false) => 0,
                         (false, true) => _centeredRowGap,
-                        (false, false) => _rowGap,
+                        (false, false) => rowGap,
                       },
                     ),
                     child: body,

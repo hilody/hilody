@@ -417,7 +417,7 @@ the previous availability. Errors are reported through `DictStatus`.
     `LyricsCreditLine` at the end when showing online lyrics or a translation.
 - **The synced view low on the deck (`deck_scrolling.dart`,
   `SyncedLyricsView.deck`, `lyrics_low_anchor.dart`):** a style that
-  `scrollsOnDeck` (chat) is shown by the view of the lyrics screen, running on
+  `scrollsOnDeck` (chat, train line) is shown by the view of the lyrics screen, running on
   to the edge of the screen. The sung line stands as low as its words still end
   14 above the foot (6 for a view that does not fade), with as many lines before
   it as fit whole; what stands over the words of a line too tall alone (a time,
@@ -605,8 +605,9 @@ the previous availability. Errors are reported through `DictStatus`.
     size). The translation and readings under the sung name keep the surface
     ink, and a mouse over another name brings it to full. Centred, the track stops at the names and the train passes behind
     them; from 160 % text on the times go. With reduced motion the train waits
-    at the station of the sung line. The tall bottom card shows the sung line,
-    one level leg of the track and the next line.
+    at the station of the sung line. The name keeps 4.5 : 1 also where it is
+    not sung yet (80 %). On the deck it is the same view, low: rows 14 apart
+    (10 when low), a stretch 56 high, right to left names by the track.
 - **Word by word (`lyric_clock.dart`, `lyric_sweep.dart`,
   `sung_clock.dart`):** a synced view
   whose lines have word times sweeps its current line (`KTextSweep` around the
