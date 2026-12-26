@@ -177,6 +177,13 @@ class KBottomDeck extends StatefulWidget {
     );
   }
 
+  /// The least a tall row with a page of lyrics is worth under the round
+  /// cover; null at large text, which keeps the least of [tallRowHeights].
+  static double? roundLyricsRow(TextScaler scaler) {
+    final scale = scaler.scale(10) / 10;
+    return scale >= 1.6 ? null : _whole(79 * scale + 3);
+  }
+
   @override
   State<KBottomDeck> createState() => _KBottomDeckState();
 }

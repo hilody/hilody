@@ -34,24 +34,35 @@ class DeckTranslation extends ConsumerStatefulWidget {
 }
 
 class _DeckTranslationState extends ConsumerState<DeckTranslation> {
-  /// The translation last seen on the shown page: the request is let go while
-  /// another page shows, and a new one starts with nothing.
-  ({TrackId id, TranslationView view})? _held;
+  /// The request, opened the first time the page is shown with translation on
+  /// and held while the song stays: swiping away drops nothing of it.
+  ({TrackId id, ProviderSubscription<TranslationView> view})? _asked;
+
+  @override
+  void dispose() {
+    _asked?.view.close();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final id = widget.trackId;
     final layout = ref.watch(translationLayoutProvider(id));
-    final live = widget.visible && layout != null
-        ? ref.watch(trackTranslationProvider(id))
-        : null;
-    final asked = live != null && live.status is! StatusIdle;
-    if (asked) _held = (id: id, view: live);
-    final view = asked
-        ? live
-        : _held?.id == id
-        ? _held!.view
-        : null;
+    if (_asked != null && _asked!.id != id) {
+      _asked!.view.close();
+      _asked = null;
+    }
+    if (widget.visible && layout != null) {
+      _asked ??= (
+        id: id,
+        view: ref.listenManual(
+          trackTranslationProvider(id),
+          (_, _) => setState(() {}),
+        ),
+      );
+    }
+    final last = _asked?.view.read();
+    final view = last == null || last.status is StatusIdle ? null : last;
     return TranslationPresence(
       trackId: id,
       active: widget.visible && layout != null,

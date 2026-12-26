@@ -33,6 +33,7 @@ class SyncedLyricsList extends StatelessWidget {
     this.creditBuilder,
     this.fadeTopOnlyScrolled = false,
     this.locates = true,
+    this.fades = true,
     this.under,
     this.over,
   });
@@ -62,6 +63,9 @@ class SyncedLyricsList extends StatelessWidget {
   /// the top does not dim its first line.
   final bool fadeTopOnlyScrolled;
 
+  /// Whether the edges fade.
+  final bool fades;
+
   /// The back button is shown; false: the caller has its own.
   final bool locates;
 
@@ -86,6 +90,7 @@ class SyncedLyricsList extends StatelessWidget {
 
   /// [child] under the soft top and bottom edges.
   Widget _faded(Widget child) {
+    if (!fades) return child;
     Widget mask(double top, Widget? child) => ShaderMask(
       blendMode: BlendMode.dstIn,
       shaderCallback: (rect) => LinearGradient(

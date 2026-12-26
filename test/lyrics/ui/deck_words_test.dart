@@ -523,6 +523,30 @@ void main() {
     expect(find.text('Plain 2'), findsNothing);
   });
 
+  // Nunito takes 1.25 of its size from the top of an accent to the foot of a
+  // tail at 32, and a little more of a smaller one.
+  testWidgets('large text rolls in rows that hold its tails and accents', (
+    tester,
+  ) async {
+    for (final height in [79.0, 141.0]) {
+      await tester.pumpWidget(const SizedBox());
+      await _pump(
+        tester,
+        _timed([LyricLine(Duration.zero, _long)]),
+        view: readyView({_long: _translated}),
+        height: height,
+        textScale: 2,
+      );
+      for (final text in tester.widgetList<KRollText>(find.byType(KRollText))) {
+        expect(
+          text.row,
+          greaterThanOrEqualTo((text.size * (text.size < 30 ? 1.29 : 1.25))),
+          reason: '${text.kind} of ${text.size} at $height',
+        );
+      }
+    }
+  });
+
   testWidgets('a low page gives the room of the ruby to the translation', (
     tester,
   ) async {
@@ -541,20 +565,29 @@ void main() {
       ),
     );
     final lyrics = _timed([const LyricLine(Duration.zero, '夜空')]);
-    for (final (height, has) in [(141.0, true), (89.0, false)]) {
+    // Low is under 120 times the text scale of the row, its label included.
+    for (final (scale, height, has) in [
+      (1.0, 141.0, true),
+      (1.0, 89.0, false),
+      (1.3, 154.0, true),
+      (1.3, 152.0, false),
+      (1.5, 178.0, true),
+      (1.5, 176.0, false),
+    ]) {
       await tester.pumpWidget(const SizedBox());
       await _pump(
         tester,
         lyrics,
         view: readyView({'夜空': 'Đêm'}),
         height: height,
+        textScale: scale,
         extra: [ruby],
       );
       expect(find.text('Đêm'), findsOneWidget);
       expect(
         find.byType(KRubyText),
         has ? findsOneWidget : findsNothing,
-        reason: '$height',
+        reason: '$height at $scale',
       );
     }
   });

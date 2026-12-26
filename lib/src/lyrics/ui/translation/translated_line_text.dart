@@ -24,7 +24,11 @@ class LineRoll {
     required this.range,
     this.most = const {},
     this.onRolls,
+    this.rule = true,
   });
+
+  /// Whether a line in a bubble keeps the rule over its translation.
+  final bool rule;
 
   /// Most rows a kind of text may take; a kind not named takes all it can.
   final Map<KRollKind, int> most;
@@ -315,6 +319,7 @@ class TranslatedLineText extends StatelessWidget {
         kind: kind,
         row: row,
         size: size,
+        family: style.fontFamily,
         most: roll.most[kind],
         sung: (rows) {
           final at = sweep?.position == null ? null : marks?.value;
@@ -407,7 +412,7 @@ class TranslatedLineText extends StatelessWidget {
               decoration: BoxDecoration(border: Border(top: _rule())),
               child: translated(translationStyle!),
             )
-          else if (hug) ...[
+          else if (hug && roll!.rule) ...[
             // The rule of the box above, as a child of its own.
             Padding(
               padding: const EdgeInsets.only(top: 6, bottom: 5),

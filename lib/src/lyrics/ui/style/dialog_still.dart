@@ -15,10 +15,6 @@ import 'dialog_skin_art.dart';
 /// Who speaks in the picture: nobody the user has.
 const String _speaker = 'Mira Vale';
 
-/// How much of a scene tile stands above the top of the picture: the slice
-/// with the sky over what stands on the ground.
-const double _above = 296;
-
 /// Where the sliding layers stand: at its start one may lie over a shape of
 /// the layer under it.
 const Duration _slid = Duration(seconds: 15);
@@ -97,7 +93,7 @@ class DialogStill extends StatelessWidget {
                 child: DialogSkinScene(
                   layers: spec.scene,
                   clock: const AlwaysStoppedAnimation(_slid),
-                  fromTop: _above,
+                  fromTop: dialogSliceAbove,
                 ),
               ),
               if (stands)

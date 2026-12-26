@@ -18,13 +18,11 @@ const Key lyricsSceneKey = ValueKey('lyrics-scene');
 /// Height of the soft edge between the two pictures.
 const double _fade = 48;
 
-/// Room the words leave for the scene: on a page of lyrics and on the card.
+/// Room the words leave for the scene.
 const double lyricsSceneRoom = 96;
-const double deckSceneRoom = 90;
 
-/// The strip under the words beside a scene. The page and the card share it,
-/// so that one decode serves both; the card's words reach the furthest.
-const double lyricsSceneBeside = lyricsSceneWidth - deckSceneRoom;
+/// The strip under the words beside a scene: a little more than they leave.
+const double lyricsSceneBeside = lyricsSceneWidth - 90;
 
 /// The narrowest column of words beside a scene, and the text scale from which
 /// the words take the whole width.

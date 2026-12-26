@@ -210,16 +210,30 @@ void main() {
   group('pixels', () {
     setUpAll(() async {
       await loadBundledNunito();
-      final inter = File('../../assets/fonts/Inter-Bold.ttf').readAsBytesSync();
-      await (FontLoader(
-        'Inter',
-      )..addFont(Future.value(ByteData.sublistView(inter)))).load();
+      for (final (family, files) in [
+        ('Inter', ['Inter-Bold']),
+        ('HilodyMono', ['JetBrainsMono-Regular', 'JetBrainsMono-Bold']),
+        ('HilodyTerm', ['VT323-Regular']),
+        ('HilodyXanh', ['XanhMono-Regular']),
+        ('HilodySlab', ['HilodySlabMono-Regular', 'HilodySlabMono-Bold']),
+        ('HilodyRound', ['MPLUS1Code-Regular', 'MPLUS1Code-Bold']),
+        ('HilodyAlegreya', ['Alegreya-Regular', 'Alegreya-SemiBold']),
+        ('HilodyItim', ['Itim-Regular']),
+      ]) {
+        final loader = FontLoader(family);
+        for (final file in files) {
+          final bytes = File('../../assets/fonts/$file.ttf').readAsBytesSync();
+          loader.addFont(Future.value(ByteData.sublistView(bytes)));
+        }
+        await loader.load();
+      }
     });
 
     const above = 40;
-    const width = 240;
+    const width = 360;
     // Accents over, a tail and a dot under.
-    const word = 'ẤẾgyụị';
+    const word = 'ẤẴỖgypjụị';
+    const oneWeight = {'HilodyTerm', 'HilodyXanh', 'HilodyItim'};
 
     /// [count] rows of [word] at [size] in rows of [row], [limit] of them in
     /// sight with row [sung] sung, as alpha values with [above] rows of pixels
@@ -235,7 +249,9 @@ void main() {
       final key = GlobalKey();
       final style = TextStyle(
         fontFamily: family,
-        fontWeight: FontWeight.w700,
+        fontWeight: oneWeight.contains(family)
+            ? FontWeight.w400
+            : FontWeight.w700,
         fontSize: size,
         height: 1,
         color: const Color(0xFF000000),
@@ -262,6 +278,7 @@ void main() {
                           kind: KRollKind.words,
                           row: row,
                           size: size,
+                          family: family,
                           sung: (_) => sung,
                           child: Text(
                             List.filled(count, word).join('\n'),
@@ -300,8 +317,16 @@ void main() {
     for (final (family, size, row, over, under) in [
       ('Nunito', 23.0, 30.0, 0, 0),
       ('Nunito', 34.0, 39.0, 2, 2),
-      ('Inter', 23.0, 30.0, 0, 2),
+      ('Inter', 23.0, 30.0, 2, 0),
       ('Inter', 34.0, 39.0, 3, 4),
+      // The faces of the skins at the size of the deck: whole tails and dots.
+      ('HilodyMono', 23 * .88, 30.0, 0, 0),
+      ('HilodyTerm', 23 * 1.28, 30.0, 7, 0),
+      ('HilodyXanh', 23.0, 30.0, 1, 0),
+      ('HilodySlab', 23.0, 30.0, 1, 0),
+      ('HilodyRound', 23.0, 30.0, 4, 0),
+      ('HilodyAlegreya', 23 * 1.1, 30.0, 3, 0),
+      ('HilodyItim', 23 * 1.06, 30.0, 0, 0),
     ]) {
       testWidgets('$family $size in $row: the window holds the row in sight, '
           'accents and tails, and nothing of the others', (tester) async {
@@ -336,10 +361,17 @@ void main() {
             reason: 'in the window, row $sung',
           );
           expect(
-            [...one.sublist(0, from), ...one.sublist(to)],
+            [if (sung > 0) ...one.sublist(0, from), ...one.sublist(to)],
             everyElement(0),
             reason: 'outside the window, row $sung',
           );
+          if (sung == 0) {
+            expect(
+              [for (var i = 0; i < from; i++) (one[i] - alone[i]).abs()],
+              everyElement(lessThan(3)),
+              reason: 'the accents of the first row',
+            );
+          }
         }
       });
     }
