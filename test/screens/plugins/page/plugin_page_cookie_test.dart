@@ -1,4 +1,3 @@
-import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/platform/domain/web_cookies.dart';
@@ -111,7 +110,7 @@ void main() {
 
     expect(find.byType(TextField), findsNothing);
     expect([for (final c in store.writes) c.name], ['c']);
-    expect([for (final c in store.deletes) c.name].toSet(), {'b'});
+    expect({for (final c in store.deletes) c.name}, {'b'});
     expect(find.text('$_host · 2 cookies'), findsOneWidget);
   });
 
