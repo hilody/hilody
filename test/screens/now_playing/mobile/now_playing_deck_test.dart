@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
@@ -707,4 +708,28 @@ void main() {
     expect(tester.getRect(covers.at(2)).bottom, lessThanOrEqualTo(from));
     expect(tester.getRect(covers.at(3)).top, greaterThanOrEqualTo(from));
   });
+
+  testWidgets(
+    'the fade over the songs repaints while a swipe carries the page',
+    (tester) async {
+      await _pump(tester, infos: longSongs(), upcoming: following, row: 144);
+      final fade = tester
+          .renderObject<RenderRepaintBoundary>(
+            find.descendant(
+              of: find.byType(KGroundFade),
+              matching: find.byType(RepaintBoundary),
+            ),
+          )
+          .child!;
+      expect(fade.debugNeedsPaint, isFalse);
+      final finger = await tester.startGesture(
+        tester.getCenter(find.byType(KBottomDeck)),
+      );
+      await finger.moveBy(const Offset(40, 0));
+      await finger.moveBy(const Offset(10, 0));
+      expect(fade.debugNeedsPaint, isTrue);
+      await finger.cancel();
+      await tester.pumpAndSettle();
+    },
+  );
 }
