@@ -254,6 +254,10 @@ class DialogFace {
   static const double _bigSide = 44;
   static const double _insideSide = 52;
 
+  /// The least height of the words that holds a picture inside the frame
+  /// with the same room over and under it.
+  double get leastHeight => inside && picture != null ? insideSide : 0;
+
   double side({required bool big}) => picture == null
       ? 0
       : inside

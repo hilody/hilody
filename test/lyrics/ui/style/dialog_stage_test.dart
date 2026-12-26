@@ -1862,4 +1862,53 @@ void main() {
       );
     });
   }
+
+  for (final (name, text) in [
+    ('two rows', 'and every radio we pass tonight is playing songs'),
+    ('one row', 'say my name'),
+  ]) {
+    testWidgets('a picture inside the frame has even room in a song of $name', (
+      tester,
+    ) async {
+      await tester.runAsync(() async {
+        final bytes = File('assets/fonts/VT323-Regular.ttf').readAsBytesSync();
+        await (FontLoader(
+          'HilodyTerm',
+        )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+      });
+      await openSkin(
+        tester,
+        font: LyricsSkinFont.vt323,
+        trackId: const TrackId(1),
+        extra: _singer(),
+        lyrics: Lyrics(
+          lines: [for (var i = 0; i < 6; i++) LyricLine(_s(i * 4), text)],
+          synced: true,
+          origin: LyricsOrigin.lrc,
+        ),
+        dialog: const LyricsDialog(
+          frame: (
+            image: 'assets/frame.png',
+            darkImage: null,
+            slice: 18,
+            inset: 9,
+            edge: DialogFrameEdge.stretch,
+          ),
+          portrait: (
+            place: DialogPlace.inside,
+            shape: DialogShape.square,
+            cells: 16,
+            duotone: null,
+            hard: false,
+          ),
+        ),
+      );
+      final frame = tester.getRect(box);
+      final picture = tester.getRect(find.byType(DialogPortrait));
+      expect(picture.top - frame.top, 20);
+      expect(frame.bottom - picture.bottom, 20);
+      // The mockup's margins around the picture: 20 + 72 + 20.
+      expect(frame.height, 112);
+    });
+  }
 }

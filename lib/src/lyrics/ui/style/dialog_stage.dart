@@ -352,6 +352,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
         );
       }
     }
+    height = math.max(height, face.leastHeight);
     if (open) {
       height = _height ??= height;
     } else {
