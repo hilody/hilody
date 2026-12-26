@@ -435,9 +435,10 @@ of layout keeps the page. It runs one `WebViewSession`
   not read the width): a pull down on the top bar, ⋮ › Thu nhỏ, 🧩 and a route
   change behind the page shrink it into a strip in the dock
   (`web_page_strip.dart`). The session stays; the page is paused once it has
-  shrunk and runs again as soon as it starts to open. While minimised, dialogs
-  and downloads of the page are refused, Back ignores it, and no route is
-  popped on its behalf. A render process that dies then ends the session but
+  shrunk and runs again as soon as it starts to open. Dialogs and downloads of
+  the page are asked only while it is open or a new page first slides up, else
+  refused. While minimised, Back ignores it, and no route is popped on its
+  behalf. A render process that dies then ends the session but
   keeps the strip ("Chạm để tải lại"): opening it loads the address in a new
   session. From 1200 dp there is no strip: 🧩, a route change and a pull close
   the page, and an already minimised one stays until the window is narrow again.
@@ -447,7 +448,9 @@ of layout keeps the page. It runs one `WebViewSession`
   tree once both are done (the slide is waited for one second at most: under an
   opaque route it has no ticker).
 - **App exit.** Back at Home closes the page before `SystemNavigator.pop`: the
-  engine can outlive the screen, the WebView cannot.
+  engine can outlive the screen, the WebView cannot. The host also closes it on
+  `AppLifecycleState.detached` (the activity is gone, any layout; a screen
+  turned off is not that).
 - **One page.** Asking for another one closes the page first; a page that is
   leaving, or whose data is being removed, is waited for.
 - **Back** closes a dialog or menu, then stops editing the address, then goes
