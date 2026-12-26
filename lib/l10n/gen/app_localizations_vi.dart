@@ -16203,6 +16203,21 @@ class AppLocalizationsVi extends AppLocalizations {
       'Bài đã ♥ hoặc trong playlist vẫn ở lại, mờ. Lịch sử giữ tên bài.';
 
   @override
+  String cloudLockedTitle(String name) {
+    return '$name cần Hilody Pro.';
+  }
+
+  @override
+  String cloudLockedNoAccount(String name) {
+    return 'Có Pro thì bạn nghe được nhạc từ $name. Đã có Pro: đăng nhập ở Cài đặt › Tài khoản.';
+  }
+
+  @override
+  String cloudLockedMessage(String name) {
+    return 'Đăng nhập Hilody ở Cài đặt › Tài khoản để dùng tiếp. Tài khoản $name và bài trong Thư viện giữ nguyên.';
+  }
+
+  @override
   String get skinsStoreButton => 'Cửa hàng';
 
   @override

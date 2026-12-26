@@ -13,6 +13,7 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/cloud_lock.dart';
 import '../../../support/fake_playback_commands.dart';
 import '../../../support/icon_button_finders.dart';
 import 'folder_cloud_test_support.dart';
@@ -1215,5 +1216,84 @@ void main() {
     );
     expect(find.text('Không mở được kho khoá của máy'), findsOneWidget);
     expect(find.text('Thử lại'), findsOneWidget);
+  });
+
+  testWidgets(
+    'a source locked while open keeps the folder for when it unlocks',
+    (tester) async {
+      final locked = ValueNotifier(false);
+      addTearDown(locked.dispose);
+      var calls = 0;
+      final browse = FakeFolderBrowse(
+        onLevel: (folderId, pageToken, cancel) async {
+          calls++;
+          return Ok(
+            folderId == null
+                ? const FolderBrowsePage(
+                    folders: [CloudFolder(id: 'Pop', name: 'Pop')],
+                    files: [],
+                  )
+                : FolderBrowsePage(
+                    folders: const [],
+                    files: [webDavFile('dav-1', 'Pop/Halo.flac')],
+                  ),
+          );
+        },
+      );
+      await pumpFolderCloudPage(
+        tester,
+        adapters: {'dav-1': browse},
+        extraOverrides: [cloudLockOverride(locked)],
+      );
+      await tester.tap(find.text('Pop'));
+      await tester.pumpAndSettle();
+      expect(find.text('Halo'), findsOneWidget);
+
+      locked.value = true;
+      await tester.pumpAndSettle();
+      expect(find.text('WebDAV cần Hilody Pro.'), findsOneWidget);
+      expect(find.text('Quản lý tài khoản (1)'), findsOneWidget);
+      expect(find.text('Halo'), findsNothing);
+      expect(find.byType(TextField), findsNothing);
+      // Back must not step up in the hidden folder.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      locked.value = false;
+      await tester.pumpAndSettle();
+      expect(find.text('Halo'), findsOneWidget);
+      expect(find.textContaining('cần Hilody Pro'), findsNothing);
+      expect(calls, 2);
+    },
+  );
+
+  testWidgets('a page opened locked asks nothing until it unlocks', (
+    tester,
+  ) async {
+    final locked = ValueNotifier(true);
+    addTearDown(locked.dispose);
+    var calls = 0;
+    final browse = FakeFolderBrowse(
+      onLevel: (folderId, pageToken, cancel) async {
+        calls++;
+        return Ok(
+          FolderBrowsePage(
+            folders: const [],
+            files: [webDavFile('dav-1', 'Halo.flac')],
+          ),
+        );
+      },
+    );
+    await pumpFolderCloudPage(
+      tester,
+      adapters: {'dav-1': browse},
+      extraOverrides: [cloudLockOverride(locked)],
+    );
+    expect(find.text('WebDAV cần Hilody Pro.'), findsOneWidget);
+    expect(calls, 0);
+
+    locked.value = false;
+    await tester.pumpAndSettle();
+    expect(find.text('Halo'), findsOneWidget);
   });
 }

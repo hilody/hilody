@@ -24235,6 +24235,24 @@ abstract class AppLocalizations {
   /// **'Liked songs and songs in playlists stay, dimmed. History keeps song titles.'**
   String get cloudRetainedUnsupported;
 
+  /// No description provided for @cloudLockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} needs Hilody Pro.'**
+  String cloudLockedTitle(String name);
+
+  /// No description provided for @cloudLockedNoAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'With Pro you can listen to music from {name}. Already have Pro? Sign in under Settings › Account.'**
+  String cloudLockedNoAccount(String name);
+
+  /// No description provided for @cloudLockedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to Hilody under Settings › Account to go on. Your {name} accounts and the songs in your Library stay.'**
+  String cloudLockedMessage(String name);
+
   /// Text button at the right of the seek bar style section heading that opens the skin store.
   ///
   /// In en, this message translates to:

@@ -48,6 +48,7 @@ import '../../../support/browse_lookup.dart';
 import '../../../database/support/test_db.dart';
 import '../../../support/async_settle.dart';
 import '../../../support/cloud_kinds.dart';
+import '../../../support/cloud_lock.dart';
 import '../../../support/fake_playback_commands.dart';
 import '../../../support/icon_button_finders.dart';
 import '../../../support/memory_settings_store.dart';
@@ -2691,4 +2692,68 @@ void main() {
       expect(holdsByLocator['p-removed']?.deletedAt, 2000);
     },
   );
+
+  for (final (page, path) in [
+    ('album', cloudAlbumPath('subsonic', 'sub-1', 'al-1')),
+    ('artist', cloudArtistPath('subsonic', 'sub-1', 'ar-1')),
+    ('top songs', cloudArtistTopSongsPath('subsonic', 'sub-1', 'ar-1')),
+  ]) {
+    testWidgets('the $page page follows a lock while open', (tester) async {
+      final locked = ValueNotifier(true);
+      addTearDown(locked.dispose);
+      var loads = 0;
+      final browse = _FakeDetailBrowse(
+        onAlbum: (id) async {
+          loads++;
+          return Ok(
+            CloudAlbumDetail(
+              album: const CloudAlbumCard(
+                accountUid: 'sub-1',
+                id: 'al-1',
+                title: 'After Hours',
+              ),
+              songs: [_song('t-1', 'Blinding Lights', 'The Weeknd')],
+            ),
+          );
+        },
+        onArtist: (id) async {
+          loads++;
+          return Ok(
+            CloudArtistDetail(
+              artist: const CloudArtistCard(
+                accountUid: 'sub-1',
+                id: 'ar-1',
+                name: 'The Weeknd',
+              ),
+              albums: const [],
+              topSongs: [_song('t-1', 'Blinding Lights', 'The Weeknd')],
+            ),
+          );
+        },
+      );
+      await _pumpDetailRoute(
+        tester,
+        initialLocation: path,
+        browse: browse,
+        extraOverrides: (_) => [cloudLockOverride(locked)],
+      );
+      expect(find.textContaining('cần Hilody Pro.'), findsOneWidget);
+      expect(loads, 0);
+
+      locked.value = false;
+      await tester.pumpAndSettle();
+      expect(find.text('Blinding Lights'), findsOneWidget);
+      final loaded = loads;
+
+      locked.value = true;
+      await tester.pumpAndSettle();
+      expect(find.textContaining('cần Hilody Pro.'), findsOneWidget);
+      expect(find.text('Blinding Lights'), findsNothing);
+
+      locked.value = false;
+      await tester.pumpAndSettle();
+      expect(find.text('Blinding Lights'), findsOneWidget);
+      expect(loads, loaded);
+    });
+  }
 }

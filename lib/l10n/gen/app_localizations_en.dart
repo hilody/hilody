@@ -17503,6 +17503,21 @@ class AppLocalizationsEn extends AppLocalizations {
       'Liked songs and songs in playlists stay, dimmed. History keeps song titles.';
 
   @override
+  String cloudLockedTitle(String name) {
+    return '$name needs Hilody Pro.';
+  }
+
+  @override
+  String cloudLockedNoAccount(String name) {
+    return 'With Pro you can listen to music from $name. Already have Pro? Sign in under Settings › Account.';
+  }
+
+  @override
+  String cloudLockedMessage(String name) {
+    return 'Sign in to Hilody under Settings › Account to go on. Your $name accounts and the songs in your Library stay.';
+  }
+
+  @override
   String get skinsStoreButton => 'Store';
 
   @override
