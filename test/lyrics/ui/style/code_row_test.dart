@@ -8,6 +8,9 @@ import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
 import 'package:hilody/src/lyrics/ui/plain_lyrics_view.dart';
 import 'package:hilody/src/lyrics/ui/style/code_look.dart';
 import 'package:hilody/src/lyrics/ui/style/code_row.dart';
+import 'package:hilody/src/lyrics/ui/style/deck_code.dart';
+import 'package:hilody/src/lyrics/ui/style/lyric_rows.dart';
+import 'package:hilody/src/lyrics/ui/style/lyrics_style_look.dart';
 import 'package:hilody/src/lyrics/ui/translation/line_translation.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
@@ -59,6 +62,7 @@ void main() {
     double width = 400,
     double textScale = 1,
     bool hint = false,
+    bool still = false,
   }) async {
     host = LyricsUiHost(
       extra: [trackInfoProvider.overrideWith((ref, id) => Stream.value(null))],
@@ -94,6 +98,7 @@ void main() {
       ),
       size: Size(width, 900),
       textScale: textScale,
+      disableAnimations: still,
     );
     await tester.pumpAndSettle();
   }
@@ -236,6 +241,18 @@ void main() {
     expect(sweep(tester, 2).caret, isNull);
   });
 
+  testWidgets('with animations off the caret stands', (tester) async {
+    await pump(tester, still: true);
+    active.value = 2;
+    await tester.pumpAndSettle();
+    final on = sweep(tester, 2).caret!.on;
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 530));
+      expect(on.value, isTrue);
+    }
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
   testWidgets('a break counts down in eight cells; a short one is empty', (
     tester,
   ) async {
@@ -280,4 +297,65 @@ void main() {
       semantics.dispose();
     },
   );
+
+  testWidgets('the card holds whole rows, whatever its height and text size', (
+    tester,
+  ) async {
+    for (final (room, scale) in [(96.0, 1.0), (96.0, 2.0), (300.0, 1.0)]) {
+      host = LyricsUiHost(
+        extra: [
+          trackInfoProvider.overrideWith((ref, id) => Stream.value(null)),
+        ],
+      );
+      await host.pump(
+        tester,
+        Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 360,
+            child: CodeDeck(
+              rows: lyricRows(_lines),
+              card: LyricsDeckCard(
+                trackId: const TrackId(1),
+                lines: _lines,
+                index: 0,
+                at: 0,
+                sung: _lines[0],
+                room: room,
+                width: 360,
+                visible: false,
+                big: scale > 1,
+                bare: false,
+                replies: false,
+                original: _lines[0].text,
+                readingText: null,
+                translated: 'Cô ấy bảo đi',
+                pending: false,
+                replace: false,
+                rtl: null,
+                locale: null,
+                position: ValueNotifier(_s(8)),
+                words: _lines[0].words,
+                readingWords: const [],
+              ),
+            ),
+          ),
+        ),
+        textScale: scale,
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: '$room $scale');
+      final box = tester.getRect(find.byType(CodeDeck));
+      expect(box.height, room);
+      // Nobody sees the page: the caret does not blink.
+      final on = sweep(tester, 0).caret!.on;
+      await tester.pump(const Duration(seconds: 2));
+      expect(on.value, isTrue);
+      if (room > 200) {
+        final translation = find.textContaining('Cô ấy', findRichText: true);
+        expect(tester.getRect(translation).bottom, lessThan(box.bottom));
+      }
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
 }

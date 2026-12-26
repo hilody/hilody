@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart' show ValueListenable;
-import 'package:flutter/rendering.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,7 +10,7 @@ import '../../domain/lyrics_display_prefs.dart';
 import '../../domain/reading/reading_prefs.dart';
 import '../translation/line_translation.dart';
 import 'code_row.dart';
-import 'list_look.dart';
+import 'deck_code.dart';
 import 'lyric_rows.dart';
 import 'lyrics_style_look.dart';
 
@@ -41,6 +40,12 @@ class CodeLyricsLook extends LyricsStyleLook {
 
   @override
   bool get anchorsTop => true;
+
+  @override
+  bool get alignsLeft => true;
+
+  @override
+  bool get hints => true;
 
   @override
   double listPadding(double side, {required bool centered}) => 0;
@@ -87,12 +92,13 @@ class CodeLyricsLook extends LyricsStyleLook {
     required ReadingSize readingSize,
     required Locale? locale,
   }) => CodeRow(
-    plain: true,
+    pressable: false,
     data: LyricRow(index: index),
     parts: LyricsRowParts(
       index: index,
       line: line,
-      phase: LyricPhase.current,
+      // Every line is there in full.
+      phase: LyricPhase.past,
       dim: LyricsDim.off,
       align: LyricsAlign.start,
       size: size,
@@ -160,6 +166,9 @@ class CodeLyricsLook extends LyricsStyleLook {
   }
 
   @override
+  bool get deckLabelYields => true;
+
+  @override
   Widget deckBody(BuildContext context, LyricsDeckCard card) =>
-      const ListLyricsLook().deckBody(context, card);
+      CodeDeck(card: card, rows: _rows);
 }

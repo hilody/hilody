@@ -11682,6 +11682,18 @@ abstract class AppLocalizations {
   /// **'{name}: {line}'**
   String lyricsDialogBoxLabel(String name, String line);
 
+  /// No description provided for @lyricsStyleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Show what comes next'**
+  String get lyricsStyleHint;
+
+  /// No description provided for @lyricsStyleHintDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The part not sung yet shows faintly, to sing along.'**
+  String get lyricsStyleHintDesc;
+
   /// No description provided for @lyricsStyleReply.
   ///
   /// In en, this message translates to:
@@ -12119,6 +12131,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Large'**
   String get lyricsSettingsSizeLarge;
+
+  /// No description provided for @lyricsSettingsAlignLeftStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'This lyrics style always starts at the left.'**
+  String get lyricsSettingsAlignLeftStyle;
 
   /// No description provided for @lyricsSettingsAlign.
   ///

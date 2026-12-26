@@ -287,6 +287,12 @@ abstract class LyricsStyleLook {
   /// anchor.
   double? get topRoom => null;
 
+  /// The rows always start at the left, whatever the alignment setting.
+  bool get alignsLeft => false;
+
+  /// The sung line is typed, and the setting `lyrics.hint` applies.
+  bool get hints => false;
+
   /// The alignment changes the shape of the rows, not only of their text.
   bool get shapedByAlign => false;
 

@@ -8040,6 +8040,12 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get lyricsStyleHint => 'Gợi ý trước';
+
+  @override
+  String get lyricsStyleHintDesc => 'Phần chưa hát hiện mờ để hát theo.';
+
+  @override
   String get lyricsStyleReply => 'Câu dịch là tin trả lời';
 
   @override
@@ -8271,6 +8277,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get lyricsSettingsSizeLarge => 'Lớn';
+
+  @override
+  String get lyricsSettingsAlignLeftStyle => 'Kiểu lời này luôn căn trái.';
 
   @override
   String get lyricsSettingsAlign => 'Căn lời';

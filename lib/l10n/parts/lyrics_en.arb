@@ -62,6 +62,8 @@
       }
     }
   },
+  "lyricsStyleHint": "Show what comes next",
+  "lyricsStyleHintDesc": "The part not sung yet shows faintly, to sing along.",
   "lyricsStyleReply": "Translation as a reply",
   "lyricsStyleReplyDesc": "Not used when the translation replaces the line.",
   "lyricsStyleUsing": "Using {name}.",
@@ -163,6 +165,7 @@
   "lyricsSettingsSizeSmall": "Small",
   "lyricsSettingsSizeMedium": "Medium",
   "lyricsSettingsSizeLarge": "Large",
+  "lyricsSettingsAlignLeftStyle": "This lyrics style always starts at the left.",
   "lyricsSettingsAlign": "Lyrics alignment",
   "lyricsSettingsAlignStyle": "Follow lyrics style",
   "lyricsSettingsAlignCaption": "Follow lyrics style: Two-sided chat uses both sides, other styles align left.",

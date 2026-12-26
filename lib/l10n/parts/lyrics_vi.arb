@@ -59,6 +59,8 @@
       }
     }
   },
+  "lyricsStyleHint": "Gợi ý trước",
+  "lyricsStyleHintDesc": "Phần chưa hát hiện mờ để hát theo.",
   "lyricsStyleReply": "Câu dịch là tin trả lời",
   "lyricsStyleReplyDesc": "Không áp dụng khi bản dịch đang ở kiểu Thay dòng.",
   "lyricsStyleUsing": "Đang dùng {name}.",
@@ -159,6 +161,7 @@
   "lyricsSettingsSizeSmall": "Nhỏ",
   "lyricsSettingsSizeMedium": "Vừa",
   "lyricsSettingsSizeLarge": "Lớn",
+  "lyricsSettingsAlignLeftStyle": "Kiểu lời này luôn căn trái.",
   "lyricsSettingsAlign": "Căn lời",
   "lyricsSettingsAlignStyle": "Theo kiểu lời",
   "lyricsSettingsAlignCaption": "Theo kiểu lời: Chat hai phía đứng hai bên, các kiểu khác căn trái.",

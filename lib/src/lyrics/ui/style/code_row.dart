@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
-import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -100,7 +99,9 @@ class CodeRow extends ConsumerStatefulWidget {
     required this.data,
     this.browsing,
     this.onCaret,
-    this.plain = false,
+    this.pressable = true,
+    this.awake = true,
+    this.room = double.infinity,
   });
 
   final LyricsRowParts parts;
@@ -112,8 +113,16 @@ class CodeRow extends ConsumerStatefulWidget {
   /// Told where the caret of line `index` stands.
   final void Function(int index, RenderBox sweep, Rect cell)? onCaret;
 
-  /// A line without times: no line is the sung one, and none is pressed.
-  final bool plain;
+  /// A row of a list, which fades with the lines around it and seeks when
+  /// pressed; else it stands as its phase says.
+  final bool pressable;
+
+  /// Somebody can see it: the caret may blink.
+  final bool awake;
+
+  /// The most height a row may take; what does not fit under its words is left
+  /// out.
+  final double room;
 
   @override
   ConsumerState<CodeRow> createState() => _CodeRowState();
@@ -127,7 +136,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
 
   LyricsRowParts get _parts => widget.parts;
 
-  bool get _current => !widget.plain && _parts.phase == LyricPhase.current;
+  bool get _current => _parts.phase == LyricPhase.current;
 
   @override
   void dispose() {
@@ -143,6 +152,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     }
     final blink = _blink ??= _Blink();
     blink.allowed =
+        widget.awake &&
         !MediaQuery.disableAnimationsOf(context) &&
         TickerMode.valuesOf(context).enabled;
     return blink;
@@ -159,61 +169,26 @@ class _CodeRowState extends ConsumerState<CodeRow> {
         : translation == null
         ? original
         : '$original, $translation';
-    if (widget.plain) {
-      return Semantics(
-        container: true,
-        label: _parts.line.isGap ? null : label,
-        child: ExcludeSemantics(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: KLyricsMetrics.codeMaxColumn,
-              ),
-              child: KGroundAccent(
-                builder: (context, accent) => _content(context, accent, null),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
     final browsing = widget.browsing;
     final blink = _blinkNow(context);
+    final changes = Listenable.merge([_parts.active, ?browsing]);
+    bool browsed() => (browsing?.value ?? KLocateSide.none) != KLocateSide.none;
+    // A line nobody has sung yet is laid out whole and not shown.
+    final upcoming = _parts.phase == LyricPhase.upcoming;
 
-    // Built once here: a line change only turns the opacity around it.
-    final content = KGroundAccent(
-      builder: (context, accent) => _content(context, accent, blink),
-    );
-
-    Widget shown(BuildContext context, Widget? child) {
-      final browsed = (browsing?.value ?? KLocateSide.none) != KLocateSide.none;
-      // A line nobody can see takes no tap; a screen reader's still does.
-      final upcoming = _parts.phase == LyricPhase.upcoming;
-      final tappable = !upcoming || browsed;
-      var opacity = _opacity(browsed);
-      if ((_hovered || _pressed) && !upcoming && opacity < _browsed) {
-        opacity = _browsed;
+    Widget faded(Widget statement) {
+      if (!widget.pressable) {
+        return upcoming ? Opacity(opacity: 0, child: statement) : statement;
       }
-      final onSurface = Theme.of(context).colorScheme.onSurface;
-      return InkWell(
-        onTap: tappable ? _parts.onTap : null,
-        excludeFromSemantics: true,
-        hoverColor: onSurface.withValues(alpha: .08),
-        highlightColor: onSurface.withValues(alpha: .16),
-        onHover: (on) => setState(() => _hovered = on),
-        onHighlightChanged: (on) => setState(() => _pressed = on),
-        onFocusChange: (on) => setState(() => _focused = on),
-        child: DecoratedBox(
-          position: DecorationPosition.foreground,
-          decoration: BoxDecoration(
-            border: _focused
-                ? Border.all(
-                    color: Theme.of(context).colorScheme.primary,
-                    width: 2,
-                  )
-                : null,
-          ),
-          child: AnimatedOpacity(
+      return ListenableBuilder(
+        listenable: changes,
+        child: statement,
+        builder: (context, child) {
+          var opacity = _opacity(browsed());
+          if ((_hovered || _pressed) && !upcoming && opacity < _browsed) {
+            opacity = _browsed;
+          }
+          return AnimatedOpacity(
             opacity: opacity,
             // A line that goes out of sight, as after a seek back, is gone at
             // once: a fade would show what is not typed yet.
@@ -222,11 +197,31 @@ class _CodeRowState extends ConsumerState<CodeRow> {
                 : _parts.duration,
             curve: KMotion.lyricStepCurve,
             child: child,
-          ),
-        ),
+          );
+        },
       );
     }
 
+    // Built once here: a line change only turns the opacity of its words.
+    Widget content = Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxWidth: KLyricsMetrics.codeMaxColumn,
+        ),
+        child: KGroundAccent(
+          builder: (context, accent) => _content(context, accent, blink, faded),
+        ),
+      ),
+    );
+    if (!widget.pressable) {
+      return Semantics(
+        container: true,
+        label: _parts.line.isGap ? null : label,
+        child: ExcludeSemantics(child: content),
+      );
+    }
+
+    final onSurface = Theme.of(context).colorScheme.onSurface;
     return RepaintBoundary(
       child: Semantics(
         container: true,
@@ -236,15 +231,30 @@ class _CodeRowState extends ConsumerState<CodeRow> {
         onTap: _parts.onTap,
         onTapHint: l10n.lyricsSeekHint(formatClock(_parts.line.time)),
         child: ExcludeSemantics(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: KLyricsMetrics.codeMaxColumn,
-              ),
-              child: ListenableBuilder(
-                listenable: Listenable.merge([_parts.active, ?browsing]),
-                builder: shown,
-                child: content,
+          child: ListenableBuilder(
+            listenable: changes,
+            child: content,
+            // A line nobody can see takes no tap; a screen reader's still
+            // does.
+            builder: (context, child) => InkWell(
+              onTap: !upcoming || browsed() ? _parts.onTap : null,
+              excludeFromSemantics: true,
+              hoverColor: onSurface.withValues(alpha: .08),
+              highlightColor: onSurface.withValues(alpha: .16),
+              onHover: (on) => setState(() => _hovered = on),
+              onHighlightChanged: (on) => setState(() => _pressed = on),
+              onFocusChange: (on) => setState(() => _focused = on),
+              child: DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  border: _focused
+                      ? Border.all(
+                          color: Theme.of(context).colorScheme.primary,
+                          width: 2,
+                        )
+                      : null,
+                ),
+                child: child,
               ),
             ),
           ),
@@ -265,7 +275,12 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     return browsed && faded < _browsed ? _browsed : faded;
   }
 
-  Widget _content(BuildContext context, Color accent, _Blink? blink) {
+  Widget _content(
+    BuildContext context,
+    Color accent,
+    _Blink? blink,
+    Widget Function(Widget) faded,
+  ) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final scaler = MediaQuery.textScalerOf(context);
@@ -328,18 +343,20 @@ class _CodeRowState extends ConsumerState<CodeRow> {
               ),
             ),
           Expanded(
-            child: _parts.line.isGap
-                ? _gap(context, comment, accent)
-                : _statement(
-                    context,
-                    style: style,
-                    codeSize: codeSize,
-                    comment: comment,
-                    colors: colors,
-                    accent: accent,
-                    blink: blink,
-                    column: _columnWidth(context, big: big),
-                  ),
+            child: faded(
+              _parts.line.isGap
+                  ? _gap(context, comment, accent)
+                  : _statement(
+                      context,
+                      style: style,
+                      codeSize: codeSize,
+                      comment: comment,
+                      colors: colors,
+                      accent: accent,
+                      blink: blink,
+                      column: _columnWidth(context, big: big),
+                    ),
+            ),
           ),
         ],
       ),
@@ -559,10 +576,14 @@ class _CodeRowState extends ConsumerState<CodeRow> {
       if (readingText != null) commented(readingText),
       if (!replace && translated != null) commented(translated),
     ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return KWholeRows(
+      limit: widget.room - _rowPadding.vertical,
       children: [
-        ...lines,
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: lines,
+        ),
         if (comments.isNotEmpty)
           Padding(
             padding: EdgeInsetsDirectional.only(start: indent, bottom: 2),

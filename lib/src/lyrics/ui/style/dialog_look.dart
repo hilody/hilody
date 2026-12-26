@@ -44,6 +44,12 @@ class DialogLyricsLook extends LyricsStyleLook {
   bool get showsCover => true;
 
   @override
+  bool get alignsLeft => true;
+
+  @override
+  bool get hints => true;
+
+  @override
   bool get locates => false;
 
   @override
