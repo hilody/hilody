@@ -458,6 +458,13 @@ of layout keeps the page. It runs one `WebViewSession`
   `TickerMode` ([shell and navigation](shell-and-navigation.md)).
 - **A pull** does nothing while the address is edited; one that starts hides
   the keyboard.
+- **Chrome.** ✕ · address · ⋮ on top (reload or stop, minimise, copy link,
+  clear website data). At the foot a floating pill (`web_page_pill.dart`):
+  back, forward, share, 🧩, open in the browser; a button with nothing to do is
+  dimmed, and ⋮ and the whole pill while the website data goes. It is the
+  `bottomNavigationBar` with `extendBody`: the page runs under it and ends at
+  the system bar or the keyboard, a toast sits above it, and a touch beside it
+  reaches the page.
 - **🧩** asks `linkTargetsProvider` once the committed address has stayed
   300 ms. With a strip, `openOnlineLink` is called and the page shrinks over
   it; without one the page is closed first.

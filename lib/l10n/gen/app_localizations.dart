@@ -17338,11 +17338,11 @@ abstract class AppLocalizations {
   /// **'Back'**
   String get pluginsWebBack;
 
-  /// No description provided for @pluginsWebHome.
+  /// No description provided for @pluginsWebForward.
   ///
   /// In en, this message translates to:
-  /// **'Home · Coming soon'**
-  String get pluginsWebHome;
+  /// **'Forward'**
+  String get pluginsWebForward;
 
   /// No description provided for @pluginsWebFailedTitle.
   ///
@@ -17455,8 +17455,14 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsWebShare.
   ///
   /// In en, this message translates to:
-  /// **'Share link…'**
+  /// **'Share link'**
   String get pluginsWebShare;
+
+  /// No description provided for @pluginsWebShareFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t open the share sheet'**
+  String get pluginsWebShareFailed;
 
   /// No description provided for @pluginsWebClear.
   ///

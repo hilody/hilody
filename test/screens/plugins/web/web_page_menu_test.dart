@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:flutter_inappwebview_platform_interface/flutter_inappwebview_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,21 +27,28 @@ void main() {
   }
 
   testWidgets('the menu has its four rows', (tester) async {
-    await openMenu(tester);
-    for (final title in [
-      'Open in browser',
-      'Copy link',
-      'Share link…',
-      _title,
-    ]) {
-      expect(find.text(title), findsOneWidget, reason: title);
+    final rig = await openMenu(tester);
+    const rows = ['Reload', 'Copy link', _title];
+    final tops = [
+      for (final title in rows) tester.getTopLeft(find.text(title)).dy,
+    ];
+    expect(tops, [...tops]..sort());
+    // Minimise needs a shell with a strip (web_page_minimise_test); the
+    // other two moved to the pill.
+    for (final gone in ['Minimise', 'Open in browser', 'Share link…']) {
+      expect(find.text(gone), findsNothing, reason: gone);
     }
-    expect(find.text('Coming soon'), findsOneWidget);
+    expect(find.text('Coming soon'), findsNothing);
+    await rig.systemBack();
+
+    rig.view.params.onLoadStart!(rig.view.controller, WebUri(homeUrl));
+    await rig.settle();
+    await rig.tap('Options');
+    expect(find.text('Stop loading'), findsOneWidget);
+    expect(find.text('Reload'), findsNothing);
   });
 
-  testWidgets('open in browser and copy link use the address on screen', (
-    tester,
-  ) async {
+  testWidgets('copy link uses the address on screen', (tester) async {
     final copied = <String>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       SystemChannels.platform,
@@ -52,11 +60,6 @@ void main() {
       },
     );
     final rig = await openMenu(tester);
-    await tester.tap(find.text('Open in browser'));
-    await rig.settle();
-    expect(rig.opener.opened, [Uri.parse('${homeUrl}a')]);
-
-    await rig.tap('Options');
     await tester.tap(find.text('Copy link'));
     await rig.settle();
     expect(copied, ['${homeUrl}a']);

@@ -93,9 +93,10 @@ class WebRig {
     List<Override> overrides = const [],
     double textScale = 1,
     double bottomInset = 0,
+    double width = 360,
     bool createView = true,
   }) async {
-    tester.view.physicalSize = const Size(360, 800);
+    tester.view.physicalSize = Size(width, 800);
     tester.view.devicePixelRatio = 1;
     tester.view.viewPadding = FakeViewPadding(bottom: bottomInset);
     tester.view.padding = FakeViewPadding(bottom: bottomInset);
@@ -207,6 +208,15 @@ class WebRig {
       WebResourceRequest(url: WebUri(url), isForMainFrame: true),
       WebResourceError(description: '', type: type),
     );
+    await settle();
+  }
+
+  /// Chooses a row of the ⋮ menu.
+  Future<void> menu(String row) async {
+    await tap('Options');
+    await tester.ensureVisible(find.text(row));
+    await settle();
+    await tester.tap(find.text(row));
     await settle();
   }
 

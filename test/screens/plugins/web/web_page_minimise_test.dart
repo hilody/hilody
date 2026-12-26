@@ -628,6 +628,40 @@ void main() {
     expect(rig.view.disposed, isTrue);
   });
 
+  _test('⋮ has its four rows; ← → stay as they were after reopening', (
+    tester,
+  ) async {
+    final rig = await _Rig.pump(tester);
+    await rig.open();
+    rig.view.controller
+      ..back = true
+      ..forward = true;
+    await rig.commit(_album);
+    await tester.tap(byIconButton('Options'));
+    await _settle(tester);
+    final tops = [
+      for (final title in [
+        'Reload',
+        'Minimise',
+        'Copy link',
+        'Clear website data',
+      ])
+        tester.getTopLeft(find.text(title)).dy,
+    ];
+    expect(tops, [...tops]..sort());
+    await tester.tap(find.text('Minimise'));
+    await _settle(tester);
+    await rig.expand();
+
+    for (final name in ['Back', 'Forward']) {
+      expect(
+        tester.widget<KIconButton>(byIconButton(name)).onPressed,
+        isNotNull,
+        reason: name,
+      );
+    }
+  });
+
   _test('a route change behind the page minimises it', (tester) async {
     final rig = await _Rig.pump(tester);
     await rig.open();

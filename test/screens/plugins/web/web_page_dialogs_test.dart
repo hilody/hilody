@@ -160,7 +160,7 @@ void main() {
     await cancel();
     expect(await asks(), isFalse);
 
-    await rig.tap('Reload');
+    await rig.menu('Reload');
     expect(await asks(), isTrue);
   });
 

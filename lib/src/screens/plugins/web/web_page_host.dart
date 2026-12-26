@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,8 +21,8 @@ import '../../../plugins/state/plugin_store_providers.dart';
 import 'open_in_app_button.dart';
 import 'web_address_bar.dart';
 import 'web_error_view.dart';
-import 'web_page_footer.dart';
 import 'web_page_menu.dart';
+import 'web_page_pill.dart';
 import 'web_page_questions.dart';
 import 'web_page_strip.dart';
 
@@ -277,7 +278,7 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
     );
   }
 
-  /// ⟳ or Retry of the user.
+  /// Reload or Retry of the user.
   void _reload() {
     _questions.allowDownloads();
     unawaited(_session!.reload());
@@ -420,6 +421,14 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
     }
   }
 
+  Future<void> _share(Uri url) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = AppLocalizations.of(context);
+    if (!await ref.read(linkOpenerProvider).share(url)) {
+      showAppSnackBarOn(messenger, l10n.pluginsWebShareFailed);
+    }
+  }
+
   Future<void> _copy(Uri url) {
     final l10n = AppLocalizations.of(context);
     return copyText(
@@ -472,7 +481,9 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
     unawaited(
       showWebPageMenu(
         context,
-        onOpenBrowser: () => unawaited(_openBrowser(url)),
+        loading: _session!.state.loading,
+        onReload: _reload,
+        onStop: () => unawaited(_session?.stop()),
         onCopy: () => unawaited(_copy(url)),
         onClear: () => unawaited(_clearData()),
         onMinimise: widget.canMinimise ? _minimise : null,

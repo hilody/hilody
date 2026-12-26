@@ -9114,7 +9114,7 @@
   "pluginsWebBadAddress": "Not a valid address",
   "pluginsWebHttpsOnly": "Hilody opens https pages only",
   "pluginsWebBack": "Back",
-  "pluginsWebHome": "Home · Coming soon",
+  "pluginsWebForward": "Forward",
   "pluginsWebFailedTitle": "Can’t open the page",
   "pluginsWebFailedBody": "{host} is not answering. Try again later, or open it in the browser.",
   "@pluginsWebFailedBody": {
@@ -9154,7 +9154,8 @@
   "pluginsWebMenu": "Options",
   "pluginsWebCopyLink": "Copy link",
   "pluginsWebLinkCopied": "Link copied",
-  "pluginsWebShare": "Share link…",
+  "pluginsWebShare": "Share link",
+  "pluginsWebShareFailed": "Couldn’t open the share sheet",
   "pluginsWebClear": "Clear website data",
   "pluginsWebClearTitle": "Clear website data?",
   "pluginsWebClearBody": "Removes the cookies and sign-in data of every page opened in Hilody. You will be signed out of those sites. Music and plugin settings do not change.",

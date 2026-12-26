@@ -1,6 +1,6 @@
 part of 'web_page_host.dart';
 
-/// Top bar, page and footer of the web page [WebPageHost] holds.
+/// Top bar, page and bottom pill of the web page [WebPageHost] holds.
 class WebPageView extends StatelessWidget {
   const WebPageView._(this._host);
 
@@ -40,18 +40,18 @@ class WebPageView extends StatelessWidget {
         onSubmit: _host._submit,
         onDone: _host._stopEditing,
       ),
+      actionsPadding: const EdgeInsets.only(right: KSpace.x1),
       actions: [
         KIconButton(
-          icon: state.loading ? KIcons.stopLoading : KIcons.refresh,
-          tooltip: state.loading ? l10n.pluginsWebStop : l10n.pluginsWebReload,
-          onPressed: clearing
-              ? null
-              : state.loading
-              ? () => unawaited(_host._session!.stop())
-              : _host._reload,
+          // reuse-ok: more-button: disabled while the data goes
+          icon: KIcons.moreVert,
+          tooltip: l10n.pluginsWebMenu,
+          onPressed: clearing ? null : _host._openMenu,
         ),
       ],
     );
+    final system = MediaQuery.viewPaddingOf(context).bottom;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     // A tear-off of the host: the listener registers once and keeps its turn.
     return BackButtonListener(
       onBackButtonPressed: _host._onBack,
@@ -67,11 +67,39 @@ class WebPageView extends StatelessWidget {
               child: KPullArea(onStart: _host._startDrag, child: bar),
             ),
           ),
-          body: _body(context, state, url),
-          bottomNavigationBar: WebPageFooter(
+          extendBody: true,
+          body: Builder(
+            builder: (context) {
+              // The height of the pill and its margin (extendBody).
+              final bar = MediaQuery.paddingOf(context).bottom;
+              // The page ends at the system bar or the keyboard, not at the
+              // pill: it runs under it. extendBody would also put its end
+              // behind a keyboard taller than the pill.
+              final shown = math.max(keyboard, system);
+              return ColoredBox(
+                color: scheme.surface,
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    bottom: bar - math.max(keyboard, bar) + shown,
+                  ),
+                  child: _body(
+                    context,
+                    state,
+                    url,
+                    covered: math.max(0, bar - shown),
+                  ),
+                ),
+              );
+            },
+          ),
+          bottomNavigationBar: WebPagePill(
             onBack: state.canGoBack
                 ? () => unawaited(_host._session!.goBack())
                 : null,
+            onForward: state.canGoForward
+                ? () => unawaited(_host._session!.goForward())
+                : null,
+            onShare: clearing ? null : () => unawaited(_host._share(url)),
             openInApp: OpenInAppButton(
               openerId: _host._installId,
               url:
@@ -83,14 +111,22 @@ class WebPageView extends StatelessWidget {
                   : state.url,
               onPick: _host._pick,
             ),
-            onMenu: clearing ? null : _host._openMenu,
+            onOpenBrowser: clearing
+                ? null
+                : () => unawaited(_host._openBrowser(url)),
           ),
         ),
       ),
     );
   }
 
-  Widget _body(BuildContext context, WebViewState state, Uri url) {
+  /// [covered]: how much of the foot lies under the pill.
+  Widget _body(
+    BuildContext context,
+    WebViewState state,
+    Uri url, {
+    required double covered,
+  }) {
     final error = state.error;
     return Stack(
       fit: StackFit.expand,
@@ -113,6 +149,7 @@ class WebPageView extends StatelessWidget {
         if (_host._next != null) const ColoredBox(color: Colors.white),
         if (error != null)
           WebErrorView(
+            bottomInset: covered,
             kind: error,
             host: webHostLabel(url),
             offline:

@@ -1,8 +1,13 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_inappwebview_platform_interface/flutter_inappwebview_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/platform/domain/network_cost.dart';
+import 'package:hilody/src/platform/ui/platform_web_view.dart';
+import 'package:hilody/src/screens/plugins/web/web_page_pill.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../support/icon_button_finders.dart';
@@ -263,19 +268,19 @@ void main() {
     expect(shown, endsWith('example.com'));
   });
 
-  testWidgets('⟳ is ■ while loading', (tester) async {
+  testWidgets('⋮ stops while loading, else reloads', (tester) async {
     final rig = WebRig(tester);
     await rig.open();
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     rig.web.log.clear();
 
-    await rig.tap('Stop loading');
+    await rig.menu('Stop loading');
     expect(rig.web.log, contains('stopLoading'));
     expect(find.byType(LinearProgressIndicator), findsNothing);
 
     await rig.commit(homeUrl);
     rig.web.log.clear();
-    await rig.tap('Reload');
+    await rig.menu('Reload');
     expect(rig.web.log, contains('reload'));
   });
 
@@ -323,7 +328,7 @@ void main() {
     // The page ground and the cover over the engine's error page.
     expect(cover(), findsNWidgets(2));
 
-    await rig.tap('Stop loading');
+    await rig.menu('Stop loading');
 
     expect(find.text('Can’t open the page'), findsOneWidget);
   });
@@ -338,7 +343,7 @@ void main() {
     await tester.tap(find.text('Try again'));
     await rig.settle();
 
-    await rig.tap('Stop loading');
+    await rig.menu('Stop loading');
 
     expect(find.text('Connection is not secure'), findsOneWidget);
     expect(find.byIcon(KIcons.insecure), findsNWidgets(2));
@@ -453,31 +458,174 @@ void main() {
     expect(find.text('Can’t open the page'), findsNothing);
   });
 
+  KIconButton button(WidgetTester tester, String name) =>
+      tester.widget<KIconButton>(byIconButton(name));
+  bool lit(WidgetTester tester, String name) =>
+      button(tester, name).onPressed != null;
+  Finder pill() => find.descendant(
+    of: find.byType(WebPagePill),
+    matching: find.byType(KFloatingBlock),
+  );
+  Rect pageRect(WebRig rig) => rig.tester.getRect(find.byType(PlatformWebView));
+  const names = [
+    'Back',
+    'Forward',
+    'Share link',
+    'Hilody cannot open this page',
+    'Open in browser',
+  ];
+
+  testWidgets('→ follows the history and goes forward', (tester) async {
+    final rig = WebRig(tester);
+    await rig.open();
+    await rig.commit(homeUrl);
+    expect(lit(tester, 'Forward'), isFalse);
+
+    rig.view.controller.forward = true;
+    await rig.commit(homeUrl);
+    rig.web.log.clear();
+    await rig.tap('Forward');
+    expect(rig.web.log, contains('goForward'));
+
+    await rig.fail('${homeUrl}x', WebResourceErrorType.HOST_LOOKUP);
+    expect(lit(tester, 'Forward'), isFalse);
+  });
+
   for (final bar in _bottomBars) {
-    testWidgets('the footer stays above a ${bar.round()} dp system bar', (
+    testWidgets('the pill stands above a ${bar.round()} dp system bar', (
       tester,
     ) async {
       final rig = WebRig(tester);
       await rig.open(bottomInset: bar, textScale: 2);
       await rig.commit(homeUrl);
+      final block = tester.getRect(pill());
 
-      expect(
-        tester.getRect(byIconButton('Back')).bottom,
-        lessThanOrEqualTo(800 - bar),
-      );
+      expect(block.height, 52);
+      expect(block.bottom, 800 - math.max(8, bar));
+      // The page runs under the pill and ends at the system bar.
+      expect(pageRect(rig).bottom, 800 - bar);
       expect(tester.takeException(), isNull);
     });
   }
 
-  testWidgets('the footer and the lock are spaced as drawn', (tester) async {
+  for (final (width, wide) in [(320.0, 288.0), (700.0, 332.0)]) {
+    testWidgets('the pill is ${wide.round()} wide on ${width.round()}', (
+      tester,
+    ) async {
+      final rig = WebRig(tester);
+      await rig.open(width: width, textScale: 2);
+      await rig.commit(homeUrl);
+
+      final block = tester.getRect(pill());
+      expect(block.width, wide);
+      expect(block.center.dx, width / 2);
+      final centres = [
+        for (final name in names) tester.getCenter(byIconButton(name)).dx,
+      ];
+      expect(centres, [...centres]..sort());
+      for (var i = 2; i < centres.length; i++) {
+        expect(
+          centres[i] - centres[i - 1],
+          moreOrLessEquals(centres[1] - centres[0], epsilon: 0.1),
+        );
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('a touch on the pill stays off the page, beside it not', (
+    tester,
+  ) async {
     final rig = WebRig(tester);
     await rig.open();
     await rig.commit(homeUrl);
-    Rect button(String name) => tester.getRect(byIconButton(name));
+    final block = tester.getRect(pill());
 
-    expect(button('Back').left, 4);
-    expect(button('Home · Coming soon').left - button('Back').right, 4);
-    expect(button('Options').right, 356);
+    // A dimmed button, the padding and the gap between two buttons.
+    await tester.tapAt(tester.getCenter(byIconButton('Back')));
+    await tester.tapAt(block.centerLeft + const Offset(3, 0));
+    await tester.tapAt(block.topCenter + const Offset(30, 2));
+    await rig.settle();
+    expect(rig.view.touches, 0);
+
+    await tester.tapAt(Offset(block.left - 6, block.center.dy));
+    await tester.tapAt(Offset(block.right + 6, block.center.dy));
+    expect(rig.view.touches, 2);
+  });
+
+  testWidgets('the page ends at the keyboard', (tester) async {
+    final rig = WebRig(tester);
+    await rig.open(bottomInset: 24);
+    await rig.commit(homeUrl);
+
+    for (final keyboard in [40.0, 300.0]) {
+      tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+      await rig.settle();
+      expect(pageRect(rig).bottom, 800 - keyboard);
+    }
+  });
+
+  testWidgets('an error page keeps its buttons above the pill', (tester) async {
+    final rig = WebRig(tester);
+    await rig.open(bottomInset: 24);
+    await rig.fail(homeUrl, WebResourceErrorType.HOST_LOOKUP);
+
+    expect(
+      tester.getRect(find.byType(KEmpty)).bottom,
+      tester.getRect(pill()).top,
+    );
+  });
+
+  testWidgets(
+    'share sends the address on screen; a failure is above the pill',
+    (tester) async {
+      final rig = WebRig(tester);
+      await rig.open();
+      await rig.commit('${homeUrl}a');
+      await rig.tap('Share link');
+      expect(rig.opener.shared, [Uri.parse('${homeUrl}a')]);
+      expect(find.byType(SnackBar), findsNothing);
+
+      await rig.tap('Open in browser');
+      expect(rig.opener.opened, [Uri.parse('${homeUrl}a')]);
+
+      rig.opener.works = false;
+      await rig.tap('Share link');
+      final toast = find.text('Couldn’t open the share sheet');
+      expect(toast, findsOneWidget);
+      expect(
+        tester.getRect(toast).bottom,
+        lessThanOrEqualTo(tester.getRect(pill()).top),
+      );
+    },
+  );
+
+  testWidgets('while the data goes every button is dimmed', (tester) async {
+    final rig = WebRig(tester);
+    await rig.open();
+    rig.view.controller.forward = true;
+    await rig.commit(homeUrl, back: true);
+    expect(lit(tester, 'Back'), isTrue);
+    expect(lit(tester, 'Forward'), isTrue);
+
+    final held = rig.clearHeld = Completer<void>();
+    await rig.menu('Clear website data');
+    await tester.tap(find.text('Clear'));
+    await rig.settle();
+
+    for (final name in [...names, 'Options']) {
+      expect(lit(tester, name), isFalse, reason: name);
+    }
+    held.complete();
+    await rig.settle();
+  });
+
+  testWidgets('the bar and the lock are spaced as drawn', (tester) async {
+    final rig = WebRig(tester);
+    await rig.open();
+    await rig.commit(homeUrl);
+
+    expect(tester.getRect(byIconButton('Options')).right, 356);
     final lock = tester.getRect(find.byIcon(KIcons.lockClosed));
     expect(lock.width, 16);
     expect(
@@ -491,15 +639,9 @@ void main() {
     await rig.open();
     await rig.commit(homeUrl);
 
-    for (final name in [
-      'Close',
-      'Reload',
-      'Back',
-      'Home · Coming soon',
-      'Hilody cannot open this page',
-      'Options',
-    ]) {
+    for (final name in ['Close', 'Options', ...names]) {
       expect(byIconButton(name), findsOneWidget, reason: name);
     }
+    expect(find.byType(KIconButton), findsNWidgets(7));
   });
 }

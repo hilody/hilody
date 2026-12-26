@@ -12577,7 +12577,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsWebBack => 'Back';
 
   @override
-  String get pluginsWebHome => 'Home · Coming soon';
+  String get pluginsWebForward => 'Forward';
 
   @override
   String get pluginsWebFailedTitle => 'Can’t open the page';
@@ -12642,7 +12642,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsWebLinkCopied => 'Link copied';
 
   @override
-  String get pluginsWebShare => 'Share link…';
+  String get pluginsWebShare => 'Share link';
+
+  @override
+  String get pluginsWebShareFailed => 'Couldn’t open the share sheet';
 
   @override
   String get pluginsWebClear => 'Clear website data';

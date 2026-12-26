@@ -65,11 +65,18 @@ class FakeWebView extends PlatformInAppWebViewWidget {
   late final controller = FakeWebController._(platform, this);
   var disposed = false;
 
+  /// Touches that reached the page.
+  var touches = 0;
+
   /// What the engine does once the native view exists.
   void create() => params.onWebViewCreated!(controller);
 
   @override
-  Widget build(BuildContext context) => const SizedBox.expand();
+  Widget build(BuildContext context) => Listener(
+    behavior: HitTestBehavior.opaque,
+    onPointerDown: (_) => touches++,
+    child: const SizedBox.expand(),
+  );
 
   @override
   T controllerFromPlatform<T>(PlatformInAppWebViewController controller) =>

@@ -11629,7 +11629,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsWebBack => 'Quay lại';
 
   @override
-  String get pluginsWebHome => 'Trang chủ · Sắp có';
+  String get pluginsWebForward => 'Đi tới';
 
   @override
   String get pluginsWebFailedTitle => 'Không mở được trang';
@@ -11694,7 +11694,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsWebLinkCopied => 'Đã chép link';
 
   @override
-  String get pluginsWebShare => 'Chia sẻ link…';
+  String get pluginsWebShare => 'Chia sẻ link';
+
+  @override
+  String get pluginsWebShareFailed => 'Không mở được bảng chia sẻ';
 
   @override
   String get pluginsWebClear => 'Xoá dữ liệu trang web';
