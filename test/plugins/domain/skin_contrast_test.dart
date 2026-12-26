@@ -19,11 +19,11 @@ import 'package:material_ui/material_ui.dart';
   return (spec.code!, [for (final w in warnings) w.path]);
 }
 
-/// Every ground the words stand on, patterns included.
+/// Every ground the words stand on, patterns included: guides run beside them.
 List<int> _grounds(LyricsCode code, LyricsCodeColours colours) => [
   ...colours.background,
   ?colours.line,
-  if (code.texture case final texture?)
+  if (code.texture case final texture? when texture != CodeTexture.guides)
     if (colours.pattern case final pattern?)
       for (final ground in colours.background)
         skinBlend(pattern, codeTextureDensity(texture), ground),
