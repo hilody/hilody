@@ -7,7 +7,7 @@ import '../data/install/held_packages.dart';
 import '../data/install/plugin_actions.dart';
 import '../data/install/plugin_activity.dart';
 import '../data/install/remover.dart';
-import '../data/store/plugin_row_types.dart' show PluginOrigin;
+import '../data/store/plugin_row_types.dart' show PluginOrigin, PluginRowView;
 import '../domain/install/held_package.dart';
 import '../domain/install/install_result.dart';
 import '../domain/install/prepare_result.dart';
@@ -125,6 +125,15 @@ class _ServiceInstallOps implements InstallOps {
 
   @override
   PrepareOperation prepareUpdate(String installId) {
+    // A link plugin has no catalog entry: its link is the update.
+    final row = _ref
+        .read(installedPluginsProvider)
+        .value
+        ?.where((r) => r.installId == installId)
+        .firstOrNull;
+    if (row != null && row.originKind == PluginOrigin.link) {
+      return _only(installId, _held.prepareFromLink(row.originLabel ?? ''));
+    }
     final updates = _ref.read(updatesProvider).value;
     final all = [...?updates?.silent, ...?updates?.needsReview];
     final found = all.where((u) => u.row.installId == installId).firstOrNull;
@@ -206,6 +215,22 @@ class _ServiceInstallOps implements InstallOps {
   @override
   Future<RemoveResult> remove(String installId) =>
       _actions.remover.remove(installId);
+
+  /// [op], refused when the package is not [installId] any more.
+  PrepareOperation _only(String installId, PrepareOperation op) {
+    final token = CancelToken()..listen(op.cancel);
+    return PrepareOperation(
+      token,
+      op.progress,
+      op.result.then((result) {
+        if (result case Ok(:final value) when value.installId != installId) {
+          _held.discard(value.token);
+          return const Err(EntryGone());
+        }
+        return result;
+      }),
+    );
+  }
 
   PrepareOperation _failed(PrepareFailure failure) => PrepareOperation(
     CancelToken(),

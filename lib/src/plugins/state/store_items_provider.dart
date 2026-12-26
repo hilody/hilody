@@ -66,7 +66,10 @@ final storeItemsProvider = Provider<AsyncValue<List<StoreItem>>>((ref) {
   final unlocked = ref.watch(pluginStreamingUnlockedProvider);
   final recent = ref.watch(streamingSlotPreferenceProvider);
   final missing =
-      ref.watch(pluginActivityProvider).value?.missing.keys.toSet() ??
+      ref
+          .watch(pluginActivityProvider.select((a) => a.value?.missing))
+          ?.keys
+          .toSet() ??
       const <String>{};
   return joinAsync(
     ref.watch(pluginReposProvider),

@@ -252,6 +252,9 @@ abstract interface class LocalAudioCatalog {
     List<({int id, Uint8List bookmark, String root})> folders,
   );
   Future<void> adoptAccess(int id, String path);
+
+  /// Releases the access of a picked folder that was not adopted.
+  Future<void> discardAccess(String path);
   Future<void> closeAccess(int id);
   Future<void> keepOffline(
     List<({String root, List<String> excluded})> folders,
@@ -283,6 +286,7 @@ mixin NoFolderAccess {
     List<({int id, Uint8List bookmark, String root})> folders,
   ) async => const [];
   Future<void> adoptAccess(int id, String path) async {}
+  Future<void> discardAccess(String path) async {}
   Future<void> closeAccess(int id) async {}
   Future<void> keepOffline(
     List<({String root, List<String> excluded})> folders,

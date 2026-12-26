@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use rquickjs::{Ctx, Exception, Function, Object, Value};
 
-use super::HostEnv;
+use super::{copy_capped, HostEnv};
 use crate::limits::STORAGE_QUOTA_BYTES;
 
 /// The plugin's string-to-string storage during one call.
@@ -107,9 +107,14 @@ pub fn register<'js>(
     let e = env.clone();
     natives.set(
         "storageSet",
-        Function::new(ctx.clone(), move |key: String, value: String| {
-            e.collector.with_storage(|s| s.set(key, value))
-        })?,
+        Function::new(
+            ctx.clone(),
+            move |key: rquickjs::String<'js>, value: rquickjs::String<'js>| {
+                let key = copy_capped(key, STORAGE_QUOTA_BYTES)?;
+                let value = copy_capped(value, STORAGE_QUOTA_BYTES)?;
+                rquickjs::Result::Ok(e.collector.with_storage(|s| s.set(key, value)))
+            },
+        )?,
     )?;
     let e = env.clone();
     natives.set(

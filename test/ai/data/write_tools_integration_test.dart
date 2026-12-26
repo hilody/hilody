@@ -39,7 +39,7 @@ void main() {
         library: LibraryPortImpl(
           trackSearch: TrackSearchQuery(db),
           trackLookup: lookup,
-          trackInfo: (id) => watchTrackInfo(db, id).first,
+          trackInfos: (ids) => loadTrackInfos(db, ids),
           overviewReader: LibraryOverviewQuery(db),
         ),
         playback: FakePlayback(),

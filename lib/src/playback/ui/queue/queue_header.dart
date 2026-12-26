@@ -127,6 +127,7 @@ class _QueueMoreMenuState extends ConsumerState<QueueMoreMenu> {
         ),
       ),
       builder: (context, controller, _) => KIconButton(
+        // reuse-ok: more-button: toggles a MenuController anchored to this button
         icon: KIcons.moreVert,
         tooltip: l10n.playbackMore,
         onPressed: () =>

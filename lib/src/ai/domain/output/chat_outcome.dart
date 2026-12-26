@@ -46,7 +46,30 @@ enum ChatCardKind {
   server,
 
   /// The reply asked for more changes than one turn may make.
-  limitReached,
+  limitReached;
+
+  /// The button of this card, live or reloaded.
+  ChatCardAction get action => switch (this) {
+    rateLimited ||
+    previousTurnBusy ||
+    previousTurnStuck ||
+    pluginUpdated ||
+    timeout ||
+    pluginError ||
+    interrupted ||
+    network ||
+    badRequest ||
+    quota ||
+    blocked ||
+    empty ||
+    server => ChatCardAction.retry,
+    needsConfig || badKey || config => ChatCardAction.openPluginSettings,
+    pluginBroken => ChatCardAction.openPlugin,
+    pluginRemoved => ChatCardAction.choosePlugin,
+    modelNotFound => ChatCardAction.changeModel,
+    contextLength || tooLarge => ChatCardAction.newConversation,
+    stopped || hostNotAllowed || limitReached => ChatCardAction.none,
+  };
 }
 
 /// The one button a card offers (none = no button).
@@ -66,7 +89,6 @@ class ChatOutcomeView {
   const ChatOutcomeView({
     required this.end,
     this.card,
-    this.action = ChatCardAction.none,
     this.errorCode,
     this.host,
     this.retryAt,
@@ -81,7 +103,6 @@ class ChatOutcomeView {
   const ChatOutcomeView.complete(ChatRoundOutput this.output)
     : end = ChatMessageEnd.complete,
       card = null,
-      action = ChatCardAction.none,
       errorCode = null,
       host = null,
       retryAt = null,
@@ -95,7 +116,6 @@ class ChatOutcomeView {
   const ChatOutcomeView.interrupted()
     : end = ChatMessageEnd.stopped,
       card = ChatCardKind.interrupted,
-      action = ChatCardAction.retry,
       errorCode = AiErrorCode.server,
       host = null,
       retryAt = null,
@@ -107,7 +127,7 @@ class ChatOutcomeView {
 
   final ChatMessageEnd end;
   final ChatCardKind? card;
-  final ChatCardAction action;
+  ChatCardAction get action => card?.action ?? ChatCardAction.none;
 
   /// The contract code to store with the error (code and kind only); null
   /// when nothing is stored as an error.
@@ -140,7 +160,6 @@ class ChatOutcomeView {
   ChatOutcomeView withRejectedReason(String reason) => ChatOutcomeView(
     end: end,
     card: card,
-    action: action,
     errorCode: errorCode,
     host: host,
     retryAt: retryAt,

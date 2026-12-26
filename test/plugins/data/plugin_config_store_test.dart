@@ -336,6 +336,33 @@ void main() {
       expect(data.choices, isEmpty);
     });
 
+    test(
+      'a choice the plugin now lists too is removed, not the pick',
+      () async {
+        await store.addCustomChoice(id, 'model', 'mine');
+        final model = {
+          'title': 'Model',
+          'mode': 'select',
+          'custom': true,
+          'options': [
+            {'value': 'fast', 'title': 'Fast'},
+            {'value': 'mine', 'title': 'Mine'},
+          ],
+        };
+        await rows.switchPackage(
+          id,
+          draftOf(packageOf(manifestWith({'model': model})), 'v3-2'),
+        );
+        expect(
+          await store.removeCustomChoice(id, 'model', 'mine'),
+          ConfigWrite.written,
+        );
+        final data = await store.read(id);
+        expect(data.values['model'], 'mine');
+        expect(data.choices, isEmpty);
+      },
+    );
+
     test('removing another choice keeps the selection', () async {
       await store.addCustomChoice(id, 'model', 'one');
       await store.addCustomChoice(id, 'model', 'two');

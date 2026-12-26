@@ -76,6 +76,8 @@ Future<void> updateAllPlugins(BuildContext context, InstallOps ops) async {
     if (updated > 0) l10n.pluginsUpdateAllUpdated(updated),
     if (review > 0) l10n.pluginsUpdateAllReview(review),
     if (failed > 0) l10n.pluginsUpdateAllFailed(failed),
+    if (state.stopped)
+      l10n.pluginsUpdateFailedLine(l10n.pluginsUpdateReasonOther),
   ];
   if (parts.isEmpty) return;
   showAppSnackBarOn(messenger, parts.join(' · '));

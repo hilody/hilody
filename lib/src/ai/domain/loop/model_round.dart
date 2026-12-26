@@ -378,7 +378,10 @@ class ModelRound {
     if (card == ChatCardKind.network ||
         card == ChatCardKind.hostNotAllowed ||
         card == ChatCardKind.timeout ||
-        card == ChatCardKind.pluginError) {
+        card == ChatCardKind.pluginError ||
+        card == ChatCardKind.pluginBroken ||
+        card == ChatCardKind.previousTurnBusy ||
+        card == ChatCardKind.previousTurnStuck) {
       return snakeCase(card!.name);
     }
     final code = view.errorCode?.wire;

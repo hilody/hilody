@@ -1,7 +1,9 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/loop/loop_state.dart';
 import 'package:hilody/src/ai/domain/permission.dart';
+import 'package:hilody/src/ai/state/chat_session_env.dart';
 
 import '../../support/async_settle.dart';
 import 'chat_harness.dart';
@@ -13,6 +15,29 @@ void main() {
   tearDown(() async => t.dispose());
 
   int openId() => t.session.state.conversationId!;
+
+  test('the loop plugin carries the reply limit and the host', () async {
+    await t.dispose();
+    t = await ChatHarness.create(
+      manifest: (m) {
+        (m['config']! as Map<String, Object?>)['maxOutputTokens'] = {
+          'title': 'Max',
+          'mode': 'input',
+          'format': 'integer',
+        };
+      },
+    );
+    await t.h.config.setValue(t.installId, 'maxOutputTokens', 512);
+    final id = await t.session.newConversation();
+    final env = Provider(SessionEnvironment.new);
+
+    final plugin = await t.container
+        .read(env)
+        .plugin((await t.store.conversation(id))!);
+
+    expect(plugin!.maxOutputTokens, 512);
+    expect(plugin.host, 'api.example.com');
+  });
 
   test('an empty open conversation is reused by newConversation', () async {
     final first = await t.session.newConversation();

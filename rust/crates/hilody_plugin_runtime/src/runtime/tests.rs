@@ -445,7 +445,7 @@ fn dropping_the_runtime_shuts_it_down() {
     assert!(inner.stopped.load(Ordering::SeqCst));
     // `Drop` joins the workers itself (see the `/proc` test in
     // `tests/lifecycle.rs`); here: what a future that outlives it sees.
-    let r = block_on(inner.run(request(1, QUICK, 0), Arc::new(NoNetwork), None));
+    let r = block_on(inner.run(None, request(1, QUICK, 0), Arc::new(NoNetwork), None));
     assert_eq!(r.status, S::Internal, "{r:?}");
 }
 
@@ -595,4 +595,36 @@ fn response_error_unknown_or_non_string_kind_is_server() {
         let r = run_script(&rt, &script, 0);
         assert_eq!(r.error_kind, ErrorKind::Server, "{kind}");
     }
+}
+
+/// A job cancelled after it was claimed, before it reached the queue.
+#[test]
+fn a_cancelled_job_is_neither_queued_nor_busy() {
+    let gate = Arc::new(Mutex::new(()));
+    let held = gate.lock().unwrap();
+    let inner = gate.clone();
+    let pool = Pool::start(1, 0, "admit-test", 1 << 20, None, move |_: QueuedJob| {
+        drop(inner.lock());
+        || {}
+    })
+    .unwrap();
+    let job = |cancelled: bool| {
+        let spec = JobSpec::new(
+            std::iter::empty(),
+            String::new(),
+            String::new(),
+            Duration::from_secs(1),
+            Arc::new(AtomicBool::new(cancelled)),
+        )
+        .unwrap();
+        let (done, waiter) = completion();
+        (QueuedJob { spec, done }, waiter)
+    };
+    assert!(admit(&pool, job(false).0), "the worker takes one");
+    assert!(!admit(&pool, job(false).0), "full");
+    let (queued, waiter) = job(true);
+    assert!(admit(&pool, queued), "cancelled is not busy");
+    assert_eq!(block_on(waiter).unwrap().status, S::Cancelled);
+    drop(held);
+    pool.stop();
 }
