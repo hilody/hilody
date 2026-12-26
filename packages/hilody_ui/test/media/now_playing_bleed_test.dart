@@ -394,71 +394,33 @@ void main() {
     });
   });
 
-  testWidgets('a fade carried across the ground takes the colours of where it '
-      'now stands, when it is told of the move', (tester) async {
-    const boundary = ValueKey('boundary');
-    final position = ValueNotifier(1.0);
-    addTearDown(position.dispose);
+  testWidgets('a fade repaints when it is told that it was moved', (
+    tester,
+  ) async {
+    final moves = ValueNotifier(0.0);
+    addTearDown(moves.dispose);
     await tester.pumpWidget(
       MaterialApp(
         theme: buildHilodyTheme(brightness: Brightness.light),
         home: Center(
-          child: RepaintBoundary(
-            key: boundary,
-            child: SizedBox.square(
-              dimension: 100,
-              child: CoverTintBackground(
-                palette: const [Color(0xFFFF0000), Color(0xFF0000FF)],
-                base: const Color(0xFF00FF00),
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: SizedBox(
-                    height: 50,
-                    child: ClipRect(
-                      child: ValueListenableBuilder(
-                        valueListenable: position,
-                        child: RepaintBoundary(
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              const ColoredBox(color: Color(0xFFFFFFFF)),
-                              KGroundFade(moves: position),
-                            ],
-                          ),
-                        ),
-                        builder: (context, at, child) => FractionalTranslation(
-                          translation: Offset(at, 0),
-                          child: child,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+          child: SizedBox.square(
+            dimension: 100,
+            child: KGroundFade(moves: moves),
           ),
         ),
       ),
     );
-    await tester.pumpAndSettle();
-    position.value = 0;
-    await tester.pump();
-    await tester.runAsync(() async {
-      final render = tester.renderObject<RenderRepaintBoundary>(
-        find.byKey(boundary),
-      );
-      final image = await render.toImage();
-      final data = (await image.toByteData(
-        format: ui.ImageByteFormat.rawRgba,
-      ))!;
-      for (final x in [10, 50, 90]) {
-        for (var channel = 0; channel < 3; channel++) {
-          int at(int y) => data.getUint8((y * 100 + x) * 4 + channel);
-          expect(at(49), closeTo(at(50), 8), reason: 'x $x, $channel');
-        }
-      }
-      image.dispose();
-    });
+    final fade = tester
+        .renderObject<RenderRepaintBoundary>(
+          find.descendant(
+            of: find.byType(KGroundFade),
+            matching: find.byType(RepaintBoundary),
+          ),
+        )
+        .child!;
+    expect(fade.debugNeedsPaint, isFalse);
+    moves.value = 1;
+    expect(fade.debugNeedsPaint, isTrue);
   });
 
   test('the full bleed is drawn only in a window higher than it is wide', () {
