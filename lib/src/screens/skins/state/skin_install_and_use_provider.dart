@@ -1,26 +1,22 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
-import '../../../playback/domain/seek_skin_random.dart';
-import '../../../playback/domain/seek_style_choice.dart';
-import '../../../playback/state/seek_skin_random_provider.dart';
 import '../../../plugins/domain/install/install_result.dart';
 import '../../../plugins/domain/skins/skin_install_result.dart';
 import '../../../plugins/state/skins/skin_ops.dart';
+import '../parts/skin_part_screen.dart';
 
 final _log = Logger('skin_install_and_use');
 
 /// Result of an app-scoped "Install and use" operation.
 class SkinInstallAndUseOutcome {
-  const SkinInstallAndUseOutcome({required this.result, this.selection});
+  const SkinInstallAndUseOutcome({required this.result, this.used});
 
   final SkinInstallResult result;
 
   /// Non-null when [result] is [SkinInstalled] and this operation was not
-  /// superseded by a newer style / random change or a newer install-and-use.
-  final SeekStyleSelectionResult? selection;
+  /// superseded by a newer choice or a newer install-and-use.
+  final SkinUsed? used;
 }
 
 /// App-lifetime coordinator for "Install and use" from Xem thử.
@@ -39,12 +35,15 @@ class SkinInstallAndUse {
   int _latestOpId = 0;
 
   /// Installs the held package under [token] and, on [SkinInstalled], chooses
-  /// the installed skin (turning random-per-song off) unless superseded by a
-  /// later style/random change or a newer install-and-use.
-  Future<SkinInstallAndUseOutcome> installAndUse(String token) async {
+  /// the installed skin for [part] unless superseded by a later choice or a
+  /// newer install-and-use. The other parts keep their settings.
+  Future<SkinInstallAndUseOutcome> installAndUse(
+    String token, {
+    String part = 'seekbar',
+  }) async {
     final opId = ++_latestOpId;
-    final randomAtStart = _ref.read(seekRandomStateProvider.notifier);
-    final startVersion = randomAtStart.changeVersion;
+    final chooseIfUntouched = skinPartScreen(part)
+        .beforeInstall(_ref.container);
     final ops = _ref.read(skinOpsProvider);
 
     final SkinInstallResult result;
@@ -52,7 +51,7 @@ class SkinInstallAndUse {
       result = await ops.install(token);
     } on Object catch (error, stackTrace) {
       _log.warning(
-        'Installing seek bar skin threw unexpectedly: ${error.runtimeType}',
+        'Installing a skin threw unexpectedly: ${error.runtimeType}',
         error,
         stackTrace,
       );
@@ -64,22 +63,9 @@ class SkinInstallAndUse {
     if (result is! SkinInstalled || !_ref.mounted || opId != _latestOpId) {
       return SkinInstallAndUseOutcome(result: result);
     }
-    final currentRandom = _ref.read(seekRandomStateProvider.notifier);
-    if (!identical(currentRandom, randomAtStart) ||
-        currentRandom.changeVersion != startVersion) {
-      return SkinInstallAndUseOutcome(result: result);
-    }
-
-    final selection = currentRandom.chooseStyle(
-      SkinSeekStyle(result.installId),
+    return SkinInstallAndUseOutcome(
+      result: result,
+      used: chooseIfUntouched(result.installId),
     );
-    if (selection.changed) {
-      unawaited(
-        selection.persisted.catchError((Object e, StackTrace st) {
-          _log.warning('choosing installed seek bar skin failed: $e', e, st);
-        }),
-      );
-    }
-    return SkinInstallAndUseOutcome(result: result, selection: selection);
   }
 }

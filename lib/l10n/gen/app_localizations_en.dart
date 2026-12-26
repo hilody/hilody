@@ -10856,6 +10856,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String lyricsStyleUnreadableNote(String skin) {
+    return '$skin cannot be read, so lyrics show as a list. They go back to $skin once it can be read.';
+  }
+
+  @override
   String get pluginsStoreTitle => 'Plugin store';
 
   @override
@@ -18171,4 +18176,31 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get skinsNoRepoBodyAlone =>
       'Skins come from repositories: lists published by skin makers. Add a repository you trust.';
+
+  @override
+  String skinsRemoveLyrics(String style) {
+    return 'Lyrics go back to $style.';
+  }
+
+  @override
+  String get skinsRemoveBodyBoth =>
+      'The skin will be removed from this device, lyrics and seek bar.';
+
+  @override
+  String get skinsFilterKindLyrics => 'Lyrics';
+
+  @override
+  String get skinsStateWaiting => 'Cannot be read · waiting';
+
+  @override
+  String get skinsPreviewTextLabel => 'Sample lyrics';
+
+  @override
+  String get skinsPreviewTextOriginal => 'Original';
+
+  @override
+  String get skinsPreviewTextTranslated => 'Translated';
+
+  @override
+  String get skinsBothParts => 'Lyrics + seek bar';
 }

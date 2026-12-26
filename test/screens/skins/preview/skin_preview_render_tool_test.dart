@@ -1,6 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/plugins/domain/package/package_problem.dart';
+import 'package:hilody/src/plugins/domain/skins/skin_package_reader.dart';
+import 'package:hilody/src/screens/skins/parts/skin_part_screen.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_capture.dart';
 
 const _outDir = String.fromEnvironment('SKIN_PREVIEW_OUT');
@@ -48,16 +52,30 @@ void main() {
           throw StateError('Skin zip not found: $zipPath');
         }
         final bytes = await file.readAsBytes();
-        final rendered = await renderSkinZipPreviewPair(
-          bytes,
-          view: tester.view,
-        );
-        final skinDir = Directory('$_outDir/${rendered.id}');
+        final package = switch (readSkinPackage(bytes)) {
+          Ok(:final value) => value,
+          Err(:final error) => throw PackageProblemError(error),
+        };
+        final manifest = package.manifest;
+        // One light and one dark picture for every part of the package.
+        final pictures = {
+          if (manifest.seekbar != null)
+            'seekbar': await renderSkinPackagePreviewPair(
+              package,
+              view: tester.view,
+            ),
+          for (final part in skinPartScreens)
+            if (part.previewOf(manifest) case final preview?)
+              preview.part: await preview.capture(tester.view),
+        };
+        final skinDir = Directory('$_outDir/${manifest.id}');
         await skinDir.create(recursive: true);
-        await File('${skinDir.path}/seekbar-light.png')
-            .writeAsBytes(rendered.light, flush: true);
-        await File('${skinDir.path}/seekbar-dark.png')
-            .writeAsBytes(rendered.dark, flush: true);
+        for (final MapEntry(key: part, value: pair) in pictures.entries) {
+          await File('${skinDir.path}/$part-light.png')
+              .writeAsBytes(pair.light, flush: true);
+          await File('${skinDir.path}/$part-dark.png')
+              .writeAsBytes(pair.dark, flush: true);
+        }
       }
     });
   });

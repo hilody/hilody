@@ -14801,6 +14801,12 @@ abstract class AppLocalizations {
   /// **'The saved one used {plugin} · {from}, now chosen {to}'**
   String lyricsReadingBarModel(String plugin, String from, String to);
 
+  /// Under the lyrics style grid when the chosen skin cannot be read.
+  ///
+  /// In en, this message translates to:
+  /// **'{skin} cannot be read, so lyrics show as a list. They go back to {skin} once it can be read.'**
+  String lyricsStyleUnreadableNote(String skin);
+
   /// No description provided for @pluginsStoreTitle.
   ///
   /// In en, this message translates to:
@@ -25200,6 +25206,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Skins come from repositories: lists published by skin makers. Add a repository you trust.'**
   String get skinsNoRepoBodyAlone;
+
+  /// Remove skin dialog: what the lyrics style becomes.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics go back to {style}.'**
+  String skinsRemoveLyrics(String style);
+
+  /// Body of the remove dialog of a skin with both parts.
+  ///
+  /// In en, this message translates to:
+  /// **'The skin will be removed from this device, lyrics and seek bar.'**
+  String get skinsRemoveBodyBoth;
+
+  /// Skin type filter chip for lyrics skins.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics'**
+  String get skinsFilterKindLyrics;
+
+  /// Card of the chosen lyrics skin that cannot be read.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot be read · waiting'**
+  String get skinsStateWaiting;
+
+  /// Accessible label of the original / translated switch in the lyrics skin preview.
+  ///
+  /// In en, this message translates to:
+  /// **'Sample lyrics'**
+  String get skinsPreviewTextLabel;
+
+  /// Lyrics skin preview: show the lines alone.
+  ///
+  /// In en, this message translates to:
+  /// **'Original'**
+  String get skinsPreviewTextOriginal;
+
+  /// Lyrics skin preview: show a sample translation.
+  ///
+  /// In en, this message translates to:
+  /// **'Translated'**
+  String get skinsPreviewTextTranslated;
+
+  /// Card of a skin with both parts.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics + seek bar'**
+  String get skinsBothParts;
 }
 
 class _AppLocalizationsDelegate

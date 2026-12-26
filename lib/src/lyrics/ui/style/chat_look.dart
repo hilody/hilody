@@ -3,6 +3,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/lyric_stanzas.dart' show lyricGapShown;
+import '../../../plugins/domain/package/lyrics_spec.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
 import '../../state/lyrics_settings.dart';
@@ -12,6 +13,7 @@ import '../now_playing_sung_line.dart';
 import '../translation/translation_placeholder.dart';
 import 'chat_row.dart';
 import 'lyric_rows.dart';
+import 'lyrics_skin_paint.dart';
 import 'lyrics_style_look.dart';
 
 /// Finds the bubbles of the chat style (tests read them).
@@ -49,9 +51,10 @@ const double _replyAnchor = 0.84;
 
 /// The two-sided chat: a bubble per line.
 class ChatLyricsLook extends LyricsStyleLook {
-  ChatLyricsLook(this.lines);
+  ChatLyricsLook(this.lines, {this.skin});
 
   final List<LyricLine> lines;
+  final LyricsSpec? skin;
   late final List<LyricRow> _rows = lyricRows(lines);
 
   @override
@@ -106,6 +109,7 @@ class ChatLyricsLook extends LyricsStyleLook {
       art: parts.art,
       bubbleMax: parts.bubbleMax,
       replies: parts.replies,
+      skin: skin,
     ),
     line: parts.line,
     phase: parts.phase,
@@ -159,8 +163,18 @@ class ChatLyricsLook extends LyricsStyleLook {
 
   /// One bubble and no next lines; over a long stretch, the counting bubble.
   @override
-  Widget deckBody(BuildContext context, LyricsDeckCard card) =>
-      card.sung == null ? _stretch(context, card) : _bubble(context, card);
+  Widget deckBody(BuildContext context, LyricsDeckCard card) {
+    Widget body(BuildContext context) =>
+        card.sung == null ? _stretch(context, card) : _bubble(context, card);
+    if (skin == null) return body(context);
+    final theme = Theme.of(context);
+    return Theme(
+      data: theme.copyWith(
+        colorScheme: lyricsSkinBubbles(theme.colorScheme, skin),
+      ),
+      child: Builder(builder: body),
+    );
+  }
 
   double _deckTop(bool big) => big ? _bigBubbleTop : _bubbleTop;
 

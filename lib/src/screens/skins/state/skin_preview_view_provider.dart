@@ -13,6 +13,8 @@ import '../../../plugins/domain/skins/skin_package.dart';
 import '../../../plugins/domain/skins/skin_store_models.dart';
 import '../../../plugins/state/skins/skin_ops.dart' show isHilodySkinRepo;
 import '../../../plugins/state/skins/skin_views_provider.dart';
+import '../parts/skin_part_preview.dart';
+import '../parts/skin_part_screen.dart';
 import '../preview/skin_preview_capture.dart';
 import '../preview/skin_preview_target.dart';
 
@@ -37,7 +39,17 @@ class SkinPreviewViewData {
     this.fileName,
     this.draw,
     this.decoded,
+    this.partPreview,
   });
+
+  /// Shown instead of the seek bar ([draw] is then null).
+  final SkinPartPreview? partPreview;
+
+  /// There is something to show and use.
+  bool get drawable => draw != null || partPreview != null;
+
+  /// The part being shown.
+  String get part => partPreview?.part ?? 'seekbar';
 
   final String? installId;
 
@@ -187,6 +199,14 @@ SkinPreviewViewData _resolveInstalled(
     );
   }
 
+  final shown = skinPartPreviewOf(manifest, input.target.part);
+  if (shown != null) {
+    draw = null;
+    decoded = null;
+  }
+  // A skin that cannot be read has nothing to show or use.
+  final partPreview = installedView?.unreadableReason == null ? shown : null;
+
   final repoUrl = storeItem?.sourceRepoUrl ?? installedView?.repoUrl;
   final externalRepo =
       storeItem?.sourceRepoName != null && !isHilodySkinRepo(repoUrl)
@@ -200,7 +220,12 @@ SkinPreviewViewData _resolveInstalled(
     installId: installedId,
     skinId: manifest?.id ?? installedView?.id ?? storeItem?.id,
     isInstalled: true,
-    inUse: isManuallySelectedSeekSkin(selectedSkinId, installedId),
+    inUse: shown == null
+        ? isManuallySelectedSeekSkin(selectedSkinId, installedId)
+        : ref.watch(
+            skinInUseProvider((part: shown.part, installId: installedId)),
+          ),
+    partPreview: partPreview,
     hasUpdate: hasUpdate,
     updateVersion: hasUpdate ? storeItem?.version : null,
     name:
@@ -241,7 +266,9 @@ SkinPreviewViewData _resolveUninstalled(Ref ref, SkinPreviewInput input) {
   final SkinManifest? manifest = previewPackage?.manifest;
   SeekStyleDraw? draw;
   AsyncValue<playback_skin.DecodedSkin>? decoded;
-  if (previewPackage != null &&
+  final partPreview = skinPartPreviewOf(manifest, input.target.part);
+  if (partPreview == null &&
+      previewPackage != null &&
       manifest != null &&
       input.packageDecodeKey != null) {
     draw = _drawFromPackage(previewInstallId ?? '', previewPackage);
@@ -266,6 +293,7 @@ SkinPreviewViewData _resolveUninstalled(Ref ref, SkinPreviewInput input) {
       warnings: previewPackage?.warnings ?? SkinWarnings.empty,
       draw: draw,
       decoded: decoded,
+      partPreview: partPreview,
     ),
     CatalogSkinPreviewTarget(:final item) => SkinPreviewViewData(
       installId: previewInstallId ?? item.installId,
@@ -285,6 +313,7 @@ SkinPreviewViewData _resolveUninstalled(Ref ref, SkinPreviewInput input) {
       warnings: previewPackage?.warnings ?? SkinWarnings.empty,
       draw: draw,
       decoded: decoded,
+      partPreview: partPreview,
     ),
     InstalledSkinPreviewTarget(:final installId) => SkinPreviewViewData(
       installId: installId,

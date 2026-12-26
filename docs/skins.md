@@ -242,21 +242,34 @@ Code: `lib/src/plugins/data/skins/` and
 ## Store, Xem thử, updates, and removal
 
 UI lives in `lib/src/screens/skins/` (`SkinPaths`: `/settings/skins`,
-`/settings/skins/preview`, `/settings/skins/repositories`):
+`/settings/skins/preview`, `/settings/skins/repositories`; `?kind=<part>` says
+which part a page was opened for).
+
+**One class per part** (`parts/`): `SkinPartScreen` answers what the screens ask
+about a part (label, catalog picture, in use, use, install-and-use, removal
+note and reset, and for a part drawn from `skin.json` alone a
+`SkinPartPreview`). No screen branches on a part's name. The lyrics part is
+hidden until `LyricsSkinPart.kinds` is filled: no store button, filter chip or
+card.
 
 - **Store (`SkinStorePage`):** built on the shared `StoreFrame`
   (`lib/src/screens/store_frame/`) with responsive preview-card grids grouped
   into Updates, Installed, and Not Installed. Preview tiles render static
-  `preview.seekbar` images (`skinPreviewImageProvider`); never live-render cards.
+  preview images of the type being filtered; never live-render cards. The store
+  opens filtered to the part it was opened from, and a skin of both parts says
+  so on its card.
 - **Xem thử (`SkinPreviewPage`):** split live preview (`KPreviewSplitLayout`)
   driven by an isolated `SeekPreviewClock` (never touches `PlayerController`),
   with light/dark and waveform/no-waveform toggles, warning sheet
   (`SkinWarningsSheet`), and actions:
   - **Cài và dùng** runs through app-lifetime `skinInstallAndUseProvider` so
-    navigating Back is never blocked; on completion it selects the skin (and
-    turns random off) unless `SeekRandomStateNotifier.changeVersion` advanced in
-    the meantime.
-  - **Dùng** selects an installed skin and turns random off if active.
+    navigating Back is never blocked; on completion it chooses the skin for the
+    part shown, unless the user chose something else in the meantime. The seek
+    bar also turns random off; lyrics write `lyrics.style` only.
+  - **Dùng** chooses an installed skin for the part shown.
+  - **Lyrics** (opened for lyrics, or a package without a seek bar):
+    `LyricsPreviewStage` runs a made-up song in `SyncedLyricsView` on a
+    `LyricsSample`, with light/dark and original/translated toggles.
   - **Xuất ảnh xem trước** (`skin_preview_export_flow.dart`, hidden when
     `documentPickerSupported` is false) renders both Light and Dark canonical
     previews off-screen and exports them in one deterministic `.zip`
@@ -265,8 +278,8 @@ UI lives in `lib/src/screens/skins/` (`SkinPaths`: `/settings/skins`,
     other platforms `createDocument` + Linux overwrite prompt + `discard` on
     write error). Refuses while decoding or when `DecodedSkin.problems` is
     non-empty.
-  - Store and Xem thử share `manuallySelectedSeekSkinIdProvider` so "Đang dùng"
-    always agrees (and is false while random mode is active).
+  - Store and Xem thử share `skinInUseProvider` so "Đang dùng" always agrees
+    (false for a seek bar while random mode is active).
 
 ## Canonical preview rendering and CLI tool (`SkinPreviewFrame`)
 
@@ -293,14 +306,21 @@ Code: `lib/src/screens/skins/preview/skin_preview_frame.dart`,
   `<out>/<id>/seekbar-light.png` and `seekbar-dark.png`. Exits non-zero without
   writing PNGs when a skin fails validation or decoding. WebP conversion belongs
   to `hilody-skins`.
+- **Lyrics pictures (`LyricsPreviewFrame`):** the same size, a still line of the
+  sample between its neighbours, no user settings; exported as
+  `preview/lyrics-{light,dark}.png` by the button and written beside the seek
+  bar ones by the CLI (only for a part the build can draw).
 - **Updates (`SkinUpdater`, `SkinUpdateAll`):** re-download, validate against
   catalog, decode (`SKINDEC`), write new `v<version>-<ms>/`, switch row in DB,
   then delete old folder. Progress and cancel live in `UpdateDownloads` (not in
   `SkinActivity`), and a cancel is possible only before the write.
-- **Removal (`removeSkinFlow`):** asks confirmation (warning explicitly when
-  random mode is on, `playback.seek_skin_random_builtins` is off, and removing
-  this skin leaves `< 2` readable skins), removes row + folder via `SkinRemover`,
-  and resets `playback.seek_bar_style` / `playback.seek_bar_fallback` via
-  `resetSeekBarAfterRemoval` if they pointed at the removed skin.
+- **Removal (`removeSkinFlow`):** asks confirmation, naming what each part in
+  use goes back to (and warning when random mode is on,
+  `playback.seek_skin_random_builtins` is off, and removing this skin leaves
+  `< 2` readable skins), removes row + folder via `SkinRemover`, then resets
+  each part, reading its setting again first: `playback.seek_bar_style` /
+  `playback.seek_bar_fallback` via `resetSeekBarAfterRemoval`, and
+  `lyrics.style` to the built-in style the skin drew over (`chat`, `route`;
+  `scene` to the list).
   `seekRandomStateProvider` automatically turns random off when
   `playback.seek_skin_random_builtins` is off and `< 2` readable skins remain.

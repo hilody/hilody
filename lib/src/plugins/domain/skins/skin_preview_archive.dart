@@ -6,6 +6,10 @@ import 'package:archive/archive.dart';
 /// byte-for-byte deterministic across runs.
 const int skinPreviewZipTimestamp = 1735689600;
 
+/// Archive path of the [theme] preview of [part] inside the exported zip.
+String skinPreviewZipPath(String part, String theme) =>
+    'preview/$part-$theme.png';
+
 /// Archive path of the light-theme seekbar preview inside the exported zip.
 const String skinPreviewZipLightPath = 'preview/seekbar-light.png';
 
@@ -36,11 +40,12 @@ String suggestedSkinPreviewZipName(String? skinId) {
 Uint8List buildSkinPreviewZip({
   required Uint8List lightPng,
   required Uint8List darkPng,
+  String part = 'seekbar',
 }) {
   final archive = Archive();
   for (final (name, bytes) in [
-    (skinPreviewZipLightPath, lightPng),
-    (skinPreviewZipDarkPath, darkPng),
+    (skinPreviewZipPath(part, 'light'), lightPng),
+    (skinPreviewZipPath(part, 'dark'), darkPng),
   ]) {
     final file = ArchiveFile.bytes(name, bytes)
       ..lastModTime = skinPreviewZipTimestamp

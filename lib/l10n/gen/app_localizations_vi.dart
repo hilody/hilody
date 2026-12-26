@@ -9991,6 +9991,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String lyricsStyleUnreadableNote(String skin) {
+    return '$skin không đọc được nên lời đang hiện kiểu Danh sách. Khi skin đọc lại được, lời tự quay về $skin.';
+  }
+
+  @override
   String get pluginsStoreTitle => 'Kho plugin';
 
   @override
@@ -16836,4 +16841,31 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get skinsNoRepoBodyAlone =>
       'Skin đến từ repository: danh sách skin do người làm skin đăng. Thêm repository bạn tin.';
+
+  @override
+  String skinsRemoveLyrics(String style) {
+    return 'Lời về $style.';
+  }
+
+  @override
+  String get skinsRemoveBodyBoth =>
+      'Skin bị xoá khỏi máy, cả lời và thanh tua.';
+
+  @override
+  String get skinsFilterKindLyrics => 'Lời';
+
+  @override
+  String get skinsStateWaiting => 'Không đọc được · đang chờ';
+
+  @override
+  String get skinsPreviewTextLabel => 'Lời mẫu';
+
+  @override
+  String get skinsPreviewTextOriginal => 'Lời gốc';
+
+  @override
+  String get skinsPreviewTextTranslated => 'Có dịch';
+
+  @override
+  String get skinsBothParts => 'Lời + thanh tua';
 }

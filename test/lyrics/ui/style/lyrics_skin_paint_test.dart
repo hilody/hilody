@@ -1,0 +1,252 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_style_choice.dart';
+import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_body.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
+import 'package:hilody/src/lyrics/ui/style/chat_row.dart';
+import 'package:hilody/src/lyrics/ui/style/code_row.dart' show codeFontFamily;
+import 'package:hilody/src/lyrics/ui/style/lyrics_skin_paint.dart';
+import 'package:hilody/src/lyrics/ui/style/route_row.dart';
+import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
+import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
+import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
+import 'package:hilody/src/plugins/state/skins/installed_skin_lyrics_source.dart';
+import 'package:hilody/src/playback/state/track_info_providers.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../lyric_playback.dart';
+import '../lyrics_ui_host.dart';
+
+const _id = 'skin-00000000000000000000000000000001';
+
+class _Skins extends InstalledLyricsSkinsSourceNotifier {
+  _Skins(this.spec);
+
+  final LyricsSpec spec;
+
+  @override
+  AsyncValue<List<InstalledLyricsSkinRecord>> build() => AsyncData([
+    InstalledLyricsSkinRecord(
+      installId: _id,
+      name: 'Skin',
+      spec: spec,
+      readPreview: null,
+      previewLight: null,
+      previewDark: null,
+      hasUpdate: false,
+    ),
+  ]);
+}
+
+final _song = Lyrics(
+  lines: const [
+    LyricLine(Duration.zero, 'Line 0'),
+    LyricLine(Duration(seconds: 4), 'Line 1'),
+  ],
+  synced: true,
+  origin: LyricsOrigin.tag,
+);
+
+/// Two lines, a stretch without words, then the second voice.
+final _duet = Lyrics(
+  lines: [
+    for (final (s, t) in [(0, 'A'), (4, 'B'), (8, ''), (9, 'C'), (12, 'D')])
+      LyricLine(Duration(seconds: s), t),
+  ],
+  synced: true,
+  origin: LyricsOrigin.tag,
+);
+
+class _Listing extends InstalledLyricsSkinsSourceNotifier {
+  @override
+  AsyncValue<List<InstalledLyricsSkinRecord>> build() => const AsyncLoading();
+}
+
+/// The lyrics screen of [_duet] at [line], drawn by [skins] as chosen.
+Future<LyricsUiHost> _open(
+  WidgetTester tester,
+  InstalledLyricsSkinsSourceNotifier Function() skins, {
+  required int line,
+}) async {
+  final playback = LyricPlayback();
+  addTearDown(playback.dispose);
+  final host = LyricsUiHost(
+    lyrics: LyricsShown(_duet),
+    line: line,
+    extra: [
+      ...playback.overrides,
+      trackInfoProvider.overrideWith((ref, id) => Stream.value(null)),
+      installedLyricsSkinsSourceProvider.overrideWith(skins),
+    ],
+  );
+  await host.container
+      .read(lyricsStyleChoiceProvider.notifier)
+      .set(const SkinLyricsStyle(_id));
+  await host.pump(tester, const LyricsBody(surface: KLyricsSurface.screen));
+  await settleScroll(tester);
+  return host;
+}
+
+Finder _rowOf(int i) =>
+    find.byWidgetPredicate((w) => w is LyricsLine && w.index == i);
+
+Color? _bubbleOf(WidgetTester tester, int i) {
+  final bubble = tester.widget<AnimatedContainer>(
+    find.descendant(of: _rowOf(i), matching: find.byKey(chatBubbleKey)),
+  );
+  return (bubble.decoration! as BoxDecoration).color;
+}
+
+void main() {
+  testWidgets('no lines are drawn while the chosen skin is being listed', (
+    tester,
+  ) async {
+    await _open(tester, _Listing.new, line: 1);
+    expect(find.byType(SyncedLyricsView), findsNothing);
+  });
+
+  testWidgets('a chat skin colours both voices, and keeps some of each '
+      'colour once sung', (tester) async {
+    final host = await _open(
+      tester,
+      () => _Skins(
+        const LyricsSpec(
+          kind: LyricsSkinKind.chat,
+          primary: SkinRgbColor(0xffff00),
+          secondary: SkinRgbColor(0x00ff00),
+        ),
+      ),
+      line: 3,
+    );
+    final scheme = Theme.of(tester.element(find.byType(LyricsBody)))
+        .colorScheme;
+    Color sung(int rgb) => Color.alphaBlend(
+      Color(0xff000000 | rgb).withValues(alpha: .24),
+      scheme.surfaceContainerHighest,
+    );
+    expect(_bubbleOf(tester, 3), const Color(0xff00ff00));
+    expect(_bubbleOf(tester, 1), sung(0xffff00));
+
+    host.setLine(4);
+    await settleScroll(tester);
+    expect(_bubbleOf(tester, 3), sung(0x00ff00));
+  });
+
+  testWidgets('a route skin colours the stations', (tester) async {
+    await _open(
+      tester,
+      () => _Skins(
+        const LyricsSpec(
+          kind: LyricsSkinKind.route,
+          primary: SkinRgbColor(0x2b4c8c),
+        ),
+      ),
+      line: 1,
+    );
+    final station = tester.widget<CustomPaint>(
+      find.descendant(of: _rowOf(1), matching: find.byKey(routeStationKey)),
+    );
+    expect(
+      (station.painter! as RouteStationPainter).scheme.primary,
+      const Color(0xff2b4c8c),
+    );
+  });
+
+  test('the ink reads on every skin colour, sung or not', () {
+    final scheme = ColorScheme.fromSeed(seedColor: Colors.teal);
+    for (final colour in <SkinColor>[
+      const SkinRgbColor(0xffff00),
+      const SkinRgbColor(0x777777),
+      for (final role in SkinRole.values) SkinRoleColor(role),
+    ]) {
+      final fill = lyricsSkinColour(colour, scheme)!;
+      final ink = lyricsSkinInk(fill);
+      final unsung = Color.alphaBlend(ink.withValues(alpha: .8), fill);
+      expect(contrastRatio(ink, fill), greaterThanOrEqualTo(4.5));
+      expect(contrastRatio(unsung, fill), greaterThanOrEqualTo(3));
+    }
+  });
+
+  testWidgets('a pale track colour is moved until it reads at 3 : 1', (
+    tester,
+  ) async {
+    late ColorScheme track;
+    late Color surface;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(brightness: Brightness.light),
+        home: lyricsSkinTrack(
+          const LyricsSpec(
+            kind: LyricsSkinKind.route,
+            primary: SkinRgbColor(0xffff00),
+          ),
+          (context, scheme) {
+            track = scheme;
+            surface = Theme.of(context).colorScheme.surface;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    expect(contrastRatio(track.primary, surface), greaterThanOrEqualTo(3));
+    // Still mostly the skin's: not thrown away for the app's.
+    expect(track.primary.r, greaterThan(track.primary.b));
+  });
+
+  testWidgets('a chat skin colours the bubble and sets the words in its font '
+      'at the same height', (tester) async {
+    Future<(Color?, TextStyle, double)> open(LyricsSpec spec) async {
+      final host = LyricsUiHost(
+        lyrics: LyricsShown(_song),
+        line: 1,
+        extra: [
+          trackInfoProvider.overrideWith((ref, id) => Stream.value(null)),
+          installedLyricsSkinsSourceProvider.overrideWith(() => _Skins(spec)),
+        ],
+      );
+      await host.container
+          .read(lyricsStyleChoiceProvider.notifier)
+          .set(const SkinLyricsStyle(_id));
+      await host.pump(
+        tester,
+        const LyricsBody(surface: KLyricsSurface.screen),
+        size: const Size(400, 800),
+      );
+      await settleScroll(tester);
+      final row = find.byWidgetPredicate(
+        (w) => w is LyricsLine && w.index == 1,
+      );
+      final bubble = tester.widget<AnimatedContainer>(
+        find.descendant(of: row, matching: find.byKey(chatBubbleKey)),
+      );
+      final words = find.descendant(of: row, matching: find.text('Line 1'));
+      final result = (
+        (bubble.decoration! as BoxDecoration).color,
+        DefaultTextStyle.of(tester.element(words)).style,
+        tester.getSize(words).height,
+      );
+      await tester.pumpWidget(const SizedBox());
+      return result;
+    }
+
+    final (_, plain, height) = await open(
+      const LyricsSpec(kind: LyricsSkinKind.chat),
+    );
+    final (fill, faced, facedHeight) = await open(
+      const LyricsSpec(
+        kind: LyricsSkinKind.chat,
+        font: LyricsSkinFont.mono,
+        primary: SkinRgbColor(0xffff00),
+      ),
+    );
+    expect(fill, const Color(0xffffff00));
+    expect(faced.color, Colors.black);
+    expect(faced.fontFamily, codeFontFamily);
+    expect(faced.fontFamilyFallback, [plain.fontFamily]);
+    expect(facedHeight, height);
+  });
+}

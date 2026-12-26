@@ -60,10 +60,12 @@ Future<void> exportSkinPreviewZip(
 }) async {
   final draw = data.draw;
   final currentDecoded = data.decoded;
-  if (draw == null ||
-      currentDecoded == null ||
-      currentDecoded.isLoading ||
-      !currentDecoded.hasValue) {
+  final partPreview = data.partPreview;
+  if (partPreview == null &&
+      (draw == null ||
+          currentDecoded == null ||
+          currentDecoded.isLoading ||
+          !currentDecoded.hasValue)) {
     return;
   }
 
@@ -84,50 +86,66 @@ Future<void> exportSkinPreviewZip(
   bool isOriginActive() =>
       context.mounted && (route == null || route.isCurrent);
 
-  final settled = currentDecoded.requireValue;
-  if (settled.problems.isNotEmpty) {
-    showAppSnackBarOn(
-      messenger,
-      l10n.skinsPreviewExportBrokenAsset(settled.problems.keys.first),
-    );
-    return;
-  }
-
-  final Future<DecodedSkin?> Function() decode;
-  if (previewPackage != null) {
-    decode = () => decodeSkin(
-      seekbarSpecForPreview(previewPackage.manifest),
-      previewPackage.assets,
-      skinPreviewPixelRatio,
-      loader: loader,
-    );
-  } else if (draw.skin != null) {
-    decode = () =>
-        decodeInstalledSkin(draw.skin!, skinPreviewPixelRatio, loader: loader);
+  // What draws the two pictures; null once the page is left.
+  final Future<SkinPreviewPngPair?> Function() render;
+  if (partPreview != null) {
+    render = () => partPreview.capture(targetView);
   } else {
-    return;
+    final settled = currentDecoded!.requireValue;
+    if (settled.problems.isNotEmpty) {
+      showAppSnackBarOn(
+        messenger,
+        l10n.skinsPreviewExportBrokenAsset(settled.problems.keys.first),
+      );
+      return;
+    }
+
+    final Future<DecodedSkin?> Function() decode;
+    if (previewPackage != null) {
+      decode = () => decodeSkin(
+        seekbarSpecForPreview(previewPackage.manifest),
+        previewPackage.assets,
+        skinPreviewPixelRatio,
+        loader: loader,
+      );
+    } else if (draw!.skin != null) {
+      decode = () => decodeInstalledSkin(
+        draw.skin!,
+        skinPreviewPixelRatio,
+        loader: loader,
+      );
+    } else {
+      return;
+    }
+    render = () async {
+      final decoded = await decode();
+      if (decoded == null) {
+        if (!isOriginActive()) return null;
+        throw StateError('Skin decode cancelled before preview capture');
+      }
+      try {
+        if (!isOriginActive()) return null;
+        return await captureSkinPreviewPairFromDecoded(
+          draw: draw!,
+          decoded: decoded,
+          view: targetView,
+          wrapFrame: wrapFrame,
+        );
+      } finally {
+        decoded.dispose();
+      }
+    };
   }
 
   final Uint8List zipBytes;
   try {
-    final decoded = await decode();
-    if (decoded == null) {
-      if (!isOriginActive()) return;
-      throw StateError('Skin decode cancelled before preview capture');
-    }
-    try {
-      if (!isOriginActive()) return;
-      final pair = await captureSkinPreviewPairFromDecoded(
-        draw: draw,
-        decoded: decoded,
-        view: targetView,
-        wrapFrame: wrapFrame,
-      );
-      if (!isOriginActive()) return;
-      zipBytes = buildSkinPreviewZip(lightPng: pair.light, darkPng: pair.dark);
-    } finally {
-      decoded.dispose();
-    }
+    final pair = await render();
+    if (pair == null || !isOriginActive()) return;
+    zipBytes = buildSkinPreviewZip(
+      lightPng: pair.light,
+      darkPng: pair.dark,
+      part: data.part,
+    );
   } on SkinPreviewAssetException catch (e, st) {
     if (!isOriginActive()) return;
     _log.warning('Skin preview export refused: broken asset', e, st);

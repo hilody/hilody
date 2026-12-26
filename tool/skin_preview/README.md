@@ -24,6 +24,8 @@ nix develop -c nice -n 19 tool/skin_preview/render.sh \
 
 ## Output and errors
 
+- A package with a lyrics part the build can draw also gets `lyrics-light.png`
+  and `lyrics-dark.png`; a package without a seek bar gets no seek bar pictures.
 - Writes `<dir>/<id>/seekbar-light.png` and `<dir>/<id>/seekbar-dark.png` where
   `<id>` comes from `skin.json`.
 - Exits with a non-zero status and writes **no PNG** for a skin whose `.zip`,

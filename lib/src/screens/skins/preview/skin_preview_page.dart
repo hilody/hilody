@@ -58,6 +58,7 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
   bool _darkInitialized = false;
   bool _previewDark = false;
   bool _hasWaveform = true;
+  bool _translated = false;
   bool _fullscreen = false;
   bool _exporting = false;
   int _trackIndex = 0;
@@ -153,23 +154,18 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
     _pop();
   }
 
-  Future<void> _installAndUse() async {
+  Future<void> _installAndUse(String part) async {
     final outcome = await _session.installHeld(
-      installAndUse: ref.read(skinInstallAndUseProvider).installAndUse,
-      onReadyInstall: _installAndUse,
+      installAndUse: (token) =>
+          ref.read(skinInstallAndUseProvider).installAndUse(token, part: part),
+      onReadyInstall: () => _installAndUse(part),
     );
     if (outcome == null || !mounted) return;
     final (installOutcome, name) = outcome;
     switch (installOutcome.result) {
-      case SkinInstalled(:final installId):
-        final selection = installOutcome.selection;
-        if (selection != null && selection.changed) {
-          showUsedSkinSnackBar(
-            context,
-            installId: installId,
-            name: name!,
-            selection: selection,
-          );
+      case SkinInstalled():
+        if (installOutcome.used case final used?) {
+          showUsedSkinSnackBar(context, name: name!, used: used);
         }
       case final SkinInstallRefused refused:
         await showRefusedSkinInstallDialog(
@@ -233,8 +229,7 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
         !_session.downloadFailed &&
         !_session.busyAction &&
         !_exporting &&
-        data.draw != null &&
-        decodedReady;
+        (data.partPreview != null || data.draw != null && decodedReady);
     final stage = SkinPreviewStageArea(
       target: widget.target,
       data: data,
@@ -246,6 +241,7 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
       onCancelPrepare: _pop,
       trackIndex: _trackIndex,
       hasWaveform: _hasWaveform,
+      translated: _translated,
       fullscreen: _fullscreen,
       onRetryPrepare: _session.startPrepare,
       onPrevTrack: () => setState(
@@ -299,13 +295,19 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
                     canInstall: _session.canInstall,
                     previewDark: _previewDark,
                     hasWaveform: _hasWaveform,
+                    translated: _translated,
+                    onTranslatedChanged: (v) => setState(() => _translated = v),
                     onPreviewDarkChanged: (v) =>
                         setState(() => _previewDark = v),
                     onHasWaveformChanged: (v) =>
                         setState(() => _hasWaveform = v),
-                    onInstallAndUse: () => unawaited(_installAndUse()),
-                    onUseInstalled: (id, name) =>
-                        useSkinFromPreview(context, installId: id, name: name),
+                    onInstallAndUse: () => unawaited(_installAndUse(data.part)),
+                    onUseInstalled: (id, name) => useSkinFromPreview(
+                      context,
+                      installId: id,
+                      name: name,
+                      part: data.part,
+                    ),
                     onUpdateInstalled: (id, name) => unawaited(
                       _session.runBusy(
                         () => updateSkinFromPreview(

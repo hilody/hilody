@@ -4,7 +4,11 @@ abstract final class SkinPaths {
   static const preview = '/settings/skins/preview';
   static const repositories = '/settings/skins/repositories';
 
-  /// Preview route for an installed skin by its [installId].
-  static String previewInstalled(String installId) =>
-      '$preview?id=${Uri.encodeComponent(installId)}';
+  /// The store showing the skins of [part].
+  static String storeFor(String part) => '$store?kind=$part';
+
+  /// Preview route for an installed skin by its [installId], showing [part].
+  static String previewInstalled(String installId, {String? part}) =>
+      '$preview?id=${Uri.encodeComponent(installId)}'
+      '${part == null ? '' : '&kind=$part'}';
 }

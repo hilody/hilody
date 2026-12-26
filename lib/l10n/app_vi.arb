@@ -7524,6 +7524,7 @@
   "lyricsReadingDone": "Đã phiên âm lại · {plugin}",
   "lyricsReadingBarDiffTitle": "Lựa chọn khác bản đang hiện",
   "lyricsReadingBarModel": "Bản đã lưu dùng {plugin} · {from}, đang chọn {to}",
+  "lyricsStyleUnreadableNote": "{skin} không đọc được nên lời đang hiện kiểu Danh sách. Khi skin đọc lại được, lời tự quay về {skin}.",
   "pluginsStoreTitle": "Kho plugin",
   "pluginsFilterTooltip": "Lọc",
   "pluginsFilterDiffersLabel": "đang lọc khác mặc định",
@@ -13854,5 +13855,13 @@
     }
   },
   "skinsNoRepoWithSkins": "Chưa có repository nào có skin",
-  "skinsNoRepoBodyAlone": "Skin đến từ repository: danh sách skin do người làm skin đăng. Thêm repository bạn tin."
+  "skinsNoRepoBodyAlone": "Skin đến từ repository: danh sách skin do người làm skin đăng. Thêm repository bạn tin.",
+  "skinsRemoveLyrics": "Lời về {style}.",
+  "skinsRemoveBodyBoth": "Skin bị xoá khỏi máy, cả lời và thanh tua.",
+  "skinsFilterKindLyrics": "Lời",
+  "skinsStateWaiting": "Không đọc được · đang chờ",
+  "skinsPreviewTextLabel": "Lời mẫu",
+  "skinsPreviewTextOriginal": "Lời gốc",
+  "skinsPreviewTextTranslated": "Có dịch",
+  "skinsBothParts": "Lời + thanh tua"
 }
