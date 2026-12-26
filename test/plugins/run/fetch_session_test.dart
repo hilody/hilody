@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/foundation/async/cancel_token.dart';
+import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/platform/domain/web_cookies.dart';
 import 'package:hilody/src/plugins/domain/net/plugin_fetch_rules.dart';
 import 'package:hilody/src/plugins/data/logs/plugin_log_reader.dart';
@@ -15,12 +17,19 @@ import 'package:hilody/src/plugins/data/run/stream_fetch_handler.dart';
 import 'package:hilody/src/plugins/data/run/stream_table.dart';
 import 'package:hilody/src/plugins/domain/run/plugin_engine.dart';
 import 'package:hilody/src/plugins/domain/run/run_request.dart';
+import 'package:hilody/src/platform/state/web_view_provider.dart';
+import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody/src/plugins/state/plugin_run_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_services_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/plugins/state/web_session_provider.dart';
 
 import '../../support/async_settle.dart';
 import '../../support/fake_web_cookie_store.dart';
 import '../data/install_test_support.dart';
 import '../domain/plugin_test_support.dart';
 import '../net/net_test_support.dart';
+import '../state/state_test_support.dart';
 import 'support/fake_plugin_engine.dart';
 import 'support/runner_support.dart';
 
@@ -28,6 +37,24 @@ const _id = 'plug-1';
 const _host = 'repo.example.test';
 const _secret = 'sessionvalue0123456789';
 const _ask = ('X-Hilody-Session', '1');
+
+/// Records what would have gone out and answers 200.
+class _RecordingHttp extends PluginHttpClient {
+  final sent = <PluginHttpRequest>[];
+
+  @override
+  Future<Result<PluginHttpResponse, PluginHttpFailure>> send(
+    PluginHttpRequest request, {
+    required Duration deadline,
+    CancelToken? cancel,
+    void Function()? onSending,
+  }) async {
+    sent.add(request);
+    return Ok(
+      PluginHttpResponse(status: 200, headers: const [], body: Uint8List(0)),
+    );
+  }
+}
 
 void main() {
   late TestServer server;
@@ -347,5 +374,101 @@ void main() {
       expect(flag(), isEmpty);
       expect(outcomes, [EngineFetchOutcome.notConsented]);
     });
+  });
+
+  test('pluginRunnerProvider joins the jar, the grant and the run', () async {
+    // A manifest's site must be a public name, which the test server's
+    // certificate is not: here the HTTP client is the edge that is faked.
+    const site = 'music.example.com';
+    cookies.cookies.add(
+      const WebCookie('SID', _secret, domain: site, path: '/'),
+    );
+    final wire = _RecordingHttp();
+    final h = InstallHarness();
+    addTearDown(h.dispose);
+    final installer = RunnerHarness(h);
+    addTearDown(installer.dispose);
+    await installer.install(
+      manifest: withMeta((m) => m['webPage'] = 'https://$site/'),
+    );
+    final row = (await h.rows.byId(demoPluginId))!;
+
+    StateHarness app({bool webView = true}) {
+      final state = StateHarness(
+        more: [
+          pluginEngineProvider.overrideWithValue(
+            FakePluginEngine((request, fetch) async {
+              final answer = await fetch(
+                req('https://$site/a', installId: request.installId),
+              );
+              return EngineResult(
+                status: EngineStatus.ok,
+                outputJson: jsonEncode(answer.outcome.name),
+              );
+            }),
+          ),
+          webViewSupportedProvider.overrideWithValue(webView),
+          webCookieStoreProvider.overrideWithValue(cookies),
+          pluginHttpClientProvider.overrideWithValue(wire),
+          pluginRowsProvider.overrideWithValue(h.rows),
+          pluginFilesProvider.overrideWithValue(h.files),
+          pluginConfigStoreProvider.overrideWithValue(h.config),
+          pluginStorageStoreProvider.overrideWithValue(h.storage),
+        ],
+      );
+      addTearDown(state.dispose);
+      return state;
+    }
+
+    Future<Object?> run(StateHarness state) async {
+      final outcome = await state.container
+          .read(pluginRunnerProvider)
+          .run(
+            PluginRunRequest(
+              installId: demoPluginId,
+              script: 'search',
+              timeout: const Duration(seconds: 30),
+              webSession: true,
+            ),
+          );
+      return jsonDecode((outcome as RunOk).outputJson);
+    }
+
+    final state = app();
+    final grants = state.container.read(webSessionProvider.notifier);
+    Future<void> allow({int? installedAt, String host = site}) => grants.allow(
+      demoPluginId,
+      (installedAt: installedAt ?? row.installedAt, host: host),
+    );
+
+    expect(await run(state), 'notConsented', reason: 'not switched on');
+    await allow(installedAt: row.installedAt + 1);
+    expect(await run(state), 'notConsented', reason: 'another install');
+    await allow(host: 'other.example.test');
+    expect(await run(state), 'notConsented', reason: 'another site');
+    expect(wire.sent, isEmpty);
+
+    await allow();
+    expect(await run(state), 'ok');
+    expect(wire.sent.single.headers['cookie'], 'SID=$_secret');
+
+    // Taken back while the run reads the jar.
+    final read = Completer<void>();
+    cookies.hold = read.future;
+    final reads = cookies.reads;
+    final running = run(state);
+    await until(() => cookies.reads > reads);
+    await grants.revoke(demoPluginId);
+    read.complete();
+    expect(await running, 'notConsented');
+    expect(wire.sent, hasLength(1));
+
+    final bare = app(webView: false);
+    await bare.container.read(webSessionProvider.notifier).allow(demoPluginId, (
+      installedAt: row.installedAt,
+      host: _host,
+    ));
+    expect(await run(bare), 'notConsented', reason: 'no WebView here');
+    expect(wire.sent, hasLength(1));
   });
 }
