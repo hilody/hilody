@@ -10,6 +10,7 @@ import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
 import 'package:drift/drift.dart'
     show ApplyInterceptor, QueryExecutor, QueryInterceptor, Value;
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
@@ -43,6 +44,7 @@ import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody_subsonic/testing.dart';
 
 import '../../../support/browse_lookup.dart';
+import '../../../support/cloud_lock.dart';
 import '../../../database/support/test_db.dart';
 import '../../../support/test_app_paths.dart';
 import '../../../support/test_cloud_connections.dart';
@@ -180,6 +182,7 @@ void main() {
     Set<String>? needsLoginUids,
     List<String>? reportedAuthFailed,
     AppPaths? appPaths,
+    ValueNotifier<bool>? locked,
   }) {
     final loginSet = needsLoginUids ?? <String>{};
     final container = ProviderContainer(
@@ -211,6 +214,7 @@ void main() {
               (uid) async => liveFolderKeys[uid] ?? const <String>{},
         ),
         if (appPaths != null) appPathsProvider.overrideWithValue(appPaths),
+        if (locked != null) cloudLockOverride(locked),
       ],
     );
     addTearDown(container.dispose);
@@ -4671,19 +4675,31 @@ void main() {
       expect(shown(container).hasMore, isFalse);
     });
 
-    test('a page of only what is listed already ends the list', () async {
+    test('songs added between two pages do not cut the list', () async {
       final (container, asked) = await openAlbums({
         null: albums(['x'], '1'),
         '1': albums(['x'], '2'),
-        '2': albums(['x'], '3'),
+        '2': albums(['y']),
       });
       await container
           .read(cloudAlbumsProvider(SourceKind.subsonic).notifier)
           .loadMore();
-      expect(asked, [null, '1']);
-      expect(shown(container).items.single.id, 'x');
+      expect(asked, [null, '1', '2']);
+      expect(shown(container).items.map((a) => a.id), ['x', 'y']);
       expect(shown(container).hasMore, isFalse);
-      expect(shown(container).error, isNull);
+    });
+
+    test('a server that ignores the offset stops at the page limit', () async {
+      final (container, asked) = await openAlbums({
+        for (var i = 0; i < 100; i++)
+          i == 0 ? null : '$i': albums(['x'], '${i + 1}'),
+      });
+      await container
+          .read(cloudAlbumsProvider(SourceKind.subsonic).notifier)
+          .loadMore();
+      expect(asked, hasLength(1 + maxEmptyPages));
+      expect(shown(container).items.single.id, 'x');
+      expect(shown(container).stalled, isTrue);
     });
 
     test('a failure on the way is retried from the page that failed', () async {
@@ -4753,6 +4769,56 @@ void main() {
       expect(asked, hasLength(46));
       expect(shown(container).stalled, isFalse);
       expect(shown(container).items.single.id, 'x');
+    });
+
+    testWidgets('unlocking reloads a list and a search the lock cut off', (
+      tester,
+    ) async {
+      final locked = ValueNotifier(false);
+      addTearDown(locked.dispose);
+      const cut = SourceError(SourceErrorKind.protocol);
+      final answer = Completer<void>();
+      final container = createContainer(
+        accounts: [_account('a', SourceKind.subsonic)],
+        locked: locked,
+        adapters: {
+          'a': FakeCloudBrowse(
+            onAlbums: (_, _) async {
+              await answer.future;
+              return locked.value ? const Err(cut) : Ok(albums(['x']));
+            },
+            onLibrarySearch: (_, _, _) async => locked.value
+                ? const Err(cut)
+                : Ok(
+                    CloudLibrarySearchResult(
+                      songs: BrowsePage(items: [_song('a', 's1', 'Halo')]),
+                      albums: const BrowsePage(items: []),
+                      artists: const BrowsePage(items: []),
+                    ),
+                  ),
+          ),
+        },
+      );
+      container.listen(cloudAccountsProvider, (_, _) {});
+      final search = cloudLibrarySearchProvider(SourceKind.subsonic);
+      container.listen(cloudAlbumsProvider(SourceKind.subsonic), (_, _) {});
+      container.listen(search, (_, _) {});
+      await tester.pump();
+      container.read(search.notifier).setQuery('Halo');
+      locked.value = true;
+      answer.complete();
+      await tester.pump(CloudSearchController.debounceDuration);
+      await tester.pump();
+      expect(shown(container).error, isNotNull);
+      expect(container.read(search), isA<CloudSearchFailure>());
+
+      locked.value = false;
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 1));
+      }
+      expect(shown(container).error, isNull);
+      expect(shown(container).items.single.id, 'x');
+      expect(container.read(search), isA<CloudSearchLibraryResults>());
     });
 
     test('a folder and a folder search stop at the page limit too', () async {

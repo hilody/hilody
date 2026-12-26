@@ -509,11 +509,12 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   with no entry and a new token. The paged lists, the folder levels and both
   searches read on (`readPastEmptyPages`; `FolderBrowseController._loadLevel`)
   until something shows, the last page, or a failure, whose retry goes on from
-  the page that failed. A token handed back again ends the list, and so does a
-  paged list's next page that only repeats what is listed (a server that ignores
-  the offset). One load reads at most `maxEmptyPages` (20) pages with nothing,
-  then keeps the token and shows [Tải tiếp] (`stalled`); the button, or a new
-  scroll to the end, reads 20 more.
+  the page that failed. A token handed back again ends the list. One load reads
+  at most `maxEmptyPages` (20) pages with nothing, then keeps the token and
+  shows [Tải tiếp] (`stalled`); the button, or a new scroll to the end, reads 20
+  more. A page that only repeats what is listed counts as empty: songs added on
+  the server between two pages push the list down, and a server that ignores the
+  offset stops at the limit.
 - **`BrowseTrackWriter` (`browseTrackWriterProvider`):** `ensureTrack` inserts/promotes
   `CloudSongItem`s in one tx (never downgrades `present`->`remote` or overwrites
   tags; clears `cloud_gone`; refreshes changed WebDAV sidecar refs and invalidates
