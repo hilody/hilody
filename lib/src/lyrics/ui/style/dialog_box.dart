@@ -244,6 +244,7 @@ class DialogBox extends ConsumerStatefulWidget {
     required this.position,
     required this.line,
     this.running = true,
+    this.showPicture = true,
     this.big = false,
     this.readingScale = 0.5,
     this.onTap,
@@ -272,6 +273,9 @@ class DialogBox extends ConsumerStatefulWidget {
 
   /// The countdown runs.
   final bool running;
+
+  /// The picture fades out, keeping its room, while the log is open.
+  final bool showPicture;
   final bool big;
   final double readingScale;
   final VoidCallback? onTap;
@@ -396,7 +400,11 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
           Positioned(
             left: inside ? 16 : 10,
             top: inside ? rise + _padding.top : 0,
-            child: picture(side),
+            child: AnimatedOpacity(
+              opacity: widget.showPicture ? 1 : 0,
+              duration: still ? Duration.zero : KMotion.lineFade,
+              child: picture(side),
+            ),
           ),
         Positioned(
           left: picture == null || inside ? 14 : side + 18,

@@ -40,8 +40,6 @@ const double _bigText = 1.6;
 const int _columnLines = 3;
 const double _oldest = 0.55;
 
-const Duration _fade = Duration(milliseconds: 200);
-
 /// The area of the dialog style, from the back: the cover as a scene, a veil
 /// for the log, the log (the view's own list), the lines just sung, the box and
 /// the next line.
@@ -152,7 +150,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
     final big = scaler.scale(10) >= 10 * _bigText;
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : _fade;
+        : KMotion.lineFade;
     final boxWidth = math.max(
       0.0,
       math.min(area.width - 2 * KSpace.x2, dialogMaxWidth),
@@ -332,7 +330,10 @@ class _DialogStageState extends ConsumerState<DialogStage> {
                 child: _column(
                   context,
                   shown: shown,
-                  width: math.max(0, area.width - side - math.max(side, listRight)),
+                  width: math.max(
+                    0,
+                    area.width - side - math.max(side, listRight),
+                  ),
                   height: listHeight,
                   view: view,
                 ),
@@ -358,8 +359,9 @@ class _DialogStageState extends ConsumerState<DialogStage> {
           child: DialogBox(
             said: said,
             fit: fit,
-            face: open ? DialogFace(name: face.name) : face,
-            height: height + (open ? rise - 14 : 0),
+            face: face,
+            showPicture: !open,
+            height: height,
             width: textWidth,
             size: textSize,
             position: stage.clock,
