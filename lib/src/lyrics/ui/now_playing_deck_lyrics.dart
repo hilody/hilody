@@ -272,6 +272,7 @@ class _SungState extends ConsumerState<_Sung> {
         line: sung,
         visible: visible,
         span: look.deckSpan(index),
+        runsStill: look.deckClocksStill,
         builder: (context, position) {
           final words = position == null || sung == null
               ? const <LyricWord>[]

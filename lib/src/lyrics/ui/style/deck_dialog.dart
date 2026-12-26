@@ -96,6 +96,7 @@ class DialogDeck extends ConsumerWidget {
           running: card.visible && card.index == at,
           big: card.big,
           pending: card.pending,
+          scrolls: false,
         ),
       ),
     );

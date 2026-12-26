@@ -382,6 +382,9 @@ abstract class LyricsStyleLook {
   /// A stretch the card's clock also runs over.
   LyricRange? deckSpan(int index) => null;
 
+  /// The card's clock runs with animations off too.
+  bool get deckClocksStill => false;
+
   /// The card under its label.
   Widget deckBody(BuildContext context, LyricsDeckCard card);
 

@@ -250,6 +250,7 @@ class DialogBox extends ConsumerStatefulWidget {
     this.onTap,
     this.label,
     this.pending = false,
+    this.scrolls = true,
   });
 
   final DialogSaid said;
@@ -281,6 +282,10 @@ class DialogBox extends ConsumerStatefulWidget {
   final VoidCallback? onTap;
   final String? label;
   final bool pending;
+
+  /// Words too tall scroll inside; else they end in an ellipsis and every
+  /// drag is left to what is around the box.
+  final bool scrolls;
 
   @override
   ConsumerState<DialogBox> createState() => _DialogBoxState();
@@ -517,8 +522,15 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
     ];
     final text = said.text.substring(page.from, page.to);
     final direction = lyricDirectionOf(said.text);
+    final cut = !widget.scrolls && !paged;
     Widget words = ruby.isEmpty
-        ? Text(text, style: style, textDirection: direction)
+        ? Text(
+            text,
+            style: style,
+            textDirection: direction,
+            maxLines: cut ? fit.rows : null,
+            overflow: cut ? TextOverflow.ellipsis : null,
+          )
         : KRubyText(
             text,
             spans: ruby,
@@ -570,7 +582,9 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
     return SingleChildScrollView(
       key: ValueKey(said.text),
       primary: false,
-      physics: const _ScrollsWhenLonger(),
+      physics: widget.scrolls
+          ? const _ScrollsWhenLonger()
+          : const NeverScrollableScrollPhysics(),
       child: column,
     );
   }

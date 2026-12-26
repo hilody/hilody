@@ -96,6 +96,10 @@ class DialogLyricsLook extends LyricsStyleLook {
   @override
   int deckLine(int index) => shown(index);
 
+  /// Its pages turn with the voice.
+  @override
+  bool get deckClocksStill => true;
+
   @override
   Widget deckBody(BuildContext context, LyricsDeckCard card) =>
       DialogDeck(look: this, card: card);

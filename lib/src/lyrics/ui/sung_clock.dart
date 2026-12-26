@@ -19,8 +19,12 @@ class SungClock extends ConsumerWidget {
     required this.line,
     this.visible = true,
     this.span,
+    this.runsStill = false,
     required this.builder,
   });
+
+  /// Runs with animations off too.
+  final bool runsStill;
 
   /// Also runs the clock over this stretch, words or not.
   final LyricRange? span;
@@ -43,6 +47,7 @@ class SungClock extends ConsumerWidget {
       words: line?.words ?? const [],
       visible: visible,
       span: span,
+      runsStill: runsStill,
       builder: builder,
     );
   }
@@ -55,10 +60,12 @@ class _Clock extends ConsumerStatefulWidget {
     required this.words,
     required this.visible,
     required this.span,
+    required this.runsStill,
     required this.builder,
   });
 
   final LyricRange? span;
+  final bool runsStill;
   final int? entryId;
   final List<LyricWord> words;
   final bool visible;
@@ -96,7 +103,8 @@ class _ClockState extends ConsumerState<_Clock> {
 
   @override
   Widget build(BuildContext context) {
-    final still = MediaQuery.disableAnimationsOf(context);
+    final still =
+        !widget.runsStill && MediaQuery.disableAnimationsOf(context);
     final runs = widget.visible && TickerMode.valuesOf(context).enabled;
     _clock.watch(still || !runs ? null : _range());
     return widget.builder(context, still ? null : _clock);
