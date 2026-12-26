@@ -235,7 +235,9 @@ ConfigIssue? checkChoices(SelectField field, int chosen) {
 /// (`0.30000000000000004`).
 String configNumberText(num value) {
   if (value is int) return '$value';
-  final rounded = (value * 1e10).round() / 1e10;
+  // Past 1e5 a double has no digits left for 1e-10 noise, and the scaled value
+  // would leave the int range.
+  final rounded = value.abs() < 1e5 ? (value * 1e10).round() / 1e10 : value;
   return rounded == rounded.truncateToDouble() && rounded.abs() < 1e15
       ? '${rounded.toInt()}'
       : '$rounded';
