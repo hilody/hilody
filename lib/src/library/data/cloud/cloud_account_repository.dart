@@ -275,6 +275,25 @@ class CloudAccountRepository {
     displayName: displayName,
   ))!;
 
+  /// Gives the account [uid] the new session [auth], signed out like the one of
+  /// [addSignedIn] when it is not kept. False when the sign-in is of someone
+  /// else.
+  Future<bool> signInAgain(
+    String uid,
+    Map<String, Object?> auth, {
+    CancelToken? cancel,
+  }) async {
+    final row = await accounts.find(uid);
+    if (row == null) throw StateError('Unknown cloud account');
+    final result = await _keepSignIn(
+      connections.usable(row.source.kind),
+      auth,
+      cancel ?? defaultCancel,
+      only: uid,
+    );
+    return result != null;
+  }
+
   /// Whether [row] can still use the login it has. No network.
   Future<bool> _signedIn(Source row) async {
     if (needsLogin?.call(row.uid) ?? false) return false;

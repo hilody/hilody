@@ -350,6 +350,75 @@ void main() {
     await app.nothingKept('one');
   });
 
+  test('signing in again replaces the session and lifts the block', () async {
+    final app = _App();
+    final uid = (await app.add('one') as Added).uid;
+    final old = (await app.row()).credentialRef;
+    final sync = app.container.read(cloudSyncProvider)..reportAuthFailed(uid);
+
+    expect(
+      await app.repo.signInAgain(uid, {'token': 'two', 'who': 'ann'}),
+      isTrue,
+    );
+
+    expect((await app.row()).credentialRef, isNot(old));
+    expect(app.tokens, ['two']);
+    expect(app.waiting, isNull);
+    expect(sync.status(uid).phase, SyncPhase.idle);
+    expect(app.server.signedOut, isEmpty);
+    await app.settled();
+  });
+
+  test('signing in again as someone else is refused', () async {
+    final app = _App();
+    final uid = (await app.add('one') as Added).uid;
+    final before = await app.row();
+    final sync = app.container.read(cloudSyncProvider)..reportAuthFailed(uid);
+
+    expect(
+      await app.repo.signInAgain(uid, {'token': 'two', 'who': 'bob'}),
+      isFalse,
+    );
+
+    expect(await app.row(), before);
+    expect(app.tokens, ['one']);
+    expect(app.server.signedOut, ['two']);
+    expect(sync.status(uid).phase, SyncPhase.needsLogin);
+    await app.settled();
+  });
+
+  test('signing in to a removed account is signed out', () async {
+    final app = _App();
+    final uid = (await app.add('one') as Added).uid;
+    await app.repo.remove(uid);
+    app.server.signedOut.clear();
+
+    await expectLater(
+      app.repo.signInAgain(uid, {'token': 'two', 'who': 'ann'}),
+      throwsStateError,
+    );
+
+    expect((await app.row()).deletedAt, isNotNull);
+    expect(app.secrets.entries, isEmpty);
+    expect(app.server.signedOut, ['two']);
+  });
+
+  test('a sign-in again that is not stored keeps the old session', () async {
+    final app = _App();
+    final uid = (await app.add('one') as Added).uid;
+    final before = await app.row();
+    app.secrets.failWrite = true;
+
+    await expectLater(
+      app.repo.signInAgain(uid, {'token': 'two', 'who': 'ann'}),
+      _sourceError,
+    );
+
+    expect(await app.row(), before);
+    expect(app.tokens, ['one']);
+    expect(app.server.signedOut, ['two']);
+  });
+
   test('only a keyring source takes a finished sign-in', () async {
     final app = _App();
     final repo = CloudAccountRepository(
