@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:flutter/widgets.dart'
     show BuildContext, ValueNotifier, VoidCallback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:hilody_source_api/hilody_source_api.dart'
-    show CloudSourceTraits;
 import 'package:logging/logging.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
@@ -154,7 +152,11 @@ Future<MenuSpec> songMenuSpec(
   bool Function()? abandoned,
 }) async {
   final db = container.read(appDatabaseProvider);
-  final links = await trackLinks(db, info.id, traitsOf: _traitsOf(container));
+  final links = await trackLinks(
+    db,
+    info.id,
+    songsDirectly: _songsDirectly(container),
+  );
   if (links == null) throw ItemGoneException('track ${info.id}');
   final favorites = await _first(
     container,
@@ -280,7 +282,11 @@ Future<MenuSpec> albumMenuSpec(
         key: encoded,
         title: album.title,
       ),
-      folders: await foldersOf(db, scope, traitsOf: _traitsOf(container)),
+      folders: await foldersOf(
+        db,
+        scope,
+        songsDirectly: _songsDirectly(container),
+      ),
       kinds: await container.read(libraryMembershipProvider).kindsOf(scope),
     ),
     origin,
@@ -288,14 +294,8 @@ Future<MenuSpec> albumMenuSpec(
   );
 }
 
-CloudSourceTraits? Function(String kind) _traitsOf(
-  ProviderContainer container,
-) =>
-    (kind) => container
-        .read(extensionRegistryProvider)
-        .cloudSource(kind)
-        ?.source
-        .traits;
+bool Function(String kind) _songsDirectly(ProviderContainer container) =>
+    container.read(songsDirectlyKindsProvider).contains;
 
 Future<MenuSpec> artistMenuSpec(
   ProviderContainer container,
@@ -346,7 +346,11 @@ Future<MenuSpec> artistMenuSpec(
         ),
         '',
       ),
-      folders: await foldersOf(db, scope, traitsOf: _traitsOf(container)),
+      folders: await foldersOf(
+        db,
+        scope,
+        songsDirectly: _songsDirectly(container),
+      ),
       kinds: await container.read(libraryMembershipProvider).kindsOf(scope),
     ),
     origin,
@@ -413,7 +417,11 @@ Future<MenuSpec> _groupMenuSpec(
       name: name,
       ids: await songIds(db, scope, sort, ''),
       albums: await albumSummaries(db, scope: scope, newestFirst: true),
-      folders: await foldersOf(db, scope, traitsOf: _traitsOf(container)),
+      folders: await foldersOf(
+        db,
+        scope,
+        songsDirectly: _songsDirectly(container),
+      ),
       durationMs: totals.durationMs,
     ),
     origin,

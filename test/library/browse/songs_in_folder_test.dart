@@ -45,6 +45,8 @@ const _traits = CloudSourceTraits(
 CloudSourceTraits? _traitsOf(String kind) =>
     kind == 'chats' ? _traits : testTraitsOf(kind);
 
+bool _isDirect(String kind) => kind == 'chats';
+
 class _Chats extends FakeCloudSource {
   _Chats() : super(FakeCloudServer());
 
@@ -137,7 +139,7 @@ void main() {
       final folder = (await trackLinks(
         db,
         TrackId(a),
-        traitsOf: _traitsOf,
+        songsDirectly: _isDirect,
       ))!.folder!;
       expect(
         (folder.folderKey, folder.name, folder.songCount),
@@ -147,7 +149,7 @@ void main() {
       final all = (await foldersOf(
         db,
         const SongScope.all(),
-        traitsOf: _traitsOf,
+        songsDirectly: _isDirect,
       )).single;
       expect((all.folderKey, all.name, all.songCount), ('100', name, 2));
       final details = (await watchSongDetails(
@@ -215,10 +217,10 @@ void main() {
 
   test('a song of a folder never added shows only its file name', () async {
     final a = await add('300/1/a.mp3');
-    final links = await trackLinks(db, TrackId(a), traitsOf: _traitsOf);
+    final links = await trackLinks(db, TrackId(a), songsDirectly: _isDirect);
     expect(links!.folder, isNull);
     expect(
-      await foldersOf(db, const SongScope.all(), traitsOf: _traitsOf),
+      await foldersOf(db, const SongScope.all(), songsDirectly: _isDirect),
       isEmpty,
     );
     final details = (await watchSongDetails(

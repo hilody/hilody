@@ -1,6 +1,4 @@
 import 'package:drift/drift.dart';
-import 'package:hilody_source_api/hilody_source_api.dart'
-    show CloudSourceTraits;
 
 import '../../../database/database.dart';
 import '../../../database/remote_library_folders.dart';
@@ -16,13 +14,10 @@ const _chunk = 500;
 
 String _lastSegment(String key) => key.substring(key.lastIndexOf('/') + 1);
 
-bool _songsDirectly(
-  CloudSourceTraits? Function(String kind)? traitsOf,
-  String kind,
-) =>
+bool _songsDirectly(bool Function(String kind)? of, String kind) =>
     kind != SourceKind.local &&
     kind != SourceKind.plugin &&
-    (traitsOf?.call(kind)?.songsDirectlyInFolder ?? false);
+    (of?.call(kind) ?? false);
 
 /// Where "Đi tới" of [id] leads. Null when the track is gone or hidden; a
 /// remote (plugin) row is found too, with no artists or file path (its folder
@@ -30,7 +25,7 @@ bool _songsDirectly(
 Future<TrackLinks?> trackLinks(
   AppDatabase db,
   TrackId id, {
-  CloudSourceTraits? Function(String kind)? traitsOf,
+  bool Function(String kind)? songsDirectly,
 }) async {
   final row = await db
       .customSelect(
@@ -88,7 +83,10 @@ Future<TrackLinks?> trackLinks(
   final titleKey = row.readNullable<String>('album_title_key');
   final sourceId = row.read<int>('source_id');
   final path = row.read<String>('rel_path');
-  final directly = _songsDirectly(traitsOf, row.read<String>('source_kind'));
+  final directly = _songsDirectly(
+    songsDirectly,
+    row.read<String>('source_kind'),
+  );
   final dir = directly
       ? songFolderOf(path, directly: true).folder
       : row.read<String>('dir');
@@ -174,7 +172,7 @@ Future<int> _directCount(
 Future<List<FolderRef>> foldersOf(
   AppDatabase db,
   SongScope scope, {
-  CloudSourceTraits? Function(String kind)? traitsOf,
+  bool Function(String kind)? songsDirectly,
 }) async {
   final q = foldersOfQuery(scope);
   final rows = await db
@@ -189,7 +187,10 @@ Future<List<FolderRef>> foldersOf(
   final folders =
       <(int, String), ({String uid, String name, bool directly, int songs})>{};
   for (final r in rows) {
-    final directly = _songsDirectly(traitsOf, r.read<String>('source_kind'));
+    final directly = _songsDirectly(
+      songsDirectly,
+      r.read<String>('source_kind'),
+    );
     final dir = r.read<String>('dir');
     final key = (r.read<int>('source_id'), directly ? firstPartOf(dir) : dir);
     folders[key] = (
