@@ -82,12 +82,26 @@ so swaps are seamless:
     (`chatListMaxRows = 8`).
 - **Composer lock table & IME (`composer_view.dart`, `composer_field.dart`, `composer_text_controller.dart`):**
   - **While streaming or running tools:** button switches to `ComposerAction.stop`;
-    plugin, model, permission pickers and prompt chips lock; text field stays
-    editable so the user can draft the next message.
+    the options button and prompt chips lock, and the rows of an open options
+    panel dim; text field stays editable so the user can draft the next message.
   - **While a confirmation card is `pending`:** all controls stay enabled;
     sending a new message denies the pending card.
   - **Plugin removed / reinstalled:** field locks (`editable = false`) and shows
-    `NoticeRemoved` / `NoticeReinstalled`.
+    `NoticeRemoved` / `NoticeReinstalled`. The options button then reads
+    "Choose an AI service" and the panel's Model row is dimmed; the service and
+    permission rows stay usable. A chat made before any chat plugin was
+    installed is not this case: `ChatSessionController` binds it to the first
+    one to appear, with no switch line.
+  - **Chat options (`composer_buttons.dart`, `options_panel.dart`):** one
+    button (service icon, model, ⚡ for automatic permission only; its label
+    says service, model and permission) opens "Options for this chat"
+    (`showPickerFrame`: sheet on the phone, panel on desktop). The service and
+    model rows open `showPluginPicker` / `showModelPicker` on top of it; the
+    permission is chosen in place, automatic after `chatAutoModeConfirmProvider`.
+    "Add an AI service…" closes the panel before the store opens. A model
+    request from outside (`modelPickerRequestProvider`, the error card) is
+    taken by the message box and opens the model picker directly, as the
+    note's buttons do.
   - **Sending prerequisites:** requires a ready plugin (key/model/required
     config) and no struck chip (`NoticeStruckChip`, attached chip whose tool
     group is off). `NoticeNoTools` is informational and never blocks send.
@@ -102,22 +116,25 @@ so swaps are seamless:
     `ChatSurface` puts around its body and composer. It takes no focus; a tap
     outside closes it and still lands; Esc closes only the list (`KEscClaim`).
     Desktop tints the first row, mobile none until an arrow key.
-  - **Skills in the composer (`skill_slash.dart`, `skill_picker.dart`,
-    `skill_chip.dart`):** a field that is one `/word` with the caret at its end
-    opens the "/" list; unlike `{{` the composing text counts, and a field
-    that starts with `/` never opens `{{`. It lists the user's and the installed
-    repository skills (`chatSkillsProvider`) with `showInSlash`, by name or
-    name slug, then description; a repository skill whose name another has
-    leads its second line with the author (`skillAuthorLines`); a skill with a bad variable is
-    dimmed (`brokenSkillIdsProvider`, once per catalogue). Desktop chooses with
+  - **Skills in the composer (`skill_slash.dart`, `skill_chip.dart`):** a "/"
+    at the start of the field opens the list while the caret is at the end of
+    that "/word", whatever follows it (`slashQuery`); unlike `{{` the composing
+    text counts, and a field that starts with `/` never opens `{{`. With a
+    draft after it the "/word" is painted like a variable, and choosing removes
+    only that part, leaving the caret at the start. The list has the user's and
+    the installed repository skills (`chatSkillsProvider`) that are switched on
+    (`showInSlash`), by name or name slug, then description; a repository skill
+    whose name another has leads its second line with the author
+    (`skillAuthorLines`); a skill with a bad variable is dimmed
+    (`brokenSkillIdsProvider`, once per catalogue). Desktop chooses with
     Enter / Tab, the phone by tap; while the list has rows Enter never sends,
     nor does a held Enter. The marked row is kept by skill id. Under the rows
-    are "find in the store" and "manage skills". The skill button
-    opens a picker of every skill. Both are locked while a turn runs; the
-    chip's × is not; a chat whose plugin is gone draws no button. Chip, button
-    and notes read `composerSkillProvider` (an `AsyncValue`: loading and error
-    are not "no skill"), which never holds another chat's skill. While it
-    loads, Send, Enter and the prompt chips do nothing.
+    are "find in the store" and "manage skills". The list is closed while a
+    turn runs; the chip's × is not locked. A skill switched off has no chip and
+    does not go with a message, like a deleted one (`activeSkill`). Chip and
+    notes read `composerSkillProvider` (an `AsyncValue`: loading and error are
+    not "no skill"), which never holds another chat's skill. While it loads,
+    Send, Enter and the prompt chips do nothing.
   - **Skill notes:** a refused send that the skill caused (missing variable,
     too long a value, the whole block over the model's window) leaves a note
     carrying conversation and skill (`SkillOwner`), with [Bỏ skill] and no ×.
