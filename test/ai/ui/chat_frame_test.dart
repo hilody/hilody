@@ -285,6 +285,24 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('Esc while composing keeps the rename open', (tester) async {
+      final setup = await _pump(tester);
+      await tester.tap(find.text('New conversation'));
+      await tester.pump();
+      await tester.showKeyboard(find.byType(TextField).first);
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(
+          text: 'xin',
+          selection: TextSelection.collapsed(offset: 3),
+          composing: TextRange(start: 0, end: 3),
+        ),
+      );
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(setup.view.renaming, isTrue);
+    });
+
     testWidgets('tap title edits, Enter saves, Esc cancels', (tester) async {
       final setup = await _pump(tester);
       await tester.tap(find.text('New conversation'));
