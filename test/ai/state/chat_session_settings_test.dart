@@ -76,6 +76,19 @@ void main() {
     expect(bound.installId, t.installId);
   });
 
+  test('opening a chat whose plugin was removed leaves it as it is', () async {
+    final conversation = await t.store.create(
+      title: '',
+      permission: AiPermission.ask,
+      installId: 'removed',
+      installGeneration: 1,
+    );
+    await t.session.open(conversation.id);
+    final kept = (await t.store.conversation(conversation.id))!;
+    expect(kept.installId, 'removed');
+    expect(await t.store.messages(conversation.id), isEmpty);
+  });
+
   test('a new conversation takes the plugin and its model', () async {
     final id = await t.session.newConversation();
     final c = (await t.store.conversation(id))!;
