@@ -18,6 +18,15 @@ String? lyricsSkinFamily(LyricsSkinFont font) => switch (font) {
   LyricsSkinFont.itim => 'HilodyItim',
 };
 
+/// The skin families the app ships in one weight only.
+const Set<String> _oneWeight = {'HilodyTerm', 'HilodyXanh', 'HilodyItim'};
+
+/// [style] in a weight its family has: a heavier one would be faked.
+TextStyle lyricsFaceWeight(TextStyle style) =>
+    _oneWeight.contains(style.fontFamily)
+    ? style.copyWith(fontWeight: FontWeight.w400)
+    : style;
+
 /// A letter the cut of the code font does not hold (tool/subset_code_font.sh).
 final _foreignLetter = RegExp(
   r'(?![\u0041-\u007A\u00AA-\u017F\u01A0-\u01B0\u1E00-\u1EFF])\p{L}',

@@ -446,6 +446,8 @@ the previous availability. Errors are reported through `DictStatus`.
     filling in; the one-line card and the lyrics on or under the cover have no
     style. A synced view can follow a `LyricsSample` instead of the player,
     which is how the skin preview runs.
+    A skin font the app ships in one weight (VT323, Xanh Mono, Itim) is never
+    emboldened (`lyricsFaceWeight`, `code_font.dart`).
   - **Scrolling scene** (`scene_look.dart`, `scene_layer.dart`): a skin of
     kind `scene` is the list without its fills, over two tiled pictures 168 dp
     wide along the right edge. `rest` (tinted) lies below the lit edge and
