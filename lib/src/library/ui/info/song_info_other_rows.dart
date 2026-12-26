@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart' show NumberFormat;
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../foundation/format/size_text.dart';
 import '../../domain/info/song_details.dart';
 import '../../domain/tags/extra_tags.dart' show ReplayGainKind;
 import 'song_info_formats.dart';

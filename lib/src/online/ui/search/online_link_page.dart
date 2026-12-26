@@ -81,37 +81,26 @@ class OnlineLinkPage extends StatelessWidget {
                 : double.infinity,
           ),
           child: KDetailTitleHost(
-            child: Column(
-              children: [
-                Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: libraryGutter(context),
-                  ),
-                  child: PageHeader(
-                    title: title,
-                    titleInContent: false,
-                    shellActions: false,
-                    onBack: () => leaveOnlinePage(context),
-                  ),
+            child: KPageFrame(
+              header: PageHeader(
+                title: title,
+                titleInContent: false,
+                shellActions: false,
+                onBack: () => leaveOnlinePage(context),
+              ),
+              child: Consumer(
+                builder: (context, ref, child) => ConfigWatch(
+                  installId: installId,
+                  identity: link.trim(),
+                  onFixed: () => _retry(ref),
+                  child: child!,
                 ),
-                Expanded(
-                  child: KScrollInkSurface(
-                    child: Consumer(
-                      builder: (context, ref, child) => ConfigWatch(
-                        installId: installId,
-                        identity: link.trim(),
-                        onFixed: () => _retry(ref),
-                        child: child!,
-                      ),
-                      child: _LinkBody(
-                        linkKey: (installId: installId, text: link.trim()),
-                        sourceName: source,
-                        open: open,
-                      ),
-                    ),
-                  ),
+                child: _LinkBody(
+                  linkKey: (installId: installId, text: link.trim()),
+                  sourceName: source,
+                  open: open,
                 ),
-              ],
+              ),
             ),
           ),
         ),

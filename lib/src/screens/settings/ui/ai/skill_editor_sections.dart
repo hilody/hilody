@@ -80,6 +80,7 @@ List<Widget> skillEditorSections(
             children: [
               KTextFieldRow(
                 controller: name,
+                next: true,
                 enabled: !readOnly,
                 label: l10n.aiSetSkillName,
                 hint: l10n.aiSetSkillNamePlaceholder,

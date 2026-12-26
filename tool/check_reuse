@@ -33,6 +33,8 @@ list-equality @@ bool _?[a-zA-Z]*(same|Same|[eE]qual)[A-Za-z]*\s*(<[^>]*>)?\(\s*
 serial-chain @@ Future<void>\??\s+_[a-zA-Z]+ = Future\.value\(\)|_[a-zA-Z]+ = _[a-zA-Z]+\.then\(|_tails\[ @@ home-made serial async queue: use SerialChain (foundation/async/serial_chain.dart) @@ lib/ packages/hilody_source_api/lib/
 clock-text @@ % 60\)\.toString\(\)\.padLeft\(2|\.(hour|minute|second)\.toString\(\)\.padLeft\(2|\b(countdownText|formatInfoDuration|formatTrackLength|lyricsClock)\(  @@ duration text by hand: use formatClock (foundation/format/duration_clock.dart) @@ lib/ packages/hilody_ui/lib/ packages/hilody_source_api/lib/
 time-of-day @@ DateFormat(\.Hm\(|\(['"]HH:mm['"]\))|alwaysUse24HourFormat|\b(formatTimeOfDay|chatClock)\(|formatClock\(context @@ time of day by hand: use timeOfDayText (foundation/format/time_of_day_text.dart) @@ lib/ packages/hilody_ui/lib/ packages/hilody_source_api/lib/
+byte-size @@ / 1024\b|/ \(1024 \* 1024\) @@ size text by hand: use formatBytes (foundation/format/size_text.dart) @@ lib/src/screens/ lib/src/library/ui/ lib/src/fonts/ lib/src/playback/ui/
+date-text @@ DateFormat\(['"]dd/MM|DateFormat\.yMd\(|two\([a-z]+\.day\) @@ short date by hand: use dayText / dayMonthText (foundation/format/date_text.dart) @@ lib/
 text-fold @@ String _fold[[:alnum:]_]*\(|foldForMatch\( @@ text folding copy: use foldDiacritics / asciiLower (foundation/text/text_fold.dart) @@ lib/ packages/hilody_ui/lib/ packages/hilody_source_api/lib/
 path-helper @@ \b(isSameOrInside|isSameOrInsideRoot|_sameOrInside|_isSameOrInside|trimTrailingSlashes|_dirOf|_parentOf|_parentKey|_extensionOf|fileStem|stemOf)\b|^\s*(static\s+)?(bool|String) _?(normalizeRootPath|isPathInside|folderKeyOf|fileExtensionOf|fileStemOf)\( @@ path text helper copy: use packages/hilody_source_api/lib/src/posix_path.dart @@ lib/ packages/hilody_ui/lib/ packages/hilody_source_api/lib/
 mpv-property @@ Future<(String|int|double)\?>\s+_(read|try)[A-Za-z]*\(|\b_(try|readInt|readString|readDouble)\( @@ mpv property read copy: use MpvPropertyRead (playback/data/mpv_options.dart) @@ lib/src/playback/
@@ -59,6 +61,7 @@ raw-control @@ \b(Switch|Checkbox|Radio|Slider|SwitchListTile|CheckboxListTile|R
 raw-menu @@ \b(MenuAnchor|PopupMenuButton|DropdownButton|DropdownMenu|showMenu)\s*(<[^>]*>)?\( @@ raw Material menu: use the shared menu or picker of hilody_ui (docs/design-system.md) @@ lib/
 text-input-focus @@ findAncestorWidgetOfExactType<EditableText> @@ "is the user typing" by hand: use textInputFocused (hilody_ui text_input_focus.dart) @@ lib/ packages/hilody_ui/lib/ --except packages/hilody_ui/lib/src/layout/text_input_focus.dart
 tab-pager @@ \bPageView(\.[a-z]+)?\( @@ swipeable tabs by hand: use KTabPager (hilody_ui) @@ lib/
+page-gutter @@ KLayout\.gutter(Desktop|Mobile) @@ page gutter by hand: use KLayout.gutterOf or KPageFrame (hilody_ui) @@ lib/ packages/hilody_ui/lib/
 raw-text-field @@ \b(TextField|TextFormField)\( @@ raw text field: use KTextFieldRow or KFilterField (hilody_ui) @@ lib/
 material-import @@ package:flutter/(material|cupertino)\.dart @@ direct Material import: use package:material_ui/material_ui.dart @@ lib/
 sheet-root @@ useRootNavigator:\s*false @@ modal on a tab navigator: sheets and dialogs use the root navigator; a stay-in-tab opener needs a marker with the reason @@ lib/ packages/hilody_ui/lib/ packages/hilody_source_api/lib/

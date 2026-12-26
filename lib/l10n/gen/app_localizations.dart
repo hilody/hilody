@@ -9156,12 +9156,6 @@ abstract class AppLocalizations {
   /// **'The library needs at least one music folder. Add another folder first, then remove “{name}”.'**
   String settingsLibraryLastFolderBody(String name);
 
-  /// No description provided for @settingsLibraryGotIt.
-  ///
-  /// In en, this message translates to:
-  /// **'Got it'**
-  String get settingsLibraryGotIt;
-
   /// No description provided for @settingsLibraryExclusionRemoved.
   ///
   /// In en, this message translates to:
@@ -15344,7 +15338,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsAddDialogHelper.
   ///
   /// In en, this message translates to:
-  /// **'The address of the plugins.json file. Must be https, except for machines on your home network (localhost, 192.168.x…).'**
+  /// **'The address of the repository\'s catalog. Must be https, except for machines on your home network (localhost, 192.168.x…).'**
   String get pluginsAddDialogHelper;
 
   /// No description provided for @pluginsAddDialogConfirm.

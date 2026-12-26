@@ -184,6 +184,22 @@ void main() {
     },
   );
 
+  testWidgets('the keyboard goes from the name to the description', (
+    tester,
+  ) async {
+    await _open(tester, SkillDb(), SettingsPaths.aiSkillNew);
+    await tester.showKeyboard(_name);
+    // The key the field asks the keyboard for.
+    await tester.testTextInput.receiveAction(
+      tester
+          .widget<EditableText>(find.byType(EditableText).at(0))
+          .textInputAction!,
+    );
+    await tester.pump();
+    final second = tester.widget<EditableText>(find.byType(EditableText).at(1));
+    expect(second.focusNode.hasFocus, isTrue);
+  });
+
   testWidgets('the lines under the fields, and what turns Save off', (
     tester,
   ) async {

@@ -5043,7 +5043,6 @@
       }
     }
   },
-  "settingsLibraryGotIt": "Got it",
   "settingsLibraryExclusionRemoved": "“{name}” is no longer excluded · rescanning",
   "@settingsLibraryExclusionRemoved": {
     "placeholders": {
@@ -8006,7 +8005,7 @@
   "pluginsReposFooter": "Removing a repository keeps the plugins installed from it, but they no longer get updates.",
   "pluginsAddDialogUrlLabel": "URL",
   "pluginsAddDialogUrlHint": "https://…/plugins.json",
-  "pluginsAddDialogHelper": "The address of the plugins.json file. Must be https, except for machines on your home network (localhost, 192.168.x…).",
+  "pluginsAddDialogHelper": "The address of the repository's catalog. Must be https, except for machines on your home network (localhost, 192.168.x…).",
   "pluginsAddDialogConfirm": "Add",
   "pluginsAddDialogLoading": "Loading…",
   "pluginsCancel": "Cancel",

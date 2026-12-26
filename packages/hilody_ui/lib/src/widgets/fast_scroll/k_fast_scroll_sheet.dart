@@ -104,14 +104,11 @@ class _JumpBody extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(
-            header: true,
-            child: kModalTitleRow(
-              context,
-              Text(
-                texts.title,
-                style: pickerTitleStyle(theme.textTheme, compact: false),
-              ),
+          kModalTitleRow(
+            context,
+            Text(
+              texts.title,
+              style: pickerTitleStyle(theme.textTheme, compact: false),
             ),
           ),
           Text(texts.subtitle, style: pickerCaptionStyle(theme)),

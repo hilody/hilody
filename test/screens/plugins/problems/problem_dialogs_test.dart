@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart' show BuildContext, Text;
+import 'package:flutter/widgets.dart' show BuildContext, Scrollable, Size, Text;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/l10n/gen/app_localizations_vi.dart';
@@ -12,11 +12,13 @@ import 'package:hilody/src/plugins/domain/install/update_diff.dart';
 import 'package:hilody/src/plugins/domain/package/image_header.dart';
 import 'package:hilody/src/plugins/domain/package/package_problem.dart';
 import 'package:hilody/src/plugins/domain/package/seekbar_spec_read.dart';
+import 'package:hilody/src/plugins/domain/skins/skin_install_result.dart';
 import 'package:hilody/src/screens/plugins/install/package_controller.dart';
 import 'package:hilody/src/screens/plugins/install/package_flow.dart';
 import 'package:hilody/src/screens/plugins/problems/problem_texts.dart';
 import 'package:hilody/src/screens/skins/problems/skin_problem_dialog.dart';
 
+import '../../skins/support/skin_store_fixtures.dart';
 import '../support/install_fixtures.dart';
 
 const _file = FileHeldSource('lyrics-lan.zip');
@@ -564,6 +566,70 @@ void main() {
           );
         },
       );
+
+      testWidgets('a skin that differs offers the retry only while its '
+          'package is held', (tester) async {
+        final ops = FakeInstallOps();
+        bool? retry;
+        Future<void> show(HeldSkinPackage? held) async {
+          await pumpFlowHost(
+            tester,
+            ops: ops,
+            size: wide ? wideWindow : narrowWindow,
+            onTap: (BuildContext c) async =>
+                retry = await showSkinProblemDialog(
+                  c,
+                  SkinProblem(
+                    kind: SkinProblemKind.mismatch,
+                    subject: 'Demo',
+                    held: held,
+                  ),
+                ),
+          );
+        }
+
+        await show(null);
+        expect(find.text('Refresh and try again'), findsNothing);
+        await tester.tap(find.text('Close'));
+        await tester.pumpAndSettle();
+        expect(retry, isFalse);
+
+        await show(sampleHeldSkin());
+        await tester.tap(find.text('Refresh and try again'));
+        await tester.pumpAndSettle();
+        expect(retry, isTrue);
+      });
+
+      testWidgets('the newer-app notice of a skin scrolls at 200 % on a low '
+          'window', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await pumpFlowHost(
+          tester,
+          ops: FakeInstallOps(),
+          size: Size(wide ? 1400 : 640, 320),
+          onTap: (BuildContext c) => showSkinProblemDialog(
+            c,
+            SkinProblem(
+              kind: SkinProblemKind.newerApp,
+              subject: 'A very long skin name ' * 12,
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        // Clipped text throws nothing: the body has to sit in a scroll view.
+        expect(
+          find.ancestor(
+            of: find.textContaining('A very long skin name'),
+            matching: find.byType(Scrollable),
+          ),
+          findsOneWidget,
+        );
+        await tester.ensureVisible(find.text('Close'));
+        await tester.tap(find.text('Close'));
+        await tester.pumpAndSettle();
+        expect(find.text('Needs a newer Hilody'), findsNothing);
+      });
 
       testWidgets('a path that is unsafe keeps the unsafe-name line', (
         tester,

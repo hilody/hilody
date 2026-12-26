@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
+import 'package:hilody/src/library/ui/browse/item_covers.dart';
 import 'package:hilody/src/library/ui/saved_queues/saved_queue_tile.dart';
 import 'package:hilody/src/media/domain/play_context.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
@@ -155,6 +156,17 @@ void main() {
       expect(find.text('Hôm nay · 21:17'), findsOneWidget);
       expect(find.text('24 bài · 24 phút'), findsOneWidget);
       expect(find.text('Từ album m-tp M-TP'), findsOneWidget);
+    });
+
+    testWidgets('a saved queue asks for no custom cover', (t) async {
+      await pumpSavedQueues(t, store: FakeSavedQueueStore([_q('a', _at(21))]));
+      expect(
+        find.descendant(
+          of: find.byType(SavedQueueTile),
+          matching: find.byType(ItemCover),
+        ),
+        findsNothing,
+      );
     });
 
     testWidgets('missing songs add to line 2; no source gives no line 3', (

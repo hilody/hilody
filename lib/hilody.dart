@@ -298,6 +298,9 @@ export 'src/screens/settings/ui/soon_row.dart' show SoonRow;
 export 'src/playback/domain/outside_listens.dart' show OutsideListens;
 export 'src/playback/state/listen_recorder_provider.dart'
     show outsideListensProvider;
+export 'src/router/state/router_provider.dart' show routerProvider;
+export 'src/screens/settings/state/appearance_settings.dart'
+    show AppLanguage, appLanguageProvider;
 
 // What the account page of an extension's cloud source needs.
 export 'src/library/data/cloud/cloud_account_repository.dart'
@@ -553,6 +556,8 @@ Widget buildHilodyRoot({
     db: started.database,
   );
   return ProviderScope(
+    // A failed read shows at once; the screen has its own Retry.
+    retry: (_, _) => null,
     overrides: [
       if (documents != null)
         storageVolumesProvider.overrideWithValue(IosStorageVolumes(documents)),

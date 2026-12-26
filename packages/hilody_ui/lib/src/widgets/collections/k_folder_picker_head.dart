@@ -31,12 +31,9 @@ class KFolderPickerTitle extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (title != null)
-            Semantics(
-              header: true,
-              child: kModalTitleRow(
-                context,
-                Text(title, style: pickerTitleStyle(theme.textTheme)),
-              ),
+            kModalTitleRow(
+              context,
+              Text(title, style: pickerTitleStyle(theme.textTheme)),
             ),
           if (caption != null)
             Padding(

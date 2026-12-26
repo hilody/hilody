@@ -70,6 +70,7 @@ class _AddChoiceDialogState extends State<_AddChoiceDialog> {
             hint: l10n.pluginsCfgModelNameHint,
             latin: KLatinInput.code,
             autofocus: true,
+            next: true,
             onChanged: (_) => _limit(_name, _maxName),
             onSubmitted: (_) => _submit(),
           ),

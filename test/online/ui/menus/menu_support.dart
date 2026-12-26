@@ -4,6 +4,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
+import 'package:hilody/src/library/domain/info/song_details.dart';
+import 'package:hilody/src/library/state/browse/song_list_providers.dart';
+import 'package:hilody/src/library/state/info/song_details_providers.dart';
+import 'package:hilody/src/media/domain/track_info.dart';
+import 'package:hilody/src/platform/state/file_manager_provider.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/library/domain/membership/library_membership.dart';
@@ -29,7 +37,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../library/ui/info/song_info_online_support.dart'
     show FakeLinkOpener;
 import '../../../support/fake_favorites.dart';
+import '../../../library/ui/menus/menu_fakes.dart' show FakeFileManager;
 import '../../../support/fake_playback_commands.dart';
+import '../../../support/memory_settings_store.dart';
 import '../../state/browse/browse_test_support.dart' show testScripts;
 import '../../state/detail/detail_support.dart' show FakeDetailBrowse;
 import '../online_ui_support.dart' show audius, sourceId;
@@ -440,3 +450,39 @@ Future<void> settleMenu(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 50));
   await tester.pumpAndSettle();
 }
+
+/// Focuses the card that shows [title] and presses Alt+Enter.
+Future<void> pressAltEnterOn(WidgetTester tester, String title) async {
+  Focus.of(tester.element(find.text(title))).requestFocus();
+  await tester.pump();
+  await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+  await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+  await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+  // The info page never settles while it loads: pump by time.
+  for (var i = 0; i < 10; i++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
+/// What Thông tin bài reads, when the row loader answers [title].
+List<Override> songInfoOverrides(String title) => [
+  trackRowLoaderProvider.overrideWithValue(
+    (ids) async => [
+      TrackInfo(
+        id: ids.first,
+        title: title,
+        status: TrackAvailability.remote,
+        relPath: title,
+      ),
+    ],
+  ),
+  songDetailsProvider.overrideWith(
+    (ref, id) => Stream<SongDetails?>.value(null),
+  ),
+  favoriteTrackIdsProvider.overrideWith(
+    (ref) => const Stream<Set<TrackId>>.empty(),
+  ),
+  settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+  extensionRegistryProvider.overrideWithValue(ExtensionRegistry()),
+  fileManagerProvider.overrideWithValue(FakeFileManager()),
+];

@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/extension/domain/license.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
@@ -127,6 +128,7 @@ void main() {
     bool realSync = false,
     bool noServices = false,
     bool metered = false,
+    bool mobileData = true,
     bool scaffold = true,
     bool realSongCount = false,
     CloudAccountRepository? repoOverride,
@@ -151,6 +153,7 @@ void main() {
     addTearDown(router.dispose);
     container = ProviderContainer(
       overrides: [
+        mobileDataDeviceProvider.overrideWithValue(mobileData),
         localCopiesUiProvider.overrideWithValue(localCopies),
         appDatabaseProvider.overrideWithValue(f.db),
         extensionRegistryProvider.overrideWithValue(
@@ -458,6 +461,19 @@ void main() {
     }
   });
 
+  testWidgets('the keyboard walks from the address to the password', (t) async {
+    await start(t);
+    await t.showKeyboard(field(0));
+    for (var i = 0; i < 2; i++) {
+      // The key the field asks the keyboard for.
+      await t.testTextInput.receiveAction(
+        t.widget<EditableText>(field(i)).textInputAction!,
+      );
+      await t.pump();
+    }
+    expect(t.widget<EditableText>(field(2)).focusNode.hasFocus, isTrue);
+  });
+
   for (final cancel in [true, false]) {
     testWidgets(
       'checking locks fields and ignores late success after ${cancel ? 'cancel' : 'timeout'}',
@@ -577,6 +593,31 @@ void main() {
         expect(f.scans, skip ? 0 : 1);
       },
     );
+  }
+  for (final (name, width, mobileData) in [
+    ('a wide window with mobile data asks', 1280.0, true),
+    ('a narrow window without mobile data does not ask', 400.0, false),
+  ]) {
+    testWidgets('$name before a full rescan', (t) async {
+      final uid = await f.add();
+      await start(
+        t,
+        target: uid,
+        kind: 'webdav',
+        metered: true,
+        width: width,
+        mobileData: mobileData,
+      );
+      await f.repo.addLibraryFolder(uid, '');
+      await tap(t, 'Quét lại toàn bộ');
+      expect(
+        find.text('Quét lại toàn bộ bằng dữ liệu di động?'),
+        mobileData ? findsOneWidget : findsNothing,
+      );
+      await t.pumpWidget(const SizedBox());
+      container.invalidate(cloudSyncProvider);
+      await t.pump();
+    });
   }
   for (final action in ['wait', 'back', 'outside']) {
     testWidgets('metered rescan prompt: $action', (t) async {

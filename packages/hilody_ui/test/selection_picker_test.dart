@@ -918,4 +918,25 @@ void main() {
     );
     handle.dispose();
   });
+
+  testWidgets('the title is a heading, the close button is not part of it', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(1300, 800));
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(host(_opener((_) {})));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(find.text('Pick')),
+      isSemantics(label: 'Pick', isHeader: true),
+    );
+    // A node of its own, not the whole dialog.
+    expect(tester.getSemantics(find.text('Pick')).rect.width, lessThan(600));
+    expect(
+      tester.getSemantics(find.byType(KIconButton)),
+      isSemantics(isHeader: false),
+    );
+    semantics.dispose();
+  });
 }
