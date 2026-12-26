@@ -16,7 +16,6 @@ import '../../../plugins/state/store_ops.dart';
 import '../../../plugins/state/store_view_models.dart';
 import '../../../plugins/state/update_downloads_provider.dart';
 import '../../plugins/updates/update_failures.dart';
-import '../../settings/settings_routes.dart';
 import '../../store_frame/store_frame.dart';
 import '../../store_frame/store_repo_banner.dart';
 import '../parts/skin_part_screen.dart';
