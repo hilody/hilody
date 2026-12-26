@@ -15,6 +15,7 @@ import 'dialog_log_row.dart';
 import 'dialog_skin.dart';
 import 'dialog_skin_art.dart';
 import 'dialog_stage.dart';
+import 'dialog_still.dart';
 import 'lyrics_skin_paint.dart';
 import 'lyrics_style_look.dart';
 

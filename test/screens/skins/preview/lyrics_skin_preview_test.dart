@@ -13,7 +13,6 @@ import 'package:hilody/src/lyrics/ui/lyrics_spinner.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
 import 'package:hilody/src/lyrics/ui/style/code_font.dart';
-import 'package:hilody/src/lyrics/ui/style/dialog_skin_art.dart';
 import 'package:hilody/src/lyrics/ui/style/scene_layer.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
 import 'package:hilody/src/platform/state/document_picker_provider.dart';
@@ -38,7 +37,9 @@ import 'package:hilody/src/screens/skins/preview/lyrics_preview_frame.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_capture.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_controls.dart';
 import 'package:hilody/src/lyrics/ui/style/dialog_box.dart';
+import 'package:hilody/src/lyrics/ui/style/dialog_art.dart';
 import 'package:hilody/src/lyrics/ui/style/dialog_stage.dart';
+import 'package:hilody/src/lyrics/ui/style/dialog_still.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_controls.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_stage.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_stage_area.dart';
@@ -895,22 +896,86 @@ void main() {
     });
   });
 
-  testWidgets('the picture of a dialog skin is set in its font', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      const Directionality(
-        textDirection: TextDirection.ltr,
-        child: LyricsPreviewFrame(spec: dialog, brightness: Brightness.light),
-      ),
-    );
-    final words = tester.widget<Text>(
-      find.descendant(
-        of: find.byType(DialogStill),
-        matching: find.byType(Text),
-      ),
-    );
-    expect(words.style!.fontFamily, lyricsSkinFamily(LyricsSkinFont.vt323));
+  testWidgets('the picture of a dialog skin shows a sample singer, a name and '
+      'a line half typed in its font', (tester) async {
+    for (final place in DialogPlace.values) {
+      await tester.pumpWidget(
+        Directionality(
+          key: ValueKey(place),
+          textDirection: TextDirection.ltr,
+          child: LyricsPreviewFrame(
+            spec: LyricsSpec(
+              kind: LyricsSkinKind.dialog,
+              font: LyricsSkinFont.vt323,
+              dialog: LyricsDialog(
+                portrait: (
+                  place: place,
+                  shape: DialogShape.square,
+                  cells: 16,
+                  duotone: null,
+                  hard: false,
+                ),
+              ),
+            ),
+            brightness: Brightness.light,
+          ),
+        ),
+      );
+      final still = find.byType(DialogStill);
+      Finder shown(Finder matching) =>
+          find.descendant(of: still, matching: matching);
+      expect(shown(find.text('Mira Vale')), findsOneWidget);
+      expect(shown(find.byType(DialogPortraitFrame)), findsOneWidget);
+      final frame = tester.widget<DialogPortraitFrame>(
+        find.byType(DialogPortraitFrame),
+      );
+      expect(frame.stands, place == DialogPlace.stand);
+      final words = tester.widget<Text>(shown(find.textContaining('Say my')));
+      expect(words.data, 'Say my name before');
+      expect(words.style!.fontFamily, lyricsSkinFamily(LyricsSkinFont.vt323));
+      expect(shown(find.byKey(dialogMarkKey)), findsNothing);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('the picture of a dialog skin holds the sky and the foot of its '
+      'scene', (tester) async {
+    await tester.runAsync(() async {
+      // A tile red above and blue below.
+      final recorder = ui.PictureRecorder();
+      Canvas(recorder)
+        ..drawRect(
+          const Rect.fromLTWH(0, 0, 480, 260),
+          Paint()..color = const Color(0xFFFF0000),
+        )
+        ..drawRect(
+          const Rect.fromLTWH(0, 260, 480, 260),
+          Paint()..color = const Color(0xFF0000FF),
+        );
+      final tile = await recorder.endRecording().toImage(480, 520);
+      final pair = await captureLyricsPreviewPair(
+        dialog,
+        files: LyricsSceneFiles('two', (_) async => null),
+        decodeArt: (_, request, _) async =>
+            request.path == 'assets/sky.png' ||
+                request.path == 'assets/night.png'
+            ? tile.clone()
+            : _square(),
+        view: tester.view,
+      );
+      tile.dispose();
+      final codec = await ui.instantiateImageCodec(pair.light);
+      final image = (await codec.getNextFrame()).image;
+      final rgba = (await image.toByteData())!;
+      List<int> at(int x, int y) => [
+        for (var c = 0; c < 3; c++)
+          rgba.getUint8((y * image.width + x) * 4 + c),
+      ];
+      expect(at(2, 2), [255, 0, 0]);
+      expect(at(2, 317), [0, 0, 255]);
+      image.dispose();
+      codec.dispose();
+    });
   });
 
   testWidgets('both kinds draw their 800 x 320 pictures', (tester) async {

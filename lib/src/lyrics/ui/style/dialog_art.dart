@@ -97,11 +97,7 @@ class DialogPortrait extends ConsumerWidget {
     final portrait = ref.watch(lyricPortraitProvider(trackId));
     final artist = portrait.artist;
     final tall = height ?? side;
-    // Standing, it keeps a clear edge inside its fade: a picture that reached
-    // the bounds of the mask would leave a hairline where a pixel is shared.
-    final border = stands
-        ? 1.0
-        : (spec.place == DialogPlace.inside ? 3.0 : 4.0);
+    final border = DialogPortraitFrame.borderOf(spec, stands: stands);
     final wide = math.max(0.0, side - 2 * border);
     final high = math.max(0.0, tall - 2 * border);
     final inner = math.max(wide, high);
@@ -138,6 +134,61 @@ class DialogPortrait extends ConsumerWidget {
         ),
       );
     }
+    return DialogPortraitFrame(
+      picture: picture,
+      tones: spec.duotone == null
+          ? null
+          : ref.watch(portraitTonesProvider(trackId)).value,
+      side: side,
+      height: height,
+      spec: spec,
+      stands: stands,
+      inside: inside,
+      corner: corner,
+    );
+  }
+}
+
+/// [picture], a square of the longer side, cut, coloured and ringed as [spec]
+/// says a picture [side] wide is.
+class DialogPortraitFrame extends StatelessWidget {
+  const DialogPortraitFrame({
+    super.key,
+    required this.picture,
+    required this.side,
+    this.height,
+    this.tones,
+    this.spec = dialogDefaultPortrait,
+    this.inside = false,
+    this.stands = false,
+    this.corner,
+  });
+
+  final Widget picture;
+  final double side;
+  final double? height;
+
+  /// Of the picture, for two tones; null while they are not known.
+  final PictureTones? tones;
+  final DialogPortraitSpec spec;
+  final bool inside;
+  final bool stands;
+  final BorderRadius? corner;
+
+  /// The ring around a picture [side] wide; standing, the clear edge inside
+  /// its fade.
+  static double borderOf(DialogPortraitSpec spec, {required bool stands}) =>
+      // A picture that reached the bounds of the mask would leave a hairline
+      // where a pixel is shared.
+      stands ? 1 : (spec.place == DialogPlace.inside ? 3 : 4);
+
+  @override
+  Widget build(BuildContext context) {
+    final border = borderOf(spec, stands: stands);
+    final wide = math.max(0.0, side - 2 * border);
+    final high = math.max(0.0, (height ?? side) - 2 * border);
+    final inner = math.max(wide, high);
+    var picture = this.picture;
     picture = SizedBox(
       width: wide,
       height: high,
@@ -146,9 +197,7 @@ class DialogPortrait extends ConsumerWidget {
       ),
     );
     if (spec.duotone case (final dark, final light)) {
-      final tones =
-          ref.watch(portraitTonesProvider(trackId)).value ??
-          const (low: 0.0, mid: 127.5, high: 255.0);
+      final tones = this.tones ?? const (low: 0.0, mid: 127.5, high: 255.0);
       picture = ColorFiltered(
         colorFilter: dialogGreyFilter(tones, hard: spec.hard),
         child: picture,

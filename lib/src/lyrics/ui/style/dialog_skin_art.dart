@@ -2,7 +2,6 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
-import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../plugins/domain/package/lyrics_spec.dart';
@@ -136,6 +135,7 @@ class DialogSkinScene extends StatefulWidget {
     required this.layers,
     required this.clock,
     this.frozen = false,
+    this.fromTop,
   });
 
   final List<DialogLayer> layers;
@@ -145,6 +145,10 @@ class DialogSkinScene extends StatefulWidget {
 
   /// Keeps the layers where they are.
   final bool frozen;
+
+  /// Null stands the tiles on the foot of the area; else they hang from its top
+  /// with this much of them above it.
+  final double? fromTop;
 
   @override
   State<DialogSkinScene> createState() => _DialogSkinSceneState();
@@ -218,6 +222,7 @@ class _DialogSkinSceneState extends State<DialogSkinScene> {
             [for (final layer in widget.layers) layer.pixelated],
             _slid,
             _dpr,
+            widget.fromTop,
           ),
         ),
       ),
@@ -226,8 +231,10 @@ class _DialogSkinSceneState extends State<DialogSkinScene> {
 }
 
 class _ScenePainter extends CustomPainter {
-  _ScenePainter(this.images, this.pixelated, this.slid, this.dpr)
+  _ScenePainter(this.images, this.pixelated, this.slid, this.dpr, this.fromTop)
     : super(repaint: slid);
+
+  final double? fromTop;
 
   final List<ui.Image?> images;
   final List<bool> pixelated;
@@ -259,7 +266,12 @@ class _ScenePainter extends CustomPainter {
         canvas.drawImageRect(
           image,
           source,
-          Rect.fromLTWH(x, size.height - height, width, height),
+          Rect.fromLTWH(
+            x,
+            fromTop == null ? size.height - height : -fromTop!,
+            width,
+            height,
+          ),
           paint,
         );
       }
@@ -271,75 +283,6 @@ class _ScenePainter extends CustomPainter {
       !listEquals(old.images, images) ||
       !listEquals(old.pixelated, pixelated) ||
       old.dpr != dpr ||
+      old.fromTop != fromTop ||
       old.slid != slid;
-}
-
-/// The still picture of a skin: its box with [line] on its scene.
-class DialogStill extends StatelessWidget {
-  const DialogStill({super.key, required this.drawing, required this.line});
-
-  final DialogDrawing drawing;
-  final String line;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final frame = drawing.spec.frame;
-    final insets = dialogInsets(frame);
-    final room = EdgeInsets.symmetric(
-      horizontal: insets.side,
-      vertical: insets.top,
-    );
-    final text = Padding(
-      padding: room,
-      child: Text(
-        line,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: theme.textTheme.bodyLarge!.copyWith(
-          fontSize: 20 * drawing.type.scale,
-          fontWeight: drawing.type.weight,
-          color: scheme.onSurface,
-        ),
-      ),
-    );
-    final box = frame == null
-        ? DecoratedBox(
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHigh,
-              border: Border.all(color: scheme.primary, width: 3),
-              borderRadius: const BorderRadius.all(Radius.circular(18)),
-            ),
-            child: text,
-          )
-        : CustomPaint(
-            painter: DialogFramePainter(
-              frame: frame,
-              image: CodeArtScope.of(
-                context,
-                theme.brightness == Brightness.dark
-                    ? frame.darkImage ?? frame.image
-                    : frame.image,
-              ),
-              fill: scheme.surfaceContainerHigh,
-              dpr: MediaQuery.devicePixelRatioOf(context),
-              words: room,
-            ),
-            child: text,
-          );
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        DialogSkinScene(layers: drawing.spec.scene, clock: null),
-        Padding(
-          padding: const EdgeInsets.all(KSpace.x4),
-          child: Align(
-            alignment: Alignment.bottomCenter,
-            child: SizedBox(width: double.infinity, child: box),
-          ),
-        ),
-      ],
-    );
-  }
 }
