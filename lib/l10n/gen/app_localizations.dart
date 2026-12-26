@@ -15308,7 +15308,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsAddDialogHelper.
   ///
   /// In en, this message translates to:
-  /// **'The address of the plugins.json file. Must be https, except for machines on your home network (localhost, 192.168.x…).'**
+  /// **'The address of the repository\'s catalog. Must be https, except for machines on your home network (localhost, 192.168.x…).'**
   String get pluginsAddDialogHelper;
 
   /// No description provided for @pluginsAddDialogConfirm.

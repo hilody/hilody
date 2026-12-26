@@ -11210,7 +11210,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsAddDialogHelper =>
-      'The address of the plugins.json file. Must be https, except for machines on your home network (localhost, 192.168.x…).';
+      'The address of the repository\'s catalog. Must be https, except for machines on your home network (localhost, 192.168.x…).';
 
   @override
   String get pluginsAddDialogConfirm => 'Add';

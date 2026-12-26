@@ -277,6 +277,33 @@ void main() {
         },
       );
 
+      testWidgets('the keyboard goes from the name to the note', (
+        tester,
+      ) async {
+        final h = ConfigHarness([_model]);
+        await pumpConfigForm(tester, h, size: size);
+        await tester.tap(find.text('Model *'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Add model…'));
+        await tester.pumpAndSettle();
+        Finder input(String hint) => find.descendant(
+          of: find.ancestor(
+            of: find.text(hint),
+            matching: find.byType(TextField),
+          ),
+          matching: find.byType(EditableText),
+        );
+        final note = input('Note (optional), for example: Ollama at home');
+        final name = input('Model name, exactly as the server expects it');
+        await tester.showKeyboard(name);
+        // The key the field asks the keyboard for.
+        await tester.testTextInput.receiveAction(
+          tester.widget<EditableText>(name).textInputAction!,
+        );
+        await tester.pump();
+        expect(tester.widget<EditableText>(note).focusNode.hasFocus, isTrue);
+      });
+
       testWidgets('custom: the box can be cancelled', (tester) async {
         final h = ConfigHarness([_model]);
         await pumpConfigForm(tester, h, size: size);

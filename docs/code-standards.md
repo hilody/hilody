@@ -99,6 +99,8 @@ CI jobs and release builds live in [docs/ci-and-builds.md](ci-and-builds.md).
   per-row streams or whole `nowPlayingProvider`.
 - Inject startup dependencies through `ProviderScope` overrides in
   `lib/hilody.dart` so tests override them the same way.
+- No provider retries by itself (`retry:` on the root `ProviderScope`). One that
+  needs it declares its own `retry:` with the reason.
 
 ## Use what exists
 

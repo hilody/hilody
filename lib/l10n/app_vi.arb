@@ -7762,7 +7762,7 @@
   "pluginsReposFooter": "Gỡ một repository thì plugin đã cài từ đó vẫn giữ, nhưng không nhận cập nhật nữa.",
   "pluginsAddDialogUrlLabel": "URL",
   "pluginsAddDialogUrlHint": "https://…/plugins.json",
-  "pluginsAddDialogHelper": "Địa chỉ tệp plugins.json. Phải là https, trừ máy trong mạng nhà (localhost, 192.168.x…).",
+  "pluginsAddDialogHelper": "Địa chỉ danh mục của repository. Phải là https, trừ máy trong mạng nhà (localhost, 192.168.x…).",
   "pluginsAddDialogConfirm": "Thêm",
   "pluginsAddDialogLoading": "Đang tải…",
   "pluginsCancel": "Huỷ",

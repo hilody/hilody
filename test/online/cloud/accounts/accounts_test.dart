@@ -458,6 +458,19 @@ void main() {
     }
   });
 
+  testWidgets('the keyboard walks from the address to the password', (t) async {
+    await start(t);
+    await t.showKeyboard(field(0));
+    for (var i = 0; i < 2; i++) {
+      // The key the field asks the keyboard for.
+      await t.testTextInput.receiveAction(
+        t.widget<EditableText>(field(i)).textInputAction!,
+      );
+      await t.pump();
+    }
+    expect(t.widget<EditableText>(field(2)).focusNode.hasFocus, isTrue);
+  });
+
   for (final cancel in [true, false]) {
     testWidgets(
       'checking locks fields and ignores late success after ${cancel ? 'cancel' : 'timeout'}',
