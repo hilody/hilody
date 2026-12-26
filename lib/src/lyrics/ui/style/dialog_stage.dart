@@ -209,6 +209,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
             final reading = stage.reading(i);
             return reading != null && reading.hasText ? reading.text : null;
           },
+          ruby: (i) => stage.reading(i)?.hasRuby ?? false,
           translated: translated,
           width: textWidth,
           maxHeight: math.max(

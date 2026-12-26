@@ -104,15 +104,16 @@ class DialogSaid {
   );
 }
 
-/// The rows of words a line takes at [width], and the height of one.
+/// The rows of words a line takes at [width], and the height of the tallest.
 ({int rows, double row}) dialogRows(
   BuildContext context,
   KRubyText line, {
   required double width,
 }) {
   final painter = line.painter(context, maxWidth: width);
-  final rows = math.max(1, painter.computeLineMetrics().length);
-  final row = painter.height / rows;
+  final metrics = painter.computeLineMetrics();
+  final rows = math.max(1, metrics.length);
+  final row = metrics.fold(0.0, (tall, line) => math.max(tall, line.height));
   painter.dispose();
   return (rows: rows, row: row);
 }
@@ -133,6 +134,7 @@ DialogFit dialogFit(
   required KRubyText Function(int index) line,
   required String? Function(int index) reading,
   required bool translated,
+  bool Function(int index)? ruby,
   required double width,
   required double maxHeight,
   int maxRows = _rows,
@@ -148,10 +150,17 @@ DialogFit dialogFit(
   final sub = dialogSubStyle(context);
   final scaler = MediaQuery.textScalerOf(context);
   var wordsFull = false;
-  for (final i in longest.take(dialogMeasured)) {
+  // Rows with furigana are taller: one of them is measured, however short.
+  final measuredLines = longest.take(dialogMeasured).toList();
+  var annotated = ruby == null ? null : longest.where(ruby).firstOrNull;
+  if (annotated != null && !measuredLines.contains(annotated)) {
+    measuredLines.last = annotated;
+  }
+  for (final i in measuredLines) {
     final text = reading(i);
     final readingDone = text == null || readingRows >= maxSubRows;
-    if (wordsFull && readingDone) continue;
+    if (wordsFull && readingDone && i != annotated) continue;
+    if (i == annotated) annotated = null;
     final measured = dialogRows(context, line(i), width: width);
     rows = math.max(rows, math.min(measured.rows, maxRows));
     row = math.max(row, measured.row);
