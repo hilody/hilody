@@ -454,4 +454,30 @@ void main() {
 
     expect(host.phases.last, KMorphPhase.strip);
   });
+
+
+  testWidgets('a resize under a still finger moves the page at once', (
+    tester,
+  ) async {
+    final host = await _pump(tester);
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byKey(_bar)),
+    );
+    await finger.moveBy(const Offset(0, 300));
+    await tester.pump();
+
+    tester.view.physicalSize = const Size(800, 400);
+    await tester.pump();
+    await tester.pump();
+    // The same share of the shorter way to the strip.
+    final top = 300 * (400 - 64) / _travel;
+    expect(_frame(tester).top, moreOrLessEquals(top, epsilon: 1));
+
+    await finger.moveBy(const Offset(0, 10));
+    await tester.pump();
+    expect(_frame(tester).top, moreOrLessEquals(top + 10, epsilon: 1));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(host.phases.last, KMorphPhase.strip);
+  });
 }

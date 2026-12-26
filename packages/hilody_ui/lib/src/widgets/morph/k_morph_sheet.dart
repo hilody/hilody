@@ -361,7 +361,14 @@ class KMorphSheetState extends State<KMorphSheet>
         label: widget.stripLabel,
         child: LayoutBuilder(
           builder: (context, constraints) {
-            _size = constraints.biggest;
+            if (_size != constraints.biggest) {
+              _size = constraints.biggest;
+              // The strip has moved, and a finger holding still would not
+              // make the value measure it again.
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) setState(_measure);
+              });
+            }
             return AnimatedBuilder(
               animation: _anim,
               builder: (context, _) => Stack(
