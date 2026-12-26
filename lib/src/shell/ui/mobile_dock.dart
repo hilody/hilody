@@ -5,8 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'dock_geometry.dart';
 
-/// The mobile shell's bottom dock: the selection panel, the mini player and
-/// the bottom bar, top to bottom, painted in that order (the bar last, so a
+/// The mobile shell's bottom dock: the selection panel, the strip of the
+/// minimised web page, the mini player and the bottom bar, top to bottom, painted in that order (the bar last, so a
 /// mini player card swiped down slides behind it).
 ///
 /// The dock shows the blocks it is given and no others: the shell passes no
@@ -33,6 +33,7 @@ class MobileDock extends StatelessWidget {
     super.key,
     this.selection,
     this.selectionShown = true,
+    this.strip,
     this.miniPlayer,
     this.bottomBar,
     this.hidden = false,
@@ -44,6 +45,9 @@ class MobileDock extends StatelessWidget {
   /// lives there); [selectionShown] says whether it takes room and a gap.
   final Widget? selection;
   final bool selectionShown;
+
+  /// The minimised web page, [dockStripHeight] tall.
+  final Widget? strip;
   final Widget? miniPlayer;
   final Widget? bottomBar;
   final bool hidden;
@@ -61,10 +65,14 @@ class MobileDock extends StatelessWidget {
     final bottomGap = dockBottomGap(platform, media.padding.bottom);
     final hasMini = miniPlayer != null;
     final hasBar = bottomBar != null;
+    final hasStrip = strip != null;
     final hasSelection = selection != null && selectionShown;
+    final hasBlock = hasStrip || hasMini || hasBar;
     final rowHeight =
+        (hasStrip ? dockStripHeight : 0) +
         (hasMini ? miniPlayerHeight : 0) +
         (hasBar ? KLayout.bottomBar : 0) +
+        (hasStrip && (hasMini || hasBar) ? dockGap : 0) +
         (hasMini && hasBar ? dockGap : 0);
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -74,8 +82,7 @@ class MobileDock extends StatelessWidget {
             bottomGap +
             rowHeight +
             (hasSelection
-                ? KSelectionPanel.headerHeight +
-                      (hasMini || hasBar ? dockGap : 0)
+                ? KSelectionPanel.headerHeight + (hasBlock ? dockGap : 0)
                 : 0);
         final cap = math.min(
           constraints.maxHeight,
@@ -109,7 +116,15 @@ class MobileDock extends StatelessWidget {
                           key: const ValueKey('dock-selection'),
                           child: selection!,
                         ),
-                      if (hasSelection && (hasMini || hasBar))
+                      if (hasSelection && hasBlock)
+                        const SizedBox(height: dockGap),
+                      if (hasStrip)
+                        SizedBox(
+                          key: const ValueKey('dock-strip'),
+                          height: dockStripHeight,
+                          child: strip,
+                        ),
+                      if (hasStrip && (hasMini || hasBar))
                         const SizedBox(height: dockGap),
                       if (hasMini)
                         SizedBox(
