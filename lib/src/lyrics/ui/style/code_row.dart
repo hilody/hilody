@@ -1066,6 +1066,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
           kind: KRollKind.words,
           row: _wordRow,
           size: size,
+          family: lyric.fontFamily,
           sung: (rows) => _current && timed ? _caretRow.value : passed(rows),
           child: stacked(headed ? lines.sublist(1) : lines, key: _words),
         ),
