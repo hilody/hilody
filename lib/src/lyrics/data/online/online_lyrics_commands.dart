@@ -299,25 +299,38 @@ class OnlineLyricsCommands {
   /// "Không đúng bài": refuses the online copy [track] shows (by id and by
   /// text), drops it (the cache row of a lyrics plugin, and the kept copy when
   /// that is the one shown) and lets the lookup go on with the next candidate.
-  Future<void> reject(TrackId track) async {
+  /// Writes nothing when the kept copy is no longer the one shown.
+  Future<StoreResult> reject(TrackId track) async {
     final shown = shownOnline(track);
     final key = shown == null ? null : cacheKeyOf(track, shown.providerId);
-    if (shown == null || key == null) return;
+    if (shown == null || key == null) return StoreResult.notStored;
     // The text is read first so the hash is computed off the transaction.
     final String? syncedText;
     final String? plainText;
+    LyricsPinRow? initial;
     if (shown.how == OnlineHow.kept) {
-      final pin = await pins.read(track);
-      syncedText = pin?.syncedText;
-      plainText = pin?.plainText;
+      initial = await pins.read(track);
+      if (initial == null ||
+          initial.providerId != shown.providerId ||
+          initial.remoteId != shown.remoteId) {
+        return StoreResult.notStored;
+      }
+      syncedText = initial.syncedText;
+      plainText = initial.plainText;
     } else {
-      final row = await _cacheRow(key, shown.providerId);
+      // A row of another result gives no hash: the refusal goes by id alone.
+      var row = await _cacheRow(key, shown.providerId);
+      if (row?.remoteId != shown.remoteId) row = null;
       syncedText = row?.syncedText;
       plainText = row?.plainText;
     }
     final hash = await _runHashOnlineText(run, syncedText, plainText);
-    await db.transaction(() async {
-      await rejects.add(
+    final result = await db.transaction(() async {
+      // A copy kept while the hash ran stays.
+      if (initial != null && await pins.read(track) != initial) {
+        return StoreResult.notStored;
+      }
+      final added = await rejects.add(
         track,
         providerId: shown.providerId,
         remoteId: shown.remoteId,
@@ -333,8 +346,10 @@ class OnlineLyricsCommands {
         }
       }
       if (shown.how == OnlineHow.kept) await pins.clear(track);
+      return added;
     });
-    onRejected(track);
+    if (result == StoreResult.stored) onRejected(track);
+    return result;
   }
 
   /// "Lời trong file": the file's lyrics win over a kept online copy.
