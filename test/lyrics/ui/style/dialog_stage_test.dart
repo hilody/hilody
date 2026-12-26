@@ -823,6 +823,14 @@ void main() {
     );
     host.container.invalidate(lyricsReadingProvider);
     await settle(tester);
+    // The log is built again with it, and the box stays.
+    expect(
+      find.descendant(
+        of: find.byType(DialogLogRow),
+        matching: find.textContaining('uvwxyz', findRichText: true),
+      ),
+      findsOneWidget,
+    );
     expect(tester.getSize(box).height, closed);
     await tester.tap(button);
     await settle(tester);
