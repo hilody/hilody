@@ -72,6 +72,12 @@ class _DialogStageState extends ConsumerState<DialogStage> {
   /// The finger on the column, passed to the list.
   Drag? _drag;
 
+  /// The button has focus only so that Esc is heard.
+  bool _tookFocus = false;
+
+  /// The log, made once for a height: a new line must not build it again.
+  (double, Widget)? _list;
+
   LyricsStage get _stage => widget.stage;
 
   @override
@@ -83,6 +89,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
   @override
   void didUpdateWidget(DialogStage old) {
     super.didUpdateWidget(old);
+    _list = null;
     if (old.stage.paused != _stage.paused) {
       old.stage.paused.removeListener(_onOpen);
       _stage.paused.addListener(_onOpen);
@@ -96,11 +103,23 @@ class _DialogStageState extends ConsumerState<DialogStage> {
     super.dispose();
   }
 
-  /// Esc reaches the stage only from a node inside it.
+  /// Esc reaches the stage only from a node inside it. Focus taken for that
+  /// is given back when the log closes, and never taken from a text field.
   void _onOpen() {
-    if (!_stage.paused.value) return;
+    if (!_stage.paused.value) {
+      if (_tookFocus && _button.hasPrimaryFocus) {
+        _button.unfocus(
+          disposition: UnfocusDisposition.previouslyFocusedChild,
+        );
+      }
+      _tookFocus = false;
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _stage.paused.value) _button.requestFocus();
+      if (!mounted || !_stage.paused.value || textInputFocused()) return;
+      if (_button.hasPrimaryFocus) return;
+      _tookFocus = true;
+      _button.requestFocus();
     });
   }
 
@@ -278,6 +297,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
     final side = (area.width - boxWidth) / 2 + KSpace.x1;
     final listRight = low ? _lowSide : 0.0;
     stage.onHeight(listHeight);
+    if (_list?.$1 != listHeight) _list = (listHeight, widget.list(listHeight));
 
     final line = shown >= 0 ? lines[shown] : const LyricLine(Duration.zero, '');
     final l10n = AppLocalizations.of(context);
@@ -311,7 +331,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
           bottom: listBottom,
           left: 0,
           right: listRight,
-          child: faded(visible: open, child: widget.list(listHeight)),
+          child: faded(visible: open, child: _list!.$2),
         ),
         // Stays in the tree while the log is open: a drag that began on it is
         // still being passed on.
