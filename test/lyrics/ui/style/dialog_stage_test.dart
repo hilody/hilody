@@ -1150,6 +1150,8 @@ void main() {
     List<Override> extra = const [],
     _Loader? loader,
     Lyrics? lyrics,
+    Size size = const Size(400, 800),
+    double textScale = 1,
   }) async {
     final image = (await tester.runAsync(
       () => createTestImage(width: 48, height: 52, cache: false),
@@ -1160,6 +1162,8 @@ void main() {
       trackId: trackId,
       brightness: brightness,
       lyrics: lyrics,
+      size: size,
+      textScale: textScale,
       extra: [
         seekSkinLoaderProvider.overrideWithValue(
           (loader?..image = image) ?? _Loader(image),
@@ -1625,6 +1629,13 @@ void main() {
       expect(fade.opacity, 0);
     });
   }
+
+  testWidgets('very large text leaves no negative room over the rows', (
+    tester,
+  ) async {
+    await openSkin(tester, font: LyricsSkinFont.vt323, textScale: 4);
+    expect(tester.takeException(), isNull);
+  });
 
   for (final place in DialogPlace.values) {
     final stays = place == DialogPlace.inside;

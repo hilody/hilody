@@ -674,10 +674,13 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
     );
   }
 
-  double _over(BuildContext context) =>
-      (MediaQuery.textScalerOf(context).scale(widget.size) *
-              widget.drawing.type.over)
-          .ceilToDouble();
+  double _over(BuildContext context) => math.min(
+    // No more than the margin it is taken from.
+    _room(context, widget.drawing.spec.frame).top,
+    (MediaQuery.textScalerOf(context).scale(widget.size) *
+            widget.drawing.type.over)
+        .ceilToDouble(),
+  );
 
   /// The words of the current page and the rows under them.
   Widget _words(BuildContext context) {
