@@ -228,7 +228,8 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   left"), two sharing the height where three do not fit, else one more fading
   under the system bar; what the app already knows of the song as tiles
   (`songCardDetailsProvider`, which refreshes nothing from a server and is read
-  only while that page shows), a missing fact leaving no tile; the lyrics page
+  only while that page shows), a missing fact leaving no tile; album, genre and
+  source take what the short facts, as wide as their text, leave; the lyrics page
   shows the sung line, its reading and translation and the next lines
   (`DeckLyrics`). Hiding the lyrics leaves
   the cover and the row as they are. The page keeps one watcher of the

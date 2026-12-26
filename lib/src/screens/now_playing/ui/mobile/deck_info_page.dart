@@ -15,9 +15,15 @@ import '../../../../plugins/state/remote_sources_provider.dart';
 
 const deckInfoPage = 'info';
 
-/// Lines of a tile: the name of a fact over the fact.
+/// Text of a tile and its lines: the name of a fact over the fact.
+const double _labelSize = 12;
+const double _valueSize = 16;
 const double _labelLine = 16;
 const double _valueLine = 22;
+
+/// Under the grid's 8 so the longest name of a short fact is whole in a third
+/// of a row of 360.
+const double _tileSide = KSpace.x1 * 1.5;
 
 /// Facts of the current song: one line, or tiles.
 class DeckInfoPage extends KDeckPage {
@@ -46,19 +52,26 @@ class DeckInfoPage extends KDeckPage {
     }
     return Align(
       alignment: Alignment.topCenter,
-      child: _Tiles(height: room.size.height - room.foot),
+      child: _Tiles(
+        height: room.size.height - room.foot,
+        width: room.size.width - 2 * KSpace.x4,
+      ),
     );
   }
 }
 
-typedef _Fact = ({String name, String value, int flex});
+/// A [short] fact is as wide as its text; the other one takes what is left.
+typedef _Fact = ({String name, String value, bool short});
 
 /// The facts of the current song as one or two rows of tiles in [height]; a
 /// fact the app does not have gets no tile.
 class _Tiles extends ConsumerStatefulWidget {
-  const _Tiles({required this.height});
+  const _Tiles({required this.height, required this.width});
 
   final double height;
+
+  /// Width of a row.
+  final double width;
 
   @override
   ConsumerState<_Tiles> createState() => _TilesState();
@@ -104,24 +117,31 @@ class _TilesState extends ConsumerState<_Tiles> {
               padding: EdgeInsets.only(top: i == 0 ? 0 : KSpace.x2),
               child: SizedBox(
                 height: tile,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Large text has room for two, alike.
-                    for (final (j, fact)
-                        in (big ? row.take(2) : row).indexed) ...[
-                      if (j > 0) const SizedBox(width: KSpace.x2),
-                      Expanded(
-                        flex: big ? 1 : fact.flex,
-                        child: _Tile(fact, named: tile >= words),
-                      ),
-                    ],
-                  ],
-                ),
+                child: _row(row, big: big, named: tile >= words),
               ),
             ),
         ],
       ),
+    );
+  }
+
+  Widget _row(List<_Fact> facts, {required bool big, required bool named}) {
+    // Large text has room for two, alike.
+    final shown = big ? facts.take(2).toList() : facts;
+    final alike = big || shown.every((f) => f.short);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: KSpace.x2,
+      children: [
+        for (final fact in shown)
+          if (alike || !fact.short)
+            Expanded(child: _Tile(fact, named: named))
+          else
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: widget.width / 3),
+              child: IntrinsicWidth(child: _Tile(fact, named: named)),
+            ),
+      ],
     );
   }
 
@@ -137,10 +157,10 @@ class _TilesState extends ConsumerState<_Tiles> {
 
   /// The rows of tiles the song has, empty ones left out.
   List<List<_Fact>> _facts(AppLocalizations l10n, SongDetails d) {
-    _Fact? fact(String name, String? value, {int flex = 1}) =>
+    _Fact? fact(String name, String? value, {bool short = true}) =>
         value == null || value.isEmpty
         ? null
-        : (name: name, value: value, flex: flex);
+        : (name: name, value: value, short: short);
     final released = d.releaseDate;
     final year = d.year ?? released?.year;
     final remote = d.remote;
@@ -151,7 +171,7 @@ class _TilesState extends ConsumerState<_Tiles> {
       );
       rows = [
         [
-          fact(l10n.libraryInfoGroupSource, source),
+          fact(l10n.libraryInfoGroupSource, source, short: false),
           fact(l10n.libraryInfoReleased, _released(released, year)),
         ],
       ];
@@ -159,7 +179,7 @@ class _TilesState extends ConsumerState<_Tiles> {
       final last = d.lastPlayedAt;
       rows = [
         [
-          fact(l10n.libraryInfoAlbum, d.album, flex: 2),
+          fact(l10n.libraryInfoAlbum, d.album, short: false),
           fact(
             l10n.libraryInfoPlayCount,
             d.playCount > 0 ? '${d.playCount}' : null,
@@ -167,7 +187,7 @@ class _TilesState extends ConsumerState<_Tiles> {
           fact(l10n.librarySortYear, year?.toString()),
         ],
         [
-          fact(l10n.libraryInfoGenre, d.genre),
+          fact(l10n.libraryInfoGenre, d.genre, short: false),
           fact(
             l10n.libraryInfoLastPlayed,
             last == null ? null : _listenDay(l10n, last),
@@ -223,6 +243,18 @@ class _Tile extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: style,
     );
+    // Drawn smaller where it does not fit, never cut.
+    Widget whole(String text, TextStyle style) => FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: line(text, style),
+    );
+    final value = theme.textTheme.titleMedium!.copyWith(
+      fontSize: _valueSize,
+      height: _valueLine / _valueSize,
+      fontWeight: FontWeight.w700,
+      color: ink,
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         color: ink.withValues(alpha: 0.07),
@@ -232,27 +264,24 @@ class _Tile extends StatelessWidget {
         child: OverflowBox(
           maxHeight: double.infinity,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: KSpace.x3),
+            padding: const EdgeInsets.symmetric(horizontal: _tileSide),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (named)
-                  line(
+                  whole(
                     fact.name,
                     theme.textTheme.labelMedium!.copyWith(
-                      height: _labelLine / 12,
+                      fontSize: _labelSize,
+                      height: _labelLine / _labelSize,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
-                line(
-                  fact.value,
-                  theme.textTheme.titleMedium!.copyWith(
-                    height: _valueLine / 16,
-                    fontWeight: FontWeight.w700,
-                    color: ink,
-                  ),
-                ),
+                if (fact.short)
+                  whole(fact.value, value)
+                else
+                  line(fact.value, value),
               ],
             ),
           ),

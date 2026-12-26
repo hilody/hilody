@@ -1,6 +1,10 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
 
-import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:flutter/rendering.dart'
+    show RenderFittedBox, RenderParagraph, RenderRepaintBoundary;
+import 'package:flutter/services.dart' show FontLoader;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
@@ -101,6 +105,7 @@ Future<_Deck> _pump(
   double? row,
   Upcoming upcoming = const Upcoming([], 0),
   double textScale = 1,
+  String language = 'vi',
   SongDetails? details,
 }) async {
   final world = NotifierProvider<_Live, _World>(
@@ -176,7 +181,7 @@ Future<_Deck> _pump(
           body: Builder(
             builder: (context) => Localizations.override(
               context: context,
-              locale: const Locale('vi'),
+              locale: Locale(language),
               child: Align(
                 alignment: Alignment.bottomCenter,
                 child: NowPlayingDeck(
@@ -429,6 +434,45 @@ void main() {
   // The queue comes round: what plays after the last song is the first.
   const wrapped = Upcoming([TrackId(5), TrackId(6), TrackId(2), TrackId(3)], 2);
 
+  SongDetails facts({
+    String? album = 'Divide',
+    int? year = 2017,
+    String? genre = 'Pop',
+    int playCount = 42,
+    int? lastPlayedAt,
+    RemoteTrackInfo? remote,
+    ReleaseDate? released,
+  }) => SongDetails(
+    id: const TrackId(1),
+    title: 'Shape of You',
+    status: remote == null ? SongFileStatus.present : SongFileStatus.remote,
+    addedAt: DateTime(2021, 3, 5, 12).millisecondsSinceEpoch,
+    folder: null,
+    album: album,
+    year: year,
+    genre: genre,
+    playCount: playCount,
+    lastPlayedAt: lastPlayedAt,
+    remote: remote,
+    releaseDate: released,
+  );
+
+  final listened = DateTime(2020, 4, 6, 12).millisecondsSinceEpoch;
+
+  /// Songs whose title and artist are cut on any phone.
+  Map<int, TrackInfo?> longSongs() => {
+    1: _shape,
+    for (var i = 2; i <= 6; i++)
+      i: _info(i, 'Song $i ${'of a very long name ' * 4}', artist: 'A ' * 60),
+  };
+  const following = Upcoming([
+    TrackId(2),
+    TrackId(3),
+    TrackId(4),
+    TrackId(5),
+    TrackId(6),
+  ], 5);
+
   testWidgets('a tall queue page lists the next song first, then what the '
       'queue says follows it', (tester) async {
     await _pump(
@@ -493,29 +537,6 @@ void main() {
     expect(find.byType(TrackCover), findsNothing);
   });
 
-  SongDetails facts({
-    String? album = 'Divide',
-    int? year = 2017,
-    String? genre = 'Pop',
-    int playCount = 42,
-    int? lastPlayedAt,
-    RemoteTrackInfo? remote,
-    ReleaseDate? released,
-  }) => SongDetails(
-    id: const TrackId(1),
-    title: 'Shape of You',
-    status: remote == null ? SongFileStatus.present : SongFileStatus.remote,
-    addedAt: DateTime(2021, 3, 5, 12).millisecondsSinceEpoch,
-    folder: null,
-    album: album,
-    year: year,
-    genre: genre,
-    playCount: playCount,
-    lastPlayedAt: lastPlayedAt,
-    remote: remote,
-    releaseDate: released,
-  );
-
   const names = [
     'Album',
     'Số lần nghe',
@@ -541,14 +562,12 @@ void main() {
       )
       .width;
 
-  final listened = DateTime(2020, 4, 6, 12).millisecondsSinceEpoch;
-
-  testWidgets('a tall info page: a tile for each fact, the album twice as '
-      'wide', (tester) async {
+  testWidgets('a tall info page: a tile for each fact, the album as wide as '
+      'the short ones leave', (tester) async {
     await _pump(tester, details: facts(lastPlayedAt: listened), row: 176);
     await _toInfo(tester);
     expect(tiles(), names.sublist(0, 6));
-    expect(wide(tester, 'Album'), closeTo(2 * wide(tester, 'Năm'), 0.01));
+    expect(wide(tester, 'Album'), greaterThan(wide(tester, 'Năm')));
     expect(find.text('06/04/2020'), findsOneWidget);
     expect(find.text('05/03/2021'), findsOneWidget);
   });
@@ -620,20 +639,6 @@ void main() {
     expect(wide(tester, 'Album'), closeTo(wide(tester, 'Số lần nghe'), 0.01));
     expect(tester.takeException(), isNull);
   });
-
-  /// Songs whose title and artist are cut on any phone.
-  Map<int, TrackInfo?> longSongs() => {
-    1: _shape,
-    for (var i = 2; i <= 6; i++)
-      i: _info(i, 'Song $i ${'of a very long name ' * 4}', artist: 'A ' * 60),
-  };
-  const following = Upcoming([
-    TrackId(2),
-    TrackId(3),
-    TrackId(4),
-    TrackId(5),
-    TrackId(6),
-  ], 5);
 
   // The whole song rows of a deck 82, 144 and 176 high, by text scale.
   final wholeRows = {
@@ -732,4 +737,93 @@ void main() {
       await tester.pumpAndSettle();
     },
   );
+
+  // Last: the faces stay loaded for the rest of the file.
+  group('with the real faces', () {
+    setUpAll(() async {
+      final loader = FontLoader('Nunito');
+      for (final face in ['Regular', 'Medium', 'Bold']) {
+        final bytes = File('assets/fonts/Nunito-$face.ttf').readAsBytesSync();
+        loader.addFont(Future.value(ByteData.sublistView(bytes)));
+      }
+      await loader.load();
+    });
+
+    final online = facts(
+      year: null,
+      remote: remote,
+      released: const ReleaseDate(year: 2020, month: 12, day: 28),
+    );
+    final local = facts(
+      playCount: 1234,
+      lastPlayedAt: DateTime(2020, 12, 28, 12).millisecondsSinceEpoch,
+    );
+    for (final width in [360.0, 393.0]) {
+      for (final scale in [1.0, 1.3]) {
+        for (final language in ['vi', 'en']) {
+          for (final (kind, details) in [
+            ('local', local),
+            ('online', online),
+          ]) {
+            testWidgets('$width, ×$scale, $language, $kind song: every fact '
+                'of the short tiles is whole', (tester) async {
+              tester.view.physicalSize = Size(width, 800);
+              tester.view.devicePixelRatio = 1;
+              addTearDown(tester.view.reset);
+              await _pump(
+                tester,
+                details: details,
+                language: language,
+                row: 144,
+                textScale: scale,
+              );
+              await _toInfo(tester);
+              expect(tester.takeException(), isNull);
+              final fitted = find.descendant(
+                of: find.byType(KBottomDeck),
+                matching: find.byType(FittedBox),
+              );
+              // Six facts, or a source and a date: every name, and the value
+              // of each short one.
+              expect(fitted, findsNWidgets(kind == 'local' ? 10 : 3));
+              for (final e in fitted.evaluate()) {
+                final box = e.renderObject! as RenderFittedBox;
+                final text = box.child! as RenderParagraph;
+                final words = text.text.toPlainText();
+                expect(
+                  text.size.width,
+                  greaterThanOrEqualTo(
+                    text.getMaxIntrinsicWidth(double.infinity) - .5,
+                  ),
+                  reason: '$words is cut',
+                );
+                if (scale == 1) {
+                  expect(
+                    text.size.width,
+                    lessThanOrEqualTo(box.size.width + .01),
+                    reason: '$words is drawn smaller',
+                  );
+                }
+              }
+              // A date is whole whatever draws it.
+              for (final date in ['28/12/2020', '05/03/2021']) {
+                for (final e in find.text(date).evaluate()) {
+                  final text = tester.renderObject<RenderParagraph>(
+                    find.byElementPredicate((other) => other == e),
+                  );
+                  expect(
+                    text.size.width,
+                    greaterThanOrEqualTo(
+                      text.getMaxIntrinsicWidth(double.infinity) - .5,
+                    ),
+                    reason: '$date is cut',
+                  );
+                }
+              }
+            });
+          }
+        }
+      }
+    }
+  });
 }
