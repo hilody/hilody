@@ -13,7 +13,6 @@ import '../../library/state/track_search_provider.dart';
 import '../../lyrics/domain/lyrics_status.dart';
 import '../../lyrics/state/stored_track_lyrics_provider.dart';
 import '../../media/domain/track_id.dart';
-import '../../media/domain/track_info.dart';
 import '../../online/domain/contract/source_scripts.dart';
 import '../../online/domain/source/source_list.dart';
 import '../../online/state/online_browse_providers.dart';
@@ -23,7 +22,7 @@ import '../../playback/state/playback_position_provider.dart';
 import '../../playback/state/playback_providers.dart';
 import '../../playback/state/playback_settings_providers.dart';
 import '../../playback/state/queue_view_provider.dart';
-import '../../playback/state/track_info_providers.dart';
+import '../../playback/state/queue_row_infos.dart';
 import '../../plugins/state/plugin_run_provider.dart';
 import '../../plugins/state/plugin_store_providers.dart';
 import '../data/source_port_impl.dart';
@@ -54,7 +53,7 @@ ToolEnv buildToolEnv(Ref ref) {
     library: LibraryPortImpl(
       trackSearch: ref.read(trackSearchProvider),
       trackLookup: lookup,
-      trackInfo: (id) => _storedTrackInfo(ref, id),
+      trackInfos: ref.read(queueRowInfoLoaderProvider),
       overviewReader: ref.read(libraryOverviewReaderProvider),
     ),
     playback: PlaybackPortImpl(
@@ -155,16 +154,6 @@ Future<TrackLyrics> _storedLyrics(Ref ref, TrackId id) =>
       settled: (next) => next is LyricsLoading ? null : (value: next),
       timeout: const Duration(seconds: 5),
       onTimeout: () => const LyricsLoading(),
-    );
-
-/// The info of track [id] (null when the track is gone), once the first value
-/// has arrived. A stream error is rethrown.
-Future<TrackInfo?> _storedTrackInfo(Ref ref, TrackId id) =>
-    _settledRead<AsyncValue<TrackInfo?>, TrackInfo?>(
-      ref,
-      trackInfoProvider(id),
-      settled: (next) => next.isLoading ? null : (value: next.requireValue),
-      timeout: const Duration(seconds: 5),
     );
 
 /// Settled view of installed streaming sources; times out after 5 s with a

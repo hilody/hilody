@@ -347,7 +347,7 @@ void main() {
   group('arrow navigation', () {
     late Map<String, FocusNode> nodes;
 
-    Widget area() {
+    Widget area({ValueChanged<String>? onStart}) {
       nodes = {
         for (final k in ['a', 'b', 'c', 'd', 'e']) k: FocusNode(),
       };
@@ -368,7 +368,7 @@ void main() {
                         title: k,
                         semanticLabel: k,
                         focusNode: nodes[k],
-                        onPressed: () {},
+                        onPressed: () => onStart?.call(k),
                       ),
                   ],
                 ),
@@ -473,11 +473,12 @@ void main() {
 
     testWidgets('Enter on the focused tile starts it', (tester) async {
       useWindow(tester, _touch);
-      await tester.pumpWidget(host(area()));
+      final started = <String>[];
+      await tester.pumpWidget(host(area(onStart: started.add)));
       nodes['a']!.requestFocus();
       await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      expect(tester.takeException(), isNull);
+      expect(started, ['a']);
     });
   });
 

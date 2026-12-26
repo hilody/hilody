@@ -874,7 +874,6 @@ void main() {
 
     testWidgets('opened for lyrics it shows the lyrics skins, a pair with '
         'both parts named', (tester) async {
-      showLyricsPart();
       final h = await pumpSkinStore(tester, store());
       await open(tester, h, 'lyrics');
 
@@ -891,6 +890,7 @@ void main() {
     testWidgets('while the app cannot draw it there is no lyrics filter', (
       tester,
     ) async {
+      hideLyricsPart();
       final h = await pumpSkinStore(tester, store());
       await open(tester, h, 'lyrics');
       expect(find.text('Bar'), findsOneWidget);

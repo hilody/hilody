@@ -941,46 +941,6 @@
       }
     }
   },
-  "playbackDeckLastPlayed": "Nghe lần cuối {date}",
-  "@playbackDeckLastPlayed": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "playbackDeckYear": "Năm {year}",
-  "@playbackDeckYear": {
-    "placeholders": {
-      "year": {
-        "type": "String"
-      }
-    }
-  },
-  "playbackDeckAdded": "Thêm vào thư viện {date}",
-  "@playbackDeckAdded": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "playbackDeckSource": "Nguồn {name}",
-  "@playbackDeckSource": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "playbackDeckPublished": "Đăng {date}",
-  "@playbackDeckPublished": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
   "playbackEqTitle": "Bộ cân bằng",
   "playbackEqEntry": "Bộ cân bằng · {value}",
   "@playbackEqEntry": {
@@ -7664,7 +7624,7 @@
       }
     }
   },
-  "pluginsSandboxNote": "Plugin chạy trong hộp cát và chỉ kết nối được tới các địa chỉ đã khai lúc cài. Nhạc và ảnh bìa có thể tải từ máy chủ khác mà các địa chỉ đó chuyển tới.",
+  "pluginsSandboxNote": "Plugin chạy trong hộp cát và tự chọn nơi nó kết nối. Nhạc và ảnh bìa có thể tải từ máy chủ khác.",
   "pluginsNoMatch": "Không có plugin khớp.",
   "pluginsClearFilters": "Xoá bộ lọc",
   "pluginsLoadFailed": "Không đọc được danh sách plugin.",
@@ -8504,7 +8464,7 @@
       }
     }
   },
-  "pluginsCfgBadUrl": "Nhập địa chỉ https",
+  "pluginsCfgBadUrl": "Nhập địa chỉ https, hoặc http của máy trong mạng nhà",
   "pluginsCfgTooFew": "Chọn hoặc thêm ít nhất {n} mục",
   "@pluginsCfgTooFew": {
     "placeholders": {
@@ -9146,7 +9106,7 @@
   "@aiChatGuideCloudAction": {
     "description": "Button that opens the plugin store on the AI chat plugins."
   },
-  "aiChatGuideFoot": "Cài plugin là đồng ý cho nó gửi dữ liệu tới các địa chỉ nó khai. Chat không hỏi thêm.",
+  "aiChatGuideFoot": "Cài plugin là đồng ý để nó tự chọn nơi gửi dữ liệu. Chat không hỏi thêm.",
   "@aiChatGuideFoot": {
     "description": "Consent line at the foot of the no-plugin guide."
   },
@@ -10277,18 +10237,9 @@
   "@aiChatErrPluginFallback": {
     "description": "Name used when the chat's plugin is not installed any more."
   },
-  "aiChatErrNetworkTitle": "Không kết nối được tới {host}",
+  "aiChatErrNetworkTitle": "Không kết nối được tới máy chủ",
   "@aiChatErrNetworkTitle": {
-    "description": "Title of the network error card.",
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatErrNetworkTitleNoHost": "Không kết nối được tới máy chủ",
-  "@aiChatErrNetworkTitleNoHost": {
-    "description": "Title of the network error card when the host is not known."
+    "description": "Title of the network error card. It names no host."
   },
   "aiChatErrNetworkBody": "Kiểm tra mạng rồi thử lại. Tin của bạn vẫn ở đây.",
   "aiChatErrRateTitle": "{plugin} đang giới hạn số yêu cầu",
@@ -10395,16 +10346,8 @@
       }
     }
   },
-  "aiChatErrHostTitle": "Plugin không được phép gọi {host}",
-  "@aiChatErrHostTitle": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatErrHostTitleNoHost": "Plugin không được phép gọi địa chỉ này",
-  "aiChatErrHostBody": "Địa chỉ này không có trong danh sách plugin đã khai khi cài, nên Hilody chặn.",
+  "aiChatErrHostTitle": "Plugin không được phép gọi địa chỉ này",
+  "aiChatErrHostBody": "Địa chỉ công khai phải dùng https. http chỉ dùng được với máy trong mạng nhà.",
   "aiChatErrUpdatedTitle": "Plugin vừa được cập nhật",
   "aiChatErrUpdatedBody": "{plugin} cập nhật trong lúc trả lời nên lượt này dừng. Phần đã nhận vẫn ở trên.",
   "@aiChatErrUpdatedBody": {
@@ -12758,6 +12701,18 @@
       }
     }
   },
+  "onlineSavedCutShort": "Đã lưu {count} bài vào “{name}”. Nguồn còn bài nhưng không tải thêm được.",
+  "@onlineSavedCutShort": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "onlineSaved": "Đã lưu “{name}” thành playlist ({count} bài)",
   "@onlineSaved": {
     "placeholders": {
@@ -13402,6 +13357,7 @@
     }
   },
   "skinsPreviewInstallAndUse": "Cài và dùng",
+  "skinsPreviewLoading": "Đang tải skin…",
   "skinsPreviewInstalling": "Đang cài…",
   "skinsPreviewUse": "Dùng",
   "skinsPreviewUpdateTo": "Cập nhật lên bản {version}",
@@ -13522,6 +13478,17 @@
   },
   "skinsWarnUnknownValue": "{path}: không có giá trị này, {fallback}",
   "@skinsWarnUnknownValue": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnLowContrast": "{path}: chữ khó đọc, {fallback}",
+  "@skinsWarnLowContrast": {
     "placeholders": {
       "path": {
         "type": "String"
@@ -13866,5 +13833,52 @@
   "skinsPreviewTextLabel": "Lời mẫu",
   "skinsPreviewTextOriginal": "Lời gốc",
   "skinsPreviewTextTranslated": "Có dịch",
-  "skinsBothParts": "Lời + thanh tua"
+  "skinsBothParts": "Lời + thanh tua",
+  "skinsPreviewUseSet": "Dùng cả bộ",
+  "skinsPreviewInstallAndUseSet": "Cài và dùng cả bộ",
+  "skinsPreviewSetInUse": "Đang dùng cả bộ",
+  "skinsPreviewOnlyLyrics": "Chỉ lời",
+  "skinsPreviewOnlySeekbar": "Chỉ thanh tua",
+  "skinsPreviewLyricsInUse": "Đang dùng phần lời.",
+  "skinsPreviewSeekbarInUse": "Đang dùng phần thanh tua.",
+  "skinsUsingSet": "Đang dùng cả bộ “{name}”.",
+  "@skinsUsingSet": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsUsingSetRandomOff": "Đang dùng cả bộ “{name}”. Đã tắt đổi ngẫu nhiên.",
+  "@skinsUsingSetRandomOff": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsUsingLyricsOfSet": "Đang dùng lời của “{name}”.",
+  "@skinsUsingLyricsOfSet": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsUsingSeekbarOfSet": "Đang dùng thanh tua của “{name}”.",
+  "@skinsUsingSeekbarOfSet": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsUsingSeekbarOfSetRandomOff": "Đang dùng thanh tua của “{name}”. Đã tắt đổi ngẫu nhiên.",
+  "@skinsUsingSeekbarOfSetRandomOff": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

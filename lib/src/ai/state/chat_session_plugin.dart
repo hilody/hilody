@@ -32,6 +32,12 @@ Future<void> rebindChatPlugin(
     installGeneration: target.installedAt,
     model: await pluginDefaultModel(ref, target.installId),
   );
+  // A chat with nothing said yet gets no divider: a row would make it count
+  // as history.
+  if (!await store.hasUserMessage(conversation.id)) {
+    await ref.read(aiLastPluginProvider.notifier).set(target.installId);
+    return;
+  }
   await store.append(
     NewAiMessage(
       conversationId: conversation.id,

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -44,14 +45,11 @@ class _MultiSelectEditorState extends State<MultiSelectEditor>
   @override
   void didUpdateWidget(MultiSelectEditor old) {
     super.didUpdateWidget(old);
-    if (!_sameList(old.chosen, widget.chosen) && !commit.busy) {
+    // The order is the manifest's, not the choice: compare as sets.
+    if (!setEquals(old.chosen.toSet(), widget.chosen.toSet()) && !commit.busy) {
       _chosen = {...widget.chosen};
     }
   }
-
-  // reuse-ok: list-equality: order-sensitive option list compare kept next to its editor
-  bool _sameList(List<String> a, List<String> b) =>
-      a.length == b.length && a.toSet().containsAll(b);
 
   @override
   void dispose() {
@@ -88,10 +86,10 @@ class _MultiSelectEditorState extends State<MultiSelectEditor>
     final l10n = AppLocalizations.of(context);
     final field = widget.field;
     final max = _max;
-    final full = max != null && _chosen.length >= max;
     final refusal = commit.refusal;
-    // A refused pick goes back to what is stored.
+    // A refused pick goes back to what is stored, before the cap is counted.
     if (refusal != null && !commit.busy) _chosen = {...widget.chosen};
+    final full = max != null && _chosen.length >= max;
     final issue = _touched ? checkChoices(field, _chosen.length) : null;
     final error = configFieldError(l10n, issue, refusal);
     return Column(

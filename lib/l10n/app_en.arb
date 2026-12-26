@@ -1013,46 +1013,6 @@
       }
     }
   },
-  "playbackDeckLastPlayed": "Last played {date}",
-  "@playbackDeckLastPlayed": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "playbackDeckYear": "Year {year}",
-  "@playbackDeckYear": {
-    "placeholders": {
-      "year": {
-        "type": "String"
-      }
-    }
-  },
-  "playbackDeckAdded": "Added to library {date}",
-  "@playbackDeckAdded": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "playbackDeckSource": "Source {name}",
-  "@playbackDeckSource": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "playbackDeckPublished": "Published {date}",
-  "@playbackDeckPublished": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
   "playbackEqTitle": "Equalizer",
   "playbackEqEntry": "Equalizer · {value}",
   "@playbackEqEntry": {
@@ -7910,7 +7870,7 @@
       }
     }
   },
-  "pluginsSandboxNote": "Plugins run in a sandbox and can only connect to the addresses declared when installed. Music and covers may load from other servers those addresses redirect to.",
+  "pluginsSandboxNote": "Plugins run in a sandbox and choose where they connect. Music and covers may load from other servers.",
   "pluginsNoMatch": "No matching plugins.",
   "pluginsClearFilters": "Clear filters",
   "pluginsLoadFailed": "Couldn't read the plugin list.",
@@ -8750,7 +8710,7 @@
       }
     }
   },
-  "pluginsCfgBadUrl": "Enter an https address",
+  "pluginsCfgBadUrl": "Enter an https address, or http for a device on your home network",
   "pluginsCfgTooFew": "Choose or add at least {n} items",
   "@pluginsCfgTooFew": {
     "placeholders": {
@@ -9453,7 +9413,7 @@
   "@aiChatGuideCloudAction": {
     "description": "Button that opens the plugin store on the AI chat plugins."
   },
-  "aiChatGuideFoot": "Installing a plugin lets it send data to the addresses it declares. The chat does not ask again.",
+  "aiChatGuideFoot": "Installing a plugin lets it choose where it sends data. The chat does not ask again.",
   "@aiChatGuideFoot": {
     "description": "Consent line at the foot of the no-plugin guide."
   },
@@ -10584,18 +10544,9 @@
   "@aiChatErrPluginFallback": {
     "description": "Name used when the chat's plugin is not installed any more."
   },
-  "aiChatErrNetworkTitle": "Could not reach {host}",
+  "aiChatErrNetworkTitle": "Could not reach the server",
   "@aiChatErrNetworkTitle": {
-    "description": "Title of the network error card.",
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatErrNetworkTitleNoHost": "Could not reach the server",
-  "@aiChatErrNetworkTitleNoHost": {
-    "description": "Title of the network error card when the host is not known."
+    "description": "Title of the network error card. It names no host."
   },
   "aiChatErrNetworkBody": "Check your connection and try again. Your message is still here.",
   "aiChatErrRateTitle": "{plugin} is limiting requests",
@@ -10702,16 +10653,8 @@
       }
     }
   },
-  "aiChatErrHostTitle": "The plugin is not allowed to call {host}",
-  "@aiChatErrHostTitle": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatErrHostTitleNoHost": "The plugin is not allowed to call this address",
-  "aiChatErrHostBody": "This address is not in the list the plugin declared at install, so Hilody blocks it.",
+  "aiChatErrHostTitle": "The plugin is not allowed to call this address",
+  "aiChatErrHostBody": "A public address must use https. http works only for a device on your home network.",
   "aiChatErrUpdatedTitle": "The plugin was just updated",
   "aiChatErrUpdatedBody": "{plugin} was updated during the answer, so this turn stopped. What was received stays above.",
   "@aiChatErrUpdatedBody": {
@@ -13129,6 +13072,18 @@
       }
     }
   },
+  "onlineSavedCutShort": "Saved {count, plural, =1{1 song} other{{count} songs}} to “{name}”. The source has more, but they could not be loaded.",
+  "@onlineSavedCutShort": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "onlineSaved": "Saved “{name}” as a playlist ({count, plural, =1{1 song} other{{count} songs}})",
   "@onlineSaved": {
     "placeholders": {
@@ -13951,6 +13906,10 @@
   "@skinsPreviewInstallAndUse": {
     "description": "Primary action button in Preview for an uninstalled skin."
   },
+  "skinsPreviewLoading": "Loading the skin…",
+  "@skinsPreviewLoading": {
+    "description": "Screen reader label of the spinner over a skin preview while its pictures are still being read"
+  },
   "skinsPreviewInstalling": "Installing…",
   "@skinsPreviewInstalling": {
     "description": "Primary action button label while installing a skin from Preview."
@@ -14129,6 +14088,18 @@
   "skinsWarnUnknownValue": "{path}: unknown value, {fallback}",
   "@skinsWarnUnknownValue": {
     "description": "Localized skin.json warning for an unrecognized enum value.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnLowContrast": "{path}: hard to read, {fallback}",
+  "@skinsWarnLowContrast": {
+    "description": "Localized skin.json warning for a colour that does not read on its ground.",
     "placeholders": {
       "path": {
         "type": "String"
@@ -14620,5 +14591,78 @@
   "skinsBothParts": "Lyrics + seek bar",
   "@skinsBothParts": {
     "description": "Card of a skin with both parts."
+  },
+  "skinsPreviewUseSet": "Use the whole set",
+  "@skinsPreviewUseSet": {
+    "description": "Skin preview: buttons and snack bars of a package with lyrics and a seek bar."
+  },
+  "skinsPreviewInstallAndUseSet": "Install and use the set",
+  "@skinsPreviewInstallAndUseSet": {
+    "description": "Skin preview: buttons and snack bars of a package with lyrics and a seek bar."
+  },
+  "skinsPreviewSetInUse": "Using the whole set",
+  "@skinsPreviewSetInUse": {
+    "description": "Skin preview: buttons and snack bars of a package with lyrics and a seek bar."
+  },
+  "skinsPreviewOnlyLyrics": "Lyrics only",
+  "@skinsPreviewOnlyLyrics": {
+    "description": "Skin preview: buttons and snack bars of a package with lyrics and a seek bar."
+  },
+  "skinsPreviewOnlySeekbar": "Seek bar only",
+  "@skinsPreviewOnlySeekbar": {
+    "description": "Skin preview: buttons and snack bars of a package with lyrics and a seek bar."
+  },
+  "skinsPreviewLyricsInUse": "Using the lyrics part.",
+  "@skinsPreviewLyricsInUse": {
+    "description": "Skin preview: buttons and snack bars of a package with lyrics and a seek bar."
+  },
+  "skinsPreviewSeekbarInUse": "Using the seek bar part.",
+  "@skinsPreviewSeekbarInUse": {
+    "description": "Skin preview: buttons and snack bars of a package with lyrics and a seek bar."
+  },
+  "skinsUsingSet": "Using the whole “{name}” set.",
+  "@skinsUsingSet": {
+    "description": "Skin preview: buttons and snack bars of a package with lyrics and a seek bar.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsUsingSetRandomOff": "Using the whole “{name}” set. Random skin turned off.",
+  "@skinsUsingSetRandomOff": {
+    "description": "Skin preview: buttons and snack bars of a package with lyrics and a seek bar.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsUsingLyricsOfSet": "Using the lyrics of “{name}”.",
+  "@skinsUsingLyricsOfSet": {
+    "description": "Skin preview: buttons and snack bars of a package with lyrics and a seek bar.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsUsingSeekbarOfSet": "Using the seek bar of “{name}”.",
+  "@skinsUsingSeekbarOfSet": {
+    "description": "Skin preview: buttons and snack bars of a package with lyrics and a seek bar.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsUsingSeekbarOfSetRandomOff": "Using the seek bar of “{name}”. Random skin turned off.",
+  "@skinsUsingSeekbarOfSetRandomOff": {
+    "description": "Skin preview: buttons and snack bars of a package with lyrics and a seek bar.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

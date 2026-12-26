@@ -2,6 +2,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/lyrics_display_prefs.dart';
+import 'code_skin.dart';
 import 'lyric_rows.dart';
 
 /// The faintest the setting fades a sung line to, and the band over the sung
@@ -28,8 +29,10 @@ CodeColors codeColors(
   required List<Color> grounds,
   required LyricPhase phase,
   required LyricsDim dim,
+  CodePalette? skin,
+  bool marker = false,
 }) {
-  final words = scheme.onSurface;
+  final words = skin?.text ?? scheme.onSurface;
   if (phase == LyricPhase.upcoming) {
     return (
       words: words,
@@ -40,13 +43,18 @@ CodeColors codeColors(
     );
   }
   final current = phase == LyricPhase.current;
-  final behind = current
-      ? [
-          for (final ground in grounds)
-            Color.alphaBlend(accent.withValues(alpha: codeBandAlpha), ground),
-        ]
+  // Under a marker only the words stand on the line's colour.
+  final fill = skin == null
+      ? accent.withValues(alpha: codeBandAlpha)
+      : marker
+      ? null
+      : skin.line;
+  final behind = current && fill != null
+      ? [for (final ground in grounds) Color.alphaBlend(fill, ground)]
       : grounds;
-  final opacity = current || dim == LyricsDim.off ? 1.0 : codeFaintest;
+  final opacity = current || dim == LyricsDim.off
+      ? 1.0
+      : skin?.faintest ?? codeFaintest;
   bool reads(Color color) => behind.every(
     (ground) =>
         contrastRatio(
@@ -65,9 +73,9 @@ CodeColors codeColors(
 
   return (
     words: words,
-    name: lifted(accent),
-    call: lifted(scheme.secondary),
-    code: lifted(scheme.onSurfaceVariant),
-    comment: words,
+    name: lifted(skin?.name ?? accent),
+    call: lifted(skin?.call ?? scheme.secondary),
+    code: lifted(skin?.code ?? scheme.onSurfaceVariant),
+    comment: skin == null ? words : lifted(skin.comment),
   );
 }

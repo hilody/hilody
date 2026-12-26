@@ -61,7 +61,10 @@ class GateTool extends AiTool {
 
 /// A read tool whose result says it replaced the queue 1, 2, 3 (playing 2).
 class SwapQueueTool extends AiTool {
-  const SwapQueueTool();
+  const SwapQueueTool({this.tracks = const [1, 2, 3], this.playing = 1});
+
+  final List<int> tracks;
+  final int playing;
 
   @override
   String get name => 'swap_queue';
@@ -77,14 +80,14 @@ class SwapQueueTool extends AiTool {
 
   @override
   Future<ToolOutcome> call(Map<String, Object?> args, env) async =>
-      const ToolOutcome.ok(
+      ToolOutcome.ok(
         'ok',
         done: ToolDone(
           replacedQueue: ReplacedQueueSnapshot(
-            tracks: [1, 2, 3],
-            userOrder: [1, 2, 3],
+            tracks: tracks,
+            userOrder: tracks,
             shuffled: false,
-            previousIndex: 1,
+            previousIndex: playing,
           ),
         ),
       );
@@ -242,11 +245,15 @@ void main() {
   late ChatHarness t;
   late GateTool gateTool;
 
-  Future<void> start({bool ready = true, FakeLibrary? library}) async {
+  Future<void> start({
+    bool ready = true,
+    FakeLibrary? library,
+    SwapQueueTool swap = const SwapQueueTool(),
+  }) async {
     gateTool = GateTool();
     t = await ChatHarness.create(
       ready: ready,
-      tools: [gateTool, const SwapQueueTool()],
+      tools: [gateTool, swap],
       library: library,
     );
   }
@@ -1385,6 +1392,23 @@ void main() {
       expect(t.playbackWrite.plays, hasLength(1));
     },
   );
+
+  test('replayQueue starts at the second copy of a repeated song', () async {
+    await start(swap: const SwapQueueTool(tracks: [1, 2, 1], playing: 2));
+    t.engine.rounds
+      ..add(
+        ScriptedRound.calls([
+          {'name': 'swap_queue', 'args': <String, Object?>{}},
+        ]),
+      )
+      ..add(ScriptedRound.reply('swapped'));
+    await t.sendAndWait('swap');
+    final tool = (await transcript()).firstWhere(
+      (m) => m.role == AiMessageRole.tool,
+    );
+    expect(await t.session.replayQueue(tool.id), ReplayResult.played);
+    expect(t.playbackWrite.plays.single.startIndex, 2);
+  });
 
   test('replayQueue plays online songs of the replaced queue', () async {
     await start(library: FakeLibrary(trackCount: 2, remoteIds: {3}));

@@ -2110,36 +2110,6 @@ abstract class AppLocalizations {
   /// **'Next up · {count} left'**
   String playbackDeckNextLeft(int count);
 
-  /// No description provided for @playbackDeckLastPlayed.
-  ///
-  /// In en, this message translates to:
-  /// **'Last played {date}'**
-  String playbackDeckLastPlayed(String date);
-
-  /// No description provided for @playbackDeckYear.
-  ///
-  /// In en, this message translates to:
-  /// **'Year {year}'**
-  String playbackDeckYear(String year);
-
-  /// No description provided for @playbackDeckAdded.
-  ///
-  /// In en, this message translates to:
-  /// **'Added to library {date}'**
-  String playbackDeckAdded(String date);
-
-  /// No description provided for @playbackDeckSource.
-  ///
-  /// In en, this message translates to:
-  /// **'Source {name}'**
-  String playbackDeckSource(String name);
-
-  /// No description provided for @playbackDeckPublished.
-  ///
-  /// In en, this message translates to:
-  /// **'Published {date}'**
-  String playbackDeckPublished(String date);
-
   /// No description provided for @playbackEqTitle.
   ///
   /// In en, this message translates to:
@@ -15098,7 +15068,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsSandboxNote.
   ///
   /// In en, this message translates to:
-  /// **'Plugins run in a sandbox and can only connect to the addresses declared when installed. Music and covers may load from other servers those addresses redirect to.'**
+  /// **'Plugins run in a sandbox and choose where they connect. Music and covers may load from other servers.'**
   String get pluginsSandboxNote;
 
   /// No description provided for @pluginsNoMatch.
@@ -16646,7 +16616,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsCfgBadUrl.
   ///
   /// In en, this message translates to:
-  /// **'Enter an https address'**
+  /// **'Enter an https address, or http for a device on your home network'**
   String get pluginsCfgBadUrl;
 
   /// No description provided for @pluginsCfgTooFew.
@@ -17869,7 +17839,7 @@ abstract class AppLocalizations {
   /// Consent line at the foot of the no-plugin guide.
   ///
   /// In en, this message translates to:
-  /// **'Installing a plugin lets it send data to the addresses it declares. The chat does not ask again.'**
+  /// **'Installing a plugin lets it choose where it sends data. The chat does not ask again.'**
   String get aiChatGuideFoot;
 
   /// Tooltip of the copy button under a message.
@@ -18958,17 +18928,11 @@ abstract class AppLocalizations {
   /// **'Plugin'**
   String get aiChatErrPluginFallback;
 
-  /// Title of the network error card.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not reach {host}'**
-  String aiChatErrNetworkTitle(String host);
-
-  /// Title of the network error card when the host is not known.
+  /// Title of the network error card. It names no host.
   ///
   /// In en, this message translates to:
   /// **'Could not reach the server'**
-  String get aiChatErrNetworkTitleNoHost;
+  String get aiChatErrNetworkTitle;
 
   /// No description provided for @aiChatErrNetworkBody.
   ///
@@ -19135,19 +19099,13 @@ abstract class AppLocalizations {
   /// No description provided for @aiChatErrHostTitle.
   ///
   /// In en, this message translates to:
-  /// **'The plugin is not allowed to call {host}'**
-  String aiChatErrHostTitle(String host);
-
-  /// No description provided for @aiChatErrHostTitleNoHost.
-  ///
-  /// In en, this message translates to:
   /// **'The plugin is not allowed to call this address'**
-  String get aiChatErrHostTitleNoHost;
+  String get aiChatErrHostTitle;
 
   /// No description provided for @aiChatErrHostBody.
   ///
   /// In en, this message translates to:
-  /// **'This address is not in the list the plugin declared at install, so Hilody blocks it.'**
+  /// **'A public address must use https. http works only for a device on your home network.'**
   String get aiChatErrHostBody;
 
   /// No description provided for @aiChatErrUpdatedTitle.
@@ -23101,6 +23059,12 @@ abstract class AppLocalizations {
   /// **'Saved the first {cap} songs as playlist “{name}” (up to {cap} songs per save).'**
   String onlineSavedCapped(String name, int cap);
 
+  /// No description provided for @onlineSavedCutShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved {count, plural, =1{1 song} other{{count} songs}} to “{name}”. The source has more, but they could not be loaded.'**
+  String onlineSavedCutShort(String name, int count);
+
   /// No description provided for @onlineSaved.
   ///
   /// In en, this message translates to:
@@ -24691,6 +24655,12 @@ abstract class AppLocalizations {
   /// **'Install and use'**
   String get skinsPreviewInstallAndUse;
 
+  /// Screen reader label of the spinner over a skin preview while its pictures are still being read
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the skin…'**
+  String get skinsPreviewLoading;
+
   /// Primary action button label while installing a skin from Preview.
   ///
   /// In en, this message translates to:
@@ -24851,6 +24821,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{path}: unknown value, {fallback}'**
   String skinsWarnUnknownValue(String path, String fallback);
+
+  /// Localized skin.json warning for a colour that does not read on its ground.
+  ///
+  /// In en, this message translates to:
+  /// **'{path}: hard to read, {fallback}'**
+  String skinsWarnLowContrast(String path, String fallback);
 
   /// Localized skin.json warning for an invalid hex/role colour value.
   ///
@@ -25272,6 +25248,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Lyrics + seek bar'**
   String get skinsBothParts;
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the whole set'**
+  String get skinsPreviewUseSet;
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Install and use the set'**
+  String get skinsPreviewInstallAndUseSet;
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Using the whole set'**
+  String get skinsPreviewSetInUse;
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics only'**
+  String get skinsPreviewOnlyLyrics;
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Seek bar only'**
+  String get skinsPreviewOnlySeekbar;
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Using the lyrics part.'**
+  String get skinsPreviewLyricsInUse;
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Using the seek bar part.'**
+  String get skinsPreviewSeekbarInUse;
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Using the whole “{name}” set.'**
+  String skinsUsingSet(String name);
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Using the whole “{name}” set. Random skin turned off.'**
+  String skinsUsingSetRandomOff(String name);
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Using the lyrics of “{name}”.'**
+  String skinsUsingLyricsOfSet(String name);
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Using the seek bar of “{name}”.'**
+  String skinsUsingSeekbarOfSet(String name);
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Using the seek bar of “{name}”. Random skin turned off.'**
+  String skinsUsingSeekbarOfSetRandomOff(String name);
 }
 
 class _AppLocalizationsDelegate

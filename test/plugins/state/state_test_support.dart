@@ -18,7 +18,11 @@ import '../data/services_test_support.dart';
 
 /// A container over an in-memory database; [unlocked] is the Pro state.
 class StateHarness {
-  StateHarness({bool unlocked = false, List<Override> more = const []}) {
+  StateHarness({
+    bool unlocked = false,
+    List<Override> more = const [],
+    FetchAnswer? fetch,
+  }) {
     db = openTestDb();
     dir = tempDir();
     container = ProviderContainer(
@@ -32,7 +36,7 @@ class StateHarness {
         ),
         scriptCheckerProvider.overrideWithValue(FakeChecker()),
         pluginFetcherProvider.overrideWithValue(
-          FakeFetcher((_) async => throw StateError('offline')),
+          FakeFetcher(fetch ?? (_) async => throw StateError('offline')),
         ),
         pluginStreamingUnlockedProvider.overrideWithValue(unlocked),
         ...more,

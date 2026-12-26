@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/tables.dart';
@@ -150,12 +149,7 @@ class ProxyWorld {
           source: source,
           manifest: streamingWith(hosts: ['example.com']),
         );
-        await (db.update(
-          db.plugins,
-        )..where((t) => t.installId.equals(row.installId))).write(
-          PluginsCompanion(consentedHostsJson: Value(jsonEncode(worldHosts))),
-        );
-        return (await rows.byId(row.installId))!;
+        return row;
       });
 
   /// `stream.js` answers [url] with [mime].
@@ -187,8 +181,6 @@ class ProxyWorld {
   }
 
   /// An update of the plugin (same install, same generation, new package).
-  /// The consent is written back in the same transaction: the fixture hosts
-  /// are not the manifest's, so an update would otherwise reset it.
   Future<void> updatePlugin() => rows.transaction(() async {
     final json = streamingWith(hosts: ['example.com']);
     final package = packageOf(json, {
@@ -196,13 +188,7 @@ class ProxyWorld {
         'src/$f': 'function execute(i) { return i; }',
     });
     await rows.switchPackage(installId, draftOf(package, 'v3-2000'));
-    await _consent(installId);
   });
-
-  Future<void> _consent(String id) =>
-      (db.update(db.plugins)..where((t) => t.installId.equals(id))).write(
-        PluginsCompanion(consentedHostsJson: Value(jsonEncode(worldHosts))),
-      );
 
   int get gen => watcher.view(installId)!.installedAt;
 

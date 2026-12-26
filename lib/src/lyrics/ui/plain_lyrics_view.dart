@@ -121,134 +121,139 @@ class PlainLyricsView extends ConsumerWidget {
               onDownload: onDownloadDict,
             ),
           Expanded(
-            // Desktop platforms add a scrollbar; lyrics scroll without one.
-            child: ScrollConfiguration(
-              behavior: ScrollConfiguration.of(context)
-                  .copyWith(scrollbars: false),
-              child: ListView.builder(
-                // Hand the first move to the page even in a single-update drag.
-                dragStartBehavior: KPullScope.maybeOf(context) != null
-                    ? DragStartBehavior.down
-                    : DragStartBehavior.start,
-                padding: EdgeInsets.fromLTRB(
-                  look.plainPadding(sidePadding),
-                  0,
-                  look.plainPadding(sidePadding),
-                  KSpace.x6 + MediaQuery.paddingOf(context).bottom,
-                ),
-                // Online, translated, or transliterated: one more item for credit.
-                itemCount:
-                    lines.length +
-                    (hasCreditItem(lyrics, layout, reading: reading) ? 1 : 0),
-                itemBuilder: (context, i) {
-                  if (i == lines.length) {
-                    // A style whose rows run to the edges of the list leaves
-                    // the margin of this line to it.
+            child: look.plainFrame(
+              sidePadding,
+              // Desktop platforms add a scrollbar; lyrics scroll without one.
+              (end) => ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context)
+                    .copyWith(scrollbars: false),
+                child: ListView.builder(
+                  // Hand the first move to the page even in a single-update drag.
+                  dragStartBehavior: KPullScope.maybeOf(context) != null
+                      ? DragStartBehavior.down
+                      : DragStartBehavior.start,
+                  padding: EdgeInsets.fromLTRB(
+                    look.plainPadding(sidePadding),
+                    0,
+                    end ?? look.plainPadding(sidePadding),
+                    KSpace.x6 + MediaQuery.paddingOf(context).bottom,
+                  ),
+                  // Online, translated, or transliterated: one more item for credit.
+                  itemCount:
+                      lines.length +
+                      (hasCreditItem(lyrics, layout, reading: reading) ? 1 : 0),
+                  itemBuilder: (context, i) {
+                    if (i == lines.length) {
+                      // A style whose rows run to the edges of the list leaves
+                      // the margin of this line to it.
+                      return Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal:
+                              sidePadding - look.plainPadding(sidePadding),
+                        ),
+                        child: LyricsCreditLine(
+                          sourceName: lyrics.online?.providerName,
+                          translatedTrack: layout == null ? null : id,
+                          readingSource: reading?.source,
+                          centered: align == LyricsAlign.center,
+                        ),
+                      );
+                    }
+                    final line = lines[i];
+                    final text = line.text;
+                    final lineReading = reading?.readingFor(line);
+                    Widget? styled(LineTranslation? translation) =>
+                        look.plainRow(
+                          index: i,
+                          line: line,
+                          size: lineSize,
+                          column: column,
+                          trackId: id,
+                          translation: translation,
+                          reading: lineReading,
+                          readingSize: readingSize,
+                          locale: lyricsLocale,
+                        );
+                    if (look.ownPlainRows) {
+                      return id == null || layout == null || text.isEmpty
+                          ? styled(null)!
+                          : TranslatedLineScope(
+                              trackId: id,
+                              line: line,
+                              layout: layout,
+                              builder: (context, translation) =>
+                                  styled(translation)!,
+                            );
+                    }
                     return Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal:
-                            sidePadding - look.plainPadding(sidePadding),
-                      ),
-                      child: LyricsCreditLine(
-                        sourceName: lyrics.online?.providerName,
-                        translatedTrack: layout == null ? null : id,
-                        readingSource: reading?.source,
-                        centered: align == LyricsAlign.center,
-                      ),
-                    );
-                  }
-                  final line = lines[i];
-                  final text = line.text;
-                  final lineReading = reading?.readingFor(line);
-                  Widget? styled(LineTranslation? translation) => look.plainRow(
-                    index: i,
-                    line: line,
-                    size: lineSize,
-                    column: column,
-                    trackId: id,
-                    translation: translation,
-                    reading: lineReading,
-                    readingSize: readingSize,
-                    locale: lyricsLocale,
-                  );
-                  if (look.ownPlainRows) {
-                    return id == null || layout == null || text.isEmpty
-                        ? styled(null)!
-                        : TranslatedLineScope(
-                            trackId: id,
-                            line: line,
-                            layout: layout,
-                            builder: (context, translation) =>
-                                styled(translation)!,
-                          );
-                  }
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: KSpace.x3),
-                    // A blank line is the break between two stanzas.
-                    child: text.isEmpty
-                        ? SizedBox(height: style.fontSize! * 0.75)
-                        : id == null || layout == null
-                        ? (lineReading == null
-                              ? Text(
-                                  text,
-                                  style: lineStyle,
-                                  locale: lyricsLocale,
-                                  textAlign: textAlign,
-                                )
-                              : DefaultTextStyle(
-                                  style: style,
-                                  textAlign: textAlign,
-                                  child: TranslatedLineText(
-                                    original: text,
-                                    reading: lineReading,
-                                    readingSize: readingSize,
-                                    readingStyle: plainReadingLineStyle(
-                                      context,
-                                      style,
-                                      readingSize,
-                                    ),
-                                    rubyColor: scheme.onSurfaceVariant,
+                      padding: const EdgeInsets.only(bottom: KSpace.x3),
+                      // A blank line is the break between two stanzas.
+                      child: text.isEmpty
+                          ? SizedBox(height: style.fontSize! * 0.75)
+                          : id == null || layout == null
+                          ? (lineReading == null
+                                ? Text(
+                                    text,
+                                    style: lineStyle,
                                     locale: lyricsLocale,
                                     textAlign: textAlign,
-                                    duration: Duration.zero,
+                                  )
+                                : DefaultTextStyle(
+                                    style: style,
+                                    textAlign: textAlign,
+                                    child: TranslatedLineText(
+                                      original: text,
+                                      reading: lineReading,
+                                      readingSize: readingSize,
+                                      readingStyle: plainReadingLineStyle(
+                                        context,
+                                        style,
+                                        readingSize,
+                                      ),
+                                      rubyColor: scheme.onSurfaceVariant,
+                                      locale: lyricsLocale,
+                                      textAlign: textAlign,
+                                      duration: Duration.zero,
+                                    ),
+                                  ))
+                          : TranslatedLineScope(
+                              trackId: id,
+                              line: line,
+                              layout: layout,
+                              builder: (context, translation) =>
+                                  DefaultTextStyle(
+                                    style: style,
+                                    textAlign: textAlign,
+                                    child: TranslatedLineText(
+                                      original: text,
+                                      translation: translation,
+                                      translationStyle: plainTranslationStyle(
+                                        context,
+                                        style,
+                                        trSize,
+                                      ),
+                                      originalStyle: plainReplacedOriginalStyle(
+                                        context,
+                                        style,
+                                        trSize,
+                                      ),
+                                      reading: lineReading,
+                                      readingSize: readingSize,
+                                      readingStyle: plainReadingLineStyle(
+                                        context,
+                                        style,
+                                        readingSize,
+                                      ),
+                                      rubyColor: scheme.onSurfaceVariant,
+                                      locale: lyricsLocale,
+                                      textAlign: textAlign,
+                                      duration: Duration.zero,
+                                    ),
                                   ),
-                                ))
-                        : TranslatedLineScope(
-                            trackId: id,
-                            line: line,
-                            layout: layout,
-                            builder: (context, translation) => DefaultTextStyle(
-                              style: style,
-                              textAlign: textAlign,
-                              child: TranslatedLineText(
-                                original: text,
-                                translation: translation,
-                                translationStyle: plainTranslationStyle(
-                                  context,
-                                  style,
-                                  trSize,
-                                ),
-                                originalStyle: plainReplacedOriginalStyle(
-                                  context,
-                                  style,
-                                  trSize,
-                                ),
-                                reading: lineReading,
-                                readingSize: readingSize,
-                                readingStyle: plainReadingLineStyle(
-                                  context,
-                                  style,
-                                  readingSize,
-                                ),
-                                rubyColor: scheme.onSurfaceVariant,
-                                locale: lyricsLocale,
-                                textAlign: textAlign,
-                                duration: Duration.zero,
-                              ),
                             ),
-                          ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
             ),
           ),

@@ -81,6 +81,8 @@ final class TabLoaded extends TabState {
     this.paging = const PagingIdle(),
     this.refreshing = false,
     this.refreshFailure,
+    this.refreshRetryAt,
+    this.refreshSpan,
     this.lazy = const {},
   });
 
@@ -101,6 +103,10 @@ final class TabLoaded extends TabState {
   /// The last reload failed; the content stays.
   final OnlineFailure? refreshFailure;
 
+  /// When that failure's rate limit ends, fixed when it arrived.
+  final DateTime? refreshRetryAt;
+  final Duration? refreshSpan;
+
   /// Section index to the state of its lazy load.
   final Map<int, LazyState> lazy;
 
@@ -114,6 +120,8 @@ final class TabLoaded extends TabState {
     PagingState? paging,
     bool? refreshing,
     OnlineFailure? refreshFailure,
+    DateTime? refreshRetryAt,
+    Duration? refreshSpan,
     bool clearRefreshFailure = false,
     Map<int, LazyState>? lazy,
   }) => TabLoaded(
@@ -127,6 +135,10 @@ final class TabLoaded extends TabState {
     refreshFailure: clearRefreshFailure
         ? null
         : refreshFailure ?? this.refreshFailure,
+    refreshRetryAt: clearRefreshFailure
+        ? null
+        : refreshRetryAt ?? this.refreshRetryAt,
+    refreshSpan: clearRefreshFailure ? null : refreshSpan ?? this.refreshSpan,
     lazy: lazy ?? this.lazy,
   );
 }

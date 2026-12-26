@@ -1405,31 +1405,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String playbackDeckLastPlayed(String date) {
-    return 'Last played $date';
-  }
-
-  @override
-  String playbackDeckYear(String year) {
-    return 'Year $year';
-  }
-
-  @override
-  String playbackDeckAdded(String date) {
-    return 'Added to library $date';
-  }
-
-  @override
-  String playbackDeckSource(String name) {
-    return 'Source $name';
-  }
-
-  @override
-  String playbackDeckPublished(String date) {
-    return 'Published $date';
-  }
-
-  @override
   String get playbackEqTitle => 'Equalizer';
 
   @override
@@ -11057,7 +11032,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsSandboxNote =>
-      'Plugins run in a sandbox and can only connect to the addresses declared when installed. Music and covers may load from other servers those addresses redirect to.';
+      'Plugins run in a sandbox and choose where they connect. Music and covers may load from other servers.';
 
   @override
   String get pluginsNoMatch => 'No matching plugins.';
@@ -12081,7 +12056,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get pluginsCfgBadUrl => 'Enter an https address';
+  String get pluginsCfgBadUrl =>
+      'Enter an https address, or http for a device on your home network';
 
   @override
   String pluginsCfgTooFew(String n) {
@@ -12892,7 +12868,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiChatGuideFoot =>
-      'Installing a plugin lets it send data to the addresses it declares. The chat does not ask again.';
+      'Installing a plugin lets it choose where it sends data. The chat does not ask again.';
 
   @override
   String get aiChatCopy => 'Copy';
@@ -13809,12 +13785,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiChatErrPluginFallback => 'Plugin';
 
   @override
-  String aiChatErrNetworkTitle(String host) {
-    return 'Could not reach $host';
-  }
-
-  @override
-  String get aiChatErrNetworkTitleNoHost => 'Could not reach the server';
+  String get aiChatErrNetworkTitle => 'Could not reach the server';
 
   @override
   String get aiChatErrNetworkBody =>
@@ -13931,17 +13902,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String aiChatErrHostTitle(String host) {
-    return 'The plugin is not allowed to call $host';
-  }
-
-  @override
-  String get aiChatErrHostTitleNoHost =>
+  String get aiChatErrHostTitle =>
       'The plugin is not allowed to call this address';
 
   @override
   String get aiChatErrHostBody =>
-      'This address is not in the list the plugin declared at install, so Hilody blocks it.';
+      'A public address must use https. http works only for a device on your home network.';
 
   @override
   String get aiChatErrUpdatedTitle => 'The plugin was just updated';
@@ -16749,6 +16715,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String onlineSavedCutShort(String name, int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString songs',
+      one: '1 song',
+    );
+    return 'Saved $_temp0 to “$name”. The source has more, but they could not be loaded.';
+  }
+
+  @override
   String onlineSaved(String name, int count) {
     final intl.NumberFormat countNumberFormat =
         intl.NumberFormat.decimalPattern(localeName);
@@ -17803,6 +17784,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get skinsPreviewInstallAndUse => 'Install and use';
 
   @override
+  String get skinsPreviewLoading => 'Loading the skin…';
+
+  @override
   String get skinsPreviewInstalling => 'Installing…';
 
   @override
@@ -17916,6 +17900,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String skinsWarnUnknownValue(String path, String fallback) {
     return '$path: unknown value, $fallback';
+  }
+
+  @override
+  String skinsWarnLowContrast(String path, String fallback) {
+    return '$path: hard to read, $fallback';
   }
 
   @override
@@ -18214,4 +18203,50 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get skinsBothParts => 'Lyrics + seek bar';
+
+  @override
+  String get skinsPreviewUseSet => 'Use the whole set';
+
+  @override
+  String get skinsPreviewInstallAndUseSet => 'Install and use the set';
+
+  @override
+  String get skinsPreviewSetInUse => 'Using the whole set';
+
+  @override
+  String get skinsPreviewOnlyLyrics => 'Lyrics only';
+
+  @override
+  String get skinsPreviewOnlySeekbar => 'Seek bar only';
+
+  @override
+  String get skinsPreviewLyricsInUse => 'Using the lyrics part.';
+
+  @override
+  String get skinsPreviewSeekbarInUse => 'Using the seek bar part.';
+
+  @override
+  String skinsUsingSet(String name) {
+    return 'Using the whole “$name” set.';
+  }
+
+  @override
+  String skinsUsingSetRandomOff(String name) {
+    return 'Using the whole “$name” set. Random skin turned off.';
+  }
+
+  @override
+  String skinsUsingLyricsOfSet(String name) {
+    return 'Using the lyrics of “$name”.';
+  }
+
+  @override
+  String skinsUsingSeekbarOfSet(String name) {
+    return 'Using the seek bar of “$name”.';
+  }
+
+  @override
+  String skinsUsingSeekbarOfSetRandomOff(String name) {
+    return 'Using the seek bar of “$name”. Random skin turned off.';
+  }
 }

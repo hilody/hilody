@@ -3,13 +3,11 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/online/data/proxy/upstream_chunk.dart';
-import 'package:hilody/src/online/data/proxy/upstream_judge.dart';
 import 'package:hilody/src/playback/domain/remote_playback.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
 
 import '../../support/async_settle.dart';
 import 'support/chunk_rig.dart';
-import 'support/proxy_harness.dart';
 
 void main() {
   final rig = ChunkRig()..install();
@@ -26,41 +24,31 @@ void main() {
       await open.handle.close();
     });
 
-    test('a redirect off the declared hosts serves later chunks', () async {
-      rig.h.fixture.redirect('/a', 'https://cdn.example.test/final');
-      final first = ok(await chunk(0, 1023, site: streamOnlySite)) as ChunkOpen;
-      await first.handle.close();
-      final second = ok(
-        await chunk(1024, 2047, start: first.target, site: streamOnlySite),
-      ) as ChunkOpen;
-      expect(rig.h.fixture.requests.map((r) => r.path), [
-        '/a',
-        '/final',
-        '/final',
-      ]);
-      expect(
-        rig.h.fixture.requests.last.headers.containsKey('x-api-key'),
-        isFalse,
-      );
-      await second.handle.close();
-    });
-
-    test('is refused once the stream host is no longer allowed', () async {
-      const site = UpstreamSite(
-        installId: 'i',
-        sourceName: 'n',
-        manifestHosts: declaredHosts,
-        consentedHosts: {'cdn.example.test'},
-      );
-      final result = await chunk(0, 1023, start: cached(), site: site);
-      expect(fail(result).code, 'blocked-host');
-      expect(rig.h.fixture.requests, isEmpty);
-    });
+    test(
+      'a redirect to another host serves later chunks without keys',
+      () async {
+        rig.h.fixture.redirect('/a', 'https://cdn.example.test/final');
+        final first = ok(await chunk(0, 1023)) as ChunkOpen;
+        await first.handle.close();
+        final second =
+            ok(await chunk(1024, 2047, start: first.target)) as ChunkOpen;
+        expect(rig.h.fixture.requests.map((r) => r.path), [
+          '/a',
+          '/final',
+          '/final',
+        ]);
+        expect(
+          rig.h.fixture.requests.last.headers.containsKey('x-api-key'),
+          isFalse,
+        );
+        await second.handle.close();
+      },
+    );
 
     test('is judged again before every chunk', () async {
       for (final url in [
-        'http://cdn.example.test/final',
-        'https://93.184.216.34/final',
+        'https://u:p@cdn.example.test/final',
+        'ftp://cdn.example.test/final',
       ]) {
         final result = await chunk(0, 1023, start: cached(url));
         expect(fail(result).code, 'blocked-host', reason: url);

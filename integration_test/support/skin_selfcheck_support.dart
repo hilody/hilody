@@ -188,6 +188,7 @@ Uint8List repackSkinZip(
   required int version,
   String? id,
   String? name,
+  Map<String, Object?> extra = const {},
 }) {
   final decoded = ZipDecoder().decodeBytes(baseZip);
   final out = Archive();
@@ -204,6 +205,7 @@ Uint8List repackSkinZip(
       map['version'] = version;
       if (id != null) map['id'] = id;
       if (name != null) map['name'] = name;
+      map.addAll(extra);
       final encoded = utf8.encode(jsonEncode(map));
       out.addFile(ArchiveFile(file.name, encoded.length, encoded));
     } else {

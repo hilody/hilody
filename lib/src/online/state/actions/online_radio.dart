@@ -87,7 +87,13 @@ class OnlineRadio {
         case OnlineOk(:final value):
           final queue = radioQueue(seed, value.page);
           if (queue.length < 2) return OnlinePlayResult.failed;
-          return await action.playFrom(installId, sourceName, queue, null);
+          return await action.playFrom(
+            installId,
+            sourceName,
+            queue,
+            null,
+            cancelled: () => cancel.isCancelled,
+          );
       }
     } finally {
       _running.remove(busy);

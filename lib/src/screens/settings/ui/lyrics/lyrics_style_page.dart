@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../lyrics/domain/lyrics_style.dart';
 import '../../../../lyrics/domain/lyrics_style_choice.dart';
+import '../../../../lyrics/state/lyrics_scene_provider.dart';
 import '../../../../lyrics/state/lyrics_settings.dart';
 import '../../../../lyrics/state/resolved_lyrics_style_provider.dart';
 import '../../../../lyrics/ui/style/lyrics_style_look.dart';
@@ -79,12 +80,15 @@ class LyricsStylePage extends ConsumerWidget {
         : const AsyncData(<InstalledLyricsSkinRecord>[]);
     final skins = installed.value ?? const <InstalledLyricsSkinRecord>[];
     final loading = installed.isLoading && !installed.hasValue;
+    final failed = ref.watch(lyricsSceneFailuresProvider);
+    bool unreadable(InstalledLyricsSkinRecord skin) =>
+        skin.spec == null || failed.contains(skin.scene?.id);
     final names = {
       for (final style in LyricsStyle.values)
         BuiltinLyricsStyle(style): lyricsStyleName(l10n, style),
     };
     final waiting = skins
-        .where((s) => s.spec == null && choice == SkinLyricsStyle(s.installId))
+        .where((s) => unreadable(s) && choice == SkinLyricsStyle(s.installId))
         .firstOrNull;
     void openStore() => unawaited(context.push(SkinPaths.storeFor('lyrics')));
     void openSkin(String id) =>
@@ -146,14 +150,14 @@ class LyricsStylePage extends ConsumerWidget {
                     value: SkinLyricsStyle(skin.installId),
                     preview: _SkinPicture(skin: skin),
                     title: skin.name,
-                    status: skin.spec == null
+                    status: unreadable(skin)
                         ? (skin == waiting
                               ? l10n.skinsStateWaiting
                               : l10n.skinsStateUnreadable)
                         : skin.hasUpdate
                         ? l10n.skinsStateHasUpdate
                         : null,
-                    unreadable: skin.spec == null,
+                    unreadable: unreadable(skin),
                     onReselect: () => openSkin(skin.installId),
                   ),
                 // Where the skins will be, while they are listed.

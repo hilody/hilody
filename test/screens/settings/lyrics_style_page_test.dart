@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style_choice.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
+import 'package:hilody/src/lyrics/state/lyrics_scene_provider.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
 import 'package:hilody/src/plugins/state/skins/installed_skin_lyrics_source.dart';
@@ -42,6 +43,16 @@ class _Skins extends InstalledLyricsSkinsSourceNotifier {
   void unreadable() => state = AsyncData([_skin(null)]);
 }
 
+class _NoSkins extends InstalledLyricsSkinsSourceNotifier {
+  @override
+  AsyncValue<List<InstalledLyricsSkinRecord>> build() => const AsyncData([]);
+}
+
+/// The page without a database: no skin is installed.
+final _noSkins = [
+  installedLyricsSkinsSourceProvider.overrideWith(_NoSkins.new),
+];
+
 class _Listed extends InstalledLyricsSkinsSourceNotifier {
   _Listed(this.first);
 
@@ -65,7 +76,12 @@ void main() {
   testWidgets('without the lyrics part there is no store and no skin card', (
     tester,
   ) async {
-    await pumpSettings(tester, location: SettingsPaths.lyricsStyle);
+    hideLyricsPart();
+    await pumpSettings(
+      tester,
+      location: SettingsPaths.lyricsStyle,
+      overrides: _noSkins,
+    );
     expect(find.text('Store'), findsNothing);
     expect(find.text('Built in'), findsOneWidget);
   });
@@ -74,7 +90,6 @@ void main() {
       'uses it, and one that cannot be read says the list shows', (
     tester,
   ) async {
-    showLyricsPart();
     const id = 'skin-00000000000000000000000000000001';
     final h = await pumpSettings(
       tester,
@@ -118,9 +133,47 @@ void main() {
     expect(find.textContaining('show as a list'), findsOneWidget);
   });
 
+  testWidgets('a scene whose pictures failed says it cannot be read', (
+    tester,
+  ) async {
+    final scene = InstalledLyricsSkinRecord(
+      installId: 'skin-00000000000000000000000000000001',
+      name: 'Scene',
+      spec: const LyricsSpec(
+        kind: LyricsSkinKind.scene,
+        scene: (
+          rest: 'assets/r.png',
+          played: 'assets/p.png',
+          tileHeight: 300,
+          restTint: null,
+        ),
+      ),
+      scene: LyricsSceneFiles('files', (_) async => null),
+      readPreview: null,
+      previewLight: null,
+      previewDark: null,
+      hasUpdate: false,
+    );
+    final h = await pumpSettings(
+      tester,
+      location: SettingsPaths.lyricsStyle,
+      overrides: [
+        installedLyricsSkinsSourceProvider.overrideWith(() => _Listed([scene])),
+      ],
+    );
+    await h.container
+        .read(lyricsStyleChoiceProvider.notifier)
+        .set(SkinLyricsStyle(scene.installId));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('show as a list'), findsNothing);
+    h.container.read(lyricsSceneFailuresProvider.notifier).add('files');
+    await tester.pumpAndSettle();
+    expect(find.text('Cannot be read · waiting'), findsOneWidget);
+    expect(find.textContaining('show as a list'), findsOneWidget);
+  });
+
   testWidgets('a skin card reads its picture once while the list is told '
       'again', (tester) async {
-    showLyricsPart();
     var reads = 0;
     const spec = LyricsSpec(kind: LyricsSkinKind.chat);
     // A new reader every time, as the source makes one.
@@ -158,7 +211,11 @@ void main() {
   testWidgets('the lyrics row names the style and opens its page', (
     tester,
   ) async {
-    await pumpSettings(tester, location: SettingsPaths.lyrics);
+    await pumpSettings(
+      tester,
+      location: SettingsPaths.lyrics,
+      overrides: _noSkins,
+    );
     await tester.scrollUntilVisible(find.text('Lyrics style'), 100);
     expect(find.text('List'), findsOneWidget);
     await tester.tap(find.text('Lyrics style'));
@@ -173,6 +230,7 @@ void main() {
     final h = await pumpSettings(
       tester,
       location: SettingsPaths.lyricsStyle,
+      overrides: _noSkins,
       scaffold: true,
     );
     await tester.tap(_card('Two-sided chat'));
@@ -197,6 +255,7 @@ void main() {
     final h = await pumpSettings(
       tester,
       location: SettingsPaths.lyricsStyle,
+      overrides: _noSkins,
       scaffold: true,
       // Every card and the switch under them.
       size: const Size(800, 1400),
@@ -224,6 +283,7 @@ void main() {
     final h = await pumpSettings(
       tester,
       location: SettingsPaths.lyricsStyle,
+      overrides: _noSkins,
       scaffold: true,
       // Every card and the switch under them.
       size: const Size(800, 1400),
@@ -251,6 +311,7 @@ void main() {
     final h = await pumpSettings(
       tester,
       location: SettingsPaths.lyricsStyle,
+      overrides: _noSkins,
       scaffold: true,
       size: const Size(1280, 800),
     );
@@ -279,6 +340,7 @@ void main() {
     await pumpSettings(
       tester,
       location: SettingsPaths.lyricsStyle,
+      overrides: _noSkins,
       scaffold: true,
       store: _FailingStore(),
     );
@@ -292,6 +354,7 @@ void main() {
     await pumpSettings(
       tester,
       location: SettingsPaths.lyricsStyle,
+      overrides: _noSkins,
       size: const Size(360, 800),
       textScale: 2,
       locale: const Locale('vi'),

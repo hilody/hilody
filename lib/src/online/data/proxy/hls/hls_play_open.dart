@@ -19,8 +19,8 @@ import 'mp4_boxes.dart';
 final _log = Logger('online.proxy');
 
 /// The shared open of an HLS answer: playlists, init and layout, then [p]
-/// serves the flat `mov` body (no head, no sniff). The answer was judged by
-/// the resolve step (`judgeUpstreamUrl`, the `:443` rule).
+/// serves the flat `mov` body (no head, no sniff). The answer's URL was
+/// judged when the script's output was read.
 Future<OpenOutcome> openHlsPlaythrough(
   Playthrough p,
   InstallView view, {

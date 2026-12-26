@@ -138,7 +138,7 @@ class SegmentFetcher {
     final got = await fetchWhole(
       flat.segmentUris[k],
       flat.origin.headers,
-      originHost: flat.originHost,
+      headerOrigin: flat.headerOrigin,
       site: site,
       client: client,
       limits: limits,
@@ -155,7 +155,7 @@ class SegmentFetcher {
         final keyRead = await _keys.get(
           key.uri,
           headers: flat.origin.headers,
-          originHost: flat.originHost,
+          headerOrigin: flat.headerOrigin,
           site: site,
           cancel: cancel,
           takeRequest: takeRequest,

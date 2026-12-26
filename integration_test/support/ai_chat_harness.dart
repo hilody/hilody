@@ -124,7 +124,6 @@ Future<ChatUnderTest> openChat(
       (ids) async => [for (final id in ids) ?library[id.value]],
     ),
     chatConfirmPreviewProvider.overrideWith((ref, call) async => preview),
-    chatCardHostProvider.overrideWith((ref, id) async => 'api.anthropic.com'),
     chatPlaylistLocationProvider.overrideWithValue(
       (id) async => id == null ? '/playlists' : '/playlists/p$id',
     ),

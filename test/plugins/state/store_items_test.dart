@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/plugins/data/repos/catalog_codec.dart';
 import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/plugins/data/install/plugin_activity.dart';
+import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
 import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
 import 'package:hilody/src/plugins/domain/install/install_id.dart';
 import 'package:hilody/src/plugins/domain/net/address_rules.dart';
@@ -62,6 +64,25 @@ void main() {
   List<String> slugs(List<StoreItem> items) => [
     for (final i in items) i.entry.slug,
   ];
+
+  test('update progress does not rebuild the store list', () async {
+    h = StateHarness();
+    await addRepo([
+      {'slug': 'new'},
+    ]);
+    await h.started();
+    await h.settled(storeItemsProvider);
+    var builds = 0;
+    h.addListener(h.container.listen(storeItemsProvider, (_, _) => builds++));
+    h.container
+        .read(pluginActionsProvider)
+        .activity
+        .setUpdateAll(const UpdateAllState(running: true, total: 2));
+    for (var i = 0; i < 10; i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    expect(builds, 0);
+  });
 
   test('states and sections: an updatable plugin only under updates', () async {
     h = StateHarness();

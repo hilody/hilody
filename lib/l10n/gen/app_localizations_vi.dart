@@ -1310,31 +1310,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String playbackDeckLastPlayed(String date) {
-    return 'Nghe lần cuối $date';
-  }
-
-  @override
-  String playbackDeckYear(String year) {
-    return 'Năm $year';
-  }
-
-  @override
-  String playbackDeckAdded(String date) {
-    return 'Thêm vào thư viện $date';
-  }
-
-  @override
-  String playbackDeckSource(String name) {
-    return 'Nguồn $name';
-  }
-
-  @override
-  String playbackDeckPublished(String date) {
-    return 'Đăng $date';
-  }
-
-  @override
   String get playbackEqTitle => 'Bộ cân bằng';
 
   @override
@@ -10187,7 +10162,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsSandboxNote =>
-      'Plugin chạy trong hộp cát và chỉ kết nối được tới các địa chỉ đã khai lúc cài. Nhạc và ảnh bìa có thể tải từ máy chủ khác mà các địa chỉ đó chuyển tới.';
+      'Plugin chạy trong hộp cát và tự chọn nơi nó kết nối. Nhạc và ảnh bìa có thể tải từ máy chủ khác.';
 
   @override
   String get pluginsNoMatch => 'Không có plugin khớp.';
@@ -11177,7 +11152,8 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get pluginsCfgBadUrl => 'Nhập địa chỉ https';
+  String get pluginsCfgBadUrl =>
+      'Nhập địa chỉ https, hoặc http của máy trong mạng nhà';
 
   @override
   String pluginsCfgTooFew(String n) {
@@ -11940,7 +11916,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get aiChatGuideFoot =>
-      'Cài plugin là đồng ý cho nó gửi dữ liệu tới các địa chỉ nó khai. Chat không hỏi thêm.';
+      'Cài plugin là đồng ý để nó tự chọn nơi gửi dữ liệu. Chat không hỏi thêm.';
 
   @override
   String get aiChatCopy => 'Sao chép';
@@ -12681,12 +12657,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get aiChatErrPluginFallback => 'Plugin';
 
   @override
-  String aiChatErrNetworkTitle(String host) {
-    return 'Không kết nối được tới $host';
-  }
-
-  @override
-  String get aiChatErrNetworkTitleNoHost => 'Không kết nối được tới máy chủ';
+  String get aiChatErrNetworkTitle => 'Không kết nối được tới máy chủ';
 
   @override
   String get aiChatErrNetworkBody =>
@@ -12801,17 +12772,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String aiChatErrHostTitle(String host) {
-    return 'Plugin không được phép gọi $host';
-  }
-
-  @override
-  String get aiChatErrHostTitleNoHost =>
-      'Plugin không được phép gọi địa chỉ này';
+  String get aiChatErrHostTitle => 'Plugin không được phép gọi địa chỉ này';
 
   @override
   String get aiChatErrHostBody =>
-      'Địa chỉ này không có trong danh sách plugin đã khai khi cài, nên Hilody chặn.';
+      'Địa chỉ công khai phải dùng https. http chỉ dùng được với máy trong mạng nhà.';
 
   @override
   String get aiChatErrUpdatedTitle => 'Plugin vừa được cập nhật';
@@ -15475,6 +15440,15 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String onlineSavedCutShort(String name, int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Đã lưu $countString bài vào “$name”. Nguồn còn bài nhưng không tải thêm được.';
+  }
+
+  @override
   String onlineSaved(String name, int count) {
     final intl.NumberFormat countNumberFormat =
         intl.NumberFormat.decimalPattern(localeName);
@@ -16497,6 +16471,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get skinsPreviewInstallAndUse => 'Cài và dùng';
 
   @override
+  String get skinsPreviewLoading => 'Đang tải skin…';
+
+  @override
   String get skinsPreviewInstalling => 'Đang cài…';
 
   @override
@@ -16598,6 +16575,11 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String skinsWarnUnknownValue(String path, String fallback) {
     return '$path: không có giá trị này, $fallback';
+  }
+
+  @override
+  String skinsWarnLowContrast(String path, String fallback) {
+    return '$path: chữ khó đọc, $fallback';
   }
 
   @override
@@ -16879,4 +16861,50 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get skinsBothParts => 'Lời + thanh tua';
+
+  @override
+  String get skinsPreviewUseSet => 'Dùng cả bộ';
+
+  @override
+  String get skinsPreviewInstallAndUseSet => 'Cài và dùng cả bộ';
+
+  @override
+  String get skinsPreviewSetInUse => 'Đang dùng cả bộ';
+
+  @override
+  String get skinsPreviewOnlyLyrics => 'Chỉ lời';
+
+  @override
+  String get skinsPreviewOnlySeekbar => 'Chỉ thanh tua';
+
+  @override
+  String get skinsPreviewLyricsInUse => 'Đang dùng phần lời.';
+
+  @override
+  String get skinsPreviewSeekbarInUse => 'Đang dùng phần thanh tua.';
+
+  @override
+  String skinsUsingSet(String name) {
+    return 'Đang dùng cả bộ “$name”.';
+  }
+
+  @override
+  String skinsUsingSetRandomOff(String name) {
+    return 'Đang dùng cả bộ “$name”. Đã tắt đổi ngẫu nhiên.';
+  }
+
+  @override
+  String skinsUsingLyricsOfSet(String name) {
+    return 'Đang dùng lời của “$name”.';
+  }
+
+  @override
+  String skinsUsingSeekbarOfSet(String name) {
+    return 'Đang dùng thanh tua của “$name”.';
+  }
+
+  @override
+  String skinsUsingSeekbarOfSetRandomOff(String name) {
+    return 'Đang dùng thanh tua của “$name”. Đã tắt đổi ngẫu nhiên.';
+  }
 }

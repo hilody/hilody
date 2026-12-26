@@ -136,14 +136,10 @@ extension _InsertMissingWrites on OnlineTrackWriter {
               sourceUid: source.sourceUid,
               coverUrl: persistableCoverUrl(
                 card.artworkUrl,
-                manifestHosts: linkRule.manifestHosts,
+                typedHosts: linkRule.typedHosts,
                 configValues: linkRule.configValues,
               ),
-              webUrl: _webUrlValue(
-                card.webUrl,
-                linkRule.manifestHosts,
-                linkRule.configValues,
-              ),
+              webUrl: _webUrlValue(card.webUrl, linkRule),
               now: stamp,
             ),
           ),

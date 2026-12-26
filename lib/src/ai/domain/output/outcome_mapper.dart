@@ -78,7 +78,6 @@ ChatOutcomeView mapChatOutcome(RunOutcome outcome, ChatOutcomeContext ctx) =>
       final RunPaused p => ChatOutcomeView(
         end: ChatMessageEnd.error,
         card: ChatCardKind.rateLimited,
-        action: ChatCardAction.retry,
         errorCode: AiErrorCode.rateLimit,
         retryAt: p.until,
       ),
@@ -86,7 +85,6 @@ ChatOutcomeView mapChatOutcome(RunOutcome outcome, ChatOutcomeContext ctx) =>
       final RunNeedsConfig n => ChatOutcomeView(
         end: ChatMessageEnd.blocked,
         card: ChatCardKind.needsConfig,
-        action: ChatCardAction.openPluginSettings,
         titles: n.fieldTitles,
         keepStreamedText: false,
       ),
@@ -98,7 +96,6 @@ ChatOutcomeView mapChatOutcome(RunOutcome outcome, ChatOutcomeContext ctx) =>
         RunUnavailableReason.noScript => const ChatOutcomeView(
           end: ChatMessageEnd.error,
           card: ChatCardKind.pluginBroken,
-          action: ChatCardAction.openPlugin,
           errorCode: AiErrorCode.server,
         ),
       },
@@ -112,7 +109,6 @@ ChatOutcomeView mapChatOutcome(RunOutcome outcome, ChatOutcomeContext ctx) =>
               ? const ChatOutcomeView(
                   end: ChatMessageEnd.stopped,
                   card: ChatCardKind.pluginUpdated,
-                  action: ChatCardAction.retry,
                 )
               : _pluginRemoved(ChatMessageEnd.stopped),
       },
@@ -121,7 +117,6 @@ ChatOutcomeView mapChatOutcome(RunOutcome outcome, ChatOutcomeContext ctx) =>
 ChatOutcomeView _pluginRemoved(ChatMessageEnd end) => ChatOutcomeView(
   end: end,
   card: ChatCardKind.pluginRemoved,
-  action: ChatCardAction.choosePlugin,
   keepStreamedText: end != ChatMessageEnd.blocked,
 );
 
@@ -132,7 +127,6 @@ ChatOutcomeView _fromBusy(ChatOutcomeContext ctx) {
     card: stuck
         ? ChatCardKind.previousTurnStuck
         : ChatCardKind.previousTurnBusy,
-    action: ChatCardAction.retry,
     errorCode: AiErrorCode.server,
     keepStreamedText: false,
   );
@@ -153,6 +147,16 @@ ChatOutcomeView _fromOk(RunOk ok, ChatOutcomeContext ctx) {
         );
   switch (result) {
     case ChatOutputOk(:final output):
+      // A filtered answer with nothing in it would leave an empty turn.
+      if (output.finish == ChatFinish.blocked &&
+          output.text.trim().isEmpty &&
+          output.calls.isEmpty) {
+        return const ChatOutcomeView(
+          end: ChatMessageEnd.error,
+          card: ChatCardKind.blocked,
+          errorCode: AiErrorCode.blocked,
+        );
+      }
       // A caught fetch failure or a 429 never discards a good answer.
       return ChatOutcomeView.complete(output);
     case ChatOutputLimit(:final limit):
@@ -173,7 +177,6 @@ ChatOutcomeView _fromOk(RunOk ok, ChatOutcomeContext ctx) {
 ChatOutcomeView _badRequest() => const ChatOutcomeView(
   end: ChatMessageEnd.error,
   card: ChatCardKind.badRequest,
-  action: ChatCardAction.retry,
   errorCode: AiErrorCode.badRequest,
 );
 
@@ -183,7 +186,6 @@ ChatOutcomeView _rateLimited(ChatOutcomeContext ctx, Duration? wait) {
   return ChatOutcomeView(
     end: ChatMessageEnd.error,
     card: ChatCardKind.rateLimited,
-    action: ChatCardAction.retry,
     errorCode: AiErrorCode.rateLimit,
     retryAt: paused != null && paused.isAfter(byWait) ? paused : byWait,
   );
@@ -197,14 +199,12 @@ ChatOutcomeView _fromFault(RunFault fault, ChatOutcomeContext ctx) =>
       RunFaultKind.network => ChatOutcomeView(
         end: ChatMessageEnd.error,
         card: ChatCardKind.network,
-        action: ChatCardAction.retry,
         errorCode: AiErrorCode.server,
         host: ctx.host,
       ),
       RunFaultKind.timeout => const ChatOutcomeView(
         end: ChatMessageEnd.stopped,
         card: ChatCardKind.timeout,
-        action: ChatCardAction.retry,
         errorCode: AiErrorCode.server,
       ),
       RunFaultKind.blockedHost || RunFaultKind.notConsented => ChatOutcomeView(
@@ -239,7 +239,6 @@ ChatOutcomeView _fromFault(RunFault fault, ChatOutcomeContext ctx) =>
 ChatOutcomeView _pluginError() => const ChatOutcomeView(
   end: ChatMessageEnd.error,
   card: ChatCardKind.pluginError,
-  action: ChatCardAction.retry,
   errorCode: AiErrorCode.server,
 );
 
@@ -251,39 +250,18 @@ ChatOutcomeView _fromScriptError(RunScriptError e, ChatOutcomeContext ctx) {
   if (code == AiErrorCode.server && fetch != null) {
     return _fromFault(fetchFault(fetch), ctx);
   }
-  const retry = ChatCardAction.retry;
-  ChatOutcomeView card(ChatCardKind kind, [ChatCardAction action = retry]) =>
-      ChatOutcomeView(
-        end: ChatMessageEnd.error,
-        card: kind,
-        action: action,
-        errorCode: code,
-      );
+  ChatOutcomeView card(ChatCardKind kind) =>
+      ChatOutcomeView(end: ChatMessageEnd.error, card: kind, errorCode: code);
   return switch (code) {
-    AiErrorCode.key => card(
-      ChatCardKind.badKey,
-      ChatCardAction.openPluginSettings,
-    ),
+    AiErrorCode.key => card(ChatCardKind.badKey),
     AiErrorCode.quota => card(ChatCardKind.quota),
     AiErrorCode.rateLimit => _rateLimited(ctx, e.retryAfter),
-    AiErrorCode.config => card(
-      ChatCardKind.config,
-      ChatCardAction.openPluginSettings,
-    ),
+    AiErrorCode.config => card(ChatCardKind.config),
     AiErrorCode.badRequest => card(ChatCardKind.badRequest),
-    AiErrorCode.modelNotFound => card(
-      ChatCardKind.modelNotFound,
-      ChatCardAction.changeModel,
-    ),
-    AiErrorCode.contextLength => card(
-      ChatCardKind.contextLength,
-      ChatCardAction.newConversation,
-    ),
-    AiErrorCode.tooLarge => card(
-      ChatCardKind.tooLarge,
-      ChatCardAction.newConversation,
-    ),
-    AiErrorCode.blocked => card(ChatCardKind.blocked, ChatCardAction.none),
+    AiErrorCode.modelNotFound => card(ChatCardKind.modelNotFound),
+    AiErrorCode.contextLength => card(ChatCardKind.contextLength),
+    AiErrorCode.tooLarge => card(ChatCardKind.tooLarge),
+    AiErrorCode.blocked => card(ChatCardKind.blocked),
     AiErrorCode.empty => card(ChatCardKind.empty),
     AiErrorCode.server => card(ChatCardKind.server),
   };
@@ -299,7 +277,6 @@ ChatOutcomeView _fromFailed(RunFailed f, ChatOutcomeContext ctx) {
   return ChatOutcomeView(
     end: ChatMessageEnd.stopped,
     card: v.card,
-    action: v.action,
     errorCode: v.errorCode,
     host: v.host,
     retryAt: v.retryAt,

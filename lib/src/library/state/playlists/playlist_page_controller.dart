@@ -261,7 +261,7 @@ class PlaylistPageController extends Notifier<PlaylistPageState> {
     final written = [..._written];
     _written.clear();
     if (!ref.mounted) return;
-    final held = _held;
+    var held = _held;
     _held = null;
     if (read != null) {
       _saved = AsyncData(read.value);
@@ -275,6 +275,19 @@ class PlaylistPageController extends Notifier<PlaylistPageState> {
         }
         _saved = AsyncData(shown);
       }
+    }
+    // A delete seen around the read: which came first is unknown, so ask
+    // again before releasing anyone.
+    while (held != null && held.value == null && _saved.value != null) {
+      try {
+        _saved = AsyncData(await _store.loadPlaylist(uid));
+      } on Object catch (error, stack) {
+        _log.warning('Reading the playlist after a write failed', error, stack);
+        _saved = const AsyncData(null);
+      }
+      if (!ref.mounted) return;
+      held = _held;
+      _held = null;
     }
     if (held != null) _takeIfNewer(held.value);
   }
@@ -310,7 +323,12 @@ class PlaylistPageController extends Notifier<PlaylistPageState> {
   /// Takes a stored value only when it is strictly newer than the one held.
   void _takeIfNewer(PlaylistDetail? incoming) {
     final current = _saved.value;
-    if (incoming == null || current == null) return;
+    if (incoming == null) return;
+    // Nothing read yet: take it. A read that found nothing is not undone.
+    if (current == null) {
+      if (!_saved.hasValue) _saved = AsyncData(incoming);
+      return;
+    }
     if (incoming.summary.updatedAt > current.summary.updatedAt) {
       _saved = AsyncData(incoming);
     }

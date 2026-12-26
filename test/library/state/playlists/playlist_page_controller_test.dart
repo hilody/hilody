@@ -281,4 +281,40 @@ void main() {
       await until(() => sub.read().detail.value == null, what: 'deleted');
     });
   });
+
+  test('a delete seen while the settle read failed reaches the page', () async {
+    await open(detail(['a', 'b']));
+    final f = ctl().move('a', afterEntryUid: 'b');
+    final gate = store.loadGate = Completer<void>();
+    store.loadError = StateError('busy');
+    store.moves.single.result.complete(PlaylistMove.moved);
+    await f;
+    await until(() => store.loads == 1, what: 'settle read started');
+    store.stream.add(null);
+    await pumpEventQueue();
+    gate.complete();
+    await ctl().afterWrites();
+    expect(sub.read().detail.hasValue, isTrue);
+    expect(sub.read().detail.value, isNull);
+  });
+
+  test('a delete held behind an older settle read is read again', () async {
+    await open(detail(['a', 'b']));
+    final f = ctl().move('a', afterEntryUid: 'b');
+    final gate = store.loadGate = Completer<void>();
+    store.moves.single.result.complete(PlaylistMove.moved);
+    await f;
+    await until(() => store.loads == 1, what: 'settle read started');
+    store.stream.add(null);
+    await pumpEventQueue();
+    // The first read still sees the playlist; the next one does not.
+    store.loadGate = null;
+    final first = store.loadResult;
+    store.loadResult = null;
+    store.firstLoad = first;
+    gate.complete();
+    await ctl().afterWrites();
+    expect(store.loads, 2);
+    expect(sub.read().detail.value, isNull);
+  });
 }

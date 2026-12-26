@@ -8,29 +8,9 @@ import 'proxy_net.dart';
 
 import '../../../support/async_settle.dart';
 
-/// Hosts the install declares and the user consented to.
-const declaredHosts = {
-  'stream.example.test',
-  'cdn.example.test',
-  'other.example.test',
-  'lan.example.test',
-  'nocert.example.test',
-};
-
 const testSite = UpstreamSite(
   installId: 'install-1',
   sourceName: 'Test Source',
-  manifestHosts: declaredHosts,
-  consentedHosts: declaredHosts,
-);
-
-/// An install that declares only the stream host: the other names of the
-/// fixture are undeclared for it.
-const streamOnlySite = UpstreamSite(
-  installId: 'install-1',
-  sourceName: 'Test Source',
-  manifestHosts: {'stream.example.test'},
-  consentedHosts: {'stream.example.test'},
 );
 
 /// A fixture upstream plus a pinned client that reaches it.

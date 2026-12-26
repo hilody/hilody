@@ -17,7 +17,7 @@ export 'hls_whole_result.dart';
 
 /// Reads the whole resource at [url] (at most [cap] bytes) through
 /// [openFollowing]: closed range `0..cap-1`, every hop judged, plugin headers
-/// cut cross-host. Accepts a `206` that starts at 0 with a total of at most
+/// cut cross-origin. Accepts a `206` that starts at 0 with a total of at most
 /// [cap], or a `200` whose `content-length` (when sent) is at most [cap]; an
 /// encoded body is refused. Reads in `limits.readBytes` pieces, each waiting
 /// at most `limits.stall`, the whole fetch (connect included) within
@@ -27,7 +27,7 @@ export 'hls_whole_result.dart';
 Future<WholeResult> fetchWhole(
   Uri url,
   Map<String, String> headers, {
-  required String originHost,
+  required String headerOrigin,
   required UpstreamSite site,
   required PluginHttpClient client,
   required ProxyLimits limits,
@@ -48,7 +48,7 @@ Future<WholeResult> fetchWhole(
     headers,
     (start: 0, end: cap - 1),
     site: site,
-    originHost: originHost,
+    headerOrigin: headerOrigin,
     client: client,
     limits: limits,
     deadline: headDeadline != null && headDeadline < deadline
@@ -70,8 +70,7 @@ Future<WholeResult> fetchWhole(
     if (status < 200 || status >= 300) {
       return WholeStatus(status, headerOf(handle.headers, 'retry-after'));
     }
-    final encoding = headerOf(handle.headers, 'content-encoding')?.trim();
-    if (encoding != null && encoding.isNotEmpty && encoding != 'identity') {
+    if (isEncodedBody(handle.headers)) {
       return WholeFailed(refusal(ProxyRefusal.badAnswer));
     }
     final expected = expectedWholeLength(status, handle.headers, cap);
@@ -83,7 +82,7 @@ Future<WholeResult> fetchWhole(
       case WholeLengthKnown(:final bytes):
         return await _readBody(
           handle,
-          open.finalUrl,
+          open,
           bytes,
           cap: cap,
           limits: limits,
@@ -101,7 +100,7 @@ Future<WholeResult> fetchWhole(
 
 Future<WholeResult> _readBody(
   PluginHttpStreamHandle handle,
-  Uri finalUrl,
+  UpstreamOpen open,
   int? expected, {
   required int cap,
   required ProxyLimits limits,
@@ -138,7 +137,7 @@ Future<WholeResult> _readBody(
           if (expected != null && size != expected) {
             return WholeFailed(refusal(ProxyRefusal.badAnswer));
           }
-          return WholeOk(out.takeBytes(), finalUrl);
+          return WholeOk(out.takeBytes(), open.finalUrl, crossed: open.crossed);
         }
         if (value.isIdle) return WholeFailed(refusal(ProxyRefusal.timeout));
         size += value.bytes.length;

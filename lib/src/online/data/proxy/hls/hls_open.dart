@@ -28,7 +28,7 @@ class HlsFlat {
     required this.layout,
     required List<Uri> segmentUris,
     required this.origin,
-    required this.originHost,
+    required this.headerOrigin,
     required this.mediaSequence,
     this.key,
   }) : segmentUris = List.unmodifiable(segmentUris);
@@ -38,11 +38,12 @@ class HlsFlat {
   /// One absolute URI per layout slot.
   final List<Uri> segmentUris;
 
-  /// The stream URL and plugin headers the open started from.
+  /// The stream URL the open started from and the headers its segments and
+  /// keys are requested with (already cut when the playlist left the origin).
   final UpstreamTarget origin;
 
-  /// The host plugin headers are meant for; other hosts get the allow-list.
-  final String originHost;
+  /// The origin plugin headers are meant for; others get the allow-list.
+  final String headerOrigin;
 
   /// `EXT-X-MEDIA-SEQUENCE` of the first segment.
   final int mediaSequence;
@@ -60,9 +61,8 @@ typedef HlsOpenResult = UpstreamResult<HlsFlat>;
 
 /// Opens the HLS stream of [answer] into an [HlsFlat]: playlist chain, flat
 /// rules, init segment, layout. Every step takes at most `left()` and stops
-/// at once when [cancel] fires. Nothing is thrown. The caller has already
-/// judged the raw `answer.url` with `judgeUpstreamUrl` (the `:443` rule);
-/// every URI derived from it is judged here.
+/// at once when [cancel] fires. Nothing is thrown. Every URI derived from
+/// `answer.url` is judged here.
 Future<HlsOpenResult> openHls(
   StreamAnswer answer,
   InstallView view, {
@@ -102,8 +102,8 @@ Future<HlsOpenResult> openHls(
   final initTimer = Stopwatch()..start();
   final got = await fetchWhole(
     flat.init.uri,
-    answer.headers,
-    originHost: answer.url.host,
+    load.headers,
+    headerOrigin: answer.url.origin,
     site: site,
     client: client,
     limits: limits,
@@ -139,8 +139,8 @@ Future<HlsOpenResult> openHls(
     HlsFlat(
       layout: layout,
       segmentUris: [for (final s in segments) s.uri],
-      origin: UpstreamTarget(answer.url, answer.headers),
-      originHost: answer.url.host,
+      origin: UpstreamTarget(answer.url, load.headers),
+      headerOrigin: answer.url.origin,
       mediaSequence: load.media.mediaSequence,
       key: flat.key,
     ),

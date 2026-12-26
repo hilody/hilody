@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show mapEquals;
 
 import '../../../database/app_database.dart';
 import '../../domain/config/config_field.dart';
@@ -95,8 +96,8 @@ class PluginConfigStore {
   });
 
   /// Removes [value] from the user's own choices of the `custom` select
-  /// [key]. If it was the selected value the first remaining option is
-  /// selected, or the selection is cleared when none is left. A value that is
+  /// [key]. If it was the selected value and no option has it any more, the
+  /// first remaining option is selected, or the selection is cleared when none is left. A value that is
   /// not one of the user's choices is `invalidValue`.
   Future<ConfigWrite> removeCustomChoice(
     String installId,
@@ -111,9 +112,10 @@ class PluginConfigStore {
         if (c.value != value) c,
     ];
     kept.isEmpty ? choices.remove(key) : choices[key] = kept;
-    if (values[key] == value) {
-      final first =
-          (effectiveField(field, kept) as SelectField).options.firstOrNull;
+    final options = (effectiveField(field, kept) as SelectField).options;
+    // A plugin's own option of the same name keeps the selection.
+    if (values[key] == value && !options.any((o) => o.value == value)) {
+      final first = options.firstOrNull;
       first == null ? values.remove(key) : values[key] = first.value;
     }
     return null;
@@ -147,6 +149,28 @@ class PluginConfigStore {
               choices: decodeChoices(texts.$2),
             ),
           );
+
+  /// The config of every plugin that stored any, by install id; emits only
+  /// when a stored text changed.
+  Stream<Map<String, PluginConfigData>> watchAll() => _db
+      .select(_db.pluginData)
+      .watch()
+      .map(
+        (rows) => {
+          for (final r in rows)
+            r.installId: (r.configJson, r.customChoicesJson),
+        },
+      )
+      .distinct(mapEquals)
+      .map(
+        (texts) => {
+          for (final e in texts.entries)
+            e.key: PluginConfigData(
+              values: decodeValues(e.value.$1),
+              choices: decodeChoices(e.value.$2),
+            ),
+        },
+      );
 
   /// Everything a script may read, typed: the stored values, then the form's
   /// defaults for the rest. A value that does not fit its field is left out

@@ -4,6 +4,7 @@ import '../../plugins/domain/package/lyrics_spec.dart';
 import '../../plugins/state/skins/installed_skin_lyrics_source.dart';
 import '../domain/lyrics_style.dart';
 import '../domain/lyrics_style_choice.dart';
+import 'lyrics_scene_provider.dart';
 import 'lyrics_settings.dart';
 
 /// The built-in style a lyrics skin draws over. A scrolling scene has none of
@@ -12,6 +13,8 @@ LyricsStyle lyricsSkinBaseStyle(LyricsSkinKind kind) => switch (kind) {
   LyricsSkinKind.chat => LyricsStyle.chat,
   LyricsSkinKind.route => LyricsStyle.route,
   LyricsSkinKind.scene => LyricsStyle.list,
+  LyricsSkinKind.code => LyricsStyle.code,
+  LyricsSkinKind.dialog => LyricsStyle.dialog,
 };
 
 /// What the chosen style draws.
@@ -48,12 +51,20 @@ final resolvedLyricsStyleProvider = Provider<ResolvedLyricsStyle>((ref) {
       if (installed.isLoading && !installed.hasValue) {
         return const ResolvedLyricsStyle(LyricsStyle.list, pending: true);
       }
-      final spec = installed.value
+      final record = installed.value
           ?.where((s) => s.installId == installId)
-          .firstOrNull
-          ?.spec;
-      return spec == null
-          ? const ResolvedLyricsStyle(LyricsStyle.list)
-          : ResolvedLyricsStyle(lyricsSkinBaseStyle(spec.kind), skin: spec);
+          .firstOrNull;
+      final broken = ref.watch(
+        lyricsSceneFailuresProvider.select(
+          (failed) => failed.contains(record?.scene?.id),
+        ),
+      );
+      final spec = record?.spec;
+      if (spec == null) return const ResolvedLyricsStyle(LyricsStyle.list);
+      // A skin whose pictures are broken leaves the built-in style it drew on.
+      return ResolvedLyricsStyle(
+        lyricsSkinBaseStyle(spec.kind),
+        skin: broken ? null : spec,
+      );
   }
 });

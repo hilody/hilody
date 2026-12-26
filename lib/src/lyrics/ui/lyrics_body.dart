@@ -65,7 +65,7 @@ class LyricsBody extends ConsumerWidget {
         : ref.watch(resolvedLyricsStyleProvider);
     final style = resolved.style;
     // Only the traits of the style are read here: the view makes its own look.
-    final look = lyricsStyleLook(style, const []);
+    final look = lyricsStyleLook(style, const [], skin: resolved.skin);
     final reply = look.watchReplies(ref);
     final desktop = surface == KLyricsSurface.tab;
     final trackId = playing.trackId;

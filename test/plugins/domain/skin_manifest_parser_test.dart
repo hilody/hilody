@@ -369,10 +369,9 @@ void main() {
 
   group('parts', () {
     const chat = {'kind': 'chat'};
-    const unknown = {'kind': 'code'};
+    const unknown = {'kind': 'hologram'};
 
     test('a package with a seek bar, lyrics, or both', () {
-      showLyricsPart();
       expect(_ok(_validSkin()).manifest.parts.keys, ['seekbar']);
 
       final lyricsOnly = _ok(
@@ -401,13 +400,11 @@ void main() {
     });
 
     test('a preview that is not an object warns once for two parts', () {
-      showLyricsPart();
       final parsed = _ok(_validSkin({'lyrics': chat, 'preview': 'x'}));
       expect(parsed.warnings.items.map((w) => w.path), ['preview']);
     });
 
     test('no part, or only a part the app does not know, is broken', () {
-      showLyricsPart();
       for (final json in [
         _validSkin()..remove('seekbar'),
         _validSkin({'cover': chat})..remove('seekbar'),
@@ -418,7 +415,6 @@ void main() {
     });
 
     test('an unknown lyrics kind needs a newer app only when alone', () {
-      showLyricsPart();
       expect(
         _err(_validSkin({'lyrics': unknown})..remove('seekbar')),
         isA<NeedsNewerApp>(),
@@ -434,7 +430,6 @@ void main() {
     });
 
     test('broken lyrics are dropped, or break a lyrics-only package', () {
-      showLyricsPart();
       const bad = {'kind': 'scene', 'font': 5};
       final two = _ok(_validSkin({'lyrics': bad}));
       expect(two.manifest.parts.keys, ['seekbar']);
@@ -446,12 +441,12 @@ void main() {
     });
 
     test('a broken seek bar is not dropped in favour of the lyrics', () {
-      showLyricsPart();
       final problem = _err(_validSkin({'seekbar': 'x', 'lyrics': chat}));
       expect(problem.detail, 'seekbar');
     });
 
     test('while lyrics are hidden a lyrics-only package needs a newer app', () {
+      hideLyricsPart();
       expect(
         _err(_validSkin({'lyrics': chat})..remove('seekbar')),
         isA<NeedsNewerApp>(),

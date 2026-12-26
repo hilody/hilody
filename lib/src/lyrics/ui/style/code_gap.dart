@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../plugins/domain/package/lyrics_spec.dart';
 import '../../domain/lyrics.dart';
 import 'chat_row.dart' show lyricGapSeconds;
 import 'code_font.dart';
@@ -22,7 +23,10 @@ class CodeGap extends ConsumerWidget {
     required this.style,
     required this.accent,
     required this.caret,
+    this.comment = codeDefaultComment,
   });
+
+  final CodeComment comment;
 
   /// Blinks after the seconds of the stretch being sung.
   final ValueListenable<bool>? caret;
@@ -51,7 +55,7 @@ class CodeGap extends ConsumerWidget {
       TextSpan(
         style: style,
         children: [
-          const TextSpan(text: '// '),
+          TextSpan(text: comment.before),
           // One drawing: cells of their own would each land on the pixels in
           // their own way.
           WidgetSpan(
@@ -71,6 +75,7 @@ class CodeGap extends ConsumerWidget {
                 Theme.of(context).textTheme.bodyLarge!.fontFamily,
               ),
             ),
+          if (comment.after.isNotEmpty) TextSpan(text: comment.after),
           if (caret != null)
             WidgetSpan(
               alignment: PlaceholderAlignment.middle,

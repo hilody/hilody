@@ -21,11 +21,27 @@ class LyricsSample {
     required this.line,
     required this.position,
     required this.seek,
+    this.length,
     this.translation,
+    this.playing,
+    this.speaker,
+    this.endCorner = 0,
   });
 
   final ValueListenable<int> line;
   final ValueListenable<Duration> position;
+
+  /// How long the made-up song is.
+  final Duration? length;
+
+  /// Whether the made-up song runs; null reads as paused.
+  final ValueListenable<bool>? playing;
+
+  /// Who sings it, for a style that names the singer.
+  final String? speaker;
+
+  /// Width of the top end corner the host draws its own button in.
+  final double endCorner;
 
   /// A line was pressed.
   final void Function(int index) seek;
@@ -62,6 +78,10 @@ mixin SyncedLyricsPlayback<T extends ConsumerStatefulWidget>
   /// The clock words are swept and the train is run by; null when nothing is.
   LyricClock? get lyricClock;
 
+  /// Nobody sees the view: it does not scroll, and is put on its line, without
+  /// a glide, once uncovered.
+  bool get covered => false;
+
   /// Initializes playback index tracking and seekability observation.
   void initPlayback() {
     if (sample case final sample?) {
@@ -97,6 +117,9 @@ mixin SyncedLyricsPlayback<T extends ConsumerStatefulWidget>
     });
   }
 
+  /// Lines the view draws before the first of the lyrics.
+  int get linesBefore => 0;
+
   /// Updates the active line index for both scroll anchoring and line widgets.
   void setActiveIndex(int index) {
     if (index >= lineCount) index = lineCount - 1;
@@ -107,11 +130,11 @@ mixin SyncedLyricsPlayback<T extends ConsumerStatefulWidget>
   /// Handles playback advancing to [index]: updates highlight and scrolls when
   /// auto-scroll is not paused by the user.
   void onLineChanged(int index) {
-    if (index == lineIndex) return;
+    if (index + linesBefore == lineIndex) return;
     setActiveIndex(index);
     if (paused) {
       updateDirection();
-    } else {
+    } else if (!covered) {
       reveal(animate: true);
     }
   }

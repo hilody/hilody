@@ -1,13 +1,24 @@
 import 'dart:io';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/library/data/m3u/m3u_results.dart';
 import 'package:hilody/src/library/data/m3u/m3u_scan_rules.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/state/m3u/m3u_providers.dart';
+import 'package:hilody/src/library/state/playlists/playlist_providers.dart';
+import 'package:hilody/src/library/state/scan/scan_settings.dart';
+import 'package:hilody/src/library/state/scan_providers.dart';
+import 'package:hilody/src/platform/data/local_files/linux_audio_catalog.dart';
+import 'package:hilody/src/platform/state/document_picker_provider.dart';
+import 'package:hilody/src/platform/state/local_audio_catalog_provider.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/platform/data/local_files/audio_tree_walk.dart';
 import 'package:hilody/src/library/data/scan/scan_pipeline.dart';
 
+import '../../support/memory_settings_store.dart';
 import '../scan/support/cover_fixtures.dart';
 import '../scan/support/pipeline_fixtures.dart';
 import '../scan/support/scan_fixtures.dart';
@@ -27,9 +38,11 @@ void main() {
     final out = await runScanPass(
       pipelineDeps(
         env.db,
-        catalog: MapCatalog({
-          env.music: listingOf(env.music, ['a.mp3']),
-        }),
+        catalog: realWalk
+            ? LinuxAudioCatalog()
+            : MapCatalog({
+                env.music: listingOf(env.music, ['a.mp3']),
+              }),
         reader: FakeTagReader(),
         maker: FakeCoverMaker(),
         cache: cache,
@@ -67,6 +80,30 @@ void main() {
 
   test('the same through the real Linux tree walk', () async {
     await rejoins('${env.music}/a.mp3', realWalk: true);
+  });
+
+  test('import follows the minimum duration the scanner uses', () async {
+    final store = MemorySettingsStore();
+    await store.write(minDurationMsSetting.key, 10000);
+    final c = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(env.db),
+        playlistStoreProvider.overrideWithValue(env.repo),
+        documentPickerProvider.overrideWithValue(env.picker),
+        localAudioCatalogProvider.overrideWithValue(LinuxAudioCatalog()),
+        libraryScanCommandsProvider.overrideWithValue(env.scans),
+        settingsStoreProvider.overrideWithValue(store),
+      ],
+    );
+    addTearDown(c.dispose);
+    env.file('a.mp3');
+    final r = await c
+        .read(m3uImportServiceProvider)
+        .importDocument(
+          env.list('#EXTINF:20,A\n${env.music}/a.mp3\n'),
+          fallbackName: 'x',
+        );
+    expect((r as Ok<M3uImportResult, M3uImportError>).value.notInLibrary, 1);
   });
 
   test('the import filter lists what the real walk lists', () async {

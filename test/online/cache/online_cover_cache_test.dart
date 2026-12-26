@@ -73,13 +73,11 @@ void main() {
   });
 
   group('allowed hosts', () {
-    test('a host the plugin did not declare gets no request', () async {
+    test('a host the plugin did not declare is asked', () async {
       rig.start();
-      final r = await rig.fetch(rig.ref('s', host: 'evil.example.org'));
-      expect(r, isA<RemoteCoverNone>());
-      expect(retryOf(r), isNull);
-      expect(rig.up.requests, isEmpty);
-      expect(rig.onDisk(), isEmpty);
+      rig.up.put('/c.jpg', jpegBytes());
+      final r = await rig.fetch(rig.ref('s', host: 'other.example.test'));
+      expect(r, isA<RemoteCoverFiles>());
     });
 
     test('a redirect that leaves https stores nothing', () async {

@@ -20,11 +20,26 @@ const _darkTones = [90.0];
 /// HCT tone of `primary` when needed to keep 4.5 : 1 on the base and every
 /// painted stop, or `onSurface` if no step reaches 4.5 : 1.
 ///
+/// With [unsung] the colour also has to keep that ratio drawn at this opacity,
+/// for text that is dimmed until it is sung.
+///
 /// The ground tweens its colours for 300 ms; this widget listens to them but
 /// rebuilds only when the chosen colour changes. With no ground above (or one
 /// that draws nothing yet) the surface is the only colour checked.
 class KGroundAccent extends StatefulWidget {
-  const KGroundAccent({super.key, this.seed, required this.builder});
+  const KGroundAccent({
+    super.key,
+    this.seed,
+    this.veils = const [],
+    this.unsung,
+    required this.builder,
+  });
+
+  final double? unsung;
+
+  /// See-through colours that may lie between the ground and the text; the
+  /// accent has to read over each. Fixed for the life of the widget.
+  final List<Color> veils;
 
   /// A colour to keep as near as it can read, instead of the theme's accent:
   /// it is moved towards `onSurface` until it reaches 3 : 1.
@@ -58,7 +73,9 @@ class _KGroundAccentState extends State<KGroundAccent> {
   @override
   void didUpdateWidget(KGroundAccent oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.seed != widget.seed) _accent = _resolveAccent();
+    if (oldWidget.seed != widget.seed || oldWidget.unsung != widget.unsung) {
+      _accent = _resolveAccent();
+    }
   }
 
   @override
@@ -99,19 +116,31 @@ class _KGroundAccentState extends State<KGroundAccent> {
 
   bool _readsEverywhere(Color color, Color surface) {
     final min = widget.seed == null ? _minContrast : 3.0;
+    bool readsOn(Color ground) =>
+        contrastRatio(color, ground) >= min &&
+        (widget.unsung == null ||
+            contrastRatio(
+                  Color.alphaBlend(
+                    color.withValues(alpha: widget.unsung),
+                    ground,
+                  ),
+                  ground,
+                ) >=
+                min);
+    bool reads(Color ground) => widget.veils.isEmpty
+        ? readsOn(ground)
+        : widget.veils.every((veil) => readsOn(Color.alphaBlend(veil, ground)));
     final paint = _paint;
-    if (paint == null) {
-      return contrastRatio(color, surface) >= min;
-    }
+    if (paint == null) return reads(surface);
     final base = paint.base.withValues(alpha: 1);
-    if (contrastRatio(color, base) < min) return false;
+    if (!reads(base)) return false;
     if (!paint.drawn) return true;
     for (final stop in paint.stops) {
       final painted = Color.alphaBlend(
         stop.withValues(alpha: stop.a * paint.strength),
         base,
       );
-      if (contrastRatio(color, painted) < min) return false;
+      if (!reads(painted)) return false;
     }
     return true;
   }

@@ -11,7 +11,7 @@ import '../../../../library/state/membership/membership_providers.dart';
 import '../../../../media/domain/cover_files.dart';
 import '../../../../media/domain/track_art.dart';
 import '../../../../media/domain/track_lines.dart';
-import '../../../../playback/state/track_info_providers.dart';
+import '../../../../media/domain/track_info.dart';
 import '../../../../playback/ui/track_cover.dart';
 import '../../settings_routes.dart';
 import '../settings_scaffold.dart';
@@ -70,6 +70,7 @@ class RemovedSongsPage extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final asyncSongs = ref.watch(excludedSongsProvider);
+    final infos = ref.watch(excludedTrackInfosProvider).value ?? const {};
 
     return asyncSongs.when(
       loading: () => SettingsScaffold(
@@ -129,6 +130,7 @@ class RemovedSongsPage extends ConsumerWidget {
               _RemovedSongRow(
                 key: ValueKey(song.id),
                 song: song,
+                info: infos[song.id],
                 first: i == 0,
                 last: i == songs.length - 1,
                 onRestore: () => unawaited(_restoreOne(context, ref, song)),
@@ -159,10 +161,11 @@ class RemovedSongsPage extends ConsumerWidget {
   }
 }
 
-class _RemovedSongRow extends ConsumerWidget {
+class _RemovedSongRow extends StatelessWidget {
   const _RemovedSongRow({
     super.key,
     required this.song,
+    required this.info,
     required this.first,
     required this.last,
     required this.onRestore,
@@ -170,15 +173,18 @@ class _RemovedSongRow extends ConsumerWidget {
 
   final ExcludedSong song;
 
+  /// Null until the batch read lands; the row shows [song]'s own text then.
+  final TrackInfo? info;
+
   /// Ends of the list: the rows read as one rounded settings block.
   final bool first;
   final bool last;
   final VoidCallback onRestore;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final info = ref.watch(trackInfoProvider(song.id)).value;
+    final info = this.info;
     final art = info != null
         ? TrackArt.of(info)
         : TrackArt.local(

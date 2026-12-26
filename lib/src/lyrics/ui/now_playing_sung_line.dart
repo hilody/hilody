@@ -17,6 +17,7 @@ import '../state/translation/translation_providers.dart';
 import 'lyric_sweep.dart';
 import 'lyrics_gap_mark.dart';
 import 'reading/reading_text_styles.dart' show readingLangLocale;
+import 'style/code_font.dart' show lyricsFace;
 import 'sung_clock.dart';
 import 'translation/line_translation.dart';
 import 'translation/shown_translation.dart';
@@ -59,6 +60,9 @@ class SungLineRow {
   /// The sung line, or the translation that replaces it.
   static const line = SungLineRow._(18, 24, 0);
 
+  /// The sentence that says the state on the deck's tall lyrics page.
+  static const deckState = SungLineRow._(20, 28, 0);
+
   /// The romanized reading row under a sung line that is not replaced.
   static const small = SungLineRow._(12, 16, 0.4);
 
@@ -78,13 +82,21 @@ class SungLineRow {
   double heightIn(BuildContext context) =>
       MediaQuery.textScalerOf(context).scale(fontSize) * lineHeight / fontSize;
 
-  TextStyle styleOf(BuildContext context, Color color) =>
-      Theme.of(context).textTheme.bodyLarge!.copyWith(
-        fontSize: fontSize,
-        height: lineHeight / fontSize,
-        fontWeight: this == line ? FontWeight.w700 : FontWeight.w400,
-        letterSpacing: letterSpacing,
-        color: color,
+  /// The style of [text].
+  TextStyle styleOf(BuildContext context, Color color, [String text = '']) =>
+      lyricsFace(
+        Theme.of(context).textTheme.bodyLarge!.copyWith(
+          fontSize: fontSize,
+          height: lineHeight / fontSize,
+          fontWeight: switch (this) {
+            line || deckState => FontWeight.w700,
+            deckNext => FontWeight.w600,
+            _ => FontWeight.w400,
+          },
+          letterSpacing: letterSpacing,
+          color: color,
+        ),
+        text,
       );
 
   /// How many rows [text] takes in [width], [maxLines] at most.
@@ -95,7 +107,7 @@ class SungLineRow {
     required int maxLines,
     Locale? locale,
   }) {
-    var style = styleOf(context, const Color(0xFF000000));
+    var style = styleOf(context, const Color(0xFF000000), text);
     if (locale != null) style = style.copyWith(locale: locale);
     final painter = TextPainter(
       text: TextSpan(text: text, style: style),
@@ -121,8 +133,7 @@ class SungLineRow {
     Locale? locale,
     TextOverflow? overflow,
   }) {
-    var style = styleOf(context, color);
-    if (this == deckNext) style = style.copyWith(fontWeight: FontWeight.w600);
+    var style = styleOf(context, color, text);
     if (locale != null) style = style.copyWith(locale: locale);
     return Text(
       text,
@@ -150,7 +161,7 @@ class SungLineRow {
     Locale? locale,
     bool underTitle = false,
   }) {
-    final baseStyle = styleOf(context, color);
+    final baseStyle = styleOf(context, color, text);
     final style = locale == null
         ? baseStyle
         : baseStyle.copyWith(locale: locale);

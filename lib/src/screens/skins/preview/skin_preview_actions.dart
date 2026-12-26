@@ -27,15 +27,20 @@ void showUsedSkinSnackBar(
   );
 }
 
-/// Chooses [installId] for [part] from Xem thử.
+/// Chooses [installId] for [parts] from Xem thử; [set]: the package has more
+/// parts than one.
 void useSkinFromPreview(
   BuildContext context, {
   required String installId,
   required String name,
-  required String part,
+  required List<String> parts,
+  bool set = false,
 }) {
-  final used = skinPartScreen(part)
-      .use(ProviderScope.containerOf(context, listen: false), installId);
+  final container = ProviderScope.containerOf(context, listen: false);
+  final used = useSkinParts({
+    for (final part in parts.map(skinPartScreen))
+      part: () => part.use(container, installId),
+  }, set: set);
   if (used != null) showUsedSkinSnackBar(context, name: name, used: used);
 }
 

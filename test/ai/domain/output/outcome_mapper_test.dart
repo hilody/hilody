@@ -189,7 +189,7 @@ void main() {
         ChatCardKind.contextLength,
         ChatCardAction.newConversation,
       );
-      expectCard(code('blocked'), ChatCardKind.blocked, ChatCardAction.none);
+      expectCard(code('blocked'), ChatCardKind.blocked, ChatCardAction.retry);
       expectCard(code('empty'), ChatCardKind.empty, ChatCardAction.retry);
       expectCard(
         map(const RunScriptError(RunErrorKind.server, 'ai:server')),
@@ -305,6 +305,12 @@ void main() {
       expect(v.retryAt, now.add(const Duration(seconds: 45)));
     });
 
+    test('a filtered answer with nothing in it gets the blocked card', () {
+      final v = map(RunOk(jsonEncode({'finish': 'blocked', 'text': ' '})));
+      expectCard(v, ChatCardKind.blocked, ChatCardAction.retry);
+      expect(v.rejectedReason, isNull);
+    });
+
     test('invalidRequest is too_large only when the body was refused', () {
       final big = fetch(
         const FetchFailureInfo(
@@ -312,7 +318,7 @@ void main() {
           message: 'the request body is larger than 1 MiB',
         ),
       );
-      expectCard(big, ChatCardKind.tooLarge, ChatCardAction.none);
+      expectCard(big, ChatCardKind.tooLarge, ChatCardAction.newConversation);
       final other = fetch(
         const FetchFailureInfo(
           kind: FetchFailureKind.invalidRequest,
