@@ -165,8 +165,7 @@ class PluginHttpClient {
           throw const FetchFailure(FetchFailureKind.cancelled);
         }
         if (request.url.isScheme('http') && !_isLocal(address)) {
-          // A socket error, so the connect loop tries the next address.
-          throw const SocketException('Plain http to a public address');
+          throw const SkippedAddress();
         }
         if (!session.dialing) {
           session.dialing = true;
