@@ -14,6 +14,7 @@ LyricsStyle lyricsSkinBaseStyle(LyricsSkinKind kind) => switch (kind) {
   LyricsSkinKind.route => LyricsStyle.route,
   LyricsSkinKind.scene => LyricsStyle.list,
   LyricsSkinKind.code => LyricsStyle.code,
+  LyricsSkinKind.dialog => LyricsStyle.dialog,
 };
 
 /// What the chosen style draws.

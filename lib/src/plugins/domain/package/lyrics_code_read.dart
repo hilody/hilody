@@ -50,7 +50,7 @@ LyricsCode readLyricsCode(JsonObject raw, SeekbarFields f) {
   );
 }
 
-void _warn(
+void warnLyrics(
   SeekbarFields f,
   String path, {
   SkinWarningProblem problem = SkinWarningProblem.unknownValue,
@@ -69,14 +69,14 @@ void _warn(
 
 CodeTexture? _texture(Object? value, SeekbarFields f) {
   final found = CodeTexture.values.where((t) => t.name == value).firstOrNull;
-  if (found == null) _warn(f, 'lyrics.texture');
+  if (found == null) warnLyrics(f, 'lyrics.texture');
   return found;
 }
 
 bool _numbers(JsonObject raw, SeekbarFields f) {
   if (!raw.containsKey('numbers')) return true;
   if (raw['numbers'] case final bool numbers) return numbers;
-  _warn(
+  warnLyrics(
     f,
     'lyrics.numbers',
     problem: SkinWarningProblem.wrongType,
@@ -125,7 +125,7 @@ CodeStatement _statement(JsonObject raw, SeekbarFields f) {
       );
     }
   }
-  _warn(f, 'lyrics.statement');
+  warnLyrics(f, 'lyrics.statement');
   return codeDefaultStatement;
 }
 
@@ -136,7 +136,7 @@ CodeComment _comment(JsonObject raw, SeekbarFields f) {
     // Trimmed away with the ends of the template.
     return (before: found.before, after: found.after);
   }
-  _warn(f, 'lyrics.comment');
+  warnLyrics(f, 'lyrics.comment');
   return codeDefaultComment;
 }
 
@@ -144,7 +144,7 @@ List<String> _functions(JsonObject raw, SeekbarFields f) {
   if (!raw.containsKey('functions')) return const [];
   final value = raw['functions'];
   if (value is! List) {
-    _warn(f, 'lyrics.functions');
+    warnLyrics(f, 'lyrics.functions');
     return const [];
   }
   final names = [
@@ -155,24 +155,24 @@ List<String> _functions(JsonObject raw, SeekbarFields f) {
         name,
   ];
   if (names.length != value.length || names.length > 16 || names.isEmpty) {
-    _warn(f, 'lyrics.functions');
+    warnLyrics(f, 'lyrics.functions');
   }
   return List.unmodifiable(names.take(16));
 }
 
-String? _imagePath(Object? value) =>
+String? lyricsImagePath(Object? value) =>
     value is String && seekbarImageAsset.hasMatch(value) ? value : null;
 
 (CodeCaretShape, String?) _caret(JsonObject raw, SeekbarFields f) {
   if (!raw.containsKey('caret')) return (CodeCaretShape.bar, null);
   final value = raw['caret'];
   if (asObject(value) case final caret?) {
-    if (_imagePath(caret['image']) case final path?) {
+    if (lyricsImagePath(caret['image']) case final path?) {
       return (CodeCaretShape.bar, path);
     }
   }
   final shape = CodeCaretShape.values.where((s) => s.name == value).firstOrNull;
-  if (shape == null) _warn(f, 'lyrics.caret');
+  if (shape == null) warnLyrics(f, 'lyrics.caret');
   return (shape ?? CodeCaretShape.bar, null);
 }
 
@@ -180,12 +180,12 @@ List<String> _pictures(JsonObject raw, SeekbarFields f) {
   if (!raw.containsKey('pictures')) return const [];
   final value = raw['pictures'];
   if (value is! List) {
-    _warn(f, 'lyrics.pictures');
+    warnLyrics(f, 'lyrics.pictures');
     return const [];
   }
-  final paths = [for (final path in value) ?_imagePath(path)];
+  final paths = [for (final path in value) ?lyricsImagePath(path)];
   if (paths.length != value.length || paths.length > codePictureCap) {
-    _warn(f, 'lyrics.pictures', problem: SkinWarningProblem.invalidPath);
+    warnLyrics(f, 'lyrics.pictures', problem: SkinWarningProblem.invalidPath);
   }
   return List.unmodifiable(paths.take(codePictureCap));
 }
@@ -200,7 +200,7 @@ List<String> _pictures(JsonObject raw, SeekbarFields f) {
     if (!raw.containsKey(key)) return const {};
     final value = asObject(raw[key]);
     if (value == null) {
-      _warn(
+      warnLyrics(
         f,
         'lyrics.$key',
         problem: SkinWarningProblem.wrongType,
@@ -238,7 +238,7 @@ LyricsCodeColours? _colours(
     if (!map.containsKey(key)) return null;
     final colour = hex(map[key]);
     if (colour == null) {
-      _warn(f, '$path.$key', problem: SkinWarningProblem.invalidColor);
+      warnLyrics(f, '$path.$key', problem: SkinWarningProblem.invalidColor);
     }
     return colour;
   }
@@ -250,11 +250,11 @@ LyricsCodeColours? _colours(
   };
   var background = [for (final stop in stops.take(3)) ?hex(stop)];
   if (background.length != stops.length) {
-    _warn(f, '$path.background', problem: SkinWarningProblem.invalidColor);
+    warnLyrics(f, '$path.background', problem: SkinWarningProblem.invalidColor);
   }
   if (background.isEmpty) {
     if (!map.containsKey('background')) {
-      _warn(f, '$path.background', problem: SkinWarningProblem.missing);
+      warnLyrics(f, '$path.background', problem: SkinWarningProblem.missing);
     }
     return null;
   }
@@ -282,7 +282,7 @@ LyricsCodeColours? _colours(
   var text = readable();
   if (text == null && background.length > 1) {
     background = [background.first];
-    _warn(
+    warnLyrics(
       f,
       '$path.background',
       problem: SkinWarningProblem.lowContrast,
@@ -297,7 +297,7 @@ LyricsCodeColours? _colours(
     } else {
       pattern = null;
     }
-    _warn(
+    warnLyrics(
       f,
       '$path.$key',
       problem: SkinWarningProblem.lowContrast,
@@ -308,7 +308,7 @@ LyricsCodeColours? _colours(
   // One ground always takes black or white.
   final words = text!;
   if (asked != null && asked != words) {
-    _warn(
+    warnLyrics(
       f,
       '$path.text',
       problem: SkinWarningProblem.lowContrast,
@@ -331,7 +331,7 @@ LyricsCodeColours? _colours(
     final colour = f.optionalColour(map, key, path);
     if (colour is SkinRgbColor &&
         lowestContrast(colour.rgb, on ?? beside) < least) {
-      _warn(f, '$path.$key', problem: SkinWarningProblem.lowContrast);
+      warnLyrics(f, '$path.$key', problem: SkinWarningProblem.lowContrast);
       return null;
     }
     return colour;
