@@ -93,14 +93,15 @@ caller.
   `last` notice and events. The id is a fixed name, not one per run, or channels
   pile up in the system settings.
 - `BackgroundWork` decides the service type, so the system's limits
-  (`transfer`: `dataSync`).
+  (`transfer`: `dataSync`, `serve`: `connectedDevice`). The service has the
+  types of all running tasks; it gives `dataSync` up with the last `transfer`.
 - The service is in the foreground with the notice of one task. When that task
   ends it moves to another one's; the last `end` stops the service.
 - It holds a partial wake lock of 11 minutes, renewed by every `show` of any
   task. A caller doing long work calls `show` more often than that.
 - It never outlives the Flutter engine: all tasks end when the app is removed
   from Recents and when the engine is destroyed. On the system's time limit every
-  `transfer` task gets `timedOut`.
+  `transfer` task ends and gets `timedOut`; the others go on.
 - Back on the first page moves the app to the background while a task runs.
 - `show` answers `false` when Android refuses the start (app not on screen, or
   the daily `dataSync` time used up); the task's `last` notice then stays.

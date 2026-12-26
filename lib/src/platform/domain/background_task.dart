@@ -30,6 +30,9 @@ enum BackgroundTaskEvent {
 enum BackgroundWork {
   /// Moving data. Android 15+ allows six hours a day.
   transfer,
+
+  /// Answering other devices on the home network. No daily limit.
+  serve,
 }
 
 /// Keeps the app running for long work the user asked for. Each piece of work
