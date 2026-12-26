@@ -113,9 +113,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
   void _onOpen() {
     if (!_stage.paused.value) {
       if (_tookFocus && _button.hasPrimaryFocus) {
-        _button.unfocus(
-          disposition: UnfocusDisposition.previouslyFocusedChild,
-        );
+        _button.unfocus(disposition: UnfocusDisposition.previouslyFocusedChild);
       }
       _tookFocus = false;
       return;

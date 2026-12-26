@@ -103,8 +103,7 @@ class _ClockState extends ConsumerState<_Clock> {
 
   @override
   Widget build(BuildContext context) {
-    final still =
-        !widget.runsStill && MediaQuery.disableAnimationsOf(context);
+    final still = !widget.runsStill && MediaQuery.disableAnimationsOf(context);
     final runs = widget.visible && TickerMode.valuesOf(context).enabled;
     _clock.watch(still || !runs ? null : _range());
     return widget.builder(context, still ? null : _clock);

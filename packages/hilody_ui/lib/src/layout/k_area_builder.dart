@@ -8,7 +8,6 @@ class KAreaBuilder extends StatelessWidget {
   final Widget Function(BuildContext context, Size size) builder;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) => builder(context, box.biggest),
-  );
+  Widget build(BuildContext context) =>
+      LayoutBuilder(builder: (context, box) => builder(context, box.biggest));
 }
