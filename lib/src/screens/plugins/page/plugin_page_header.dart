@@ -37,32 +37,19 @@ class _PluginPageHeaderState extends State<PluginPageHeader> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final scope = PageHeaderScope.of(context);
     if (widget.pinnedName == null) {
       _collapsed = KDetailTitleHost.collapsedOf(context);
     }
-    return SizedBox(
-      height: KLayout.minTarget + KSpace.x2,
-      child: Row(
-        spacing: KSpace.x2,
-        children: [
-          if (widget.onBack != null)
-            KIconButton(
-              icon: KIcons.back,
-              tooltip: l10n.tooltipBack,
-              onPressed: widget.onBack,
-            ),
-          Expanded(
-            child: SwapTitle(
-              first: l10n.pluginsPageTitle,
-              second: widget.pinnedName ?? widget.name,
-              showSecond: _collapsed,
-            ),
-          ),
-          ...widget.actions,
-          ...?scope?.trailing,
-        ],
+    return PageHeader(
+      title: l10n.pluginsPageTitle,
+      titleChild: SwapTitle(
+        first: l10n.pluginsPageTitle,
+        second: widget.pinnedName ?? widget.name,
+        showSecond: _collapsed,
       ),
+      onBack: widget.onBack,
+      backTooltip: l10n.tooltipBack,
+      actions: widget.actions,
     );
   }
 }

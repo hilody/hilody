@@ -10,7 +10,6 @@ import '../../domain/browse/list_sort.dart';
 import '../../domain/playlists/playlist_sort.dart';
 import '../../state/browse/list_prefs_providers.dart';
 import '../../state/playlists/playlist_providers.dart';
-import '../browse/library_list_scaffold.dart';
 import '../browse/page_shortcut.dart';
 import '../browse/page_ticker_listener.dart';
 import '../browse/list_filter.dart';
@@ -149,7 +148,6 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage>
     if (!_shown) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
     final mobile = FormFactor.of(context) == FormFactor.mobile;
-    final gutter = libraryGutter(context);
     final scaler = MediaQuery.textScalerOf(context);
     final prefs = ref.watch(
       libraryListViewsProvider.select((v) => v.of(_list)),
@@ -206,67 +204,55 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage>
             trailing: const ProBadge(),
           ),
         ],
-        child: Column(
-          children: [
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: gutter),
-              child: PageHeader(title: l10n.navPlaylists),
-            ),
-            Expanded(
-              child: KScrollInkSurface(
-                child: CustomScrollView(
-                  slivers: [
-                    const M3uImportProgressSliver(),
-                    if (mobile) const PlaylistsHub(),
-                    if (mobile && hasAny) const PlaylistsYoursHeader(),
-                    if (hasAny)
-                      KStickyBarSliver(
-                        grow: isBigText(scaler),
-                        height: playlistsBarHeight(
-                          scaler,
-                          filterOpen: filterOpen,
-                        ),
-                        child: Focus(
-                          focusNode: _fieldScope,
-                          child: PlaylistsListBar(
-                            countText: collectionCountText(
-                              shown: shown?.length,
-                              total: all.length,
-                              filtering: _filterState.text.isNotEmpty,
-                              plain: l10n.playlistCount,
-                              unit: l10n.plScreensUnitPlaylists,
-                              l10n: l10n,
-                            ),
-                            view: prefs.view,
-                            sort: prefs.sort,
-                            onSortPressed: _openSort,
-                            onReverse: _reverseSort,
-                            filterOpen: filterOpen,
-                            onFilterToggle: _toggleFilter,
-                            filterController: _filterState.controller,
-                            onFilterChanged: (text) =>
-                                _filterState.typed(text, () => mounted),
-                            onFilterClose: _filterState.close,
-                          ),
-                        ),
+        child: KPageFrame(
+          header: PageHeader(title: l10n.navPlaylists),
+          child: CustomScrollView(
+            slivers: [
+              const M3uImportProgressSliver(),
+              if (mobile) const PlaylistsHub(),
+              if (mobile && hasAny) const PlaylistsYoursHeader(),
+              if (hasAny)
+                KStickyBarSliver(
+                  grow: isBigText(scaler),
+                  height: playlistsBarHeight(scaler, filterOpen: filterOpen),
+                  child: Focus(
+                    focusNode: _fieldScope,
+                    child: PlaylistsListBar(
+                      countText: collectionCountText(
+                        shown: shown?.length,
+                        total: all.length,
+                        filtering: _filterState.text.isNotEmpty,
+                        plain: l10n.playlistCount,
+                        unit: l10n.plScreensUnitPlaylists,
+                        l10n: l10n,
                       ),
-                    PlaylistsListSlivers(
-                      async: async,
-                      shown: shown,
                       view: prefs.view,
-                      onCreate: _newPlaylist,
-                      onImport: m3uAvailable ? _importM3u : null,
-                      onRetry: () => ref.invalidate(playlistSummariesProvider),
+                      sort: prefs.sort,
+                      onSortPressed: _openSort,
+                      onReverse: _reverseSort,
+                      filterOpen: filterOpen,
+                      onFilterToggle: _toggleFilter,
+                      filterController: _filterState.controller,
+                      onFilterChanged: (text) =>
+                          _filterState.typed(text, () => mounted),
+                      onFilterClose: _filterState.close,
                     ),
-                    const SliverToBoxAdapter(
-                      child: SizedBox(height: KFabMenu.listEndPadding),
-                    ),
-                    const SelectionInsetSliver(),
-                  ],
+                  ),
                 ),
+              PlaylistsListSlivers(
+                async: async,
+                shown: shown,
+                view: prefs.view,
+                onCreate: _newPlaylist,
+                onImport: m3uAvailable ? _importM3u : null,
+                onRetry: () => ref.invalidate(playlistSummariesProvider),
               ),
-            ),
-          ],
+              const SliverToBoxAdapter(
+                child: SizedBox(height: KFabMenu.listEndPadding),
+              ),
+              const SelectionInsetSliver(),
+            ],
+          ),
         ),
       ),
     );

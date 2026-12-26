@@ -26,40 +26,37 @@ class CloudAccountPage extends StatelessWidget {
     return SafeArea(
       bottom: false,
       child: KDetailTitleHost(
-        child: Column(
-          children: [
-            PageHeader(
-              title: title,
-              onBack: () => Navigator.of(context).maybePop(),
-              titleInContent: true,
-              shellActions: false,
-              actions: actions,
-              backTooltip: AppLocalizations.of(context).tooltipBack,
-            ),
-            Expanded(
-              child: KPage(
-                buildAll: true,
-                children: [
-                  KDetailTitle(
-                    title,
-                    style: theme.textTheme.headlineMedium!.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                    maxLines: 2,
-                  ),
-                  if (subtitle case final line?)
-                    Text(
-                      line,
-                      style: theme.textTheme.titleSmall!.copyWith(
-                        color: theme.colorScheme.primary,
-                      ),
-                    ),
-                  const KGap(KSpace.x4),
-                  ...children,
-                ],
+        child: KPageFrame(
+          maxWidth: KLayout.readable,
+          header: PageHeader(
+            title: title,
+            onBack: () => Navigator.of(context).maybePop(),
+            titleInContent: true,
+            shellActions: false,
+            actions: actions,
+            backTooltip: AppLocalizations.of(context).tooltipBack,
+          ),
+          child: KPage(
+            buildAll: true,
+            children: [
+              KDetailTitle(
+                title,
+                style: theme.textTheme.headlineMedium!.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+                maxLines: 2,
               ),
-            ),
-          ],
+              if (subtitle case final line?)
+                Text(
+                  line,
+                  style: theme.textTheme.titleSmall!.copyWith(
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+              const KGap(KSpace.x4),
+              ...children,
+            ],
+          ),
         ),
       ),
     );

@@ -70,20 +70,15 @@ class DetailFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final page = Column(
-      children: [
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: libraryGutter(context)),
-          child: PageHeader(
-            title: title,
-            titleInContent: titleInContent,
-            actions: actions,
-            shellActions: shellActions,
-            onBack: showBack ? () => _back(context) : null,
-          ),
-        ),
-        Expanded(child: KScrollInkSurface(child: child)),
-      ],
+    final page = KPageFrame(
+      header: PageHeader(
+        title: title,
+        titleInContent: titleInContent,
+        actions: actions,
+        shellActions: shellActions,
+        onBack: showBack ? () => _back(context) : null,
+      ),
+      child: child,
     );
     final hosted = KDetailTitleHost(child: page);
     final t = tint;

@@ -32,7 +32,7 @@ class OnlineSearchRoot extends ConsumerWidget {
       installId: installId,
       builder: (context, source) {
         final desktop = FormFactor.of(context) == FormFactor.desktop;
-        final gutter = desktop ? KLayout.gutterDesktop : KLayout.gutterMobile;
+        final gutter = KLayout.gutterOf(context);
         if (missing != null && missing.isNotEmpty) {
           return CustomScrollView(
             slivers: [

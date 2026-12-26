@@ -18,14 +18,12 @@ import 'library_navigation.dart';
 import 'scan_banner.dart';
 
 /// Side gutter of the library pages on the current shell.
-double libraryGutter(BuildContext context) =>
-    FormFactor.of(context) == FormFactor.desktop
-    ? KLayout.gutterDesktop
-    : KLayout.gutterMobile;
+double libraryGutter(BuildContext context) => KLayout.gutterOf(context);
 
 /// Side gutter of a sliver of [KMediaCard] rows: none on mobile (the flat row
 /// pads itself to line up with the headers), the desktop gutter around cards.
 double libraryRowGutter(BuildContext context) =>
+    // reuse-ok: page-gutter: cards keep no gutter on mobile, 24 on desktop
     FormFactor.of(context) == FormFactor.desktop ? KLayout.gutterDesktop : 0;
 
 /// Side padding of the sort / filter bar (and the filter field) above a list

@@ -162,6 +162,7 @@ active rule ids.
 | Controls, menus, text fields | the `hilody_ui` widgets (`docs/design-system.md`, Core rules) | `packages/hilody_ui` | `raw-control`, `raw-menu`, `raw-text-field` |
 | "Is the user typing" (a key belongs to the text field) | `textInputFocused` | `packages/hilody_ui/lib/src/layout/text_input_focus.dart` | `text-input-focus` |
 | Swipeable tab pages under a tab bar | `KTabPager` | `packages/hilody_ui/lib/src/widgets/collections/k_tab_pager.dart` | `tab-pager` |
+| Page side gutter and page frame (header over a scrolling body) | `KLayout.gutterOf`, `KPageFrame` | `packages/hilody_ui/lib/src/tokens/k_layout.dart`, `packages/hilody_ui/lib/src/widgets/k_page_frame.dart` | `page-gutter` |
 | Material and Cupertino widgets | `package:material_ui/material_ui.dart`, never `package:flutter/material.dart` or `cupertino.dart` | `lib/` | `material-import` |
 | Plugin picture or glyph | `KImageTile` | `packages/hilody_ui/lib/src/widgets/k_image_tile.dart` | `plugin-image` |
 | Playlist name input field | `edit_playlist_fields.dart` | `lib/src/library/ui/playlists/dialogs/edit_playlist_fields.dart` | `name-field-filter` |

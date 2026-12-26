@@ -59,6 +59,7 @@ raw-control @@ \b(Switch|Checkbox|Radio|Slider|SwitchListTile|CheckboxListTile|R
 raw-menu @@ \b(MenuAnchor|PopupMenuButton|DropdownButton|DropdownMenu|showMenu)\s*(<[^>]*>)?\( @@ raw Material menu: use the shared menu or picker of hilody_ui (docs/design-system.md) @@ lib/
 text-input-focus @@ findAncestorWidgetOfExactType<EditableText> @@ "is the user typing" by hand: use textInputFocused (hilody_ui text_input_focus.dart) @@ lib/ packages/hilody_ui/lib/ --except packages/hilody_ui/lib/src/layout/text_input_focus.dart
 tab-pager @@ \bPageView(\.[a-z]+)?\( @@ swipeable tabs by hand: use KTabPager (hilody_ui) @@ lib/
+page-gutter @@ KLayout\.gutter(Desktop|Mobile) @@ page gutter by hand: use KLayout.gutterOf or KPageFrame (hilody_ui) @@ lib/ packages/hilody_ui/lib/
 raw-text-field @@ \b(TextField|TextFormField)\( @@ raw text field: use KTextFieldRow or KFilterField (hilody_ui) @@ lib/
 material-import @@ package:flutter/(material|cupertino)\.dart @@ direct Material import: use package:material_ui/material_ui.dart @@ lib/
 sheet-root @@ useRootNavigator:\s*false @@ modal on a tab navigator: sheets and dialogs use the root navigator; a stay-in-tab opener needs a marker with the reason @@ lib/ packages/hilody_ui/lib/ packages/hilody_source_api/lib/
