@@ -236,18 +236,34 @@ class LocalCopiesUi {
 
 /// What the user points at. The app builds it; the extension only reads it.
 class KeepTarget {
-  const KeepTarget({required this.trackIds, this.kind, this.key, this.title});
+  const KeepTarget({
+    required this.trackIds,
+    this.kind,
+    this.key,
+    this.title,
+    this.loadIds,
+  });
 
+  /// With [loadIds] only the ones that already have a row: none for an album,
+  /// a playlist or a folder.
   final List<int> trackIds;
 
-  /// `'playlist'` or `'album'`; null = one or several loose tracks.
+  /// `'playlist'` or `'album'`; null = one or several loose tracks. With
+  /// [loadIds] these are the server's own, and `'folder'` is one more.
   final String? kind;
 
   /// `playlists.uid` is stable. An album key changes when tags are edited or
   /// the album grouping changes: it is only a hint, an album is recognised by
-  /// [trackIds].
+  /// [trackIds]. With [loadIds] it is stable: the account's uid, a colon and
+  /// the server's id of the item.
   final String? key;
   final String? title;
+
+  /// Set for something browsed on a server: reads its songs, makes the rows
+  /// they lack and gives all their ids. To be called only once the user chose
+  /// to keep it. Null when that failed, which the app has then said, or when
+  /// the user left.
+  final Future<List<int>?> Function()? loadIds;
 }
 
 /// One menu row an extension adds for a [KeepTarget].
