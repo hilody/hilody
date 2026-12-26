@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart' show Locale, Size;
+import 'package:flutter/widgets.dart' show Locale, Size, Widget;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -273,6 +273,7 @@ Future<SettingsHarness> pumpPlugins(
   List<Override> overrides = const [],
   ThemeData? theme,
   bool reduceMotion = false,
+  Widget Function(Widget child)? shellWrap,
 }) async {
   addTearDown(fixture.close);
   return pumpSettings(
@@ -284,6 +285,7 @@ Future<SettingsHarness> pumpPlugins(
     theme: theme,
     reduceMotion: reduceMotion,
     scaffold: true,
+    shellWrap: shellWrap,
     quietPlugins: false,
     overrides: [...fixture.overrides, ...overrides],
   );

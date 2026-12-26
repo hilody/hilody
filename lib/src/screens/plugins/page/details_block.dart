@@ -13,7 +13,7 @@ import '../../../plugins/state/store_ops.dart';
 import '../../../plugins/state/store_view_models.dart';
 import '../../settings/ui/soon_row.dart';
 import '../common/plugin_labels.dart';
-import '../web/web_page_screen.dart';
+import '../web/web_page_host.dart';
 import 'details_info_row.dart';
 
 /// "Chi tiết": label over a selectable value for where it came from, who it

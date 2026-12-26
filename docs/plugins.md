@@ -424,22 +424,30 @@ errors to `AsyncError` with one type-only log line via `joinAsync` /
 ## Web page screen
 
 A plugin with `metadata.webPage` has the row "Mở trong app" on its page
-(`details_block.dart`), only where `webViewSupportedProvider` is true. It opens
-`PluginWebPageScreen` (`lib/src/screens/plugins/web/`) on the root navigator,
-over a `WebViewSession` ([platform](platform.md)). Invariants:
+(`details_block.dart`), only where `webViewSupportedProvider` is true.
+`openPluginWebPage` hands the address to `WebPageHost`
+(`lib/src/screens/plugins/web/`), which the app shell lays over both layouts in
+a `KMorphSheet`: not a route, so the pages behind stay as they are and a change
+of layout keeps the page. It runs one `WebViewSession`
+([platform](platform.md)). Invariants:
 
-- **One way out.** ✕, Back, 🧩, a dead render process and a removed plugin all
-  go through `_leave`, which awaits `session.close()` before the route goes;
-  `PopScope.canPop` is always false for that reason. A route removed from
-  outside (the page under it replaced by the router) cannot wait.
+- **One way out.** ✕, Back, a pull down on the top bar, 🧩, a route change
+  behind the page, a dead render process and a removed plugin all go through
+  `_leave`: the page slides away while `session.close()` runs, and leaves the
+  tree once both are done (the slide is waited for one second at most: under an
+  opaque route it has no ticker).
+- **One page.** Asking for another one closes the page first; a page that is
+  leaving, or whose data is being removed, is waited for.
 - **Back** closes a dialog or menu, then stops editing the address, then goes
-  back in the page, then closes the screen.
+  back in the page, then closes it. What is behind gives Back up by checking
+  `TickerMode` ([shell and navigation](shell-and-navigation.md)).
+- **A pull** does nothing while the address is edited; one that starts hides
+  the keyboard.
 - **🧩** asks `linkTargetsProvider` once the committed address has stayed
-  300 ms. The screen pops with `(installId, url)` and the caller calls
-  `openOnlineLink`.
+  300 ms. The page is closed, then `openOnlineLink` is called.
 - **Clearing website data** closes the session, removes every site's data and
   opens a new session on the same address.
-- **Page dialogs** are drawn by the app; from the third one in a screen the user
+- **Page dialogs** are drawn by the app; from the third one in a page the user
   can block the rest.
 
 ## Fixture maintenance

@@ -61,7 +61,7 @@ void main() {
     tester,
   ) async {
     final rig = WebRig(tester);
-    await rig.openRouted(
+    await rig.open(
       overrides: _answers([_target('id-demo'), _target('id-two')]),
     );
     rig.rows.add([pageRow(), pageRow().copyWith(installId: 'id-two')]);
@@ -122,7 +122,7 @@ void main() {
     tester,
   ) async {
     final rig = WebRig(tester);
-    await rig.openRouted(overrides: _answers([_target('id-demo')]));
+    await rig.open(overrides: _answers([_target('id-demo')]));
     await rig.commit(_album);
     rig.web.log.clear();
 
@@ -138,9 +138,7 @@ void main() {
     tester,
   ) async {
     final rig = WebRig(tester);
-    await rig.openRouted(
-      overrides: _answers([_target('id-demo', ownSite: false)]),
-    );
+    await rig.open(overrides: _answers([_target('id-demo', ownSite: false)]));
     await rig.commit(_album);
     await rig.tap(_open);
 
@@ -154,9 +152,7 @@ void main() {
 
   testWidgets('leaving the list opens nothing', (tester) async {
     final rig = WebRig(tester);
-    await rig.openRouted(
-      overrides: _answers([_target('id-demo', ownSite: false)]),
-    );
+    await rig.open(overrides: _answers([_target('id-demo', ownSite: false)]));
     await rig.commit(_album);
     await rig.tap(_open);
     await rig.systemBack();

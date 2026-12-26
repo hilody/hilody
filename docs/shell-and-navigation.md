@@ -122,6 +122,9 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   leaves. Desktop updates `NavHistory` and trims forward history.
 - **Mobile Back order (`MobileShell` + `StableBackListener`):**
   1. Routes above the shell (lyrics screen, chat, dialogs/sheets/menus).
+     Then the plugin web page, when open ([plugins](plugins.md)): it covers the
+     shell, so `MobileShell` and `SelectionBackScope` leave Back alone while
+     their `TickerMode` is off.
   2. `MobilePlayerPanel.handleBack` (steps down one stage: queue -> Now Playing
      -> mini player).
   3. `returnToChatIfPending` (Settings opened from the phone chat returns to

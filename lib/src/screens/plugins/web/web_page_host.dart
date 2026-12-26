@@ -1,0 +1,381 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../l10n/gen/app_localizations.dart';
+import '../../../foundation/async/serial_chain.dart';
+import '../../../library/ui/router_top_location.dart';
+import '../../../online/ui/search/open_results.dart';
+import '../../../platform/domain/network_cost.dart';
+import '../../../platform/domain/web_view.dart';
+import '../../../platform/state/link_opener_provider.dart';
+import '../../../platform/state/network_cost_provider.dart';
+import '../../../platform/ui/platform_web_view.dart';
+import '../../../plugins/state/plugin_store_providers.dart';
+import 'open_in_app_button.dart';
+import 'web_address_bar.dart';
+import 'web_error_view.dart';
+import 'web_page_footer.dart';
+import 'web_page_menu.dart';
+import 'web_page_questions.dart';
+
+part 'web_page_screen.dart';
+
+final _log = Logger('plugins.web_page');
+
+/// Opens the web page [url] of the plugin [installId] over the whole app.
+Future<void> openPluginWebPage(
+  BuildContext context, {
+  required String installId,
+  required Uri url,
+}) => WebPageHost.of(context).open(installId, url);
+
+/// Holds the one web page of the app and lays it over [child]. Every way out
+/// waits for the page to be closed before it leaves the tree.
+class WebPageHost extends ConsumerStatefulWidget {
+  const WebPageHost({super.key, required this.child});
+
+  final Widget child;
+
+  static WebPageHostState of(BuildContext context) =>
+      context.findAncestorStateOfType<WebPageHostState>()!;
+
+  @override
+  ConsumerState<WebPageHost> createState() => WebPageHostState();
+}
+
+class WebPageHostState extends ConsumerState<WebPageHost> {
+  /// Longest wait for the page to slide away. A sheet under an opaque route
+  /// has no ticker and would never finish.
+  static const _slideLimit = Duration(seconds: 1);
+
+  final _sheet = GlobalKey<KMorphSheetState>();
+  GoRouter? _router;
+
+  /// Null while there is no page.
+  WebViewSession? _session;
+  var _installId = '';
+  late WebPageQuestions _questions;
+
+  /// The router's location the page was opened over.
+  Uri? _location;
+
+  /// The address last asked for, shown until a page is on screen.
+  late Uri _opening;
+
+  /// The address field's text while it is edited; null shows the host.
+  TextEditingController? _editing;
+
+  /// The page is closing: a second exit does nothing.
+  Completer<void>? _leaving;
+
+  /// The page's committed address at the last change.
+  Uri? _address;
+
+  /// The old page is going (another address, or the site data is being
+  /// removed); the address the next one opens.
+  Uri? _next;
+
+  /// The ends of old pages, data removal included; the next one waits.
+  final _ends = SerialChain();
+
+  /// Counts what was asked of the page: a newer one wins.
+  var _run = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final router = GoRouter.maybeOf(context);
+    if (identical(router, _router)) return;
+    _router?.routerDelegate.removeListener(_onRoute);
+    _router = router?..routerDelegate.addListener(_onRoute);
+  }
+
+  @override
+  void dispose() {
+    _router?.routerDelegate.removeListener(_onRoute);
+    _session?.removeListener(_onSession);
+    _editing?.dispose();
+    super.dispose();
+  }
+
+  /// A page opened or switched to behind this one: this one goes, or the new
+  /// page would be out of sight. After the current work: a route change can
+  /// arrive while the tree builds.
+  void _onRoute() => scheduleMicrotask(() {
+    if (!mounted || _session == null) return;
+    if (routerTopLocation(context) != _location) unawaited(_leave());
+  });
+
+  /// Shows [url] for the plugin [installId]. A page already open is closed
+  /// first; one that is leaving is waited for.
+  Future<void> open(String installId, Uri url) async {
+    while (_leaving != null) {
+      await _leaving!.future;
+    }
+    if (!mounted) return;
+    final run = ++_run;
+    // Read early, so that the level is known when a load fails.
+    ref.read(networkCostProvider);
+    _installId = installId;
+    _location = routerTopLocation(context);
+    _questions = WebPageQuestions(
+      context,
+      closing: () => !mounted || _leaving != null,
+    );
+    if (_session case final old?) {
+      old.removeListener(_onSession);
+      _popOwnRoutes();
+      setState(() => _next = url);
+      unawaited(_ends.run(old.close));
+    }
+    await _ends.whenSettled();
+    if (!mounted || run != _run) return;
+    setState(() {
+      _next = null;
+      _address = null;
+      _session = _newSession(url);
+    });
+  }
+
+  WebViewSession _newSession(Uri url) => WebViewSession(
+    url: _opening = url,
+    onDialog: _questions.ask,
+    onDownload: (url) => unawaited(_offerDownload(url)),
+  )..addListener(_onSession);
+
+  /// Dialogs, sheets and menus the page opened over the app.
+  void _popOwnRoutes() => Navigator.of(
+    context,
+    rootNavigator: true,
+  ).popUntil((r) => r is! PopupRoute);
+
+  Future<void> _offerDownload(Uri url) async {
+    if (await _questions.download(url)) await _openBrowser(url);
+  }
+
+  void _onSession() {
+    if (!mounted || _session == null) return;
+    final state = _session!.state;
+    if (state.processGone) {
+      unawaited(_leave(toast: AppLocalizations.of(context).pluginsWebPageGone));
+    }
+    if (state.url != _address) {
+      _address = state.url;
+      _questions.allowDownloads();
+    }
+    setState(() {});
+  }
+
+  /// ⟳ or Retry of the user.
+  void _reload() {
+    _questions.allowDownloads();
+    unawaited(_session!.reload());
+  }
+
+  /// The only way out. The page slides away while it is closed, and leaves the
+  /// tree once both are done.
+  Future<void> _leave({WebPageExit? exit, String? toast}) async {
+    final session = _session;
+    if (_leaving != null || session == null) return;
+    final leaving = _leaving = Completer<void>();
+    _run++;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() {});
+    _popOwnRoutes();
+    final gone = _sheet.currentState!.close().timeout(
+      _slideLimit,
+      onTimeout: () {},
+    );
+    await session.close();
+    await gone;
+    if (mounted) {
+      session.removeListener(_onSession);
+      _stopEditing();
+      setState(() {
+        _session = null;
+        _next = null;
+      });
+      // The sheet has to see the page go before the next one is handed over.
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    _leaving = null;
+    leaving.complete();
+    if (!mounted) return;
+    if (toast != null) showAppSnackBarOn(messenger, toast);
+    if (exit != null) openOnlineLink(context, exit.installId, exit.url);
+  }
+
+  /// A pull on the top bar; released far or fast enough, it closes the page.
+  KPullDrag _startDrag() {
+    if (_editing != null || _leaving != null) return KPullDrag.dead;
+    // The keyboard of the page would stay over the app.
+    unawaited(SystemChannels.textInput.invokeMethod<void>('TextInput.hide'));
+    return _sheet.currentState!.startDrag();
+  }
+
+  /// Back: stop editing, then the page before, then out.
+  void _back() {
+    if (_leaving != null) return;
+    if (_next != null) {
+      unawaited(_leave());
+    } else if (_editing != null) {
+      _stopEditing();
+    } else if (_session!.state.canGoBack) {
+      unawaited(_session!.goBack());
+    } else {
+      unawaited(_leave());
+    }
+  }
+
+  Future<bool> _onBack() async {
+    // A dialog, sheet or menu above the app closes first.
+    if (!mounted ||
+        _session == null ||
+        ModalRoute.of(context)?.isCurrent == false) {
+      return false;
+    }
+    _back();
+    return true;
+  }
+
+  /// The address on screen: of the error when there is one, else the committed
+  /// page, else the one being opened.
+  Uri get _shown {
+    if (_next case final next?) return next;
+    final state = _session!.state;
+    return (state.error != null ? state.errorUrl : state.url) ?? _opening;
+  }
+
+  void _edit() {
+    final url = _shown.toString();
+    setState(
+      () => _editing = TextEditingController.fromValue(
+        TextEditingValue(
+          text: url,
+          // Ends at the start, so that a long address shows its start.
+          selection: TextSelection(baseOffset: url.length, extentOffset: 0),
+        ),
+      ),
+    );
+  }
+
+  void _stopEditing() {
+    final controller = _editing;
+    if (controller == null || !mounted) return;
+    setState(() => _editing = null);
+    // The field is still in the tree until the next frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) => controller.dispose());
+  }
+
+  void _submit(String input) {
+    final l10n = AppLocalizations.of(context);
+    switch (parseTypedAddress(input)) {
+      case TypedWebAddress(:final url):
+        _stopEditing();
+        _questions.allowDownloads();
+        _opening = url;
+        unawaited(_session!.load(url));
+      case TypedOtherScheme():
+        _stopEditing();
+        showAppSnackBar(context, l10n.pluginsWebHttpsOnly);
+      case TypedInvalidAddress():
+        showAppSnackBar(context, l10n.pluginsWebBadAddress);
+    }
+  }
+
+  Future<void> _openBrowser(Uri url) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = AppLocalizations.of(context);
+    if (!await ref.read(linkOpenerProvider).open(url)) {
+      showAppSnackBarOn(messenger, l10n.pluginsWebOpenBrowserFailed);
+    }
+  }
+
+  Future<void> _copy(Uri url) {
+    final l10n = AppLocalizations.of(context);
+    return copyText(
+      context,
+      url.toString(),
+      done: l10n.pluginsWebLinkCopied,
+      failed: l10n.libraryMenuCopyFailed,
+    );
+  }
+
+  /// Closes the page, removes every site's data, then opens the same address
+  /// afresh: nothing of the old page may keep a session.
+  Future<void> _clearData() async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final asked = _run;
+    final confirmed = await confirmAction(
+      context,
+      title: l10n.pluginsWebClearTitle,
+      message: l10n.pluginsWebClearBody,
+      confirmLabel: l10n.pluginsWebClearConfirm,
+      destructive: true,
+    );
+    if (!confirmed || !mounted || asked != _run) return;
+    final old = _session!..removeListener(_onSession);
+    final url = old.state.url ?? _opening;
+    final run = ++_run;
+    setState(() => _next = url);
+    var cleared = true;
+    try {
+      await _ends.run(old.closeAndClearData);
+    } catch (e) {
+      // The error text can hold an address.
+      _log.warning('website data not cleared: ${e.runtimeType}');
+      cleared = false;
+    }
+    showAppSnackBarOn(
+      messenger,
+      cleared ? l10n.pluginsWebCleared : l10n.pluginsWebClearFailed,
+    );
+    if (!mounted || run != _run) return;
+    setState(() {
+      _next = null;
+      _session = _newSession(url);
+    });
+  }
+
+  void _openMenu() {
+    final url = _shown;
+    unawaited(
+      showWebPageMenu(
+        context,
+        onOpenBrowser: () => unawaited(_openBrowser(url)),
+        onCopy: () => unawaited(_copy(url)),
+        onClear: () => unawaited(_clearData()),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // The plugin was removed while its page was open.
+    if (_session != null) {
+      ref.listen(installedPluginsProvider, (_, next) {
+        final rows = next.value;
+        if (rows != null && !rows.any((r) => r.installId == _installId)) {
+          unawaited(_leave());
+        }
+      });
+    }
+    // Lets Android know that the app takes Back while a page is open.
+    return PopScope(
+      canPop: _session == null,
+      child: KMorphSheet(
+        key: _sheet,
+        behind: widget.child,
+        page: _session == null ? null : WebPageView._(this),
+        onClosing: () => unawaited(_leave()),
+      ),
+    );
+  }
+}

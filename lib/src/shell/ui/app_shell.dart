@@ -23,6 +23,7 @@ import '../../playback/state/playback_providers.dart';
 import '../../playback/state/player_ready.dart';
 import '../../playback/state/playing_cover_colors.dart';
 import '../../screens/now_playing/now_playing_path.dart';
+import '../../screens/plugins/web/web_page_host.dart';
 import '../state/nav_history.dart';
 import '../state/right_panel.dart';
 import '../state/scan_recheck.dart';
@@ -257,18 +258,21 @@ class _AppShellState extends ConsumerState<AppShell> {
               : ref
                     .read(rightPanelProvider.notifier)
                     .show(RightPanelKind.queue),
-          child: switch (FormFactor.of(context)) {
-            FormFactor.desktop => DesktopShell(
-              navigationShell: widget.navigationShell,
-              items: navItems,
-              history: _history!,
-            ),
-            FormFactor.mobile => MobileShell(
-              navigationShell: widget.navigationShell,
-              items: registry.branchNavItems,
-              sidebarItems: navItems,
-            ),
-          },
+          // Above the shell switch: the web page outlives a change of layout.
+          child: WebPageHost(
+            child: switch (FormFactor.of(context)) {
+              FormFactor.desktop => DesktopShell(
+                navigationShell: widget.navigationShell,
+                items: navItems,
+                history: _history!,
+              ),
+              FormFactor.mobile => MobileShell(
+                navigationShell: widget.navigationShell,
+                items: registry.branchNavItems,
+                sidebarItems: navItems,
+              ),
+            },
+          ),
         ),
       ),
     );

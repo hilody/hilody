@@ -14,7 +14,7 @@ import 'package:hilody/src/platform/state/link_opener_provider.dart';
 import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
-import 'package:hilody/src/screens/plugins/web/web_page_screen.dart';
+import 'package:hilody/src/screens/plugins/web/web_page_host.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../support/fake_web_view.dart';
@@ -47,13 +47,15 @@ class FakeOpener implements LinkOpener {
   }
 }
 
-/// The page screen over a plain host page, driven through the fake engine.
+/// The page over a plain page under [WebPageHost], driven through the fake
+/// engine.
 class WebRig {
   WebRig(this.tester) : web = FakeWebViewPlatform.install() {
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('hilody/web_data'),
       (call) async {
         web.log.add(call.method);
+        await clearHeld?.future;
         if (clearFails) throw PlatformException(code: 'failed');
         return true;
       },
@@ -65,8 +67,12 @@ class WebRig {
   final network = FakeNetwork(NetworkCostLevel.unmetered);
   final opener = FakeOpener();
   final rows = StreamController<List<PluginRow>>.broadcast();
+  late final GoRouter router;
   late final ProviderContainer container;
   var clearFails = false;
+
+  /// Holds the removal of the website data back.
+  Completer<void>? clearHeld;
 
   FakeWebView get view => web.views.last;
 
@@ -76,16 +82,11 @@ class WebRig {
   /// Whether the page's view was already destroyed at that moment.
   bool? disposedWhenOpened;
 
-  /// Like [open] under a router, so that opening a link has somewhere to go.
-  Future<void> openRouted({List<Override> overrides = const []}) =>
-      open(overrides: overrides, routed: true);
-
   Future<void> open({
     List<Override> overrides = const [],
     double textScale = 1,
     double bottomInset = 0,
     bool createView = true,
-    bool routed = false,
   }) async {
     tester.view.physicalSize = const Size(360, 800);
     tester.view.devicePixelRatio = 1;
@@ -107,10 +108,7 @@ class WebRig {
     // Not awaited: a close waited on in a tear-down never completes.
     addTearDown(() => unawaited(rows.close()));
     await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: _app(textScale, routed: routed),
-      ),
+      UncontrolledProviderScope(container: container, child: _app(textScale)),
     );
     await tester.tap(find.text('host page'));
     await settle();
@@ -119,7 +117,7 @@ class WebRig {
     await settle();
   }
 
-  Widget _app(double textScale, {required bool routed}) {
+  Widget _app(double textScale) {
     final theme = buildHilodyTheme(brightness: Brightness.light);
     Widget scale(BuildContext context, Widget? child) => MediaQuery(
       data: MediaQuery.of(context)
@@ -140,29 +138,28 @@ class WebRig {
         ),
       ),
     );
-    if (!routed) {
-      return MaterialApp(
-        theme: theme,
-        locale: const Locale('en'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        builder: scale,
-        home: host,
-      );
-    }
-    final router = GoRouter(
+    final router = this.router = GoRouter(
       routes: [
-        GoRoute(path: '/', builder: (_, _) => host),
-        GoRoute(
-          path: '/online/search/:id/results',
-          builder: (_, state) {
-            opened.add(
-              '${state.pathParameters['id']} '
-              '${state.uri.queryParameters['q']}',
-            );
-            disposedWhenOpened ??= view.disposed;
-            return const Scaffold(body: Text('results'));
-          },
+        ShellRoute(
+          builder: (_, _, child) => WebPageHost(child: child),
+          routes: [
+            GoRoute(path: '/', builder: (_, _) => host),
+            GoRoute(
+              path: '/other',
+              builder: (_, _) => const Scaffold(body: Text('other page')),
+            ),
+            GoRoute(
+              path: '/online/search/:id/results',
+              builder: (_, state) {
+                opened.add(
+                  '${state.pathParameters['id']} '
+                  '${state.uri.queryParameters['q']}',
+                );
+                disposedWhenOpened ??= view.disposed;
+                return const Scaffold(body: Text('results'));
+              },
+            ),
+          ],
         ),
       ],
     );
@@ -216,5 +213,7 @@ class WebRig {
     await settle();
   }
 
-  bool get screenOpen => find.byType(PluginWebPageScreen).evaluate().isNotEmpty;
+  /// Whether the page is still in the tree, offstage included.
+  bool get screenOpen =>
+      find.byType(WebPageView, skipOffstage: false).evaluate().isNotEmpty;
 }
