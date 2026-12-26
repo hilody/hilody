@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/online/data/proxy/hls/hls_fetch.dart';
 import 'package:hilody/src/online/data/proxy/hls/hls_whole_head.dart';
 import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
-import 'package:hilody/src/online/data/proxy/upstream_judge.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
 
 import '../support/proxy_harness.dart' show testSite;
@@ -25,12 +24,11 @@ void main() {
     Duration deadline = const Duration(seconds: 5),
     Duration? headDeadline,
     CancelToken? cancel,
-    UpstreamSite site = testSite,
   }) => fetchWhole(
     Uri.parse(url),
     headers,
     headerOrigin: 'https://stream.example.test',
-    site: site,
+    site: testSite,
     client: up.client,
     limits: limits,
     cap: cap,

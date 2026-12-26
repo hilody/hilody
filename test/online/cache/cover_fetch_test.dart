@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/online/data/cache/cover_fetch.dart';
 import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
-import 'package:hilody/src/online/data/proxy/upstream_judge.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
 
 import '../proxy/hls/support/hls_upstream.dart';
@@ -20,10 +19,9 @@ void main() {
     String url, {
     CancelToken? cancel,
     ProxyLimits limits = const ProxyLimits(),
-    UpstreamSite site = testSite,
   }) => fetchCover(
     url,
-    site: site,
+    site: testSite,
     client: up.client,
     cancel: cancel ?? CancelToken(),
     limits: limits,
