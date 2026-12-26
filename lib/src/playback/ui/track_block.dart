@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart' show ColorScheme;
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../../extension/domain/cloud_source_block.dart';
+import '../../extension/state/extension_providers.dart';
 import '../../media/domain/cloud_account_states.dart';
 import '../../media/domain/remote_sources.dart';
 import '../../media/domain/track_id.dart';
@@ -218,9 +219,16 @@ const _playsFromCopy = {
 };
 
 /// [state] as a row or menu header shows it for a track that has a local copy
-/// ([hasCopy]).
-CloudAccountState shownWithCopy(CloudAccountState state, bool hasCopy) =>
-    hasCopy && _playsFromCopy.contains(state.availability)
+/// ([hasCopy]). [lapsed]: its source is blocked only because the licence
+/// lapsed (`cloudSourceLapsedProvider`).
+CloudAccountState shownWithCopy(
+  CloudAccountState state,
+  bool hasCopy, {
+  bool lapsed = false,
+}) =>
+    hasCopy &&
+        (_playsFromCopy.contains(state.availability) ||
+            lapsed && state.availability == CloudAvailability.unusable)
     ? state.copyWith(availability: CloudAvailability.available)
     : state;
 
@@ -237,7 +245,14 @@ TrackBlock? watchTrackBlock(
     final hasCopy = ref.watch(
       localCopiesReadyProvider.select((m) => m.containsKey(info.id.value)),
     );
-    cloud = shownWithCopy(cloud, hasCopy);
+    cloud = shownWithCopy(
+      cloud,
+      hasCopy,
+      lapsed:
+          hasCopy &&
+          cloud.block == CloudSourceBlock.locked &&
+          ref.watch(cloudSourceLapsedProvider(cloud.kind)),
+    );
   }
   // Watched by plugin songs only, so a network change rebuilds no local row.
   final offline =
