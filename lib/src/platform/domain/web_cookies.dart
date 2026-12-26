@@ -14,6 +14,7 @@ class WebCookie {
     this.isSecure,
     this.isHttpOnly,
     this.sameSite,
+    this.extras = const [],
   });
 
   final String name;
@@ -28,8 +29,12 @@ class WebCookie {
   final bool? isSecure;
   final bool? isHttpOnly;
 
-  /// `Lax`, `Strict` or `None`.
+  /// `Lax`, `Strict` or `None`, in the case the system writes it.
   final String? sameSite;
+
+  /// Android only: the attributes not read into a field above, as the system
+  /// wrote them (`expires=…`, `partitioned`, …), so a write gives them back.
+  final List<String> extras;
 
   /// An old Android WebView reports the name and the value only.
   bool get hasAttributes => domain != null || path != null || isSecure != null;
@@ -53,6 +58,7 @@ class WebCookie {
       isSecure: secure ? true : isSecure,
       isHttpOnly: isHttpOnly,
       sameSite: sameSite,
+      extras: extras,
     );
   }
 

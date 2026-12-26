@@ -1,4 +1,6 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/platform/data/web_session_cookies.dart';
 import 'package:hilody/src/platform/domain/web_cookies.dart';
 
 import '../support/fake_web_cookie_store.dart';
@@ -37,7 +39,81 @@ String _jar(FakeWebCookieStore store) =>
     [for (final c in store.cookies) '${c.name}=${c.value}@${c.domain}']
         .join(' ');
 
+/// The Android side of the channel: answers [lines] for `cookies` and records
+/// every written line.
+List<String> _android(List<String> lines) {
+  const channel = MethodChannel('hilody/web_data');
+  final written = <String>[];
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(channel, (call) async {
+    if (call.method == 'cookies') return lines;
+    if (call.method == 'setCookie') {
+      written.add((call.arguments as Map)['line'] as String);
+    }
+    return null;
+  });
+  addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  return written;
+}
+
+/// As Chromium writes it: lower case, a leading dot only on a domain cookie.
+const _expires = 'expires=Sat, 01 Jan 2028 00:00:00 GMT';
+const _sid =
+    'SID=x; domain=.youtube.com; path=/; $_expires; secure; httponly; '
+    'partitioned; samesite=none; priority=high';
+const _hostSid = 'SID=h; domain=music.youtube.com; path=/; samesite=strict';
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('android channel', () {
+    const store = WebViewCookieStore();
+
+    test('a changed value keeps every attribute the system wrote', () async {
+      final written = _android([_sid, _hostSid]);
+      final cookies = await store.get(_url);
+      expect(
+        [for (final c in cookies) (c.name, c.value, c.domain)],
+        [('SID', 'x', '.youtube.com'), ('SID', 'h', 'music.youtube.com')],
+      );
+      for (final c in cookies) {
+        await store.set(_url, c.copy(value: 'new'));
+      }
+      expect(written, [
+        'SID=new; Domain=.youtube.com; Path=/; Secure; HttpOnly; '
+            'SameSite=none; $_expires; partitioned; priority=high',
+        'SID=new; Path=/; SameSite=strict',
+      ]);
+    });
+
+    test('a delete names the domain, path and partition', () async {
+      final written = _android([_sid, _hostSid]);
+      for (final c in await store.get(_url)) {
+        await store.delete(_url, c);
+      }
+      expect(written, [
+        'SID=; Domain=.youtube.com; Path=/; Max-Age=-1; Secure; HttpOnly; '
+            'Partitioned',
+        'SID=; Path=/; Max-Age=-1; Secure; HttpOnly',
+      ]);
+    });
+
+    test('a WebView without cookie info gives names and values only', () async {
+      final written = _android(['a=1==', 'bare']);
+      final cookies = await store.get(_url);
+      expect(
+        [for (final c in cookies) (c.name, c.value, c.hasAttributes)],
+        [('a', '1==', false), ('', 'bare', false)],
+      );
+      await store.set(
+        _url,
+        WebCookie('n', '1', expiresDate: _now.millisecondsSinceEpoch),
+      );
+      expect(written, ['n=1; Path=/; Expires=Fri, 01 Jan 2027 00:00:00 GMT']);
+    });
+  });
+
   group('filter', () {
     test('a suffix of the host name is not its domain', () {
       final url = Uri.parse('https://evilyoutube.com/');
