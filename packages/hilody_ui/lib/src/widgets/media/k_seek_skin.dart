@@ -217,7 +217,9 @@ const double skinVelocityLimit = 200;
 const double skinSpinLimit = 720;
 
 /// A strip of [frames] equal frames in one image, looped at [fps] while
-/// playing; [pausedFrame] shows otherwise. The image belongs to the owner.
+/// playing: all of them, or only [loop] (`first`, `last`, both included; a pair
+/// outside the strip or reversed is ignored). [pausedFrame] shows otherwise.
+/// The image belongs to the owner.
 class KSpriteThumb implements KSkinThumb {
   KSpriteThumb({
     required this.image,
@@ -226,6 +228,7 @@ class KSpriteThumb implements KSkinThumb {
     int frames = 1,
     double fps = 12,
     int pausedFrame = 0,
+    (int, int)? loop,
     this.tint,
     this.bob,
     this.sway,
@@ -234,7 +237,14 @@ class KSpriteThumb implements KSkinThumb {
     this.grow = (1, 1),
   }) : frames = frames.clamp(1, skinMaxFrames),
        fps = fps.clamp(1, skinMaxFps),
-       pausedFrame = pausedFrame < 0 ? 0 : pausedFrame;
+       pausedFrame = pausedFrame < 0 ? 0 : pausedFrame,
+       loop =
+           loop != null &&
+               loop.$1 >= 0 &&
+               loop.$1 <= loop.$2 &&
+               loop.$2 < frames.clamp(1, skinMaxFrames)
+           ? loop
+           : null;
 
   final ui.Image image;
   @override
@@ -244,6 +254,7 @@ class KSpriteThumb implements KSkinThumb {
   final int frames;
   final double fps;
   final int pausedFrame;
+  final (int, int)? loop;
   @override
   final KSkinColor? tint;
   @override
@@ -266,7 +277,8 @@ class KSpriteThumb implements KSkinThumb {
   /// Index of the frame drawn at [time].
   int frameAt({required double time, required bool running}) {
     if (!running || frames == 1) return pausedFrame.clamp(0, frames - 1);
-    return (time * fps).floor() % frames;
+    final (first, last) = loop ?? (0, frames - 1);
+    return first + (time * fps).floor() % (last - first + 1);
   }
 
   @override
