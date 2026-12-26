@@ -489,7 +489,7 @@ void main() {
     final bare = app(webView: false);
     await bare.container.read(webSessionProvider.notifier).allow(demoPluginId, (
       installedAt: row.installedAt,
-      host: _host,
+      host: site,
     ));
     expect(await run(bare), 'notConsented', reason: 'no WebView here');
     expect(wire.sent, hasLength(1));

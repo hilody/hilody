@@ -71,7 +71,12 @@ class WebSessionNotifier extends SettingNotifier<Map<String, WebSessionGrant>> {
   Future<void> _saveNow(Map<String, WebSessionGrant> next) async {
     final store = ref.read(settingsStoreProvider);
     await _save(next);
-    await store.flush();
+    try {
+      await store.flush();
+    } on Object catch (e) {
+      // Never thrown on: an install that revokes must not fail for this.
+      _log.warning('Flushing the web sign-in choice failed: ${e.runtimeType}');
+    }
   }
 
   Future<void> _save(Map<String, WebSessionGrant> next) async {
