@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style_choice.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
+import 'package:hilody/src/lyrics/state/lyrics_scene_provider.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
 import 'package:hilody/src/plugins/state/skins/installed_skin_lyrics_source.dart';
@@ -127,6 +128,45 @@ void main() {
 
     (h.container.read(installedLyricsSkinsSourceProvider.notifier) as _Skins)
         .unreadable();
+    await tester.pumpAndSettle();
+    expect(find.text('Cannot be read · waiting'), findsOneWidget);
+    expect(find.textContaining('show as a list'), findsOneWidget);
+  });
+
+  testWidgets('a scene whose pictures failed says it cannot be read', (
+    tester,
+  ) async {
+    final scene = InstalledLyricsSkinRecord(
+      installId: 'skin-00000000000000000000000000000001',
+      name: 'Scene',
+      spec: const LyricsSpec(
+        kind: LyricsSkinKind.scene,
+        scene: (
+          rest: 'assets/r.png',
+          played: 'assets/p.png',
+          tileHeight: 300,
+          restTint: null,
+        ),
+      ),
+      scene: LyricsSceneFiles('files', (_) async => null),
+      readPreview: null,
+      previewLight: null,
+      previewDark: null,
+      hasUpdate: false,
+    );
+    final h = await pumpSettings(
+      tester,
+      location: SettingsPaths.lyricsStyle,
+      overrides: [
+        installedLyricsSkinsSourceProvider.overrideWith(() => _Listed([scene])),
+      ],
+    );
+    await h.container
+        .read(lyricsStyleChoiceProvider.notifier)
+        .set(SkinLyricsStyle(scene.installId));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('show as a list'), findsNothing);
+    h.container.read(lyricsSceneFailuresProvider.notifier).add('files');
     await tester.pumpAndSettle();
     expect(find.text('Cannot be read · waiting'), findsOneWidget);
     expect(find.textContaining('show as a list'), findsOneWidget);

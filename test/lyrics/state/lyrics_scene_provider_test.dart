@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -70,6 +71,25 @@ void main() {
     container.listen(lyricsSceneProvider(key), (_, _) {});
     final pictures = (await container.read(lyricsSceneProvider(key).future))!;
     expect(await _alpha(pictures.played, 167), closeTo(26, 1));
+  });
+
+  test('a read that timed out once is tried again', () async {
+    final bytes = await _png();
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    var reads = 0;
+    final key = (
+      files: LyricsSceneFiles('slow', (_) async {
+        if (reads++ == 0) throw TimeoutException('read');
+        return bytes;
+      }),
+      scene: _scene,
+      under: 72.0,
+      dpr: 1.0,
+    );
+    container.listen(lyricsSceneProvider(key), (_, _) {});
+    expect(await container.read(lyricsSceneProvider(key).future), isNotNull);
+    expect(container.read(lyricsSceneFailuresProvider), isEmpty);
   });
 
   test(

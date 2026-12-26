@@ -1,28 +1,39 @@
 import 'dart:ui' as ui;
 
+import 'package:flutter/rendering.dart' show RenderParagraph;
+
 import 'package:flutter/services.dart' show Uint8List;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style_choice.dart';
+import 'package:hilody/src/lyrics/domain/reading/lyrics_reading.dart';
 import 'package:hilody/src/lyrics/state/lyrics_scene_provider.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
+import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
 import 'package:hilody/src/lyrics/state/resolved_lyrics_style_provider.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_body.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
+import 'package:hilody/src/lyrics/ui/now_playing_deck_lyrics.dart';
+import 'package:hilody/src/lyrics/ui/now_playing_lyric_state.dart';
 import 'package:hilody/src/lyrics/ui/style/scene_layer.dart';
 import 'package:hilody/src/lyrics/ui/style/scene_look.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
 import 'package:hilody/src/plugins/state/skins/installed_skin_lyrics_source.dart';
+import 'package:hilody/src/text/domain/line_reading.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
 
 import '../lyric_playback.dart';
 import '../lyrics_ui_host.dart';
+import '../translation/translation_ui_host.dart';
 
 const _id = 'skin-00000000000000000000000000000001';
 
@@ -98,6 +109,8 @@ void main() {
     double textScale = 1,
     bool disableAnimations = false,
     List<Override> extra = const [],
+    bool scenes = true,
+    Lyrics? song,
   }) async {
     playback = LyricPlayback();
     addTearDown(playback.dispose);
@@ -105,17 +118,18 @@ void main() {
       ..playing.value = playing
       ..report(at);
     host = LyricsUiHost(
-      lyrics: LyricsShown(_song),
+      lyrics: LyricsShown(song ?? _song),
       line: line,
       extra: [
         ...playback.overrides,
         installedLyricsSkinsSourceProvider.overrideWith(_Skins.new),
-        lyricsSceneProvider.overrideWith(
-          (ref, key) async => (
-            rest: _solid(const Color(0xFF00FF00)),
-            played: _solid(const Color(0xFFFF0000)),
+        if (scenes)
+          lyricsSceneProvider.overrideWith(
+            (ref, key) async => (
+              rest: _solid(const Color(0xFF00FF00)),
+              played: _solid(const Color(0xFFFF0000)),
+            ),
           ),
-        ),
         ...extra,
       ],
     );
@@ -136,6 +150,64 @@ void main() {
   Future<void> report(WidgetTester tester, int ms) async {
     playback.report(ms);
     await tester.pump(const Duration(milliseconds: 40));
+  }
+
+  Future<void> openCard(
+    WidgetTester tester, {
+    bool playing = false,
+    void Function(LyricsSceneKey key)? scenes,
+  }) async {
+    playback = LyricPlayback();
+    addTearDown(playback.dispose);
+    playback
+      ..playing.value = playing
+      ..report(8000);
+    host = LyricsUiHost(
+      lyrics: LyricsShown(_song),
+      line: 1,
+      extra: [
+        ...playback.overrides,
+        installedLyricsSkinsSourceProvider.overrideWith(_Skins.new),
+        lyricsSceneProvider.overrideWith((ref, key) async {
+          scenes?.call(key);
+          return (
+            rest: _solid(const Color(0xFF00FF00)),
+            played: _solid(const Color(0xFFFF0000)),
+          );
+        }),
+      ],
+    );
+    await host.container
+        .read(lyricsStyleChoiceProvider.notifier)
+        .set(const SkinLyricsStyle(_id));
+  }
+
+  /// The tall card over a cover's ground.
+  Future<void> pumpCard(
+    WidgetTester tester, {
+    Brightness brightness = Brightness.light,
+  }) async {
+    final playing = PlayingLyrics(
+      entryId: 1,
+      trackId: const TrackId(1),
+      lyrics: LyricsShown(_song),
+    );
+    await host.pump(
+      tester,
+      CoverTintBackground(
+        palette: const [Color(0xFFD9822B)],
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: DeckLyrics(
+            playing: playing,
+            state: NowPlayingLyricState.of(AppLocalizationsEn(), playing),
+            size: const Size(312, 200),
+            visible: true,
+          ),
+        ),
+      ),
+      brightness: brightness,
+    );
   }
 
   testWidgets('a drag moves the pictures exactly as far as the rows', (
@@ -169,6 +241,88 @@ void main() {
     expect(_edgeShare(tester, 1), moreOrLessEquals(.25, epsilon: .02));
   });
 
+  testWidgets('with the sung line scrolled away the playing clock draws '
+      'nothing', (tester) async {
+    await open(tester, playing: true);
+    await report(tester, 8700);
+    for (var i = 0; i < 8; i++) {
+      await tester.drag(find.byType(SuperListView), const Offset(0, -600));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    // The sung line is far above, not even built.
+    expect(_painter(tester).drawn!.edge, double.negativeInfinity);
+    final painter = _painter(tester)..drawn = null;
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(_painter(tester), same(painter));
+    expect(painter.drawn, isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('before the first line the playing light comes down by itself', (
+    tester,
+  ) async {
+    await open(tester, line: -1, at: 1000, playing: true);
+    final edge = _painter(tester).drawn!.edge;
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(_painter(tester).drawn!.edge, greaterThan(edge));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a stretch without words is lit as it goes by', (tester) async {
+    await open(
+      tester,
+      at: 14000,
+      song: Lyrics(
+        lines: const [
+          LyricLine(Duration(seconds: 4), 'Line 0'),
+          LyricLine(Duration(seconds: 8), ''),
+          LyricLine(Duration(seconds: 20), 'Line 2'),
+        ],
+        synced: true,
+        origin: LyricsOrigin.tag,
+      ),
+    );
+    expect(_edgeShare(tester, 1), moreOrLessEquals(.5, epsilon: .03));
+  });
+
+  testWidgets('without times the pictures stand still and are lit as far as '
+      'the song is', (tester) async {
+    await open(
+      tester,
+      at: 90000,
+      song: Lyrics(
+        lines: [
+          for (var i = 0; i < 60; i++) LyricLine(Duration.zero, 'Plain $i'),
+        ],
+        synced: false,
+        origin: LyricsOrigin.lrc,
+      ),
+    );
+    final height = tester.getSize(find.byKey(lyricsSceneKey)).height;
+    expect(
+      _painter(tester).drawn!.edge,
+      moreOrLessEquals(height / 2, epsilon: 1),
+    );
+    await tester.drag(find.text('Plain 5'), const Offset(0, -200));
+    await tester.pumpAndSettle();
+    expect(_painter(tester).drawn!.shift, 0);
+    expect(
+      _painter(tester).drawn!.edge,
+      moreOrLessEquals(height / 2, epsilon: 1),
+    );
+    await report(tester, 120000);
+    await tester.pump();
+    expect(
+      _painter(tester).drawn!.edge,
+      moreOrLessEquals(height * 2 / 3, epsilon: 1),
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('before the first line the light comes down to it', (
     tester,
   ) async {
@@ -178,6 +332,26 @@ void main() {
       _painter(tester).drawn!.edge,
       moreOrLessEquals((tester.getTopLeft(_row(0)).dy - top) / 2, epsilon: 2),
     );
+  });
+
+  testWidgets('the last line is lit as far as the song is', (tester) async {
+    // The last line starts at 160 s; the song ends at 180 s.
+    await open(tester, line: 39, at: 170000);
+    expect(_edgeShare(tester, 39), moreOrLessEquals(.5, epsilon: .03));
+  });
+
+  test('the last line ends with its words, else with the song, else after '
+      'five seconds', () {
+    Duration end(List<LyricWord> words, Duration? length) => sceneLineEnds([
+      const LyricLine(Duration(seconds: 4), 'a'),
+      LyricLine(const Duration(seconds: 8), 'b', words: words),
+    ], length).last;
+    const word = LyricWord(Duration(seconds: 8), Duration(seconds: 9), 0, 1);
+    expect(end(const [word], const Duration(seconds: 30)).inSeconds, 9);
+    expect(end(const [], const Duration(seconds: 30)).inSeconds, 30);
+    expect(end(const [], null).inSeconds, 13);
+    // A length that ends before the line says nothing.
+    expect(end(const [], const Duration(seconds: 8)).inSeconds, 13);
   });
 
   testWidgets('with animations off the light stands at the end of the line', (
@@ -303,6 +477,133 @@ void main() {
     expect(shift(), -300);
   });
 
+  testWidgets('the page and the card ask for the same pictures', (
+    tester,
+  ) async {
+    final keys = <LyricsSceneKey>{};
+    await open(
+      tester,
+      scenes: false,
+      extra: [
+        lyricsSceneProvider.overrideWith((ref, key) async {
+          keys.add(key);
+          return null;
+        }),
+      ],
+    );
+    final page = keys.single.under;
+    await tester.pumpWidget(const SizedBox());
+    keys.clear();
+    await openCard(tester, scenes: keys.add);
+    await pumpCard(tester);
+    await tester.pumpAndSettle();
+    expect(keys.single.under, page);
+    // Where the card's words end.
+    expect(page, lyricsSceneWidth - deckSceneRoom);
+  });
+
+  testWidgets('the sung line on the card reads over the picture on a cover '
+      'ground', (tester) async {
+    await openCard(tester);
+    for (final brightness in Brightness.values) {
+      await pumpCard(tester, brightness: brightness);
+      await tester.pumpAndSettle();
+      final text = find.text('Line 1');
+      final colour = tester
+          .renderObject<RenderParagraph>(text)
+          .text
+          .style!
+          .color!;
+      final ground = KPageGround.maybeOf(tester.element(text))!;
+      for (final stop in ground.stops) {
+        final painted = Color.alphaBlend(
+          stop.withValues(alpha: stop.a * ground.strength),
+          ground.base,
+        );
+        for (final veil in sceneVeils) {
+          expect(
+            contrastRatio(colour, Color.alphaBlend(veil, painted)),
+            greaterThanOrEqualTo(4.5),
+            reason: '$brightness',
+          );
+        }
+      }
+    }
+  });
+
+  testWidgets('the pictures on the card drift with the line, and are drawn '
+      'once a pixel', (tester) async {
+    await openCard(tester, playing: true);
+    await pumpCard(tester);
+    // Two reports: after a jump the clock waits to see the song move.
+    await report(tester, 8700);
+    await report(tester, 8740);
+    final at = _painter(tester).drawn!;
+    expect(
+      at.edge,
+      moreOrLessEquals(.55 * tester.getSize(find.byKey(lyricsSceneKey)).height),
+    );
+    var draws = 0;
+    for (var i = 0; i < 30; i++) {
+      final now = _painter(tester)..drawn = null;
+      await tester.pump(const Duration(milliseconds: 33));
+      if (now.drawn != null) draws++;
+    }
+    // 48 dp over a line of 4 s: about 12 pixels in this second.
+    expect(draws, inInclusiveRange(8, 16));
+    playback.playing.value = false;
+    await tester.pumpAndSettle();
+    await report(tester, 11999);
+    await tester.pumpAndSettle();
+    final before = _painter(tester).drawn!.shift;
+    host.setLine(2);
+    await report(tester, 12000);
+    await tester.pumpAndSettle();
+    expect(before, moreOrLessEquals(-96, epsilon: .5));
+    expect(
+      _painter(tester).drawn!.shift,
+      moreOrLessEquals(before, epsilon: .5),
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the translation under the sung line is no fainter than the '
+      'other lines', (tester) async {
+    await open(
+      tester,
+      extra: [
+        ...translationOverrides(),
+        lyricsReadingProvider.overrideWith(
+          (ref, key) => AsyncData(
+            LyricsReading(
+              source: const InlineReadingSource(),
+              language: 'ja',
+              byText: {'Line 1': LineReading(text: 'rain wan', segments: [])},
+            ),
+          ),
+        ),
+      ],
+    );
+    host.container.read(viewBox.notifier).set(readyView({'Line 1': 'Dòng 1'}));
+    await turnTranslationOn(host.container);
+    await tester.pumpAndSettle();
+    for (final added in ['Dòng 1', 'rain wan']) {
+      final colour = tester
+          .renderObject<RenderParagraph>(
+            find.textContaining(added, findRichText: true).last,
+          )
+          .text
+          .style!
+          .color!;
+      expect(
+        colour.a,
+        moreOrLessEquals(sceneDimAlpha(LyricsDim.light), epsilon: .01),
+        reason: added,
+      );
+    }
+    await tester.pumpWidget(const SizedBox());
+  });
+
   test('above the edge the lit picture, below it the tinted one, with no gap '
       'between two tiles', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -341,6 +642,29 @@ void main() {
     }
     // Left of the strip nothing is drawn.
     expect(at(20, 100).$4, 0);
+  });
+
+  test('above the edge nothing of the tinted picture shows through', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final painter = LyricsScenePainter(
+      pictures: (
+        rest: _solid(const Color(0x8000FF00)),
+        played: _solid(const Color(0x80FF0000)),
+      ),
+      tileHeight: 300,
+      tint: const Color(0xFF0000FF),
+      pixel: 1,
+      place: () => (shift: 0, edge: 200.0),
+    );
+    final recorder = ui.PictureRecorder();
+    painter.paint(Canvas(recorder), const Size(168, 400));
+    final image = await recorder.endRecording().toImage(168, 400);
+    final data = (await image.toByteData())!;
+    int channel(int row, int c) => data.getUint8((row * 168 + 80) * 4 + c);
+    expect(channel(100, 0), greaterThan(0));
+    expect(channel(100, 2), 0);
+    expect(channel(300, 2), greaterThan(0));
+    expect(channel(300, 0), 0);
   });
 
   test('the words read over a black or a white picture on every ground', () {

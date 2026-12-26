@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,7 +7,9 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/domain/install/prepare_result.dart';
 import '../../plugins/install/install_progress.dart';
 import '../../settings/ui/appearance/seek_bar_preview_clock.dart';
+import '../parts/skin_part_preview.dart';
 import '../state/skin_preview_view_provider.dart';
+import 'skin_preview_controls.dart';
 import 'skin_preview_stage.dart';
 import 'skin_preview_target.dart';
 
@@ -88,10 +92,10 @@ class SkinPreviewStageArea extends StatelessWidget {
           }
           if (!downloadFailed) {
             if (data.partPreview case final preview?) {
-              return preview.stage(translated: translated);
+              return _partStage(context, preview);
             }
           }
-          if (downloadFailed || data.draw == null) {
+          if (downloadFailed || data.broken || data.draw == null) {
             return ColoredBox(
               color: scheme.surface,
               child: Center(
@@ -102,20 +106,20 @@ class SkinPreviewStageArea extends StatelessWidget {
                     spacing: KSpace.x3,
                     children: [
                       Icon(
-                        data.isInstalled
+                        data.isInstalled || data.broken
                             ? KIcons.errorCircle
                             : KIcons.offlineNetwork,
                         size: KIconSize.xl,
                         color: scheme.onSurfaceVariant,
                       ),
                       Text(
-                        data.isInstalled
+                        data.isInstalled || data.broken
                             ? l10n.skinsSeekBarUnreadableTitle
                             : l10n.skinsPreviewLoadFailed,
                         style: text.bodyMedium,
                         textAlign: TextAlign.center,
                       ),
-                      if (!data.isInstalled)
+                      if (!data.isInstalled && !data.broken)
                         FilledButton.tonal(
                           onPressed: onRetryPrepare,
                           child: Text(l10n.pluginsRetry),
@@ -141,4 +145,69 @@ class SkinPreviewStageArea extends StatelessWidget {
       ),
     );
   }
+
+  /// A part's own stage over the player buttons, with the seek bar of the set
+  /// between them on the same clock.
+  Widget _partStage(BuildContext context, SkinPartPreview preview) {
+    final track = samplePreviewTracks[trackIndex % samplePreviewTracks.length];
+    return ColoredBox(
+      color: Theme.of(context).colorScheme.surface,
+      child: Stack(
+        children: [
+          LayoutBuilder(
+            // A short stage scrolls instead of losing its buttons.
+            builder: (context, constraints) => SingleChildScrollView(
+              child: SizedBox(
+                height: math.max(constraints.maxHeight, _minPartStage),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: preview.stage(
+                        translated: translated,
+                        clock: clock,
+                        cover: track.title,
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: KSpace.x6,
+                        vertical: KSpace.x2,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: KSpace.x2,
+                        children: [
+                          if (data.draw case final draw?)
+                            PreviewSeekBar(
+                              clock: clock,
+                              draw: draw,
+                              decoded: data.decoded,
+                              hasWaveform: hasWaveform,
+                            ),
+                          PreviewTransport(
+                            clock: clock,
+                            onPrevTrack: onPrevTrack,
+                            onNextTrack: onNextTrack,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          PreviewFullscreenButton(
+            fullscreen: fullscreen,
+            onPressed: onToggleFullscreen,
+          ),
+        ],
+      ),
+    );
+  }
 }
+
+/// The least height of a part's stage: a few lines over the buttons.
+const double _minPartStage = 300;

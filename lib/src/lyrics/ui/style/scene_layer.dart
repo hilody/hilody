@@ -22,6 +22,10 @@ const double _fade = 48;
 const double lyricsSceneRoom = 96;
 const double deckSceneRoom = 90;
 
+/// The strip under the words beside a scene. The page and the card share it,
+/// so that one decode serves both; the card's words reach the furthest.
+const double lyricsSceneBeside = lyricsSceneWidth - deckSceneRoom;
+
 /// The narrowest column of words beside a scene, and the text scale from which
 /// the words take the whole width.
 const double _narrowColumn = 200;

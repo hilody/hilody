@@ -1,4 +1,3 @@
-import 'package:flutter/scheduler.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,67 +7,64 @@ import '../../../lyrics/ui/style/lyrics_style_look.dart';
 import '../../../lyrics/ui/synced_lyrics_playback.dart';
 import '../../../lyrics/ui/synced_lyrics_view.dart';
 import '../../../plugins/domain/package/lyrics_spec.dart';
+import '../../settings/ui/appearance/seek_bar_preview_clock.dart';
 import 'lyrics_preview_sample.dart';
 
-/// The sample song running in the lyrics view as the skin [spec] draws it, on
-/// a clock of its own: the player is never touched. It stands still with
-/// animations off and while covered; a press of a line still moves it.
+/// The sample song running in the lyrics view as the skin [spec] draws it,
+/// over the ground of a sample cover, on the pretend [clock]: the player is
+/// never touched. A press of a line moves the clock.
 class LyricsPreviewStage extends StatefulWidget {
   const LyricsPreviewStage({
     super.key,
     required this.spec,
     required this.translated,
+    required this.clock,
+    required this.cover,
   });
 
   final LyricsSpec spec;
   final bool translated;
+  final SeekPreviewClock clock;
+
+  /// Seeds the colours of the sample cover.
+  final String cover;
 
   @override
   State<LyricsPreviewStage> createState() => _LyricsPreviewStageState();
 }
 
-class _LyricsPreviewStageState extends State<LyricsPreviewStage>
-    with SingleTickerProviderStateMixin {
+class _LyricsPreviewStageState extends State<LyricsPreviewStage> {
   final _position = ValueNotifier(Duration.zero);
   final _line = ValueNotifier(0);
-  late final Ticker _ticker = createTicker(_tick);
 
-  /// Where the song was when the ticker last started.
-  Duration _from = Duration.zero;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final still = MediaQuery.disableAnimationsOf(context);
-    if (still && _ticker.isActive) {
-      _ticker.stop();
-    } else if (!still && !_ticker.isActive) {
-      _from = _position.value;
-      _ticker.start();
-    }
-  }
-
-  void _tick(Duration elapsed) => _show(
-    (_from + elapsed).inMicroseconds % lyricsPreviewLength.inMicroseconds,
-  );
-
-  void _show(int microseconds) {
-    final at = Duration(microseconds: microseconds);
+  void _follow() {
+    final at = widget.clock.position;
     _position.value = at;
     _line.value = lyricsPreviewSample.lines.lastIndexWhere((l) => l.time <= at);
   }
 
-  void _seek(int index) {
-    final running = _ticker.isActive;
-    if (running) _ticker.stop();
-    _from = lyricsPreviewSample.lines[index].time;
-    _show(_from.inMicroseconds);
-    if (running) _ticker.start();
+  void _seek(int index) =>
+      widget.clock.seekTo(lyricsPreviewSample.lines[index].time);
+
+  @override
+  void initState() {
+    super.initState();
+    widget.clock.addListener(_follow);
+    _follow();
+  }
+
+  @override
+  void didUpdateWidget(LyricsPreviewStage old) {
+    super.didUpdateWidget(old);
+    if (old.clock == widget.clock) return;
+    old.clock.removeListener(_follow);
+    widget.clock.addListener(_follow);
+    _follow();
   }
 
   @override
   void dispose() {
-    _ticker.dispose();
+    widget.clock.removeListener(_follow);
     _position.dispose();
     _line.dispose();
     super.dispose();
@@ -82,10 +78,15 @@ class _LyricsPreviewStageState extends State<LyricsPreviewStage>
       line: _line,
       position: _position,
       seek: _seek,
+      length: lyricsPreviewLength,
       translation: widget.translated ? lyricsPreviewTranslation : null,
     );
-    return ColoredBox(
-      color: Theme.of(context).colorScheme.surface,
+    final cover = KCoverPlaceholderColors.of(
+      widget.cover,
+      Theme.of(context).brightness,
+    );
+    return CoverTintBackground(
+      palette: [cover.fill, cover.ink],
       child: KLyricsMetricsBuilder(
         surface: KLyricsSurface.screen,
         builder: (context, metrics) => SyncedLyricsView(

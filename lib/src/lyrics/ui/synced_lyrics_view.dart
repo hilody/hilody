@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../media/domain/track_art.dart';
 import '../../media/domain/track_id.dart';
+import '../../playback/state/playback_position_provider.dart';
 import '../../plugins/domain/package/lyrics_spec.dart';
 import '../../text/domain/romanizer.dart';
 import '../domain/lyrics.dart';
@@ -200,6 +201,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     super.initState();
     initPlayback();
     revealAfterLayout();
+    if (widget.sample case final sample?) _look.songLasts(sample.length);
     if (widget.sample == null &&
         (_look.clocksEveryLine ||
             widget.lyrics.lines.any((line) => line.words.isNotEmpty))) {
@@ -208,6 +210,15 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
         entryId: ref.read(playingLyricsProvider).entryId,
       );
       activeLine.addListener(_watchLine);
+      // The length may arrive after the line it ends.
+      ref.listenManual(
+        playbackPositionProvider.select((report) => report.value?.duration),
+        (before, length) {
+          _look.songLasts(length);
+          if (before != length) _watchLine();
+        },
+        fireImmediately: true,
+      );
     }
     _look.attach(
       active: activeLine,
@@ -438,6 +449,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
       lyrics: lyrics,
       height: height,
       size: widget.lineSize,
+      dim: widget.dim,
       activeLine: activeLine,
       paused: pausedChanges,
       clock: _time,

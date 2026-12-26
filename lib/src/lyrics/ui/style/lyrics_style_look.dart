@@ -156,6 +156,7 @@ class LyricsStage {
     required this.lyrics,
     required this.height,
     required this.size,
+    required this.dim,
     required this.activeLine,
     required this.paused,
     required this.clock,
@@ -181,6 +182,9 @@ class LyricsStage {
   /// Height of the area, and the font size of a line.
   final double height;
   final double size;
+
+  /// The dim level of the setting.
+  final LyricsDim dim;
   final ValueListenable<int> activeLine;
 
   /// The user has the scroll.
@@ -344,6 +348,12 @@ abstract class LyricsStyleLook {
 
   /// The next row shown has readings above its words.
   bool nextRuby(int index, bool Function(int index) ruby) => false;
+
+  /// The song is [length] long, when the player knows it.
+  void songLasts(Duration? length) {}
+
+  /// See-through colours the style puts between the ground and the words.
+  List<Color> get veils => const [];
 
   /// The row of one line.
   Widget row(BuildContext context, LyricsRowParts parts);

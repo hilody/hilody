@@ -1,8 +1,15 @@
+import 'dart:async';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style_choice.dart';
+import 'package:hilody/src/lyrics/state/lyrics_scene_provider.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
+import 'package:hilody/src/playback/data/seek_skin_loader.dart';
 import 'package:hilody/src/playback/domain/seek_style_choice.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
@@ -12,9 +19,13 @@ import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_manifest.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_manifest_parser.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
+import 'package:hilody/src/plugins/state/skins/installed_skin_lyrics_source.dart';
+import 'package:hilody/src/screens/skins/parts/skin_part_screen.dart';
 import 'package:hilody/src/screens/skins/preview/lyrics_preview_frame.dart';
+import 'package:hilody/src/screens/skins/preview/skin_preview_controls.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_stage.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_target.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/skin_store_fixtures.dart';
@@ -22,10 +33,14 @@ import '../support/skin_store_fixtures.dart';
 final _id = skinInstallIdOf(7);
 
 /// A package with both parts when [set].
-SkinStoreItem _item({bool set = false, SkinUnreadableReason? unreadable}) {
+SkinStoreItem _item({
+  bool set = false,
+  SkinUnreadableReason? unreadable,
+  String lyrics = '{"kind":"chat"}',
+}) {
   final read = parseSkinManifest(
     '{"schema":1,"id":"letters","version":1,"name":"Letters",'
-    '"license":"CC0","lyrics":{"kind":"chat"}}',
+    '"license":"CC0","lyrics":$lyrics}',
   ).fold((m) => m.manifest, (e) => throw StateError('$e'));
   final manifest = !set
       ? read
@@ -70,6 +85,18 @@ SkinStoreItem _item({bool set = false, SkinUnreadableReason? unreadable}) {
   );
 }
 
+Future<Uint8List> _green() async {
+  final recorder = ui.PictureRecorder();
+  Canvas(recorder).drawRect(
+    const Rect.fromLTWH(0, 0, 168, 360),
+    Paint()..color = const Color(0xFF00FF00),
+  );
+  final image = await recorder.endRecording().toImage(168, 360);
+  final data = await image.toByteData(format: ui.ImageByteFormat.png);
+  image.dispose();
+  return data!.buffer.asUint8List();
+}
+
 void main() {
   testWidgets('a lyrics-only skin runs on a sample song of its own, then Use '
       'chooses it', (tester) async {
@@ -97,9 +124,10 @@ void main() {
     Finder sung(int index) => find.byWidgetPredicate(
       (w) => w is LyricsLine && w.index == index && w.active.value == index,
     );
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 5));
-    await tester.pump(const Duration(milliseconds: 100));
+    // The pretend clock takes a frame at a time.
+    for (var i = 0; i < 100; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
     expect(sung(1), findsOneWidget);
 
     await tester.tap(find.text('I keep the window open wide'));
@@ -155,6 +183,87 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
   });
 
+  testWidgets('a set plays its lyrics over its seek bar on one clock, with '
+      'the player buttons', (tester) async {
+    await pumpSkinPreview(
+      tester,
+      SkinStoreFixture(items: [_item(set: true)]),
+      target: InstalledSkinPreviewTarget(_id, part: 'lyrics'),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(PreviewSeekBar), findsOneWidget);
+    expect(find.byType(CoverTintBackground), findsOneWidget);
+    expect(find.text('0:34'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Pause'));
+    await tester.pump();
+    await tester.tap(find.text('And every car that passes through'));
+    await tester.pump();
+    expect(find.text('0:08'), findsOneWidget);
+    // Paused, the clock stands.
+    for (var i = 0; i < 100; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.text('0:08'), findsOneWidget);
+
+    List<Color>? ground() => tester
+        .widget<CoverTintBackground>(find.byType(CoverTintBackground))
+        .palette;
+    final first = ground();
+    await tester.tap(find.byIcon(KIcons.skipNext));
+    await tester.pump();
+    expect(ground(), isNot(first));
+    await tester.tap(find.byIcon(KIcons.skipPrevious));
+    await tester.pump();
+    expect(ground(), first);
+
+    await tester.tap(find.byTooltip('Play'));
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.text('0:08'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a scene whose pictures cannot be decoded says so instead of '
+      'playing', (tester) async {
+    final item = _item(
+      lyrics:
+          '{"kind":"scene","rest":"assets/r.png",'
+          '"played":"assets/p.png","tileHeight":360}',
+    );
+    final h = await pumpSkinPreview(
+      tester,
+      SkinStoreFixture(items: [item]),
+      target: InstalledSkinPreviewTarget(_id, part: 'lyrics'),
+      extraOverrides: [
+        installedLyricsSkinsSourceProvider.overrideWithBuild(
+          (ref, _) => AsyncData([
+            InstalledLyricsSkinRecord(
+              installId: _id,
+              name: 'Letters',
+              spec: item.installed!.manifest!.specOf<LyricsSpec>(),
+              scene: LyricsSceneFiles('gone', (_) async => null),
+              readPreview: null,
+              previewLight: null,
+              previewDark: null,
+              hasUpdate: false,
+            ),
+          ]),
+        ),
+      ],
+    );
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(h.container.read(lyricsSceneFailuresProvider), {'gone'});
+    expect(find.byType(SyncedLyricsView), findsNothing);
+    expect(find.byIcon(KIcons.errorCircle), findsOneWidget);
+    final use = find.widgetWithText(FilledButton, 'Use');
+    expect(tester.widget<FilledButton>(use).onPressed, isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('a lyrics skin with its files gone cannot be used, and the '
       'chosen one still says it is in use', (tester) async {
     final h = await pumpSkinPreview(
@@ -173,6 +282,40 @@ void main() {
         .set(SkinLyricsStyle(_id));
     await tester.pump();
     expect(find.widgetWithText(FilledButton, 'In use'), findsOneWidget);
+  });
+
+  testWidgets('the pictures of a scene package hold its scene', (tester) async {
+    final manifest = parseSkinManifest(
+      '{"schema":1,"id":"hill","version":1,"name":"Hill","license":"CC0",'
+      '"lyrics":{"kind":"scene","rest":"assets/r.png",'
+      '"played":"assets/p.png","tileHeight":360}}',
+    ).fold((m) => m.manifest, (e) => throw StateError('$e'));
+    await tester.runAsync(() async {
+      final bytes = await _green();
+      Future<Uint8List> light(LyricsSceneFiles? files) async {
+        final preview = skinPartScreen('lyrics').previewOf(manifest, files)!;
+        return (await preview.capture(tester.view)).light;
+      }
+
+      expect(
+        await light(LyricsSceneFiles('hill', (_) async => bytes)),
+        isNot(await light(null)),
+      );
+      // Too slow to decode: no picture without its scene.
+      await expectLater(
+        captureLyricsPreviewPair(
+          manifest.specOf<LyricsSpec>()!,
+          files: LyricsSceneFiles('hill', (_) async => bytes),
+          loader: SeekSkinLoader(
+            codecFactory: (_, {targetWidth, targetHeight}) =>
+                Completer<ui.Codec>().future,
+            timeBox: const Duration(milliseconds: 1),
+          ),
+          view: tester.view,
+        ),
+        throwsStateError,
+      );
+    });
   });
 
   testWidgets('both kinds draw their 800 x 320 pictures', (tester) async {

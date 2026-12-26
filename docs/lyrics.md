@@ -452,16 +452,21 @@ the previous availability. Errors are reported through `DictStatus`.
     `played` above it, crossing over 48 dp; each picture must be complete on
     its own. The pictures follow a row on the screen, not the scroll offset,
     which the list corrects while nothing moves. The edge is as far down the
-    sung line as it has been sung, comes down to the first line before it, and
+    sung line as it has been sung (the last line ends with its words, else with
+    the song, else 5 s after it starts), comes down to the first line before it,
+    and
     with animations off stands at the line's end. Under the words the picture
     is baked to 10 % once after decoding (again for another width mode or pixel
     ratio; `lyrics_scene_provider.dart`), and the words stop 96 dp from the
-    edge; with text from 1.6× or a column under 200 dp they take the width and
-    the whole strip is 10 %. Other lines are 70 % (68 % strong dim), the unsung
-    part 80 %, the sung line in the accent when it reads over the veil. Lines
+    edge (90 dp on the tall card, and the baked dimming is the card's, so one
+    decode serves both); with text from 1.6× or a column under 200 dp they take
+    the width and the whole strip is 10 %. Other lines and the rows added under
+    every line are 70 % (68 % strong dim), the unsung part 80 %, the sung line
+    in the accent when it reads over the veil, else `onSurface`. Lines
     without times: the pictures stand still, lit to the song's progress. Tall
     card: the edge stands at 55 %, the pictures drift 48 dp a line. A picture
-    that fails to decode shows the list and keeps the choice.
+    that fails to decode (a read that times out is tried twice) shows the list
+    and keeps the choice, and the style page says the skin cannot be read.
   - A new version of the chosen skin without lyrics stores the built-in style
     the old one stood on (`lyrics_style_follows_skins_provider.dart`).
   - **Code** (`ui/style/code_*.dart`, `deck_code.dart`): a line is a statement,

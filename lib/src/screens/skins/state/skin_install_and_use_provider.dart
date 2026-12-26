@@ -73,10 +73,14 @@ class SkinInstallAndUse {
     final installId = result.installId;
     return SkinInstallAndUseOutcome(
       result: result,
-      used: useSkinParts({
-        for (final MapEntry(:key, :value) in chooseIfUntouched.entries)
-          key: () => value(installId),
-      }, set: set),
+      used: useSkinParts(
+        {
+          for (final MapEntry(:key, :value) in chooseIfUntouched.entries)
+            key: () => value(installId),
+        },
+        set: set,
+        fresh: true,
+      ),
     );
   }
 }

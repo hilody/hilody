@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../lyrics/state/lyrics_scene_provider.dart';
 import '../../../playback/domain/seek_style_draw.dart';
 import '../../../playback/domain/seek_style_resolver.dart';
 import '../../../playback/domain/seek_style_tuning.dart';
@@ -42,6 +43,7 @@ class SkinPreviewViewData {
     this.draw,
     this.decoded,
     this.partPreview,
+    this.broken = false,
     this.set = const [],
     this.partsInUse = const {},
   });
@@ -54,11 +56,15 @@ class SkinPreviewViewData {
 
   bool get wholeInUse => set.isNotEmpty && set.every(partsInUse.contains);
 
-  /// Shown instead of the seek bar ([draw] is then null).
+  /// Shown instead of the seek bar; [draw] is then the seek bar of the same
+  /// package, shown under it.
   final SkinPartPreview? partPreview;
 
+  /// The pictures of the part cannot be decoded.
+  final bool broken;
+
   /// There is something to show and use.
-  bool get drawable => draw != null || partPreview != null;
+  bool get drawable => !broken && (draw != null || partPreview != null);
 
   /// The part being shown.
   String get part => partPreview?.part ?? 'seekbar';
@@ -161,8 +167,15 @@ List<String> _setOf(SkinManifest? manifest) {
   return parts.length > 1 ? parts : const [];
 }
 
-/// The pictures of a package that is not installed yet.
-LyricsSceneFiles _heldScene(SkinPackage package) =>
+/// Whether the pictures [files] read have failed to decode.
+bool _sceneFailed(Ref ref, LyricsSceneFiles? files) =>
+    files != null &&
+    ref.watch(
+      lyricsSceneFailuresProvider.select((failed) => failed.contains(files.id)),
+    );
+
+/// The pictures of a scene in a package that is not installed.
+LyricsSceneFiles heldSceneFiles(SkinPackage package) =>
     LyricsSceneFiles(package, (name) async => package.assets[name]);
 
 SeekStyleDraw _drawFromPackage(String installId, SkinPackage package) {
@@ -217,35 +230,32 @@ SkinPreviewViewData _resolveInstalled(
         ),
       );
     }
-  } else if (heldPackage != null && input.packageDecodeKey != null) {
+  } else if (heldPackage != null &&
+      heldPackage.manifest.seekbar != null &&
+      input.packageDecodeKey != null) {
     draw = _drawFromPackage(installedId, heldPackage);
     decoded = ref.watch(
       playback_skin.packageSkinProvider(input.packageDecodeKey!),
     );
   }
 
-  final shown = skinPartPreviewOf(
-    manifest,
-    input.target.part,
-    files: manifest?.specOf<LyricsSpec>() == null
-        ? null
-        : heldPackage != null
-        ? _heldScene(heldPackage)
-        : ref.watch(
-            installedLyricsSkinsSourceProvider.select(
-              (s) => s.value
-                  ?.where((r) => r.installId == installedId)
-                  .firstOrNull
-                  ?.scene,
-            ),
-          ),
-  );
-  if (shown != null) {
-    draw = null;
-    decoded = null;
-  }
+  final files = manifest?.specOf<LyricsSpec>() == null
+      ? null
+      : ref.watch(
+              installedLyricsSkinsSourceProvider.select(
+                (s) => s.value
+                    ?.where((r) => r.installId == installedId)
+                    .firstOrNull
+                    ?.scene,
+              ),
+            ) ??
+            (heldPackage == null ? null : heldSceneFiles(heldPackage));
+  final shown = skinPartPreviewOf(manifest, input.target.part, files: files);
+  final broken = shown?.part == 'lyrics' && _sceneFailed(ref, files);
   // A skin that cannot be read has nothing to show or use.
-  final partPreview = installedView?.unreadableReason == null ? shown : null;
+  final partPreview = installedView?.unreadableReason == null && !broken
+      ? shown
+      : null;
 
   final repoUrl = storeItem?.sourceRepoUrl ?? installedView?.repoUrl;
   final externalRepo =
@@ -266,6 +276,7 @@ SkinPreviewViewData _resolveInstalled(
             skinInUseProvider((part: shown.part, installId: installedId)),
           ),
     partPreview: partPreview,
+    broken: broken,
     set: _setOf(manifest),
     partsInUse: {
       for (final part in _setOf(manifest))
@@ -312,14 +323,16 @@ SkinPreviewViewData _resolveUninstalled(Ref ref, SkinPreviewInput input) {
   final SkinManifest? manifest = previewPackage?.manifest;
   SeekStyleDraw? draw;
   AsyncValue<playback_skin.DecodedSkin>? decoded;
-  final partPreview = skinPartPreviewOf(
-    manifest,
-    input.target.part,
-    files: previewPackage == null ? null : _heldScene(previewPackage),
-  );
-  if (partPreview == null &&
-      previewPackage != null &&
+  final files = previewPackage == null ? null : heldSceneFiles(previewPackage);
+  final shown = skinPartPreviewOf(manifest, input.target.part, files: files);
+  final broken =
+      manifest?.specOf<LyricsSpec>()?.scene != null &&
+      shown?.part == 'lyrics' &&
+      _sceneFailed(ref, files);
+  final partPreview = broken ? null : shown;
+  if (previewPackage != null &&
       manifest != null &&
+      (shown == null || manifest.seekbar != null) &&
       input.packageDecodeKey != null) {
     draw = _drawFromPackage(previewInstallId ?? '', previewPackage);
     decoded = ref.watch(
@@ -344,6 +357,7 @@ SkinPreviewViewData _resolveUninstalled(Ref ref, SkinPreviewInput input) {
       draw: draw,
       decoded: decoded,
       partPreview: partPreview,
+      broken: broken,
       set: _setOf(manifest),
     ),
     CatalogSkinPreviewTarget(:final item) => SkinPreviewViewData(
@@ -365,6 +379,7 @@ SkinPreviewViewData _resolveUninstalled(Ref ref, SkinPreviewInput input) {
       draw: draw,
       decoded: decoded,
       partPreview: partPreview,
+      broken: broken,
       set: _setOf(manifest),
     ),
     InstalledSkinPreviewTarget(:final installId) => SkinPreviewViewData(
