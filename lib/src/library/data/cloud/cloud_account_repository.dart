@@ -1,4 +1,5 @@
 import 'dart:async' show unawaited;
+import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
@@ -7,6 +8,7 @@ import 'package:logging/logging.dart';
 
 import '../../../database/database.dart';
 import '../../../database/remote_library_folders.dart';
+import '../../../foundation/async/serial_chain.dart';
 import 'cloud_accounts_query.dart';
 import 'cloud_connections.dart';
 import 'cloud_credentials.dart';
@@ -265,6 +267,11 @@ class CloudAccountRepository {
   /// error. [AlreadyAdded] when the account is here and still signed in; the
   /// session it uses is not touched. One that needs a new sign-in takes this
   /// one and answers [Added].
+  ///
+  /// A session is known by its content, so hand each one in once. One that was
+  /// kept is answered without opening it again; one that was not is refused
+  /// with `authFailed`. The check has no time limit of its own: the caller
+  /// gives it one ([cancel], or `checkingRepository`).
   Future<AccountResult> addSignedIn(
     String kind,
     Map<String, Object?> auth,
@@ -316,6 +323,43 @@ class CloudAccountRepository {
     CancelToken? token, {
     String? displayName,
     String? only,
+  }) {
+    final handIn = jsonEncode([source.kind, auth]);
+    return connections.handInTurns.putIfAbsent(handIn, SerialChain.new).run(
+      () async {
+        if (connections.handedIn.containsKey(handIn)) {
+          final kept = connections.handedIn[handIn];
+          // It is signed out: opening it again could only fail.
+          if (kept == null) {
+            throw const SourceError(SourceErrorKind.authFailed);
+          }
+          final row = (await accounts.find(kept.uid))?.source;
+          if (row != null &&
+              row.deletedAt == null &&
+              row.credentialRef == kept.ref) {
+            if (only == null) return AlreadyAdded(kept.uid);
+            return kept.uid == only ? Added(kept.uid) : null;
+          }
+        }
+        return _storeSignIn(
+          source,
+          handIn,
+          auth,
+          token,
+          displayName: displayName,
+          only: only,
+        );
+      },
+    );
+  }
+
+  Future<AccountResult?> _storeSignIn(
+    CloudSource source,
+    String handIn,
+    Map<String, Object?> auth,
+    CancelToken? token, {
+    String? displayName,
+    String? only,
   }) async {
     if (!source.traits.loginInKeyring) {
       throw StateError('This source signs in with address and password');
@@ -338,6 +382,7 @@ class CloudAccountRepository {
         // The request may still run, and one session must not have two
         // connections: sign out once this one has closed.
         checkRuns = true;
+        connections.handedIn[handIn] = null;
         unawaited(
           connections
               .giveBack(checked)
@@ -406,6 +451,7 @@ class CloudAccountRepository {
             }
           });
           kept = true;
+          connections.handedIn[handIn] = (uid: uid, ref: ref);
         }),
         wanted: (row) async {
           _checkCancel(token);
@@ -427,7 +473,10 @@ class CloudAccountRepository {
       }
       return Added(uid);
     } finally {
-      if (!kept && !checkRuns) await _signOutSession(source.kind, session);
+      if (!kept && !checkRuns) {
+        connections.handedIn[handIn] = null;
+        await _signOutSession(source.kind, session);
+      }
     }
   }
 

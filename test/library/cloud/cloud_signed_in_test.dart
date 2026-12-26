@@ -160,6 +160,26 @@ class _App {
 
 final _sourceError = throwsA(isA<SourceError>());
 
+/// Fails after the account is written.
+class _ThrowingEvents implements AccountEvents {
+  _ThrowingEvents(this.inner);
+  final AccountEvents inner;
+  bool thrown = false;
+
+  @override
+  Future<void> select(String kind, String uid) {
+    if (thrown) return inner.select(kind, uid);
+    thrown = true;
+    throw StateError('after the write');
+  }
+
+  @override
+  Future<void> touch(String uid) => inner.touch(uid);
+
+  @override
+  Future<void> prune(Set<String> live) => inner.prune(live);
+}
+
 void main() {
   test('a sign-in is stored in the keyring, never in the database', () async {
     final app = _App();
@@ -277,6 +297,68 @@ void main() {
     expect(app.tokens, hasLength(1));
     expect(app.server.signedOut, hasLength(1));
     expect(app.server.signedOut, isNot(contains(app.tokens.single)));
+    await app.settled();
+  });
+
+  test('the same session handed in again is left alone', () async {
+    final app = _App();
+    final uid = (await app.add('one') as Added).uid;
+    final old = (await app.row()).credentialRef;
+
+    expect((await app.add('one') as AlreadyAdded).uid, uid);
+    expect(
+      await app.repo.signInAgain(uid, {'token': 'one', 'who': 'ann'}),
+      isTrue,
+    );
+
+    expect((await app.row()).credentialRef, old);
+    expect(app.server.signedOut, isEmpty);
+    expect(app.server.opened, 1);
+    await app.settled();
+  });
+
+  test('the same session handed in twice at once', () async {
+    final app = _App();
+
+    final results = await Future.wait([app.add('one'), app.add('one')]);
+
+    expect(results.whereType<Added>(), hasLength(1));
+    expect(results.whereType<AlreadyAdded>(), hasLength(1));
+    expect(app.tokens, ['one']);
+    expect(app.server.signedOut, isEmpty);
+    expect(app.server.opened, 1);
+    await app.settled();
+  });
+
+  test('a retry after an error past the write keeps the session', () async {
+    final app = _App();
+    final repo = app.repo;
+    final events = _ThrowingEvents(repo.events);
+    final failing = CloudAccountRepository(
+      repo.db,
+      repo.connections,
+      repo.sync,
+      events,
+    );
+
+    await expectLater(app.add('one', through: failing), throwsStateError);
+    expect(await app.add('one', through: failing), isA<AlreadyAdded>());
+
+    expect(app.tokens, ['one']);
+    expect(app.server.signedOut, isEmpty);
+    await app.settled();
+  });
+
+  test('a session that was not kept is not opened again', () async {
+    final app = _App();
+    app.server.dead.add('one');
+    await expectLater(app.add('one'), _sourceError);
+
+    await expectLater(app.add('one'), _sourceError);
+
+    expect(app.server.signedOut, ['one']);
+    // The check and the sign out of the first hand-in.
+    expect(app.server.opened, 2);
     await app.settled();
   });
 
