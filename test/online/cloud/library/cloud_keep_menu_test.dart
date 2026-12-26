@@ -9,11 +9,18 @@ import 'package:hilody/src/extension/domain/local_copies.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/playback/state/playback_data_providers.dart';
 import 'package:hilody/src/extension/state/registry_entries.dart';
+import 'package:hilody/src/library/data/cloud/browse/account_browse_runner.dart';
+import 'package:hilody/src/library/data/cloud/browse/browse_session_cache.dart';
 import 'package:hilody/src/library/data/cloud/browse/browse_track_writer.dart';
+import 'package:hilody/src/library/data/cloud/browse/folder_browse_service.dart';
+import 'package:hilody/src/library/data/cloud/browse/folder_keep_walk.dart';
+import 'package:hilody/src/library/domain/cloud/browse/browse_result.dart';
+import 'package:hilody/src/library/domain/cloud/library_folder_cover.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_browse_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/online/data/lookup/online_library_locators.dart';
 import 'package:hilody/src/online/state/actions/online_library_state.dart';
+import 'package:hilody/src/online/ui/cloud/folder/folder_cloud_menu.dart';
 import 'package:hilody/src/online/ui/cloud/library/cloud_menus.dart';
 import 'package:hilody/src/online/ui/cloud/library/cloud_play.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
@@ -175,6 +182,18 @@ void _openPage(
   ),
 );
 
+void _openFolder(BuildContext context, LibraryFolderCover cover) => unawaited(
+  openCloudFolderMenu(
+    context,
+    kind: webdavKind,
+    accountUid: 'sub-1',
+    accountName: 'Cloud',
+    folder: const CloudFolder(id: 'a', name: 'Albums'),
+    cover: cover,
+    trail: const [],
+  ),
+);
+
 /// [row] sits under [above].
 void _expectUnder(WidgetTester tester, String above, String row) => expect(
   tester.getTopLeft(find.text(row)).dy,
@@ -310,5 +329,141 @@ void main() {
       (target.kind, target.key, target.title),
       ('playlist', 'sub-1:pl-1', 'Road'),
     );
+  });
+
+  for (final (name, cover, above) in <(String, LibraryFolderCover, String)>[
+    ('not added', NoCover(), _en.cloudFolderMenuAdd),
+    ('added', InLibrary(), _en.cloudFolderMenuRemove),
+    ('covered', InLibraryVia(''), _en.cloudFolderMenuAdd),
+  ]) {
+    testWidgets('folder, $name: the row is under the library row and reads '
+        'nothing until chosen', (tester) async {
+      final port = _Port();
+      final env = await _pump(
+        tester,
+        port: port,
+        tree: {
+          'a': FolderBrowsePage(folders: const [], files: [_song('a/1')]),
+        },
+      );
+      _openFolder(env.context, cover);
+      await tester.pumpAndSettle();
+      _expectUnder(tester, above, 'Keep');
+      final target = port.targets.single;
+      expect(target.trackIds, isEmpty);
+      expect(
+        (target.kind, target.key, target.title),
+        ('folder', 'sub-1:a', 'Albums'),
+      );
+      expect(env.levels, isEmpty);
+      final ids = await tester.runAsync(target.loadIds!);
+      expect(ids, hasLength(1));
+    });
+  }
+
+  for (final (count, kept) in [(0, false), (1000, true), (1001, false)]) {
+    testWidgets('a folder of $count songs', (tester) async {
+      final port = _Port();
+      final env = await _pump(
+        tester,
+        port: port,
+        tree: {
+          'a': FolderBrowsePage(
+            folders: const [],
+            files: [for (var i = 0; i < count; i++) _song('a/$i')],
+          ),
+        },
+      );
+      _openFolder(env.context, NoCover());
+      await tester.pumpAndSettle();
+      final ids = await tester.runAsync(port.targets.single.loadIds!);
+      await tester.pumpAndSettle();
+      expect(ids?.length, kept ? count : null);
+      expect(await _rows(env.db), hasLength(kept ? count : 0));
+      if (!kept) {
+        expect(
+          find.text(
+            count == 0 ? _en.libraryNothingToPlay : _en.cloudFolderKeepTooMany,
+          ),
+          findsOneWidget,
+        );
+      }
+    });
+  }
+
+  group('walk', () {
+    Future<BrowseResult<List<CloudSongItem>>> walk(
+      Future<Result<FolderBrowsePage, SourceError>> Function(
+        String? folderId,
+        String? token,
+      )
+      level,
+    ) {
+      final db = openTestDb();
+      addTearDown(db.close);
+      final runner = AccountBrowseRunner(
+        networkCost: () => NetworkCostLevel.unmetered,
+        isNeedsLogin: (_) => false,
+        reportAuthFailed: (_) {},
+      )..setViewedAccount('sub-1');
+      addTearDown(runner.dispose);
+      final service = FolderBrowseService(
+        runner: runner,
+        cache: BrowseSessionCache(),
+        db: db,
+        browseFor: (_, _) =>
+            FakeCloudBrowse(onLevel: (id, token, _) => level(id, token)),
+        liveLibraryFolderKeys: (_) => const {},
+        touch: (_) => fail('a walk must not reorder the accounts'),
+      );
+      addTearDown(service.dispose);
+      return walkFolderSongs(
+        service,
+        'sub-1',
+        'a',
+        max: 1000,
+        cancel: CancelToken(),
+      );
+    }
+
+    CloudFolder folder(String id) => CloudFolder(id: id, name: id);
+
+    test('tree order, every page, no loop, each song once', () async {
+      final result = await walk(
+        (id, token) async => Ok(switch ((id, token)) {
+          ('a', null) => FolderBrowsePage(
+            folders: [folder('b')],
+            files: [_song('1')],
+            nextPageToken: 'p2',
+          ),
+          ('a', 'p2') => FolderBrowsePage(
+            folders: [folder('c')],
+            files: [_song('2')],
+          ),
+          ('b', _) => FolderBrowsePage(
+            folders: [folder('d'), folder('a')],
+            files: [_song('3'), _song('1')],
+          ),
+          ('d', _) => FolderBrowsePage(folders: const [], files: [_song('4')]),
+          _ => FolderBrowsePage(folders: [folder('b')], files: [_song('5')]),
+        }),
+      );
+      expect(
+        [
+          for (final s in (result as BrowseItems<List<CloudSongItem>>).value)
+            s.locator,
+        ],
+        ['4', '3', '1', '5', '2'],
+      );
+    });
+
+    test('a failure in the middle gives no songs at all', () async {
+      final result = await walk(
+        (id, _) async => id == 'a'
+            ? Ok(FolderBrowsePage(folders: [folder('b')], files: [_song('1')]))
+            : const Err(SourceError(SourceErrorKind.offline)),
+      );
+      expect(result, isA<BrowseOffline<List<CloudSongItem>>>());
+    });
   });
 }

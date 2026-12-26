@@ -23971,6 +23971,12 @@ abstract class AppLocalizations {
   /// **'Manage accounts ({n})'**
   String cloudManageAccounts(int n);
 
+  /// No description provided for @cloudFolderKeepTooMany.
+  ///
+  /// In en, this message translates to:
+  /// **'This folder has more than 1,000 songs. Add it to the library and keep it from there.'**
+  String get cloudFolderKeepTooMany;
+
   /// No description provided for @cloudOfflineTitle.
   ///
   /// In en, this message translates to:

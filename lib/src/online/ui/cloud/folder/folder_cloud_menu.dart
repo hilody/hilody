@@ -14,13 +14,25 @@ import '../../../../database/remote_library_folders.dart'
     show AlreadyCovered, FolderAdded, FolderReceipt;
 // reuse-ok: ui-no-data: CloudAccountRepository: addLibraryFolder, undoAdd
 import '../../../../library/data/cloud/cloud_account_repository.dart';
+// reuse-ok: ui-no-data: maxBrowseLibraryAdd
+import '../../../../library/data/cloud/browse/browse_track_writer.dart'
+    show maxBrowseLibraryAdd;
+// reuse-ok: ui-no-data: walkFolderSongs
+import '../../../../library/data/cloud/browse/folder_keep_walk.dart';
+import '../../../../library/domain/cloud/browse/browse_result.dart';
 import '../../../../library/domain/cloud/library_folder_cover.dart';
+import '../../../../library/state/cloud/browse/browse_track_writer_provider.dart';
+import '../../../../library/state/cloud/browse/cloud_browse_providers.dart';
 import '../../../../library/state/cloud/browse/folder_browse_controller.dart';
 import '../../../../library/state/cloud/cloud_account_states_impl.dart';
 import '../../../../library/ui/menus/menu_action_runner.dart';
-import '../../../../library/ui/menus/menu_header.dart';
+import '../../../../library/ui/menus/keep_rows.dart';
 import '../../../../library/ui/menus/menu_model.dart';
 import '../../../../library/ui/menus/menu_page_presenter.dart';
+import '../../../../library/ui/menus/menu_renderer.dart';
+import '../../menus/online_page_cancel.dart' show pageRouteOf;
+import '../../menus/online_save_flow.dart' show guardedKeepIds;
+import '../cloud_kinds.dart';
 import 'folder_cloud_row.dart';
 import 'folder_remove_dialog.dart';
 
@@ -32,9 +44,11 @@ final _log = Logger('cloud.folder_menu');
 /// paths. Offers "Add to library" (with SnackBar Undo restoring merged child
 /// folders via [CloudAccountRepository.undoAdd]), "Remove from library" (with
 /// confirmation dialog), or a dimmed "Already in library (via … / whole
-/// account)" row when covered by an added ancestor.
+/// account)" row when covered by an added ancestor; under it, the extension's
+/// rows for keeping the whole subtree.
 Future<void> openCloudFolderMenu(
   BuildContext context, {
+  required CloudKind kind,
   required String accountUid,
   required String accountName,
   required CloudFolder folder,
@@ -42,24 +56,26 @@ Future<void> openCloudFolderMenu(
   required List<FolderTrailEntry> trail,
   String? parentPath,
   bool viaKeyboard = false,
-}) => presentMenuPage(context, (container, root) async {
-  final runner = MenuActionRunner(container, root);
-  final l10n = AppLocalizations.of(root);
-  final headerPath =
-      parentPath ?? [accountName, for (final t in trail) t.name].join(' › ');
-  final header = MenuHeader(
-    image: MenuImage.folder,
-    title: folder.name,
-    subtitle: headerPath,
-    note: folderCountText(l10n, folder),
-  );
-  final row = switch (cover) {
-    NoCover() => KMenuRow(
-      icon: KIcons.addToLibrary,
-      title: l10n.cloudFolderMenuAdd,
-      subtitle: l10n.cloudFolderMenuAddDesc,
-      onTap: () => runner.run(
-        MenuAction.run(
+}) {
+  final originRoute = pageRouteOf(context);
+  return presentMenuPage(context, (container, root) async {
+    final runner = MenuActionRunner(container, root);
+    final l10n = AppLocalizations.of(root);
+    final headerPath =
+        parentPath ?? [accountName, for (final t in trail) t.name].join(' › ');
+    final header = MenuHeader(
+      image: MenuImage.folder,
+      title: folder.name,
+      subtitle: headerPath,
+      note: folderCountText(l10n, folder),
+    );
+    final row = switch (cover) {
+      NoCover() => MenuItemSpec(
+        MenuItemId.library,
+        icon: KIcons.addToLibrary,
+        title: l10n.cloudFolderMenuAdd,
+        subtitle: l10n.cloudFolderMenuAddDesc,
+        action: MenuAction.run(
           (ctx) => _addFolder(
             container,
             ctx,
@@ -69,13 +85,12 @@ Future<void> openCloudFolderMenu(
           ),
         ),
       ),
-    ),
-    InLibrary() => KMenuRow(
-      icon: KIcons.removeFromLibrary,
-      title: l10n.cloudFolderMenuRemove,
-      subtitle: l10n.cloudFolderMenuRemoveDesc,
-      onTap: () => runner.run(
-        MenuAction.run(
+      InLibrary() => MenuItemSpec(
+        MenuItemId.library,
+        icon: KIcons.removeFromLibrary,
+        title: l10n.cloudFolderMenuRemove,
+        subtitle: l10n.cloudFolderMenuRemoveDesc,
+        action: MenuAction.run(
           (ctx) => _removeFolder(
             container,
             ctx,
@@ -85,26 +100,106 @@ Future<void> openCloudFolderMenu(
           ),
         ),
       ),
-    ),
-    InLibraryVia(:final key) => KMenuRow(
-      icon: KIcons.addToLibrary,
-      title: l10n.cloudFolderMenuAdd,
-      subtitle: key.isEmpty
-          ? l10n.cloudAll
-          : l10n.cloudVia(folderAncestorName(key, trail)),
-      enabled: false,
-    ),
-  };
-  return (
-    KMenuPage(
-      header: MenuHeaderView(header: header),
+      InLibraryVia(:final key) => MenuItemSpec(
+        MenuItemId.library,
+        icon: KIcons.addToLibrary,
+        title: l10n.cloudFolderMenuAdd,
+        subtitle: key.isEmpty
+            ? l10n.cloudAll
+            : l10n.cloudVia(folderAncestorName(key, trail)),
+        enabled: false,
+      ),
+    };
+    final keep = await loadBrowsedKeepRows(
+      container,
+      l10n,
+      kind: 'folder',
+      key: '$accountUid:${folder.id}',
+      title: folder.name,
+      loadIds: guardedKeepIds(
+        container,
+        (accountUid, folder.id),
+        () => _keepFolder(
+          container,
+          root,
+          originRoute: originRoute,
+          kind: kind,
+          accountUid: accountUid,
+          accountName: accountName,
+          folderId: folder.id,
+        ),
+      ),
+    );
+    final spec = MenuSpec(
+      header: header,
       groups: [
-        [row],
+        [row, ...keep],
       ],
-    ),
-    runner,
-  );
-}, viaKeyboard: viaKeyboard);
+    );
+    return (renderMenu(spec, l10n, runner), runner);
+  }, viaKeyboard: viaKeyboard);
+}
+
+/// Reads the whole subtree, then gives its songs rows the way play does. Null
+/// when any of it failed (said here) or the page was left: never half a folder.
+Future<List<int>?> _keepFolder(
+  ProviderContainer container,
+  BuildContext root, {
+  required ModalRoute<Object?>? originRoute,
+  required CloudKind kind,
+  required String accountUid,
+  required String accountName,
+  required String folderId,
+}) async {
+  final l10n = AppLocalizations.of(root);
+  final messenger = ScaffoldMessenger.maybeOf(root);
+  List<int>? say(String message) {
+    if (messenger != null && messenger.mounted) {
+      showAppSnackBarOn(messenger, message);
+    }
+    return null;
+  }
+
+  final cancel = CancelToken();
+  if (originRoute != null && !originRoute.isFirst) {
+    unawaited(originRoute.popped.then((_) => cancel.cancel()));
+  }
+  try {
+    final result = await walkFolderSongs(
+      container.read(folderBrowseServiceProvider(kind.name)),
+      accountUid,
+      folderId,
+      max: maxBrowseLibraryAdd,
+      cancel: cancel,
+    );
+    if (cancel.isCancelled) return null;
+    switch (result) {
+      case BrowseOffline():
+        return say(l10n.cloudOfflineTitle);
+      case BrowseFailure(:final error):
+        return switch (error.kind) {
+          // The viewed account changed: the user left.
+          SourceErrorKind.cancelled => null,
+          SourceErrorKind.authFailed => say(
+            l10n.cloudAccountNeedsLoginTitle(accountName),
+          ),
+          _ => say(l10n.libraryActionFailed),
+        };
+      case BrowseItems(:final value):
+        if (value.isEmpty) return say(l10n.libraryNothingToPlay);
+        if (value.length > maxBrowseLibraryAdd) {
+          return say(l10n.cloudFolderKeepTooMany);
+        }
+        final ids = await container
+            .read(browseTrackWriterProvider)
+            .ensureTrack(accountUid, value);
+        return [for (final id in ids) id.value];
+    }
+  } on Object catch (e) {
+    _log.warning('cloud folder keep failed: ${e.runtimeType}');
+    return say(l10n.libraryActionFailed);
+  }
+}
 
 Future<void> _addFolder(
   ProviderContainer container,
