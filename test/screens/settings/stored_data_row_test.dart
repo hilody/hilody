@@ -98,7 +98,7 @@ void main() {
     (tester) async {
       final data = _Data();
       await _open(tester, data);
-      expect(find.text('2.0 KB · Recreated on demand'), findsOneWidget);
+      expect(find.text('2 KB · Recreated on demand'), findsOneWidget);
       await tester.tap(find.text('Clear'));
       await tester.pumpAndSettle();
       expect(find.text('Clear cache?'), findsOneWidget);
@@ -108,7 +108,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(data.calls, 0);
-      expect(find.text('2.0 KB · Recreated on demand'), findsOneWidget);
+      expect(find.text('2 KB · Recreated on demand'), findsOneWidget);
       await _confirm(tester);
       expect(data.calls, 1);
       expect(find.text('0 KB · Cleared'), findsOneWidget);
