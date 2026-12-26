@@ -1,17 +1,21 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_choice_rows.dart';
+import 'package:hilody/src/lyrics/ui/online/online_row_info.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:logging/logging.dart';
 import 'package:hilody/src/lyrics/data/online/store_result.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/domain/online/lookup_outcome.dart';
 import 'package:hilody/src/lyrics/domain/online/online_lyrics_ref.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:hilody/l10n/gen/app_localizations.dart';
-import 'package:hilody/src/lyrics/state/online/online_commands_provider.dart';
+import 'package:hilody/src/lyrics/domain/online/playing_source_info.dart';
+import 'package:hilody/src/lyrics/state/online/playing_source_info_provider.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_for_track_body.dart';
-import 'package:hilody/src/lyrics/ui/lyrics_online_bar.dart';
-import 'package:hilody/src/lyrics/ui/online/online_row_info.dart';
-import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -20,6 +24,7 @@ import '../picker/picker_harness.dart' show pickerOverrides;
 import 'modal_harness.dart';
 import 'online_ui_overrides.dart';
 import '../lyrics_spinner_finders.dart';
+import '../../../support/memory_settings_store.dart';
 
 Finder _row(String title) =>
     find.ancestor(of: find.text(title), matching: find.byType(SelectionRow));
@@ -34,6 +39,24 @@ Finder _button(String label) => find.ancestor(
   of: find.text(label),
   matching: find.bySubtype<ButtonStyleButton>(),
 );
+
+/// [button] is part of the tinted block of the row titled [title].
+void _expectInBlock(WidgetTester tester, String title, String button) {
+  final row = _row(title);
+  expect(find.descendant(of: row, matching: _button(button)), findsOneWidget);
+  final tint = find.descendant(
+    of: row,
+    matching: find.byType(AnimatedContainer),
+  );
+  final box = tester.widget<AnimatedContainer>(tint).decoration!;
+  expect(
+    (box as ShapeDecoration).color,
+    Theme.of(tester.element(row)).colorScheme.secondaryContainer,
+  );
+  final block = tester.getRect(tint);
+  final rect = tester.getRect(_button(button));
+  expect(block.expandToInclude(rect), block);
+}
 
 final _sources = [
   lyricsSource('netease', name: 'NetEase'),
@@ -75,7 +98,7 @@ void main() {
             overrides: onlineUiOverrides(sources: _sources),
             size: size,
           );
-          expect(find.text('NetEase · Plain · 4:12'), findsOneWidget);
+          expect(find.text('NetEase · Plain · 4:12 · kept'), findsOneWidget);
         });
 
         testWidgets('a copy that declared no duration shows none', (
@@ -105,7 +128,7 @@ void main() {
             size: size,
           );
           expect(
-            find.text('ZingMP3 · plugin removed · Synced · 4:12'),
+            find.text('ZingMP3 · plugin removed · Synced · 4:12 · kept'),
             findsOneWidget,
           );
           final avatar = tester.widget<KSourceAvatar>(
@@ -249,36 +272,70 @@ void main() {
         });
       });
 
-      group('bottom bar', () {
-        testWidgets('auto-found: keep and "wrong song" are offered', (
-          tester,
-        ) async {
+      group('buttons under the row in use', () {
+        testWidgets('auto-found: both, inside the online row', (tester) async {
           await openModal(
             tester,
             LyricsShown(onlineLyrics(name: 'LRCLIB', id: 'lrclib')),
             overrides: onlineUiOverrides(sources: _sources),
             size: size,
           );
-          expect(find.text('Found automatically on LRCLIB'), findsOneWidget);
+          _expectInBlock(tester, 'Online lyrics', 'Wrong song');
+          _expectInBlock(tester, 'Online lyrics', 'Keep this copy');
           expect(
-            find.text('Keep it so Hilody does not search again'),
-            findsOneWidget,
+            tester.getTopLeft(find.text('Wrong song')).dx,
+            tester.getTopLeft(find.text('Online lyrics')).dx,
           );
-          expect(_button('Wrong song'), findsOneWidget);
-          expect(_button('Keep this copy'), findsOneWidget);
         });
 
-        testWidgets('kept copy shown: only "wrong song"', (tester) async {
+        testWidgets('kept copy shown: said so, only "wrong song"', (
+          tester,
+        ) async {
           await openModal(
             tester,
             LyricsShown(onlineLyrics(how: OnlineHow.kept)),
             overrides: onlineUiOverrides(sources: _sources),
             size: size,
           );
-          expect(find.text('Using the kept copy'), findsOneWidget);
-          expect(_button('Wrong song'), findsOneWidget);
+          expect(find.text('NetEase · Synced · 4:12 · kept'), findsOneWidget);
+          _expectInBlock(tester, 'Online lyrics', 'Wrong song');
           expect(_button('Keep this copy'), findsNothing);
         });
+
+        for (final (how, state) in [
+          (OnlineHow.auto, PlayingRowState.found),
+          (OnlineHow.kept, PlayingRowState.found),
+          (OnlineHow.kept, PlayingRowState.running),
+        ]) {
+          testWidgets('the playing source row, ${state.name}, ${how.name}', (
+            tester,
+          ) async {
+            await openModal(
+              tester,
+              LyricsShown(onlineLyrics(id: 'zing', name: 'ZingMP3', how: how)),
+              overrides: [
+                ...onlineUiOverrides(sources: _sources),
+                playingSourceInfoProvider.overrideWith(
+                  (ref, id) => PlayingSourceInfo(
+                    providerId: 'zing',
+                    name: 'ZingMP3',
+                    state: state,
+                    selected: true,
+                    kind: LyricsKind.synced,
+                    instrumental: false,
+                  ),
+                ),
+              ],
+              size: size,
+            );
+            expect(find.text('Online lyrics'), findsNothing);
+            _expectInBlock(tester, 'ZingMP3', 'Wrong song');
+            expect(
+              _button('Keep this copy'),
+              how == OnlineHow.auto ? findsOneWidget : findsNothing,
+            );
+          });
+        }
 
         for (final (name, lyrics) in <(String, TrackLyrics)>[
           ('file lyrics', LyricsShown(syncedLyrics(2))),
@@ -286,15 +343,16 @@ void main() {
           ('none', const LyricsNone()),
           ('off', LyricsOff(onlineLyrics(how: OnlineHow.kept))),
         ]) {
-          testWidgets('no bar for $name', (tester) async {
+          testWidgets('no buttons for $name', (tester) async {
             await openModal(
               tester,
               lyrics,
-              overrides: onlineUiOverrides(sources: _sources),
+              overrides: onlineUiOverrides(sources: _sources, pin: keptPick()),
               size: size,
             );
             expect(_button('Wrong song'), findsNothing);
             expect(_button('Keep this copy'), findsNothing);
+            expect(find.textContaining('· kept'), findsNothing);
           });
         }
 
@@ -414,7 +472,7 @@ void main() {
             expect(
               records.where(
                 (r) =>
-                    r.loggerName == 'lyrics_online_bar' &&
+                    r.loggerName == 'lyrics_copy_buttons' &&
                     r.level >= Level.WARNING &&
                     r.error is StateError,
               ),
@@ -571,7 +629,7 @@ void main() {
         expect(m.container.read(lyricsAutoSearchProvider), isTrue);
       });
 
-      testWidgets('bar at 360 dp, normal text: no label wraps, the words do', (
+      testWidgets('360 dp, normal text: each label is one line', (
         tester,
       ) async {
         await openModal(
@@ -580,61 +638,59 @@ void main() {
           overrides: onlineUiOverrides(sources: _sources),
           size: const Size(360, 800),
         );
+        _expectInBlock(tester, 'Online lyrics', 'Wrong song');
+        _expectInBlock(tester, 'Online lyrics', 'Keep this copy');
         for (final label in ['Keep this copy', 'Wrong song']) {
-          final line = tester.getSize(find.text(label)).height;
-          final one = tester.getSize(find.text('Wrong song')).height;
-          expect(line, one, reason: '"$label" is one line');
+          expect(tester.getSize(find.text(label)).height, lessThan(24));
         }
-        expect(
-          tester.getSize(find.text('Wrong song')).height,
-          lessThan(24),
-          reason: 'one line of label text',
-        );
         expect(tester.takeException(), isNull);
       });
 
-      testWidgets(
-        'bar alone at 360 dp and 200 % text: wraps, no horizontal overflow',
-        (tester) async {
-          tester.view.devicePixelRatio = 1;
-          tester.view.physicalSize = const Size(360, 700);
-          addTearDown(tester.view.reset);
-          await tester.pumpWidget(
-            ProviderScope(
-              overrides: [
-                onlineLyricsCommandsProvider.overrideWithValue(
-                  RecordingOnlineCommands(),
-                ),
-              ],
-              child: MaterialApp(
-                theme: buildHilodyTheme(brightness: Brightness.light),
-                localizationsDelegates: AppLocalizations.localizationsDelegates,
-                builder: (context, app) => MediaQuery(
-                  data: MediaQuery.of(context)
-                      .copyWith(textScaler: const TextScaler.linear(2)),
-                  child: app!,
-                ),
-                home: Scaffold(
-                  body: SingleChildScrollView(
-                    child: LyricsOnlineBar(
-                      trackId: const TrackId(1),
-                      close: () => true,
-                      info: onlineRowInfoOf(
-                        LyricsShown(
-                          onlineLyrics(name: 'Một nguồn lời rất dài'),
-                        ),
-                        null,
-                      ),
-                    ),
+      // The choice rows alone: the rows under them have their own layout.
+      testWidgets('360 dp, 200 % text: the buttons wrap inside the block', (
+        tester,
+      ) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(360, 800);
+        addTearDown(tester.view.reset);
+        final lyrics = LyricsShown(onlineLyrics(name: 'Một nguồn lời rất dài'));
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+              trackLyricsProvider.overrideWith((ref, id) => lyrics),
+              playingSourceInfoProvider.overrideWith((ref, id) => null),
+              ...onlineUiOverrides(sources: _sources),
+            ],
+            child: MaterialApp(
+              theme: buildHilodyTheme(brightness: Brightness.light),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              builder: (context, app) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: const TextScaler.linear(2)),
+                child: app!,
+              ),
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: LyricsChoiceRows(
+                    trackId: const TrackId(1),
+                    close: () => true,
+                    online: onlineRowInfoOf(lyrics, null),
                   ),
                 ),
               ),
             ),
-          );
-          expect(tester.takeException(), isNull);
-          expect(find.text('Keep this copy'), findsOneWidget);
-        },
-      );
+          ),
+        );
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        _expectInBlock(tester, 'Online lyrics', 'Wrong song');
+        _expectInBlock(tester, 'Online lyrics', 'Keep this copy');
+        expect(
+          tester.getTopLeft(_button('Keep this copy')).dy,
+          greaterThanOrEqualTo(tester.getBottomLeft(_button('Wrong song')).dy),
+        );
+      });
 
       testWidgets('200 % text, long Vietnamese-like names: no overflow', (
         tester,

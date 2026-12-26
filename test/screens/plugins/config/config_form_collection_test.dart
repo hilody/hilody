@@ -187,6 +187,27 @@ void main() {
         );
       });
 
+      testWidgets('saving a row leaves a large number beside it as it was', (
+        tester,
+      ) async {
+        final h = ConfigHarness(
+          [
+            const ListField(
+              key: 'sizes',
+              title: 'Sizes',
+              format: ListFormat.number,
+            ),
+          ],
+          values: {
+            'sizes': [1234567890.5, 1],
+          },
+        );
+        await pumpConfigForm(tester, h, size: size);
+        await _type(tester, 1, '2');
+        await leaveBox(tester);
+        expect(h.calls, ['set:sizes=[1234567890.5,2]']);
+      });
+
       testWidgets('a map saves its rows as a table', (tester) async {
         final h = ConfigHarness(
           [_names],

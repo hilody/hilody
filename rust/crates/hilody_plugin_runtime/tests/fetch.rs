@@ -449,6 +449,87 @@ fn a_request_body_over_1_mib_is_refused_before_it_crosses() {
     assert_eq!(r.fetch_failure.unwrap().kind, Kind::InvalidRequest);
 }
 
+/// Runs one `fetch` per `[name, options]` of `cases` and returns the error
+/// names thrown, `"ok"` for a call that went through.
+fn fetch_each(cases: &str, host: Arc<FakeHost>) -> ScriptResult {
+    run(
+        &format!(
+            "function execute() {{
+               return Response.success({cases}.map(function (o) {{
+                 try {{ fetch('https://t.test/', o); return 'ok'; }} catch (e) {{ return e.name; }}
+               }}));
+             }}"
+        ),
+        host,
+    )
+}
+
+#[test]
+fn many_keys_sharing_one_long_string_are_refused_before_they_cross() {
+    let _t = common::test();
+    let host = FakeHost::answering(|_| ok_response(200, b""));
+    let r = fetch_each(
+        "(function () {
+           var big = 'x'.repeat(64 * 1024), many = {};
+           for (var i = 0; i < 40; i++) many['k' + i] = big;
+           return [{headers: many}, {queries: many}];
+         })()",
+        host.clone(),
+    );
+    assert_eq!(
+        r.output_json,
+        r#"["InvalidRequestError","InvalidRequestError"]"#
+    );
+    assert!(host.requests().is_empty());
+    assert_eq!(r.fetch_failure.unwrap().kind, Kind::InvalidRequest);
+}
+
+#[test]
+fn headers_and_queries_take_256_pairs_each_and_not_one_more() {
+    let _t = common::test();
+    let host = FakeHost::answering(|_| ok_response(200, b""));
+    // `null` values count: they are walked like any other.
+    let r = fetch_each(
+        "(function () {
+           function pairs(n, v) { var o = {}; for (var i = 0; i < n; i++) o['k' + i] = v; return o; }
+           return [
+             {headers: pairs(257, '1')}, {queries: pairs(257, '1')}, {headers: pairs(257, null)},
+             {headers: pairs(256, '1'), queries: pairs(256, '1')}
+           ];
+         })()",
+        host.clone(),
+    );
+    assert_eq!(
+        r.output_json,
+        r#"["InvalidRequestError","InvalidRequestError","InvalidRequestError","ok"]"#
+    );
+    assert_eq!(host.requests().len(), 1);
+    assert_eq!(host.requests()[0].headers.len(), 256);
+}
+
+#[test]
+fn headers_and_queries_take_256_kib_of_utf8_each_and_not_one_byte_more() {
+    let _t = common::test();
+    let host = FakeHost::answering(|_| ok_response(200, b""));
+    // Key `k` plus 131071 two-byte letters and one `x` is exactly 256 KiB.
+    let r = fetch_each(
+        "(function () {
+           var most = 'é'.repeat(131071) + 'x';
+           return [
+             {headers: {k: most + 'x'}}, {queries: {k: most + 'x'}},
+             {headers: {k: most}, queries: {k: most}}
+           ];
+         })()",
+        host.clone(),
+    );
+    assert_eq!(
+        r.output_json,
+        r#"["InvalidRequestError","InvalidRequestError","ok"]"#
+    );
+    assert_eq!(host.requests().len(), 1);
+    assert_eq!(host.requests()[0].headers[0].1.len(), 256 * 1024 - 1);
+}
+
 #[test]
 fn deadline_ms_is_what_is_left_of_the_call_or_the_script_timeout_if_smaller() {
     let _t = common::test();

@@ -20,6 +20,7 @@ For module DAG rules and Android backup exclusions, see
 | `MediaControls` | `mediaControlsProvider` | `AndroidMediaControls` (`audio_service` + `audio_session`) | `AndroidMediaControls` (`audio_service` + `audio_session`) | `MprisMediaControls` (D-Bus MPRIS 2.2) |
 | `SystemAudio` | `systemAudioProvider` | `AndroidSystemAudio` (`hilody/system_audio` + `/events`) | `NoSystemAudio` (`available: false`) | `NoSystemAudio` (`available: false`) |
 | `NetworkCost` | `networkCostProvider` | `ChannelNetworkCost` (`hilody/network_cost`) | `ChannelNetworkCost` (`hilody/network_cost`) | `LinuxNetworkCost` (D-Bus NetworkManager) |
+| `BackgroundTasks` | `backgroundTasksProvider` | `ChannelBackgroundTasks` (`hilody/background_task` + `/events`) | `UnsupportedBackgroundTasks` (`supported: false`) | `UnsupportedBackgroundTasks` (`supported: false`) |
 | `DocumentPicker` | `documentPickerProvider` (`documentPickerSupported`) | `AndroidDocumentPicker` (`hilody/documents` SAF) | `IosDocumentPicker` (`hilody/documents` UIDocumentPicker) | `LinuxDocumentPicker` (`file_selector` + `dart:io`) |
 | `ImageFilePicker` | `imageFilePickerProvider` | `GalleryImageFilePicker` (`image_picker`) | `GalleryImageFilePicker` (`image_picker`) | `LinuxImageFilePicker` (`file_selector`) |
 | `FileManager` | `fileManagerProvider` | `UnsupportedFileManager` (`canReveal: false`, `canTrash: false`) | `UnsupportedFileManager` (`canReveal: false`, `canTrash: false`) | `LinuxFileManager` (`org.freedesktop.FileManager1` + `xdg-open` fallback; `canTrash: true`) |
@@ -69,7 +70,7 @@ Additional platform helpers:
 `MainActivity` (`android/app/src/main/kotlin/io/github/hilody/hilody/MainActivity.kt`)
 extends `AudioServiceActivity`, binds hardware volume keys to
 `AudioManager.STREAM_MUSIC`, refreshes `SystemAudioChannel` on `onResume`, and
-registers six channels in `configureFlutterEngine`:
+registers its channels in `configureFlutterEngine`:
 
 | Channel | Native owner | Dart caller | Methods / events |
 |---|---|---|---|
@@ -78,6 +79,38 @@ registers six channels in `configureFlutterEngine`:
 | `hilody/links` | `LinkChannel.kt` | `ChannelLinkOpener` (`lib/src/platform/data/link_opener_channel.dart`) | `open({url})` -> `bool`. Enforces `https`, non-empty host, no userinfo/`@`; never logs the URL; starts `ACTION_VIEW` with `FLAG_ACTIVITY_NEW_TASK`. |
 | `hilody/network_cost` | `NetworkCostChannel.kt` | `ChannelNetworkCost` (`lib/src/platform/data/network_cost/network_cost_channel.dart`) | EventChannel emitting `unmetered`, `metered`, `offline`, or `unknown` via `ConnectivityManager` (`ACCESS_NETWORK_STATE`). The system callback is registered only while Dart listens; the channel once per engine. |
 | `hilody/system_audio`, `hilody/system_audio/events` | `SystemAudioChannel.kt`, `SystemAudioReader.kt`, `OutputSwitcher.kt` | `AndroidSystemAudio` (`lib/src/platform/data/system_audio/android_system_audio.dart`) | Methods: `setVolume`, `step`, `setMuted` (each replies with the read-back state), `showVolumePanel`, `openOutputSwitcher`. Events: deduped state maps while Dart listens (broadcasts, `AudioDeviceCallback`, `MediaRouter`). Registered once per engine. |
+
+### Background task
+
+`hilody/background_task` (`BackgroundTaskChannel.kt`: `show`, `end`,
+`askForNotices`; `/events`: `{task, event}` with `action`, `opened`,
+`timedOut`) runs `BackgroundTaskService`, one foreground service for all tasks
+(not exported, `START_NOT_STICKY`). All words of a notice come from the Dart
+caller.
+
+- A caller takes `backgroundTasksProvider.task(id, work: ...)`. Each task has its
+  own notice, notice channel (`<app id>.background_task.<id>`), button, tap,
+  `last` notice and events. The id is a fixed name, not one per run, or channels
+  pile up in the system settings.
+- `BackgroundWork` decides the service type, so the system's limits
+  (`transfer`: `dataSync`).
+- The service is in the foreground with the notice of one task. When that task
+  ends it moves to another one's; the last `end` stops the service.
+- It holds a partial wake lock of 11 minutes, renewed by every `show` of any
+  task. A caller doing long work calls `show` more often than that.
+- It never outlives the Flutter engine: all tasks end when the app is removed
+  from Recents and when the engine is destroyed. On the system's time limit every
+  `transfer` task gets `timedOut`.
+- Back on the first page moves the app to the background while a task runs.
+- `show` answers `false` when Android refuses the start (app not on screen, or
+  the daily `dataSync` time used up); the task's `last` notice then stays.
+- Notice channels are low importance (no sound, no vibration), apart from the
+  playback one. Each task's updates are posted at most once a second, the last
+  one always.
+- `opened` is held until its task's `events` is listened to, also after a tap
+  that started the app.
+- `askForNotices` asks for `POST_NOTIFICATIONS` once (Android 13+, remembered in
+  SharedPreferences); before that it answers whether notices are enabled.
 
 `hilody/web_data` (`WebDataChannel.kt`, called from
 `lib/src/platform/data/web_data_channel.dart`) has one method, `clear`: it

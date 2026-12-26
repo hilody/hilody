@@ -74,6 +74,65 @@ fn wav_decodes() {
     assert_tone(&compute_bytes(bytes, Some("wav")).expect("wav"));
 }
 
+/// An ID3v2.3 tag holding one picture of `picture` bytes.
+fn id3_with_cover(picture: usize) -> Vec<u8> {
+    let mut frame = b"\x00image/jpeg\x00\x03\x00".to_vec();
+    frame.resize(frame.len() + picture, 0);
+    let size = 10 + frame.len();
+    let mut tag = b"ID3\x03\x00\x00".to_vec();
+    tag.extend([21, 14, 7, 0].map(|shift| ((size >> shift) & 0x7f) as u8));
+    tag.extend(b"APIC");
+    tag.extend((frame.len() as u32).to_be_bytes());
+    tag.extend([0, 0]);
+    tag.extend(frame);
+    tag
+}
+
+const COVER_BYTES: usize = 8 * 1024 * 1024;
+
+/// The result of decoding `bytes` and the `read` calls it took.
+fn compute_counting(bytes: Vec<u8>, ext: &str) -> (Result<Waveform, MediaError>, usize) {
+    let (source, reads) = Probe::new(Cursor::new(bytes), |_| {});
+    let result = compute(Box::new(source), Some(ext), &Cancel::new());
+    (result, reads.load(Ordering::SeqCst))
+}
+
+#[test]
+fn a_large_leading_tag_is_skipped_not_read() {
+    // The m4a keeps its index at the end, so its reader has to seek.
+    for (name, ext) in [
+        ("tone.mp3", "mp3"),
+        ("tone.flac", "flac"),
+        ("tone.aac.m4a", "m4a"),
+    ] {
+        let mut bytes = id3_with_cover(COVER_BYTES);
+        bytes.extend(fixture(name));
+        let (result, reads) = compute_counting(bytes, ext);
+        assert_tone(&result.expect(name));
+        // Reading the 8 MiB would take hundreds.
+        assert!(reads < 40, "{name}: {reads} reads");
+    }
+}
+
+#[test]
+fn a_tag_that_is_not_at_the_start_is_never_parsed() {
+    let mut bytes = vec![0];
+    bytes.extend(id3_with_cover(COVER_BYTES));
+    bytes.extend(fixture("tone.mp3"));
+    let (result, reads) = compute_counting(bytes, "mp3");
+    assert_eq!(result, Err(MediaError::Unsupported));
+    // The probe gives up after its 1 MiB.
+    assert!(reads < 80, "{reads} reads");
+}
+
+#[test]
+fn a_tag_longer_than_the_file_is_corrupt() {
+    let mut bytes = id3_with_cover(COVER_BYTES);
+    bytes.truncate(4096);
+    let result = compute_bytes(bytes, Some("mp3"));
+    assert!(matches!(result, Err(MediaError::Corrupt(_))), "{result:?}");
+}
+
 #[test]
 fn a_wrong_extension_is_probed_by_content() {
     assert_tone(&compute_bytes(fixture("tone.flac"), Some("mp3")).expect("flac as mp3"));

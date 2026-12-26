@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../layout/form_factor.dart';
 import '../theme/k_row_colors.dart';
+import '../tokens/k_icon_size.dart';
 import '../tokens/k_layout.dart';
 import '../tokens/k_motion.dart';
 import '../tokens/k_shape.dart';
@@ -104,6 +105,7 @@ class SelectionRow extends StatelessWidget {
     this.actions = const [],
     this.proLabel,
     this.problem = false,
+    this.below,
   }) : action = false,
        disabledReason = null,
        opensMore = false,
@@ -150,7 +152,8 @@ class SelectionRow extends StatelessWidget {
        trailingAction = null,
        actions = const [],
        proLabel = null,
-       problem = false;
+       problem = false,
+       below = null;
 
   /// A row with a cover (song, album, artist, playlist, image): the library's
   /// [KMediaCard] row (size, cover, text styles, padding, gap below) with the
@@ -184,7 +187,8 @@ class SelectionRow extends StatelessWidget {
        trailingAction = null,
        actions = const [],
        proLabel = null,
-       problem = false;
+       problem = false,
+       below = null;
 
   /// Set only by [SelectionRow.media]: the card's title, second line and tag.
   final String? mediaTitle;
@@ -243,6 +247,13 @@ class SelectionRow extends StatelessWidget {
   /// The subtitle reports a problem: drawn in the error colour.
   final bool problem;
 
+  /// Controls that belong to this row (text and icon rows only), under it and
+  /// inside its tint, which shows while they do. Outside the row's tap area.
+  /// They start [KSpace.x3], a text button's inner padding, before the title's
+  /// edge, so the first label lines up with it. A [leading] is taken to be
+  /// [KIconSize.md] wide.
+  final Widget? below;
+
   /// Takes keyboard focus when its route opens (the chosen row of a menu).
   final bool autofocus;
 
@@ -270,6 +281,19 @@ class SelectionRow extends StatelessWidget {
   final bool running;
 
   static const double _checkSlot = 24;
+
+  Widget _withBelow(Widget row, EdgeInsets padding) {
+    final below = this.below;
+    if (below == null) return row;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        row,
+        Padding(padding: padding, child: below),
+      ],
+    );
+  }
 
   Widget _buildMedia(BuildContext context, KRowEdges? edges) {
     final mixed = multi && partial;
@@ -380,6 +404,8 @@ class SelectionRow extends StatelessWidget {
         allActions.any((a) => a.label != null)
         ? LayoutBuilder(builder: (_, box) => build(box.maxWidth))
         : build(double.infinity);
+    final sidePadding = (dense ? KSpace.x3 : KSpace.x4) + edges.contentExtra;
+    final tinted = selected || below != null;
     Widget rowBody(bool revealed) => Stack(
       children: [
         // Tint on the visible shape only; ink and focus use the same
@@ -393,7 +419,7 @@ class SelectionRow extends StatelessWidget {
                 : KMotion.fast,
             decoration: ShapeDecoration(
               shape: KShape.of(corners),
-              color: selected
+              color: tinted
                   ? scheme.secondaryContainer
                   // Same hue at alpha 0: lerping to black (0x00000000)
                   // would pass through a grey on the way out.
@@ -401,139 +427,155 @@ class SelectionRow extends StatelessWidget {
             ),
           ),
         ),
-        Material(
-          type: MaterialType.transparency,
-          child: SelectionRowMarker(
-            selected: selected,
-            // A row is a choice: Space picks it, it is not play / pause.
-            child: KIconButtonScope(
-              child: InkWell(
-                customBorder: KInsetShape(KShape.of(corners), band),
-                // M3 state layers (8 % hover, 10 % press/focus of onSurface),
-                // as the mockups draw them; the theme default (4 %) is too
-                // faint to see on surfaceContainerHighest menus.
-                hoverColor: KRowColors.hover(scheme.onSurface),
-                focusColor: KRowColors.press(scheme.onSurface),
-                highlightColor: locked
-                    ? Colors.transparent
-                    : KRowColors.press(scheme.onSurface),
-                autofocus: autofocus,
-                onTap: active ? onTap : null,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: minHeight),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal:
-                          (dense ? KSpace.x3 : KSpace.x4) + edges.contentExtra,
-                      vertical: KSpace.x2,
-                    ),
-                    child: rowOf(
-                      (maxWidth) => Row(
-                        children: [
-                          if (!iconLayout) ...[
-                            KRowFade(
-                              off: !enabled,
-                              child: KCheckMark(size: _checkSlot, state: state),
-                            ),
-                            const KGap(KSpace.x3),
-                          ] else if (leading != null) ...[
-                            dimLocked(
-                              IconTheme.merge(
-                                data: IconThemeData(
-                                  color: enabled
-                                      ? scheme.onSurfaceVariant
-                                      : KRowColors.disabledIcon(
-                                          scheme,
-                                          brightness,
-                                        ),
+        _withBelow(
+          Material(
+            type: MaterialType.transparency,
+            child: SelectionRowMarker(
+              selected: selected,
+              // A row is a choice: Space picks it, it is not play / pause.
+              child: KIconButtonScope(
+                child: InkWell(
+                  customBorder: KInsetShape(KShape.of(corners), band),
+                  // M3 state layers (8 % hover, 10 % press/focus of onSurface),
+                  // as the mockups draw them; the theme default (4 %) is too
+                  // faint to see on surfaceContainerHighest menus.
+                  hoverColor: KRowColors.hover(scheme.onSurface),
+                  focusColor: KRowColors.press(scheme.onSurface),
+                  highlightColor: locked
+                      ? Colors.transparent
+                      : KRowColors.press(scheme.onSurface),
+                  autofocus: autofocus,
+                  onTap: active ? onTap : null,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: minHeight),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: sidePadding,
+                        vertical: KSpace.x2,
+                      ),
+                      child: rowOf(
+                        (maxWidth) => Row(
+                          children: [
+                            if (!iconLayout) ...[
+                              KRowFade(
+                                off: !enabled,
+                                child: KCheckMark(
+                                  size: _checkSlot,
+                                  state: state,
                                 ),
-                                child: KRowFade(off: !enabled, child: leading!),
                               ),
-                            ),
-                            KGap(gap),
-                          ],
-                          Expanded(
-                            child: dimLocked(
-                              Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  DefaultTextStyle.merge(
-                                    style: bodyStyle?.copyWith(
-                                      color: enabled ? null : disabledTitle,
-                                      fontWeight: selected
-                                          ? FontWeight.w700
-                                          : null,
-                                    ),
-                                    child: title,
+                              const KGap(KSpace.x3),
+                            ] else if (leading != null) ...[
+                              dimLocked(
+                                IconTheme.merge(
+                                  data: IconThemeData(
+                                    color: enabled
+                                        ? scheme.onSurfaceVariant
+                                        : KRowColors.disabledIcon(
+                                            scheme,
+                                            brightness,
+                                          ),
                                   ),
-                                  if (subtitle != null)
-                                    DefaultTextStyle.merge(
-                                      style: textTheme.bodySmall?.copyWith(
-                                        color: enabled
-                                            ? (problem
-                                                  ? scheme.error
-                                                  : scheme.onSurfaceVariant)
-                                            : disabledSubtitle,
-                                      ),
-                                      child: subtitle!,
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          if (proLabel case final label?) ...[
-                            const KGap(KSpace.x2),
-                            KRowFade(
-                              off: !enabled,
-                              child: ProBadge(label: label),
-                            ),
-                          ],
-                          if (iconLayout &&
-                              (multi || (alikeOptions && leading != null))) ...[
-                            const KGap(KSpace.x3),
-                            KRowFade(
-                              off: !enabled,
-                              child: KCheckMark(
-                                size: _checkSlot,
-                                state: state,
-                                style: KCheckMarkStyle.plain,
-                              ),
-                            ),
-                          ],
-                          if (allActions.isNotEmpty)
-                            SelectionRowActionZone(
-                              // A text action never takes more than its share, so
-                              // the title keeps a readable width at large text;
-                              // its label wraps instead of being cut.
-                              child: ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  maxWidth:
-                                      allActions.any((a) => a.label != null)
-                                      ? maxWidth * _textActionShare
-                                      : double.infinity,
+                                  child: KRowFade(
+                                    off: !enabled,
+                                    child: leading!,
+                                  ),
                                 ),
-                                child: Row(
+                              ),
+                              KGap(gap),
+                            ],
+                            Expanded(
+                              child: dimLocked(
+                                Column(
                                   mainAxisSize: MainAxisSize.min,
-                                  children: selectionRowActionButtons(
-                                    allActions,
-                                    dense: dense,
-                                    revealed: revealed || !hasQuiet,
-                                    rowEnabled: enabled,
-                                    // The row's inner height: a text action
-                                    // fills it and adds none.
-                                    fillHeight: minHeight - 2 * KSpace.x2,
-                                  ),
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    DefaultTextStyle.merge(
+                                      style: bodyStyle?.copyWith(
+                                        color: enabled ? null : disabledTitle,
+                                        fontWeight: selected
+                                            ? FontWeight.w700
+                                            : null,
+                                      ),
+                                      child: title,
+                                    ),
+                                    if (subtitle != null)
+                                      DefaultTextStyle.merge(
+                                        style: textTheme.bodySmall?.copyWith(
+                                          color: enabled
+                                              ? (problem
+                                                    ? scheme.error
+                                                    : scheme.onSurfaceVariant)
+                                              : disabledSubtitle,
+                                        ),
+                                        child: subtitle!,
+                                      ),
+                                  ],
                                 ),
                               ),
                             ),
-                        ],
+                            if (proLabel case final label?) ...[
+                              const KGap(KSpace.x2),
+                              KRowFade(
+                                off: !enabled,
+                                child: ProBadge(label: label),
+                              ),
+                            ],
+                            if (iconLayout &&
+                                (multi ||
+                                    (alikeOptions && leading != null))) ...[
+                              const KGap(KSpace.x3),
+                              KRowFade(
+                                off: !enabled,
+                                child: KCheckMark(
+                                  size: _checkSlot,
+                                  state: state,
+                                  style: KCheckMarkStyle.plain,
+                                ),
+                              ),
+                            ],
+                            if (allActions.isNotEmpty)
+                              SelectionRowActionZone(
+                                // A text action never takes more than its share, so
+                                // the title keeps a readable width at large text;
+                                // its label wraps instead of being cut.
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    maxWidth:
+                                        allActions.any((a) => a.label != null)
+                                        ? maxWidth * _textActionShare
+                                        : double.infinity,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: selectionRowActionButtons(
+                                      allActions,
+                                      dense: dense,
+                                      revealed: revealed || !hasQuiet,
+                                      rowEnabled: enabled,
+                                      // The row's inner height: a text action
+                                      // fills it and adds none.
+                                      fillHeight: minHeight - 2 * KSpace.x2,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
             ),
+          ),
+          EdgeInsets.fromLTRB(
+            sidePadding +
+                (leading == null ? 0 : KIconSize.md + gap) -
+                KSpace.x3,
+            0,
+            sidePadding,
+            KSpace.x3,
           ),
         ),
       ],

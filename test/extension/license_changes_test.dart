@@ -179,6 +179,17 @@ void main() {
     expect(license.hasListener, isFalse);
   });
 
+  test('a feature nobody watches stops listening to the license', () async {
+    final license = _License();
+    final container = _container(license);
+    final sub = container.listen(proFeatureStatusProvider(_chat), (_, _) {});
+    expect(license.hasListener, isTrue);
+
+    sub.close();
+    await pumpEventQueue();
+    expect(license.hasListener, isFalse);
+  });
+
   test('the Free license never changes', () async {
     const free = FreeLicenseService();
     expect(free.changes.isBroadcast, isTrue);
@@ -222,8 +233,8 @@ void main() {
     final container = _container(license);
     final warnings = await _licenseWarnings(() async {
       container
-        ..read(proFeatureStatusProvider(_chat))
-        ..read(proFeatureStatusProvider(_sync));
+        ..listen(proFeatureStatusProvider(_chat), (_, _) {})
+        ..listen(proFeatureStatusProvider(_sync), (_, _) {});
       await license.close();
       await pumpEventQueue();
     });
