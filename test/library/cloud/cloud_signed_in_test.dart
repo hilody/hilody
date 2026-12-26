@@ -216,12 +216,19 @@ void main() {
 
   test('a check that never closes does not hold the user', () async {
     final app = _App();
-    app.server.holdClose = Completer<void>().future;
+    final close = Completer<void>();
+    app.server.holdClose = close.future;
 
+    await expectLater(app.add('one', through: app.impatient), _sourceError);
     await expectLater(app.add('one', through: app.impatient), _sourceError);
 
     expect(await app.rows(), isEmpty);
-    expect(app.server.signedOut, ['one']);
+    // Not while the check is open: that would be a second connection.
+    expect(app.server.signedOut, isEmpty);
+    expect(app.server.opened, 1);
+    close.complete();
+    await until(() => app.server.signedOut.isNotEmpty);
+    await app.nothingKept('one');
   });
 
   test('a signed-in account keeps its session', () async {

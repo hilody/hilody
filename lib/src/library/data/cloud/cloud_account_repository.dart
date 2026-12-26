@@ -371,6 +371,14 @@ class CloudAccountRepository {
     var session = auth;
     var kept = false;
     var checkRuns = false;
+    // The request or the close may still run, and one session must not have two
+    // connections: sign out once this one has closed.
+    void signOutAfter(Future<void> closed, Map<String, Object?> ended) {
+      checkRuns = true;
+      connections.handedIn[handIn] = null;
+      unawaited(closed.then((_) => _signOutSession(source.kind, ended)));
+    }
+
     try {
       // In here, so that a refused session is signed out too.
       connections.usable(source.kind);
@@ -385,25 +393,19 @@ class CloudAccountRepository {
       try {
         result = await _connect(wrapCheck?.call(checked) ?? checked, token);
       } catch (_) {
-        // The request may still run, and one session must not have two
-        // connections: sign out once this one has closed.
-        checkRuns = true;
-        connections.handedIn[handIn] = null;
-        unawaited(
-          connections
-              .giveBack(checked)
-              .then((_) => _signOutSession(source.kind, auth)),
-        );
+        signOutAfter(connections.giveBack(checked), auth);
         rethrow;
       }
       session = result.auth;
       // The real connection uses the same key.
-      await connections
-          .giveBack(checked)
-          .timeout(
-            limit,
-            onTimeout: () => throw const SourceError(SourceErrorKind.timeout),
-          );
+      final closed = connections.giveBack(checked);
+      await closed.timeout(
+        limit,
+        onTimeout: () {
+          signOutAfter(closed, session);
+          throw const SourceError(SourceErrorKind.timeout);
+        },
+      );
       _checkCancel(token);
       final account = result.account;
       if (account == null) throw const SourceError(SourceErrorKind.protocol);
