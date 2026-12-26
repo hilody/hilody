@@ -481,7 +481,13 @@ the previous availability. Errors are reported through `DictStatus`.
     it follows a timed caret, else stands at the start. Lyrics without times are
     the same rows with no caret. The code font is JetBrains Mono cut to Latin
     and Vietnamese (`tool/subset_code_font.sh`); a text with letters of another
-    script is written in the app font, as the list does (`code_font.dart`).
+    script is written in the app font, as the list does (`code_font.dart`). A skin of
+    `kind: "code"` is the same rows drawn from a `CodeDrawing` (`code_skin.dart`:
+    face, templates, colours, marks, caret, pictures); the built-in style is the
+    one that changes nothing. Its ground is painted once behind the lines and
+    the tall card (`code_ground.dart`), with the theme's text colours turned
+    into the skin's; `ruled` and `guides` are drawn by the rows. Removing the
+    skin goes back to the built-in code style.
   - **Game dialog** (`ui/style/dialog_*.dart`, `deck_dialog.dart`): the sung
     line typed in a box at the foot, with the singer's name
     (`lyric_speaker.dart`) and picture (`lyric_portrait_provider.dart`: the one

@@ -147,14 +147,14 @@ A broken `seekbar` block is never dropped in favour of another part.
 
 ### `lyrics` block (`lyrics_spec_read.dart`)
 
-This build draws `chat`, `route` and `scene` (`appSkinParts`). The two
+This build draws `chat`, `route`, `scene` and `code` (`appSkinParts`). The two
 pictures of a `scene` are each complete on their own: `played` replaces `rest`
 above the lit edge, it is not drawn over it. A wrong optional value gives its
 default with a warning; a missing or unreadable required one breaks the block.
 
 | Key | For | Value | Default |
 |---|---|---|---|
-| `kind` | required | `chat` \| `route` \| `scene` | |
+| `kind` | required | `chat` \| `route` \| `scene` \| `code` | |
 | `font` | every kind | `sans` \| `serif` \| `mono` \| a face the app ships: `jetbrainsMono` \| `vt323` \| `xanhMono` \| `plexMono` \| `mplusCode` (cut to Latin and Vietnamese) | `sans` |
 | `colors.primary` | `chat`, `route` | theme role or `#rrggbb` | the app's |
 | `colors.secondary` | `chat` | theme role or `#rrggbb` | the app's |
@@ -163,6 +163,40 @@ default with a warning; a missing or unreadable required one breaks the block.
 | `restTint` | `scene` | theme role or `#rrggbb` | the app's |
 
 `preview.lyrics` follows the rules of `preview.seekbar`.
+
+#### `kind: "code"` (`lyrics_code_read.dart`)
+
+A line is a statement, typed as it is sung. Every key is optional; a wrong one
+gives the built-in style's value with a warning. A `code` skin without `font`
+is set in JetBrains Mono.
+
+| Key | Value | Default |
+|---|---|---|
+| `colors.background` | `#rrggbb`, or 1 to 3 of them, top to bottom | the app's colours, and no other colour of the skin applies |
+| `colors.text` | `#rrggbb` | black or white |
+| `colors.primary`, `secondary` | theme role or `#rrggbb`; the singer's name (`secondary` is read, not drawn yet) | the words' |
+| `colors.function`, `code`, `comment` | theme role or `#rrggbb` | the words' |
+| `colors.accent` | theme role or `#rrggbb`; caret and bar of the sung line | the words' |
+| `colors.line`, `pattern` | `#rrggbb`; fill of the sung line, colour of the texture | none |
+| `dark` | keys of `colors` laid over it in the dark theme | one set for both |
+| `statement` | at most 48 characters: `{text}` once, `{artist}` at most once, `{fn}` at most twice, no other braces, at most 32 before `{text}` | `{artist}.{fn}("{text}");` |
+| `comment` | at most 16 characters with `{text}` once | `// {text}` |
+| `functions` | 1 to 16 names of 1 to 12 letters or digits | the app's |
+| `numbers` | boolean | `true` |
+| `activeLine` | `band` \| `marker` \| `pill` \| `none` | `band` |
+| `caret` | `bar` \| `block` \| `underline` \| `{ "image": "assets/…" }` | `bar` |
+| `texture` | `halo` \| `scanlines` \| `ruled` \| `guides` \| `dots` | none |
+| `pictures` | at most 6 images, drawn 24 dp at the end of about one sung line in three | none |
+
+Images are at most 96 pixels a side. Control and direction characters are
+removed from every string, and right-to-left text is refused.
+
+Contrast is held in the reader, so install, preview and load give the same
+colours: words and comments at least 4.5 : 1 and the other colours 3 : 1 on
+every ground they can stand on (background stops, `line`, `pattern` at the
+density it is painted). Words that cannot reach it on several grounds keep only
+the first background stop, then lose `line`, then `pattern`. A theme role is
+checked when drawn instead.
 
 ## Catalog `skins` array
 
