@@ -70,6 +70,17 @@ bool lyricGapShown(List<LyricLine> lines, List<Duration?> ends, int index) {
   return end != null && end - lines[index].time >= _shortGap;
 }
 
+/// The line to show while line [active] is the current one. An empty line
+/// that is not shown (a short stretch, the end of the song) leaves the line
+/// just sung there; -1 before the first.
+int lyricShownLine(List<LyricLine> lines, List<Duration?> ends, int active) {
+  var i = active;
+  while (i >= 0 && lines[i].isGap && !lyricGapShown(lines, ends, i)) {
+    i--;
+  }
+  return i;
+}
+
 /// For the first line of every stanza that is sung more than once, which time
 /// it is (from 2).
 Map<int, int> lyricStanzaRepeats(List<LyricLine> lines, List<int> stanzas) {
