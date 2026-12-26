@@ -34,6 +34,7 @@ export 'k_shelf_block.dart';
 export 'k_sort_dialog.dart';
 export 'k_sort_popover.dart';
 export 'k_sub_tab_bar.dart';
+export 'k_tab_pager.dart';
 export 'k_detail_description.dart';
 export 'k_detail_hero.dart';
 export 'k_detail_layout.dart';

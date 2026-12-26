@@ -39,7 +39,7 @@ import 'package:hilody/src/playback/domain/remote_origin.dart';
 import 'package:hilody/src/playback/domain/remote_playback.dart';
 import 'package:hilody/src/playback/state/listen_recorder.dart';
 import 'package:hilody/src/playback/state/player_controller.dart';
-import 'package:hilody/src/storage/data/subsonic/subsonic_source.dart';
+import 'package:hilody_subsonic/hilody_subsonic.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
 import 'package:logging/logging.dart';

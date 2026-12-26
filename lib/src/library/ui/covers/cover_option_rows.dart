@@ -170,12 +170,7 @@ class CoverOptionRows extends StatelessWidget {
     art: picked.preview == null
         ? const SizedBox.square(
             dimension: _thumb,
-            child: Center(
-              child: SizedBox.square(
-                dimension: KIconSize.md,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            ),
+            child: Center(child: KSpinner(size: KIconSize.md)),
           )
         : _file(picked.preview!.file, itemKey),
   );

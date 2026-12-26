@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
@@ -213,11 +212,14 @@ class _PluginWebPageScreenState extends ConsumerState<PluginWebPageScreen> {
     }
   }
 
-  Future<void> _copy(Uri url) async {
-    final messenger = ScaffoldMessenger.of(context);
+  Future<void> _copy(Uri url) {
     final l10n = AppLocalizations.of(context);
-    await Clipboard.setData(ClipboardData(text: url.toString()));
-    showAppSnackBarOn(messenger, l10n.pluginsWebLinkCopied);
+    return copyText(
+      context,
+      url.toString(),
+      done: l10n.pluginsWebLinkCopied,
+      failed: l10n.libraryMenuCopyFailed,
+    );
   }
 
   /// Closes the page, removes every site's data, then opens the same address

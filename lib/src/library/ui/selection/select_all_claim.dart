@@ -1,9 +1,10 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../media/domain/track_id.dart';
 import '../../state/browse/selection_providers.dart';
-import 'selection_shortcuts.dart';
+import '../browse/page_shortcut.dart';
 
 /// Makes a page the target of "select all" (Ctrl+A) while it is the one on
 /// screen: registers its playable ids in `activeTrackListProvider` (after the
@@ -12,14 +13,18 @@ import 'selection_shortcuts.dart';
 /// switch, so a resize never drops the claim.
 class SelectAllClaim {
   SelectAllClaim(BuildContext context, WidgetRef ref)
-    : _active = ref.read(activeTrackListProvider.notifier),
-      _shortcut = SelectAllShortcut(
-        context,
-        ProviderScope.containerOf(context, listen: false),
-      );
+    : _active = ref.read(activeTrackListProvider.notifier) {
+    final container = ProviderScope.containerOf(context, listen: false);
+    _shortcut = PageShortcut(context, LogicalKeyboardKey.keyA, () {
+      final ids = container.read(activeTrackListProvider);
+      if (ids == null || ids.isEmpty) return false;
+      container.read(librarySelectionProvider.notifier).addRange(ids);
+      return true;
+    });
+  }
 
   final ActiveTrackList _active;
-  final SelectAllShortcut _shortcut;
+  late final PageShortcut _shortcut;
   List<TrackId>? _registered;
 
   /// Call on every build: [current] is whether the page is on screen now.

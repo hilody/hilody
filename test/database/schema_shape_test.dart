@@ -59,6 +59,7 @@ void main() {
         'plugins',
         'plugin_data',
         'ai_skills',
+        'ai_store_skills',
         'skins',
       }),
     );

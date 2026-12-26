@@ -307,7 +307,7 @@ void main() {
         db: db,
         now: () => now,
         touchAccount: (_) async {},
-        refreshSubsonic: (id) async {
+        refreshTrack: (id) async {
           refreshCalls++;
           if (recoverOnNext) {
             await (db.update(db.tracks)..where((r) => r.id.equals(id))).write(
@@ -345,7 +345,7 @@ void main() {
               ExtensionRegistry()..install(const [OnlineExtension()]),
             ),
             cloudGoneRetryProvider.overrideWithValue(
-              (id, uid) => touch.refreshSubsonicSong(id, uid: uid),
+              (id, uid) => touch.refreshSong(id, uid: uid),
             ),
             ...blockedSourceOverrides(),
           ],

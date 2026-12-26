@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../domain/playlists/playlist_ids.dart';
+import '../../browse/library_load_failed.dart';
 import '../../library_locations.dart';
 import '../../detail/detail_header.dart';
 
@@ -17,35 +18,28 @@ const double _minStateHeight = 320;
 /// sidebar item, so on desktop ([showBack] false) it keeps a root header
 /// while it waits, as it does once loaded.
 class PlaylistPending extends StatelessWidget {
-  const PlaylistPending({
-    super.key,
-    required this.showBack,
-    this.failed = false,
-  });
+  const PlaylistPending({super.key, required this.showBack, this.onRetry});
 
   final bool showBack;
-  final bool failed;
+
+  /// As [DetailPending.onRetry].
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
     if (showBack) {
       return DetailPending(
         fallback: LibraryLocations.playlists,
-        failed: failed,
+        onRetry: onRetry,
       );
     }
     return DetailFrame(
       title: '',
       fallback: LibraryLocations.playlists,
       showBack: false,
-      child: failed
-          ? Center(
-              child: Text(
-                AppLocalizations.of(context).libraryLoadFailed,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            )
-          : const SizedBox.shrink(),
+      child: onRetry == null
+          ? const SizedBox.shrink()
+          : LibraryLoadFailed(onRetry: onRetry!),
     );
   }
 }

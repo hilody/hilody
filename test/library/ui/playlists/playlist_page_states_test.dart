@@ -103,6 +103,34 @@ void main() {
       expect(byIconButton('Back'), findsNothing);
     });
 
+    pageTest('Try again reads it again', (t) async {
+      var reads = 0;
+      final h = await pumpPlaylistPage(
+        t,
+        uid: PlaylistUids.favorites,
+        overrides: [
+          playlistDetailProvider(PlaylistUids.favorites).overrideWith(
+            (ref) => ++reads == 1
+                ? Stream.error(StateError('no'))
+                : ref
+                      .watch(playlistStoreProvider)
+                      .watchPlaylist(PlaylistUids.favorites),
+          ),
+        ],
+      );
+      await seedFavorites(t, h, ['One']);
+      await t.pump(const Duration(seconds: 1));
+      expect(find.text(pageL10n(t).libraryLoadFailed), findsOneWidget);
+
+      await t.tap(find.text(pageL10n(t).libraryRetry));
+      await pumpLiveUntil(
+        t,
+        () => find.text('One').evaluate().isNotEmpty,
+        what: 'the favorite',
+      );
+      expect(find.text(pageL10n(t).libraryLoadFailed), findsNothing);
+    });
+
     pageTest('failed: the error line; Back kept on mobile', (t) async {
       await pumpPlaylistPage(
         t,

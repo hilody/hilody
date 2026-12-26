@@ -165,9 +165,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchFieldLabel => 'Search your music';
 
   @override
-  String get searchShowAll => 'Show all';
-
-  @override
   String get searchAll => 'All';
 
   @override
@@ -1112,7 +1109,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackQueueEmpty => 'The queue is empty';
 
   @override
-  String get playbackNoticeRetry => 'Retry';
+  String get playbackNoticeRetry => 'Try again';
 
   @override
   String get playbackNoticeOpenSettings => 'Open settings';
@@ -1624,7 +1621,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not load the numbers for these headphones.';
 
   @override
-  String get playbackEqHeadphonesRetry => 'Retry';
+  String get playbackEqHeadphonesRetry => 'Try again';
 
   @override
   String get playbackNoticePausedSilence => 'Paused because the sound is off';
@@ -2282,7 +2279,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get libraryRetry => 'Retry';
+  String get libraryRetry => 'Try again';
 
   @override
   String get libraryPermissionMissing => 'Missing permission to read music';
@@ -10959,7 +10956,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get pluginsRetry => 'Retry';
+  String get pluginsRetry => 'Try again';
 
   @override
   String get pluginsOfflineTitle => 'No network connection';
@@ -11062,8 +11059,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String pluginsRepoCounts(String plugins, String skins) {
-    return '$plugins · $skins';
+  String pluginsRepoSkillCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count skills',
+      one: '1 skill',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -11162,7 +11165,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsRemoveRepoBody =>
-      'Plugins already installed from this repository are kept, but they will no longer get updates.';
+      'Everything already installed from this repository is kept, but it will no longer get updates.';
 
   @override
   String get pluginsRemoveRepoConfirm => 'Remove';
@@ -12382,6 +12385,36 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return 'None yet · $_temp0 without lyrics';
   }
+
+  @override
+  String get pluginsSuggestTitle => 'Suggested';
+
+  @override
+  String get pluginsSuggestCaption =>
+      'Hilody only suggests. It never adds a repository by itself.';
+
+  @override
+  String get pluginsSuggestByHilody => 'By Hilody';
+
+  @override
+  String get pluginsSuggestThirdParty => 'Third party';
+
+  @override
+  String get pluginsSuggestPlugins => 'plugins';
+
+  @override
+  String get pluginsSuggestSkins => 'skins';
+
+  @override
+  String get pluginsSuggestSkills => 'skills';
+
+  @override
+  String pluginsSuggestAdd(String name) {
+    return 'Add repository $name';
+  }
+
+  @override
+  String get pluginsNoRepoWithPlugins => 'No repository with plugins yet';
 
   @override
   String get pluginsWebClose => 'Close';
@@ -14444,6 +14477,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiChatSkillManage => 'Manage skills';
 
   @override
+  String get aiChatSkillStore => 'Find in the store';
+
+  @override
   String get aiChatSkillManageMore => 'Manage skills…';
 
   @override
@@ -14940,7 +14976,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'The count and size are not available. Delete all still works.';
 
   @override
-  String get aiSetHistRetry => 'Retry';
+  String get aiSetHistRetry => 'Try again';
 
   @override
   String aiSetHistCount(int count, String size) {
@@ -15437,7 +15473,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiSetSkillReloadKeep => 'Keep editing';
 
   @override
-  String get aiSetSkillImport => 'Import from a file (.md)…';
+  String get aiSetSkillImport => 'Import from a file (.md, .zip)…';
 
   @override
   String get aiSetSkillImpFileType => 'Skill files';
@@ -15530,7 +15566,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String aiSetSkillImpErrNotMd(String file) {
-    return '“$file” is not an .md file.';
+    return '“$file” is not an .md or .zip file.';
   }
 
   @override
@@ -15541,6 +15577,37 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String aiSetSkillImpErrBig(String file) {
     return '“$file” is larger than 64 KB, so Hilody does not read it.';
+  }
+
+  @override
+  String aiSetSkillImpIgnored(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count other files',
+      one: '$count other file',
+    );
+    return 'The zip holds $_temp0. Hilody reads only SKILL.md, so nothing else is imported.';
+  }
+
+  @override
+  String aiSetSkillImpErrCode(String file, String entry) {
+    return '“$file” holds code ($entry). A skill is only instructions and runs no code. If this is a plugin, install it in Settings › Plugins.';
+  }
+
+  @override
+  String aiSetSkillImpErrNoMd(String file) {
+    return '“$file” has no SKILL.md at the top or in a single folder.';
+  }
+
+  @override
+  String aiSetSkillImpErrZipBig(String file) {
+    return '“$file” is too large: at most 1 MB, and SKILL.md at most 64 KB.';
+  }
+
+  @override
+  String aiSetSkillImpErrZip(String file) {
+    return 'Could not read the zip “$file”.';
   }
 
   @override
@@ -15623,6 +15690,266 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String aiSetStoreByline(int version) {
+    return 'version $version';
+  }
+
+  @override
+  String aiSetStoreFrom(String repository) {
+    return 'From $repository';
+  }
+
+  @override
+  String get aiSetStoreToolsTitle => 'Tools it uses';
+
+  @override
+  String get aiSetStoreToolOnline =>
+      'Read only · sends search words to your enabled music sources';
+
+  @override
+  String get aiSetStoreDataTitle => 'Data sent along';
+
+  @override
+  String get aiSetStoreShowAll => 'Show all';
+
+  @override
+  String get aiSetStoreFoot =>
+      'The author’s words, sent with your message when you pick this skill. Every change still follows the conversation’s permissions.';
+
+  @override
+  String get aiSetStoreInstall => 'Install';
+
+  @override
+  String get aiSetStoreInstalling => 'Installing…';
+
+  @override
+  String get aiSetStoreUpdating => 'Updating…';
+
+  @override
+  String get aiSetStoreLoading => 'Loading the skill';
+
+  @override
+  String get aiSetStoreLoadNetwork =>
+      'Couldn’t download the skill’s instructions.';
+
+  @override
+  String get aiSetStoreLoadFile =>
+      'Couldn’t get the right skill file from this repository. Try again later, or tell the publisher.';
+
+  @override
+  String get aiSetStoreLoadUnusable =>
+      'Hilody can’t use this skill. It may need a newer Hilody, or the file is broken.';
+
+  @override
+  String get aiSetStoreLoadStorage =>
+      'Something went wrong on this device, so the skill couldn’t be read.';
+
+  @override
+  String get aiSetStoreSlash => 'Show in the chat’s “/”';
+
+  @override
+  String get aiSetStoreRemove => 'Remove skill';
+
+  @override
+  String get aiSetStoreCopy => 'Make a copy to edit';
+
+  @override
+  String aiSetStoreRemoveTitle(String name) {
+    return 'Remove “$name”?';
+  }
+
+  @override
+  String get aiSetStoreRemoveBody =>
+      'The skill is deleted from this device. Messages that used it still show its name; copies you made to edit are kept.';
+
+  @override
+  String get aiSetStoreRemoveConfirm => 'Remove';
+
+  @override
+  String get aiSetStoreReviewTitle => 'The new version changes:';
+
+  @override
+  String aiSetStoreReviewTools(String items) {
+    return 'Uses more tools: $items';
+  }
+
+  @override
+  String aiSetStoreReviewData(String items) {
+    return 'Sends more data: $items';
+  }
+
+  @override
+  String get aiSetStoreReviewInstructions =>
+      'The instructions for the AI changed.';
+
+  @override
+  String aiSetStoreReviewMore(int count) {
+    return 'and $count more';
+  }
+
+  @override
+  String aiSetStoreInstalled(String name) {
+    return 'Installed “$name” · type “/” in chat to use it';
+  }
+
+  @override
+  String aiSetStoreUpdated(String name) {
+    return 'Updated “$name”.';
+  }
+
+  @override
+  String aiSetStoreRemoved(String name) {
+    return 'Removed “$name”.';
+  }
+
+  @override
+  String aiSetStoreUpdateFailed(String name, String reason) {
+    return 'Couldn’t update “$name”: $reason';
+  }
+
+  @override
+  String get aiSetStoreReasonFile =>
+      'couldn’t get the right file from the repository';
+
+  @override
+  String get aiSetStoreReasonUnusable => 'Hilody can’t use this new version';
+
+  @override
+  String aiSetStoreInstallFailed(String name) {
+    return 'Couldn’t install “$name”: couldn’t save';
+  }
+
+  @override
+  String aiSetStoreRemoveFailed(String name) {
+    return 'Couldn’t remove “$name”.';
+  }
+
+  @override
+  String aiSetStoreGone(String name) {
+    return '“$name” just changed or is no longer there.';
+  }
+
+  @override
+  String aiSetStoreLatest(String name) {
+    return '“$name” is already the latest version.';
+  }
+
+  @override
+  String get aiSetStoreTitle => 'Skill store';
+
+  @override
+  String get aiSetStoreSection => 'From the store';
+
+  @override
+  String get aiSetStoreButton => 'Store';
+
+  @override
+  String get aiSetStoreSectionEmpty => 'No skills installed from the store.';
+
+  @override
+  String get aiSetStoreRowNew => 'New version';
+
+  @override
+  String get aiSetStoreSearchHint => 'Search name, description, author';
+
+  @override
+  String aiSetStoreNewer(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count skills need a newer Hilody',
+      one: '1 skill needs a newer Hilody',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiSetStoreNote =>
+      'A skill is only instructions for the AI and runs no code. Every change still follows the permissions of the chat.';
+
+  @override
+  String get aiSetStoreNoMatch => 'No matching skills.';
+
+  @override
+  String get aiSetStoreOffline => 'No network. Showing installed skills only.';
+
+  @override
+  String get aiSetStoreListFailed => 'Couldn’t read the skill list.';
+
+  @override
+  String get aiSetStoreFilterTools => 'Tools';
+
+  @override
+  String aiSetStoreShowing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Showing $count skills',
+      one: 'Showing 1 skill',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiSetStoreNoRepoWithSkills => 'No repository has skills yet';
+
+  @override
+  String get aiSetStoreNoRepoBody =>
+      'Skills come from repositories: lists of skills published by their makers. Add a repository you trust.';
+
+  @override
+  String get aiSetStoreNoRepoBodySuggest =>
+      'Skills come from repositories: lists of skills published by their makers. Add a repository you trust, or add the suggestion below.';
+
+  @override
+  String get aiSetStoreReposFooter =>
+      'This page is shared with the plugin store and the skin store. Removing a repository keeps everything installed from it, but it gets no more updates.';
+
+  @override
+  String aiSetStoreAllDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Updated $count skills',
+      one: 'Updated 1 skill',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String aiSetStoreAllDoneAlone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Updated $count skills.',
+      one: 'Updated 1 skill.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String aiSetStoreAllReview(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count need review before updating',
+      one: '1 needs review before updating',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String aiSetStoreAllFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count skills failed',
+      one: '1 skill failed',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get onlineTitle => 'Online';
 
   @override
@@ -15648,7 +15975,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Online needs a network. Music on this device still plays from Library.';
 
   @override
-  String get onlineRetry => 'Retry';
+  String get onlineRetry => 'Try again';
 
   @override
   String onlineRetryIn(String time) {
@@ -16980,6 +17307,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudRootFolder => 'Root folder';
 
   @override
+  String get cloudUnsupportedAccounts => 'Unsupported accounts';
+
+  @override
+  String get cloudUnsupportedAccount => 'Unsupported account';
+
+  @override
+  String get cloudUnsupportedListIntro =>
+      'This version of Hilody doesn’t support the types of account below. Their songs are kept.';
+
+  @override
+  String get cloudUnsupportedIntro =>
+      'This version of Hilody doesn’t support this type of account. Its songs are kept. The sign-in details stay on this device until you delete the account.';
+
+  @override
+  String cloudStoredKind(String kind) {
+    return 'Type: $kind';
+  }
+
+  @override
+  String get cloudDeleting => 'Deleting…';
+
+  @override
+  String get cloudRetainedUnsupported =>
+      'Liked songs and songs in playlists stay, dimmed. History keeps song titles.';
+
+  @override
   String get skinsStoreButton => 'Store';
 
   @override
@@ -17254,18 +17607,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get skinsNoRepoBody =>
       'Skins come from repositories: lists published by skin makers. Add a repository you trust, or add the suggestion below.';
-
-  @override
-  String get skinsSuggestHilodyTitle => 'Hilody skin';
-
-  @override
-  String get skinsSuggestHilodySubtitle => 'Suggestion · skins made by Hilody';
-
-  @override
-  String get skinsSuggestHilodySemantics => 'Add Hilody skin repository';
-
-  @override
-  String get skinsAddedHilodyRepo => 'Added Hilody repository.';
 
   @override
   String get skinsPreviewTitle => 'Preview';
@@ -17659,4 +18000,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String skinsPreviewExportBrokenAsset(String asset) {
     return 'This skin has a broken file ($asset), so it can\'t be exported.';
   }
+
+  @override
+  String get skinsNoRepoWithSkins => 'No repository with skins yet';
+
+  @override
+  String get skinsNoRepoBodyAlone =>
+      'Skins come from repositories: lists published by skin makers. Add a repository you trust.';
 }

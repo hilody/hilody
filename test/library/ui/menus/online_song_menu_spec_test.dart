@@ -15,7 +15,7 @@ import 'package:hilody/src/library/state/membership/membership_providers.dart';
 import 'package:hilody/src/library/ui/library_locations.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
 import 'package:hilody/src/library/ui/menus/menu_origin.dart';
-import 'package:hilody/src/library/ui/menus/online_song_entry.dart';
+import 'package:hilody/src/library/state/menus/online_song_entry.dart';
 import 'package:hilody/src/library/ui/menus/online_song_menu_spec.dart';
 import 'package:hilody/src/library/ui/menus/open_menu.dart';
 import 'package:hilody/src/library/ui/menus/song_menu.dart';

@@ -305,13 +305,25 @@ void main() {
         ),
       );
       var copied = 0;
+      var failed = 0;
       await tester.pumpWidget(
-        host(_row(KInfoRow(label: 'T', value: 'V', onCopied: (_) => copied++))),
+        host(
+          _row(
+            KInfoRow(
+              label: 'T',
+              value: 'V',
+              onCopied: (_) => copied++,
+              onCopyFailed: () => failed++,
+            ),
+          ),
+        ),
       );
       await _hover(tester, find.text('V'));
       await tester.tap(byIconButton('Copy'));
       await tester.pump();
+      expect(tester.takeException(), isNotNull);
       expect(copied, 0);
+      expect(failed, 1);
     });
   });
 

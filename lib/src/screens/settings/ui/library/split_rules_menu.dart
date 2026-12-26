@@ -73,10 +73,6 @@ Future<void> showSplitRulesMenu(
   );
 }
 
-void _toast(ScaffoldMessengerState messenger, String message) {
-  if (messenger.mounted) showAppSnackBarOn(messenger, message);
-}
-
 Future<void> _exportRules(
   BuildContext root,
   ProviderContainer container,
@@ -99,7 +95,7 @@ Future<void> _exportRules(
     if (exportFn != null) {
       final savedName = await exportFn(splitRulesDefaultFileName, bytes);
       if (savedName != null) {
-        _toast(messenger, l10n.settingsSplitExported(savedName));
+        showAppSnackBarOn(messenger, l10n.settingsSplitExported(savedName));
       }
       return;
     }
@@ -121,18 +117,18 @@ Future<void> _exportRules(
     final written = await picker.write(target, bytes);
     switch (written) {
       case Ok():
-        _toast(messenger, l10n.settingsSplitExported(target.name));
+        showAppSnackBarOn(messenger, l10n.settingsSplitExported(target.name));
       case Err():
         await picker.discard(target);
-        _toast(messenger, l10n.settingsSplitExportFailed);
+        showAppSnackBarOn(messenger, l10n.settingsSplitExportFailed);
     }
   } on DocumentPickerException catch (e, st) {
     if (e.failure == DocumentPickerFailure.busy) return;
     _log.warning('split rules export failed', e, st);
-    _toast(messenger, l10n.settingsSplitExportFailed);
+    showAppSnackBarOn(messenger, l10n.settingsSplitExportFailed);
   } on Object catch (e, st) {
     _log.severe('split rules export failed', e, st);
-    _toast(messenger, l10n.settingsSplitExportFailed);
+    showAppSnackBarOn(messenger, l10n.settingsSplitExportFailed);
   }
 }
 
@@ -151,16 +147,16 @@ Future<void> _importRules(
   } on DocumentPickerException catch (e, st) {
     if (e.failure == DocumentPickerFailure.busy) return;
     _log.warning('split rules open dialog failed', e, st);
-    _toast(messenger, l10n.settingsSplitImportFailed);
+    showAppSnackBarOn(messenger, l10n.settingsSplitImportFailed);
     return;
   } on Object catch (e, st) {
     _log.severe('split rules open dialog failed', e, st);
-    _toast(messenger, l10n.settingsSplitImportFailed);
+    showAppSnackBarOn(messenger, l10n.settingsSplitImportFailed);
     return;
   }
   if (doc == null) return;
   if (!filter.matchesName(doc.name)) {
-    _toast(messenger, l10n.settingsSplitImportInvalid);
+    showAppSnackBarOn(messenger, l10n.settingsSplitImportInvalid);
     return;
   }
 
@@ -168,11 +164,11 @@ Future<void> _importRules(
   final bytes = switch (readResult) {
     Ok(:final value) => value,
     Err(error: DocumentError.tooLarge) => () {
-      _toast(messenger, l10n.settingsSplitImportTooLarge);
+      showAppSnackBarOn(messenger, l10n.settingsSplitImportTooLarge);
       return null;
     }(),
     Err() => () {
-      _toast(messenger, l10n.settingsSplitImportFailed);
+      showAppSnackBarOn(messenger, l10n.settingsSplitImportFailed);
       return null;
     }(),
   };
@@ -182,14 +178,14 @@ Future<void> _importRules(
   final file = switch (decoded) {
     Ok(:final value) => value,
     Err() => () {
-      _toast(messenger, l10n.settingsSplitImportInvalid);
+      showAppSnackBarOn(messenger, l10n.settingsSplitImportInvalid);
       return null;
     }(),
   };
   if (file == null) return;
 
   if (!file.hasScope(scope)) {
-    _toast(messenger, l10n.settingsSplitImportEmptySection);
+    showAppSnackBarOn(messenger, l10n.settingsSplitImportEmptySection);
     return;
   }
 
@@ -228,7 +224,7 @@ Future<void> _importRules(
           genreKeepWhole: preview.keepWhole?.result,
         );
   await container.read(splitRulesEditorProvider).apply(patch);
-  _toast(messenger, l10n.settingsSplitImported);
+  showAppSnackBarOn(messenger, l10n.settingsSplitImported);
 }
 
 Future<void> _restoreDeleted(
@@ -262,7 +258,7 @@ Future<void> _restoreDeleted(
   );
   final restored = sepRes.restored + keepRes.restored;
   if (restored == 0) {
-    _toast(messenger, l10n.settingsSplitNoDeletedDefaults);
+    showAppSnackBarOn(messenger, l10n.settingsSplitNoDeletedDefaults);
     return;
   }
   final patch = scope == SplitRulesScope.artist
@@ -275,7 +271,7 @@ Future<void> _restoreDeleted(
           genreKeepWhole: keepRes.restored > 0 ? keepRes.result : null,
         );
   await container.read(splitRulesEditorProvider).apply(patch);
-  _toast(messenger, l10n.settingsSplitRestoredDeleted(restored));
+  showAppSnackBarOn(messenger, l10n.settingsSplitRestoredDeleted(restored));
 }
 
 Future<void> _clearAll(

@@ -54,7 +54,6 @@
   "downloadFailed": "Không tải được. Kiểm tra mạng rồi thử lại.",
   "searchFieldHint": "Tìm bài hát, album, nghệ sĩ",
   "searchFieldLabel": "Tìm trong nhạc của bạn",
-  "searchShowAll": "Hiển thị tất cả",
   "searchAll": "Tất cả",
   "searchNoResults": "Không tìm thấy “{query}”.",
   "searchNoResultsHint": "Thử bớt từ hoặc gõ ngắn hơn.",

@@ -7,6 +7,7 @@ import '../../domain/browse/list_sort.dart';
 import '../../domain/browse/list_view_prefs.dart';
 import '../../state/browse/list_prefs_providers.dart';
 import '../browse/library_list_scaffold.dart';
+import '../browse/library_load_failed.dart';
 import '../browse/library_view_toggle.dart';
 
 /// Left group of the bar of Albums, Artists, Genres and Languages: the count
@@ -59,7 +60,7 @@ class CollectionViewSwitch extends ConsumerWidget {
 /// Builds the body of a list fed by a provider's [async] value.
 ///
 /// - Value present (also while a newer answer reloads): `data(items)`.
-/// - Error: a short "load failed" message replaces the rows.
+/// - Error: [LibraryLoadFailed] replaces the rows; [onRetry] reads again.
 /// - No value yet (first load): skeleton rows when [skeletonRows] (round
 ///   covers when [roundCover], for artists), otherwise nothing.
 ///
@@ -69,6 +70,7 @@ Widget collectionBody<T>(
   BuildContext context,
   AsyncValue<List<T>> async,
   Widget Function(List<T> items) data, {
+  required VoidCallback onRetry,
   bool skeletonRows = false,
   bool roundCover = false,
   Widget? skeletonHeader,
@@ -76,12 +78,7 @@ Widget collectionBody<T>(
   final items = async.value;
   if (items != null && !async.hasError) return data(items);
   if (async.hasError) {
-    return Center(
-      child: Text(
-        AppLocalizations.of(context).libraryLoadFailed,
-        style: TextStyle(color: Theme.of(context).colorScheme.error),
-      ),
-    );
+    return LibraryLoadFailed(onRetry: onRetry);
   }
   if (skeletonRows) {
     return KMediaCardSkeletonList(

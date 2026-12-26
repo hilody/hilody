@@ -40,8 +40,7 @@ import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/platform/domain/app_paths.dart';
 import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
-import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
-import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
+import 'package:hilody_subsonic/testing.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../support/test_app_paths.dart';

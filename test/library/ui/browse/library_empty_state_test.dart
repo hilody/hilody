@@ -27,7 +27,7 @@ void main() {
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(873, 393);
+    tester.view.physicalSize = const Size(873, 320);
     // The mobile shell reports the dock (and the system bar) as bottom padding.
     const dock = 150.0;
     tester.view.padding = const FakeViewPadding(bottom: dock);
@@ -51,7 +51,15 @@ void main() {
     position.jumpTo(position.maxScrollExtent);
     await tester.pumpAndSettle();
     final button = tester.getRect(find.byType(FilledButton));
-    expect(button.bottom, lessThanOrEqualTo(393 - dock));
+    expect(button.bottom, lessThanOrEqualTo(320 - dock));
+    final fill = tester.widget<Material>(
+      find.descendant(
+        of: find.byType(FilledButton),
+        matching: find.byType(Material),
+      ),
+    );
+    final theme = Theme.of(tester.element(find.byType(FilledButton)));
+    expect(fill.color, theme.colorScheme.primary);
   });
 
   testWidgets('empty Library button uses mockup Vietnamese wording', (

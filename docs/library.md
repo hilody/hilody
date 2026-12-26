@@ -430,7 +430,8 @@ trio). Readers always use stored columns and never recompute keys. Changing
     is live without a Pro badge.
   - `SongLyricsEntry` (`songLyricsEntryProvider`): "Lyrics source" subtitle (no
     file I/O) and opens per-song lyrics.
-  - `OnlineSongEntry` (`onlineSongEntryProvider` / `onlineSongLinksProvider`):
+  - `OnlineSongEntry` (`onlineSongEntryProvider` / `onlineSongLinksProvider`,
+    `lib/src/library/state/menus/online_song_entry.dart`):
     watched online links without running plugins or network calls.
   - Local copies of cloud songs (`localCopiesUiProvider`, filled from
     `ExtensionRegistry.localCopiesUi`; null draws and reads nothing):

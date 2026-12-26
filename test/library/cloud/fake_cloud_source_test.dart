@@ -6,7 +6,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderException;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/library/data/cloud/subsonic/subsonic_cover_import.dart';
+import 'package:hilody/src/library/data/cloud/cloud_cover_ref_import.dart';
 import 'package:hilody/src/library/data/scan/native_cover_import.dart';
 import 'package:hilody/src/library/domain/cloud/cloud_versions.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
@@ -82,8 +82,8 @@ class _App {
         albumGroupingRunnerProvider.overrideWithValue(
           AlbumGroupingRunner(db: db, grouping: AlbumGrouping.new),
         ),
-        subsonicCoverImportProvider.overrideWithValue(
-          SubsonicCoverImport(db, dir.path, importer: _Importer()),
+        cloudCoverRefImportProvider.overrideWithValue(
+          CloudCoverRefImport(db, dir.path, importer: _Importer()),
         ),
       ],
     );
@@ -152,7 +152,7 @@ class _App {
   /// A new touch each time, so the refresh throttle does not hold it back.
   void refresh(TrackId id) {
     container.invalidate(cloudPlayTouchProvider);
-    container.read(cloudPlayTouchProvider).refreshSubsonicSong(id);
+    container.read(cloudPlayTouchProvider).refreshSong(id);
   }
 
   Future<void> reaches(bool Function(Track) test) =>

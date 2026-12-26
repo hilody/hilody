@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show ValueKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show AsyncData, ProviderContainer, UncontrolledProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/ai/state/store_skill_providers.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
@@ -18,11 +20,15 @@ import 'package:hilody/src/plugins/state/skins/skin_ops.dart';
 import 'package:hilody/src/plugins/state/skins/skin_services_provider.dart';
 import 'package:hilody/src/plugins/state/skins/skin_views_provider.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
+import 'package:hilody/src/plugins/state/suggested_repos_provider.dart';
 import 'package:hilody/src/screens/plugins/plugin_paths.dart';
 import 'package:hilody/src/screens/plugins/repos/add_repository_dialog.dart';
+import 'package:hilody/src/screens/plugins/repos/repo_suggestions.dart';
 import 'package:hilody/src/screens/plugins/repos/repositories_page.dart';
 import 'package:hilody/src/screens/plugins/store/store_page.dart';
-import 'package:hilody/src/screens/skins/common/hilody_skin_suggestion_row.dart';
+import 'package:hilody/src/screens/settings/ui/settings_scaffold.dart';
+import 'package:hilody/src/screens/skills/skill_paths.dart';
+import 'package:hilody/src/screens/skills/store/skill_store_page.dart';
 import 'package:hilody/src/screens/skins/skin_paths.dart';
 import 'package:hilody/src/screens/skins/store/skin_store_page.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -43,6 +49,7 @@ import 'package:material_ui/material_ui.dart'
 
 import '../../../support/icon_button_finders.dart';
 import '../../../support/memory_settings_store.dart';
+import '../../settings/ai/ai_skills_host.dart' show SkillDb;
 import '../../skins/support/skin_store_fixtures.dart' show FakeSkinOps;
 import '../support/plugin_fixtures.dart';
 
@@ -98,7 +105,7 @@ void main() {
       );
       expect(find.text('13 plugins'), findsOneWidget);
       expect(find.text('Last load failed: network error'), findsOneWidget);
-      await tester.tap(find.text('Retry'));
+      await tester.tap(find.text('Try again'));
       expect(fixture.ops.refreshed, [2]);
       expect(
         find.text(
@@ -170,6 +177,8 @@ void main() {
       await pumpPlugins(tester, _fixture(), location: _path);
       await tester.longPress(find.text('Nhạc Việt Plugins'));
       await tester.pump();
+      expect(tester.takeException(), isNotNull);
+      expect(find.text('Could not copy'), findsOneWidget);
       expect(find.text('Repository address copied'), findsNothing);
     });
 
@@ -178,7 +187,7 @@ void main() {
     ) async {
       await pumpPlugins(tester, _fixture(), location: _path);
       await tester.longPress(byIconButton('Remove repository Broken'));
-      await tester.longPress(find.text('Retry'));
+      await tester.longPress(find.text('Try again'));
       await tester.tap(
         byIconButton('Remove repository Broken'),
         buttons: kSecondaryButton,
@@ -374,9 +383,11 @@ void main() {
       await _openAdd(tester);
       await tester.enterText(find.byType(TextField), 'https://a.example/p');
       await tester.pump();
+      final size = tester.getSize(_addButton);
       await tester.tap(_addButton);
       await tester.pump();
-      expect(find.text('Loading…'), findsOneWidget);
+      expect(tester.getSize(_addButton), size);
+      expect(find.bySemanticsLabel('Loading…'), findsOneWidget);
       expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
       expect(
         tester
@@ -473,6 +484,13 @@ void main() {
       await tester.tap(byIconButton('Remove repository Nhạc Việt Plugins'));
       await tester.pumpAndSettle();
       expect(find.text('Remove Nhạc Việt Plugins?'), findsOneWidget);
+      expect(
+        find.text(
+          'Everything already installed from this repository is kept, but it '
+          'will no longer get updates.',
+        ),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(fixture.ops.removed, isEmpty);
@@ -492,6 +510,36 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Couldn\'t remove Broken'), findsOneWidget);
     });
+  });
+
+  testWidgets('from the skill store: its sentence, and Back returns to it', (
+    tester,
+  ) async {
+    final h = await pumpPlugins(
+      tester,
+      _fixture(),
+      location: SkillPaths.repositories,
+      overrides: [
+        ...SkillDb().overrides,
+        storeSkillItemsProvider.overrideWithValue(const AsyncData([])),
+      ],
+    );
+    expect(
+      find.textContaining('This page is shared with the plugin store and the'),
+      findsOneWidget,
+    );
+    // Where Back goes when there is nothing under the page to pop to.
+    expect(
+      tester.widget<SettingsScaffold>(find.byType(SettingsScaffold)).parentPath,
+      SkillPaths.home,
+    );
+    await tester.tap(byIconButton('Back'));
+    await tester.pumpAndSettle();
+    expect(
+      h.router.routerDelegate.currentConfiguration.last.matchedLocation,
+      SkillPaths.home,
+    );
+    expect(find.byType(SkillStorePage), findsOneWidget);
   });
 
   group('plugin and skin counts', () {
@@ -514,11 +562,28 @@ void main() {
             pluginCount: 0,
             skinCount: 28,
           ),
+          RepoView(
+            id: 3,
+            name: 'All Three',
+            url: 'https://a.example.org/p.json',
+            pluginCount: 3,
+            skinCount: 2,
+            skillCount: 4,
+          ),
+          RepoView(
+            id: 4,
+            name: 'Skills',
+            url: 'https://k.example.org/skills.json',
+            pluginCount: 0,
+            skillCount: 4,
+          ),
         ],
       );
       await pumpPlugins(tester, fixture, location: _path);
       expect(find.text('3 plugins · 5 skins'), findsOneWidget);
       expect(find.text('28 skins'), findsOneWidget);
+      expect(find.text('3 plugins · 2 skins · 4 skills'), findsOneWidget);
+      expect(find.text('4 skills'), findsOneWidget);
     });
 
     testWidgets('add dialog SnackBar shows both plugin and skin counts', (
@@ -546,26 +611,60 @@ void main() {
   });
 
   group('opened from skin store vs plugin store', () {
-    testWidgets(
-      'empty Repositories opened from Kho plugin shows no Hilody skin suggestion',
-      (tester) async {
+    for (final (store, location) in [
+      ('Kho plugin', _path),
+      ('the skin store', SkinPaths.repositories),
+    ]) {
+      testWidgets('no repository, from $store: the suggestions stand between '
+          'the empty card and the last sentence', (tester) async {
         await pumpPlugins(
           tester,
-          StoreFixture(repos: const []),
-          location: _path,
+          StoreFixture(suggestions: builtInSuggestedRepos),
+          location: location,
         );
-        expect(find.text('No repository yet.'), findsOneWidget);
-        expect(find.byType(HilodySkinSuggestionRow), findsNothing);
-      },
-    );
+        final rows = find.byType(RepoSuggestionRow);
+        expect(rows, findsNWidgets(3));
+        expect(
+          tester.getTopLeft(rows.first).dy,
+          greaterThan(tester.getBottomLeft(find.text('No repository yet.')).dy),
+        );
+        expect(
+          tester.getBottomLeft(rows.last).dy,
+          lessThan(tester.getTopLeft(find.byIcon(KIcons.info)).dy),
+        );
+      });
+    }
+
+    testWidgets('with a repository in the list the suggestions stay under it', (
+      tester,
+    ) async {
+      await pumpPlugins(
+        tester,
+        StoreFixture(repos: _repos, suggestions: builtInSuggestedRepos),
+        location: _path,
+      );
+      expect(find.byType(RepoSuggestionRow), findsNWidgets(3));
+      expect(
+        tester.getTopLeft(find.text('Suggested')).dy,
+        greaterThan(tester.getBottomLeft(find.text('Broken')).dy),
+      );
+    });
+
+    testWidgets('no suggestion left: no heading', (tester) async {
+      await pumpPlugins(tester, StoreFixture(), location: _path);
+      expect(find.text('No repository yet.'), findsOneWidget);
+      expect(find.byType(RepoSuggestions), findsNothing);
+      expect(find.text('Suggested'), findsNothing);
+    });
 
     testWidgets(
-      'empty Repositories opened from skin store shows Hilody skin suggestion under empty card, adds via normal path, and Back returns to skin store',
+      'opened from skin store: a suggestion adds its address, the Add dialog '
+      'has none, and Back returns to skin store',
       (tester) async {
         final ops = FakeStoreOps();
         await pumpPlugins(
           tester,
-          StoreFixture(repos: const [], ops: ops),
+          StoreFixture(ops: ops, suggestions: builtInSuggestedRepos),
           location: SkinPaths.repositories,
           overrides: [
             skinOpsProvider.overrideWithValue(FakeSkinOps()),
@@ -577,15 +676,6 @@ void main() {
           ],
         );
 
-        final emptyText = find.text('No repository yet.');
-        final suggestion = find.byType(HilodySkinSuggestionRow);
-        expect(emptyText, findsOneWidget);
-        expect(suggestion, findsOneWidget);
-        expect(
-          tester.getTopLeft(suggestion).dy,
-          greaterThan(tester.getBottomLeft(emptyText).dy),
-        );
-
         // Add repository dialog has no suggestion inside it.
         await _openAdd(tester);
         expect(find.byType(AlertDialog), findsOneWidget);
@@ -593,18 +683,17 @@ void main() {
         expect(
           find.descendant(
             of: find.byType(AlertDialog),
-            matching: find.byType(HilodySkinSuggestionRow),
+            matching: find.byType(RepoSuggestionRow),
           ),
           findsNothing,
         );
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
 
-        // Tapping suggestion adds official Hilody skins URL + SnackBar.
-        await tester.tap(suggestion);
+        await tester.tap(find.byKey(const ValueKey(hilodySkinsRepoUrl)));
         await tester.pumpAndSettle();
         expect(ops.added, [hilodySkinsRepoUrl]);
-        expect(find.text('Added Hilody repository.'), findsOneWidget);
+        expect(find.textContaining('Added Nhạc Việt Plugins'), findsOneWidget);
 
         // Back arrow returns to Cửa hàng skin.
         await tester.tap(byIconButton('Back'));
@@ -639,7 +728,8 @@ void main() {
           routes: [
             GoRoute(
               path: SkinPaths.repositories,
-              builder: (_, _) => const RepositoriesPage(fromSkins: true),
+              builder: (_, _) =>
+                  const RepositoriesPage(from: RepositoriesFrom.skins),
             ),
             GoRoute(
               path: SkinPaths.store,

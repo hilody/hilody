@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show debugPrint;
-import 'package:flutter/widgets.dart' show Size;
+import 'package:flutter/widgets.dart' show Size, ValueKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
@@ -14,14 +14,13 @@ import 'package:hilody/src/playback/state/seek_skin_random_provider.dart';
 import 'package:hilody/src/plugins/domain/install/repo_results.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_install_id.dart';
 import 'package:hilody/src/plugins/state/skins/skin_ops.dart'
-    show isHilodySkinRepo;
+    show hilodySkinsRepoUrl, isHilodySkinRepo;
 import 'package:hilody/src/plugins/state/skins/skin_store_filter.dart';
 import 'package:hilody/src/plugins/state/skins/skin_store_providers.dart';
 import 'package:hilody/src/plugins/state/skins/skin_views_provider.dart';
 import 'package:hilody/src/plugins/state/store_ops.dart';
 import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody/src/screens/plugins/repos/repositories_page.dart';
-import 'package:hilody/src/screens/skins/common/hilody_skin_suggestion_row.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_page.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_panel.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_stage_area.dart';
@@ -215,15 +214,16 @@ void main() {
         container.read(routerProvider).go(SkinPaths.repositories);
         await app.pumpUntil(
           () => find.byType(RepositoriesPage).evaluate().isNotEmpty,
-          what: 'RepositoriesPage (fromSkins)',
+          what: 'RepositoriesPage from skins',
         );
         await settle();
-        final suggestion = find.byType(HilodySkinSuggestionRow);
-        expect(
-          suggestion,
-          findsOneWidget,
-          reason: 'empty RepositoriesPage from skins must show suggestion row',
+        final suggestion = find.byKey(const ValueKey(hilodySkinsRepoUrl));
+        await app.pumpUntil(
+          () => suggestion.evaluate().isNotEmpty,
+          what: 'the Hilody skin suggestion on RepositoriesPage',
         );
+        await tester.ensureVisible(suggestion);
+        await settle();
         await shot('repo-suggestion');
         await tester.tap(suggestion);
         final added = await withActiveProviders(

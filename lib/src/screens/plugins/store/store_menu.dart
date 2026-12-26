@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart'
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../platform/state/file_manager_provider.dart';
 import '../../../plugins/state/plugin_logs_provider.dart';
+import '../../store_frame/store_menu_rows.dart';
 import '../plugin_paths.dart';
 import 'store_actions.dart';
 
@@ -50,19 +51,12 @@ Future<void> showStoreMenu(
             enabled: actions.onInstallFromLink != null,
           ),
         ],
-        [
-          KMenuRow(
-            title: l10n.pluginsMenuRepositories(repoCount),
-            icon: KIcons.repository,
-            onTap: () => context.push(PluginPaths.repositories),
-          ),
-          KMenuRow(
-            title: l10n.pluginsMenuRefreshAll,
-            icon: KIcons.refresh,
-            onTap: onRefreshAll,
-            enabled: repoCount > 0,
-          ),
-        ],
+        storeRepositoryRows(
+          l10n,
+          repoCount: repoCount,
+          onRepositories: () => context.push(PluginPaths.repositories),
+          onRefreshAll: onRefreshAll,
+        ),
         [
           KMenuRow(
             title: desktop

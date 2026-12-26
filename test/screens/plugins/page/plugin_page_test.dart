@@ -96,7 +96,7 @@ void main() {
         expect(find.text('Couldn’t read the plugin list'), findsOneWidget);
         expect(_inHeader('Plugin details'), findsOneWidget);
         final before = builds;
-        await tester.tap(find.text('Retry'));
+        await tester.tap(find.text('Try again'));
         await tester.pumpAndSettle();
         expect(builds, greaterThan(before));
       });

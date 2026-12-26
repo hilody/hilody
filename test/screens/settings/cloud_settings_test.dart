@@ -1,11 +1,13 @@
 import '../../support/memory_settings_store.dart';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/cloud/cloud_settings.dart';
 import 'package:hilody/src/screens/settings/ui/library/cloud_settings_section.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/cloud_kinds.dart';
 import '../first_run/support/first_run_host.dart';
 
 void main() {
@@ -19,6 +21,7 @@ void main() {
           height: 920,
           child: const Scaffold(body: CloudSettingsSection()),
           overrides: [
+            extensionRegistryProvider.overrideWithValue(testCloudRegistry),
             cloudAccountsProvider.overrideWith(
               (_) => Stream.value([
                 (
@@ -73,5 +76,34 @@ void main() {
         expect(h.container.read(cloudFullRescanIntervalProvider), '7d');
       });
     }
+  }
+
+  for (final scans in [true, false]) {
+    testWidgets('a third source, scans $scans', (t) async {
+      await pumpFirstRun(
+        t,
+        settings: MemorySettingsStore()..write('app.language', 'vi'),
+        child: const Scaffold(body: CloudSettingsSection()),
+        overrides: [
+          extensionRegistryProvider.overrideWithValue(
+            thirdCloudRegistry(scans: scans),
+          ),
+          cloudAccountsProvider.overrideWith(
+            (_) => Stream.value([
+              (
+                uid: 'x',
+                kind: 'fake-cloud',
+                name: 'Home',
+                account: 'u',
+                root: '',
+                addedAt: 1,
+                lastScanAt: null,
+              ),
+            ]),
+          ),
+        ],
+      );
+      expect(find.text('Đám mây'), scans ? findsOneWidget : findsNothing);
+    });
   }
 }

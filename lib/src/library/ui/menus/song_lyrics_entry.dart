@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart' show BuildContext, VoidCallback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+// reuse-ok: ui-no-data: type AppDatabase, in the SongLyricsEntry interface
 import '../../../database/app_database.dart';
 import '../../../media/domain/track_id.dart';
 

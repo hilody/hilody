@@ -19,10 +19,10 @@ import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/data/cloud/browse/account_browse_runner.dart';
 import 'package:hilody/src/library/data/cloud/browse/browse_track_writer.dart';
 import 'package:hilody/src/library/data/cloud/listing_runner.dart';
-import 'package:hilody/src/library/data/cloud/subsonic/subsonic_cover_import.dart';
-import 'package:hilody/src/library/data/cloud/subsonic/subsonic_row_builder.dart';
-import 'package:hilody/src/library/data/cloud/subsonic/subsonic_song_refresh.dart';
-import 'package:hilody/src/library/data/cloud/webdav/webdav_browse_cover_import.dart';
+import 'package:hilody/src/library/data/cloud/cloud_cover_ref_import.dart';
+import 'package:hilody/src/library/data/cloud/cloud_row_builder.dart';
+import 'package:hilody/src/library/data/cloud/cloud_song_refresh.dart';
+import 'package:hilody/src/library/data/cloud/cloud_sidecar_cover_import.dart';
 import 'package:hilody/src/library/data/scan/library_passes.dart'
     as library_passes;
 import 'package:hilody/src/library/data/scan/native_cover_import.dart';
@@ -38,18 +38,14 @@ import 'package:hilody/src/library/state/scan/read_rules_settings.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
-import 'package:hilody/src/storage/data/subsonic/browse/subsonic_library_browse.dart';
-import 'package:hilody/src/storage/data/subsonic/subsonic_mapping.dart';
-import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
-import 'package:hilody/src/storage/data/webdav/browse/webdav_folder_browse.dart';
-import 'package:hilody/src/storage/data/webdav/webdav_provider.dart';
+import 'package:hilody_subsonic/testing.dart';
+import 'package:hilody_webdav/testing.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:logging/logging.dart';
+import 'package:hilody_webdav/testing.dart' as dav_server;
 
 import '../../../database/support/test_db.dart';
 import '../../../support/test_app_paths.dart';
-import '../../../storage/subsonic/server.dart';
-import '../../../storage/webdav/server.dart' as dav_server;
 import '../fixture.dart';
 
 import '../../../support/test_cloud_connections.dart';
@@ -116,7 +112,7 @@ class _FakeCoverImporter implements CoverImporter {
   }
 }
 
-class _CountingCoverImport extends SubsonicCoverImport {
+class _CountingCoverImport extends CloudCoverRefImport {
   _CountingCoverImport(
     super.db,
     super.outDir, {
@@ -502,7 +498,7 @@ void main() {
     });
 
     test('addToLibrary snapshots items and tags synchronously and keeps the batch cap', () async {
-      final server = Server();
+      final server = Server(addTearDown);
       await server.start((r) {
         if (r.uri.path.endsWith('getCoverArt.view')) {
           r.response
@@ -600,7 +596,7 @@ void main() {
       ).revision;
       expect(expectedDetailRevision, isNotNull);
 
-      final server = Server();
+      final server = Server(addTearDown);
       await server.start((r) {
         if (r.uri.path.endsWith('getAlbum.view')) {
           r.response
@@ -630,12 +626,12 @@ void main() {
       expect((await trackById(ids.single.value)).revision, isNull);
 
       await installUpdateCounter();
-      final refresh = SubsonicSongRefresh(
+      final refresh = CloudSongRefresh(
         db,
         traitsOf: testTraitsOf,
         providerFor: (uid) => uid == subsonicUid ? server.provider : null,
         reportAuthFailed: (_) async {},
-        covers: SubsonicCoverImport(
+        covers: CloudCoverRefImport(
           db,
           'unused',
           importer: _FakeCoverImporter(),
@@ -936,7 +932,7 @@ void main() {
     );
 
     test('addToLibrary dispatches distinct cover refs asynchronously after returning', () async {
-      final server = Server();
+      final server = Server(addTearDown);
       await server.start((r) {
         if (r.uri.path.endsWith('getCoverArt.view')) {
           r.response
@@ -1101,7 +1097,7 @@ void main() {
     test(
       'addToLibrary imports covers once async client resolver completes later',
       () async {
-        final server = Server();
+        final server = Server(addTearDown);
         await server.start((r) {
           if (r.uri.path.endsWith('getCoverArt.view')) {
             r.response
@@ -1146,7 +1142,7 @@ void main() {
     );
 
     test('addToLibrary observes real-byte cover import failure and isolates per-ref load errors', () async {
-      final server = Server();
+      final server = Server(addTearDown);
       await server.start((r) {
         if (r.uri.path.endsWith('getCoverArt.view')) {
           r.response
@@ -1215,7 +1211,7 @@ void main() {
     });
 
     test('failed background cover HTTP request does not log credentials or query URL', () async {
-      final server = Server();
+      final server = Server(addTearDown);
       await server.start((r) {
         r.response.statusCode = 500;
       });
@@ -1272,7 +1268,7 @@ void main() {
 
     test('browseTrackWriterProvider resolves client after storage provider disposes and swallows restore errors', () async {
       final coverRequested = Completer<void>();
-      final server = Server();
+      final server = Server(addTearDown);
       await server.start((r) {
         if (r.uri.path.endsWith('getCoverArt.view')) {
           if (!coverRequested.isCompleted) coverRequested.complete();
@@ -1380,7 +1376,7 @@ void main() {
 
     test('browseTrackWriterProvider bounds hung storage resolution, disposes storage, ignores late values, and cancels its timer on every exit', () async {
       var coverRequests = 0;
-      final server = Server();
+      final server = Server(addTearDown);
       await server.start((r) {
         if (r.uri.path.endsWith('getCoverArt.view')) {
           coverRequests++;
@@ -1517,7 +1513,7 @@ void main() {
     test(
       'bounds background cover imports to four concurrent workers',
       () async {
-        final server = Server();
+        final server = Server(addTearDown);
         await server.start((r) => respond(r, data: {}));
         final gates = {
           for (var i = 1; i <= 5; i++) 'cap-$i': Completer<void>(),
@@ -1646,7 +1642,7 @@ void main() {
           ).revision;
           expect(expectedDetailRevision, isNotNull);
 
-          final server = Server();
+          final server = Server(addTearDown);
           await server.start((r) {
             if (r.uri.path.endsWith('getAlbum.view')) {
               r.response
@@ -1678,12 +1674,12 @@ void main() {
           expect(stored.revision, expectedDetailRevision);
 
           await installUpdateCounter();
-          final refresh = SubsonicSongRefresh(
+          final refresh = CloudSongRefresh(
             db,
             traitsOf: testTraitsOf,
             providerFor: (uid) => uid == subsonicUid ? server.provider : null,
             reportAuthFailed: (_) async {},
-            covers: SubsonicCoverImport(
+            covers: CloudCoverRefImport(
               db,
               'unused',
               importer: _FakeCoverImporter(),
@@ -1748,7 +1744,7 @@ void main() {
       };
 
       // Confirm default rules would diverge on both artist splitting and keep-whole.
-      final defaultBuilt = buildSubsonicTrackRow(
+      final defaultBuilt = buildServerTagsRow(
         sourceId: subsonicSourceId,
         sourceUid: subsonicUid,
         locator: 'split-1',
@@ -1771,7 +1767,7 @@ void main() {
         ['Duo', 'Band'],
       );
 
-      final server = Server();
+      final server = Server(addTearDown);
       await server.start((r) {
         if (r.uri.path.endsWith('getAlbum.view')) {
           respond(
@@ -1824,12 +1820,12 @@ void main() {
 
       // Change only an unrelated fingerprinted field so refresh must rebuild.
       rawSong['musicBrainzId'] = 'mb-changed';
-      final refresh = SubsonicSongRefresh(
+      final refresh = CloudSongRefresh(
         db,
         traitsOf: testTraitsOf,
         providerFor: (uid) => uid == subsonicUid ? server.provider : null,
         reportAuthFailed: (_) async {},
-        covers: SubsonicCoverImport(
+        covers: CloudCoverRefImport(
           db,
           'unused',
           importer: _FakeCoverImporter(),
@@ -2277,7 +2273,7 @@ void main() {
 
       final browse = WebDavFolderBrowse(
         WebDavProvider(
-          await dav_server.serve((req) async {
+          await dav_server.serve(addTearDown, (req) async {
             req.response.statusCode = 207;
             req.response.write(
               dav_server.multi(
@@ -2459,7 +2455,7 @@ void main() {
     });
 
     test('per-item cover import rethrows programming Errors instead of swallowing them', () async {
-      final server = Server();
+      final server = Server(addTearDown);
       await server.start((r) => respond(r, data: {}));
       final covers = _CountingCoverImport(
         db,
@@ -2580,7 +2576,7 @@ void main() {
     });
 
     test('failed grouping pass after commit keeps addToLibrary result, starts covers, and logs warning', () async {
-      final server = Server();
+      final server = Server(addTearDown);
       await server.start((r) {
         if (r.uri.path.endsWith('getCoverArt.view')) {
           r.response
@@ -2724,7 +2720,7 @@ void main() {
     });
 
     test('ensureTrack imports Subsonic covers for new and existing tracks missing cover_key', () async {
-      final server = Server();
+      final server = Server(addTearDown);
       await server.start((r) {
         if (r.uri.path.endsWith('getCoverArt.view')) {
           r.response
@@ -2792,7 +2788,7 @@ void main() {
         fetchedCovers.add(locator);
         return Ok(Uint8List.fromList([137, 80, 78, 71]));
       });
-      final webDavCovers = WebDavBrowseCoverImport(
+      final sidecarCovers = CloudSidecarCoverImport(
         db,
         'unused-out-dir',
         importer: importer,
@@ -2801,7 +2797,7 @@ void main() {
         db,
         traitsOf: testTraitsOf,
         now: () => clock,
-        webDavCovers: webDavCovers,
+        sidecarCovers: sidecarCovers,
         providerFor: (uid) => uid == webDavUid ? provider : null,
       );
 
@@ -2843,7 +2839,7 @@ void main() {
         if (!returnBytes) return const Ok(null);
         return Ok(Uint8List.fromList([137, 80, 78, 71]));
       });
-      final webDavCovers = WebDavBrowseCoverImport(
+      final sidecarCovers = CloudSidecarCoverImport(
         db,
         'unused-out-dir',
         importer: importer,
@@ -2852,9 +2848,9 @@ void main() {
         db,
         traitsOf: testTraitsOf,
         now: () => clock,
-        webDavCovers: webDavCovers,
+        sidecarCovers: sidecarCovers,
         providerFor: (uid) => uid == webDavUid ? provider : null,
-        onWebDavLrcUpdated: (uid, loc) => clearedLrc.add((uid, loc)),
+        onLrcUpdated: (uid, loc) => clearedLrc.add((uid, loc)),
       );
 
       // 1. Existing remote WebDAV row initially has no sidecars at all.
@@ -3007,7 +3003,7 @@ void main() {
         fetchedCovers.add(locator);
         return Ok(Uint8List.fromList([137, 80, 78, 71]));
       });
-      final webDavCovers = WebDavBrowseCoverImport(
+      final sidecarCovers = CloudSidecarCoverImport(
         db,
         'unused-out-dir',
         importer: importer,
@@ -3016,7 +3012,7 @@ void main() {
         db,
         traitsOf: testTraitsOf,
         now: () => clock,
-        webDavCovers: webDavCovers,
+        sidecarCovers: sidecarCovers,
         providerFor: (uid) => uid == webDavUid ? provider : null,
       );
 

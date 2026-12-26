@@ -11,6 +11,7 @@ import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
 import 'package:hilody/src/plugins/state/skins/skin_ops.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
+import 'package:hilody/src/plugins/state/suggested_repos_provider.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_target.dart';
 
 import '../../support/async_settle.dart';
@@ -200,6 +201,7 @@ void main() {
     testWidgets('$shell: empty store screenshot', (tester) async {
       final previews = await _samplePreviews(tester);
       final fixture = SkinStoreFixture(
+        suggestions: builtInSuggestedRepos,
         repos: const [],
         items: _richItems().where((i) => i.installed != null).toList(),
         previewBytes: previews,

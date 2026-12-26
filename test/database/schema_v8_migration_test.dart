@@ -109,7 +109,7 @@ void main() {
       await db.verifySchemaMatchesReference();
       await db.close();
       final after = withRaw(snapshot);
-      expect(after['version'], 8);
+      expect(after['version'], 9);
       for (final table in _kept) {
         expect(after[table], before[table], reason: table);
       }
@@ -120,7 +120,7 @@ void main() {
   for (final version in _fixtures) {
     test('v$version upgrades keeping its rows, then opens again', () async {
       final before = seed(version);
-      expect(AppDatabase.currentSchemaVersion, 8);
+      expect(AppDatabase.currentSchemaVersion, 9);
       await upgradeAndCheck(before);
     });
   }
@@ -130,6 +130,7 @@ void main() {
     final expected = await dumpSchema(ref);
     await ref.close();
     expected.remove('table:ai_skills');
+    expected.remove('table:ai_store_skills');
     seed(7);
     final actual = withRaw(
       (raw) => {

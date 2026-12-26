@@ -118,6 +118,7 @@ void main() {
     required String name,
     List<CatalogEntry> plugins = const [],
     List<CatalogSkinEntry> skins = const [],
+    List<CatalogSkillEntry> skills = const [],
     String? errorKind,
     int? addedAt,
   }) async {
@@ -127,6 +128,7 @@ void main() {
         author: 'hilody',
         entries: plugins,
         skins: skins,
+        skills: skills,
         dropped: 0,
       ),
     );
@@ -344,8 +346,48 @@ void main() {
     final view = container.read(repoViewsProvider).requireValue.single;
     expect(view.pluginCount, 0);
     expect(view.skinCount, 2);
-    expect(view.isSkinsOnly, isTrue);
+    expect(view.holdsNoPlugins, isTrue);
   });
+
+  test(
+    'per-store counts: a skills-only repo is in no plugin or skin list',
+    () async {
+      await addRepo(
+        url: 'https://skills.example.com/skills.json',
+        name: 'Skills Only',
+        skills: [
+          CatalogSkillEntry(
+            id: 'one',
+            version: 1,
+            name: 'One',
+            description: 'd',
+            tools: const [],
+            path: Uri.parse('https://skills.example.com/one/SKILL.md'),
+            size: 10,
+            sha256: 'a' * 64,
+          ),
+        ],
+        errorKind: 'network',
+      );
+
+      final storeSub = container.listen(storeViewProvider, (_, _) {});
+      final skinBareSub = container.listen(skinStoreIsBareProvider, (_, _) {});
+      addTearDown(storeSub.close);
+      addTearDown(skinBareSub.close);
+      await until(
+        () =>
+            container.read(storeViewProvider).hasValue &&
+            container.read(skinStoreIsBareProvider).hasValue,
+      );
+
+      expect(container.read(pluginStoreFilterReposProvider), isEmpty);
+      expect(container.read(pluginStoreBannerReposProvider), isEmpty);
+      expect(container.read(skinStoreFilterReposProvider), isEmpty);
+      expect(container.read(skinStoreBannerReposProvider), isEmpty);
+      final view = container.read(repoViewsProvider).requireValue.single;
+      expect(view.skillCount, 1);
+    },
+  );
 
   test('per-store counts: plugins-only repo keeps Skin store bare and hides error band', () async {
     await addRepo(

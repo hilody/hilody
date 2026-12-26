@@ -9,6 +9,7 @@ import '../../domain/contract/contract_limits.dart';
 import '../../domain/contract/online_page.dart';
 import '../../domain/failure/online_failure.dart';
 import '../online_data_providers.dart';
+import '../browse/tab_results.dart' show isConfigFailure;
 import 'online_search_state.dart';
 import 'search_apply.dart';
 import 'search_lifecycle.dart';
@@ -77,29 +78,17 @@ class OnlineSearchController extends Notifier<OnlineSearchView> {
     }
   }
 
-  /// Required fields are filled: a needs-config failure may work now.
-  void onConfigReady() => _retryConfigFailure();
-
-  /// The user changed the source's settings (the caller debounces).
-  void onConfigChanged() => _retryConfigFailure();
-
-  static const _configKinds = {
-    OnlineFailureKind.needsConfig,
-    OnlineFailureKind.authRequired,
-    OnlineFailureKind.authFailed,
-  };
-
-  /// A first page or a later page that failed for a setting tries again:
-  /// the first page from the start, a later page with its own token (the
-  /// rows stay).
-  void _retryConfigFailure() {
+  /// The source's settings may have fixed a failure: a required field was
+  /// filled, or a value changed (the caller debounces). A first page or a
+  /// later page that failed for a setting tries again: the first page from the
+  /// start, a later page with its own token (the rows stay).
+  void onConfigChanged() {
     final s = state;
-    if (s is SearchFailed && _configKinds.contains(s.failure.kind)) {
+    if (s is SearchFailed && isConfigFailure(s.failure)) {
       _loadFirst();
     } else if (s is SearchResults && s.next != null) {
       final paging = s.paging;
-      if (paging is PagingFailed &&
-          _configKinds.contains(paging.failure.kind)) {
+      if (paging is PagingFailed && isConfigFailure(paging.failure)) {
         _loadNext(s);
       }
     }

@@ -21,6 +21,7 @@ import 'support/test_db.dart';
 
 const _v6Objects = {'table:track_edits'};
 const _v8Objects = {'table:ai_skills'};
+const _v9Objects = {'table:ai_store_skills'};
 
 /// Changed again in v7.
 const _v7Altered = {'table:lyrics_readings', 'table:track_reading_prefs'};
@@ -193,18 +194,18 @@ void main() {
     }
 
     test(
-      'fresh database opens at v8 with track_edits and passes reopen',
+      'fresh database opens at v9 with track_edits and passes reopen',
       () async {
-        expect(AppDatabase.currentSchemaVersion, 8);
+        expect(AppDatabase.currentSchemaVersion, 9);
         final fresh = AppDatabase.file(file);
-        expect(await userVersionOf(fresh), 8);
+        expect(await userVersionOf(fresh), 9);
         expect((await dumpSchema(fresh)).keys, containsAll(_v6Objects));
         await fresh.verifySchemaMatchesReference();
         await fresh.close();
 
         final reopened = AppDatabase.file(file);
         addTearDown(reopened.close);
-        expect(await userVersionOf(reopened), 8);
+        expect(await userVersionOf(reopened), 9);
         expect((await dumpSchema(reopened)).keys, containsAll(_v6Objects));
       },
     );
@@ -219,7 +220,8 @@ void main() {
             (k, _) =>
                 _v6Objects.contains(k) ||
                 _v7Altered.contains(k) ||
-                _v8Objects.contains(k),
+                _v8Objects.contains(k) ||
+                _v9Objects.contains(k),
           );
 
         final v5File = File('${dir.path}/v5_only.db');
@@ -380,8 +382,8 @@ void main() {
                 '!isOldSchemaError',
               ),
               predicate(
-                (Object e) => e.toString().contains('(v5 -> v8)'),
-                'mentions (v5 -> v8)',
+                (Object e) => e.toString().contains('(v5 -> v9)'),
+                'mentions (v5 -> v9)',
               ),
             ),
           ),
@@ -501,7 +503,7 @@ void main() {
 
       // Simulate an older v5 build whose schemaVersion is 5 trying to open a
       // v6 database file (exercising the downgrade guard in onUpgrade as well
-      // as the configureConnection check for v9 > currentSchemaVersion).
+      // as the configureConnection check for v10 > currentSchemaVersion).
       final v5Build = _OlderV5BuildDatabase(NativeDatabase(file));
       addTearDown(v5Build.close);
       await expectLater(
@@ -516,16 +518,16 @@ void main() {
 
       // Also verify configureConnection refuses user_version > currentSchemaVersion
       // before touching journal_mode.
-      final v9File = File('${dir.path}/v9.db');
-      final rawV9 = sqlite.sqlite3.open(v9File.path);
+      final v10File = File('${dir.path}/v10.db');
+      final rawV10 = sqlite.sqlite3.open(v10File.path);
       try {
-        rawV9
+        rawV10
           ..execute('PRAGMA journal_mode = DELETE')
-          ..execute('PRAGMA user_version = 9');
+          ..execute('PRAGMA user_version = 10');
       } finally {
-        rawV9.close();
+        rawV10.close();
       }
-      final v6Build = AppDatabase.file(v9File);
+      final v6Build = AppDatabase.file(v10File);
       addTearDown(v6Build.close);
       await expectLater(
         v6Build.openedConnection(),
@@ -536,10 +538,10 @@ void main() {
           ),
         ),
       );
-      expect(File('${v9File.path}-wal').existsSync(), isFalse);
+      expect(File('${v10File.path}-wal').existsSync(), isFalse);
       final checkV6 = sqlite.sqlite3.open(file.path);
       try {
-        expect(checkV6.select('PRAGMA user_version').first['user_version'], 8);
+        expect(checkV6.select('PRAGMA user_version').first['user_version'], 9);
         expect(
           (checkV6.select('PRAGMA journal_mode').first['journal_mode']!
                   as String)

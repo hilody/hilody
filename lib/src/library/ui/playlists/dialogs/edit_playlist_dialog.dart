@@ -123,6 +123,12 @@ class _EditBody extends StatelessWidget {
           controller: form.descriptionController,
           enabled: enabled,
         ),
+        ValueListenableBuilder<bool>(
+          valueListenable: form.failed,
+          builder: (context, failed, _) => failed
+              ? KErrorLine(AppLocalizations.of(context).playlistSaveFailed)
+              : const SizedBox.shrink(),
+        ),
       ],
     );
     if (wide) {

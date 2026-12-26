@@ -2,7 +2,6 @@ import 'package:flutter/services.dart' show KeyRepeatEvent, LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
 import '../icons/k_icons.dart';
-import '../tokens/k_icon_size.dart';
 import '../tokens/k_space.dart';
 import 'k_gap.dart';
 import 'k_modal_title.dart';
@@ -34,43 +33,6 @@ class MultiSelectionAction<T> {
   final bool autofocus;
 
   final Future<SelectionOption<T>?> Function(BuildContext context) onPressed;
-}
-
-/// A button label replaced by a small progress ring, at the label's size so
-/// the button does not change width while it works. The label stays in the
-/// semantics tree (the ring is not).
-class BusyButtonLabel extends StatelessWidget {
-  const BusyButtonLabel({super.key, required this.label});
-
-  final String label;
-
-  static const double _ring = KIconSize.xs;
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        Visibility(
-          visible: false,
-          maintainSize: true,
-          maintainAnimation: true,
-          maintainState: true,
-          maintainSemantics: true,
-          child: Text(label),
-        ),
-        ExcludeSemantics(
-          child: SizedBox.square(
-            dimension: _ring,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: Theme.of(context).colorScheme.onPrimary,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
 }
 
 /// Title and optional subtitle above the rows of a multi picker, with the

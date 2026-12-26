@@ -160,7 +160,8 @@ class SkinStoreView {
       shownCount == 0 && !isBare && !(isOffline && installedCount == 0);
 }
 
-bool _isNetworkRepoError(String? errorKind) =>
+/// Whether a repository's last failure was the network being down.
+bool isNetworkRepoError(String? errorKind) =>
     errorKind == RepoError.network.name || errorKind == RepoError.timeout.name;
 
 /// Filtered and grouped skin store state watched by `SkinStorePage`.
@@ -184,7 +185,7 @@ final skinStoreViewProvider = Provider<AsyncValue<SkinStoreView>>((ref) {
 
   final offline =
       bannerRepos.isNotEmpty &&
-      bannerRepos.every((r) => _isNetworkRepoError(r.errorKind));
+      bannerRepos.every((r) => isNetworkRepoError(r.errorKind));
 
   final installedCount = allItems
       .where(

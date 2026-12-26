@@ -13,6 +13,7 @@ import '../../state/scan_providers.dart';
 import '../library_locations.dart';
 import 'library_empty_state.dart';
 import 'library_labels.dart';
+import 'library_load_failed.dart';
 import 'library_navigation.dart';
 import 'scan_banner.dart';
 
@@ -145,11 +146,8 @@ class _LibraryListScaffoldState extends ConsumerState<LibraryListScaffold>
     } else if (empty) {
       body = const LibraryEmptyState();
     } else if (total.hasError && !total.hasValue) {
-      body = Center(
-        child: Text(
-          l10n.libraryLoadFailed,
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
-        ),
+      body = LibraryLoadFailed(
+        onRetry: () => ref.invalidate(songCountProvider(const SongScope.all())),
       );
     } else if (!total.hasValue && !scanning) {
       // Not known yet: draw nothing rather than a list that may be replaced

@@ -382,10 +382,21 @@ void main() {
       final gate = Completer<void>();
       final out = <Object?>[];
       await opened(tester, open(out, onAction: (_) => gate.future));
+      final button = find.widgetWithText(TextButton, 'Save');
+      final size = tester.getSize(button);
       await tester.tap(find.text('Save'));
       await tester.pump();
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      expect(find.text('Save'), findsNothing);
+      expect(find.text('Save').hitTestable(), findsNothing);
+      expect(
+        tester.getSize(
+          find.ancestor(
+            of: find.byType(CircularProgressIndicator),
+            matching: find.byType(TextButton),
+          ),
+        ),
+        size,
+      );
       expect(find.bySemanticsLabel('Save'), findsOneWidget);
       expect(action(tester).onPressed, isNull);
       expect(

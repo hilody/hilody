@@ -87,7 +87,7 @@ class _ServiceStoreOps implements StoreOps {
 
 final storeOpsProvider = Provider<StoreOps>(_ServiceStoreOps.new);
 
-/// The repositories with the number of plugins and skins each lists.
+/// The repositories with the number of plugins, skins and skills each lists.
 final repoViewsProvider = Provider<AsyncValue<List<RepoView>>>((ref) {
   final catalogs = ref.watch(pluginServicesProvider).catalogs;
   return ref
@@ -96,23 +96,23 @@ final repoViewsProvider = Provider<AsyncValue<List<RepoView>>>((ref) {
 });
 
 /// Repositories counted for Kho plugin (Lọc › Repository and `repoCount`):
-/// excludes only repositories known to be skins-only (`skinCount > 0 &&
-/// pluginCount == 0`), keeping unreadable or empty catalogs counted as on dev.
+/// excludes only repositories known to hold no plugins
+/// ([RepoView.holdsNoPlugins]); unreadable or empty catalogs still count.
 final pluginStoreFilterReposProvider = Provider<List<RepoView>>((ref) {
   final repos = ref.watch(repoViewsProvider).value ?? const <RepoView>[];
   return [
     for (final repo in repos)
-      if (!repo.isSkinsOnly) repo,
+      if (!repo.holdsNoPlugins) repo,
   ];
 });
 
 /// Repositories relevant to Kho plugin's error band: excludes only repositories
-/// known to be skins-only.
+/// known to hold no plugins.
 final pluginStoreBannerReposProvider = Provider<List<RepoView>>((ref) {
   final repos = ref.watch(repoViewsProvider).value ?? const <RepoView>[];
   return [
     for (final repo in repos)
-      if (!repo.isSkinsOnly) repo,
+      if (!repo.holdsNoPlugins) repo,
   ];
 });
 
@@ -124,6 +124,9 @@ RepoView _viewOf(PluginRepoRow row, CatalogCache catalogs) {
     url: row.url,
     pluginCount: catalog?.entries.length ?? 0,
     skinCount: catalog?.skins.length ?? 0,
+    skillCount:
+        (catalog?.skills.length ?? 0) + (catalog?.newerSkills.length ?? 0),
+    newerSkillCount: catalog?.newerSkills.length ?? 0,
     errorKind: row.lastError,
     refreshedAt: row.refreshedAt,
   );

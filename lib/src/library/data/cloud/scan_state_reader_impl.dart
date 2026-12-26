@@ -3,7 +3,7 @@ import 'package:drift/drift.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../../database/database.dart';
-import 'webdav/webdav_sidecars.dart';
+import 'cloud_sidecars.dart';
 
 class ScanStateReaderImpl implements ProbedScanState {
   ScanStateReaderImpl(this.db, this.id);
@@ -11,7 +11,7 @@ class ScanStateReaderImpl implements ProbedScanState {
   final int id;
   final _revisit = <String>{};
   final _retained = <String>{};
-  final sidecars = WebDavSidecars();
+  final sidecars = CloudSidecars();
 
   @override
   void recordSidecar(RemoteEntry entry) => sidecars.add(entry);

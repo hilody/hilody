@@ -1,7 +1,7 @@
 # Cloud sources
 
 Read when changing user-source HTTP (`packages/hilody_source_api/lib/src/net/`), Subsonic/WebDAV
-adapters (`lib/src/storage/data/{subsonic,webdav}/`), cloud accounts, sync, range
+adapters (`packages/hilody_{subsonic,webdav}/`), cloud accounts, sync, range
 tags, cloud playback/lyrics, cloud browse (`lib/src/library/{domain,data,state}/cloud/`),
 or cloud UI (`lib/src/online/ui/cloud/`, `Settings › Library › Cloud`, first run).
 Related: [platform.md](platform.md), [library-scan.md](library-scan.md),
@@ -79,15 +79,22 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   `SaveCloudCover`, metering;
   creates/disposes a `HostLimiter` wired to `networkCostProvider` when `limiter`
   is omitted) and `cloudAppOverrides` (`cloudRemotePlaybackOverride`,
-  `cloudLyricsOverride`, `cloudSubsonicRefreshOverride`,
+  `cloudLyricsOverride`, `cloudSongRefreshOverride`,
   `cloudAccountStatesAppOverride`, `openCloudAccountOverride`,
   `openCloudAccountNoticeOverride`, `openCloudAccountReAddOverride`), and watches
   `cloudSyncProvider` + `cloudPlayTouchBootstrapProvider`. `cloudAccountsProvider`
   watches live accounts newest-first without credentials.
   Every kind but `local` and `plugin` is an account: one of a source this build
-  does not have is kept, can be removed, and shows on no screen (`cloudKindOf`).
+  does not have is kept. The sources sheet lists such accounts under
+  "Unsupported accounts" (`accounts/unsupported_accounts.dart`), where they can
+  be removed; nothing opens or writes to them before that. Every other screen
+  shows none of them (`cloudKindOf`).
   A source is registered in `online_extension.dart` for the built-in ones and
-  through `ExtensionRegistry.addCloudSource` for others.
+  through `ExtensionRegistry.addCloudSource` for others. Adding a source is one
+  registered entry, with no change in `lib/src/`: the pages, menus and scans
+  follow its traits and take its name from the entry.
+  `test/online/cloud/cloud_source_names_test.dart` fails when a file of the app
+  names a source, and `fake_cloud_journey_test.dart` runs two fake ones.
   The state of an account on a song row (`cloudAccountStatesAppOverride`,
   `cloudAvailabilityOf`) is decided in this order: removed, `unusable` (no
   source for the kind, or its Pro feature is locked), gone, then the sync
@@ -125,7 +132,8 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   account" prefill is bound to its original origin: leaving it clears the field
   and submit never sends the saved secret elsewhere. Never log source rows, raw config, provider args, or
   prefills. `SubsonicSource` and `WebDavSource`
-  (`lib/src/storage/data/`) build the providers and their browse adapters.
+  (`packages/hilody_subsonic/`, `packages/hilody_webdav/`) build the providers
+  and their browse adapters.
 - **Edits & WebDAV probing:** display-name edits are local. Changed WebDAV
   address probes <= 5 locators at Depth 0 via `probe` (fallback: folder keys):
   >= 1 hit or no samples -> address-only change; all not-found -> atomic rebase
@@ -226,16 +234,16 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   only once loaded with play intent active, deduped by `(entryId, loadId)`,
   updating `cloud.accounts` via `touch(uid)` (`touchThrottle` 1 min/account), and
   for live signed-in accounts whose source `refreshesSongs` schedules unawaited
-  `SubsonicSongRefresh.refresh(trackId)` deduplicated in-flight and throttled
+  `CloudSongRefresh.refresh(trackId)` deduplicated in-flight and throttled
   per track (`refreshThrottle` 30 s, bounded 512-entry LRU; metadata auth and
   network errors stay on the metadata path without invalidating active playback,
-  logged by kind/type only); `songDetailsProvider` (`cloudSubsonicSongRefreshProvider`)
+  logged by kind/type only); `songDetailsProvider` (`cloudSongRefreshProvider`)
   and tapping a dimmed gone row (`cloudGoneRetryProvider`) share this
   throttle. A blocked source (`cloudSourceBlockProvider`) is asked for no song
   and no cover. For rows of a source that `hasFileNames`, missing `cover_key` with a
   stored `cover_src`,
   playback start imports the sidecar cover on demand via the shared
-  `webDavBrowseCoverImportProvider`. WebDAV never refreshes tags on demand.
+  `cloudSidecarCoverImportProvider`. WebDAV never refreshes tags on demand.
 - **`CloudLyrics` (`lib/src/library/domain/cloud/cloud_lyrics.dart`, `cloud_lyrics_impl.dart`):**
   `CloudLyricsImpl` (`cloudLyricsServiceProvider` -> `cloudLyricsProvider`) calls
   `StorageProvider.fetchLyrics` (Subsonic or WebDAV `.lrc`), keeps 512-entry
@@ -260,7 +268,7 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
 
 ## Subsonic adapter
 
-Code: `lib/src/storage/data/subsonic/`, `lib/src/library/data/cloud/subsonic/`.
+Code: `packages/hilody_subsonic/`, `lib/src/library/data/cloud/subsonic/`.
 
 - **Passive adapter:** `StorageProvider` and `SongRefreshProvider` (no scheduled
   job, scanner, folder tree, or cursor; folder calls return protocol error).
@@ -278,18 +286,18 @@ Code: `lib/src/storage/data/subsonic/`, `lib/src/library/data/cloud/subsonic/`.
   incoming host rate-limit pauses before and during the wait while keeping the
   shared probe independently cancellable for other waiters. Stored auth (`{mode:"token",t,s}` /
   `{mode:"password",p}`) is secret — never log auth or URLs.
-- **Song identity, covers, refresh:** `buildSubsonicTrackRow`
-  (`subsonic_row_builder.dart`, wrapped by `buildCloudItemRow`, which reads the
+- **Song identity, covers, refresh:** `buildServerTagsRow`
+  (`cloud_row_builder.dart`, wrapped by `buildCloudItemRow`, which reads the
   item's `serverTags`) sets opaque song ID
   as `locator`, empty `rel_path` (never match by tags), and `cloudTagsVersion`
   (`5`); revision hashes canonical sorted-key JSON (`null` for compact browse)
   after normalizing non-finite numbers in `replayGain`. `SubsonicSong.fromJson`
   maps OpenSubsonic `replayGain` (ignoring invalid/non-finite fields and old
-  Navidrome all-zero placeholders). `SubsonicCoverImport`
+  Navidrome all-zero placeholders). `CloudCoverRefImport`
   stores image ID in `track_details.cover_src`, dedupes `(source, coverRef)`,
   rejects XML/JSON/non-image 200s, imports temp file <= 32 MiB, and writes
   `cover_colors` with `cover_key`.
-  `SubsonicSongRefresh` (`subsonic_song_refresh.dart`, wired via `CloudPlayTouch`,
+  `CloudSongRefresh` (`cloud_song_refresh.dart`, wired via `CloudPlayTouch`,
   `songDetailsProvider`, and `cloudGoneRetryProvider`) asks the account's
   `SongRefreshProvider.fetchSong`, fetches covers with `fetchCover`, and runs
   coalesced refresh
@@ -306,7 +314,7 @@ Code: `lib/src/storage/data/subsonic/`, `lib/src/library/data/cloud/subsonic/`.
 
 ## WebDAV adapter and range tags
 
-Code: `lib/src/storage/data/webdav/`,
+Code: `packages/hilody_webdav/`,
 `lib/src/library/{domain,data}/cloud/{range_tags,webdav}/`.
 
 Root Depth 0 probes resource type, mtime, size, etag, ownCloud file ID, Nextcloud
@@ -342,8 +350,8 @@ direct writes until `occ files:scan`/access; rclone caches ~5 min
   WAV/AIFF/APE/WV/DSF/other <= 64 KiB EOF. `RangeTagReader` writes sparse temps
   under `cloud-scan/<hashed account>/<batch>/<hashed locator>/<basename>`, decodes
   <= 16 via `RustTagReader.read`, always deletes batch, and isolates picture-gap
-  HTTP 200 (`noRange`) to that file. WebDAV listing and `WebDavSidecars` reuse
-  `posix_path.dart` and `local_audio_catalog.dart` (`isAudioPath`,
+  HTTP 200 (`noRange`) to that file. WebDAV listing and `CloudSidecars` reuse
+  `posix_path.dart` and `local_audio_rules.dart` of `hilody_source_api` (`isAudioPath`,
   `isSkippedFolderName`) so accepted audio extensions (accepting `.dff`,
   excluding `.mp4`) and skipped folders (including `@Recycle`) match local
   scans. On a complete listing, previously scanned rows newly excluded by these
@@ -354,7 +362,7 @@ direct writes until `occ files:scan`/access; rclone caches ~5 min
   saved excluded rows under live non-absent roots are repaired before GC and
   when unchanged roots skip listing. An excluded file deleted on the server
   stays a `remote` row that fails to play until the user removes it.
-  `WebDavSidecars` matches `.lrc` by stem (`fetchLyrics` UTF-8 +
+  `CloudSidecars` matches `.lrc` by stem (`fetchLyrics` UTF-8 +
   optional BOM <= 1 MiB). `FolderCoverPass` (32 MiB, `RustCoverMaker.extract`,
   persisting `cover_colors`) matches local cover order: embedded art is fetched
   and tried before sidecars even when a folder sidecar exists, unfetched or
@@ -466,7 +474,7 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   existing items under a buttonless busy notice; empty busy surfaces stay
   pull-to-refreshable / F5-refreshable and auto-reload once after `Retry-After`.
 - **Library body (`library/`):** `LibraryCloudBody` switches `LibraryCloudTabs`
-  (4 `KSecondaryTabBar` tabs keyed by `account.uid`, `KMotion.goToPage`,
+  (4 `KSecondaryTabBar` tabs keyed by `account.uid`, `KTabPager`,
   `NearEndListener`, pull-to-refresh, F5 `RefreshKeys`), tab-0 failures, and
   `LibrarySearchResults` (<= 5 songs + albums/artists shelves).
 - **Folder body (`folder/`):** `FolderCloudBody` (`CloudBrowseView.folder`) opens
@@ -518,7 +526,9 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   menu's heart are dimmed; the menu waits for it at most `menuLoadLimit`. The
   header of a song menu says when the source is blocked (`cloudSourceBlockProvider`).
 - **Routes (`lib/src/online/ui/cloud/cloud_routes.dart`, `cloudRoutes(registry)`):**
-  under `/online` (unknown `:kind` -> `/online`): `cloud/:kind/accounts`
+  under `/online` (unknown `:kind` -> `/online`, except `.../accounts/:uid`,
+  which opens `UnsupportedAccountPage`; `cloud/unsupported` lists those
+  accounts): `cloud/:kind/accounts`
   (`CloudAccountListPage`), `.../add` (the source's `accountPage`,
   `CloudAccountFormPage` for the built-in ones; `AccountPrefill`/
   `openCloudAccountReAdd`), `.../:uid/folder` (`CloudFolderPickerPage`,
@@ -529,8 +539,8 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   `artist/:uid/:id/top-songs` (`CloudArtistTopSongsPage`), `playlist/:uid/:id`
   (`CloudPlaylistPage`).
 - **Settings & First run:** `cloud_settings_section.dart` renders only with >= 1
-  live `webdav` account (`cloud.useMeteredData` mobile-only,
-  `cloud.fullRescanInterval`). In `lib/src/screens/first_run/`, `CloudSection`
+  live account whose source scans into the Library (`cloud.useMeteredData`
+  mobile-only, `cloud.fullRescanInterval`). In `lib/src/screens/first_run/`, `CloudSection`
   opens `showCloudKindSheet` -> the source's `accountPage`/`CloudFolderPickerPage` on
   `firstRunPath` (`/welcome`) via `state.extra` (`first_run_registration.dart`);
   any cloud account satisfies `FirstRunPage`'s gate.

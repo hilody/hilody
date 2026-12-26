@@ -8,6 +8,8 @@ import '../browse/library_labels.dart';
 import '../history/history_labels.dart';
 import 'selection_count_label.dart';
 
+export '../../state/display_names.dart' show savedQueueExportName;
+
 /// Name of a saved queue: the time it was saved, `Today · 21:17`,
 /// `Yesterday · …`, the weekday up to six days back, then `dd/MM` (the same
 /// year) or `dd/MM/yyyy`. [today] is the local day the screen is on; days are
@@ -22,14 +24,6 @@ String savedQueueName(AppLocalizations l10n, int savedAt, DateTime today) {
   };
   return l10n.savedQueueName(label, historyClock(savedAt));
 }
-
-/// The name an exported file starts from: it never says "Today", the file
-/// outlives the day (`Queue 21/11/2026 21:17`).
-String savedQueueExportName(AppLocalizations l10n, int savedAt) =>
-    l10n.savedQueueExportName(
-      DateFormat('dd/MM/yyyy HH:mm')
-          .format(DateTime.fromMillisecondsSinceEpoch(savedAt)),
-    );
 
 /// `24 songs · 1 h 41 min`, plus `· 2 songs gone` when [missing] is above 0.
 String savedQueueStatsLine(

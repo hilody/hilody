@@ -26,18 +26,21 @@ class FieldHeading extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text.rich(
-          TextSpan(
-            text: title,
-            children: [
-              if (required)
-                TextSpan(
-                  text: ' *',
-                  style: TextStyle(color: scheme.error),
-                ),
-            ],
+        Semantics(
+          header: true,
+          child: Text.rich(
+            TextSpan(
+              text: title,
+              children: [
+                if (required)
+                  TextSpan(
+                    text: ' *',
+                    style: TextStyle(color: scheme.error),
+                  ),
+              ],
+            ),
+            style: theme.textTheme.titleSmall,
           ),
-          style: theme.textTheme.titleSmall,
         ),
         if (subtitle != null)
           Padding(

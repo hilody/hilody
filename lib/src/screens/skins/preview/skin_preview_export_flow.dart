@@ -26,10 +26,6 @@ const DocumentFilter skinPreviewZipFilter = DocumentFilter(
   mimeTypes: ['application/zip'],
 );
 
-void _toast(ScaffoldMessengerState messenger, String message) {
-  if (messenger.mounted) showAppSnackBarOn(messenger, message);
-}
-
 Future<void> _safeDiscard(DocumentPicker picker, SaveTarget target) async {
   try {
     await picker.discard(target);
@@ -90,7 +86,7 @@ Future<void> exportSkinPreviewZip(
 
   final settled = currentDecoded.requireValue;
   if (settled.problems.isNotEmpty) {
-    _toast(
+    showAppSnackBarOn(
       messenger,
       l10n.skinsPreviewExportBrokenAsset(settled.problems.keys.first),
     );
@@ -135,12 +131,15 @@ Future<void> exportSkinPreviewZip(
   } on SkinPreviewAssetException catch (e, st) {
     if (!isOriginActive()) return;
     _log.warning('Skin preview export refused: broken asset', e, st);
-    _toast(messenger, l10n.skinsPreviewExportBrokenAsset(e.firstAsset));
+    showAppSnackBarOn(
+      messenger,
+      l10n.skinsPreviewExportBrokenAsset(e.firstAsset),
+    );
     return;
   } on Object catch (e, st) {
     if (!isOriginActive()) return;
     _log.severe('Skin preview render failed before saving', e, st);
-    _toast(messenger, l10n.skinsPreviewExportFailed);
+    showAppSnackBarOn(messenger, l10n.skinsPreviewExportFailed);
     return;
   }
 
@@ -151,7 +150,7 @@ Future<void> exportSkinPreviewZip(
     if (exportFn != null) {
       final savedName = await exportFn(suggestedName, zipBytes);
       if (savedName != null) {
-        _toast(messenger, l10n.skinsPreviewExportSaved(savedName));
+        showAppSnackBarOn(messenger, l10n.skinsPreviewExportSaved(savedName));
       }
       return;
     }
@@ -180,17 +179,17 @@ Future<void> exportSkinPreviewZip(
     }
     switch (written) {
       case Ok():
-        _toast(messenger, l10n.skinsPreviewExportSaved(target.name));
+        showAppSnackBarOn(messenger, l10n.skinsPreviewExportSaved(target.name));
       case Err():
         await _safeDiscard(picker, target);
-        _toast(messenger, l10n.skinsPreviewExportFailed);
+        showAppSnackBarOn(messenger, l10n.skinsPreviewExportFailed);
     }
   } on DocumentPickerException catch (e, st) {
     if (e.failure == DocumentPickerFailure.busy) return;
     _log.warning('Skin preview save dialog failed', e, st);
-    _toast(messenger, l10n.skinsPreviewExportFailed);
+    showAppSnackBarOn(messenger, l10n.skinsPreviewExportFailed);
   } on Object catch (e, st) {
     _log.severe('Skin preview export failed', e, st);
-    _toast(messenger, l10n.skinsPreviewExportFailed);
+    showAppSnackBarOn(messenger, l10n.skinsPreviewExportFailed);
   }
 }

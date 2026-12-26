@@ -8,7 +8,9 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../foundation/result.dart';
 import '../../../platform/domain/document_picker.dart';
 import '../../../platform/state/document_picker_provider.dart';
+// reuse-ok: ui-no-data: calls m3uDocumentFilter for the open dialog
 import '../../../storage/data/m3u/m3u_document_filter.dart';
+// reuse-ok: ui-no-data: types M3uImportResult, M3uImportError
 import '../../data/m3u/m3u_results.dart';
 import '../../state/m3u/m3u_import_progress.dart';
 import '../../state/m3u/m3u_providers.dart';
@@ -40,11 +42,6 @@ Future<void> runM3uImport(BuildContext context) async {
   }
 }
 
-void _toast(ScaffoldMessengerState messenger, String message) {
-  // A messenger whose app was torn down mid-flow is gone: nothing to show.
-  if (messenger.mounted) showAppSnackBarOn(messenger, message);
-}
-
 Future<void> _import(
   BuildContext root,
   ProviderContainer container,
@@ -61,7 +58,7 @@ Future<void> _import(
     // Another dialog of the app is open: the tap is simply ignored.
     if (e.failure == DocumentPickerFailure.busy) return;
     _log.warning('M3U file dialog failed', e, st);
-    _toast(messenger, l10n.m3uImportFailed);
+    showAppSnackBarOn(messenger, l10n.m3uImportFailed);
     return;
   }
   if (doc == null) return;
@@ -89,12 +86,12 @@ Future<void> _import(
 
   if (failure != null) {
     _log.severe('M3U import failed', failure, failureStack);
-    _toast(messenger, l10n.m3uImportFailed);
+    showAppSnackBarOn(messenger, l10n.m3uImportFailed);
     return;
   }
   switch (result!) {
     case Err(:final error):
-      _toast(messenger, _errorText(l10n, error));
+      showAppSnackBarOn(messenger, _errorText(l10n, error));
     case Ok(:final value):
       if (!root.mounted) return;
       await _showOutcome(root, l10n, messenger, router, value);
@@ -121,7 +118,10 @@ Future<void> _showOutcome(
   final location = LibraryLocations.playlist(r.playlistUid);
   if (r.clean) {
     router.push<void>(location).ignore();
-    _toast(messenger, l10n.playlistM3uImported(r.songsAdded, r.name));
+    showAppSnackBarOn(
+      messenger,
+      l10n.playlistM3uImported(r.songsAdded, r.name),
+    );
     return;
   }
   final open = await showM3uImportReport(root, r);

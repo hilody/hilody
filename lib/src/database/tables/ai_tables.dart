@@ -131,3 +131,28 @@ class AiSkills extends Table {
   IntColumn get createdAt => integer()();
   IntColumn get updatedAt => integer()();
 }
+
+/// A skill installed from a repository. Never edited by the user: an update
+/// replaces it. Removing deletes the row (messages keep their own copy).
+/// Per device. Times are epoch milliseconds.
+@DataClassName('AiStoreSkillRow')
+class AiStoreSkills extends Table {
+  TextColumn get installId => text()(); // 'skill-' + 32 hex
+  TextColumn get skillId => text()(); // the catalog id
+  TextColumn get repoUrl => text()(); // canonical address
+  IntColumn get version => integer()();
+  TextColumn get sha256 => text()();
+  IntColumn get size => integer()();
+  TextColumn get name => text()();
+  TextColumn get author => text()();
+  TextColumn get description => text()();
+  TextColumn get instructions => text()();
+
+  /// JSON array of tool names; never NULL: a repository skill always says.
+  TextColumn get toolsJson => text()();
+  BoolColumn get showInSlash => boolean().withDefault(const Constant(true))();
+  IntColumn get installedAt => integer()();
+  IntColumn get updatedAt => integer()();
+  @override
+  Set<Column> get primaryKey => {installId};
+}

@@ -2,10 +2,10 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../icons/k_icons.dart';
-import '../tokens/k_icon_size.dart';
 import '../tokens/k_layout.dart';
 import '../tokens/k_modal.dart';
 import '../tokens/k_space.dart';
+import 'k_busy_label.dart';
 import 'k_busy_modal_scope.dart';
 import 'k_destructive_button.dart';
 import 'k_dialog_stack.dart';
@@ -191,7 +191,7 @@ class KHeartText extends StatelessWidget {
 /// The action is enabled by [actionEnabledListenable] when given (it is
 /// listened to, so a form can enable it as it becomes valid), else by
 /// [actionEnabled]. Pressing it runs [onAction]; meanwhile the action shows a
-/// progress indicator in place of its label (the label stays in semantics),
+/// spinner in place of its label at the same size (the label stays in semantics),
 /// the action is disabled and the close button and Back are blocked. If
 /// [onAction] throws, the dialog stays open, the busy state clears and the
 /// error goes to [FlutterError.reportError]: the caller shows its own message.
@@ -284,15 +284,13 @@ class _FullScreenDialogState extends State<_FullScreenDialog> {
     final active = enabled && !_busy.value;
     return TextButton(
       onPressed: active ? _run : null,
-      child: _busy.value
-          ? Semantics(
-              label: widget.actionLabel,
-              child: const SizedBox.square(
-                dimension: KIconSize.sm,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
+      // The colour a text button has when enabled.
+      style: _busy.value
+          ? TextButton.styleFrom(
+              disabledForegroundColor: Theme.of(context).colorScheme.primary,
             )
-          : Text(widget.actionLabel),
+          : null,
+      child: KBusyLabel(busy: _busy.value, child: Text(widget.actionLabel)),
     );
   }
 

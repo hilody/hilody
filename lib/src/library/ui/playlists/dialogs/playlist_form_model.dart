@@ -95,6 +95,14 @@ class PlaylistFormModel {
     if (!_disposed) saving.value = value;
   }
 
+  /// True when the last save failed: the form says so.
+  final failed = ValueNotifier<bool>(false);
+
+  /// Sets [failed]; nothing once the form is gone.
+  void setFailed(bool value) {
+    if (!_disposed) failed.value = value;
+  }
+
   String get cleanName => cleanPlaylistName(nameController.text);
   String get cleanDescription =>
       cleanPlaylistDescription(descriptionController.text);
@@ -132,6 +140,7 @@ class PlaylistFormModel {
     if (staged is ChoiceFormCover) unawaited(staged.draft.discard());
     coverEdit.dispose();
     saving.dispose();
+    failed.dispose();
   }
 }
 

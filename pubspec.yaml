@@ -11,7 +11,9 @@ environment:
 # (so external builds can override it), only a plain path dependency.
 workspace:
   - packages/hilody_source_api
+  - packages/hilody_subsonic
   - packages/hilody_ui
+  - packages/hilody_webdav
   - rust_builder
 
 dependencies:
@@ -65,8 +67,12 @@ dependencies:
   # Workspace packages
   hilody_source_api:
     path: packages/hilody_source_api
+  hilody_subsonic:
+    path: packages/hilody_subsonic
   hilody_ui:
     path: packages/hilody_ui
+  hilody_webdav:
+    path: packages/hilody_webdav
   hilody_extensions:
     path: packages/hilody_extensions
   audio_service: ^0.18.19
@@ -76,7 +82,6 @@ dependencies:
   gap: ^3.1.0
   table_calendar: ^3.3.0
   super_sliver_list: ^0.4.1
-  xml: ^7.0.1
   # WebView: the platform packages directly, not the umbrella package, so no
   # Linux implementation enters the tree. Pinned: the newer builds are beta.
   flutter_inappwebview_android: 1.2.0-beta.3

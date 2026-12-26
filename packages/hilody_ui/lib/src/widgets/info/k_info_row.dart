@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../icons/k_icons.dart';
@@ -10,6 +9,7 @@ import '../../tokens/k_icon_size.dart';
 import '../../tokens/k_layout.dart';
 import '../../tokens/k_motion.dart';
 import '../../tokens/k_space.dart';
+import '../copy_text.dart';
 import '../k_icon_button.dart';
 import 'k_info_row_value.dart';
 import 'k_overlay_page_scope.dart';
@@ -36,6 +36,7 @@ class KInfoRow extends StatefulWidget {
     this.soon,
     this.copyText,
     this.onCopied,
+    this.onCopyFailed,
     this.trailing,
     this.edit,
     this.missing = false,
@@ -60,6 +61,9 @@ class KInfoRow extends StatefulWidget {
   /// What is copied when it differs from [value] (the raw path, say).
   final String? copyText;
   final ValueChanged<String>? onCopied;
+
+  /// The system refused the copy (the message is the caller's too).
+  final VoidCallback? onCopyFailed;
 
   /// Buttons at the end of the row (path actions).
   final Widget? trailing;
@@ -87,12 +91,9 @@ class _KInfoRowState extends State<KInfoRow> {
   Future<void> _copy() async {
     final text = _copyable;
     if (text == null) return;
-    try {
-      await Clipboard.setData(ClipboardData(text: text));
-    } on PlatformException {
-      return; // The clipboard refused: no flash, no "copied" message.
-    }
+    final copied = await copyText(context, text);
     if (!mounted) return;
+    if (!copied) return widget.onCopyFailed?.call(); // No flash either.
     setState(() => _flash = true);
     _flashTimer?.cancel();
     _flashTimer = Timer(KMotion.flash, () {
