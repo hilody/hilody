@@ -1,13 +1,17 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
+import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/resolved_lyrics_style_provider.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_lyric_state.dart';
+import 'package:hilody/src/lyrics/ui/style/chat_row.dart';
 import 'package:hilody/src/lyrics/ui/style/code_ground.dart';
+import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
 import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
@@ -15,6 +19,7 @@ import 'package:hilody/src/screens/now_playing/ui/mobile/deck_lyrics_page.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'lyric_playback.dart';
 import 'lyrics_ui_host.dart';
 import 'translation/translation_ui_host.dart';
 
@@ -51,6 +56,9 @@ Future<LyricsUiHost> _page(
   TrackLyrics? lyrics,
   double height = 144,
   int line = 1,
+  double foot = _foot,
+  String? translation,
+  LyricPlayback? playback,
 }) async {
   final shown = lyrics ?? LyricsShown(syncedLyrics(6));
   final host = LyricsUiHost(
@@ -58,7 +66,9 @@ Future<LyricsUiHost> _page(
     line: line,
     extra: <Override>[
       ...translationOverrides(target: 'vi'),
-      playbackPositionProvider.overrideWith((ref) => const Stream.empty()),
+      ...?playback?.overrides,
+      if (playback == null)
+        playbackPositionProvider.overrideWith((ref) => const Stream.empty()),
       resolvedLyricsStyleProvider.overrideWithValue(resolved),
     ],
   );
@@ -80,11 +90,11 @@ Future<LyricsUiHost> _page(
       alignment: Alignment.topLeft,
       child: SizedBox(
         width: 360,
-        height: height + _foot,
+        height: height + foot,
         child: Builder(
           builder: (context) => page.build(context, (
-            size: Size(360, height + _foot),
-            foot: _foot,
+            size: Size(360, height + foot),
+            foot: foot,
             line: height <= 46,
             moves: const AlwaysStoppedAnimation(0),
           )),
@@ -93,11 +103,192 @@ Future<LyricsUiHost> _page(
     ),
   );
   await tester.pump();
+  if (translation != null) {
+    host.container
+        .read(viewBox.notifier)
+        .set(
+          readyView({
+            for (final l in (shown as LyricsShown).lyrics.lines)
+              l.text: translation,
+          }),
+        );
+    await turnTranslationOn(host.container);
+    await tester.pump();
+    await tester.pump();
+  }
+  // The row is measured, then stood on its place.
+  await tester.pump(const Duration(milliseconds: 400));
+  await tester.pump(const Duration(milliseconds: 400));
   expect(tester.takeException(), isNull);
   return host;
 }
 
+const _chat = ResolvedLyricsStyle(LyricsStyle.chat);
+
+/// Lines of [rows] rows or so each, "Line 0 ...", in one stanza.
+Lyrics _long(int rows, {bool timed = false}) => Lyrics(
+  lines: [
+    for (var i = 0; i < 8; i++)
+      () {
+        final text = 'Line $i${' word' * (rows == 1 ? 0 : rows * 2)}';
+        return LyricLine(
+          Duration(seconds: 4 * i),
+          text,
+          words: timed
+              ? [
+                  LyricWord(
+                    Duration(seconds: 4 * i),
+                    Duration(seconds: 4 * i + 3),
+                    0,
+                    text.length,
+                  ),
+                ]
+              : const [],
+        );
+      }(),
+  ],
+  synced: true,
+  origin: LyricsOrigin.lrc,
+);
+
+Rect _bubble(WidgetTester tester, String start) => tester.getRect(
+  find.ancestor(
+    of: find.textContaining(start, findRichText: true),
+    matching: find.byKey(chatBubbleKey),
+  ),
+);
+
 void main() {
+  for (final height in [79.0, 87.0, 141.0]) {
+    for (final foot in [0.0, 24.0, 48.0]) {
+      for (final rows in [1, 3, 10]) {
+        for (final (translated, timed) in [
+          (false, false),
+          (true, false),
+          (false, true),
+          (true, true),
+        ]) {
+          testWidgets('chat $height high, foot $foot, $rows rows, translated '
+              '$translated, timed $timed: the words end above the fade and no '
+              'row over them is cut', (tester) async {
+            final playback = LyricPlayback();
+            addTearDown(playback.dispose);
+            playback.report(17500);
+            await _page(
+              tester,
+              resolved: _chat,
+              lyrics: LyricsShown(_long(rows, timed: timed)),
+              line: 4,
+              height: height,
+              foot: foot,
+              translation: translated ? 'Dịch${' dài' * rows * 3}' : null,
+              playback: playback,
+            );
+            final low = height < 120;
+            final sung = _bubble(tester, 'Line 4');
+            expect(
+              sung.bottom - (low ? 7 : 10),
+              lessThanOrEqualTo(height - 14 + .5),
+            );
+            expect(sung.top, greaterThanOrEqualTo(-.5));
+            final top = low ? 4.0 : 8.0;
+            for (final bubble in find.byKey(chatBubbleKey).evaluate()) {
+              final box = bubble.renderObject! as RenderBox;
+              final at = box.localToGlobal(Offset.zero) & box.size;
+              expect(
+                at.bottom <= top + .5 || at.top >= top - .5,
+                isTrue,
+                reason: 'cut at the top: $at',
+              );
+            }
+          });
+        }
+      }
+    }
+  }
+
+  testWidgets('a low chat row holds one row of words and one of the '
+      'translation', (tester) async {
+    await _page(
+      tester,
+      resolved: _chat,
+      lyrics: LyricsShown(_long(10)),
+      height: 87,
+      translation: 'Dịch${' dài' * 30}',
+    );
+    final rows = find.descendant(
+      of: find.ancestor(
+        of: find.textContaining('Line 1'),
+        matching: find.byKey(chatBubbleKey),
+      ),
+      matching: find.byType(KRollRows),
+    );
+    // 23 of words, 2, 20 of translation.
+    expect(tester.getSize(rows).height, 45);
+  });
+
+  testWidgets('a long wait for the first line has a bubble of its own, and the '
+      'first line is not one off', (tester) async {
+    final song = Lyrics(
+      lines: const [
+        LyricLine(Duration(seconds: 30), 'First'),
+        LyricLine(Duration(seconds: 34), 'Second'),
+      ],
+      synced: true,
+      origin: LyricsOrigin.lrc,
+    );
+    final host = await _page(
+      tester,
+      resolved: _chat,
+      lyrics: LyricsShown(song),
+      line: -1,
+    );
+    expect(find.byType(ChatGapContent), findsOneWidget);
+    host.setLine(0);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    final first = _bubble(tester, 'First');
+    expect(first.bottom - 10, lessThanOrEqualTo(144 - 14 + .5));
+    expect(first.top, greaterThanOrEqualTo(0));
+    expect(_bubble(tester, 'Second').top, greaterThan(first.bottom - .5));
+  });
+
+  testWidgets('on the deck the translation stays in the bubble, and nothing '
+      'there takes a touch or a button', (tester) async {
+    final host = await _page(tester, resolved: _chat, translation: 'Dịch');
+    await host.container.read(lyricsChatReplyProvider.notifier).set(true);
+    await tester.pump();
+    expect(find.byKey(chatReplyKey), findsNothing);
+    expect(find.byType(KLocateButton), findsNothing);
+    expect(find.byType(ShaderMask), findsNothing);
+    expect(find.byType(KGroundFade), findsOneWidget);
+    await tester.drag(
+      find.byType(SyncedLyricsView),
+      const Offset(0, -60),
+      warnIfMissed: false,
+    );
+    await tester.pump();
+    expect(host.player.seekTargets, isEmpty);
+    expect(
+      tester
+          .state<ScrollableState>(find.byType(Scrollable))
+          .position
+          .userScrollDirection,
+      ScrollDirection.idle,
+    );
+  });
+
+  testWidgets('a right to left chat line stands at the right', (tester) async {
+    await _page(
+      tester,
+      resolved: _chat,
+      lyrics: LyricsShown(syncedLyrics(4, text: (i) => 'مرحبا $i')),
+    );
+    // The margin, the picture, the gap and the padding of the bubble.
+    expect(tester.getRect(find.text('مرحبا 1')).right, closeTo(360 - 82, 2));
+  });
+
   final ground = find.byKey(codeGroundKey);
 
   for (final height in [43.0, 144.0]) {

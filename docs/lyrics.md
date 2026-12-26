@@ -415,6 +415,22 @@ the previous availability. Errors are reported through `DictStatus`.
     line put right: rows laid out on the way may not be the estimated height.
   - Plain lyrics render in `PlainLyricsView`. Both views mount
     `LyricsCreditLine` at the end when showing online lyrics or a translation.
+- **The synced view low on the deck (`deck_scrolling.dart`,
+  `SyncedLyricsView.deck`, `lyrics_low_anchor.dart`):** a style that
+  `scrollsOnDeck` (chat) is shown by the view of the lyrics screen, running on
+  to the edge of the screen. The sung line stands as low as its words still end
+  14 above the foot (6 for a view that does not fade), with as many lines before
+  it as fit whole; what stands over the words of a line too tall alone (a time,
+  a wider gap) leaves at the top. Words are at 22, translations at the style's
+  `deckTranslationSize`, and every line keeps within the room there is: its
+  rows roll (`LineRoll`), a line not sung yet on its first rows, a sung one on
+  its last. The clock runs for a line without word times only while rows of it
+  are out of sight. A long wait before the first line is a line of its own.
+  Under 120 (times the text scale) a row drops ruby beside a translation and
+  chat its time, repeat note and rule. It takes no touch, shows no notice,
+  credit or button, and is built only while its page is shown or coming in.
+  `DeckTranslation` asks the first time the page is shown and holds the request
+  while the song stays.
 - **The ground of a skin on the deck (`deck_ground.dart`,
   `LyricsStyleLook.deckGround`):** a code or dialog skin paints its ground from
   under the name of the page to the edges of the screen, the system bar
@@ -571,11 +587,8 @@ the previous availability. Errors are reported through `DictStatus`.
     for the words inside it. With `lyrics.chat_reply` on and a translation shown
     under the lines (not replacing them), the translation is a second bubble,
     every line is on the first side and the foot stands at 84 %; the two bubbles
-    are one button for a screen reader. The bottom card shows the sung line
-    alone in one bubble (and its reply of one row, or the translation inside
-    the bubble when there is no room), without the label from 160 % text on.
-    It never shows a next line: a music-only stretch has the counting bubble,
-    a shorter empty line keeps the line just sung.
+    are one button for a screen reader. On the deck it is the same view, low
+    (below); the translation stays in the bubble whatever the setting says.
   - **Train line** (`route_row.dart`, `route_train.dart`): each line is a
     station with its time, and a note train runs down the track, reaching the
     next station as the next line starts (a stretch without words under three

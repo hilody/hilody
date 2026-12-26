@@ -75,7 +75,11 @@ class LyricsRowParts {
     required this.readingSize,
     required this.locale,
     required this.clock,
+    this.deck,
   });
+
+  /// Given to a row of the view low on the Now Playing deck.
+  final ({bool low, bool rtl})? deck;
 
   final int index;
   final LyricLine line;
@@ -429,6 +433,25 @@ abstract class LyricsStyleLook {
   /// The stretch the clock runs over before the first line.
   LyricRange? get introRange => null;
 
+  /// The deck shows this style as its view, low; else as [deckBody].
+  bool get scrollsOnDeck => false;
+
+  /// That view fades out towards the foot of the deck.
+  bool get deckFades => true;
+
+  /// The room above its first row.
+  double deckTop(bool low) => low ? 4 : KSpace.x2;
+
+  /// What a row takes besides the words, and what of that is under them.
+  double wordsRoom(bool low) => 0;
+  double deckTail(bool low) => 0;
+
+  /// Font size of a translation on the deck, at the usual size.
+  double get deckTranslationSize => 16;
+
+  /// Right to left lines stay where the others are.
+  bool get rtlStaysLeft => false;
+
   /// The card names its page.
   bool get deckLabelled => true;
 
@@ -448,7 +471,8 @@ abstract class LyricsStyleLook {
   bool get deckClocksStill => false;
 
   /// The card under its label.
-  Widget deckBody(BuildContext context, LyricsDeckCard card);
+  Widget deckBody(BuildContext context, LyricsDeckCard card) =>
+      const SizedBox.shrink();
 
   /// Called once by the view that draws with this look.
   void attach({

@@ -10,6 +10,7 @@ import '../domain/lyrics.dart';
 import '../domain/lyrics_display_prefs.dart';
 import '../domain/reading/reading_prefs.dart';
 import '../domain/translation/translation_size.dart';
+import 'lyric_clock.dart' show LyricRange;
 import 'lyric_sweep.dart';
 import 'lyrics_gap_mark.dart';
 import 'lyrics_text_styles.dart';
@@ -19,6 +20,38 @@ import 'reading/reading_text_styles.dart';
 import 'translation/line_translation.dart';
 import 'translation/translated_line_text.dart';
 import 'translation/translation_text_styles.dart';
+
+/// What a line of the view low on the Now Playing deck is given besides: its
+/// texts keep within [limit] and roll, over [range].
+class LyricsLineDeck {
+  const LyricsLineDeck({
+    required this.limit,
+    required this.range,
+    required this.position,
+    required this.onRolls,
+    required this.translationSize,
+    required this.readingSize,
+    required this.low,
+    required this.rtlRight,
+  });
+
+  final double limit;
+  final LyricRange range;
+
+  /// Where the track is, with animations off too.
+  final ValueListenable<Duration>? position;
+  final ValueChanged<bool> onRolls;
+
+  /// Font sizes of the rows added under the words.
+  final double translationSize;
+  final double readingSize;
+
+  /// A low row drops what only spaces the rows out.
+  final bool low;
+
+  /// A right to left line stands on the right.
+  final bool rtlRight;
+}
 
 /// One line of synced lyrics, line [index] of its list. Every built line
 /// listens to the one [active] index and rebuilds only when it becomes or
@@ -52,6 +85,7 @@ class LyricsLine extends StatefulWidget {
     this.nextRuby = false,
     this.clock,
     this.unsung = lyricUnsung,
+    this.deck,
   });
 
   static double _anyWidth({required bool big}) => double.infinity;
@@ -106,6 +140,9 @@ class LyricsLine extends StatefulWidget {
   /// Opacity of the unsung part of the current line.
   final double unsung;
 
+  /// Null outside the deck.
+  final LyricsLineDeck? deck;
+
   @override
   State<LyricsLine> createState() => _LyricsLineState();
 }
@@ -115,6 +152,11 @@ class _LyricsLineState extends State<LyricsLine> {
   TranslationSize? _builtTrSize;
   ReadingSize? _builtReadingSize;
   late LyricPhase _phase = _phaseNow();
+
+  /// Sung already: on the deck such a line rests on its last rows.
+  late bool _sung = _sungNow();
+
+  bool _sungNow() => widget.deck != null && widget.index < widget.active.value;
 
   bool get _current => _phase == LyricPhase.current;
 
@@ -141,6 +183,7 @@ class _LyricsLineState extends State<LyricsLine> {
       widget.active.addListener(_onActive);
     }
     _phase = _phaseNow();
+    _sung = _sungNow();
   }
 
   @override
@@ -151,7 +194,13 @@ class _LyricsLineState extends State<LyricsLine> {
 
   void _onActive() {
     final phase = _phaseNow();
-    if (phase != _phase) setState(() => _phase = phase);
+    final sung = _sungNow();
+    if (phase != _phase || sung != _sung) {
+      setState(() {
+        _phase = phase;
+        _sung = sung;
+      });
+    }
   }
 
   /// The translation that stands apart from the words.
@@ -193,10 +242,14 @@ class _LyricsLineState extends State<LyricsLine> {
     final added = widget.look.tintsSungName && isCurrent
         ? this.context
         : context;
-    final (direction, align) = lyricTextLayout(
+    final deck = widget.deck;
+    var (direction, align) = lyricTextLayout(
       text,
       lyricsTextAlign(widget.align),
     );
+    if (direction == TextDirection.rtl && (deck?.rtlRight ?? false)) {
+      align = TextAlign.right;
+    }
     final LyricSweep? sweep = widget.clock == null || widget.line.words.isEmpty
         ? null
         : (
@@ -205,7 +258,7 @@ class _LyricsLineState extends State<LyricsLine> {
             unsung: widget.unsung,
             sung: Theme.of(context).colorScheme.onSurface,
           );
-    if (translation == null && reading == null) {
+    if (translation == null && reading == null && deck == null) {
       final plain = Text(
         text,
         style: widget.locale == null ? null : TextStyle(locale: widget.locale),
@@ -231,12 +284,15 @@ class _LyricsLineState extends State<LyricsLine> {
       translation: translation,
       translationStyle: translation == null
           ? null
-          : lyricsTranslationStyle(
-              added,
-              line: base,
-              current: isCurrent,
-              dim: widget.dim,
-              size: widget.translationSize,
+          : _onDeck(
+              lyricsTranslationStyle(
+                added,
+                line: base,
+                current: isCurrent,
+                dim: widget.dim,
+                size: widget.translationSize,
+              ),
+              deck?.translationSize,
             ),
       originalStyle: translation == null
           ? null
@@ -251,12 +307,15 @@ class _LyricsLineState extends State<LyricsLine> {
       readingSize: widget.readingSize,
       readingStyle: reading == null
           ? null
-          : lyricsReadingLineStyle(
-              added,
-              line: base,
-              current: isCurrent,
-              dim: widget.dim,
-              size: widget.readingSize,
+          : _onDeck(
+              lyricsReadingLineStyle(
+                added,
+                line: base,
+                current: isCurrent,
+                dim: widget.dim,
+                size: widget.readingSize,
+              ),
+              deck?.readingSize,
             ),
       rubyColor: reading == null
           ? null
@@ -267,8 +326,27 @@ class _LyricsLineState extends State<LyricsLine> {
       curve: KMotion.lyricStepCurve,
       hug: widget.look.hugsWords,
       rubyUp: 1 / scale,
+      roll: deck == null ? null : _roll(deck),
     );
   }
+
+  TextStyle _onDeck(TextStyle style, double? size) => size == null
+      ? style
+      : style.copyWith(fontSize: size, fontWeight: FontWeight.w600);
+
+  /// A line not sung yet shows its first rows, a sung one its last, and the
+  /// sung one those the voice is on.
+  LineRoll _roll(LyricsLineDeck deck) => LineRoll(
+    limit: deck.limit,
+    range: deck.range,
+    position: _current
+        ? deck.position
+        : _sung
+        ? AlwaysStoppedAnimation(deck.range.to)
+        : null,
+    onRolls: deck.onRolls,
+    rule: !deck.low,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -311,6 +389,14 @@ class _LyricsLineState extends State<LyricsLine> {
         readingSize: widget.readingSize,
         locale: widget.locale,
         clock: widget.clock,
+        deck: widget.deck == null
+            ? null
+            : (
+                low: widget.deck!.low,
+                rtl:
+                    widget.deck!.rtlRight &&
+                    lyricDirectionOf(widget.line.text) == TextDirection.rtl,
+              ),
       ),
     );
   }

@@ -117,6 +117,9 @@ mixin SyncedLyricsPlayback<T extends ConsumerStatefulWidget>
     });
   }
 
+  /// Lines the view draws before the first of the lyrics.
+  int get linesBefore => 0;
+
   /// Updates the active line index for both scroll anchoring and line widgets.
   void setActiveIndex(int index) {
     if (index >= lineCount) index = lineCount - 1;
@@ -127,7 +130,7 @@ mixin SyncedLyricsPlayback<T extends ConsumerStatefulWidget>
   /// Handles playback advancing to [index]: updates highlight and scrolls when
   /// auto-scroll is not paused by the user.
   void onLineChanged(int index) {
-    if (index == lineIndex) return;
+    if (index + linesBefore == lineIndex) return;
     setActiveIndex(index);
     if (paused) {
       updateDirection();

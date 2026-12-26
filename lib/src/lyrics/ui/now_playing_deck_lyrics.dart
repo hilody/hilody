@@ -15,6 +15,7 @@ import '../state/resolved_lyrics_style_provider.dart';
 import '../state/reading/lyrics_reading_provider.dart';
 import '../state/translation/translation_layout_provider.dart';
 import 'deck_plain.dart';
+import 'deck_scrolling.dart';
 import 'deck_translation.dart';
 import 'deck_words.dart';
 import 'lyric_sweep.dart';
@@ -80,6 +81,23 @@ class DeckLyrics extends ConsumerWidget {
         big || style == LyricsStyle.list && resolved.skin?.scene == null;
     final top = plain || synced && words ? 0.0 : _top;
     final room = size.height - top;
+    // The row of the deck, its label included, is low.
+    final low =
+        size.height - 27 + math.max(30, scaler.scale(16) + 6) <
+        scaler.scale(120);
+    if (synced && !words && !resolved.pending && look.scrollsOnDeck) {
+      return DeckScrolling(
+        trackId: id,
+        lyrics: lyrics.lyrics,
+        style: style,
+        skin: resolved.skin,
+        size: size,
+        foot: foot,
+        moves: moves,
+        visible: visible,
+        low: low,
+      );
+    }
     final actionStyle = theme.textTheme.labelLarge!.copyWith(
       fontWeight: FontWeight.w700,
     );
@@ -108,10 +126,7 @@ class DeckLyrics extends ConsumerWidget {
               big: big,
               foot: foot,
               moves: moves,
-              // The row of the deck, its label included.
-              low:
-                  size.height - 27 + math.max(30, scaler.scale(16) + 6) <
-                  scaler.scale(120),
+              low: low,
             )
           else if (plain)
             lyricsSkinFace(

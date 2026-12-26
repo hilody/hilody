@@ -69,7 +69,12 @@ class ChatRow extends StatefulWidget {
     required this.onTap,
     required this.words,
     this.reply,
+    this.deck,
   });
+
+  /// Set on the Now Playing deck: a low row is tighter and keeps to the
+  /// bubble, and a right to left line stands on the right.
+  final ({bool low, bool rtl})? deck;
 
   final LyricRow data;
   final ChatStyle style;
@@ -107,7 +112,10 @@ class _ChatRowState extends State<ChatRow> {
     final replies = widget.style.replies;
     final second = data.second && !replies;
     final reply = widget.reply;
-    final right = widget.align == LyricsAlign.style && second;
+    final low = widget.deck?.low ?? false;
+    final right = widget.deck?.rtl ?? false
+        ? true
+        : widget.align == LyricsAlign.style && second;
 
     final skin = widget.style.skin;
     final bubbles = lyricsSkinBubbles(scheme, skin);
@@ -200,9 +208,9 @@ class _ChatRowState extends State<ChatRow> {
               splashFactory: NoSplash.splashFactory,
               child: Padding(
                 // 16 by 10 with the border.
-                padding: const EdgeInsets.symmetric(
+                padding: EdgeInsets.symmetric(
                   horizontal: KSpace.x4 - 1.5,
-                  vertical: 10 - 1.5,
+                  vertical: (low ? 7 : 10) - 1.5,
                 ),
                 child: Theme(
                   data: theme.copyWith(
@@ -255,7 +263,7 @@ class _ChatRowState extends State<ChatRow> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (data.header)
+            if (data.header && !low)
               ExcludeSemantics(
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 10),
@@ -296,7 +304,7 @@ class _ChatRowState extends State<ChatRow> {
                 ),
               ],
             ),
-            if (again != null)
+            if (again != null && !low)
               ExcludeSemantics(
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(

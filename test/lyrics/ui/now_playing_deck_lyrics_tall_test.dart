@@ -15,7 +15,6 @@ import 'package:hilody/src/lyrics/state/translation/translation_view.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_gap_mark.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_deck_lyrics.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_lyric_state.dart';
-import 'package:hilody/src/lyrics/ui/style/chat_look.dart';
 import 'package:hilody/src/lyrics/ui/style/chat_row.dart' show ChatGapContent;
 import 'package:hilody/src/lyrics/ui/style/dialog_box.dart';
 import 'package:hilody/src/lyrics/ui/translation/translation_placeholder.dart';
@@ -28,8 +27,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'lyrics_ui_host.dart';
 import 'translation/translation_ui_host.dart';
-
-const _long = 'one two three four five six seven eight nine ten eleven twelve';
 
 Lyrics _lyrics(List<String> lines) =>
     syncedLyrics(lines.length, text: (i) => lines[i]);
@@ -46,7 +43,6 @@ Future<LyricsUiHost> _pump(
   String target = 'vi',
   bool replace = false,
   LyricsStyle? style,
-  bool reply = false,
   double textScale = 1,
   Lyrics? timed,
 }) async {
@@ -75,7 +71,6 @@ Future<LyricsUiHost> _pump(
     await host.container
         .read(lyricsStyleChoiceProvider.notifier)
         .set(BuiltinLyricsStyle(style));
-    await host.container.read(lyricsChatReplyProvider.notifier).set(reply);
   }
   final playing = PlayingLyrics(
     entryId: 1,
@@ -114,187 +109,7 @@ Future<LyricsUiHost> _pump(
 Text _text(WidgetTester tester, String text) =>
     tester.widget<Text>(find.text(text));
 
-Color _fill(WidgetTester tester, Key key) =>
-    (tester.widget<DecoratedBox>(find.byKey(key)).decoration as BoxDecoration)
-        .color!;
-
 void main() {
-  testWidgets('the chat style draws the sung line alone, in a bubble of its '
-      'side', (tester) async {
-    // Two stanzas: line 2 is on the second side.
-    await _pump(
-      tester,
-      160,
-      style: LyricsStyle.chat,
-      lines: ['One', '', 'Sung', 'Next'],
-      line: 2,
-    );
-    final scheme = Theme.of(tester.element(find.byType(DeckLyrics)))
-        .colorScheme;
-    expect(find.text('Next'), findsNothing);
-    expect(_fill(tester, deckBubbleKey), scheme.tertiary);
-    expect(_text(tester, 'Sung').style!.color, scheme.onTertiary);
-    expect(tester.getSize(find.byKey(deckBubbleKey)).width, lessThan(150));
-  });
-
-  for (final (seconds, shown) in [(3, true), (2, false)]) {
-    testWidgets('a wordless stretch of $seconds s in the chat card '
-        '${shown ? 'has its own bubble' : 'keeps the sung line'}', (
-      tester,
-    ) async {
-      await _pump(
-        tester,
-        160,
-        style: LyricsStyle.chat,
-        line: 1,
-        timed: Lyrics(
-          lines: [
-            const LyricLine(Duration.zero, 'Sung'),
-            const LyricLine(Duration(seconds: 4), ''),
-            LyricLine(Duration(seconds: 4 + seconds), 'Next'),
-          ],
-          synced: true,
-          origin: LyricsOrigin.tag,
-        ),
-      );
-      expect(find.text('Next'), findsNothing);
-      expect(find.byType(LyricsGapMark), findsNothing);
-      expect(find.text('Sung'), shown ? findsNothing : findsOneWidget);
-      expect(
-        find.text(AppLocalizationsEn().lyricsChatGapLeft(seconds)),
-        shown ? findsOneWidget : findsNothing,
-      );
-    });
-  }
-
-  for (final replace in [false, true]) {
-    testWidgets('the chat card sweeps the sung line and its reading at 80 '
-        'percent, ${replace ? 'small above a replacing translation' : 'with a '
-                  'reply left alone'}', (tester) async {
-      await _pump(
-        tester,
-        160,
-        style: LyricsStyle.chat,
-        reply: true,
-        reading: 'utatta',
-        segments: const [
-          ReadingSegment(srcStart: 0, srcEnd: 4, readStart: 0, readEnd: 6),
-        ],
-        timed: const Lyrics(
-          lines: [
-            LyricLine(
-              Duration.zero,
-              'Sung',
-              words: [LyricWord(Duration.zero, Duration(seconds: 2), 0, 4)],
-            ),
-          ],
-          synced: true,
-          origin: LyricsOrigin.lrc,
-        ),
-        lines: ['Sung'],
-        view: readyView({'Sung': 'Hát'}),
-        replace: replace,
-      );
-      Finder sweepOf(String text) =>
-          find.ancestor(of: find.text(text), matching: find.byType(KTextSweep));
-      final sung = tester.widget<KTextSweep>(sweepOf('Sung'));
-      expect(sung.unsung, 0.8);
-      expect(sung.position, isNotNull);
-      expect(tester.widget<KTextSweep>(sweepOf('utatta')).unsung, 0.8);
-      // Dimmed by the sweep alone, not by its own colour too.
-      expect(_text(tester, 'utatta').style!.color!.a, 1);
-      expect(sweepOf('Hát'), findsNothing);
-    });
-  }
-
-  testWidgets('a long line takes the two rows drawn in its bubble', (
-    tester,
-  ) async {
-    await _pump(tester, 160, style: LyricsStyle.chat, lines: [_long, 'Next']);
-    expect(_text(tester, _long).maxLines, 2);
-    expect(tester.getSize(find.byKey(deckBubbleKey)).height, 2 * 24 + 20);
-  });
-
-  testWidgets('a translation as a reply is a second bubble of one row', (
-    tester,
-  ) async {
-    await _pump(
-      tester,
-      160,
-      style: LyricsStyle.chat,
-      reply: true,
-      view: readyView({'Sung': 'Hát'}),
-    );
-    final scheme = Theme.of(tester.element(find.byType(DeckLyrics)))
-        .colorScheme;
-    expect(_fill(tester, deckReplyKey), scheme.tertiaryContainer);
-    expect(_text(tester, 'Hát').style!.color, scheme.onTertiaryContainer);
-    expect(tester.getSize(find.byKey(deckReplyKey)).height, 20 + 10);
-  });
-
-  testWidgets('a thin rule as wide as the words parts a translation from '
-      'them, taking no height', (tester) async {
-    await _pump(
-      tester,
-      160,
-      style: LyricsStyle.chat,
-      lines: ['Sung line', 'Next'],
-      view: readyView({'Sung line': 'Hát'}),
-    );
-    final rule = tester.getRect(find.byKey(deckRuleKey));
-    final sung = tester.getRect(find.text('Sung line'));
-    expect(rule.width, moreOrLessEquals(sung.width, epsilon: 1));
-    expect(rule.top, moreOrLessEquals(sung.bottom));
-    expect(tester.getSize(find.byKey(deckBubbleKey)).height, 24 + 20 + 20);
-  });
-
-  testWidgets('a long translation inside the bubble ends in "…"', (
-    tester,
-  ) async {
-    await _pump(
-      tester,
-      160,
-      style: LyricsStyle.chat,
-      view: readyView({'Sung': _long}),
-    );
-    expect(_text(tester, _long).overflow, TextOverflow.ellipsis);
-  });
-
-  testWidgets('a card with no room for a reply keeps the translation in the '
-      'bubble', (tester) async {
-    await _pump(
-      tester,
-      72,
-      style: LyricsStyle.chat,
-      reply: true,
-      view: readyView({'Sung': 'Hát'}),
-    );
-    expect(find.byKey(deckReplyKey), findsNothing);
-    expect(
-      find.descendant(
-        of: find.byKey(deckBubbleKey),
-        matching: find.text('Hát'),
-      ),
-      findsOneWidget,
-    );
-  });
-
-  for (final (scale, height) in [(1.0, 72.0), (2.0, 89.0)]) {
-    testWidgets('a chat card of $height with a reading at ×$scale overflows '
-        'nothing', (tester) async {
-      await _pump(
-        tester,
-        height,
-        style: LyricsStyle.chat,
-        reading: 'utatta',
-        textScale: scale,
-      );
-      expect(find.text('Sung'), findsOneWidget);
-      // The deck's name row names the page, not the card.
-      expect(find.text(AppLocalizationsEn().playbackLyricsCard), findsNothing);
-    });
-  }
-
   testWidgets('the reading stands under the sung line', (tester) async {
     await _pump(tester, 160, reading: 'utatta');
     expect(
