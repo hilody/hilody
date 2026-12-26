@@ -207,17 +207,8 @@ Future<void> _import(
   );
 }
 
-Future<void> _refuse(BuildContext context, String message) => showKDialog<void>(
+Future<void> _refuse(BuildContext context, String message) => showNotice(
   context,
-  builder: (context) => AlertDialog(
-    scrollable: true,
-    title: Text(AppLocalizations.of(context).aiSetSkillImpErrTitle),
-    content: Text(message),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.of(context).pop(),
-        child: Text(MaterialLocalizations.of(context).closeButtonLabel),
-      ),
-    ],
-  ),
+  title: AppLocalizations.of(context).aiSetSkillImpErrTitle,
+  message: message,
 );
