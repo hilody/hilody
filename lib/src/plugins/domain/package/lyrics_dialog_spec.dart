@@ -22,7 +22,8 @@ enum DialogPlace { inside, above, stand }
 
 enum DialogShape { square, round, arch, soft }
 
-/// The corners of the name box, the square portrait and the two buttons.
+/// The corners of the name box, the square portrait and the rows of lines
+/// beside the box. The buttons are the app's.
 enum DialogCorners { round, square }
 
 /// The colours of one theme, as `0xRRGGBB`; a null accent is the words'.

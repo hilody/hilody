@@ -510,17 +510,11 @@ class _DialogStageState extends ConsumerState<DialogStage> {
 
   /// One widget in both states, so it keeps the focus it has.
   Widget _logButton(AppLocalizations l10n, bool open) {
-    final corner = widget.look.drawing.corner;
-    final style = ButtonStyle(
-      minimumSize: const WidgetStatePropertyAll(_buttonSize),
+    const style = ButtonStyle(
+      minimumSize: WidgetStatePropertyAll(_buttonSize),
       // The sizes above on a desktop too.
       visualDensity: VisualDensity.standard,
       tapTargetSize: MaterialTapTargetSize.padded,
-      shape: corner == null
-          ? null
-          : WidgetStatePropertyAll(
-              RoundedRectangleBorder(borderRadius: corner),
-            ),
     );
     if (open) {
       return FilledButton(
@@ -671,9 +665,9 @@ class _DialogStageState extends ConsumerState<DialogStage> {
       final index = i;
       Widget row = Material(
         color: scheme.surface.withValues(alpha: drawing.rowAlpha(scheme)),
-        borderRadius: KRadius.sm,
+        borderRadius: widget.look.drawing.corner ?? KRadius.sm,
         child: InkWell(
-          borderRadius: KRadius.sm,
+          borderRadius: widget.look.drawing.corner ?? KRadius.sm,
           // The log button is the way in from the keyboard.
           canRequestFocus: false,
           onTap: () => _stage.seekToLine(index),
@@ -772,9 +766,9 @@ class _DialogStageState extends ConsumerState<DialogStage> {
     return Material(
       key: dialogNextKey,
       color: scheme.surface.withValues(alpha: drawing.rowAlpha(scheme)),
-      borderRadius: KRadius.sm,
+      borderRadius: widget.look.drawing.corner ?? KRadius.sm,
       child: InkWell(
-        borderRadius: KRadius.sm,
+        borderRadius: widget.look.drawing.corner ?? KRadius.sm,
         onTap: label == null ? null : () => _stage.seekToLine(index),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: KSpace.x3),

@@ -1420,7 +1420,7 @@ void main() {
   }
 
   testWidgets('a skin with square corners squares the name, the picture and '
-      'both buttons', (tester) async {
+      'the rows, not the buttons', (tester) async {
     await openSkin(
       tester,
       trackId: const TrackId(1),
@@ -1442,16 +1442,11 @@ void main() {
     );
     final picture = tester.widget<DialogPortrait>(find.byType(DialogPortrait));
     expect(picture.corner, square);
-    OutlinedBorder? shape() => tester
-        .widget<ButtonStyleButton>(button)
-        .style!
-        .shape
-        ?.resolve(const {});
-    const shaped = RoundedRectangleBorder(borderRadius: square);
-    expect(shape(), shaped);
-    await tester.tap(button);
-    await settle(tester);
-    expect(shape(), shaped);
+    expect(
+      tester.widget<Material>(find.byKey(dialogNextKey)).borderRadius,
+      square,
+    );
+    expect(tester.widget<ButtonStyleButton>(button).style!.shape, isNull);
   });
 
   testWidgets('the faces of the skins keep rows of 29 and do not cut stacked '
