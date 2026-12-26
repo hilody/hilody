@@ -123,4 +123,36 @@ void main() {
       }
     }
   }
+
+  testWidgets('a run taller than its row does not push the rows apart', (
+    tester,
+  ) async {
+    const style = TextStyle(fontFamily: 'Nunito', fontSize: 22, height: 1);
+    final row = kRollRowHeight(22);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 200,
+            child: Text.rich(
+              const TextSpan(
+                style: style,
+                children: [
+                  TextSpan(text: 'Shape of you and the '),
+                  // As tall as a fallback face with a high ascent.
+                  TextSpan(text: 'BIG ', style: TextStyle(fontSize: 44)),
+                  TextSpan(text: 'words that follow it on more rows'),
+                ],
+              ),
+              strutStyle: kRollStrut(style, row, TextScaler.noScaling),
+            ),
+          ),
+        ),
+      ),
+    );
+    final height = tester.getSize(find.byType(RichText)).height;
+    expect(height, greaterThan(2 * row));
+    expect(height % row, 0);
+  });
 }
