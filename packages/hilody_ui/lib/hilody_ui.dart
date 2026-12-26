@@ -110,7 +110,8 @@ export 'src/widgets/k_sheet.dart';
 export 'src/widgets/k_sheet_discard_guard.dart';
 export 'src/widgets/k_modal_title.dart';
 export 'src/widgets/k_sheet_back_header.dart';
-export 'src/widgets/picker_frame.dart' show pickerTitleStyle;
+export 'src/widgets/picker_frame.dart'
+    show PickerBodyBuilder, pickerTitleStyle, showPickerFrame;
 export 'src/widgets/k_sheet_pinned_layout.dart';
 export 'src/widgets/k_side_sheet.dart';
 export 'src/widgets/k_skeleton_line.dart';
