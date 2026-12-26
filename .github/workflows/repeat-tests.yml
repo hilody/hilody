@@ -121,12 +121,21 @@ jobs:
           FILES: ${{ needs.select.outputs.files }}
           TOTAL: ${{ needs.select.outputs.total }}
         run: |
+          set -o pipefail
           echo "needs results: $RESULTS"
+          # Without `select` there is no file list or total to summarize.
+          if [ "${RESULTS%% *}" != success ]; then
+            echo "::error::a job did not succeed ($RESULTS)"
+            exit 1
+          fi
+          # A red repeat run is what the table is for: print it before failing.
+          read -ra files <<< "$FILES"
+          status=0
+          tool/repeat_tests.sh summary all-results "$TOTAL" "${files[@]}" | tee -a "$GITHUB_STEP_SUMMARY" || status=1
           for r in $RESULTS; do
             if [ "$r" != success ]; then
               echo "::error::a job did not succeed ($RESULTS)"
-              exit 1
+              status=1
             fi
           done
-          read -ra files <<< "$FILES"
-          tool/repeat_tests.sh summary all-results "$TOTAL" "${files[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "$status"

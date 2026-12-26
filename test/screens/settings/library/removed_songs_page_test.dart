@@ -7,6 +7,7 @@ import 'package:hilody/src/library/domain/browse/sort_order.dart';
 import 'package:hilody/src/library/domain/membership/library_membership.dart';
 import 'package:hilody/src/library/state/membership/membership_providers.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/state/track_info_providers.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -95,6 +96,11 @@ void main() {
       expect(find.text('Fix You'), findsOneWidget);
       expect(find.text('Restore all'), findsOneWidget);
       expect(find.text('2 songs back to the library'), findsOneWidget);
+      // Covers and names come from one batch read, not a stream per row.
+      for (final id in [id1, id2]) {
+        // ignore: deprecated_member_use -- riverpod 3.5 has no `.exist` yet
+        expect(h.settings.container.exists(trackInfoProvider(id)), isFalse);
+      }
 
       // Semantics label on each Restore button includes the song title.
       final restoreYellow = find.bySemanticsLabel('Restore “Yellow”');

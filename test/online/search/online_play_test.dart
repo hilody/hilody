@@ -181,8 +181,16 @@ void main() {
 
   test('a player that keeps its queue is told apart from a play', () async {
     commands.starts = false;
-    final r = await action.playFrom(installId, 'Audius', songs(3), 0);
+    var reported = false;
+    final r = await action.playFrom(
+      installId,
+      'Audius',
+      songs(3),
+      0,
+      onUpserted: (_) => reported = true,
+    );
     expect(r, OnlinePlayResult.declined);
+    expect(reported, isFalse, reason: 'the old queue keeps its mark');
   });
 
   test('a player error or a bad index is a failure, not a throw', () async {

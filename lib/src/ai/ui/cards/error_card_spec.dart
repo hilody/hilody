@@ -11,15 +11,11 @@ class ErrorCardSpec {
     required this.icon,
     required this.title,
     required this.body,
-    this.action = ChatCardAction.none,
   });
 
   final IconData icon;
   final String title;
   final String body;
-
-  /// The one button the card offers ([ChatCardAction.none]: no button).
-  final ChatCardAction action;
 }
 
 /// The words around an error card: the plugin and model it names.
@@ -58,7 +54,6 @@ ErrorCardSpec? errorCardSpec(
 }) {
   final plugin = names.plugin;
   final model = names.model ?? plugin;
-  const retry = ChatCardAction.retry;
   switch (kind) {
     case ChatCardKind.stopped:
     case ChatCardKind.limitReached:
@@ -71,7 +66,6 @@ ErrorCardSpec? errorCardSpec(
             ? l10n.aiChatErrNetworkTitleNoHost
             : l10n.aiChatErrNetworkTitle(host),
         body: l10n.aiChatErrNetworkBody,
-        action: retry,
       );
     case ChatCardKind.rateLimited:
       return ErrorCardSpec(
@@ -80,35 +74,30 @@ ErrorCardSpec? errorCardSpec(
         body: countdown
             ? l10n.aiChatErrRateBody
             : l10n.aiChatErrRateBodyNoClock,
-        action: retry,
       );
     case ChatCardKind.previousTurnBusy:
       return ErrorCardSpec(
         icon: KIcons.duration,
         title: l10n.aiChatErrBusyTitle,
         body: l10n.aiChatErrBusyBody,
-        action: retry,
       );
     case ChatCardKind.previousTurnStuck:
       return ErrorCardSpec(
         icon: KIcons.refresh,
         title: l10n.aiChatErrBusyStuckTitle,
         body: l10n.aiChatErrBusyStuckBody,
-        action: retry,
       );
     case ChatCardKind.badKey:
       return ErrorCardSpec(
         icon: KIcons.permission,
         title: l10n.aiChatErrKeyTitle(plugin),
         body: l10n.aiChatErrKeyBody,
-        action: ChatCardAction.openPluginSettings,
       );
     case ChatCardKind.quota:
       return ErrorCardSpec(
         icon: KIcons.warning,
         title: l10n.aiChatErrQuotaTitle(plugin),
         body: l10n.aiChatErrQuotaBody,
-        action: retry,
       );
     case ChatCardKind.config:
     case ChatCardKind.needsConfig:
@@ -116,7 +105,6 @@ ErrorCardSpec? errorCardSpec(
         icon: KIcons.settings,
         title: l10n.aiChatErrConfigTitle(plugin),
         body: l10n.aiChatErrConfigBody,
-        action: ChatCardAction.openPluginSettings,
       );
     case ChatCardKind.modelNotFound:
       final named = names.model;
@@ -126,35 +114,30 @@ ErrorCardSpec? errorCardSpec(
             ? l10n.aiChatErrModelGoneTitleNoModel
             : l10n.aiChatErrModelGoneTitle(named),
         body: l10n.aiChatErrModelGoneBody(plugin),
-        action: ChatCardAction.changeModel,
       );
     case ChatCardKind.contextLength:
       return ErrorCardSpec(
         icon: KIcons.warning,
         title: l10n.aiChatErrContextTitle,
         body: l10n.aiChatErrContextBody(model),
-        action: ChatCardAction.newConversation,
       );
     case ChatCardKind.tooLarge:
       return ErrorCardSpec(
         icon: KIcons.warning,
         title: l10n.aiChatErrTooLargeTitle,
         body: l10n.aiChatErrTooLargeBody,
-        action: ChatCardAction.newConversation,
       );
     case ChatCardKind.blocked:
       return ErrorCardSpec(
         icon: KIcons.cancel,
         title: l10n.aiChatErrBlockedTitle,
         body: l10n.aiChatErrBlockedBody(model),
-        action: retry,
       );
     case ChatCardKind.empty:
       return ErrorCardSpec(
         icon: KIcons.warning,
         title: l10n.aiChatErrEmptyTitle,
         body: l10n.aiChatErrEmptyBody(model),
-        action: retry,
       );
     case ChatCardKind.hostNotAllowed:
       // No host: only the plugin's first declared host is known here, and the
@@ -169,35 +152,30 @@ ErrorCardSpec? errorCardSpec(
         icon: KIcons.integrations,
         title: l10n.aiChatErrUpdatedTitle,
         body: l10n.aiChatErrUpdatedBody(plugin),
-        action: retry,
       );
     case ChatCardKind.pluginRemoved:
       return ErrorCardSpec(
         icon: KIcons.integrations,
         title: l10n.aiChatErrRemovedTitle,
         body: l10n.aiChatErrRemovedBody(plugin),
-        action: ChatCardAction.choosePlugin,
       );
     case ChatCardKind.pluginBroken:
       return ErrorCardSpec(
         icon: KIcons.warning,
         title: l10n.aiChatErrBrokenTitle,
         body: l10n.aiChatErrBrokenBody(plugin),
-        action: ChatCardAction.openPlugin,
       );
     case ChatCardKind.timeout:
       return ErrorCardSpec(
         icon: KIcons.duration,
         title: l10n.aiChatErrTimeoutTitle,
         body: l10n.aiChatErrTimeoutBody(plugin),
-        action: retry,
       );
     case ChatCardKind.pluginError:
       return ErrorCardSpec(
         icon: KIcons.warning,
         title: l10n.aiChatErrCrashTitle,
         body: l10n.aiChatErrCrashBody(plugin),
-        action: retry,
       );
     case ChatCardKind.interrupted:
       return ErrorCardSpec(
@@ -206,7 +184,6 @@ ErrorCardSpec? errorCardSpec(
         body: hasText
             ? l10n.aiChatErrCutOffBody
             : l10n.aiChatErrCutOffBodyEmpty,
-        action: retry,
       );
     case ChatCardKind.badRequest:
     case ChatCardKind.server:
@@ -214,7 +191,6 @@ ErrorCardSpec? errorCardSpec(
         icon: KIcons.warning,
         title: l10n.aiChatErrGenericTitle(plugin),
         body: l10n.aiChatErrGenericBody(names.code),
-        action: retry,
       );
   }
 }

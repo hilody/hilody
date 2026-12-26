@@ -19,11 +19,15 @@ class UpdateAllState {
     this.done = 0,
     this.total = 0,
     this.outcomes = const [],
+    this.stopped = false,
   });
 
   final bool running;
   final int done;
   final int total;
+
+  /// The run broke off before it looked at every plugin.
+  final bool stopped;
 
   /// One outcome per plugin the run looked at, in order.
   final List<UpdateOutcome> outcomes;

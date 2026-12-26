@@ -46,7 +46,7 @@ PagedPageState pagedPageApply(
   }
   if (current is! PagedPageLoaded) return current;
   if (kind == PagedLoad.refresh) {
-    return PagedPageLoaded(_afterRefresh(current.tab, result));
+    return PagedPageLoaded(_afterRefresh(current.tab, result, now));
   }
   return pagedPageAfterNext(current, result, now) ??
       PagedPageLoaded(current.tab.copyWith(paging: const PagingIdle()));
@@ -55,15 +55,15 @@ PagedPageState pagedPageApply(
 /// A reload of a loaded page: the new answer replaces the tab (paging and
 /// rows start over); a failure keeps the rows and sets `refreshFailure`; an
 /// abandoned reload only ends `refreshing`.
-TabLoaded _afterRefresh(TabLoaded loaded, OnlineResult<PageRead> result) =>
-    switch (result) {
-      OnlineAbandoned() => loaded.copyWith(refreshing: false),
-      OnlineFailed(:final failure) => loaded.copyWith(
-        refreshing: false,
-        refreshFailure: failure,
-      ),
-      OnlineOk(:final value) => pagedTabFromPage(value.page),
-    };
+TabLoaded _afterRefresh(
+  TabLoaded loaded,
+  OnlineResult<PageRead> result,
+  DateTime now,
+) => switch (result) {
+  OnlineAbandoned() => loaded.copyWith(refreshing: false),
+  OnlineFailed(:final failure) => refreshFailed(loaded, failure, now),
+  OnlineOk(:final value) => pagedTabFromPage(value.page),
+};
 
 /// What the first answer turned into; null = abandoned.
 PagedPageState? pagedPageAfterFirst(

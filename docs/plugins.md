@@ -223,7 +223,10 @@ uses `ref.read` once so container rebuilds never create a second write queue.
   `InstallNeedsReview` (or `InstallRefused(needsReview)` inside the queue) and
   is never installed silently. `repair` re-downloads repo/link packages
   (same version requires matching `package_sha256`; file installs use
-  `repairFromFile`). `pluginRestoreProvider` runs `restorer.restoreAtStartup()`
+  `repairFromFile`). Update all and the restore keep no downloaded package:
+  what needs review comes back as `InstallRefused(needsReview)`. A link
+  plugin's review reads its link again and refuses another plugin id.
+  `pluginRestoreProvider` runs `restorer.restoreAtStartup()`
   via `watchPluginRestore` (`lib/src/screens/plugins/common/restore_trigger.dart`)
   from `StorePage` and `SettingsRootPage` (store open also calls
   `StoreOps.onOpen()` -> `refreshStale()` + `restoreMissing()`).

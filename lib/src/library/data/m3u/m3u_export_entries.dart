@@ -67,8 +67,13 @@ Future<List<M3uExportEntry>?> loadM3uExportEntries(
         'FROM playlist_entries e JOIN tracks t ON t.id = e.track_id '
         '$_mountJoin'
         'WHERE e.playlist_id = ? AND e.deleted_at IS NULL '
+        // Favorites follows duplicate hiding; other playlists keep copies.
+        'AND (? = 0 OR t.dup_hidden = 0) '
         'ORDER BY e.sort_key, e.uid',
-        variables: [Variable.withInt(playlist.single.read<int>('id'))],
+        variables: [
+          Variable.withInt(playlist.single.read<int>('id')),
+          Variable.withInt(playlistUid == PlaylistUids.favorites ? 1 : 0),
+        ],
       )
       .get();
   return [for (final r in rows) _entryOf(r)];

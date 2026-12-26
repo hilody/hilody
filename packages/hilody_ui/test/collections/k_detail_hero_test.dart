@@ -342,7 +342,7 @@ void main() {
     testWidgets('long name at 200 % text does not overflow', (tester) async {
       useWindow(tester, const Size(1000, 900));
       await tester.pumpWidget(
-        scaledHost(_page(framedCover: true, title: _longTitle)),
+        scaledHost(_page(framedCover: true, title: _longTitle), textScale: 2),
       );
       expect(tester.takeException(), isNull);
     });

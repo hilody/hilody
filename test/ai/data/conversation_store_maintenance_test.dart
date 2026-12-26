@@ -415,6 +415,18 @@ void main() {
       expect(await store.turnIdOf(a), isNull);
     });
 
+    test('clearProviderBlobs drops a blob that belongs to no turn', () async {
+      final a = await addStreaming(store, chat, install: 'old');
+      await store.completeRound(
+        messageId: a,
+        finalParts: [const TextPart('hello')],
+        blob: '{"b":1}',
+        calls: const [],
+      );
+      expect(await store.clearProviderBlobs(installId: 'old'), 0);
+      expect((await all()).single.providerJson, isNull);
+    });
+
     test(
       'clearProviderBlobs flattens the turns of that install only',
       () async {

@@ -145,6 +145,17 @@ void main() {
     expect(find.text(_en.onlineSaved('After Hours', 3)), findsOneWidget);
   });
 
+  testWidgets('a source that stops early says there was more', (tester) async {
+    final r = _Rig();
+    await r.pump(tester, snapshot: _snapshot(pages: maxPagedPages - 1));
+    await _answerPage(tester, r, ['a'], next: 'p51');
+    await tester.pumpAndSettle();
+    expect(
+      find.text(_en.onlineSavedCutShort('After Hours', 2)),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('a save cut at the cap says so and keeps the undo', (
     tester,
   ) async {
@@ -214,6 +225,20 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text(_en.onlineSaved('After Hours', 1000)), findsOneWidget);
+  });
+
+  testWidgets('paging stopped at the cap with more offered says so, whatever '
+      'the total', (tester) async {
+    final r = _Rig();
+    await r.pump(tester, snapshot: _snapshot(total: 1000));
+    await _answerPage(tester, r, [
+      for (var i = 1; i < 1000; i++) 't$i',
+    ], next: 'p3');
+    await tester.pumpAndSettle();
+    expect(
+      find.text(_en.onlineSavedCapped('After Hours', 1000)),
+      findsOneWidget,
+    );
   });
 
   testWidgets('an artist save pages its rows first, then adds the section '

@@ -67,6 +67,7 @@ class _SlowPlay extends FakePlay {
     bool shuffle = false,
     OnlinePlayPage? page,
     void Function(Map<String, TrackId> idsByCard)? onUpserted,
+    bool Function()? cancelled,
   }) async {
     await gate.future;
     return end;

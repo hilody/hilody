@@ -71,9 +71,7 @@ class BrowseRuns {
     switch (lane) {
       case BrowseLane.first:
         completeRefresh(index);
-        return tab is TabLoaded
-            ? tab.copyWith(refreshing: false)
-            : const TabIdle();
+        return tab is TabLoaded ? refreshEnded(tab) : const TabIdle();
       case BrowseLane.next:
         return tab is TabLoaded
             ? tab.copyWith(paging: const PagingIdle())
