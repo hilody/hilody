@@ -2105,6 +2105,9 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get libraryOfflineNoteTitle => 'Không có mạng';
+
+  @override
   String libraryOfflineNote(int count) {
     final intl.NumberFormat countNumberFormat =
         intl.NumberFormat.decimalPattern(localeName);

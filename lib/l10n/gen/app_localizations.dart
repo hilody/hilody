@@ -3220,6 +3220,12 @@ abstract class AppLocalizations {
   /// **'{count} songs in this folder (not including subfolders)'**
   String libraryFlatSongsHeader(int count);
 
+  /// No description provided for @libraryOfflineNoteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No network'**
+  String get libraryOfflineNoteTitle;
+
   /// No description provided for @libraryOfflineNote.
   ///
   /// In en, this message translates to:

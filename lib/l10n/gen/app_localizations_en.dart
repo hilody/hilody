@@ -2279,6 +2279,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get libraryOfflineNoteTitle => 'No network';
+
+  @override
   String libraryOfflineNote(int count) {
     final intl.NumberFormat countNumberFormat =
         intl.NumberFormat.decimalPattern(localeName);

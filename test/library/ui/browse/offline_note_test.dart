@@ -154,7 +154,7 @@ void main() {
 
     await emit(NetworkCostLevel.offline);
     final note = tester.widget<KInlineNotice>(find.byType(KInlineNotice));
-    expect(note.title, _en.onlineOfflineTitle);
+    expect(note.title, _en.libraryOfflineNoteTitle);
     expect(note.message, _en.libraryOfflineNote(2));
 
     copies[two] = const LocalCopyFile(fileName: 'f', format: 'mp3');

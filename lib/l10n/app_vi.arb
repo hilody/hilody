@@ -1469,6 +1469,7 @@
       }
     }
   },
+  "libraryOfflineNoteTitle": "Không có mạng",
   "libraryOfflineNote": "{count} bài trực tuyến hiện mờ, phát được khi có mạng lại.",
   "@libraryOfflineNote": {
     "placeholders": {

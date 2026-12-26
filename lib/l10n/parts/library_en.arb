@@ -384,6 +384,7 @@
       }
     }
   },
+  "libraryOfflineNoteTitle": "No network",
   "libraryOfflineNote": "{count, plural, =1{1 online song is dimmed and plays} other{{count} online songs are dimmed and play}} when you’re back online.",
   "@libraryOfflineNote": {
     "placeholders": {

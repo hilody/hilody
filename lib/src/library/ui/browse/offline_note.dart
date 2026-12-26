@@ -28,7 +28,7 @@ class OfflineNote extends ConsumerWidget {
       padding: EdgeInsets.fromLTRB(gutter, 0, gutter, KSpace.x2),
       child: KInlineNotice(
         icon: KIcons.offlineNetwork,
-        title: l10n.onlineOfflineTitle,
+        title: l10n.libraryOfflineNoteTitle,
         message: kept == 0
             ? l10n.libraryOfflineNote(count)
             : l10n.libraryOfflineNoteKept(kept, count),
