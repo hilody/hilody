@@ -187,6 +187,9 @@ class _LyricsLineState extends State<LyricsLine> {
     final translation = _reply == null ? widget.translation : null;
     final reading = widget.reading;
     final text = widget.line.text;
+    // The sung station recolours `onSurface` with the accent, for its name
+    // only: the rows added to the line are read from above that theme.
+    final added = widget.route && isCurrent ? this.context : context;
     final (direction, align) = lyricTextLayout(
       text,
       lyricsTextAlign(widget.align),
@@ -219,13 +222,14 @@ class _LyricsLineState extends State<LyricsLine> {
     return TranslatedLineText(
       original: text,
       sweep: sweep,
+      addedSung: Theme.of(added).colorScheme.onSurface,
       originalDirection: direction,
       originalAlign: align,
       translation: translation,
       translationStyle: translation == null
           ? null
           : lyricsTranslationStyle(
-              context,
+              added,
               line: base,
               current: isCurrent,
               dim: widget.dim,
@@ -234,7 +238,7 @@ class _LyricsLineState extends State<LyricsLine> {
       originalStyle: translation == null
           ? null
           : lyricsReplacedOriginalStyle(
-              context,
+              added,
               line: base,
               current: isCurrent,
               dim: widget.dim,
@@ -245,7 +249,7 @@ class _LyricsLineState extends State<LyricsLine> {
       readingStyle: reading == null
           ? null
           : lyricsReadingLineStyle(
-              context,
+              added,
               line: base,
               current: isCurrent,
               dim: widget.dim,
@@ -253,7 +257,7 @@ class _LyricsLineState extends State<LyricsLine> {
             ),
       rubyColor: reading == null
           ? null
-          : lyricsReadingColor(context, current: isCurrent, dim: widget.dim),
+          : lyricsReadingColor(added, current: isCurrent, dim: widget.dim),
       locale: widget.locale,
       textAlign: lyricsTextAlign(widget.align),
       duration: duration,

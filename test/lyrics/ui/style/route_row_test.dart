@@ -1,11 +1,15 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
+import 'package:hilody/src/lyrics/domain/reading/lyrics_reading.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_body.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_deck_lyrics.dart';
@@ -13,6 +17,8 @@ import 'package:hilody/src/lyrics/ui/now_playing_lyric_state.dart';
 import 'package:hilody/src/lyrics/ui/style/route_row.dart';
 import 'package:hilody/src/lyrics/ui/style/route_train.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/text/domain/line_reading.dart';
+import 'package:hilody/src/text/domain/ruby_span.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -80,6 +86,46 @@ double _share(WidgetTester tester, int i) {
       rect.height;
 }
 
+/// The colour [text] is drawn in.
+Color? _color(WidgetTester tester, String text) => tester
+    .widget<RichText>(
+      find.descendant(
+        of: find.text(text, findRichText: true),
+        matching: find.byType(RichText),
+        matchRoot: true,
+      ),
+    )
+    .text
+    .style
+    ?.color;
+
+ColorScheme _scheme(WidgetTester tester) =>
+    Theme.of(tester.element(find.byType(LyricsBody))).colorScheme;
+
+/// Readings for the lines of [_song]: furigana where [ruby], a reading line
+/// where [text].
+Override _readings({
+  List<String> ruby = const [],
+  List<String> text = const [],
+}) => lyricsReadingProvider.overrideWith(
+  (ref, key) => AsyncData(
+    LyricsReading(
+      source: const InlineReadingSource(),
+      language: 'ja',
+      byText: {
+        for (final line in {...ruby, ...text})
+          line: LineReading(
+            ruby: [
+              if (ruby.contains(line))
+                const RubySpan(start: 0, end: 4, text: 'ruby'),
+            ],
+            text: text.contains(line) ? 'reading' : null,
+          ),
+      },
+    ),
+  ),
+);
+
 void main() {
   late LyricsUiHost host;
   late LyricPlayback playback;
@@ -96,6 +142,8 @@ void main() {
     double textScale = 1,
     bool disableAnimations = false,
     bool translation = false,
+    bool replace = false,
+    List<Override> extra = const [],
   }) async {
     playback = LyricPlayback();
     addTearDown(playback.dispose);
@@ -107,13 +155,14 @@ void main() {
       line: line,
       extra: [
         ...playback.overrides,
+        ...extra,
         if (translation) ...translationOverrides(target: 'vi'),
       ],
     );
     final c = host.container;
     await c.read(lyricsStyleProvider.notifier).set(LyricsStyle.route);
     await c.read(lyricsAlignProvider.notifier).set(align);
-    if (translation) await turnTranslationOn(c);
+    if (translation) await turnTranslationOn(c, replace: replace);
     await host.pump(
       tester,
       LyricsBody(surface: surface),
@@ -199,6 +248,58 @@ void main() {
     expect(tester.getSize(_row(1)).height, greaterThan(height));
     expect(_share(tester, 1), moreOrLessEquals(.5, epsilon: .01));
   });
+
+  for (final replace in [false, true]) {
+    testWidgets(
+      'rows added to the sung line keep onSurface, replace: $replace',
+      (tester) async {
+        final lyrics = Lyrics(
+          lines: const [
+            LyricLine(
+              Duration.zero,
+              'Line 0',
+              words: [LyricWord(Duration.zero, Duration(seconds: 2), 0, 6)],
+            ),
+            LyricLine(Duration(seconds: 4), 'Line 1'),
+          ],
+          synced: true,
+          origin: LyricsOrigin.tag,
+        );
+        for (final words in [false, true]) {
+          await open(
+            tester,
+            lyrics: words ? lyrics : null,
+            translation: true,
+            replace: replace,
+            extra: [
+              _readings(ruby: ['Line 0'], text: ['Line 0']),
+            ],
+          );
+          host.container
+              .read(viewBox.notifier)
+              .set(readyView({'Line 0': 'Dòng'}));
+          await settleScroll(tester);
+          final ink = _scheme(tester).onSurface;
+          final faint = ink.withValues(alpha: .64);
+          // Full once it is swept: a reading line without segments is not.
+          final swept = words ? ink : faint;
+          expect(_color(tester, 'reading'), faint);
+          if (replace) {
+            expect(_color(tester, 'Line 0'), swept);
+            // The translation has taken the line's place and its colour.
+            expect(_color(tester, 'Dòng'), _scheme(tester).primary);
+          } else {
+            expect(_color(tester, 'Dòng'), faint);
+            expect(
+              tester.widget<KRubyText>(find.byType(KRubyText)).rubyColor,
+              swept,
+            );
+          }
+          await tester.pumpWidget(const SizedBox());
+        }
+      },
+    );
+  }
 
   testWidgets('a seek back leaves the later stations not reached', (
     tester,
