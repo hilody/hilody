@@ -40,7 +40,7 @@ import 'package:hilody_ui/hilody_ui.dart'
     show KDestructiveButton, KPreviewSplitLayout;
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart'
-    show Canvas, Color, FilledButton, Offset, Paint, TextField, Tooltip;
+    show FilledButton, TextField, Tooltip;
 
 import 'support/harness.dart';
 import 'support/skin_selfcheck_support.dart';
@@ -869,12 +869,13 @@ Future<List<int>> _lyricsOnlyZip(
   if (kind == 'scene') {
     await tester.runAsync(() async {
       for (final (name, colour) in const [
-        ('assets/rest.png', Color(0xFF808080)),
-        ('assets/played.png', Color(0xFFD9822B)),
+        ('assets/rest.png', ui.Color(0xFF808080)),
+        ('assets/played.png', ui.Color(0xFFD9822B)),
       ]) {
         final recorder = ui.PictureRecorder();
-        Canvas(recorder)
-            .drawCircle(const Offset(84, 180), 60, Paint()..color = colour);
+        ui.Canvas(
+          recorder,
+        ).drawCircle(const ui.Offset(84, 180), 60, ui.Paint()..color = colour);
         final image = await recorder.endRecording().toImage(168, 360);
         final data = await image.toByteData(format: ui.ImageByteFormat.png);
         image.dispose();

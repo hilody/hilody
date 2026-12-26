@@ -273,7 +273,11 @@ card.
     thanh tua** takes the part shown alone.
   - **Lyrics** (opened for lyrics, or a package without a seek bar):
     `LyricsPreviewStage` runs a made-up song in `SyncedLyricsView` on a
-    `LyricsSample`, with light/dark and original/translated toggles.
+    `LyricsSample` over the ground of a sample cover, with light/dark and
+    original/translated toggles. Play, previous and next stand under it, and a
+    package of both parts has its seek bar between them, on the same
+    `SeekPreviewClock`. A scene whose pictures cannot be decoded shows as
+    unreadable and cannot be installed or chosen.
   - **Xuất ảnh xem trước** (`skin_preview_export_flow.dart`, hidden when
     `documentPickerSupported` is false) renders both Light and Dark canonical
     previews off-screen and exports them in one deterministic `.zip`
