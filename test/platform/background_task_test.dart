@@ -49,64 +49,125 @@ void main() {
     messenger.setMockStreamHandler(events, null);
   });
 
-  test('sends the notice and gives back the native answer', () async {
+  BackgroundTask task(BackgroundTasks tasks, String id) =>
+      tasks.task(id, work: BackgroundWork.transfer);
+
+  test('each task sends its id and gives back the native answer', () async {
     answer((_) async => true);
-    final task = ChannelBackgroundTask();
+    final tasks = ChannelBackgroundTasks();
+    final a = task(tasks, 'a');
+    final b = task(tasks, 'b');
 
-    expect(await task.show(_notice), isTrue);
-    await task.end(last: _notice);
-    await task.end();
-    expect(await task.askForNotices(), isTrue);
+    expect(task(tasks, 'a'), same(a));
+    expect(b, isNot(same(a)));
 
-    expect(calls.map((c) => c.method), ['show', 'end', 'end', 'askForNotices']);
-    expect(calls[0].arguments, _sent);
-    expect(calls[1].arguments, {'last': _sent});
-    expect(calls[2].arguments, {'last': null});
+    expect(await a.show(_notice), isTrue);
+    expect(await b.show(_notice), isTrue);
+    await a.end(last: _notice);
+    await b.end();
+    expect(await tasks.askForNotices(), isTrue);
+
+    expect(calls.map((c) => c.method), [
+      'show',
+      'show',
+      'end',
+      'end',
+      'askForNotices',
+    ]);
+    expect(calls[0].arguments, {'id': 'a', 'work': 'transfer', ..._sent});
+    expect(calls[1].arguments, {'id': 'b', 'work': 'transfer', ..._sent});
+    expect(calls[2].arguments, {'id': 'a', 'last': _sent});
+    expect(calls[3].arguments, {'id': 'b', 'last': null});
   });
 
   test('false when the native side refuses, fails or is missing', () async {
-    final task = ChannelBackgroundTask();
+    final tasks = ChannelBackgroundTasks();
     for (final handler in <Future<Object?> Function(MethodCall)?>[
       (_) async => false,
       (_) async => throw PlatformException(code: 'bad_arguments'),
       null,
     ]) {
       answer(handler);
-      expect(await task.show(_notice), isFalse);
-      expect(await task.askForNotices(), isFalse);
-      await task.end();
+      expect(await task(tasks, 'a').show(_notice), isFalse);
+      expect(await tasks.askForNotices(), isFalse);
+      await task(tasks, 'a').end();
     }
   });
 
-  test('events by name; unknown names are dropped', () async {
-    messenger.setMockStreamHandler(
-      events,
-      MockStreamHandler.inline(
-        onListen: (_, sink) {
-          for (final name in ['action', 'nonsense', 'opened', 'timedOut']) {
-            sink.success(name);
-          }
-          sink.endOfStream();
-        },
-      ),
-    );
+  group('events', () {
+    late MockStreamHandlerEventSink sink;
+    var listens = 0;
 
-    expect(
-      await ChannelBackgroundTask().events.toList(),
-      BackgroundTaskEvent.values,
-    );
+    // What the native side holds until Dart listens.
+    void native(List<(String, String)> held) {
+      listens = 0;
+      messenger.setMockStreamHandler(
+        events,
+        MockStreamHandler.inline(
+          onListen: (_, s) {
+            listens++;
+            sink = s;
+            for (final (id, name) in held) {
+              s.success({'task': id, 'event': name});
+            }
+          },
+        ),
+      );
+    }
+
+    test('reach their task only; unknown ones are dropped', () async {
+      native([]);
+      final tasks = ChannelBackgroundTasks();
+      final a = <BackgroundTaskEvent>[];
+      final b = <BackgroundTaskEvent>[];
+      task(tasks, 'a').events.listen(a.add);
+      task(tasks, 'b').events.listen(b.add);
+      await pumpEventQueue();
+
+      sink.success('opened');
+      sink.success({'task': 'a', 'event': 'nonsense'});
+      sink.success({'task': 'a', 'event': 'action'});
+      sink.success({'task': 'b', 'event': 'timedOut'});
+      sink.success({'task': 'a', 'event': 'opened'});
+      await pumpEventQueue();
+
+      expect(a, [BackgroundTaskEvent.action, BackgroundTaskEvent.opened]);
+      expect(b, [BackgroundTaskEvent.timedOut]);
+      expect(listens, 1);
+    });
+
+    test('opened waits for its own task, once', () async {
+      native([('b', 'opened'), ('b', 'action')]);
+      final tasks = ChannelBackgroundTasks();
+      final a = <BackgroundTaskEvent>[];
+      task(tasks, 'a').events.listen(a.add);
+      await pumpEventQueue();
+      expect(a, isEmpty);
+
+      final b = <BackgroundTaskEvent>[];
+      final first = task(tasks, 'b').events.listen(b.add);
+      await pumpEventQueue();
+      expect(b, [BackgroundTaskEvent.opened]);
+
+      await first.cancel();
+      task(tasks, 'b').events.listen(b.add);
+      await pumpEventQueue();
+      expect(b, [BackgroundTaskEvent.opened]);
+    });
   });
 
-  test('only Android has the task', () async {
-    expect(backgroundTaskFor('android'), isA<ChannelBackgroundTask>());
+  test('only Android has the tasks', () async {
+    expect(backgroundTasksFor('android'), isA<ChannelBackgroundTasks>());
     for (final os in ['linux', 'ios', 'windows']) {
-      final task = backgroundTaskFor(os);
-      expect(task, isA<UnsupportedBackgroundTask>(), reason: os);
-      expect(task.supported, isFalse);
-      expect(await task.show(_notice), isFalse);
-      expect(await task.askForNotices(), isFalse);
-      await task.end(last: _notice);
-      expect(await task.events.toList(), isEmpty);
+      final tasks = backgroundTasksFor(os);
+      expect(tasks, isA<UnsupportedBackgroundTasks>(), reason: os);
+      expect(tasks.supported, isFalse);
+      final a = task(tasks, 'a');
+      expect(task(tasks, 'a'), same(a));
+      expect(await a.show(_notice), isFalse);
+      expect(await tasks.askForNotices(), isFalse);
+      await a.end(last: _notice);
+      expect(await a.events.toList(), isEmpty);
     }
   });
 }
