@@ -23,6 +23,7 @@ class PageHeader extends StatelessWidget {
     this.backTooltip,
     this.titleInContent = false,
     this.shellActions = true,
+    this.titleChild,
   });
 
   final String title;
@@ -41,6 +42,9 @@ class PageHeader extends StatelessWidget {
   /// [PageHeaderScope]'s `trailing` / `rootTrailing` (pages whose header holds
   /// their own search and source buttons). The root page's `leading` stays.
   final bool shellActions;
+
+  /// Drawn in place of [title]. Not used with [titleInContent].
+  final Widget? titleChild;
 
   @override
   Widget build(BuildContext context) {
@@ -66,12 +70,19 @@ class PageHeader extends StatelessWidget {
                     title: title,
                     show: KDetailTitleHost.collapsedOf(context),
                   )
-                : Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: _style(context),
-                    textScaler: pageTitleScaler(context),
+                : title.isEmpty && titleChild == null
+                ? const SizedBox.shrink()
+                : Semantics(
+                    header: true,
+                    child:
+                        titleChild ??
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: _style(context),
+                          textScaler: pageTitleScaler(context),
+                        ),
                   ),
           ),
           ...actions,

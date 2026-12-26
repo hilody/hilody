@@ -40,7 +40,8 @@ from `package:hilody/`. General Dart rules live in
 - **Modal surface selection (`FormFactor`):** `hilody_ui` picks the modal
   surface from `FormFactor` alone (`FormFactor.mobile` < 1200 dp,
   `FormFactor.desktop` ≥ 1200 dp) — never from `KBreakpoints.compactSheet`
-  (600 dp) and never at a call site:
+  (600 dp) and never at a call site. Width picks the layout only: whether a
+  feature exists is asked of `platform/`, and keys follow the kind of device:
   - `FormFactor.mobile`: always a bottom sheet (portrait and landscape alike,
     capped horizontally at `KLayout.sheet` = 640 and centred on wider viewports).
   - `FormFactor.desktop`: an anchored panel (`showKAnchoredPanel`) when opened
@@ -160,6 +161,15 @@ from `package:hilody/`. General Dart rules live in
   exactly `maxWidth` whatever its content (no shrinking to an empty field, no
   growing with a pasted link), narrower only when the window minus the
   dialog's side insets (40 each by default) is. Default `KLayout.dialog` (440).
+- **Full pages** over the whole app go through `showKFullPage` (root
+  navigator, Esc closes like Back); the page draws its own ground and safe
+  area.
+- **Notices** (something to say, nothing to decide) use `showNotice`.
+- **Dialog titles:** a question and a notice keep the default `AlertDialog`
+  title; a dialog with choices or fields uses `KFormDialog`.
+- **Dialog buttons:** the two-button foot of a dialog uses Material buttons;
+  `KModalButton` is for a button in the body of a modal and for the full-width
+  main button on the phone.
 - **Input dialogs** use `KInputDialog` inside `showKDialog`. On mobile with
   the keyboard open, the card fills the safe area above the keyboard when the
   title, one field and the actions would no longer fit. The title and actions
@@ -298,6 +308,22 @@ not dimmed. `KTimeRow.detailsColor` colours the middle text alone.
 `KFastScroller` is used on long library lists and detail pages (Songs, Albums,
 Artists, Genres, Folders, and detail views); short or chronological views
 (Languages, Playlists, History, Queue, Search, Online) intentionally omit it.
+
+## Buttons
+
+The theme gives every button its height (40 on the phone, 32 on desktop,
+`KButtonMetrics`); a call site sets no `minimumSize` for that.
+
+| Job | Use |
+|---|---|
+| Main action of a page, form or detail header | `FilledButton`, words, an icon in front allowed |
+| Main button of a dialog or form footer | `KMainButton`; `KModalButton` in a modal footer built from `KModalButton`s |
+| Delete | `KDestructiveButton`; `KModalButton(emphasis: KModalEmphasis.destructive)` next to other `KModalButton`s |
+| Try again after an error | `KErrorAction` |
+| A button whose action is running | `KBusyLabel` (or `busy:` of the button above) |
+| On / off | `KSwitch`, `KToggleIconButton`, `KTonalToggleButton` |
+| A link in text | `KTextLink` |
+| Icon only | `KIconButton`; when an icon may stand alone: the table in `.claude/rules/ui.md` |
 
 ## Big text (from 150 %)
 

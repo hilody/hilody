@@ -1,5 +1,6 @@
-import 'package:flutter/widgets.dart' show BuildContext;
+import 'package:flutter/widgets.dart' show BuildContext, Locale;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody_ui/hilody_ui.dart' show KIcons;
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:hilody/src/database/database.dart' show TrackStatus;
@@ -62,7 +63,10 @@ void main() {
   late PlaylistFixture fx;
 
   // The app gets this from its Material localizations; a pure test does not.
-  setUpAll(() => initializeDateFormatting('en'));
+  setUpAll(() async {
+    await initializeDateFormatting('en');
+    await initializeDateFormatting('vi');
+  });
 
   setUp(() async {
     fx = await PlaylistFixture.open();
@@ -320,6 +324,33 @@ void main() {
         );
       },
     );
+  });
+
+  group('edited date', () {
+    String? note(String language) => playlistMenuHeader(
+      PlaylistSummary(
+        id: 1,
+        uid: 'p',
+        name: 'Chill',
+        description: '',
+        isFavorites: false,
+        trackCount: 0,
+        durationMs: 0,
+        createdAt: 0,
+        updatedAt: DateTime(2025, 6, 8, 12).millisecondsSinceEpoch,
+        autoCovers: const [],
+      ),
+      lookupAppLocalizations(Locale(language)),
+      desktop: true,
+    ).note;
+
+    test('the edited date reads day first in English', () {
+      expect(note('en'), contains('08/06/2025'));
+    });
+
+    test('the edited date keeps two digits in Vietnamese', () {
+      expect(note('vi'), contains('08/06/2025'));
+    });
   });
 
   group('Favorites menu', () {

@@ -130,6 +130,36 @@ void main() {
     expect(_Probe.created, 1);
   });
 
+  testWidgets('KFocusInkWell tells the caller when focus moves', (t) async {
+    final seen = <bool>[];
+    final focus = FocusNode();
+    addTearDown(focus.dispose);
+    await t.pumpWidget(
+      host(
+        Column(
+          children: [
+            KFocusInkWell(
+              borderRadius: BorderRadius.zero,
+              onTap: () {},
+              onFocusChange: seen.add,
+              child: const Text('a'),
+            ),
+            TextButton(
+              focusNode: focus,
+              onPressed: () {},
+              child: const Text('b'),
+            ),
+          ],
+        ),
+      ),
+    );
+    await t.sendKeyEvent(LogicalKeyboardKey.tab);
+    await t.pump();
+    focus.requestFocus();
+    await t.pump();
+    expect(seen, [true, false]);
+  });
+
   group('child size is the same with and without the ring', () {
     Future<Size> sizeOf(
       WidgetTester t,

@@ -63,6 +63,22 @@ void main() {
         expect(order.toList(), orderedEquals([...order]..sort()));
       });
 
+      testWidgets('the plugin page title is a heading', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await pumpPlugins(
+          tester,
+          StoreFixture(),
+          location: pagePath,
+          size: size,
+          overrides: pageOverrides(AsyncData(pageData())),
+        );
+        expect(
+          tester.getSemantics(_inHeader('Plugin details')),
+          isSemantics(label: 'Plugin details', isHeader: true),
+        );
+        semantics.dispose();
+      });
+
       testWidgets('loading is a blank page that keeps the title', (
         tester,
       ) async {

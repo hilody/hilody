@@ -34,8 +34,26 @@ void main() {
     expect(find.text('Already the default'), findsOneWidget);
     final semantics = tester.ensureSemantics();
     expect(
-      tester.getSemantics(find.byType(KListRow)),
+      tester.getSemantics(
+        find.widgetWithText(SetupRowFrame, 'Restore defaults'),
+      ),
       isSemantics(isEnabled: false),
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('the turned-off reset row reads as one disabled button', (
+    tester,
+  ) async {
+    await open(tester);
+    final semantics = tester.ensureSemantics();
+    expect(
+      tester.getSemantics(find.text('Restore defaults')),
+      isSemantics(
+        label: 'Restore defaults\nAlready the default',
+        isButton: true,
+        isEnabled: false,
+      ),
     );
     semantics.dispose();
   });
@@ -58,7 +76,9 @@ void main() {
       );
       final semantics = tester.ensureSemantics();
       expect(
-        tester.getSemantics(find.byType(KListRow)),
+        tester.getSemantics(
+          find.widgetWithText(SetupRowFrame, 'Restore defaults'),
+        ),
         isSemantics(isEnabled: true),
       );
       semantics.dispose();

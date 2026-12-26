@@ -35,7 +35,9 @@ void main() {
       expect(find.text('Already the default'), findsOneWidget);
       final semantics = tester.ensureSemantics();
       expect(
-        tester.getSemantics(find.byType(KListRow)),
+        tester.getSemantics(
+          find.widgetWithText(SetupRowFrame, 'Restore defaults'),
+        ),
         isSemantics(isEnabled: false),
       );
       semantics.dispose();

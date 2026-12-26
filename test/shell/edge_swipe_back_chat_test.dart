@@ -11,7 +11,6 @@ import 'package:hilody/src/ai/ui/chat_return.dart'
     show pathInStack, routerTopPath;
 import 'package:hilody/src/library/library_extension.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
-import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody/src/screens/screens_extension.dart';
 import 'package:hilody/src/shell/ui/chat_host_shell.dart';
 import 'package:hilody_ui/hilody_ui.dart';

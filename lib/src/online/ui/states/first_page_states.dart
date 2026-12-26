@@ -24,6 +24,12 @@ bool showsResultsHeading(OnlineSearchView view, {bool chipChosen = false}) =>
       },
     };
 
+/// [child] kept clear of the floating dock. Not around a `KEmpty(aboveDock: true)`.
+Widget aboveDock(BuildContext context, Widget child) => Padding(
+  padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+  child: child,
+);
+
 /// One whole-body sliver centred above a floating dock. It is as tall as the
 /// room left under the slivers before it (never more, so the page does not
 /// scroll by the heading's height) and grows when [child] is taller. Built on
@@ -31,7 +37,7 @@ bool showsResultsHeading(OnlineSearchView view, {bool chipChosen = false}) =>
 /// scroll view: its minimum height assumes nothing follows), not on intrinsics, because the views
 /// hold layout builders.
 Widget fillSliver(BuildContext context, Widget child) {
-  final dock = MediaQuery.paddingOf(context).bottom;
+  final body = aboveDock(context, Center(child: child));
   return SliverLayoutBuilder(
     builder: (context, constraints) {
       final room =
@@ -40,10 +46,7 @@ Widget fillSliver(BuildContext context, Widget child) {
       return SliverToBoxAdapter(
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: room < 0 ? 0 : room),
-          child: Padding(
-            padding: EdgeInsets.only(bottom: dock),
-            child: Center(child: child),
-          ),
+          child: body,
         ),
       );
     },

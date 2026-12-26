@@ -208,6 +208,39 @@ void main() {
       );
     });
 
+    testWidgets('the sort dialog scales in like every dialog', (tester) async {
+      useWindow(tester, const Size(1200, 800));
+      final chosen = ValueNotifier<List<KSortEntry<String>>>(const []);
+      addTearDown(chosen.dispose);
+      await tester.pumpWidget(
+        scaledHost(
+          _openButton(
+            (c) => showKSortDialog<String>(
+              c,
+              options: const [],
+              chosen: chosen,
+              onAdd: (_) {},
+              onRemove: (_) {},
+              onFlip: (_) {},
+              onMove: (_, _) {},
+              onReset: () {},
+              strings: _sortStrings,
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      final scales = tester.widgetList<ScaleTransition>(
+        find.ancestor(
+          of: find.byType(Dialog),
+          matching: find.byType(ScaleTransition),
+        ),
+      );
+      expect(scales.any((s) => s.scale.value < 1), isTrue);
+    });
+
     testWidgets('showKLayeredMenu desktop uses dim scrim (0.45)', (
       tester,
     ) async {

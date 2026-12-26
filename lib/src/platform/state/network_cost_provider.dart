@@ -25,6 +25,12 @@ final networkCostProvider = Provider<NetworkCost>((ref) {
   return cost;
 });
 
+/// Whether this kind of device has a mobile data plan to spare: phones and
+/// tablets, whatever the window width. A tethered Linux is not one.
+final mobileDataDeviceProvider = Provider<bool>(
+  (_) => Platform.isAndroid || Platform.isIOS,
+);
+
 /// Whether the system reports no network at all (`unknown` is not that).
 /// Changes only when the answer flips.
 final networkOfflineProvider = Provider<bool>((ref) {

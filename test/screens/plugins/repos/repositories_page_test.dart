@@ -318,7 +318,7 @@ void main() {
       expect(tester.widget<FilledButton>(_addButton).onPressed, isNull);
       expect(
         find.text(
-          'The address of the plugins.json file. Must be https, except for '
+          'The address of the repository\'s catalog. Must be https, except for '
           'machines on your home network (localhost, 192.168.x…).',
         ),
         findsOneWidget,

@@ -30,9 +30,7 @@ MenuSpec buildFavoritesMenu(
   final name = playlistDisplayName(l10n, summary);
   final playable = detail.playableIds;
   final count = detail.entries.length;
-  final copyName = l10n.playlistFavoritesCopyName(
-    playlistMenuDate(l10n, today),
-  );
+  final copyName = l10n.playlistFavoritesCopyName(playlistMenuDate(today));
 
   final goResult = buildGoToRow(l10n, [
     if (!onOwnPage)

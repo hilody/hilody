@@ -12,10 +12,12 @@ import '../../../../playback/state/playback_providers.dart';
 import '../../../../playback/ui/play_mark_for.dart';
 import '../../../../playback/ui/track_block.dart';
 import '../../../../playback/ui/track_row_cover.dart';
+import '../../menus/online_song_info_tap.dart';
 import '../cloud_kinds.dart';
 import 'cloud_cover.dart';
 import 'cloud_menus.dart';
 import 'cloud_play.dart';
+import 'cloud_track_resolve.dart';
 
 /// One song row on a cloud search results list, album page, or playlist page.
 class CloudSongRow extends ConsumerWidget {
@@ -74,46 +76,50 @@ class CloudSongRow extends ConsumerWidget {
     final stopped = watchStoppedBlock(ref, l10n, current: playing);
     return KContextRegion(
       onOpen: (at) => openMenu(viaKeyboard: at == null),
-      child: KMediaCard(
-        title: cloudSongTitle(song),
-        line2: cloudSongArtist(song) ?? l10n.libraryInfoUnknownArtist,
-        line3:
-            stopped?.line ??
-            (showAlbum && album != null && album.isNotEmpty ? album : null),
-        line3Strong: stopped != null,
-        semanticsNote: rowSemanticsNote(l10n, stopped, null),
-        leading: TrackRowCover(
-          picture: CloudCover(
-            kind: kind,
-            accountUid: accountUid,
-            coverRef: tags?.coverRef,
-            placeholderSeed: song.locator,
-            dimension: KMediaCard.coverSize,
-            radius: KMediaCard.coverRadius,
-            trackLocators: [song.locator],
-            albumTitle: album,
-            albumArtist: albumArtist,
+      child: remoteSongInfoShortcut(
+        context,
+        resolve: (container) => resolveCloudTrack(container, accountUid, song),
+        child: KMediaCard(
+          title: cloudSongTitle(song),
+          line2: cloudSongArtist(song) ?? l10n.libraryInfoUnknownArtist,
+          line3:
+              stopped?.line ??
+              (showAlbum && album != null && album.isNotEmpty ? album : null),
+          line3Strong: stopped != null,
+          semanticsNote: rowSemanticsNote(l10n, stopped, null),
+          leading: TrackRowCover(
+            picture: CloudCover(
+              kind: kind,
+              accountUid: accountUid,
+              coverRef: tags?.coverRef,
+              placeholderSeed: song.locator,
+              dimension: KMediaCard.coverSize,
+              radius: KMediaCard.coverRadius,
+              trackLocators: [song.locator],
+              albumTitle: album,
+              albumArtist: albumArtist,
+            ),
+            current: playing,
+            mark: stopped == null,
+          ),
+          position: number,
+          positionMax: positionMax,
+          playMark: playMarkFor(ref, current: playing),
+          top: duration == null ? null : Text(formatClock(duration)),
+          bottom: CloudFavoriteButton(accountUid: accountUid, song: song),
+          trailing: LibraryMoreButton(
+            onPressed: ({required viaKeyboard}) =>
+                openMenu(viaKeyboard: viaKeyboard),
           ),
           current: playing,
-          mark: stopped == null,
+          currentLabel: currentRowLabel(
+            ref,
+            current: playing,
+            playingLabel: l10n.libraryNowPlaying,
+            loadingLabel: l10n.playbackRowLoading,
+          ),
+          onTap: onPlay,
         ),
-        position: number,
-        positionMax: positionMax,
-        playMark: playMarkFor(ref, current: playing),
-        top: duration == null ? null : Text(formatClock(duration)),
-        bottom: CloudFavoriteButton(accountUid: accountUid, song: song),
-        trailing: LibraryMoreButton(
-          onPressed: ({required viaKeyboard}) =>
-              openMenu(viaKeyboard: viaKeyboard),
-        ),
-        current: playing,
-        currentLabel: currentRowLabel(
-          ref,
-          current: playing,
-          playingLabel: l10n.libraryNowPlaying,
-          loadingLabel: l10n.playbackRowLoading,
-        ),
-        onTap: onPlay,
       ),
     );
   }

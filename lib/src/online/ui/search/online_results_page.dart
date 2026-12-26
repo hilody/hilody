@@ -3,7 +3,6 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
-import '../../../library/ui/browse/library_list_scaffold.dart';
 import '../../domain/link/link_text.dart';
 import '../../state/search/online_search_controller.dart';
 import '../states/first_page_states.dart';
@@ -66,38 +65,29 @@ class _OnlineResultsPageState extends State<OnlineResultsPage> {
     return OnlineSourceGate(
       installId: widget.installId,
       builder: (context, source) => KDetailTitleHost(
-        child: Column(
-          children: [
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: libraryGutter(context)),
-              // Watched here, below the gate, so no search starts while
-              // the gate shows nothing. No heading in the content (no
-              // results, offline): the header keeps the title instead
-              // of showing it only after a scroll.
-              child: Consumer(
-                builder: (context, ref, _) => PageHeader(
-                  title: title,
-                  titleInContent: ref.watch(
-                    searchProviderFor(searchKey, _chip).select(
-                      (v) => showsResultsHeading(v, chipChosen: _chip != null),
-                    ),
-                  ),
-                  shellActions: false,
-                  onBack: () => leaveOnlinePage(context),
+        child: KPageFrame(
+          // Watched here, below the gate, so no search starts while
+          // the gate shows nothing. No heading in the content (no
+          // results, offline): the header keeps the title instead
+          // of showing it only after a scroll.
+          header: Consumer(
+            builder: (context, ref, _) => PageHeader(
+              title: title,
+              titleInContent: ref.watch(
+                searchProviderFor(searchKey, _chip).select(
+                  (v) => showsResultsHeading(v, chipChosen: _chip != null),
                 ),
               ),
+              shellActions: false,
+              onBack: () => leaveOnlinePage(context),
             ),
-            Expanded(
-              child: KScrollInkSurface(
-                child: ResultsBody(
-                  searchKey: searchKey,
-                  sourceName: source,
-                  chip: _chip,
-                  onChip: (c) => setState(() => _chip = c),
-                ),
-              ),
-            ),
-          ],
+          ),
+          child: ResultsBody(
+            searchKey: searchKey,
+            sourceName: source,
+            chip: _chip,
+            onChip: (c) => setState(() => _chip = c),
+          ),
         ),
       ),
     );
