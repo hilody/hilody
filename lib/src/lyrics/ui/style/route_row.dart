@@ -216,7 +216,8 @@ class _RouteRowState extends State<RouteRow> {
       builder: (context, scale, child) => Transform.scale(
         scale: scale,
         alignment: centered ? Alignment.topCenter : Alignment.topLeft,
-        origin: Offset(0, centered ? _centeredName : station),
+        // Centred, the name itself starts at its top.
+        origin: Offset(0, centered ? 0 : station),
         child: child,
       ),
       child: Column(

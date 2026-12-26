@@ -387,6 +387,14 @@ void main() {
     expect(drawn('Line 3'), moreOrLessEquals(.8, epsilon: .001));
   });
 
+  testWidgets('a smaller centred name keeps its top', (tester) async {
+    await open(tester, align: LyricsAlign.center);
+    double down(int i) =>
+        tester.getTopLeft(find.text('Line $i', findRichText: true)).dy -
+        tester.getTopLeft(_row(i)).dy;
+    expect(down(3), moreOrLessEquals(down(0), epsilon: .01));
+  });
+
   testWidgets('a stanza sung again says so and has a double station', (
     tester,
   ) async {
