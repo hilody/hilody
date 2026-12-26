@@ -24,9 +24,6 @@ import 'sung_clock.dart';
 import 'translation/line_translation.dart';
 import 'translation/shown_translation.dart';
 
-export 'style/chat_look.dart' show deckBubbleKey, deckReplyKey, deckRuleKey;
-export 'style/route_look.dart' show deckLegKey;
-
 const double _top = 11;
 const double _side = 14;
 const double _labelHeight = 13 / 11;

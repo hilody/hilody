@@ -10,7 +10,6 @@ import '../../domain/lyrics_display_prefs.dart';
 import '../../domain/lyrics_style.dart';
 import '../../state/lyrics_settings.dart';
 import '../lyric_clock.dart';
-import '../lyric_sweep.dart';
 import '../synced_lyrics_scroll.dart' show lyricsAnchor;
 import 'chat_look.dart';
 import 'list_look.dart';
