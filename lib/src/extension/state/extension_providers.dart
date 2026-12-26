@@ -62,7 +62,8 @@ final songsDirectlyKindsProvider = Provider<Set<String>>((ref) {
       for (final entry in ref.watch(extensionRegistryProvider).cloudSources)
         if (entry.source.traits.songsDirectlyInFolder) entry.source.kind,
     };
-  } on Object {
+  } on Object catch (e) {
+    _uiLog.warning('source kinds failed: ${e.runtimeType}');
     return const {};
   }
 });
