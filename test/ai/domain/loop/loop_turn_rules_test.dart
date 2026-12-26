@@ -833,6 +833,19 @@ void main() {
       expect(code, 'network');
     });
 
+    test('a busy turn is stored as its own card', () async {
+      final code = await storedCode((ctl) async => const RunBusy());
+      expect(code, 'previous_turn_busy');
+    });
+
+    test('an unreadable plugin is stored as its own card', () async {
+      final code = await storedCode(
+        (ctl) async =>
+            const RunUnavailable(RunUnavailableReason.packageUnreadable),
+      );
+      expect(code, 'plugin_broken');
+    });
+
     test('a blocked host is stored as host_not_allowed', () async {
       final code = await storedCode(
         (ctl) async => const RunFailed(

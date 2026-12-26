@@ -18,14 +18,12 @@ final _t0 = DateTime(2026, 11, 27, 19, 5);
 
 ChatOutcomeView _view(
   ChatCardKind card, {
-  ChatCardAction action = ChatCardAction.retry,
   ChatMessageEnd end = ChatMessageEnd.error,
   String? host,
   DateTime? retryAt,
 }) => ChatOutcomeView(
   end: end,
   card: card,
-  action: action,
   errorCode: AiErrorCode.server,
   host: host,
   retryAt: retryAt,
@@ -219,7 +217,7 @@ List<_Row> _rows() => [
   (
     name: 'broken package',
     message: _stored('server'),
-    view: _view(ChatCardKind.pluginBroken, action: ChatCardAction.openPlugin),
+    view: _view(ChatCardKind.pluginBroken),
     title: 'Plugin hỏng, cần cài lại',
     body: 'Không đọc được gói của Claude. Mở trang plugin để cài lại.',
     button: 'Mở plugin',
@@ -428,10 +426,7 @@ void main() {
         tester,
         row,
         messages: [userRow(1), row],
-        view: _view(
-          ChatCardKind.pluginBroken,
-          action: ChatCardAction.openPlugin,
-        ),
+        view: _view(ChatCardKind.pluginBroken),
       );
       await tester.tap(find.text('Mở plugin'));
       await settle(tester);

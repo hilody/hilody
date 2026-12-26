@@ -9,7 +9,6 @@ import '../output/chat_output_parser.dart';
 const internalErrorView = ChatOutcomeView(
   end: ChatMessageEnd.error,
   card: ChatCardKind.server,
-  action: ChatCardAction.retry,
   errorCode: AiErrorCode.server,
 );
 
@@ -44,7 +43,6 @@ const limitReachedView = ChatOutcomeView(
 const tooLargeView = ChatOutcomeView(
   end: ChatMessageEnd.error,
   card: ChatCardKind.tooLarge,
-  action: ChatCardAction.newConversation,
   errorCode: AiErrorCode.tooLarge,
 );
 
