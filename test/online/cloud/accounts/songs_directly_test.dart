@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
@@ -6,11 +8,13 @@ import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/library/data/cloud/cloud_account_repository.dart';
 import 'package:hilody/src/library/data/cloud/cloud_connections.dart';
+import 'package:hilody/src/library/domain/cloud/library_folder_cover.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/scan/album_grouping_settings.dart';
 import 'package:hilody/src/online/ui/cloud/accounts/library_section.dart';
 import 'package:hilody/src/online/ui/cloud/cloud_folder_picker_page.dart';
 import 'package:hilody/src/online/ui/cloud/cloud_kinds.dart';
+import 'package:hilody/src/online/ui/cloud/folder/folder_cloud_menu.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
@@ -21,6 +25,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../database/support/test_db.dart';
 import '../../../library/cloud/fixture.dart';
 import '../../../support/cloud_kinds.dart';
+import '../../../library/ui/menus/menu_pump.dart';
 import '../../../support/memory_settings_store.dart';
 
 class _Chats extends Fixture {
@@ -157,5 +162,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('AC/DC'), findsOneWidget);
     expect(find.text('Account › AC/DC'), findsOneWidget);
+
+    // The folder's ⋮ menu passes the name it shows, too.
+    unawaited(
+      openCloudFolderMenu(
+        tester.element(find.byType(CloudLibrarySection)),
+        kind: kind,
+        accountUid: 'c',
+        accountName: 'Account',
+        folder: const CloudFolder(id: '200', name: 'Podcasts'),
+        cover: NoCover(),
+        trail: const [],
+      ),
+    );
+    await pumpMenu(tester);
+    await tester.tap(find.text(l.cloudFolderMenuAdd));
+    await pumpMenu(tester);
+    expect(
+      (await liveRemoteLibraryFolders(f.db, source)).map((f) => f.displayPath),
+      ['AC/DC', 'Podcasts'],
+    );
   });
 }
