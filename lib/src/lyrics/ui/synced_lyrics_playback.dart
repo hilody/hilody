@@ -8,6 +8,7 @@ import '../../playback/state/playback_position_provider.dart';
 import '../../playback/state/playback_providers.dart';
 import '../domain/lyrics.dart';
 import '../state/playing_lyrics_providers.dart';
+import 'lyric_clock.dart';
 import 'synced_lyrics_scroll.dart';
 
 final _log = Logger('lyrics_view');
@@ -25,8 +26,14 @@ mixin SyncedLyricsPlayback<T extends ConsumerStatefulWidget>
   /// Kept by a listener (no rebuild); true until the player says otherwise.
   bool _seekable = true;
 
+  /// Line presses so far: only the last one says which line is sung.
+  int _presses = 0;
+
   /// The lyrics currently shown by this view.
   Lyrics get currentLyrics;
+
+  /// The clock the lines are swept by; null when none of them has word times.
+  LyricClock? get lyricClock;
 
   /// Initializes playback index tracking and seekability observation.
   void initPlayback() {
@@ -81,19 +88,34 @@ mixin SyncedLyricsPlayback<T extends ConsumerStatefulWidget>
     // The file is not open: a seek has nothing to act on, and marking the
     // line first would leave it marked while the song stays where it is.
     if (!_seekable) return;
+    final press = ++_presses;
+    final time = currentLyrics.lines[index].time;
+    // Before the line changes: the clock still has the old place, which would
+    // show the pressed line as sung until the seek is done.
+    final release = lyricClock?.hold(time);
     // Pressing a line gives the view back to the song at once; the seek
     // lands a moment later and the provider then agrees.
     setActiveIndex(index);
     backToLine();
+    // The song did not move: highlight the line it is really on.
+    void stayed() {
+      release?.call(moved: false);
+      if (!mounted || press != _presses) return;
+      setActiveIndex(ref.read(playingLyricsLineProvider));
+    }
+
     unawaited(
       ref
           .read(playerControllerProvider)
-          .seek(currentLyrics.lines[index].time)
-          .catchError((Object error, StackTrace stack) {
-            _log.warning('seek from a lyric line failed', error, stack);
-            // The song did not move: highlight the line it is really on.
-            if (mounted) setActiveIndex(ref.read(playingLyricsLineProvider));
-          }),
+          .seek(time)
+          .then(
+            // A file that started opening meanwhile takes no seek.
+            (_) => _seekable ? release?.call(moved: true) : stayed(),
+            onError: (Object error, StackTrace stack) {
+              _log.warning('seek from a lyric line failed', error, stack);
+              stayed();
+            },
+          ),
     );
   }
 }

@@ -463,6 +463,19 @@ the previous availability. Errors are reported through `DictStatus`.
     report before is a seek back: it takes its line and stands until a later
     report. `lyrics/domain/position_report.dart` holds the rules it shares with
     `LyricClock`, which starts a range watched late where the song is by then.
+  - **A pressed line** holds the view's `LyricClock` at the line's time until
+    the seek is done, so the clock's old place never shows it as sung. Reports
+    are only remembered meanwhile; after the seek the clock stands until the
+    song is seen moving. A seek that fails, or finds the file being opened,
+    gives the line and the clock back to the last report. Only the end of the
+    last press counts.
+  - **Typed lines** (`lyric_typing.dart`, `lyricTypedSpans`; no style uses it
+    yet): the spans of a `KTextSweep` at `unsung: 0`, one character as
+    displayed at a time, the characters of a word sharing its time evenly.
+    A word of a joining script (Hebrew, Arabic, Indic, Mongolian) and a
+    furigana cell light whole; text added before the first word shows from the
+    start and text after the last one when that word ends. Without word times
+    everything shows at once: no time is guessed.
   - Unsung text is at 65 % (80 % over the cover, in the accent colour and in a
     chat bubble). Furigana is swept with its
     base text; the reading line under it follows `readingSweep` (segment

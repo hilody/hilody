@@ -43,9 +43,13 @@ class FakePlayer implements PlayerController {
   /// When set, every seek throws it.
   Object? seekError;
 
+  /// When set, a seek waits for it before it ends.
+  Future<void>? seekGate;
+
   @override
   Future<void> seek(Duration position) async {
     seekTargets.add(position);
+    if (seekGate != null) await seekGate;
     if (seekError != null) throw seekError!;
   }
 
