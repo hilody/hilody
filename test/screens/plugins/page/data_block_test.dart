@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -161,6 +163,29 @@ void main() {
           startsWith('clearing plugin data failed: '),
         );
       });
+
+      for (final fails in [false, true]) {
+        final end = fails ? 'fails' : 'ends';
+        testWidgets('the trash is off until the delete $end', (tester) async {
+          final run = RunState(storageBytes: 2048);
+          final gate = run.ops.gate = Completer<void>();
+          run.ops.fail = fails;
+          await _pump(tester, run: run, size: size);
+          await tester.tap(_clearStorage);
+          await tester.pumpAndSettle();
+          expect(_clearEnabled(tester, _clearStorage), isTrue);
+          await tester.tap(find.text('Clear').last);
+          await tester.pumpAndSettle();
+          expect(_clearEnabled(tester, _clearStorage), isFalse);
+          await tester.tap(_clearStorage);
+          await tester.pumpAndSettle();
+          expect(find.text('Clear the plugin’s own storage?'), findsNothing);
+          gate.complete();
+          await tester.pumpAndSettle();
+          expect(_clearEnabled(tester, _clearStorage), isTrue);
+          expect(run.ops.storageCleared, fails ? isEmpty : ['id-demo']);
+        });
+      }
 
       testWidgets('no saved lyrics: "None yet", Clear dimmed', (tester) async {
         await _pump(tester, run: RunState(), size: size);

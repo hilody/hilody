@@ -67,11 +67,12 @@ class DataBlock extends ConsumerWidget {
                 ),
           clearTooltip: l10n.pluginsDataClearStorageTooltip,
           canClear: (bytes ?? 0) > 0,
-          onClear: () => _clear(
+          onClear: (deleting) => _clear(
             context,
             ref,
             title: l10n.pluginsDataClearStorageTitle,
             body: l10n.pluginsDataClearStorageBody,
+            deleting: deleting,
             done: l10n.pluginsDataStorageCleared,
             run: ref.read(pluginDataOpsProvider).clearStorage,
           ),
@@ -91,11 +92,12 @@ class DataBlock extends ConsumerWidget {
                 : l10n.pluginsDataSavedLyricsNone,
             clearTooltip: l10n.pluginsDataClearLyricsTooltip,
             canClear: saved?.hasAny ?? false,
-            onClear: () => _clear(
+            onClear: (deleting) => _clear(
               context,
               ref,
               title: l10n.pluginsDataClearLyricsTitle,
               body: l10n.pluginsDataClearLyricsBody,
+              deleting: deleting,
               done: l10n.pluginsDataLyricsCleared,
               run: ref.read(pluginDataOpsProvider).clearSavedLyrics,
             ),
@@ -137,6 +139,7 @@ class DataBlock extends ConsumerWidget {
     required String body,
     required String done,
     required Future<void> Function(String installId) run,
+    required VoidCallback deleting,
   }) async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
@@ -150,6 +153,7 @@ class DataBlock extends ConsumerWidget {
       destructive: true,
     );
     if (!ok) return;
+    deleting();
     var succeeded = true;
     try {
       await run(installId);
@@ -164,7 +168,7 @@ class DataBlock extends ConsumerWidget {
 
 /// A static row of the block: title, the value under it, a trash button at
 /// the end. [value] is null while it is still being read.
-class _DataRow extends StatelessWidget {
+class _DataRow extends StatefulWidget {
   const _DataRow({
     required this.title,
     required this.value,
@@ -177,17 +181,34 @@ class _DataRow extends StatelessWidget {
   final String? value;
   final String clearTooltip;
   final bool canClear;
-  final VoidCallback onClear;
+
+  /// Asks and deletes; calls `deleting` once the user has said yes.
+  final Future<void> Function(VoidCallback deleting) onClear;
+
+  @override
+  State<_DataRow> createState() => _DataRowState();
+}
+
+class _DataRowState extends State<_DataRow> {
+  bool _busy = false;
+
+  Future<void> _press() async {
+    await widget.onClear(() {
+      if (mounted) setState(() => _busy = true);
+    });
+    if (mounted) setState(() => _busy = false);
+  }
 
   @override
   Widget build(BuildContext context) {
+    final value = widget.value;
     return SetupRowFrame(
-      title: Text(title),
-      subtitle: value == null ? null : Text(value!),
+      title: Text(widget.title),
+      subtitle: value == null ? null : Text(value),
       trailing: KIconButton(
         icon: KIcons.delete,
-        tooltip: clearTooltip,
-        onPressed: canClear ? onClear : null,
+        tooltip: widget.clearTooltip,
+        onPressed: widget.canClear && !_busy ? _press : null,
       ),
     );
   }

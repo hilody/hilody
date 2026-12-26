@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -19,14 +20,19 @@ class FakeDataOps implements PluginDataOps {
   final lyricsCleared = <String>[];
   bool fail = false;
 
+  /// Holds every delete back until it is completed.
+  Completer<void>? gate;
+
   @override
   Future<void> clearStorage(String installId) async {
+    await gate?.future;
     if (fail) throw StateError('disk');
     storageCleared.add(installId);
   }
 
   @override
   Future<void> clearSavedLyrics(String providerId) async {
+    await gate?.future;
     if (fail) throw StateError('disk');
     lyricsCleared.add(providerId);
   }
