@@ -340,6 +340,7 @@ class _FolderSource extends FakeCloudSource {
     hasFileNames: true,
     refreshesSongs: false,
     loginInKeyring: false,
+    songsDirectlyInFolder: false,
   );
 }
 

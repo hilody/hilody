@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/remote_library_folders.dart';
 import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/library/data/cloud/browse/account_browse_runner.dart';
 import 'package:hilody/src/library/data/cloud/browse/browse_session_cache.dart';
@@ -1672,6 +1673,43 @@ void main() {
     });
 
     tearDown(() => runner.dispose());
+
+    test('a listed library folder takes its new name', () async {
+      await addRemoteLibraryFolder(db, davSourceId, '100', 'Old', 1);
+      liveFolders['dav-1'] = {'100'};
+      accounts['dav-1'] = FakeCloudBrowse(
+        onLevel: (folderId, pageToken, cancel) async => const Ok(
+          FolderBrowsePage(
+            folders: [
+              CloudFolder(id: '100', name: 'New'),
+              CloudFolder(id: '200', name: 'Other'),
+            ],
+            files: [],
+          ),
+        ),
+      );
+      Future<List<String>> names() async => [
+        for (final f in await liveRemoteLibraryFolders(db, davSourceId))
+          f.displayPath,
+      ];
+
+      // A source with real paths keeps its display path.
+      await service.openRoot('dav-1', cancel: CancelToken());
+      expect(await names(), ['Old']);
+
+      final directly = FolderBrowseService(
+        runner: runner,
+        cache: BrowseSessionCache(),
+        db: db,
+        browseFor: (uid, _) => accounts[uid],
+        liveLibraryFolderKeys: (uid) => liveFolders[uid]!,
+        touch: touched.add,
+        songsDirectlyInFolder: true,
+      );
+      await directly.openRoot('dav-1', cancel: CancelToken());
+      expect(await names(), ['New']);
+      directly.dispose();
+    });
 
     test('opens the viewed account root directly with folderId null', () async {
       final requestedFolderIds = <String?>[];

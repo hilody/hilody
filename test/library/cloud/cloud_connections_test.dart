@@ -49,6 +49,7 @@ final class _Source implements CloudSource {
     hasFileNames: false,
     refreshesSongs: refreshes,
     loginInKeyring: false,
+    songsDirectlyInFolder: false,
   );
 
   @override

@@ -153,7 +153,11 @@ Future<MenuSpec> songMenuSpec(
   bool Function()? abandoned,
 }) async {
   final db = container.read(appDatabaseProvider);
-  final links = await trackLinks(db, info.id);
+  final links = await trackLinks(
+    db,
+    info.id,
+    songsDirectly: _songsDirectly(container),
+  );
   if (links == null) throw ItemGoneException('track ${info.id}');
   final favorites = await _first(
     container,
@@ -282,13 +286,20 @@ Future<MenuSpec> albumMenuSpec(
         key: encoded,
         title: album.title,
       ),
-      folders: await foldersOf(db, scope),
+      folders: await foldersOf(
+        db,
+        scope,
+        songsDirectly: _songsDirectly(container),
+      ),
       kinds: await container.read(libraryMembershipProvider).kindsOf(scope),
     ),
     origin,
     env,
   );
 }
+
+bool Function(String kind) _songsDirectly(ProviderContainer container) =>
+    container.read(songsDirectlyKindsProvider).contains;
 
 Future<MenuSpec> artistMenuSpec(
   ProviderContainer container,
@@ -339,7 +350,11 @@ Future<MenuSpec> artistMenuSpec(
         ),
         '',
       ),
-      folders: await foldersOf(db, scope),
+      folders: await foldersOf(
+        db,
+        scope,
+        songsDirectly: _songsDirectly(container),
+      ),
       kinds: await container.read(libraryMembershipProvider).kindsOf(scope),
     ),
     origin,
@@ -406,7 +421,11 @@ Future<MenuSpec> _groupMenuSpec(
       name: name,
       ids: await songIds(db, scope, sort, ''),
       albums: await albumSummaries(db, scope: scope, newestFirst: true),
-      folders: await foldersOf(db, scope),
+      folders: await foldersOf(
+        db,
+        scope,
+        songsDirectly: _songsDirectly(container),
+      ),
       durationMs: totals.durationMs,
     ),
     origin,
@@ -462,7 +481,7 @@ Future<MenuSpec> folderMenuSpec(
   final sort = SortOrder.by(SortCriterion.title);
   final direct = await songIds(
     db,
-    folderPlayScope(folder.sourceId, key, flat: true),
+    folderPlayScope(folder.sourceId, key, flat: folder.directOnly(key)),
     sort,
     '',
   );
@@ -473,7 +492,7 @@ Future<MenuSpec> folderMenuSpec(
   // its own songs in the flat view).
   final totals = await groupTotals(
     db,
-    folderPlayScope(folder.sourceId, key, flat: flat),
+    folderPlayScope(folder.sourceId, key, flat: flat && folder.directOnly(key)),
   );
   return buildFolderMenu(
     FolderMenuData(

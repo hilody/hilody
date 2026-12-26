@@ -85,6 +85,7 @@ final class CloudSourceTraits {
     required this.hasFileNames,
     required this.refreshesSongs,
     required this.loginInKeyring,
+    required this.songsDirectlyInFolder,
   });
   final CloudBrowseView browseView;
 
@@ -109,6 +110,12 @@ final class CloudSourceTraits {
   /// The login is kept in the device keyring, never in the database. Such an
   /// account is added by its own sign-in, not by address and password.
   final bool loginInKeyring;
+
+  /// Songs sit directly in their library folder: the folder key is the first
+  /// part of a locator, and the parts between it and the file name are ids the
+  /// app never shows. Such a source leaves `CloudSongItem.relPath` empty, and
+  /// names a folder with `displayPath`. Only with [scansIntoLibrary].
+  final bool songsDirectlyInFolder;
 }
 
 /// Optional: a provider that holds a connection. Called once per open.

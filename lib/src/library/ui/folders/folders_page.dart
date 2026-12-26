@@ -332,7 +332,7 @@ class _FoldersBody extends ConsumerWidget {
         final scope = SongScope.folder(
           root.source.sourceId,
           node.key,
-          direct: true,
+          direct: root.source.directOnly(node.key),
         );
         final path = root.folder == null
             ? root.source.accountName
@@ -350,7 +350,10 @@ class _FoldersBody extends ConsumerWidget {
                 sort: songSort,
                 filter: input.filter,
                 direct: true,
-                pathLine: node.key.isEmpty ? path : '$path/${node.key}',
+                pathLine: node.key.isEmpty
+                    ? path
+                    // Such a key is an id; the node carries the folder's name.
+                    : '$path/${root.source.songsDirectly ? node.name : node.key}',
               ),
             ),
           ],

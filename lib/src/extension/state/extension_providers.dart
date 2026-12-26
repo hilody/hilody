@@ -54,6 +54,21 @@ final localCopiesAvailableProvider = Provider<bool>((ref) {
 CloudSourceTraits? cloudSourceTraitsOf(Ref ref, String kind) =>
     ref.read(extensionRegistryProvider).cloudSource(kind)?.source.traits;
 
+/// Source kinds with `CloudSourceTraits.songsDirectlyInFolder`; empty in a
+/// container without a registry, which has no such source.
+final songsDirectlyKindsProvider = Provider<Set<String>>((ref) {
+  try {
+    return {
+      for (final entry in ref.watch(extensionRegistryProvider).cloudSources)
+        if (entry.source.traits.songsDirectlyInFolder) entry.source.kind,
+    };
+  } on Object catch (e) {
+    // Tests without a registry end up here, so not a warning.
+    _uiLog.fine('source kinds failed: ${e.runtimeType}');
+    return const {};
+  }
+});
+
 final licenseServiceProvider = Provider<LicenseService>(
   (ref) => ref.watch(extensionRegistryProvider).licenseService,
 );
