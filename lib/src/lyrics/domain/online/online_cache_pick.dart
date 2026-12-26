@@ -147,8 +147,7 @@ TrackLyrics? lyricsFromCache(
   ];
   int rankOf((OnlineCacheEntry, LyricsSource) r) {
     final (e, s) = r;
-    final same =
-        s.item != null || durationExact(e.remoteDurationMs, trackDuration);
+    final same = sameRecording(refOf(e, s), trackDuration);
     final text = e.text;
     if (text == null) return same ? 3 : 4;
     if (!text.synced) return 2;
@@ -173,12 +172,11 @@ TrackLyrics? lyricsFromCache(
   final (e, s) = worded(best)
       ? best
       : usable
+                // A worded result of the first rank means [best] is one too.
                 .where(
                   (r) =>
                       worded(r) &&
-                      (rankOf(best) != 0 ||
-                          best.$1.reading == null ||
-                          r.$1.reading != null),
+                      (best.$1.reading == null || r.$1.reading != null),
                 )
                 .firstOrNull ??
             best;

@@ -43,9 +43,10 @@ class OpenSources {
 /// - synced lyrics or the instrumental flag of this recording
 ///   ([sameRecording]): none.
 ///
-/// Where a source stands in [sources] does not matter. Closed ones are dropped: a plugin by [isSourceClosed] (while lyrics show,
-/// any found row closes it), the own source by [isPlayingSourceClosed]. The
-/// own source is held back until [started].
+/// Where a source stands in [sources] does not matter. Closed ones are
+/// dropped: a plugin by [isSourceClosed] (while lyrics show, any found row
+/// closes it), the own source by [isPlayingSourceClosed]. The own source is
+/// held back until [started].
 OpenSources openSources({
   required List<LyricsSource> sources,
   required List<OnlineCacheEntry> cache,
