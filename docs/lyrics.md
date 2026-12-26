@@ -212,7 +212,7 @@ Audio file / .lrc ──► Rust read_embedded_lyrics / lrc_file_read
 |---|---|---|
 | `lyrics.font_scale` | `medium` | `small`, `medium`, `large` (`LyricsFontScale`) |
 | `lyrics.align` | `style` | `style` (left, or two sides in the chat style), `start`, `center` (`LyricsAlign`); a stored `start` or `center` is kept |
-| `lyrics.style` | `list` | `list`, `chat`, `route`, `code` (`LyricsStyle`); picked on `/settings/lyrics/style` |
+| `lyrics.style` | `list` | `list`, `chat`, `route`, `code`, `dialog` (`LyricsStyle`) or `skin:<installId>` (`LyricsStyleChoice`); picked on `/settings/lyrics/style` |
 | `lyrics.hint` | `false` | Code: what is not sung yet of the sung line shows faintly |
 | `lyrics.chat_reply` | `false` | Chat: the translation as a reply bubble |
 | `lyrics.auto_return` | `off` | `off`, `s3`, `s5`, `s10` (`LyricsAutoReturn`) |
@@ -434,6 +434,18 @@ the previous availability. Errors are reported through `DictStatus`.
     the list; its case in `lyricsStyleLook` (no `default`, so it does not
     compile without one); its name, sample picture and description on the
     style page in Settings.
+  - **Lyrics skins:** `resolvedLyricsStyleProvider` turns the choice into a
+    built-in style plus the skin's `LyricsSpec` (none for a built-in). A skin
+    still being listed draws nothing; one that cannot be read, or is gone,
+    shows the list and the stored choice stays. The look of the built-in style
+    takes the skin: chat colours the two sung bubbles (a sung-before bubble
+    keeps 24 % of the colour), the train line its track, moved towards
+    `onSurface` until it reads at 3 : 1 on the page ground. A skin never sets
+    the text colour: black or white is picked (`lyrics_skin_paint.dart`). Its
+    font (`serif`, `mono`) goes on the lines and the tall card, the app's font
+    filling in; the one-line card and the lyrics on or under the cover have no
+    style. A synced view can follow a `LyricsSample` instead of the player,
+    which is how the skin preview runs.
   - **Code** (`ui/style/code_*.dart`, `deck_code.dart`): a line is a statement,
     `name.call("words");`, numbered, typed with a caret as it is sung
     (`lyricTypedSpans`). The name is the only artist, else the title
