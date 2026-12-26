@@ -54,6 +54,7 @@ void main() {
   late int blockedSource;
   late int open;
   late int hidden;
+  late ({int track, int index}) playing;
   late int unknown;
   late String mixUid;
   late int mixId;
@@ -154,6 +155,7 @@ void main() {
       tracks: [TrackId(open), TrackId(hidden)],
       playlistUids: [PlaylistUids.favorites],
     );
+    playing = (track: hidden, index: 0);
     for (final (i, id) in [open, hidden, unknown].indexed) {
       await addPlay(db, id, playedAt: 1000 + i);
     }
@@ -164,10 +166,10 @@ void main() {
         nowPlayingProvider.overrideWith(
           (ref) => Stream.value(
             NowPlaying(
-              entryId: 1,
-              trackId: TrackId(hidden),
+              entryId: playing.index + 1,
+              trackId: TrackId(playing.track),
               playing: true,
-              index: 0,
+              index: playing.index,
               length: 2,
             ),
           ),
@@ -188,7 +190,7 @@ void main() {
                 QueueItem(entryId: 1, trackId: TrackId(hidden), sortKey: 'a'),
                 QueueItem(entryId: 2, trackId: TrackId(open), sortKey: 'b'),
               ],
-              current: 0,
+              current: playing.index,
             ),
           ),
         ),
@@ -320,6 +322,44 @@ void main() {
     expect({for (final p in lists) p.name: p.trackCount}.values, [1, 1]);
     final now = await toolEnv.playback.nowPlaying();
     expect((now.positionMs, now.durationMs), (0, null));
+  });
+
+  test('blocked songs are not counted in the queue', () async {
+    final toolEnv = env();
+    final tools = container.read(aiToolRegistryProvider);
+    Future<Map<String, Object?>> run(String name) async =>
+        jsonDecode((await tools.byName(name)!.run(const {}, toolEnv)).text)
+            as Map<String, Object?>;
+
+    // The loaded entry is the blocked one, ahead of the open one.
+    final queue = await run('get_queue');
+    expect(queue['total'], 1);
+    expect(queue, isNot(contains('current')));
+    // Under the entry id the player knows it by.
+    expect((queue['items']! as List).single, startsWith('2|$open|'));
+    final variable = await readVariable(AiVariable.queue, toolEnv);
+    expect((variable as VariableFound).full, contains('length: 1'));
+    expect(variable.full, isNot(contains('(unavailable)')));
+
+    playing = (track: open, index: 1);
+    container.invalidate(nowPlayingProvider);
+    container.invalidate(queueViewProvider);
+    final now = await run('get_now_playing');
+    expect((now['queueIndex'], now['queueLength']), (0, 1));
+    expect((await run('get_queue'))['current'], 0);
+  });
+
+  test('a blocked song leaves no gap in the ranks', () async {
+    // The blocked songs are played more than the open one.
+    for (final id in [hidden, hidden, unknown]) {
+      await addPlay(db, id, playedAt: 2000);
+    }
+    final top = await env().history.mostPlayed(
+      StatsRange.all,
+      offset: 0,
+      limit: 10,
+    );
+    expect(top.rows.map((r) => (r.track.id, r.rank)), [(open, 1)]);
   });
 
   Future<ChipResolution> chip(ChipRef ref) => ChipResolver(

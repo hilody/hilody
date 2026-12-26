@@ -178,12 +178,14 @@ class HistoryPortImpl implements HistoryPort {
     required this.store,
     required this.lookup,
     required this.enabled,
+    this.aiFilter = const NoAiSourceFilter(),
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
 
   final HistoryStore store;
   final TrackLookup lookup;
   final Future<bool> Function() enabled;
+  final AiSourceFilter aiFilter;
   final DateTime Function() _now;
 
   @override
@@ -213,11 +215,23 @@ class HistoryPortImpl implements HistoryPort {
       for (final e in top.entries) e.track.id.value,
     ]);
     final byId = {for (final t in visible.visible) t.id.value: t};
-    final rows = <StatsRow>[
-      for (final e in top.entries)
-        if (byId[e.track.id.value] case final hit?)
-          StatsRow(rank: e.rank, track: _row(hit), plays: e.count),
-    ];
+    // A song kept from the AI leaves no gap in the ranks either; a hidden one
+    // still does.
+    final blocked = await aiFilter.blockedOf([
+      for (final e in top.entries) e.track.id.value,
+    ]);
+    var above = 0;
+    final rows = <StatsRow>[];
+    // The entries come in rank order.
+    for (final e in top.entries) {
+      if (blocked.contains(e.track.id.value)) {
+        above++;
+      } else if (byId[e.track.id.value] case final hit?) {
+        rows.add(
+          StatsRow(rank: e.rank - above, track: _row(hit), plays: e.count),
+        );
+      }
+    }
     return (
       rows: rows.skip(offset).take(limit).toList(),
       songs: rows.length,

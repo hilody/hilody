@@ -69,6 +69,7 @@ ToolEnv buildToolEnv(Ref ref) {
       store: ref.read(historyStoreProvider),
       lookup: lookup,
       enabled: () async => ref.read(historyEnabledProvider),
+      aiFilter: aiFilter,
     ),
     playlists: PlaylistsPortImpl(
       store: ref.read(playlistStoreProvider),
