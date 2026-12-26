@@ -10993,6 +10993,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsAbilityRomanizeAi => 'Phiên âm lời bằng AI';
 
   @override
+  String get pluginsAbilityMetadata => 'Tìm thông tin bài hát để điền vào tag';
+
+  @override
+  String get pluginsAbilityAiChat => 'Kết nối một dịch vụ AI để trò chuyện';
+
+  @override
   String get pluginsPageData => 'Dữ liệu';
 
   @override

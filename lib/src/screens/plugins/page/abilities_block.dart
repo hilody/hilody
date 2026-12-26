@@ -88,11 +88,11 @@ class AbilitiesBlock extends StatelessWidget {
         ];
       case PluginKind.metadata:
         return [
-          (glyph, l10n.pluginsKindMetadata, [l10n.pluginsKindHelpMetadata]),
+          (glyph, l10n.pluginsKindMetadata, [l10n.pluginsAbilityMetadata]),
         ];
       case PluginKind.aiChat:
         return [
-          (glyph, l10n.pluginsKindAiChat, [l10n.pluginsKindHelpAiChat]),
+          (glyph, l10n.pluginsKindAiChat, [l10n.pluginsAbilityAiChat]),
         ];
     }
   }

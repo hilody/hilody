@@ -11887,6 +11887,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsAbilityRomanizeAi => 'Transliterate lyrics with AI';
 
   @override
+  String get pluginsAbilityMetadata => 'Finds song info to fill in tags';
+
+  @override
+  String get pluginsAbilityAiChat => 'Connects an AI service you can chat with';
+
+  @override
   String get pluginsPageData => 'Data';
 
   @override

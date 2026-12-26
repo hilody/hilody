@@ -119,11 +119,11 @@ void main() {
     ),
     'metadata': (
       _manifest(PluginKind.metadata),
-      ['Metadata: Finds song info to fill in tags.'],
+      ['Metadata: Finds song info to fill in tags'],
     ),
     'ai-chat': (
       _manifest(PluginKind.aiChat),
-      ['AI chat: Connects an AI service you can chat with.'],
+      ['AI chat: Connects an AI service you can chat with'],
     ),
   };
   for (final MapEntry(key: name, value: (manifest, rows)) in cases.entries) {

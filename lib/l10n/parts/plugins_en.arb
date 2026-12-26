@@ -814,6 +814,8 @@
   "pluginsAbilityTranslate": "Translate lyrics",
   "pluginsAbilityTranslateAi": "Translate lyrics with AI",
   "pluginsAbilityRomanizeAi": "Transliterate lyrics with AI",
+  "pluginsAbilityMetadata": "Finds song info to fill in tags",
+  "pluginsAbilityAiChat": "Connects an AI service you can chat with",
   "pluginsPageData": "Data",
   "pluginsPageOwnStorage": "Plugin’s own storage",
   "pluginsPageSavedLyrics": "Lyrics saved from this source",

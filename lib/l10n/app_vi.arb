@@ -8300,6 +8300,8 @@
   "pluginsAbilityTranslate": "Dịch lời",
   "pluginsAbilityTranslateAi": "Dịch lời bằng AI",
   "pluginsAbilityRomanizeAi": "Phiên âm lời bằng AI",
+  "pluginsAbilityMetadata": "Tìm thông tin bài hát để điền vào tag",
+  "pluginsAbilityAiChat": "Kết nối một dịch vụ AI để trò chuyện",
   "pluginsPageData": "Dữ liệu",
   "pluginsPageOwnStorage": "Bộ nhớ riêng của plugin",
   "pluginsPageSavedLyrics": "Lời đã lưu từ nguồn này",

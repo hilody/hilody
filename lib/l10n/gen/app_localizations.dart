@@ -16373,6 +16373,18 @@ abstract class AppLocalizations {
   /// **'Transliterate lyrics with AI'**
   String get pluginsAbilityRomanizeAi;
 
+  /// No description provided for @pluginsAbilityMetadata.
+  ///
+  /// In en, this message translates to:
+  /// **'Finds song info to fill in tags'**
+  String get pluginsAbilityMetadata;
+
+  /// No description provided for @pluginsAbilityAiChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Connects an AI service you can chat with'**
+  String get pluginsAbilityAiChat;
+
   /// No description provided for @pluginsPageData.
   ///
   /// In en, this message translates to:
