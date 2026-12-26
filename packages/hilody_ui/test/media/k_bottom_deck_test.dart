@@ -804,30 +804,36 @@ void main() {
             ],
             child: Align(
               alignment: Alignment.bottomCenter,
-              child: ValueListenableBuilder(
-                valueListenable: page,
-                builder: (context, shown, _) => KBottomDeck(
-                  row: 144,
-                  pages: [
-                    _Page(
-                      id: 'blank',
-                      label: 'Label',
-                      text: '',
-                      draw: (_) => const SizedBox.shrink(),
-                    ),
-                    _Page(
-                      id: 'fade',
-                      label: 'Label',
-                      text: '',
-                      draw: (room) => KGroundFade(moves: room.moves),
-                    ),
-                  ],
-                  page: shown,
-                  onChanged: (id) => page.value = id,
-                  fallback: 'blank',
-                  bottomInset: 0,
-                  previousLabel: 'Previous page',
-                  nextLabel: 'Next page',
+              // Tight, so the swipe lays out nothing of the ground: what
+              // repaints the fade is the swipe itself.
+              child: SizedBox(
+                height: 27 + 144,
+                width: 393,
+                child: ValueListenableBuilder(
+                  valueListenable: page,
+                  builder: (context, shown, _) => KBottomDeck(
+                    row: 144,
+                    pages: [
+                      _Page(
+                        id: 'blank',
+                        label: 'Label',
+                        text: '',
+                        draw: (_) => const SizedBox.shrink(),
+                      ),
+                      _Page(
+                        id: 'fade',
+                        label: 'Label',
+                        text: '',
+                        draw: (room) => KGroundFade(moves: room.moves),
+                      ),
+                    ],
+                    page: shown,
+                    onChanged: (id) => page.value = id,
+                    fallback: 'blank',
+                    bottomInset: 0,
+                    previousLabel: 'Previous page',
+                    nextLabel: 'Next page',
+                  ),
                 ),
               ),
             ),
@@ -870,6 +876,8 @@ void main() {
       tester.getCenter(find.byType(KBottomDeck)),
     );
     await finger.moveBy(const Offset(-40, 0));
+    // Painted here first: what moves on from it has to paint again.
+    await tester.pump();
     await finger.moveBy(const Offset(-160, 0));
     await tester.pump();
     expect(find.byType(KGroundFade), findsOneWidget);
