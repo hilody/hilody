@@ -1073,6 +1073,29 @@ void main() {
     expect(painter.grounds, const [Color(0xFF101010)]);
   });
 
+  testWidgets('a marker lies behind words with readings, not behind the '
+      'readings', (tester) async {
+    active.value = 0;
+    await pump(
+      tester,
+      lines: const [LyricLine(Duration.zero, '漢字')],
+      reading: const LineReading(ruby: [RubySpan(start: 0, end: 2, text: 'か')]),
+      skin: const LyricsSpec(
+        kind: LyricsSkinKind.code,
+        code: LyricsCode(light: _dark, activeLine: CodeActiveLine.marker),
+      ),
+    );
+    final words = find.byType(KRubyText);
+    expect(
+      tester.widget<KRubyText>(words).style!.backgroundColor,
+      const Color(0xFF303030),
+    );
+    final reading = tester.widget<RichText>(
+      find.descendant(of: words, matching: find.text('か', findRichText: true)),
+    );
+    expect(reading.text.style!.backgroundColor, Colors.transparent);
+  });
+
   testWidgets('the ground is painted once, whatever line is sung', (
     tester,
   ) async {
