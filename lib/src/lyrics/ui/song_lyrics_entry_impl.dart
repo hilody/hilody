@@ -21,6 +21,7 @@ import '../data/online/pin_store.dart';
 import '../domain/online/online_rows.dart';
 import '../state/online/online_lookup_providers.dart';
 import '../domain/local_lyrics_pick.dart';
+import '../domain/lyrics.dart';
 import '../domain/lyrics_summary.dart';
 import '../state/lyrics_loader_provider.dart';
 import '../state/playing_lyrics_providers.dart';
@@ -86,7 +87,7 @@ class LyricsSongEntry implements SongLyricsEntry {
       return onlineSourceLabel(
         l10n,
         plugin: online.providerName,
-        synced: online.synced,
+        kind: online.kind,
         instrumental: online.instrumental,
         nameOnly: online.fromPlaying,
       );
@@ -114,7 +115,7 @@ class LyricsSongEntry implements SongLyricsEntry {
   }) => onlineSourceLabel(
     l10n,
     plugin: pick.providerName,
-    synced: pick.text?.synced ?? false,
+    kind: pick.text?.kind ?? LyricsKind.plain,
     instrumental: pick.text == null && pick.instrumental,
     nameOnly: fromPlaying,
   );

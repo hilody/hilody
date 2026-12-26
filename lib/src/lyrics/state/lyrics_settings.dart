@@ -2,6 +2,7 @@ import '../../platform/domain/setting.dart';
 import '../../platform/state/settings_providers.dart';
 import '../domain/local_lyrics_pick.dart';
 import '../domain/lyrics_display_prefs.dart';
+import '../domain/lyrics_style.dart';
 import '../domain/online/source_prefs.dart';
 
 /// A setting stored as the name of an enum member; an unknown stored name
@@ -26,7 +27,24 @@ final Setting<LyricsFontScale> lyricsFontScaleSetting = _enumSetting(
 final Setting<LyricsAlign> lyricsAlignSetting = _enumSetting(
   'lyrics.align',
   LyricsAlign.values,
-  LyricsAlign.start,
+  LyricsAlign.style,
+);
+
+final Setting<LyricsStyle> lyricsStyleSetting = _enumSetting(
+  'lyrics.style',
+  LyricsStyle.values,
+  LyricsStyle.list,
+);
+
+/// Chat style: the translation is a reply bubble of its own.
+final Setting<bool> lyricsChatReplySetting = Setting<bool>(
+  'lyrics.chat_reply',
+  false,
+  decode: (json) {
+    if (json is bool) return json;
+    throw FormatException('not a bool: $json');
+  },
+  encode: (v) => v,
 );
 
 final Setting<LyricsAutoReturn> lyricsAutoReturnSetting = _enumSetting(
@@ -79,6 +97,8 @@ final Setting<List<SourcePref>> lyricsOnlineSourcesSetting =
 
 final lyricsFontScaleProvider = settingNotifierProvider(lyricsFontScaleSetting);
 final lyricsAlignProvider = settingNotifierProvider(lyricsAlignSetting);
+final lyricsStyleProvider = settingNotifierProvider(lyricsStyleSetting);
+final lyricsChatReplyProvider = settingNotifierProvider(lyricsChatReplySetting);
 final lyricsAutoReturnProvider = settingNotifierProvider(
   lyricsAutoReturnSetting,
 );

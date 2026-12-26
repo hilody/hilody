@@ -1,3 +1,4 @@
+import '../../domain/lyrics.dart';
 import '../../domain/lyrics_status.dart';
 
 /// The plugin behind what a track shows, when that is online lyrics.
@@ -5,7 +6,7 @@ class OnlineShown {
   const OnlineShown({
     required this.providerId,
     required this.providerName,
-    required this.synced,
+    required this.kind,
     this.instrumental = false,
     this.fromPlaying = false,
   });
@@ -14,7 +15,7 @@ class OnlineShown {
 
   /// The name the lyrics were found or kept with.
   final String providerName;
-  final bool synced;
+  final LyricsKind kind;
   final bool instrumental;
 
   /// The lyrics are the track's own source's (its streaming plugin), not a
@@ -28,13 +29,13 @@ OnlineShown? onlineShownOf(TrackLyrics lyrics) => switch (lyrics) {
   LyricsShown(:final lyrics) when lyrics.online != null => OnlineShown(
     providerId: lyrics.online!.providerId,
     providerName: lyrics.online!.providerName,
-    synced: lyrics.synced,
+    kind: lyrics.kind,
     fromPlaying: lyrics.online!.fromPlaying,
   ),
   LyricsInstrumental(:final ref) => OnlineShown(
     providerId: ref.providerId,
     providerName: ref.providerName,
-    synced: false,
+    kind: LyricsKind.plain,
     instrumental: true,
     fromPlaying: ref.fromPlaying,
   ),

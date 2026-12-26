@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../database/state/database_providers.dart';
+import '../../database/tables.dart' show wordTimesMarkPrefix;
 import 'plugin_actions_provider.dart';
 import 'plugin_store_providers.dart' show PluginConfigStatus;
 import 'plugin_services_provider.dart';
@@ -92,9 +93,13 @@ class _DbPluginDataOps implements PluginDataOps {
   @override
   Future<void> clearSavedLyrics(String providerId) async {
     final db = _ref.read(appDatabaseProvider);
-    await (db.delete(
-      db.onlineLyrics,
-    )..where((t) => t.providerId.equals(providerId))).go();
+    await (db.delete(db.onlineLyrics)..where(
+          (t) => t.providerId.isIn([
+            providerId,
+            '$wordTimesMarkPrefix$providerId',
+          ]),
+        ))
+        .go();
     _ref.invalidate(savedLyricsStatsProvider(providerId));
   }
 }

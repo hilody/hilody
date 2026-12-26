@@ -1,0 +1,134 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
+import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
+import 'package:hilody/src/screens/settings/settings_routes.dart';
+import 'package:hilody/src/screens/settings/ui/lyrics/lyrics_style_page.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../support/memory_settings_store.dart';
+import 'support/settings_host.dart';
+
+class _FailingStore extends MemorySettingsStore {
+  @override
+  Future<void> write(String key, Object? value) async =>
+      throw StateError('disk full');
+}
+
+Finder _card(String name) => find.byWidgetPredicate(
+  (w) => w is KSeekStyleCard && w.title == name,
+  description: 'the card $name',
+);
+
+bool _selected(WidgetTester tester, String name) =>
+    tester.widget<KSeekStyleCard>(_card(name)).selected;
+
+void main() {
+  testWidgets('the lyrics row names the style and opens its page', (
+    tester,
+  ) async {
+    await pumpSettings(tester, location: SettingsPaths.lyrics);
+    await tester.scrollUntilVisible(find.text('Lyrics style'), 100);
+    expect(find.text('List'), findsOneWidget);
+    await tester.tap(find.text('Lyrics style'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LyricsStylePage), findsOneWidget);
+    expect(_selected(tester, 'List'), isTrue);
+  });
+
+  testWidgets('a card applies at once and Undo brings the style back', (
+    tester,
+  ) async {
+    final h = await pumpSettings(
+      tester,
+      location: SettingsPaths.lyricsStyle,
+      scaffold: true,
+    );
+    await tester.tap(_card('Two-sided chat'));
+    await tester.pumpAndSettle();
+    expect(h.container.read(lyricsStyleProvider), LyricsStyle.chat);
+    expect(_selected(tester, 'Two-sided chat'), isTrue);
+    expect(find.text('Using Two-sided chat.'), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(h.container.read(lyricsStyleProvider), LyricsStyle.list);
+  });
+
+  testWidgets('the reply switch shows for the chat style and keeps its value', (
+    tester,
+  ) async {
+    final h = await pumpSettings(
+      tester,
+      location: SettingsPaths.lyricsStyle,
+      scaffold: true,
+    );
+    const row = 'Translation as a reply';
+    expect(find.text(row), findsNothing);
+    await tester.tap(_card('Two-sided chat'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(row));
+    await tester.tap(find.text(row));
+    await tester.pumpAndSettle();
+    expect(h.container.read(lyricsChatReplyProvider), isTrue);
+    await tester.ensureVisible(_card('List'));
+    await tester.tap(_card('List'));
+    await tester.pumpAndSettle();
+    expect(find.text(row), findsNothing);
+    await tester.tap(_card('Two-sided chat'));
+    await tester.pumpAndSettle();
+    expect(h.container.read(lyricsChatReplyProvider), isTrue);
+  });
+
+  testWidgets('the arrow keys choose a card', (tester) async {
+    final h = await pumpSettings(
+      tester,
+      location: SettingsPaths.lyricsStyle,
+      scaffold: true,
+      size: const Size(1280, 800),
+    );
+    await tester.tap(_card('List'));
+    for (var i = 0; i < 20; i++) {
+      final focused = tester
+          .widget<KSeekStyleCard>(_card('List'))
+          .focusNode!
+          .hasPrimaryFocus;
+      if (focused) break;
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+    }
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(h.container.read(lyricsStyleProvider), LyricsStyle.chat);
+  });
+
+  testWidgets('a failed save is logged and nothing is thrown', (tester) async {
+    final logged = <String>[];
+    final sub = Logger.root.onRecord.listen((r) => logged.add(r.message));
+    addTearDown(sub.cancel);
+    await pumpSettings(
+      tester,
+      location: SettingsPaths.lyricsStyle,
+      scaffold: true,
+      store: _FailingStore(),
+    );
+    await tester.tap(_card('Two-sided chat'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(logged, contains(contains('saving the lyrics style failed')));
+  });
+
+  testWidgets('360 wide at 200 %: nothing overflows', (tester) async {
+    await pumpSettings(
+      tester,
+      location: SettingsPaths.lyricsStyle,
+      size: const Size(360, 800),
+      textScale: 2,
+      locale: const Locale('vi'),
+    );
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -900));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+}

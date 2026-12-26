@@ -6,9 +6,13 @@ import '../domain/lyrics_display_prefs.dart';
 /// whatever the dimming setting: over a picture it must stay readable.
 @immutable
 class LyricsDimFloor extends ThemeExtension<LyricsDimFloor> {
-  const LyricsDimFloor(this.alpha);
+  const LyricsDimFloor(this.alpha, {this.added});
 
   final double alpha;
+
+  /// Set on a ground of its own: the opacity of the translation and the
+  /// reading under a line, whatever their own rule says.
+  final double? added;
 
   @override
   LyricsDimFloor copyWith() => this;

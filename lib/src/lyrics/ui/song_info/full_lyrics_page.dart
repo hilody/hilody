@@ -136,7 +136,7 @@ class _Body extends ConsumerWidget {
               Row(
                 spacing: KSpace.x2,
                 children: [
-                  LyricsKindPill(synced: lyrics.synced),
+                  LyricsKindPill(kind: lyrics.kind),
                   Expanded(
                     child: Text(
                       '${data.source} · '

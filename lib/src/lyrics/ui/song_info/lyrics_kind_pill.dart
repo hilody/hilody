@@ -2,38 +2,44 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../domain/lyrics.dart';
 import '../online/online_labels.dart';
 
-/// The "Đồng bộ" / "Thường" pill: synced lyrics are `tertiaryContainer`,
-/// plain ones a quiet neutral.
+/// The "Karaoke" / "Đồng bộ" / "Thường" pill: karaoke is `primaryContainer`,
+/// synced `tertiaryContainer`, plain a quiet neutral.
 class LyricsKindPill extends StatelessWidget {
-  const LyricsKindPill({super.key, required this.synced});
+  const LyricsKindPill({super.key, required this.kind});
 
-  final bool synced;
+  final LyricsKind kind;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: synced
-            ? scheme.tertiaryContainer
-            : scheme.surfaceContainerHighest,
-        borderRadius: KRadius.xs,
+    final (Color fill, Color on) = switch (kind) {
+      LyricsKind.karaoke => (
+        scheme.primaryContainer,
+        scheme.onPrimaryContainer,
       ),
+      LyricsKind.synced => (
+        scheme.tertiaryContainer,
+        scheme.onTertiaryContainer,
+      ),
+      LyricsKind.plain => (
+        scheme.surfaceContainerHighest,
+        scheme.onSurfaceVariant,
+      ),
+    };
+    return DecoratedBox(
+      decoration: BoxDecoration(color: fill, borderRadius: KRadius.xs),
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: KSpace.x2,
           vertical: KSpace.x1,
         ),
         child: Text(
-          onlineKindLabel(AppLocalizations.of(context), synced: synced),
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: synced
-                ? scheme.onTertiaryContainer
-                : scheme.onSurfaceVariant,
-            fontWeight: FontWeight.w700,
-          ),
+          onlineKindLabel(AppLocalizations.of(context), kind),
+          style: Theme.of(context).textTheme.labelSmall
+              ?.copyWith(color: on, fontWeight: FontWeight.w700),
         ),
       ),
     );

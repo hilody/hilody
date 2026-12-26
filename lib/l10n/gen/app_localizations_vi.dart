@@ -7915,10 +7915,16 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get lyricsLabelTagKaraoke => 'Lời trong tag · Karaoke';
+
+  @override
   String get lyricsLabelTagSynced => 'Lời trong tag · Đồng bộ';
 
   @override
   String get lyricsLabelTagPlain => 'Lời trong tag · Thường';
+
+  @override
+  String get lyricsLabelLrcKaraoke => 'Tệp .lrc · Karaoke';
 
   @override
   String get lyricsLabelLrcSynced => 'Tệp .lrc · Đồng bộ';
@@ -7959,6 +7965,16 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String lyricsChatGapLeft(int seconds) {
+    return '$seconds giây';
+  }
+
+  @override
+  String lyricsChatAgain(int count) {
+    return 'Hát lại lần $count';
+  }
+
+  @override
   String get lyricsGapLabel => 'Khoảng nhạc không lời';
 
   @override
@@ -7977,7 +7993,39 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsOpenScreen => 'Mở màn lời';
 
   @override
-  String get lyricsPlaceRow => 'Kiểu lời…';
+  String get lyricsPlaceRow => 'Lời ở Đang phát…';
+
+  @override
+  String get lyricsStyleSetting => 'Kiểu lời';
+
+  @override
+  String get lyricsStyleBuiltIn => 'Có sẵn';
+
+  @override
+  String get lyricsStyleList => 'Danh sách';
+
+  @override
+  String get lyricsStyleListDesc =>
+      'Các câu xếp thành danh sách, câu đang hát sáng lên.';
+
+  @override
+  String get lyricsStyleChat => 'Chat hai phía';
+
+  @override
+  String get lyricsStyleChatDesc =>
+      'Mỗi câu một bong bóng, đổi phía theo từng khổ.';
+
+  @override
+  String get lyricsStyleReply => 'Câu dịch là tin trả lời';
+
+  @override
+  String get lyricsStyleReplyDesc =>
+      'Không áp dụng khi bản dịch đang ở kiểu Thay dòng.';
+
+  @override
+  String lyricsStyleUsing(String name) {
+    return 'Đang dùng $name.';
+  }
 
   @override
   String get lyricsHiddenNotice => 'Đã ẩn lời tới bài sau. Mở lại ở ⋮.';
@@ -8119,10 +8167,16 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsChoiceOff => 'Không hiện lời';
 
   @override
+  String get lyricsChoiceSubTagKaraoke => 'Trong tag · Karaoke';
+
+  @override
   String get lyricsChoiceSubTagSynced => 'Trong tag · Đồng bộ';
 
   @override
   String get lyricsChoiceSubTagPlain => 'Trong tag · Thường';
+
+  @override
+  String get lyricsChoiceSubLrcKaraoke => 'Tệp .lrc · Karaoke';
 
   @override
   String get lyricsChoiceSubLrcSynced => 'Tệp .lrc · Đồng bộ';
@@ -8196,6 +8250,13 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get lyricsSettingsAlign => 'Căn lời';
+
+  @override
+  String get lyricsSettingsAlignStyle => 'Theo kiểu lời';
+
+  @override
+  String get lyricsSettingsAlignCaption =>
+      'Theo kiểu lời: Chat hai phía đứng hai bên, các kiểu khác căn trái.';
 
   @override
   String get lyricsSettingsAlignStart => 'Trái';
@@ -8437,6 +8498,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String lyricsPausedMessage(String time) {
     return 'Các nguồn lời đang tạm dừng tới $time: máy chủ báo quá nhiều yêu cầu. Tới giờ đó Hilody tự tìm lại.';
   }
+
+  @override
+  String get lyricsKindKaraoke => 'Karaoke';
 
   @override
   String get lyricsKindSynced => 'Đồng bộ';

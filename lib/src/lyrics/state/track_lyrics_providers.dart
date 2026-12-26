@@ -35,6 +35,7 @@ import 'online/online_lookup_providers.dart';
 import 'online/playback_started_provider.dart';
 import 'online/playing_source_provider.dart';
 import 'online/search_once_provider.dart';
+import 'online/word_times_refresh_provider.dart';
 
 export 'lyrics_facts_provider.dart';
 
@@ -424,7 +425,19 @@ TrackLyrics resolveLyricsState(Ref ref, TrackId id, {required bool lookup}) {
       ref.read(onlineLookupsProvider).startIfIdle(target.jobKey);
     }
   }
-  if (playing) _armWake(ref, resolution.wakeAt, now);
+  if (playing) {
+    _armWake(ref, resolution.wakeAt, now);
+    wantWordTimes(
+      ref,
+      id,
+      target: target,
+      resolution: resolution,
+      cache: [...?cache.value, ...?ownCache?.value],
+      autoOn: autoOn,
+      started: started,
+      rejected: rejects.value ?? const RejectedResults(),
+    );
+  }
   return switch (state) {
     LyricsShown(:final lyrics) => LyricsShown(_withGap(lyrics)),
     _ => state,

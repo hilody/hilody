@@ -27,9 +27,13 @@ sealed class SourceRun<T> {
 
 /// Data the plugin returned and the reader accepted.
 final class SourceOk<T> extends SourceRun<T> {
-  const SourceOk(this.value);
+  const SourceOk(this.value, {this.partial = false});
 
   final T value;
+
+  /// A request inside the run failed, so [value] may lack what that request
+  /// would have added.
+  final bool partial;
 }
 
 /// A failure; [retryAfter] is the service's own wait request.

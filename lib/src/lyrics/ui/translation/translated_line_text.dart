@@ -43,6 +43,8 @@ class TranslatedLineText extends StatelessWidget {
     required this.textAlign,
     required this.duration,
     this.curve = KMotion.emphasized,
+    this.hug = false,
+    this.rubyUp = 1,
   }) : assert(
          translation == null ||
              (translationStyle != null && originalStyle != null),
@@ -88,6 +90,13 @@ class TranslatedLineText extends StatelessWidget {
   /// Style changes use [KMotion.emphasized] by default or
   /// [KMotion.lyricStepCurve] to match synced scrolling.
   final Curve curve;
+
+  /// As narrow as the words, with a thin rule above the translation: for a
+  /// line in a bubble.
+  final bool hug;
+
+  /// Scales ruby up where the line is set smaller than its readings.
+  final double rubyUp;
 
   Widget _added(
     String text,
@@ -143,7 +152,7 @@ class TranslatedLineText extends StatelessWidget {
     Widget ruby(Color? color) => KRubyText(
       shown,
       spans: rubySpans,
-      readingScale: readingSize.lineScale,
+      readingScale: readingSize.lineScale * rubyUp,
       rubyColor: color,
       locale: locale,
       textDirection: originalDirection,
@@ -222,8 +231,23 @@ class TranslatedLineText extends StatelessWidget {
           _smallRow(readingText, readingStyle ?? originalStyle!, readingWords),
         ],
         if (trText != null) ...[
-          const SizedBox(height: _gap),
-          _added(trText, translationStyle!, direction: direction),
+          if (hug)
+            Container(
+              margin: const EdgeInsets.only(top: 6),
+              padding: const EdgeInsets.only(top: 5),
+              decoration: BoxDecoration(
+                border: Border(
+                  top: BorderSide(
+                    color: translationStyle!.color!.withValues(alpha: .35),
+                  ),
+                ),
+              ),
+              child: _added(trText, translationStyle!, direction: direction),
+            )
+          else ...[
+            const SizedBox(height: _gap),
+            _added(trText, translationStyle!, direction: direction),
+          ],
         ] else if (waiting) ...[
           const SizedBox(height: _gap),
           TranslationPlaceholder(
@@ -234,11 +258,12 @@ class TranslatedLineText extends StatelessWidget {
       ],
     ];
 
-    final column = Column(
+    Widget column = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: children,
     );
+    if (hug) column = IntrinsicWidth(child: column);
     if (trText != null) {
       return Semantics(
         label: '$shownOriginal, $trText',

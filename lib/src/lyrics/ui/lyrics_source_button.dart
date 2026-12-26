@@ -73,10 +73,13 @@ class LyricsSourceButton extends ConsumerWidget {
       tooltip: tooltip,
       semanticLabel: label,
       color: switch (summary) {
+        LyricsSummary.tagKaraoke ||
         LyricsSummary.tagSynced ||
         LyricsSummary.tagPlain ||
+        LyricsSummary.lrcKaraoke ||
         LyricsSummary.lrcSynced ||
         LyricsSummary.lrcPlain ||
+        LyricsSummary.onlineKaraoke ||
         LyricsSummary.onlineSynced ||
         LyricsSummary.onlinePlain => scheme.primary,
         LyricsSummary.off || LyricsSummary.searching => null,

@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/data/media_kit_engine.dart';
-import 'package:hilody/src/playback/data/mpv_options.dart';
 import 'package:hilody/src/playback/domain/audio_engine.dart';
 import 'package:logging/logging.dart';
 
 import '../support/fake_mpv_console.dart';
+import '../support/scripted_mpv.dart';
 
 class _ThrowingSetMpv extends FakeMpvConsole {
   _ThrowingSetMpv(this.name, this.error);
@@ -19,116 +19,18 @@ class _ThrowingSetMpv extends FakeMpvConsole {
   }
 }
 
-class _ScriptedMpv implements MpvConsole {
-  final commands = <List<String>>[];
-  final props = <String, String>{'keep-open': 'yes'};
-  final ids = <int>[];
-  int playingPos = -1;
-  bool idle = true;
-  bool eofReached = false;
-  double? durationSeconds = 180.0;
-
-  bool dropAppends = false;
-  bool unreadableAppendId = false;
-  bool goIdleOnAppend = false;
-  bool advanceOnAppend = false;
-  bool eofOnAppend = false;
-
-  int _nextId = 10;
-
-  @override
-  Future<void> command(List<String> args) async {
-    commands.add(args);
-    switch (args) {
-      case ['loadfile', _, 'replace']:
-        ids
-          ..clear()
-          ..add(_nextId++);
-        playingPos = 0;
-        idle = false;
-        eofReached = false;
-      case ['loadfile', _, 'append']:
-        if (goIdleOnAppend) {
-          ids.add(_nextId++);
-          playingPos = -1;
-          idle = true;
-          return;
-        }
-        if (dropAppends) return;
-        ids.add(_nextId++);
-        if (eofOnAppend) eofReached = true;
-        if (advanceOnAppend && playingPos >= 0) {
-          playingPos++;
-          eofReached = false;
-        }
-      case ['playlist-remove', final idxStr]:
-        final idx = int.parse(idxStr);
-        ids.removeAt(idx);
-        if (idx < playingPos) playingPos--;
-      case ['playlist-clear']:
-        ids.clear();
-        playingPos = -1;
-      case ['playlist-next']:
-        if (playingPos + 1 < ids.length) {
-          playingPos++;
-          eofReached = false;
-        }
-      case ['stop']:
-        ids.clear();
-        playingPos = -1;
-        idle = true;
-        eofReached = false;
-    }
-  }
-
-  @override
-  Future<String> get(String name) async {
-    switch (name) {
-      case 'playlist-playing-pos':
-        return '$playingPos';
-      case 'playlist-count':
-        return '${ids.length}';
-      case 'idle-active':
-        return idle ? 'yes' : 'no';
-      case 'eof-reached':
-        return eofReached ? 'yes' : 'no';
-      case 'duration':
-        final d = durationSeconds;
-        if (d == null) throw StateError('duration unavailable');
-        return '$d';
-    }
-    final m = RegExp(r'^playlist/(\d+)/id$').firstMatch(name);
-    if (m != null) {
-      final i = int.parse(m.group(1)!);
-      if (unreadableAppendId && i > playingPos) {
-        throw StateError('unreadable id at $i');
-      }
-      if (i < 0 || i >= ids.length) throw StateError('index out of range: $i');
-      return '${ids[i]}';
-    }
-    final v = props[name];
-    if (v == null) throw StateError('property unavailable: $name');
-    return v;
-  }
-
-  @override
-  Future<void> set(String name, String value) async {
-    props[name] = value;
-  }
-}
-
 EngineMedia _media(int id, String name, {int handoff = 1}) => EngineMedia(
   EngineToken(entryId: id, generation: 1, handoff: handoff),
   '/music/$name',
 );
 
 void main() {
-  late _ScriptedMpv mpv;
+  late ScriptedMpv mpv;
   late MediaKitEngine engine;
   late List<EngineEvent> events;
 
   setUp(() {
-    mpv = _ScriptedMpv();
+    mpv = ScriptedMpv();
     engine = MediaKitEngine(mpv: mpv);
     events = <EngineEvent>[];
     engine.events.listen(events.add);
@@ -406,7 +308,7 @@ void main() {
   });
 
   test(
-    'eof observed during setNext marks after-end state alongside EngineEnded',
+    'eof observed during setNext moves on to that next, not reporting an end',
     () async {
       await engine.load(_media(1, 'a.flac'), play: true);
       await pumpEventQueue();
@@ -416,7 +318,15 @@ void main() {
       await engine.setNext(_media(2, 'b.flac', handoff: 2));
       await pumpEventQueue();
 
-      expect(events.whereType<EngineEnded>().single.token.entryId, 1);
+      await engine.poll();
+      await pumpEventQueue();
+
+      expect(
+        mpv.commands.where((c) => c.first == 'playlist-next'),
+        hasLength(1),
+      );
+      expect(events.whereType<EngineAdvanced>().single.token.entryId, 2);
+      expect(events.whereType<EngineEnded>(), isEmpty);
       expect(engine.afterEndForTest, isTrue);
     },
   );
@@ -467,5 +377,230 @@ void main() {
     expect(engineLogs.single.message, isNot(contains('SECRET')));
     expect(engineLogs.single.message, contains('${err.runtimeType}'));
     expect(engineLogs.single.error, same(err));
+  });
+
+  test('a current without a length that played and went idle ends', () async {
+    mpv.durationSeconds = null;
+    await engine.load(_media(1, 'a.flac'), play: true);
+    engine.coreIdleForTest('no');
+    mpv
+      ..idle = true
+      ..playingPos = -1
+      ..ids.clear();
+    await engine.poll();
+    await engine.poll();
+
+    expect(events.whereType<EngineEnded>(), hasLength(1));
+  });
+
+  group('end of the last file', () {
+    /// [body] on the test's fake clock, with an engine made inside it.
+    void tail(String name, Future<void> Function(WidgetTester tester) body) {
+      testWidgets(name, (tester) async {
+        engine = MediaKitEngine(mpv: mpv);
+        events = <EngineEvent>[];
+        engine.events.listen(events.add);
+        await body(tester);
+        await engine.dispose();
+      });
+    }
+
+    Future<void> endWith({required int heardMs}) async {
+      await engine.load(_media(1, 'a.flac'), play: true);
+      engine.heardForTest(Duration(milliseconds: heardMs));
+      // mpv's jump to the end, which is not a heard position.
+      engine.heardForTest(const Duration(seconds: 180));
+      mpv
+        ..endSeconds = 180
+        ..eofReached = true;
+      await engine.poll();
+      // The report is queued behind the poll: let it start its wait.
+      await engine.poll();
+    }
+
+    Future<void> wait(WidgetTester tester, int ms) =>
+        tester.pump(Duration(milliseconds: ms));
+
+    Iterable<EngineEvent> ended() => events.whereType<EngineEnded>();
+
+    tail('is reported only once the tail is out', (tester) async {
+      await endWith(heardMs: 179600);
+      await wait(tester, 150);
+      expect(ended(), isEmpty);
+      expect(mpv.props['pause'], 'no');
+      await wait(tester, 400);
+      expect(ended(), hasLength(1));
+    });
+
+    tail('counts as sounding until the end is reported', (tester) async {
+      final sounding = <bool>[];
+      engine.sounding.listen(sounding.add);
+      await engine.load(_media(1, 'a.flac'), play: true);
+      engine
+        ..coreIdleForTest('no')
+        ..heardForTest(const Duration(milliseconds: 179100));
+      mpv
+        ..endSeconds = 180
+        ..eofReached = true;
+      // mpv says it is idle before the engine has seen the end.
+      engine.coreIdleForTest('yes');
+      await engine.poll();
+      await engine.poll();
+      engine.coreIdleForTest('yes');
+      await wait(tester, 800);
+      expect(sounding.last, isTrue);
+      expect(ended(), isEmpty);
+      await wait(tester, 200);
+      expect(ended(), hasLength(1));
+      expect(sounding.last, isFalse);
+    });
+
+    tail('takes longer at a slower speed', (tester) async {
+      mpv.props['speed'] = '0.5';
+      await endWith(heardMs: 179700);
+      await wait(tester, 400);
+      expect(ended(), isEmpty);
+      await wait(tester, 300);
+      expect(ended(), hasLength(1));
+    });
+
+    tail('is not waited for longer than the limit', (tester) async {
+      await endWith(heardMs: 100000);
+      await wait(tester, 1700);
+      expect(ended(), isEmpty);
+      await wait(tester, 500);
+      expect(ended(), hasLength(1));
+    });
+
+    for (final (name, command) in <(String, Future<void> Function())>[
+      ('a load', () => engine.load(_media(2, 'b.flac'), play: true)),
+      (
+        'a seek',
+        () {
+          mpv.eofReached = false;
+          return engine.seek(Duration.zero);
+        },
+      ),
+      ('a stop', () => engine.stop()),
+      ('dispose', () => engine.dispose()),
+      ('an added song', () => engine.setNext(_media(2, 'b.flac', handoff: 2))),
+    ]) {
+      tail('is dropped by $name during the tail', (tester) async {
+        await endWith(heardMs: 179700);
+        await command();
+        await wait(tester, 500);
+        expect(ended(), isEmpty);
+      });
+    }
+
+    tail('an end read before a seek took effect is not reported', (
+      tester,
+    ) async {
+      await endWith(heardMs: 179700);
+      // `eof-reached` still says yes when the seek's own poll reads it.
+      await engine.seek(Duration.zero);
+      await engine.poll();
+      mpv.eofReached = false;
+      await wait(tester, 2500);
+      expect(ended(), isEmpty);
+    });
+
+    final flush = equals(['seek', '100', 'absolute-percent+exact']);
+
+    /// What mpv does on the flushing seek: it leaves the end and reaches it
+    /// again.
+    Future<void> endAgain() async {
+      mpv.eofReached = false;
+      await engine.poll();
+      mpv.eofReached = true;
+      await engine.poll();
+    }
+
+    tail('a pause after the report stops the output, silently', (tester) async {
+      await endWith(heardMs: 179700);
+      await wait(tester, 400);
+      await engine.pause();
+      expect(mpv.commands.last, flush);
+      await endAgain();
+      await wait(tester, 2500);
+      expect(ended(), hasLength(1));
+    });
+
+    tail('a pause during the tail stops the output and reports', (
+      tester,
+    ) async {
+      await endWith(heardMs: 179700);
+      await engine.pause();
+      expect(mpv.commands.last, flush);
+      expect(ended(), hasLength(1));
+      await endAgain();
+      await wait(tester, 2500);
+      expect(ended(), hasLength(1));
+    });
+
+    tail('a pause already queued when the end is seen reports it', (
+      tester,
+    ) async {
+      await engine.load(_media(1, 'a.flac'), play: true);
+      mpv
+        ..endSeconds = 180
+        ..eofReached = true;
+      final poll = engine.poll();
+      final pause = engine.pause();
+      await poll;
+      await pause;
+      // At once, not by a timer that would find mpv in the middle of the seek.
+      expect(ended(), hasLength(1));
+      await endAgain();
+      await wait(tester, 2500);
+      expect(ended(), hasLength(1));
+    });
+
+    tail('a pause before the end is seen still reports it, once', (
+      tester,
+    ) async {
+      await engine.load(_media(1, 'a.flac'), play: true);
+      mpv
+        ..endSeconds = 180
+        ..eofReached = true;
+      final pause = engine.pause();
+      final poll = engine.poll();
+      await pause;
+      await poll;
+      await wait(tester, 2500);
+      expect(ended(), hasLength(1));
+    });
+
+    tail('a pause in the middle of a file seeks nowhere', (tester) async {
+      await engine.load(_media(1, 'a.flac'), play: true);
+      await engine.pause();
+      expect(mpv.commands, isNot(contains(flush)));
+    });
+
+    tail('a seek back after the flush reports the next end', (tester) async {
+      await endWith(heardMs: 179700);
+      await engine.pause();
+      await engine.seek(const Duration(seconds: 100));
+      await endAgain();
+      await wait(tester, 2500);
+      expect(ended(), hasLength(2));
+    });
+
+    tail('a song added after the flush is moved on to', (tester) async {
+      await endWith(heardMs: 179700);
+      await engine.pause();
+      await engine.setNext(_media(2, 'b.flac', handoff: 2));
+      await engine.poll();
+      expect(mpv.commands, contains(equals(['playlist-next'])));
+      expect(events.whereType<EngineAdvanced>(), hasLength(1));
+      expect(mpv.props['pause'], 'yes');
+    });
+
+    tail('a seek that lands on the end reports it again', (tester) async {
+      await endWith(heardMs: 179700);
+      await engine.seek(const Duration(seconds: 180));
+      await wait(tester, 2200);
+      expect(ended(), hasLength(1));
+    });
   });
 }

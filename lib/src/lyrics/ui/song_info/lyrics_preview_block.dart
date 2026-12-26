@@ -68,7 +68,7 @@ class _LyricsPreviewBlockState extends State<LyricsPreviewBlock> {
       button: true,
       container: true,
       label:
-          '${onlineKindLabel(l10n, synced: widget.lyrics.synced)}, '
+          '${onlineKindLabel(l10n, widget.lyrics.kind)}, '
           '${l10n.lyricsInfoLines(count)}, ${l10n.lyricsInfoSeeAll}',
       child: Material(
         color: Colors.transparent,
@@ -96,7 +96,7 @@ class _LyricsPreviewBlockState extends State<LyricsPreviewBlock> {
                   Row(
                     spacing: KSpace.x2,
                     children: [
-                      LyricsKindPill(synced: widget.lyrics.synced),
+                      LyricsKindPill(kind: widget.lyrics.kind),
                       Text(
                         l10n.lyricsInfoLines(count),
                         style: theme.textTheme.bodySmall?.copyWith(

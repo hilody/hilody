@@ -2,6 +2,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../domain/lyrics.dart';
 import '../../domain/online/lyrics_candidate.dart';
 import '../lyrics_plain_rows.dart';
 import '../online/online_labels.dart';
@@ -9,8 +10,8 @@ import '../online/plugin_avatar.dart';
 import 'picker_result_detail.dart';
 
 /// One search result of the picker: the source's picture, the title with its
-/// kind label ("Đồng bộ" / "Thường", and "Nguồn đang tắt" for a source asked
-/// on request) and the detail line "4:12 −2 s · artist · album" (the length
+/// kind label ("Karaoke" / "Đồng bộ" / "Thường", and "Nguồn đang tắt" for a
+/// source asked on request) and the detail line "4:12 −2 s · artist · album" (the length
 /// first, so a long artist or album never cuts the difference).
 ///
 /// On the desktop list it is a single-choice row ([selected] shows the tint);
@@ -97,7 +98,11 @@ class _Title extends StatelessWidget {
         Text(title),
         if (body case final body?)
           KChip.tag(
-            tone: body.syncedLrc != null ? KTagTone.highlight : KTagTone.muted,
+            tone: switch (body.kind) {
+              LyricsKind.karaoke => KTagTone.primary,
+              LyricsKind.synced => KTagTone.highlight,
+              LyricsKind.plain => KTagTone.muted,
+            },
             label: Text(onlineBodyKindLabel(l10n, body)),
           ),
         if (off)

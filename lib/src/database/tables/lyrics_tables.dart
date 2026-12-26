@@ -43,6 +43,11 @@ abstract final class OnlineLyricsStatus {
   static const values = {found, notFound};
 }
 
+/// An `online_lyrics` row with `provider_id` = this prefix + a plugin install id
+/// and status `not_found` says: the plugin was asked for the word times of the
+/// song and had none. It has no expiry and goes with the plugin's saved lyrics.
+const wordTimesMarkPrefix = 'words:';
+
 /// The online copy of a track's lyrics the user kept ("Bản đã giữ"). Owned
 /// child of `tracks`: deleted with the track. The provider is a plugin install
 /// id without a foreign key, so the copy survives removing the plugin.

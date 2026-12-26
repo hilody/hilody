@@ -8,12 +8,15 @@ import 'online/online_source_of.dart';
 /// Thường", "Tắt lời", "Không có lời".
 String lyricsSummaryLabel(AppLocalizations l10n, LyricsSummary summary) {
   return switch (summary) {
+    LyricsSummary.tagKaraoke => l10n.lyricsLabelTagKaraoke,
     LyricsSummary.tagSynced => l10n.lyricsLabelTagSynced,
     LyricsSummary.tagPlain => l10n.lyricsLabelTagPlain,
+    LyricsSummary.lrcKaraoke => l10n.lyricsLabelLrcKaraoke,
     LyricsSummary.lrcSynced => l10n.lyricsLabelLrcSynced,
     LyricsSummary.lrcPlain => l10n.lyricsLabelLrcPlain,
     LyricsSummary.off => l10n.lyricsLabelOff,
     LyricsSummary.none || LyricsSummary.unavailable => l10n.lyricsLabelNone,
+    LyricsSummary.onlineKaraoke ||
     LyricsSummary.onlineSynced ||
     LyricsSummary.onlinePlain ||
     LyricsSummary.instrumental ||
@@ -31,7 +34,7 @@ String lyricsLabelOf(AppLocalizations l10n, TrackLyrics lyrics) {
     return onlineSourceLabel(
       l10n,
       plugin: online.providerName,
-      synced: online.synced,
+      kind: online.kind,
       instrumental: online.instrumental,
     );
   }

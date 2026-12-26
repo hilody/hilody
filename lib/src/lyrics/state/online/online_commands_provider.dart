@@ -8,6 +8,7 @@ import '../lyrics_choice_commands.dart';
 import '../track_lyrics_providers.dart';
 import 'playing_source_provider.dart';
 import 'online_lookup_providers.dart';
+import 'word_times_refresh_provider.dart';
 
 /// Keep, reject and choose online lyrics. Reads what a track shows at the
 /// moment of the call, so the provider of that track must be watched (the
@@ -38,6 +39,8 @@ final onlineLyricsCommandsProvider = Provider<OnlineLyricsCommands>(
       return own == null || item == null ? null : (item: item, name: own.name);
     },
     onRejected: (track) {
+      // The own source keeps its row, so no delete tells the quiet search.
+      ref.read(wordTimesRefreshProvider).forget();
       final f = ref.read(lyricsFactsProvider(track)).value;
       if (f == null) return;
       final target = lookupTargetOf(f, ref.read(playingSourceProvider(track)));

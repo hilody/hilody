@@ -2,9 +2,12 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
+import '../../media/domain/track_art.dart';
+import '../../playback/state/track_info_providers.dart';
 import '../domain/lyrics.dart';
 import '../domain/lyrics_display_prefs.dart';
 import '../domain/lyrics_status.dart';
+import '../domain/lyrics_style.dart';
 import '../state/lyrics_settings.dart';
 import '../state/playing_lyrics_providers.dart';
 import 'lyric_sweep.dart';
@@ -53,8 +56,17 @@ class LyricsBody extends ConsumerWidget {
     final autoReturn = surface == KLyricsSurface.cover
         ? LyricsAutoReturn.s5
         : ref.watch(lyricsAutoReturnProvider);
+    // The lyrics on the cover are always the plain list.
+    final style = surface == KLyricsSurface.cover
+        ? LyricsStyle.list
+        : ref.watch(lyricsStyleProvider);
+    final reply =
+        style == LyricsStyle.chat && ref.watch(lyricsChatReplyProvider);
     final desktop = surface == KLyricsSurface.tab;
     final trackId = playing.trackId;
+    final art = style == LyricsStyle.chat && trackId != null
+        ? TrackArt.ofOrNone(ref.watch(trackInfoProvider(trackId)).value)
+        : TrackArt.none;
     // The lyrics on the cover only show the saved readings: they never ask
     // for a new one.
     if (surface != KLyricsSurface.cover) {
@@ -65,8 +77,18 @@ class LyricsBody extends ConsumerWidget {
       LyricsShown(:final lyrics) => KLyricsMetricsBuilder(
         surface: surface,
         coverColumnShown: coverColumnShown,
-        builder: (context, metrics) =>
-            _shown(playing, lyrics, metrics, fontScale, align, dim, autoReturn),
+        builder: (context, metrics) => _shown(
+          playing,
+          lyrics,
+          metrics,
+          style: style,
+          reply: reply,
+          art: art,
+          fontScale: fontScale,
+          align: align,
+          dim: dim,
+          autoReturn: autoReturn,
+        ),
       ),
       // The state view switches over every state itself, so a new state is a
       // compile error there, not a silent blank here.
@@ -86,12 +108,15 @@ class LyricsBody extends ConsumerWidget {
   Widget _shown(
     PlayingLyrics playing,
     Lyrics lyrics,
-    KLyricsMetrics metrics,
-    double fontScale,
-    LyricsAlign align,
-    LyricsDim dim,
-    LyricsAutoReturn autoReturn,
-  ) {
+    KLyricsMetrics metrics, {
+    required LyricsStyle style,
+    required bool reply,
+    required TrackArt art,
+    required double fontScale,
+    required LyricsAlign align,
+    required LyricsDim dim,
+    required LyricsAutoReturn autoReturn,
+  }) {
     final size = metrics.lineSize * fontScale;
     if (!lyrics.synced) {
       return PlainLyricsView(
@@ -109,11 +134,24 @@ class LyricsBody extends ConsumerWidget {
         dictPrompt: surface != KLyricsSurface.cover,
       );
     }
+    // A new style lays the rows out again from the sung line. Alignment and
+    // the reply bubble change the shape of chat rows only.
+    final chat = style == LyricsStyle.chat;
     return SyncedLyricsView(
-      key: ValueKey((playing.entryId, lyrics)),
+      key: ValueKey((
+        playing.entryId,
+        lyrics,
+        style,
+        chat ? align : null,
+        reply,
+      )),
+      style: style,
+      reply: reply,
       lyrics: lyrics,
       lineSize: size,
-      sidePadding: metrics.sidePadding,
+      art: art,
+      bubbleMax: metrics.chatBubbleMax,
+      sidePadding: chat ? metrics.chatSidePadding : metrics.sidePadding,
       viewportHeight: metrics.viewportHeight,
       dim: dim,
       align: align,

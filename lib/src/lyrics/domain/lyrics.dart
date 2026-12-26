@@ -14,6 +14,23 @@ enum LyricsOrigin {
   online,
 }
 
+/// The one label a lyrics text gets: "Karaoke" (at least one line with a time
+/// for each of its words), "Đồng bộ" or "Thường". A label only: scrolling and
+/// seeking follow `synced`.
+enum LyricsKind {
+  karaoke,
+  synced,
+  plain;
+
+  /// Text that does not follow playback is [plain], whatever its lines hold.
+  static LyricsKind of({required bool synced, required bool wordTimed}) =>
+      !synced
+      ? plain
+      : wordTimed
+      ? karaoke
+      : LyricsKind.synced;
+}
+
 /// One timed word of a line: `[from, to)` are UTF-16 offsets into
 /// [LyricLine.text] without the blanks around the word; [start] and [end] are
 /// absolute times in the track.
@@ -88,6 +105,11 @@ class Lyrics {
 
   /// Where the lyrics came from; set exactly for [LyricsOrigin.online].
   final OnlineLyricsRef? online;
+
+  LyricsKind get kind => LyricsKind.of(
+    synced: synced,
+    wordTimed: lines.any((line) => line.words.isNotEmpty),
+  );
 
   /// Index of the line being sung at [position]: the last line starting at
   /// or before it, `-1` before the first line or when not [synced].
