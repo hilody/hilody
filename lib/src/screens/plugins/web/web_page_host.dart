@@ -70,6 +70,7 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
 
   /// The address field's text while it is edited; null shows the host.
   TextEditingController? _editing;
+  final _addressFocus = FocusNode();
 
   /// The page is closing: a second exit does nothing.
   Completer<void>? _leaving;
@@ -104,6 +105,7 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
     _router?.routerDelegate.removeListener(_onRoute);
     _session?.removeListener(_onSession);
     _editing?.dispose();
+    _addressFocus.dispose();
     super.dispose();
   }
 
@@ -276,6 +278,9 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
         ),
       ),
     );
+    // Not autofocus: it does nothing while the WebView or a button holds the
+    // focus. Asked before the field is built, it lands once it is.
+    _addressFocus.requestFocus();
   }
 
   void _stopEditing() {
