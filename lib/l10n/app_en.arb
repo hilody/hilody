@@ -6313,6 +6313,14 @@
       }
     }
   },
+  "lyricsRouteAgain": "Sung again, time {count}",
+  "@lyricsRouteAgain": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "lyricsGapLabel": "Instrumental break",
   "lyricsHide": "Hide",
   "lyricsHideLabel": "Hide lyrics until the next song",
@@ -6326,6 +6334,8 @@
   "lyricsStyleListDesc": "The lines stack as a list and the line being sung lights up.",
   "lyricsStyleChat": "Two-sided chat",
   "lyricsStyleChatDesc": "Each line is a bubble, changing sides with every stanza.",
+  "lyricsStyleRoute": "Train line",
+  "lyricsStyleRouteDesc": "Each line is a station. The train reaches the next one as the next line starts.",
   "lyricsStyleReply": "Translation as a reply",
   "lyricsStyleReplyDesc": "Not used when the translation replaces the line.",
   "lyricsStyleUsing": "Using {name}.",

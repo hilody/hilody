@@ -212,7 +212,7 @@ Audio file / .lrc ──► Rust read_embedded_lyrics / lrc_file_read
 |---|---|---|
 | `lyrics.font_scale` | `medium` | `small`, `medium`, `large` (`LyricsFontScale`) |
 | `lyrics.align` | `style` | `style` (left, or two sides in the chat style), `start`, `center` (`LyricsAlign`); a stored `start` or `center` is kept |
-| `lyrics.style` | `list` | `list`, `chat` (`LyricsStyle`); picked on `/settings/lyrics/style` |
+| `lyrics.style` | `list` | `list`, `chat`, `route` (`LyricsStyle`); picked on `/settings/lyrics/style` |
 | `lyrics.chat_reply` | `false` | Chat: the translation as a reply bubble |
 | `lyrics.auto_return` | `off` | `off`, `s3`, `s5`, `s10` (`LyricsAutoReturn`) |
 | `lyrics.dim` | `light` | `light`, `strong`, `off` (`LyricsDim`) |
@@ -419,8 +419,8 @@ the previous availability. Errors are reported through `DictStatus`.
   follows the style (`DeckLyrics`), the one-line card does not.
   A style changes the shell of a row and where the sung line stands; seeking,
   manual scrolling, readings and translation are shared. The view is keyed by
-  the style (and, for chat, the alignment), so a change rebuilds it at the sung
-  line.
+  the style (and, but for the list, the alignment), so a change rebuilds it at
+  the sung line.
   - **Chat** (`ui/style/`): one bubble per line. `lyricStanzas`
     (`domain/lyric_stanzas.dart`) ends a stanza at a timed empty line and cuts
     a run of more than six lines at its longest wait; stanzas take sides. A
@@ -435,6 +435,23 @@ the previous availability. Errors are reported through `DictStatus`.
     the bubble when there is no room), without the label from 160 % text on.
     It never shows a next line: a music-only stretch has the counting bubble,
     a shorter empty line keeps the line just sung.
+  - **Train line** (`route_row.dart`, `route_train.dart`): each line is a
+    station with its time, and a note train runs down the track, reaching the
+    next station as the next line starts. A row's track is only passed or not;
+    the part being run and the train are one layer over the list
+    (`SyncedLyricsList.over`), which measures the rows while it paints
+    (`lyrics_row_geometry.dart`). The layer is drawn again after a scroll, a
+    change of line or of row heights, and for `LyricClock` only when the train
+    has moved by a screen pixel; the clock runs for every line, word times or
+    not. A stanza sung again starts at a double ring with its count, a
+    music-only stretch is dashed and counts its seconds, the last line has no
+    track on. The sung station stands 34 % down; its name is in
+    `KGroundAccent` and the others are drawn at 0.8 (their boxes keep the full
+    size). The translation and readings under the sung name keep the surface
+    ink, and a mouse over another name brings it to full. Centred, the track stops at the names and the train passes behind
+    them; from 160 % text on the times go. With reduced motion the train waits
+    at the station of the sung line. The tall bottom card shows the sung line,
+    one level leg of the track and the next line.
 - **Word by word (`lyric_clock.dart`, `lyric_sweep.dart`,
   `sung_clock.dart`):** a synced view
   whose lines have word times sweeps its current line (`KTextSweep` around the

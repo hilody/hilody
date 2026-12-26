@@ -11544,6 +11544,12 @@ abstract class AppLocalizations {
   /// **'Sung again, time {count}'**
   String lyricsChatAgain(int count);
 
+  /// No description provided for @lyricsRouteAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Sung again, time {count}'**
+  String lyricsRouteAgain(int count);
+
   /// No description provided for @lyricsGapLabel.
   ///
   /// In en, this message translates to:
@@ -11621,6 +11627,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Each line is a bubble, changing sides with every stanza.'**
   String get lyricsStyleChatDesc;
+
+  /// No description provided for @lyricsStyleRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Train line'**
+  String get lyricsStyleRoute;
+
+  /// No description provided for @lyricsStyleRouteDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Each line is a station. The train reaches the next one as the next line starts.'**
+  String get lyricsStyleRouteDesc;
 
   /// No description provided for @lyricsStyleReply.
   ///

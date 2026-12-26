@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../lyrics/domain/lyrics_style.dart';
+import '../../../../lyrics/ui/style/route_train.dart' show paintRouteTrain;
 
 /// A still drawing of the lines in [style], in the theme's colours.
 class LyricsStylePreview extends StatelessWidget {
@@ -24,6 +25,7 @@ class LyricsStylePreview extends StatelessWidget {
             painter: switch (style) {
               LyricsStyle.list => _ListPainter(scheme),
               LyricsStyle.chat => _ChatPainter(scheme),
+              LyricsStyle.route => _RoutePainter(scheme),
             },
           ),
         ),
@@ -145,4 +147,51 @@ class _ChatPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ChatPainter old) => old.scheme != scheme;
+}
+
+class _RoutePainter extends CustomPainter {
+  const _RoutePainter(this.scheme);
+
+  final ColorScheme scheme;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const x = 27.0;
+    canvas
+      ..drawRect(
+        const Rect.fromLTRB(x - 2.5, 16, x + 2.5, 72),
+        Paint()..color = scheme.primary,
+      )
+      ..drawRect(
+        const Rect.fromLTRB(x - 2.5, 72, x + 2.5, 134),
+        Paint()..color = scheme.onSurface.withValues(alpha: .24),
+      );
+    for (final (y, passed) in [
+      (18.0, true),
+      (50.0, true),
+      (90.0, false),
+      (122.0, false),
+    ]) {
+      canvas
+        ..drawCircle(
+          Offset(x, y),
+          7,
+          Paint()..color = passed ? scheme.primary : scheme.onSurfaceVariant,
+        )
+        ..drawCircle(Offset(x, y), 3.5, Paint()..color = scheme.surface);
+    }
+    final ink = scheme.onSurface.withValues(alpha: .22);
+    for (final (y, width) in [(16.0, 76.0), (88.0, 92.0), (120.0, 64.0)]) {
+      _bar(canvas, 48, y, width, ink);
+    }
+    _bar(canvas, 48, 47, 100, scheme.primary, 6);
+    paintRouteTrain(
+      canvas,
+      Rect.fromCenter(center: const Offset(x, 71), width: 20, height: 20),
+      scheme,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RoutePainter old) => old.scheme != scheme;
 }

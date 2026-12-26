@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -21,6 +23,8 @@ import 'lyrics_credit_line.dart' show hasCreditItem;
 import 'lyrics_line.dart';
 import 'style/chat_layout.dart';
 import 'style/chat_row.dart';
+import 'style/route_row.dart';
+import 'style/route_train.dart';
 import 'reading/lyrics_dict_prompt.dart';
 import 'reading/reading_text_styles.dart' show readingLangLocale;
 import 'synced_lyrics_list.dart';
@@ -37,6 +41,14 @@ const double _chatAnchor = 0.72;
 /// The same with a reply bubble under every translated line.
 const double _replyAnchor = 0.84;
 const double _chatTopRoom = KSpace.x3;
+
+/// Route: the top of the sung station stands this far down.
+const double _routeAnchor = 0.34;
+
+/// Route: space beside the list, at most this much less than the list style
+/// has, and beside a centred track.
+const double _routeEdge = 12;
+const double _routeInset = 28;
 
 /// Synced lyrics that follow playback: the current line is highlighted and
 /// kept at [anchor]; a scroll by hand stops that and shows the round
@@ -144,6 +156,10 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
 
   bool get _chat => widget.style == LyricsStyle.chat;
 
+  bool get _route => widget.style == LyricsStyle.route;
+
+  RouteTrain? _train;
+
   /// Worked out once: the view is built for one set of lyrics.
   late final List<ChatLine> _chatLines = chatLines(widget.lyrics.lines);
 
@@ -152,7 +168,9 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
   bool _replies = false;
 
   @override
-  double get anchor => !_chat
+  double get anchor => _route
+      ? _routeAnchor
+      : !_chat
       ? super.anchor
       : _replies
       ? _replyAnchor
@@ -162,6 +180,9 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
   bool get anchorsFoot => _chat;
 
   @override
+  bool get anchorsTop => _route;
+
+  @override
   BuildContext? builtLine(int index) => _built[index];
 
   @override
@@ -169,12 +190,22 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     super.initState();
     initPlayback();
     revealAfterLayout();
-    if (widget.lyrics.lines.any((line) => line.words.isNotEmpty)) {
+    // The train runs by the lines' own times, word times or not.
+    if (_route || widget.lyrics.lines.any((line) => line.words.isNotEmpty)) {
       _clock = LyricClock(
         ref,
         entryId: ref.read(playingLyricsProvider).entryId,
       );
       activeLine.addListener(_watchLine);
+    }
+    if (_route) {
+      _train = RouteTrain(
+        lines: widget.lyrics.lines,
+        rows: _chatLines,
+        active: activeLine,
+        scroll: scroll,
+        clock: _clock,
+      );
     }
   }
 
@@ -193,10 +224,21 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
 
   void _watchLine() {
     final index = activeLine.value;
-    _clock?.watch(
-      _still || _covered || index < 0
-          ? null
-          : lyricSweepRange(widget.lyrics.lines[index].words),
+    _clock?.watch(_still || _covered || index < 0 ? null : _range(index));
+  }
+
+  /// The stretch of line [index] the clock runs over: its words and, for the
+  /// train, on to the next line.
+  LyricRange? _range(int index) {
+    final line = widget.lyrics.lines[index];
+    final words = lyricSweepRange(line.words);
+    final train = _train;
+    if (train == null || train.rows[index].last) return words;
+    final end = train.ends[index];
+    if (end == null) return words;
+    return (
+      from: words == null || line.time < words.from ? line.time : words.from,
+      to: words == null || end > words.to ? end : words.to,
     );
   }
 
@@ -216,6 +258,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
 
   @override
   void dispose() {
+    _train?.dispose();
     _clock?.dispose();
     disposeScroll();
     disposePlayback();
@@ -232,15 +275,20 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
 
   double _estimateExtent(int? index, double crossAxisExtent) {
     if (index == lineCount) return _estimatedCredit;
-    if (!_chat) return _estimatedLine;
+    if (!_chat && !_route) return _estimatedLine;
     // Any other answer here is taken as the height of every row, and none is
     // asked for on its own.
     if (index == null) return 0;
-    // What a chat row has around its bubble, or nothing for a hidden one.
+    // What a chat or route row has of its own, or nothing for a hidden one.
     final row = _chatLines[index];
     if (row.hidden) return 0;
     final note = MediaQuery.textScalerOf(context).scale(12) * 1.33;
-    final opens = row.first || widget.lyrics.lines[index].isGap;
+    final gap = widget.lyrics.lines[index].isGap;
+    if (_route) {
+      if (gap) return 100;
+      return _estimatedLine + (row.again != null ? note + 10 : 0);
+    }
+    final opens = row.first || gap;
     return _estimatedLine +
         (index > 0 && opens ? 14 - KSpace.x1 : 0) +
         (row.header ? note + 10 : 0) +
@@ -257,6 +305,10 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
   ) {
     final lyricLine = widget.lyrics.lines[i];
     final lineReading = reading?.readingFor(lyricLine);
+    final next = _route ? _chatLines.indexWhere((r) => !r.hidden, i + 1) : -1;
+    final nextRuby =
+        next >= 0 &&
+        (reading?.readingFor(widget.lyrics.lines[next])?.hasRuby ?? false);
     Widget make(LineTranslation? translation) => LyricsLine(
       index: i,
       line: lyricLine,
@@ -277,10 +329,13 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
               replies: _replies,
             )
           : null,
-      chatLine: _chat ? _chatLines[i] : null,
+      chatLine: _chat || _route ? _chatLines[i] : null,
+      route: _route,
+      nextRuby: nextRuby,
       clock: _still ? null : _clock,
-      // A bubble is a ground of its own, whatever the place.
-      unsung: _chat ? lyricUnsungOnCover : widget.unsung,
+      // A bubble is a ground of its own, whatever the place; the route
+      // style sings in the accent colour.
+      unsung: _chat || _route ? lyricUnsungOnCover : widget.unsung,
     );
     return translatedLine(
       trackId: id,
@@ -331,11 +386,14 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     final hasReadingLine =
         reading != null && reading.byText.values.any((r) => r.hasText);
     // A chat line has smaller words and a bubble around them.
+    final centered = widget.align == LyricsAlign.center;
     _estimatedLine =
         scaler.scale(widget.lineSize * (_chat ? .8 : 1)) * 1.3 +
         (_chat ? KSpace.x1 : 0) +
-        2 * KSpace.x2 +
-        KSpace.x1 +
+        // What a station adds, or the line's own padding and gap.
+        (_route
+            ? routeRowExtra(scaler, centered: centered)
+            : 2 * KSpace.x2 + KSpace.x1) +
         (hasReadingRuby
             ? scaler.scale(widget.lineSize * readingSize.rubyScale)
             : 0) +
@@ -354,8 +412,16 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                       : 0));
     final side = _chat
         ? widget.sidePadding
+        : _route
+        ? centered
+              ? _routeInset
+              : math.max(_routeEdge, widget.sidePadding - _routeInset)
         : (widget.sidePadding - lyricsLineInset).clamp(0.0, double.infinity);
-    return TranslationPresence(
+    final train = _train
+      ?..still = _still
+      ..pixel = 1 / MediaQuery.devicePixelRatioOf(context);
+    final scheme = Theme.of(context).colorScheme;
+    final list = TranslationPresence(
       trackId: id,
       active: layout != null,
       child: Column(
@@ -379,6 +445,30 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
               sidePadding: side,
               viewportHeight: height,
               fadeTopOnlyScrolled: _chat,
+              over: train == null
+                  ? null
+                  : RepaintBoundary(
+                      key: routeTrainKey,
+                      child: CustomPaint(
+                        key: train.frame,
+                        painter: RouteTrainPainter(
+                          train: train,
+                          built: _built,
+                          list: listController,
+                          station: (i) => routeStation(
+                            scaler,
+                            size: widget.lineSize,
+                            ruby:
+                                reading?.readingFor(lyrics.lines[i])?.hasRuby ??
+                                false,
+                            centered: centered,
+                          ),
+                          centered: centered,
+                          scaler: scaler,
+                          scheme: scheme,
+                        ),
+                      ),
+                    ),
               topRoom: _chat ? _chatTopRoom : height * anchor,
               bottomRoom: height * (1 - anchor),
               lineCount: lyrics.lines.length,
@@ -397,6 +487,15 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
           ),
         ],
       ),
+    );
+    if (train == null) return list;
+    // A row can grow without a scroll: a translation arriving while paused.
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: (_) {
+        train.moved();
+        return false;
+      },
+      child: list,
     );
   }
 }
