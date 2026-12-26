@@ -152,9 +152,11 @@ class HttpPluginFetchHandler implements PluginFetchHandler {
     final store = _cookies;
     if (store == null) return null;
     try {
-      final text = formatCookies(
-        await readSiteCookies(store, url).timeout(within),
-      );
+      // A page may set a cookie no header can carry (`é`): that one stays.
+      final text = formatCookies([
+        for (final c in await readSiteCookies(store, url).timeout(within))
+          if (isSendableHeaderValue('${c.name}=${c.value}')) c,
+      ]);
       return text.isEmpty ? null : text;
     } on Object catch (e) {
       // The type only: the message could carry a value.

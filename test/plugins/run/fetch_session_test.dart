@@ -104,6 +104,16 @@ void main() {
     expect(sent('x-hilody-session'), isNull);
   });
 
+  test('a cookie no header can carry is left out, the others go', () async {
+    cookies.cookies.addAll([
+      WebCookie('ten', 'Nguyễn', domain: _host, path: '/'),
+      WebCookie('tên', 'a', domain: _host, path: '/'),
+    ]);
+    final r = await handler().handle(req('https://$_host/a'), job());
+    expect(r.outcome, EngineFetchOutcome.ok);
+    expect(sent('cookie'), 'SID=$_secret');
+  });
+
   test('the asking header is never a header to send', () {
     expect(pluginRequestHeaders([_ask])!.headers, isEmpty);
   });
