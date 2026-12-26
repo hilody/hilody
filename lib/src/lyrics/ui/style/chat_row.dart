@@ -304,7 +304,7 @@ class _ChatRowState extends State<ChatRow> {
                 ),
               ],
             ),
-            if (again != null && !low)
+            if (again != null && widget.deck == null)
               ExcludeSemantics(
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(

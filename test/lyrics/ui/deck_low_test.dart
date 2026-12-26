@@ -247,8 +247,62 @@ void main() {
     }
   }
 
-  testWidgets('a train line stretch is lower on the deck, and a low row does '
-      'not count the times a stanza was sung', (tester) async {
+  // A count under the words is not part of what the row is stood on.
+  for (final style in [LyricsStyle.chat, LyricsStyle.route]) {
+    for (final height in [87.0, 141.0]) {
+      for (final rows in [1, 3, 10]) {
+        for (final translated in [false, true]) {
+          testWidgets('${style.name} $height high, $rows rows, translated '
+              '$translated: the first line of a stanza sung again is not cut', (
+            tester,
+          ) async {
+            final verse = [
+              for (var i = 0; i < 2; i++)
+                'Same $i${' word' * (rows == 1 ? 0 : rows * 2)}',
+            ];
+            await _page(
+              tester,
+              resolved: ResolvedLyricsStyle(style),
+              lyrics: LyricsShown(
+                Lyrics(
+                  lines: [
+                    for (final (i, text) in [...verse, '', ...verse].indexed)
+                      LyricLine(Duration(seconds: 8 * i), text),
+                  ],
+                  synced: true,
+                  origin: LyricsOrigin.lrc,
+                ),
+              ),
+              line: 3,
+              height: height,
+              translation: translated ? 'Dịch${' dài' * rows * 3}' : null,
+            );
+            final words = tester.getRect(
+              find.descendant(
+                of: find.byWidgetPredicate(
+                  (w) => w is LyricsLine && w.index == 3,
+                ),
+                matching: find.byType(KRollRows),
+              ),
+            );
+            expect(
+              words.top,
+              greaterThanOrEqualTo((height < 120 ? 4 : 8) - .5),
+            );
+            expect(words.bottom, lessThanOrEqualTo(height - 14 + .5));
+            for (final note in [
+              AppLocalizationsEn().lyricsChatAgain(2),
+              AppLocalizationsEn().lyricsRouteAgain(2),
+            ]) {
+              expect(find.text(note, skipOffstage: false), findsNothing);
+            }
+          });
+        }
+      }
+    }
+  }
+
+  testWidgets('a train line stretch is lower on the deck', (tester) async {
     final song = Lyrics(
       lines: [
         for (final (second, text) in [
@@ -277,10 +331,6 @@ void main() {
           )
           .height,
       56,
-    );
-    expect(
-      find.text(AppLocalizationsEn().lyricsRouteAgain(2), skipOffstage: false),
-      findsNothing,
     );
   });
 

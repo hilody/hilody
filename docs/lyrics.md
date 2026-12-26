@@ -615,7 +615,8 @@ the previous availability. Errors are reported through `DictStatus`.
     them; from 160 % text on the times go. With reduced motion the train waits
     at the station of the sung line. The name keeps 4.5 : 1 also where it is
     not sung yet (80 %). On the deck it is the same view, low: rows 14 apart
-    (10 when low), a stretch 56 high, right to left names by the track.
+    (10 when low), a stretch 56 high, right to left names by the track; nothing
+    there says that a stanza is sung again (chat too).
 - **Word by word (`lyric_clock.dart`, `lyric_sweep.dart`,
   `sung_clock.dart`):** a synced view
   whose lines have word times sweeps its current line (`KTextSweep` around the

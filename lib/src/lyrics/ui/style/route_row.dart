@@ -102,8 +102,8 @@ class RouteRow extends StatefulWidget {
     this.deck,
   });
 
-  /// Set on the Now Playing deck: rows stand closer, a stretch is lower, and a
-  /// low row says nothing of a stanza sung again.
+  /// Set on the Now Playing deck: rows stand closer, a stretch is lower, and
+  /// nothing is said of a stanza sung again.
   final ({bool low, bool rtl})? deck;
 
   /// The skin whose colour the track takes.
@@ -257,7 +257,7 @@ class _RouteRowState extends State<RouteRow> {
             : CrossAxisAlignment.start,
         children: [
           name,
-          if (again != null && !(deck?.low ?? false))
+          if (again != null && deck == null)
             ExcludeSemantics(
               child: Padding(
                 padding: const EdgeInsets.only(top: 6),
