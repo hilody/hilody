@@ -16595,6 +16595,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String skinsWarnLowContrast(String path, String fallback) {
+    return '$path: chữ khó đọc, $fallback';
+  }
+
+  @override
   String skinsWarnInvalidColor(String path, String fallback) {
     return '$path: không phải mã màu, $fallback';
   }

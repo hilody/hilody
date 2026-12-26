@@ -121,4 +121,122 @@ void main() {
     );
     expect(readLyricsSpec('anything', kinds: const {}), isNull);
   });
+
+  group('code', () {
+    (LyricsCode, List<String>) code(Map<String, Object?> block) {
+      final warnings = <SkinWarning>[];
+      final spec = readLyricsSpec(
+        {'kind': 'code', ...block},
+        kinds: {LyricsSkinKind.code},
+        onWarning: warnings.add,
+      )!;
+      return (spec.code!, [for (final w in warnings) w.path]);
+    }
+
+    test('nothing said is the built-in style', () {
+      final (read, warned) = code({});
+      expect(read.statement, codeDefaultStatement);
+      expect(read.comment, codeDefaultComment);
+      expect(read.functions, isEmpty);
+      expect(read.numbers, isTrue);
+      expect(read.activeLine, CodeActiveLine.band);
+      expect(read.caret, CodeCaretShape.bar);
+      expect(read.texture, isNull);
+      expect(read.pictures, isEmpty);
+      expect(read.light, isNull);
+      expect(warned, isEmpty);
+    });
+
+    test('every key is read', () {
+      final (read, warned) = code({
+        'statement': r'$ {fn} "{text}"',
+        'comment': '<!-- {text} -->',
+        'functions': ['hát', 'echo2'],
+        'numbers': false,
+        'activeLine': 'pill',
+        'caret': {'image': 'assets/berry.png'},
+        'texture': 'dots',
+        'pictures': ['assets/cat.png', 'assets/cup.webp'],
+      });
+      expect(read.statement, (
+        head: r'$ {fn} ',
+        open: '"',
+        close: '"',
+        tail: '',
+      ));
+      expect(read.comment, (before: '<!-- ', after: ' -->'));
+      expect(read.functions, ['hát', 'echo2']);
+      expect(read.numbers, isFalse);
+      expect(read.activeLine, CodeActiveLine.pill);
+      expect(read.caretImage, 'assets/berry.png');
+      expect(read.texture, CodeTexture.dots);
+      expect(read.pictures, ['assets/cat.png', 'assets/cup.webp']);
+      expect(warned, isEmpty);
+      expect(code({'caret': 'block'}).$1.caret, CodeCaretShape.block);
+    });
+
+    test('a template without quote marks keeps its head and tail whole', () {
+      final (read, _) = code({'statement': '<{fn} c="{artist}">{text}</{fn}>'});
+      expect(read.statement, (
+        head: '<{fn} c="{artist}">',
+        open: '',
+        close: '',
+        tail: '</{fn}>',
+      ));
+    });
+
+    test('a statement outside its limits is the built-in one', () {
+      for (final bad in <Object>[
+        3,
+        '{fn}()',
+        '{text} {text}',
+        '{x}({text})',
+        '{ {text}',
+        '{artist}{artist}({text})',
+        '{fn}{fn}{fn}({text})',
+        '${'a' * 33}{text}',
+        '{text}${'a' * 43}',
+        'قل({text})',
+      ]) {
+        final (read, warned) = code({'statement': bad});
+        expect(read.statement, codeDefaultStatement, reason: '$bad');
+        expect(warned, ['lyrics.statement'], reason: '$bad');
+      }
+      final (read, warned) = code({'statement': '{fn}\u202E({text})'});
+      expect(read.statement.head, '{fn}(');
+      expect(warned, isEmpty);
+    });
+
+    test('wrong values give their defaults, one warning each', () {
+      final (read, warned) = code({
+        'comment': '{text}${'-' * 17}',
+        'functions': ['ok', 'no way', 'x' * 13, 4],
+        'numbers': 'no',
+        'activeLine': 'glow',
+        'caret': {'image': 'assets/caret.json'},
+        'texture': 'glow',
+        'pictures': [for (var i = 0; i < 7; i++) 'assets/$i.png'],
+      });
+      expect(read.comment, codeDefaultComment);
+      expect(read.functions, ['ok']);
+      expect(read.numbers, isTrue);
+      expect(read.activeLine, CodeActiveLine.band);
+      expect(read.caret, CodeCaretShape.bar);
+      expect(read.caretImage, isNull);
+      expect(read.texture, isNull);
+      expect(read.pictures, hasLength(6));
+      expect(
+        warned,
+        unorderedEquals([
+          'lyrics.comment',
+          'lyrics.functions',
+          'lyrics.numbers',
+          'lyrics.activeLine',
+          'lyrics.caret',
+          'lyrics.texture',
+          'lyrics.pictures',
+        ]),
+      );
+    });
+  });
 }
