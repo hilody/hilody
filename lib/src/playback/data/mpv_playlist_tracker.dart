@@ -80,6 +80,9 @@ class MpvPlaylistTracker {
 
   void clearNext() => _next = null;
 
+  /// Lets an end that is still there be reported again.
+  void rearmEnd() => _endedReported = false;
+
   /// Sound came out of the current entry: it did open, whether or not its
   /// file reports a length.
   // shortcut: an entry reached without a gap is not marked (sound never stops

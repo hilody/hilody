@@ -19,7 +19,7 @@ import '../edit/tag_editor.dart';
 import '../menus/link_rows.dart' show folderLocation;
 import '../menus/menu_action_runner.dart';
 import '../menus/menu_actions.dart';
-import '../menus/online_song_entry.dart';
+import '../../state/menus/online_song_entry.dart';
 import 'song_info_group_aligner.dart';
 import 'song_info_groups.dart';
 import 'song_info_hero.dart';
@@ -188,6 +188,14 @@ class _LoadedState extends ConsumerState<_Loaded> {
     final canReveal = ref.watch(fileManagerProvider).canReveal;
     final sections = ref.watch(extensionRegistryProvider).songDetailSections;
     final online = _watchOnline(ref, details);
+    final cloudSource = switch (details.cloudKind) {
+      final kind? =>
+        ref
+            .watch(extensionRegistryProvider)
+            .cloudSource(kind)
+            ?.shortName(context),
+      null => null,
+    };
     final groups = buildSongInfoGroups(
       l10n,
       details,
@@ -196,6 +204,7 @@ class _LoadedState extends ConsumerState<_Loaded> {
       canReveal: canReveal,
       desktop: desktop,
       online: online,
+      cloudSource: cloudSource,
     );
     final runner = MenuActionRunner(
       ProviderScope.containerOf(context, listen: false),
@@ -209,8 +218,17 @@ class _LoadedState extends ConsumerState<_Loaded> {
         openSongInfoLink(context, ref.read(linkOpenerProvider), url),
       ),
       copied: (text) => showAppSnackBar(context, l10n.libraryInfoCopied(text)),
+      copyFailed: () => showAppSnackBar(context, l10n.libraryMenuCopyFailed),
       copyPath: () {
-        if (path != null) runner.run(MenuAction.copy(path));
+        if (path == null) return;
+        unawaited(
+          copyText(
+            context,
+            path,
+            done: l10n.tagEditCopied,
+            failed: l10n.libraryMenuCopyFailed,
+          ),
+        );
       },
       goFolder: () {
         if (details.folder case final folder?) {
@@ -251,7 +269,9 @@ class _LoadedState extends ConsumerState<_Loaded> {
           KInlineNotice(
             icon: KIcons.tag,
             title: l10n.cloudTags,
-            message: l10n.cloudTagsHint(details.sourceName ?? 'WebDAV'),
+            message: l10n.cloudTagsHint(
+              details.sourceName ?? cloudSource ?? '',
+            ),
           )
         else
           SongInfoNotice(details: details, online: online),

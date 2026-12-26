@@ -13,7 +13,7 @@
   "onlineAddSource": "Add a music source",
   "onlineOfflineTitle": "No network.",
   "onlineOfflineMessage": "Online needs a network. Music on this device still plays from Library.",
-  "onlineRetry": "Retry",
+  "onlineRetry": "Try again",
   "onlineRetryIn": "Retry in {time}",
   "@onlineRetryIn": {
     "placeholders": {

@@ -2,8 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/online/domain/failure/online_failure.dart';
 import 'package:hilody/src/online/ui/online_root/online_search_root.dart';
+import 'package:hilody/src/online/ui/search/config_watch.dart';
 import 'package:hilody/src/plugins/data/store/plugin_config_values.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'failure_test_support.dart';
 import 'online_ui_support.dart';
@@ -20,13 +22,13 @@ void main() {
       );
       _status(h, AsyncData(configStatus(missing: ['API key'])));
       await tester.pump();
-      expect(search.configReady, 0);
+      expect(search.configChanged, 0);
       _status(h, AsyncData(configStatus()));
       await tester.pump();
-      expect(search.configReady, 1);
+      expect(search.configChanged, 1);
       await tester.pump(const Duration(seconds: 2));
-      // The edge is not also counted as a settings change.
-      expect(search.configChanged, 0);
+      // The edge does not also start the timer of a settings change.
+      expect(search.configChanged, 1);
     });
 
     testWidgets('a loading or error blip between does not hide the edge', (
@@ -44,7 +46,7 @@ void main() {
       await tester.pump();
       _status(h, AsyncData(configStatus()));
       await tester.pump(const Duration(seconds: 2));
-      expect(search.configReady, 1);
+      expect(search.configChanged, 1);
     });
 
     semanticsTest('⧉, fill the field, Back: one retry', (tester) async {
@@ -64,8 +66,7 @@ void main() {
       h.router.pop();
       await tester.pumpAndSettle();
       await tester.pump(const Duration(seconds: 2));
-      expect(search.configReady, 1);
-      expect(search.configChanged, 0);
+      expect(search.configChanged, 1);
     });
 
     testWidgets('a field still empty makes no retry on a change', (
@@ -86,7 +87,6 @@ void main() {
         ),
       );
       await tester.pump(const Duration(seconds: 2));
-      expect(search.configReady, 0);
       expect(search.configChanged, 0);
     });
 
@@ -107,7 +107,69 @@ void main() {
       expect(search.configChanged, 0);
       await tester.pump(const Duration(seconds: 1));
       expect(search.configChanged, 1);
-      expect(search.configReady, 0);
+    });
+
+    testWidgets('emptying a required field cancels the waiting retry', (
+      tester,
+    ) async {
+      final (h, search) = await openResults(
+        tester,
+        failed(OnlineFailureKind.authFailed),
+      );
+      _status(
+        h,
+        AsyncData(configStatus(data: PluginConfigData(values: {'key': 1}))),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      _status(h, AsyncData(configStatus(missing: ['API key'])));
+      await tester.pump(const Duration(seconds: 2));
+      expect(search.configChanged, 0);
+    });
+
+    testWidgets('the same settings read again keep the waiting retry', (
+      tester,
+    ) async {
+      final (h, search) = await openResults(
+        tester,
+        failed(OnlineFailureKind.authFailed),
+      );
+      final data = PluginConfigData(values: {'key': 1});
+      _status(h, AsyncData(configStatus(data: data)));
+      await tester.pump(const Duration(milliseconds: 300));
+      _status(h, AsyncData(configStatus(data: data)));
+      await tester.pump(const Duration(seconds: 2));
+      expect(search.configChanged, 1);
+    });
+
+    testWidgets('a new query drops the waiting retry', (tester) async {
+      final container = ProviderContainer(
+        overrides: [
+          pluginConfigStatusProvider.overrideWith(
+            (ref, id) => ref.watch(testConfigStatus),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      var fixed = 0;
+      Widget watch(String query) => UncontrolledProviderScope(
+        container: container,
+        child: ConfigWatch(
+          installId: sourceId,
+          identity: query,
+          onFixed: () => fixed++,
+          child: const SizedBox(),
+        ),
+      );
+      await tester.pumpWidget(watch('a'));
+      container
+          .read(testConfigStatus.notifier)
+          .set(
+            AsyncData(configStatus(data: PluginConfigData(values: {'key': 1}))),
+          );
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpWidget(watch('b'));
+      await tester.pump(const Duration(seconds: 2));
+      expect(fixed, 0);
     });
 
     testWidgets('leaving the page cancels a waiting retry', (tester) async {

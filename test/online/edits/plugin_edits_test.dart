@@ -18,7 +18,7 @@ import 'package:hilody/src/library/domain/tags/extra_tags.dart';
 import 'package:hilody/src/library/domain/tags/track_edit_op.dart';
 import 'package:hilody/src/library/domain/tags/track_edits.dart';
 import 'package:hilody/src/library/ui/info/song_info_source_specs.dart';
-import 'package:hilody/src/library/ui/menus/online_song_entry.dart';
+import 'package:hilody/src/library/state/menus/online_song_entry.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/media/domain/remote_track_info.dart';

@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/foundation/async/isolate_runner.dart';
 import 'package:hilody/src/online/data/run/install_run_queue.dart';
-import 'package:hilody/src/online/data/run/isolate_runner.dart';
 import 'package:hilody/src/online/data/run/online_browse_client.dart';
 import 'package:hilody/src/online/data/run/run_reads.dart';
 import 'package:hilody/src/online/domain/contract/declared_scripts.dart';

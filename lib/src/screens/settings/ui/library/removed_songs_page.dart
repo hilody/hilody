@@ -85,6 +85,12 @@ class RemovedSongsPage extends ConsumerWidget {
             icon: KIcons.permissionMissing,
             message: l10n.libraryLoadFailed,
             announce: true,
+            actions: [
+              KErrorAction(
+                label: l10n.libraryRetry,
+                onPressed: () => ref.invalidate(excludedSongsProvider),
+              ),
+            ],
           ),
         ],
       ),

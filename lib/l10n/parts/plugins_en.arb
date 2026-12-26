@@ -175,7 +175,7 @@
       }
     }
   },
-  "pluginsRetry": "Retry",
+  "pluginsRetry": "Try again",
   "pluginsOfflineTitle": "No network connection",
   "pluginsOfflineBody": "Showing the list saved last time. Installing and updating need a network.",
   "pluginsLoadReasonNetwork": "network error",
@@ -222,14 +222,11 @@
       }
     }
   },
-  "pluginsRepoCounts": "{plugins} · {skins}",
-  "@pluginsRepoCounts": {
+  "pluginsRepoSkillCount": "{count, plural, one{1 skill} other{{count} skills}}",
+  "@pluginsRepoSkillCount": {
     "placeholders": {
-      "plugins": {
-        "type": "String"
-      },
-      "skins": {
-        "type": "String"
+      "count": {
+        "type": "int"
       }
     }
   },
@@ -297,7 +294,7 @@
       }
     }
   },
-  "pluginsRemoveRepoBody": "Plugins already installed from this repository are kept, but they will no longer get updates.",
+  "pluginsRemoveRepoBody": "Everything already installed from this repository is kept, but it will no longer get updates.",
   "pluginsRemoveRepoConfirm": "Remove",
   "pluginsRemoveRepoFailed": "Couldn't remove {name}",
   "@pluginsRemoveRepoFailed": {
@@ -1353,6 +1350,22 @@
       }
     }
   },
+  "pluginsSuggestTitle": "Suggested",
+  "pluginsSuggestCaption": "Hilody only suggests. It never adds a repository by itself.",
+  "pluginsSuggestByHilody": "By Hilody",
+  "pluginsSuggestThirdParty": "Third party",
+  "pluginsSuggestPlugins": "plugins",
+  "pluginsSuggestSkins": "skins",
+  "pluginsSuggestSkills": "skills",
+  "pluginsSuggestAdd": "Add repository {name}",
+  "@pluginsSuggestAdd": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsNoRepoWithPlugins": "No repository with plugins yet",
   "pluginsWebClose": "Close",
   "pluginsWebReload": "Reload",
   "pluginsWebStop": "Stop loading",

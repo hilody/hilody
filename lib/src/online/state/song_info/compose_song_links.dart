@@ -1,4 +1,4 @@
-import '../../../library/ui/menus/online_song_entry.dart';
+import '../../../library/state/menus/online_song_entry.dart';
 import '../../../media/domain/library_keys.dart';
 import '../../../media/domain/remote_sources.dart';
 import '../../../plugins/domain/package/host_rules.dart' show publicHostProblem;
@@ -45,7 +45,9 @@ OnlineSongLinks composeSongLinks({
   final spans = edited == null
       ? splitArtistText(text, names)
       : splitEditedArtists(text, linkable ? edited.shows : const [], names);
-  final byName = {for (final a in refs.artists.reversed) groupKey(a.name): a.id};
+  final byName = {
+    for (final a in refs.artists.reversed) groupKey(a.name): a.id,
+  };
   final ids = !linkable
       ? const <String?>[]
       : edited == null

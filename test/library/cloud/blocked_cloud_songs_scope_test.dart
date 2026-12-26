@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/hilody.dart'
     show
         cloudRemotePlaybackOverride,
-        cloudSubsonicRefreshOverride,
+        cloudSongRefreshOverride,
         remotePlaybackOverride;
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
@@ -128,7 +128,7 @@ void _scoped(String name, Future<void> Function(_App app) body) {
           licenseServiceProvider.overrideWithValue(license),
           currentReadRulesProvider.overrideWithValue(LibraryReadRules.defaults),
           cloudRemotePlaybackOverride,
-          cloudSubsonicRefreshOverride,
+          cloudSongRefreshOverride,
           remotePlaybackOverride,
           cloudServicesOverride(
             limiter: limiter,

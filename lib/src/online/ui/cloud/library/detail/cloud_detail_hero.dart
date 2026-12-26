@@ -123,15 +123,13 @@ class _CloudDetailAccountGateState
         title: widget.nameHint ?? '',
         titleInContent: false,
         fallback: OnlineLocations.root,
-        child: Semantics(
-          liveRegion: true,
-          child: KEmpty(
-            aboveDock: true,
-            icon: KIcons.serverUnreachable,
-            title: l10n.onlineDetailGone(
-              widget.nameHint ?? widget.kindLabel,
-              kind.shortTitle(context),
-            ),
+        child: KEmpty(
+          announce: true,
+          aboveDock: true,
+          icon: KIcons.serverUnreachable,
+          title: l10n.onlineDetailGone(
+            widget.nameHint ?? widget.kindLabel,
+            kind.shortTitle(context),
           ),
         ),
       );

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../library/state/home/home_see_all_list.dart';
 import '../../../../library/ui/browse/library_list_scaffold.dart';
+import '../../../../library/ui/browse/library_load_failed.dart';
 import '../../../../library/ui/selection/selection_inset.dart';
 
 /// What a see-all page shows for the state of its list: nothing while the
@@ -81,26 +82,7 @@ class _HomeSeeAllBodyState<K, T> extends State<HomeSeeAllBody<K, T>> {
     if (!state.ready) {
       // First read running: nothing, so a short read never flashes a spinner.
       if (!state.failed) return const SizedBox.shrink();
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(KSpace.x6),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            spacing: KSpace.x3,
-            children: [
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  l10n.libraryLoadFailed,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ),
-              KErrorAction(label: l10n.libraryRetry, onPressed: onRetry),
-            ],
-          ),
-        ),
-      );
+      return LibraryLoadFailed(onRetry: onRetry);
     }
     if (state.keys.isEmpty) {
       return KEmpty(

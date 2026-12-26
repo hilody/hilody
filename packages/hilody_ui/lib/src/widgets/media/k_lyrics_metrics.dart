@@ -25,7 +25,35 @@ class KLyricsMetrics {
     required this.lineSize,
     required this.sidePadding,
     required this.viewportHeight,
+    this.chatSidePadding = chatEdge,
+    this.chatColumn = double.infinity,
+    this.chatBubbleCap = double.infinity,
   });
+
+  /// Chat style: space at each side of the column, the column's widest on the
+  /// desktop tab (two sides must not drift apart) and a bubble's widest there.
+  static const double chatEdge = 14;
+  static const double chatTabEdge = 24;
+  static const double chatTabColumn = 760;
+  static const double chatTabBubble = 560;
+
+  /// Room a bubble leaves in its column; with large text its share instead.
+  static const double chatBubbleRoom = 84;
+  static const double chatBigShare = 0.96;
+
+  /// Space between the area's edge and the chat column.
+  final double chatSidePadding;
+
+  /// Width of the chat column.
+  final double chatColumn;
+  final double chatBubbleCap;
+
+  /// Widest a chat bubble may be; [big] for large text.
+  double chatBubbleMax({required bool big}) {
+    if (big) return chatColumn * chatBigShare;
+    final room = chatColumn - chatBubbleRoom;
+    return room < chatBubbleCap ? (room < 0 ? 0 : room) : chatBubbleCap;
+  }
 
   /// Font size of a synced line, in dp.
   final double lineSize;
@@ -88,7 +116,14 @@ class KLyricsMetrics {
         coverPadding,
       ),
     };
+    final tab = surface == KLyricsSurface.tab;
+    var column = width - 2 * (tab ? chatTabEdge : chatEdge);
+    if (tab && column > chatTabColumn) column = chatTabColumn;
+    if (column < 0) column = 0;
     return KLyricsMetrics(
+      chatSidePadding: (width - column) / 2,
+      chatColumn: column,
+      chatBubbleCap: tab ? chatTabBubble : double.infinity,
       lineSize: size,
       sidePadding: padding,
       viewportHeight: height,
@@ -100,10 +135,20 @@ class KLyricsMetrics {
       other is KLyricsMetrics &&
       other.lineSize == lineSize &&
       other.sidePadding == sidePadding &&
-      other.viewportHeight == viewportHeight;
+      other.viewportHeight == viewportHeight &&
+      other.chatSidePadding == chatSidePadding &&
+      other.chatColumn == chatColumn &&
+      other.chatBubbleCap == chatBubbleCap;
 
   @override
-  int get hashCode => Object.hash(lineSize, sidePadding, viewportHeight);
+  int get hashCode => Object.hash(
+    lineSize,
+    sidePadding,
+    viewportHeight,
+    chatSidePadding,
+    chatColumn,
+    chatBubbleCap,
+  );
 }
 
 /// Measures its box and hands [builder] the [KLyricsMetrics] for [surface].

@@ -1780,6 +1780,8 @@ void main() {
           findsOne,
         );
         semantics.dispose();
+        // The line timer of the playing song ends within a second.
+        await tester.pump(const Duration(seconds: 1));
       },
       variant: size.width > size.height
           ? TargetPlatformVariant.only(TargetPlatform.linux)
@@ -1807,6 +1809,8 @@ void main() {
         lessThan(tester.getTopLeft(find.text('T0')).dy),
       );
       semantics.dispose();
+      // The line timer of the playing song ends within a second.
+      await tester.pump(const Duration(seconds: 1));
     },
   );
 
@@ -1913,6 +1917,8 @@ void main() {
           }
           await _release(tester, host, g);
           expect(page(tester).pixels, 0);
+          // The line timer of the playing song ends within a second.
+          await tester.pump(const Duration(seconds: 1));
         },
         variant: const TargetPlatformVariant({TargetPlatform.iOS}),
       );

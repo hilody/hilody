@@ -25,7 +25,7 @@ class PlaylistEditSave {
   final PlaylistSummary summary;
 
   void _toast(String message) {
-    if (messenger.mounted) showAppSnackBarOn(messenger, message);
+    showAppSnackBarOn(messenger, message);
   }
 
   /// Writes the changes; true when the dialog should close.
@@ -33,6 +33,7 @@ class PlaylistEditSave {
     final name = form.cleanName;
     final description = form.cleanDescription;
     final coverChanged = form.coverChanged;
+    form.setFailed(false);
     if (!coverChanged &&
         name == summary.name &&
         description == summary.description) {
@@ -51,7 +52,7 @@ class PlaylistEditSave {
           );
     } on Object catch (error, stack) {
       _log.warning('Saving playlist ${summary.uid} failed', error, stack);
-      _toast(l10n.playlistSaveFailed);
+      form.setFailed(true);
       form.setSaving(false);
       return false;
     }

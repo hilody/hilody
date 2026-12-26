@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -5,12 +6,16 @@ import 'package:hilody/src/ai/data/conversation_store.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/input/chat_input_builder.dart';
+import 'package:hilody/src/ai/domain/skills/ai_skill.dart';
+import 'package:hilody/src/ai/domain/skills/store_skill.dart';
 import 'package:hilody/src/ai/state/ai_settings_providers.dart';
 import 'package:hilody/src/ai/state/chat_send.dart';
 import 'package:hilody/src/ai/state/chat_session.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_skill.dart';
 import 'package:hilody/src/ai/state/skill_ops.dart';
+import 'package:hilody/src/ai/state/store_skill_providers.dart';
 
+import '../../support/store_skill_packs.dart';
 import '../chat_harness.dart';
 
 void main() {
@@ -99,6 +104,69 @@ void main() {
         .choose(id(), SkillChoice.skill((written as SkillWritten).id));
     await t.sendAndWait('hi');
     expect(skillOf((await stored()).first.parts)!.tools, isEmpty);
+  });
+
+  List<Object?> offered(Map<String, Object?> input) => [
+    for (final tool in input['tools']! as List<Object?>)
+      (tool! as Map<String, Object?>)['name'],
+  ];
+
+  Future<String> pickInstalled() async {
+    await t.container.read(storeSkillRowsProvider).insert(storeSkillPack());
+    final skill = storeSkillInstallId(storeSkillRepo, 'run');
+    t.container
+        .read(composerSkillOverridesProvider.notifier)
+        .choose(id(), SkillChoice.skill(skill));
+    return skill;
+  }
+
+  test('an installed skill goes out with its source and its tools', () async {
+    await open(100000);
+    final skill = await pickInstalled();
+    await t.sendAndWait('hi');
+    final part = skillOf((await stored()).first.parts)!;
+    expect((part.source, part.id), (SkillSource.store, skill));
+    expect(offered(t.engine.inputs.single), ['get_queue']);
+  });
+
+  test('a failed installed list sends nothing and is read again', () async {
+    await open(100000);
+    await pickInstalled();
+    final db = t.h.db;
+    await db.customStatement('ALTER TABLE ai_store_skills RENAME TO gone');
+
+    expect(await t.session.send('hi'), isA<SendFailed>());
+    expect(await stored(), isEmpty);
+
+    await db.customStatement('ALTER TABLE gone RENAME TO ai_store_skills');
+    expect(await t.session.send('hi'), isA<SendFailed>());
+    expect(await stored(), isEmpty);
+    await t.sendAndWait('hi');
+    expect(skillOf((await stored()).first.parts)!.name, 'Running');
+  });
+
+  test('a skill removed mid-turn still limits that turn', () async {
+    await open(100000);
+    final skill = await pickInstalled();
+    final gate = Completer<void>();
+    t.engine.rounds
+      ..add(
+        ScriptedRound(
+          output: ScriptedRound.calls([
+            {'id': 'c1', 'name': 'get_queue', 'args': <String, Object?>{}},
+          ]).output,
+          gate: gate,
+        ),
+      )
+      ..add(ScriptedRound.reply('done'));
+
+    final sent = await t.session.send('hi') as SendSent;
+    await t.container.read(storeSkillRowsProvider).delete(skill);
+    gate.complete();
+    await sent.done;
+
+    expect(t.engine.inputs, hasLength(2));
+    expect(offered(t.engine.inputs.last), ['get_queue']);
   });
 
   test('the size check builds the request the round sends', () async {

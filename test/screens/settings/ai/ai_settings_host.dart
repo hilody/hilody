@@ -9,6 +9,7 @@ import 'package:hilody/src/ai/domain/settings/chat_plugin_choice.dart';
 import 'package:hilody/src/ai/state/ai_settings_providers.dart';
 import 'package:hilody/src/ai/state/ai_chat_stats_provider.dart';
 import 'package:hilody/src/ai/state/chat_providers.dart';
+import 'package:hilody/src/ai/state/store_skill_providers.dart';
 import 'package:hilody/src/plugins/domain/package/chat_spec.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody/src/screens/settings/ui/ai/ai_services_section.dart';
@@ -58,6 +59,10 @@ Future<SettingsHarness> openAiSettings(
 
   /// What the history block reads (default: 3 conversations, 1.8 MB).
   Future<AiChatStats> Function()? stats,
+
+  /// The repository skills the Skill page lists under the user's own; null
+  /// reads the real ones (the test then brings the app paths).
+  List<StoreSkillItem>? storeSkills = const [],
   List<Override> overrides = const [],
 }) {
   final fixture = StoreFixture();
@@ -75,6 +80,8 @@ Future<SettingsHarness> openAiSettings(
     quietPlugins: false,
     overrides: [
       ...fixture.overrides,
+      if (storeSkills != null)
+        storeSkillItemsProvider.overrideWithValue(AsyncData(storeSkills)),
       chatPluginsProvider.overrideWithValue(
         services == null ? const AsyncLoading() : AsyncData(services),
       ),

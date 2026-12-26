@@ -36,9 +36,35 @@ bool skillHasBadVariable(AiSkill skill) =>
 /// and not on every key.
 final brokenSkillIdsProvider = Provider<Set<String>>(
   (ref) => {
-    for (final s in ref.watch(aiSkillsProvider).value ?? const <AiSkill>[])
+    for (final s in ref.watch(chatSkillsProvider).value ?? const <AiSkill>[])
       if (skillHasBadVariable(s)) s.id,
   },
+);
+
+/// The second line of each skill by id: its description, led by the author for
+/// a repository skill whose name another skill has too.
+Map<String, String> skillAuthorLines(List<AiSkill> skills) {
+  String key(AiSkill s) => foldDiacritics(s.name).toLowerCase();
+  final names = <String, int>{};
+  for (final s in skills) {
+    names.update(key(s), (n) => n + 1, ifAbsent: () => 1);
+  }
+  return {
+    for (final s in skills)
+      s.id:
+          s.source == SkillSource.store &&
+              s.author.isNotEmpty &&
+              names[key(s)]! > 1
+          ? '${s.author} · ${s.description}'
+          : s.description,
+  };
+}
+
+/// [skillAuthorLines], once per catalogue.
+final skillLinesProvider = Provider<Map<String, String>>(
+  (ref) => skillAuthorLines(
+    ref.watch(chatSkillsProvider).value ?? const <AiSkill>[],
+  ),
 );
 
 /// The skills "/[query]" lists: those shown in "/", by name (or the slug of
@@ -68,8 +94,10 @@ class SkillSlashList extends StatelessWidget {
     required this.query,
     required this.items,
     required this.broken,
+    required this.lines,
     required this.selected,
     required this.onChoose,
+    required this.onStore,
     required this.onManage,
   });
 
@@ -78,8 +106,12 @@ class SkillSlashList extends StatelessWidget {
 
   /// Ids of [items] that cannot be chosen.
   final Set<String> broken;
+
+  /// The second line by id, from [skillAuthorLines].
+  final Map<String, String> lines;
   final int? selected;
   final ValueChanged<AiSkill> onChoose;
+  final VoidCallback onStore;
   final VoidCallback onManage;
 
   @override
@@ -96,11 +128,18 @@ class SkillSlashList extends StatelessWidget {
       emptyText: l10n.aiChatSkillNoMatch(query),
       selected: selected,
       onChoose: onChoose,
-      footerAction: KSuggestionAction(
-        label: l10n.aiChatSkillManage,
-        icon: KIcons.settings,
-        onTap: onManage,
-      ),
+      footerActions: [
+        KSuggestionAction(
+          label: l10n.aiChatSkillStore,
+          icon: KIcons.pluginStore,
+          onTap: onStore,
+        ),
+        KSuggestionAction(
+          label: l10n.aiChatSkillManage,
+          icon: KIcons.settings,
+          onTap: onManage,
+        ),
+      ],
       items: [
         for (final skill in items)
           KSuggestion(
@@ -108,7 +147,7 @@ class SkillSlashList extends StatelessWidget {
             title: skill.name,
             subtitle: broken.contains(skill.id)
                 ? l10n.aiChatSkillBroken
-                : skill.description,
+                : lines[skill.id],
             icon: KIcons.skill,
             enabled: !broken.contains(skill.id),
           ),

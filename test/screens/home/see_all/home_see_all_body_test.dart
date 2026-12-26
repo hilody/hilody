@@ -91,7 +91,7 @@ void main() {
       const HomeSeeAllState(loading: false, failed: true),
     );
     expect(find.text('Could not load the list'), findsOneWidget);
-    await tester.tap(find.widgetWithText(KErrorAction, 'Retry'));
+    await tester.tap(find.widgetWithText(KErrorAction, 'Try again'));
     expect(p.events, ['retry']);
   });
 
@@ -108,7 +108,7 @@ void main() {
     expect(find.byType(KInlineNotice), findsOneWidget);
     final retry = find.descendant(
       of: find.byType(KInlineNotice),
-      matching: find.text('Retry'),
+      matching: find.text('Try again'),
     );
     await tester.ensureVisible(retry);
     await tester.pump();

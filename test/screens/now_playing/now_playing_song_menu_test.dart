@@ -21,7 +21,7 @@ import 'package:hilody/src/library/ui/library_locations.dart';
 import 'package:hilody/src/library/ui/menus/ask_ai_entry.dart';
 import 'package:hilody/src/library/ui/menus/menu_header.dart';
 import 'package:hilody/src/library/ui/menus/menu_page_presenter.dart';
-import 'package:hilody/src/library/ui/menus/online_song_entry.dart';
+import 'package:hilody/src/library/state/menus/online_song_entry.dart';
 import 'package:hilody/src/library/domain/music_folder.dart';
 import 'package:hilody/src/library/state/music_folders_providers.dart';
 import 'package:hilody/src/library/ui/menus/song_lyrics_entry.dart';
@@ -344,12 +344,15 @@ void main() {
     addTearDown(tester.view.resetPadding);
     addTearDown(tester.view.resetViewPadding);
     expect(
-      _y(tester, 'Lyrics style…'),
+      _y(tester, 'Lyrics in Now Playing…'),
       greaterThan(_y(tester, 'Translate lyrics…')),
     );
-    expect(_y(tester, 'Lyrics style…'), lessThan(_y(tester, 'Visual effects')));
+    expect(
+      _y(tester, 'Lyrics in Now Playing…'),
+      lessThan(_y(tester, 'Visual effects')),
+    );
     expect(find.text('Under the cover'), findsOneWidget);
-    await tester.tap(find.text('Lyrics style…'));
+    await tester.tap(find.text('Lyrics in Now Playing…'));
     await tester.pumpAndSettle();
     expect(find.byType(LyricsNowPlayingPage), findsOneWidget);
     expect(find.byType(BottomSheet), findsNothing);
@@ -370,7 +373,7 @@ void main() {
     expect(find.byType(LyricsNowPlayingPage), findsNothing);
     expect(host.container.read(nowPlayingPanelProvider).open, isTrue);
     await _openMenu(tester);
-    await tester.tap(find.text('Lyrics style…'));
+    await tester.tap(find.text('Lyrics in Now Playing…'));
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
@@ -388,7 +391,7 @@ void main() {
     await menuLoads(tester);
     _expectFactless(tester);
     expect(find.text('Hide lyrics'), findsOneWidget);
-    expect(find.text('Lyrics style…'), findsOneWidget);
+    expect(find.text('Lyrics in Now Playing…'), findsOneWidget);
     await _finish(tester);
   });
 
@@ -410,7 +413,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(page.pixels, 0);
     await _openMenu(tester);
-    expect(find.text('Lyrics source'), findsOneWidget);
+    // A row near the top: the lower ones are not built in a window this low.
+    expect(find.text('Sleep timer'), findsOneWidget);
     expect(find.text('Show lyrics'), findsNothing);
     await _finish(tester);
   });
@@ -747,7 +751,7 @@ void main() {
     await menuLoads(tester);
     _expectFactless(tester);
     expect(find.text('Hide lyrics'), findsNothing);
-    expect(find.text('Lyrics style…'), findsOneWidget);
+    expect(find.text('Lyrics in Now Playing…'), findsOneWidget);
     expect(host.container.read(nowPlayingProvider).value?.trackId, isNull);
     await _finish(tester);
   });
@@ -1113,7 +1117,7 @@ void main() {
       expect(find.text('Ask AI'), findsNothing);
       expect(find.text('Ask AI about this song'), findsOneWidget);
       expect(find.text('Hide lyrics'), findsNothing);
-      expect(find.text('Lyrics style…'), findsNothing);
+      expect(find.text('Lyrics in Now Playing…'), findsNothing);
     });
   });
 

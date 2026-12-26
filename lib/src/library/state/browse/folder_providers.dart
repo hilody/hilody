@@ -1,11 +1,9 @@
-import 'dart:async';
-import 'dart:isolate';
-
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../database/state/database_providers.dart';
 import '../../../extension/state/extension_providers.dart';
+import '../../../foundation/async/isolate_runner.dart';
 import '../../data/browse/folder_rows_query.dart';
 import '../../data/browse/throttled_query.dart';
 import '../../domain/browse/folder_tree.dart';
@@ -17,19 +15,13 @@ import 'song_list_providers.dart';
 /// row count, no extra pass).
 const folderIsolateThreshold = 5000;
 
-/// Runs [computation] away from the UI isolate; tests replace it to see
-/// whether the isolate path was taken.
-typedef IsolateRunner = Future<R> Function<R>(
-  FutureOr<R> Function() computation,
-);
-
 final folderIsolateThresholdProvider = Provider<int>(
   (ref) => folderIsolateThreshold,
 );
 
+/// Tests replace it to see whether the isolate path was taken.
 final folderIsolateRunnerProvider = Provider<IsolateRunner>(
-  (ref) =>
-      <R>(FutureOr<R> Function() computation) => Isolate.run(computation),
+  (ref) => runInIsolate,
 );
 
 /// [buildFolderTrees], on another isolate from [threshold] rows up.

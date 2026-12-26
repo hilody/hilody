@@ -151,6 +151,7 @@ void main() {
           'table:track_reading_prefs',
           'table:track_edits',
           'table:ai_skills',
+          'table:ai_store_skills',
         };
         const v5AlteredObjects = {'table:lyrics_pins', 'table:online_lyrics'};
         final expectedMinusLater = {

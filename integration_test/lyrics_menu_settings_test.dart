@@ -227,7 +227,7 @@ void main() {
     // ================= mobile shell: 500 dp wide =================
     await playPaused(syltId);
     expect(container.read(lyricsFontScaleProvider), LyricsFontScale.medium);
-    expect(container.read(lyricsAlignProvider), LyricsAlign.start);
+    expect(container.read(lyricsAlignProvider), LyricsAlign.style);
     expect(container.read(lyricsDimProvider), LyricsDim.light);
     expect(container.read(lyricsLocalFirstProvider), LocalFirst.tag);
 

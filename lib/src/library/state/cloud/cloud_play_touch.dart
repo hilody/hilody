@@ -13,13 +13,13 @@ import '../../../platform/state/network_cost_provider.dart';
 import '../../../platform/state/platform_providers.dart';
 import '../../../playback/state/playback_providers.dart';
 import '../../../playback/state/player_ready.dart';
+import '../../data/cloud/cloud_cover_ref_import.dart';
+import '../../data/cloud/cloud_sidecar_cover_import.dart';
+import '../../data/cloud/cloud_sidecars.dart';
+import '../../data/cloud/cloud_song_refresh.dart';
 import '../../data/cloud/lyrics/cloud_lyrics_impl.dart';
 import '../../data/cloud/playback/cloud_account_sessions.dart';
 import '../../data/cloud/playback/cloud_remote_playback.dart';
-import '../../data/cloud/subsonic/subsonic_cover_import.dart';
-import '../../data/cloud/subsonic/subsonic_song_refresh.dart';
-import '../../data/cloud/webdav/webdav_browse_cover_import.dart';
-import '../../data/cloud/webdav/webdav_sidecars.dart';
 import '../../domain/scan/read_rules.dart';
 import '../scan/album_grouping_settings.dart';
 import '../scan/read_rules_settings.dart';
@@ -30,7 +30,7 @@ import 'cloud_sync_controller.dart';
 final _log = Logger('cloud.play_touch');
 
 /// Shared live cloud account registry and cached providers for playback,
-/// lyrics and on-demand Subsonic metadata refreshes.
+/// lyrics and on-demand source metadata refreshes.
 final cloudAccountSessionsProvider = Provider<CloudAccountSessions>((ref) {
   final db = ref.watch(appDatabaseProvider);
   final services = ref.watch(cloudServicesProvider);
@@ -59,7 +59,7 @@ final cloudPlaybackProvider = Provider<CloudRemotePlayback>((ref) {
 });
 
 /// Session-scoped LRU cache of known-missing cloud lyrics shared between
-/// Depth-1 WebDAV browse writes and [cloudLyricsServiceProvider].
+/// Depth-1 folder browse writes and [cloudLyricsServiceProvider].
 final cloudLyricsMissCacheProvider = Provider<CloudLyricsMissCache>((ref) {
   final cache = CloudLyricsMissCache();
   ref.onDispose(cache.clear);
@@ -77,42 +77,40 @@ final cloudLyricsServiceProvider = Provider<CloudLyricsImpl>((ref) {
   return service;
 });
 
-/// Shared Subsonic artwork importer so browse writes and playback refreshes
+/// Shared source artwork importer so browse writes and playback refreshes
 /// share one in-flight download map.
-final subsonicCoverImportProvider = Provider<SubsonicCoverImport>(
-  (ref) => SubsonicCoverImport(
+final cloudCoverRefImportProvider = Provider<CloudCoverRefImport>(
+  (ref) => CloudCoverRefImport(
     ref.watch(appDatabaseProvider),
     ref.watch(appPathsProvider).cacheDir.path,
   ),
 );
 
-/// Shared WebDAV sidecar artwork importer so browse writes and playback
+/// Shared sidecar artwork importer so browse writes and playback
 /// transitions share one in-flight download map.
-final webDavBrowseCoverImportProvider = Provider<WebDavBrowseCoverImport>(
-  (ref) => WebDavBrowseCoverImport(
+final cloudSidecarCoverImportProvider = Provider<CloudSidecarCoverImport>(
+  (ref) => CloudSidecarCoverImport(
     ref.watch(appDatabaseProvider),
     ref.watch(appPathsProvider).cacheDir.path,
   ),
 );
 
-/// Optional hook triggered when opening Song Info for a Subsonic track.
+/// Optional hook triggered when opening Song Info for a source track.
 /// Inert by default so widget tests run without cloud services; overridden at
 /// the composition root to share the session throttle with playback.
-final cloudSubsonicSongRefreshProvider = Provider<void Function(TrackId)?>(
-  (_) => null,
-);
+final cloudSongRefreshProvider = Provider<void Function(TrackId)?>((_) => null);
 
 /// Updates account recency once a cloud track is actually opened and playing,
-/// and schedules non-blocking deduplicated, throttled Subsonic metadata
+/// and schedules non-blocking deduplicated, throttled source metadata
 /// refreshes on opened playback or Song Info open.
 class CloudPlayTouch {
   CloudPlayTouch({
     required this.db,
     required this.touchAccount,
-    required this.refreshSubsonic,
+    required this.refreshTrack,
     required this.isAccountReady,
     required this.traitsOf,
-    this.importWebDavCover,
+    this.importSidecarCover,
     this.onError,
     DateTime Function()? now,
     this.touchThrottle = const Duration(minutes: 1),
@@ -122,7 +120,7 @@ class CloudPlayTouch {
 
   final AppDatabase db;
   final Future<void> Function(String uid) touchAccount;
-  final Future<void> Function(int trackId) refreshSubsonic;
+  final Future<void> Function(int trackId) refreshTrack;
   final bool Function(String uid) isAccountReady;
   final CloudSourceTraits? Function(String kind) traitsOf;
   final Future<void> Function(
@@ -131,7 +129,7 @@ class CloudPlayTouch {
     String coverLocator,
     String coverSrc,
   )?
-  importWebDavCover;
+  importSidecarCover;
   final void Function(Object error, StackTrace stackTrace)? onError;
   final DateTime Function() _now;
   final Duration touchThrottle;
@@ -174,20 +172,20 @@ class CloudPlayTouch {
     await _maybeTouch(source.uid);
     if (_disposed) return;
     if (traitsOf(source.kind)?.refreshesSongs ?? false) {
-      refreshSubsonicSong(id, uid: source.uid);
+      refreshSong(id, uid: source.uid);
     }
     if (traitsOf(source.kind)?.hasFileNames ?? false) {
-      _maybeImportWebDavCover(id.value, source.uid);
+      _maybeImportSidecarCover(id.value, source.uid);
     }
   }
 
-  void _maybeImportWebDavCover(int trackId, String uid) {
-    final runImport = importWebDavCover;
+  void _maybeImportSidecarCover(int trackId, String uid) {
+    final runImport = importSidecarCover;
     if (_disposed || runImport == null || !isAccountReady(uid)) return;
-    unawaited(_runWebDavCover(trackId, uid, runImport));
+    unawaited(_runSidecarCover(trackId, uid, runImport));
   }
 
-  Future<void> _runWebDavCover(
+  Future<void> _runSidecarCover(
     int trackId,
     String uid,
     Future<void> Function(
@@ -215,7 +213,7 @@ class CloudPlayTouch {
       if (row.readNullable<String>('cover_key') != null) return;
       final coverSrc = row.readNullable<String>('cover_src');
       if (coverSrc == null || coverSrc.isEmpty) return;
-      final coverLocator = WebDavSidecars.coverPath(coverSrc);
+      final coverLocator = CloudSidecars.coverPath(coverSrc);
       if (coverLocator.isEmpty) return;
       await runImport(row.read<int>('source_id'), uid, coverLocator, coverSrc);
     } on Object catch (e, st) {
@@ -238,10 +236,10 @@ class CloudPlayTouch {
     _lastRefreshed[trackId] = current;
   }
 
-  /// Schedules a fire-and-forget Subsonic metadata refresh when the track
-  /// belongs to a live, signed-in Subsonic account, deduplicating in-flight
+  /// Schedules a fire-and-forget source metadata refresh when the track
+  /// belongs to a live, signed-in source account, deduplicating in-flight
   /// calls and throttling rapid replays per track via [refreshThrottle].
-  void refreshSubsonicSong(TrackId id, {String? uid}) {
+  void refreshSong(TrackId id, {String? uid}) {
     if (_disposed) return;
     final rawId = id.value;
     final current = _now();
@@ -306,7 +304,7 @@ class CloudPlayTouch {
   Future<void> _runRefresh(int trackId) async {
     try {
       if (_disposed) return;
-      await refreshSubsonic(trackId);
+      await refreshTrack(trackId);
     } on SourceError catch (e, st) {
       _log.fine('subsonic song refresh failed (${e.kind.name})');
       if (!_disposed) onError?.call(e, st);
@@ -337,8 +335,8 @@ final cloudPlayTouchProvider = Provider<CloudPlayTouch>((ref) {
   final sessions = ref.watch(cloudAccountSessionsProvider);
   final sync = ref.watch(cloudSyncProvider);
   final albumGrouping = ref.watch(albumGroupingRunnerProvider);
-  final covers = ref.watch(subsonicCoverImportProvider);
-  final webDavCovers = ref.watch(webDavBrowseCoverImportProvider);
+  final covers = ref.watch(cloudCoverRefImportProvider);
+  final sidecarCovers = ref.watch(cloudSidecarCoverImportProvider);
   StorageProvider? providerFor(String uid) =>
       sessions.providerFor(uid).fold<StorageProvider?>((p) => p, (_) => null);
   // A blocked source is not asked for a song or a cover.
@@ -346,7 +344,7 @@ final cloudPlayTouchProvider = Provider<CloudPlayTouch>((ref) {
       ref.mounted && ref.read(cloudSourceBlockProvider(kind)) == null
       ? cloudSourceTraitsOf(ref, kind)
       : null;
-  final refresher = SubsonicSongRefresh(
+  final refresher = CloudSongRefresh(
     db,
     providerFor: providerFor,
     traitsOf: traitsOf,
@@ -366,17 +364,17 @@ final cloudPlayTouchProvider = Provider<CloudPlayTouch>((ref) {
       if (!ref.mounted) return;
       await ref.read(cloudAccountPrefsProvider.notifier).touch(uid);
     },
-    refreshSubsonic: (trackId) async {
+    refreshTrack: (trackId) async {
       await sessions.ready;
       if (!ref.mounted) return;
       await refresher.refresh(trackId);
     },
-    importWebDavCover: (sourceId, uid, coverLocator, coverSrc) async {
+    importSidecarCover: (sourceId, uid, coverLocator, coverSrc) async {
       await sessions.ready;
       if (!ref.mounted) return;
       final provider = providerFor(uid);
       if (provider == null) return;
-      await webDavCovers.load(
+      await sidecarCovers.load(
         sourceId,
         coverLocator: coverLocator,
         coverSrc: coverSrc,

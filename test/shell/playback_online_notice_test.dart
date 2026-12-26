@@ -413,7 +413,7 @@ void main() {
         tester,
         PausedOffline(retry: () => retried++, next: () => next++),
       );
-      expect(find.text('Retry'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
       await tester.tap(find.text('Next song'));
       await tester.pumpAndSettle();
       expect((next, retried), (1, 0));
@@ -473,7 +473,7 @@ void main() {
         find.text('No network: online tracks cannot play'),
         findsOneWidget,
       );
-      await tester.tap(find.text('Retry'));
+      await tester.tap(find.text('Try again'));
       await tester.pump();
       expect(calls, 1);
     });
@@ -566,7 +566,7 @@ void main() {
         _limited(remaining: const Duration(seconds: 3), retry: () => calls++),
         clock: clock,
       );
-      final retry = find.widgetWithText(TextButton, 'Retry');
+      final retry = find.widgetWithText(TextButton, 'Try again');
       expect(
         find.text(
           'Audius paused for 1 minute (429). Playback can resume in 0:03.',
@@ -604,7 +604,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('Audius is no longer paused.'), findsOneWidget);
       expect(
-        tester.getSemantics(find.widgetWithText(TextButton, 'Retry')),
+        tester.getSemantics(find.widgetWithText(TextButton, 'Try again')),
         isSemantics(isEnabled: true),
       );
     });
@@ -629,7 +629,7 @@ void main() {
       await _show(tester, _limited(remaining: const Duration(seconds: 30)));
       expect(find.textContaining('resume in 0:30'), findsOneWidget);
       expect(
-        tester.getSemantics(find.widgetWithText(TextButton, 'Retry')),
+        tester.getSemantics(find.widgetWithText(TextButton, 'Try again')),
         isSemantics(isEnabled: false),
       );
     });
@@ -655,7 +655,7 @@ void main() {
         clock: clock,
       );
       await _advance(tester, clock, const Duration(seconds: 1));
-      await tester.tap(find.widgetWithText(TextButton, 'Retry'));
+      await tester.tap(find.widgetWithText(TextButton, 'Try again'));
       await tester.pump();
       expect(calls, 1);
     });
@@ -669,7 +669,7 @@ void main() {
         _limited(remaining: const Duration(seconds: 45)),
         clock: clock,
       );
-      final retry = find.widgetWithText(TextButton, 'Retry');
+      final retry = find.widgetWithText(TextButton, 'Try again');
       // One tick fires 30 s late: the text must show the real time left.
       clock.t = clock.t.add(const Duration(seconds: 30));
       await tester.pump(const Duration(seconds: 1));
@@ -721,7 +721,7 @@ void main() {
         find.text('Audius is not answering: paused at this track.'),
         findsOneWidget,
       );
-      await tester.tap(find.text('Retry'));
+      await tester.tap(find.text('Try again'));
       await tester.pump();
       expect(calls, 1);
     });
@@ -804,19 +804,25 @@ void main() {
       final text = tester.getRect(
         find.text('No network: online tracks cannot play'),
       );
-      final button = tester.getRect(find.widgetWithText(TextButton, 'Retry'));
+      final button = tester.getRect(
+        find.widgetWithText(TextButton, 'Try again'),
+      );
       expect(button.top, greaterThanOrEqualTo(text.bottom));
-      await tester.tap(find.text('Retry'));
+      await tester.tap(find.text('Try again'));
       expect(calls, 1);
     });
 
-    testWidgets('412 px, 100 %: retry stays right of a wrapped sentence', (
+    testWidgets('600 px, 100 %: retry stays right of a wrapped sentence', (
       tester,
     ) async {
-      await _show(tester, _limited(), size: const Size(412, 800));
+      // The test font is far wider than the real one: on a narrower bar the
+      // label passes the width where the action moves below.
+      await _show(tester, _limited(), size: const Size(600, 800));
       expect(tester.takeException(), isNull);
       final text = tester.getRect(find.textContaining('paused for'));
-      final button = tester.getRect(find.widgetWithText(TextButton, 'Retry'));
+      final button = tester.getRect(
+        find.widgetWithText(TextButton, 'Try again'),
+      );
       // The sentence wraps to two lines, the button stays on its right.
       expect(text.height, greaterThan(24));
       expect(button.left, greaterThanOrEqualTo(text.right));
@@ -825,7 +831,9 @@ void main() {
     testWidgets('countdown at 200 % does not overflow', (tester) async {
       await _show(tester, _limited(), textScale: 2, size: const Size(412, 800));
       expect(tester.takeException(), isNull);
-      final button = tester.getRect(find.widgetWithText(TextButton, 'Retry'));
+      final button = tester.getRect(
+        find.widgetWithText(TextButton, 'Try again'),
+      );
       final text = tester.getRect(find.textContaining('paused for'));
       expect(button.top, greaterThanOrEqualTo(text.bottom));
     });

@@ -7,6 +7,7 @@ import '../../ai/state/skill_ops.dart';
 import '../../ai/ui/ai_settings_link.dart';
 import '../../lyrics/ui/lyrics_settings_link.dart';
 import '../plugins/plugin_routes.dart';
+import '../skills/skill_routes.dart';
 import '../skins/skin_routes.dart';
 import 'ui/about/about_settings_page.dart';
 import 'state/ai_prompt_editor_guard.dart';
@@ -27,6 +28,7 @@ import 'ui/library/library_settings_page.dart';
 import 'ui/library/removed_songs_page.dart';
 import 'ui/lyrics/lyrics_now_playing_page.dart';
 import 'ui/lyrics/lyrics_settings_page.dart';
+import 'ui/lyrics/lyrics_style_page.dart';
 import 'ui/lyrics/reading_settings_page.dart';
 import '../../playback/ui/playback_settings_link.dart';
 import 'ui/playback/playback_settings_page.dart';
@@ -50,6 +52,7 @@ abstract final class SettingsPaths {
   static const playback = playbackSettingsLocation;
   static const lyrics = lyricsSettingsLocation;
   static const reading = lyricsReadingSettingsLocation;
+  static const lyricsStyle = '$lyrics/style';
   static const lyricsNowPlaying = lyricsNowPlayingSettingsLocation;
   static const ai = aiSettingsLocation;
   static const aiTools = aiSettingsToolsLocation;
@@ -127,6 +130,10 @@ GoRoute buildSettingsRoute() => GoRoute(
           pageBuilder: (_, s) => _page(s, const ReadingSettingsPage()),
         ),
         GoRoute(
+          path: 'style',
+          pageBuilder: (_, s) => _page(s, const LyricsStylePage()),
+        ),
+        GoRoute(
           path: 'now-playing',
           pageBuilder: (_, s) => _page(s, const LyricsNowPlayingPage()),
         ),
@@ -144,6 +151,7 @@ GoRoute buildSettingsRoute() => GoRoute(
           path: 'skills',
           pageBuilder: (_, s) => _page(s, const AiSkillsPage()),
           routes: [
+            buildSkillStoreRoute(),
             GoRoute(
               path: 'new',
               pageBuilder: (_, s) => _page(

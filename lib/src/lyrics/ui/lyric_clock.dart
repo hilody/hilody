@@ -10,6 +10,7 @@ import '../../playback/domain/playback_loading.dart';
 import '../../playback/domain/playback_views.dart';
 import '../../playback/state/playback_position_provider.dart';
 import '../../playback/state/playback_providers.dart';
+import '../domain/position_report.dart';
 
 /// A stretch of the track the clock has to run over.
 typedef LyricRange = ({Duration from, Duration to});
@@ -52,14 +53,8 @@ class LyricClock extends ValueNotifier<Duration> {
     }, fireImmediately: true);
   }
 
-  /// A report further off than this is taken as it is.
-  static const _jump = Duration(milliseconds: 300);
-
   /// Share of a smaller difference one report corrects.
   static const _correction = 0.2;
-
-  /// How far the clock runs on without a new report.
-  static const _longestAhead = Duration(seconds: 1);
 
   /// Longest step of one tick: a late one does not leap.
   static const _longestStep = Duration(milliseconds: 100);
@@ -108,7 +103,7 @@ class LyricClock extends ValueNotifier<Duration> {
   void _follow(Duration at) {
     final shown = value;
     _set(at);
-    if (at < shown && shown - at <= _jump) value = shown;
+    if (at < shown && shown - at <= positionJump) value = shown;
   }
 
   void _onReport(PlaybackPosition? report) {
@@ -120,18 +115,18 @@ class LyricClock extends ValueNotifier<Duration> {
     _reported = at;
     if (before == null || !_playing || _loading) {
       _set(at);
-    } else if (_held) {
-      // Only a small step forward shows the song moving again.
-      _held = at < before || at - before > _longestAhead;
-      _follow(at);
-    } else if (running && (at - value).abs() <= _jump) {
+    } else if (!_held && running && (at - value).abs() <= positionJump) {
       // Shown by the next tick, which also adds the time since the last one.
       _base = value + (at - value) * _correction;
       _ahead = Duration.zero;
     } else {
-      _held = running
-          ? true
-          : (at < before && value - at > _jump) || at - before > _longestAhead;
+      _held = reportStands(
+        held: _held,
+        running: running,
+        before: before,
+        at: at,
+        shown: value,
+      );
       _follow(at);
     }
     _run();
@@ -145,16 +140,25 @@ class LyricClock extends ValueNotifier<Duration> {
         !_loading &&
         !_held &&
         value < range.to &&
-        value + _longestAhead >= range.from;
+        value + longestAhead >= range.from;
   }
 
   void _run() {
     if (!_shouldRun) {
       _stop();
     } else if (!running) {
-      _last = _watch.elapsed;
+      // A range watched after the song ran on (the next line, taken at its
+      // time) starts where the song is; the next tick shows it.
+      final now = _watch.elapsed;
+      _advance(now - _last);
+      _last = now;
       _timer = Timer.periodic(_tick, _onTick);
     }
+  }
+
+  void _advance(Duration step) {
+    _ahead += step * _speed;
+    if (_ahead > longestAhead) _ahead = longestAhead;
   }
 
   void _stop() {
@@ -167,8 +171,7 @@ class LyricClock extends ValueNotifier<Duration> {
     var step = now - _last;
     if (step > _longestStep) step = _longestStep;
     _last = now;
-    _ahead += step * _speed;
-    if (_ahead > _longestAhead) _ahead = _longestAhead;
+    _advance(step);
     final next = _base + _ahead;
     if (next > value) value = next;
     if (!_shouldRun) _stop();

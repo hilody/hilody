@@ -10,8 +10,8 @@ import 'package:hilody/src/database/remote_library_folders.dart';
 import 'package:hilody/src/library/data/cloud/browse/browse_track_writer.dart';
 import 'package:hilody/src/library/data/cloud/enrich_runner.dart';
 import 'package:hilody/src/library/data/cloud/listing_runner.dart';
-import 'package:hilody/src/library/data/cloud/subsonic/subsonic_cover_import.dart';
-import 'package:hilody/src/library/data/cloud/subsonic/subsonic_song_refresh.dart';
+import 'package:hilody/src/library/data/cloud/cloud_cover_ref_import.dart';
+import 'package:hilody/src/library/data/cloud/cloud_song_refresh.dart';
 import 'package:hilody/src/library/data/edits/track_edits_store.dart';
 import 'package:hilody/src/library/data/scan/native_cover_import.dart';
 import 'package:hilody/src/library/domain/cloud/cloud_versions.dart';
@@ -21,13 +21,13 @@ import 'package:hilody/src/library/domain/scan/tag_read.dart';
 import 'package:hilody/src/library/domain/tags/extra_tags.dart';
 import 'package:hilody/src/library/domain/tags/track_edits.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody_subsonic/testing.dart';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
 
 import 'package:hilody_source_api/testing.dart';
 
 import '../../database/support/test_db.dart';
-import '../../storage/subsonic/server.dart';
 import '../cloud/fixture.dart';
 
 import '../../support/test_cloud_connections.dart';
@@ -1304,7 +1304,7 @@ void main() {
       test(
         'same revision composer refresh updates the row and child credits (edited=$edited)',
         () async {
-          final server = Server();
+          final server = Server(addTearDown);
           var composer = 'First';
           await server.start(
             (r) => respond(
@@ -1333,12 +1333,12 @@ void main() {
           }
           final dir = Directory.systemTemp.createTempSync('sub_refresh_');
           addTearDown(() => dir.deleteSync(recursive: true));
-          final refresh = SubsonicSongRefresh(
+          final refresh = CloudSongRefresh(
             db,
             traitsOf: testTraitsOf,
             providerFor: (_) => server.provider,
             reportAuthFailed: (_) async {},
-            covers: SubsonicCoverImport(
+            covers: CloudCoverRefImport(
               db,
               dir.path,
               importer: _NoopCoverImporter(),
@@ -1388,7 +1388,7 @@ void main() {
         status: TrackStatus.remote,
       );
       final track = await store.select(store.tracks).getSingle();
-      final server = Server();
+      final server = Server(addTearDown);
       final started = Completer<void>();
       final release = Completer<void>();
       await server.start((r) async {
@@ -1401,12 +1401,12 @@ void main() {
           },
         );
       });
-      final refresh = SubsonicSongRefresh(
+      final refresh = CloudSongRefresh(
         store,
         traitsOf: testTraitsOf,
         providerFor: (_) => server.provider,
         reportAuthFailed: (_) async {},
-        covers: SubsonicCoverImport(
+        covers: CloudCoverRefImport(
           store,
           dir.path,
           importer: _NoopCoverImporter(),
@@ -1435,7 +1435,7 @@ void main() {
     });
 
     test('SubsonicSongRefresh merges edits inside transaction and updates source on server change', () async {
-      final server = Server();
+      final server = Server(addTearDown);
       await server.start(
         (r) => respond(
           r,
@@ -1485,12 +1485,12 @@ void main() {
       final cacheDir = Directory.systemTemp.createTempSync('hilody_sub_cov_');
       addTearDown(() => cacheDir.deleteSync(recursive: true));
 
-      final refresher = SubsonicSongRefresh(
+      final refresher = CloudSongRefresh(
         db,
         traitsOf: testTraitsOf,
         providerFor: (uid) => uid == accountUid ? provider : null,
         reportAuthFailed: (_) async {},
-        covers: SubsonicCoverImport(
+        covers: CloudCoverRefImport(
           db,
           cacheDir.path,
           importer: _NoopCoverImporter(),

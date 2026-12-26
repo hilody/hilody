@@ -11,7 +11,7 @@ recovery in `lib/hilody_ios_start.dart`. Columns live in
 ## Connection, WAL, and schema guard
 
 - **Single file and bundled SQLite:** `AppDatabase` (`lib/src/database/app_database.dart`)
-  owns `hilody.db` and `schemaVersion` (currently `8`; every schema change
+  owns `hilody.db` and `schemaVersion` (currently `9`; every schema change
   bumps `schemaVersion` and adds an `onUpgrade` migration step). The app relies
   on the bundled `sqlite3` package (>= 3.44 required for aggregate `ORDER BY`
   such as `json_group_array(... ORDER BY ...)` in playlist and saved-queue SQL;
@@ -72,7 +72,9 @@ recovery in `lib/hilody_ios_start.dart`. Columns live in
   `track_edits`, and for a v5 or v6 file
   `< 7` drops and recreates the cache `lyrics_readings` with its index and adds
   `ai_plugin` and `ai_plugin_installed_at` to `track_reading_prefs` with
-  `ALTER TABLE`, keeping the song choices, and `< 8` creates `ai_skills`). A read-only
+  `ALTER TABLE`, keeping the song choices, and `< 8` creates `ai_skills`, and `< 9` creates
+  `ai_store_skills` and sets `plugin_repos.refreshed_at` to NULL so stored
+  catalogs are read again). A read-only
   `preflightBaseline` compares the file with the supported baseline and refuses
   case-insensitive name collisions with the objects it creates; known additive
   gaps (missing indexes) are repaired and the new tables/indexes created inside
@@ -499,6 +501,7 @@ Owner: `plugins` ([plugins.md](plugins.md)), `ai` ([ai.md](ai.md)), `database`.
 | `ai_conversations` | per device | AI chat threads (`install_id`, `install_generation`, `permission`) | `ai_conversations_last_message`; no FK to `plugins`; hard `DELETE` cascades messages. |
 | `ai_messages` | per device | Ordered chat messages, tool calls, events (`parts_json`, `live_text`, `provider_json`) | `ai_messages_conversation_seq` (unique `(conversation_id, seq)`); FK `conversation_id -> ai_conversations.id` CASCADE; no FK to `tracks` (uses snapshots). |
 | `ai_skills` | per device | Instructions the user saved for the model (`name`, `description`, `instructions`, `tools_json`: NULL = every enabled tool, else a JSON array, `show_in_slash`) | No FK, no index; `id` is AUTOINCREMENT (never reused); unique names are kept by `SkillStore`, not by SQL. |
+| `ai_store_skills` | per device | Skills installed from a repository (catalog id, repository address, `version`, `sha256`, `size`, text fields, `tools_json`: always a JSON array, `show_in_slash`) | PK `install_id`; no FK to `plugin_repos`, so removing a repository keeps its skills. |
 | `extension_schema` | per device | Per-extension manual migration version table (`extension_id`, `version`) | PK `extension_id`. |
 
 ## Uncoded tables

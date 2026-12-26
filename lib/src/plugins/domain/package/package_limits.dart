@@ -11,6 +11,12 @@ const maxManifestBytes = 64 * 1024;
 const maxIconBytes = 64 * 1024;
 const maxIconSide = 256;
 
+/// Byte cap of a skill's SKILL.md file.
+const maxSkillFileBytes = 64 * 1024;
+
+/// Byte cap of a skill `.zip`, and of its declared unpacked total.
+const maxSkillZipBytes = 1024 * 1024;
+
 /// Caps of a seekbar package (zip and unpacked total), and of one asset.
 const maxSeekbarPackageBytes = 1024 * 1024;
 const maxSeekbarUnpackedBytes = 1024 * 1024;

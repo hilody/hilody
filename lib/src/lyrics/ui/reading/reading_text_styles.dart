@@ -35,6 +35,8 @@ Color lyricsReadingColor(
   required LyricsDim dim,
 }) {
   final onSurface = Theme.of(context).colorScheme.onSurface;
+  final fixed = Theme.of(context).extension<LyricsDimFloor>()?.added;
+  if (fixed != null) return onSurface.withValues(alpha: fixed);
   final alpha = current
       ? _currentAlpha
       : lyricsDimAlpha(context, dim) < _currentAlpha

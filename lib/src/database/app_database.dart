@@ -103,6 +103,7 @@ void configureConnection(CommonDatabase db) {
     AiConversations,
     AiMessages,
     AiSkills,
+    AiStoreSkills,
   ],
   include: {
     'tables/custom_cover_triggers.drift',
@@ -120,7 +121,7 @@ class AppDatabase extends $AppDatabase {
   /// Current schema version supported by this build; shared with
   /// [configureConnection] so newer databases are refused before persistent
   /// pragmas run.
-  static const int currentSchemaVersion = 8;
+  static const int currentSchemaVersion = 9;
 
   final bool _isReferenceDatabase;
 
@@ -471,6 +472,19 @@ class AppDatabase extends $AppDatabase {
               'table',
               'ai_skills',
               plan.expectedObjects['table:ai_skills']!,
+            );
+          }
+          if (from < 9) {
+            await m.createTable(aiStoreSkills);
+            await _verifySchemaObject(
+              'table',
+              'ai_store_skills',
+              plan.expectedObjects['table:ai_store_skills']!,
+            );
+            // Catalogs stored by an older build have no skills in them: read
+            // again.
+            await customStatement(
+              'UPDATE plugin_repos SET refreshed_at = NULL',
             );
           }
         });

@@ -59,14 +59,20 @@ void main() {
             'keys': ['a', 'b'],
           },
         );
+        final handle = tester.ensureSemantics();
         await pumpConfigForm(tester, h, size: size);
         expect(find.text('One per row'), findsOneWidget);
+        expect(
+          tester.getSemantics(find.text('API keys *')),
+          isSemantics(label: 'API keys *', isHeader: true),
+        );
         expect(_box(tester, 0).controller!.text, 'a');
         expect(_box(tester, 1).controller!.text, 'b');
         await _type(tester, 1, 'bb');
         expect(h.calls, isEmpty);
         await leaveBox(tester);
         expect(h.calls, ['set:keys=["a","bb"]']);
+        handle.dispose();
       });
 
       testWidgets('leaving the page with a row still focused saves its edit', (

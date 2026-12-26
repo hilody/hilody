@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/library_locations.dart';
-import '../../../library/ui/menus/online_song_entry.dart';
+import '../../../library/state/menus/online_song_entry.dart';
 import '../../../media/domain/library_keys.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../media/domain/track_info.dart';

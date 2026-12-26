@@ -12,11 +12,15 @@ List<ConfigField> missingRequiredConfig(
   Map<String, Object?> config,
 ) => [
   for (final field in schema)
-    if (field.required && field is! ToggleField && _isEmpty(config[field.key]))
+    if (field.required &&
+        field is! ToggleField &&
+        isEmptyConfigValue(config[field.key]))
       field,
 ];
 
-bool _isEmpty(Object? value) => switch (value) {
+/// Whether a config value counts as not filled in: absent, blank text, or an
+/// empty list or map.
+bool isEmptyConfigValue(Object? value) => switch (value) {
   null => true,
   String s => s.trim().isEmpty,
   List<Object?> l => l.isEmpty,

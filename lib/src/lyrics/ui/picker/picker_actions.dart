@@ -5,7 +5,9 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart' show VoidCallback;
 
 import '../../../media/domain/track_id.dart';
+// reuse-ok: ui-no-data: type OnlineLyricsCommands; calls keep
 import '../../data/online/online_lyrics_commands.dart';
+// reuse-ok: ui-no-data: enum StoreResult, to report a failed keep
 import '../../data/online/store_result.dart';
 import '../../domain/online/lyrics_candidate.dart';
 import '../../state/online/online_commands_provider.dart';

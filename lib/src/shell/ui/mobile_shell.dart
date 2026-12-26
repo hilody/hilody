@@ -17,6 +17,7 @@ import '../../playback/state/now_playing_panel.dart';
 import '../../playback/state/playback_providers.dart';
 import '../../playback/ui/mini_player.dart';
 import '../../playback/ui/mini_player_vertical.dart';
+import '../../screens/search/state/search_focus.dart';
 import '../state/mobile_sidebar_state.dart';
 import 'back_swipe_gate.dart';
 import 'chat_host_shell.dart';
@@ -330,7 +331,8 @@ class _MobileShellState extends ConsumerState<MobileShell> {
               for (final a in aiActions) a.builder(context),
           ],
           // The header's Search button: opens the Search branch as it was left
-          // (no reset). Not on that branch itself, not in Settings.
+          // (no reset), its field taking the focus again. Not on that branch
+          // itself, not in Settings.
           rootTrailing: [
             if (searchBranch >= 0 &&
                 !inSettings &&
@@ -338,7 +340,10 @@ class _MobileShellState extends ConsumerState<MobileShell> {
               KIconButton(
                 icon: items[searchBranch].icon,
                 tooltip: items[searchBranch].label(context),
-                onPressed: () => _goBranch(context, searchBranch),
+                onPressed: () => _leaveThen(context, () {
+                  navigationShell.goBranch(searchBranch);
+                  ref.read(searchFocusProvider.notifier).bump();
+                }),
               ),
           ],
           child: MobilePushLayout(

@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -89,26 +88,13 @@ class _CopyButton extends StatelessWidget {
 
   final Lyrics lyrics;
 
-  Future<void> _copy(BuildContext context) async {
+  Future<void> _copy(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    try {
-      await Clipboard.setData(ClipboardData(text: lyricsCopyText(lyrics)));
-    } on PlatformException catch (error, stack) {
-      // The clipboard refused: report it, and no "copied" message.
-      FlutterError.reportError(
-        FlutterErrorDetails(
-          exception: error,
-          stack: stack,
-          library: 'lyrics',
-          context: ErrorDescription('copying the lyrics'),
-        ),
-      );
-      return;
-    }
-    if (!context.mounted) return;
-    showAppSnackBar(
+    return copyText(
       context,
-      l10n.lyricsInfoCopied(lyricsTextLineCount(lyrics)),
+      lyricsCopyText(lyrics),
+      done: l10n.lyricsInfoCopied(lyricsTextLineCount(lyrics)),
+      failed: l10n.libraryMenuCopyFailed,
     );
   }
 

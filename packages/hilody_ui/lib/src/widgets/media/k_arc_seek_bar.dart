@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
@@ -19,6 +20,7 @@ import 'seek_focus_tracker.dart';
 import 'seek_glow.dart';
 import 'seek_look.dart';
 import 'seek_thumb_painter.dart';
+import 'skin_loudness.dart';
 
 /// How long the bar stays out after a new song or play.
 const Duration arcShowHold = Duration(seconds: 3);
@@ -72,6 +74,8 @@ class KArcSeekBar extends StatefulWidget {
     this.semanticLabel,
     this.semanticValue,
     this.keyStep = const Duration(seconds: 5),
+    this.levels,
+    this.levelsDuration,
   });
 
   final ArcGeometry geometry;
@@ -108,6 +112,11 @@ class KArcSeekBar extends StatefulWidget {
 
   /// A plugin skin; [look]'s colours should be `skin.colours.track`.
   final KSeekSkinStyle? skin;
+
+  /// Raw waveform of the track, read only by a skin that follows the music,
+  /// over [levelsDuration] ([duration] when null).
+  final Uint8List? levels;
+  final Duration? levelsDuration;
 
   /// The user's play state: turning true brings the bar out.
   final bool playing;
@@ -559,8 +568,16 @@ class _KArcSeekBarState extends State<KArcSeekBar>
                     turn: skin.skin.thumb is KSpriteThumb
                         ? out.slope(progress)
                         : 0,
+                    slope: out.slope(progress),
                     playing: widget.playing && !widget.waiting,
                     animate: widget.animateSkin,
+                    loudness: skinLoudnessAt(
+                      skin,
+                      widget.levels,
+                      progress: progress,
+                      duration: widget.duration,
+                      levelsDuration: widget.levelsDuration,
+                    ),
                     track: bar,
                   ),
                 CustomPaint(

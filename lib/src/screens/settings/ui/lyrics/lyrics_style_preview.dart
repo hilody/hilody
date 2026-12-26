@@ -1,0 +1,148 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../lyrics/domain/lyrics_style.dart';
+
+/// A still drawing of the lines in [style], in the theme's colours.
+class LyricsStylePreview extends StatelessWidget {
+  const LyricsStylePreview({super.key, required this.style});
+
+  final LyricsStyle style;
+
+  static const Size _size = Size(160, 134);
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SizedBox(
+      height: _size.height,
+      width: double.infinity,
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: CustomPaint(
+            size: _size,
+            painter: switch (style) {
+              LyricsStyle.list => _ListPainter(scheme),
+              LyricsStyle.chat => _ChatPainter(scheme),
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+void _box(Canvas canvas, Rect rect, double radius, Color color) =>
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, Radius.circular(radius)),
+      Paint()..color = color,
+    );
+
+void _bar(
+  Canvas canvas,
+  double x,
+  double y,
+  double width,
+  Color color, [
+  double height = 5,
+]) => _box(canvas, Rect.fromLTWH(x, y, width, height), 2.5, color);
+
+class _ListPainter extends CustomPainter {
+  const _ListPainter(this.scheme);
+
+  final ColorScheme scheme;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final ink = scheme.onSurface.withValues(alpha: .22);
+    for (final (y, width) in [
+      (16.0, 86.0),
+      (32.0, 64.0),
+      (82.0, 92.0),
+      (98.0, 70.0),
+      (114.0, 80.0),
+    ]) {
+      _bar(canvas, 14, y, width, ink);
+    }
+    _box(
+      canvas,
+      const Rect.fromLTWH(8, 46, 144, 24),
+      7,
+      scheme.onSurface.withValues(alpha: .08),
+    );
+    _bar(canvas, 14, 55, 112, scheme.primary, 6);
+  }
+
+  @override
+  bool shouldRepaint(_ListPainter old) => old.scheme != scheme;
+}
+
+class _ChatPainter extends CustomPainter {
+  const _ChatPainter(this.scheme);
+
+  final ColorScheme scheme;
+
+  /// A bubble with [rows] bars of words; an upcoming one is only outlined.
+  void _bubble(
+    Canvas canvas,
+    Rect rect,
+    Color? fill,
+    Color ink, {
+    int rows = 1,
+  }) {
+    final shape = RRect.fromRectAndRadius(rect, const Radius.circular(9));
+    canvas.drawRRect(
+      shape,
+      fill != null
+          ? (Paint()..color = fill)
+          : (Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.5
+              ..color = scheme.onSurface.withValues(alpha: .38)),
+    );
+    for (var i = 0; i < rows; i++) {
+      _bar(
+        canvas,
+        rect.left + 9,
+        rect.top + 8 + i * 9,
+        (rect.width - 18) * (i == rows - 1 && rows > 1 ? .6 : 1),
+        ink.withValues(alpha: fill == null ? .45 : .75),
+      );
+    }
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final (x, y, color) in [
+      (8.0, 10.0, scheme.primary),
+      (140.0, 38.0, scheme.tertiary),
+      (8.0, 76.0, scheme.primary),
+    ]) {
+      _box(
+        canvas,
+        Rect.fromLTWH(x, y, 12, 12),
+        4,
+        color.withValues(alpha: .55),
+      );
+    }
+    _bubble(
+      canvas,
+      const Rect.fromLTWH(25, 10, 78, 21),
+      scheme.surfaceContainerHighest,
+      scheme.onSurface,
+    );
+    _bubble(
+      canvas,
+      const Rect.fromLTWH(51, 38, 84, 30),
+      scheme.tertiary,
+      scheme.onTertiary,
+      rows: 2,
+    );
+    for (final (y, width) in [(76.0, 94.0), (102.0, 66.0)]) {
+      _bubble(canvas, Rect.fromLTWH(25, y, width, 21), null, scheme.onSurface);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ChatPainter old) => old.scheme != scheme;
+}

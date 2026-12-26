@@ -56,7 +56,6 @@
   "downloadFailed": "Không tải được. Kiểm tra mạng rồi thử lại.",
   "searchFieldHint": "Tìm bài hát, album, nghệ sĩ",
   "searchFieldLabel": "Tìm trong nhạc của bạn",
-  "searchShowAll": "Hiển thị tất cả",
   "searchAll": "Tất cả",
   "searchNoResults": "Không tìm thấy “{query}”.",
   "searchNoResultsHint": "Thử bớt từ hoặc gõ ngắn hơn.",
@@ -6168,13 +6167,24 @@
       }
     }
   },
+  "lyricsChatGapLeft": "{seconds} giây",
+  "lyricsChatAgain": "Hát lại lần {count}",
   "lyricsGapLabel": "Khoảng nhạc không lời",
   "lyricsHide": "Ẩn",
   "lyricsHideLabel": "Ẩn lời tới bài sau",
   "lyricsShowAgain": "Xem lời",
   "lyricsHideRow": "Ẩn lời",
   "lyricsOpenScreen": "Mở màn lời",
-  "lyricsPlaceRow": "Kiểu lời…",
+  "lyricsPlaceRow": "Lời ở Đang phát…",
+  "lyricsStyleSetting": "Kiểu lời",
+  "lyricsStyleBuiltIn": "Có sẵn",
+  "lyricsStyleList": "Danh sách",
+  "lyricsStyleListDesc": "Các câu xếp thành danh sách, câu đang hát sáng lên.",
+  "lyricsStyleChat": "Chat hai phía",
+  "lyricsStyleChatDesc": "Mỗi câu một bong bóng, đổi phía theo từng khổ.",
+  "lyricsStyleReply": "Câu dịch là tin trả lời",
+  "lyricsStyleReplyDesc": "Không áp dụng khi bản dịch đang ở kiểu Thay dòng.",
+  "lyricsStyleUsing": "Đang dùng {name}.",
   "lyricsHiddenNotice": "Đã ẩn lời tới bài sau. Mở lại ở ⋮.",
   "lyricsPlaceSetting": "Lời ở Đang phát",
   "lyricsPlaceSection": "Kiểu",
@@ -6273,6 +6283,8 @@
   "lyricsSettingsSizeMedium": "Vừa",
   "lyricsSettingsSizeLarge": "Lớn",
   "lyricsSettingsAlign": "Căn lời",
+  "lyricsSettingsAlignStyle": "Theo kiểu lời",
+  "lyricsSettingsAlignCaption": "Theo kiểu lời: Chat hai phía đứng hai bên, các kiểu khác căn trái.",
   "lyricsSettingsAlignStart": "Trái",
   "lyricsSettingsAlignCenter": "Giữa",
   "lyricsSettingsAutoReturn": "Tự về dòng đang hát",
@@ -7654,7 +7666,7 @@
   "pluginsOfflineTitle": "Không có kết nối mạng",
   "pluginsOfflineBody": "Đang hiện danh sách lưu lần trước. Cài và cập nhật cần mạng.",
   "pluginsLoadReasonNetwork": "lỗi mạng",
-  "pluginsLoadReasonNotFound": "không tìm thấy file",
+  "pluginsLoadReasonNotFound": "không tìm thấy tệp",
   "pluginsLoadReasonTooLarge": "file quá lớn",
   "pluginsLoadReasonInvalid": "không phải danh sách plugin hợp lệ",
   "pluginsLoadReasonBlocked": "địa chỉ bị chặn",
@@ -7697,14 +7709,11 @@
       }
     }
   },
-  "pluginsRepoCounts": "{plugins} · {skins}",
-  "@pluginsRepoCounts": {
+  "pluginsRepoSkillCount": "{count, plural, other{{count} skill}}",
+  "@pluginsRepoSkillCount": {
     "placeholders": {
-      "plugins": {
-        "type": "String"
-      },
-      "skins": {
-        "type": "String"
+      "count": {
+        "type": "int"
       }
     }
   },
@@ -7772,7 +7781,7 @@
       }
     }
   },
-  "pluginsRemoveRepoBody": "Plugin đã cài từ repository này vẫn được giữ, nhưng sẽ không còn nhận cập nhật.",
+  "pluginsRemoveRepoBody": "Những gì đã cài từ repository này vẫn được giữ, nhưng sẽ không còn nhận cập nhật.",
   "pluginsRemoveRepoConfirm": "Gỡ",
   "pluginsRemoveRepoFailed": "Không gỡ được {name}",
   "@pluginsRemoveRepoFailed": {
@@ -7916,7 +7925,7 @@
   "pluginsPkgNothingNetwork": "Kiểm tra kết nối rồi thử lại. Chưa có gì được cài.",
   "pluginsPkgNothing": "Chưa có gì được cài.",
   "pluginsPkgReasonNetwork": "lỗi mạng",
-  "pluginsPkgReasonTimeout": "quá thời gian chờ",
+  "pluginsPkgReasonTimeout": "hết thời gian chờ",
   "pluginsPkgReasonStatus": "máy chủ trả lời {status}",
   "@pluginsPkgReasonStatus": {
     "placeholders": {
@@ -8828,6 +8837,22 @@
       }
     }
   },
+  "pluginsSuggestTitle": "Gợi ý",
+  "pluginsSuggestCaption": "Hilody chỉ giới thiệu, không tự thêm repository nào.",
+  "pluginsSuggestByHilody": "Của Hilody",
+  "pluginsSuggestThirdParty": "Bên thứ ba",
+  "pluginsSuggestPlugins": "plugin",
+  "pluginsSuggestSkins": "skin",
+  "pluginsSuggestSkills": "skill",
+  "pluginsSuggestAdd": "Thêm repository {name}",
+  "@pluginsSuggestAdd": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsNoRepoWithPlugins": "Chưa có repository nào có plugin",
   "pluginsWebClose": "Đóng",
   "pluginsWebReload": "Tải lại",
   "pluginsWebStop": "Dừng tải",
@@ -10973,6 +10998,8 @@
   "aiChatSkillPickerCaption": "Gửi kèm tin này và các tin sau, tới khi bạn bỏ skill.",
   "aiChatSkillNone": "Không dùng skill",
   "aiChatSkillManage": "Quản lý skill",
+  "aiChatSkillStore": "Tìm trong cửa hàng",
+  "@aiChatSkillStore": {},
   "aiChatSkillManageMore": "Quản lý skill…",
   "aiChatSkillBroken": "Biến lỗi · sửa trong Cài đặt",
   "aiChatSkillListLabel": "Chọn skill",
@@ -11721,7 +11748,7 @@
   "aiSetSkillReloadBody": "Tải bản đã lưu thì phần bạn đang sửa sẽ mất.",
   "aiSetSkillReload": "Tải lại",
   "aiSetSkillReloadKeep": "Tiếp tục sửa",
-  "aiSetSkillImport": "Nhập từ tệp (.md)…",
+  "aiSetSkillImport": "Nhập từ tệp (.md, .zip)…",
   "aiSetSkillImpFileType": "Tệp skill",
   "aiSetSkillImpTitle": "Nhập skill “{name}”?",
   "@aiSetSkillImpTitle": {
@@ -11784,7 +11811,7 @@
     }
   },
   "aiSetSkillImpErrTitle": "Không nhập được skill",
-  "aiSetSkillImpErrNotMd": "“{file}” không phải tệp .md.",
+  "aiSetSkillImpErrNotMd": "“{file}” không phải tệp .md hoặc .zip.",
   "@aiSetSkillImpErrNotMd": {
     "placeholders": {
       "file": {
@@ -11802,6 +11829,49 @@
   },
   "aiSetSkillImpErrBig": "Tệp “{file}” lớn hơn 64 KB nên Hilody không đọc.",
   "@aiSetSkillImpErrBig": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpIgnored": "Gói còn {count, plural, other{{count} tệp khác}}. Hilody chỉ đọc SKILL.md nên các tệp đó không được nhập.",
+  "@aiSetSkillImpIgnored": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetSkillImpErrCode": "“{file}” có mã ({entry}). Skill chỉ là lời dặn, không chạy mã. Nếu đây là plugin, cài ở Cài đặt › Plugin.",
+  "@aiSetSkillImpErrCode": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      },
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpErrNoMd": "“{file}” không có SKILL.md ở gốc hoặc trong một thư mục duy nhất.",
+  "@aiSetSkillImpErrNoMd": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpErrZipBig": "Gói “{file}” quá lớn: tối đa 1 MB, và SKILL.md tối đa 64 KB.",
+  "@aiSetSkillImpErrZipBig": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetSkillImpErrZip": "Không đọc được gói “{file}”.",
+  "@aiSetSkillImpErrZip": {
     "placeholders": {
       "file": {
         "type": "String"
@@ -11903,6 +11973,210 @@
     "placeholders": {
       "name": {
         "type": "String"
+      }
+    }
+  },
+  "aiSetStoreByline": "bản {version}",
+  "@aiSetStoreByline": {
+    "placeholders": {
+      "version": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetStoreFrom": "Từ {repository}",
+  "@aiSetStoreFrom": {
+    "placeholders": {
+      "repository": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreToolsTitle": "Công cụ được dùng",
+  "aiSetStoreToolOnline": "Chỉ đọc · gửi từ khoá tìm tới nguồn nhạc đang bật",
+  "aiSetStoreDataTitle": "Dữ liệu gửi kèm",
+  "aiSetStoreShowAll": "Xem toàn bộ",
+  "aiSetStoreFoot": "Chữ của tác giả, gửi kèm tin nhắn khi bạn chọn skill này. Mọi thay đổi vẫn theo quyền của cuộc trò chuyện.",
+  "aiSetStoreInstall": "Cài",
+  "aiSetStoreInstalling": "Đang cài…",
+  "aiSetStoreUpdating": "Đang cập nhật…",
+  "aiSetStoreLoading": "Đang tải skill",
+  "aiSetStoreLoadNetwork": "Không tải được hướng dẫn của skill.",
+  "aiSetStoreLoadFile": "Không lấy được đúng tệp của skill từ repository này. Thử lại sau, hoặc báo cho người đăng.",
+  "aiSetStoreLoadUnusable": "Hilody không dùng được skill này. Có thể skill cần bản Hilody mới hơn, hoặc tệp bị lỗi.",
+  "aiSetStoreLoadStorage": "Có lỗi trên máy này nên chưa đọc được skill.",
+  "aiSetStoreSlash": "Hiện trong “/” của chat",
+  "aiSetStoreRemove": "Gỡ skill",
+  "aiSetStoreCopy": "Tạo bản để sửa",
+  "aiSetStoreRemoveTitle": "Gỡ “{name}”?",
+  "@aiSetStoreRemoveTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreRemoveBody": "Skill bị xoá khỏi máy. Tin nhắn đã dùng skill này vẫn ghi tên của nó; bản bạn đã tạo để sửa vẫn giữ.",
+  "aiSetStoreRemoveConfirm": "Gỡ",
+  "aiSetStoreReviewTitle": "Bản mới có thay đổi:",
+  "aiSetStoreReviewTools": "Dùng thêm công cụ: {items}",
+  "@aiSetStoreReviewTools": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreReviewData": "Gửi thêm dữ liệu: {items}",
+  "@aiSetStoreReviewData": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreReviewInstructions": "Lời dặn cho AI đã đổi.",
+  "aiSetStoreReviewMore": "và {count} mục khác",
+  "@aiSetStoreReviewMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetStoreInstalled": "Đã cài “{name}” · gõ “/” trong chat để dùng",
+  "@aiSetStoreInstalled": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreUpdated": "Đã cập nhật “{name}”.",
+  "@aiSetStoreUpdated": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreRemoved": "Đã gỡ “{name}”.",
+  "@aiSetStoreRemoved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreUpdateFailed": "Không cập nhật được “{name}”: {reason}",
+  "@aiSetStoreUpdateFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreReasonFile": "không lấy được đúng tệp từ repository",
+  "aiSetStoreReasonUnusable": "Hilody không dùng được bản mới này",
+  "aiSetStoreInstallFailed": "Không cài được “{name}”: không lưu được",
+  "@aiSetStoreInstallFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreRemoveFailed": "Không gỡ được “{name}”.",
+  "@aiSetStoreRemoveFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreGone": "“{name}” vừa đổi hoặc không còn nữa.",
+  "@aiSetStoreGone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreLatest": "“{name}” đã là bản mới nhất.",
+  "@aiSetStoreLatest": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiSetStoreTitle": "Cửa hàng skill",
+  "aiSetStoreSection": "Từ cửa hàng",
+  "@aiSetStoreSection": {},
+  "aiSetStoreButton": "Cửa hàng",
+  "@aiSetStoreButton": {},
+  "aiSetStoreSectionEmpty": "Chưa cài skill nào từ cửa hàng.",
+  "@aiSetStoreSectionEmpty": {},
+  "aiSetStoreRowNew": "Có bản mới",
+  "@aiSetStoreRowNew": {},
+  "aiSetStoreSearchHint": "Tìm tên, mô tả, tác giả",
+  "aiSetStoreNewer": "{count} skill cần Hilody mới hơn",
+  "@aiSetStoreNewer": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetStoreNote": "Skill chỉ là lời dặn cho AI, không chạy mã. Mọi thay đổi vẫn theo quyền của cuộc trò chuyện.",
+  "aiSetStoreNoMatch": "Không có skill khớp.",
+  "aiSetStoreOffline": "Không có mạng. Chỉ hiện skill đã cài.",
+  "aiSetStoreListFailed": "Không đọc được danh sách skill.",
+  "aiSetStoreFilterTools": "Công cụ",
+  "aiSetStoreShowing": "Hiện {count} skill",
+  "@aiSetStoreShowing": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetStoreNoRepoWithSkills": "Chưa có repository nào có skill",
+  "aiSetStoreNoRepoBody": "Skill đến từ repository: danh sách skill do người làm skill đăng. Thêm repository bạn tin.",
+  "aiSetStoreNoRepoBodySuggest": "Skill đến từ repository: danh sách skill do người làm skill đăng. Thêm repository bạn tin, hoặc thêm gợi ý dưới đây.",
+  "aiSetStoreReposFooter": "Trang dùng chung với Kho plugin và Cửa hàng skin. Gỡ một repository thì những gì đã cài từ đó vẫn giữ, nhưng không nhận cập nhật nữa.",
+  "aiSetStoreAllDone": "Đã cập nhật {count} skill",
+  "@aiSetStoreAllDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetStoreAllDoneAlone": "Đã cập nhật {count} skill.",
+  "@aiSetStoreAllDoneAlone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetStoreAllReview": "{count} bản cần xem trước khi cập nhật",
+  "@aiSetStoreAllReview": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiSetStoreAllFailed": "{count} skill lỗi",
+  "@aiSetStoreAllFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
       }
     }
   },
@@ -12835,6 +13109,20 @@
     }
   },
   "cloudRootFolder": "Thư mục gốc",
+  "cloudUnsupportedAccounts": "Tài khoản không hỗ trợ",
+  "cloudUnsupportedAccount": "Tài khoản không hỗ trợ",
+  "cloudUnsupportedListIntro": "Bản Hilody này không hỗ trợ các loại tài khoản dưới đây. Bài của chúng vẫn được giữ.",
+  "cloudUnsupportedIntro": "Bản Hilody này không hỗ trợ loại tài khoản này. Bài của nó vẫn được giữ. Thông tin đăng nhập còn trong máy cho tới khi bạn xoá tài khoản.",
+  "cloudStoredKind": "Loại: {kind}",
+  "@cloudStoredKind": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudDeleting": "Đang xoá…",
+  "cloudRetainedUnsupported": "Bài đã ♥ hoặc trong playlist vẫn ở lại, mờ. Lịch sử giữ tên bài.",
   "skinsStoreButton": "Cửa hàng",
   "skinsAddCardLabel": "Thêm",
   "skinsAddCardSemantics": "Thêm skin từ Cửa hàng",
@@ -13050,10 +13338,6 @@
   },
   "skinsFilterReset": "Đặt lại",
   "skinsNoRepoBody": "Skin đến từ repository: danh sách skin do người làm skin đăng. Thêm repository bạn tin, hoặc thêm gợi ý dưới đây.",
-  "skinsSuggestHilodyTitle": "Hilody skin",
-  "skinsSuggestHilodySubtitle": "Gợi ý · skin do Hilody làm",
-  "skinsSuggestHilodySemantics": "Thêm repository Hilody skin",
-  "skinsAddedHilodyRepo": "Đã thêm repository Hilody.",
   "skinsPreviewTitle": "Xem thử",
   "skinsPreviewLoadFailed": "Không tải được skin để xem thử.",
   "skinsPreviewFromFile": "Từ tệp {file}",
@@ -13516,5 +13800,7 @@
         "type": "String"
       }
     }
-  }
+  },
+  "skinsNoRepoWithSkins": "Chưa có repository nào có skin",
+  "skinsNoRepoBodyAlone": "Skin đến từ repository: danh sách skin do người làm skin đăng. Thêm repository bạn tin."
 }

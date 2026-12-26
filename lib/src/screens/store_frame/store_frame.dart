@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../l10n/gen/app_localizations.dart';
 import '../../plugins/domain/install/repo_results.dart';
 import '../plugins/common/plugin_labels.dart';
 import '../settings/ui/settings_scaffold.dart';
@@ -284,10 +285,16 @@ class _StoreFrameState extends State<StoreFrame> {
     if (widget.loading) {
       return [
         widget.loadingSliver ??
-            const SliverToBoxAdapter(
+            SliverToBoxAdapter(
               child: Padding(
-                padding: EdgeInsets.symmetric(vertical: KSpace.x7),
-                child: Center(child: CircularProgressIndicator()),
+                padding: const EdgeInsets.symmetric(vertical: KSpace.x7),
+                child: Center(
+                  child: KSpinner(
+                    size: 36,
+                    strokeWidth: 4,
+                    label: AppLocalizations.of(context).cloudLoading,
+                  ),
+                ),
               ),
             ),
       ];

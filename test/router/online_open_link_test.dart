@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
@@ -19,7 +20,10 @@ import 'package:hilody/src/online/ui/search/online_link_page.dart';
 import 'package:hilody/src/online/ui/search/online_locations.dart';
 import 'package:hilody/src/online/ui/search/open_results.dart';
 import 'package:hilody/src/online/ui/states/results_skeleton.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/plugins/data/run/run_cancel.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../library/ui/support/ui_harness.dart' show unmountApp;
@@ -47,8 +51,11 @@ class _LinkBrowse extends InstantBrowse {
   }
 }
 
-/// Fails only once a test opens [gate].
+/// Answers [end] once a test opens [gate].
 class _SlowPlay extends FakePlay {
+  _SlowPlay([this.end = OnlinePlayResult.failed]);
+
+  final OnlinePlayResult end;
   final gate = Completer<void>();
 
   @override
@@ -62,9 +69,18 @@ class _SlowPlay extends FakePlay {
     void Function(Map<String, TrackId> idsByCard)? onUpserted,
   }) async {
     await gate.future;
-    return OnlinePlayResult.failed;
+    return end;
   }
 }
+
+/// Whether the player has a song.
+class _HasTrack extends Notifier<bool> {
+  @override
+  bool build() => false;
+  void set(bool value) => state = value;
+}
+
+final _hasTrack = NotifierProvider<_HasTrack, bool>(_HasTrack.new);
 
 typedef _Rig = ({OverTabsRig tabs, _LinkBrowse browse, FakePlay play});
 
@@ -95,6 +111,7 @@ Future<_Rig> _pump(
         (String p, String i, {LinkMatchHandle? handle}) async => true,
       ),
       onlinePlayActionProvider.overrideWithValue(play),
+      hasCurrentTrackProvider.overrideWith((ref) => ref.watch(_hasTrack)),
     ],
   );
   await tabs.go(_favorites);
@@ -208,6 +225,49 @@ void main() {
     expect(find.byType(SnackBar), findsOneWidget);
     await unmountApp(tester);
   });
+
+  testWidgets('a track that plays opens Now Playing over the page left', (
+    tester,
+  ) async {
+    final player = _SlowPlay(OnlinePlayResult.played);
+    final rig = await _pump(tester, player: player);
+    final container = rig.tabs.container;
+    bool open() => container.read(nowPlayingPanelProvider).open;
+    await _open(tester, rig);
+    await _answer(tester, rig, OnlineCardKind.track);
+    expect(_linkPage, findsNothing);
+    expect(open(), isFalse);
+
+    // The first song ever: the player publishes it after the start.
+    player.gate.complete();
+    await _frames(tester);
+    expect(open(), isFalse);
+    container.read(_hasTrack.notifier).set(true);
+    await _frames(tester);
+    expect(open(), isTrue);
+    expect(find.byType(MobileNowPlaying), findsOneWidget);
+
+    await rig.tabs.back();
+    await _frames(tester);
+    expect(open(), isFalse);
+    expect(rig.tabs.base, _favorites);
+    await unmountApp(tester);
+  });
+
+  for (final end in OnlinePlayResult.values) {
+    if (end == OnlinePlayResult.played) continue;
+    testWidgets('a track whose start is ${end.name} opens nothing', (
+      tester,
+    ) async {
+      final rig = await _pump(tester, player: FakePlay()..result = end);
+      rig.tabs.container.read(_hasTrack.notifier).set(true);
+      await _open(tester, rig);
+      await _answer(tester, rig, OnlineCardKind.track);
+      expect(_linkPage, findsNothing);
+      expect(rig.tabs.container.read(nowPlayingPanelProvider).open, isFalse);
+      await unmountApp(tester);
+    });
+  }
 
   testWidgets('a card with no page of its own stays', (tester) async {
     final rig = await _pump(

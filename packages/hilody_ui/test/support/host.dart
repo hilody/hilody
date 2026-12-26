@@ -16,18 +16,18 @@ Widget host(
   bool reduceMotion = false,
   bool boldText = false,
 }) {
+  // Above the Navigator, so dialogs, sheets and other routes inherit it.
   return MaterialApp(
     theme: buildHilodyTheme(brightness: brightness),
-    home: Builder(
-      builder: (context) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(
-          textScaler: TextScaler.linear(textScale),
-          disableAnimations: reduceMotion,
-          boldText: boldText,
-        ),
-        child: KButtonStyleScope(child: Scaffold(body: child)),
+    builder: (context, app) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(
+        textScaler: TextScaler.linear(textScale),
+        disableAnimations: reduceMotion,
+        boldText: boldText,
       ),
+      child: KButtonStyleScope(child: app!),
     ),
+    home: Scaffold(body: child),
   );
 }
 

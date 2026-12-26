@@ -1,4 +1,6 @@
 import '../../../plugins/domain/config/config_field.dart';
+import '../../../plugins/domain/config/config_required.dart'
+    show isEmptyConfigValue;
 import '../../../plugins/domain/package/plugin_manifest.dart';
 
 /// Whether a conversation can send through its plugin right now.
@@ -56,11 +58,12 @@ ChatReadiness chatReadiness({
   if (manifest == null) return const ChatPluginRemoved();
   if (reinstalled) return const ChatPluginReinstalled();
   final keyField = manifest.chat?.keyField;
-  if (keyField != null && _isEmpty(storedConfig[keyField])) {
+  if (keyField != null && isEmptyConfigValue(storedConfig[keyField])) {
     return const ChatNeedsKey();
   }
   final hasModel =
-      !_isEmpty(conversationModel) || !_isEmpty(storedConfig[_modelKey]);
+      !isEmptyConfigValue(conversationModel) ||
+      !isEmptyConfigValue(storedConfig[_modelKey]);
   if (!hasModel) return const ChatNeedsModel();
   final missing = [
     for (final field in manifest.config)
@@ -68,17 +71,9 @@ ChatReadiness chatReadiness({
           field is! ToggleField &&
           field.key != keyField &&
           field.key != _modelKey &&
-          _isEmpty(storedConfig[field.key]))
+          isEmptyConfigValue(storedConfig[field.key]))
         field.title,
   ];
   if (missing.isNotEmpty) return ChatNeedsConfig(missing);
   return const ChatReady();
 }
-
-bool _isEmpty(Object? value) => switch (value) {
-  null => true,
-  String s => s.trim().isEmpty,
-  List<Object?> l => l.isEmpty,
-  Map<Object?, Object?> m => m.isEmpty,
-  _ => false,
-};

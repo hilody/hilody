@@ -62,13 +62,6 @@ class _DesktopNowPlayingState extends ConsumerState<DesktopNowPlaying> {
 
   void _close() => ref.read(nowPlayingPanelProvider.notifier).close();
 
-  bool get _textFieldFocused {
-    final ctx = FocusManager.instance.primaryFocus?.context;
-    if (ctx == null) return false;
-    return ctx.widget is EditableText ||
-        ctx.findAncestorWidgetOfExactType<EditableText>() != null;
-  }
-
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     _chrome.poke();
     final key = event.logicalKey;
@@ -79,7 +72,7 @@ class _DesktopNowPlayingState extends ConsumerState<DesktopNowPlaying> {
       return KeyEventResult.ignored;
     }
     if (key == LogicalKeyboardKey.escape) {
-      if (_textFieldFocused) return KeyEventResult.ignored;
+      if (textInputFocused()) return KeyEventResult.ignored;
       if (KEscClaim.take(event) && !(widget.escFirst?.call() ?? false)) {
         _close();
       }
@@ -97,7 +90,7 @@ class _DesktopNowPlayingState extends ConsumerState<DesktopNowPlaying> {
         keyboard.isMetaPressed ||
         keyboard.isShiftPressed ||
         _chrome.hasFloating ||
-        _textFieldFocused) {
+        textInputFocused()) {
       return KeyEventResult.ignored;
     }
     if (volume) {

@@ -21,12 +21,11 @@ import 'package:hilody/src/media/domain/cover_colors.dart' as media;
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
-import 'package:hilody/src/storage/data/webdav/webdav_provider.dart';
+import 'package:hilody_webdav/testing.dart';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../../database/support/test_db.dart';
-import '../../../storage/webdav/server.dart';
 import '../../../support/memory_settings_store.dart';
 import '../../../support/test_app_paths.dart';
 import '../fixture.dart';
@@ -61,7 +60,7 @@ void main() {
 
   Future<int> list() =>
       ListingRunner(fixture.db, provider).run(uid, CancelToken());
-  EnrichRunner enrich() => EnrichRunner.webDav(
+  EnrichRunner enrich() => EnrichRunner.ranged(
     fixture.db,
     provider,
     cache,
@@ -109,7 +108,7 @@ void main() {
     gone.clear();
     calls.clear();
     provider = WebDavProvider(
-      await serve((req) async {
+      await serve(addTearDown, (req) async {
         await req.drain<void>();
         final key = req.uri.path.substring(5);
         final depth = req.headers.value('depth');
@@ -348,7 +347,7 @@ void main() {
 
   test('embedded cover replacement and removal without a sidecar update cached artwork', () async {
     String? embedded = 'embedded-v1';
-    EnrichRunner runner() => EnrichRunner.webDav(
+    EnrichRunner runner() => EnrichRunner.ranged(
       fixture.db,
       provider,
       cache,
@@ -629,7 +628,7 @@ void main() {
   test('enrichment resolves VA folder scope for WebDAV compilations', () async {
     files['a/va.flac'] = '1';
     await list();
-    final runner = EnrichRunner.webDav(
+    final runner = EnrichRunner.ranged(
       fixture.db,
       provider,
       cache,
@@ -670,7 +669,7 @@ void main() {
         palette: [0xFF224466, 0xFF88AACC],
       ),
     );
-    final runner = EnrichRunner.webDav(
+    final runner = EnrichRunner.ranged(
       fixture.db,
       provider,
       cache,
@@ -771,7 +770,7 @@ void main() {
         )..where((s) => s.uid.equals(uid))).getSingle();
         final serverCalls = <String>[];
         final modeProvider = WebDavProvider(
-          await serve((req) async {
+          await serve(addTearDown, (req) async {
             await req.drain<void>();
             final key = req.uri.path.substring(5);
             final depth = req.headers.value('depth');
@@ -982,7 +981,7 @@ void main() {
     };
     final gapRequests = <String>[];
     final compProvider = WebDavProvider(
-      await serve((req) async {
+      await serve(addTearDown, (req) async {
         await req.drain<void>();
         final key = req.uri.path.substring(5);
         final depth = req.headers.value('depth');
@@ -1026,7 +1025,7 @@ void main() {
 
     await ListingRunner(fixture.db, compProvider).run(uid, CancelToken());
     var extractCalls = 0;
-    final runner = EnrichRunner.webDav(
+    final runner = EnrichRunner.ranged(
       fixture.db,
       compProvider,
       cache,
@@ -1088,7 +1087,7 @@ void main() {
       "UPDATE tracks SET cover_key='stale-key', cover_scan_version=1 WHERE id=?",
       [track.id],
     );
-    final clearRunner = EnrichRunner.webDav(
+    final clearRunner = EnrichRunner.ranged(
       fixture.db,
       provider,
       cache,
@@ -1201,7 +1200,7 @@ void main() {
         final gapRequests = <String>[];
         var sidecarFetches = 0;
         final compProvider = WebDavProvider(
-          await serve((req) async {
+          await serve(addTearDown, (req) async {
             await req.drain<void>();
             final key = req.uri.path.substring(5);
             final depth = req.headers.value('depth');
@@ -1259,7 +1258,7 @@ void main() {
 
         await ListingRunner(fixture.db, compProvider).run(uid, CancelToken());
         var extractCalls = 0;
-        final runner = EnrichRunner.webDav(
+        final runner = EnrichRunner.ranged(
           fixture.db,
           compProvider,
           cache,

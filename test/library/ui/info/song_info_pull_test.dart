@@ -79,7 +79,7 @@ void main() {
           h.details.add(bareDetails(id: 7));
           body = find.byType(ListView);
       }
-      // The loading bars keep pulsing after the page settles.
+      // Not pumpAndSettle: the other states share these two pumps.
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(find.byIcon(KIcons.collapse), findsOneWidget);

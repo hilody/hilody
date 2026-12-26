@@ -83,6 +83,7 @@ class _GenresBody extends ConsumerWidget {
     return collectionBody(
       context,
       ref.watch(genreListProvider(_key(input))),
+      onRetry: () => ref.invalidate(genreSummariesProvider),
       (genres) {
         final grid = input.view == CollectionView.grid;
         return LibraryFastScroll(

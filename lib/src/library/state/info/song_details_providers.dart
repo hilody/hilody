@@ -24,7 +24,7 @@ final songCardDetailsProvider = StreamProvider.autoDispose
 /// Null while the track is gone, hidden or remote.
 final songDetailsProvider = StreamProvider.autoDispose
     .family<SongDetails?, TrackId>((ref, id) {
-      final refresh = ref.watch(cloudSubsonicSongRefreshProvider);
+      final refresh = ref.watch(cloudSongRefreshProvider);
       return watchSongDetails(
         ref.watch(appDatabaseProvider),
         id,
