@@ -619,4 +619,92 @@ void main() {
     expect(wide(tester, 'Album'), closeTo(wide(tester, 'Số lần nghe'), 0.01));
     expect(tester.takeException(), isNull);
   });
+
+  /// Songs whose title and artist are cut on any phone.
+  Map<int, TrackInfo?> longSongs() => {
+    1: _shape,
+    for (var i = 2; i <= 6; i++)
+      i: _info(i, 'Song $i ${'of a very long name ' * 4}', artist: 'A ' * 60),
+  };
+  const following = Upcoming([
+    TrackId(2),
+    TrackId(3),
+    TrackId(4),
+    TrackId(5),
+    TrackId(6),
+  ], 5);
+
+  // The whole song rows of a deck 82, 144 and 176 high, by text scale.
+  final wholeRows = {
+    1.0: [2, 3, 3],
+    1.3: [1, 2, 3],
+    1.6: [1, 2, 2],
+    2.0: [1, 1, 2],
+  };
+  const heights = [82.0, 144.0, 176.0];
+  for (final MapEntry(key: scale, value: counts) in wholeRows.entries) {
+    for (final inset in [0.0, 24.0, 34.0, 48.0]) {
+      for (final (i, height) in heights.indexed) {
+        testWidgets('text ×$scale, bar $inset, row $height: the whole songs '
+            'and the tiles stand above the bar', (tester) async {
+          await _pump(
+            tester,
+            infos: longSongs(),
+            upcoming: following,
+            details: facts(lastPlayedAt: listened),
+            row: height,
+            inset: inset,
+            textScale: scale,
+          );
+          expect(tester.takeException(), isNull);
+          final limit = tester.getRect(find.byType(KBottomDeck)).bottom - inset;
+          final covers = [
+            for (final e in find.byType(TrackCover).evaluate())
+              tester.getRect(find.byWidget(e.widget)),
+          ];
+          final above = [
+            for (final cover in covers)
+              if (cover.bottom <= limit) cover,
+          ];
+          expect(above, hasLength(counts[i]));
+          final fades = find.byType(KGroundFade);
+          if (scale >= 1.6) {
+            expect(fades, findsNothing);
+          } else if (fades.evaluate().isNotEmpty) {
+            final from = tester.getRect(fades).top;
+            expect(above.last.bottom, lessThanOrEqualTo(from));
+            expect(tester.getRect(fades).bottom, limit + inset);
+          }
+          await _toInfo(tester);
+          expect(tester.takeException(), isNull);
+          final tiles = find.descendant(
+            of: find.byType(KBottomDeck),
+            matching: find.byWidgetPredicate(
+              (w) =>
+                  w is DecoratedBox &&
+                  (w.decoration as BoxDecoration).borderRadius == KRadius.sm,
+            ),
+          );
+          expect(tiles, findsWidgets);
+          for (var t = 0; t < tiles.evaluate().length; t++) {
+            expect(
+              tester.getRect(tiles.at(t)).bottom,
+              lessThanOrEqualTo(limit),
+            );
+          }
+        });
+      }
+    }
+  }
+
+  testWidgets('three whole songs with a fourth faded from their end', (
+    tester,
+  ) async {
+    await _pump(tester, infos: longSongs(), upcoming: following, row: 144);
+    final covers = find.byType(TrackCover);
+    expect(covers, findsNWidgets(4));
+    final from = tester.getRect(find.byType(KGroundFade)).top;
+    expect(tester.getRect(covers.at(2)).bottom, lessThanOrEqualTo(from));
+    expect(tester.getRect(covers.at(3)).top, greaterThanOrEqualTo(from));
+  });
 }

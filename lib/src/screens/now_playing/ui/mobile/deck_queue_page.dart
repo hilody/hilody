@@ -50,49 +50,42 @@ class DeckQueuePage extends KDeckPage {
   @override
   Widget build(BuildContext context, KDeckRoom room) {
     if (room.line) {
-      return KDeckLine(
-        label: label,
-        text: spoken,
-        icon: KIcons.queue,
-        leading: cover,
-      );
+      return KDeckLine(text: spoken, leading: cover);
     }
-    final height = room.size.height - KDeckCardLabel.heightIn(context);
-    return KDeckFade(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          KDeckCardLabel(label),
-          if (next case final id?)
-            _Songs(next: id, height: height)
-          else
-            _Sentence(spoken ?? ''),
-        ],
-      ),
-    );
+    final height = room.size.height - room.foot;
+    if (next case final id?) {
+      return _Songs(next: id, height: height, moves: room.moves);
+    }
+    return _Sentence(spoken ?? '', height: height);
   }
 }
 
 /// The end of the queue, or a reshuffle, in words.
 class _Sentence extends StatelessWidget {
-  const _Sentence(this.text);
+  const _Sentence(this.text, {required this.height});
 
   final String text;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(KSpace.x6, KSpace.x1, KSpace.x6, 0),
-      child: Text(
-        text,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: theme.textTheme.titleLarge!.copyWith(
-          fontSize: 20,
-          height: 28 / 20,
-          fontWeight: FontWeight.w700,
-          color: theme.colorScheme.onSurface,
+    final two =
+        KSpace.x1 + 2 * MediaQuery.textScalerOf(context).scale(28) <= height;
+    return Align(
+      alignment: AlignmentDirectional.topStart,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(KSpace.x6, KSpace.x1, KSpace.x6, 0),
+        child: Text(
+          text,
+          maxLines: two ? 2 : 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleLarge!.copyWith(
+            fontSize: 20,
+            height: 28 / 20,
+            fontWeight: FontWeight.w700,
+            color: theme.colorScheme.onSurface,
+          ),
         ),
       ),
     );
@@ -100,12 +93,14 @@ class _Sentence extends StatelessWidget {
 }
 
 /// The next songs in [height]: as many whole rows as fit, or two that share
-/// it where three do not, and past them one row for the edge to fade.
+/// it where three do not. Under whole rows of the usual height one more runs
+/// on under the system bar, faded from the end of the last whole one.
 class _Songs extends ConsumerWidget {
-  const _Songs({required this.next, required this.height});
+  const _Songs({required this.next, required this.height, required this.moves});
 
   final TrackId next;
   final double height;
+  final Listenable moves;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -129,15 +124,31 @@ class _Songs extends ConsumerWidget {
       next,
       ...ref.watch(upcomingProvider(drawn)).ids.skip(1).take(drawn - 1),
     ];
-    return Column(
+    final songs = OverflowBox(
+      alignment: Alignment.topCenter,
+      maxHeight: double.infinity,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (i, id) in ids.take(drawn).indexed)
+            _SongRow(
+              id,
+              key: ValueKey(i),
+              height: row,
+              artist: row >= twoLines,
+              duration: !big,
+            ),
+        ],
+      ),
+    );
+    return Stack(
+      fit: StackFit.expand,
       children: [
-        for (final (i, id) in ids.take(drawn).indexed)
-          _SongRow(
-            id,
-            key: ValueKey(i),
-            height: row,
-            artist: row >= twoLines,
-            duration: !big,
+        songs,
+        if (drawn > rows)
+          Positioned.fill(
+            top: rows * row,
+            child: KGroundFade(moves: moves),
           ),
       ],
     );

@@ -23,7 +23,7 @@ import 'deck_info_page.dart';
 import 'deck_lyrics_page.dart';
 import 'deck_queue_page.dart';
 
-/// The card at the bottom of the phone Now Playing page: facts of the current
+/// The deck at the bottom of the phone Now Playing page: facts of the current
 /// song, what plays next and, where the page has no other place for them, the
 /// lyrics.
 class NowPlayingDeck extends ConsumerStatefulWidget {
@@ -44,7 +44,7 @@ class NowPlayingDeck extends ConsumerStatefulWidget {
   /// null keeps it in the deck.
   final ValueNotifier<String?>? page;
 
-  /// Height of the card's row; null is the compact one.
+  /// Height of the deck's row; null is the compact one.
   final double? row;
 
   /// Whether the deck has the lyrics page. It is the one shown until the user
@@ -86,7 +86,6 @@ class _NowPlayingDeckState extends ConsumerState<NowPlayingDeck> {
     final compact =
         KBottomDeck.heightOf(
           scaler: MediaQuery.textScalerOf(context),
-          text: Theme.of(context).textTheme,
           bottomInset: 0,
         ) -
         KBottomDeck.headHeight;

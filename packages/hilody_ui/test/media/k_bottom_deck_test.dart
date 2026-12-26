@@ -24,7 +24,7 @@ class _Live {
 
 const _width = 360.0;
 
-/// A page that draws the line of a deck page, or [draw] instead.
+/// A page that draws the one line of a deck page, or [draw] instead.
 class _Page extends KDeckPage {
   const _Page({
     required this.id,
@@ -43,7 +43,7 @@ class _Page extends KDeckPage {
   final String text;
   final String? action;
   final Widget? leading;
-  final Widget Function(Widget line, KDeckRoom room)? draw;
+  final Widget Function(KDeckRoom room)? draw;
   @override
   final VoidCallback? onOpen;
 
@@ -51,16 +51,9 @@ class _Page extends KDeckPage {
   String get spoken => action == null ? text : '$text · $action';
 
   @override
-  Widget build(BuildContext context, KDeckRoom room) {
-    final line = KDeckLine(
-      label: label,
-      text: text,
-      action: action,
-      icon: KIcons.info,
-      leading: leading,
-    );
-    return draw == null ? line : draw!(line, room);
-  }
+  Widget build(BuildContext context, KDeckRoom room) =>
+      draw?.call(room) ??
+      KDeckLine(text: text, action: action, leading: leading);
 }
 
 class _Counter extends StatefulWidget {
@@ -271,26 +264,59 @@ void main() {
 
   testWidgets('a tap opens the shown page', (tester) async {
     final live = await _pump(tester);
-    await tester.tap(find.text('Text b'));
+    await tester.tap(find.byType(KPressable));
     await tester.pumpAndSettle();
     expect(live.opened, ['b']);
   });
 
-  testWidgets('one 20 wide dot per page, the shown one 16 x 6, a tap goes '
-      'there', (tester) async {
-    final live = await _pump(tester);
+  testWidgets('one dot per page 8 apart, the shown one 18 x 6, at the end of '
+      'the name row', (tester) async {
+    await _pump(tester);
     final dots = find.byType(AnimatedContainer);
     expect(dots, findsNWidgets(3));
-    expect(tester.getSize(dots.at(1)), const Size(16, 6));
+    expect(tester.getSize(dots.at(1)), const Size(18, 6));
     expect(tester.getSize(dots.at(0)), const Size(6, 6));
     expect(
-      tester.getCenter(dots.at(1)).dx - tester.getCenter(dots.at(0)).dx,
-      20,
+      tester.getRect(dots.at(1)).left - tester.getRect(dots.at(0)).right,
+      8,
     );
-    await tester.tapAt(tester.getCenter(dots.at(0)) + const Offset(0, 9));
-    await tester.pumpAndSettle();
-    expect(live.changes, ['a']);
+    expect(tester.getRect(dots.at(2)).right, _width - 24);
   });
+
+  /// The middle of the half of the dots that is [fromEnd] halves from the end.
+  Offset half(WidgetTester tester, int fromEnd, {bool rtl = false}) {
+    final deck = tester.getRect(find.byType(KBottomDeck));
+    final inwards = 57.0 * fromEnd + 28;
+    return Offset(
+      rtl ? deck.left + inwards : deck.right - inwards,
+      deck.top + 40,
+    );
+  }
+
+  for (final direction in TextDirection.values) {
+    final rtl = direction == TextDirection.rtl;
+    testWidgets('the halves of the dots go back and on, ${direction.name}; one '
+        'that leads nowhere opens the page', (tester) async {
+      final live = await _pump(tester, direction: direction);
+      await tester.tapAt(half(tester, 1, rtl: rtl));
+      await tester.pumpAndSettle();
+      expect(live.changes, ['a']);
+      // The first page: nothing before it.
+      await tester.tapAt(half(tester, 1, rtl: rtl));
+      await tester.pumpAndSettle();
+      expect(live.changes, ['a']);
+      expect(live.opened, ['a']);
+      await tester.tapAt(half(tester, 0, rtl: rtl));
+      await tester.pumpAndSettle();
+      await tester.tapAt(half(tester, 0, rtl: rtl));
+      await tester.pumpAndSettle();
+      expect(live.changes, ['a', 'b', 'c']);
+      await tester.tapAt(half(tester, 0, rtl: rtl));
+      await tester.pumpAndSettle();
+      expect(live.changes, ['a', 'b', 'c']);
+      expect(live.opened, ['a', 'c']);
+    });
+  }
 
   testWidgets('screen reader: one button, the shown page, with the actions '
       'that lead somewhere', (tester) async {
@@ -355,32 +381,54 @@ void main() {
     expect(live.page.value, 'a');
   });
 
-  for (final scale in [1.0, 2.0]) {
-    testWidgets('text ${scale}x keeps the row 46', (tester) async {
-      await _pump(tester, textScale: scale);
-      expect(tester.getSize(find.byType(KPressable)).height, 46);
-      expect(tester.getSize(find.byType(KBottomDeck)).height, 73);
-      expect(find.text('Text b'), findsOneWidget);
+  for (final (scale, height) in [(1.0, 73.0), (1.6, 73.0), (2.0, 76.0)]) {
+    testWidgets('text ×$scale: the compact deck is $height and its line stands '
+        'whole above the bar', (tester) async {
+      await _pump(tester, textScale: scale, inset: 24);
+      final deck = tester.getRect(find.byType(KBottomDeck));
+      expect(deck.height, height + 24);
+      final line = tester.getRect(find.text('Text b'));
+      final name = tester.getRect(find.text('Label b'));
+      expect(line.top, greaterThanOrEqualTo(name.bottom));
+      expect(line.bottom, lessThanOrEqualTo(deck.bottom - 24));
+      expect(tester.takeException(), isNull);
     });
   }
 
-  testWidgets('large text drops the label from the row, not from the '
-      'semantics', (tester) async {
-    final handle = tester.ensureSemantics();
-    await _pump(tester);
-    expect(find.text('Label b'), findsOneWidget);
-    await _pump(tester, textScale: 2);
-    expect(find.text('Label b'), findsNothing);
-    expect(find.bySemanticsLabel('Label b, Text b'), findsOneWidget);
-    handle.dispose();
-  });
-
-  testWidgets('both lines at 1.3, the text alone at 1.48', (tester) async {
-    await _pump(tester, textScale: 1.3);
-    expect(find.text('Label b'), findsOneWidget);
-    await _pump(tester, textScale: 1.48);
-    expect(find.text('Label b'), findsNothing);
-    expect(find.text('Text b'), findsOneWidget);
+  testWidgets('a long name is cut 76 before the end, clear of the dots', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      host(
+        Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: _width,
+            child: KBottomDeck(
+              pages: [
+                _Page(
+                  id: 'a',
+                  label: 'A name far too long for one row of this narrow deck',
+                  text: 'S',
+                ),
+              ],
+              page: 'a',
+              onChanged: _ignore,
+              fallback: 'a',
+              bottomInset: 0,
+              previousLabel: 'p',
+              nextLabel: 'n',
+            ),
+          ),
+        ),
+      ),
+    );
+    final row = find.ancestor(
+      of: find.textContaining('A name'),
+      matching: find.byType(Row),
+    );
+    expect(tester.getRect(row.first).left, 24);
+    expect(tester.getRect(row.first).right, _width - 76);
   });
 
   testWidgets('the label is in onSurfaceVariant', (tester) async {
@@ -393,30 +441,27 @@ void main() {
   });
 
   for (final inset in [0.0, 24.0, 34.0, 48.0]) {
-    testWidgets(
-      'inset $inset: the body reaches the edge, the row stays above',
-      (tester) async {
-        await _pump(tester, inset: inset);
-        final deck = tester.getRect(find.byType(KBottomDeck));
-        final row = tester.getRect(find.byType(KPressable));
-        expect(deck.bottom, 640);
-        expect(deck.height, 73 + inset);
-        expect(row.bottom, 640 - inset);
-        expect(row.height, 46);
-        // The card's body is painted under the inset, down to the edge.
-        final body = tester.getRect(
-          find
-              .byWidgetPredicate(
-                (w) =>
-                    w is DecoratedBox &&
-                    (w.decoration as BoxDecoration).borderRadius ==
-                        KRadius.floating,
-              )
-              .last,
-        );
-        expect(body.bottom, greaterThanOrEqualTo(640));
-      },
-    );
+    testWidgets('inset $inset: the page reaches the edge, a tap stops above '
+        'the bar', (tester) async {
+      final live = await _pump(tester, inset: inset);
+      final deck = tester.getRect(find.byType(KBottomDeck));
+      final button = tester.getRect(find.byType(KPressable));
+      expect(deck.bottom, 640);
+      expect(deck.height, 73 + inset);
+      expect(button.bottom, 640 - inset);
+      expect(button.top, deck.top);
+      final page = find.ancestor(
+        of: find.text('Text b'),
+        matching: find.byType(ClipRect),
+      );
+      expect(tester.getRect(page.first).bottom, 640);
+      if (inset > 0) {
+        await tester.tapAt(Offset(100, 640 - inset + 1));
+        expect(live.opened, isEmpty);
+      }
+      await tester.tapAt(Offset(100, 640 - inset - 1));
+      expect(live.opened, ['b']);
+    });
   }
 
   testWidgets('heightOf is what the deck takes', (tester) async {
@@ -427,11 +472,84 @@ void main() {
         tester.getSize(find.byType(KBottomDeck)).height,
         KBottomDeck.heightOf(
           scaler: MediaQuery.textScalerOf(context),
-          text: Theme.of(context).textTheme,
           bottomInset: inset,
         ),
       );
     }
+  });
+
+  testWidgets('half way through a swipe the name stands where it was and the '
+      'page has moved', (tester) async {
+    await _pump(tester);
+    final name = tester.getTopLeft(find.text('Label b'));
+    final line = _left(tester, 'b');
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byType(KPressable)),
+    );
+    await finger.moveBy(const Offset(-100, 0));
+    await tester.pump();
+    expect(tester.getTopLeft(find.text('Label b')), name);
+    expect(_left(tester, 'b'), closeTo(line - 100, 0.01));
+    await finger.cancel();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('no frame of its own, and the width it is given past 640', (
+    tester,
+  ) async {
+    await _pump(tester, width: 800);
+    final button = tester.getRect(find.byType(KPressable));
+    expect((button.left, button.right), (0, 800));
+    final framed = find.descendant(
+      of: find.byType(KBottomDeck),
+      matching: find.byWidgetPredicate(
+        (w) =>
+            w is DecoratedBox && (w.decoration as BoxDecoration).border != null,
+      ),
+    );
+    expect(framed, findsNothing);
+  });
+
+  testWidgets('pressed, the deck keeps its size and lights up over the page', (
+    tester,
+  ) async {
+    await _pump(tester);
+    final pressable = tester.widget<KPressable>(find.byType(KPressable));
+    expect(pressable.shrinks, isFalse);
+    // Painted after the page: its ink is what a press shows.
+    final stack = tester.widget<Stack>(
+      find
+          .ancestor(of: find.byType(KPressable), matching: find.byType(Stack))
+          .first,
+    );
+    int at(Type type) => stack.children.indexWhere(
+      (child) => find
+          .descendant(
+            of: find.byWidget(child),
+            matching: find.byType(type),
+            matchRoot: true,
+          )
+          .evaluate()
+          .isNotEmpty,
+    );
+    expect(at(KPressable), greaterThan(at(KDeckLine)));
+  });
+
+  testWidgets('a page at rest off screen ticks nothing', (tester) async {
+    final live = await _pump(tester);
+    bool ticks(String id) =>
+        TickerMode.valuesOf(tester.element(find.text('Text $id'))).enabled;
+    expect((ticks('a'), ticks('b'), ticks('c')), (false, true, false));
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byType(KPressable)),
+    );
+    await finger.moveBy(const Offset(-60, 0));
+    await tester.pump();
+    expect((ticks('a'), ticks('b'), ticks('c')), (false, true, true));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(live.page.value, 'c');
+    expect((ticks('a'), ticks('b'), ticks('c')), (false, false, true));
   });
 
   testWidgets('a removed shown page gives way to the fallback, and the caller '
@@ -521,13 +639,6 @@ void main() {
     expect(tester.state(find.byType(_Counter)), same(state));
   });
 
-  testWidgets('on a wide page the card is 640, centred', (tester) async {
-    await _pump(tester, width: 900);
-    final row = tester.getRect(find.byType(KPressable));
-    expect(row.width, 640);
-    expect(row.center.dx, 450);
-  });
-
   group('the action of a page, with the real font', () {
     setUpAll(loadBundledNunito);
 
@@ -612,14 +723,14 @@ void main() {
     });
   });
 
-  group('a tall row', () {
-    Future<void> pump(
+  group('the room of a page', () {
+    Future<List<KDeckRoom>> pump(
       WidgetTester tester, {
       required double? row,
-      bool tall = true,
       double textScale = 1,
     }) async {
       useWindow(tester, const Size(360, 640));
+      final rooms = <KDeckRoom>[];
       await tester.pumpWidget(
         host(
           textScale: textScale,
@@ -631,16 +742,14 @@ void main() {
                   id: 'a',
                   label: 'L',
                   text: 'S',
-                  draw: (line, room) => !tall || room.line
-                      ? line
-                      : KDeckTall(
-                          first: line,
-                          rows: const [KDeckRow(text: 'more')],
-                        ),
+                  draw: (room) {
+                    rooms.add(room);
+                    return const SizedBox.expand();
+                  },
                 ),
               ],
               page: 'a',
-              onChanged: (_) {},
+              onChanged: _ignore,
               fallback: 'a',
               row: row,
               bottomInset: 24,
@@ -650,38 +759,28 @@ void main() {
           ),
         ),
       );
+      return rooms;
     }
 
-    testWidgets('paints the row it is given and draws the whole page', (
-      tester,
-    ) async {
-      await pump(tester, row: 144);
-      expect(tester.getSize(find.byType(KBottomDeck)).height, 27 + 144 + 24);
-      expect(find.text('more'), findsOneWidget);
-      expect(tester.getSize(find.byType(KDeckRow)).height, 32);
-      expect(find.byType(ShaderMask), findsOneWidget);
-      // One button for the whole page.
-      expect(find.bySemanticsLabel('L, S'), findsOneWidget);
-    });
-
-    testWidgets('the card has no lower corners', (tester) async {
-      await pump(tester, row: 144);
-      final radius = tester.widget<KPressable>(find.byType(KPressable)).radius;
-      expect(radius!.bottomLeft, Radius.zero);
-      expect(radius.bottomRight, Radius.zero);
-      expect(radius.topLeft, isNot(Radius.zero));
-    });
-
-    testWidgets('the compact row stays as it is', (tester) async {
-      await pump(tester, row: 46);
-      expect(tester.getSize(find.byType(KBottomDeck)).height, 27 + 46 + 24);
-      expect(find.text('more'), findsNothing);
-    });
-
-    testWidgets('rows grow with the text', (tester) async {
-      await pump(tester, row: 176, textScale: 2);
-      expect(tester.getSize(find.byType(KDeckRow)).height, 64);
-      expect(tester.takeException(), isNull);
-    });
+    for (final (scale, row, under, line) in [
+      (1.0, 144.0, 141.0, false),
+      (1.0, null, 43.0, true),
+      (1.0, 46.0, 43.0, true),
+      (2.0, 144.0, 133.0, false),
+      (2.0, null, 38.0, true),
+    ]) {
+      testWidgets('text ×$scale, row $row: $under under the name', (
+        tester,
+      ) async {
+        final room = (await pump(tester, row: row, textScale: scale)).last;
+        expect(room.size, Size(360, under + 24));
+        expect(room.foot, 24);
+        expect(room.line, line);
+        final deck = tester.getSize(find.byType(KBottomDeck)).height;
+        expect(deck, 27 + (row ?? (scale == 2 ? 49 : 46)) + 24);
+      });
+    }
   });
 }
+
+void _ignore(String _) {}

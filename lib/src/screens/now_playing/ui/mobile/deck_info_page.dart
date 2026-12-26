@@ -42,15 +42,11 @@ class DeckInfoPage extends KDeckPage {
   @override
   Widget build(BuildContext context, KDeckRoom room) {
     if (room.line) {
-      return KDeckLine(label: label, text: spoken, icon: KIcons.info);
+      return KDeckLine(text: spoken);
     }
-    final height = room.size.height - KDeckCardLabel.heightIn(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        KDeckCardLabel(label),
-        _Tiles(height: height),
-      ],
+    return Align(
+      alignment: Alignment.topCenter,
+      child: _Tiles(height: room.size.height - room.foot),
     );
   }
 }

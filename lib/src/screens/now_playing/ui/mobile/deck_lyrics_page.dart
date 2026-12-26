@@ -47,17 +47,15 @@ class DeckLyricsPage extends KDeckPage {
       return DeckLyrics(
         playing: playing,
         state: state,
-        size: room.size,
+        size: Size(room.size.width, room.size.height - room.foot),
         visible: visible,
       );
     }
     final lyrics = playing.lyrics;
     final id = playing.trackId;
     return KDeckLine(
-      label: label,
       text: _text,
       action: _text == null ? null : state.action,
-      icon: KIcons.lyrics,
       content: lyrics is LyricsShown && lyrics.lyrics.synced && id != null
           ? DeckLyricLine(trackId: id, lyrics: lyrics.lyrics, visible: visible)
           : null,

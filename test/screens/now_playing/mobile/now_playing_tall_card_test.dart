@@ -53,6 +53,9 @@ Future<(UiHost, ProviderContainer)> _open(
   List<Override> extra = const [],
   TrackLyrics? state,
   ExtensionRegistry? registry,
+
+  /// Replaces the line being sung, which is else the fourth for good.
+  Override? ownLine,
 }) async {
   final lyrics =
       state ?? LyricsShown(syncedLyrics(9, text: (i) => _lines[i % 3]));
@@ -75,7 +78,8 @@ Future<(UiHost, ProviderContainer)> _open(
         ),
       ),
       trackLyricsProvider.overrideWith((ref, id) => lyrics),
-      playingLyricsLineProvider.overrideWithValue(3),
+      if (ownLine == null) playingLyricsLineProvider.overrideWithValue(3),
+      ?ownLine,
       ...extra,
     ],
   );
@@ -131,6 +135,13 @@ Finder _inDeck(String text) =>
 Future<void> _finish(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox.shrink());
   await _rest(tester);
+}
+
+class _Line extends Notifier<int> {
+  @override
+  int build() => 3;
+
+  void set(int line) => state = line;
 }
 
 void main() {
@@ -199,7 +210,7 @@ void main() {
     await _rest(tester);
     expect(translationAsks, 1);
     expect(_inDeck('Home is far away'), findsOneWidget);
-    expect(tester.widget<Text>(_inDeck(_lines[0])).maxLines, 2);
+    expect(tester.widget<Text>(_inDeck(_lines[0]).first).maxLines, 2);
     expect(_inDeck(_lines[1]), findsOneWidget);
     await _finish(tester);
   });
@@ -371,7 +382,7 @@ void main() {
   }
 
   testWidgets('at 360 x 800 a short sung line leaves room for the next one, '
-      'and the list shows two songs', (tester) async {
+      'and the list shows three further songs', (tester) async {
     final (_, container) = await _open(
       tester,
       size: const Size(360, 800),
@@ -386,10 +397,9 @@ void main() {
     expect(_inDeck('Dòng ba'), findsOneWidget);
     expect(_inDeck('Line 4'), findsOneWidget);
     await _back(tester);
-    for (final title in ['T1', 'T2']) {
+    for (final title in ['T1', 'T2', 'T3', 'T4']) {
       expect(_inDeck(title), findsOneWidget, reason: title);
     }
-    expect(_inDeck('T3'), findsNothing);
     expect(tester.takeException(), isNull);
     await _finish(tester);
   });
@@ -404,6 +414,23 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isTrue);
     await _back(tester);
     await tester.pump(const Duration(seconds: 1));
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    await _finish(tester);
+  });
+
+  testWidgets('a new line on a hidden lyrics page draws no frames', (
+    tester,
+  ) async {
+    final line = NotifierProvider<_Line, int>(_Line.new);
+    final (_, container) = await _open(
+      tester,
+      ownLine: playingLyricsLineProvider.overrideWith((ref) => ref.watch(line)),
+    );
+    await _back(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    container.read(line.notifier).set(4);
+    await tester.pump();
     expect(tester.binding.hasScheduledFrame, isFalse);
     await _finish(tester);
   });
