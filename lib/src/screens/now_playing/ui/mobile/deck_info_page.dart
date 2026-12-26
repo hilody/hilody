@@ -99,7 +99,11 @@ class _TilesState extends ConsumerState<_Tiles> {
 
     final scaler = MediaQuery.textScalerOf(context);
     final big = scaler.scale(10) >= 16;
-    final words = scaler.scale(_labelLine) + scaler.scale(_valueLine);
+    // Each font size is scaled, then times its line height: large text is not
+    // scaled in proportion.
+    final words =
+        scaler.scale(_labelSize) * _labelLine / _labelSize +
+        scaler.scale(_valueSize) * _valueLine / _valueSize;
     final tile = math.max(
       0.0,
       math.min(

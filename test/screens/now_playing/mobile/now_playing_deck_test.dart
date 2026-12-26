@@ -105,6 +105,7 @@ Future<_Deck> _pump(
   double? row,
   Upcoming upcoming = const Upcoming([], 0),
   double textScale = 1,
+  TextScaler? scaler,
   String language = 'vi',
   SongDetails? details,
 }) async {
@@ -173,7 +174,7 @@ Future<_Deck> _pump(
         builder: (context, app) => MediaQuery(
           data: MediaQuery.of(context).copyWith(
             viewPadding: EdgeInsets.only(bottom: inset),
-            textScaler: TextScaler.linear(textScale),
+            textScaler: scaler ?? TextScaler.linear(textScale),
           ),
           child: app!,
         ),
@@ -209,6 +210,21 @@ Future<_Deck> _pump(
 Finder _shows(String label) => find.bySemanticsLabel(label);
 
 const _next = 'Bài tiếp theo, Blinding Lights – The Weeknd';
+
+/// Large text as Android scales it: small sizes grow more than large ones.
+class _NonLinear extends TextScaler {
+  const _NonLinear();
+
+  @override
+  double scale(double fontSize) => fontSize <= 12
+      ? 2 * fontSize
+      : fontSize >= 30
+      ? fontSize + 8
+      : 24 + (fontSize - 12) * 14 / 18;
+
+  @override
+  double get textScaleFactor => 2;
+}
 
 Future<void> _toInfo(WidgetTester tester) async {
   await tester.drag(find.byType(KBottomDeck), const Offset(120, 0));
@@ -510,6 +526,33 @@ void main() {
     expect(
       tester.getRect(covers.at(1)).bottom,
       lessThanOrEqualTo(tester.getRect(find.byType(KBottomDeck)).bottom),
+    );
+  });
+
+  testWidgets('text that is not scaled in proportion: the queue rows and the '
+      'tiles hold their lines', (tester) async {
+    await _pump(
+      tester,
+      infos: longSongs(),
+      upcoming: following,
+      details: facts(lastPlayedAt: listened),
+      row: 176,
+      scaler: const _NonLinear(),
+    );
+    expect(tester.takeException(), isNull);
+    await _toInfo(tester);
+    final tile = tester.getRect(
+      find
+          .ancestor(of: find.text('Album'), matching: find.byType(DecoratedBox))
+          .first,
+    );
+    expect(
+      tester.getRect(find.text('Album')).top,
+      greaterThanOrEqualTo(tile.top),
+    );
+    expect(
+      tester.getRect(find.text('Divide')).bottom,
+      lessThanOrEqualTo(tile.bottom),
     );
   });
 

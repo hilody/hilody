@@ -15,9 +15,15 @@ import '../../../../playback/ui/track_cover.dart';
 
 const deckNextPage = 'next';
 
-/// Lines of a song row: the title over the artist.
+/// Text of a song row and its lines: the title over the artist.
+const double _titleSize = 15;
+const double _artistSize = 13;
 const double _titleLine = 20;
 const double _artistLine = 17;
+
+/// The sentence in place of the songs.
+const double _sentenceSize = 20;
+const double _sentenceLine = 28;
 
 /// What plays next: one line, or the next songs as rows.
 class DeckQueuePage extends KDeckPage {
@@ -70,8 +76,11 @@ class _Sentence extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final two =
-        KSpace.x1 + 2 * MediaQuery.textScalerOf(context).scale(28) <= height;
+    final line =
+        MediaQuery.textScalerOf(context).scale(_sentenceSize) *
+        _sentenceLine /
+        _sentenceSize;
+    final two = KSpace.x1 + 2 * line <= height;
     return Align(
       alignment: AlignmentDirectional.topStart,
       child: Padding(
@@ -81,8 +90,8 @@ class _Sentence extends StatelessWidget {
           maxLines: two ? 2 : 1,
           overflow: TextOverflow.ellipsis,
           style: theme.textTheme.titleLarge!.copyWith(
-            fontSize: 20,
-            height: 28 / 20,
+            fontSize: _sentenceSize,
+            height: _sentenceLine / _sentenceSize,
             fontWeight: FontWeight.w700,
             color: theme.colorScheme.onSurface,
           ),
@@ -108,7 +117,9 @@ class _Songs extends ConsumerWidget {
     final big = scaler.scale(10) >= 16;
     // Whole dp; a sum of scaled heights may land a hair off.
     final twoLines =
-        (scaler.scale(_titleLine) + scaler.scale(_artistLine) - 1e-6)
+        (scaler.scale(_titleSize) * _titleLine / _titleSize +
+                scaler.scale(_artistSize) * _artistLine / _artistSize -
+                1e-6)
             .ceilToDouble();
     final usual = math.max(46.0, twoLines + 2);
     var rows = math.max(1, height ~/ usual);
@@ -188,14 +199,14 @@ class _SongRow extends ConsumerWidget {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final titleStyle = theme.textTheme.titleSmall!.copyWith(
-      fontSize: 15,
-      height: _titleLine / 15,
+      fontSize: _titleSize,
+      height: _titleLine / _titleSize,
       fontWeight: FontWeight.w600,
       color: theme.colorScheme.onSurface,
     );
     final small = theme.textTheme.bodySmall!.copyWith(
-      fontSize: 13,
-      height: _artistLine / 13,
+      fontSize: _artistSize,
+      height: _artistLine / _artistSize,
       color: muted,
     );
     final side = math.min(height - KSpace.x2, 60.0);
