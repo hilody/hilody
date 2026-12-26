@@ -420,6 +420,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
       art: widget.art,
       layout: layout,
       reading: (i) => reading?.readingFor(lyrics.lines[i]),
+      readings: reading,
       readingSize: readingSize,
       locale: lyricsLocale,
       wideScene: widget.wideScene,

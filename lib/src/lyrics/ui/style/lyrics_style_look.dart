@@ -17,6 +17,7 @@ import '../synced_lyrics_scroll.dart' show lyricsAnchor;
 import '../translation/line_translation.dart';
 import 'chat_look.dart';
 import 'code_look.dart';
+import 'dialog_look.dart';
 import 'list_look.dart';
 import 'lyric_rows.dart';
 import 'route_look.dart';
@@ -35,6 +36,7 @@ LyricsStyleLook lyricsStyleLook(LyricsStyle style, List<LyricLine> lines) =>
       LyricsStyle.chat => ChatLyricsLook(lines),
       LyricsStyle.route => RouteLyricsLook(lines),
       LyricsStyle.code => CodeLyricsLook(lines),
+      LyricsStyle.dialog => DialogLyricsLook(lines),
     };
 
 /// What the row of one line is made of.
@@ -159,6 +161,7 @@ class LyricsStage {
     required this.art,
     required this.layout,
     required this.reading,
+    required this.readings,
     required this.readingSize,
     required this.locale,
     required this.wideScene,
@@ -189,6 +192,9 @@ class LyricsStage {
   final TrackArt art;
   final TranslationLayout? layout;
   final LineReading? Function(int index) reading;
+
+  /// Changes when what [reading] answers does.
+  final Object? readings;
   final ReadingSize readingSize;
   final Locale? locale;
 

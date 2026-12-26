@@ -1,0 +1,96 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../domain/lyric_stanzas.dart';
+import '../../domain/lyrics.dart';
+import '../../domain/lyrics_display_prefs.dart';
+import 'deck_dialog.dart';
+import 'dialog_log_row.dart';
+import 'dialog_stage.dart';
+import 'lyrics_style_look.dart';
+
+/// Where the sung line stands in the log.
+const double _anchor = 0.55;
+
+/// Size of the words of a log row, against the line size.
+const double _logScale = 0.6;
+
+/// The lyrics as the dialog of a game: the sung line in a box at the foot, the
+/// whole song in a log behind it. The log is the list of the view, always laid
+/// out as a log so that opening it moves nothing; it is open while the user has
+/// the scroll.
+class DialogLyricsLook extends LyricsStyleLook {
+  DialogLyricsLook(this.lines);
+
+  final List<LyricLine> lines;
+  late final List<Duration?> ends = lyricLineEnds(lines);
+
+  /// Whether the log is open, as the view last told.
+  ValueListenable<bool> _open = const AlwaysStoppedAnimation(false);
+
+  /// The line in the box that turns pages, else null.
+  int? pagedLine;
+
+  int shown(int active) => lyricShownLine(lines, ends, active);
+
+  bool _hidden(int index) =>
+      lines[index].isGap && !lyricGapShown(lines, ends, index);
+
+  @override
+  double anchor({required bool replies}) => _anchor;
+
+  @override
+  bool get showsCover => true;
+
+  @override
+  bool get locates => false;
+
+  @override
+  double listPadding(double side, {required bool centered}) => 0;
+
+  @override
+  double get wordScale => _logScale;
+
+  @override
+  double rowExtra(TextScaler scaler, {required bool centered}) => 2 * KSpace.x2;
+
+  @override
+  double extent(int? index, double line, TextScaler scaler) {
+    // Any other answer here is taken as the height of every row.
+    if (index == null) return 0;
+    return _hidden(index) ? 0 : line;
+  }
+
+  /// The log closes by itself; not under a screen reader, which reads it line
+  /// by line.
+  @override
+  Duration? autoReturn(BuildContext context, Duration? set) =>
+      MediaQuery.accessibleNavigationOf(context)
+      ? null
+      : set ?? LyricsAutoReturn.s5.delay;
+
+  @override
+  bool clocksStill(int index) => index == pagedLine;
+
+  @override
+  Widget row(BuildContext context, LyricsRowParts parts) => DialogLogRow(
+    parts: parts,
+    open: _open,
+    shown: shown,
+    hidden: _hidden(parts.index),
+  );
+
+  @override
+  Widget frame(LyricsStage stage, Widget Function(double height) list) {
+    _open = stage.paused;
+    return DialogStage(look: this, stage: stage, list: list);
+  }
+
+  @override
+  int deckLine(int index) => shown(index);
+
+  @override
+  Widget deckBody(BuildContext context, LyricsDeckCard card) =>
+      DialogDeck(look: this, card: card);
+}
