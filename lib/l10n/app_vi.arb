@@ -12826,6 +12826,9 @@
       }
     }
   },
+  "onlineMenuBarNoFavoriteAll": "Mở trang để thích từng bài",
+  "onlinePageBarNoFavoriteAll": "Bấm ♥ ở từng bài trong trang",
+  "onlineMenuBarLoading": "Đang tải bài",
   "cloudTitle": "Đám mây",
   "cloudConnect": "Kết nối server",
   "cloudChoose": "Chọn loại server của bạn.",

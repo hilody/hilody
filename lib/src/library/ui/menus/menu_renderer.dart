@@ -207,9 +207,20 @@ List<KMenuAction> _actionBar(
       },
       onPressed: switch (bar.playlistAction) {
         AddToPlaylistAction() || RunOverAction() => null,
-        null => () {},
+        null => bar.playlistLoad == null ? () {} : null,
         final action => () => runner.run(action),
       },
+      onLoad: switch (bar.playlistLoad) {
+        null => null,
+        final load => () async {
+          final step = await load();
+          return step == null
+              ? null
+              : () => runner.runOver(RunOverAction(step));
+        },
+      },
+      busyLabel: l10n.onlineMenuBarLoading,
+      loadFailedLabel: l10n.playlistAddFailed,
     ),
     if (isSong)
       KMenuAction(

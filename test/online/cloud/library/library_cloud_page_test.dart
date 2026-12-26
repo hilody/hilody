@@ -669,7 +669,8 @@ void main() {
       await openPlaylists(tester);
       await tester.longPress(find.text('Late Night Drive'));
       await tester.pumpAndSettle();
-      expect(find.text('Late Night Drive'), findsNWidgets(2));
+      // The card, the header, and the names "go to" and "copy" repeat.
+      expect(find.text('Late Night Drive'), findsNWidgets(4));
       expect(find.text('Playlist · Subsonic'), findsOneWidget);
     },
   );
@@ -2108,11 +2109,11 @@ void main() {
       await tester.tap(byIconButton('Tùy chọn khác').first);
       await tester.pumpAndSettle();
       expect(find.text('Thêm vào thư viện'), findsOneWidget);
-      expect(find.text('Thêm vào playlist…'), findsOneWidget);
+      expect(byMenuAction('Thêm vào playlist…'), findsOneWidget);
       expect(find.text('Bỏ khỏi thư viện'), findsNothing);
       expect(
         tester.getTopLeft(find.text('Thêm vào thư viện')).dy,
-        lessThan(tester.getTopLeft(find.text('Thêm vào playlist…')).dy),
+        lessThan(tester.getTopLeft(byMenuAction('Thêm vào playlist…')).dy),
       );
 
       // Save from Thêm vào… -> reopen shows saved subtitle.
@@ -2149,7 +2150,7 @@ void main() {
       );
       await tester.tap(byIconButton('Tùy chọn khác').first);
       await tester.pumpAndSettle();
-      expect(find.text('Thêm vào playlist…'), findsOneWidget);
+      expect(byMenuAction('Thêm vào playlist…'), findsOneWidget);
       expect(find.text('Thêm vào thư viện'), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 10));
@@ -2436,7 +2437,7 @@ void main() {
 
       await tester.tap(byIconButton('Tùy chọn khác').first);
       await tester.pumpAndSettle();
-      expect(find.text('Thêm vào playlist…'), findsOneWidget);
+      expect(byMenuAction('Thêm vào playlist…'), findsOneWidget);
       expect(find.text('Thêm vào thư viện'), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 10));
@@ -3064,4 +3065,107 @@ void main() {
       await tester.pump(const Duration(milliseconds: 10));
     },
   );
+
+  group('the bar of a cloud album card', () {
+    const card = CloudAlbumCard(
+      accountUid: 'sub-1',
+      id: 'al-bar',
+      title: 'After Hours',
+      artist: 'The Weeknd',
+      artistId: 'ar-1',
+      songCount: 1,
+    );
+
+    Future<_Env> open(
+      WidgetTester tester, {
+      required Future<Result<CloudAlbumDetail, SourceError>> Function() album,
+    }) async {
+      final env = await _pumpSubsonic(
+        tester,
+        adapters: {
+          'sub-1': _FakeLibraryBrowse(
+            onNewest: (_) async => const Ok(BrowsePage(items: [card])),
+            onAlbum: (_, _) => album(),
+          ),
+        },
+      );
+      await tester.longPress(find.text('After Hours'));
+      await tester.pumpAndSettle();
+      return env;
+    }
+
+    CloudAlbumDetail detail() => CloudAlbumDetail(
+      album: card,
+      songs: [_song('sub-1', 's-bar', 'Blinding Lights', 'The Weeknd')],
+    );
+
+    testWidgets('like all is dimmed and says why; copy and go to have no '
+        'link', (tester) async {
+      await open(tester, album: () async => Ok(detail()));
+      expect(
+        byMenuAction('Thêm tất cả vào Yêu thích, Mở trang để thích từng bài'),
+        findsOneWidget,
+      );
+      expect(find.text('Nâng cao'), findsNothing);
+      await tester.ensureVisible(find.text('Sao chép'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sao chép'));
+      await tester.pumpAndSettle();
+      expect(find.text('The Weeknd – After Hours'), findsOneWidget);
+      expect(find.textContaining('Link'), findsNothing);
+      await tester.tapAt(const Offset(2, 2));
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(2, 2));
+      await tester.pumpAndSettle();
+      await tester.longPress(find.text('After Hours'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Đi tới'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Đi tới'));
+      await tester.pumpAndSettle();
+      expect(find.text('Album'), findsWidgets);
+      expect(find.text('Nghệ sĩ'), findsWidgets);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 10));
+    });
+
+    testWidgets('the playlist slot opens no picker when the menu closed '
+        'meanwhile', (tester) async {
+      final gate = Completer<Result<CloudAlbumDetail, SourceError>>();
+      var loads = 0;
+      final env = await open(
+        tester,
+        album: () {
+          loads++;
+          return gate.future;
+        },
+      );
+      await tester.tap(byMenuAction('Thêm vào playlist…'));
+      await tester.pump();
+      await tester.tapAt(const Offset(2, 2));
+      await tester.pump(const Duration(seconds: 1));
+      gate.complete(Ok(detail()));
+      await tester.pumpAndSettle();
+      expect(loads, 1);
+      expect(await env.db.select(env.db.tracks).get(), isEmpty);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 10));
+    });
+
+    testWidgets('a failed load says it over the open menu', (tester) async {
+      await open(
+        tester,
+        album: () async => const Err(SourceError(SourceErrorKind.authFailed)),
+      );
+      await tester.tap(byMenuAction('Thêm vào playlist…'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Không thêm được vào playlist').hitTestable(),
+        findsOneWidget,
+      );
+      expect(byMenuAction('Thêm vào playlist…'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 5));
+    });
+  });
 }

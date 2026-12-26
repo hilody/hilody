@@ -12,7 +12,7 @@ import '../../state/search/online_play.dart' show OnlineListKey;
 import '../menus/online_add_to_menu.dart';
 import '../menus/online_card_fetch.dart';
 import '../menus/online_card_menu_present.dart';
-import '../menus/online_menu_footer.dart' show onlineSourceName;
+import '../menus/online_source_name.dart' show onlineSourceName;
 import '../menus/online_page_cancel.dart';
 import 'online_favorite_button.dart';
 import 'online_row_actions.dart';
