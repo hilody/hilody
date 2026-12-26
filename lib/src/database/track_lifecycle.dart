@@ -66,26 +66,14 @@ Future<void> _requireLive(DatabaseConnectionUser db, int sourceId) async {
   }
 }
 
-Future<void> _unhide(
-  DatabaseConnectionUser db,
-  int sourceId,
-  int now,
-  String? from,
-  String? to,
-) async {
-  final extra = from == null ? '' : ' AND locator >= ? AND locator < ?';
+Future<void> _unhide(DatabaseConnectionUser db, int sourceId, int now) async {
   // A row inside a live folder exclusion stays hidden for that reason.
   final notExcluded =
       ' AND NOT ${liveExclusionCovers('tracks.source_id', 'tracks.locator')}';
   await db.customStatement(
     "UPDATE tracks SET status = '${TrackStatus.missing}', lib = 0, missing_since = ?, "
-    "updated_at = ? WHERE source_id = ? AND status = '${TrackStatus.hidden}'$extra$notExcluded",
-    [
-      now,
-      now,
-      sourceId,
-      if (from != null) ...[from, to],
-    ],
+    "updated_at = ? WHERE source_id = ? AND status = '${TrackStatus.hidden}'$notExcluded",
+    [now, now, sourceId],
   );
   await db.customStatement(
     'UPDATE source_mounts SET scan_cursor = NULL, last_scan_at = NULL '
@@ -126,7 +114,7 @@ Future<void> setMountEnabled(
   if (enabled) await _requireLive(db, sourceId);
   await _setMount(db, sourceId, enabled);
   if (enabled) {
-    await _unhide(db, sourceId, now, null, null);
+    await _unhide(db, sourceId, now);
   } else {
     await _hideTracks(db, sourceId, now);
   }
@@ -154,31 +142,8 @@ Future<void> reviveSource(
     [name, account, configJson, credentialRef, now, sourceId],
   );
   await _setMount(db, sourceId, true);
-  await _unhide(db, sourceId, now, null, null);
+  await _unhide(db, sourceId, now);
   if (scansIntoLibrary) {
     await rehideOutsideLibraryFolders(db, sourceId, now);
   }
 });
-
-/// Turns `hidden` tracks of [sourceId] into `missing` with
-/// `missing_since = now` and resets the mount cursor. [locatorFrom] and
-/// [locatorTo] (both or neither) limit it to `locator >= from AND locator <
-/// to`, for example the range of a folder that is no longer excluded.
-/// `remote` rows never change. Throws [StateError] for a removed source:
-/// only [reviveSource] brings one back. Rows covered by a live folder
-/// exclusion stay hidden.
-Future<void> unhideTracks(
-  DatabaseConnectionUser db,
-  int sourceId,
-  int now, {
-  String? locatorFrom,
-  String? locatorTo,
-}) async {
-  if ((locatorFrom == null) != (locatorTo == null)) {
-    throw ArgumentError('locatorFrom and locatorTo go together');
-  }
-  await _atomically(db, () async {
-    await _requireLive(db, sourceId);
-    await _unhide(db, sourceId, now, locatorFrom, locatorTo);
-  });
-}

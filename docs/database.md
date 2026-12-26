@@ -213,7 +213,10 @@ recovery in `lib/hilody_ios_start.dart`. Columns live in
   file is retained while `present`/`hidden` and never resurrected by a rescan,
   but ages out once `missing`), and:
   - `status = 'missing'` with `missing_since <= now - missingGraceMs` (7 d;
-    a `missing` row with `missing_since IS NULL` is never collected);
+    a `missing` row with `missing_since IS NULL` is never collected). For a
+    live source with a live library folder, a scan must also have finished
+    (`last_scan_at`) at least `missingGraceMs` after `missing_since`, so a build
+    without that source, or one not scanned yet, keeps the song;
   - `status = 'hidden'` with `updated_at <= now - hiddenGraceMs` (7 d) and not
     belonging to a live source whose mount is disabled (`enabled = 0`);
   - `status = 'remote'` with `in_library = 0` and
@@ -239,7 +242,7 @@ album-identity columns (`compilation`, `release_type`, `mb_album_id`,
   reference; in library only when `in_library = 1`). Unreachable roots leave
   rows untouched.
 - **Lifecycle helpers (`lib/src/database/track_lifecycle.dart`):**
-  `removeSource`, `setMountEnabled`, `reviveSource`, `unhideTracks` run in one
+  `removeSource`, `setMountEnabled`, `reviveSource` run in one
   transaction and notify `tracks`, `sources`, `remote_scan_nodes`,
   `source_mounts`. Disabling a mount or removing a local source sets
   `present`/`missing` rows to `hidden` and clears `scan_cursor`, `last_scan_at`,
@@ -248,11 +251,11 @@ album-identity columns (`compilation`, `release_type`, `mb_album_id`,
   songs in Favorites or a user playlist stay in the Library, their `present`/
   `missing` rows as `remote`; every other song leaves it, `present`/`missing`
   rows as `hidden`; its saved albums and playlists are dropped. Unhiding
-  (`reviveSource`, `setMountEnabled(true)`, `unhideTracks`) turns `hidden` rows
+  (`reviveSource`, `setMountEnabled(true)`) turns `hidden` rows
   not covered by a live folder exclusion into `missing` (`missing_since = now`,
   never directly `present` — a full scan decides); `reviveSource` with `scansIntoLibrary`
-  (what the source's traits say) then calls `rehideOutsideLibraryFolders`. `setMountEnabled(true)` and `unhideTracks`
-  throw `StateError` for a removed source.
+  (what the source's traits say) then calls `rehideOutsideLibraryFolders`. `setMountEnabled(true)`
+  throws `StateError` for a removed source.
 - **Folder exclusion (`folder_exclusion.dart`, `folder_range.dart`, `exclusion_sql.dart`):**
   `folderLocatorRange(key)` returns `[key/, key0)` (`'/'` = 0x2F, `'0'` = 0x30;
   `null` for root `''`; rejects leading/trailing `/`). `applyFolderExclusion`

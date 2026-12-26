@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show TableUpdateQuery, Value, Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/remote_library_folders.dart';
 
 import 'support/pro_like_database.dart';
 import 'support/test_db.dart';
@@ -24,6 +25,13 @@ void main() {
     for (final t in await db.select(db.tracks).get()) t.id,
   };
 
+  Future<int> cloudMissing({required bool folder}) async {
+    final cloud = await addSource(db, kind: 'x-gone', name: 'cloud');
+    await addMount(db, cloud, root: '/cloud');
+    if (folder) await addRemoteLibraryFolder(db, cloud, 'in', 'in', 1);
+    return addAgedTrack(db, cloud, 'in/a', TrackStatus.missing);
+  }
+
   test('missing at the grace boundary, kept one ms before', () async {
     final id = await addAgedTrack(
       db,
@@ -42,6 +50,31 @@ void main() {
     expect(await collectOrphanTracks(db, now: _now), 1);
     expect(await remaining(), {young});
     expect(await remaining(), isNot(contains(id)));
+  });
+
+  test('a missing cloud song goes after a later scan', () async {
+    await cloudMissing(folder: true);
+    await db.customStatement('UPDATE source_mounts SET last_scan_at = ?', [
+      1000 + missingGraceMs,
+    ]);
+    expect(await collectOrphanTracks(db, now: _now), 1);
+  });
+
+  test(
+    'a missing song of a cloud source without folders goes as before',
+    () async {
+      await cloudMissing(folder: false);
+      expect(await collectOrphanTracks(db, now: _now), 1);
+    },
+  );
+
+  test('a missing song of a removed cloud account goes as before', () async {
+    await cloudMissing(folder: true);
+    // Not removeSource: it would already turn the song hidden.
+    await db.customStatement(
+      "UPDATE sources SET deleted_at = 5 WHERE kind = 'x-gone'",
+    );
+    expect(await collectOrphanTracks(db, now: _now), 1);
   });
 
   test('hidden at the grace boundary, kept one ms before', () async {

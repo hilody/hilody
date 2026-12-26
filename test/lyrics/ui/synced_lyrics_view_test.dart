@@ -525,6 +525,37 @@ void main() {
       expect(await moved(), greaterThan(Duration.zero));
     });
 
+    testWidgets('a covered view waits, then stands on the sung line without '
+        'a glide', (tester) async {
+      host = LyricsUiHost();
+      final ticking = ValueNotifier(true);
+      addTearDown(ticking.dispose);
+      await host.pump(
+        tester,
+        ValueListenableBuilder(
+          valueListenable: ticking,
+          builder: (_, enabled, child) =>
+              TickerMode(enabled: enabled, child: child!),
+          child: _view(syncedLyrics(40)),
+        ),
+      );
+      host.setLine(0);
+      await settleScroll(tester);
+      final before = _offset(tester);
+      ticking.value = false;
+      await tester.pump();
+      host.setLine(8);
+      await tester.pump(KMotion.lyricStep * 2);
+      expect(_offset(tester), before);
+      ticking.value = true;
+      await tester.pump();
+      await tester.pump();
+      final there = _offset(tester);
+      expect(there, greaterThan(before));
+      await settleScroll(tester);
+      expect(_offset(tester), there);
+    });
+
     testWidgets('frames of a sweep rebuild no line', (tester) async {
       await openWords(tester);
       host.setLine(0);

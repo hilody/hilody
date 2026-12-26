@@ -9,10 +9,12 @@ import '../../../foundation/format/duration_clock.dart';
 import '../../../plugins/domain/package/lyrics_spec.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
+import '../lyric_sweep.dart' show lyricUnsungOnCover;
 import '../lyrics_text_styles.dart';
+import 'chat_row.dart' show lyricGapSeconds;
+import 'code_font.dart' show lyricsFace;
 import 'lyric_rows.dart';
 import 'lyrics_skin_paint.dart';
-import 'chat_row.dart' show lyricGapSeconds;
 
 /// Finds the station and rail drawing of a row (tests read its painter).
 const Key routeStationKey = ValueKey('route-station');
@@ -27,6 +29,7 @@ const double _columnGap = 6;
 const double _rowGap = 22;
 const double _centeredRowGap = 30;
 const double _stretchHeight = 100;
+const double _deckStretchHeight = 56;
 
 /// Top of a centred name: the track stops above it.
 const double _centeredName = 32;
@@ -97,7 +100,12 @@ class RouteRow extends StatefulWidget {
     required this.onTap,
     required this.words,
     this.skin,
+    this.deck,
   });
+
+  /// Set on the Now Playing deck: rows stand closer, a stretch is lower, and
+  /// nothing is said of a stanza sung again.
+  final ({bool low, bool rtl})? deck;
 
   /// The skin whose colour the track takes.
   final LyricsSpec? skin;
@@ -165,7 +173,13 @@ class _RouteRowState extends State<RouteRow> {
       ruby: nextRuby,
       centered: centered,
     );
+    final deck = widget.deck;
     final again = data.again;
+    final rowGap = deck == null
+        ? _rowGap
+        : deck.low
+        ? 10.0
+        : 14.0;
 
     final time = big
         ? null
@@ -198,6 +212,8 @@ class _RouteRowState extends State<RouteRow> {
         ],
       ),
       child: KGroundAccent(
+        // A name not sung yet has to read too.
+        unsung: lyricUnsungOnCover,
         builder: (context, accent) {
           final inner = Theme.of(context);
           // There for every line, so the words keep their state when they
@@ -216,6 +232,7 @@ class _RouteRowState extends State<RouteRow> {
                       phase: phase,
                       size: size,
                       station: centered ? null : station,
+                      deck: deck != null,
                     )
                   : words,
             ),
@@ -242,7 +259,7 @@ class _RouteRowState extends State<RouteRow> {
             : CrossAxisAlignment.start,
         children: [
           name,
-          if (again != null)
+          if (again != null && deck == null)
             ExcludeSemantics(
               child: Padding(
                 padding: const EdgeInsets.only(top: 6),
@@ -359,7 +376,11 @@ class _RouteRowState extends State<RouteRow> {
                 ),
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
-                    minHeight: gap ? _stretchHeight : 0,
+                    minHeight: !gap
+                        ? 0
+                        : deck == null
+                        ? _stretchHeight
+                        : _deckStretchHeight,
                   ),
                   child: Padding(
                     padding: EdgeInsets.only(
@@ -368,7 +389,7 @@ class _RouteRowState extends State<RouteRow> {
                         (true, true) => 40,
                         (true, false) => 0,
                         (false, true) => _centeredRowGap,
-                        (false, false) => _rowGap,
+                        (false, false) => rowGap,
                       },
                     ),
                     child: body,
@@ -392,7 +413,11 @@ class _Stretch extends ConsumerWidget {
     required this.phase,
     required this.size,
     required this.station,
+    required this.deck,
   });
+
+  /// On the Now Playing deck.
+  final bool deck;
 
   final Duration start;
   final Duration end;
@@ -415,25 +440,34 @@ class _Stretch extends ConsumerWidget {
     );
     final theme = Theme.of(context);
     final ink = theme.colorScheme.onSurface;
-    final fontSize = size * (current ? .68 : .56);
-    final half = MediaQuery.textScalerOf(context).scale(fontSize) * 1.3 / 2;
+    var style = theme.textTheme.bodyMedium!.copyWith(
+      color: current
+          ? ink
+          : ink.withValues(alpha: theme.extension<LyricsDimFloor>()!.alpha),
+      fontSize: size * (current ? .68 : .56),
+      height: 1.3,
+      fontWeight: FontWeight.w500,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    final label = AppLocalizations.of(context).lyricsChatGapLeft(left);
+    // Read at a glance there: at least 14, as large as a skin's face looks.
+    if (deck) {
+      style = lyricsFace(
+        style.copyWith(fontSize: math.max(14, style.fontSize!)),
+        label,
+      );
+    }
+    final half =
+        MediaQuery.textScalerOf(context).scale(style.fontSize!) *
+        style.height! /
+        2;
     return ExcludeSemantics(
       child: Padding(
         padding: EdgeInsets.only(top: math.max(0, (station ?? 0) - half)),
         child: Text(
-          AppLocalizations.of(context).lyricsChatGapLeft(left),
+          label,
           textAlign: station == null ? TextAlign.center : null,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: current
-                ? ink
-                : ink.withValues(
-                    alpha: theme.extension<LyricsDimFloor>()!.alpha,
-                  ),
-            fontSize: fontSize,
-            height: 1.3,
-            fontWeight: FontWeight.w500,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
+          style: style,
         ),
       ),
     );
