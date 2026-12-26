@@ -95,6 +95,9 @@ class SceneLyricsLook extends ListLyricsLook {
       _ends.setAll(0, sceneLineEnds(lines, length));
 
   @override
+  List<Color> get veils => sceneVeils;
+
+  @override
   double unsung(double place) => sceneUnsung;
 
   // The sung line is recoloured; the rows added under it are not.

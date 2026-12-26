@@ -107,7 +107,7 @@ class ListLyricsLook extends LyricsStyleLook {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ...deckSungRows(context, card, mainLines: mainLines),
+        ...deckSungRows(context, card, mainLines: mainLines, veils: veils),
         if (next.isNotEmpty) const SizedBox(height: KSpace.x1),
         for (final l in next)
           SungLineRow.deckNext.deckText(

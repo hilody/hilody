@@ -1,20 +1,27 @@
 import 'dart:ui' as ui;
 
+import 'package:flutter/rendering.dart' show RenderParagraph;
+
 import 'package:flutter/services.dart' show Uint8List;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style_choice.dart';
 import 'package:hilody/src/lyrics/state/lyrics_scene_provider.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
+import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/resolved_lyrics_style_provider.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_body.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
+import 'package:hilody/src/lyrics/ui/now_playing_deck_lyrics.dart';
+import 'package:hilody/src/lyrics/ui/now_playing_lyric_state.dart';
 import 'package:hilody/src/lyrics/ui/style/scene_layer.dart';
 import 'package:hilody/src/lyrics/ui/style/scene_look.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
 import 'package:hilody/src/plugins/state/skins/installed_skin_lyrics_source.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -340,6 +347,68 @@ void main() {
     top.value = -200;
     await tester.pump();
     expect(shift(), -300);
+  });
+
+  testWidgets('the sung line on the card reads over the picture on a cover '
+      'ground', (tester) async {
+    playback = LyricPlayback();
+    addTearDown(playback.dispose);
+    host = LyricsUiHost(
+      lyrics: LyricsShown(_song),
+      line: 1,
+      extra: [
+        ...playback.overrides,
+        installedLyricsSkinsSourceProvider.overrideWith(_Skins.new),
+        lyricsSceneProvider.overrideWith((ref, key) async => null),
+      ],
+    );
+    await host.container
+        .read(lyricsStyleChoiceProvider.notifier)
+        .set(const SkinLyricsStyle(_id));
+    final playing = PlayingLyrics(
+      entryId: 1,
+      trackId: const TrackId(1),
+      lyrics: LyricsShown(_song),
+    );
+    for (final brightness in Brightness.values) {
+      await host.pump(
+        tester,
+        CoverTintBackground(
+          palette: const [Color(0xFFD9822B)],
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: DeckLyrics(
+              playing: playing,
+              state: NowPlayingLyricState.of(AppLocalizationsEn(), playing),
+              size: const Size(312, 200),
+              visible: true,
+            ),
+          ),
+        ),
+        brightness: brightness,
+      );
+      await tester.pumpAndSettle();
+      final text = find.text('Line 1');
+      final colour = tester
+          .renderObject<RenderParagraph>(text)
+          .text
+          .style!
+          .color!;
+      final ground = KPageGround.maybeOf(tester.element(text))!;
+      for (final stop in ground.stops) {
+        final painted = Color.alphaBlend(
+          stop.withValues(alpha: stop.a * ground.strength),
+          ground.base,
+        );
+        for (final veil in sceneVeils) {
+          expect(
+            contrastRatio(colour, Color.alphaBlend(veil, painted)),
+            greaterThanOrEqualTo(4.5),
+            reason: '$brightness',
+          );
+        }
+      }
+    }
   });
 
   test('above the edge the lit picture, below it the tinted one, with no gap '

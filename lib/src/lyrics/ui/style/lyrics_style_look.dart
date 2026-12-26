@@ -348,6 +348,9 @@ abstract class LyricsStyleLook {
   /// The song is [length] long, when the player knows it.
   void songLasts(Duration? length) {}
 
+  /// See-through colours the style puts between the ground and the words.
+  List<Color> get veils => const [];
+
   /// The row of one line.
   Widget row(BuildContext context, LyricsRowParts parts);
 
