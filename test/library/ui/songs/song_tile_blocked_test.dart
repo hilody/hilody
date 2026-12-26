@@ -237,20 +237,21 @@ void main() {
       reAdd: (_) {},
     );
     expect(_cardOf(t, song.title).dimmed, isTrue);
-    await t.tap(find.text(song.title).first);
-    await t.pump();
-    expect(
-      find.descendant(
-        of: find.byType(SnackBar),
-        matching: find.text('Không có mạng: chưa phát được bài trực tuyến'),
-      ),
-      findsOneWidget,
+    final message = find.descendant(
+      of: find.byType(SnackBar),
+      matching: find.text('Không có mạng: chưa phát được bài trực tuyến'),
     );
-    expect(find.widgetWithText(SnackBarAction, 'Thử lại'), findsOneWidget);
-    expect(host.playback.calls, isEmpty);
-
+    // A swipe only queues, so it has nothing to try again.
     await t.fling(find.text(song.title).first, const Offset(-400, 0), 1200);
     await t.pumpAndSettle();
+    expect(message, findsOneWidget);
+    expect(find.byType(SnackBarAction), findsNothing);
+    expect(host.playback.calls, isEmpty);
+
+    await t.tap(find.text(song.title).first);
+    await t.pumpAndSettle();
+    expect(message, findsOneWidget);
+    expect(find.widgetWithText(SnackBarAction, 'Thử lại'), findsOneWidget);
     expect(host.playback.calls, isEmpty);
   });
 

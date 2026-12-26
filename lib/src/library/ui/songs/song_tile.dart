@@ -422,7 +422,7 @@ class SongTile extends ConsumerWidget {
         // A blocked song queues nothing: the swipe says why.
         onTrigger: block == null || !block.blocksPlayback
             ? () => _playNext(context)
-            : () => showTrackBlock(context, block, retry: _retry(context)),
+            : () => showTrackBlock(context, block),
       ),
       start: KSwipeAction(
         icon: KIcons.info,
