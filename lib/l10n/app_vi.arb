@@ -8801,6 +8801,15 @@
     }
   },
   "pluginsWebOpenInApp": "Mở trong app",
+  "pluginsWebSession": "Dùng tài khoản đã đăng nhập",
+  "pluginsWebSessionHost": "Sử dụng cookie của {host}",
+  "@pluginsWebSessionHost": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
   "pluginsCookie": "Cookie",
   "pluginsCookieCount": "{host} · {count} cookie",
   "pluginsCookieNone": "{host} · Chưa có",

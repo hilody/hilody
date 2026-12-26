@@ -17404,6 +17404,18 @@ abstract class AppLocalizations {
   /// **'Open in app'**
   String get pluginsWebOpenInApp;
 
+  /// No description provided for @pluginsWebSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the signed-in account'**
+  String get pluginsWebSession;
+
+  /// No description provided for @pluginsWebSessionHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses the cookies of {host}'**
+  String pluginsWebSessionHost(String host);
+
   /// No description provided for @pluginsCookie.
   ///
   /// In en, this message translates to:

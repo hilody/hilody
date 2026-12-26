@@ -12585,6 +12585,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsWebOpenInApp => 'Open in app';
 
   @override
+  String get pluginsWebSession => 'Use the signed-in account';
+
+  @override
+  String pluginsWebSessionHost(String host) {
+    return 'Uses the cookies of $host';
+  }
+
+  @override
   String get pluginsCookie => 'Cookie';
 
   @override
