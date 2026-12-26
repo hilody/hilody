@@ -117,10 +117,13 @@ class KMorphSheetState extends State<KMorphSheet>
 
   bool get _toBottom => _bottom || widget.strip == null;
 
-  Rect get _slot {
-    if (_toBottom) {
-      return Rect.fromLTWH(0, _size.height, _size.width, _size.height);
-    }
+  /// Where the value's 0 is: below the screen, or the strip.
+  Rect get _slot => _toBottom
+      ? Rect.fromLTWH(0, _size.height, _size.width, _size.height)
+      : _place;
+
+  /// The shape the frame takes as a strip, wherever the page is heading.
+  Rect get _place {
     return _stripRect ??
         Rect.fromLTWH(
           _margin,
@@ -204,6 +207,8 @@ class KMorphSheetState extends State<KMorphSheet>
   /// Moves the destination of the value without moving the page.
   void _rebase({required bool bottom}) {
     final top = _slot.top * (1 - _anim.value);
+    // Hold the shape: its range is in the old values.
+    _m0 = _mTo = _m;
     _bottom = bottom;
     _anim.value = 1 - top / math.max(1, _slot.top);
   }
@@ -255,6 +260,7 @@ class KMorphSheetState extends State<KMorphSheet>
     if (!_usable || _phase == KMorphPhase.full) return;
     if (_phase == KMorphPhase.closed) {
       _bottom = true;
+      _m0 = _mTo = 0;
       _anim.value = 0;
     }
     _go(1);
@@ -388,13 +394,14 @@ class KMorphSheetState extends State<KMorphSheet>
     final full = _phase == KMorphPhase.full;
     final slot = _slot;
     final top = slot.top * (1 - _anim.value);
-    final m = _toBottom ? 0.0 : _m;
+    final m = widget.strip == null ? 0.0 : _m;
+    final place = _place;
     double ramp(double value, double over) => (value / over).clamp(0.0, 1.0);
     final frame = Rect.fromLTRB(
-      lerpDouble(0, slot.left, m)!,
+      lerpDouble(0, place.left, m)!,
       top,
-      lerpDouble(_size.width, slot.right, m)!,
-      top + lerpDouble(_size.height, slot.height, m)!,
+      lerpDouble(_size.width, place.right, m)!,
+      top + lerpDouble(_size.height, place.height, m)!,
     );
     final radius = KRadius.floating.topLeft.x;
     final corners = BorderRadius.vertical(
@@ -496,8 +503,8 @@ class KMorphSheetState extends State<KMorphSheet>
                           child: Material(
                             type: MaterialType.transparency,
                             child: SizedBox(
-                              width: slot.width,
-                              height: slot.height,
+                              width: place.width,
+                              height: place.height,
                               child: strip,
                             ),
                           ),

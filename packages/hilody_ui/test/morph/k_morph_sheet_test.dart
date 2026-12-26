@@ -395,4 +395,42 @@ void main() {
       expect(FocusScope.of(tester.element(find.byKey(_page))).hasFocus, isTrue);
     });
   }
+
+
+  testWidgets('close() while shrinking does not jump the frame', (tester) async {
+    final host = await _pump(tester);
+    host.sheet.minimize();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    final before = _frame(tester);
+    expect(before.width, lessThan(400));
+
+    host.sheet.close();
+    await tester.pump();
+
+    expect(_frame(tester).width, moreOrLessEquals(before.width, epsilon: 5));
+    expect(_frame(tester).height, moreOrLessEquals(before.height, epsilon: 20));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('expanded after a close, caught, it does not jump', (
+    tester,
+  ) async {
+    final host = await _pump(tester);
+    await _minimize(tester, host);
+    host.sheet.close();
+    await tester.pumpAndSettle();
+    host.sheet.expand();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    final before = _frame(tester);
+
+    final finger = await tester.startGesture(const Offset(200, 780));
+    await finger.moveBy(const Offset(0, 20));
+    await tester.pump();
+
+    expect(_frame(tester).width, moreOrLessEquals(before.width, epsilon: 5));
+    await finger.up();
+    await tester.pumpAndSettle();
+  });
 }
