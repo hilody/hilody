@@ -27,6 +27,7 @@ import 'code_caret.dart';
 import 'code_colors.dart';
 import 'code_font.dart';
 import 'code_gap.dart';
+import 'code_ground.dart';
 import 'code_skin.dart';
 import 'lyric_rows.dart';
 import 'lyrics_style_look.dart';
@@ -152,6 +153,14 @@ LyricsRowParts codeRowParts({
   clock: clock,
 );
 
+/// Marks rows drawn for a still picture.
+class CodeStillScope extends InheritedWidget {
+  const CodeStillScope({super.key, required super.child});
+
+  @override
+  bool updateShouldNotify(CodeStillScope oldWidget) => false;
+}
+
 /// The row of one line written as code.
 class CodeRow extends ConsumerStatefulWidget {
   const CodeRow({
@@ -164,14 +173,10 @@ class CodeRow extends ConsumerStatefulWidget {
     this.awake = true,
     this.room = double.infinity,
     this.drawing = const CodeDrawing(),
-    this.still = false,
   });
 
   /// What a skin changes.
   final CodeDrawing drawing;
-
-  /// A still picture: the user's settings are not read.
-  final bool still;
 
   final LyricsRowParts parts;
   final LyricRow data;
@@ -490,6 +495,20 @@ class _CodeRowState extends ConsumerState<CodeRow> {
         : skin.line;
     final bar = Border(left: BorderSide(color: accent, width: 3));
     final active = _code.activeLine;
+    if (_code.texture == CodeTexture.ruled && skin?.pattern != null) {
+      row = CustomPaint(
+        painter: CodeRuledPainter(
+          step:
+              MediaQuery.textScalerOf(context)
+                  .scale(_parts.size * _face.scale) *
+              _face.rowHeight,
+          lines: skin!.pattern!,
+          margin: numbered ? _numberWidth - 7 : null,
+          marginColour: accent.withValues(alpha: .55),
+        ),
+        child: row,
+      );
+    }
     if (active == CodeActiveLine.pill) {
       return Stack(
         children: [
@@ -574,7 +593,10 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     required bool big,
   }) {
     final trackId = _parts.trackId;
-    final info = trackId == null || widget.still
+    // A still picture reads nothing of the user's.
+    final still =
+        context.getInheritedWidgetOfExactType<CodeStillScope>() != null;
+    final info = trackId == null || still
         ? null
         : ref.watch(trackInfoProvider(trackId)).value;
     final name = codeName(
@@ -656,7 +678,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
         statement.close.length + statement.tail.length > 4;
     final ending = own ? statement.close : '${statement.close}$close';
     final spans = lyricTypedSpans('$text$ending', words, ruby: ruby);
-    final hint = !widget.still && ref.watch(lyricsHintProvider);
+    final hint = !still && ref.watch(lyricsHintProvider);
     // The row that closes a statement of its own row is typed when the last
     // word ends, and the caret goes there with it.
     final end = spans.isEmpty ? Duration.zero : spans.last.end;
@@ -758,7 +780,16 @@ class _CodeRowState extends ConsumerState<CodeRow> {
         Text.rich(
           TextSpan(style: const TextStyle(height: 1.5), children: [head]),
         ),
-        Padding(
+        Container(
+          // The indent guide of the block the words are in.
+          decoration:
+              _code.texture == CodeTexture.guides && skin?.pattern != null
+              ? BoxDecoration(
+                  border: BorderDirectional(
+                    start: BorderSide(color: skin!.pattern!),
+                  ),
+                )
+              : null,
           padding: EdgeInsetsDirectional.only(
             start: rtl || big ? 0 : lyric.fontSize!,
           ),
@@ -808,10 +839,8 @@ class _CodeRowState extends ConsumerState<CodeRow> {
         : shape == CodeShape.broken && !rtl && !big
         ? lyric.fontSize!
         : 0.0;
-    final translationSize = widget.still
-        ? medium
-        : ref.watch(translationSizeProvider);
-    final readingSize = widget.still
+    final translationSize = still ? medium : ref.watch(translationSizeProvider);
+    final readingSize = still
         ? ReadingSize.medium
         : ref.watch(readingSizeProvider);
     final comments = [

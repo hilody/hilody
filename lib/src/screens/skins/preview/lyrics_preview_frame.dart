@@ -49,6 +49,7 @@ class LyricsPreviewFrame extends StatelessWidget {
       align: LyricsAlign.style,
       look: look,
       bubbleMax: ({required big}) => 300,
+      column: skinPreviewLogicalSize.width - 2 * KSpace.x4,
     );
     return index == lyricsPreviewStillLine
         ? look.stillRow(row, size: _lineSize)
@@ -82,24 +83,26 @@ class LyricsPreviewFrame extends StatelessWidget {
               size: skinPreviewLogicalSize,
               child: _behind(
                 theme.colorScheme,
-                ClipRect(
-                  // The sung line stays in the middle; the others run off.
-                  child: OverflowBox(
-                    maxHeight: double.infinity,
-                    child: Padding(
-                      padding: EdgeInsets.only(
-                        left: KSpace.x4,
-                        right: scene == null ? KSpace.x4 : lyricsSceneRoom,
-                      ),
-                      child: lyricsSkinFace(
-                        spec,
-                        Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (var i = -1; i <= 1; i++)
-                              _row(look, active, lyricsPreviewStillLine + i),
-                          ],
+                look.stillPicture(
+                  ClipRect(
+                    // The sung line stays in the middle; the others run off.
+                    child: OverflowBox(
+                      maxHeight: double.infinity,
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                          left: KSpace.x4,
+                          right: scene == null ? KSpace.x4 : lyricsSceneRoom,
+                        ),
+                        child: lyricsSkinFace(
+                          spec,
+                          Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              for (var i = -1; i <= 1; i++)
+                                _row(look, active, lyricsPreviewStillLine + i),
+                            ],
+                          ),
                         ),
                       ),
                     ),

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,6 +10,7 @@ import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
 import '../../domain/reading/reading_prefs.dart';
 import '../translation/line_translation.dart';
+import 'code_ground.dart';
 import 'code_row.dart';
 import 'code_skin.dart';
 import 'deck_code.dart';
@@ -52,6 +54,33 @@ class CodeLyricsLook extends LyricsStyleLook {
 
   @override
   double listPadding(double side, {required bool centered}) => 0;
+
+  @override
+  Widget backdrop(Widget view) => CodeGround(drawing: drawing, child: view);
+
+  // Its rows are consumers, which read nothing in a still picture.
+  @override
+  Widget stillPicture(Widget lines) =>
+      ProviderScope(child: CodeStillScope(child: backdrop(lines)));
+
+  @override
+  Widget frame(LyricsStage stage, Widget Function(double height) list) =>
+      backdrop(list(stage.height));
+
+  @override
+  Widget plainFrame(double side, Widget Function(double? end) list) =>
+      backdrop(list(null));
+
+  @override
+  Widget deckFrame({
+    required TrackId trackId,
+    required Lyrics lyrics,
+    required bool visible,
+    required double width,
+    required double side,
+    required TextScaler scaler,
+    required Widget Function(double end) page,
+  }) => backdrop(page(side));
 
   @override
   double get wordScale => drawing.face.scale;

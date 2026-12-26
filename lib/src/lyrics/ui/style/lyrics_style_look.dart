@@ -450,6 +450,13 @@ abstract class LyricsStyleLook {
     required bool still,
   }) => want;
 
+  /// [view], a part that shows lines, on the style's own ground.
+  Widget backdrop(Widget view) => view;
+
+  /// [lines] of a still picture, which is built with nothing of the app's
+  /// state around it.
+  Widget stillPicture(Widget lines) => lines;
+
   /// The sung [row] of a still picture, with what [over] would draw by it.
   Widget stillRow(Widget row, {required double size}) => row;
 

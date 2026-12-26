@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/domain/online/online_lyrics_ref.dart';
@@ -19,8 +20,10 @@ import 'package:hilody/src/lyrics/ui/style/deck_code.dart';
 import 'package:hilody/src/lyrics/ui/style/lyric_rows.dart';
 import 'package:hilody/src/lyrics/ui/style/lyrics_style_look.dart';
 import 'package:hilody/src/lyrics/ui/translation/line_translation.dart';
+import 'package:hilody/src/lyrics/ui/style/code_ground.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
+import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
 import 'package:hilody/src/text/domain/line_reading.dart';
 import 'package:hilody/src/text/domain/ruby_span.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -77,6 +80,7 @@ void main() {
     LineReading? reading,
     ValueListenable<KLocateSide>? browsing,
     ValueListenable<bool>? shown,
+    LyricsSpec? skin,
   }) async {
     final rows = lines ?? _lines;
     host = LyricsUiHost(
@@ -85,7 +89,7 @@ void main() {
     if (hint) {
       await host.container.read(lyricsHintProvider.notifier).set(true);
     }
-    final look = CodeLyricsLook(rows);
+    final look = CodeLyricsLook(rows, skin: skin);
     if (browsing != null) {
       look.attach(
         active: active,
@@ -95,7 +99,7 @@ void main() {
         follow: () {},
       );
     }
-    final body = SingleChildScrollView(
+    final list = SingleChildScrollView(
       child: Column(
         children: [
           for (var i = 0; i < rows.length; i++)
@@ -119,6 +123,7 @@ void main() {
         ],
       ),
     );
+    final body = skin == null ? list : look.backdrop(list);
     await host.pump(
       tester,
       shown == null
@@ -1007,4 +1012,112 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     }
   });
+
+  testWidgets('a skin brings its templates, face and colours', (tester) async {
+    await pump(
+      tester,
+      skin: const LyricsSpec(
+        kind: LyricsSkinKind.code,
+        font: LyricsSkinFont.vt323,
+        code: LyricsCode(
+          light: _dark,
+          statement: (head: r'$ {fn} ', open: '"', close: '"', tail: ''),
+          comment: (before: '# ', after: ''),
+          functions: ['shout'],
+          numbers: false,
+          activeLine: CodeActiveLine.marker,
+        ),
+      ),
+      translation: 'Đi đi',
+    );
+    active.value = 0;
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(codeNumberKey), findsNothing);
+    final head = find.textContaining(r'$ shout', findRichText: true);
+    expect(head, findsNWidgets(_lines.where((l) => !l.isGap).length));
+    expect(find.textContaining('# Đi đi', findRichText: true), findsOneWidget);
+    final words = tester.widget<RichText>(
+      find.descendant(
+        of: find.descendant(of: row(0), matching: find.byType(KTextSweep)),
+        matching: find.byType(RichText),
+      ),
+    );
+    final style = (words.text as TextSpan).children!.first as TextSpan;
+    expect(style.style!.fontFamily, 'HilodyTerm');
+    expect(style.style!.fontSize, 25 * 1.08);
+    expect(style.style!.color, const Color(0xFFF0F0F0));
+    // The marker lies behind the words, so it shows as far as they are typed.
+    expect(style.style!.backgroundColor, const Color(0xFF303030));
+    final painter =
+        tester.widget<CustomPaint>(find.byKey(codeGroundKey)).painter!
+            as CodeGroundPainter;
+    expect(painter.grounds, const [Color(0xFF101010)]);
+  });
+
+  testWidgets('the ground is painted once, whatever line is sung', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      skin: const LyricsSpec(
+        kind: LyricsSkinKind.code,
+        code: LyricsCode(light: _dark, texture: CodeTexture.scanlines),
+      ),
+    );
+    final before = CodeGroundPainter.paints;
+    for (final line in [0, 1, 2]) {
+      active.value = line;
+      clock.value = _lines[line].time;
+      await tester.pumpAndSettle();
+    }
+    expect(CodeGroundPainter.paints, before);
+  });
+
+  testWidgets('a still picture of a skin needs nothing of the app', (
+    tester,
+  ) async {
+    final look = CodeLyricsLook(
+      _lines,
+      skin: const LyricsSpec(
+        kind: LyricsSkinKind.code,
+        code: LyricsCode(light: _dark),
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: Material(
+          child: look.stillPicture(
+            LyricsLine(
+              index: 0,
+              line: _lines.first,
+              active: ValueNotifier(0),
+              onTap: () {},
+              size: 20,
+              dim: LyricsDim.light,
+              align: LyricsAlign.style,
+              look: look,
+              column: 368,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(codeGroundKey), findsOneWidget);
+  });
 }
+
+const LyricsCodeColours _dark = (
+  background: [0x101010],
+  text: 0xF0F0F0,
+  primary: null,
+  secondary: null,
+  function: null,
+  code: null,
+  comment: null,
+  accent: null,
+  line: 0x303030,
+  pattern: 0x202020,
+);
