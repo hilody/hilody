@@ -175,7 +175,11 @@ class SongGridCard extends ConsumerWidget {
         selection.toggle(info.id);
       case SongClick.play:
         if (block != null && block.blocksPlayback) {
-          showTrackBlock(context, block);
+          showTrackBlock(
+            context,
+            block,
+            retry: playFromLater(context, ids, index, playContext),
+          );
           return;
         }
         playFrom(ref, context, ids, index, playContext);

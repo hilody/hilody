@@ -417,7 +417,7 @@ class SongTile extends ConsumerWidget {
         // A blocked song queues nothing: the swipe says why.
         onTrigger: block == null || !block.blocksPlayback
             ? () => _playNext(context)
-            : () => showTrackBlock(context, block),
+            : () => showTrackBlock(context, block, retry: _retry(context)),
       ),
       start: KSwipeAction(
         icon: KIcons.info,
@@ -440,12 +440,16 @@ class SongTile extends ConsumerWidget {
         selection.toggle(info.id);
       case SongClick.play:
         if (block != null && block.blocksPlayback) {
-          showTrackBlock(context, block);
+          showTrackBlock(context, block, retry: _retry(context));
           return;
         }
         (onPlay ?? () => playFrom(ref, context, ids, index, playContext))();
     }
   }
+
+  /// What a tap would have played.
+  VoidCallback _retry(BuildContext context) =>
+      onPlay ?? playFromLater(context, ids, index, playContext);
 
   /// Long press: starts (or adds to) the selection, with a light tick.
   void _select(WidgetRef ref) {
