@@ -218,7 +218,8 @@ Future<FetchJudgement> judgeFetch(
 /// only a wildcard covers is reported as the `*.base` pattern, since its label
 /// may carry a value of the plugin's settings.
 String _reportedHost(Uri url, Set<String> manifestHosts) {
-  final host = url.host.toLowerCase();
+  // `a.example.com.` is the same host as `a.example.com`.
+  final host = url.host.toLowerCase().replaceFirst(RegExp(r'\.$'), '');
   if (manifestHosts.contains(host)) return host;
   for (final entry in manifestHosts) {
     final pattern = HostPattern.tryParse(entry);

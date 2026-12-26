@@ -67,6 +67,18 @@ void main() {
   });
 
   test(
+    'a wildcard host with a trailing dot is reported as the pattern',
+    () async {
+      final verdict = await judgeFetch(
+        _req('https://secret123.example.com./a'),
+        _job(manifest: const {'*.example.com'}),
+        _limiter(),
+      );
+      expect((verdict as AllowedFetch).reportedHost, '*.example.com');
+    },
+  );
+
+  test(
     'a cancelled token given by the caller abandons the spacing wait',
     () async {
       final limiter = PluginLimiter(spacing: const Duration(seconds: 2));
