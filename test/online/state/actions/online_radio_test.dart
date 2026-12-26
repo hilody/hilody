@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/media/domain/play_context.dart';
@@ -19,6 +21,9 @@ import '../browse/browse_test_support.dart'
 import '../detail/detail_support.dart' show FakeDetailBrowse, albumCard, song;
 
 class _Writer implements OnlineTrackWriter {
+  /// The write waits for this.
+  Future<void>? held;
+
   final written = <List<String>>[];
 
   @override
@@ -27,6 +32,7 @@ class _Writer implements OnlineTrackWriter {
     List<OnlineCard> cards,
   ) async {
     written.add([for (final c in cards) c.id]);
+    await held;
     return [for (var i = 0; i < cards.length; i++) TrackId(100 + i)];
   }
 
@@ -98,6 +104,27 @@ void main() {
 
   List<PlayTracksCall> plays() =>
       commands.calls.whereType<PlayTracksCall>().toList();
+
+  test('cancelled while its rows are written plays nothing', () async {
+    final write = Completer<void>();
+    writer.held = write.future;
+    final cancel = RunCancel();
+    final result = radio.start(
+      'i',
+      browseScripts,
+      song('seed'),
+      'Audius',
+      cancel: cancel,
+    );
+    await settle();
+    client.related_.single.answer(relatedOk([song('a')]));
+    await settle();
+    expect(writer.written, hasLength(1));
+    cancel.cancel();
+    write.complete();
+    expect(await result, OnlinePlayResult.superseded);
+    expect(plays(), isEmpty);
+  });
 
   test(
     'queue is the seed first, then related tracks without repeats',
