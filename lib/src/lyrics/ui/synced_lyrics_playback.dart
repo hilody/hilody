@@ -78,6 +78,10 @@ mixin SyncedLyricsPlayback<T extends ConsumerStatefulWidget>
   /// The clock words are swept and the train is run by; null when nothing is.
   LyricClock? get lyricClock;
 
+  /// Nobody sees the view: it does not scroll, and is put on its line, without
+  /// a glide, once uncovered.
+  bool get covered => false;
+
   /// Initializes playback index tracking and seekability observation.
   void initPlayback() {
     if (sample case final sample?) {
@@ -127,7 +131,7 @@ mixin SyncedLyricsPlayback<T extends ConsumerStatefulWidget>
     setActiveIndex(index);
     if (paused) {
       updateDirection();
-    } else {
+    } else if (!covered) {
       reveal(animate: true);
     }
   }

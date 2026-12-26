@@ -148,6 +148,9 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
   /// Tickers are off: the view is covered.
   bool _covered = false;
 
+  @override
+  bool get covered => _covered;
+
   TextScaler? _textScaler;
 
   @override
@@ -235,7 +238,9 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _still = MediaQuery.disableAnimationsOf(context);
+    final was = _covered;
     _covered = !TickerMode.valuesOf(context).enabled;
+    if (was && !_covered) revealAfterLayout();
     _watchLine();
     final scaler = MediaQuery.textScalerOf(context);
     // A line anchored by its foot can grow out of the view; the others stay as
