@@ -19942,30 +19942,6 @@ abstract class AppLocalizations {
   /// **'Because the AI just read results from an online source.'**
   String get aiChatCardAutoAfterSource;
 
-  /// No description provided for @aiChatSkillButton.
-  ///
-  /// In en, this message translates to:
-  /// **'Skill for the message'**
-  String get aiChatSkillButton;
-
-  /// No description provided for @aiChatSkillButtonActive.
-  ///
-  /// In en, this message translates to:
-  /// **'Skill: {name} (or type / in the message box)'**
-  String aiChatSkillButtonActive(String name);
-
-  /// No description provided for @aiChatSkillPickerCaption.
-  ///
-  /// In en, this message translates to:
-  /// **'Sent with this message and the next ones, until you take the skill off.'**
-  String get aiChatSkillPickerCaption;
-
-  /// No description provided for @aiChatSkillNone.
-  ///
-  /// In en, this message translates to:
-  /// **'No skill'**
-  String get aiChatSkillNone;
-
   /// No description provided for @aiChatSkillManage.
   ///
   /// In en, this message translates to:
@@ -19977,12 +19953,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Find in the store'**
   String get aiChatSkillStore;
-
-  /// No description provided for @aiChatSkillManageMore.
-  ///
-  /// In en, this message translates to:
-  /// **'Manage skills…'**
-  String get aiChatSkillManageMore;
 
   /// No description provided for @aiChatSkillBroken.
   ///
@@ -20130,12 +20100,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Skill {skill} needs {variable} but the assistant cannot read the playing song. Nothing was sent; your text is still here.'**
   String aiChatSkillNoticeUnavailable(String skill, String variable);
-
-  /// No description provided for @aiChatSkillButtonTooltip.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose a skill (or type / in the message box)'**
-  String get aiChatSkillButtonTooltip;
 
   /// No description provided for @aiSetServicesTitle.
   ///
@@ -21160,7 +21124,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiSetSkillsSectionHint.
   ///
   /// In en, this message translates to:
-  /// **'Instructions you reuse: type “/” in the chat input, or use the skill button, to pick one. Unlike a prompt template, which is sent as your own message, a skill tells the AI what to do and which tools it may use. The switch shows the skill in the “/” list (the skill button still lists every skill).'**
+  /// **'Instructions you reuse: type “/” at the start of the chat input to pick one. Unlike a prompt template, which is sent as your own message, a skill tells the AI what to do and which tools it may use. The switch turns a skill on or off; a skill that is off is not in the “/” list.'**
   String get aiSetSkillsSectionHint;
 
   /// No description provided for @aiSetSkillsEmpty.
@@ -21196,7 +21160,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiSetSkillSwitch.
   ///
   /// In en, this message translates to:
-  /// **'Show “{name}” in “/”'**
+  /// **'Turn on skill “{name}”'**
   String aiSetSkillSwitch(String name);
 
   /// No description provided for @aiSetSkillTap.
@@ -21910,7 +21874,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiSetStoreSlash.
   ///
   /// In en, this message translates to:
-  /// **'Show in the chat’s “/”'**
+  /// **'Use in chat'**
   String get aiSetStoreSlash;
 
   /// No description provided for @aiSetStoreRemove.

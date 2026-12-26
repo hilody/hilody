@@ -11240,26 +11240,10 @@
     }
   },
   "aiChatCardAutoAfterSource": "Because the AI just read results from an online source.",
-  "aiChatSkillButton": "Skill for the message",
-  "@aiChatSkillButton": {},
-  "aiChatSkillButtonActive": "Skill: {name} (or type / in the message box)",
-  "@aiChatSkillButtonActive": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatSkillPickerCaption": "Sent with this message and the next ones, until you take the skill off.",
-  "@aiChatSkillPickerCaption": {},
-  "aiChatSkillNone": "No skill",
-  "@aiChatSkillNone": {},
   "aiChatSkillManage": "Manage skills",
   "@aiChatSkillManage": {},
   "aiChatSkillStore": "Find in the store",
   "@aiChatSkillStore": {},
-  "aiChatSkillManageMore": "Manage skills…",
-  "@aiChatSkillManageMore": {},
   "aiChatSkillBroken": "Bad variable · fix it in Settings",
   "@aiChatSkillBroken": {},
   "aiChatSkillListLabel": "Choose a skill",
@@ -11444,8 +11428,6 @@
       }
     }
   },
-  "aiChatSkillButtonTooltip": "Choose a skill (or type / in the message box)",
-  "@aiChatSkillButtonTooltip": {},
   "aiSetServicesTitle": "AI services",
   "aiSetServicesHint": "Tap a service to open its plugin settings (API key, default model). New chats use the service you picked last in the chat.",
   "aiSetServicesEmpty": "No AI service installed. AI chat needs an AI plugin and your own API key.",
@@ -11890,13 +11872,13 @@
   },
   "aiSetSkillsAlert": "A skill needs fixing",
   "aiSetSkillsSection": "Your skills",
-  "aiSetSkillsSectionHint": "Instructions you reuse: type “/” in the chat input, or use the skill button, to pick one. Unlike a prompt template, which is sent as your own message, a skill tells the AI what to do and which tools it may use. The switch shows the skill in the “/” list (the skill button still lists every skill).",
+  "aiSetSkillsSectionHint": "Instructions you reuse: type “/” at the start of the chat input to pick one. Unlike a prompt template, which is sent as your own message, a skill tells the AI what to do and which tools it may use. The switch turns a skill on or off; a skill that is off is not in the “/” list.",
   "aiSetSkillsEmpty": "No skills yet.",
   "aiSetSkillsLoading": "Reading skills…",
   "aiSetSkillsError": "Could not read the skills",
   "aiSetSkillsRetry": "Try again",
   "aiSetSkillAdd": "New skill",
-  "aiSetSkillSwitch": "Show “{name}” in “/”",
+  "aiSetSkillSwitch": "Turn on skill “{name}”",
   "@aiSetSkillSwitch": {
     "placeholders": {
       "name": {
@@ -12323,7 +12305,7 @@
   "aiSetStoreLoadFile": "Couldn’t get the right skill file from this repository. Try again later, or tell the publisher.",
   "aiSetStoreLoadUnusable": "Hilody can’t use this skill. It may need a newer Hilody, or the file is broken.",
   "aiSetStoreLoadStorage": "Something went wrong on this device, so the skill couldn’t be read.",
-  "aiSetStoreSlash": "Show in the chat’s “/”",
+  "aiSetStoreSlash": "Use in chat",
   "aiSetStoreRemove": "Remove skill",
   "aiSetStoreCopy": "Make a copy to edit",
   "aiSetStoreRemoveTitle": "Remove “{name}”?",

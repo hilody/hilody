@@ -1,20 +1,17 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/permission.dart';
-import '../../state/chat_view/composer_skill.dart';
 import '../../state/chat_view/composer_view.dart';
 import 'chat_plugin_icon.dart';
 import 'options_panel.dart';
 import 'permission_picker.dart';
 import 'send_button.dart';
-import 'skill_picker.dart';
 
 /// The button row under the field: the chat's options (service, model and
 /// permission in one button), then Send / Stop.
-class ComposerButtons extends ConsumerStatefulWidget {
+class ComposerButtons extends StatelessWidget {
   const ComposerButtons({
     super.key,
     required this.view,
@@ -27,48 +24,7 @@ class ComposerButtons extends ConsumerStatefulWidget {
   final VoidCallback onStop;
 
   @override
-  ConsumerState<ComposerButtons> createState() => _ComposerButtonsState();
-}
-
-class _ComposerButtonsState extends ConsumerState<ComposerButtons> {
-  final _skillKey = GlobalKey();
-
-  /// The skill button: a light icon, the tonal disc of the same box while a
-  /// skill is chosen.
-  Widget _skillButton(AppLocalizations l10n, ColorScheme scheme) {
-    final skill = ref.watch(composerSkillProvider).value;
-    final open = widget.view.skillPickerEnabled
-        ? () => showSkillPicker(context, ref, anchor: _skillKey)
-        : null;
-    if (skill == null) {
-      return KIconButton(
-        icon: KIcons.skillSlash,
-        tooltip: l10n.aiChatSkillButtonTooltip,
-        onPressed: open,
-      );
-    }
-    return KIconButton.yieldSpace(
-      child: IconButton.filledTonal(
-        tooltip: l10n.aiChatSkillButtonActive(skill.name),
-        isSelected: true,
-        onPressed: open,
-        iconSize: KIconSize.md,
-        style: IconButton.styleFrom(
-          backgroundColor: open == null ? null : scheme.tertiaryContainer,
-          foregroundColor: open == null ? null : scheme.onTertiaryContainer,
-          fixedSize: const Size.square(KIconSize.md + 2 * KSpace.x2),
-          padding: EdgeInsets.zero,
-          minimumSize: Size.zero,
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        ),
-        icon: const Icon(KIcons.skillSlash),
-      ),
-    );
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final view = widget.view;
     return Row(
       children: [
         Expanded(
@@ -77,20 +33,12 @@ class _ComposerButtonsState extends ConsumerState<ComposerButtons> {
             child: _OptionsButton(view: view),
           ),
         ),
-        if (view.fieldEditable)
-          KeyedSubtree(
-            key: _skillKey,
-            child: _skillButton(
-              AppLocalizations.of(context),
-              Theme.of(context).colorScheme,
-            ),
-          ),
         SendButton(
           action: view.action,
           canSend: view.canSend,
           toolsRunning: view.toolsRunning,
-          onSend: widget.onSend,
-          onStop: widget.onStop,
+          onSend: onSend,
+          onStop: onStop,
         ),
       ],
     );

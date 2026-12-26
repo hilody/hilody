@@ -1746,20 +1746,10 @@
     }
   },
   "aiChatCardAutoAfterSource": "Because the AI just read results from an online source.",
-  "aiChatSkillButton": "Skill for the message",
-  "@aiChatSkillButton": {},
-  "aiChatSkillButtonActive": "Skill: {name} (or type / in the message box)",
-  "@aiChatSkillButtonActive": {"placeholders": {"name": {"type": "String"}}},
-  "aiChatSkillPickerCaption": "Sent with this message and the next ones, until you take the skill off.",
-  "@aiChatSkillPickerCaption": {},
-  "aiChatSkillNone": "No skill",
-  "@aiChatSkillNone": {},
   "aiChatSkillManage": "Manage skills",
   "@aiChatSkillManage": {},
   "aiChatSkillStore": "Find in the store",
   "@aiChatSkillStore": {},
-  "aiChatSkillManageMore": "Manage skills…",
-  "@aiChatSkillManageMore": {},
   "aiChatSkillBroken": "Bad variable · fix it in Settings",
   "@aiChatSkillBroken": {},
   "aiChatSkillListLabel": "Choose a skill",
@@ -1805,7 +1795,5 @@
   "aiChatNoticeMissingUnavailable": "The assistant cannot read the playing song, so {variable} cannot be filled. Nothing was sent; your text is still here.",
   "@aiChatNoticeMissingUnavailable": {"placeholders": {"variable": {"type": "String"}}},
   "aiChatSkillNoticeUnavailable": "Skill {skill} needs {variable} but the assistant cannot read the playing song. Nothing was sent; your text is still here.",
-  "@aiChatSkillNoticeUnavailable": {"placeholders": {"skill": {"type": "String"}, "variable": {"type": "String"}}},
-  "aiChatSkillButtonTooltip": "Choose a skill (or type / in the message box)",
-  "@aiChatSkillButtonTooltip": {}
+  "@aiChatSkillNoticeUnavailable": {"placeholders": {"skill": {"type": "String"}, "variable": {"type": "String"}}}
 }

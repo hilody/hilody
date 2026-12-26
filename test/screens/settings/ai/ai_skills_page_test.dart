@@ -224,7 +224,7 @@ void main() {
     await _open(tester, db);
     expect(tester.widget<Text>(find.text('Alpha')).maxLines, 1);
     expect(find.bySemanticsLabel(RegExp('^Alpha, tap to edit')), findsOne);
-    expect(find.bySemanticsLabel(RegExp('Show “Alpha” in “/”')), findsOne);
+    expect(find.bySemanticsLabel(RegExp('Turn on skill “Alpha”')), findsOne);
     final tile = tester.widget<Container>(
       find
           .ancestor(
