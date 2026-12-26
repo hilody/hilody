@@ -329,7 +329,7 @@ class KMorphSheetState extends State<KMorphSheet>
         : _anim.value > (fromStrip ? _share : 1 - _share);
     if (up) {
       _go(1, speed: speed);
-    } else if (widget.strip == null) {
+    } else if (widget.strip == null && !fromStrip) {
       _close(speed);
     } else {
       _go(0, speed: speed);

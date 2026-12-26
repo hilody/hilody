@@ -12,6 +12,7 @@ const _travel = 800.0 - 16 - 48;
 
 class _Host {
   final page = ValueNotifier<bool>(true);
+  final strip = ValueNotifier<bool>(true);
   final phases = <KMorphPhase>[];
   final behindFocus = FocusNode();
   var behindTaps = 0;
@@ -61,7 +62,7 @@ Future<_Host> _pump(
   tester.view.physicalSize = const Size(400, 800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final host = _Host();
+  final host = _Host()..strip.value = strip;
   addTearDown(host.behindFocus.dispose);
   await tester.pumpWidget(
     MaterialApp(
@@ -69,9 +70,9 @@ Future<_Host> _pump(
         data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
         child: child!,
       ),
-      home: ValueListenableBuilder(
-        valueListenable: host.page,
-        builder: (_, hasPage, _) => KMorphSheet(
+      home: ListenableBuilder(
+        listenable: Listenable.merge([host.page, host.strip]),
+        builder: (_, _) => KMorphSheet(
           behind: Scaffold(
             body: Column(
               children: [
@@ -89,8 +90,8 @@ Future<_Host> _pump(
               ],
             ),
           ),
-          page: hasPage ? const _Page() : null,
-          strip: strip ? const Center(child: Text('strip')) : null,
+          page: host.page.value ? const _Page() : null,
+          strip: host.strip.value ? const Center(child: Text('strip')) : null,
           stripLabel: 'Web page',
           onPhase: (phase) {
             host.phases.add(phase);
@@ -432,5 +433,25 @@ void main() {
     expect(_frame(tester).width, moreOrLessEquals(before.width, epsilon: 5));
     await finger.up();
     await tester.pumpAndSettle();
+  });
+
+
+  testWidgets('a strip removed under the finger does not close the page', (
+    tester,
+  ) async {
+    final host = await _pump(tester);
+    await _minimize(tester, host);
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byType(KMorphStrip)),
+    );
+    await finger.moveBy(const Offset(0, -60));
+    await tester.pump();
+
+    host.strip.value = false;
+    await tester.pumpAndSettle();
+    await finger.up();
+    await tester.pumpAndSettle();
+
+    expect(host.phases.last, KMorphPhase.strip);
   });
 }
