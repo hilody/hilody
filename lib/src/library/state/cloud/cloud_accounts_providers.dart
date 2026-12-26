@@ -206,5 +206,7 @@ final cloudAccountRepositoryProvider = Provider<CloudAccountRepository>(
     ref.watch(cloudServicesProvider).connections,
     ref.watch(cloudSyncProvider),
     ref.watch(cloudAccountPrefsProvider.notifier),
+    needsLogin: (uid) =>
+        ref.read(cloudSyncProvider).status(uid).phase == SyncPhase.needsLogin,
   ),
 );

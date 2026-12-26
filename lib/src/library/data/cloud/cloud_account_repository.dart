@@ -3,12 +3,16 @@ import 'dart:async' show unawaited;
 import 'package:drift/drift.dart';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
+import 'package:logging/logging.dart';
 
 import '../../../database/database.dart';
 import '../../../database/remote_library_folders.dart';
 import 'cloud_accounts_query.dart';
 import 'cloud_connections.dart';
 import 'cloud_credentials.dart';
+import 'cloud_login_vault.dart';
+
+final _log = Logger('cloud.accounts');
 
 abstract interface class AccountEvents {
   Future<void> select(String kind, String uid);
@@ -67,6 +71,8 @@ class CloudAccountRepository {
     this.events, {
     this.defaultCancel,
     this.wrapCheck,
+    this.limit = const Duration(seconds: 5),
+    this.needsLogin,
   }) : accounts = CloudAccountsQuery(db);
   final AppDatabase db;
   final CloudConnections connections;
@@ -76,6 +82,12 @@ class CloudAccountRepository {
   final AccountSync sync;
   final AccountEvents events;
   final CancelToken? defaultCancel;
+
+  /// For the close of a login check and for a sign out.
+  final Duration limit;
+
+  /// Whether the app has been told that the account must sign in again.
+  final bool Function(String uid)? needsLogin;
   final CloudAccountsQuery accounts;
   int get _now => DateTime.now().millisecondsSinceEpoch;
 
@@ -166,50 +178,22 @@ class CloudAccountRepository {
     final result = await db.transaction<AccountResult>(() async {
       _checkCancel(token);
       final identity = await remoteSourceIdentity(db, kind, account, root);
-      final now = _now;
-      final id = identity.sourceId;
-      if (id != null) {
-        final old = (await accounts.find(identity.uid))!.source;
+      Source? old;
+      if (identity.sourceId != null) {
+        old = (await accounts.find(identity.uid))!.source;
         if (old.deletedAt == null) return AlreadyAdded(old.uid);
-        _checkCancel(token);
-        onCommit?.call();
-        await reviveSource(
-          db,
-          id,
-          now,
-          name: displayName,
-          account: account,
-          configJson: cloudConfig(old.configJson, auth),
-          credentialRef: null,
-          scansIntoLibrary: source.traits.scansIntoLibrary,
-        );
-      } else {
-        _checkCancel(token);
-        onCommit?.call();
-        final inserted = await db
-            .into(db.sources)
-            .insert(
-              SourcesCompanion.insert(
-                uid: identity.uid,
-                kind: kind,
-                name: displayName,
-                account: Value(account),
-                root: Value(root),
-                configJson: Value(cloudConfig('{}', auth)),
-                addedAt: now,
-                updatedAt: now,
-              ),
-            );
-        await db
-            .into(db.sourceMounts)
-            .insert(
-              SourceMountsCompanion.insert(
-                sourceId: Value(inserted),
-                enabled: const Value(true),
-                addedAt: now,
-              ),
-            );
       }
+      _checkCancel(token);
+      onCommit?.call();
+      await _insertOrRevive(
+        source,
+        old,
+        uid: identity.uid,
+        name: displayName,
+        account: account,
+        root: root,
+        auth: auth,
+      );
       return Added(identity.uid);
     });
     if (result case Added(:final uid)) {
@@ -218,6 +202,241 @@ class CloudAccountRepository {
       if (source.traits.scansIntoLibrary) await _scanFolders(uid);
     }
     return result;
+  }
+
+  /// A new row, or the removed one [old] brought back. Call in a transaction.
+  Future<void> _insertOrRevive(
+    CloudSource source,
+    Source? old, {
+    required String uid,
+    required String name,
+    required String? account,
+    required String root,
+    Map<String, Object?>? auth,
+    String? credentialRef,
+  }) async {
+    final now = _now;
+    if (old != null) {
+      return reviveSource(
+        db,
+        old.id,
+        now,
+        name: name,
+        account: account,
+        configJson: cloudConfig(old.configJson, auth),
+        credentialRef: credentialRef,
+        scansIntoLibrary: source.traits.scansIntoLibrary,
+      );
+    }
+    final inserted = await db
+        .into(db.sources)
+        .insert(
+          SourcesCompanion.insert(
+            uid: uid,
+            kind: source.kind,
+            name: name,
+            account: Value(account),
+            root: Value(root),
+            configJson: Value(cloudConfig('{}', auth)),
+            credentialRef: Value(credentialRef),
+            addedAt: now,
+            updatedAt: now,
+          ),
+        );
+    await db
+        .into(db.sourceMounts)
+        .insert(
+          SourceMountsCompanion.insert(
+            sourceId: Value(inserted),
+            enabled: const Value(true),
+            addedAt: now,
+          ),
+        );
+  }
+
+  CloudLoginVault get _vault =>
+      connections.vault?.call() ?? (throw StateError('No keyring'));
+
+  /// Stores the account of a sign-in that the source of [kind] has just made
+  /// itself; [auth] is its new session. The repository owns that session from
+  /// here: it is kept, or signed out at the server, whatever the answer or the
+  /// error. [AlreadyAdded] when the account is here and still signed in; the
+  /// session it uses is not touched. One that needs a new sign-in takes this
+  /// one and answers [Added].
+  Future<AccountResult> addSignedIn(
+    String kind,
+    Map<String, Object?> auth,
+    String displayName, {
+    CancelToken? cancel,
+  }) async => (await _keepSignIn(
+    connections.usable(kind),
+    auth,
+    cancel ?? defaultCancel,
+    displayName: displayName,
+  ))!;
+
+  /// Whether [row] can still use the login it has. No network.
+  Future<bool> _signedIn(Source row) async {
+    if (needsLogin?.call(row.uid) ?? false) return false;
+    try {
+      return await _vault.loginOf(row).read() != null;
+    } on SourceError {
+      // A keyring that does not answer must not stand in the way of a new
+      // sign-in.
+      return false;
+    }
+  }
+
+  /// With [only], stores the sign-in for that account and no other: null when
+  /// it is of someone else.
+  Future<AccountResult?> _keepSignIn(
+    CloudSource source,
+    Map<String, Object?> auth,
+    CancelToken? token, {
+    String? displayName,
+    String? only,
+  }) async {
+    if (!source.traits.loginInKeyring) {
+      throw StateError('This source signs in with address and password');
+    }
+    var session = auth;
+    var kept = false;
+    var checkRuns = false;
+    try {
+      final checked = _openCheck(
+        source.kind,
+        _normalized(source, ''),
+        null,
+        storedAuth: auth,
+        cancel: token,
+      );
+      final ConnectionResult result;
+      try {
+        result = await _connect(wrapCheck?.call(checked) ?? checked, token);
+      } catch (_) {
+        // The request may still run, and one session must not have two
+        // connections: sign out once this one has closed.
+        checkRuns = true;
+        unawaited(
+          connections
+              .giveBack(checked)
+              .then((_) => _signOutSession(source.kind, auth)),
+        );
+        rethrow;
+      }
+      session = result.auth;
+      // The real connection uses the same key.
+      await connections
+          .giveBack(checked)
+          .timeout(
+            limit,
+            onTimeout: () => throw const SourceError(SourceErrorKind.timeout),
+          );
+      _checkCancel(token);
+      final account = result.account;
+      if (account == null) throw const SourceError(SourceErrorKind.protocol);
+      final root = result.root ?? _normalized(source, '');
+      final uid = (await remoteSourceIdentity(
+        db,
+        source.kind,
+        account,
+        root,
+      )).uid;
+      if (only != null && uid != only) return null;
+      var wasLive = false;
+      final stored = await _vault.replace(
+        uid,
+        session,
+        (ref) => sync.exclusive(uid, () async {
+          await db.transaction(() async {
+            _checkCancel(token);
+            final identity = await remoteSourceIdentity(
+              db,
+              source.kind,
+              account,
+              root,
+            );
+            if (identity.uid != uid) {
+              throw StateError('Account changed during sign-in');
+            }
+            final old = identity.sourceId == null
+                ? null
+                : (await accounts.find(uid))!.source;
+            wasLive = old != null && old.deletedAt == null;
+            if (wasLive) {
+              await (db.update(
+                db.sources,
+              )..where((s) => s.id.equals(old!.id))).write(
+                SourcesCompanion(
+                  credentialRef: Value(ref),
+                  updatedAt: Value(_now),
+                ),
+              );
+            } else {
+              await _insertOrRevive(
+                source,
+                old,
+                uid: uid,
+                name: displayName!,
+                account: account,
+                root: root,
+                credentialRef: ref,
+              );
+            }
+          });
+          kept = true;
+        }),
+        wanted: (row) async {
+          _checkCancel(token);
+          final live = row != null && row.deletedAt == null;
+          if (only != null) {
+            if (!live) throw StateError('Unknown cloud account');
+            return true;
+          }
+          return !live || !await _signedIn(row);
+        },
+      );
+      if (!stored) return AlreadyAdded(uid);
+      sync.clearAuthFailed(uid);
+      if (wasLive) {
+        await events.touch(uid);
+      } else {
+        await events.select(source.kind, uid);
+        if (source.traits.scansIntoLibrary) await _scanFolders(uid);
+      }
+      return Added(uid);
+    } finally {
+      if (!kept && !checkRuns) await _signOutSession(source.kind, session);
+    }
+  }
+
+  /// Ends a session that is not kept: nothing else ever can. Best effort.
+  Future<void> _signOutSession(String kind, Map<String, Object?> auth) async {
+    try {
+      final provider = connections.openCheck(kind, root: '', storedAuth: auth);
+      await _signOut(provider);
+    } on Object catch (e) {
+      _log.warning('cloud sign out failed (${e.runtimeType})');
+    }
+  }
+
+  /// Asks the server to end the session of [provider], then gives it back.
+  /// False when the session may still be alive.
+  Future<bool> _signOut(StorageProvider provider) async {
+    final cancel = CancelToken();
+    try {
+      if (provider case final SignOutProvider out) {
+        // Not borrowed: a sign out that hangs loses its connection.
+        return await out.signOut(cancel: cancel).timeout(limit) is Ok;
+      }
+      return true;
+    } on Object catch (e) {
+      cancel.cancel();
+      _log.warning('cloud sign out failed (${e.runtimeType})');
+      return false;
+    } finally {
+      unawaited(connections.giveBack(provider));
+    }
   }
 
   Future<void> _scanFolders(String uid) async {
