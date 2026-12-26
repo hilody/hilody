@@ -24,7 +24,6 @@ String reasonText(AppLocalizations l10n, ProblemReason reason) =>
       MismatchReason(:final field) => switch (field) {
         CatalogMismatch.kind => l10n.pluginsMismatchKind,
         CatalogMismatch.version => l10n.pluginsMismatchVersion,
-        CatalogMismatch.hosts => l10n.pluginsMismatchHosts,
         CatalogMismatch.sha256 => l10n.pluginsMismatchSha,
         CatalogMismatch.size => l10n.pluginsMismatchSize,
       },

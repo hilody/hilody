@@ -112,45 +112,22 @@ void main() {
     );
   });
 
-  test('new hosts in the catalog: nothing is downloaded', () async {
+  test('new hosts in the catalog or the package are installed', () async {
     final (repo, id) = await installedV3();
+    final hosts = ['music.example.com', 'new.example.com'];
     await h.setCatalog(repo, {
-      'netease': {
-        'version': 4,
-        'hosts': ['music.example.com', 'new.example.com'],
-      },
-    });
-    final calls = h.fetcher.calls.length;
-
-    final result = await h.actions.updater.update(id);
-
-    expect(failureOf(result), InstallFailure.needsReview);
-    expect(h.fetcher.calls.length, calls);
-  });
-
-  test('a download that turns out to add hosts is handed back', () async {
-    final (repo, id) = await installedV3();
-    await h.setCatalog(repo, {
-      'netease': {'version': 4},
+      'netease': {'version': 4, 'hosts': hosts},
     });
     h.zips['https://cdn.example.com/netease/plugin.zip'] = InstallHarness.zipOf(
       version: 4,
+      hosts: hosts,
     );
-    h.fetcher.answer = (uri) async {
-      // The user's consent narrows while the zip is on its way, so the
-      // downloaded package now adds hosts the catalog did not show.
-      await h.db.customStatement(
-        "UPDATE plugins SET consented_hosts_json = '[\"other.example.com\"]'",
-      );
-      return served(InstallHarness.zipOf(version: 4));
-    };
 
-    final kept = await h.actions.updater.update(id);
-    expect(kept, isA<InstallNeedsReview>());
-    final held = (kept as InstallNeedsReview).held;
-    expect(h.held.peek(held.token), isNotNull);
-    expect((await h.rows.liveById(id))!.version, 3);
-    expect(h.actions.activity.snapshot.needsReview, {id});
+    final result = await h.actions.updater.update(id);
+
+    expect((result as Installed).outcome, InstallOutcome.updated);
+    expect((await h.rows.liveById(id))!.version, 4);
+    expect(h.tokens.length, 0);
   });
 
   test('a failed download is a typed failure and the plugin stays', () async {
@@ -240,6 +217,22 @@ void main() {
     expect(h.tokens.length, 0);
   });
 
+  test('a plugin removed during its download is not installed again', () async {
+    final id = await installedWithV4Offered();
+    h.fetcher.answer = (uri) async {
+      // The row goes without the remover, so nothing cancels the download.
+      await h.rows.remove(id);
+      return served(h.zips[uri.toString()]!);
+    };
+
+    expect(
+      failureOf(await h.actions.updater.update(id)),
+      InstallFailure.pluginGone,
+    );
+    expect(await h.rows.liveById(id), isNull);
+    expect(h.tokens.length, 0);
+  });
+
   test('a cancel before the rows are read downloads nothing', () async {
     final id = await installedWithV4Offered();
     final before = h.fetcher.calls.length;
@@ -274,7 +267,6 @@ void main() {
       await pumpEventQueue();
       expect(h.tokens.length, 0);
       expect((await h.rows.liveById(id))!.version, 3);
-      expect(h.actions.activity.snapshot.needsReview, isEmpty);
     }
   });
 }

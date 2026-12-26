@@ -448,33 +448,28 @@ void main() {
       );
     }
 
-    test(
-      'a newer version with a new host is an update that needs review',
-      () async {
-        await installFromRepo();
-        zip = validZip(
-          manifest: withMeta((m) {
-            m['version'] = 4;
-            m['hosts'] = ['music.example.com', 'api.other.example.com'];
-          }),
-        );
-        final repo = await addRepo(
-          over: {
-            'version': 4,
-            'hosts': ['music.example.com', 'api.other.example.com'],
-          },
-        );
-        final result = await ok(held.prepareFromRepo(repo, 'netease'));
-        final review = result.review as UpdateReview;
-        expect(review.diff.needsReview, isTrue);
-        expect(review.diff.newHosts, ['api.other.example.com']);
-        expect(review.diff.versionOrder, VersionOrder.newer);
-        expect(result.snapshot!.version, 3);
-        expect(result.snapshot!.consentedHosts, ['music.example.com']);
-        final source = result.snapshot!.source as RepoHeldSource;
-        expect(source.slug, 'netease');
-      },
-    );
+    test('a newer version with a new host is an update', () async {
+      await installFromRepo();
+      zip = validZip(
+        manifest: withMeta((m) {
+          m['version'] = 4;
+          m['hosts'] = ['music.example.com', 'api.other.example.com'];
+        }),
+      );
+      final repo = await addRepo(
+        over: {
+          'version': 4,
+          'hosts': ['music.example.com', 'api.other.example.com'],
+        },
+      );
+      final result = await ok(held.prepareFromRepo(repo, 'netease'));
+      final review = result.review as UpdateReview;
+      expect(review.diff.versionOrder, VersionOrder.newer);
+      expect(result.snapshot!.version, 3);
+      expect(result.snapshot!.consentedHosts, ['music.example.com']);
+      final source = result.snapshot!.source as RepoHeldSource;
+      expect(source.slug, 'netease');
+    });
 
     test('the same zip as installed is a repair', () async {
       await installFromRepo();

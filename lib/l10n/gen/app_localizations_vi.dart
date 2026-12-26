@@ -10051,13 +10051,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get pluginsUpdatesHint =>
-      '“Cập nhật tất cả” bỏ qua bản có host hoặc quyền mới: các bản “Cần xem” bạn mở từng bản, như lúc cài.';
-
-  @override
-  String get pluginsUpdatesHintTooltip => 'Giải thích về cập nhật';
-
-  @override
   String pluginsUpdateAll(int count) {
     return 'Cập nhật tất cả ($count)';
   }
@@ -10068,11 +10061,6 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String pluginsUpdateTooltip(String name) {
     return 'Cập nhật $name';
-  }
-
-  @override
-  String pluginsReviewTooltip(String name) {
-    return 'Xem bản cập nhật $name';
   }
 
   @override
@@ -10783,9 +10771,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsMismatchVersion => 'Phiên bản của gói khác với danh sách';
 
   @override
-  String get pluginsMismatchHosts => 'Host của gói khác với danh sách';
-
-  @override
   String get pluginsMismatchSha => 'Mã sha256 của gói khác với danh sách';
 
   @override
@@ -10853,18 +10838,8 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsUpdateReasonOther => 'có lỗi xảy ra';
 
   @override
-  String pluginsUpdateNeedsReview(String name) {
-    return 'Bản mới của $name thêm host hoặc quyền mới: bấm Xem để duyệt.';
-  }
-
-  @override
   String pluginsUpdateAllUpdated(int count) {
     return 'Đã cập nhật $count plugin';
-  }
-
-  @override
-  String pluginsUpdateAllReview(int count) {
-    return '$count bản cần xem (host hoặc quyền mới): mở từng bản';
   }
 
   @override
@@ -10936,18 +10911,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsPageUpdateBusy => 'Đang xử lý';
-
-  @override
-  String pluginsPageReviewBody(String hosts) {
-    return 'Bản mới kết nối thêm tới $hosts: xem trước khi cập nhật.';
-  }
-
-  @override
-  String get pluginsPageReviewBodyAny =>
-      'Bản mới thêm host hoặc quyền mới: xem trước khi cập nhật.';
-
-  @override
-  String get pluginsPageReviewButton => 'Xem bản cập nhật';
 
   @override
   String get pluginsPageRefreshList => 'Làm mới danh sách';

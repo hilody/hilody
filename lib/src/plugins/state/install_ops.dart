@@ -67,7 +67,8 @@ abstract interface class InstallOps {
   /// Prepares the repository entry that is not installed yet (id of the row).
   PrepareOperation prepareInstall(String installId);
 
-  /// Prepares the newer version of an installed repository plugin.
+  /// Prepares the newer version of an installed repository plugin (the update
+  /// screen of a row).
   PrepareOperation prepareUpdate(String installId);
   PrepareOperation prepareFile(PickedDocument doc);
   PrepareOperation prepareLink(String link);
@@ -85,11 +86,11 @@ abstract interface class InstallOps {
   /// Writes the package held under [token].
   Future<InstallResult> install(String token);
 
-  /// Updates [installId] in place; a package that adds hosts is not written.
+  /// Updates [installId] in place.
   Future<UpdateRun> update(String installId);
 
-  /// Updates every plugin without new hosts, one after the other; [onStart]
-  /// and [onDone] follow each one.
+  /// Updates every plugin with a newer version, one after the other;
+  /// [onStart] and [onDone] follow each one.
   Future<UpdateAllState> updateAll({
     void Function(String installId)? onStart,
     void Function(String installId, InstallResult result)? onDone,
@@ -97,9 +98,7 @@ abstract interface class InstallOps {
 
   /// Brings the package folder of [installId] back from its own origin (a
   /// repository or link). The same version is written again only when its
-  /// hash equals the stored one; a newer one is an update, which waits for
-  /// the user when it adds hosts. A package held for review is dropped here:
-  /// the update screen prepares it again.
+  /// hash equals the stored one; a newer one is installed as an update.
   Future<InstallResult> repair(String installId);
 
   /// Read fresh when the remove dialog opens; null when not installed.
@@ -125,17 +124,7 @@ class _ServiceInstallOps implements InstallOps {
 
   @override
   PrepareOperation prepareUpdate(String installId) {
-    // A link plugin has no catalog entry: its link is the update.
-    final row = _ref
-        .read(installedPluginsProvider)
-        .value
-        ?.where((r) => r.installId == installId)
-        .firstOrNull;
-    if (row != null && row.originKind == PluginOrigin.link) {
-      return _only(installId, _held.prepareFromLink(row.originLabel ?? ''));
-    }
-    final updates = _ref.read(updatesProvider).value;
-    final all = [...?updates?.silent, ...?updates?.needsReview];
+    final all = _ref.read(updatesProvider).value?.updates ?? const [];
     final found = all.where((u) => u.row.installId == installId).firstOrNull;
     if (found == null) return _failed(const EntryGone());
     return _held.prepareFromRepo(found.repo.id, found.entry.slug);
@@ -168,10 +157,7 @@ class _ServiceInstallOps implements InstallOps {
 
   @override
   Future<UpdateRun> update(String installId) async {
-    final result = await _actions.updater.update(
-      installId,
-      keepForReview: false,
-    );
+    final result = await _actions.updater.update(installId);
     if (result is! Installed) return UpdateRun(result);
     try {
       final row = await _ref.read(pluginRowsProvider).liveById(installId);
@@ -190,11 +176,8 @@ class _ServiceInstallOps implements InstallOps {
   }) => _actions.updateAll.run(onStart: onStart, onDone: onDone);
 
   @override
-  Future<InstallResult> repair(String installId) async {
-    final result = await _actions.repairer.repair(installId);
-    if (result is InstallNeedsReview) _held.discard(result.held.token);
-    return result;
-  }
+  Future<InstallResult> repair(String installId) =>
+      _actions.repairer.repair(installId);
 
   @override
   Future<RemovePreview?> removePreview(String installId) async {
@@ -215,22 +198,6 @@ class _ServiceInstallOps implements InstallOps {
   @override
   Future<RemoveResult> remove(String installId) =>
       _actions.remover.remove(installId);
-
-  /// [op], refused when the package is not [installId] any more.
-  PrepareOperation _only(String installId, PrepareOperation op) {
-    final token = CancelToken()..listen(op.cancel);
-    return PrepareOperation(
-      token,
-      op.progress,
-      op.result.then((result) {
-        if (result case Ok(:final value) when value.installId != installId) {
-          _held.discard(value.token);
-          return const Err(EntryGone());
-        }
-        return result;
-      }),
-    );
-  }
 
   PrepareOperation _failed(PrepareFailure failure) => PrepareOperation(
     CancelToken(),

@@ -60,8 +60,6 @@
       }
     }
   },
-  "pluginsUpdatesHint": "“Cập nhật tất cả” bỏ qua bản có host hoặc quyền mới: các bản “Cần xem” bạn mở từng bản, như lúc cài.",
-  "pluginsUpdatesHintTooltip": "Giải thích về cập nhật",
   "pluginsUpdateAll": "Cập nhật tất cả ({count})",
   "@pluginsUpdateAll": {
     "placeholders": {
@@ -73,14 +71,6 @@
   "pluginsUpdate": "Cập nhật",
   "pluginsUpdateTooltip": "Cập nhật {name}",
   "@pluginsUpdateTooltip": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsReviewTooltip": "Xem bản cập nhật {name}",
-  "@pluginsReviewTooltip": {
     "placeholders": {
       "name": {
         "type": "String"
@@ -648,7 +638,6 @@
   "pluginsMismatchDiffs": "Điểm khác biệt",
   "pluginsMismatchKind": "Loại plugin của gói khác với danh sách",
   "pluginsMismatchVersion": "Phiên bản của gói khác với danh sách",
-  "pluginsMismatchHosts": "Host của gói khác với danh sách",
   "pluginsMismatchSha": "Mã sha256 của gói khác với danh sách",
   "pluginsMismatchSize": "Kích thước của gói khác với danh sách",
   "pluginsMismatchHint": "Thường do repository vừa được cập nhật và cache chưa kịp đổi. Hãy làm mới danh sách rồi thử lại sau vài phút. Nếu vẫn khác, hãy báo cho chủ repository.",
@@ -686,24 +675,8 @@
   "pluginsUpdateReasonStorage": "không ghi được vào máy",
   "pluginsUpdateReasonPro": "cần Hilody Pro",
   "pluginsUpdateReasonOther": "có lỗi xảy ra",
-  "pluginsUpdateNeedsReview": "Bản mới của {name} thêm host hoặc quyền mới: bấm Xem để duyệt.",
-  "@pluginsUpdateNeedsReview": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "pluginsUpdateAllUpdated": "Đã cập nhật {count} plugin",
   "@pluginsUpdateAllUpdated": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsUpdateAllReview": "{count} bản cần xem (host hoặc quyền mới): mở từng bản",
-  "@pluginsUpdateAllReview": {
     "placeholders": {
       "count": {
         "type": "int"
@@ -790,16 +763,6 @@
     }
   },
   "pluginsPageUpdateBusy": "Đang xử lý",
-  "pluginsPageReviewBody": "Bản mới kết nối thêm tới {hosts}: xem trước khi cập nhật.",
-  "@pluginsPageReviewBody": {
-    "placeholders": {
-      "hosts": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsPageReviewBodyAny": "Bản mới thêm host hoặc quyền mới: xem trước khi cập nhật.",
-  "pluginsPageReviewButton": "Xem bản cập nhật",
   "pluginsPageRefreshList": "Làm mới danh sách",
   "pluginsPageNeedsConfigTitle": "{name} cần được cấu hình",
   "@pluginsPageNeedsConfigTitle": {

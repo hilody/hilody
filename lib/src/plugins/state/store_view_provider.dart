@@ -33,10 +33,6 @@ final storeViewProvider = Provider<AsyncValue<StoreView>>((ref) {
   final alerts =
       ref.watch(pluginAlertsProvider).value ?? const PluginAlerts({});
   final updates = ref.watch(updatesProvider).value;
-  final reviewIds = {
-    for (final u in updates?.needsReview ?? const <PluginUpdate>[])
-      u.row.installId,
-  };
   final manifests = ref.watch(pluginRowsProvider);
   final repoRows = repos.value ?? const [];
   final pluginRepoCount = ref.watch(pluginStoreFilterReposProvider).length;
@@ -54,7 +50,6 @@ final storeViewProvider = Provider<AsyncValue<StoreView>>((ref) {
     kind: item.displayKind,
     state: item.state,
     alerted: alerts.of(item.installId).isNotEmpty,
-    needsReview: reviewIds.contains(item.installId),
   );
 
   final extras = <StoreRowView>[];
@@ -103,7 +98,7 @@ final storeViewProvider = Provider<AsyncValue<StoreView>>((ref) {
       updates: shown.updates.map(fromItem).toList(),
       installed: installed,
       notInstalled: notInstalled,
-      updateAllCount: updates?.updateAllCount ?? 0,
+      updateAllCount: updates?.count ?? 0,
       needsNewerAppCount: newerApp.length,
       repoCount: pluginRepoCount,
       installedCount: rows.length,

@@ -65,7 +65,6 @@ PluginPageData pageData({
   manifest: manifest ?? pageManifest(),
   alerts: alerts,
   updating: updating,
-  waitingReview: update?.needsReview ?? false,
   missing: missing,
   update: update,
   endpoints: endpoints,

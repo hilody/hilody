@@ -17,21 +17,10 @@ export '../data/store/plugin_row_types.dart' show PluginOrigin;
 
 /// The newer version the repository lists for the plugin of the page.
 class PluginPageUpdate {
-  const PluginPageUpdate({
-    required this.version,
-    required this.needsReview,
-    required this.newHosts,
-    required this.repoId,
-  });
+  const PluginPageUpdate({required this.version, required this.repoId});
 
   final int version;
 
-  /// The new version adds hosts or permissions: the user looks first.
-  final bool needsReview;
-
-  /// The hosts the catalog says the new version adds (may be empty when only
-  /// the downloaded package showed them).
-  final List<String> newHosts;
   final int repoId;
 }
 
@@ -52,7 +41,6 @@ class PluginPageData {
     required this.manifest,
     required this.alerts,
     required this.updating,
-    required this.waitingReview,
     required this.missing,
     this.update,
     this.endpoints = const [],
@@ -65,9 +53,6 @@ class PluginPageData {
   final PluginManifest? manifest;
   final Set<PluginAlert> alerts;
   final bool updating;
-
-  /// An update waits for the user ("Cần xem").
-  final bool waitingReview;
 
   /// What the missing package folder needs; null when it is there.
   final RestoreAction? missing;
@@ -109,18 +94,15 @@ final pluginPageProvider = Provider.autoDispose
       if (!row.hasValue || !alerts.hasValue) return const AsyncLoading();
       final installed = row.requireValue;
       if (installed == null) return const AsyncData(null);
-      final (needsReview, missing) = ref.watch(
-        pluginActivityProvider.select(
-          (a) => (a.value?.needsReview, a.value?.missing),
-        ),
+      final missing = ref.watch(
+        pluginActivityProvider.select((a) => a.value?.missing),
       );
       final config = ref.watch(pluginConfigStatusProvider(installId)).value;
       final manifest = ref.watch(pluginRowsProvider).manifestOf(installed);
       final updates = ref.watch(updatesProvider).value;
-      final candidate = [
-        ...?updates?.needsReview,
-        ...?updates?.silent,
-      ].where((u) => u.row.installId == installId).firstOrNull;
+      final candidate = updates?.updates
+          .where((u) => u.row.installId == installId)
+          .firstOrNull;
       return AsyncData(
         PluginPageData(
           row: installed,
@@ -129,10 +111,6 @@ final pluginPageProvider = Provider.autoDispose
               ? null
               : PluginPageUpdate(
                   version: candidate.entry.version,
-                  needsReview:
-                      candidate.needsReview ||
-                      (needsReview?.contains(installId) ?? false),
-                  newHosts: candidate.diff.newHosts,
                   repoId: candidate.repo.id,
                 ),
           endpoints: [
@@ -150,7 +128,6 @@ final pluginPageProvider = Provider.autoDispose
           ],
           alerts: alerts.requireValue.of(installId),
           updating: ref.watch(updatingIdsProvider).contains(installId),
-          waitingReview: needsReview?.contains(installId) ?? false,
           missing: missing?[installId],
         ),
       );

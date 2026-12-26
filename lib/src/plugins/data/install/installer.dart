@@ -20,14 +20,14 @@ final _log = Logger('plugin_install');
 /// How an install is allowed to go; the plain screen path uses the defaults.
 class InstallOptions {
   const InstallOptions({
-    this.silentOnly = false,
+    this.updateOnly = false,
     this.allowRepair = false,
     this.expectId,
   });
 
-  /// Update all, repair and restore: a package that adds hosts is not
-  /// installed but handed back as [InstallNeedsReview].
-  final bool silentOnly;
+  /// Update, repair and restore: only a plugin that is installed is written,
+  /// so one removed while its package downloaded stays removed.
+  final bool updateOnly;
 
   /// The same version and zip hash may be written again.
   final bool allowRepair;
@@ -58,8 +58,8 @@ class PluginInstaller {
   final PluginActivity _activity;
   final RunGate _runGate;
 
-  /// Installs the package held under [token]. A second call for one plugin
-  /// while the first is queued or running shares its result. Never throws.
+  /// Installs the package held under [token]. A token is taken once: a second
+  /// call for it is refused. Never throws.
   Future<InstallResult> install(
     String token, {
     InstallOptions options = const InstallOptions(),
@@ -71,15 +71,8 @@ class PluginInstaller {
     if (options.expectId != null && peeked.installId != options.expectId) {
       return const InstallRefused(InstallFailure.wrongPlugin);
     }
-    if (options.silentOnly) {
-      switch (peeked.review) {
-        case UpdateReview(:final diff) when diff.needsReview:
-          return InstallNeedsReview(peeked);
-        case InstallReview():
-          // A silent path only touches a plugin that is installed.
-          return const InstallRefused(InstallFailure.pluginGone);
-        default:
-      }
+    if (options.updateOnly && peeked.review is InstallReview) {
+      return const InstallRefused(InstallFailure.pluginGone);
     }
     final held = _held.take(token);
     if (held == null) return const InstallRefused(InstallFailure.tokenExpired);
@@ -122,10 +115,6 @@ class PluginInstaller {
     );
     final mode = decision.mode;
     if (mode == null) return InstallRefused(decision.failure!);
-    if (o.silentOnly && (decision.diff?.needsReview ?? false)) {
-      // The token is spent; the caller prepares the package again to review.
-      return const InstallRefused(InstallFailure.needsReview);
-    }
     if (held.package.manifest.kind == PluginKind.streaming &&
         !await _gate.streamingInstallAllowed(held.installId)) {
       return const InstallRefused(InstallFailure.proRequired);

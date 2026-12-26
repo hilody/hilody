@@ -112,7 +112,7 @@ void main() {
     });
   }
 
-  testWidgets('update rows: one button, Review when hosts are new', (
+  testWidgets('update rows: one button each, update all counts them', (
     tester,
   ) async {
     final fixture = StoreFixture(
@@ -125,30 +125,14 @@ void main() {
         liveRow('id-b', name: 'Beta'),
       ],
       repos: const [RepoView(id: 1, name: 'Kho', url: 'u', pluginCount: 2)],
-      reviewIds: ['id-b'],
-      updateAllCount: 1,
+      updateAllCount: 2,
     );
     await pumpPlugins(tester, fixture);
     expect(find.bySemanticsLabel('Update Alpha'), findsOneWidget);
-    expect(find.bySemanticsLabel('Review the update of Beta'), findsOneWidget);
+    expect(find.bySemanticsLabel('Update Beta'), findsOneWidget);
     // Icon buttons only: no text button on an update row.
     expect(find.text('Update'), findsNothing);
-    expect(find.text('Review'), findsNothing);
-    // The title button counts what "update all" installs, not Review ones.
-    expect(find.text('Update all (1)'), findsOneWidget);
-  });
-
-  testWidgets('no update-all button when every update needs review', (
-    tester,
-  ) async {
-    final fixture = StoreFixture(
-      items: [itemOf('b', StoreItemState.updateAvailable, name: 'Beta')],
-      live: [liveRow('id-b', name: 'Beta')],
-      repos: const [RepoView(id: 1, name: 'Kho', url: 'u', pluginCount: 1)],
-      reviewIds: ['id-b'],
-    );
-    await pumpPlugins(tester, fixture);
-    expect(find.textContaining('Update all'), findsNothing);
+    expect(find.text('Update all (2)'), findsOneWidget);
   });
 
   testWidgets('a row button runs the flow behind it', (tester) async {

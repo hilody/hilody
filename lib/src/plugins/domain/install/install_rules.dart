@@ -85,7 +85,6 @@ InstallDecision decideInstall({
     return const InstallDecision.refuse(InstallFailure.kindChange);
   }
   final diff = diffUpdate(
-    consentedHosts: installed.consentedHosts,
     installedVersion: installed.version,
     installedKind: installedKind,
     candidate: UpdateCandidate.fromPackage(package),

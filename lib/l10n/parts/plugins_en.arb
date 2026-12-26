@@ -60,8 +60,6 @@
       }
     }
   },
-  "pluginsUpdatesHint": "“Update all” skips updates with new hosts or permissions: you open those one by one, as when installing.",
-  "pluginsUpdatesHintTooltip": "About updates",
   "pluginsUpdateAll": "Update all ({count})",
   "@pluginsUpdateAll": {
     "placeholders": {
@@ -73,14 +71,6 @@
   "pluginsUpdate": "Update",
   "pluginsUpdateTooltip": "Update {name}",
   "@pluginsUpdateTooltip": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsReviewTooltip": "Review the update of {name}",
-  "@pluginsReviewTooltip": {
     "placeholders": {
       "name": {
         "type": "String"
@@ -648,7 +638,6 @@
   "pluginsMismatchDiffs": "Differences",
   "pluginsMismatchKind": "The plugin type of the package differs from the list",
   "pluginsMismatchVersion": "The version of the package differs from the list",
-  "pluginsMismatchHosts": "The hosts of the package differ from the list",
   "pluginsMismatchSha": "The checksum (sha256) of the package differs from the list",
   "pluginsMismatchSize": "The size of the package differs from the list",
   "pluginsMismatchHint": "This usually happens when the repository was just updated and its cache has not caught up. Refresh the list and try again in a few minutes. If it still differs, tell the repository owner.",
@@ -686,24 +675,8 @@
   "pluginsUpdateReasonStorage": "it could not be saved on this device",
   "pluginsUpdateReasonPro": "needs Hilody Pro",
   "pluginsUpdateReasonOther": "something went wrong",
-  "pluginsUpdateNeedsReview": "The new version of {name} adds hosts or permissions: tap Review.",
-  "@pluginsUpdateNeedsReview": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "pluginsUpdateAllUpdated": "{count, plural, one{Updated 1 plugin} other{Updated {count} plugins}}",
   "@pluginsUpdateAllUpdated": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsUpdateAllReview": "{count, plural, one{1 version to review (new hosts or permissions): open it} other{{count} versions to review (new hosts or permissions): open each one}}",
-  "@pluginsUpdateAllReview": {
     "placeholders": {
       "count": {
         "type": "int"
@@ -790,16 +763,6 @@
     }
   },
   "pluginsPageUpdateBusy": "Working",
-  "pluginsPageReviewBody": "The new version also connects to {hosts}: look before you update.",
-  "@pluginsPageReviewBody": {
-    "placeholders": {
-      "hosts": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsPageReviewBodyAny": "The new version adds hosts or permissions: look before you update.",
-  "pluginsPageReviewButton": "See the update",
   "pluginsPageRefreshList": "Refresh the list",
   "pluginsPageNeedsConfigTitle": "{name} needs to be set up",
   "@pluginsPageNeedsConfigTitle": {

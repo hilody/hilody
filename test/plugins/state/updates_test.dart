@@ -59,7 +59,7 @@ void main() {
   Future<PluginUpdates> updates() async =>
       (await h.settled(updatesProvider)).requireValue;
 
-  test('counts silent updates and the ones that need review', () async {
+  test('one list: new hosts count too, a refused kind does not', () async {
     await setUpRepo([
       {'slug': 'a', 'version': 4},
       {
@@ -76,27 +76,8 @@ void main() {
 
     final u = await updates();
 
-    expect([for (final x in u.silent) x.entry.slug], ['a']);
-    expect([for (final x in u.needsReview) x.entry.slug], ['b']);
+    expect([for (final x in u.updates) x.entry.slug], ['a', 'b']);
     expect(u.count, 2);
-    expect(u.updateAllCount, 1);
-  });
-
-  test('a plugin flagged after a download moves to review', () async {
-    await setUpRepo([
-      {'slug': 'a', 'version': 4},
-    ]);
-    await install('a');
-    expect((await updates()).updateAllCount, 1);
-
-    h.container
-        .read(pluginActionsProvider)
-        .activity
-        .flagReview(repoInstallId(_url, 'a'));
-
-    final u = await updates();
-    expect(u.updateAllCount, 0);
-    expect(u.needsReview.length, 1);
   });
 
   test('a streaming plugin without a slot is no update', () async {
@@ -126,7 +107,7 @@ void main() {
 
     final u = await updates();
 
-    expect([for (final x in u.silent) x.entry.slug], ['a', 'b']);
+    expect([for (final x in u.updates) x.entry.slug], ['a', 'b']);
     expect(u.count, 2);
   });
 

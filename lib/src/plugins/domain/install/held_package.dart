@@ -135,8 +135,8 @@ final class InstallReview extends PackageReview {
   const InstallReview();
 }
 
-/// A live plugin has this id: [diff] says what changes (new hosts mean the
-/// "Cần xem" screen, an older or equal version is refused at install).
+/// A live plugin has this id: [diff] says what changes (an older or equal
+/// version is refused at install).
 final class UpdateReview extends PackageReview {
   const UpdateReview(this.diff);
 

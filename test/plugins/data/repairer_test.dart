@@ -62,7 +62,7 @@ void main() {
       );
     });
 
-    test('a newer version is an update: silent within consent', () async {
+    test('a newer version is an update', () async {
       final id = await repoPlugin();
       final repo = (await h.repoRows.all()).single.id;
       await h.setCatalog(repo, {
@@ -73,7 +73,7 @@ void main() {
       expect((result as Installed).outcome, InstallOutcome.updated);
     });
 
-    test('a newer version with new hosts is held for review', () async {
+    test('a newer version with new hosts is installed', () async {
       final id = await repoPlugin();
       final repo = (await h.repoRows.all()).single.id;
       final hosts = ['music.example.com', 'new.example.com'];
@@ -82,10 +82,9 @@ void main() {
       });
       h.zips[url] = InstallHarness.zipOf(version: 4, hosts: hosts);
       final result = await h.actions.repairer.repair(id);
-      expect(result, isA<InstallNeedsReview>());
-      final held = (result as InstallNeedsReview).held;
-      expect(h.held.peek(held.token), isNotNull);
-      expect((await h.rows.liveById(id))!.version, 3);
+      expect((result as Installed).outcome, InstallOutcome.updated);
+      expect((await h.rows.liveById(id))!.version, 4);
+      expect(h.tokens.length, 0);
     });
 
     test('offline: a typed failure, the row stays', () async {
