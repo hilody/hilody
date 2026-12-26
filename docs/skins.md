@@ -367,13 +367,15 @@ card.
     `SeekPreviewClock`. A scene whose pictures cannot be decoded shows as
     unreadable and cannot be installed or chosen; one that is only too slow to
     read (`lyricsSkinSlowProvider`) shows a loading spinner over the preview and
-    is tried again. The part the page was opened
-    for only decides the "only" button and what an export draws.
+    is tried again. The part the page is about
+    (what the "only" button takes) is the one it was opened for, else the one on
+    the stage: the lyrics when the package has some, else the seek bar.
   - **Xuất ảnh xem trước** (`skin_preview_export_flow.dart`, hidden when
     `documentPickerSupported` is false) renders both Light and Dark canonical
-    previews off-screen and exports them in one deterministic `.zip`
-    (`<skin-id>-preview.zip` containing `preview/seekbar-light.png` and
-    `preview/seekbar-dark.png`) via `DocumentPicker` (iOS `exportDocument`,
+    previews of every part of the package off-screen, wherever the page was
+    opened from, and exports them in one deterministic `.zip`
+    (`<skin-id>-preview.zip` containing `preview/<part>-light.png` and
+    `preview/<part>-dark.png`) via `DocumentPicker` (iOS `exportDocument`,
     other platforms `createDocument` + Linux overwrite prompt + `discard` on
     write error). Refuses while decoding or when `DecodedSkin.problems` is
     non-empty.

@@ -30,27 +30,24 @@ String suggestedSkinPreviewZipName(String? skinId) {
   return '$stem-preview.zip';
 }
 
-/// Packs [lightPng] and [darkPng] into a deterministic zip archive matching
-/// the skin folder layout (`preview/seekbar-light.png` and
-/// `preview/seekbar-dark.png`).
+/// Packs the light and dark pictures of each of [parts] into a deterministic
+/// zip archive matching the skin folder layout (`preview/<part>-light.png` and
+/// `preview/<part>-dark.png`).
 ///
 /// Normalizes the DOS time/date header fields to UTC so output bytes are
 /// identical across all local time zones while keeping the fixed UTC epoch in
 /// extended timestamp metadata.
-Uint8List buildSkinPreviewZip({
-  required Uint8List lightPng,
-  required Uint8List darkPng,
-  String part = 'seekbar',
-}) {
+Uint8List buildSkinPreviewZip(
+  Map<String, ({Uint8List light, Uint8List dark})> parts,
+) {
   final archive = Archive();
-  for (final (name, bytes) in [
-    (skinPreviewZipPath(part, 'light'), lightPng),
-    (skinPreviewZipPath(part, 'dark'), darkPng),
-  ]) {
-    final file = ArchiveFile.bytes(name, bytes)
-      ..lastModTime = skinPreviewZipTimestamp
-      ..creationTime = skinPreviewZipTimestamp;
-    archive.add(file);
+  for (final MapEntry(key: part, value: pair) in parts.entries) {
+    for (final (theme, bytes) in [('light', pair.light), ('dark', pair.dark)]) {
+      final file = ArchiveFile.bytes(skinPreviewZipPath(part, theme), bytes)
+        ..lastModTime = skinPreviewZipTimestamp
+        ..creationTime = skinPreviewZipTimestamp;
+      archive.add(file);
+    }
   }
   final utcModified = DateTime.fromMillisecondsSinceEpoch(
     skinPreviewZipTimestamp * 1000,

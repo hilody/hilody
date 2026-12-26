@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:archive/archive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/result.dart';
@@ -15,6 +16,7 @@ import 'package:hilody/src/lyrics/ui/style/code_font.dart';
 import 'package:hilody/src/lyrics/ui/style/dialog_skin_art.dart';
 import 'package:hilody/src/lyrics/ui/style/scene_layer.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
+import 'package:hilody/src/platform/state/document_picker_provider.dart';
 import 'package:hilody/src/playback/domain/seek_style_choice.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
@@ -28,18 +30,19 @@ import 'package:hilody/src/plugins/domain/skins/skin_install_rules.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_manifest.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_manifest_parser.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_package.dart';
+import 'package:hilody/src/plugins/domain/skins/skin_preview_archive.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
 import 'package:hilody/src/plugins/state/skins/installed_skin_lyrics_source.dart';
 import 'package:hilody/src/screens/skins/parts/skin_part_screen.dart';
 import 'package:hilody/src/screens/skins/preview/lyrics_preview_frame.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_controls.dart';
-import 'package:hilody/src/screens/skins/preview/skin_preview_panel.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_stage.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_stage_area.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_target.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/async_settle.dart';
 import '../../../support/memory_settings_store.dart';
 import '../../settings/support/settings_host.dart';
 import '../support/skin_store_fixtures.dart';
@@ -97,6 +100,17 @@ SkinStoreItem _item({
       unreadableReason: unreadable,
     ),
   );
+}
+
+// reuse-ok: test-fake: the shared picker fake has no export and keeps no bytes
+class _Exports extends Fake implements DocumentPicker {
+  Uint8List? zip;
+
+  @override
+  DocumentExport get exportDocument => (name, bytes) async {
+    zip = bytes;
+    return name;
+  };
 }
 
 Future<ui.Image> _square() {
@@ -203,11 +217,12 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
   });
 
-  for (final (from, part) in const [('the seek bar', 'seekbar'), ('', null)]) {
-    testWidgets('a set opened from ${from.isEmpty ? 'no part' : from} runs its '
-        'lyrics over its seek bar and can take the seek bar alone', (
-      tester,
-    ) async {
+  for (final (from, part, only) in const [
+    ('the seek bar', 'seekbar', 'Seek bar only'),
+    ('no part', null, 'Lyrics only'),
+  ]) {
+    testWidgets('a set opened from $from runs its lyrics over its seek bar and '
+        'offers "$only"', (tester) async {
       final h = await pumpSkinPreview(
         tester,
         SkinStoreFixture(items: [_item(set: true)]),
@@ -218,20 +233,60 @@ void main() {
       expect(find.byType(SyncedLyricsView), findsOneWidget);
       expect(find.byType(PreviewSeekBar), findsOneWidget);
       expect(find.text('0:34'), findsOneWidget);
-      expect(find.text('Lyrics only'), findsNothing);
-      // An export draws the seek bar, not what the stage runs.
       expect(
-        tester
-            .widget<SkinPreviewPanel>(find.byType(SkinPreviewPanel))
-            .data
-            .ownPreview,
-        isNull,
+        find.text(part == null ? 'Seek bar only' : 'Lyrics only'),
+        findsNothing,
       );
 
-      await tester.tap(find.text('Seek bar only'));
+      final seek = h.container.read(seekStyleChoiceProvider);
+      await tester.tap(find.text(only));
       await tester.pump();
-      expect(h.container.read(seekStyleChoiceProvider), SkinSeekStyle(_id));
-      expect(h.container.read(lyricsStyleChoiceProvider), lyrics);
+      expect(
+        h.container.read(seekStyleChoiceProvider),
+        part == null ? seek : SkinSeekStyle(_id),
+      );
+      expect(
+        h.container.read(lyricsStyleChoiceProvider),
+        part == null ? SkinLyricsStyle(_id) : lyrics,
+      );
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 10));
+    });
+  }
+
+  for (final part in const ['lyrics', 'seekbar']) {
+    testWidgets('the export of a set opened from the $part holds the pictures '
+        'of both parts', (tester) async {
+      final picker = _Exports();
+      await pumpSkinPreview(
+        tester,
+        SkinStoreFixture(items: [_item(set: true)]),
+        target: InstalledSkinPreviewTarget(_id, part: part),
+        extraOverrides: [
+          documentPickerProvider.overrideWithValue(picker),
+          documentPickerSupportedProvider.overrideWithValue(true),
+        ],
+      );
+      final button = find.widgetWithText(
+        OutlinedButton,
+        'Export preview images',
+      );
+      await pumpUntil(
+        tester,
+        () =>
+            button.evaluate().isNotEmpty &&
+            tester.widget<OutlinedButton>(button).onPressed != null,
+        what: 'export enabled',
+      );
+      await tester.ensureVisible(button);
+      await tester.pump();
+      await tester.tap(button);
+      await pumpUntil(tester, () => picker.zip != null, what: 'the export');
+      expect(ZipDecoder().decodeBytes(picker.zip!).map((e) => e.name).toSet(), {
+        for (final kind in ['lyrics', 'seekbar'])
+          for (final theme in ['light', 'dark'])
+            skinPreviewZipPath(kind, theme),
+      });
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 10));
     });

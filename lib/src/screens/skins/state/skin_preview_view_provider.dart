@@ -66,12 +66,8 @@ class SkinPreviewViewData {
   /// There is something to show and use.
   bool get drawable => !broken && (draw != null || partPreview != null);
 
-  /// The part the page was opened for: what "only" takes and an export draws.
+  /// The part the page is about: what "only" takes.
   final String part;
-
-  /// [partPreview] when it is of [part].
-  SkinPartPreview? get ownPreview =>
-      partPreview?.part == part ? partPreview : null;
 
   final String? installId;
 
@@ -166,14 +162,16 @@ List<String> _setOf(SkinManifest? manifest) {
 }
 
 /// The part of [manifest] the page is about: [wanted] when the package has it,
-/// else its seek bar, else what [preview] shows.
+/// else the one on the stage, which [preview] names unless the seek bar is it.
+/// A package without a seek bar is about [preview] even when it cannot show.
 String _partOf(
   SkinManifest? manifest,
   String? wanted,
-  SkinPartPreview? preview,
-) {
+  SkinPartPreview? preview, {
+  required bool broken,
+}) {
   if (wanted != null && manifest?.parts[wanted] != null) return wanted;
-  if (manifest?.seekbar != null) return 'seekbar';
+  if (broken && manifest?.seekbar != null) return 'seekbar';
   return preview?.part ?? 'seekbar';
 }
 
@@ -269,7 +267,12 @@ SkinPreviewViewData _resolveInstalled(
       ? shown
       : null;
 
-  final part = _partOf(manifest, input.target.part, shown);
+  final part = _partOf(
+    manifest,
+    input.target.part,
+    shown,
+    broken: partPreview == null,
+  );
 
   final repoUrl = storeItem?.sourceRepoUrl ?? installedView?.repoUrl;
   final externalRepo =
@@ -341,7 +344,7 @@ SkinPreviewViewData _resolveUninstalled(Ref ref, SkinPreviewInput input) {
       shown?.part == 'lyrics' &&
       _sceneFailed(ref, files);
   final partPreview = broken ? null : shown;
-  final part = _partOf(manifest, input.target.part, shown);
+  final part = _partOf(manifest, input.target.part, shown, broken: broken);
   if (previewPackage != null &&
       manifest != null &&
       (shown == null || manifest.seekbar != null) &&

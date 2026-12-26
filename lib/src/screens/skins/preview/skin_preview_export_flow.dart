@@ -34,9 +34,9 @@ Future<void> _safeDiscard(DocumentPicker picker, SaveTarget target) async {
   }
 }
 
-/// Renders both Light and Dark 800×320 preview PNGs for the skin currently
+/// Renders both Light and Dark 800×320 preview PNGs of every part of the skin
 /// shown in Xem thử, packs them into one deterministic `.zip`
-/// (`preview/seekbar-light.png` + `preview/seekbar-dark.png`) before opening
+/// (`preview/<part>-light.png` + `preview/<part>-dark.png`) before opening
 /// the save dialog, and saves via [DocumentPicker].
 ///
 /// Follows the 7-step D4 export flow:
@@ -60,12 +60,12 @@ Future<void> exportSkinPreviewZip(
 }) async {
   final draw = data.draw;
   final currentDecoded = data.decoded;
-  final partPreview = data.ownPreview;
-  if (partPreview == null &&
-      (draw == null ||
-          currentDecoded == null ||
-          currentDecoded.isLoading ||
-          !currentDecoded.hasValue)) {
+  final partPreview = data.partPreview;
+  if (draw == null
+      ? partPreview == null
+      : currentDecoded == null ||
+            currentDecoded.isLoading ||
+            !currentDecoded.hasValue) {
     return;
   }
 
@@ -86,11 +86,9 @@ Future<void> exportSkinPreviewZip(
   bool isOriginActive() =>
       context.mounted && (route == null || route.isCurrent);
 
-  // What draws the two pictures; null once the page is left.
-  final Future<SkinPreviewPngPair?> Function() render;
-  if (partPreview != null) {
-    render = () => partPreview.capture(targetView);
-  } else {
+  // What draws the two pictures of the seek bar; null once the page is left.
+  Future<SkinPreviewPngPair?> Function()? seekBar;
+  if (draw != null) {
     final settled = currentDecoded!.requireValue;
     if (settled.problems.isNotEmpty) {
       showAppSnackBarOn(
@@ -108,7 +106,7 @@ Future<void> exportSkinPreviewZip(
         skinPreviewPixelRatio,
         loader: loader,
       );
-    } else if (draw!.skin != null) {
+    } else if (draw.skin != null) {
       decode = () => decodeInstalledSkin(
         draw.skin!,
         skinPreviewPixelRatio,
@@ -117,7 +115,7 @@ Future<void> exportSkinPreviewZip(
     } else {
       return;
     }
-    render = () async {
+    seekBar = () async {
       final decoded = await decode();
       if (decoded == null) {
         if (!isOriginActive()) return null;
@@ -126,7 +124,7 @@ Future<void> exportSkinPreviewZip(
       try {
         if (!isOriginActive()) return null;
         return await captureSkinPreviewPairFromDecoded(
-          draw: draw!,
+          draw: draw,
           decoded: decoded,
           view: targetView,
           wrapFrame: wrapFrame,
@@ -139,13 +137,18 @@ Future<void> exportSkinPreviewZip(
 
   final Uint8List zipBytes;
   try {
-    final pair = await render();
-    if (pair == null || !isOriginActive()) return;
-    zipBytes = buildSkinPreviewZip(
-      lightPng: pair.light,
-      darkPng: pair.dark,
-      part: data.part,
-    );
+    final pictures = <String, SkinPreviewPngPair>{
+      if (partPreview != null)
+        partPreview.part: await partPreview.capture(targetView),
+    };
+    if (seekBar != null) {
+      if (!isOriginActive()) return;
+      final pair = await seekBar();
+      if (pair == null) return;
+      pictures['seekbar'] = pair;
+    }
+    if (!isOriginActive()) return;
+    zipBytes = buildSkinPreviewZip(pictures);
   } on SkinPreviewAssetException catch (e, st) {
     if (!isOriginActive()) return;
     _log.warning('Skin preview export refused: broken asset', e, st);
