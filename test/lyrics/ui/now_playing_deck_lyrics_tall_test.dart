@@ -344,13 +344,13 @@ void main() {
     expect(find.text('Later'), findsOneWidget);
   });
 
-  // 4 above, the sung line 30, the gap 8, each next line 28: three at most,
+  // The sung line 30, the gap 8, each next line 28: three at most,
   // and the first that does not fit runs on under the fade.
   for (final (height, whole) in [
-    (69.0, 0),
-    (70.0, 1),
-    (97.0, 1),
-    (98.0, 2),
+    (65.0, 0),
+    (66.0, 1),
+    (93.0, 1),
+    (94.0, 2),
     (200.0, 3),
   ]) {
     testWidgets('a row of $height shows $whole whole next lines', (
