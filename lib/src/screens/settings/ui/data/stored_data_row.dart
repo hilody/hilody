@@ -85,11 +85,9 @@ class _StoredDataRowState extends State<StoredDataRow> {
       future: _size,
       builder: (context, snapshot) {
         final bytes = snapshot.data;
+        final measuring = snapshot.connectionState != ConnectionState.done;
         final size = switch (bytes) {
-          null =>
-            snapshot.connectionState == ConnectionState.done
-                ? l.settingsDataUnknown
-                : '…',
+          null => measuring ? '…' : l.settingsDataUnknown,
           _ => formatBytes(bytes, l.localeName),
         };
         final detail = _failed
@@ -105,11 +103,11 @@ class _StoredDataRowState extends State<StoredDataRow> {
                 ? TextStyle(color: Theme.of(context).colorScheme.error)
                 : null,
           ),
-          // Off with nothing to remove; an unknown size may still hold data.
+          // Off while measuring or empty; an unreadable size may still hold data.
           trailing: KIconButton(
             icon: KIcons.delete,
             tooltip: widget.title,
-            onPressed: _busy || bytes == 0 ? null : _clear,
+            onPressed: _busy || measuring || bytes == 0 ? null : _clear,
           ),
         );
       },

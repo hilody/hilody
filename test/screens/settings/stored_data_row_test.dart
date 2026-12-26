@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/domain/stored_data.dart';
 import 'package:hilody/src/screens/settings/ui/data/stored_data_row.dart';
@@ -13,8 +15,12 @@ class _Data implements StoredData {
   bool failSize = false;
   bool failClear = false;
   int calls = 0;
+
+  /// Holds the measurement back until it is completed.
+  Completer<int>? pending;
   @override
   Future<int> sizeBytes() async {
+    if (pending case final gate?) return gate.future;
     if (failSize) throw StateError('measurement failed');
     return calls == 0 ? 2048 : 0;
   }
@@ -92,6 +98,21 @@ void main() {
   testWidgets('nothing stored: the trash is off', (tester) async {
     await _open(tester, _Data()..calls = 1);
     expect(tester.widget<KIconButton>(_trash).onPressed, isNull);
+  });
+
+  testWidgets('while the size is read the trash is off', (tester) async {
+    final data = _Data()..pending = Completer<int>();
+    await _open(tester, data);
+    expect(find.text('… · Recreated on demand'), findsOneWidget);
+    expect(tester.widget<KIconButton>(_trash).onPressed, isNull);
+    data.pending!.complete(2048);
+    await tester.pumpAndSettle();
+    expect(tester.widget<KIconButton>(_trash).onPressed, isNotNull);
+  });
+
+  testWidgets('an unreadable size leaves the trash on', (tester) async {
+    await _open(tester, _Data()..failSize = true);
+    expect(tester.widget<KIconButton>(_trash).onPressed, isNotNull);
   });
 
   testWidgets('failed clear keeps the size and allows retry', (tester) async {
