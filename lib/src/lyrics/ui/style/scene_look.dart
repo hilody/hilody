@@ -23,7 +23,7 @@ import 'list_look.dart';
 import 'lyric_rows.dart';
 import 'lyrics_row_geometry.dart';
 import 'lyrics_style_look.dart';
-import 'route_look.dart' show routeShare;
+import 'route_train.dart' show routeShare;
 import 'scene_layer.dart';
 
 /// Opacity of the unsung part of the sung line, and of the other lines at each
