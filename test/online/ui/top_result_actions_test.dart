@@ -17,6 +17,8 @@ import 'package:hilody/src/online/ui/rows/online_card_open.dart' show PlayCard;
 import 'package:hilody/src/online/ui/rows/online_top_result_card.dart';
 import 'package:material_ui/material_ui.dart' show Scaffold;
 
+import 'package:hilody_ui/hilody_ui.dart' show KMenuActionBar;
+
 import '../../support/fake_playback_commands.dart';
 import '../../support/icon_button_finders.dart';
 import '../state/detail/detail_support.dart' show detailOk, listSection, song;
@@ -212,28 +214,29 @@ void main() {
       // The card's own Phát button reads the same.
       expect(find.text(_en.libraryPlay), findsNWidgets(2));
       expect(find.text(_en.libraryShuffle), findsOneWidget);
-      expect(find.text(_en.onlineMenuCopyLink), findsOneWidget);
-      expect(find.text(_en.libraryMenuPlayNext), findsOneWidget);
+      expect(find.text(_en.libraryMenuCopy), findsOneWidget);
+      expect(byMenuAction(_en.libraryMenuPlayNext), findsOneWidget);
     });
 
-    testWidgets('without a page: only "Sao chép liên kết", which copies', (
+    testWidgets('without a page: copy and Advanced only, and copying works', (
       tester,
     ) async {
       final rig = MenuRig(capabilities: const OnlineCapabilities());
       await rig.pump(tester, _card(_album));
       await tester.tap(_label(_en.libraryMenuMore));
       await settleMenu(tester);
-      expect(find.text(_en.onlineMenuCopyLink), findsOneWidget);
+      expect(find.text(_en.libraryMenuAdvanced), findsOneWidget);
+      expect(find.byType(KMenuActionBar), findsNothing);
       for (final gone in [
         _en.libraryPlay,
         _en.libraryShuffle,
         _en.onlineSaveAsPlaylist,
-        _en.libraryMenuPlayNext,
-        _en.libraryMenuAddToQueue,
       ]) {
         expect(find.text(gone), findsNothing, reason: gone);
       }
-      await tester.tap(find.text(_en.onlineMenuCopyLink));
+      await tester.tap(find.text(_en.libraryMenuCopy));
+      await settleMenu(tester);
+      await tester.tap(find.text(_album.webUrl!));
       await settleMenu(tester);
       expect(rig.clipboard, [_album.webUrl]);
     });

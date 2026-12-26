@@ -176,8 +176,8 @@ void main() {
 
     // "Không đúng bài": refuses r1, the lookup goes on to the next one.
     await openModalFromMore();
-    expect(find.text(l10n().lyricsBarReject), findsOneWidget);
-    await tester.tap(find.text(l10n().lyricsBarReject));
+    expect(find.text(l10n().lyricsChoiceReject), findsOneWidget);
+    await tester.tap(find.text(l10n().lyricsChoiceReject));
     await waitGone(modal, 'the modal to close after refusing');
     await waitShown('r2', OnlineHow.auto);
 
@@ -234,7 +234,7 @@ void main() {
 
     // Refusing the kept copy: the lookup shows the next result again.
     await openModalFromButton();
-    await tester.tap(find.text(l10n().lyricsBarReject));
+    await tester.tap(find.text(l10n().lyricsChoiceReject));
     await waitGone(modal, 'the modal to close after refusing (desktop)');
     await waitShown('r2', OnlineHow.auto);
 

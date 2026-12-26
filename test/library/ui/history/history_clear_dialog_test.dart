@@ -44,6 +44,7 @@ Future<FakeClearRecorder> _open(
   WidgetTester tester, {
   FakeHistoryStore? store,
   int? result = 0,
+  double width = 400,
 }) async {
   final db = openTestDb();
   addTearDown(db.close);
@@ -56,6 +57,7 @@ Future<FakeClearRecorder> _open(
   }
   await pumpHistoryPage(
     tester,
+    width: width,
     byYear: {
       2026: playsOverDays([6, 6]),
     },
@@ -289,6 +291,36 @@ void main() {
     expect(find.text('Xoá lịch sử?'), findsNothing);
     expect(recorder.calls, isEmpty);
   });
+
+  testWidgets(
+    'on desktop the dialog has a close button that leaves without changes',
+    (tester) async {
+      final recorder = await _open(tester, width: 1280);
+      final close = byIconButton(
+        MaterialLocalizations.of(tester.element(find.byType(AlertDialog)))
+            .closeButtonTooltip,
+      );
+      await tester.tap(find.text('Toàn bộ'));
+      await tester.pump();
+      await tester.tap(close);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(recorder.calls, isEmpty);
+
+      final gate = recorder.gate = Completer<void>();
+      unawaited(
+        showHistoryClearDialog(tester.element(find.byType(HistoryPage))),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Toàn bộ'));
+      await tester.pump();
+      await tester.tap(_clear);
+      await tester.pump();
+      expect(tester.widget<KIconButton>(close).onPressed, isNull);
+      gate.complete();
+      await settleIo(tester, rounds: 1, andSettle: true);
+    },
+  );
 
   testWidgets('a count that fails shows Try again, which reads it again', (
     tester,

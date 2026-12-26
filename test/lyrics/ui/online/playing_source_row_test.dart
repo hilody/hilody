@@ -366,7 +366,7 @@ void main() {
           expect(_selected(tester, 'ZingMP3'), isFalse);
         });
 
-        testWidgets('the bar still offers keep / refuse for the source copy', (
+        testWidgets('its row offers keep / refuse for the source copy', (
           tester,
         ) async {
           await open(
@@ -374,8 +374,16 @@ void main() {
             _row(PlayingRowState.found, selected: true),
             lyrics: LyricsShown(onlineLyrics(id: 'zing', name: 'ZingMP3')),
           );
-          expect(find.text('Found automatically on ZingMP3'), findsOneWidget);
-          expect(find.text('Wrong song'), findsOneWidget);
+          final row = find.ancestor(
+            of: find.text('ZingMP3'),
+            matching: find.byType(SelectionRow),
+          );
+          for (final label in ['Wrong song', 'Keep this copy']) {
+            expect(
+              find.descendant(of: row, matching: find.text(label)),
+              findsOneWidget,
+            );
+          }
           await tester.tap(find.text('Keep this copy'));
           await tester.pump();
           await tester.pump(const Duration(seconds: 1));

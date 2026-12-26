@@ -15,6 +15,7 @@ import 'package:hilody_ui/hilody_ui.dart' show KIcons;
 import 'package:material_ui/material_ui.dart' show TextButton;
 
 import '../../../support/fake_playback_commands.dart';
+import '../../../support/icon_button_finders.dart';
 import '../../state/browse/browse_fixtures.dart' show browseKey;
 import '../../state/detail/detail_support.dart'
     show albumKey, artistKey, detailOk, header, song;
@@ -69,16 +70,21 @@ void main() {
   ) async {
     await _open(tester, MenuRig(), FakeSavePlaylist(), _loaded(3));
     expect(find.text(_en.onlineAddTo), findsNothing);
-    expect(find.text('After Hours'), findsOneWidget);
+    // The head, and what "Copy album name" copies.
+    expect(find.text('After Hours'), findsNWidgets(2));
     for (final t in [
       _en.libraryMenuAddToLibrary,
-      _en.libraryMenuAddToPlaylist,
       _en.onlineSaveAsNewPlaylist,
       _en.onlineSaveHint,
-      _en.libraryMenuPlayNext,
-      _en.libraryMenuAddToQueue,
     ]) {
       expect(find.text(t), findsOneWidget, reason: t);
+    }
+    for (final t in [
+      _en.libraryMenuPlayNext,
+      _en.libraryMenuAddToQueueEnd,
+      _en.libraryMenuAddToPlaylist,
+    ]) {
+      expect(byMenuAction(t), findsOneWidget, reason: t);
     }
     // Play and shuffle are the buttons beside the ⋮.
     expect(find.text(_en.libraryShuffle), findsNothing);
@@ -89,7 +95,7 @@ void main() {
     final rig = MenuRig();
     await _open(tester, rig, FakeSavePlaylist(), _loaded(500));
     expect(rig.writer.written, isEmpty);
-    await tester.tap(find.text(_en.libraryMenuAddToQueue));
+    await tester.tap(byMenuAction(_en.libraryMenuAddToQueueEnd));
     await settleMenu(tester);
     expect(rig.writer.written.map((w) => w.length), [200, 200, 100]);
     expect(rig.commands.calls.whereType<EnqueueCall>(), hasLength(1));
@@ -104,7 +110,7 @@ void main() {
   ) async {
     final rig = MenuRig();
     await _open(tester, rig, FakeSavePlaylist(), _loaded(3));
-    await tester.tap(find.text(_en.libraryMenuPlayNext));
+    await tester.tap(byMenuAction(_en.libraryMenuPlayNext));
     await settleMenu(tester);
     expect(rig.writer.written.single, ['t0', 't1', 't2']);
     expect(rig.commands.calls.whereType<PlayNextCall>(), hasLength(1));
@@ -122,7 +128,7 @@ void main() {
       FakeSavePlaylist(),
       _loaded(2, sections: sections),
     );
-    await tester.tap(find.text(_en.libraryMenuAddToQueue));
+    await tester.tap(byMenuAction(_en.libraryMenuAddToQueueEnd));
     await settleMenu(tester);
     expect(album.writer.written.single, ['t0', 't1']);
 
@@ -134,7 +140,7 @@ void main() {
       _loaded(2, sections: sections),
       artist: true,
     );
-    await tester.tap(find.text(_en.libraryMenuAddToQueue));
+    await tester.tap(byMenuAction(_en.libraryMenuAddToQueueEnd));
     await settleMenu(tester);
     expect(artist.writer.written.single, ['t0', 't1', 's1']);
   });
@@ -237,7 +243,7 @@ void main() {
         artist: true,
       );
       expect(find.text(_en.libraryMenuAddToLibrary), findsNothing);
-      expect(find.text(_en.libraryMenuAddToPlaylist), findsOneWidget);
+      expect(byMenuAction(_en.libraryMenuAddToPlaylist), findsOneWidget);
     });
 
     testWidgets('a saved album offers to remove itself', (tester) async {
@@ -249,7 +255,9 @@ void main() {
       expect(find.byIcon(KIcons.removeFromLibrary), findsOneWidget);
       expect(
         tester.getTopLeft(find.text(_en.libraryMenuRemoveFromLibrary)).dy,
-        lessThan(tester.getTopLeft(find.text(_en.libraryMenuAddToPlaylist)).dy),
+        lessThan(
+          tester.getTopLeft(byMenuAction(_en.libraryMenuAddToPlaylist)).dy,
+        ),
       );
 
       await tester.tap(find.text(_en.libraryMenuRemoveFromLibrary));

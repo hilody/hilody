@@ -9419,6 +9419,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsOnlineAuto => 'found automatically';
 
   @override
+  String get lyricsOnlineKept => 'kept';
+
+  @override
   String get lyricsOnlineRemoved => 'plugin removed';
 
   @override
@@ -9497,24 +9500,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'No lyrics plugin installed · open the plugin store';
 
   @override
-  String lyricsBarAutoTitle(String plugin) {
-    return 'Found automatically on $plugin';
-  }
+  String get lyricsChoiceReject => 'Wrong song';
 
   @override
-  String get lyricsBarAutoSub => 'Keep it so Hilody does not search again';
-
-  @override
-  String get lyricsBarKeptTitle => 'Using the kept copy';
-
-  @override
-  String get lyricsBarKeptSub => 'For this song only';
-
-  @override
-  String get lyricsBarReject => 'Wrong song';
-
-  @override
-  String get lyricsBarKeep => 'Keep this copy';
+  String get lyricsChoiceKeep => 'Keep this copy';
 
   @override
   String get lyricsStatusEnableAuto => 'Turn on auto search';
@@ -16823,6 +16812,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String onlineFromLinkLine(String source, String link) {
     return '$source · $link';
   }
+
+  @override
+  String get onlineMenuBarNoFavoriteAll => 'Open the page to like each song';
+
+  @override
+  String get onlinePageBarNoFavoriteAll => 'Tap ♥ on each song on this page';
+
+  @override
+  String get onlineMenuBarLoading => 'Loading songs';
 
   @override
   String get cloudTitle => 'Cloud';

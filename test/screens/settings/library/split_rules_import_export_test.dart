@@ -17,12 +17,13 @@ void main() {
   Future<(LibraryHarness, FakeDocumentPicker)> open(
     WidgetTester tester, {
     String location = SettingsPaths.artistSplit,
+    Size size = const Size(400, 1200),
   }) async {
     final picker = FakeDocumentPicker.inMemory();
     final h = await openLibrary(
       tester,
       location: location,
-      size: const Size(400, 1200),
+      size: size,
       overrides: [documentPickerProvider.overrideWithValue(picker)],
     );
     return (h, picker);
@@ -90,6 +91,30 @@ void main() {
     ]);
     expect(h.scanner.plainRescans, 1);
   });
+
+  testWidgets(
+    'on desktop the dialog has a close button that leaves without changes',
+    (tester) async {
+      final (h, picker) = await open(tester, size: const Size(1280, 900));
+      picker.onOpen = (_) async =>
+          const PickedDocument(name: 'rules.json', handle: '/tmp/rules.json');
+      picker.files['/tmp/rules.json'] = encodeSplitRulesBytes(
+        artistSeparators: const ['with'],
+        artistKeepWhole: const [],
+      );
+
+      await tester.tap(byIconButton('More options'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Import from file'));
+      await tester.pumpAndSettle();
+      await tester.tap(byIconButton('Close'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Import artist split rules'), findsNothing);
+      expect(h.settings.store.read('library.artist_separators'), isNull);
+      expect(h.scanner.plainRescans, 0);
+    },
+  );
 
   testWidgets('import rejects files larger than 1 MiB', (tester) async {
     final (h, picker) = await open(tester);

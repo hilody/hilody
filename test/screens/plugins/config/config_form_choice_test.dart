@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/plugins/domain/config/config_field.dart';
 import 'package:hilody/src/plugins/state/config_form_provider.dart';
@@ -194,6 +196,28 @@ void main() {
         await tester.tap(find.text('No decoration'));
         await tester.pumpAndSettle();
         expect(h.calls, isEmpty);
+      });
+
+      testWidgets('picking the old choice while a pick is saving saves it', (
+        tester,
+      ) async {
+        final h = ConfigHarness([_style], values: {'style': 'plain'});
+        final gate = Completer<void>();
+        h.gate = gate.future;
+        await pumpConfigForm(tester, h, size: size);
+        await tester.tap(find.text('Style *'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Poetic'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Style *'));
+        await tester.pumpAndSettle();
+        // The row under the picker shows the same title.
+        await tester.tap(find.text('Plain').last);
+        await tester.pumpAndSettle();
+        gate.complete();
+        await tester.pumpAndSettle();
+        expect(h.calls, ['set:style="poetic"', 'set:style="plain"']);
+        expect(h.values['style'], 'plain');
       });
 
       testWidgets('a refused pick leaves the stored choice and says why', (
