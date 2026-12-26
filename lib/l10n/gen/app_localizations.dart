@@ -25260,6 +25260,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Lyrics + seek bar'**
   String get skinsBothParts;
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the whole set'**
+  String get skinsPreviewUseSet;
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Install and use the set'**
+  String get skinsPreviewInstallAndUseSet;
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Using the whole set'**
+  String get skinsPreviewSetInUse;
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics only'**
+  String get skinsPreviewOnlyLyrics;
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Seek bar only'**
+  String get skinsPreviewOnlySeekbar;
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Using the lyrics part.'**
+  String get skinsPreviewLyricsInUse;
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Using the seek bar part.'**
+  String get skinsPreviewSeekbarInUse;
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Using the whole “{name}” set.'**
+  String skinsUsingSet(String name);
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Using the whole “{name}” set. Random skin turned off.'**
+  String skinsUsingSetRandomOff(String name);
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Using the lyrics of “{name}”.'**
+  String skinsUsingLyricsOfSet(String name);
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Using the seek bar of “{name}”.'**
+  String skinsUsingSeekbarOfSet(String name);
+
+  /// Skin preview: buttons and snack bars of a package with lyrics and a seek bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Using the seek bar of “{name}”. Random skin turned off.'**
+  String skinsUsingSeekbarOfSetRandomOff(String name);
 }
 
 class _AppLocalizationsDelegate

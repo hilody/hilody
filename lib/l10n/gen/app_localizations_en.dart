@@ -18208,4 +18208,50 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get skinsBothParts => 'Lyrics + seek bar';
+
+  @override
+  String get skinsPreviewUseSet => 'Use the whole set';
+
+  @override
+  String get skinsPreviewInstallAndUseSet => 'Install and use the set';
+
+  @override
+  String get skinsPreviewSetInUse => 'Using the whole set';
+
+  @override
+  String get skinsPreviewOnlyLyrics => 'Lyrics only';
+
+  @override
+  String get skinsPreviewOnlySeekbar => 'Seek bar only';
+
+  @override
+  String get skinsPreviewLyricsInUse => 'Using the lyrics part.';
+
+  @override
+  String get skinsPreviewSeekbarInUse => 'Using the seek bar part.';
+
+  @override
+  String skinsUsingSet(String name) {
+    return 'Using the whole “$name” set.';
+  }
+
+  @override
+  String skinsUsingSetRandomOff(String name) {
+    return 'Using the whole “$name” set. Random skin turned off.';
+  }
+
+  @override
+  String skinsUsingLyricsOfSet(String name) {
+    return 'Using the lyrics of “$name”.';
+  }
+
+  @override
+  String skinsUsingSeekbarOfSet(String name) {
+    return 'Using the seek bar of “$name”.';
+  }
+
+  @override
+  String skinsUsingSeekbarOfSetRandomOff(String name) {
+    return 'Using the seek bar of “$name”. Random skin turned off.';
+  }
 }

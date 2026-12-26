@@ -11,6 +11,7 @@ import '../../../plugins/domain/package/skin_warning.dart';
 import '../../../plugins/domain/skins/skin_manifest.dart';
 import '../../../plugins/domain/skins/skin_package.dart';
 import '../../../plugins/domain/skins/skin_store_models.dart';
+import '../../../plugins/state/skins/installed_skin_lyrics_source.dart';
 import '../../../plugins/state/skins/skin_ops.dart' show isHilodySkinRepo;
 import '../../../plugins/state/skins/skin_views_provider.dart';
 import '../parts/skin_part_preview.dart';
@@ -40,7 +41,17 @@ class SkinPreviewViewData {
     this.draw,
     this.decoded,
     this.partPreview,
+    this.set = const [],
+    this.partsInUse = const {},
   });
+
+  /// The parts of a package with more than one; empty otherwise.
+  final List<String> set;
+
+  /// Which of [set] are in use.
+  final Set<String> partsInUse;
+
+  bool get wholeInUse => set.isNotEmpty && set.every(partsInUse.contains);
 
   /// Shown instead of the seek bar ([draw] is then null).
   final SkinPartPreview? partPreview;
@@ -140,6 +151,19 @@ final skinPreviewViewProvider = Provider.autoDispose
           : _resolveUninstalled(ref, input);
     });
 
+/// The parts of a package with more than one, in the order of their screens.
+List<String> _setOf(SkinManifest? manifest) {
+  final parts = [
+    for (final part in skinPartScreens)
+      if (manifest?.parts[part.name] != null) part.name,
+  ];
+  return parts.length > 1 ? parts : const [];
+}
+
+/// The pictures of a package that is not installed yet.
+LyricsSceneFiles _heldScene(SkinPackage package) =>
+    LyricsSceneFiles(package, (name) async => package.assets[name]);
+
 SeekStyleDraw _drawFromPackage(String installId, SkinPackage package) {
   final m = package.manifest;
   final style = InstalledSkinSeekStyle(
@@ -199,7 +223,20 @@ SkinPreviewViewData _resolveInstalled(
     );
   }
 
-  final partPreview = skinPartPreviewOf(manifest, input.target.part);
+  final partPreview = skinPartPreviewOf(
+    manifest,
+    input.target.part,
+    files: heldPackage != null
+        ? _heldScene(heldPackage)
+        : ref.watch(
+            installedLyricsSkinsSourceProvider.select(
+              (s) => s.value
+                  ?.where((r) => r.installId == installedId)
+                  .firstOrNull
+                  ?.scene,
+            ),
+          ),
+  );
   if (partPreview != null) {
     draw = null;
     decoded = null;
@@ -224,6 +261,12 @@ SkinPreviewViewData _resolveInstalled(
             skinInUseProvider((part: partPreview.part, installId: installedId)),
           ),
     partPreview: partPreview,
+    set: _setOf(manifest),
+    partsInUse: {
+      for (final part in _setOf(manifest))
+        if (ref.watch(skinInUseProvider((part: part, installId: installedId))))
+          part,
+    },
     hasUpdate: hasUpdate,
     updateVersion: hasUpdate ? storeItem?.version : null,
     name:
@@ -264,7 +307,11 @@ SkinPreviewViewData _resolveUninstalled(Ref ref, SkinPreviewInput input) {
   final SkinManifest? manifest = previewPackage?.manifest;
   SeekStyleDraw? draw;
   AsyncValue<playback_skin.DecodedSkin>? decoded;
-  final partPreview = skinPartPreviewOf(manifest, input.target.part);
+  final partPreview = skinPartPreviewOf(
+    manifest,
+    input.target.part,
+    files: previewPackage == null ? null : _heldScene(previewPackage),
+  );
   if (partPreview == null &&
       previewPackage != null &&
       manifest != null &&
@@ -292,6 +339,7 @@ SkinPreviewViewData _resolveUninstalled(Ref ref, SkinPreviewInput input) {
       draw: draw,
       decoded: decoded,
       partPreview: partPreview,
+      set: _setOf(manifest),
     ),
     CatalogSkinPreviewTarget(:final item) => SkinPreviewViewData(
       installId: previewInstallId ?? item.installId,
@@ -312,6 +360,7 @@ SkinPreviewViewData _resolveUninstalled(Ref ref, SkinPreviewInput input) {
       draw: draw,
       decoded: decoded,
       partPreview: partPreview,
+      set: _setOf(manifest),
     ),
     InstalledSkinPreviewTarget(:final installId) => SkinPreviewViewData(
       installId: installId,

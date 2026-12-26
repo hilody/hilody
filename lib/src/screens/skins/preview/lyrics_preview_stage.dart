@@ -77,7 +77,7 @@ class _LyricsPreviewStageState extends State<LyricsPreviewStage>
   @override
   Widget build(BuildContext context) {
     final style = lyricsSkinBaseStyle(widget.spec.kind);
-    final look = lyricsStyleLook(style, const []);
+    final look = lyricsStyleLook(style, const [], skin: widget.spec);
     final sample = LyricsSample(
       line: _line,
       position: _position,

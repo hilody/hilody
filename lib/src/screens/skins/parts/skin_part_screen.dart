@@ -7,6 +7,7 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/domain/skins/catalog_skin_entry.dart';
 import '../../../plugins/domain/skins/skin_manifest.dart';
 import '../../../plugins/domain/skins/skin_store_models.dart';
+import '../../../plugins/state/skins/installed_skin_lyrics_source.dart';
 import 'lyrics_part_screen.dart';
 import 'seekbar_part_screen.dart';
 import 'skin_part_preview.dart';
@@ -15,7 +16,13 @@ final _log = Logger('skin_part_screen');
 
 /// A skin that has just been chosen: what to tell and how to take it back.
 class SkinUsed {
-  const SkinUsed({required this.message, required this.undo});
+  const SkinUsed({
+    required this.message,
+    required this.undo,
+    this.turnedOffRandom = false,
+  });
+
+  final bool turnedOffRandom;
 
   final String Function(AppLocalizations l10n, String name) message;
   final void Function() undo;
@@ -51,13 +58,24 @@ abstract class SkinPartScreen {
 
   String kindLabel(AppLocalizations l10n);
 
+  /// Of a package with several parts: the button that takes this one alone,
+  /// the line that says it is in use, and what to tell after taking it.
+  String onlyLabel(AppLocalizations l10n);
+  String inUseLine(AppLocalizations l10n);
+  String usedOfSet(
+    AppLocalizations l10n,
+    String name, {
+    required bool randomOff,
+  });
+
   /// The picture of this part a catalog item carries.
   CatalogSkinPreview? catalogPreview(SkinStoreItem item) =>
       item.catalogEntry?.preview[name];
 
   /// The preview of this part of [manifest]; null without one that is drawn
   /// from the manifest alone.
-  SkinPartPreview? previewOf(SkinManifest manifest) => null;
+  SkinPartPreview? previewOf(SkinManifest manifest, LyricsSceneFiles? files) =>
+      null;
 
   /// Whether the skin is the chosen one of this part.
   bool watchInUse(Ref ref, String installId);
@@ -75,6 +93,34 @@ abstract class SkinPartScreen {
   SkinRemovalPlan planRemoval(ProviderContainer container, String installId);
 }
 
+/// Chooses every part of [choose] and words it as one; [set]: the package has
+/// more parts than one. Null when nothing changed.
+SkinUsed? useSkinParts(
+  Map<SkinPartScreen, SkinUsed? Function()> choose, {
+  required bool set,
+}) {
+  final done = {
+    for (final MapEntry(key: part, value: use) in choose.entries) part: use(),
+  };
+  final used = done.values.nonNulls.toList();
+  if (used.isEmpty) return null;
+  if (!set) return used.first;
+  final randomOff = used.any((u) => u.turnedOffRandom);
+  return SkinUsed(
+    turnedOffRandom: randomOff,
+    message: (l10n, name) => choose.length == 1
+        ? done.keys.first.usedOfSet(l10n, name, randomOff: randomOff)
+        : randomOff
+        ? l10n.skinsUsingSetRandomOff(name)
+        : l10n.skinsUsingSet(name),
+    undo: () {
+      for (final one in used) {
+        one.undo();
+      }
+    },
+  );
+}
+
 /// In the order their notes are told.
 const List<SkinPartScreen> skinPartScreens = [
   LyricsPartScreen(),
@@ -86,9 +132,15 @@ SkinPartScreen skinPartScreen(String name) =>
 
 /// The preview to show for [manifest] instead of the seek bar's: the part
 /// [wanted], else the first one of a package without a seek bar.
-SkinPartPreview? skinPartPreviewOf(SkinManifest? manifest, String? wanted) {
+SkinPartPreview? skinPartPreviewOf(
+  SkinManifest? manifest,
+  String? wanted, {
+  LyricsSceneFiles? files,
+}) {
   if (manifest == null) return null;
-  final found = [for (final part in skinPartScreens) ?part.previewOf(manifest)];
+  final found = [
+    for (final part in skinPartScreens) ?part.previewOf(manifest, files),
+  ];
   return found.where((p) => p.part == wanted).firstOrNull ??
       (manifest.seekbar == null ? found.firstOrNull : null);
 }

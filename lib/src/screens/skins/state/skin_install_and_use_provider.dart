@@ -36,15 +36,19 @@ class SkinInstallAndUse {
   int _latestOpId = 0;
 
   /// Installs the held package under [token] and, on [SkinInstalled], chooses
-  /// the installed skin for [part] unless superseded by a later choice or a
-  /// newer install-and-use. The other parts keep their settings.
+  /// the installed skin for each of [parts] unless superseded by a later choice
+  /// or a newer install-and-use. The other parts keep their settings. [set]:
+  /// the package has more parts than one.
   Future<SkinInstallAndUseOutcome> installAndUse(
     String token, {
-    String part = 'seekbar',
+    List<String> parts = const ['seekbar'],
+    bool set = false,
   }) async {
     final opId = ++_latestOpId;
-    final chooseIfUntouched = skinPartScreen(part)
-        .beforeInstall(_ref.container);
+    final chooseIfUntouched = {
+      for (final part in parts.map(skinPartScreen))
+        part: part.beforeInstall(_ref.container),
+    };
     final ops = _ref.read(skinOpsProvider);
     // A newer version of the chosen skin may come without its lyrics.
     _ref.read(lyricsStyleFollowsSkinsProvider);
@@ -68,7 +72,10 @@ class SkinInstallAndUse {
     }
     return SkinInstallAndUseOutcome(
       result: result,
-      used: chooseIfUntouched(result.installId),
+      used: useSkinParts({
+        for (final MapEntry(:key, :value) in chooseIfUntouched.entries)
+          key: () => value(result.installId),
+      }, set: set),
     );
   }
 }

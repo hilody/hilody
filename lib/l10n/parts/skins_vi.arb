@@ -697,5 +697,22 @@
   "skinsPreviewTextLabel": "Lời mẫu",
   "skinsPreviewTextOriginal": "Lời gốc",
   "skinsPreviewTextTranslated": "Có dịch",
-  "skinsBothParts": "Lời + thanh tua"
+  "skinsBothParts": "Lời + thanh tua",
+  "skinsPreviewUseSet": "Dùng cả bộ",
+  "skinsPreviewInstallAndUseSet": "Cài và dùng cả bộ",
+  "skinsPreviewSetInUse": "Đang dùng cả bộ",
+  "skinsPreviewOnlyLyrics": "Chỉ lời",
+  "skinsPreviewOnlySeekbar": "Chỉ thanh tua",
+  "skinsPreviewLyricsInUse": "Đang dùng phần lời.",
+  "skinsPreviewSeekbarInUse": "Đang dùng phần thanh tua.",
+  "skinsUsingSet": "Đang dùng cả bộ “{name}”.",
+  "@skinsUsingSet": {"placeholders": {"name": {"type": "String"}}},
+  "skinsUsingSetRandomOff": "Đang dùng cả bộ “{name}”. Đã tắt đổi ngẫu nhiên.",
+  "@skinsUsingSetRandomOff": {"placeholders": {"name": {"type": "String"}}},
+  "skinsUsingLyricsOfSet": "Đang dùng lời của “{name}”.",
+  "@skinsUsingLyricsOfSet": {"placeholders": {"name": {"type": "String"}}},
+  "skinsUsingSeekbarOfSet": "Đang dùng thanh tua của “{name}”.",
+  "@skinsUsingSeekbarOfSet": {"placeholders": {"name": {"type": "String"}}},
+  "skinsUsingSeekbarOfSetRandomOff": "Đang dùng thanh tua của “{name}”. Đã tắt đổi ngẫu nhiên.",
+  "@skinsUsingSeekbarOfSetRandomOff": {"placeholders": {"name": {"type": "String"}}}
 }

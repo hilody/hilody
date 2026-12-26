@@ -57,43 +57,13 @@ final lyricsSceneProvider = FutureProvider.autoDispose
       ref.onDispose(() => disposed = true);
       bool isCancelled() => disposed;
 
-      // Null is a timeout, worth one more try.
-      Future<ui.Image?> tile(String path) async {
-        final name = assetNameOf(path);
-        if (name == null) throw const FormatException('name');
-        final bytes = await key.files.read(name);
-        if (bytes == null) throw const FormatException('missing');
-        final result = await loader.decode(
-          name,
-          bytes,
-          boxWidth: lyricsSceneWidth,
-          boxHeight: key.scene.tileHeight,
-          dpr: key.dpr,
-        );
-        return switch (result) {
-          SkinImageDecoded(:final image) => image,
-          SkinImageRefused(reason: 'timeout') => null,
-          SkinImageRefused(:final reason) => throw FormatException(reason),
-        };
-      }
-
-      Future<LyricsScenePictures?> both() async {
-        final rest = await tile(key.scene.rest);
-        if (rest == null) return null;
-        ui.Image? played;
-        try {
-          played = await tile(key.scene.played);
-        } finally {
-          if (played == null) rest.dispose();
-        }
-        if (played == null) return null;
-        return (rest: _bake(rest, key.under), played: _bake(played, key.under));
-      }
-
       LyricsScenePictures? pictures;
       for (var attempt = 0; attempt < 2 && pictures == null; attempt++) {
         try {
-          pictures = await queue.run(both, isCancelled: isCancelled);
+          pictures = await queue.run<LyricsScenePictures?>(
+            () => decodeLyricsScene(key, loader),
+            isCancelled: isCancelled,
+          );
         } on Object catch (e) {
           _log.warning('A lyrics scene failed to decode: ${e.runtimeType}');
           break;
@@ -115,6 +85,43 @@ final lyricsSceneProvider = FutureProvider.autoDispose
       });
       return pictures;
     }, retry: (_, _) => null);
+
+/// The two pictures of [key], dimmed; null when a decode timed out. Throws
+/// when they cannot be decoded. The caller owns the images.
+Future<LyricsScenePictures?> decodeLyricsScene(
+  LyricsSceneKey key, [
+  SeekSkinLoader loader = const SeekSkinLoader(),
+]) async {
+  Future<ui.Image?> tile(String path) async {
+    final name = assetNameOf(path);
+    if (name == null) throw const FormatException('name');
+    final bytes = await key.files.read(name);
+    if (bytes == null) throw const FormatException('missing');
+    final result = await loader.decode(
+      name,
+      bytes,
+      boxWidth: lyricsSceneWidth,
+      boxHeight: key.scene.tileHeight,
+      dpr: key.dpr,
+    );
+    return switch (result) {
+      SkinImageDecoded(:final image) => image,
+      SkinImageRefused(reason: 'timeout') => null,
+      SkinImageRefused(:final reason) => throw FormatException(reason),
+    };
+  }
+
+  final rest = await tile(key.scene.rest);
+  if (rest == null) return null;
+  ui.Image? played;
+  try {
+    played = await tile(key.scene.played);
+  } finally {
+    if (played == null) rest.dispose();
+  }
+  if (played == null) return null;
+  return (rest: _bake(rest, key.under), played: _bake(played, key.under));
+}
 
 /// [image], a tile [lyricsSceneWidth] wide, dimmed for its first [under] dp;
 /// [image] itself is disposed.
