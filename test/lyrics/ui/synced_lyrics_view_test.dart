@@ -206,6 +206,24 @@ void main() {
       expect(_offset(tester), at);
     });
 
+    testWidgets('the caret moving to another row moves nothing while the user '
+        'reads', (tester) async {
+      await open(tester, timed: true, after: 40);
+      playback.report(1500);
+      await settleScroll(tester);
+      await settleScroll(tester);
+      // The line stays in view, so its caret is still drawn and tells.
+      await _dragLyrics(tester);
+      await tester.pump(const Duration(seconds: 1));
+      final at = _offset(tester);
+      for (final word in [12, 24]) {
+        playback.report(1500 + word * 1000);
+        await settleScroll(tester);
+        await settleScroll(tester);
+        expect(_offset(tester), at, reason: 'word $word');
+      }
+    });
+
     testWidgets('a line without word times stands at the top of the area', (
       tester,
     ) async {
