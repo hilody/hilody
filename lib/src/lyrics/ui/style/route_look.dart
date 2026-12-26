@@ -94,7 +94,9 @@ class RouteLyricsLook extends LyricsStyleLook {
 
   @override
   Widget row(BuildContext context, LyricsRowParts parts) => RouteRow(
-    deck: parts.deck,
+    deck: parts.deck == null
+        ? null
+        : (low: parts.deck!.low, rtl: parts.deck!.rtl),
     data: _rows[parts.index],
     line: parts.line,
     phase: parts.phase,

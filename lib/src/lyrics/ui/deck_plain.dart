@@ -7,10 +7,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../media/domain/track_id.dart';
 import '../domain/lyrics.dart';
 import '../state/reading/lyrics_reading_provider.dart';
+import '../state/reading/reading_settings.dart';
 import 'deck_translation.dart';
 import 'lyric_sweep.dart';
 import 'reading/reading_text_styles.dart' show readingLangLocale;
 import 'style/code_font.dart' show lyricsFaceWeight;
+import 'style/lyrics_style_look.dart';
 import 'translation/line_translation.dart';
 
 /// The first lines of lyrics without times, standing still on the deck.
@@ -24,7 +26,14 @@ class DeckPlain extends ConsumerWidget {
     required this.moves,
     required this.visible,
     required this.big,
+    required this.look,
+    required this.width,
   });
+
+  /// The lyrics style, which may have rows of its own for lines without times,
+  /// and the width of the page for them.
+  final LyricsStyleLook look;
+  final double width;
 
   final TrackId trackId;
   final Lyrics lyrics;
@@ -92,7 +101,30 @@ class DeckPlain extends ConsumerWidget {
       trackId: trackId,
       visible: visible,
       builder: (context, layout, view) {
-        Widget entry(LyricLine at) {
+        final rows = !big && look.ownPlainRows;
+        Widget entry(int index, LyricLine at) {
+          if (rows) {
+            final of = layout == null || view == null
+                ? null
+                : lineTranslationOf(at, view);
+            return look.plainRow(
+              index: index,
+              line: at,
+              size: look.deckLineSize,
+              column: width,
+              trackId: trackId,
+              translation: of == null
+                  ? null
+                  : LineTranslation(
+                      text: of.text,
+                      replace: layout!.replace,
+                      rtl: layout.rtl,
+                    ),
+              reading: reading?.readingFor(at),
+              readingSize: ref.watch(readingSizeProvider),
+              locale: locale,
+            )!;
+          }
           final shown = reading?.readingFor(at)?.shownText(at.text) ?? at.text;
           final of = big || layout == null || view == null
               ? null
@@ -118,8 +150,8 @@ class DeckPlain extends ConsumerWidget {
           limit: room,
           reach: room + foot,
           gap: 0,
-          sung: entry(lines.first),
-          after: [for (final l in lines.skip(1)) entry(l)],
+          sung: entry(0, lines.first),
+          after: [for (final (i, l) in lines.indexed.skip(1)) entry(i, l)],
           fade: KGroundFade(moves: moves),
         );
       },

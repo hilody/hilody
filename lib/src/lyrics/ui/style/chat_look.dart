@@ -77,7 +77,9 @@ class ChatLyricsLook extends LyricsStyleLook {
 
   @override
   Widget row(BuildContext context, LyricsRowParts parts) => ChatRow(
-    deck: parts.deck,
+    deck: parts.deck == null
+        ? null
+        : (low: parts.deck!.low, rtl: parts.deck!.rtl),
     data: _rows[parts.index],
     style: ChatStyle(
       art: parts.art,

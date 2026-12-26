@@ -14,8 +14,7 @@ import 'deck_translation.dart';
 import 'style/lyrics_style_look.dart';
 import 'synced_lyrics_view.dart';
 
-/// Line size of the view on the deck, and the room it leaves at its sides.
-const double _lineSize = 22;
+/// The room the view on the deck leaves at its sides.
 const double _side = 24;
 
 /// What a fading view keeps of its words clear of the fade, and one that does
@@ -83,7 +82,7 @@ class DeckScrolling extends ConsumerWidget {
                 style: style,
                 skin: skin,
                 lyrics: lyrics,
-                lineSize: _lineSize,
+                lineSize: look.deckLineSize,
                 sidePadding: _side,
                 viewportHeight: height,
                 dim: LyricsDim.light,

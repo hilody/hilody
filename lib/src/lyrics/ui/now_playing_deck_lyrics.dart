@@ -139,6 +139,8 @@ class DeckLyrics extends ConsumerWidget {
                 moves: moves,
                 visible: visible,
                 big: big,
+                look: look,
+                width: size.width - _side - end,
               ),
             )
           else if (state.text.isNotEmpty)

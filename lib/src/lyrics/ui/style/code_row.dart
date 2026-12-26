@@ -62,6 +62,7 @@ const EdgeInsets _rowPadding = EdgeInsets.only(right: 14, top: 3, bottom: 3);
 /// shows only while the user scrolls.
 const List<double> _fadeLight = [1, 0.9, 0.8, 0.64, 0.58];
 const double _browsed = 0.8;
+const double _deckFaintest = 0.72;
 
 /// Opacity of the unsung part of the sung line with the hint on.
 const double codeHintUnsung = 0.72;
@@ -176,7 +177,6 @@ class CodeRow extends ConsumerStatefulWidget {
     this.onCaret,
     this.pressable = true,
     this.awake = true,
-    this.room = double.infinity,
     this.drawing = const CodeDrawing(),
   });
 
@@ -199,10 +199,6 @@ class CodeRow extends ConsumerStatefulWidget {
   /// Somebody can see it: the caret may blink.
   final bool awake;
 
-  /// The most height a row may take; what does not fit under its words is left
-  /// out.
-  final double room;
-
   @override
   ConsumerState<CodeRow> createState() => _CodeRowState();
 }
@@ -212,6 +208,11 @@ class _CodeRowState extends ConsumerState<CodeRow> {
   bool _hovered = false;
   bool _pressed = false;
   bool _focused = false;
+
+  /// On the deck: the words and the row of them the caret is in.
+  final _words = GlobalKey();
+  final _caretRow = ValueNotifier(0);
+  double _wordRow = 0;
 
   LyricsRowParts get _parts => widget.parts;
 
@@ -223,6 +224,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
   @override
   void dispose() {
     _blink?.dispose();
+    _caretRow.dispose();
     super.dispose();
   }
 
@@ -388,7 +390,9 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     final floor = widget.drawing
         .palette(Theme.of(context).colorScheme)
         ?.faintest;
-    final faded = floor != null && set < floor ? floor : set;
+    var faded = floor != null && set < floor ? floor : set;
+    // Low on the deck a sung line still reads.
+    if (_parts.deck != null && faded < _deckFaintest) faded = _deckFaintest;
     return browsed && faded < _browsed ? _browsed : faded;
   }
 
@@ -505,7 +509,9 @@ class _CodeRowState extends ConsumerState<CodeRow> {
                       column: _columnWidth(numbered: numbered),
                       big: big,
                       step: step,
-                      room: widget.room - padding.vertical,
+                      room:
+                          (_parts.deck?.limit ?? double.infinity) -
+                          padding.vertical,
                     ),
             ),
           ),
@@ -754,6 +760,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
               moved: (sweep, cell) {
                 if (!mounted || !_current) return;
                 blink.moved();
+                _follow(sweep, cell);
                 widget.onCaret?.call(
                   _parts.index,
                   sweep,
@@ -869,6 +876,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
         !big &&
         !rtl &&
         _parts.phase != LyricPhase.upcoming &&
+        !(_current && _parts.deck != null) &&
         (widget.pressable || !_current)) {
       if (tailRow != null) {
         after = _width(context, tailRow) + 10;
@@ -988,39 +996,97 @@ class _CodeRowState extends ConsumerState<CodeRow> {
         : ref.watch(readingSizeProvider);
     final comments = [
       if (replace)
-        commented(
+        (
+          KRollKind.original,
           original,
           translationSize.replacedOriginal / medium.replacedOriginal,
         ),
       if (readingText != null)
-        commented(
+        (
+          KRollKind.reading,
           readingText,
           readingSize.lineScale / ReadingSize.medium.lineScale,
         ),
       if (!replace && translated != null)
-        commented(translated, translationSize.translation / medium.translation),
-    ];
-    return KWholeRows(
-      limit: room,
-      children: [
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: lines,
+        (
+          KRollKind.translation,
+          translated,
+          translationSize.translation / medium.translation,
         ),
+    ];
+    Widget beside(List<Widget> children) => Padding(
+      padding: EdgeInsetsDirectional.only(
+        start: indent,
+        bottom: step == null ? 2 : 0,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    );
+    Widget stacked(List<Widget> children, {Key? key}) => Column(
+      key: key,
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    );
+    final deck = _parts.deck;
+    if (deck == null) {
+      return stacked([
+        stacked(lines),
         if (comments.isNotEmpty)
-          Padding(
-            padding: EdgeInsetsDirectional.only(
-              start: indent,
-              bottom: step == null ? 2 : 0,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: comments,
-            ),
+          beside([
+            for (final (_, text, ratio) in comments) commented(text, ratio),
+          ]),
+      ]);
+    }
+    final scaler = MediaQuery.textScalerOf(context);
+    final size = scaler.scale(lyric.fontSize!);
+    _wordRow = (size * _face.rowHeight).roundToDouble();
+    final position = deck.positionFor(
+      current: _current,
+      sung: _parts.active.value > _parts.index,
+    );
+    int passed(int rows) {
+      final at = position?.value;
+      final length = (deck.range.to - deck.range.from).inMicroseconds;
+      if (at == null || length <= 0) return 0;
+      return ((at - deck.range.from).inMicroseconds / length * rows).floor();
+    }
+
+    // The name of the call stays over words on rows of their own.
+    final headed = shape == CodeShape.broken;
+    return KRollRows(
+      limit: room,
+      moves: Listenable.merge([position, _caretRow]),
+      onRolls: deck.onRolls,
+      children: [
+        if (headed) lines.first,
+        KRollText(
+          kind: KRollKind.words,
+          row: _wordRow,
+          size: size,
+          sung: (rows) => _current && timed ? _caretRow.value : passed(rows),
+          child: stacked(headed ? lines.sublist(1) : lines, key: _words),
+        ),
+        for (final (kind, text, ratio) in comments)
+          KRollText(
+            kind: kind,
+            row: (scaler.scale(commentAt(ratio)) * 1.4).roundToDouble(),
+            most: 1,
+            sung: passed,
+            child: beside([commented(text, ratio)]),
           ),
       ],
     );
+  }
+
+  /// Notes the row of the words the caret is in.
+  void _follow(RenderBox sweep, Rect cell) {
+    final words = _words.currentContext?.findRenderObject();
+    if (_parts.deck == null || words == null || !sweep.attached) return;
+    final at = MatrixUtils.transformRect(sweep.getTransformTo(words), cell);
+    _caretRow.value = math.max(0, at.center.dy ~/ _wordRow);
   }
 
   static final _names = RegExp(r'\{(artist|fn)\}');

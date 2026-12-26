@@ -49,6 +49,49 @@ LyricsStyleLook lyricsStyleLook(
   LyricsStyle.dialog => DialogLyricsLook(lines, skin: skin),
 };
 
+/// What a line of the view low on the Now Playing deck is given besides: its
+/// texts keep within [limit] and roll, over [range].
+class LyricsLineDeck {
+  const LyricsLineDeck({
+    required this.limit,
+    required this.range,
+    required this.position,
+    required this.onRolls,
+    required this.translationSize,
+    required this.readingSize,
+    required this.low,
+    required this.rtl,
+  });
+
+  final double limit;
+  final LyricRange range;
+
+  /// Where the track is, with animations off too.
+  final ValueListenable<Duration>? position;
+  final ValueChanged<bool> onRolls;
+
+  /// Font sizes of the rows added under the words.
+  final double translationSize;
+  final double readingSize;
+
+  /// A low row drops what only spaces the rows out.
+  final bool low;
+
+  /// The line is right to left and stands on the right.
+  final bool rtl;
+
+  /// Where the rows of a line read their place from: the track under the sung
+  /// one, its end once sung, else nowhere.
+  ValueListenable<Duration>? positionFor({
+    required bool current,
+    required bool sung,
+  }) => current
+      ? position
+      : sung
+      ? AlwaysStoppedAnimation(range.to)
+      : null;
+}
+
 /// What the row of one line is made of.
 class LyricsRowParts {
   const LyricsRowParts({
@@ -79,7 +122,7 @@ class LyricsRowParts {
   });
 
   /// Given to a row of the view low on the Now Playing deck.
-  final ({bool low, bool rtl})? deck;
+  final LyricsLineDeck? deck;
 
   final int index;
   final LyricLine line;
@@ -435,6 +478,13 @@ abstract class LyricsStyleLook {
 
   /// That view fades out towards the foot of the deck.
   bool get deckFades => true;
+
+  /// Its line size there.
+  double get deckLineSize => 22;
+
+  /// The lines of that view, [frame] without a ground the deck paints itself.
+  Widget deckStage(LyricsStage stage, Widget Function(double height) list) =>
+      frame(stage, list);
 
   /// The room above its first row.
   double deckTop(bool low) => low ? 4 : KSpace.x2;

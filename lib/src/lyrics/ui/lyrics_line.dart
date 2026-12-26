@@ -21,38 +21,6 @@ import 'translation/line_translation.dart';
 import 'translation/translated_line_text.dart';
 import 'translation/translation_text_styles.dart';
 
-/// What a line of the view low on the Now Playing deck is given besides: its
-/// texts keep within [limit] and roll, over [range].
-class LyricsLineDeck {
-  const LyricsLineDeck({
-    required this.limit,
-    required this.range,
-    required this.position,
-    required this.onRolls,
-    required this.translationSize,
-    required this.readingSize,
-    required this.low,
-    required this.rtlRight,
-  });
-
-  final double limit;
-  final LyricRange range;
-
-  /// Where the track is, with animations off too.
-  final ValueListenable<Duration>? position;
-  final ValueChanged<bool> onRolls;
-
-  /// Font sizes of the rows added under the words.
-  final double translationSize;
-  final double readingSize;
-
-  /// A low row drops what only spaces the rows out.
-  final bool low;
-
-  /// A right to left line stands on the right.
-  final bool rtlRight;
-}
-
 /// One line of synced lyrics, line [index] of its list. Every built line
 /// listens to the one [active] index and rebuilds only when it becomes or
 /// stops being the current line, never on a position tick: a line change
@@ -247,7 +215,7 @@ class _LyricsLineState extends State<LyricsLine> {
       text,
       lyricsTextAlign(widget.align),
     );
-    if (direction == TextDirection.rtl && (deck?.rtlRight ?? false)) {
+    if (deck?.rtl ?? false) {
       align = TextAlign.right;
     }
     final LyricSweep? sweep = widget.clock == null || widget.line.words.isEmpty
@@ -339,11 +307,7 @@ class _LyricsLineState extends State<LyricsLine> {
   LineRoll _roll(LyricsLineDeck deck) => LineRoll(
     limit: deck.limit,
     range: deck.range,
-    position: _current
-        ? deck.position
-        : _sung
-        ? AlwaysStoppedAnimation(deck.range.to)
-        : null,
+    position: deck.positionFor(current: _current, sung: _sung),
     onRolls: deck.onRolls,
     rule: !deck.low,
   );
@@ -389,14 +353,7 @@ class _LyricsLineState extends State<LyricsLine> {
         readingSize: widget.readingSize,
         locale: widget.locale,
         clock: widget.clock,
-        deck: widget.deck == null
-            ? null
-            : (
-                low: widget.deck!.low,
-                rtl:
-                    widget.deck!.rtlRight &&
-                    lyricDirectionOf(widget.line.text) == TextDirection.rtl,
-              ),
+        deck: widget.deck,
       ),
     );
   }

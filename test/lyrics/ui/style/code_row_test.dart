@@ -17,7 +17,6 @@ import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
 import 'package:hilody/src/lyrics/ui/plain_lyrics_view.dart';
 import 'package:hilody/src/lyrics/ui/style/code_look.dart';
 import 'package:hilody/src/lyrics/ui/style/code_row.dart';
-import 'package:hilody/src/lyrics/ui/style/deck_code.dart';
 import 'package:hilody/src/lyrics/ui/style/lyric_rows.dart';
 import 'package:hilody/src/lyrics/ui/style/lyrics_style_look.dart';
 import 'package:hilody/src/lyrics/ui/translation/line_translation.dart';
@@ -429,69 +428,6 @@ void main() {
     },
   );
 
-  testWidgets('the card holds whole rows, whatever its height and text size', (
-    tester,
-  ) async {
-    for (final (room, scale) in [(96.0, 1.0), (96.0, 2.0), (300.0, 1.0)]) {
-      host = LyricsUiHost(
-        extra: [
-          trackInfoProvider.overrideWith((ref, id) => Stream.value(null)),
-        ],
-      );
-      await host.pump(
-        tester,
-        Align(
-          alignment: Alignment.topLeft,
-          child: SizedBox(
-            width: 360,
-            child: CodeDeck(
-              rows: lyricRows(_lines),
-              card: LyricsDeckCard(
-                trackId: const TrackId(1),
-                lines: _lines,
-                index: 0,
-                at: 0,
-                sung: _lines[0],
-                room: room,
-                width: 360,
-                visible: false,
-                big: scale > 1,
-                bare: false,
-                replies: false,
-                original: _lines[0].text,
-                readingText: null,
-                translated: 'Cô ấy bảo đi',
-                pending: false,
-                replace: false,
-                rtl: null,
-                locale: null,
-                position: ValueNotifier(_s(8)),
-                words: _lines[0].words,
-                readingWords: const [],
-              ),
-            ),
-          ),
-        ),
-        textScale: scale,
-      );
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull, reason: '$room $scale');
-      final box = tester.getRect(find.byType(CodeDeck));
-      expect(box.height, room);
-      // Nobody sees the page: the caret does not blink.
-      final on = sweep(tester, 0).caret!.on;
-      for (var i = 0; i < 6; i++) {
-        await tester.pump(const Duration(milliseconds: 530));
-        expect(on.value, isTrue, reason: '$room $scale $i');
-      }
-      if (room > 200) {
-        final translation = find.textContaining('Cô ấy', findRichText: true);
-        expect(tester.getRect(translation).bottom, lessThan(box.bottom));
-      }
-      await tester.pumpWidget(const SizedBox());
-    }
-  });
-
   testWidgets('name, call and code read 3 to 1 on the ground of any cover', (
     tester,
   ) async {
@@ -595,115 +531,6 @@ void main() {
               );
             }
           }
-        }
-        await tester.pumpWidget(const SizedBox());
-      }
-    }
-  });
-
-  testWidgets('a line taller than the card starts at its start, or follows '
-      'its caret, a whole row at a time', (tester) async {
-    const text =
-        'We traded maps for coffee stains and a photograph of somewhere warm';
-    final timed = [
-      for (var i = 0, from = 0; i < 12; i++)
-        LyricWord(_s(i), _s(i + 1), from, from = from + (i < 11 ? 6 : 1)),
-    ];
-    for (final words in [const <LyricWord>[], timed]) {
-      for (final (room, scale) in [(96.0, 1.0), (72.0, 1.0), (96.0, 2.0)]) {
-        final line = LyricLine(Duration.zero, text, words: words);
-        final host = LyricsUiHost(
-          extra: [
-            trackInfoProvider.overrideWith((ref, id) => Stream.value(null)),
-          ],
-        );
-        await host.pump(
-          tester,
-          Align(
-            alignment: Alignment.topLeft,
-            child: SizedBox(
-              width: 312,
-              child: CodeDeck(
-                rows: lyricRows([line]),
-                card: LyricsDeckCard(
-                  trackId: const TrackId(1),
-                  lines: [line],
-                  index: 0,
-                  at: 0,
-                  sung: line,
-                  room: room,
-                  width: 312,
-                  visible: true,
-                  big: scale > 1,
-                  bare: false,
-                  replies: false,
-                  original: text,
-                  readingText: null,
-                  translated: null,
-                  pending: false,
-                  replace: false,
-                  rtl: null,
-                  locale: null,
-                  position: ValueNotifier(_s(60)),
-                  words: words,
-                  readingWords: const [],
-                ),
-              ),
-            ),
-          ),
-          textScale: scale,
-        );
-        await tester.pump();
-        await tester.pump();
-        final reason = '${words.length} words, $room at $scale';
-        final deck = tester.getRect(find.byType(CodeDeck));
-        final clip = tester.widget<ClipRect>(
-          find
-              .descendant(
-                of: find.byType(CodeDeck),
-                matching: find.byType(ClipRect),
-              )
-              .first,
-        );
-        final bottom = deck.top + clip.clipper!.getClip(deck.size).height;
-        final paragraph = tester.renderObject<RenderParagraph>(
-          find.descendant(
-            of: find.byType(KTextSweep),
-            matching: find.byType(RichText),
-          ),
-        );
-        final rows = [
-          for (final box in paragraph.getBoxesForSelection(
-            const TextSelection(baseOffset: 0, extentOffset: text.length),
-            boxHeightStyle: ui.BoxHeightStyle.max,
-          ))
-            box.toRect().shift(paragraph.localToGlobal(Offset.zero)),
-        ];
-        for (final row in rows) {
-          for (final edge in [deck.top, bottom]) {
-            expect(
-              row.top < edge - 1 && row.bottom > edge + 1,
-              isFalse,
-              reason: '$reason: $row cut at $edge',
-            );
-          }
-        }
-        if (words.isEmpty) {
-          expect(rows.first.top, greaterThan(deck.top), reason: reason);
-          // With line times only the caret still blinks.
-          final on = tester
-              .widget<KTextSweep>(find.byType(KTextSweep))
-              .caret!
-              .on;
-          final seen = <bool>{};
-          for (var i = 0; i < 4; i++) {
-            await tester.pump(const Duration(milliseconds: 530));
-            seen.add(on.value);
-          }
-          expect(seen, {true, false}, reason: reason);
-        } else {
-          expect(rows.last.top, greaterThan(deck.top - 1), reason: reason);
-          expect(rows.last.bottom, lessThan(bottom + 1), reason: reason);
         }
         await tester.pumpWidget(const SizedBox());
       }
@@ -1370,57 +1197,6 @@ void main() {
       expect(find.byType(RawImage), findsNothing, reason: '$text $scale');
       await tester.pumpWidget(const SizedBox());
     }
-  });
-
-  testWidgets('the sung line on the card has no picture', (tester) async {
-    final image = await tester.runAsync(
-      () => createTestImage(width: 8, height: 8),
-    );
-    final line = LyricLine(Duration.zero, pictured(3));
-    host = LyricsUiHost(
-      extra: [trackInfoProvider.overrideWith((ref, id) => Stream.value(null))],
-    );
-    await host.pump(
-      tester,
-      CodeArtScope(
-        images: {'assets/a.png': image!},
-        child: CodeDeck(
-          drawing: CodeDrawing.of(
-            const LyricsSpec(
-              kind: LyricsSkinKind.code,
-              code: LyricsCode(pictures: ['assets/a.png']),
-            ),
-          ),
-          rows: lyricRows([line]),
-          card: LyricsDeckCard(
-            trackId: const TrackId(1),
-            lines: [line],
-            index: 0,
-            at: 0,
-            sung: line,
-            room: 300,
-            width: 360,
-            visible: true,
-            big: false,
-            bare: false,
-            replies: false,
-            original: line.text,
-            readingText: null,
-            translated: null,
-            pending: false,
-            replace: false,
-            rtl: null,
-            locale: null,
-            position: ValueNotifier(_s(60)),
-            words: const [],
-            readingWords: const [],
-          ),
-        ),
-      ),
-    );
-    await tester.pump();
-    expect(find.byType(RawImage), findsNothing);
-    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('on ruled paper every part of a row is whole lines tall', (

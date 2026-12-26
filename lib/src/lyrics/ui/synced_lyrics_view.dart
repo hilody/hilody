@@ -456,7 +456,9 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
           ),
       readingSize: 14 * chosen(reading.lineScale, ReadingSize.medium.lineScale),
       low: deck.low,
-      rtlRight: !_look.rtlStaysLeft,
+      rtl:
+          !_look.rtlStaysLeft &&
+          lyricDirectionOf(_lines[i].text) == TextDirection.rtl,
     );
   }
 
@@ -604,7 +606,12 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
               onDownload: widget.onDownloadDict,
             ),
           Expanded(
-            child: lyricsSkinFace(widget.skin, _look.frame(stage, listFor)),
+            child: lyricsSkinFace(
+              widget.skin,
+              widget.deck == null
+                  ? _look.frame(stage, listFor)
+                  : _look.deckStage(stage, listFor),
+            ),
           ),
         ],
       ),

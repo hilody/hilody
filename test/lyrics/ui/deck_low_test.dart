@@ -13,6 +13,7 @@ import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_lyric_state.dart';
 import 'package:hilody/src/lyrics/ui/style/chat_row.dart';
 import 'package:hilody/src/lyrics/ui/style/code_ground.dart';
+import 'package:hilody/src/lyrics/ui/style/code_row.dart';
 import 'package:hilody/src/lyrics/ui/style/scene_layer.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
@@ -186,8 +187,10 @@ void main() {
     _chat,
     const ResolvedLyricsStyle(LyricsStyle.route),
     _scene,
+    _code,
   ]) {
-    final name = resolved.skin == null ? resolved.style.name : 'scene';
+    final name = resolved.skin?.kind.name ?? resolved.style.name;
+    final code = identical(resolved, _code);
     for (final height in [79.0, 87.0, 141.0]) {
       for (final foot in [0.0, 24.0, 48.0]) {
         for (final rows in [1, 3, 10]) {
@@ -214,14 +217,18 @@ void main() {
                 playback: playback,
               );
               final low = height < 120;
-              final top = low ? 4.0 : 8.0;
+              // Rows of code on a ground do not fade.
+              final top = code ? 12.0 : (low ? 4.0 : 8.0);
               final words = tester.getRect(
                 find.ancestor(
                   of: find.textContaining('Line 4'),
                   matching: find.byType(KRollRows),
                 ),
               );
-              expect(words.bottom, lessThanOrEqualTo(height - 14 + .5));
+              expect(
+                words.bottom,
+                lessThanOrEqualTo(height - (code ? 6 : 14) + .5),
+              );
               expect(words.top, greaterThanOrEqualTo(top - .5));
               for (final line in find.byType(LyricsLine).evaluate()) {
                 if ((line.widget as LyricsLine).index == 4) continue;

@@ -417,7 +417,7 @@ the previous availability. Errors are reported through `DictStatus`.
     `LyricsCreditLine` at the end when showing online lyrics or a translation.
 - **The synced view low on the deck (`deck_scrolling.dart`,
   `SyncedLyricsView.deck`, `lyrics_low_anchor.dart`):** a style that
-  `scrollsOnDeck` (chat, train line, scene) is shown by the view of the lyrics screen, running on
+  `scrollsOnDeck` (chat, train line, scene, code) is shown by the view of the lyrics screen, running on
   to the edge of the screen. The sung line stands as low as its words still end
   14 above the foot (6 for a view that does not fade), with as many lines before
   it as fit whole; what stands over the words of a line too tall alone (a time,
@@ -534,7 +534,7 @@ the previous availability. Errors are reported through `DictStatus`.
     the pictures of `code` and `dialog` skins too).
   - A new version of the chosen skin without lyrics stores the built-in style
     the old one stood on (`lyrics_style_follows_skins_provider.dart`).
-  - **Code** (`ui/style/code_*.dart`, `deck_code.dart`): a line is a statement,
+  - **Code** (`ui/style/code_*.dart`): a line is a statement,
     `name.call("words");`, numbered, typed with a caret as it is sung
     (`lyricTypedSpans`). The name is the only artist, else the title
     (`lyric_speaker.dart`, `code_name.dart`); the call comes from a fixed hash
@@ -547,9 +547,11 @@ the previous availability. Errors are reported through `DictStatus`.
     of their size settings. The quieter colours of a row are lifted until they
     read 3 to 1 on the page ground it is drawn on (`code_colors.dart`). Words
     that are right to left or have readings above them take a row of their own,
-    closed by `);` under them. The tall card holds whole rows of the sung line:
-    it follows a timed caret, else stands at the start. Lyrics without times are
-    the same rows with no caret. The code font is JetBrains Mono cut to Latin
+    closed by `);` under them. On the deck it is the same view, low, at 23 with
+    no fade: the words and each comment (one row) are rolling rows under the
+    name of the call, the words following a timed caret, and a sung line fades
+    no further than 72 %. Lyrics without times are the same rows with no caret,
+    on the deck too. The code font is JetBrains Mono cut to Latin
     and Vietnamese (`tool/subset_code_font.sh`); a text with letters of another
     script is written in the app font, as the list does (`code_font.dart`). A skin of
     `kind: "code"` is the same rows drawn from a `CodeDrawing` (`code_skin.dart`:
