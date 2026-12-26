@@ -24253,6 +24253,24 @@ abstract class AppLocalizations {
   /// **'Sign in to Hilody under Settings › Account to go on. Your {name} accounts and the songs in your Library stay.'**
   String cloudLockedMessage(String name);
 
+  /// No description provided for @cloudPagingStalled.
+  ///
+  /// In en, this message translates to:
+  /// **'There are more pages to read.'**
+  String get cloudPagingStalled;
+
+  /// No description provided for @cloudPagingStalledEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No songs found yet. There are more pages to read.'**
+  String get cloudPagingStalledEmpty;
+
+  /// No description provided for @cloudPagingReadMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Load more'**
+  String get cloudPagingReadMore;
+
   /// Text button at the right of the seek bar style section heading that opens the skin store.
   ///
   /// In en, this message translates to:

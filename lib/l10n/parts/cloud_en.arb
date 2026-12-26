@@ -364,5 +364,8 @@
         "type": "String"
       }
     }
-  }
+  },
+  "cloudPagingStalled": "There are more pages to read.",
+  "cloudPagingStalledEmpty": "No songs found yet. There are more pages to read.",
+  "cloudPagingReadMore": "Load more"
 }

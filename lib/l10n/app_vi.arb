@@ -13151,6 +13151,9 @@
       }
     }
   },
+  "cloudPagingStalled": "Còn trang chưa đọc.",
+  "cloudPagingStalledEmpty": "Chưa thấy bài nào. Còn trang chưa đọc.",
+  "cloudPagingReadMore": "Tải tiếp",
   "skinsStoreButton": "Cửa hàng",
   "skinsAddCardLabel": "Thêm",
   "skinsAddCardSemantics": "Thêm skin từ Cửa hàng",

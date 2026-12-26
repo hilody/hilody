@@ -17518,6 +17518,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get cloudPagingStalled => 'There are more pages to read.';
+
+  @override
+  String get cloudPagingStalledEmpty =>
+      'No songs found yet. There are more pages to read.';
+
+  @override
+  String get cloudPagingReadMore => 'Load more';
+
+  @override
   String get skinsStoreButton => 'Store';
 
   @override

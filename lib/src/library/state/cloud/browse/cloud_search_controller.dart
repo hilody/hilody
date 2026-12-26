@@ -66,6 +66,7 @@ final class CloudSearchFolderResults extends CloudSearchState {
     this.loadingMore = false,
     this.loadMoreOffline = false,
     this.loadMoreError,
+    this.stalled = false,
   });
 
   final String query;
@@ -79,6 +80,9 @@ final class CloudSearchFolderResults extends CloudSearchState {
   final bool loadingMore;
   final bool loadMoreOffline;
   final SourceError? loadMoreError;
+
+  /// The load stopped at [maxEmptyPages]; only the user goes on.
+  final bool stalled;
 
   bool get hasMore => !isLocalFilter && nextPageToken != null;
   bool get isEmpty => folders.isEmpty && files.isEmpty;
@@ -133,6 +137,20 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
       removeSessionListener?.call();
       _cancelPendingAndInFlight();
     });
+    retryAfterUnlock(
+      ref,
+      kind,
+      failed: () => switch (state) {
+        CloudSearchFailure() => true,
+        CloudSearchLibraryResults(:final loadMoreError) ||
+        CloudSearchFolderResults(:final loadMoreError) => loadMoreError != null,
+        CloudSearchIdle() ||
+        CloudSearchLoading() ||
+        CloudSearchOffline() => false,
+      },
+      retry: () =>
+          unawaited(state is CloudSearchFailure ? refresh() : loadMore()),
+    );
     return const CloudSearchIdle();
   }
 
@@ -228,12 +246,18 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
           loadingMoreSongs: true,
         );
         try {
-          final (result: response, :asked, :looped) = await readPastEmptyPages(
+          final (
+            result: response,
+            :asked,
+            :looped,
+            capped: _,
+          ) = await readPastEmptyPages(
             from: nextToken,
             read: (pageToken) =>
                 service.search(uid, query, pageToken: pageToken, cancel: token),
             isEmpty: (page) => page.songs.items.isEmpty,
             next: (page) => page.songs.nextPageToken,
+            failed: (e) => browseOperationError(e, 'search library next page'),
           );
           if (_disposed || gen != _requestGen) return;
           switch (response) {
@@ -296,7 +320,12 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
           loadingMore: true,
         );
         try {
-          final (result: response, :asked, :looped) = await readPastEmptyPages(
+          final (
+            result: response,
+            :asked,
+            :looped,
+            :capped,
+          ) = await readPastEmptyPages(
             from: nextPageToken,
             read: (pageToken) => service.searchServer(
               uid,
@@ -306,6 +335,7 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
             ),
             isEmpty: (page) => page.folders.isEmpty && page.files.isEmpty,
             next: (page) => page.nextPageToken,
+            failed: (e) => browseOperationError(e, 'search folder next page'),
           );
           if (_disposed || gen != _requestGen) return;
           switch (response) {
@@ -316,6 +346,7 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
                 files: [...files, ...value.files],
                 isLocalFilter: false,
                 nextPageToken: looped ? null : value.nextPageToken,
+                stalled: capped,
               );
             case BrowseOffline():
               state = CloudSearchFolderResults(
@@ -381,6 +412,7 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
             result: response,
             asked: _,
             :looped,
+            capped: _,
           ) = await readPastEmptyPages(
             read: (pageToken) =>
                 service.search(uid, query, pageToken: pageToken, cancel: token),
@@ -389,6 +421,7 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
                 page.albums.items.isEmpty &&
                 page.artists.items.isEmpty,
             next: (page) => page.songs.nextPageToken,
+            failed: (e) => browseOperationError(e, 'search first page'),
           );
           if (_disposed || gen != _requestGen) return;
           switch (response) {
@@ -410,6 +443,7 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
             result: response,
             asked: _,
             :looped,
+            :capped,
           ) = await readPastEmptyPages(
             read: (pageToken) => service.search(
               uid,
@@ -427,6 +461,7 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
             ),
             isEmpty: (page) => page.folders.isEmpty && page.files.isEmpty,
             next: (page) => page.nextPageToken,
+            failed: (e) => browseOperationError(e, 'search first page'),
           );
           if (_disposed || gen != _requestGen) return;
           switch (response) {
@@ -451,6 +486,7 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
                   files: value.files,
                   isLocalFilter: value.isLocalFilter,
                   nextPageToken: looped ? null : value.nextPageToken,
+                  stalled: capped,
                 );
               }
             case BrowseOffline():

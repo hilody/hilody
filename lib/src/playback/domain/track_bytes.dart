@@ -55,9 +55,17 @@ final class TrackBody extends TrackBytesResult {
 }
 
 final class TrackBytesRefused extends TrackBytesResult {
-  const TrackBytesRefused(this.kind, {this.retryAfter});
+  const TrackBytesRefused(
+    this.kind, {
+    this.retryAfter,
+    this.keepForbidden = false,
+  });
 
   final TrackBytesFailure kind;
+
+  /// Only with [TrackBytesFailure.denied]: the source's own rule forbids
+  /// keeping this song. It says nothing about the server or the account.
+  final bool keepForbidden;
 
   /// Only with [TrackBytesFailure.busy].
   final Duration? retryAfter;

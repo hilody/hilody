@@ -27,7 +27,9 @@ class CloudLockedView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final accounts = [
-      for (final a in ref.watch(cloudAccountsProvider).value ?? const [])
+      for (final a
+          in ref.watch(cloudAccountsProvider).value ??
+              const <CloudAccountView>[])
         if (a.kind == kind.name) a,
     ].length;
     final name = kind.shortTitle(context);

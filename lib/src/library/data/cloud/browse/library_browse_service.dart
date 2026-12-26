@@ -474,7 +474,13 @@ final class LibraryBrowseService {
       for (final item in raw.items)
         if (target.add(keyOf(item))) item,
     ];
-    return BrowsePage<T>(items: deduped, nextPageToken: raw.nextPageToken);
+    // A page of only what is listed already ends the list: a server that
+    // ignores the offset would otherwise hand out new tokens for ever.
+    final repeated = raw.items.isNotEmpty && deduped.isEmpty;
+    return BrowsePage<T>(
+      items: deduped,
+      nextPageToken: repeated ? null : raw.nextPageToken,
+    );
   }
 }
 
