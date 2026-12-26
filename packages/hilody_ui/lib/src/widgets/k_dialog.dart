@@ -120,14 +120,7 @@ Future<bool?> chooseAction(
       return AlertDialog(
         scrollable: true,
         title: Text(title),
-        content: message == null && details == null
-            ? null
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: KSpace.x3,
-                children: [if (message != null) KHeartText(message), ?details],
-              ),
+        content: _question(message, details),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -143,6 +136,41 @@ Future<bool?> chooseAction(
         ],
       );
     },
+  );
+}
+
+Widget? _question(String? message, Widget? details) =>
+    message == null && details == null
+    ? null
+    : Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: KSpace.x3,
+        children: [if (message != null) KHeartText(message), ?details],
+      );
+
+/// Says something and closes: one button, nothing to decide.
+Future<void> showNotice(
+  BuildContext context, {
+  required String title,
+  String? message,
+  Widget? details,
+  FocusNode? returnFocus,
+}) {
+  return showKDialog<void>(
+    context,
+    returnFocus: returnFocus,
+    builder: (context) => AlertDialog(
+      scrollable: true,
+      title: Text(title),
+      content: _question(message, details),
+      actions: [
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(MaterialLocalizations.of(context).closeButtonLabel),
+        ),
+      ],
+    ),
   );
 }
 

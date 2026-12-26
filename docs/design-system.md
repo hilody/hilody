@@ -163,6 +163,7 @@ from `package:hilody/`. General Dart rules live in
 - **Full pages** over the whole app go through `showKFullPage` (root
   navigator, Esc closes like Back); the page draws its own ground and safe
   area.
+- **Notices** (something to say, nothing to decide) use `showNotice`.
 - **Input dialogs** use `KInputDialog` inside `showKDialog`. On mobile with
   the keyboard open, the card fills the safe area above the keyboard when the
   title, one field and the actions would no longer fit. The title and actions

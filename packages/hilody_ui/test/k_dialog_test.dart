@@ -600,6 +600,32 @@ void main() {
     });
   });
 
+  testWidgets(
+    'a notice scrolls at 200 % on a low window and closes with its button',
+    (tester) async {
+      useWindow(tester, const Size(640, 320));
+      await tester.pumpWidget(
+        host(
+          _opener(
+            (c) => showNotice(
+              c,
+              title: 'Notice',
+              message: 'A long line of text. ' * 40,
+            ),
+            [],
+          ),
+          textScale: 2,
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byType(FilledButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Notice'), findsNothing);
+    },
+  );
+
   group('KHeartText', () {
     testWidgets('draws each heart as the filled icon in primary', (
       tester,
