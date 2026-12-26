@@ -602,5 +602,8 @@
         "type": "String"
       }
     }
-  }
+  },
+  "onlineMenuBarNoFavoriteAll": "Mở trang để thích từng bài",
+  "onlinePageBarNoFavoriteAll": "Bấm ♥ ở từng bài trong trang",
+  "onlineMenuBarLoading": "Đang tải bài"
 }

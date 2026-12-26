@@ -48,13 +48,15 @@ Future<void> playDetailCard(
 
 /// The track cards of an album, playlist or artist [card], from one run of
 /// its page script. Null when nothing is to be done: the run was abandoned,
-/// [root] is gone, or it failed or held no track (a toast says so).
+/// [root] is gone, or it failed or held no track (a toast says so, or
+/// [onFailed] is told instead).
 Future<List<OnlineCard>?> loadDetailCardTracks(
   ProviderContainer container,
   BuildContext root, {
   required String installId,
   required OnlineCard card,
   required RunCancel cancel,
+  VoidCallback? onFailed,
 }) async {
   final failed = AppLocalizations.of(root).libraryMenuQueueFailed;
   final loaded = await container
@@ -62,7 +64,7 @@ Future<List<OnlineCard>?> loadDetailCardTracks(
       .load(installId, card.kind, card.id, cancel: cancel);
   if (!root.mounted || loaded is OnlineAbandoned) return null;
   if (loaded is! OnlineOk<List<OnlineCard>> || loaded.value.isEmpty) {
-    showAppSnackBar(root, failed);
+    onFailed == null ? showAppSnackBar(root, failed) : onFailed();
     return null;
   }
   return loaded.value;

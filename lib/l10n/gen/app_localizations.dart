@@ -12594,6 +12594,12 @@ abstract class AppLocalizations {
   /// **'found automatically'**
   String get lyricsOnlineAuto;
 
+  /// No description provided for @lyricsOnlineKept.
+  ///
+  /// In en, this message translates to:
+  /// **'kept'**
+  String get lyricsOnlineKept;
+
   /// No description provided for @lyricsOnlineRemoved.
   ///
   /// In en, this message translates to:
@@ -12690,41 +12696,17 @@ abstract class AppLocalizations {
   /// **'No lyrics plugin installed · open the plugin store'**
   String get lyricsAddSourceSub;
 
-  /// No description provided for @lyricsBarAutoTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Found automatically on {plugin}'**
-  String lyricsBarAutoTitle(String plugin);
-
-  /// No description provided for @lyricsBarAutoSub.
-  ///
-  /// In en, this message translates to:
-  /// **'Keep it so Hilody does not search again'**
-  String get lyricsBarAutoSub;
-
-  /// No description provided for @lyricsBarKeptTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Using the kept copy'**
-  String get lyricsBarKeptTitle;
-
-  /// No description provided for @lyricsBarKeptSub.
-  ///
-  /// In en, this message translates to:
-  /// **'For this song only'**
-  String get lyricsBarKeptSub;
-
-  /// No description provided for @lyricsBarReject.
+  /// No description provided for @lyricsChoiceReject.
   ///
   /// In en, this message translates to:
   /// **'Wrong song'**
-  String get lyricsBarReject;
+  String get lyricsChoiceReject;
 
-  /// No description provided for @lyricsBarKeep.
+  /// No description provided for @lyricsChoiceKeep.
   ///
   /// In en, this message translates to:
   /// **'Keep this copy'**
-  String get lyricsBarKeep;
+  String get lyricsChoiceKeep;
 
   /// No description provided for @lyricsStatusEnableAuto.
   ///
@@ -23202,6 +23184,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{source} · {link}'**
   String onlineFromLinkLine(String source, String link);
+
+  /// No description provided for @onlineMenuBarNoFavoriteAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the page to like each song'**
+  String get onlineMenuBarNoFavoriteAll;
+
+  /// No description provided for @onlinePageBarNoFavoriteAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap ♥ on each song on this page'**
+  String get onlinePageBarNoFavoriteAll;
+
+  /// No description provided for @onlineMenuBarLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading songs'**
+  String get onlineMenuBarLoading;
 
   /// No description provided for @cloudTitle.
   ///

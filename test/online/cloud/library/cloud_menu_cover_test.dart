@@ -1,6 +1,16 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:hilody/src/library/data/cloud/browse/browse_track_writer.dart';
+import 'package:hilody/src/library/domain/info/song_details.dart';
+import 'package:hilody/src/library/state/browse/song_list_providers.dart';
+import 'package:hilody/src/library/state/favorites_providers.dart';
+import 'package:hilody/src/library/state/info/song_details_providers.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/media/domain/track_info.dart';
+import 'package:hilody/src/platform/state/file_manager_provider.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
@@ -26,6 +36,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../database/support/test_db.dart';
 import '../../../support/cloud_kinds.dart';
 import '../../../support/fake_cloud_source.dart';
+import '../../../support/memory_settings_store.dart';
+import '../../../library/ui/menus/menu_fakes.dart' show FakeFileManager;
 
 class _GatedLocators implements OnlineLibraryLocators {
   _GatedLocators(this.gate);
@@ -72,6 +84,8 @@ Future<void> _openMoonMenu(
   Future<void>? library,
   CloudKind? kind,
   ExtensionRegistry? registry,
+  CloudSongItem song = _moon,
+  List<Override> more = const [],
 }) async {
   final db = openTestDb();
   addTearDown(db.close);
@@ -91,6 +105,7 @@ Future<void> _openMoonMenu(
         onlineLibraryLocatorsProvider.overrideWithValue(
           _GatedLocators(library ?? Future.value()),
         ),
+        ...more,
       ],
       child: MaterialApp(
         theme: buildHilodyTheme(brightness: Brightness.light),
@@ -115,13 +130,100 @@ Future<void> _openMoonMenu(
       kind: kind ?? subsonicKind,
       accountUid: 'sub-1',
       accountName: 'Navidrome',
-      song: _moon,
+      song: song,
     ),
   );
   await tester.pump();
 }
 
+/// Gives every song the same row.
+class _Writer implements BrowseTrackWriter {
+  @override
+  Future<List<TrackId>> ensureTrack(
+    String uid,
+    List<CloudSongItem> songs, {
+    int? priorityIndex,
+  }) async => [TrackId(7)];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
+  testWidgets('the header of a cloud song opens its info over the menu; Back '
+      'returns to the menu', (tester) async {
+    await _openMoonMenu(
+      tester,
+      Stream.value(const <String>{}),
+      more: [
+        browseTrackWriterProvider.overrideWithValue(_Writer()),
+        trackRowLoaderProvider.overrideWithValue(
+          (ids) async => [
+            TrackInfo(
+              id: ids.single,
+              title: 'Moon',
+              status: TrackAvailability.remote,
+              relPath: 's-1',
+            ),
+          ],
+        ),
+        songDetailsProvider.overrideWith(
+          (ref, id) => Stream<SongDetails?>.value(null),
+        ),
+        favoriteTrackIdsProvider.overrideWith(
+          (ref) => const Stream<Set<TrackId>>.empty(),
+        ),
+        settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+        fileManagerProvider.overrideWithValue(FakeFileManager()),
+      ],
+    );
+    await tester.pumpAndSettle();
+    // The info page, by the message its "not found" details draw.
+    final info = find.text(_en.libraryNotFoundMessage);
+
+    await tester.tap(find.text('Moon'));
+    await tester.pumpAndSettle();
+    expect(info, findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(info, findsNothing);
+    expect(find.byType(KMenuActionBar), findsOneWidget);
+  });
+
+  testWidgets('a cloud song copies title, artist and album only, and goes to '
+      'its album and artist', (tester) async {
+    await _openMoonMenu(
+      tester,
+      Stream.value(const <String>{}),
+      song: const CloudSongItem(
+        accountUid: 'sub-1',
+        locator: 's-1',
+        relPath: 'Moon.flac',
+        serverTags: CloudSongTags(
+          title: 'Moon',
+          artists: ['Fixture'],
+          album: 'Tides',
+          albumId: 'al-1',
+          artistId: 'ar-1',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(_en.libraryMenuGoTo));
+    await tester.pumpAndSettle();
+    expect(find.text('Tides'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(_en.libraryMenuCopy));
+    await tester.pumpAndSettle();
+    expect(find.text('Tides'), findsOneWidget);
+    expect(find.textContaining('–'), findsNothing);
+    expect(find.textContaining('Moon.flac'), findsNothing);
+  });
+
   testWidgets('the song menu says that its source is blocked', (tester) async {
     final db = openTestDb();
     addTearDown(db.close);

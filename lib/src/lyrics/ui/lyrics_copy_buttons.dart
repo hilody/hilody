@@ -15,20 +15,18 @@ import '../state/online/online_commands_provider.dart';
 import 'lyrics_keep_notice.dart';
 import 'online/online_row_info.dart';
 
-final _log = Logger('lyrics_online_bar');
+final _log = Logger('lyrics_copy_buttons');
 
-/// The bar under "Lời cho bài này" when there is something to do with the
-/// online copy that shows: an automatically found one can be kept or refused
-/// ("Tự tìm thấy trên LRCLIB · Giữ để lần sau không tìm lại"), a kept one
-/// refused. Empty (nothing drawn) in every other case.
+/// The buttons under the row whose online copy shows: an automatically found
+/// one can be refused or kept, a kept one refused.
 ///
 /// Each button closes the modal through [close], then writes. [close] returns
 /// false when the modal is already closing: nothing is written then, so a
 /// double tap writes once. The command is called in the same turn as the
 /// close, while the modal still watches the track's lyrics: the command reads
 /// what the track shows at that moment.
-class LyricsOnlineBar extends ConsumerWidget {
-  const LyricsOnlineBar({
+class LyricsCopyButtons extends ConsumerWidget {
+  const LyricsCopyButtons({
     super.key,
     required this.trackId,
     required this.info,
@@ -36,7 +34,9 @@ class LyricsOnlineBar extends ConsumerWidget {
   });
 
   final TrackId trackId;
-  final OnlineRowInfo? info;
+
+  /// A copy that shows ([OnlineRowInfo.selected]).
+  final OnlineRowInfo info;
   final bool Function() close;
 
   /// Closes the modal, runs [command], then tells the user how it went:
@@ -71,78 +71,40 @@ class LyricsOnlineBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final info = this.info;
-    if (info == null || !info.selected) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
     final auto = info.autoShown;
-    final title = auto
-        ? l10n.lyricsBarAutoTitle(info.providerName)
-        : l10n.lyricsBarKeptTitle;
-    final sub = auto ? l10n.lyricsBarAutoSub : l10n.lyricsBarKeptSub;
-    final words = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
+    // Wraps as a group when both do not fit on one line.
+    return Wrap(
+      spacing: KSpace.x2,
+      runSpacing: KSpace.x1,
       children: [
-        Text(title, style: text.titleSmall?.copyWith(color: scheme.onSurface)),
-        Text(
-          sub,
-          style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-        ),
-      ],
-    );
-    final buttons = [
-      TextButton(
-        onPressed: () => _write(
-          context,
-          ref,
-          (c) => c.reject(trackId),
-          auto ? (n) => n.refusedAuto() : (n) => n.refusedKept(),
-        ),
-        child: Text(l10n.lyricsBarReject),
-      ),
-      if (auto)
-        FilledButton.tonal(
+        TextButton(
+          style: TextButton.styleFrom(
+            foregroundColor: scheme.onSecondaryContainer,
+            // The row lays this out for exactly this inner padding, at every
+            // text scale.
+            padding: const EdgeInsets.symmetric(horizontal: KSpace.x3),
+          ),
           onPressed: () => _write(
             context,
             ref,
-            (c) => c.keepAuto(trackId),
-            (n) => n.kept(info.providerName),
+            (c) => c.reject(trackId),
+            auto ? (n) => n.refusedAuto() : (n) => n.refusedKept(),
           ),
-          child: Text(l10n.lyricsBarKeep),
+          child: Text(l10n.lyricsChoiceReject),
         ),
-    ];
-    return Semantics(
-      container: true,
-      child: ColoredBox(
-        color: scheme.surfaceContainerHighest,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            KSpace.x6,
-            KSpace.x3,
-            KSpace.x4,
-            KSpace.x4,
+        if (auto)
+          FilledButton(
+            onPressed: () => _write(
+              context,
+              ref,
+              (c) => c.keepAuto(trackId),
+              (n) => n.kept(info.providerName),
+            ),
+            child: Text(l10n.lyricsChoiceKeep),
           ),
-          // The buttons sit beside the words when both fit on one line, else
-          // under them; a label never wraps (the buttons wrap as a group
-          // first), and nothing overflows at large text.
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: KSpace.x3,
-            runSpacing: KSpace.x2,
-            children: [
-              words,
-              Wrap(
-                spacing: KSpace.x2,
-                runSpacing: KSpace.x1,
-                children: buttons,
-              ),
-            ],
-          ),
-        ),
-      ),
+      ],
     );
   }
 }

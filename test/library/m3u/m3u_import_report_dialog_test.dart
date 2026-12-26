@@ -41,10 +41,11 @@ Future<List<bool?>> _pump(
   String locale = 'en',
   double width = 400,
   double textScale = 1,
+  double height = 900,
   ThemeData? theme,
 }) async {
   t.view.devicePixelRatio = 1;
-  t.view.physicalSize = Size(width, 900);
+  t.view.physicalSize = Size(width, height);
   addTearDown(t.view.reset);
   final popped = <bool?>[];
   await t.pumpWidget(
@@ -277,6 +278,26 @@ void main() {
     expect(find.text(vi.playlistM3uReportSkipped(1)), findsOneWidget);
     expect(find.text('Mở playlist'), findsOneWidget);
     expect(find.text('Đóng'), findsOneWidget);
+  });
+
+  testWidgets('a short window scrolls the title away with the last line', (
+    t,
+  ) async {
+    await _pump(
+      t,
+      _result(problems: _lines(M3uProblemKind.unresolved, 7), truncated: true),
+      width: 640,
+      height: 320,
+      textScale: 2,
+    );
+    expect(t.takeException(), isNull);
+    final title = find.text(l10n.playlistM3uReportTitle);
+    final top = t.getTopLeft(title).dy;
+    final last = find.text(l10n.m3uReportTruncated(m3uMaxPathLines));
+    await t.ensureVisible(last);
+    await t.pumpAndSettle();
+    expect(last.hitTestable(), findsOneWidget);
+    expect(t.getTopLeft(title).dy, lessThan(top));
   });
 
   for (final (width, scale, dark) in [
