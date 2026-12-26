@@ -147,6 +147,9 @@ Future<SkinPreviewPngPair> captureLyricsPreviewPair(
   ui.FlutterView? view,
   Future<LyricsScenePictures?> Function(LyricsSceneKey key) decode =
       decodeLyricsScene,
+  Future<ui.Image?> Function(LyricsSceneFiles files, String path, double dpr)
+      decodeArt =
+      decodeLyricsCodeArt,
 }) async {
   LyricsScenePictures? scene;
   if (spec.scene != null && files != null) {
@@ -162,11 +165,7 @@ Future<SkinPreviewPngPair> captureLyricsPreviewPair(
   final art = <String, ui.Image>{};
   if (files != null) {
     for (final path in CodeDrawing.of(spec).art) {
-      final image = await decodeLyricsCodeArt(
-        files,
-        path,
-        skinPreviewPixelRatio,
-      );
+      final image = await decodeArt(files, path, skinPreviewPixelRatio);
       if (image != null) art[path] = image;
     }
   }

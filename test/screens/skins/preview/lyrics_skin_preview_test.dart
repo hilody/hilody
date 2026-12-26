@@ -591,6 +591,24 @@ void main() {
     });
   });
 
+  testWidgets('the pictures of a code skin are decoded by the given decoder', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      final asked = <String>[];
+      await captureLyricsPreviewPair(
+        coded().installed!.manifest!.specOf<LyricsSpec>()!,
+        files: LyricsSceneFiles('art', (_) async => null),
+        decodeArt: (_, path, _) async {
+          asked.add(path);
+          return createTestImage(width: 8, height: 8);
+        },
+        view: tester.view,
+      );
+      expect(asked, ['assets/a.png', 'assets/b.png']);
+    });
+  });
+
   testWidgets('both kinds draw their 800 x 320 pictures', (tester) async {
     await tester.runAsync(() async {
       for (final kind in [LyricsSkinKind.chat, LyricsSkinKind.route]) {
