@@ -11,6 +11,34 @@ import 'package:hilody/src/text/domain/romanizer.dart';
 
 void main() {
   group('RomanizerNative', () {
+    test('reads radicals as their ideographs, keyed and placed by the '
+        'original line', () async {
+      // Kangxi "two", "man", "sun" and the supplement radical "mother".
+      const line = '\u2F06\u2F08の\u2F47と\u2E9F';
+      List<String>? sent;
+      final romanizer = RomanizerNative(
+        romanizeLinesFn: (texts, lang, {cancel}) async {
+          sent = texts;
+          return const ReadingBatchDto(
+            usedDictionary: true,
+            lines: [
+              LineReadingDto(
+                ruby: [RubySpanDto(start: 0, end: 2, text: 'ふたり')],
+                text: 'futari no hi to haha',
+                segments: [],
+              ),
+            ],
+          );
+        },
+      );
+
+      final batch = await romanizer.read(const [line], ReadingLang.ja);
+
+      expect(sent, ['二人の日と母']);
+      expect(sent!.single.length, line.length);
+      expect(batch.lines[line]?.ruby.single.end, 2);
+    });
+
     test('forwards Japanese and Chinese to the bridge', () async {
       final sent = <TextLangDto>[];
       final romanizer = RomanizerNative(

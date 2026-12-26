@@ -4,6 +4,13 @@ import 'package:hilody/src/text/domain/romanizer.dart';
 
 void main() {
   group('detectReadingScript', () {
+    test('counts a radical as Han, so its line is read', () {
+      // Kangxi "two" and "man", then a kana line.
+      final detected = detectReadingScript(const ['\u2F06\u2F08', 'そら']);
+
+      expect(detected.languageFor('\u2F06\u2F08'), ReadingLang.ja);
+    });
+
     test('Korean song with an English section romanizes Korean lines only', () {
       const lines = [
         '밤하늘 아래서 노래해',
