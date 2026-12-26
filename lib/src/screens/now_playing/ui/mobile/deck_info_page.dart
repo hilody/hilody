@@ -1,28 +1,25 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../foundation/format/date_text.dart';
 import '../../../../library/domain/history/history_days.dart';
+import '../../../../library/domain/info/release_date.dart';
 import '../../../../library/domain/info/song_details.dart';
 import '../../../../library/state/info/song_details_providers.dart';
-import '../../../../library/ui/info/song_info_formats.dart';
 import '../../../../playback/state/playback_providers.dart';
 import '../../../../plugins/state/remote_sources_provider.dart';
 
 const deckInfoPage = 'info';
 
-/// How many rows of a tall page fit under its first one in [height].
-int deckRowsUnder(BuildContext context, double height) {
-  final scaler = MediaQuery.textScalerOf(context);
-  final first = KBottomDeck.firstRowHeight(scaler, Theme.of(context).textTheme);
-  // The last row may run 2 past the card, under its fade.
-  return ((height - first + 2) / KBottomDeck.extraRowHeight(scaler))
-      .floor()
-      .clamp(0, 8);
-}
+/// Lines of a tile: the name of a fact over the fact.
+const double _labelLine = 16;
+const double _valueLine = 22;
 
-/// Facts of the current song.
+/// Facts of the current song: one line, or tiles.
 class DeckInfoPage extends KDeckPage {
   const DeckInfoPage({
     required this.label,
@@ -44,101 +41,227 @@ class DeckInfoPage extends KDeckPage {
 
   @override
   Widget build(BuildContext context, KDeckRoom room) {
-    Widget line({bool two = false}) =>
-        KDeckLine(label: label, text: spoken, icon: KIcons.info, twoLines: two);
-    if (room.line) return line();
-    final count = deckRowsUnder(context, room.size.height);
-    if (count == 0) {
-      final compact =
-          KBottomDeck.heightOf(
-            scaler: MediaQuery.textScalerOf(context),
-            text: Theme.of(context).textTheme,
-            bottomInset: 0,
-          ) -
-          KBottomDeck.headHeight;
-      return Align(
-        alignment: Alignment.topCenter,
-        child: SizedBox(height: compact, child: line()),
-      );
+    if (room.line) {
+      return KDeckLine(label: label, text: spoken, icon: KIcons.info);
     }
-    return KDeckTall(
-      first: line(two: true),
-      rows: [_InfoRows(count: count)],
+    final height = room.size.height - KDeckCardLabel.heightIn(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        KDeckCardLabel(label),
+        _Tiles(height: height),
+      ],
     );
   }
 }
 
-/// "today" / "yesterday" inside a sentence, else the date.
-String _listenDay(AppLocalizations l10n, int epochMs) {
-  final day = localDay(DateTime.fromMillisecondsSinceEpoch(epochMs));
-  return switch (dayLabelKind(day, localDay(DateTime.now()))) {
-    DayLabelKind.today => l10n.historyDayToday.toLowerCase(),
-    DayLabelKind.yesterday => l10n.historyDayYesterday.toLowerCase(),
-    _ => formatInfoDay(epochMs, l10n.localeName),
-  };
-}
+typedef _Fact = ({String name, String value, int flex});
 
-/// The further facts of the current song under the tall Info page, at most
-/// [count]; a fact the app does not have is left out.
-class _InfoRows extends ConsumerStatefulWidget {
-  const _InfoRows({required this.count});
+/// The facts of the current song as one or two rows of tiles in [height]; a
+/// fact the app does not have gets no tile.
+class _Tiles extends ConsumerStatefulWidget {
+  const _Tiles({required this.height});
 
-  final int count;
+  final double height;
 
   @override
-  ConsumerState<_InfoRows> createState() => _InfoRowsState();
+  ConsumerState<_Tiles> createState() => _TilesState();
 }
 
-class _InfoRowsState extends ConsumerState<_InfoRows> {
+class _TilesState extends ConsumerState<_Tiles> {
   /// What the page last showed: the read stops while it is off screen.
-  SongDetails? _last;
+  AsyncValue<SongDetails?> _last = const AsyncValue.loading();
 
   @override
   Widget build(BuildContext context) {
     final id = ref.watch(nowPlayingProvider.select((n) => n.value?.trackId));
     if (id == null) return const SizedBox.shrink();
     if (KBottomDeck.pageShownOf(context)) {
-      _last = ref.watch(songCardDetailsProvider(id)).value ?? _last;
+      _last = ref.watch(songCardDetailsProvider(id));
     }
-    final d = _last;
-    if (d == null || d.id != id) return const SizedBox.shrink();
+    final d = _last.value;
+    // Not read yet, or still the song before this one.
+    if (d == null ? _last.isLoading : d.id != id) {
+      return const SizedBox.shrink();
+    }
     final l10n = AppLocalizations.of(context);
-    final locale = l10n.localeName;
-    final remote = d.remote;
+    final rows = d == null ? const <List<_Fact>>[] : _facts(l10n, d);
+    if (rows.isEmpty) return _unknown(context, l10n);
+
+    final scaler = MediaQuery.textScalerOf(context);
+    final big = scaler.scale(10) >= 16;
+    final words = scaler.scale(_labelLine) + scaler.scale(_valueLine);
+    final tile = math.max(
+      0.0,
+      math.min(
+        math.max(62.0, (words + 2 - 1e-6).ceilToDouble()),
+        widget.height - 2,
+      ),
+    );
+    final two = 2 + 2 * tile + KSpace.x2 <= widget.height;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(KSpace.x4, 2, KSpace.x4, 0),
+      child: Column(
+        children: [
+          for (final (i, row) in rows.take(two ? 2 : 1).indexed)
+            Padding(
+              padding: EdgeInsets.only(top: i == 0 ? 0 : KSpace.x2),
+              child: SizedBox(
+                height: tile,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Large text has room for two, alike.
+                    for (final (j, fact)
+                        in (big ? row.take(2) : row).indexed) ...[
+                      if (j > 0) const SizedBox(width: KSpace.x2),
+                      Expanded(
+                        flex: big ? 1 : fact.flex,
+                        child: _Tile(fact, named: tile >= words),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _unknown(BuildContext context, AppLocalizations l10n) => Padding(
+    padding: const EdgeInsets.fromLTRB(KSpace.x6, KSpace.x1, KSpace.x6, 0),
+    child: Text(
+      l10n.libraryInfoUnknown,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: Theme.of(context).textTheme.titleMedium,
+    ),
+  );
+
+  /// The rows of tiles the song has, empty ones left out.
+  List<List<_Fact>> _facts(AppLocalizations l10n, SongDetails d) {
+    _Fact? fact(String name, String? value, {int flex = 1}) =>
+        value == null || value.isEmpty
+        ? null
+        : (name: name, value: value, flex: flex);
     final released = d.releaseDate;
     final year = d.year ?? released?.year;
-    final List<String?> facts;
+    final remote = d.remote;
+    final List<List<_Fact?>> rows;
     if (remote != null) {
-      final name = ref.watch(
+      final source = ref.watch(
         remoteSourcesProvider.select((s) => s.nameOf(remote.installId)),
       );
-      final date = released != null
-          ? formatReleaseDate(released)
-          : year?.toString();
-      facts = [
-        name == null ? null : l10n.playbackDeckSource(name),
-        date == null ? null : l10n.playbackDeckPublished(date),
+      rows = [
+        [
+          fact(l10n.libraryInfoGroupSource, source),
+          fact(l10n.libraryInfoReleased, _released(released, year)),
+        ],
       ];
     } else {
       final last = d.lastPlayedAt;
-      final genre = d.genre;
-      final what = [
-        if (year != null) l10n.playbackDeckYear('$year'),
-        if (genre != null && genre.isNotEmpty) genre,
-      ];
-      facts = [
-        last == null
-            ? null
-            : l10n.playbackDeckLastPlayed(_listenDay(l10n, last)),
-        what.isEmpty ? null : what.join(' · '),
-        l10n.playbackDeckAdded(formatInfoDay(d.addedAt, locale)),
+      rows = [
+        [
+          fact(l10n.libraryInfoAlbum, d.album, flex: 2),
+          fact(
+            l10n.libraryInfoPlayCount,
+            d.playCount > 0 ? '${d.playCount}' : null,
+          ),
+          fact(l10n.librarySortYear, year?.toString()),
+        ],
+        [
+          fact(l10n.libraryInfoGenre, d.genre),
+          fact(
+            l10n.libraryInfoLastPlayed,
+            last == null ? null : _listenDay(l10n, last),
+          ),
+          fact(
+            l10n.libraryInfoAdded,
+            dayText(DateTime.fromMillisecondsSinceEpoch(d.addedAt)),
+          ),
+        ],
       ];
     }
-    return Column(
-      children: [
-        for (final fact in facts.nonNulls.take(widget.count))
-          KDeckRow(text: fact),
-      ],
+    return [
+      for (final row in rows)
+        if (row.nonNulls.toList() case final facts when facts.isNotEmpty) facts,
+    ];
+  }
+}
+
+/// The whole date where the tag gave one, else the year.
+String? _released(ReleaseDate? date, int? year) {
+  if (date case ReleaseDate(:final month?, :final day?)) {
+    return dayText(DateTime(date.year, month, day));
+  }
+  return year?.toString();
+}
+
+/// "Today" / "Yesterday", else the date.
+String _listenDay(AppLocalizations l10n, int epochMs) {
+  final at = DateTime.fromMillisecondsSinceEpoch(epochMs);
+  return switch (dayLabelKind(localDay(at), localDay(DateTime.now()))) {
+    DayLabelKind.today => l10n.historyDayToday,
+    DayLabelKind.yesterday => l10n.historyDayYesterday,
+    _ => dayText(at),
+  };
+}
+
+class _Tile extends StatelessWidget {
+  const _Tile(this.fact, {required this.named});
+
+  final _Fact fact;
+
+  /// Whether there is room for the name over the value.
+  final bool named;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final ink = theme.colorScheme.onSurface;
+    Widget line(String text, TextStyle style) => Text(
+      text,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.ellipsis,
+      style: style,
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: ink.withValues(alpha: 0.07),
+        borderRadius: KRadius.sm,
+      ),
+      child: ClipRect(
+        child: OverflowBox(
+          maxHeight: double.infinity,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: KSpace.x3),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (named)
+                  line(
+                    fact.name,
+                    theme.textTheme.labelMedium!.copyWith(
+                      height: _labelLine / 12,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                line(
+                  fact.value,
+                  theme.textTheme.titleMedium!.copyWith(
+                    height: _valueLine / 16,
+                    fontWeight: FontWeight.w700,
+                    color: ink,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

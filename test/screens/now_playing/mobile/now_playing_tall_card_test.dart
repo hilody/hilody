@@ -249,18 +249,21 @@ void main() {
     await _finish(tester);
   });
 
-  testWidgets('the info page adds what the app knows, and a song change '
+  testWidgets('the info page shows what the app knows, and a song change '
       'keeps the page', (tester) async {
     final (host, _) = await _open(tester);
     await _back(tester);
     await _back(tester);
     expect(_deck(tester).page, 'info');
-    expect(find.textContaining('Added to library'), findsOneWidget);
-    expect(find.textContaining('Last played'), findsNothing);
+    // No album, no year, never played: the date it was added alone.
+    expect(_inDeck('Added'), findsOneWidget);
+    expect(_inDeck('Album'), findsNothing);
+    expect(_inDeck('Last played'), findsNothing);
+    expect(_inDeck('Plays'), findsNothing);
     await host.run(tester, host.h.c.next);
     await _rest(tester);
     expect(_deck(tester).page, 'info');
-    expect(find.textContaining('Added to library'), findsOneWidget);
+    expect(_inDeck('Added'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _finish(tester);
   });
@@ -282,7 +285,7 @@ void main() {
     await _rest(tester);
     await _back(tester);
     await _back(tester);
-    expect(find.textContaining('Added to library'), findsOneWidget);
+    expect(_inDeck('Added'), findsOneWidget);
     expect(asked, isEmpty);
 
     final page = container.listen(
@@ -405,9 +408,9 @@ void main() {
     await _finish(tester);
   });
 
-  testWidgets('the dates of the info page have no time, and a recent listen '
-      'is named', (tester) async {
-    final (host, _) = await _open(tester);
+  testWidgets('the dates of the info page have no time, stand day first, '
+      'and a recent listen is named', (tester) async {
+    final (host, _) = await _open(tester, size: const Size(412, 1100));
     final now = DateTime.now();
     Future<void> listened(DateTime at) => host.run(
       tester,
@@ -421,18 +424,28 @@ void main() {
             ),
           ),
     );
+    await host.run(
+      tester,
+      () => host.h.db
+          .update(host.h.db.tracks)
+          .write(
+            TracksCompanion(
+              album: const Value(null),
+              addedAt: Value(DateTime(2021, 3, 5, 12).millisecondsSinceEpoch),
+            ),
+          ),
+    );
     await listened(now);
     await _back(tester);
     await _back(tester);
-    expect(_inDeck('Last played today'), findsOneWidget);
+    expect(_inDeck('Today'), findsOneWidget);
     await listened(DateTime(now.year, now.month, now.day - 1, 12));
     await _rest(tester);
-    expect(_inDeck('Last played yesterday'), findsOneWidget);
-    await listened(DateTime(2020, 3, 5, 12));
+    expect(_inDeck('Yesterday'), findsOneWidget);
+    await listened(DateTime(2020, 4, 6, 12));
     await _rest(tester);
-    expect(_inDeck('Last played Mar 5, 2020'), findsOneWidget);
-    final added = tester.widget<Text>(find.textContaining('Added to library'));
-    expect(added.data, isNot(contains(':')));
+    expect(_inDeck('06/04/2020'), findsOneWidget);
+    expect(_inDeck('05/03/2021'), findsOneWidget);
     await _finish(tester);
   });
 
@@ -490,11 +503,11 @@ void main() {
     await drag.moveBy(const Offset(100, 0));
     await _rest(tester);
     expect(read(), isTrue);
-    expect(find.textContaining('Added to library'), findsOneWidget);
+    expect(_inDeck('Added'), findsOneWidget);
     await drag.up();
     await _rest(tester);
     expect(_deck(tester).page, 'info');
-    expect(find.textContaining('Added to library'), findsOneWidget);
+    expect(_inDeck('Added'), findsOneWidget);
 
     await tester.drag(find.byType(KBottomDeck), const Offset(-120, 0));
     await _rest(tester);
@@ -517,8 +530,8 @@ void main() {
     await _finish(tester);
   });
 
-  testWidgets('the info page of a library song: last listen, year and genre, '
-      'date added', (tester) async {
+  testWidgets('the info page of a library song: one tile for each fact it '
+      'has', (tester) async {
     final (host, _) = await _open(tester);
     // One write a run: a watching query must finish before the next write.
     await host.run(
@@ -534,16 +547,16 @@ void main() {
           .insertOnConflictUpdate(
             PlayStatsCompanion.insert(
               trackId: Value(host.h.tracks.first.value),
-              playCount: 1,
+              playCount: 42,
               lastPlayedAt: Value(DateTime.now().millisecondsSinceEpoch),
             ),
           ),
     );
     await _back(tester);
     await _back(tester);
-    expect(_inDeck('Last played today'), findsOneWidget);
-    expect(_inDeck('Year 2017 · Pop'), findsOneWidget);
-    expect(find.textContaining('Added to library'), findsOneWidget);
+    for (final text in ['Plays', '42', 'Year', '2017']) {
+      expect(_inDeck(text), findsOneWidget, reason: text);
+    }
     await _finish(tester);
   });
 
@@ -588,9 +601,10 @@ void main() {
     );
     await _back(tester);
     await _back(tester);
-    expect(_inDeck('Source Audius'), findsOneWidget);
-    expect(_inDeck('Published 2019'), findsOneWidget);
-    expect(find.textContaining('Added to library'), findsNothing);
+    for (final text in ['Source', 'Audius', 'Release date', '2019']) {
+      expect(_inDeck(text), findsOneWidget, reason: text);
+    }
+    expect(_inDeck('Album'), findsNothing);
     expect(tester.takeException(), isNull);
     await _finish(tester);
   });

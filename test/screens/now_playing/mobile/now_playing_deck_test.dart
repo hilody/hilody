@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/domain/info/release_date.dart';
+import 'package:hilody/src/library/domain/info/song_details.dart';
+import 'package:hilody/src/library/state/info/song_details_providers.dart';
 import 'package:hilody/src/media/domain/track_art.dart';
 import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/media/domain/remote_track_info.dart';
@@ -97,6 +100,7 @@ Future<_Deck> _pump(
   double? row,
   Upcoming upcoming = const Upcoming([], 0),
   double textScale = 1,
+  SongDetails? details,
 }) async {
   final world = NotifierProvider<_Live, _World>(
     () => _Live(
@@ -131,6 +135,7 @@ Future<_Deck> _pump(
         return never.stream;
       }),
       upNextProvider.overrideWith((ref) => ref.watch(world).next),
+      songCardDetailsProvider.overrideWith((ref, id) => Stream.value(details)),
       upcomingProvider.overrideWith((ref, limit) => upcoming),
       remoteSourcesProvider.overrideWithValue(
         sources ??
@@ -485,5 +490,133 @@ void main() {
     await _pump(tester, next: const NoNeighbour(), row: 144);
     expect(find.text('Hết hàng đợi'), findsOneWidget);
     expect(find.byType(TrackCover), findsNothing);
+  });
+
+  SongDetails facts({
+    String? album = 'Divide',
+    int? year = 2017,
+    String? genre = 'Pop',
+    int playCount = 42,
+    int? lastPlayedAt,
+    RemoteTrackInfo? remote,
+    ReleaseDate? released,
+  }) => SongDetails(
+    id: const TrackId(1),
+    title: 'Shape of You',
+    status: remote == null ? SongFileStatus.present : SongFileStatus.remote,
+    addedAt: DateTime(2021, 3, 5, 12).millisecondsSinceEpoch,
+    folder: null,
+    album: album,
+    year: year,
+    genre: genre,
+    playCount: playCount,
+    lastPlayedAt: lastPlayedAt,
+    remote: remote,
+    releaseDate: released,
+  );
+
+  const names = [
+    'Album',
+    'Số lần nghe',
+    'Năm',
+    'Thể loại',
+    'Nghe gần nhất',
+    'Ngày thêm',
+    'Nguồn',
+    'Ngày phát hành',
+  ];
+
+  /// The names of the tiles on the page.
+  List<String> tiles() => [
+    for (final name in names)
+      if (find.text(name).evaluate().isNotEmpty) name,
+  ];
+
+  double wide(WidgetTester tester, String name) => tester
+      .getSize(
+        find
+            .ancestor(of: find.text(name), matching: find.byType(DecoratedBox))
+            .first,
+      )
+      .width;
+
+  final listened = DateTime(2020, 4, 6, 12).millisecondsSinceEpoch;
+
+  testWidgets('a tall info page: a tile for each fact, the album twice as '
+      'wide', (tester) async {
+    await _pump(tester, details: facts(lastPlayedAt: listened), row: 176);
+    await _toInfo(tester);
+    expect(tiles(), names.sublist(0, 6));
+    expect(wide(tester, 'Album'), closeTo(2 * wide(tester, 'Năm'), 0.01));
+    expect(find.text('06/04/2020'), findsOneWidget);
+    expect(find.text('05/03/2021'), findsOneWidget);
+  });
+
+  for (final (gone, details) in [
+    ('Album', facts(album: null, lastPlayedAt: listened)),
+    ('Số lần nghe', facts(playCount: 0, lastPlayedAt: listened)),
+    ('Năm', facts(year: null, lastPlayedAt: listened)),
+    ('Thể loại', facts(genre: null, lastPlayedAt: listened)),
+    ('Nghe gần nhất', facts()),
+  ]) {
+    testWidgets('a tall info page without $gone drops that tile alone', (
+      tester,
+    ) async {
+      await _pump(tester, details: details, row: 176);
+      await _toInfo(tester);
+      expect(tiles(), [
+        for (final name in names.sublist(0, 6))
+          if (name != gone) name,
+      ]);
+    });
+  }
+
+  const remote = RemoteTrackInfo(
+    sourceId: 1,
+    installId: 'audius',
+    locator: 'x',
+  );
+
+  testWidgets('a tall info page of an online song: its source and release '
+      'date', (tester) async {
+    await _pump(
+      tester,
+      details: facts(
+        year: null,
+        remote: remote,
+        released: const ReleaseDate(year: 2019, month: 3, day: 9),
+      ),
+      row: 176,
+    );
+    await _toInfo(tester);
+    expect(tiles(), ['Nguồn', 'Ngày phát hành']);
+    expect(find.text('09/03/2019'), findsOneWidget);
+  });
+
+  testWidgets('a tall info page with no fact at all says so', (tester) async {
+    await _pump(
+      tester,
+      sources: RemoteSources(const {}),
+      details: facts(year: null, remote: remote),
+      row: 176,
+    );
+    await _toInfo(tester);
+    expect(tiles(), isEmpty);
+    expect(find.text('Không rõ'), findsOneWidget);
+  });
+
+  testWidgets('a tall info page at large text: two tiles to a row, alike', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      details: facts(lastPlayedAt: listened),
+      row: 176,
+      textScale: 2,
+    );
+    await _toInfo(tester);
+    expect(tiles(), ['Album', 'Số lần nghe']);
+    expect(wide(tester, 'Album'), closeTo(wide(tester, 'Số lần nghe'), 0.01));
+    expect(tester.takeException(), isNull);
   });
 }
