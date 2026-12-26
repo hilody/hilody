@@ -238,14 +238,12 @@ class _SkinPicture extends ConsumerWidget {
     final picture = path == null || read == null
         ? empty
         : switch (ref.watch(_pictureProvider((read: read, path: path)))) {
-            AsyncData(value: final bytes?) => AspectRatio(
-              aspectRatio: 5 / 2,
-              child: Image.memory(
-                bytes,
-                fit: BoxFit.cover,
-                cacheWidth: 800,
-                errorBuilder: (_, _, _) => empty,
-              ),
+            AsyncData(value: final bytes?) => KPreviewImage(
+              bytes: bytes,
+              intrinsicSize: const Size(800, 320),
+              height: 64,
+              borderRadius: KRadius.sm,
+              errorBuilder: (_, _, _) => empty,
             ),
             AsyncLoading() => const SizedBox.shrink(),
             _ => empty,
