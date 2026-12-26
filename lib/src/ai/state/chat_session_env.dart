@@ -70,8 +70,9 @@ class SessionEnvironment implements LoopEnvironment {
     if (row == null || row.installedAt != conversation.installGeneration) {
       return null;
     }
-    final spec = rows.manifestOf(row)?.chat;
-    if (spec == null) return null;
+    final manifest = rows.manifestOf(row);
+    final spec = manifest?.chat;
+    if (manifest == null || spec == null) return null;
     final config = await _ref
         .read(pluginConfigStoreProvider)
         .configForRun(installId);
@@ -82,12 +83,15 @@ class SessionEnvironment implements LoopEnvironment {
               ? configured
               : null);
     if (model == null) return null;
+    final maxOutput = config['maxOutputTokens'];
     return LoopPlugin(
       installId: installId,
       installGeneration: row.installedAt,
       version: row.version,
       model: model,
       capabilities: spec.capabilitiesOf(model),
+      maxOutputTokens: maxOutput is int ? maxOutput : null,
+      host: manifest.hosts.firstOrNull,
       pausedUntil: _ref.read(pluginPausesProvider).until(installId),
     );
   }
