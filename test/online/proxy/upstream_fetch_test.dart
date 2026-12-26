@@ -85,7 +85,7 @@ void main() {
       rig.h.fixture.redirect('/a', 'http://cdn.example.test/b');
       expect(
         codeOf(await follow('https://stream.example.test/a')),
-        isNot('ok'),
+        'redirect-blocked',
       );
       expect(rig.h.fixture.requests, hasLength(1));
     });
