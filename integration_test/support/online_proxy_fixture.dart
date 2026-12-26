@@ -297,7 +297,6 @@ class OnlineWorld {
     String slug,
   ) async {
     final rows = c.read(pluginRowsProvider);
-    final db = c.read(appDatabaseProvider);
     final json = streamingWith(name: 'IT $slug', hosts: ['example.com']);
     final scripts = (json['script']! as Map<String, Object?>).values;
     final package = packageOf(json, {
