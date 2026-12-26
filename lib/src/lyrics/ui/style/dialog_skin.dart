@@ -1,9 +1,14 @@
+import 'dart:math' as math;
+
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../plugins/domain/package/lyrics_code_read.dart'
-    show codeSideContrast;
+    show codeSideContrast, codeTextContrast;
+import '../../../plugins/domain/package/lyrics_dialog_read.dart'
+    show dialogGrounds, dialogRowAlpha;
 import '../../../plugins/domain/package/lyrics_spec.dart';
+import '../../../plugins/domain/package/skin_contrast.dart';
 import '../../state/lyrics_code_art_provider.dart';
 import 'lyrics_skin_paint.dart';
 
@@ -38,7 +43,32 @@ typedef DialogPalette = ({
   Color name,
   double unsung,
   double oldest,
+  double row,
 });
+
+/// Room around the words of the box and where its mark and page number stand,
+/// from the edges of the frame.
+typedef DialogInsets = ({
+  double side,
+  double top,
+  double markSide,
+  double markFoot,
+  double pageFoot,
+});
+
+/// A frame thicker than the built-in's pushes everything in, clear of its
+/// strokes.
+DialogInsets dialogInsets(DialogFrame? frame) {
+  final side = math.max(18.0, (frame?.slice ?? 0) * .75);
+  final lift = (side - 18) * 2;
+  return (
+    side: side,
+    top: math.max(20.0, side),
+    markSide: math.max(16.0, side),
+    markFoot: 6 + lift,
+    pageFoot: 4 + lift,
+  );
+}
 
 /// Everything a `dialog` skin changes in how the style is drawn. The built-in
 /// style is the one that changes nothing.
@@ -62,11 +92,18 @@ class DialogDrawing {
   final LyricsDialog spec;
   final DialogType type;
 
+  /// A skin's rows are set as its box is; the built-in's are lighter.
+  FontWeight get rowWeight => skin == null ? FontWeight.w600 : type.weight;
+
+  /// The small rows grow less than the words.
+  double get subScale => math.min(type.scale, 1.2);
+
   /// A layer of the scene slides, so the song's time has to be followed.
   bool get drifts => spec.scene.any((layer) => layer.drift != 0);
 
   /// The pictures shown in the theme of [brightness], to be decoded.
-  List<LyricsArtRequest> art(Brightness brightness) {
+  /// [grow]: how much larger than its tile the scene may be drawn.
+  List<LyricsArtRequest> art(Brightness brightness, {double grow = 1}) {
     final dark = brightness == Brightness.dark;
     String pick(String light, String? other) => dark ? other ?? light : light;
     return [
@@ -88,8 +125,8 @@ class DialogDrawing {
       for (final layer in spec.scene)
         (
           path: pick(layer.image, layer.darkImage),
-          width: dialogTileWidth,
-          height: dialogTileHeight,
+          width: dialogTileWidth * grow,
+          height: dialogTileHeight * grow,
           full: false,
         ),
     ];
@@ -132,12 +169,18 @@ class DialogDrawing {
       name: name,
       unsung: faded(.72, 3),
       oldest: faded(_skinOldest, 3),
+      // A ground on which nothing reads over every scene: no scene shows
+      // through the rows.
+      row:
+          lowestContrast(colours.text, dialogGrounds(colours.background)) >=
+              codeTextContrast
+          ? dialogRowAlpha
+          : 1,
     );
   }
 
   /// [child] on the colours of the skin.
   Widget themed(Widget child) {
-    if (spec.light == null) return child;
     return Builder(
       builder: (context) {
         final theme = Theme.of(context);
@@ -164,4 +207,7 @@ class DialogDrawing {
   }
 
   double oldestRow(ColorScheme scheme) => palette(scheme)?.oldest ?? _oldest;
+
+  /// How solid the rows over the scene are.
+  double rowAlpha(ColorScheme scheme) => palette(scheme)?.row ?? dialogRowAlpha;
 }

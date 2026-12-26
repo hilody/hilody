@@ -30,6 +30,11 @@ LyricsDialog readLyricsDialog(JsonObject raw, SeekbarFields f) {
       _object(raw, 'colors', 'lyrics.colors', f) ?? const <String, Object?>{};
   final darkColors =
       _object(dark, 'colors', 'lyrics.dark.colors', f) ?? const {};
+  // A code skin lays its dark colours flat; here they are under `colors`.
+  if (dark.containsKey('background')) warnLyrics(f, 'lyrics.dark.background');
+  if (dark.containsKey('frame') && !raw.containsKey('frame')) {
+    warnLyrics(f, 'lyrics.dark.frame');
+  }
   return LyricsDialog(
     light: _colours(colors, 'lyrics.colors', f),
     dark: darkColors.isEmpty
@@ -92,9 +97,16 @@ LyricsDialogColours? _colours(JsonObject map, String path, SeekbarFields f) {
   if (map.containsKey('text') && asked == null) {
     warnLyrics(f, '$path.text', problem: SkinWarningProblem.invalidColor);
   }
+  bool reads(int ink, List<int> on) =>
+      lowestContrast(ink, on) >= codeTextContrast;
+  // On a middle grey nothing reads over every scene: the rows are then drawn
+  // solid, and the words only have to read on the ground.
+  final held = [_black, _white, ?asked].any((ink) => reads(ink, grounds))
+      ? grounds
+      : [background];
   var text = asked;
-  if (asked == null || lowestContrast(asked, grounds) < codeTextContrast) {
-    text = lowestContrast(_black, grounds) >= lowestContrast(_white, grounds)
+  if (asked == null || !reads(asked, held)) {
+    text = lowestContrast(_black, held) >= lowestContrast(_white, held)
         ? _black
         : _white;
     if (asked != null) {
@@ -277,6 +289,14 @@ List<DialogLayer> _scene(JsonObject raw, JsonObject dark, SeekbarFields f) {
     final image = _image(layer, 'lyrics.scene', f);
     if (image == null) continue;
     final other = i < darkLayers.length ? asObject(darkLayers[i]) : null;
+    if (i < darkLayers.length && other == null) {
+      warnLyrics(
+        f,
+        'lyrics.dark.scene',
+        problem: SkinWarningProblem.wrongType,
+        expectedType: SkinExpectedType.object,
+      );
+    }
     read.add((
       image: image,
       darkImage: other == null ? null : _image(other, 'lyrics.dark.scene', f),
@@ -288,6 +308,7 @@ List<DialogLayer> _scene(JsonObject raw, JsonObject dark, SeekbarFields f) {
         hi: dialogDriftRange.max,
         fallback: 0,
       ),
+      pixelated: f.flag(layer, 'pixelated', 'lyrics.scene'),
     ));
   }
   return List.unmodifiable(read);

@@ -961,7 +961,14 @@ void main() {
             inset: 9,
             edge: DialogFrameEdge.stretch,
           ),
-          scene: [(image: 'assets/a.png', darkImage: null, drift: 0)],
+          scene: [
+            (
+              image: 'assets/a.png',
+              darkImage: null,
+              drift: 0,
+              pixelated: false,
+            ),
+          ],
         ),
       ),
     );

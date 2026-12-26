@@ -231,10 +231,13 @@ class _DialogStageState extends ConsumerState<DialogStage> {
       shape: portrait.shape,
       insideSide: 72,
     );
-    final chrome = dialogChrome(context, face);
+    final chrome = dialogChrome(context, face, drawing.spec.frame);
     final textWidth = math.max(1.0, boxWidth - chrome.width);
     final rise = face.rise(big: big, scaler: scaler);
-    final nextHeight = math.max(32.0, scaler.scale(13) * 1.4 + 14);
+    final nextHeight = math.max(
+      32.0,
+      scaler.scale(13 * drawing.type.scale) * 1.4 + 14,
+    );
     final boxBottom = nextHeight + KSpace.x4;
 
     final layout = stage.layout;
@@ -276,6 +279,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
           },
           ruby: (i) => stage.reading(i)?.hasRuby ?? false,
           translated: translated,
+          subScale: drawing.subScale,
           minReadingRows: expects ? 1 : 0,
           width: textWidth,
           maxHeight: math.max(
@@ -602,11 +606,13 @@ class _DialogStageState extends ConsumerState<DialogStage> {
   }) {
     final lines = _stage.lyrics.lines;
     final scheme = Theme.of(context).colorScheme;
+    final drawing = widget.look.drawing;
     final style = dialogTextStyle(
       context,
-      15,
+      15 * drawing.type.scale,
       _stage.locale,
-    ).copyWith(fontWeight: FontWeight.w600);
+      weight: drawing.rowWeight,
+    );
     final scaler = MediaQuery.textScalerOf(context);
     final rows = <Widget>[];
     var left = height;
@@ -626,7 +632,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
       if (left < 0) break;
       final index = i;
       Widget row = Material(
-        color: scheme.surface.withValues(alpha: .86),
+        color: scheme.surface.withValues(alpha: drawing.rowAlpha(scheme)),
         borderRadius: KRadius.sm,
         child: InkWell(
           borderRadius: KRadius.sm,
@@ -704,8 +710,12 @@ class _DialogStageState extends ConsumerState<DialogStage> {
         !lyricGapShown(lines, widget.look.ends, next)) {
       next++;
     }
-    final style = dialogSubStyle(context)
-        .copyWith(fontSize: 13, color: scheme.onSurface);
+    final drawing = widget.look.drawing;
+    final style = dialogSubStyle(context).copyWith(
+      fontSize: 13 * drawing.type.scale,
+      fontWeight: drawing.skin == null ? null : drawing.type.weight,
+      color: scheme.onSurface,
+    );
     final String? label;
     final String text;
     if (next >= lines.length) {
@@ -721,7 +731,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
     final index = next;
     return Material(
       key: dialogNextKey,
-      color: scheme.surface.withValues(alpha: .86),
+      color: scheme.surface.withValues(alpha: drawing.rowAlpha(scheme)),
       borderRadius: KRadius.sm,
       child: InkWell(
         borderRadius: KRadius.sm,

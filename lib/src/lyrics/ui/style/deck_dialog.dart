@@ -86,7 +86,7 @@ class DialogDeck extends ConsumerWidget {
       card.locale,
       weight: drawing.type.weight,
     );
-    final chrome = dialogChrome(context, face);
+    final chrome = dialogChrome(context, face, drawing.spec.frame);
     final rise = face.rise(
       big: card.big,
       scaler: MediaQuery.textScalerOf(context),
@@ -102,6 +102,7 @@ class DialogDeck extends ConsumerWidget {
       maxHeight: room,
       maxRows: _cardRows,
       maxSubRows: 1,
+      subScale: drawing.subScale,
     );
     return SizedBox(
       height: card.room,

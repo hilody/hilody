@@ -28,18 +28,19 @@ const Key dialogFocusKey = ValueKey('dialog-focus');
 /// The widest the box may be.
 const double dialogMaxWidth = 620;
 
-/// Room inside the frame, and under the words for text of the usual size.
-const EdgeInsets _padding = EdgeInsets.fromLTRB(18, 20, 18, 20);
-
-/// How far the page number stands above the foot of the box.
-const double _pageFoot = 4;
-
-/// Room under the words: it holds the page number as the text grows.
-double _foot(BuildContext context) {
+/// Room around the words inside [frame]; under them it holds the page number
+/// as the text grows.
+EdgeInsets _room(BuildContext context, DialogFrame? frame) {
+  final insets = dialogInsets(frame);
   final style = Theme.of(context).textTheme.labelMedium!;
   final number =
       MediaQuery.textScalerOf(context).scale(style.fontSize!) * style.height!;
-  return math.max(_padding.bottom, number.ceilToDouble() + _pageFoot);
+  return EdgeInsets.fromLTRB(
+    insets.side,
+    insets.top,
+    insets.side,
+    math.max(insets.top, number.ceilToDouble() + insets.pageFoot),
+  );
 }
 
 /// The most rows of words the box holds, and of translation and reading.
@@ -73,11 +74,9 @@ TextStyle dialogTextStyle(
   locale: locale,
 );
 
-TextStyle dialogSubStyle(BuildContext context) => Theme.of(context)
-    .textTheme
-    .bodyMedium!
-    .copyWith(
-      fontSize: 14,
+TextStyle dialogSubStyle(BuildContext context, {double scale = 1}) =>
+    Theme.of(context).textTheme.bodyMedium!.copyWith(
+      fontSize: 14 * scale,
       height: 1.4,
       color: Theme.of(context).colorScheme.onSurfaceVariant,
     );
@@ -138,8 +137,8 @@ class DialogSaid {
   return (rows: rows, row: row);
 }
 
-double _subRow(BuildContext context) =>
-    MediaQuery.textScalerOf(context).scale(14) * 1.4;
+double _subRow(BuildContext context, double scale) =>
+    MediaQuery.textScalerOf(context).scale(14 * scale) * 1.4;
 
 /// The one height of the box of a song: the rows of words it keeps room for,
 /// those of translation and reading, and the height of all of them.
@@ -160,6 +159,7 @@ DialogFit dialogFit(
   required double maxHeight,
   int maxRows = _rows,
   int maxSubRows = _subRows,
+  double subScale = 1,
 }) {
   final longest = [
     for (var i = 0; i < lines.length; i++)
@@ -168,7 +168,7 @@ DialogFit dialogFit(
   var rows = math.min(2, maxRows);
   var row = 0.0;
   var readingRows = math.min(minReadingRows, maxSubRows);
-  final sub = dialogSubStyle(context);
+  final sub = dialogSubStyle(context, scale: subScale);
   final scaler = MediaQuery.textScalerOf(context);
   var wordsFull = false;
   // Rows with furigana are taller: one of them is measured, however short.
@@ -206,7 +206,9 @@ DialogFit dialogFit(
   double height() {
     final added =
         math.min(translationRows, subRows) + math.min(readingRows, subRows);
-    return rows * row + added * _subRow(context) + (added > 0 ? _subGap : 0);
+    return rows * row +
+        added * _subRow(context, subScale) +
+        (added > 0 ? _subGap : 0);
   }
 
   while (height() > maxHeight && (subRows > 1 || rows > 1)) {
@@ -293,13 +295,17 @@ class DialogFace {
 /// Room of the frame around its words, [width] wide, with [face].
 ({double width, double height}) dialogChrome(
   BuildContext context,
-  DialogFace face,
-) => (
-  width:
-      _padding.horizontal +
-      (face.inside && face.picture != null ? face.insideSide + 12 : 0),
-  height: _padding.top + _foot(context),
-);
+  DialogFace face, [
+  DialogFrame? frame,
+]) {
+  final room = _room(context, frame);
+  return (
+    width:
+        room.horizontal +
+        (face.inside && face.picture != null ? face.insideSide + 12 : 0),
+    height: room.vertical,
+  );
+}
 
 /// The box of a visual novel: the sung line typed as it is sung, the singer's
 /// name and picture. A line with word times too long for [fit] turns pages with
@@ -453,11 +459,11 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
     if (words == null) _pages = const [];
 
     final onTap = widget.onTap;
+    final skinFrame = widget.drawing.spec.frame;
+    final insets = dialogInsets(skinFrame);
+    final room = _room(context, skinFrame);
     Widget content = Padding(
-      padding: _padding.copyWith(
-        left: inside ? side + 30 : null,
-        bottom: _foot(context),
-      ),
+      padding: room.copyWith(left: inside ? insets.side + side + 12 : null),
       child: SizedBox(
         width: double.infinity,
         height: widget.height,
@@ -469,6 +475,7 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
               start: said.gap!.start,
               running: widget.running,
               size: widget.size,
+              weight: widget.drawing.type.weight,
             ),
       ),
     );
@@ -489,7 +496,6 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
         ),
       );
     }
-    final skinFrame = widget.drawing.spec.frame;
     final frame = CustomPaint(
       key: dialogBoxKey,
       painter: skinFrame == null
@@ -504,11 +510,28 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
               ),
               fill: scheme.surfaceContainerHigh,
               dpr: MediaQuery.devicePixelRatioOf(context),
+              words: room,
             ),
       child: content,
     );
 
     final marked = said.gap == null && said.text.isNotEmpty;
+    final drawing = widget.drawing;
+    // A skin's name is set in its font, at its size, in the same 26 dp.
+    final nameSize = 14 * drawing.type.scale;
+    final nameStyle =
+        (drawing.skin == null
+                ? theme.textTheme.labelLarge!
+                : theme.textTheme.bodyLarge!)
+            .copyWith(
+              fontSize: nameSize,
+              height: 26 / nameSize,
+              letterSpacing: 0,
+              fontWeight: drawing.skin == null
+                  ? FontWeight.w700
+                  : drawing.type.weight,
+              color: scheme.onPrimary,
+            );
     Widget box = Stack(
       clipBehavior: Clip.none,
       children: [
@@ -518,10 +541,8 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
         ),
         if (picture != null)
           Positioned(
-            left: inside ? 16 : 10,
-            top: inside
-                ? rise + _padding.top
-                : rise - face._pictureRise(big: big),
+            left: inside ? insets.side - 2 : 10,
+            top: inside ? rise + room.top : rise - face._pictureRise(big: big),
             child: AnimatedOpacity(
               opacity: widget.showPicture ? 1 : 0,
               duration: still ? Duration.zero : KMotion.lineFade,
@@ -546,12 +567,7 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
                   face.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelLarge!.copyWith(
-                    fontSize: 14,
-                    height: 26 / 14,
-                    fontWeight: FontWeight.w700,
-                    color: scheme.onPrimary,
-                  ),
+                  style: nameStyle,
                 ),
               ),
             ),
@@ -559,8 +575,8 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
         ),
         if (_pages.length > 1)
           Positioned(
-            right: 40,
-            bottom: _pageFoot,
+            right: insets.markSide + 24,
+            bottom: insets.pageFoot,
             child: Text(
               '${math.min(_page, _pages.length - 1) + 1}/${_pages.length}',
               key: dialogPageKey,
@@ -571,13 +587,16 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
           ),
         if (marked && (!playing || _ended))
           Positioned(
-            right: 16,
-            bottom: 6,
-            child: _DialogMark(
-              key: dialogMarkKey,
-              paused: !playing,
-              color: scheme.primary,
-              skin: widget.drawing.spec.mark,
+            right: insets.markSide,
+            bottom: insets.markFoot,
+            // It may move at every frame: nothing else is painted with it.
+            child: RepaintBoundary(
+              child: _DialogMark(
+                key: dialogMarkKey,
+                paused: !playing,
+                color: scheme.primary,
+                skin: widget.drawing.spec.mark,
+              ),
             ),
           ),
       ],
@@ -711,7 +730,7 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
       );
     }
 
-    final sub = dialogSubStyle(context);
+    final sub = dialogSubStyle(context, scale: widget.drawing.subScale);
     Widget small(String text, {TextDirection? direction}) => Text(
       text,
       style: sub,
@@ -942,8 +961,10 @@ class _DialogGap extends ConsumerWidget {
     required this.end,
     required this.running,
     required this.size,
+    required this.weight,
   });
 
+  final FontWeight weight;
   final LyricLine line;
   final Duration start;
   final Duration end;
@@ -984,7 +1005,7 @@ class _DialogGap extends ConsumerWidget {
             padding: const EdgeInsets.only(left: 5),
             child: Text(
               AppLocalizations.of(context).lyricsChatGapLeft(left),
-              style: dialogTextStyle(context, size * .85, null),
+              style: dialogTextStyle(context, size * .85, null, weight: weight),
             ),
           ),
         ],

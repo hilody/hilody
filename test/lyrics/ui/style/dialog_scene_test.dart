@@ -4,7 +4,7 @@ import 'package:hilody/src/lyrics/ui/style/dialog_skin_art.dart';
 import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
 
 const _layers = <DialogLayer>[
-  (image: 'assets/a.png', darkImage: null, drift: 5),
+  (image: 'assets/a.png', darkImage: null, drift: 5, pixelated: false),
 ];
 
 void main() {

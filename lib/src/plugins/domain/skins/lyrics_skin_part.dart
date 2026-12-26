@@ -58,7 +58,7 @@ class LyricsSkinPart extends SkinPart {
           dialogFrameSide,
         );
         // Two pixels to the dp: both corners of a side have to fit in it.
-        if (frame.slice * 4 > math.min(header.width, header.height)) {
+        if (frame.slice * 4 >= math.min(header.width, header.height)) {
           throw PackageProblemError(
             InvalidAsset(
               path,

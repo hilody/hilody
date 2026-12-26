@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +15,7 @@ import 'dialog_log_row.dart';
 import 'dialog_skin.dart';
 import 'dialog_skin_art.dart';
 import 'dialog_stage.dart';
+import 'lyrics_skin_paint.dart';
 import 'lyrics_style_look.dart';
 
 /// The clock of a sliding scene.
@@ -107,6 +110,7 @@ class DialogLyricsLook extends LyricsStyleLook {
     open: _open,
     shown: shown,
     hidden: _hidden(parts.index),
+    drawing: drawing,
   );
 
   @override
@@ -133,7 +137,12 @@ class DialogLyricsLook extends LyricsStyleLook {
   @override
   Widget stillPicture(Widget lines) => drawing.spec == const LyricsDialog()
       ? lines
-      : drawing.themed(DialogStill(drawing: drawing, line: _sample));
+      : drawing.themed(
+          lyricsSkinFace(
+            drawing.skin,
+            DialogStill(drawing: drawing, line: _sample),
+          ),
+        );
 
   String get _sample {
     final words = [
@@ -149,7 +158,16 @@ class DialogLyricsLook extends LyricsStyleLook {
     return drawing.themed(
       Builder(
         builder: (context) {
-          final art = drawing.art(Theme.of(context).brightness);
+          // The scene is drawn larger over a tall area; no area is taller than
+          // the display.
+          final display = View.of(context).display;
+          final grow = math.max(
+            1.0,
+            display.size.longestSide /
+                display.devicePixelRatio /
+                dialogTileHeight,
+          );
+          final art = drawing.art(Theme.of(context).brightness, grow: grow);
           return CodeArt(
             skin: drawing.skin,
             art: scene

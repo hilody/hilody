@@ -63,7 +63,13 @@ const DialogPortraitSpec dialogDefaultPortrait = (
 );
 
 /// One layer of the scene, sliding [drift] dp each second of the song.
-typedef DialogLayer = ({String image, String? darkImage, double drift});
+/// [pixelated] keeps its dots sharp when it is drawn larger.
+typedef DialogLayer = ({
+  String image,
+  String? darkImage,
+  double drift,
+  bool pixelated,
+});
 
 /// What only a `dialog` skin says. Everything left out is the built-in's.
 class LyricsDialog {

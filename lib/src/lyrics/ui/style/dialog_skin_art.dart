@@ -9,7 +9,7 @@ import '../../../plugins/domain/package/lyrics_spec.dart';
 import 'code_art.dart';
 import 'dialog_skin.dart';
 
-/// [value] on a whole device pixel.
+/// [value] on a whole device pixel of the box drawn in.
 double _snap(double value, double dpr) => (value * dpr).roundToDouble() / dpr;
 
 /// Device pixels a layer drifting [drift] dp a second has slid at [at] of the
@@ -26,6 +26,7 @@ class DialogFramePainter extends CustomPainter {
     required this.image,
     required this.fill,
     required this.dpr,
+    this.words = EdgeInsets.zero,
   });
 
   final DialogFrame frame;
@@ -34,6 +35,9 @@ class DialogFramePainter extends CustomPainter {
   final ui.Image? image;
   final Color fill;
   final double dpr;
+
+  /// Room around the words: no part of the picture is drawn inside it.
+  final EdgeInsets words;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -63,6 +67,11 @@ class DialogFramePainter extends CustomPainter {
     final paint = Paint()
       ..isAntiAlias = false
       ..filterQuality = FilterQuality.medium;
+    canvas.save();
+    final inner = words.deflateRect(Offset.zero & size);
+    if (words != EdgeInsets.zero && !inner.isEmpty) {
+      canvas.clipRect(inner, clipOp: ui.ClipOp.difference, doAntiAlias: false);
+    }
     for (var row = 0; row < 3; row++) {
       for (var col = 0; col < 3; col++) {
         if (row == 1 && col == 1) continue;
@@ -106,6 +115,7 @@ class DialogFramePainter extends CustomPainter {
         }
       }
     }
+    canvas.restore();
   }
 
   @override
@@ -113,7 +123,8 @@ class DialogFramePainter extends CustomPainter {
       old.frame != frame ||
       old.image != image ||
       old.fill != fill ||
-      old.dpr != dpr;
+      old.dpr != dpr ||
+      old.words != words;
 }
 
 /// The scene of a skin on the ground of its box: each layer a tile repeated
@@ -202,7 +213,12 @@ class _DialogSkinSceneState extends State<DialogSkinScene> {
         color: Theme.of(context).colorScheme.surface,
         child: CustomPaint(
           size: Size.infinite,
-          painter: _ScenePainter(images, _slid, _dpr),
+          painter: _ScenePainter(
+            images,
+            [for (final layer in widget.layers) layer.pixelated],
+            _slid,
+            _dpr,
+          ),
         ),
       ),
     );
@@ -210,9 +226,11 @@ class _DialogSkinSceneState extends State<DialogSkinScene> {
 }
 
 class _ScenePainter extends CustomPainter {
-  _ScenePainter(this.images, this.slid, this.dpr) : super(repaint: slid);
+  _ScenePainter(this.images, this.pixelated, this.slid, this.dpr)
+    : super(repaint: slid);
 
   final List<ui.Image?> images;
+  final List<bool> pixelated;
   final ValueListenable<List<int>> slid;
   final double dpr;
 
@@ -233,8 +251,7 @@ class _ScenePainter extends CustomPainter {
       );
       final paint = Paint()
         ..isAntiAlias = false
-        // Pixel art stays sharp when it is drawn larger.
-        ..filterQuality = image.width < width * dpr
+        ..filterQuality = pixelated[i]
             ? FilterQuality.none
             : FilterQuality.medium;
       final moved = i < slid.value.length ? slid.value[i] / dpr : 0.0;
@@ -251,7 +268,10 @@ class _ScenePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ScenePainter old) =>
-      !listEquals(old.images, images) || old.dpr != dpr || old.slid != slid;
+      !listEquals(old.images, images) ||
+      !listEquals(old.pixelated, pixelated) ||
+      old.dpr != dpr ||
+      old.slid != slid;
 }
 
 /// The still picture of a skin: its box with [line] on its scene.
@@ -266,8 +286,13 @@ class DialogStill extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final frame = drawing.spec.frame;
+    final insets = dialogInsets(frame);
+    final room = EdgeInsets.symmetric(
+      horizontal: insets.side,
+      vertical: insets.top,
+    );
     final text = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
+      padding: room,
       child: Text(
         line,
         maxLines: 2,
@@ -299,6 +324,7 @@ class DialogStill extends StatelessWidget {
               ),
               fill: scheme.surfaceContainerHigh,
               dpr: MediaQuery.devicePixelRatioOf(context),
+              words: room,
             ),
             child: text,
           );
