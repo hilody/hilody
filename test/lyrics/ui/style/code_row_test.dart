@@ -172,7 +172,14 @@ void main() {
       active = ValueNotifier(-1);
       await pump(tester, width: width, textScale: scale);
       final before = heights(tester);
-      for (final (line, at) in [(0, 0), (0, 1500), (0, 9000), (1, 4000)]) {
+      // The last one leaves every line before it a sung one.
+      for (final (line, at) in [
+        (0, 0),
+        (0, 1500),
+        (0, 9000),
+        (1, 4000),
+        (6, 0),
+      ]) {
         active.value = line;
         clock.value = Duration(milliseconds: at);
         await tester.pumpAndSettle();
@@ -274,16 +281,39 @@ void main() {
     expect(sweep(tester, 2).caret, isNull);
   });
 
+  testWidgets('paused, the caret asks for two frames a second at most', (
+    tester,
+  ) async {
+    await pump(tester);
+    active.value = 1;
+    clock.value = _s(5);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    // Each turn of the blink is one frame, and nothing else asks for one.
+    var turns = 0;
+    void turned() => turns++;
+    final on = sweep(tester, 1).caret!.on..addListener(turned);
+    for (var i = 0; i < 100; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(tester.binding.hasScheduledFrame, isFalse);
+    }
+    on.removeListener(turned);
+    expect(turns, inInclusiveRange(5, 10));
+  });
+
   testWidgets('with animations off the caret stands', (tester) async {
     await pump(tester, still: true);
-    active.value = 2;
-    await tester.pumpAndSettle();
-    final on = sweep(tester, 2).caret!.on;
-    for (var i = 0; i < 4; i++) {
-      await tester.pump(const Duration(milliseconds: 530));
-      expect(on.value, isTrue);
+    // A line with word times and one without.
+    for (final line in [1, 2]) {
+      active.value = line;
+      await tester.pumpAndSettle();
+      final on = sweep(tester, line).caret!.on;
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 530));
+        expect(on.value, isTrue, reason: '$line');
+      }
+      expect(tester.binding.hasScheduledFrame, isFalse);
     }
-    expect(tester.binding.hasScheduledFrame, isFalse);
   });
 
   testWidgets('a break counts down in eight cells; a short one is empty', (
@@ -622,6 +652,17 @@ void main() {
         }
         if (words.isEmpty) {
           expect(rows.first.top, greaterThan(deck.top), reason: reason);
+          // With line times only the caret still blinks.
+          final on = tester
+              .widget<KTextSweep>(find.byType(KTextSweep))
+              .caret!
+              .on;
+          final seen = <bool>{};
+          for (var i = 0; i < 4; i++) {
+            await tester.pump(const Duration(milliseconds: 530));
+            seen.add(on.value);
+          }
+          expect(seen, {true, false}, reason: reason);
         } else {
           expect(rows.last.top, greaterThan(deck.top - 1), reason: reason);
           expect(rows.last.bottom, lessThan(bottom + 1), reason: reason);
