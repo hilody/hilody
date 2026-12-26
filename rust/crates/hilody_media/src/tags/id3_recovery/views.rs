@@ -10,6 +10,8 @@
 
 use std::io::{self, Read, Seek, SeekFrom};
 
+use symphonia::core::io::MediaSource;
+
 use super::MAX_ID3_CHUNKS;
 
 /// What a masked chunk id reads as. WAV and AIFF readers skip unknown chunks.
@@ -96,6 +98,16 @@ impl<R: Seek> Seek for OffsetView<R> {
 
     fn stream_position(&mut self) -> io::Result<u64> {
         Ok(self.pos)
+    }
+}
+
+impl MediaSource for OffsetView<Box<dyn MediaSource>> {
+    fn is_seekable(&self) -> bool {
+        self.inner.is_seekable()
+    }
+
+    fn byte_len(&self) -> Option<u64> {
+        self.inner.byte_len().map(|n| n.saturating_sub(self.offset))
     }
 }
 
@@ -240,6 +252,13 @@ mod tests {
         let mut view = OffsetView::new(Cursor::new(bytes()), 40).unwrap();
         assert!(read_all(&mut view).is_empty());
         assert_eq!(view.read(&mut []).unwrap(), 0);
+    }
+
+    #[test]
+    fn an_offset_view_of_a_media_source_is_shorter_by_its_offset() {
+        let inner: Box<dyn MediaSource> = Box::new(Cursor::new(bytes()));
+        let view = OffsetView::new(inner, 10).unwrap();
+        assert_eq!(view.byte_len(), Some(22));
     }
 
     #[test]

@@ -293,7 +293,7 @@ tiles, top result, menus).
   (`state/actions/online_library_state.dart`, shared with
   `cloudLibraryLocatorsProvider` in `cloud_play.dart`) wait for
   `installedPluginProvider` while loading, rethrow plugin-load errors, and
-  check library membership for `buildOnlineSongMenu` (disabling the library
+  check library membership for `buildBrowseSongMenu` (disabling the library
   row on failure/timeout so an unknown state never offers an actionable Add);
   group 1 renders `[favorite, playlist, library]` (`MenuItemId.library`,
   omitted for live stations with `card.duration == null`), and

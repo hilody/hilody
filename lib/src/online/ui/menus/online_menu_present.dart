@@ -2,12 +2,19 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../library/ui/menus/copy_menu.dart';
+import '../../../library/ui/menus/go_to_menu.dart';
 import '../../../library/ui/menus/menu_action_runner.dart';
+import '../../../library/ui/menus/menu_model.dart';
 import '../../../library/ui/menus/menu_page_presenter.dart';
 import '../../../library/ui/menus/menu_renderer.dart';
+import '../../../library/ui/menus/song_menu_header.dart';
+import '../../../library/ui/menus/web_link_rows.dart';
+import '../../../media/domain/track_art.dart';
 import '../../domain/contract/online_capabilities.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/actions/online_copy_link.dart';
@@ -15,6 +22,8 @@ import '../../state/actions/online_favorite_locators_provider.dart';
 import '../../state/actions/online_library_state.dart';
 import '../../state/actions/online_track_resolve.dart';
 import '../../state/online_data_providers.dart';
+import '../rows/online_card_cover.dart' show onlineCardCoverRef;
+import 'browse_song_menu.dart';
 import 'online_menu_actions.dart';
 import 'online_menu_footer.dart';
 import 'online_song_info_tap.dart';
@@ -44,23 +53,59 @@ Future<bool?> readMenuFavorite(
   }
 }
 
-Future<bool?> _readInLibrary(
+/// Keeps the heart of an open song menu live.
+class MenuFavoriteWatch {
+  ValueNotifier<bool>? _live;
+  ProviderSubscription<AsyncValue<Set<String>>>? _watching;
+
+  /// Watches whether [id] is in [provider], starting at [favorite]; null when
+  /// that could not be read, and then there is nothing to watch.
+  ValueNotifier<bool>? start(
+    ProviderContainer container,
+    StreamProvider<Set<String>> provider,
+    String id,
+    bool? favorite,
+  ) {
+    if (favorite == null) return null;
+    final live = _live = ValueNotifier(favorite);
+    _watching = container.listen<AsyncValue<Set<String>>>(provider, (_, next) {
+      final ids = next.value;
+      if (ids != null) live.value = ids.contains(id);
+    }, fireImmediately: true);
+    return live;
+  }
+
+  /// Stops listening; the menu may still be on screen, leaving.
+  void close() {
+    _watching?.close();
+    _watching = null;
+  }
+
+  /// Only once the menu is gone: its bar listens until then.
+  void dispose() {
+    _live?.dispose();
+    _live = null;
+  }
+}
+
+Future<BrowseLibraryState> _readInLibrary(
   ProviderContainer container,
   String installId,
   OnlineCard card,
 ) async {
   // Live stations (no duration) have no library row.
-  if (card.duration == null) return null;
+  if (card.duration == null) return BrowseLibraryState.none;
   try {
-    return await onlineCardInLibrary(
+    final inside = await onlineCardInLibrary(
       container,
       installId,
       card,
       timeout: menuLoadLimit,
     ).timeout(menuLoadLimit);
+    return inside ? BrowseLibraryState.inside : BrowseLibraryState.outside;
   } on Object catch (e) {
     _log.warning('library membership check failed: ${e.runtimeType}');
-    return null;
+    return BrowseLibraryState.unknown;
   }
 }
 
@@ -76,8 +121,7 @@ Future<void> openOnlineSongMenu(
 }) {
   // A radio started here ends with the page the menu was opened on.
   final page = pageRouteOf(context);
-  ValueNotifier<bool>? liveFav;
-  ProviderSubscription<AsyncValue<Set<String>>>? watchingFav;
+  final watch = MenuFavoriteWatch();
   return presentMenuPage(
     context,
     (container, root) async {
@@ -86,7 +130,7 @@ Future<void> openOnlineSongMenu(
       final capabilities =
           container.read(onlineCapabilitiesProvider(installId)) ??
           const OnlineCapabilities();
-      final (favorite, inLibrary) = await (
+      final (favorite, library) = await (
         readMenuFavorite(
           container,
           onlineFavoriteLocatorsProvider(installId),
@@ -105,52 +149,85 @@ Future<void> openOnlineSongMenu(
         capabilities,
         ownArtistId: ownArtistId,
       );
-      if (favorite != null) {
-        liveFav = ValueNotifier(favorite);
-        watchingFav = container.listen<AsyncValue<Set<String>>>(
-          onlineFavoriteLocatorsProvider(installId),
-          (_, next) {
-            final ids = next.value;
-            if (ids != null) liveFav!.value = ids.contains(card.id);
-          },
-          fireImmediately: true,
-        );
-      }
+      final liveFav = watch.start(
+        container,
+        onlineFavoriteLocatorsProvider(installId),
+        card.id,
+        favorite,
+      );
       final acts = OnlineMenuActions(container, installId);
-      final spec = buildOnlineSongMenu(
+      final artistText = card.artists.isNotEmpty
+          ? card.artists.map((a) => a.name).join(', ')
+          : card.artist;
+      final spec = buildBrowseSongMenu(
         l10n: l10n,
-        installId: installId,
-        card: card,
-        sourceName: source,
+        header: songMenuHeader(
+          l10n,
+          title: card.title,
+          art: TrackArt.remote(
+            onlineCardCoverRef(installId, card),
+            seed: card.id,
+          ),
+          artist: artistText,
+          remote: true,
+          sourceName: source,
+          duration: card.duration,
+        ),
+        goTo: [
+          for (final a in artists)
+            GoDestination(
+              kind: GoDestKind.artist,
+              name: a.name,
+              action: MenuAction.run((ctx) => acts.goArtist(ctx, a)),
+            ),
+        ],
+        copy: songCopyFields(
+          title: card.title,
+          artist: artistText,
+          album: card.album?.name,
+          webLink: canCopy ? card.webUrl : null,
+          sourceName: source,
+        ),
         favorite: favorite,
         favoriteLive: liveFav,
-        inLibrary: inLibrary,
-        artists: artists,
-        canCopyLink: canCopy,
-        actions: OnlineSongMenuActions(
+        library: library,
+        actions: BrowseSongActions(
           setFavorite: (ctx, {required on}) =>
               acts.setFavorite(ctx, card, on: on),
           addToPlaylist: (ctx) => acts.addToPlaylist(ctx, card, stacked: true),
           addToLibrary: (ctx) => acts.addToLibrary(ctx, card),
           removeFromLibrary: (ctx) => acts.removeFromLibrary(ctx, card),
-          goArtist: (ctx, artist) => acts.goArtist(ctx, artist),
-          openLink: (ctx) => acts.openLink(ctx, card.webUrl!),
           playNext: () {
             unawaited(acts.queue(root, runner, [card], next: true));
           },
           enqueue: () {
             unawaited(acts.queue(root, runner, [card], next: false));
           },
+        ),
+        source: [
           // A live station (no duration) has no songs like it.
-          radio: capabilities.related && card.duration != null
-              ? (ctx) => acts.radio(
+          if (capabilities.related && card.duration != null)
+            MenuItemSpec(
+              MenuItemId.radio,
+              icon: KIcons.startRadio,
+              title: l10n.onlineStartRadio,
+              subtitle: l10n.onlineStartRadioHint(source),
+              action: MenuAction.run(
+                (ctx) => acts.radio(
                   ctx,
                   card,
                   source,
                   cancel: cancelOnRoutePop(page),
-                )
-              : null,
-        ),
+                ),
+              ),
+            ),
+          if (canCopy)
+            openOnSourceRow(
+              l10n,
+              sourceName: source,
+              open: (ctx) => acts.openLink(ctx, card.webUrl!),
+            ),
+        ],
       );
       // One per menu, so its guard covers every tap on this menu's header.
       final infoTap = RemoteSongInfoOpener(
@@ -168,13 +245,7 @@ Future<void> openOnlineSongMenu(
       );
     },
     viaKeyboard: viaKeyboard,
-    cleanup: () {
-      watchingFav?.close();
-      watchingFav = null;
-    },
-    onMenuDisposed: () {
-      liveFav?.dispose();
-      liveFav = null;
-    },
+    cleanup: watch.close,
+    onMenuDisposed: watch.dispose,
   );
 }

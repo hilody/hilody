@@ -53,6 +53,7 @@ class _SelectFieldEditorState extends State<SelectFieldEditor>
   @override
   void didUpdateWidget(SelectFieldEditor old) {
     super.didUpdateWidget(old);
+    if (old.stored != widget.stored) commit.sawStored(widget.stored);
     // Choices that appear from anywhere (an outside change too) end "none
     // left".
     if (widget.field.options.isNotEmpty) _noneLeft = false;
@@ -116,7 +117,7 @@ class _SelectFieldEditorState extends State<SelectFieldEditor>
 
   void _choose(String value) {
     commit.dismiss();
-    if (value != _selected) commit.submit(value);
+    if (value != _selected || commit.unseen) commit.submit(value);
   }
 
   /// Removes one of the user's choices. Returns the refusal, if any.

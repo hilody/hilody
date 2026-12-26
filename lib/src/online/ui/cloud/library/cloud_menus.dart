@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -25,7 +24,6 @@ import '../../../../library/ui/membership/saved_item_flows.dart';
 import '../../../../library/ui/menus/copy_menu.dart';
 import '../../../../library/ui/menus/go_to_menu.dart';
 import '../../../../library/ui/menus/menu_action_runner.dart';
-import '../../../../library/ui/menus/menu_items.dart';
 import '../../../../library/ui/menus/menu_model.dart';
 import '../../../../library/ui/menus/menu_page_presenter.dart';
 import '../../../../library/ui/menus/menu_renderer.dart';
@@ -41,7 +39,10 @@ import '../../../state/actions/online_save_playlist.dart'
 import '../../menus/online_menu_footer.dart'
     show menuPageWithFooter, onlineQueueButton;
 import '../../menus/online_page_menu.dart';
-import '../../menus/online_menu_present.dart' show readMenuFavorite;
+import '../../menus/browse_song_menu.dart';
+import '../../menus/online_menu_present.dart'
+    show MenuFavoriteWatch, readMenuFavorite;
+import '../../menus/online_song_info_tap.dart';
 import '../../menus/online_page_cancel.dart' show pageRouteOf;
 import '../../menus/online_save_flow.dart'
     show guardOnlineLibrarySave, guardOnlinePlaylistSave;
@@ -50,6 +51,7 @@ import '../cloud_routes.dart';
 import 'cloud_cover.dart';
 import 'cloud_play.dart';
 import 'cloud_saved_actions.dart';
+import 'cloud_track_resolve.dart';
 
 final _log = Logger('cloud.menus');
 
@@ -84,190 +86,6 @@ Future<bool?> _tryReadInLibrary(
   }
 }
 
-/// Builds the [MenuSpec] for a browsed cloud song (C).
-///
-/// - Group 2 (Save): "Add to library" when [inLibrary] == false.
-/// - Group 3b (Go to + Copy): Album / Artist destinations (excluding own page)
-///   + Copy (Title, Artist, Album; no Artist – Title, path or link).
-/// - Group 4 (Advanced ›): A4 Remove ("Remove from library" when
-///   [inLibrary] == true).
-/// - Sticky 5-slot action bar: Next · Queue · Favorite (live in-place;
-///   unfavoriting closes menu to confirm) · Playlist · Select (disabled).
-MenuSpec buildCloudSongMenu({
-  required AppLocalizations l10n,
-  required CloudKind kind,
-  required String accountUid,
-  required String accountName,
-  required CloudSongItem song,
-  required bool? favorite,
-  ValueListenable<bool>? favoriteLive,
-  required bool? inLibrary,
-  required String? localCoverKey,
-  required Future<void> Function(BuildContext context, {required bool on})
-  onSetFavorite,
-  required Future<bool> Function(BuildContext context) onAddToPlaylist,
-  required Future<void> Function(BuildContext context) onAddToLibrary,
-  required Future<void> Function(BuildContext context) onRemoveFromLibrary,
-  required VoidCallback onPlayNext,
-  required VoidCallback onEnqueue,
-  String? ownAlbumId,
-  String? ownArtistId,
-  TrackBlock? block,
-}) {
-  final title = cloudSongTitle(song);
-  final tags = song.serverTags;
-  final artistName = cloudSongArtist(song);
-  final albumName = tags?.album?.trim();
-  final albumId = tags?.albumId?.trim();
-  final artistId = tags?.artistId?.trim();
-  final showGoAlbum =
-      albumId != null && albumId.isNotEmpty && albumId != ownAlbumId;
-  final showGoArtist =
-      artistId != null && artistId.isNotEmpty && artistId != ownArtistId;
-  final coverRef = tags?.coverRef?.trim();
-  final hasRemoteCover =
-      localCoverKey == null && coverRef != null && coverRef.isNotEmpty;
-  final albumArtistName =
-      tags?.albumArtists.firstOrNull ?? tags?.artists.firstOrNull;
-
-  final goResult = buildGoToRow(l10n, [
-    if (showGoAlbum)
-      GoDestination(
-        kind: GoDestKind.album,
-        name: albumName != null && albumName.isNotEmpty
-            ? albumName
-            : l10n.libraryMenuKindAlbum,
-        action: MenuAction.run((ctx) async {
-          if (!ctx.mounted) return;
-          await ctx.push<void>(
-            cloudAlbumPath(kind.name, accountUid, albumId),
-            extra: albumName != null && albumName.isNotEmpty
-                ? CloudAlbumCard(
-                    accountUid: accountUid,
-                    id: albumId,
-                    title: albumName,
-                    artist: artistName,
-                    artistId: artistId,
-                    coverRef: tags?.coverRef,
-                  )
-                : null,
-          );
-        }),
-      ),
-    if (showGoArtist)
-      GoDestination(
-        kind: GoDestKind.artist,
-        name: artistName != null && artistName.isNotEmpty
-            ? artistName
-            : l10n.libraryMenuKindArtist,
-        action: MenuAction.run((ctx) async {
-          if (!ctx.mounted) return;
-          await ctx.push<void>(
-            cloudArtistPath(kind.name, accountUid, artistId),
-            extra: artistName != null && artistName.isNotEmpty
-                ? CloudArtistCard(
-                    accountUid: accountUid,
-                    id: artistId,
-                    name: artistName,
-                  )
-                : null,
-          );
-        }),
-      ),
-  ]);
-
-  // Cloud songs copy only Title / Artist / Album (no Artist – Title, server
-  // path, or link).
-  final copyResult = buildCopyRow(
-    l10n,
-    songCopyFields(
-      title: title,
-      artist: artistName,
-      album: albumName,
-      includeArtistTitle: false,
-    ),
-  );
-  final pages = <String, MenuPageSpec>{
-    if (goResult.page != null) goToPageKey: goResult.page!,
-    if (copyResult.page != null) copyPageKey: copyResult.page!,
-  };
-
-  final saveGroup = <MenuItemSpec>[
-    if (inLibrary == false)
-      MenuItemSpec(
-        MenuItemId.library,
-        icon: KIcons.addToLibrary,
-        title: l10n.libraryMenuAddToLibrary,
-        action: MenuAction.run(onAddToLibrary),
-      ),
-  ];
-  final goCopyGroup = <MenuItemSpec>[?goResult.row, ?copyResult.row];
-  final advanced = <List<MenuItemSpec>>[
-    if (inLibrary == true)
-      [
-        MenuItemSpec(
-          MenuItemId.library,
-          icon: KIcons.removeFromLibrary,
-          title: l10n.libraryMenuRemoveFromLibrary,
-          action: MenuAction.run(onRemoveFromLibrary),
-        ),
-      ],
-  ];
-
-  final bar = MenuActionBarSpec(
-    kind: MenuBarKind.song,
-    playNext: onPlayNext,
-    enqueue: onEnqueue,
-    favoriteOn: favorite == true,
-    favoriteLive: favoriteLive,
-    favoriteDisabledReason: favorite == null
-        ? l10n.libraryMenuBarStatusUnknown
-        : null,
-    favoriteToggle: favorite == null
-        ? null
-        : (currentOn) =>
-              MenuAction.run((ctx) => onSetFavorite(ctx, on: !currentOn)),
-    playlistAction: MenuAction.runOver(onAddToPlaylist),
-    selectDisabledReason: l10n.libraryMenuBarNoSelect,
-  );
-
-  return MenuSpec(
-    header: songMenuHeader(
-      l10n,
-      title: title,
-      art: TrackArt.local(coverKey: localCoverKey, seed: song.locator),
-      leadingBuilder: hasRemoteCover
-          ? (_, side) => CloudCover(
-              kind: kind,
-              accountUid: accountUid,
-              coverRef: coverRef,
-              placeholderSeed: song.locator,
-              dimension: side,
-              radius: BorderRadius.circular(12),
-              trackLocators: [song.locator],
-              albumTitle: albumName,
-              albumArtist: albumArtistName,
-            )
-          : null,
-      artist: artistName,
-      remote: true,
-      sourceName: accountName,
-      duration: cloudSongDuration(song),
-      block: block,
-    ),
-    groups: withAdvanced(
-      [saveGroup, goCopyGroup],
-      advanced,
-      l10n.libraryMenuAdvanced,
-    ),
-    advanced: advanced,
-    pages: pages,
-    actionBar: bar,
-    favoriteClosesWhenOn: true,
-    favoriteClosesWhenOff: inLibrary == false,
-  );
-}
-
 /// Opens the action menu for a browsed cloud song (C).
 Future<void> openCloudSongMenu(
   BuildContext context, {
@@ -279,8 +97,7 @@ Future<void> openCloudSongMenu(
   String? ownArtistId,
   bool viaKeyboard = false,
 }) {
-  ValueNotifier<bool>? liveFav;
-  ProviderSubscription<AsyncValue<Set<String>>>? watchingFav;
+  final watch = MenuFavoriteWatch();
   return presentMenuPage(
     context,
     (container, root) async {
@@ -297,19 +114,12 @@ Future<void> openCloudSongMenu(
             ? _tryReadInLibrary(container, accountUid, song.locator)
             : Future<bool?>.value(),
       ).wait;
-      if (favorite != null) {
-        liveFav = ValueNotifier(favorite);
-        watchingFav = container.listen<AsyncValue<Set<String>>>(
-          cloudFavoriteLocatorsProvider(accountUid),
-          (_, next) {
-            final locators = next.value;
-            if (locators != null) {
-              liveFav!.value = locators.contains(song.locator);
-            }
-          },
-          fireImmediately: true,
-        );
-      }
+      final liveFav = watch.start(
+        container,
+        cloudFavoriteLocatorsProvider(accountUid),
+        song.locator,
+        favorite,
+      );
       final title = cloudSongTitle(song);
       final tags = song.serverTags;
       final albumName = tags?.album?.trim();
@@ -344,74 +154,165 @@ Future<void> openCloudSongMenu(
         block: sourceBlock,
         refreshesSongs: kind.traits.refreshesSongs,
       ));
-      final spec = buildCloudSongMenu(
+      final artistName = cloudSongArtist(song);
+      final albumId = tags?.albumId?.trim();
+      final artistId = tags?.artistId?.trim();
+      final coverRef = tags?.coverRef?.trim();
+      final hasRemoteCover =
+          localCoverKey == null && coverRef != null && coverRef.isNotEmpty;
+      final spec = buildBrowseSongMenu(
         l10n: l10n,
-        kind: kind,
-        accountUid: accountUid,
-        accountName: accountName,
-        song: song,
+        header: songMenuHeader(
+          l10n,
+          title: title,
+          art: TrackArt.local(coverKey: localCoverKey, seed: song.locator),
+          leadingBuilder: hasRemoteCover
+              ? (_, side) => CloudCover(
+                  kind: kind,
+                  accountUid: accountUid,
+                  coverRef: coverRef,
+                  placeholderSeed: song.locator,
+                  dimension: side,
+                  radius: BorderRadius.circular(12),
+                  trackLocators: [song.locator],
+                  albumTitle: albumName,
+                  albumArtist:
+                      tags?.albumArtists.firstOrNull ??
+                      tags?.artists.firstOrNull,
+                )
+              : null,
+          artist: artistName,
+          remote: true,
+          sourceName: accountName,
+          duration: cloudSongDuration(song),
+          block: block,
+        ),
+        goTo: [
+          if (albumId != null && albumId.isNotEmpty && albumId != ownAlbumId)
+            GoDestination(
+              kind: GoDestKind.album,
+              name: albumName != null && albumName.isNotEmpty
+                  ? albumName
+                  : l10n.libraryMenuKindAlbum,
+              action: MenuAction.run((ctx) async {
+                if (!ctx.mounted) return;
+                await ctx.push<void>(
+                  cloudAlbumPath(kind.name, accountUid, albumId),
+                  extra: albumName != null && albumName.isNotEmpty
+                      ? CloudAlbumCard(
+                          accountUid: accountUid,
+                          id: albumId,
+                          title: albumName,
+                          artist: artistName,
+                          artistId: artistId,
+                          coverRef: tags?.coverRef,
+                        )
+                      : null,
+                );
+              }),
+            ),
+          if (artistId != null &&
+              artistId.isNotEmpty &&
+              artistId != ownArtistId)
+            GoDestination(
+              kind: GoDestKind.artist,
+              name: artistName != null && artistName.isNotEmpty
+                  ? artistName
+                  : l10n.libraryMenuKindArtist,
+              action: MenuAction.run((ctx) async {
+                if (!ctx.mounted) return;
+                await ctx.push<void>(
+                  cloudArtistPath(kind.name, accountUid, artistId),
+                  extra: artistName != null && artistName.isNotEmpty
+                      ? CloudArtistCard(
+                          accountUid: accountUid,
+                          id: artistId,
+                          name: artistName,
+                        )
+                      : null,
+                );
+              }),
+            ),
+        ],
+        // No Artist – Title, server path or link for a cloud song.
+        copy: songCopyFields(
+          title: title,
+          artist: artistName,
+          album: albumName,
+          includeArtistTitle: false,
+        ),
         favorite: favorite,
         favoriteLive: liveFav,
-        inLibrary: inLibrary,
-        localCoverKey: localCoverKey,
-        ownAlbumId: ownAlbumId,
-        ownArtistId: ownArtistId,
-        block: block,
-        onSetFavorite: (ctx, {required on}) => _setFavorite(
-          container,
-          ctx,
-          accountUid: accountUid,
-          song: song,
-          on: on,
-        ),
-        onAddToPlaylist: (ctx) => _addToPlaylist(
-          container,
-          ctx,
-          accountUid: accountUid,
-          songs: [song],
-          label: title,
-        ),
-        onAddToLibrary: (ctx) =>
-            _addToLibrary(container, ctx, accountUid: accountUid, song: song),
-        onRemoveFromLibrary: (ctx) => _removeFromLibrary(
-          container,
-          ctx,
-          accountUid: accountUid,
-          song: song,
-          title: title,
-        ),
-        onPlayNext: () => unawaited(
-          _queueSongs(
+        library: switch (inLibrary) {
+          true => BrowseLibraryState.inside,
+          false => BrowseLibraryState.outside,
+          // A scanned source, or a failed read: no row.
+          null => BrowseLibraryState.none,
+        },
+        actions: BrowseSongActions(
+          setFavorite: (ctx, {required on}) => _setFavorite(
             container,
-            root,
-            runner,
+            ctx,
             accountUid: accountUid,
-            songs: [song],
-            next: true,
+            song: song,
+            on: on,
           ),
-        ),
-        onEnqueue: () => unawaited(
-          _queueSongs(
+          addToPlaylist: (ctx) => _addToPlaylist(
             container,
-            root,
-            runner,
+            ctx,
             accountUid: accountUid,
             songs: [song],
-            next: false,
+            label: title,
+          ),
+          addToLibrary: (ctx) =>
+              _addToLibrary(container, ctx, accountUid: accountUid, song: song),
+          removeFromLibrary: (ctx) => _removeFromLibrary(
+            container,
+            ctx,
+            accountUid: accountUid,
+            song: song,
+            title: title,
+          ),
+          playNext: () => unawaited(
+            _queueSongs(
+              container,
+              root,
+              runner,
+              accountUid: accountUid,
+              songs: [song],
+              next: true,
+            ),
+          ),
+          enqueue: () => unawaited(
+            _queueSongs(
+              container,
+              root,
+              runner,
+              accountUid: accountUid,
+              songs: [song],
+              next: false,
+            ),
           ),
         ),
       );
-      return (renderMenu(spec, l10n, runner), runner);
+      // One per menu, so its guard covers every tap on this menu's header.
+      final infoTap = RemoteSongInfoOpener(
+        container,
+        () => resolveCloudTrack(container, accountUid, song),
+      );
+      return (
+        renderMenu(
+          spec,
+          l10n,
+          runner,
+          onHeaderTap: (viaKeyboard) => unawaited(infoTap(root, viaKeyboard)),
+        ),
+        runner,
+      );
     },
     viaKeyboard: viaKeyboard,
-    cleanup: () {
-      watchingFav?.close();
-      watchingFav = null;
-    },
-    onMenuDisposed: () {
-      liveFav?.dispose();
-      liveFav = null;
-    },
+    cleanup: watch.close,
+    onMenuDisposed: watch.dispose,
   );
 }
 
