@@ -8804,6 +8804,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String lyricsRouteAgain(int count) {
+    return 'Sung again, time $count';
+  }
+
+  @override
   String get lyricsGapLabel => 'Instrumental break';
 
   @override
@@ -8843,6 +8848,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get lyricsStyleChatDesc =>
       'Each line is a bubble, changing sides with every stanza.';
+
+  @override
+  String get lyricsStyleRoute => 'Train line';
+
+  @override
+  String get lyricsStyleRouteDesc =>
+      'Each line is a station. The train reaches the next one as the next line starts.';
 
   @override
   String get lyricsStyleReply => 'Translation as a reply';

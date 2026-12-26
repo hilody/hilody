@@ -7978,6 +7978,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String lyricsRouteAgain(int count) {
+    return 'Qua lần $count';
+  }
+
+  @override
   String get lyricsGapLabel => 'Khoảng nhạc không lời';
 
   @override
@@ -8017,6 +8022,13 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get lyricsStyleChatDesc =>
       'Mỗi câu một bong bóng, đổi phía theo từng khổ.';
+
+  @override
+  String get lyricsStyleRoute => 'Tuyến tàu';
+
+  @override
+  String get lyricsStyleRouteDesc =>
+      'Mỗi câu một ga. Tàu tới ga sau đúng lúc câu sau bắt đầu.';
 
   @override
   String get lyricsStyleReply => 'Câu dịch là tin trả lời';

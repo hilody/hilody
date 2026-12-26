@@ -279,7 +279,7 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | Work in progress: a ring, a bar | `KSpinner` (never a raw `CircularProgressIndicator`), `KProgressBar` (`thickness`); both stand still with animations off |
 | Main button of a dialog or form footer, with its working state | `KMainButton`, `KDestructiveButton(busy:)`, `KBusyLabel` |
 | Ruby / phonetic annotations over text | `KRubyText`, `KRubySpan` |
-| Timed sweep over a text (sung part full, the rest dimmed) | `KTextSweep` around the `Text` / `KRubyText` already there, `KSweepSpan`; a `null` `position` draws it as it is |
+| Timed sweep over a text (sung part full, the rest dimmed) | `KTextSweep` around the `Text` / `KRubyText` already there, `KSweepSpan`; a `null` `position` draws it as it is; at `unsung: 0` (hidden until reached) the dimming comes at once, with no fade, and a span with `start == end` lights at once |
 | Section help icon | `KHelpIcon` (`KIcons.help`) |
 
 Optional slots for a widget that may draw at zero size: `KMediaCard.line3Leading`

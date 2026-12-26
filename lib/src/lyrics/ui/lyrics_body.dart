@@ -17,6 +17,7 @@ import 'now_playing_lyric_tap.dart';
 import 'online/open_lyrics_plugin_store.dart';
 import 'online/open_online_targets.dart';
 import 'plain_lyrics_view.dart';
+import 'style/lyrics_style_look.dart';
 import 'synced_lyrics_view.dart';
 
 /// The lyrics area of the playing track on the mobile lyrics screen or the
@@ -58,13 +59,14 @@ class LyricsBody extends ConsumerWidget {
         : ref.watch(lyricsAutoReturnProvider);
     // The lyrics on the cover are always the plain list.
     final style = surface == KLyricsSurface.cover
-        ? LyricsStyle.list
+        ? plainLyricsStyle
         : ref.watch(lyricsStyleProvider);
-    final reply =
-        style == LyricsStyle.chat && ref.watch(lyricsChatReplyProvider);
+    // Only the traits of the style are read here: the view makes its own look.
+    final look = lyricsStyleLook(style, const []);
+    final reply = look.watchReplies(ref);
     final desktop = surface == KLyricsSurface.tab;
     final trackId = playing.trackId;
-    final art = style == LyricsStyle.chat && trackId != null
+    final art = look.showsCover && trackId != null
         ? TrackArt.ofOrNone(ref.watch(trackInfoProvider(trackId)).value)
         : TrackArt.none;
     // The lyrics on the cover only show the saved readings: they never ask
@@ -82,6 +84,7 @@ class LyricsBody extends ConsumerWidget {
           lyrics,
           metrics,
           style: style,
+          look: look,
           reply: reply,
           art: art,
           fontScale: fontScale,
@@ -110,6 +113,7 @@ class LyricsBody extends ConsumerWidget {
     Lyrics lyrics,
     KLyricsMetrics metrics, {
     required LyricsStyle style,
+    required LyricsStyleLook look,
     required bool reply,
     required TrackArt art,
     required double fontScale,
@@ -134,15 +138,14 @@ class LyricsBody extends ConsumerWidget {
         dictPrompt: surface != KLyricsSurface.cover,
       );
     }
-    // A new style lays the rows out again from the sung line. Alignment and
-    // the reply bubble change the shape of chat rows only.
-    final chat = style == LyricsStyle.chat;
+    // A new style lays the rows out again from the sung line, and so does a
+    // change that reshapes the rows.
     return SyncedLyricsView(
       key: ValueKey((
         playing.entryId,
         lyrics,
         style,
-        chat ? align : null,
+        look.shapedByAlign ? align : null,
         reply,
       )),
       style: style,
@@ -151,7 +154,7 @@ class LyricsBody extends ConsumerWidget {
       lineSize: size,
       art: art,
       bubbleMax: metrics.chatBubbleMax,
-      sidePadding: chat ? metrics.chatSidePadding : metrics.sidePadding,
+      sidePadding: look.sidePadding(metrics),
       viewportHeight: metrics.viewportHeight,
       dim: dim,
       align: align,
