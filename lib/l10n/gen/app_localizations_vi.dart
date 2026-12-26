@@ -2110,7 +2110,7 @@ class AppLocalizationsVi extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
-    return 'Không có mạng · $countString bài trực tuyến hiện mờ, phát được khi có mạng lại.';
+    return '$countString bài trực tuyến hiện mờ, phát được khi có mạng lại.';
   }
 
   @override
@@ -2123,7 +2123,7 @@ class AppLocalizationsVi extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
-    return 'Không có mạng · $keptString bài offline vẫn nghe được. $countString bài trực tuyến hiện mờ, phát được khi có mạng lại.';
+    return '$keptString bài offline vẫn nghe được. $countString bài trực tuyến hiện mờ, phát được khi có mạng lại.';
   }
 
   @override

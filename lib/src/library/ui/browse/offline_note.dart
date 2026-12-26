@@ -6,7 +6,7 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/track_id.dart';
 import '../../state/browse/offline_tracks_providers.dart';
 
-/// "No network" line above a song list: how many of the listed songs [ids] are
+/// "No network" strip above a song list: how many of the listed songs [ids] are
 /// dimmed for that, and how many still play. Nothing while none is dimmed.
 class OfflineNote extends ConsumerWidget {
   const OfflineNote({super.key, required this.ids, required this.gutter});
@@ -28,6 +28,7 @@ class OfflineNote extends ConsumerWidget {
       padding: EdgeInsets.fromLTRB(gutter, 0, gutter, KSpace.x2),
       child: KInlineNotice(
         icon: KIcons.offlineNetwork,
+        title: l10n.onlineOfflineTitle,
         message: kept == 0
             ? l10n.libraryOfflineNote(count)
             : l10n.libraryOfflineNoteKept(kept, count),

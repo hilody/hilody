@@ -18,6 +18,7 @@ import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/playback/state/cloud_account_resolver.dart';
 import 'package:hilody/src/playback/state/playback_data_providers.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
@@ -153,7 +154,9 @@ void main() {
     expect(find.textContaining('No network'), findsNothing);
 
     await emit(NetworkCostLevel.offline);
-    expect(find.text(_en.libraryOfflineNote(2)), findsOneWidget);
+    final note = tester.widget<KInlineNotice>(find.byType(KInlineNotice));
+    expect(note.title, _en.onlineOfflineTitle);
+    expect(note.message, _en.libraryOfflineNote(2));
 
     copies[two] = const LocalCopyFile(fileName: 'f', format: 'mp3');
     h.container.invalidate(localCopiesReadyProvider);
@@ -204,12 +207,12 @@ void main() {
   test('both sentences, in both languages', () {
     expect(
       _en.libraryOfflineNoteKept(3, 1),
-      'No network · 3 offline songs still play. '
+      '3 offline songs still play. '
       '1 online song is dimmed and plays when you’re back online.',
     );
     expect(
       AppLocalizationsVi().libraryOfflineNote(3),
-      'Không có mạng · 3 bài trực tuyến hiện mờ, phát được khi có mạng lại.',
+      '3 bài trực tuyến hiện mờ, phát được khi có mạng lại.',
     );
   });
 }

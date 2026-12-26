@@ -2290,7 +2290,7 @@ class AppLocalizationsEn extends AppLocalizations {
       other: '$countString online songs are dimmed and play',
       one: '1 online song is dimmed and plays',
     );
-    return 'No network · $_temp0 when you’re back online.';
+    return '$_temp0 when you’re back online.';
   }
 
   @override
@@ -2315,7 +2315,7 @@ class AppLocalizationsEn extends AppLocalizations {
       other: '$countString online songs are dimmed and play',
       one: '1 online song is dimmed and plays',
     );
-    return 'No network · $_temp0. $_temp1 when you’re back online.';
+    return '$_temp0. $_temp1 when you’re back online.';
   }
 
   @override

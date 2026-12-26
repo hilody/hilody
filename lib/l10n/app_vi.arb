@@ -1469,7 +1469,7 @@
       }
     }
   },
-  "libraryOfflineNote": "Không có mạng · {count} bài trực tuyến hiện mờ, phát được khi có mạng lại.",
+  "libraryOfflineNote": "{count} bài trực tuyến hiện mờ, phát được khi có mạng lại.",
   "@libraryOfflineNote": {
     "placeholders": {
       "count": {
@@ -1478,7 +1478,7 @@
       }
     }
   },
-  "libraryOfflineNoteKept": "Không có mạng · {kept} bài offline vẫn nghe được. {count} bài trực tuyến hiện mờ, phát được khi có mạng lại.",
+  "libraryOfflineNoteKept": "{kept} bài offline vẫn nghe được. {count} bài trực tuyến hiện mờ, phát được khi có mạng lại.",
   "@libraryOfflineNoteKept": {
     "placeholders": {
       "kept": {

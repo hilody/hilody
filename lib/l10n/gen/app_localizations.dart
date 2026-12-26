@@ -3223,13 +3223,13 @@ abstract class AppLocalizations {
   /// No description provided for @libraryOfflineNote.
   ///
   /// In en, this message translates to:
-  /// **'No network · {count, plural, =1{1 online song is dimmed and plays} other{{count} online songs are dimmed and play}} when you’re back online.'**
+  /// **'{count, plural, =1{1 online song is dimmed and plays} other{{count} online songs are dimmed and play}} when you’re back online.'**
   String libraryOfflineNote(int count);
 
   /// No description provided for @libraryOfflineNoteKept.
   ///
   /// In en, this message translates to:
-  /// **'No network · {kept, plural, =1{1 offline song still plays} other{{kept} offline songs still play}}. {count, plural, =1{1 online song is dimmed and plays} other{{count} online songs are dimmed and play}} when you’re back online.'**
+  /// **'{kept, plural, =1{1 offline song still plays} other{{kept} offline songs still play}}. {count, plural, =1{1 online song is dimmed and plays} other{{count} online songs are dimmed and play}} when you’re back online.'**
   String libraryOfflineNoteKept(int kept, int count);
 
   /// No description provided for @libraryRetry.

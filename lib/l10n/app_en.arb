@@ -1541,7 +1541,7 @@
       }
     }
   },
-  "libraryOfflineNote": "No network · {count, plural, =1{1 online song is dimmed and plays} other{{count} online songs are dimmed and play}} when you’re back online.",
+  "libraryOfflineNote": "{count, plural, =1{1 online song is dimmed and plays} other{{count} online songs are dimmed and play}} when you’re back online.",
   "@libraryOfflineNote": {
     "placeholders": {
       "count": {
@@ -1550,7 +1550,7 @@
       }
     }
   },
-  "libraryOfflineNoteKept": "No network · {kept, plural, =1{1 offline song still plays} other{{kept} offline songs still play}}. {count, plural, =1{1 online song is dimmed and plays} other{{count} online songs are dimmed and play}} when you’re back online.",
+  "libraryOfflineNoteKept": "{kept, plural, =1{1 offline song still plays} other{{kept} offline songs still play}}. {count, plural, =1{1 online song is dimmed and plays} other{{count} online songs are dimmed and play}} when you’re back online.",
   "@libraryOfflineNoteKept": {
     "placeholders": {
       "kept": {
