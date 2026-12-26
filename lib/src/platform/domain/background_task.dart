@@ -52,7 +52,8 @@ abstract interface class BackgroundTask {
   /// lives.
   Future<bool> show(BackgroundNotice notice);
 
-  /// Ends the task. [last] stays as a plain notice the user can swipe away.
+  /// Ends the task. [last] stays as a plain notice the user can swipe away;
+  /// without it one left earlier goes too.
   Future<void> end({BackgroundNotice? last});
 
   /// Of this task only.

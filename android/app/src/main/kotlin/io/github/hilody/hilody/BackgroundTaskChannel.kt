@@ -207,8 +207,11 @@ object BackgroundTaskChannel {
                 val task = taskOf(id)
                 task.wanted = false
                 service?.drop(task)
-                noticeOf(call.argument<Map<*, *>>("last"))?.let {
-                    BackgroundTaskService.showLast(context, task, it)
+                val last = noticeOf(call.argument<Map<*, *>>("last"))
+                if (last == null) {
+                    BackgroundTaskService.cancelLast(context, task)
+                } else {
+                    BackgroundTaskService.showLast(context, task, last)
                 }
                 result.success(true)
             }
