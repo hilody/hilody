@@ -215,7 +215,8 @@ void main() {
           child: DeckLyrics(
             playing: playing,
             state: NowPlayingLyricState.of(AppLocalizationsEn(), playing),
-            size: const Size(312, 200),
+            // The page is as wide as the screen.
+            size: const Size(360, 200),
             visible: true,
           ),
         ),

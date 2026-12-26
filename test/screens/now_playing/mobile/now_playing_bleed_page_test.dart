@@ -35,6 +35,14 @@ import 'support/now_playing_cover_pixels.dart';
 
 const _bar = 24.0;
 
+/// The fade of the picture, not the one the next songs run out in.
+final _coverFade = find.byElementPredicate(
+  (e) =>
+      e.widget is KGroundFade &&
+      e.findAncestorWidgetOfExactType<NowPlayingDeck>() == null,
+  description: 'the fade of the cover',
+);
+
 /// What the top of the playing song's cover is taken to be.
 class _Top extends Notifier<Color> {
   @override
@@ -109,7 +117,7 @@ Rect _picture(WidgetTester tester) => tester.getRect(
 void _expectSquare(WidgetTester tester) {
   expect(_picture(tester).width, _picture(tester).height);
   expect(_picture(tester).top, greaterThan(_bar));
-  expect(find.byType(KGroundFade), findsNothing);
+  expect(_coverFade, findsNothing);
   expect(find.byType(KStatusScrim), findsNothing);
   expect(statusBarIcons(tester), isNull);
 }
@@ -139,10 +147,7 @@ void main() {
     expect((picture.left, picture.top, picture.width), (0, 0, 393));
     final title = tester.getRect(find.byType(NowPlayingTitleRow));
     expect(title.top, greaterThanOrEqualTo(picture.bottom + 8));
-    expect(
-      tester.getRect(find.byType(KGroundFade)).bottom,
-      closeTo(picture.bottom, 1),
-    );
+    expect(tester.getRect(_coverFade).bottom, closeTo(picture.bottom, 1));
     expect(find.byType(NowPlayingTitleRow).hitTestable(), findsOneWidget);
     expect(find.byIcon(KIcons.moreVert).hitTestable(), findsOneWidget);
   });
@@ -152,7 +157,7 @@ void main() {
   ) async {
     await _open(tester, kind: NowPlayingCoverKind.square);
     expect(_picture(tester).top, greaterThan(_bar));
-    expect(find.byType(KGroundFade), findsNothing);
+    expect(_coverFade, findsNothing);
     expect(statusBarIcons(tester), isNull);
   });
 
@@ -295,11 +300,11 @@ void main() {
 
   testWidgets('the fade stands still while the picture slides', (tester) async {
     await _open(tester, reduceMotion: false);
-    final fade = tester.getRect(find.byType(KGroundFade));
+    final fade = tester.getRect(_coverFade);
     final g = await tester.startGesture(const Offset(200, 120));
     await g.moveBy(const Offset(-150, 0));
     await tester.pump();
-    expect(tester.getRect(find.byType(KGroundFade)), fade);
+    expect(tester.getRect(_coverFade), fade);
     await g.cancel();
     await tester.pumpAndSettle();
   });
@@ -729,7 +734,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(tester.getSize(find.byType(NowPlayingCoverSides)).width, 393);
     expect(statusBarIcons(tester), Brightness.light);
-    expect(find.byType(KGroundFade), findsOneWidget);
+    expect(_coverFade, findsOneWidget);
   });
 
   testWidgets('turning the window during a flight', (tester) async {

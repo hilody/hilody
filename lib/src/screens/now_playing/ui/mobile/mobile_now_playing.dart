@@ -632,7 +632,6 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                 ),
                 deckHeight: KBottomDeck.heightOf(
                   scaler: MediaQuery.textScalerOf(context),
-                  text: Theme.of(context).textTheme,
                   bottomInset: 0,
                 ),
                 cardRow: KBottomDeck.tallRowHeights(
@@ -645,20 +644,22 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                   text: Theme.of(context).textTheme,
                   lyrics: false,
                 ),
+                // Large text needs the room over the cover.
+                tallGap: MediaQuery.textScalerOf(context).scale(10) >= 16
+                    ? 8
+                    : 16,
                 deck: (context, drawn, row) => KPanelFade(
                   key: _deckKey,
                   progress: widget.panelProgress,
                   fadeInStart: KPanelFeel.tilesFadeInStart,
-                  child: _Padded(
-                    child: NowPlayingDeck(
-                      page: _deckPage,
-                      row: row,
-                      onQueue: widget.onQueue ?? () {},
-                      onInfo: () => openInfo?.call(),
-                      lyricsPage:
-                          drawn == NowPlayingLyricsKind.card && !lineHidden,
-                      onOpenLyrics: widget.onOpenLyrics,
-                    ),
+                  child: NowPlayingDeck(
+                    page: _deckPage,
+                    row: row,
+                    onQueue: widget.onQueue ?? () {},
+                    onInfo: () => openInfo?.call(),
+                    lyricsPage:
+                        drawn == NowPlayingLyricsKind.card && !lineHidden,
+                    onOpenLyrics: widget.onOpenLyrics,
                   ),
                 ),
               ),

@@ -22,10 +22,12 @@ import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/translation/translation_view.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_deck_lyrics.dart';
+import 'package:hilody/src/lyrics/ui/style/chat_row.dart' show ChatGapContent;
 import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/online_extension.dart';
 import 'package:hilody/src/playback/ui/sound/now_playing_sound_bar.dart';
+import 'package:hilody/src/playback/ui/track_cover.dart';
 import 'package:hilody/src/plugins/state/remote_sources_provider.dart';
 import 'package:hilody/src/text/domain/line_reading.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -52,6 +54,9 @@ Future<(UiHost, ProviderContainer)> _open(
   List<Override> extra = const [],
   TrackLyrics? state,
   ExtensionRegistry? registry,
+
+  /// Replaces the line being sung, which is else the fourth for good.
+  Override? ownLine,
 }) async {
   final lyrics =
       state ?? LyricsShown(syncedLyrics(9, text: (i) => _lines[i % 3]));
@@ -74,7 +79,8 @@ Future<(UiHost, ProviderContainer)> _open(
         ),
       ),
       trackLyricsProvider.overrideWith((ref, id) => lyrics),
-      playingLyricsLineProvider.overrideWithValue(3),
+      if (ownLine == null) playingLyricsLineProvider.overrideWithValue(3),
+      ?ownLine,
       ...extra,
     ],
   );
@@ -132,6 +138,13 @@ Future<void> _finish(WidgetTester tester) async {
   await _rest(tester);
 }
 
+class _Line extends Notifier<int> {
+  @override
+  int build() => 3;
+
+  void set(int line) => state = line;
+}
+
 void main() {
   setUpAll(() async {
     // The test font is as wide as it is tall: load the real face.
@@ -170,6 +183,14 @@ void main() {
           lessThanOrEqualTo(row.top - KBottomDeck.headHeight + 0.001),
         );
         if (find.byType(DeckLyrics).evaluate().isNotEmpty) {
+          // The next line that does not fit runs on under the fade.
+          final fade = find.descendant(
+            of: find.byType(DeckLyrics),
+            matching: find.byType(KGroundFade),
+          );
+          final whole = fade.evaluate().isEmpty
+              ? row.bottom
+              : tester.getTopLeft(fade).dy;
           for (final text
               in find
                   .descendant(
@@ -178,8 +199,21 @@ void main() {
                   )
                   .evaluate()) {
             final box = text.renderObject! as RenderBox;
+            final top = box.localToGlobal(Offset.zero).dy;
             final bottom = box.localToGlobal(Offset(0, box.size.height)).dy;
-            expect(bottom, lessThanOrEqualTo(row.bottom + 0.001));
+            // A text that rolls is cut to its window, not to its own end.
+            final rolls = find.ancestor(
+              of: find.byElementPredicate((e) => e == text),
+              matching: find.byType(KRollRows),
+            );
+            if (rolls.evaluate().isNotEmpty) {
+              expect(
+                tester.getRect(rolls).bottom,
+                lessThanOrEqualTo(row.bottom + 0.001),
+              );
+            } else if (top < whole) {
+              expect(bottom, lessThanOrEqualTo(row.bottom + 0.001));
+            }
           }
         }
         await _finish(tester);
@@ -198,7 +232,8 @@ void main() {
     await _rest(tester);
     expect(translationAsks, 1);
     expect(_inDeck('Home is far away'), findsOneWidget);
-    expect(tester.widget<Text>(_inDeck(_lines[0])).maxLines, 2);
+    // Two rows of the words, the gap and one of the translation.
+    expect(tester.getSize(find.byType(KRollRows)).height, 2 * 30 + 2 + 21);
     expect(_inDeck(_lines[1]), findsOneWidget);
     await _finish(tester);
   });
@@ -235,28 +270,34 @@ void main() {
     await _rest(tester);
     // One song left: no empty rows under it.
     expect(_inDeck('T5'), findsOneWidget);
-    // The info page's rows have no cover: only a song's row would have one.
+    // One cover for each song that is left.
     expect(
-      find.byWidgetPredicate((w) => w is KDeckRow && w.leading != null),
-      findsNothing,
+      find.descendant(
+        of: find.byType(KBottomDeck),
+        matching: find.byType(TrackCover),
+      ),
+      findsOneWidget,
     );
     expect(tester.takeException(), isNull);
     semantics.dispose();
     await _finish(tester);
   });
 
-  testWidgets('the info page adds what the app knows, and a song change '
+  testWidgets('the info page shows what the app knows, and a song change '
       'keeps the page', (tester) async {
     final (host, _) = await _open(tester);
     await _back(tester);
     await _back(tester);
     expect(_deck(tester).page, 'info');
-    expect(find.textContaining('Added to library'), findsOneWidget);
-    expect(find.textContaining('Last played'), findsNothing);
+    // No album, no year, never played: the date it was added alone.
+    expect(_inDeck('Added'), findsOneWidget);
+    expect(_inDeck('Album'), findsNothing);
+    expect(_inDeck('Last played'), findsNothing);
+    expect(_inDeck('Plays'), findsNothing);
     await host.run(tester, host.h.c.next);
     await _rest(tester);
     expect(_deck(tester).page, 'info');
-    expect(find.textContaining('Added to library'), findsOneWidget);
+    expect(_inDeck('Added'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _finish(tester);
   });
@@ -278,7 +319,7 @@ void main() {
     await _rest(tester);
     await _back(tester);
     await _back(tester);
-    expect(find.textContaining('Added to library'), findsOneWidget);
+    expect(_inDeck('Added'), findsOneWidget);
     expect(asked, isEmpty);
 
     final page = container.listen(
@@ -393,16 +434,44 @@ void main() {
       tester,
       state: LyricsShown(syncedLyrics(9, text: (i) => i == 3 ? '' : 'L$i')),
     );
-    expect(tester.binding.hasScheduledFrame, isTrue);
+    expect(find.byType(ChatGapContent), findsOneWidget);
     await _back(tester);
     await tester.pump(const Duration(seconds: 1));
     expect(tester.binding.hasScheduledFrame, isFalse);
     await _finish(tester);
   });
 
-  testWidgets('the dates of the info page have no time, and a recent listen '
-      'is named', (tester) async {
-    final (host, _) = await _open(tester);
+  testWidgets('a hidden lyrics page does not follow the song until it is '
+      'back', (tester) async {
+    final line = NotifierProvider<_Line, int>(_Line.new);
+    final (_, container) = await _open(
+      tester,
+      ownLine: playingLyricsLineProvider.overrideWith((ref) => ref.watch(line)),
+    );
+    // The first text of the page is the line being sung.
+    String sung() => tester
+        .widgetList<Text>(
+          find.descendant(
+            of: find.byType(DeckLyrics),
+            matching: find.byType(Text),
+          ),
+        )
+        .first
+        .data!;
+    expect(sung(), _lines[0]);
+    await _back(tester);
+    container.read(line.notifier).set(4);
+    await _rest(tester);
+    expect(sung(), _lines[0]);
+    await tester.drag(find.byType(KBottomDeck), const Offset(-120, 0));
+    await _rest(tester);
+    expect(sung(), _lines[1]);
+    await _finish(tester);
+  });
+
+  testWidgets('the dates of the info page have no time, stand day first, '
+      'and a recent listen is named', (tester) async {
+    final (host, _) = await _open(tester, size: const Size(412, 1100));
     final now = DateTime.now();
     Future<void> listened(DateTime at) => host.run(
       tester,
@@ -416,18 +485,28 @@ void main() {
             ),
           ),
     );
+    await host.run(
+      tester,
+      () => host.h.db
+          .update(host.h.db.tracks)
+          .write(
+            TracksCompanion(
+              album: const Value(null),
+              addedAt: Value(DateTime(2021, 3, 5, 12).millisecondsSinceEpoch),
+            ),
+          ),
+    );
     await listened(now);
     await _back(tester);
     await _back(tester);
-    expect(_inDeck('Last played today'), findsOneWidget);
+    expect(_inDeck('Today'), findsOneWidget);
     await listened(DateTime(now.year, now.month, now.day - 1, 12));
     await _rest(tester);
-    expect(_inDeck('Last played yesterday'), findsOneWidget);
-    await listened(DateTime(2020, 3, 5, 12));
+    expect(_inDeck('Yesterday'), findsOneWidget);
+    await listened(DateTime(2020, 4, 6, 12));
     await _rest(tester);
-    expect(_inDeck('Last played Mar 5, 2020'), findsOneWidget);
-    final added = tester.widget<Text>(find.textContaining('Added to library'));
-    expect(added.data, isNot(contains(':')));
+    expect(_inDeck('06/04/2020'), findsOneWidget);
+    expect(_inDeck('05/03/2021'), findsOneWidget);
     await _finish(tester);
   });
 
@@ -485,11 +564,11 @@ void main() {
     await drag.moveBy(const Offset(100, 0));
     await _rest(tester);
     expect(read(), isTrue);
-    expect(find.textContaining('Added to library'), findsOneWidget);
+    expect(_inDeck('Added'), findsOneWidget);
     await drag.up();
     await _rest(tester);
     expect(_deck(tester).page, 'info');
-    expect(find.textContaining('Added to library'), findsOneWidget);
+    expect(_inDeck('Added'), findsOneWidget);
 
     await tester.drag(find.byType(KBottomDeck), const Offset(-120, 0));
     await _rest(tester);
@@ -508,12 +587,12 @@ void main() {
           .write(const TracksCompanion(durationMs: Value(185000))),
     );
     await _back(tester);
-    expect(_inDeck('3:05'), findsNWidgets(3));
+    expect(_inDeck('3:05'), findsNWidgets(4));
     await _finish(tester);
   });
 
-  testWidgets('the info page of a library song: last listen, year and genre, '
-      'date added', (tester) async {
+  testWidgets('the info page of a library song: one tile for each fact it '
+      'has', (tester) async {
     final (host, _) = await _open(tester);
     // One write a run: a watching query must finish before the next write.
     await host.run(
@@ -529,16 +608,16 @@ void main() {
           .insertOnConflictUpdate(
             PlayStatsCompanion.insert(
               trackId: Value(host.h.tracks.first.value),
-              playCount: 1,
+              playCount: 42,
               lastPlayedAt: Value(DateTime.now().millisecondsSinceEpoch),
             ),
           ),
     );
     await _back(tester);
     await _back(tester);
-    expect(_inDeck('Last played today'), findsOneWidget);
-    expect(_inDeck('Year 2017 · Pop'), findsOneWidget);
-    expect(find.textContaining('Added to library'), findsOneWidget);
+    for (final text in ['Plays', '42', 'Year', '2017']) {
+      expect(_inDeck(text), findsOneWidget, reason: text);
+    }
     await _finish(tester);
   });
 
@@ -583,9 +662,10 @@ void main() {
     );
     await _back(tester);
     await _back(tester);
-    expect(_inDeck('Source Audius'), findsOneWidget);
-    expect(_inDeck('Published 2019'), findsOneWidget);
-    expect(find.textContaining('Added to library'), findsNothing);
+    for (final text in ['Source', 'Audius', 'Release date', '2019']) {
+      expect(_inDeck(text), findsOneWidget, reason: text);
+    }
+    expect(_inDeck('Album'), findsNothing);
     expect(tester.takeException(), isNull);
     await _finish(tester);
   });

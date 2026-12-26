@@ -60,6 +60,9 @@ class SungLineRow {
   /// The sung line, or the translation that replaces it.
   static const line = SungLineRow._(18, 24, 0);
 
+  /// The sentence that says the state on the deck's tall lyrics page.
+  static const deckState = SungLineRow._(20, 28, 0);
+
   /// The romanized reading row under a sung line that is not replaced.
   static const small = SungLineRow._(12, 16, 0.4);
 
@@ -84,7 +87,7 @@ class SungLineRow {
       fontSize: fontSize,
       height: lineHeight / fontSize,
       fontWeight: switch (this) {
-        line => FontWeight.w700,
+        line || deckState => FontWeight.w700,
         deckNext => FontWeight.w600,
         _ => FontWeight.w400,
       },

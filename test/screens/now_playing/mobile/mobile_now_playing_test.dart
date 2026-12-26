@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -217,17 +216,11 @@ Finder _inTitleRow(String text) => find.descendant(
   matching: find.text(text),
 );
 
-/// 24 from both sides like the title, at most 640 wide and centred.
-void _expectDeckInColumn(WidgetTester tester, double width) {
-  // The card itself: the widget around it takes the width it is given.
-  final deck = tester.getRect(
-    find
-        .descendant(of: find.byType(KBottomDeck), matching: find.byType(Column))
-        .first,
-  );
-  final side = math.max(KSpace.x6, (width - KLayout.sheet) / 2);
-  expect(deck.left, side);
-  expect(deck.right, width - side);
+/// The deck has no surface of its own: it spans the page, whatever its width.
+void _expectDeckAcrossThePage(WidgetTester tester, double width) {
+  final deck = tester.getRect(find.byType(KBottomDeck));
+  expect(deck.left, 0);
+  expect(deck.right, width);
 }
 
 Offset _coverCentre(WidgetTester tester) =>
@@ -773,7 +766,7 @@ void main() {
       expect(bar.top, closeTo(play.bottom + NowPlayingSoundBar.gap, 0.001));
       expect(bar.height, closeTo(NowPlayingSoundBar.height, 0.001));
       expect(tester.getRect(find.byType(NowPlayingDeck)).bottom, height);
-      _expectDeckInColumn(tester, width);
+      _expectDeckAcrossThePage(tester, width);
       // 12 outside the 24 column of the page on both sides.
       final tiles = tester.getRect(find.byType(NowPlayingSeekControls));
       expect(
@@ -1679,7 +1672,7 @@ void main() {
       expect(coverOf(tester).width, _smallestCover);
       expect(tester.getSize(find.byType(PlayPauseButton)).width, 72);
       expect(tester.getSize(find.byType(NowPlayingSeekSlot)).height, 72);
-      expect(tester.getSize(find.byType(NowPlayingDeck)).height, 73);
+      expect(tester.getSize(find.byType(NowPlayingDeck)).height, 76);
       final before = tester.getTopLeft(find.byType(NowPlayingSeekSlot)).dy;
       await tester.drag(
         find.byType(NowPlayingScrollPage),
@@ -1692,16 +1685,14 @@ void main() {
       );
     });
 
-    testWidgets('a scrolled deck stands in the page column too', (
-      tester,
-    ) async {
+    testWidgets('a scrolled deck spans the page too', (tester) async {
       await _open(tester, size: const Size(390, 420));
       await tester.scrollUntilVisible(
         find.byType(NowPlayingDeck),
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      _expectDeckInColumn(tester, 390);
+      _expectDeckAcrossThePage(tester, 390);
     });
 
     testWidgets('a tall screen keeps the cover at its cap', (tester) async {

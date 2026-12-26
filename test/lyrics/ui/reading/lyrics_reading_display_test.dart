@@ -413,7 +413,7 @@ void main() {
     });
 
     testWidgets(
-      'the deck line has no ruby and no reading row, and keeps its height',
+      'the deck line has no ruby, its reading under it, and keeps its height',
       (tester) async {
         const kanaLine = 'さよなら また あした';
         const mixedLyrics = Lyrics(
@@ -444,7 +444,7 @@ void main() {
 
         expect(find.text('よぞら'), findsNothing);
         expect(find.text(_jaLine1), findsOneWidget);
-        expect(find.text('yozora ni hikaru hoshi'), findsNothing);
+        expect(find.text('yozora ni hikaru hoshi'), findsOneWidget);
         final heightOnRubyLine = tester.getSize(find.byType(KBottomDeck));
 
         host.setLine(1);

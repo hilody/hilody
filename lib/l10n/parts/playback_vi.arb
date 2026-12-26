@@ -601,46 +601,6 @@
       }
     }
   },
-  "playbackDeckLastPlayed": "Nghe lần cuối {date}",
-  "@playbackDeckLastPlayed": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "playbackDeckYear": "Năm {year}",
-  "@playbackDeckYear": {
-    "placeholders": {
-      "year": {
-        "type": "String"
-      }
-    }
-  },
-  "playbackDeckAdded": "Thêm vào thư viện {date}",
-  "@playbackDeckAdded": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "playbackDeckSource": "Nguồn {name}",
-  "@playbackDeckSource": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "playbackDeckPublished": "Đăng {date}",
-  "@playbackDeckPublished": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
   "playbackEqTitle": "Bộ cân bằng",
   "playbackEqEntry": "Bộ cân bằng · {value}",
   "@playbackEqEntry": {

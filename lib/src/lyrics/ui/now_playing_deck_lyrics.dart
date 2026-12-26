@@ -1,21 +1,22 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../l10n/gen/app_localizations.dart';
 import '../../media/domain/track_id.dart';
 import '../../plugins/domain/package/lyrics_spec.dart';
 import '../domain/lyrics.dart';
 import '../domain/lyrics_status.dart';
 import '../domain/lyrics_style.dart';
 import '../domain/reading/reading_sweep.dart';
-import '../domain/translation/translation_status.dart';
 import '../state/playing_lyrics_providers.dart';
 import '../state/resolved_lyrics_style_provider.dart';
 import '../state/reading/lyrics_reading_provider.dart';
 import '../state/translation/translation_layout_provider.dart';
-import '../state/translation/translation_providers.dart';
-import '../state/translation/translation_view.dart';
+import 'deck_plain.dart';
+import 'deck_translation.dart';
+import 'deck_words.dart';
 import 'lyric_sweep.dart';
 import 'now_playing_lyric_state.dart';
 import 'now_playing_sung_line.dart';
@@ -24,11 +25,12 @@ import 'style/lyrics_skin_paint.dart';
 import 'style/lyrics_style_look.dart';
 import 'sung_clock.dart';
 import 'translation/line_translation.dart';
-import 'translation/shown_translation.dart';
 
-const double _top = 11;
-const double _side = 14;
-const double _labelHeight = 13 / 11;
+const double _top = 4;
+const double _side = 24;
+
+/// The action of a state looks this tall; the whole page takes the tap.
+const double _actionHeight = 36;
 
 /// From this text scale on the card shows less.
 const double _bigText = 1.6;
@@ -45,7 +47,14 @@ class DeckLyrics extends ConsumerWidget {
     required this.state,
     required this.size,
     required this.visible,
+    this.foot = 0,
+    this.moves,
   });
+
+  /// What there is under [size] before the edge of the screen, and see
+  /// `KGroundFade.moves`.
+  final double foot;
+  final Listenable? moves;
 
   final PlayingLyrics playing;
   final NowPlayingLyricState state;
@@ -59,60 +68,40 @@ class DeckLyrics extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final scaler = MediaQuery.textScalerOf(context);
-    final label = theme.textTheme.labelSmall!.copyWith(
-      height: _labelHeight,
-      color: theme.colorScheme.onSurfaceVariant,
-    );
     final lyrics = playing.lyrics;
     final id = playing.trackId;
     final synced = lyrics is LyricsShown && lyrics.lyrics.synced && id != null;
-    final resolved = synced
+    final resolved = lyrics is LyricsShown
         ? ref.watch(resolvedLyricsStyleProvider)
         : const ResolvedLyricsStyle(plainLyricsStyle);
     final style = resolved.style;
     final big = scaler.scale(10) >= 10 * _bigText;
     final look = lyricsStyleLook(style, const [], skin: resolved.skin);
-    final labelled = look.deckLabelled && !(big && look.deckLabelYields);
-    final room =
-        size.height -
-        _top -
-        // A line is laid out on whole pixels.
-        (labelled
-            ? (scaler.scale(label.fontSize!) * _labelHeight - 1e-6)
-                      .ceilToDouble() +
-                  KSpace.x1
-            : 0);
+    final plain = lyrics is LyricsShown && !lyrics.lyrics.synced && id != null;
+    // Lyrics drawn as words take the whole page.
+    final words =
+        big || style == LyricsStyle.list && resolved.skin?.scene == null;
+    final top = plain || synced && words ? 0.0 : _top;
+    final room = size.height - top;
     final actionStyle = theme.textTheme.labelLarge!.copyWith(
       fontWeight: FontWeight.w700,
     );
-    var left = room;
-    if (state.action != null) {
-      final line = scaler.scale(actionStyle.fontSize!) * actionStyle.height!;
-      left -= (line - 1e-6).ceilToDouble() + 2 * KSpace.x1 + KSpace.x2;
-    }
+    // Large text keeps the smaller sentence: two rows have to fit.
+    final sentence = big ? SungLineRow.line : SungLineRow.deckState;
+    final actionHeight = math.max(
+      _actionHeight,
+      (scaler.scale(actionStyle.fontSize!) * actionStyle.height! - 1e-6)
+              .ceilToDouble() +
+          2 * KSpace.x1,
+    );
+    final left = state.action == null ? room : room - actionHeight - KSpace.x2;
     Widget page(double end) => Padding(
       padding: const EdgeInsets.only(left: _side).copyWith(right: end),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SizedBox(height: _top),
-          if (labelled) ...[
-            // Under the frame of the style, whose ground may bring colours
-            // of its own.
-            Builder(
-              builder: (context) => Text(
-                AppLocalizations.of(context).playbackLyricsCard,
-                maxLines: 1,
-                softWrap: false,
-                overflow: TextOverflow.fade,
-                style: label.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-            const SizedBox(height: KSpace.x1),
-          ],
-          if (synced && resolved.pending)
+          SizedBox(height: top),
+          if ((synced || plain) && resolved.pending)
             SizedBox(height: room)
           else if (synced)
             _Sung(
@@ -124,6 +113,25 @@ class DeckLyrics extends ConsumerWidget {
               style: style,
               skin: resolved.skin,
               big: big,
+              foot: foot,
+              moves: moves,
+              // The row of the deck, its label included.
+              low:
+                  size.height - 27 + math.max(30, scaler.scale(16) + 6) <
+                  scaler.scale(120),
+            )
+          else if (plain)
+            lyricsSkinFace(
+              resolved.skin,
+              DeckPlain(
+                trackId: id,
+                lyrics: lyrics.lyrics,
+                room: room,
+                foot: foot,
+                moves: moves,
+                visible: visible,
+                big: big,
+              ),
             )
           else if (state.text.isNotEmpty)
             // The action is laid out first; the sentence takes what is left.
@@ -133,12 +141,11 @@ class DeckLyrics extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Flexible(
-                    child: SungLineRow.line.deckText(
+                    child: sentence.deckText(
                       context,
                       state.text,
                       color: theme.colorScheme.onSurface,
-                      maxLines:
-                          left + 0.001 >= 2 * SungLineRow.line.heightIn(context)
+                      maxLines: left + 0.001 >= 2 * sentence.heightIn(context)
                           ? 2
                           : 1,
                       overflow: TextOverflow.ellipsis,
@@ -155,14 +162,19 @@ class DeckLyrics extends ConsumerWidget {
                           ),
                           borderRadius: KRadius.sm,
                         ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: KSpace.x3,
-                            vertical: KSpace.x1,
-                          ),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(action, style: actionStyle),
+                        child: SizedBox(
+                          height: actionHeight,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: KSpace.x3,
+                            ),
+                            child: Center(
+                              widthFactor: 1,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(action, style: actionStyle),
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -198,11 +210,17 @@ class _Sung extends ConsumerStatefulWidget {
     required this.style,
     required this.skin,
     required this.big,
+    required this.foot,
+    required this.moves,
+    required this.low,
   });
 
   final LyricsSpec? skin;
   final LyricsStyle style;
   final bool big;
+  final bool low;
+  final double foot;
+  final Listenable? moves;
   final TrackId trackId;
   final Lyrics lyrics;
   final double room;
@@ -214,10 +232,6 @@ class _Sung extends ConsumerStatefulWidget {
 }
 
 class _SungState extends ConsumerState<_Sung> {
-  /// The translation last seen on the shown page: the request is let go while
-  /// another page shows, and a new one starts with nothing.
-  ({TrackId id, TranslationView view})? _held;
-
   /// The look of the style, kept for the song.
   ({Lyrics of, LyricsStyle style, LyricsSpec? skin, LyricsStyleLook look})?
   _kept;
@@ -254,7 +268,7 @@ class _SungState extends ConsumerState<_Sung> {
     final _Sung(:trackId, :lyrics, :room, :width, :visible) = widget;
     final index = ref.watch(playingLyricsLineProvider);
     final layout = ref.watch(translationLayoutProvider(trackId));
-    final reading = ref
+    final read = ref
         .watch(lyricsReadingProvider((trackId: trackId, lyrics: lyrics)))
         .asData
         ?.value;
@@ -267,81 +281,96 @@ class _SungState extends ConsumerState<_Sung> {
     final sung = at < 0 || at >= lines.length || lines[at].isGap
         ? null
         : lines[at];
-    final live = visible && layout != null
-        ? ref.watch(trackTranslationProvider(trackId))
-        : null;
-    final asked = live != null && live.status is! StatusIdle;
-    if (asked) _held = (id: trackId, view: live);
-    final view = asked
-        ? live
-        : _held?.id == trackId
-        ? _held!.view
-        : null;
-    final of = sung == null || layout == null || view == null
-        ? (text: null, pending: false)
-        : lineTranslationOf(sung, view);
-    // No bar pulses on a page nobody sees.
-    final shown = (text: of.text, pending: visible && of.pending);
-    final bare = look.deckBare(widget.big);
-    final lineReading = sung == null ? null : reading?.readingFor(sung);
-    final original = sung == null
-        ? null
-        : lineReading?.shownText(sung.text) ?? sung.text;
-    final readingText = !bare && lineReading != null && lineReading.hasText
-        ? lineReading.text
-        : null;
-    final replace = shown.text != null && layout!.replace;
-    final translated = bare && !replace ? null : shown.text;
-    final pending = !bare && shown.pending;
-    final rtl = layout != null && layout.rtl ? TextDirection.rtl : null;
-
     final replies = layout != null && !layout.replace && look.watchReplies(ref);
 
-    return TranslationPresence(
+    return DeckTranslation(
       trackId: trackId,
-      active: visible && layout != null,
-      // Over the stretches too: one clock for the whole song.
-      child: SungClock(
-        lyrics: lyrics,
-        line: sung,
-        visible: visible,
-        span: look.deckSpan(index),
-        runsStill: look.deckClocksStill,
-        builder: (context, position) {
-          final words = position == null || sung == null
-              ? const <LyricWord>[]
-              : lyricShownWords(sung.words, sung.text, original!);
-          final body = LyricsDeckCard(
-            trackId: trackId,
-            lines: lines,
-            index: index,
-            at: at,
-            sung: sung,
-            room: room,
-            width: width,
-            visible: visible,
-            big: widget.big,
-            bare: bare,
-            replies: replies,
-            original: original,
-            readingText: readingText,
-            translated: translated,
-            pending: pending,
-            replace: replace,
-            rtl: rtl,
-            locale: locale,
-            position: position,
-            words: words,
-            readingWords: readingText == null
-                ? const []
-                : readingSweep(words, lineReading!.segments),
-          );
+      visible: visible,
+      builder: (context, layout, view) {
+        // Large text leaves room for words only, so every style draws those.
+        // A scrolling scene has pictures of its own beside its rows.
+        if (widget.big ||
+            widget.style == LyricsStyle.list && widget.skin?.scene == null) {
           return lyricsSkinFace(
             widget.skin,
-            Builder(builder: (context) => look.deckBody(context, body)),
+            DeckWords(
+              lyrics: lyrics,
+              index: index,
+              room: room,
+              foot: widget.foot,
+              moves: widget.moves,
+              visible: visible,
+              low: widget.low,
+              big: widget.big,
+              reading: read,
+              locale: locale,
+              layout: layout,
+              view: view,
+              veils: look.veils,
+            ),
           );
-        },
-      ),
+        }
+        final of = sung == null || layout == null || view == null
+            ? (text: null, pending: false)
+            : lineTranslationOf(sung, view);
+        // No bar pulses on a page nobody sees.
+        final shown = (text: of.text, pending: visible && of.pending);
+        final bare = look.deckBare(widget.big);
+        final lineReading = sung == null ? null : read?.readingFor(sung);
+        final original = sung == null
+            ? null
+            : lineReading?.shownText(sung.text) ?? sung.text;
+        final readingText = !bare && lineReading != null && lineReading.hasText
+            ? lineReading.text
+            : null;
+        final replace = shown.text != null && layout!.replace;
+        final translated = bare && !replace ? null : shown.text;
+        final pending = !bare && shown.pending;
+        final rtl = layout != null && layout.rtl ? TextDirection.rtl : null;
+
+        // Over the stretches too: one clock for the whole song.
+        return SungClock(
+          lyrics: lyrics,
+          line: sung,
+          visible: visible,
+          span: look.deckSpan(index),
+          runsStill: look.deckClocksStill,
+          builder: (context, position) {
+            final words = position == null || sung == null
+                ? const <LyricWord>[]
+                : lyricShownWords(sung.words, sung.text, original!);
+            final body = LyricsDeckCard(
+              trackId: trackId,
+              lines: lines,
+              index: index,
+              at: at,
+              sung: sung,
+              room: room,
+              width: width,
+              visible: visible,
+              big: widget.big,
+              bare: bare,
+              replies: replies,
+              original: original,
+              readingText: readingText,
+              translated: translated,
+              pending: pending,
+              replace: replace,
+              rtl: rtl,
+              locale: locale,
+              position: position,
+              words: words,
+              readingWords: readingText == null
+                  ? const []
+                  : readingSweep(words, lineReading!.segments),
+            );
+            return lyricsSkinFace(
+              widget.skin,
+              Builder(builder: (context) => look.deckBody(context, body)),
+            );
+          },
+        );
+      },
     );
   }
 }
