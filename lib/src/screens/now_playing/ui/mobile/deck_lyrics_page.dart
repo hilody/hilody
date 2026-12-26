@@ -34,12 +34,16 @@ class DeckLyricsPage extends KDeckPage {
   @override
   final VoidCallback? onOpen;
 
-  String? get _text => state.text.isEmpty ? null : state.text;
+  /// The state in words; null where there is none or the [label] says it
+  /// already, as for lyrics without times.
+  String? get _text =>
+      state.text.isEmpty || state.text == label ? null : state.text;
 
   @override
-  String? get spoken => _text == null || state.action == null
-      ? _text
-      : '$_text · ${state.action}';
+  String? get spoken {
+    final said = [?_text, ?state.action];
+    return said.isEmpty ? null : said.join(' · ');
+  }
 
   @override
   Widget build(BuildContext context, KDeckRoom room) {
@@ -69,6 +73,14 @@ class DeckLyricsPage extends KDeckPage {
         ),
       );
     }
-    return KDeckLine(text: _text, action: _text == null ? null : state.action);
+    // In the place of a sentence the name says: the first words.
+    final first = state.text == label && lyrics is LyricsShown
+        ? lyrics.lyrics.lines.where((l) => !l.isGap).firstOrNull?.text
+        : null;
+    final text = _text ?? first;
+    return KDeckLine(
+      text: text ?? (state.text == label ? state.action : null),
+      action: text == null ? null : state.action,
+    );
   }
 }

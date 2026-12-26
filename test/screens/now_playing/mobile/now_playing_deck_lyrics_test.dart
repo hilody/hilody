@@ -137,6 +137,15 @@ void main() {
     expect(find.byType(LyricsGapMark), findsNothing);
   });
 
+  testWidgets('lyrics without times: the name says so once, the low row holds '
+      'the first line and the action', (tester) async {
+    await _open(tester, LyricsShown(plainLyrics(3)), onOpen: () {});
+    const said = 'Lyrics don’t follow the song';
+    expect(find.textContaining(said, findRichText: true), findsOneWidget);
+    expect(find.text('Plain 0'), findsOneWidget);
+    expect(_shows('$said, Show all'), findsOneWidget);
+  });
+
   testWidgets('the mark of a gap stands still while the song is not playing', (
     tester,
   ) async {
