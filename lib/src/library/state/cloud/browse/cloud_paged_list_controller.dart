@@ -75,6 +75,12 @@ final class CloudPagedListController<T>
     if (uid == null) {
       return const CloudPagedListState();
     }
+    retryAfterUnlock(
+      ref,
+      kind,
+      failed: () => state.error != null,
+      retry: () => unawaited(state.loadMoreFailed ? loadMore() : refresh()),
+    );
     unawaited(_fetchFirst(service, uid, refresh: false));
     return CloudPagedListState<T>(accountUid: uid, loading: true);
   }

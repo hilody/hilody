@@ -1296,4 +1296,52 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Halo'), findsOneWidget);
   });
+
+  for (final brokenBefore in [false, true]) {
+    testWidgets(
+      brokenBefore
+          ? 'unlocking leaves an earlier failure to the user'
+          : 'unlocking reloads a page the lock cut off',
+      (tester) async {
+        final locked = ValueNotifier(false);
+        addTearDown(locked.dispose);
+        final answer = Completer<Result<FolderBrowsePage, SourceError>>();
+        var calls = 0;
+        final browse = FakeFolderBrowse(
+          onLevel: (folderId, pageToken, cancel) async {
+            calls++;
+            if (calls == 1) return answer.future;
+            return Ok(
+              FolderBrowsePage(
+                folders: const [],
+                files: [webDavFile('dav-1', 'Halo.flac')],
+              ),
+            );
+          },
+        );
+        await pumpFolderCloudPage(
+          tester,
+          adapters: {'dav-1': browse},
+          extraOverrides: [cloudLockOverride(locked)],
+          settle: false,
+        );
+        const failure = Err<FolderBrowsePage, SourceError>(
+          SourceError(SourceErrorKind.protocol),
+        );
+        if (brokenBefore) answer.complete(failure);
+        await tester.pump();
+        locked.value = true;
+        await tester.pump();
+        await tester.pump();
+        if (!brokenBefore) answer.complete(failure);
+        await tester.pump();
+        await tester.pump();
+
+        locked.value = false;
+        await tester.pumpAndSettle();
+        expect(calls, brokenBefore ? 1 : 2);
+        expect(find.text('Halo'), brokenBefore ? findsNothing : findsOneWidget);
+      },
+    );
+  }
 }

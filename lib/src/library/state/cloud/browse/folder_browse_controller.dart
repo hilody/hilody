@@ -78,6 +78,12 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
     if (uid == null) {
       return const FolderBrowseState();
     }
+    retryAfterUnlock(
+      ref,
+      kind,
+      failed: () => state.error != null,
+      retry: () => unawaited(state.loadMoreFailed ? loadMore() : refresh()),
+    );
     unawaited(
       _loadLevel(uid: uid, trail: const [], refresh: false, initial: true),
     );

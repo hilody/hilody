@@ -133,6 +133,20 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
       removeSessionListener?.call();
       _cancelPendingAndInFlight();
     });
+    retryAfterUnlock(
+      ref,
+      kind,
+      failed: () => switch (state) {
+        CloudSearchFailure() => true,
+        CloudSearchLibraryResults(:final loadMoreError) ||
+        CloudSearchFolderResults(:final loadMoreError) => loadMoreError != null,
+        CloudSearchIdle() ||
+        CloudSearchLoading() ||
+        CloudSearchOffline() => false,
+      },
+      retry: () =>
+          unawaited(state is CloudSearchFailure ? refresh() : loadMore()),
+    );
     return const CloudSearchIdle();
   }
 
