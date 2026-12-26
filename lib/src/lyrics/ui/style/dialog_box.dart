@@ -19,6 +19,7 @@ import 'chat_row.dart' show lyricGapSeconds;
 const Key dialogBoxKey = ValueKey('dialog-box');
 const Key dialogPageKey = ValueKey('dialog-page');
 const Key dialogMarkKey = ValueKey('dialog-mark');
+const Key dialogFocusKey = ValueKey('dialog-focus');
 
 /// The widest the box may be.
 const double dialogMaxWidth = 620;
@@ -318,6 +319,9 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
   /// The line (or the page) is sung to its end.
   bool _ended = false;
 
+  /// The keyboard stands on the box.
+  bool _focused = false;
+
   @override
   void initState() {
     super.initState();
@@ -489,18 +493,65 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
     // The frame reads as one; its parts are pictures of what the label says.
     box = ExcludeSemantics(child: box);
     final onTap = widget.onTap;
-    if (onTap == null) return box;
+    if (onTap == null) {
+      if (said.gap == null) return box;
+      return Semantics(
+        container: true,
+        label: AppLocalizations.of(context).lyricsGapLabel,
+        child: box,
+      );
+    }
     return Semantics(
       container: true,
       button: true,
       label: widget.label,
       onTap: onTap,
       onTapHint: AppLocalizations.of(context).lyricsDialogReplay,
-      child: InkWell(
+      // The picture above the frame takes the tap too.
+      child: GestureDetector(
         onTap: onTap,
         excludeFromSemantics: true,
-        borderRadius: KRadius.lg,
-        child: box,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            box,
+            // Above the frame: ink under it would not be seen.
+            Positioned.fill(
+              top: rise,
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  onTap: onTap,
+                  excludeFromSemantics: true,
+                  borderRadius: KRadius.lg,
+                  hoverColor: scheme.onSurface.withValues(alpha: .08),
+                  highlightColor: scheme.onSurface.withValues(alpha: .16),
+                  focusColor: Colors.transparent,
+                  onFocusChange: (focused) =>
+                      setState(() => _focused = focused),
+                ),
+              ),
+            ),
+            if (_focused &&
+                FocusManager.instance.highlightMode ==
+                    FocusHighlightMode.traditional)
+              Positioned(
+                left: -4,
+                right: -4,
+                top: rise - 4,
+                bottom: -4,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    key: dialogFocusKey,
+                    decoration: BoxDecoration(
+                      border: Border.all(color: scheme.primary, width: 2),
+                      borderRadius: const BorderRadius.all(Radius.circular(22)),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
