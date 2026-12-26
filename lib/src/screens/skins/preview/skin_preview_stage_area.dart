@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../lyrics/ui/lyrics_spinner.dart';
 import '../../../plugins/domain/install/prepare_result.dart';
 import '../../plugins/install/install_progress.dart';
 import '../../settings/ui/appearance/seek_bar_preview_clock.dart';
@@ -167,10 +169,30 @@ class SkinPreviewStageArea extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Expanded(
-                      child: preview.stage(
-                        translated: translated,
-                        clock: clock,
-                        cover: track.title,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          preview.stage(
+                            translated: translated,
+                            clock: clock,
+                            cover: track.title,
+                          ),
+                          Consumer(
+                            builder: (context, ref, _) =>
+                                preview.watchLoading(ref)
+                                ? Center(
+                                    child: LyricsSpinner(
+                                      size: KIconSize.xl,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary,
+                                      label: AppLocalizations.of(context)
+                                          .skinsPreviewLoading,
+                                    ),
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                        ],
                       ),
                     ),
                     Center(

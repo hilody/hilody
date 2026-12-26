@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../lyrics/domain/lyrics_style.dart';
 import '../../../lyrics/domain/lyrics_style_choice.dart';
+import '../../../lyrics/state/lyrics_scene_provider.dart';
 import '../../../lyrics/state/lyrics_settings.dart';
 import '../../../lyrics/state/resolved_lyrics_style_provider.dart';
 import '../../../lyrics/ui/style/scene_layer.dart' show LyricsSceneScope;
@@ -137,6 +138,13 @@ class _LyricsPartPreview extends SkinPartPreview {
 
   @override
   Duration get length => lyricsPreviewLength;
+
+  @override
+  bool watchLoading(WidgetRef ref) =>
+      files != null &&
+      ref.watch(
+        lyricsSkinSlowProvider.select((slow) => slow.contains(files!.id)),
+      );
 
   @override
   Widget stage({

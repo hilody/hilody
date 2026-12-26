@@ -64,15 +64,18 @@ final lyricsCodeArtProvider = FutureProvider.autoDispose
           image.dispose();
         }
       });
+      final slow = ref.read(lyricsSkinSlowProvider.notifier);
       for (final request in key.art.requests) {
-        ui.Image? image;
-        // A busy machine may let a decode time out: one more try.
-        for (var i = 0; i < (key.strict ? 2 : 1) && image == null; i++) {
+        final ui.Image? image;
+        try {
           image = await queue.run<ui.Image?>(
             () => decodeLyricsArt(key.files, request, key.dpr, loader),
             isCancelled: () => disposed,
           );
-          if (disposed) break;
+        } on TimeoutException {
+          _log.warning('Reading a picture of a lyrics skin timed out');
+          if (!disposed) slow.add(key.files.id);
+          rethrow;
         }
         if (disposed) {
           image?.dispose();
@@ -85,10 +88,12 @@ final lyricsCodeArtProvider = FutureProvider.autoDispose
           break;
         }
       }
+      if (!disposed) slow.remove(key.files.id);
       return Map.of(held);
-    }, retry: (_, _) => null);
+    }, retry: lyricsSkinRetry);
 
-/// The picture of [request], or null. The caller owns it.
+/// The picture of [request], or null when it cannot be decoded; throws
+/// [TimeoutException] when it was not read in time. The caller owns it.
 Future<ui.Image?> decodeLyricsArt(
   LyricsSceneFiles files,
   LyricsArtRequest request,
@@ -106,7 +111,12 @@ Future<ui.Image?> decodeLyricsArt(
       boxHeight: request.height,
       dpr: request.full ? 1 : dpr,
     );
+    if (result case SkinImageRefused(reason: 'timeout')) {
+      throw TimeoutException('decode');
+    }
     return result is SkinImageDecoded ? result.image : null;
+  } on TimeoutException {
+    rethrow;
   } on Object catch (e) {
     _log.warning('A picture of a lyrics skin failed: ${e.runtimeType}');
     return null;

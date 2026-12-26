@@ -17794,6 +17794,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get skinsPreviewInstallAndUse => 'Install and use';
 
   @override
+  String get skinsPreviewLoading => 'Loading the skin…';
+
+  @override
   String get skinsPreviewInstalling => 'Installing…';
 
   @override

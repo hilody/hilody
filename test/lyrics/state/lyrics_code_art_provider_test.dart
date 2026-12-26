@@ -18,6 +18,9 @@ class _Loader extends SeekSkinLoader {
   Completer<void>? gate;
   var _next = 0;
 
+  /// Decodes that time out before one gives a picture.
+  var refusals = 0;
+
   @override
   Future<SkinImageResult> decode(
     String name,
@@ -28,6 +31,10 @@ class _Loader extends SeekSkinLoader {
     int frames = 1,
   }) async {
     await gate?.future;
+    if (refusals > 0) {
+      refusals--;
+      return const SkinImageRefused('timeout');
+    }
     return SkinImageDecoded(images[_next++]);
   }
 }
@@ -54,6 +61,41 @@ void main() {
     await container.read(lyricsCodeArtProvider(strict).future);
     expect(container.read(lyricsSceneFailuresProvider), {'broken'});
     held.close();
+  });
+
+  testWidgets('a picture read or decoded too slowly drops no skin and is '
+      'tried again', (tester) async {
+    for (final slowRead in [true, false]) {
+      final images = (await tester.runAsync(
+        () async => [
+          for (var i = 0; i < 2; i++)
+            await createTestImage(width: 1, height: 1, cache: false),
+        ],
+      ))!;
+      final loader = _Loader(images)..refusals = slowRead ? 0 : 1;
+      var reads = 0;
+      final strict = (
+        files: LyricsSceneFiles('slow', (_) async {
+          if (reads++ == 0 && slowRead) throw TimeoutException('read');
+          return Uint8List(1);
+        }),
+        art: art,
+        dpr: 1.0,
+        strict: true,
+      );
+      final container = ProviderContainer(
+        overrides: [seekSkinLoaderProvider.overrideWithValue(loader)],
+      );
+      final held = container.listen(lyricsCodeArtProvider(strict), (_, _) {});
+      await tester.pump();
+      expect(container.read(lyricsSceneFailuresProvider), isEmpty);
+      expect(container.read(lyricsSkinSlowProvider), {'slow'});
+      await tester.pump(const Duration(seconds: 11));
+      await tester.pump();
+      expect(held.read().value?.keys, ['assets/a.png', 'assets/b.png']);
+      expect(container.read(lyricsSkinSlowProvider), isEmpty);
+      container.dispose();
+    }
   });
 
   test(

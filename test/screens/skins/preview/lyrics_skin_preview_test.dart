@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -7,6 +8,7 @@ import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style_choice.dart';
 import 'package:hilody/src/lyrics/state/lyrics_scene_provider.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_spinner.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
 import 'package:hilody/src/lyrics/ui/style/code_font.dart';
@@ -565,6 +567,48 @@ void main() {
     );
     expect(scope.files.id, 'kept');
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a scene too slow to read loads in Xem thử, and is not called '
+      'unreadable', (tester) async {
+    final item = _item(
+      lyrics:
+          '{"kind":"scene","rest":"assets/r.png",'
+          '"played":"assets/p.png","tileHeight":360}',
+    );
+    final h = await pumpSkinPreview(
+      tester,
+      SkinStoreFixture(items: [item]),
+      target: InstalledSkinPreviewTarget(_id, part: 'lyrics'),
+      extraOverrides: [
+        installedLyricsSkinsSourceProvider.overrideWithBuild(
+          (ref, _) => AsyncData([
+            InstalledLyricsSkinRecord(
+              installId: _id,
+              name: 'Letters',
+              spec: null,
+              scene: LyricsSceneFiles(
+                'slow',
+                (_) async => throw TimeoutException('read'),
+              ),
+              readPreview: null,
+              previewLight: null,
+              previewDark: null,
+              hasUpdate: false,
+            ),
+          ]),
+        ),
+      ],
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byIcon(KIcons.errorCircle), findsNothing);
+    expect(find.byType(LyricsSpinner), findsOneWidget);
+    expect(find.byType(SyncedLyricsView), findsOneWidget);
+    final use = find.widgetWithText(FilledButton, 'Use');
+    expect(tester.widget<FilledButton>(use).onPressed, isNotNull);
+    await tester.pumpWidget(const SizedBox());
+    // The waiting try goes with its provider.
+    h.container.dispose();
   });
 
   testWidgets('a picked code skin shows its pictures before it is installed', (

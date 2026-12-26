@@ -16488,6 +16488,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get skinsPreviewInstallAndUse => 'Cài và dùng';
 
   @override
+  String get skinsPreviewLoading => 'Đang tải skin…';
+
+  @override
   String get skinsPreviewInstalling => 'Đang cài…';
 
   @override

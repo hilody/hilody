@@ -233,6 +233,7 @@
     }
   },
   "skinsPreviewInstallAndUse": "Cài và dùng",
+  "skinsPreviewLoading": "Đang tải skin…",
   "skinsPreviewInstalling": "Đang cài…",
   "skinsPreviewUse": "Dùng",
   "skinsPreviewUpdateTo": "Cập nhật lên bản {version}",

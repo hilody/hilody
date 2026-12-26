@@ -365,7 +365,9 @@ card.
     original/translated toggles. Play, previous and next stand under it, and a
     package of both parts has its seek bar between them, on the same
     `SeekPreviewClock`. A scene whose pictures cannot be decoded shows as
-    unreadable and cannot be installed or chosen. The part the page was opened
+    unreadable and cannot be installed or chosen; one that is only too slow to
+    read (`lyricsSkinSlowProvider`) shows a loading spinner over the preview and
+    is tried again. The part the page was opened
     for only decides the "only" button and what an export draws.
   - **Xuất ảnh xem trước** (`skin_preview_export_flow.dart`, hidden when
     `documentPickerSupported` is false) renders both Light and Dark canonical

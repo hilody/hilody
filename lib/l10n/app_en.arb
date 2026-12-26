@@ -13955,6 +13955,10 @@
   "@skinsPreviewInstallAndUse": {
     "description": "Primary action button in Preview for an uninstalled skin."
   },
+  "skinsPreviewLoading": "Loading the skin…",
+  "@skinsPreviewLoading": {
+    "description": "Screen reader label of the spinner over a skin preview while its pictures are still being read"
+  },
   "skinsPreviewInstalling": "Installing…",
   "@skinsPreviewInstalling": {
     "description": "Primary action button label while installing a skin from Preview."

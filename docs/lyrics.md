@@ -465,8 +465,12 @@ the previous availability. Errors are reported through `DictStatus`.
     in the accent when it reads over the veil, else `onSurface`. Lines
     without times: the pictures stand still, lit to the song's progress. Tall
     card: the edge stands at 55 %, the pictures drift 48 dp a line. A picture
-    that fails to decode (a read that times out is tried twice) shows the list
-    and keeps the choice, and the style page says the skin cannot be read.
+    that fails to decode shows the list and keeps the choice, and the style page
+    says the skin cannot be read. A read or a decode that times out (a busy
+    machine) marks nothing: the lines stand without the pictures and the
+    provider tries again after 10 s, doubling up to 320 s, while some lyrics
+    show the skin, and at once when they are opened anew (`lyricsSkinRetry`;
+    the pictures of `code` and `dialog` skins too).
   - A new version of the chosen skin without lyrics stores the built-in style
     the old one stood on (`lyrics_style_follows_skins_provider.dart`).
   - **Code** (`ui/style/code_*.dart`, `deck_code.dart`): a line is a statement,

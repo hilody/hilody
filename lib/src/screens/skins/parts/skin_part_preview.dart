@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../settings/ui/appearance/seek_bar_preview_clock.dart';
@@ -12,6 +13,9 @@ abstract class SkinPartPreview {
 
   /// The part's name.
   String get part;
+
+  /// Its pictures are still on their way on a busy machine.
+  bool watchLoading(WidgetRef ref) => false;
 
   /// How long the made-up song of [stage] is.
   Duration get length;
