@@ -2703,11 +2703,16 @@ void main() {
     ('album', cloudAlbumPath('subsonic', 'sub-1', 'al-1')),
     ('artist', cloudArtistPath('subsonic', 'sub-1', 'ar-1')),
     ('top songs', cloudArtistTopSongsPath('subsonic', 'sub-1', 'ar-1')),
+    ('playlist', cloudPlaylistPath('subsonic', 'sub-1', 'pl-1')),
   ]) {
     testWidgets('the $page page follows a lock while open', (tester) async {
       final locked = ValueNotifier(true);
       addTearDown(locked.dispose);
       var loads = 0;
+      // Long enough to scroll, so a page built again would show its top.
+      final songs = [
+        for (var i = 0; i < 30; i++) _song('t-$i', 'Song $i', 'The Weeknd'),
+      ];
       final browse = _FakeDetailBrowse(
         onAlbum: (id) async {
           loads++;
@@ -2718,7 +2723,7 @@ void main() {
                 id: 'al-1',
                 title: 'After Hours',
               ),
-              songs: [_song('t-1', 'Blinding Lights', 'The Weeknd')],
+              songs: songs,
             ),
           );
         },
@@ -2732,7 +2737,21 @@ void main() {
                 name: 'The Weeknd',
               ),
               albums: const [],
-              topSongs: [_song('t-1', 'Blinding Lights', 'The Weeknd')],
+              topSongs: songs,
+            ),
+          );
+        },
+        onPlaylist: (id) async {
+          loads++;
+          return Ok(
+            CloudPlaylistDetail(
+              playlist: const CloudPlaylistCard(
+                accountUid: 'sub-1',
+                id: 'pl-1',
+                name: 'Night Drive',
+                songCount: 30,
+              ),
+              songs: songs,
             ),
           );
         },
@@ -2748,17 +2767,20 @@ void main() {
 
       locked.value = false;
       await tester.pumpAndSettle();
-      expect(find.text('Blinding Lights'), findsOneWidget);
       final loaded = loads;
+      ScrollPosition position() =>
+          tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+      position().jumpTo(300);
+      await tester.pumpAndSettle();
 
       locked.value = true;
       await tester.pumpAndSettle();
       expect(find.textContaining('cần Hilody Pro.'), findsOneWidget);
-      expect(find.text('Blinding Lights'), findsNothing);
+      expect(find.textContaining('Song '), findsNothing);
 
       locked.value = false;
       await tester.pumpAndSettle();
-      expect(find.text('Blinding Lights'), findsOneWidget);
+      expect(position().pixels, 300);
       expect(loads, loaded);
     });
   }
