@@ -2,7 +2,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:material_ui/material_ui.dart' show TextField;
-import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
 import 'package:hilody/src/library/ui/library_locations.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/online/ui/states/online_plugin_links.dart';
@@ -100,10 +99,12 @@ void main() {
     testWidgets('$shell: plugin page pushed from Playlists, other tab, back '
         'to Playlists shows Playlists', (tester) async {
       final rig = await pumpOverTabs(tester, wide: wide);
-      await rig.go(LibraryLocations.playlist(PlaylistUids.favorites));
+      final playlist = LibraryLocations.playlist('mine');
+      await rig.go(playlist);
       await rig.push(pluginPageLocation(sourceId));
       await tapTab(rig, 'Online');
       await tapTab(rig, 'Playlists');
+      expect(rig.base, playlist);
       expect(rig.favoritesPage, findsOneWidget);
       expect(rig.pushed, isEmpty);
       await unmountApp(tester);

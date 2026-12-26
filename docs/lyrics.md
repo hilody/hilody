@@ -443,9 +443,15 @@ the previous availability. Errors are reported through `DictStatus`.
     outer 12 %, any other line that does not fit stands as high as it has to,
     its top no higher than 12 %. A line not sung is laid out and not shown (it
     takes no press unless the user is scrolling). Translation and reading are
-    comments under the line. Lyrics without times are the same rows with no
-    caret. The code font is JetBrains Mono cut to Latin and Vietnamese
-    (`tool/subset_code_font.sh`).
+    comments under the line, 0.56 of the line size (14 at least) at the medium
+    of their size settings. The quieter colours of a row are lifted until they
+    read 3 to 1 on the page ground it is drawn on (`code_colors.dart`). Words
+    that are right to left or have readings above them take a row of their own,
+    closed by `);` under them. The tall card holds whole rows of the sung line:
+    it follows a timed caret, else stands at the start. Lyrics without times are
+    the same rows with no caret. The code font is JetBrains Mono cut to Latin
+    and Vietnamese (`tool/subset_code_font.sh`); a text with letters of another
+    script is written in the app font, as the list does (`code_font.dart`).
   - **Game dialog** (`ui/style/dialog_*.dart`, `deck_dialog.dart`): the sung
     line typed in a box at the foot, with the singer's name
     (`lyric_speaker.dart`) and picture (`lyric_portrait_provider.dart`: the one
@@ -476,7 +482,8 @@ the previous availability. Errors are reported through `DictStatus`.
     a shorter empty line keeps the line just sung.
   - **Train line** (`route_row.dart`, `route_train.dart`): each line is a
     station with its time, and a note train runs down the track, reaching the
-    next station as the next line starts. A row's track is only passed or not;
+    next station as the next line starts (a stretch without words under three
+    seconds belongs to the line before it). A row's track is only passed or not;
     the part being run and the train are one layer over the list
     (`SyncedLyricsList.over`), which measures the rows while it paints
     (`lyrics_row_geometry.dart`). The layer is drawn again after a scroll, a

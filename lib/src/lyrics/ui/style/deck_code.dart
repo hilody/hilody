@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../media/domain/track_art.dart';
 import '../../../text/domain/line_reading.dart';
 import '../../domain/lyrics_display_prefs.dart';
 import '../../domain/reading/reading_prefs.dart';
@@ -32,23 +31,71 @@ class CodeDeck extends StatefulWidget {
 }
 
 class _CodeDeckState extends State<CodeDeck> {
-  /// How much of the sung row is scrolled off the top.
+  /// The caret of the sung line, as its row last told.
+  ({RenderBox sweep, Rect cell, bool timed})? _caret;
+
+  /// How much of the sung row is scrolled off the top, and the height that
+  /// holds whole rows of its words when they do not all fit.
   double _shift = 0;
+  double? _cut;
 
   @override
   void didUpdateWidget(CodeDeck oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.card.index != widget.card.index) _shift = 0;
+    final old = oldWidget.card;
+    if (old.index != widget.card.index) {
+      _caret = null;
+      _shift = 0;
+      _cut = null;
+    } else if (old.room != widget.card.room) {
+      // The caret has not moved in its words and will not say so again.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _place());
+    }
   }
 
-  void _onCaret(int index, RenderBox sweep, Rect cell) {
+  void _onCaret(
+    int index,
+    RenderBox sweep,
+    Rect cell, {
+    required RenderObject row,
+    required bool timed,
+  }) {
+    _caret = (sweep: sweep, cell: cell, timed: timed);
+    _place();
+  }
+
+  /// Keeps the row of a timed caret on the card, a whole row at a time; else
+  /// the line stands at its start.
+  void _place() {
+    if (!mounted) return;
     final box = context.findRenderObject();
-    if (!mounted || box is! RenderBox || !sweep.attached) return;
-    final bottom =
-        MatrixUtils.transformRect(sweep.getTransformTo(box), cell).bottom +
-        _shift;
-    final shift = math.max(0.0, bottom - widget.card.room);
-    if ((shift - _shift).abs() > 0.5) setState(() => _shift = shift);
+    final caret = _caret;
+    if (caret == null || box is! RenderBox || !caret.sweep.attached) return;
+    final to = caret.sweep.getTransformTo(box);
+    final words = MatrixUtils.transformRect(
+      to,
+      Offset.zero & caret.sweep.size,
+    ).shift(Offset(0, _shift));
+    final cell = MatrixUtils.transformRect(to, caret.cell);
+    final top = cell.top + _shift;
+    final row = caret.cell.height;
+    final room = widget.card.room;
+    var shift = 0.0;
+    if (caret.timed && top + row > room + 0.5) {
+      final above = math.max(0, ((room - row) / row).floor());
+      shift = math.max(words.top, top - above * row);
+    }
+    double? cut;
+    if (words.bottom - shift > room + 0.5) {
+      final head = math.max(0.0, words.top - shift);
+      cut = head + ((room - head) / row).floor() * row;
+    }
+    if ((shift - _shift).abs() > 0.5 || cut != _cut) {
+      setState(() {
+        _shift = shift;
+        _cut = cut;
+      });
+    }
   }
 
   @override
@@ -58,13 +105,16 @@ class _CodeDeckState extends State<CodeDeck> {
     final last = math.min(card.lines.length, first + 1 + _next);
     return SizedBox(
       height: card.room,
-      child: KWholeRows(
-        limit: card.room,
-        shift: _shift,
-        children: [
-          for (var i = first; i < last; i++)
-            _row(i, current: i == card.index),
-        ],
+      child: ClipRect(
+        clipper: _Rows(_cut),
+        child: KWholeRows(
+          limit: card.room,
+          shift: _shift,
+          children: [
+            for (var i = first; i < last; i++)
+              _row(i, current: i == card.index),
+          ],
+        ),
       ),
     );
   }
@@ -82,25 +132,15 @@ class _CodeDeckState extends State<CodeDeck> {
       room: current ? card.room : double.infinity,
       data: widget.rows[i],
       onCaret: _onCaret,
-      parts: LyricsRowParts(
+      parts: codeRowParts(
         index: i,
         line: line,
         phase: current ? LyricPhase.current : LyricPhase.upcoming,
         dim: LyricsDim.light,
-        align: LyricsAlign.start,
         size: _size,
-        duration: Duration.zero,
-        onTap: () {},
-        words: (_) => const SizedBox.shrink(),
-        reply: null,
-        replies: false,
-        ruby: false,
-        nextRuby: false,
-        art: TrackArt.none,
-        bubbleMax: ({required big}) => double.infinity,
-        active: AlwaysStoppedAnimation(card.index),
-        trackId: card.trackId,
         column: card.width,
+        active: card.index,
+        trackId: card.trackId,
         translation: translated == null
             ? null
             : LineTranslation(
@@ -117,4 +157,18 @@ class _CodeDeckState extends State<CodeDeck> {
       ),
     );
   }
+}
+
+/// Cuts the card under its last whole row.
+class _Rows extends CustomClipper<Rect> {
+  const _Rows(this.height);
+
+  final double? height;
+
+  @override
+  Rect getClip(Size size) =>
+      Offset.zero & Size(size.width, height ?? size.height);
+
+  @override
+  bool shouldReclip(_Rows old) => old.height != height;
 }

@@ -2105,6 +2105,31 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get libraryOfflineNoteTitle => 'Không có mạng';
+
+  @override
+  String libraryOfflineNote(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString bài trực tuyến hiện mờ, phát được khi có mạng lại.';
+  }
+
+  @override
+  String libraryOfflineNoteKept(int kept, int count) {
+    final intl.NumberFormat keptNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String keptString = keptNumberFormat.format(kept);
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$keptString bài offline vẫn nghe được. $countString bài trực tuyến hiện mờ, phát được khi có mạng lại.';
+  }
+
+  @override
   String get libraryRetry => 'Thử lại';
 
   @override

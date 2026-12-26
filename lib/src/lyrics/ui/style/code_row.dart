@@ -1,26 +1,37 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart' show ValueListenable;
-import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../foundation/format/duration_clock.dart';
+import '../../../media/domain/track_art.dart';
+import '../../../media/domain/track_id.dart';
 import '../../../playback/state/track_info_providers.dart';
+import '../../../text/domain/line_reading.dart';
 import '../../domain/code_name.dart';
 import '../../domain/lyric_speaker.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
+import '../../domain/reading/reading_prefs.dart';
+import '../../domain/translation/translation_size.dart';
 import '../../state/lyrics_settings.dart';
+import '../../state/reading/reading_settings.dart';
+import '../../state/translation/translation_settings.dart';
 import '../lyric_sweep.dart';
 import '../lyric_typing.dart';
 import '../reading/reading_text_styles.dart' show toKRubySpans;
-import 'chat_row.dart' show lyricGapSeconds;
+import '../translation/line_translation.dart';
+import 'code_caret.dart';
+import 'code_colors.dart';
+import 'code_font.dart';
+import 'code_gap.dart';
 import 'code_look.dart' show codeWordScale;
 import 'lyric_rows.dart';
 import 'lyrics_style_look.dart';
+
+export 'code_font.dart' show codeFontFamily;
+export 'code_gap.dart' show codeGapCaretKey, codeGapKey;
 
 /// Finds the tinted box of a row (tests read it).
 const Key codeRowKey = ValueKey('code-row');
@@ -28,13 +39,10 @@ const Key codeRowKey = ValueKey('code-row');
 /// Finds the number of a line.
 const Key codeNumberKey = ValueKey('code-number');
 
-/// The code font the app ships (pubspec.yaml).
-const String codeFontFamily = 'HilodyMono';
-
 /// Sizes against the line size, and the smallest of the code and the comments.
 const double _codeScale = 0.56;
 const double _codeMin = 13;
-const double _commentScale = 0.7;
+const double _commentScale = 0.56;
 const double _commentMin = 14;
 
 /// The code and the comments grow no further with large text.
@@ -44,12 +52,12 @@ const double _codeMaxTextScale = 1.3;
 const double _rowHeight = 1.45;
 
 const double _numberWidth = 40;
+
 const EdgeInsets _rowPadding = EdgeInsets.only(right: 14, top: 3, bottom: 3);
 
 /// Opacity of a sung line by its distance from the current one; one not sung
 /// shows only while the user scrolls.
 const List<double> _fadeLight = [1, 0.9, 0.8, 0.64, 0.58];
-const double _fadeStrong = 0.58;
 const double _browsed = 0.8;
 
 /// Opacity of the unsung part of the sung line with the hint on.
@@ -91,6 +99,59 @@ String codeQuotes(String text) {
   });
 }
 
+/// Where the caret stands: [cell] in the coordinates of [sweep], which is in
+/// [row]. [timed]: it follows the singer; else it only marks the end of the
+/// line.
+typedef CodeCaretMoved = void Function(
+  int index,
+  RenderBox sweep,
+  Rect cell, {
+  required RenderObject row,
+  required bool timed,
+});
+
+/// What a row of code outside the synced list is made of: nothing to press,
+/// none of what the other styles draw.
+LyricsRowParts codeRowParts({
+  required int index,
+  required LyricLine line,
+  required LyricPhase phase,
+  required LyricsDim dim,
+  required double size,
+  required double column,
+  required int active,
+  required TrackId? trackId,
+  required LineTranslation? translation,
+  required LineReading? reading,
+  required ReadingSize readingSize,
+  required Locale? locale,
+  ValueListenable<Duration>? clock,
+}) => LyricsRowParts(
+  index: index,
+  line: line,
+  phase: phase,
+  dim: dim,
+  align: LyricsAlign.start,
+  size: size,
+  duration: Duration.zero,
+  onTap: () {},
+  words: (_) => const SizedBox.shrink(),
+  reply: null,
+  replies: false,
+  ruby: false,
+  nextRuby: false,
+  art: TrackArt.none,
+  bubbleMax: ({required big}) => double.infinity,
+  active: AlwaysStoppedAnimation(active),
+  trackId: trackId,
+  column: column,
+  translation: translation,
+  reading: reading,
+  readingSize: readingSize,
+  locale: locale,
+  clock: clock,
+);
+
 /// The row of one line written as code.
 class CodeRow extends ConsumerStatefulWidget {
   const CodeRow({
@@ -111,7 +172,7 @@ class CodeRow extends ConsumerStatefulWidget {
   final ValueListenable<KLocateSide>? browsing;
 
   /// Told where the caret of line `index` stands.
-  final void Function(int index, RenderBox sweep, Rect cell)? onCaret;
+  final CodeCaretMoved? onCaret;
 
   /// A row of a list, which fades with the lines around it and seeks when
   /// pressed; else it stands as its phase says.
@@ -129,7 +190,7 @@ class CodeRow extends ConsumerStatefulWidget {
 }
 
 class _CodeRowState extends ConsumerState<CodeRow> {
-  _Blink? _blink;
+  CodeBlink? _blink;
   bool _hovered = false;
   bool _pressed = false;
   bool _focused = false;
@@ -145,12 +206,12 @@ class _CodeRowState extends ConsumerState<CodeRow> {
   }
 
   /// The caret's blink: only the sung line has one, still with animations off.
-  _Blink? _blinkNow(BuildContext context) {
+  CodeBlink? _blinkNow(BuildContext context) {
     if (!_current) {
       _blink?.dispose();
       return _blink = null;
     }
-    final blink = _blink ??= _Blink();
+    final blink = _blink ??= CodeBlink();
     blink.allowed =
         widget.awake &&
         !MediaQuery.disableAnimationsOf(context) &&
@@ -202,59 +263,79 @@ class _CodeRowState extends ConsumerState<CodeRow> {
       );
     }
 
-    // Built once here: a line change only turns the opacity of its words.
-    Widget content = Center(
+    // The column the row, its hover, focus and taps are held to.
+    Widget column(Widget child) => Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(
           maxWidth: KLyricsMetrics.codeMaxColumn,
         ),
-        child: KGroundAccent(
-          builder: (context, accent) => _content(context, accent, blink, faded),
-        ),
+        child: child,
       ),
     );
+
+    // Built once here: a line change only turns the opacity of its words.
+    Widget content = KGroundAccent(
+      builder: (context, accent) {
+        final scheme = Theme.of(context).colorScheme;
+        return KGroundColors<CodeColors>(
+          resolve: (grounds) => codeColors(
+            scheme,
+            accent: accent,
+            grounds: grounds,
+            phase: _parts.phase,
+            dim: _parts.dim,
+          ),
+          builder: (context, colors) =>
+              _content(context, accent, colors, blink, faded),
+        );
+      },
+    );
     if (!widget.pressable) {
-      return Semantics(
-        container: true,
-        label: _parts.line.isGap ? null : label,
-        child: ExcludeSemantics(child: content),
+      return column(
+        Semantics(
+          container: true,
+          label: _parts.line.isGap ? null : label,
+          child: ExcludeSemantics(child: content),
+        ),
       );
     }
 
     final onSurface = Theme.of(context).colorScheme.onSurface;
     return RepaintBoundary(
-      child: Semantics(
-        container: true,
-        button: true,
-        selected: _current,
-        label: label,
-        onTap: _parts.onTap,
-        onTapHint: l10n.lyricsSeekHint(formatClock(_parts.line.time)),
-        child: ExcludeSemantics(
-          child: ListenableBuilder(
-            listenable: changes,
-            child: content,
-            // A line nobody can see takes no tap; a screen reader's still
-            // does.
-            builder: (context, child) => InkWell(
-              onTap: !upcoming || browsed() ? _parts.onTap : null,
-              excludeFromSemantics: true,
-              hoverColor: onSurface.withValues(alpha: .08),
-              highlightColor: onSurface.withValues(alpha: .16),
-              onHover: (on) => setState(() => _hovered = on),
-              onHighlightChanged: (on) => setState(() => _pressed = on),
-              onFocusChange: (on) => setState(() => _focused = on),
-              child: DecoratedBox(
-                position: DecorationPosition.foreground,
-                decoration: BoxDecoration(
-                  border: _focused
-                      ? Border.all(
-                          color: Theme.of(context).colorScheme.primary,
-                          width: 2,
-                        )
-                      : null,
+      child: column(
+        Semantics(
+          container: true,
+          button: true,
+          selected: _current,
+          label: label,
+          onTap: _parts.onTap,
+          onTapHint: l10n.lyricsSeekHint(formatClock(_parts.line.time)),
+          child: ExcludeSemantics(
+            child: ListenableBuilder(
+              listenable: changes,
+              child: content,
+              // A line nobody can see takes no tap; a screen reader's still
+              // does.
+              builder: (context, child) => InkWell(
+                onTap: !upcoming || browsed() ? _parts.onTap : null,
+                excludeFromSemantics: true,
+                hoverColor: onSurface.withValues(alpha: .08),
+                highlightColor: onSurface.withValues(alpha: .16),
+                onHover: (on) => setState(() => _hovered = on),
+                onHighlightChanged: (on) => setState(() => _pressed = on),
+                onFocusChange: (on) => setState(() => _focused = on),
+                child: DecoratedBox(
+                  position: DecorationPosition.foreground,
+                  decoration: BoxDecoration(
+                    border: _focused
+                        ? Border.all(
+                            color: Theme.of(context).colorScheme.primary,
+                            width: 2,
+                          )
+                        : null,
+                  ),
+                  child: child,
                 ),
-                child: child,
               ),
             ),
           ),
@@ -269,7 +350,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     if (distance < 0) return browsed ? _browsed : 0;
     final faded = switch (_parts.dim) {
       LyricsDim.off => 1.0,
-      LyricsDim.strong => _fadeStrong,
+      LyricsDim.strong => codeFaintest,
       LyricsDim.light => _fadeLight[distance.clamp(0, _fadeLight.length - 1)],
     };
     return browsed && faded < _browsed ? _browsed : faded;
@@ -278,14 +359,14 @@ class _CodeRowState extends ConsumerState<CodeRow> {
   Widget _content(
     BuildContext context,
     Color accent,
-    _Blink? blink,
+    CodeColors colors,
+    CodeBlink? blink,
     Widget Function(Widget) faded,
   ) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final scaler = MediaQuery.textScalerOf(context);
     final big = scaler.scale(10) > 10 * _codeMaxTextScale;
-    final colors = _CodeColors(scheme, accent, _parts.phase, _parts.dim);
     final base = theme.textTheme.bodyLarge!;
     final app = base.fontFamily;
     final style = TextStyle(
@@ -306,15 +387,17 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     final codeSize = capped(
       (_parts.size * _codeScale).clamp(_codeMin, double.infinity),
     );
-    final commentSize = capped(
-      (_parts.size * _commentScale).clamp(_commentMin, double.infinity),
+    // At the medium of the user's own sizes.
+    final commentBase = (_parts.size * _commentScale).clamp(
+      _commentMin,
+      double.infinity,
     );
     final number = style.copyWith(
       fontSize: capped(12),
       color: _current ? scheme.onSurface : scheme.onSurfaceVariant,
     );
     final comment = style.copyWith(
-      fontSize: commentSize,
+      fontSize: capped(commentBase),
       height: 1.4,
       fontWeight: FontWeight.w500,
       color: colors.comment,
@@ -345,16 +428,18 @@ class _CodeRowState extends ConsumerState<CodeRow> {
           Expanded(
             child: faded(
               _parts.line.isGap
-                  ? _gap(context, comment, accent)
+                  ? _gap(context, comment, accent, blink)
                   : _statement(
                       context,
                       style: style,
                       codeSize: codeSize,
                       comment: comment,
+                      commentAt: (ratio) => capped(commentBase * ratio),
                       colors: colors,
                       accent: accent,
                       blink: blink,
                       column: _columnWidth(big: big),
+                      big: big,
                     ),
             ),
           ),
@@ -365,7 +450,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
       key: codeRowKey,
       decoration: _current
           ? BoxDecoration(
-              color: accent.withValues(alpha: .16),
+              color: accent.withValues(alpha: codeBandAlpha),
               border: Border(left: BorderSide(color: accent, width: 3)),
             )
           : const BoxDecoration(),
@@ -378,7 +463,12 @@ class _CodeRowState extends ConsumerState<CodeRow> {
 
   /// A stretch without words: eight cells that fill and the seconds left. One
   /// too short to count is an empty row.
-  Widget _gap(BuildContext context, TextStyle comment, Color accent) {
+  Widget _gap(
+    BuildContext context,
+    TextStyle comment,
+    Color accent,
+    CodeBlink? blink,
+  ) {
     final end = widget.data.gapEnd;
     final height = _parts.size * codeWordScale * _rowHeight;
     return ConstrainedBox(
@@ -387,12 +477,13 @@ class _CodeRowState extends ConsumerState<CodeRow> {
           ? null
           : Align(
               alignment: AlignmentDirectional.centerStart,
-              child: _CodeGap(
+              child: CodeGap(
                 end: end,
                 line: _parts.line,
                 phase: _parts.phase,
                 style: comment,
                 accent: accent,
+                caret: blink,
               ),
             ),
     );
@@ -403,10 +494,12 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     required TextStyle style,
     required double codeSize,
     required TextStyle comment,
-    required _CodeColors colors,
+    required double Function(double ratio) commentAt,
+    required CodeColors colors,
     required Color accent,
-    required _Blink? blink,
+    required CodeBlink? blink,
     required double column,
+    required bool big,
   }) {
     final trackId = _parts.trackId;
     final info = trackId == null
@@ -438,14 +531,16 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     final rtl = direction == TextDirection.rtl;
 
     final small = style.copyWith(fontSize: codeSize);
-    final lyric = style.copyWith(
+    final app = Theme.of(context).textTheme.bodyLarge!.fontFamily;
+    final lyric = codeWriting(style, text, app).copyWith(
       fontSize: _parts.size * codeWordScale,
       height: _rowHeight,
       fontWeight: FontWeight.w700,
       color: colors.words,
     );
-    final quote = lyric.copyWith(
-      fontWeight: FontWeight.w400,
+    final quote = style.copyWith(
+      fontSize: lyric.fontSize,
+      height: _rowHeight,
       color: colors.code,
     );
     final head = TextSpan(
@@ -453,7 +548,11 @@ class _CodeRowState extends ConsumerState<CodeRow> {
       children: [
         TextSpan(
           text: name,
-          style: TextStyle(color: colors.name, fontWeight: FontWeight.w500),
+          style: codeWriting(
+            TextStyle(color: colors.name, fontWeight: FontWeight.w500),
+            name,
+            app,
+          ),
         ),
         const TextSpan(text: '.'),
         TextSpan(
@@ -465,22 +564,66 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     );
     const close = ');';
 
-    // The words and, on their row, what closes the statement.
+    // The words and, on their row, what closes them: the statement too, unless
+    // it takes a row of its own.
     final own = rtl || ruby.isNotEmpty;
-    final ending = own ? '' : '"$close';
+    final ending = own ? '"' : '"$close';
     final spans = lyricTypedSpans('$text$ending', words, ruby: ruby);
     final hint = ref.watch(lyricsHintProvider);
-    Widget swept(Widget child) => KTextSweep(
+    // The row that closes a statement of its own row is typed when the last
+    // word ends, and the caret goes there with it.
+    final end = spans.isEmpty ? Duration.zero : spans.last.end;
+    final timed =
+        words.isNotEmpty &&
+        _parts.clock != null &&
+        !MediaQuery.disableAnimationsOf(context);
+    Widget swept(
+      Widget child, {
+      required List<KSweepSpan> spans,
+      List<KRubySpan> ruby = const [],
+      bool closing = false,
+    }) => KTextSweep(
       // Anew as it becomes the sung one, so its dimming is there at once.
       key: ValueKey(_current),
       spans: spans,
       position: _current ? _parts.clock : null,
       unsung: hint ? codeHintUnsung : 0,
       ruby: ruby,
-      caret: blink == null ? null : _caretOf(blink, accent, lyric.fontSize!),
+      caret: blink == null
+          ? null
+          : codeCaret(
+              blink,
+              accent,
+              clock: _parts.clock,
+              end: own ? end : null,
+              closing: closing,
+              moved: (sweep, cell) {
+                if (!mounted || !_current) return;
+                blink.moved();
+                widget.onCaret?.call(
+                  _parts.index,
+                  sweep,
+                  cell,
+                  row: context.findRenderObject()!,
+                  timed: timed,
+                );
+              },
+            ),
       child: child,
     );
+    final closingQuote = TextSpan(text: '"', style: quote);
+    // The words as one row draws them: what is measured is what is drawn.
+    final sentence = TextSpan(
+      style: lyric,
+      children: [
+        TextSpan(text: text),
+        closingQuote,
+        if (!own) TextSpan(text: close, style: small.copyWith(height: null)),
+      ],
+    );
     final sung = swept(
+      spans: spans,
+      ruby: ruby,
       ruby.isNotEmpty
           ? KRubyText(
               text,
@@ -490,18 +633,10 @@ class _CodeRowState extends ConsumerState<CodeRow> {
               rubyColor: colors.code,
               locale: _parts.locale,
               textDirection: direction,
+              trailing: closingQuote,
             )
           : Text.rich(
-              TextSpan(
-                style: lyric,
-                children: [
-                  TextSpan(text: text),
-                  if (!own) ...[
-                    TextSpan(text: '"', style: quote),
-                    TextSpan(text: close, style: small.copyWith(height: null)),
-                  ],
-                ],
-              ),
+              sentence,
               locale: _parts.locale,
               textDirection: direction,
             ),
@@ -513,8 +648,8 @@ class _CodeRowState extends ConsumerState<CodeRow> {
       head: _width(context, head),
       whole:
           _width(context, head) +
-          _width(context, TextSpan(text: '"$text', style: lyric)) +
-          _width(context, TextSpan(text: '"$close', style: small)),
+          _width(context, TextSpan(text: '"', style: quote)) +
+          _width(context, sentence),
       column: column,
       own: own,
     );
@@ -535,7 +670,9 @@ class _CodeRowState extends ConsumerState<CodeRow> {
           TextSpan(style: const TextStyle(height: 1.5), children: [head]),
         ),
         Padding(
-          padding: EdgeInsetsDirectional.only(start: rtl ? 0 : lyric.fontSize!),
+          padding: EdgeInsetsDirectional.only(
+            start: rtl || big ? 0 : lyric.fontSize!,
+          ),
           child: Row(
             textDirection: direction,
             crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -546,31 +683,56 @@ class _CodeRowState extends ConsumerState<CodeRow> {
             ],
           ),
         ),
-        if (own) Text('"$close', style: small),
+        if (own)
+          swept(
+            Text(close, style: small),
+            spans: [
+              KSweepSpan(start: end, end: end, from: 0, to: close.length),
+            ],
+            closing: true,
+          ),
       ],
     };
 
-    Widget commented(String text) => Text.rich(
+    final translationSize = ref.watch(translationSizeProvider);
+    final readingSize = ref.watch(readingSizeProvider);
+    const medium = TranslationSize.medium;
+    Widget commented(String text, double ratio) => Text.rich(
       TextSpan(
-        style: comment,
+        style: codeWriting(
+          comment,
+          text,
+          app,
+        ).copyWith(fontSize: commentAt(ratio)),
         children: [
           const TextSpan(text: '// '),
           TextSpan(text: text),
         ],
       ),
+      // Under right to left words they stand on their side.
+      textAlign: rtl ? TextAlign.right : null,
     );
     final readingText = reading != null && reading.hasText
         ? reading.text
         : null;
     final indent = shape == CodeShape.hang
         ? _width(context, head)
-        : shape == CodeShape.broken && !rtl
+        : shape == CodeShape.broken && !rtl && !big
         ? lyric.fontSize!
         : 0.0;
     final comments = [
-      if (replace) commented(original),
-      if (readingText != null) commented(readingText),
-      if (!replace && translated != null) commented(translated),
+      if (replace)
+        commented(
+          original,
+          translationSize.replacedOriginal / medium.replacedOriginal,
+        ),
+      if (readingText != null)
+        commented(
+          readingText,
+          readingSize.lineScale / ReadingSize.medium.lineScale,
+        ),
+      if (!replace && translated != null)
+        commented(translated, translationSize.translation / medium.translation),
     ];
     return KWholeRows(
       limit: widget.room - _rowPadding.vertical,
@@ -602,172 +764,5 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     final width = painter.width;
     painter.dispose();
     return width;
-  }
-
-  KSweepCaret _caretOf(_Blink blink, Color color, double size) => KSweepCaret(
-    on: blink,
-    paint: (canvas, cell, direction) => canvas.drawRect(
-      Rect.fromLTWH(
-        direction == TextDirection.rtl ? cell.left - 4 : cell.left + 1,
-        cell.top + cell.height * .08,
-        3,
-        cell.height * .84,
-      ),
-      Paint()..color = color,
-    ),
-    moved: (sweep, cell) {
-      if (!mounted || !_current) return;
-      blink.moved();
-      widget.onCaret?.call(_parts.index, sweep, cell);
-    },
-  );
-}
-
-/// Turns the caret while it stands: not while it moves along.
-class _Blink extends ValueNotifier<bool> {
-  _Blink() : super(true) {
-    _lifecycle = AppLifecycleListener(onStateChange: (_) => _run());
-  }
-
-  /// How long the caret holds after a move, then each half of its blink.
-  static const _rest = Duration(milliseconds: 400);
-  static const _half = Duration(milliseconds: 530);
-
-  late final AppLifecycleListener _lifecycle;
-  Timer? _timer;
-  bool _allowed = false;
-
-  set allowed(bool allowed) {
-    if (allowed == _allowed) return;
-    _allowed = allowed;
-    // Called from build: the value only changes off it.
-    if (allowed) {
-      _run();
-    } else {
-      _timer?.cancel();
-      _timer = null;
-    }
-  }
-
-  void moved() {
-    value = true;
-    _timer?.cancel();
-    _timer = null;
-    _run();
-  }
-
-  void _run() {
-    if (!_allowed || !SchedulerBinding.instance.framesEnabled) {
-      _timer?.cancel();
-      _timer = null;
-      return;
-    }
-    _timer ??= Timer(_rest, () {
-      value = false;
-      _timer = Timer.periodic(_half, (_) => value = !value);
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    _lifecycle.dispose();
-    super.dispose();
-  }
-}
-
-/// The colours of a row, from the theme. A line not sung is one colour; a sung
-/// one that fades moves its quieter colours towards the words' until they read
-/// 3 to 1 at the faintest the setting fades to.
-class _CodeColors {
-  _CodeColors(ColorScheme scheme, Color accent, LyricPhase phase, LyricsDim dim)
-    : words = scheme.onSurface,
-      name = _lifted(accent, scheme, phase, dim),
-      call = _lifted(scheme.secondary, scheme, phase, dim),
-      code = _lifted(scheme.onSurfaceVariant, scheme, phase, dim),
-      comment = scheme.onSurface;
-
-  final Color words;
-  final Color name;
-  final Color call;
-  final Color code;
-  final Color comment;
-
-  static Color _lifted(
-    Color color,
-    ColorScheme scheme,
-    LyricPhase phase,
-    LyricsDim dim,
-  ) {
-    if (phase == LyricPhase.upcoming) return scheme.onSurface;
-    if (phase == LyricPhase.current || dim == LyricsDim.off) return color;
-    final ground = scheme.surface;
-    for (var share = 0.0; share < 1; share += 0.1) {
-      final mixed = Color.lerp(color, scheme.onSurface, share)!;
-      final seen = Color.alphaBlend(
-        mixed.withValues(alpha: _fadeStrong),
-        ground,
-      );
-      if (contrastRatio(seen, ground) >= 3) return mixed;
-    }
-    return scheme.onSurface;
-  }
-}
-
-/// Eight cells and the seconds of a stretch without words.
-class _CodeGap extends ConsumerWidget {
-  const _CodeGap({
-    required this.end,
-    required this.line,
-    required this.phase,
-    required this.style,
-    required this.accent,
-  });
-
-  final Duration end;
-  final LyricLine line;
-  final LyricPhase phase;
-  final TextStyle style;
-  final Color accent;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final (:total, :left) = lyricGapSeconds(
-      ref,
-      start: line.time,
-      end: end,
-      running: phase == LyricPhase.current,
-    );
-    final filled = switch (phase) {
-      LyricPhase.past => 8,
-      LyricPhase.upcoming => 0,
-      LyricPhase.current => 8 * (total - left) ~/ total,
-    };
-    return Text.rich(
-      TextSpan(
-        style: style,
-        children: [
-          const TextSpan(text: '// '),
-          for (var i = 0; i < 8; i++)
-            WidgetSpan(
-              child: Padding(
-                padding: const EdgeInsets.only(right: 4),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: i < filled ? accent : null,
-                    border: Border.all(
-                      color: i < filled ? accent : style.color!,
-                    ),
-                  ),
-                  child: const SizedBox.square(dimension: 9),
-                ),
-              ),
-            ),
-          if (phase == LyricPhase.current)
-            TextSpan(text: ' ${l10n.lyricsChatGapLeft(left)}'),
-        ],
-      ),
-    );
   }
 }

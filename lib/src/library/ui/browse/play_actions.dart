@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 
@@ -30,11 +33,34 @@ Future<void> playFrom(
   int index,
   PlayContext playContext,
 ) => _run(
-  ref,
+  ref.read,
   context,
   (commands) => playIds(commands, ids, playContext, startIndex: index),
   isEmpty: ids.isEmpty,
 );
+
+/// [playFrom] for later (a SnackBar action): holds on to nothing of the row,
+/// which may be gone by then.
+VoidCallback playFromLater(
+  BuildContext context,
+  List<TrackId> ids,
+  int index,
+  PlayContext playContext,
+) {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final root = Navigator.of(context, rootNavigator: true).context;
+  return () {
+    if (!root.mounted) return;
+    unawaited(
+      _run(
+        container.read,
+        root,
+        (commands) => playIds(commands, ids, playContext, startIndex: index),
+        isEmpty: ids.isEmpty,
+      ),
+    );
+  };
+}
 
 /// Plays [ids] in order from the first.
 Future<void> playAll(
@@ -43,7 +69,7 @@ Future<void> playAll(
   List<TrackId> ids,
   PlayContext playContext,
 ) => _run(
-  ref,
+  ref.read,
   context,
   (commands) => playIds(commands, ids, playContext),
   isEmpty: ids.isEmpty,
@@ -56,7 +82,7 @@ Future<void> shuffleAll(
   List<TrackId> ids,
   PlayContext playContext,
 ) => _run(
-  ref,
+  ref.read,
   context,
   (commands) => playIds(commands, ids, playContext, shuffle: true),
   isEmpty: ids.isEmpty,
@@ -139,7 +165,7 @@ Future<void> _playScoped(
 }
 
 Future<void> _run(
-  WidgetRef ref,
+  T Function<T>(ProviderListenable<T>) read,
   BuildContext context,
   Future<void> Function(PlaybackCommands commands) action, {
   required bool isEmpty,
@@ -152,8 +178,8 @@ Future<void> _run(
     return;
   }
   // reuse-ok: play-request: begin only: a newer play supersedes older pending requests; this path plays without its own isNewest check
-  ref.read(playRequestsProvider.notifier).begin();
-  final commands = ref.read(playbackCommandsProvider);
+  read(playRequestsProvider.notifier).begin();
+  final commands = read(playbackCommandsProvider);
   final message = l10n.libraryPlayFailed;
   try {
     await action(commands);

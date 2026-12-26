@@ -34,13 +34,13 @@ class KLyricsMetrics {
 
   /// Chat style: space at each side of the column, the column's widest on the
   /// desktop tab (two sides must not drift apart) and a bubble's widest there.
-  /// The widest the column of the lyrics written as code may be.
-  static const double codeMaxColumn = 760;
-
   static const double chatEdge = 14;
   static const double chatTabEdge = 24;
   static const double chatTabColumn = 760;
   static const double chatTabBubble = 560;
+
+  /// The widest the column of the lyrics written as code may be.
+  static const double codeMaxColumn = 760;
 
   /// Room a bubble leaves in its column; with large text its share instead.
   static const double chatBubbleRoom = 84;

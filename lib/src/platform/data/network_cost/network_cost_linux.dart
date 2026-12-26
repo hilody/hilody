@@ -11,11 +11,11 @@ final _log = Logger('platform.network_cost');
 const _nmName = 'org.freedesktop.NetworkManager';
 const _nmPath = '/org/freedesktop/NetworkManager';
 
-/// NetworkManager `NMState`: asleep and disconnected. Every other state
-/// (connecting, a local-only link, a full connection) can reach a server on
-/// the home network, so it is not offline.
-const _nmAsleep = 10;
-const _nmDisconnected = 20;
+/// NetworkManager `NMState`: asleep (10), disconnected (20), disconnecting (30)
+/// and connecting (40, with no other connection up). None can carry a request
+/// yet. The states above (a local-only link, a full connection) can reach a
+/// server on the home network, so they are not offline.
+const _nmConnecting = 40;
 
 /// `NMMetered`: 1 yes, 2 no, 3 guess yes, 4 guess no, 0 unknown.
 const _nmMeteredYes = 1;
@@ -25,7 +25,8 @@ const _nmMeteredGuessYes = 3;
 /// value that could not be read. Unknown or unreadable means `unmetered`:
 /// a desktop that cannot say is not one that bills by the megabyte.
 NetworkCostLevel networkCostFromNetworkManager({int? metered, int? state}) {
-  if (state == _nmAsleep || state == _nmDisconnected) {
+  // 0 is "unknown", not offline.
+  if (state != null && state > 0 && state <= _nmConnecting) {
     return NetworkCostLevel.offline;
   }
   if (metered == _nmMeteredYes || metered == _nmMeteredGuessYes) {

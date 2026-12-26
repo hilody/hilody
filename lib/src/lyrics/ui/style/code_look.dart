@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../text/domain/line_reading.dart';
 import '../../domain/lyrics.dart';
@@ -32,8 +31,9 @@ class CodeLyricsLook extends LyricsStyleLook {
   ValueListenable<KLocateSide>? _browsing;
   VoidCallback? _follow;
 
-  /// The caret of the sung line, as its row last told.
-  ({int index, RenderBox sweep, Rect cell})? _caret;
+  /// The caret of the sung line as its row last told, in the row's own
+  /// coordinates: they hold for the row built anew once it is scrolled back.
+  ({int index, Rect cell})? _caret;
 
   @override
   double anchor({required bool replies}) => _anchor;
@@ -79,6 +79,9 @@ class CodeLyricsLook extends LyricsStyleLook {
   @override
   double plainPadding(double side) => 0;
 
+  @override
+  bool get ownPlainRows => true;
+
   /// A finished file: the same rows, no caret and nothing to press.
   @override
   Widget plainRow({
@@ -94,41 +97,37 @@ class CodeLyricsLook extends LyricsStyleLook {
   }) => CodeRow(
     pressable: false,
     data: LyricRow(index: index),
-    parts: LyricsRowParts(
+    parts: codeRowParts(
       index: index,
       line: line,
       // Every line is there in full.
       phase: LyricPhase.past,
       dim: LyricsDim.off,
-      align: LyricsAlign.start,
       size: size,
-      duration: Duration.zero,
-      onTap: () {},
-      words: (_) => const SizedBox.shrink(),
-      reply: null,
-      replies: false,
-      ruby: false,
-      nextRuby: false,
-      art: TrackArt.none,
-      bubbleMax: ({required big}) => double.infinity,
-      active: const AlwaysStoppedAnimation(-1),
-      trackId: trackId,
       column: column,
+      active: -1,
+      trackId: trackId,
       translation: translation,
       reading: reading,
       readingSize: readingSize,
       locale: locale,
-      clock: null,
     ),
   );
 
-  void _caretMoved(int index, RenderBox sweep, Rect cell) {
+  void _caretMoved(
+    int index,
+    RenderBox sweep,
+    Rect cell, {
+    required RenderObject row,
+    required bool timed,
+  }) {
     final before = _caret;
-    _caret = (index: index, sweep: sweep, cell: cell);
+    final at = MatrixUtils.transformRect(sweep.getTransformTo(row), cell);
+    _caret = (index: index, cell: at);
     // Along its row the caret asks for no scroll.
     if (before == null ||
         before.index != index ||
-        (before.cell.top - cell.top).abs() > 1) {
+        (before.cell.top - at.top).abs() > 1) {
       _follow?.call();
     }
   }
@@ -152,13 +151,9 @@ class CodeLyricsLook extends LyricsStyleLook {
           .clamp(double.negativeInfinity, top - _edge * height);
     }
     final caret = _caret;
-    if (caret == null || caret.index != index || !caret.sweep.attached) {
-      return want;
-    }
-    final cell = MatrixUtils.transformRect(
-      caret.sweep.getTransformTo(line),
-      caret.cell,
-    );
+    if (caret == null || caret.index != index) return want;
+    // The top of the line is the top of its row.
+    final cell = caret.cell;
     final low = top + cell.bottom - (1 - _edge) * height;
     final high = top + cell.top - _edge * height;
     final kept = want < low ? low : want;
