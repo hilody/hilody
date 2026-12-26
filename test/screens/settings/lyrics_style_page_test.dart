@@ -40,6 +40,16 @@ class _Skins extends InstalledLyricsSkinsSourceNotifier {
   void unreadable() => state = AsyncData([_skin(null)]);
 }
 
+class _NoSkins extends InstalledLyricsSkinsSourceNotifier {
+  @override
+  AsyncValue<List<InstalledLyricsSkinRecord>> build() => const AsyncData([]);
+}
+
+/// The page without a database: no skin is installed.
+final _noSkins = [
+  installedLyricsSkinsSourceProvider.overrideWith(_NoSkins.new),
+];
+
 Finder _card(String name) => find.byWidgetPredicate(
   (w) => w is KSeekStyleCard && w.title == name,
   description: 'the card $name',
@@ -52,7 +62,12 @@ void main() {
   testWidgets('without the lyrics part there is no store and no skin card', (
     tester,
   ) async {
-    await pumpSettings(tester, location: SettingsPaths.lyricsStyle);
+    hideLyricsPart();
+    await pumpSettings(
+      tester,
+      location: SettingsPaths.lyricsStyle,
+      overrides: _noSkins,
+    );
     expect(find.text('Store'), findsNothing);
     expect(find.text('Built in'), findsOneWidget);
   });
@@ -61,7 +76,6 @@ void main() {
       'uses it, and one that cannot be read says the list shows', (
     tester,
   ) async {
-    showLyricsPart();
     const id = 'skin-00000000000000000000000000000001';
     final h = await pumpSettings(
       tester,
@@ -89,7 +103,11 @@ void main() {
   testWidgets('the lyrics row names the style and opens its page', (
     tester,
   ) async {
-    await pumpSettings(tester, location: SettingsPaths.lyrics);
+    await pumpSettings(
+      tester,
+      location: SettingsPaths.lyrics,
+      overrides: _noSkins,
+    );
     await tester.scrollUntilVisible(find.text('Lyrics style'), 100);
     expect(find.text('List'), findsOneWidget);
     await tester.tap(find.text('Lyrics style'));
@@ -104,6 +122,7 @@ void main() {
     final h = await pumpSettings(
       tester,
       location: SettingsPaths.lyricsStyle,
+      overrides: _noSkins,
       scaffold: true,
     );
     await tester.tap(_card('Two-sided chat'));
@@ -128,6 +147,7 @@ void main() {
     final h = await pumpSettings(
       tester,
       location: SettingsPaths.lyricsStyle,
+      overrides: _noSkins,
       scaffold: true,
       // Every card and the switch under them.
       size: const Size(800, 1400),
@@ -155,6 +175,7 @@ void main() {
     final h = await pumpSettings(
       tester,
       location: SettingsPaths.lyricsStyle,
+      overrides: _noSkins,
       scaffold: true,
       // Every card and the switch under them.
       size: const Size(800, 1400),
@@ -182,6 +203,7 @@ void main() {
     final h = await pumpSettings(
       tester,
       location: SettingsPaths.lyricsStyle,
+      overrides: _noSkins,
       scaffold: true,
       size: const Size(1280, 800),
     );
@@ -210,6 +232,7 @@ void main() {
     await pumpSettings(
       tester,
       location: SettingsPaths.lyricsStyle,
+      overrides: _noSkins,
       scaffold: true,
       store: _FailingStore(),
     );
@@ -223,6 +246,7 @@ void main() {
     await pumpSettings(
       tester,
       location: SettingsPaths.lyricsStyle,
+      overrides: _noSkins,
       size: const Size(360, 800),
       textScale: 2,
       locale: const Locale('vi'),

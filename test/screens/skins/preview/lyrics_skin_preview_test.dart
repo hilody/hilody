@@ -15,8 +15,8 @@ import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
 import 'package:hilody/src/screens/skins/preview/lyrics_preview_frame.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_stage.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_target.dart';
+import 'package:material_ui/material_ui.dart' show SizedBox;
 
-import '../../../plugins/fixtures/lyrics_parts.dart';
 import '../support/skin_store_fixtures.dart';
 
 final _id = skinInstallIdOf(7);
@@ -72,7 +72,6 @@ SkinStoreItem _item({bool set = false}) {
 void main() {
   testWidgets('a lyrics-only skin runs on a sample song of its own, then Use '
       'chooses it', (tester) async {
-    showLyricsPart();
     // Every read of the player by the preview.
     var player = 0;
     final h = await pumpSkinPreview(
@@ -124,7 +123,6 @@ void main() {
   testWidgets('a set takes both parts at once, and Undo gives both back', (
     tester,
   ) async {
-    showLyricsPart();
     final h = await pumpSkinPreview(
       tester,
       SkinStoreFixture(items: [_item(set: true)]),

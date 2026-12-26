@@ -13,7 +13,6 @@ import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
 import 'package:hilody/src/plugins/state/skins/skin_views_provider.dart';
 import 'package:hilody/src/screens/skins/parts/skin_part_screen.dart';
 
-import '../../plugins/fixtures/lyrics_parts.dart';
 import '../../support/memory_settings_store.dart';
 
 const _id = 'skin-00000000000000000000000000000001';
@@ -46,7 +45,6 @@ InstalledSkinView _view(String kind) {
 }
 
 ProviderContainer _container([String kind = 'chat']) {
-  showLyricsPart();
   final c = ProviderContainer(
     overrides: [
       settingsStoreProvider.overrideWithValue(MemorySettingsStore()),

@@ -15,7 +15,6 @@ import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
 import 'package:hilody/src/plugins/state/skins/skin_store_providers.dart';
 import 'package:hilody/src/plugins/state/skins/skin_views_provider.dart';
 
-import '../../plugins/fixtures/lyrics_parts.dart';
 import '../../screens/skins/support/skin_store_fixtures.dart';
 import '../../support/memory_settings_store.dart';
 
@@ -93,7 +92,6 @@ void main() {
 
   test('a skin draws over its kind; one that cannot be read shows the list '
       'and stays chosen', () async {
-    showLyricsPart();
     final c = await container('skin:$_id');
     final sub = c.listen(resolvedLyricsStyleProvider, (_, _) {});
     ResolvedLyricsStyle now() => sub.read();
@@ -123,7 +121,6 @@ void main() {
 
   test('a new version without lyrics leaves the style the old one stood on; '
       'a removed skin leaves the choice', () async {
-    showLyricsPart();
     for (final (next, stored) in [
       (
         [_view(without: sampleSkinManifest(id: 'x'))],
@@ -133,7 +130,7 @@ void main() {
     ]) {
       final c = await container('skin:$_id');
       c.read(_list.notifier).set(AsyncData([_view(kind: 'chat')]));
-      c.read(lyricsStyleFollowsSkinsProvider);
+      followLyricsStyle(c);
       c.read(_list.notifier).set(AsyncData(next));
       await Future<void>.delayed(Duration.zero);
       expect(c.read(lyricsStyleChoiceProvider), stored);
