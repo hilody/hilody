@@ -416,4 +416,40 @@ void main() {
       }
     });
   });
+
+  testWidgets('decodePixels counts real pixels at any pixel ratio', (
+    tester,
+  ) async {
+    addTearDown(tester.view.resetDevicePixelRatio);
+    for (final ratio in const [1.0, 2.75]) {
+      tester.view.devicePixelRatio = ratio;
+      await tester.pumpWidget(
+        host(
+          KCover(
+            image: MemoryImage(_png),
+            size: 100,
+            placeholderSeed: 'a',
+            decodePixels: 28,
+            filterQuality: FilterQuality.none,
+          ),
+        ),
+      );
+      final image = tester.widget<Image>(find.byType(Image));
+      final resized = image.image as ResizeImage;
+      expect((resized.width, resized.height), (28, 28), reason: 'x$ratio');
+      expect(image.filterQuality, FilterQuality.none);
+    }
+  });
+
+  testWidgets('without them the picture is decoded and drawn as before', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      host(KCover(image: MemoryImage(_png), size: 40, placeholderSeed: 'a')),
+    );
+    final image = tester.widget<Image>(find.byType(Image));
+    final px = (40 * tester.view.devicePixelRatio).ceil();
+    expect((image.image as ResizeImage).width, px);
+    expect(image.filterQuality, FilterQuality.medium);
+  });
 }

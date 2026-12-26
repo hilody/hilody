@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../../media/domain/track_art.dart';
+import '../../media/domain/track_id.dart';
 import '../../text/domain/line_reading.dart';
 import '../domain/lyrics.dart';
 import '../domain/lyrics_display_prefs.dart';
@@ -45,6 +46,8 @@ class LyricsLine extends StatefulWidget {
     this.look = plainLyricsLook,
     this.art = TrackArt.none,
     this.bubbleMax = _anyWidth,
+    this.trackId,
+    this.column = double.infinity,
     this.replies = false,
     this.nextRuby = false,
     this.clock,
@@ -84,6 +87,11 @@ class LyricsLine extends StatefulWidget {
   /// Cover of the playing song and the widest a bubble may be.
   final TrackArt art;
   final double Function({required bool big}) bubbleMax;
+
+  /// The track of the lyrics, and the width of the column of a style that
+  /// sets its rows in one.
+  final TrackId? trackId;
+  final double column;
 
   /// Translations stand apart from their lines, as answers.
   final bool replies;
@@ -295,6 +303,14 @@ class _LyricsLineState extends State<LyricsLine> {
         nextRuby: widget.nextRuby,
         art: widget.art,
         bubbleMax: widget.bubbleMax,
+        active: widget.active,
+        trackId: widget.trackId,
+        column: widget.column,
+        translation: widget.translation,
+        reading: widget.reading,
+        readingSize: widget.readingSize,
+        locale: widget.locale,
+        clock: widget.clock,
       ),
     );
   }

@@ -288,8 +288,11 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | One line cut at its start (a host: the end names the site) | `KTailText` |
 | Work in progress: a ring, a bar | `KSpinner` (never a raw `CircularProgressIndicator`), `KProgressBar` (`thickness`); both stand still with animations off |
 | Main button of a dialog or form footer, with its working state | `KMainButton`, `KDestructiveButton(busy:)`, `KBusyLabel` |
-| Ruby / phonetic annotations over text | `KRubyText`, `KRubySpan` |
-| Timed sweep over a text (sung part full, the rest dimmed) | `KTextSweep` around the `Text` / `KRubyText` already there, `KSweepSpan`; a `null` `position` draws it as it is; at `unsung: 0` (hidden until reached) the dimming comes at once, with no fade, and a span with `start == end` lights at once |
+| Ruby / phonetic annotations over text | `KRubyText`, `KRubySpan`; `trailing` draws a span of its own style right after the text |
+| Timed sweep over a text (sung part full, the rest dimmed) | `KTextSweep` around the `Text` / `KRubyText` already there, `KSweepSpan`; a `null` `position` draws it as it is; at `unsung: 0` (hidden until reached) the dimming comes at once, with no fade, and a span with `start == end` lights at once; `caret` (`KSweepCaret`) stands after the last span reached, after the last one without a `position` |
+| Sizes of a lyrics area by its surface and width (never read a width in `lib/src/`) | `KLyricsMetricsBuilder`, `KLyricsMetrics` |
+| A column that shows only whole rows within a height (a card too small for its lines) | `KWholeRows(limit:, shift:)`; the first row is cut at the parent's height, `shift` scrolls it |
+| Colours that must read on a cover-tinted page ground | `KGroundAccent` (the accent), `KGroundColors` (any set of colours, from the painted grounds) |
 | Section help icon | `KHelpIcon` (`KIcons.help`) |
 
 Optional slots for a widget that may draw at zero size: `KMediaCard.line3Leading`

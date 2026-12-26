@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../lyrics/domain/lyrics_style.dart';
 import '../../../../lyrics/state/lyrics_settings.dart';
+import '../../../../lyrics/ui/style/lyrics_style_look.dart';
 import '../../settings_routes.dart';
 import '../settings_scaffold.dart';
 import 'lyrics_style_preview.dart';
@@ -19,6 +20,8 @@ String lyricsStyleName(AppLocalizations l10n, LyricsStyle style) =>
       LyricsStyle.list => l10n.lyricsStyleList,
       LyricsStyle.chat => l10n.lyricsStyleChat,
       LyricsStyle.route => l10n.lyricsStyleRoute,
+      LyricsStyle.code => l10n.lyricsStyleCode,
+      LyricsStyle.dialog => l10n.lyricsStyleDialog,
     };
 
 /// Settings › Lyrics › Lyrics style: one card per style, applied at once.
@@ -83,6 +86,8 @@ class LyricsStylePage extends ConsumerWidget {
                   LyricsStyle.list => l10n.lyricsStyleListDesc,
                   LyricsStyle.chat => l10n.lyricsStyleChatDesc,
                   LyricsStyle.route => l10n.lyricsStyleRouteDesc,
+                  LyricsStyle.code => l10n.lyricsStyleCodeDesc,
+                  LyricsStyle.dialog => l10n.lyricsStyleDialogDesc,
                 },
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
@@ -91,6 +96,19 @@ class LyricsStylePage extends ConsumerWidget {
             ),
           ],
         ),
+        if (lyricsStyleLook(selected, const []).hints)
+          SetupCard(
+            children: [
+              KSwitchRow(
+                title: Text(l10n.lyricsStyleHint),
+                subtitle: Text(l10n.lyricsStyleHintDesc),
+                value: ref.watch(lyricsHintProvider),
+                onChanged: (on) => unawaited(
+                  _store(ref.read(lyricsHintProvider.notifier).set(on)),
+                ),
+              ),
+            ],
+          ),
         if (selected == LyricsStyle.chat)
           SetupCard(
             children: [

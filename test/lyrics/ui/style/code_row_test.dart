@@ -1,0 +1,1010 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
+import 'package:hilody/src/lyrics/domain/online/online_lyrics_ref.dart';
+import 'package:hilody/src/lyrics/domain/reading/reading_prefs.dart';
+import 'package:hilody/src/lyrics/domain/translation/translation_size.dart';
+import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
+import 'package:hilody/src/lyrics/state/reading/reading_settings.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_settings.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
+import 'package:hilody/src/lyrics/ui/plain_lyrics_view.dart';
+import 'package:hilody/src/lyrics/ui/style/code_look.dart';
+import 'package:hilody/src/lyrics/ui/style/code_row.dart';
+import 'package:hilody/src/lyrics/ui/style/deck_code.dart';
+import 'package:hilody/src/lyrics/ui/style/lyric_rows.dart';
+import 'package:hilody/src/lyrics/ui/style/lyrics_style_look.dart';
+import 'package:hilody/src/lyrics/ui/translation/line_translation.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/state/track_info_providers.dart';
+import 'package:hilody/src/text/domain/line_reading.dart';
+import 'package:hilody/src/text/domain/ruby_span.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../lyrics_ui_host.dart';
+
+Duration _s(int seconds) => Duration(seconds: seconds);
+
+/// A short line, one with quotes and word times, a long one, and two breaks.
+final _lines = [
+  LyricLine(
+    Duration.zero,
+    'She said "go"',
+    words: [
+      LyricWord(Duration.zero, _s(1), 0, 3),
+      LyricWord(_s(1), _s(2), 4, 8),
+      LyricWord(_s(2), _s(3), 9, 13),
+    ],
+  ),
+  LyricLine(
+    _s(4),
+    'We traded maps for coffee stains and a photograph of somewhere warm',
+    words: [LyricWord(_s(4), _s(9), 0, 66)],
+  ),
+  LyricLine(_s(10), 'Slow down'),
+  LyricLine(_s(14), ''),
+  LyricLine(_s(24), 'Late'),
+  LyricLine(_s(26), ''),
+  LyricLine(_s(27), 'Night'),
+];
+
+void main() {
+  late LyricsUiHost host;
+  late ValueNotifier<int> active;
+  late ValueNotifier<Duration> clock;
+  late List<int> taps;
+
+  setUp(() {
+    active = ValueNotifier(-1);
+    clock = ValueNotifier(Duration.zero);
+    taps = [];
+  });
+
+  Future<void> pump(
+    WidgetTester tester, {
+    String? translation,
+    double width = 400,
+    double textScale = 1,
+    bool hint = false,
+    bool still = false,
+    bool replace = false,
+    List<LyricLine>? lines,
+    LineReading? reading,
+    ValueListenable<KLocateSide>? browsing,
+    ValueListenable<bool>? shown,
+  }) async {
+    final rows = lines ?? _lines;
+    host = LyricsUiHost(
+      extra: [trackInfoProvider.overrideWith((ref, id) => Stream.value(null))],
+    );
+    if (hint) {
+      await host.container.read(lyricsHintProvider.notifier).set(true);
+    }
+    final look = CodeLyricsLook(rows);
+    if (browsing != null) {
+      look.attach(
+        active: active,
+        scroll: active,
+        clock: clock,
+        browsing: browsing,
+        follow: () {},
+      );
+    }
+    final body = SingleChildScrollView(
+      child: Column(
+        children: [
+          for (var i = 0; i < rows.length; i++)
+            LyricsLine(
+              index: i,
+              line: rows[i],
+              active: active,
+              onTap: () => taps.add(i),
+              size: 25,
+              dim: LyricsDim.light,
+              align: LyricsAlign.start,
+              look: look,
+              trackId: const TrackId(1),
+              column: width,
+              translation: translation == null || i != 0
+                  ? null
+                  : LineTranslation(text: translation, replace: replace),
+              reading: i == 0 ? reading : null,
+              clock: clock,
+            ),
+        ],
+      ),
+    );
+    await host.pump(
+      tester,
+      shown == null
+          ? body
+          : ValueListenableBuilder(
+              valueListenable: shown,
+              child: body,
+              builder: (context, on, child) =>
+                  TickerMode(enabled: on, child: child!),
+            ),
+      size: Size(width, 900),
+      textScale: textScale,
+      disableAnimations: still,
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Finder row(int index) => find.byType(CodeRow).at(index);
+
+  Finder within(int index, Type type) =>
+      find.descendant(of: row(index), matching: find.byType(type));
+
+  double opacity(WidgetTester tester, int index) => tester
+      .widget<FadeTransition>(within(index, FadeTransition).first)
+      .opacity
+      .value;
+
+  KTextSweep sweep(WidgetTester tester, int index) =>
+      tester.widget<KTextSweep>(within(index, KTextSweep));
+
+  List<double> heights(WidgetTester tester) => [
+    for (var i = 0; i < _lines.length; i++) tester.getSize(row(i)).height,
+  ];
+
+  test('the shape of a statement goes by the whole line', () {
+    CodeShape shape(double head, double whole, {bool own = false}) =>
+        codeShape(head: head, whole: whole, column: 400, own: own);
+    expect(shape(96, 900), CodeShape.hang);
+    expect(shape(96.5, 400), CodeShape.one);
+    expect(shape(96.5, 401), CodeShape.broken);
+    expect(shape(20, 100, own: true), CodeShape.broken);
+  });
+
+  test('quote marks of the words become the other pair, unit for unit', () {
+    expect(codeQuotes('she said "a" then “b”'), 'she said “a” then “b”');
+    expect(codeQuotes('{fn} "'), '{fn} “');
+  });
+
+  testWidgets('a row keeps its height however far it is typed', (tester) async {
+    for (final (width, scale) in [(400.0, 1.0), (360.0, 2.0)]) {
+      active = ValueNotifier(-1);
+      await pump(tester, width: width, textScale: scale);
+      final before = heights(tester);
+      // The last one leaves every line before it a sung one.
+      for (final (line, at) in [
+        (0, 0),
+        (0, 1500),
+        (0, 9000),
+        (1, 4000),
+        (6, 0),
+      ]) {
+        active.value = line;
+        clock.value = Duration(milliseconds: at);
+        await tester.pumpAndSettle();
+        expect(heights(tester), before, reason: '$width $scale $line $at');
+      }
+      expect(
+        find.byKey(codeNumberKey),
+        scale == 1 ? findsNWidgets(_lines.length) : findsNothing,
+      );
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('a screen reader is told the words and the translation only', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await pump(tester, translation: 'Cô ấy bảo đi');
+    // Not sung yet, and still there.
+    expect(
+      find.bySemanticsLabel('She said "go", Cô ấy bảo đi'),
+      findsOneWidget,
+    );
+    expect(find.bySemanticsLabel('Slow down'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('a line not sung takes no tap but that of a screen reader', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await pump(tester);
+    await tester.tap(row(2), warnIfMissed: false);
+    expect(taps, isEmpty);
+    tester.semantics.tap(find.semantics.byLabel('Slow down'));
+    expect(taps, [2]);
+    active.value = 2;
+    await tester.pumpAndSettle();
+    await tester.tap(row(2));
+    expect(taps, [2, 2]);
+    semantics.dispose();
+  });
+
+  testWidgets('sung lines fade by distance, and one sought back over is gone '
+      'at once', (tester) async {
+    await pump(tester);
+    active.value = 6;
+    await tester.pumpAndSettle();
+    expect(
+      [for (var i = 0; i < _lines.length; i++) opacity(tester, i)],
+      [0.58, 0.58, 0.58, 0.64, 0.8, 0.9, 1],
+    );
+    active.value = 1;
+    await tester.pump();
+    expect(opacity(tester, 2), 0);
+    expect(opacity(tester, 6), 0);
+    expect(opacity(tester, 1), 1);
+    expect(opacity(tester, 0), lessThan(1));
+  });
+
+  testWidgets('a line change does not build the words of older lines again', (
+    tester,
+  ) async {
+    await pump(tester);
+    active.value = 2;
+    await tester.pumpAndSettle();
+    final first = sweep(tester, 0);
+    active.value = 4;
+    await tester.pumpAndSettle();
+    expect(sweep(tester, 0), same(first));
+  });
+
+  testWidgets('the hint shows what is not sung faintly', (tester) async {
+    await pump(tester, hint: true);
+    active.value = 0;
+    await tester.pumpAndSettle();
+    expect(sweep(tester, 0).unsung, codeHintUnsung);
+    await host.container.read(lyricsHintProvider.notifier).set(false);
+    await tester.pumpAndSettle();
+    expect(sweep(tester, 0).unsung, 0);
+  });
+
+  testWidgets('only the sung line has a caret, which blinks at rest and not '
+      'while covered', (tester) async {
+    await pump(tester);
+    active.value = 2;
+    await tester.pumpAndSettle();
+    expect(sweep(tester, 0).caret, isNull);
+    final on = sweep(tester, 2).caret!.on;
+    // Past its rest after the last move, then half by half.
+    await tester.pump(const Duration(milliseconds: 500));
+    final first = on.value;
+    await tester.pump(const Duration(milliseconds: 530));
+    expect(on.value, !first);
+    await tester.pump(const Duration(milliseconds: 530));
+    expect(on.value, first);
+    active.value = 4;
+    await tester.pumpAndSettle();
+    expect(sweep(tester, 2).caret, isNull);
+  });
+
+  testWidgets('paused, the caret asks for two frames a second at most', (
+    tester,
+  ) async {
+    await pump(tester);
+    active.value = 1;
+    clock.value = _s(5);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    // Each turn of the blink is one frame, and nothing else asks for one.
+    var turns = 0;
+    void turned() => turns++;
+    final on = sweep(tester, 1).caret!.on..addListener(turned);
+    for (var i = 0; i < 100; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(tester.binding.hasScheduledFrame, isFalse);
+    }
+    on.removeListener(turned);
+    expect(turns, inInclusiveRange(5, 10));
+  });
+
+  testWidgets('with animations off the caret stands', (tester) async {
+    await pump(tester, still: true);
+    // A line with word times and one without.
+    for (final line in [1, 2]) {
+      active.value = line;
+      await tester.pumpAndSettle();
+      final on = sweep(tester, line).caret!.on;
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 530));
+        expect(on.value, isTrue, reason: '$line');
+      }
+      expect(tester.binding.hasScheduledFrame, isFalse);
+    }
+  });
+
+  testWidgets('a break counts down in eight cells; a short one is empty', (
+    tester,
+  ) async {
+    await pump(tester);
+    active.value = 3;
+    await tester.pumpAndSettle();
+    expect(find.textContaining('10 s', findRichText: true), findsOneWidget);
+    final cells = find.descendant(of: row(3), matching: find.byKey(codeGapKey));
+    expect(
+      cells,
+      paints
+        ..rect()
+        ..rect()
+        ..rect()
+        ..rect()
+        ..rect()
+        ..rect()
+        ..rect()
+        ..rect(),
+    );
+    final text = find.descendant(of: row(3), matching: find.byType(RichText));
+    expect(
+      tester.getCenter(cells).dy,
+      closeTo(tester.getCenter(text.last).dy, 2),
+    );
+    // The caret after the seconds blinks.
+    final caret = find.byKey(codeGapCaretKey);
+    final seen = <bool>{};
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 530));
+      seen.add(
+        ((paints..rect()) as Matcher).matches(tester.renderObject(caret), {}),
+      );
+    }
+    expect(seen, {true, false});
+    expect(tester.getSize(row(5)).height, greaterThan(20));
+    expect(
+      find.descendant(of: row(5), matching: find.byKey(codeGapKey)),
+      findsNothing,
+    );
+  });
+
+  testWidgets(
+    'lyrics without times are a finished file, with nothing to press',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      host = LyricsUiHost(
+        extra: [
+          trackInfoProvider.overrideWith((ref, id) => Stream.value(null)),
+        ],
+      );
+      await host.pump(
+        tester,
+        PlainLyricsView(
+          lyrics: plainLyrics(3, text: (i) => i == 1 ? '' : 'line $i'),
+          lineSize: 25,
+          sidePadding: 24,
+          align: LyricsAlign.start,
+          look: CodeLyricsLook(const []),
+          column: 400,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(CodeRow), findsNWidgets(3));
+      expect(find.byType(InkWell), findsNothing);
+      expect(sweep(tester, 0).caret, isNull);
+      expect(find.textContaining('.', findRichText: true), findsWidgets);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('line 0')),
+        isSemantics(isButton: false),
+      );
+      semantics.dispose();
+    },
+  );
+
+  testWidgets('the card holds whole rows, whatever its height and text size', (
+    tester,
+  ) async {
+    for (final (room, scale) in [(96.0, 1.0), (96.0, 2.0), (300.0, 1.0)]) {
+      host = LyricsUiHost(
+        extra: [
+          trackInfoProvider.overrideWith((ref, id) => Stream.value(null)),
+        ],
+      );
+      await host.pump(
+        tester,
+        Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 360,
+            child: CodeDeck(
+              rows: lyricRows(_lines),
+              card: LyricsDeckCard(
+                trackId: const TrackId(1),
+                lines: _lines,
+                index: 0,
+                at: 0,
+                sung: _lines[0],
+                room: room,
+                width: 360,
+                visible: false,
+                big: scale > 1,
+                bare: false,
+                replies: false,
+                original: _lines[0].text,
+                readingText: null,
+                translated: 'Cô ấy bảo đi',
+                pending: false,
+                replace: false,
+                rtl: null,
+                locale: null,
+                position: ValueNotifier(_s(8)),
+                words: _lines[0].words,
+                readingWords: const [],
+              ),
+            ),
+          ),
+        ),
+        textScale: scale,
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: '$room $scale');
+      final box = tester.getRect(find.byType(CodeDeck));
+      expect(box.height, room);
+      // Nobody sees the page: the caret does not blink.
+      final on = sweep(tester, 0).caret!.on;
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 530));
+        expect(on.value, isTrue, reason: '$room $scale $i');
+      }
+      if (room > 200) {
+        final translation = find.textContaining('Cô ấy', findRichText: true);
+        expect(tester.getRect(translation).bottom, lessThan(box.bottom));
+      }
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('name, call and code read 3 to 1 on the ground of any cover', (
+    tester,
+  ) async {
+    const covers = <List<Color>?>[
+      null,
+      [Color(0xFFFF6D00), Color(0xFFFFAB00)],
+      [Color(0xFFFFF59D), Color(0xFFFFFFFF)],
+      [Color(0xFF7F0000), Color(0xFFB71C1C)],
+      [Color(0xFFE53935), Color(0xFF43A047), Color(0xFF1E88E5)],
+      [Color(0xFF6A1B9A), Color(0xFFFDD835)],
+    ];
+    for (final brightness in Brightness.values) {
+      for (final (i, cover) in covers.indexed) {
+        final scheme = ColorScheme.fromSeed(
+          seedColor: cover?.first ?? const Color(0xFF6750A4),
+          brightness: brightness,
+        );
+        final look = CodeLyricsLook(_lines);
+        final host = LyricsUiHost(
+          extra: [
+            trackInfoProvider.overrideWith((ref, id) => Stream.value(null)),
+          ],
+        );
+        await host.pump(
+          tester,
+          Theme(
+            data: ThemeData(colorScheme: scheme),
+            child: CoverTintBackground(
+              palette: cover,
+              child: Column(
+                children: [
+                  // A sung line, then the one being sung.
+                  for (final index in [0, 1])
+                    LyricsLine(
+                      index: index,
+                      line: _lines[index],
+                      active: ValueNotifier(1),
+                      onTap: () {},
+                      size: 25,
+                      dim: LyricsDim.light,
+                      align: LyricsAlign.start,
+                      look: look,
+                      trackId: const TrackId(1),
+                      column: 400,
+                      clock: clock,
+                    ),
+                ],
+              ),
+            ),
+          ),
+          brightness: brightness,
+        );
+        await tester.pumpAndSettle();
+        final paint = KPageGround.maybeOf(tester.element(row(0)))!;
+        final grounds = <Color>[
+          for (final (j, stop) in paint.stops.indexed) ...[
+            Color.alphaBlend(stop, scheme.surface),
+            if (j > 0)
+              Color.alphaBlend(
+                Color.lerp(paint.stops[j - 1], stop, .5)!,
+                scheme.surface,
+              ),
+          ],
+        ];
+        for (final index in [0, 1]) {
+          final band =
+              tester
+                      .widget<DecoratedBox>(
+                        find.descendant(
+                          of: row(index),
+                          matching: find.byKey(codeRowKey),
+                        ),
+                      )
+                      .decoration
+                  as BoxDecoration;
+          final head = tester
+              .widgetList<Text>(within(index, Text))
+              .map((t) => t.textSpan)
+              .whereType<TextSpan>()
+              .expand((t) => [t, ...?t.children?.whereType<TextSpan>()])
+              .firstWhere((t) => t.children?.length == 4);
+          final spans = head.children!.cast<TextSpan>();
+          final colors = [
+            spans[0].style!.color!,
+            spans[2].style!.color!,
+            head.style!.color!,
+          ];
+          for (final ground in grounds) {
+            final behind = band.color == null
+                ? ground
+                : Color.alphaBlend(band.color!, ground);
+            for (final color in colors) {
+              final seen = Color.alphaBlend(
+                color.withValues(alpha: index == 0 ? .58 : 1),
+                behind,
+              );
+              expect(
+                contrastRatio(seen, behind),
+                greaterThanOrEqualTo(3),
+                reason: '$brightness cover $i line $index $color on $behind',
+              );
+            }
+          }
+        }
+        await tester.pumpWidget(const SizedBox());
+      }
+    }
+  });
+
+  testWidgets('a line taller than the card starts at its start, or follows '
+      'its caret, a whole row at a time', (tester) async {
+    const text =
+        'We traded maps for coffee stains and a photograph of somewhere warm';
+    final timed = [
+      for (var i = 0, from = 0; i < 12; i++)
+        LyricWord(_s(i), _s(i + 1), from, from = from + (i < 11 ? 6 : 1)),
+    ];
+    for (final words in [const <LyricWord>[], timed]) {
+      for (final (room, scale) in [(96.0, 1.0), (72.0, 1.0), (96.0, 2.0)]) {
+        final line = LyricLine(Duration.zero, text, words: words);
+        final host = LyricsUiHost(
+          extra: [
+            trackInfoProvider.overrideWith((ref, id) => Stream.value(null)),
+          ],
+        );
+        await host.pump(
+          tester,
+          Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 312,
+              child: CodeDeck(
+                rows: lyricRows([line]),
+                card: LyricsDeckCard(
+                  trackId: const TrackId(1),
+                  lines: [line],
+                  index: 0,
+                  at: 0,
+                  sung: line,
+                  room: room,
+                  width: 312,
+                  visible: true,
+                  big: scale > 1,
+                  bare: false,
+                  replies: false,
+                  original: text,
+                  readingText: null,
+                  translated: null,
+                  pending: false,
+                  replace: false,
+                  rtl: null,
+                  locale: null,
+                  position: ValueNotifier(_s(60)),
+                  words: words,
+                  readingWords: const [],
+                ),
+              ),
+            ),
+          ),
+          textScale: scale,
+        );
+        await tester.pump();
+        await tester.pump();
+        final reason = '${words.length} words, $room at $scale';
+        final deck = tester.getRect(find.byType(CodeDeck));
+        final clip = tester.widget<ClipRect>(
+          find
+              .descendant(
+                of: find.byType(CodeDeck),
+                matching: find.byType(ClipRect),
+              )
+              .first,
+        );
+        final bottom = deck.top + clip.clipper!.getClip(deck.size).height;
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.descendant(
+            of: find.byType(KTextSweep),
+            matching: find.byType(RichText),
+          ),
+        );
+        final rows = [
+          for (final box in paragraph.getBoxesForSelection(
+            const TextSelection(baseOffset: 0, extentOffset: text.length),
+            boxHeightStyle: ui.BoxHeightStyle.max,
+          ))
+            box.toRect().shift(paragraph.localToGlobal(Offset.zero)),
+        ];
+        for (final row in rows) {
+          for (final edge in [deck.top, bottom]) {
+            expect(
+              row.top < edge - 1 && row.bottom > edge + 1,
+              isFalse,
+              reason: '$reason: $row cut at $edge',
+            );
+          }
+        }
+        if (words.isEmpty) {
+          expect(rows.first.top, greaterThan(deck.top), reason: reason);
+          // With line times only the caret still blinks.
+          final on = tester
+              .widget<KTextSweep>(find.byType(KTextSweep))
+              .caret!
+              .on;
+          final seen = <bool>{};
+          for (var i = 0; i < 4; i++) {
+            await tester.pump(const Duration(milliseconds: 530));
+            seen.add(on.value);
+          }
+          expect(seen, {true, false}, reason: reason);
+        } else {
+          expect(rows.last.top, greaterThan(deck.top - 1), reason: reason);
+          expect(rows.last.bottom, lessThan(bottom + 1), reason: reason);
+        }
+        await tester.pumpWidget(const SizedBox());
+      }
+    }
+  });
+
+  testWidgets('while the user scrolls, a line to come shows and seeks', (
+    tester,
+  ) async {
+    final browsing = ValueNotifier(KLocateSide.none);
+    addTearDown(browsing.dispose);
+    await pump(tester, browsing: browsing);
+    active.value = 0;
+    await tester.pumpAndSettle();
+    expect(opacity(tester, 2), 0);
+    browsing.value = KLocateSide.below;
+    await tester.pumpAndSettle();
+    expect(opacity(tester, 2), 0.8);
+    await tester.tap(row(2));
+    expect(taps, [2]);
+    browsing.value = KLocateSide.none;
+    await tester.pumpAndSettle();
+    expect(opacity(tester, 2), 0);
+    await tester.tap(row(2), warnIfMissed: false);
+    expect(taps, [2]);
+  });
+
+  testWidgets('the quote marks of the words are drawn as the other pair', (
+    tester,
+  ) async {
+    await pump(tester);
+    expect(
+      find.textContaining('She said “go”', findRichText: true),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a replacing translation is the words, the line a comment; a '
+      'reading is a comment too', (tester) async {
+    await pump(
+      tester,
+      translation: 'Cô ấy bảo đi',
+      replace: true,
+      reading: const LineReading(text: 'shi sed go'),
+    );
+    final words = find.descendant(
+      of: within(0, KTextSweep),
+      matching: find.textContaining('Cô ấy bảo đi', findRichText: true),
+    );
+    expect(words, findsOneWidget);
+    for (final comment in ['// She said "go"', '// shi sed go']) {
+      expect(find.textContaining(comment, findRichText: true), findsOneWidget);
+    }
+    expect(find.textContaining('// Cô ấy', findRichText: true), findsNothing);
+  });
+
+  testWidgets('right to left words and words with readings above them take a '
+      'row of their own', (tester) async {
+    for (final (text, reading) in [
+      ('اللي فات', null),
+      ('漢字', const LineReading(ruby: [RubySpan(start: 0, end: 2, text: 'か')])),
+    ]) {
+      final semantics = tester.ensureSemantics();
+      await pump(
+        tester,
+        lines: [LyricLine(Duration.zero, text)],
+        reading: reading,
+      );
+      active.value = 0;
+      await tester.pumpAndSettle();
+      final head = find.textContaining('.', findRichText: true).first;
+      expect(
+        tester.getRect(within(0, KTextSweep).first).top,
+        greaterThanOrEqualTo(tester.getRect(head).bottom - 1),
+        reason: text,
+      );
+      expect(find.bySemanticsLabel(text), findsOneWidget);
+      semantics.dispose();
+      active.value = -1;
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('a covered view blinks no caret', (tester) async {
+    final shown = ValueNotifier(true);
+    addTearDown(shown.dispose);
+    await pump(tester, shown: shown);
+    active.value = 2;
+    await tester.pumpAndSettle();
+    shown.value = false;
+    await tester.pump();
+    final on = sweep(tester, 2).caret!.on;
+    final first = on.value;
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 530));
+      expect(on.value, first, reason: '$i');
+    }
+  });
+
+  testWidgets('the code grows no further than to 130 %', (tester) async {
+    await pump(tester, textScale: 2);
+    final head = tester
+        .widgetList<Text>(within(0, Text))
+        .map((t) => t.textSpan)
+        .whereType<TextSpan>()
+        .expand((t) => [t, ...?t.children?.whereType<TextSpan>()])
+        .firstWhere((t) => t.children?.length == 4);
+    expect(
+      const TextScaler.linear(2).scale(head.style!.fontSize!),
+      closeTo(25 * 0.56 * 1.3, 0.01),
+    );
+  });
+
+  testWidgets('a statement closed on its own row: the quote stays with the '
+      'words, and the row is typed with the caret when they end', (
+    tester,
+  ) async {
+    for (final (text, reading) in [
+      ('اللي فات', null),
+      ('漢字', const LineReading(ruby: [RubySpan(start: 0, end: 1, text: 'か')])),
+    ]) {
+      active = ValueNotifier(-1);
+      clock = ValueNotifier(Duration.zero);
+      await pump(
+        tester,
+        lines: [
+          LyricLine(
+            Duration.zero,
+            text,
+            words: [LyricWord(Duration.zero, _s(2), 0, text.length)],
+          ),
+        ],
+        reading: reading,
+      );
+      active.value = 0;
+      await tester.pumpAndSettle();
+      final sweeps = within(0, KTextSweep);
+      expect(sweeps, findsNWidgets(2), reason: text);
+      final words = tester.renderObject<RenderParagraph>(
+        find
+            .descendant(of: sweeps.first, matching: find.byType(RichText))
+            .first,
+      );
+      expect(words.text.toPlainText(), endsWith('"'), reason: text);
+      expect(find.text(');'), findsOneWidget, reason: text);
+      bool caret(int i) =>
+          tester.widget<KTextSweep>(sweeps.at(i)).caret!.on.value;
+      expect(
+        tester.widget<KTextSweep>(sweeps.last).spans.single.start,
+        _s(2),
+        reason: text,
+      );
+      expect((caret(0), caret(1)), (true, false), reason: text);
+      clock.value = _s(3);
+      await tester.pump();
+      expect((caret(0), caret(1)), (false, true), reason: text);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets("comments are as the mockup's and follow the user's sizes", (
+    tester,
+  ) async {
+    double sizeOf(String text) {
+      final rich = tester.widget<RichText>(
+        find.textContaining(text, findRichText: true),
+      );
+      // The line's own span, under the default style of the text.
+      final own = (rich.text as TextSpan).children!.single as TextSpan;
+      return own.style!.fontSize!;
+    }
+
+    await pump(
+      tester,
+      translation: 'Cô ấy bảo đi',
+      reading: const LineReading(text: 'shi sed go'),
+    );
+    expect(sizeOf('// Cô ấy'), closeTo(14, 0.01));
+    expect(sizeOf('// shi sed'), closeTo(14, 0.01));
+    await host.container
+        .read(translationSizeProvider.notifier)
+        .set(TranslationSize.large);
+    await host.container
+        .read(readingSizeProvider.notifier)
+        .set(ReadingSize.small);
+    await tester.pumpAndSettle();
+    expect(sizeOf('// Cô ấy'), closeTo(14 * 0.75 / 0.62, 0.01));
+    expect(sizeOf('// shi sed'), closeTo(14 * 0.42 / 0.5, 0.01));
+  });
+
+  testWidgets('a statement set beside its call stays on that row', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      width: 393,
+      lines: [for (var n = 1; n <= 30; n++) LyricLine(_s(n), 'a' * n)],
+    );
+    var beside = 0;
+    for (var i = 0; i < 30; i++) {
+      final head = find.descendant(
+        of: row(i),
+        matching: find.textContaining('song.', findRichText: true),
+      );
+      final words = tester.getRect(within(i, KTextSweep));
+      if (words.top - tester.getRect(head).top > 10) continue;
+      beside++;
+      expect(words.height, lessThan(20 * 1.45 * 1.5), reason: '${i + 1}');
+    }
+    expect(beside, greaterThan(3));
+  });
+
+  testWidgets('a caret stopped while dark stands shown', (tester) async {
+    final shown = ValueNotifier(true);
+    addTearDown(shown.dispose);
+    await pump(tester, shown: shown);
+    active.value = 2;
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
+    final on = sweep(tester, 2).caret!.on;
+    expect(on.value, isFalse);
+    shown.value = false;
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(sweep(tester, 2).caret!.on.value, isTrue);
+  });
+
+  testWidgets('comments stand right under right to left words, and large text '
+      'indents nothing', (tester) async {
+    await pump(
+      tester,
+      lines: const [LyricLine(Duration.zero, 'اللي فات')],
+      translation: 'Đã qua',
+    );
+    final comment = find.textContaining('// Đã qua', findRichText: true);
+    expect(tester.widget<RichText>(comment).textAlign, TextAlign.right);
+    await tester.pumpWidget(const SizedBox());
+
+    final long = [_lines[1]];
+    await pump(tester, lines: long, textScale: 2);
+    final head = find.textContaining('song.', findRichText: true);
+    final opening = find.descendant(
+      of: row(0),
+      matching: find.textContaining(RegExp(r'^"$'), findRichText: true),
+    );
+    expect(
+      tester.getTopLeft(opening).dx,
+      closeTo(tester.getTopLeft(head).dx, 0.5),
+    );
+  });
+
+  testWidgets('the credit under lyrics without times keeps its margin', (
+    tester,
+  ) async {
+    host = LyricsUiHost(
+      extra: [trackInfoProvider.overrideWith((ref, id) => Stream.value(null))],
+    );
+    await host.pump(
+      tester,
+      PlainLyricsView(
+        lyrics: Lyrics(
+          lines: const [LyricLine(Duration.zero, 'one')],
+          synced: false,
+          origin: LyricsOrigin.online,
+          online: const OnlineLyricsRef(
+            providerId: 'somewhere',
+            providerName: 'Somewhere',
+            remoteId: '1',
+            how: OnlineHow.auto,
+          ),
+        ),
+        lineSize: 25,
+        sidePadding: 24,
+        align: LyricsAlign.start,
+        look: CodeLyricsLook(const []),
+        column: 400,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .getTopLeft(find.textContaining('Somewhere', findRichText: true))
+          .dx,
+      greaterThanOrEqualTo(24),
+    );
+  });
+
+  testWidgets('on a wide screen a row is pressed only within its column', (
+    tester,
+  ) async {
+    await pump(tester, width: 1200);
+    active.value = 0;
+    await tester.pumpAndSettle();
+    final well = tester.getRect(
+      find.descendant(of: row(0), matching: find.byType(InkWell)),
+    );
+    expect(well.width, 760);
+    expect(well.center.dx, 600);
+    await tester.tapAt(Offset(100, well.center.dy));
+    expect(taps, isEmpty);
+    await tester.tapAt(Offset(300, well.center.dy));
+    expect(taps, [0]);
+  });
+
+  testWidgets('a script the code font lacks is written in the font of the '
+      'list', (tester) async {
+    for (final (text, own) in [
+      ('Đêm ơi, một người', true),
+      ('اللي فات', false),
+      ('Ночь', false),
+    ]) {
+      await pump(
+        tester,
+        lines: [LyricLine(Duration.zero, text)],
+        translation: text,
+      );
+      final app = Theme.of(tester.element(row(0)))
+          .textTheme
+          .bodyLarge!
+          .fontFamily;
+      for (final found in [
+        find.descendant(of: row(0), matching: find.byType(KTextSweep)).first,
+        find.textContaining('// ', findRichText: true),
+      ]) {
+        final rich = tester.widget<RichText>(
+          found.evaluate().single.widget is RichText
+              ? found
+              : find
+                    .descendant(of: found, matching: find.byType(RichText))
+                    .first,
+        );
+        final span = (rich.text as TextSpan).children!.first as TextSpan;
+        expect(
+          span.style!.fontFamily,
+          own ? codeFontFamily : app,
+          reason: text,
+        );
+      }
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+}

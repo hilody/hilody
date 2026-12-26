@@ -9,6 +9,7 @@ import '../../../../lyrics/state/lyrics_settings.dart';
 import '../../../../lyrics/state/reading/reading_settings.dart';
 import '../../../../lyrics/ui/lyrics_place_names.dart';
 import '../../../../lyrics/ui/reading/reading_names.dart';
+import '../../../../lyrics/ui/style/lyrics_style_look.dart';
 import '../../settings_routes.dart';
 import '../soon_row.dart';
 import 'lyrics_choice_row.dart';
@@ -54,6 +55,13 @@ class LyricsDisplaySection extends ConsumerWidget {
           title: l10n.lyricsSettingsAlign,
           caption: l10n.lyricsSettingsAlignCaption,
           provider: lyricsAlignProvider,
+          disabledReason:
+              lyricsStyleLook(
+                ref.watch(lyricsStyleProvider),
+                const [],
+              ).alignsLeft
+              ? l10n.lyricsSettingsAlignLeftStyle
+              : null,
           choices: [
             LyricsChoice(
               LyricsAlign.style,

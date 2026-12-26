@@ -6207,6 +6207,28 @@
   "lyricsStyleChatDesc": "Mỗi câu một bong bóng, đổi phía theo từng khổ.",
   "lyricsStyleRoute": "Tuyến tàu",
   "lyricsStyleRouteDesc": "Mỗi câu một ga. Tàu tới ga sau đúng lúc câu sau bắt đầu.",
+  "lyricsStyleCode": "Viết code",
+  "lyricsStyleCodeDesc": "Mỗi câu một dòng mã, chữ gõ ra theo tiếng hát.",
+  "lyricsStyleDialog": "Hộp thoại game",
+  "lyricsStyleDialogDesc": "Lời hiện trong khung thoại, như đang chơi game.",
+  "lyricsDialogLog": "Nhật ký",
+  "lyricsDialogBack": "Về câu đang hát",
+  "lyricsDialogNext": "Câu sau",
+  "lyricsDialogEnd": "Hết bài",
+  "lyricsDialogReplay": "hát lại",
+  "lyricsDialogBoxLabel": "{name}: {line}",
+  "@lyricsDialogBoxLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsStyleHint": "Gợi ý trước",
+  "lyricsStyleHintDesc": "Phần chưa hát hiện mờ để hát theo.",
   "lyricsStyleReply": "Câu dịch là tin trả lời",
   "lyricsStyleReplyDesc": "Không áp dụng khi bản dịch đang ở kiểu Thay dòng.",
   "lyricsStyleUsing": "Đang dùng {name}.",
@@ -6307,6 +6329,7 @@
   "lyricsSettingsSizeSmall": "Nhỏ",
   "lyricsSettingsSizeMedium": "Vừa",
   "lyricsSettingsSizeLarge": "Lớn",
+  "lyricsSettingsAlignLeftStyle": "Kiểu lời này luôn căn trái.",
   "lyricsSettingsAlign": "Căn lời",
   "lyricsSettingsAlignStyle": "Theo kiểu lời",
   "lyricsSettingsAlignCaption": "Theo kiểu lời: Chat hai phía đứng hai bên, các kiểu khác căn trái.",

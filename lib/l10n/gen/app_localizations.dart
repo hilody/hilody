@@ -11634,6 +11634,78 @@ abstract class AppLocalizations {
   /// **'Each line is a station. The train reaches the next one as the next line starts.'**
   String get lyricsStyleRouteDesc;
 
+  /// No description provided for @lyricsStyleCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Code'**
+  String get lyricsStyleCode;
+
+  /// No description provided for @lyricsStyleCodeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Each line is a line of code, typed as it is sung.'**
+  String get lyricsStyleCodeDesc;
+
+  /// No description provided for @lyricsStyleDialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Game dialog'**
+  String get lyricsStyleDialog;
+
+  /// No description provided for @lyricsStyleDialogDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics show in a dialog box, as in a game.'**
+  String get lyricsStyleDialogDesc;
+
+  /// No description provided for @lyricsDialogLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Log'**
+  String get lyricsDialogLog;
+
+  /// No description provided for @lyricsDialogBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the sung line'**
+  String get lyricsDialogBack;
+
+  /// No description provided for @lyricsDialogNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get lyricsDialogNext;
+
+  /// No description provided for @lyricsDialogEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End of song'**
+  String get lyricsDialogEnd;
+
+  /// No description provided for @lyricsDialogReplay.
+  ///
+  /// In en, this message translates to:
+  /// **'sing it again'**
+  String get lyricsDialogReplay;
+
+  /// No description provided for @lyricsDialogBoxLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: {line}'**
+  String lyricsDialogBoxLabel(String name, String line);
+
+  /// No description provided for @lyricsStyleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Show what comes next'**
+  String get lyricsStyleHint;
+
+  /// No description provided for @lyricsStyleHintDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The part not sung yet shows faintly, to sing along.'**
+  String get lyricsStyleHintDesc;
+
   /// No description provided for @lyricsStyleReply.
   ///
   /// In en, this message translates to:
@@ -12071,6 +12143,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Large'**
   String get lyricsSettingsSizeLarge;
+
+  /// No description provided for @lyricsSettingsAlignLeftStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'This lyrics style always starts at the left.'**
+  String get lyricsSettingsAlignLeftStyle;
 
   /// No description provided for @lyricsSettingsAlign.
   ///

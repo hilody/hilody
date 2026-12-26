@@ -66,7 +66,8 @@ class DeckLyrics extends ConsumerWidget {
     final synced = lyrics is LyricsShown && lyrics.lyrics.synced && id != null;
     final style = synced ? ref.watch(lyricsStyleProvider) : plainLyricsStyle;
     final big = scaler.scale(10) >= 10 * _bigText;
-    final labelled = !(big && lyricsStyleLook(style, const []).deckLabelYields);
+    final named = lyricsStyleLook(style, const []);
+    final labelled = named.deckLabelled && !(big && named.deckLabelYields);
     final room =
         size.height -
         _top -
@@ -199,6 +200,7 @@ class _SungState extends ConsumerState<_Sung> {
     if (kept == null ||
         kept.style != widget.style ||
         !identical(kept.of, widget.lyrics)) {
+      kept?.look.dispose();
       kept = _kept = (
         of: widget.lyrics,
         style: widget.style,
@@ -206,6 +208,12 @@ class _SungState extends ConsumerState<_Sung> {
       );
     }
     return kept.look;
+  }
+
+  @override
+  void dispose() {
+    _kept?.look.dispose();
+    super.dispose();
   }
 
   @override
@@ -265,6 +273,7 @@ class _SungState extends ConsumerState<_Sung> {
         line: sung,
         visible: visible,
         span: look.deckSpan(index),
+        runsStill: look.deckClocksStill,
         builder: (context, position) {
           final words = position == null || sung == null
               ? const <LyricWord>[]
@@ -272,6 +281,7 @@ class _SungState extends ConsumerState<_Sung> {
           return look.deckBody(
             context,
             LyricsDeckCard(
+              trackId: trackId,
               lines: lines,
               index: index,
               at: at,

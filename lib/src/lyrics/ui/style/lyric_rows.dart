@@ -67,10 +67,7 @@ List<LyricRow> lyricRows(List<LyricLine> lines) {
   final ends = lyricLineEnds(lines);
   final repeats = lyricStanzaRepeats(lines, stanzas);
   final rows = <LyricRow>[];
-  var last = lines.length - 1;
-  while (last >= 0 && lines[last].isGap && !lyricGapShown(lines, ends, last)) {
-    last--;
-  }
+  final last = lyricShownLine(lines, ends, lines.length - 1);
   for (var i = 0; i < lines.length; i++) {
     if (lines[i].isGap) {
       final shown = lyricGapShown(lines, ends, i);
