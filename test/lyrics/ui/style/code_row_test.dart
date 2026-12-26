@@ -5,7 +5,11 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
+import 'package:hilody/src/lyrics/domain/reading/reading_prefs.dart';
+import 'package:hilody/src/lyrics/domain/translation/translation_size.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
+import 'package:hilody/src/lyrics/state/reading/reading_settings.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_settings.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
 import 'package:hilody/src/lyrics/ui/plain_lyrics_view.dart';
 import 'package:hilody/src/lyrics/ui/style/code_look.dart';
@@ -748,5 +752,35 @@ void main() {
       expect((caret(0), caret(1)), (false, true), reason: text);
       await tester.pumpWidget(const SizedBox());
     }
+  });
+
+  testWidgets("comments are as the mockup's and follow the user's sizes", (
+    tester,
+  ) async {
+    double sizeOf(String text) {
+      final rich = tester.widget<RichText>(
+        find.textContaining(text, findRichText: true),
+      );
+      // The line's own span, under the default style of the text.
+      final own = (rich.text as TextSpan).children!.single as TextSpan;
+      return own.style!.fontSize!;
+    }
+
+    await pump(
+      tester,
+      translation: 'Cô ấy bảo đi',
+      reading: const LineReading(text: 'shi sed go'),
+    );
+    expect(sizeOf('// Cô ấy'), closeTo(14, 0.01));
+    expect(sizeOf('// shi sed'), closeTo(14, 0.01));
+    await host.container
+        .read(translationSizeProvider.notifier)
+        .set(TranslationSize.large);
+    await host.container
+        .read(readingSizeProvider.notifier)
+        .set(ReadingSize.small);
+    await tester.pumpAndSettle();
+    expect(sizeOf('// Cô ấy'), closeTo(14 * 0.75 / 0.62, 0.01));
+    expect(sizeOf('// shi sed'), closeTo(14 * 0.42 / 0.5, 0.01));
   });
 }

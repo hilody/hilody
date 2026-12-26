@@ -13,7 +13,11 @@ import '../../domain/code_name.dart';
 import '../../domain/lyric_speaker.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
+import '../../domain/reading/reading_prefs.dart';
+import '../../domain/translation/translation_size.dart';
 import '../../state/lyrics_settings.dart';
+import '../../state/reading/reading_settings.dart';
+import '../../state/translation/translation_settings.dart';
 import '../lyric_sweep.dart';
 import '../lyric_typing.dart';
 import '../reading/reading_text_styles.dart' show toKRubySpans;
@@ -35,7 +39,7 @@ const String codeFontFamily = 'HilodyMono';
 /// Sizes against the line size, and the smallest of the code and the comments.
 const double _codeScale = 0.56;
 const double _codeMin = 13;
-const double _commentScale = 0.7;
+const double _commentScale = 0.56;
 const double _commentMin = 14;
 
 /// The code and the comments grow no further with large text.
@@ -328,15 +332,17 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     final codeSize = capped(
       (_parts.size * _codeScale).clamp(_codeMin, double.infinity),
     );
-    final commentSize = capped(
-      (_parts.size * _commentScale).clamp(_commentMin, double.infinity),
+    // At the medium of the user's own sizes.
+    final commentBase = (_parts.size * _commentScale).clamp(
+      _commentMin,
+      double.infinity,
     );
     final number = style.copyWith(
       fontSize: capped(12),
       color: _current ? scheme.onSurface : scheme.onSurfaceVariant,
     );
     final comment = style.copyWith(
-      fontSize: commentSize,
+      fontSize: capped(commentBase),
       height: 1.4,
       fontWeight: FontWeight.w500,
       color: colors.comment,
@@ -373,6 +379,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
                       style: style,
                       codeSize: codeSize,
                       comment: comment,
+                      commentAt: (ratio) => capped(commentBase * ratio),
                       colors: colors,
                       accent: accent,
                       blink: blink,
@@ -425,6 +432,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     required TextStyle style,
     required double codeSize,
     required TextStyle comment,
+    required double Function(double ratio) commentAt,
     required CodeColors colors,
     required Color accent,
     required _Blink? blink,
@@ -604,9 +612,12 @@ class _CodeRowState extends ConsumerState<CodeRow> {
       ],
     };
 
-    Widget commented(String text) => Text.rich(
+    final translationSize = ref.watch(translationSizeProvider);
+    final readingSize = ref.watch(readingSizeProvider);
+    const medium = TranslationSize.medium;
+    Widget commented(String text, double ratio) => Text.rich(
       TextSpan(
-        style: comment,
+        style: comment.copyWith(fontSize: commentAt(ratio)),
         children: [
           const TextSpan(text: '// '),
           TextSpan(text: text),
@@ -622,9 +633,18 @@ class _CodeRowState extends ConsumerState<CodeRow> {
         ? lyric.fontSize!
         : 0.0;
     final comments = [
-      if (replace) commented(original),
-      if (readingText != null) commented(readingText),
-      if (!replace && translated != null) commented(translated),
+      if (replace)
+        commented(
+          original,
+          translationSize.replacedOriginal / medium.replacedOriginal,
+        ),
+      if (readingText != null)
+        commented(
+          readingText,
+          readingSize.lineScale / ReadingSize.medium.lineScale,
+        ),
+      if (!replace && translated != null)
+        commented(translated, translationSize.translation / medium.translation),
     ];
     return KWholeRows(
       limit: widget.room - _rowPadding.vertical,
