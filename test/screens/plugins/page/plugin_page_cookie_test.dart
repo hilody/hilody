@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/platform/domain/web_cookies.dart';
@@ -112,6 +114,21 @@ void main() {
     expect([for (final c in store.writes) c.name], ['c']);
     expect({for (final c in store.deletes) c.name}, {'b'});
     expect(find.text('$_host · 2 cookies'), findsOneWidget);
+  });
+
+  testWidgets('a second tap while the cookies are read opens one box', (
+    tester,
+  ) async {
+    final store = await _pump(tester);
+    await tester.ensureVisible(find.text('Cookie'));
+    await tester.pumpAndSettle();
+    final read = Completer<void>();
+    store.hold = read.future;
+    await tester.tap(find.text('Cookie'));
+    await tester.tap(find.text('Cookie'));
+    read.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
   });
 
   testWidgets('a part that is not name=value writes nothing', (tester) async {

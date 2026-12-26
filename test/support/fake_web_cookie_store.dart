@@ -20,6 +20,9 @@ class FakeWebCookieStore implements WebCookieStore {
   /// An old Android WebView cannot remove the data of one site.
   bool clearsSite = true;
 
+  /// Reads wait for this, as the first one does while Chromium loads.
+  Future<void>? hold;
+
   final writes = <WebCookie>[];
   final deletes = <WebCookie>[];
   final clearedStorage = <Uri>[];
@@ -37,9 +40,12 @@ class FakeWebCookieStore implements WebCookieStore {
   );
 
   @override
-  Future<List<WebCookie>> get(Uri url) async => [
-    for (final c in cookies) hidesAttributes ? WebCookie(c.name, c.value) : c,
-  ];
+  Future<List<WebCookie>> get(Uri url) async {
+    await hold;
+    return [
+      for (final c in cookies) hidesAttributes ? WebCookie(c.name, c.value) : c,
+    ];
+  }
 
   @override
   Future<void> set(Uri url, WebCookie cookie) async {

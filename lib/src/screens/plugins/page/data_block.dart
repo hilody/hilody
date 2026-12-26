@@ -180,13 +180,32 @@ class DataBlock extends ConsumerWidget {
 
 /// The site and how many cookies it has; a tap edits them. Values are never
 /// shown here.
-class _CookieRow extends ConsumerWidget {
+class _CookieRow extends ConsumerStatefulWidget {
   const _CookieRow({required this.url});
 
   final Uri url;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_CookieRow> createState() => _CookieRowState();
+}
+
+class _CookieRowState extends ConsumerState<_CookieRow> {
+  /// The box opens only after the cookies are read: no second one meanwhile.
+  bool _opening = false;
+
+  Future<void> _open() async {
+    if (_opening) return;
+    _opening = true;
+    try {
+      await showCookieDialog(context, ref, widget.url);
+    } finally {
+      _opening = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final url = widget.url;
     final l10n = AppLocalizations.of(context);
     final count = ref.watch(siteCookiesProvider(url)).value?.length;
     return SetupValueRow(
@@ -196,7 +215,7 @@ class _CookieRow extends ConsumerWidget {
         0 => l10n.pluginsCookieNone(url.host),
         _ => l10n.pluginsCookieCount(url.host, count),
       }),
-      onTap: () => unawaited(showCookieDialog(context, ref, url)),
+      onTap: () => unawaited(_open()),
     );
   }
 }
