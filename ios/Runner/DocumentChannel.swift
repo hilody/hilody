@@ -74,6 +74,10 @@ final class DocumentChannel: NSObject, UIDocumentPickerDelegate,
       renewals[id] = nil
       open.updateValue(url, forKey: id)?.stopAccessingSecurityScopedResource()
       result(nil)
+    case "discardAccess":
+      guard let path = args["path"] as? String else { return result(failure("io")) }
+      pending.removeValue(forKey: path)?.stopAccessingSecurityScopedResource()
+      result(nil)
     case "closeAccess":
       guard let id = args["id"] as? Int else { return result(failure("io")) }
       generation[id, default: 0] += 1
@@ -171,24 +175,29 @@ final class DocumentChannel: NSObject, UIDocumentPickerDelegate,
       let data = bytes.data
       group.enter()
       DispatchQueue.global(qos: .userInitiated).async {
-        if let url = current {
-          let path = resolvedPath(url)
+        if let url = current, let path = resolvedPath(url),
+          !path.split(separator: "/").contains(".Trash")
+        {
           DispatchQueue.main.async {
-            defer { group.leave() }
-            if let path = path, !path.split(separator: "/").contains(".Trash") {
-              output.path = path
-            }
+            output.path = path
+            group.leave()
           }
           return
         }
         let folder = Self.resolveBookmark(data, root: root)
         DispatchQueue.main.async {
           defer { group.leave() }
-          guard let folder = folder else { return }
           guard self.generation[id, default: 0] == output.version else {
-            folder.url.stopAccessingSecurityScopedResource()
+            folder?.url.stopAccessingSecurityScopedResource()
             return
           }
+          // The held URL no longer reaches the folder: release its scope, so
+          // this and later calls go by the bookmark.
+          if let stale = current, self.open[id] == stale {
+            self.open[id] = nil
+            stale.stopAccessingSecurityScopedResource()
+          }
+          guard let folder = folder else { return }
           // Overlapping retries may finish in either order.
           if let existing = self.open[id] {
             folder.url.stopAccessingSecurityScopedResource()

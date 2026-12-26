@@ -42,6 +42,9 @@ class _Catalog with NoFolderAccess implements LocalAudioCatalog {
 
   @override
   Future<void> closeAccess(int id) async => events.add('close');
+
+  @override
+  Future<void> discardAccess(String path) async => events.add('discard $path');
   final bool android;
   String? suggestion;
   List<AudioFolderSummary> folders = [];
@@ -186,6 +189,7 @@ void main() {
             'take /picked',
             'adopt /picked',
             'changed',
+            if (n == 2) 'discard /picked',
           ]);
         }
         expect(seen, [1, 2]);
@@ -242,6 +246,16 @@ void main() {
 
     test('a path that is not a folder is refused', () async {
       expect(await editor.addFolder('/nope'), isA<FolderNotADirectory>());
+    });
+
+    test('a refused or failed pick releases its access', () async {
+      expect(await editor.addFolder('/'), isA<FolderTooBroad>());
+      expect(catalog.events.last, 'discard /');
+      expect(await editor.addFolder('/nope'), isA<FolderNotADirectory>());
+      expect(catalog.events.last, 'discard /nope');
+      catalog.events.clear();
+      await editor.addFolder('/music');
+      expect(catalog.events, contains('discard /music')); // nothing to adopt
     });
 
     test('a catalog path is only normalised', () async {
