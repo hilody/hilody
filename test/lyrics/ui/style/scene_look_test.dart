@@ -468,18 +468,19 @@ void main() {
       'once a pixel', (tester) async {
     await openCard(tester, playing: true);
     await pumpCard(tester);
+    // Two reports: after a jump the clock waits to see the song move.
     await report(tester, 8700);
-    final painter = _painter(tester);
-    final at = painter.drawn!;
+    await report(tester, 8740);
+    final at = _painter(tester).drawn!;
     expect(
       at.edge,
       moreOrLessEquals(.55 * tester.getSize(find.byKey(lyricsSceneKey)).height),
     );
     var draws = 0;
     for (var i = 0; i < 30; i++) {
-      painter.drawn = null;
+      final now = _painter(tester)..drawn = null;
       await tester.pump(const Duration(milliseconds: 33));
-      if (painter.drawn != null) draws++;
+      if (now.drawn != null) draws++;
     }
     // 48 dp over a line of 4 s: about 12 pixels in this second.
     expect(draws, inInclusiveRange(8, 16));

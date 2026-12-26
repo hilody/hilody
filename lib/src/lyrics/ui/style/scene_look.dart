@@ -103,8 +103,10 @@ class SceneLyricsLook extends ListLyricsLook {
       );
 
   @override
-  void songLasts(Duration? length) =>
-      _ends.setAll(0, sceneLineEnds(lines, length));
+  void songLasts(Duration? length) {
+    _ends.setAll(0, sceneLineEnds(lines, length));
+    _drift?.moved();
+  }
 
   @override
   List<Color> get veils => sceneVeils;

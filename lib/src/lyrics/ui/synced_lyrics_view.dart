@@ -210,6 +210,15 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
         entryId: ref.read(playingLyricsProvider).entryId,
       );
       activeLine.addListener(_watchLine);
+      // The length may arrive after the line it ends.
+      ref.listenManual(
+        playbackPositionProvider.select((report) => report.value?.duration),
+        (before, length) {
+          _look.songLasts(length);
+          if (before != length) _watchLine();
+        },
+        fireImmediately: true,
+      );
     }
     _look.attach(
       active: activeLine,
@@ -239,9 +248,6 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
 
   void _watchLine() {
     final index = activeLine.value;
-    if (_clock != null) {
-      _look.songLasts(ref.read(playbackPositionProvider).value?.duration);
-    }
     _clock?.watch(
       (_still && !_look.clocksStill(index)) || _covered
           ? null
