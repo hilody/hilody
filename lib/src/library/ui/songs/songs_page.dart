@@ -12,6 +12,7 @@ import '../../domain/library_tabs.dart';
 import '../../state/browse/song_list_providers.dart';
 import '../browse/library_list_frame.dart';
 import '../browse/library_list_scaffold.dart';
+import '../browse/offline_note.dart';
 import '../browse/play_actions.dart';
 import '../browse/play_shuffle_buttons.dart';
 import '../collections/collection_parts.dart' show CollectionViewSwitch;
@@ -43,9 +44,32 @@ class SongsPage extends StatelessWidget {
             filter: input.filter,
             playContext: playContext,
             grid: input.view == CollectionView.grid,
+            leadingSlivers: [
+              SliverToBoxAdapter(child: _SongsOfflineNote(input: input)),
+            ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The "no network" line over the songs listed now.
+class _SongsOfflineNote extends ConsumerWidget {
+  const _SongsOfflineNote({required this.input});
+
+  final LibraryListInput input;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final key = (
+      scope: const SongScope.all(),
+      sort: input.sort,
+      filter: input.filter,
+    );
+    return OfflineNote(
+      ids: ref.watch(songIdsProvider(key)).value ?? const [],
+      gutter: libraryBarGutter(context),
     );
   }
 }

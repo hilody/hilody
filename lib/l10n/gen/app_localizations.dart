@@ -3220,6 +3220,24 @@ abstract class AppLocalizations {
   /// **'{count} songs in this folder (not including subfolders)'**
   String libraryFlatSongsHeader(int count);
 
+  /// No description provided for @libraryOfflineNoteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No network'**
+  String get libraryOfflineNoteTitle;
+
+  /// No description provided for @libraryOfflineNote.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 online song is dimmed and plays} other{{count} online songs are dimmed and play}} when you’re back online.'**
+  String libraryOfflineNote(int count);
+
+  /// No description provided for @libraryOfflineNoteKept.
+  ///
+  /// In en, this message translates to:
+  /// **'{kept, plural, =1{1 offline song still plays} other{{kept} offline songs still play}}. {count, plural, =1{1 online song is dimmed and plays} other{{count} online songs are dimmed and play}} when you’re back online.'**
+  String libraryOfflineNoteKept(int kept, int count);
+
   /// No description provided for @libraryRetry.
   ///
   /// In en, this message translates to:

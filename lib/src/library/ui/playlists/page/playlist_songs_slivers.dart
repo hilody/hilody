@@ -12,6 +12,7 @@ import '../../browse/fast_scroll_wiring.dart';
 import '../../browse/library_fast_scroll.dart';
 import '../../browse/library_labels.dart';
 import '../../browse/library_list_scaffold.dart';
+import '../../browse/offline_note.dart';
 import '../../detail/filter_field_focus.dart';
 import '../../browse/page_ticker_listener.dart';
 import '../../browse/list_sort_dialog.dart';
@@ -257,6 +258,9 @@ class _PlaylistSongsHostState extends ConsumerState<PlaylistSongsHost>
               onRemove: () => unawaited(removeUnavailableOnPage(context, _uid)),
             ),
           ),
+        SliverToBoxAdapter(
+          child: OfflineNote(ids: shown.playable, gutter: gutter),
+        ),
         if (shown.rows.isEmpty)
           const PlaylistNoMatchState()
         else

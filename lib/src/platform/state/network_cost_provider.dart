@@ -24,3 +24,12 @@ final networkCostProvider = Provider<NetworkCost>((ref) {
   ref.onDispose(cost.dispose);
   return cost;
 });
+
+/// Whether the system reports no network at all (`unknown` is not that).
+/// Changes only when the answer flips.
+final networkOfflineProvider = Provider<bool>((ref) {
+  final cost = ref.watch(networkCostProvider);
+  final sub = cost.changes.listen((_) => ref.invalidateSelf());
+  ref.onDispose(sub.cancel);
+  return cost.current == NetworkCostLevel.offline;
+});

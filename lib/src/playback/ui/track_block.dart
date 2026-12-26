@@ -9,6 +9,7 @@ import '../../media/domain/cloud_account_states.dart';
 import '../../media/domain/remote_sources.dart';
 import '../../media/domain/track_id.dart';
 import '../../media/domain/track_info.dart';
+import '../../platform/state/network_cost_provider.dart';
 import '../../plugins/domain/install/free_rule.dart';
 import '../../plugins/state/remote_sources_provider.dart';
 
@@ -54,6 +55,7 @@ class TrackBlock {
     this.action,
     this.onBlockedTap,
     this.fromFailure = false,
+    this.offline = false,
   });
 
   /// For the third line: the state with the source name when known, or the
@@ -82,6 +84,10 @@ class TrackBlock {
 
   /// Told by the player (or a scan), not by the source: a retry hides it.
   final bool fromFailure;
+
+  /// Only the network is missing: a tap offers to try again, and the song
+  /// that is really playing does not look blocked.
+  final bool offline;
 }
 
 /// Why a song could not play, as a row, the player bars and Now Playing
@@ -137,6 +143,7 @@ TrackBlock? trackBlockOf(
   CloudAccountOpener? open,
   CloudReAdd? reAdd,
   CloudGoneRetry? retryGone,
+  bool offline = false,
 }) {
   if (cloud != null) {
     return cloudTrackBlock(
@@ -151,7 +158,13 @@ TrackBlock? trackBlockOf(
   if (info.remote == null || source == null) return null;
   final name = _nameOf(source);
   return switch (source.state) {
-    TrackSourceState.available => null,
+    TrackSourceState.available when !offline => null,
+    TrackSourceState.available => TrackBlock(
+      line: name == null ? l10n.cloudNetwork : '${l10n.cloudNetwork} · $name',
+      broken: false,
+      message: l10n.playbackNoticePausedOffline,
+      offline: true,
+    ),
     TrackSourceState.removed => TrackBlock(
       line: name == null
           ? l10n.libraryRowPluginGone
@@ -226,6 +239,13 @@ TrackBlock? watchTrackBlock(
     );
     cloud = shownWithCopy(cloud, hasCopy);
   }
+  // Watched by plugin songs only, so a network change rebuilds no local row.
+  final offline =
+      info.remote != null &&
+      ref.watch(networkOfflineProvider) &&
+      !ref.watch(
+        localCopiesReadyProvider.select((m) => m.containsKey(info.id.value)),
+      );
   final block = trackBlockOf(
     l,
     info,
@@ -237,6 +257,7 @@ TrackBlock? watchTrackBlock(
         cloud?.availability == CloudAvailability.gone && cloud!.refreshesSongs
         ? ref.watch(cloudGoneRetryProvider)
         : null,
+    offline: offline,
   );
   if (block != null) return block;
   final failure = ref.watch(playFailuresProvider.select((m) => m[info.id]));
@@ -261,7 +282,10 @@ TrackBlock? watchTrackBlock(
 }) {
   var block = watchTrackBlock(ref, l, info, source);
   if (!current) return (block: block, stoppedHere: false);
-  if (ref.watch(isPlayingProvider) && (block?.fromFailure ?? false)) {
+  // The song that is really playing has what it needs.
+  if (ref.watch(isPlayingProvider) &&
+      block != null &&
+      (block.fromFailure || block.offline)) {
     block = null;
   }
   // Asked, not read off the block: a source's own block wins the words while
@@ -337,8 +361,10 @@ TrackBlock? cloudTrackBlock(
         unsupported ? l.cloudUnsupportedKind : l.cloudRemovedTap(name),
       CloudAvailability.unusable =>
         unsupported ? l.cloudUnsupportedTap(name) : l.cloudNeedsProTap(name),
+      CloudAvailability.offline => l.playbackNoticePausedOffline,
       _ => line,
     },
+    offline: availability == CloudAvailability.offline,
     actionLabel: addAgain
         ? l.cloudReAdd
         : login && open != null
@@ -355,20 +381,31 @@ TrackBlock? cloudTrackBlock(
   );
 }
 
-void showTrackBlock(BuildContext context, TrackBlock block) {
+/// [retry] plays the song as a plain tap would; offered for a row that only
+/// lacks the network.
+void showTrackBlock(
+  BuildContext context,
+  TrackBlock block, {
+  VoidCallback? retry,
+}) {
   block.onBlockedTap?.call();
   final action = block.action;
+  final again = block.offline ? retry : null;
   final anchor = Navigator.of(context).context;
   showAppSnackBar(
     context,
     block.message,
-    actionLabel: block.actionLabel,
-    onAction: action == null
-        ? null
-        : () {
-            if (anchor.mounted) {
-              action(anchor);
-            }
-          },
+    actionLabel: again != null
+        ? AppLocalizations.of(context).playbackNoticeRetry
+        : block.actionLabel,
+    onAction:
+        again ??
+        (action == null
+            ? null
+            : () {
+                if (anchor.mounted) {
+                  action(anchor);
+                }
+              }),
   );
 }

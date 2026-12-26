@@ -80,8 +80,18 @@ void main() {
       );
     });
 
-    test('a local-only or connecting link is not offline', () {
-      for (final state in [30, 40, 50, 60, 70]) {
+    test('disconnecting and connecting carry nothing yet: offline', () {
+      for (final state in [30, 40]) {
+        expect(
+          networkCostFromNetworkManager(metered: 2, state: state),
+          NetworkCostLevel.offline,
+          reason: 'state $state',
+        );
+      }
+    });
+
+    test('a local-only link and an unknown state are not offline', () {
+      for (final state in [0, 50, 60, 70]) {
         expect(
           networkCostFromNetworkManager(metered: 2, state: state),
           NetworkCostLevel.unmetered,
