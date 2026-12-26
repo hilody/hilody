@@ -163,12 +163,6 @@ Future<SkinPreviewPngPair> captureLyricsPreviewPair(
     if (scene == null) throw StateError('the scene took too long to decode');
   }
   final art = <String, ui.Image>{};
-  if (files != null) {
-    for (final path in CodeDrawing.of(spec).art) {
-      final image = await decodeArt(files, path, skinPreviewPixelRatio);
-      if (image != null) art[path] = image;
-    }
-  }
   Future<Uint8List> capture(Brightness brightness) => captureWidgetPng(
     Directionality(
       textDirection: TextDirection.ltr,
@@ -184,6 +178,14 @@ Future<SkinPreviewPngPair> captureLyricsPreviewPair(
     view: view,
   );
   try {
+    if (files != null) {
+      for (final path in CodeDrawing.of(spec).art) {
+        final image = await decodeArt(files, path, skinPreviewPixelRatio);
+        // Nor one without a picture it brings.
+        if (image == null) throw StateError('a picture did not decode');
+        art[path] = image;
+      }
+    }
     return (
       light: await capture(Brightness.light),
       dark: await capture(Brightness.dark),

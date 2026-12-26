@@ -606,6 +606,15 @@ void main() {
         view: tester.view,
       );
       expect(asked, ['assets/a.png', 'assets/b.png']);
+      await expectLater(
+        captureLyricsPreviewPair(
+          coded().installed!.manifest!.specOf<LyricsSpec>()!,
+          files: LyricsSceneFiles('art', (_) async => null),
+          decodeArt: (_, _, _) async => null,
+          view: tester.view,
+        ),
+        throwsStateError,
+      );
     });
   });
 
