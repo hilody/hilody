@@ -192,7 +192,11 @@ Future<bool> saveSiteCookies(
   final deletes = <WebCookie>[];
   final writes = <WebCookie>[];
   for (final name in changed) {
-    final values = _sorted(after, name);
+    // In text order, to pair with the jar in the order the box showed it.
+    final values = [
+      for (final (n, v) in after)
+        if (n == name) v,
+    ];
     final old = [
       for (final c in current)
         if (c.name == name) c,

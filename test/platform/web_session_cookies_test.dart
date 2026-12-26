@@ -284,6 +284,15 @@ void main() {
       expect(_jar(store), 'a=2@null');
     });
 
+    test('two cookies of one name keep their places', () async {
+      final store = FakeWebCookieStore([
+        _c('a', '1'),
+        _c('a', '2', domain: '.youtube.com'),
+      ]);
+      expect(await _save(store, 'a=9; a=3'), isTrue);
+      expect(_jar(store), 'a=9@null a=3@.youtube.com');
+    });
+
     test('the other cookie of the same name survives a delete', () async {
       final store = FakeWebCookieStore([
         const WebCookie('a', 'host', path: '/', isSecure: false),
