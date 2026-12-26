@@ -49,6 +49,8 @@ class DeckLyricsPage extends KDeckPage {
         state: state,
         size: Size(room.size.width, room.size.height - room.foot),
         visible: visible,
+        foot: room.foot,
+        moves: room.moves,
       );
     }
     final lyrics = playing.lyrics;

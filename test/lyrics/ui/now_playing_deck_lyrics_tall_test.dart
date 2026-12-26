@@ -15,6 +15,7 @@ import 'package:hilody/src/lyrics/ui/lyrics_gap_mark.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_deck_lyrics.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_lyric_state.dart';
 import 'package:hilody/src/lyrics/ui/style/chat_look.dart';
+import 'package:hilody/src/lyrics/ui/style/chat_row.dart' show ChatGapContent;
 import 'package:hilody/src/lyrics/ui/style/dialog_box.dart';
 import 'package:hilody/src/lyrics/ui/translation/translation_placeholder.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
@@ -101,7 +102,9 @@ Future<LyricsUiHost> _pump(
     await tester.pump();
     await tester.pump();
   }
-  expect(tester.takeException(), isNull);
+  final e = tester.takeException();
+  if (e is Error) debugPrint('$e\n${e.stackTrace}');
+  expect(e, isNull);
   return host;
 }
 
@@ -295,15 +298,22 @@ void main() {
       tester.getTopLeft(find.text('utatta')).dy,
       greaterThan(tester.getTopLeft(find.text('Sung')).dy),
     );
-    expect(_text(tester, 'utatta').style!.fontSize, 12);
+    final drawn = DefaultTextStyle.of(tester.element(find.text('utatta')));
+    expect(drawn.style.fontSize, 14);
   });
 
   testWidgets('a replacing translation takes the line, the original small', (
     tester,
   ) async {
     await _pump(tester, 160, view: readyView({'Sung': 'Hát'}), replace: true);
-    expect(_text(tester, 'Hát').style!.fontSize, 18);
-    expect(_text(tester, 'Sung').style!.fontSize, 12);
+    final drawn = DefaultTextStyle.of(tester.element(find.text('Hát'))).style;
+    expect(drawn.fontSize, 23);
+    final small = DefaultTextStyle.of(tester.element(find.text('Sung')));
+    expect(small.style.fontSize, 14);
+    expect(
+      tester.getTopLeft(find.text('Sung')).dy,
+      lessThan(tester.getTopLeft(find.text('Hát')).dy),
+    );
   });
 
   testWidgets('a right to left translation is laid out as one', (tester) async {
@@ -322,9 +332,10 @@ void main() {
     expect(find.byType(TranslationPlaceholder), findsOneWidget);
   });
 
-  testWidgets('a break shows the mark, and the line after it', (tester) async {
+  testWidgets('a long break shows its dots and seconds, and the line after '
+      'it', (tester) async {
     await _pump(tester, 160, lines: ['', 'Next']);
-    expect(find.byType(LyricsGapMark), findsOneWidget);
+    expect(find.byType(ChatGapContent), findsOneWidget);
     expect(find.text('Next'), findsOneWidget);
   });
 
@@ -333,52 +344,31 @@ void main() {
     expect(find.text('Later'), findsOneWidget);
   });
 
-  // 56 holds one next line, each further one takes 24.
-  for (final (height, count) in [
-    (79.0, 1),
-    (80.0, 2),
-    (103.0, 2),
-    (104.0, 3),
+  // 4 above, the sung line 30, the gap 8, each next line 28: three at most,
+  // and the first that does not fit runs on under the fade.
+  for (final (height, whole) in [
+    (69.0, 0),
+    (70.0, 1),
+    (97.0, 1),
+    (98.0, 2),
+    (200.0, 3),
   ]) {
-    testWidgets('a row of $height shows $count next lines', (tester) async {
-      await _pump(tester, height, lines: ['Sung', 'A', '', 'B', 'C', 'D']);
-      expect(
-        [
-          for (final l in ['A', 'B', 'C', 'D']) find.text(l).evaluate().length,
-        ],
-        [for (var i = 0; i < 4; i++) i < count ? 1 : 0],
-      );
-    });
-  }
-
-  for (final (height, rows) in [(89.0, 1), (90.0, 2)]) {
-    testWidgets('with reading and translation a row of $height gives the sung '
-        'line $rows', (tester) async {
-      await _pump(
-        tester,
-        height,
-        lines: [_long, 'Next'],
-        reading: 'utatta',
-        view: readyView({_long: 'Hát'}),
-      );
-      expect(_text(tester, _long).maxLines, rows);
-    });
-  }
-
-  for (final (height, sung, shown) in [
-    (55.0, 'Sung', false),
-    (56.0, 'Sung', true),
-    (79.0, _long, false),
-    (80.0, _long, true),
-  ]) {
-    testWidgets('a row of $height ${shown ? 'keeps' : 'leaves out'} the next '
-        'line under a sung line of ${sung == _long ? 'two rows' : 'one'}', (
+    testWidgets('a row of $height shows $whole whole next lines', (
       tester,
     ) async {
-      await _pump(tester, height, lines: [sung, 'Next']);
-      expect(find.text('Next'), shown ? findsOneWidget : findsNothing);
+      await _pump(tester, height, lines: ['Sung', 'A', '', 'B', 'C', 'D']);
+      final bottom = tester.getTopLeft(find.byType(DeckLyrics)).dy + height;
+      final drawn = [
+        for (final l in ['A', 'B', 'C', 'D'])
+          if (find.text(l).evaluate().isNotEmpty) l,
+      ];
+      expect(
+        drawn.where((l) => tester.getBottomLeft(find.text(l)).dy <= bottom),
+        hasLength(whole),
+      );
     });
   }
+
   testWidgets('the dialog card has no name, and its clock runs with '
       'animations off', (tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =

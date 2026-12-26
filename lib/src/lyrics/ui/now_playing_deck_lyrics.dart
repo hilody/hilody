@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,6 +16,7 @@ import '../state/reading/lyrics_reading_provider.dart';
 import '../state/translation/translation_layout_provider.dart';
 import '../state/translation/translation_providers.dart';
 import '../state/translation/translation_view.dart';
+import 'deck_words.dart';
 import 'lyric_sweep.dart';
 import 'now_playing_lyric_state.dart';
 import 'now_playing_sung_line.dart';
@@ -41,7 +44,14 @@ class DeckLyrics extends ConsumerWidget {
     required this.state,
     required this.size,
     required this.visible,
+    this.foot = 0,
+    this.moves,
   });
+
+  /// What there is under [size] before the edge of the screen, and see
+  /// `KGroundFade.moves`.
+  final double foot;
+  final Listenable? moves;
 
   final PlayingLyrics playing;
   final NowPlayingLyricState state;
@@ -84,6 +94,12 @@ class DeckLyrics extends ConsumerWidget {
               visible: visible,
               style: style,
               big: big,
+              foot: foot,
+              moves: moves,
+              // The row of the deck, its label included.
+              low:
+                  size.height - 27 + math.max(30, scaler.scale(16) + 6) <
+                  scaler.scale(120),
             )
           else if (state.text.isNotEmpty)
             // The action is laid out first; the sentence takes what is left.
@@ -147,10 +163,16 @@ class _Sung extends ConsumerStatefulWidget {
     required this.visible,
     required this.style,
     required this.big,
+    required this.foot,
+    required this.moves,
+    required this.low,
   });
 
   final LyricsStyle style;
   final bool big;
+  final bool low;
+  final double foot;
+  final Listenable? moves;
   final TrackId trackId;
   final Lyrics lyrics;
   final double room;
@@ -195,7 +217,7 @@ class _SungState extends ConsumerState<_Sung> {
     final _Sung(:trackId, :lyrics, :room, :width, :visible) = widget;
     final index = ref.watch(playingLyricsLineProvider);
     final layout = ref.watch(translationLayoutProvider(trackId));
-    final reading = ref
+    final read = ref
         .watch(lyricsReadingProvider((trackId: trackId, lyrics: lyrics)))
         .asData
         ?.value;
@@ -218,13 +240,32 @@ class _SungState extends ConsumerState<_Sung> {
         : _held?.id == trackId
         ? _held!.view
         : null;
+    if (widget.style == LyricsStyle.list) {
+      return TranslationPresence(
+        trackId: trackId,
+        active: visible && layout != null,
+        child: DeckWords(
+          lyrics: lyrics,
+          index: index,
+          room: room,
+          foot: widget.foot,
+          moves: widget.moves,
+          visible: visible,
+          low: widget.low,
+          reading: read,
+          locale: locale,
+          layout: layout,
+          view: view,
+        ),
+      );
+    }
     final of = sung == null || layout == null || view == null
         ? (text: null, pending: false)
         : lineTranslationOf(sung, view);
     // No bar pulses on a page nobody sees.
     final shown = (text: of.text, pending: visible && of.pending);
     final bare = look.deckBare(widget.big);
-    final lineReading = sung == null ? null : reading?.readingFor(sung);
+    final lineReading = sung == null ? null : read?.readingFor(sung);
     final original = sung == null
         ? null
         : lineReading?.shownText(sung.text) ?? sung.text;

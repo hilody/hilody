@@ -1,0 +1,323 @@
+import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/l10n/gen/app_localizations_en.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/domain/reading/deck_reading.dart';
+import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_view.dart';
+import 'package:hilody/src/lyrics/ui/lyric_clock.dart';
+import 'package:hilody/src/lyrics/ui/now_playing_deck_lyrics.dart';
+import 'package:hilody/src/lyrics/ui/now_playing_lyric_state.dart';
+import 'package:hilody/src/lyrics/ui/style/chat_row.dart' show ChatGapContent;
+import 'package:hilody/src/lyrics/ui/translation/translated_line_text.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/text/domain/line_reading.dart';
+import 'package:hilody/src/text/domain/ruby_span.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'lyric_playback.dart';
+import 'lyrics_ui_host.dart';
+import 'translation/translation_ui_host.dart';
+
+/// Far more rows than the two the words take.
+final _long = List.generate(30, (i) => 'word$i').join(' ');
+const _translated =
+    'bản dịch này dài hơn hai hàng của một trang lời nên nó '
+    'cũng phải trôi theo câu đang hát để người nghe đọc được cho hết câu';
+const _row = 30.0;
+
+Lyrics _timed(List<LyricLine> lines) =>
+    Lyrics(lines: lines, synced: true, origin: LyricsOrigin.lrc);
+
+/// [text] with a time for every word, sung over [seconds] from the start.
+LyricLine _marked(String text, int seconds) {
+  final words = <LyricWord>[];
+  final all = text.split(' ');
+  var from = 0;
+  for (var i = 0; i < all.length; i++) {
+    Duration at(int n) =>
+        Duration(milliseconds: seconds * 1000 * n ~/ all.length);
+    words.add(LyricWord(at(i), at(i + 1), from, from + all[i].length));
+    from += all[i].length + 1;
+  }
+  return LyricLine(Duration.zero, text, words: words);
+}
+
+/// The page 141 tall, as on a row of 144, at line [line].
+Future<(LyricsUiHost, LyricPlayback)> _pump(
+  WidgetTester tester,
+  Lyrics lyrics, {
+  int line = 0,
+  TranslationView? view,
+  bool still = false,
+  bool playing = false,
+}) async {
+  final playback = LyricPlayback()..playing.value = playing;
+  addTearDown(playback.dispose);
+  playback.report(0);
+  final shown = LyricsShown(lyrics);
+  final host = LyricsUiHost(
+    lyrics: shown,
+    line: line,
+    extra: <Override>[...translationOverrides(), ...playback.overrides],
+  );
+  final state = PlayingLyrics(
+    entryId: 1,
+    trackId: const TrackId(1),
+    lyrics: shown,
+  );
+  await host.pump(
+    tester,
+    Align(
+      alignment: Alignment.topCenter,
+      child: SizedBox(
+        width: 312,
+        height: 141,
+        child: DeckLyrics(
+          playing: state,
+          state: NowPlayingLyricState.of(AppLocalizationsEn(), state),
+          size: const Size(312, 141),
+          visible: true,
+        ),
+      ),
+    ),
+    disableAnimations: still,
+  );
+  if (view != null) {
+    host.container.read(viewBox.notifier).set(view);
+    await turnTranslationOn(host.container);
+  }
+  await tester.pumpAndSettle();
+  expect(tester.takeException(), isNull);
+  return (host, playback);
+}
+
+/// How far [text] has rolled in its window, and the rows it has.
+({double offset, int rows}) _rolled(WidgetTester tester, String text) {
+  final paragraph = tester.renderObject<RenderBox>(
+    find.text(text, findRichText: true),
+  );
+  final box = tester.renderObject<RenderBox>(find.byType(KRollRows));
+  final rows = (paragraph.size.height / _row).round();
+  // The words are the first child: their window starts at the top.
+  return (
+    offset: -paragraph.localToGlobal(Offset.zero, ancestor: box).dy,
+    rows: rows,
+  );
+}
+
+Future<void> _at(WidgetTester tester, LyricPlayback playback, int ms) async {
+  playback.report(ms);
+  await tester.pump();
+  await tester.pumpAndSettle();
+}
+
+LyricClock _clock(WidgetTester tester) =>
+    tester
+            .widget<TranslatedLineText>(find.byType(TranslatedLineText))
+            .roll!
+            .position!
+        as LyricClock;
+
+void main() {
+  testWidgets('words without times roll by the time of their line, and back', (
+    tester,
+  ) async {
+    final (_, playback) = await _pump(
+      tester,
+      _timed([
+        LyricLine(Duration.zero, _long),
+        const LyricLine(Duration(seconds: 10), 'Next'),
+      ]),
+    );
+    final rows = _rolled(tester, _long).rows;
+    expect(rows, greaterThan(4));
+    for (final ms in [1000, 4000, 9900, 1000]) {
+      await _at(tester, playback, ms);
+      final sung = (ms / 10000 * rows).floor();
+      expect(
+        _rolled(tester, _long).offset,
+        (sung - 1).clamp(0, rows - 2) * _row,
+        reason: '$ms ms',
+      );
+    }
+  });
+
+  testWidgets('words with times show the row of the voice, also after a seek '
+      'to the end', (tester) async {
+    final (_, playback) = await _pump(
+      tester,
+      _timed([_marked(_long, 4), const LyricLine(Duration(seconds: 24), 'N')]),
+    );
+    final rows = _rolled(tester, _long).rows;
+    expect(_rolled(tester, _long).offset, 0);
+    await _at(tester, playback, 3900);
+    expect(_rolled(tester, _long).offset, (rows - 2) * _row);
+  });
+
+  testWidgets('the translation stands by the words and reaches its last row '
+      'with the last word', (tester) async {
+    final (_, playback) = await _pump(
+      tester,
+      _timed([_marked(_long, 4), const LyricLine(Duration(seconds: 24), 'N')]),
+      view: readyView({_long: _translated}),
+    );
+    final window = tester.getRect(find.byType(KRollRows));
+    final translation = find.text(_translated);
+    final start = tester.getTopLeft(translation).dy;
+    expect(start, lessThan(window.bottom));
+    final height = tester.getSize(translation).height;
+    await _at(tester, playback, 4000);
+    expect(tester.getBottomLeft(translation).dy, window.bottom);
+    expect(start - tester.getTopLeft(translation).dy, height - 2 * 21);
+    await _at(tester, playback, 20000);
+    expect(tester.getBottomLeft(translation).dy, window.bottom);
+  });
+
+  testWidgets('with animations off nothing is swept and rows still move on, '
+      'at once', (tester) async {
+    final (_, playback) = await _pump(
+      tester,
+      _timed([_marked(_long, 4), const LyricLine(Duration(seconds: 24), 'N')]),
+      still: true,
+    );
+    expect(tester.widget<KTextSweep>(find.byType(KTextSweep)).position, isNull);
+    playback.report(3900);
+    await tester.pump();
+    final rows = _rolled(tester, _long).rows;
+    expect(_rolled(tester, _long).offset, (rows - 2) * _row);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
+  testWidgets('the clock of lines without word times runs only while a line '
+      'has rows out of sight', (tester) async {
+    final (host, playback) = await _pump(
+      tester,
+      _timed([
+        const LyricLine(Duration.zero, 'Short'),
+        LyricLine(const Duration(seconds: 4), _long),
+        const LyricLine(Duration(seconds: 14), 'Short again'),
+      ]),
+    );
+    playback.playing.value = true;
+    await tester.pump();
+    expect(_clock(tester).running, isFalse);
+    host.setLine(1);
+    // A report that moved: playing was only just pressed.
+    playback.report(4000);
+    playback.report(4100);
+    await tester.pump();
+    await tester.pump();
+    expect(_clock(tester).running, isTrue);
+    playback.report(14000);
+    host.setLine(2);
+    await tester.pump();
+    await tester.pump();
+    expect(_clock(tester).running, isFalse);
+  });
+
+  testWidgets('a long stretch counts in the place of the line, a short one '
+      'keeps the line', (tester) async {
+    Lyrics gap(int seconds) => _timed([
+      const LyricLine(Duration.zero, 'Sung'),
+      const LyricLine(Duration(seconds: 4), ''),
+      LyricLine(Duration(seconds: 4 + seconds), 'Next'),
+      LyricLine(Duration(seconds: 8 + seconds), 'Later'),
+      LyricLine(Duration(seconds: 12 + seconds), 'Last'),
+    ]);
+    await _pump(tester, gap(2), line: 1);
+    expect(find.text('Sung'), findsOneWidget);
+    expect(find.byType(ChatGapContent), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await _pump(tester, gap(8), line: 1);
+    expect(find.text('Sung'), findsNothing);
+    expect(find.byType(ChatGapContent), findsOneWidget);
+    expect(find.text('Next'), findsOneWidget);
+  });
+
+  testWidgets('at the end of the song the lines before fill the room', (
+    tester,
+  ) async {
+    await _pump(tester, syncedLyrics(6, text: (i) => 'Line $i'), line: 5);
+    final sung = tester.getTopLeft(find.text('Line 5')).dy;
+    for (final before in ['Line 3', 'Line 4']) {
+      expect(tester.getTopLeft(find.text(before)).dy, lessThan(sung));
+    }
+    expect(
+      tester.getTopLeft(find.text('Line 3')).dy,
+      lessThan(tester.getTopLeft(find.text('Line 4')).dy),
+    );
+  });
+
+  testWidgets('a right to left line stands at the right edge', (tester) async {
+    const line = 'مرحبا';
+    await _pump(tester, _timed([const LyricLine(Duration.zero, line)]));
+    final page = tester.getRect(find.byType(DeckLyrics));
+    final paragraph = tester.renderObject<RenderParagraph>(find.text(line));
+    final boxes = paragraph.getBoxesForSelection(
+      const TextSelection(baseOffset: 0, extentOffset: line.length),
+    );
+    final right = paragraph
+        .localToGlobal(Offset(boxes.map((b) => b.right).reduce(_max), 0))
+        .dx;
+    expect(right, closeTo(page.right - 24, 1));
+  });
+
+  testWidgets('a short line in a bubble stays narrow while it may roll', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Align(
+          alignment: Alignment.topLeft,
+          child: TranslatedLineText(
+            original: 'Hi',
+            textAlign: TextAlign.start,
+            duration: Duration.zero,
+            hug: true,
+            roll: LineRoll(
+              limit: 100,
+              position: null,
+              range: (from: Duration.zero, to: Duration.zero),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.getSize(find.byType(KRollRows)).width, lessThan(100));
+  });
+
+  test(
+    'the translation takes the room of the reading only when short of it',
+    () {
+      const reading = LineReading(
+        displayText: 'x',
+        text: 'r',
+        ruby: [RubySpan(start: 0, end: 1, text: 'f')],
+      );
+      LineReading? of({
+        bool translating = true,
+        bool low = false,
+        bool big = false,
+        bool dialog = false,
+      }) => deckReading(
+        reading,
+        translating: translating,
+        low: low,
+        big: big,
+        dialog: dialog,
+      );
+      expect(of(), reading);
+      expect(of(translating: false, low: true, big: true), reading);
+      expect(of(low: true), const LineReading(displayText: 'x', text: 'r'));
+      expect(of(low: true, dialog: true), const LineReading(displayText: 'x'));
+      expect(of(big: true), const LineReading(displayText: 'x'));
+    },
+  );
+}
+
+double _max(double a, double b) => a > b ? a : b;

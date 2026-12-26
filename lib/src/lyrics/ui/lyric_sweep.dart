@@ -4,6 +4,7 @@ import 'package:intl/intl.dart' show Bidi;
 import 'package:material_ui/material_ui.dart';
 
 import '../../text/domain/inline_readings.dart';
+import '../domain/lyric_stanzas.dart' show lyricLineEnds;
 import '../domain/lyrics.dart';
 import 'lyric_clock.dart';
 
@@ -53,6 +54,25 @@ LyricRange? lyricSweepRange(List<LyricWord> words) {
   return (from: words.first.start, to: to);
 }
 
+/// The stretch the rows of line [index] roll over: that of its word times
+/// ([words]), else from its start to the next line, the end of the track
+/// ([length]) for the last one, five seconds when that is unknown.
+LyricRange lyricRollRange(
+  List<LyricLine> lines,
+  int index,
+  List<LyricWord> words,
+  Duration? length,
+) {
+  final sung = lyricSweepRange(words);
+  if (sung != null) return sung;
+  final from = lines[index].time;
+  final to = lyricLineEnds(lines)[index] ?? length;
+  return (
+    from: from,
+    to: to != null && to > from ? to : from + const Duration(seconds: 5),
+  );
+}
+
 /// How a sung line is swept: its [words], and the [position] while it is the
 /// current one.
 typedef LyricSweep = ({
@@ -75,13 +95,15 @@ typedef LyricSweep = ({
 
 /// [child], a text of [spans], swept up to [position]; as it is without spans.
 /// The widget is there with or without a [position], so a line keeps its tree
-/// when it becomes the sung one.
+/// when it becomes the sung one. [reached] is told the height of the row being
+/// sung, within [child]; only while there is a [position].
 Widget sweptText(
   Widget child, {
   required List<KSweepSpan> spans,
   required ValueListenable<Duration>? position,
   double unsung = lyricUnsung,
   List<KRubySpan> ruby = const [],
+  ValueChanged<double>? reached,
 }) => spans.isEmpty
     ? child
     : KTextSweep(
@@ -89,5 +111,14 @@ Widget sweptText(
         position: position,
         unsung: unsung,
         ruby: ruby,
+        // A caret nothing draws, to hear which row the voice is on. Without a
+        // position it would stand at the end and report the last row.
+        caret: position == null || reached == null
+            ? null
+            : KSweepCaret(
+                paint: (_, _, _) {},
+                on: const AlwaysStoppedAnimation(false),
+                moved: (_, cell) => reached(cell.center.dy),
+              ),
         child: child,
       );

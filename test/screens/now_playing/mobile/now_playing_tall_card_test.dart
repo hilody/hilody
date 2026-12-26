@@ -22,6 +22,7 @@ import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/translation/translation_view.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_deck_lyrics.dart';
+import 'package:hilody/src/lyrics/ui/style/chat_row.dart' show ChatGapContent;
 import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/online_extension.dart';
@@ -182,6 +183,14 @@ void main() {
           lessThanOrEqualTo(row.top - KBottomDeck.headHeight + 0.001),
         );
         if (find.byType(DeckLyrics).evaluate().isNotEmpty) {
+          // The next line that does not fit runs on under the fade.
+          final fade = find.descendant(
+            of: find.byType(DeckLyrics),
+            matching: find.byType(KGroundFade),
+          );
+          final whole = fade.evaluate().isEmpty
+              ? row.bottom
+              : tester.getTopLeft(fade).dy;
           for (final text
               in find
                   .descendant(
@@ -190,8 +199,21 @@ void main() {
                   )
                   .evaluate()) {
             final box = text.renderObject! as RenderBox;
+            final top = box.localToGlobal(Offset.zero).dy;
             final bottom = box.localToGlobal(Offset(0, box.size.height)).dy;
-            expect(bottom, lessThanOrEqualTo(row.bottom + 0.001));
+            // A text that rolls is cut to its window, not to its own end.
+            final rolls = find.ancestor(
+              of: find.byElementPredicate((e) => e == text),
+              matching: find.byType(KRollRows),
+            );
+            if (rolls.evaluate().isNotEmpty) {
+              expect(
+                tester.getRect(rolls).bottom,
+                lessThanOrEqualTo(row.bottom + 0.001),
+              );
+            } else if (top < whole) {
+              expect(bottom, lessThanOrEqualTo(row.bottom + 0.001));
+            }
           }
         }
         await _finish(tester);
@@ -210,7 +232,8 @@ void main() {
     await _rest(tester);
     expect(translationAsks, 1);
     expect(_inDeck('Home is far away'), findsOneWidget);
-    expect(tester.widget<Text>(_inDeck(_lines[0]).first).maxLines, 2);
+    // Two rows of the words, the gap and one of the translation.
+    expect(tester.getSize(find.byType(KRollRows)).height, 2 * 30 + 2 + 21);
     expect(_inDeck(_lines[1]), findsOneWidget);
     await _finish(tester);
   });
@@ -411,7 +434,7 @@ void main() {
       tester,
       state: LyricsShown(syncedLyrics(9, text: (i) => i == 3 ? '' : 'L$i')),
     );
-    expect(tester.binding.hasScheduledFrame, isTrue);
+    expect(find.byType(ChatGapContent), findsOneWidget);
     await _back(tester);
     await tester.pump(const Duration(seconds: 1));
     expect(tester.binding.hasScheduledFrame, isFalse);
