@@ -457,7 +457,7 @@ where there is a WebView). It opens `cookie_dialog.dart`: every cookie of
 - **Values never leave the box:** not in the row, a log, an error or a message.
 - **Save compares name by name.** Untouched names are not written; a changed
   cookie keeps its domain, path, expiry, `Secure`, `HttpOnly`, `SameSite` and,
-  on Android, every other attribute (`Partitioned`, `Priority`, …); a
+  on Android, every other attribute (such as `Partitioned`); a
   new one is host only, `/`, `Secure`, for a year; a missing one is deleted.
 - **An old Android WebView reports no attributes.** A delete then tries the host
   and every parent domain, and a changed cookie is written as a new one.
