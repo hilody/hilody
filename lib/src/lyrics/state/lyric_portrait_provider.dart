@@ -25,25 +25,30 @@ const double portraitCoverCut = 0.6;
 /// The picture of who sings a song: [artist], the one the user chose for that
 /// artist, else [cover], the art of the song itself. Never another album's
 /// cover: it would pass for this song's.
-typedef LyricPortrait = ({File? artist, TrackArt cover});
+/// [searching] while it is not known yet whether there is an [artist] picture.
+typedef LyricPortrait = ({File? artist, TrackArt cover, bool searching});
 
 /// The portrait for a song. The singer is the first of its artists. While the
 /// artist's picture is looked for, [LyricPortrait.cover] is what shows.
 final lyricPortraitProvider = Provider.autoDispose
     .family<LyricPortrait, TrackId>((ref, id) {
-      final info = ref.watch(trackInfoProvider(id)).value;
+      final found = ref.watch(trackInfoProvider(id));
+      final info = found.value;
       final key = info == null ? null : _singerKey(info);
-      final artist = key == null
+      final picture = key == null
           ? null
-          : ref
-                .watch(
-                  customCoverFileProvider((
-                    kind: CustomCoverKind.artist,
-                    itemKey: ArtistKey(key).encode(),
-                  )),
-                )
-                .value;
-      return (artist: artist, cover: TrackArt.ofOrNone(info));
+          : ref.watch(
+              customCoverFileProvider((
+                kind: CustomCoverKind.artist,
+                itemKey: ArtistKey(key).encode(),
+              )),
+            );
+      final asked = picture ?? found;
+      return (
+        artist: picture?.value,
+        cover: TrackArt.ofOrNone(info),
+        searching: !asked.hasValue && !asked.hasError,
+      );
     });
 
 /// The luminance, 0 to 255, under which 4 % and 96 % of a picture lie, and in

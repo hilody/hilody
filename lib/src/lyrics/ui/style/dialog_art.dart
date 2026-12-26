@@ -97,6 +97,10 @@ class DialogPortrait extends ConsumerWidget {
     final portrait = ref.watch(lyricPortraitProvider(trackId));
     final artist = portrait.artist;
     final tall = height ?? side;
+    // Nothing yet: the cover would flash where the singer is about to stand.
+    if (portrait.searching && spec.place == DialogPlace.stand) {
+      return SizedBox(width: side, height: tall);
+    }
     final border = DialogPortraitFrame.borderOf(spec, stands: stands);
     final wide = math.max(0.0, side - 2 * border);
     final high = math.max(0.0, tall - 2 * border);

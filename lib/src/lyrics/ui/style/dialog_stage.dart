@@ -214,7 +214,8 @@ class _DialogStageState extends ConsumerState<DialogStage> {
     if (portrait.place == DialogPlace.stand &&
         trackId != null &&
         ref.watch(
-          lyricPortraitProvider(trackId).select((p) => p.artist == null),
+          lyricPortraitProvider(trackId)
+              .select((p) => !p.searching && p.artist == null),
         )) {
       portrait = (
         place: DialogPlace.above,
@@ -276,6 +277,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
       translated,
       stage.readingSize,
       MediaQuery.boldTextOf(context),
+      rise,
     );
     // Readings that arrive do not move the box under an open log.
     if (_room != room) {

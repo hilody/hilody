@@ -202,6 +202,7 @@ void main() {
           lyricPortraitProvider.overrideWith(
             (ref, id) => (
               artist: chosen ? picture : null,
+              searching: false,
               cover: TrackArt.ofOrNone(_info()),
             ),
           ),
@@ -228,5 +229,6 @@ void main() {
     final shown = await _portrait(_info(artist: 'Adele'), files: files.stream);
     expect(shown.artist, isNull);
     expect(shown.cover.coverKey, _cover);
+    expect(shown.searching, isTrue);
   });
 }

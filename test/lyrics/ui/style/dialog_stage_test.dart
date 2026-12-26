@@ -1630,6 +1630,85 @@ void main() {
     });
   }
 
+  const standing = LyricsDialog(
+    portrait: (
+      place: DialogPlace.stand,
+      shape: DialogShape.soft,
+      cells: 0,
+      duotone: null,
+      hard: false,
+    ),
+  );
+  List<Override> late(Stream<File?> files) => [
+    ..._singer().skip(1),
+    customCoverFileProvider.overrideWith((ref, item) => files),
+  ];
+
+  for (final drawn in [true, false]) {
+    final answer = drawn ? 'a picture of the singer' : 'none';
+    testWidgets('a standing portrait waits for the answer, then $answer', (
+      tester,
+    ) async {
+      final files = StreamController<File?>();
+      addTearDown(files.close);
+      await openSkin(
+        tester,
+        trackId: const TrackId(1),
+        extra: late(files.stream),
+        dialog: standing,
+      );
+      final portrait = find.byType(DialogPortrait);
+      (Rect, Rect, Rect, DialogPlace) layout() => (
+        tester.getRect(box),
+        tester.getRect(find.byKey(dialogColumnKey)),
+        tester.getRect(portrait),
+        tester.widget<DialogPortrait>(portrait).spec.place,
+      );
+      final drawing = find.descendant(
+        of: portrait,
+        matching: find.byType(DialogPortraitFrame),
+      );
+      final waiting = layout();
+      expect(waiting.$4, DialogPlace.stand);
+      expect(drawing, findsNothing);
+
+      files.add(drawn ? File('singer.png') : null);
+      await settle(tester);
+      expect(drawing, findsOneWidget);
+      final answered = layout();
+      if (drawn) {
+        expect(answered, waiting);
+      } else {
+        expect(answered.$4, DialogPlace.above);
+      }
+      files.add(drawn ? File('singer.png') : null);
+      await settle(tester);
+      expect(layout(), answered);
+    });
+  }
+
+  testWidgets('a cover that moves above the frame late takes its room from '
+      'the rows of words', (tester) async {
+    Future<Size> boxSize(Stream<File?> files, [void Function()? answer]) async {
+      await tester.pumpWidget(const SizedBox());
+      await openSkin(
+        tester,
+        trackId: const TrackId(1),
+        extra: late(files),
+        dialog: standing,
+        size: const Size(400, 330),
+      );
+      answer?.call();
+      await settle(tester);
+      return tester.getSize(box);
+    }
+
+    final atOnce = await boxSize(Stream.value(null));
+    final files = StreamController<File?>();
+    addTearDown(files.close);
+    expect(await boxSize(files.stream, () => files.add(null)), atOnce);
+  });
+
   testWidgets('very large text leaves no negative room over the rows', (
     tester,
   ) async {
@@ -1681,8 +1760,11 @@ void main() {
           portraitTonesProvider.overrideWith((ref, id) async => tones),
           // Only a picture of the singer stands.
           lyricPortraitProvider.overrideWith(
-            (ref, id) =>
-                (artist: File('singer.png'), cover: TrackArt.ofOrNone(null)),
+            (ref, id) => (
+              artist: File('singer.png'),
+              cover: TrackArt.ofOrNone(null),
+              searching: false,
+            ),
           ),
         ],
         dialog: LyricsDialog(
