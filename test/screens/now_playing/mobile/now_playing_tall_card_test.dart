@@ -26,6 +26,7 @@ import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/online_extension.dart';
 import 'package:hilody/src/playback/ui/sound/now_playing_sound_bar.dart';
+import 'package:hilody/src/playback/ui/track_cover.dart';
 import 'package:hilody/src/plugins/state/remote_sources_provider.dart';
 import 'package:hilody/src/text/domain/line_reading.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -235,10 +236,13 @@ void main() {
     await _rest(tester);
     // One song left: no empty rows under it.
     expect(_inDeck('T5'), findsOneWidget);
-    // The info page's rows have no cover: only a song's row would have one.
+    // One cover for each song that is left.
     expect(
-      find.byWidgetPredicate((w) => w is KDeckRow && w.leading != null),
-      findsNothing,
+      find.descendant(
+        of: find.byType(KBottomDeck),
+        matching: find.byType(TrackCover),
+      ),
+      findsOneWidget,
     );
     expect(tester.takeException(), isNull);
     semantics.dispose();
@@ -364,7 +368,7 @@ void main() {
   }
 
   testWidgets('at 360 x 800 a short sung line leaves room for the next one, '
-      'and the list shows three further songs', (tester) async {
+      'and the list shows two songs', (tester) async {
     final (_, container) = await _open(
       tester,
       size: const Size(360, 800),
@@ -379,9 +383,10 @@ void main() {
     expect(_inDeck('Dòng ba'), findsOneWidget);
     expect(_inDeck('Line 4'), findsOneWidget);
     await _back(tester);
-    for (final title in ['T1', 'T2', 'T3', 'T4']) {
+    for (final title in ['T1', 'T2']) {
       expect(_inDeck(title), findsOneWidget, reason: title);
     }
+    expect(_inDeck('T3'), findsNothing);
     expect(tester.takeException(), isNull);
     await _finish(tester);
   });
@@ -508,7 +513,7 @@ void main() {
           .write(const TracksCompanion(durationMs: Value(185000))),
     );
     await _back(tester);
-    expect(_inDeck('3:05'), findsNWidgets(3));
+    expect(_inDeck('3:05'), findsNWidgets(4));
     await _finish(tester);
   });
 

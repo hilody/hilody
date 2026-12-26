@@ -83,15 +83,13 @@ class _NowPlayingDeckState extends ConsumerState<NowPlayingDeck> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final row = widget.row;
-    // How many rows fit under the first one of a tall page; null is compact.
-    final scaler = MediaQuery.textScalerOf(context);
-    final text = Theme.of(context).textTheme;
     final compact =
-        KBottomDeck.heightOf(scaler: scaler, text: text, bottomInset: 0) -
+        KBottomDeck.heightOf(
+          scaler: MediaQuery.textScalerOf(context),
+          text: Theme.of(context).textTheme,
+          bottomInset: 0,
+        ) -
         KBottomDeck.headHeight;
-    final rows = row == null || row <= compact
-        ? null
-        : deckRowsUnder(context, row);
     return KBottomDeck(
       row: row,
       pages: [
@@ -100,7 +98,7 @@ class _NowPlayingDeckState extends ConsumerState<NowPlayingDeck> {
           spoken: _infoText(l10n),
           onOpen: widget.onInfo,
         ),
-        _upNext(l10n, rows),
+        _upNext(l10n, tall: row != null && row > compact),
         if (widget.lyricsPage) _lyrics(l10n),
       ],
       page: _shown,
@@ -173,21 +171,21 @@ class _NowPlayingDeckState extends ConsumerState<NowPlayingDeck> {
     return l10n.libraryInfoUnknown;
   }
 
-  /// With [rows] the page is tall: the songs after the next one stand under
-  /// it, and the label counts what the queue still holds.
-  DeckQueuePage _upNext(AppLocalizations l10n, int? rows) {
-    final upcoming = rows == null
-        ? null
-        : ref.watch(upcomingProvider(rows + 1));
-    final left = upcoming?.left ?? 0;
-    final more = upcoming == null ? const <TrackId>[] : upcoming.ids.skip(1);
-    DeckQueuePage page(String? text, {Widget? cover}) => DeckQueuePage(
-      label: left > 0 ? l10n.playbackDeckNextLeft(left) : l10n.playbackDeckNext,
-      spoken: text,
-      cover: cover,
-      more: more.toList(),
-      onOpen: widget.onQueue,
-    );
+  /// A [tall] page also counts what the queue still holds.
+  DeckQueuePage _upNext(AppLocalizations l10n, {required bool tall}) {
+    final left = tall
+        ? ref.watch(upcomingProvider(1).select((u) => u.left))
+        : 0;
+    DeckQueuePage page(String? text, {TrackId? next, Widget? cover}) =>
+        DeckQueuePage(
+          label: left > 0
+              ? l10n.playbackDeckNextLeft(left)
+              : l10n.playbackDeckNext,
+          spoken: text,
+          next: next,
+          cover: cover,
+          onOpen: widget.onQueue,
+        );
     return switch (ref.watch(upNextProvider)) {
       NoNeighbour() => page(l10n.playbackNoticeQueueEnd),
       UnknownNeighbour() => page(l10n.playbackDeckReshuffle),
@@ -198,7 +196,7 @@ class _NowPlayingDeckState extends ConsumerState<NowPlayingDeck> {
   DeckQueuePage _song(
     AppLocalizations l10n,
     TrackId id,
-    DeckQueuePage Function(String?, {Widget? cover}) page,
+    DeckQueuePage Function(String?, {TrackId? next, Widget? cover}) page,
   ) {
     final (pending, title, artist, art) = ref.watch(
       trackInfoProvider(id).select(
@@ -211,10 +209,11 @@ class _NowPlayingDeckState extends ConsumerState<NowPlayingDeck> {
       ),
     );
     if (title == null) {
-      return page(pending ? null : l10n.libraryInfoUnknown);
+      return page(pending ? null : l10n.libraryInfoUnknown, next: id);
     }
     return page(
       artist == null || artist.isEmpty ? title : '$title – $artist',
+      next: id,
       cover: TrackCover(
         art: art,
         size: CoverSize.thumb,

@@ -94,6 +94,9 @@ Future<_Deck> _pump(
   double inset = 0,
   bool rowsFail = false,
   bool settle = true,
+  double? row,
+  Upcoming upcoming = const Upcoming([], 0),
+  double textScale = 1,
 }) async {
   final world = NotifierProvider<_Live, _World>(
     () => _Live(
@@ -128,6 +131,7 @@ Future<_Deck> _pump(
         return never.stream;
       }),
       upNextProvider.overrideWith((ref) => ref.watch(world).next),
+      upcomingProvider.overrideWith((ref, limit) => upcoming),
       remoteSourcesProvider.overrideWithValue(
         sources ??
             RemoteSources(const {
@@ -156,8 +160,10 @@ Future<_Deck> _pump(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, app) => MediaQuery(
-          data: MediaQuery.of(context)
-              .copyWith(viewPadding: EdgeInsets.only(bottom: inset)),
+          data: MediaQuery.of(context).copyWith(
+            viewPadding: EdgeInsets.only(bottom: inset),
+            textScaler: TextScaler.linear(textScale),
+          ),
           child: app!,
         ),
         home: Scaffold(
@@ -168,6 +174,7 @@ Future<_Deck> _pump(
               child: Align(
                 alignment: Alignment.bottomCenter,
                 child: NowPlayingDeck(
+                  row: row,
                   onQueue: () => deck.queue++,
                   onInfo: () => deck.info++,
                 ),
@@ -390,5 +397,93 @@ void main() {
       tester.getRect(find.byType(KPressable)).bottom,
       tester.getRect(find.byType(KBottomDeck)).bottom - 34,
     );
+  });
+
+  /// The songs of the tall queue page, top to bottom.
+  List<String> titles(WidgetTester tester) {
+    final found = find.descendant(
+      of: find.byType(KBottomDeck),
+      matching: find.textContaining(RegExp(r'^Song \d$')),
+    );
+    final at = [
+      for (final e in found.evaluate())
+        (
+          (e.renderObject! as RenderBox).localToGlobal(Offset.zero).dy,
+          (e.widget as Text).data!,
+        ),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    return [for (final t in at) t.$2];
+  }
+
+  Map<int, TrackInfo?> songs() => {
+    1: _shape,
+    for (var i = 2; i <= 6; i++) i: _info(i, 'Song $i'),
+  };
+
+  // The queue comes round: what plays after the last song is the first.
+  const wrapped = Upcoming([TrackId(5), TrackId(6), TrackId(2), TrackId(3)], 2);
+
+  testWidgets('a tall queue page lists the next song first, then what the '
+      'queue says follows it', (tester) async {
+    await _pump(
+      tester,
+      next: _known(5),
+      infos: songs(),
+      upcoming: wrapped,
+      row: 176,
+    );
+    expect(titles(tester), ['Song 5', 'Song 6', 'Song 2', 'Song 3']);
+    expect(find.text('Next up · 2 left'), findsNothing);
+    expect(find.text('Tiếp theo · còn 2 bài'), findsOneWidget);
+  });
+
+  testWidgets('a row too low for three songs gives its height to two', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      next: _known(5),
+      infos: songs(),
+      upcoming: wrapped,
+      row: 112,
+    );
+    expect(titles(tester), ['Song 5', 'Song 6']);
+    final first = tester.getRect(find.text('Song 5'));
+    final second = tester.getRect(find.text('Song 6'));
+    final covers = find.byType(TrackCover);
+    expect(covers, findsNWidgets(2));
+    // Both rows alike: the covers stand one row apart, as the titles do.
+    expect(
+      tester.getCenter(covers.at(1)).dy - tester.getCenter(covers.at(0)).dy,
+      closeTo(second.top - first.top, .001),
+    );
+    expect(
+      tester.getRect(covers.at(1)).bottom,
+      lessThanOrEqualTo(tester.getRect(find.byType(KBottomDeck)).bottom),
+    );
+  });
+
+  testWidgets('a tall queue page: no artist leaves the title alone in the '
+      'middle of the row, a song that is gone reads as unknown', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      next: _known(5),
+      infos: {1: _shape, 5: _info(5, 'Song 5', artist: null), 6: null},
+      upcoming: const Upcoming([TrackId(5), TrackId(6)], 1),
+      row: 176,
+    );
+    expect(
+      tester.getCenter(find.text('Song 5')).dy,
+      closeTo(tester.getCenter(find.byType(TrackCover).first).dy, .001),
+    );
+    expect(find.text('Không rõ'), findsOneWidget);
+  });
+
+  testWidgets('a tall queue page says that the queue ends', (tester) async {
+    await _pump(tester, next: const NoNeighbour(), row: 144);
+    expect(find.text('Hết hàng đợi'), findsOneWidget);
+    expect(find.byType(TrackCover), findsNothing);
   });
 }

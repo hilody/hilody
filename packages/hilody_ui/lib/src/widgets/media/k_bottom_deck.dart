@@ -685,6 +685,62 @@ class KDeckLine extends StatelessWidget {
   }
 }
 
+/// The page's name above what a page higher than the compact row draws.
+class KDeckCardLabel extends StatelessWidget {
+  const KDeckCardLabel(this.label, {super.key});
+
+  final String label;
+
+  /// Height of the label with the space around it.
+  static double heightIn(BuildContext context) =>
+      KSpace.x2 +
+      MediaQuery.textScalerOf(context)
+              .scale(Theme.of(context).textTheme.labelSmall!.fontSize!) *
+          KBottomDeck._labelHeight +
+      KSpace.x1;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, KSpace.x2, 14, KSpace.x1),
+      child: Text(
+        label,
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.fade,
+        style: theme.textTheme.labelSmall!.copyWith(
+          height: KBottomDeck._labelHeight,
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+}
+
+/// [child] laid out as high as it wants, fading at the lower edge of the page.
+class KDeckFade extends StatelessWidget {
+  const KDeckFade({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ShaderMask(
+    blendMode: BlendMode.dstIn,
+    shaderCallback: (bounds) => LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: const [Color(0xFF000000), Color(0xFF000000), Color(0x40000000)],
+      stops: [0, math.max(0, 1 - 20 / bounds.height), 1],
+    ).createShader(bounds),
+    child: OverflowBox(
+      alignment: Alignment.topCenter,
+      maxHeight: double.infinity,
+      child: child,
+    ),
+  );
+}
+
 /// A page higher than the compact row: [first], then [rows] under it. Its
 /// lower edge fades.
 class KDeckTall extends StatelessWidget {
@@ -694,8 +750,8 @@ class KDeckTall extends StatelessWidget {
   final List<Widget> rows;
 
   @override
-  Widget build(BuildContext context) {
-    final column = Column(
+  Widget build(BuildContext context) => KDeckFade(
+    child: Column(
       children: [
         SizedBox(
           height: KBottomDeck.firstRowHeight(
@@ -706,21 +762,6 @@ class KDeckTall extends StatelessWidget {
         ),
         ...rows,
       ],
-    );
-    // A last row a hair too tall fades at the edge with the rest.
-    return ShaderMask(
-      blendMode: BlendMode.dstIn,
-      shaderCallback: (bounds) => LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: const [Color(0xFF000000), Color(0xFF000000), Color(0x40000000)],
-        stops: [0, math.max(0, 1 - 20 / bounds.height), 1],
-      ).createShader(bounds),
-      child: OverflowBox(
-        alignment: Alignment.topCenter,
-        maxHeight: double.infinity,
-        child: column,
-      ),
-    );
-  }
+    ),
+  );
 }

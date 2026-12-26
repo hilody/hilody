@@ -1,23 +1,31 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../foundation/format/duration_clock.dart';
 import '../../../../media/domain/cover_files.dart';
 import '../../../../media/domain/track_art.dart';
 import '../../../../media/domain/track_id.dart';
 import '../../../../playback/state/track_info_providers.dart';
+import '../../../../playback/state/up_next_provider.dart';
 import '../../../../playback/ui/track_cover.dart';
 
 const deckNextPage = 'next';
 
-/// What plays next; a tall page lists the [more] songs after it.
+/// Lines of a song row: the title over the artist.
+const double _titleLine = 20;
+const double _artistLine = 17;
+
+/// What plays next: one line, or the next songs as rows.
 class DeckQueuePage extends KDeckPage {
   const DeckQueuePage({
     required this.label,
     required this.spoken,
+    required this.next,
     required this.cover,
-    required this.more,
     required this.onOpen,
   });
 
@@ -30,43 +38,135 @@ class DeckQueuePage extends KDeckPage {
   @override
   final String? spoken;
 
-  /// The cover of the next song; null draws the queue icon.
+  /// The song that plays next; null where [spoken] says what happens instead.
+  final TrackId? next;
+
+  /// The cover of the next song on a one line page; null draws the queue icon.
   final Widget? cover;
-  final List<TrackId> more;
 
   @override
   final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context, KDeckRoom room) {
-    final line = KDeckLine(
-      label: label,
-      text: spoken,
-      icon: KIcons.queue,
-      leading: cover,
-      twoLines: !room.line,
+    if (room.line) {
+      return KDeckLine(
+        label: label,
+        text: spoken,
+        icon: KIcons.queue,
+        leading: cover,
+      );
+    }
+    final height = room.size.height - KDeckCardLabel.heightIn(context);
+    return KDeckFade(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          KDeckCardLabel(label),
+          if (next case final id?)
+            _Songs(next: id, height: height)
+          else
+            _Sentence(spoken ?? ''),
+        ],
+      ),
     );
-    if (room.line) return line;
-    return KDeckTall(
-      first: line,
-      rows: [
-        for (final (i, id) in more.indexed) _SongRow(id, key: ValueKey(i)),
+  }
+}
+
+/// The end of the queue, or a reshuffle, in words.
+class _Sentence extends StatelessWidget {
+  const _Sentence(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(KSpace.x6, KSpace.x1, KSpace.x6, 0),
+      child: Text(
+        text,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: theme.textTheme.titleLarge!.copyWith(
+          fontSize: 20,
+          height: 28 / 20,
+          fontWeight: FontWeight.w700,
+          color: theme.colorScheme.onSurface,
+        ),
+      ),
+    );
+  }
+}
+
+/// The next songs in [height]: as many whole rows as fit, or two that share
+/// it where three do not, and past them one row for the edge to fade.
+class _Songs extends ConsumerWidget {
+  const _Songs({required this.next, required this.height});
+
+  final TrackId next;
+  final double height;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final big = scaler.scale(10) >= 16;
+    // Whole dp; a sum of scaled heights may land a hair off.
+    final twoLines =
+        (scaler.scale(_titleLine) + scaler.scale(_artistLine) - 1e-6)
+            .ceilToDouble();
+    final usual = math.max(46.0, twoLines + 2);
+    var rows = math.max(1, height ~/ usual);
+    var row = math.min(usual, height);
+    final half = (height / 2).floorToDouble();
+    final shared = rows < 3 && half >= twoLines;
+    if (shared) {
+      rows = 2;
+      row = half;
+    }
+    final drawn = shared || big ? rows : rows + 1;
+    final ids = [
+      next,
+      ...ref.watch(upcomingProvider(drawn)).ids.skip(1).take(drawn - 1),
+    ];
+    return Column(
+      children: [
+        for (final (i, id) in ids.take(drawn).indexed)
+          _SongRow(
+            id,
+            key: ValueKey(i),
+            height: row,
+            artist: row >= twoLines,
+            duration: !big,
+          ),
       ],
     );
   }
 }
 
-/// One song of the tall Next page; it watches that song alone.
+/// One song; it watches that song alone.
 class _SongRow extends ConsumerWidget {
-  const _SongRow(this.id, {super.key});
+  const _SongRow(
+    this.id, {
+    super.key,
+    required this.height,
+    required this.artist,
+    required this.duration,
+  });
 
   final TrackId id;
+  final double height;
+
+  /// Whether there is room for the artist under the title.
+  final bool artist;
+  final bool duration;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final (title, artist, duration, art) = ref.watch(
+    final (pending, title, by, length, art) = ref.watch(
       trackInfoProvider(id).select(
         (a) => (
+          !a.hasValue && !a.hasError,
           a.value?.title,
           a.value?.artist,
           a.value?.durationMs,
@@ -74,19 +174,69 @@ class _SongRow extends ConsumerWidget {
         ),
       ),
     );
-    if (title == null) return const KDeckRow(text: null);
-    return KDeckRow(
-      text: artist == null || artist.isEmpty ? title : '$title – $artist',
-      leading: TrackCover(
-        art: art,
-        size: CoverSize.thumb,
-        dimension: KBottomDeck.leadingSize,
-        decodeSize: KBottomDeck.leadingSize,
-        radius: KRadius.xs,
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final titleStyle = theme.textTheme.titleSmall!.copyWith(
+      fontSize: 15,
+      height: _titleLine / 15,
+      fontWeight: FontWeight.w600,
+      color: theme.colorScheme.onSurface,
+    );
+    final small = theme.textTheme.bodySmall!.copyWith(
+      fontSize: 13,
+      height: _artistLine / 13,
+      color: muted,
+    );
+    final side = math.min(height - KSpace.x2, 60.0);
+    return SizedBox(
+      height: height,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: KSpace.x6),
+        child: Row(
+          children: [
+            TrackCover(
+              art: art,
+              size: CoverSize.thumb,
+              dimension: side,
+              decodeSize: side,
+              radius: KRadius.xs,
+            ),
+            const SizedBox(width: KSpace.x3),
+            Expanded(
+              child: pending
+                  ? KSkeletonLine(
+                      fontSize: titleStyle.fontSize!,
+                      lineHeight: titleStyle.height!,
+                      widthFactor: 0.6,
+                    )
+                  : Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          title ??
+                              AppLocalizations.of(context).libraryInfoUnknown,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: titleStyle,
+                        ),
+                        if (artist && by != null && by.isNotEmpty)
+                          Text(
+                            by,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: small,
+                          ),
+                      ],
+                    ),
+            ),
+            if (duration && length != null) ...[
+              const SizedBox(width: KSpace.x3),
+              Text(formatClock(Duration(milliseconds: length)), style: small),
+            ],
+          ],
+        ),
       ),
-      trailing: duration == null
-          ? null
-          : formatClock(Duration(milliseconds: duration)),
     );
   }
 }
