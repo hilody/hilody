@@ -18205,4 +18205,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get skinsPreviewTextTranslated => 'Translated';
+
+  @override
+  String get skinsBothParts => 'Lyrics + seek bar';
 }

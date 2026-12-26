@@ -16870,4 +16870,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get skinsPreviewTextTranslated => 'Có dịch';
+
+  @override
+  String get skinsBothParts => 'Lời + thanh tua';
 }

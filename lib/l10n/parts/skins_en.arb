@@ -1057,5 +1057,7 @@
   "skinsPreviewTextOriginal": "Original",
   "@skinsPreviewTextOriginal": {"description": "Lyrics skin preview: show the lines alone."},
   "skinsPreviewTextTranslated": "Translated",
-  "@skinsPreviewTextTranslated": {"description": "Lyrics skin preview: show a sample translation."}
+  "@skinsPreviewTextTranslated": {"description": "Lyrics skin preview: show a sample translation."},
+  "skinsBothParts": "Lyrics + seek bar",
+  "@skinsBothParts": {"description": "Card of a skin with both parts."}
 }

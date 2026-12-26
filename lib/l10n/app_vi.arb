@@ -13870,5 +13870,6 @@
   "skinsStateWaiting": "Không đọc được · đang chờ",
   "skinsPreviewTextLabel": "Lời mẫu",
   "skinsPreviewTextOriginal": "Lời gốc",
-  "skinsPreviewTextTranslated": "Có dịch"
+  "skinsPreviewTextTranslated": "Có dịch",
+  "skinsBothParts": "Lời + thanh tua"
 }

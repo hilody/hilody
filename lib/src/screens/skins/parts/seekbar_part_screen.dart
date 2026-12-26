@@ -6,6 +6,8 @@ import '../../../playback/domain/seek_style_choice.dart';
 import '../../../playback/state/installed_skin_seek_styles_provider.dart';
 import '../../../playback/state/seek_bar_style_provider.dart';
 import '../../../playback/state/seek_skin_random_provider.dart';
+import '../../../plugins/domain/skins/catalog_skin_entry.dart';
+import '../../../plugins/domain/skins/skin_store_models.dart';
 import '../../settings/settings_routes.dart';
 import '../../settings/ui/appearance/seek_bar_removal_reset.dart';
 import 'skin_part_screen.dart';
@@ -22,6 +24,9 @@ class SeekbarPartScreen extends SkinPartScreen {
 
   @override
   String kindLabel(AppLocalizations l10n) => l10n.skinsFilterKindSeekbar;
+
+  @override
+  CatalogSkinPreview? catalogPreview(SkinStoreItem item) => item.preview;
 
   @override
   bool watchInUse(Ref ref, String installId) => isManuallySelectedSeekSkin(

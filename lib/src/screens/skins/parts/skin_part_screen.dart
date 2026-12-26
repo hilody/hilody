@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../plugins/domain/skins/catalog_skin_entry.dart';
+import '../../../plugins/domain/skins/skin_store_models.dart';
 import 'lyrics_part_screen.dart';
 import 'seekbar_part_screen.dart';
 
@@ -46,6 +48,10 @@ abstract class SkinPartScreen {
   String get settingsPath;
 
   String kindLabel(AppLocalizations l10n);
+
+  /// The picture of this part a catalog item carries.
+  CatalogSkinPreview? catalogPreview(SkinStoreItem item) =>
+      item.catalogEntry?.preview[name];
 
   /// Whether the skin is the chosen one of this part.
   bool watchInUse(Ref ref, String installId);

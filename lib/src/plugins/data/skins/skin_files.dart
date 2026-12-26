@@ -450,20 +450,20 @@ class SkinFiles {
     }
   }
 
-  /// Reads the seekbar preview image of [row] for [dark] or light theme using
-  /// the paths declared in [manifest]. Returns null when absent, unsafe, over
+  /// Reads the preview image of [part] of [row] for [dark] or light theme
+  /// using the paths declared in [manifest]. Returns null when absent, unsafe, over
   /// [maxSkinPreviewBytes], or failing the header check.
   Future<Uint8List?> readSeekbarPreview(
     SkinRow row,
     SkinManifest manifest, {
     required bool dark,
+    String part = 'seekbar',
     Duration timeout = defaultSkinFileReadTimeout,
   }) async {
     final packageDir = row.packageDir;
     if (packageDir == null) return null;
-    final relPath = dark
-        ? manifest.seekbarPreview.dark
-        : manifest.seekbarPreview.light;
+    final paths = manifest.previewPathsOf(part);
+    final relPath = dark ? paths.dark : paths.light;
     if (relPath == null) return null;
     final Uint8List? bytes;
     try {

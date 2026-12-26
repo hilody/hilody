@@ -10,7 +10,8 @@ import 'store/skin_store_page.dart';
 /// `skins` sub-tree of the Settings branch (store, repositories, preview).
 GoRoute buildSkinsRoute() => GoRoute(
   path: 'skins',
-  pageBuilder: (_, state) => _page(state, const SkinStorePage()),
+  pageBuilder: (_, state) =>
+      _page(state, SkinStorePage(part: state.uri.queryParameters['kind'])),
   routes: [
     GoRoute(
       path: 'repositories',
@@ -26,7 +27,10 @@ GoRoute buildSkinsRoute() => GoRoute(
         if (extra is SkinPreviewTarget) {
           target = extra;
         } else if (id != null && id.isNotEmpty) {
-          target = InstalledSkinPreviewTarget(id);
+          target = InstalledSkinPreviewTarget(
+            id,
+            part: state.uri.queryParameters['kind'],
+          );
         } else {
           return _page(state, const SkinStorePage());
         }

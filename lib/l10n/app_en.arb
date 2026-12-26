@@ -14621,5 +14621,9 @@
   "skinsPreviewTextTranslated": "Translated",
   "@skinsPreviewTextTranslated": {
     "description": "Lyrics skin preview: show a sample translation."
+  },
+  "skinsBothParts": "Lyrics + seek bar",
+  "@skinsBothParts": {
+    "description": "Card of a skin with both parts."
   }
 }

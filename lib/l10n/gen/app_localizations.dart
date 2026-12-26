@@ -25254,6 +25254,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Translated'**
   String get skinsPreviewTextTranslated;
+
+  /// Card of a skin with both parts.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics + seek bar'**
+  String get skinsBothParts;
 }
 
 class _AppLocalizationsDelegate
