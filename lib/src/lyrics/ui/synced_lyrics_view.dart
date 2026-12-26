@@ -122,6 +122,9 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
   /// Runs over the sung line's words; null for lyrics without word times.
   LyricClock? _clock;
 
+  @override
+  LyricClock? get lyricClock => _clock;
+
   /// Reduced motion: nothing is swept.
   bool _still = false;
 

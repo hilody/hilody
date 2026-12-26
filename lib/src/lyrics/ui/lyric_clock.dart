@@ -25,7 +25,6 @@ typedef LyricRange = ({Duration from, Duration to});
 /// nothing. A seek sent beside it holds it at its target (see [hold]).
 class LyricClock extends ValueNotifier<Duration> {
   LyricClock(WidgetRef ref, {required this.entryId}) : super(Duration.zero) {
-    _made[ref] = this;
     // A hidden or paused app draws no frames; a timer would run on.
     _lifecycle = AppLifecycleListener(onStateChange: (_) => _run());
     ref.listenManual(isPlayingProvider, (before, playing) {
@@ -53,11 +52,6 @@ class LyricClock extends ValueNotifier<Duration> {
       _onReport(next.value);
     }, fireImmediately: true);
   }
-
-  static final _made = Expando<LyricClock>();
-
-  /// The clock made with [ref], for what seeks in the same widget.
-  static LyricClock? of(WidgetRef ref) => _made[ref];
 
   /// Share of a smaller difference one report corrects.
   static const _correction = 0.2;

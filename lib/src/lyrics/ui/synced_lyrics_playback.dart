@@ -29,6 +29,9 @@ mixin SyncedLyricsPlayback<T extends ConsumerStatefulWidget>
   /// The lyrics currently shown by this view.
   Lyrics get currentLyrics;
 
+  /// The clock the lines are swept by; null when none of them has word times.
+  LyricClock? get lyricClock;
+
   /// Initializes playback index tracking and seekability observation.
   void initPlayback() {
     setActiveIndex(ref.read(playingLyricsLineProvider));
@@ -85,7 +88,7 @@ mixin SyncedLyricsPlayback<T extends ConsumerStatefulWidget>
     final time = currentLyrics.lines[index].time;
     // Before the line changes: the clock still has the old place, which would
     // show the pressed line as sung until the seek is done.
-    final release = LyricClock.of(ref)?.hold(time);
+    final release = lyricClock?.hold(time);
     // Pressing a line gives the view back to the song at once; the seek
     // lands a moment later and the provider then agrees.
     setActiveIndex(index);

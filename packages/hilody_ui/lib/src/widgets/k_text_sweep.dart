@@ -30,10 +30,11 @@ class KSweepSpan {
 ///
 /// The unreached part is drawn at [unsung] of its opacity, with a soft edge
 /// half a font size wide. The dimming fades in when the [position] arrives,
-/// except at [unsung] 0, where the fade would show the whole text first. It repaints only when that edge has moved a physical
-/// pixel or a span has ended. A `null` [position] draws [child] as it is; losing
-/// it keeps the edge where it was while the dimming fades out. [ruby] is the
-/// list given to a [KRubyText] child.
+/// except at [unsung] 0, where the fade would show the whole text first. It
+/// repaints only when that edge has moved a physical pixel or a span has ended.
+/// A `null` [position] draws [child] as it is; losing it keeps the edge where it
+/// was while the dimming fades out. [ruby] is the list given to a [KRubyText]
+/// child.
 ///
 /// The text is measured again only for another [spans] or [ruby] list or a new
 /// layout: keep one list, and do not change it in place.
