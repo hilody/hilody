@@ -54,6 +54,7 @@ export 'src/widgets/k_cover.dart'
     show KCover, KCoverOutlineScope, KCoverPlaceholderColors, kCoverOutlineKey;
 export 'src/widgets/k_covered_layer.dart';
 export 'src/widgets/k_capped_list.dart';
+export 'src/widgets/morph/k_morph_sheet.dart';
 export 'src/widgets/k_confirm_check.dart';
 export 'src/widgets/k_cover_mosaic.dart';
 export 'src/widgets/media/colour_contrast.dart' show contrastRatio;

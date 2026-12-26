@@ -1,0 +1,352 @@
+import 'package:flutter/semantics.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+const _bar = ValueKey('bar');
+const _page = ValueKey('page');
+const _behind = ValueKey('behind');
+
+/// The page's travel with a strip 16 above the bottom of a 400 x 800 screen.
+const _travel = 800.0 - 16 - 48;
+
+class _Host {
+  final page = ValueNotifier<bool>(true);
+  final phases = <KMorphPhase>[];
+  final behindFocus = FocusNode();
+  var behindTaps = 0;
+  late KMorphSheetState sheet;
+}
+
+/// A page with a bar to pull it by and a counter that must survive.
+class _Page extends StatefulWidget {
+  const _Page() : super(key: _page);
+
+  @override
+  State<_Page> createState() => _PageState();
+}
+
+class _PageState extends State<_Page> {
+  var count = 0;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    child: Column(
+      children: [
+        KPullArea(
+          onStart: () => KPullScope.maybeOf(context)?.start() ?? KPullDrag.dead,
+          child: const ColoredBox(
+            key: _bar,
+            color: Colors.black12,
+            child: SizedBox(height: 56, width: double.infinity),
+          ),
+        ),
+        TextButton(
+          onPressed: () => setState(() => count++),
+          child: Text('count $count'),
+        ),
+      ],
+    ),
+  );
+}
+
+Future<_Host> _pump(
+  WidgetTester tester, {
+  bool strip = true,
+  bool reduceMotion = false,
+}) async {
+  tester.view.physicalSize = const Size(400, 800);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final host = _Host();
+  addTearDown(host.behindFocus.dispose);
+  await tester.pumpWidget(
+    MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
+        child: child!,
+      ),
+      home: ValueListenableBuilder(
+        valueListenable: host.page,
+        builder: (_, hasPage, _) => KMorphSheet(
+          behind: Scaffold(
+            body: Column(
+              children: [
+                TextButton(
+                  key: _behind,
+                  focusNode: host.behindFocus,
+                  onPressed: () => host.behindTaps++,
+                  child: const Text('behind'),
+                ),
+                const Spacer(),
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: KMorphStrip(),
+                ),
+              ],
+            ),
+          ),
+          page: hasPage ? const _Page() : null,
+          strip: strip ? const Center(child: Text('strip')) : null,
+          stripLabel: 'Web page',
+          onPhase: host.phases.add,
+        ),
+      ),
+    ),
+  );
+  host.sheet = KMorphSheet.of(tester.element(find.byKey(_behind)));
+  await tester.pumpAndSettle();
+  expect(host.phases, [KMorphPhase.moving, KMorphPhase.full]);
+  return host;
+}
+
+/// The page's frame: what is cut out of the screen.
+Rect _frame(WidgetTester tester) => tester.getRect(
+  find
+      .ancestor(
+        of: find.byKey(_page, skipOffstage: false),
+        matching: find.byType(ClipRRect, skipOffstage: false),
+      )
+      .first,
+);
+
+/// Drags the bar down slowly and lets go.
+Future<void> _pull(WidgetTester tester, double dy) async {
+  await tester.timedDrag(
+    find.byKey(_bar),
+    Offset(0, dy),
+    const Duration(seconds: 2),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> _minimize(WidgetTester tester, _Host host) async {
+  host.sheet.minimize();
+  await tester.pumpAndSettle();
+  expect(host.phases.last, KMorphPhase.strip);
+}
+
+void main() {
+  testWidgets('1: past a quarter or a fast flick shrinks, else it returns', (
+    tester,
+  ) async {
+    final host = await _pump(tester);
+
+    await _pull(tester, _travel * 0.24);
+    expect(host.phases.last, KMorphPhase.full);
+    expect(_frame(tester).top, 0);
+
+    await _pull(tester, _travel * 0.26);
+    expect(host.phases.last, KMorphPhase.strip);
+
+    host.sheet.expand();
+    await tester.pumpAndSettle();
+    await tester.fling(find.byKey(_bar), const Offset(0, _travel * 0.1), 700);
+    await tester.pumpAndSettle();
+    expect(host.phases.last, KMorphPhase.strip);
+
+    host.sheet.expand();
+    await tester.pumpAndSettle();
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byKey(_bar)),
+    );
+    var at = const Duration(seconds: 1);
+    await finger.moveBy(const Offset(0, _travel * 0.4), timeStamp: at);
+    at += const Duration(seconds: 1);
+    for (var i = 0; i < 10; i++) {
+      at += const Duration(milliseconds: 10);
+      await finger.moveBy(const Offset(0, -7), timeStamp: at);
+    }
+    await finger.up(timeStamp: at);
+    await tester.pumpAndSettle();
+    expect(host.phases.last, KMorphPhase.full);
+
+    // A cancelled finger goes to the nearer side.
+    final cancelled = await tester.startGesture(
+      tester.getCenter(find.byKey(_bar)),
+    );
+    await cancelled.moveBy(const Offset(0, _travel * 0.4));
+    await cancelled.cancel();
+    await tester.pumpAndSettle();
+    expect(host.phases.last, KMorphPhase.strip);
+  });
+
+  testWidgets('2: without a strip a pull down closes', (tester) async {
+    final host = await _pump(tester, strip: false);
+
+    await _pull(tester, 800 * 0.3);
+
+    expect(host.phases.last, KMorphPhase.closed);
+    expect(find.byKey(_page), findsNothing);
+  });
+
+  testWidgets('close is done once the page is gone', (tester) async {
+    final host = await _pump(tester);
+
+    var done = false;
+    host.sheet.close().then((_) => done = true);
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(done, isFalse);
+    await tester.pumpAndSettle();
+    expect(done, isTrue);
+    expect(host.phases.last, KMorphPhase.closed);
+
+    // Dropped and given again, it opens again.
+    host.page.value = false;
+    await tester.pumpAndSettle();
+    host.page.value = true;
+    await tester.pumpAndSettle();
+    expect(host.phases.last, KMorphPhase.full);
+  });
+
+  testWidgets('3: the page keeps its size and its state', (tester) async {
+    final host = await _pump(tester);
+    await tester.tap(find.text('count 0'));
+    Size size() => tester
+        .renderObject<RenderBox>(find.byKey(_page, skipOffstage: false))
+        .size;
+
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byKey(_bar)),
+    );
+    await finger.moveBy(const Offset(0, 100));
+    await tester.pump();
+    expect(size(), const Size(400, 800));
+    await finger.up();
+    await tester.pumpAndSettle();
+
+    host.sheet.minimize();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(_frame(tester).height, lessThan(800));
+    expect(size(), const Size(400, 800));
+    await tester.pumpAndSettle();
+    expect(size(), const Size(400, 800));
+
+    host.sheet.expand();
+    await tester.pumpAndSettle();
+    expect(find.text('count 1'), findsOneWidget);
+  });
+
+  testWidgets('4: full width under the finger, the strip rect at the end', (
+    tester,
+  ) async {
+    final host = await _pump(tester);
+
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byKey(_bar)),
+    );
+    await finger.moveBy(const Offset(0, 300));
+    await tester.pump();
+    expect(_frame(tester).left, 0);
+    expect(_frame(tester).width, 400);
+    expect(_frame(tester).top, moreOrLessEquals(300, epsilon: 0.5));
+    await finger.up();
+    await tester.pumpAndSettle();
+
+    final strip = tester.getRect(find.byType(KMorphStrip));
+    final frame = _frame(tester);
+    expect(frame.left, moreOrLessEquals(strip.left, epsilon: 1));
+    expect(frame.top, moreOrLessEquals(strip.top, epsilon: 1));
+    expect(frame.right, moreOrLessEquals(strip.right, epsilon: 1));
+    expect(frame.bottom, moreOrLessEquals(strip.bottom, epsilon: 1));
+    expect(strip.top, moreOrLessEquals(_travel, epsilon: 1));
+    expect(host.phases.last, KMorphPhase.strip);
+  });
+
+  testWidgets('5: caught in flight it goes on from where it is', (
+    tester,
+  ) async {
+    final host = await _pump(tester);
+    host.sheet.minimize();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final caught = _frame(tester);
+    expect(caught.top, inExclusiveRange(0, _travel));
+
+    final finger = await tester.startGesture(const Offset(200, 400));
+    await tester.pump();
+    expect(_frame(tester).top, moreOrLessEquals(caught.top, epsilon: 1));
+    await finger.moveBy(const Offset(0, 30));
+    await tester.pump();
+    expect(_frame(tester).top, moreOrLessEquals(caught.top + 30, epsilon: 1));
+    expect(_frame(tester).width, moreOrLessEquals(caught.width, epsilon: 1));
+    await finger.up();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('6: the covered side is neither painted nor touched', (
+    tester,
+  ) async {
+    final host = await _pump(tester);
+
+    expect(find.byKey(_behind), findsNothing);
+    host.behindFocus.requestFocus();
+    await tester.pump();
+    expect(host.behindFocus.hasFocus, isFalse);
+    await tester.tapAt(const Offset(200, 24));
+    await tester.pumpAndSettle();
+    expect(host.behindTaps, 0);
+
+    await _minimize(tester, host);
+    expect(find.byKey(_page), findsNothing);
+    expect(find.byKey(_page, skipOffstage: false), findsOneWidget);
+    await tester.tap(find.byKey(_behind));
+    expect(host.behindTaps, 1);
+  });
+
+  testWidgets('7: the strip opens by a pull, a tap and a screen reader', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final host = await _pump(tester);
+    await _minimize(tester, host);
+    double painted() => tester
+        .widget<Opacity>(
+          find.descendant(
+            of: find.byType(KMorphStrip, skipOffstage: false),
+            matching: find.byType(Opacity, skipOffstage: false),
+          ),
+        )
+        .opacity;
+    expect(painted(), 1);
+
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byType(KMorphStrip)),
+    );
+    await finger.moveBy(const Offset(0, -100));
+    await tester.pump();
+    expect(painted(), 0);
+    final first = _frame(tester).top;
+    await finger.moveBy(const Offset(0, -200));
+    await tester.pump();
+    expect(_frame(tester).top, lessThan(first - 150));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(host.phases.last, KMorphPhase.full);
+
+    await _minimize(tester, host);
+    await tester.tap(find.byType(KMorphStrip));
+    await tester.pumpAndSettle();
+    expect(host.phases.last, KMorphPhase.full);
+
+    await _minimize(tester, host);
+    final node = find.semantics.byLabel(RegExp('Web page'));
+    expect(node, isSemantics(isButton: true, hasTapAction: true));
+    tester.semantics.performAction(node, SemanticsAction.tap);
+    await tester.pumpAndSettle();
+    expect(host.phases.last, KMorphPhase.full);
+    semantics.dispose();
+  });
+
+  testWidgets('8: with reduced motion one frame is enough', (tester) async {
+    final host = await _pump(tester, reduceMotion: true);
+    host.phases.clear();
+
+    host.sheet.minimize();
+    await tester.pump();
+
+    expect(host.phases, [KMorphPhase.moving, KMorphPhase.strip]);
+    expect(_frame(tester).height, 48);
+  });
+}
