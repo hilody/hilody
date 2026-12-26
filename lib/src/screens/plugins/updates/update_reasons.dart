@@ -34,9 +34,3 @@ String updateReason(AppLocalizations l10n, InstallResult result) {
     _ => l10n.pluginsUpdateReasonOther,
   };
 }
-
-/// Whether the result means the new version adds hosts or permissions: the
-/// row turns into [Xem].
-bool needsReviewResult(InstallResult result) =>
-    result is InstallNeedsReview ||
-    (result is InstallRefused && result.failure == InstallFailure.needsReview);

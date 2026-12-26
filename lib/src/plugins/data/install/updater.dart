@@ -18,10 +18,8 @@ final _log = Logger('plugin_update');
 
 const _cancelled = InstallPrepareFailed(PrepareCancelled());
 
-/// Updates one installed repository plugin without asking, as far as the
-/// rules allow: it downloads nothing for an update the catalog already shows
-/// as adding hosts, and installs nothing a downloaded package would add hosts
-/// to. Those come back for the user to review.
+/// Updates one installed repository plugin without asking: whatever passes
+/// the package checks is installed.
 class PluginUpdater {
   PluginUpdater({
     required this._rows,
@@ -43,11 +41,9 @@ class PluginUpdater {
 
   final _running = <String, Future<InstallResult>>{};
 
-  /// Updates [installId] from its repository. [keepForReview] keeps a
-  /// downloaded package that needs review held (the screen opens "Cần xem"
-  /// with its token); update all drops it. A call made while one runs for the
-  /// same plugin shares it; a cancelled one is not shared. Never throws.
-  Future<InstallResult> update(String installId, {bool keepForReview = true}) {
+  /// Updates [installId] from its repository. A call made while one runs for
+  /// the same plugin shares it; a cancelled one is not shared. Never throws.
+  Future<InstallResult> update(String installId) {
     final running = _running[installId];
     if (running != null) return running;
     late final Future<InstallResult> run;
@@ -58,7 +54,7 @@ class PluginUpdater {
             cancel.listen(() {
               _running.remove(installId);
             });
-            return _update(installId, keepForReview, cancel);
+            return _update(installId, cancel);
           }, cancelled: _cancelled),
         )
         .whenComplete(() {
@@ -67,11 +63,7 @@ class PluginUpdater {
     return _running[installId] = run;
   }
 
-  Future<InstallResult> _update(
-    String installId,
-    bool keepForReview,
-    CancelToken cancel,
-  ) async {
+  Future<InstallResult> _update(String installId, CancelToken cancel) async {
     try {
       final row = await _rows.liveById(installId);
       if (row == null) return const InstallRefused(InstallFailure.pluginGone);
@@ -83,10 +75,6 @@ class PluginUpdater {
       if (update == null) return InstallRefused(found.failure!);
       if (update.kindRefused) {
         return const InstallRefused(InstallFailure.kindChange);
-      }
-      // Nothing is downloaded for an update that already needs review.
-      if (update.needsReview) {
-        return const InstallRefused(InstallFailure.needsReview);
       }
       // Before the operation exists, so a cancelled run never binds to the
       // progress of the next one.
@@ -106,7 +94,6 @@ class PluginUpdater {
         case Ok(:final value):
           held = value;
       }
-      var keep = false;
       try {
         if (cancel.isCancelled) return _cancelled;
         if (held.review is ProblemsReview) {
@@ -114,24 +101,13 @@ class PluginUpdater {
             failureOfProblems(held.review as ProblemsReview),
           );
         }
-        final result = await _installer.install(
+        return await _installer.install(
           held.token,
-          options: const InstallOptions(silentOnly: true),
+          options: const InstallOptions(updateOnly: true),
         );
-        if (result is InstallNeedsReview) {
-          _activity.flagReview(installId);
-          keep = keepForReview;
-          // The dropped package must not live on in the result.
-          if (!keep) return const InstallRefused(InstallFailure.needsReview);
-        } else if (result case InstallRefused(
-          failure: InstallFailure.needsReview,
-        )) {
-          _activity.flagReview(installId);
-        }
-        return result;
       } finally {
         // An unused token must not stay in the 2-slot store.
-        if (!keep) _held.discard(held.token);
+        _held.discard(held.token);
       }
     } on Object catch (error) {
       _log.warning('Update failed: ${error.runtimeType}');

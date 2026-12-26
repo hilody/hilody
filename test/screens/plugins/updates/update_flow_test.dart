@@ -19,7 +19,7 @@ const _failed = InstallPrepareFailed(
   DownloadFailed(FetchFailure(FetchFailureKind.network)),
 );
 
-StoreFixture _store({List<String> reviewIds = const []}) => StoreFixture(
+StoreFixture _store() => StoreFixture(
   items: [
     itemOf('upd', StoreItemState.updateAvailable, name: 'Updatable'),
     itemOf('upd2', StoreItemState.updateAvailable, name: 'Other'),
@@ -29,7 +29,6 @@ StoreFixture _store({List<String> reviewIds = const []}) => StoreFixture(
     liveRow('id-upd2', name: 'Other'),
   ],
   updateAllCount: 1,
-  reviewIds: reviewIds,
 );
 
 /// The icon button that updates the plugin [name], found by its label.
@@ -227,45 +226,21 @@ void main() {
         expect(find.byType(SnackBar), findsNothing);
       });
 
-      testWidgets('a version that adds hosts turns the toast into a hint', (
-        tester,
-      ) async {
-        final ops = FakeInstallOps()
-          ..onUpdate = (_) async =>
-              const UpdateRun(InstallRefused(InstallFailure.needsReview));
-        await pumpPlugins(
-          tester,
-          _store(),
-          size: size,
-          overrides: [installOpsProvider.overrideWithValue(ops)],
-        );
-        await tester.tap(_updateOf('Updatable'));
-        await tester.pumpAndSettle();
-        expect(
-          find.text(
-            'The new version of Updatable adds hosts or permissions: tap Review.',
-          ),
-          findsOneWidget,
-        );
-        expect(find.textContaining('Couldn’t update'), findsNothing);
-      });
-
-      testWidgets('Review opens the update screen for that plugin', (
+      testWidgets('a tap on the row opens the update screen for that plugin', (
         tester,
       ) async {
         final ops = FakeInstallOps();
         ops.onPrepare = () async => Ok(heldOf(review: updateReview()));
         await pumpPlugins(
           tester,
-          _store(reviewIds: const ['id-upd']),
+          _store(),
           size: size,
           overrides: [installOpsProvider.overrideWithValue(ops)],
         );
-        await tester.tap(
-          find.bySemanticsLabel('Review the update of Updatable'),
-        );
+        await tester.tap(find.text('Updatable'));
         await tester.pumpAndSettle();
         expect(ops.prepared, ['update:id-upd']);
+        expect(ops.updateCalls, isEmpty);
         expect(find.text('Update Demo'), findsOneWidget);
       });
 
@@ -278,16 +253,7 @@ void main() {
             done: 4,
             outcomes: [
               UpdateOutcome('a', 'A', Installed('a', InstallOutcome.updated)),
-              UpdateOutcome(
-                'b',
-                'B',
-                InstallRefused(InstallFailure.needsReview),
-              ),
-              UpdateOutcome(
-                'c',
-                'C',
-                InstallRefused(InstallFailure.needsReview),
-              ),
+              UpdateOutcome('b', 'B', Installed('b', InstallOutcome.updated)),
               UpdateOutcome(
                 'd',
                 'D',
@@ -305,9 +271,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(ops.updateAllCalls, 1);
         expect(
-          find.text(
-            'Updated 1 plugin · 2 versions to review (new hosts or permissions): open each one · 1 could not be updated',
-          ),
+          find.text('Updated 2 plugins · 1 could not be updated'),
           findsOneWidget,
         );
       });

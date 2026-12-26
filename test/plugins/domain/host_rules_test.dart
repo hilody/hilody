@@ -279,34 +279,4 @@ void main() {
       expect(plain.isWildcard, isFalse);
     });
   });
-
-  group('hostSetCovers', () {
-    test('an equal or smaller set is covered', () {
-      expect(hostSetCovers(['a.com', 'b.com'], ['a.com']), isTrue);
-      expect(hostSetCovers(['a.com', 'b.com'], ['b.com', 'a.com']), isTrue);
-      expect(hostSetCovers(['a.com'], const []), isTrue);
-    });
-
-    test('a new host is not covered', () {
-      expect(hostSetCovers(['a.com'], ['a.com', 'b.com']), isFalse);
-      expect(hostSetCovers(const [], ['a.com']), isFalse);
-    });
-
-    test('a wildcard is covered only by the same wildcard', () {
-      expect(hostSetCovers(['*.a.com'], ['*.a.com']), isTrue);
-      expect(hostSetCovers(['a.com', 'x.a.com'], ['*.a.com']), isFalse);
-      expect(hostSetCovers(['*.a.com'], ['*.b.com']), isFalse);
-      expect(hostSetCovers(['*.a.com'], ['*.x.a.com']), isFalse);
-    });
-
-    test('a plain name one label under a consented wildcard is covered', () {
-      expect(hostSetCovers(['*.a.com'], ['x.a.com']), isTrue);
-      expect(hostSetCovers(['*.a.com'], ['x.y.a.com']), isFalse);
-      expect(hostSetCovers(['*.a.com'], ['a.com']), isFalse);
-    });
-
-    test('a consented wildcard on a denied base covers nothing', () {
-      expect(hostSetCovers(['*.workers.dev'], ['x.workers.dev']), isFalse);
-    });
-  });
 }

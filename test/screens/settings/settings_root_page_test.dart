@@ -138,9 +138,8 @@ void main() {
   });
 
   group('Plugins row', () {
-    Finder dotLabel() => find.bySemanticsLabel(
-      RegExp('A plugin has a problem or an update needs review'),
-    );
+    Finder dotLabel() =>
+        find.bySemanticsLabel(RegExp('A plugin has a problem'));
 
     testWidgets('opens the plugin store', (tester) async {
       final h = await pumpPlugins(
@@ -185,9 +184,9 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('an update that needs review lights the dot', (tester) async {
+    testWidgets('a newer version alone lights no dot', (tester) async {
       final handle = tester.ensureSemantics();
-      final fixture = StoreFixture(reviewIds: ['a']);
+      final fixture = StoreFixture(updateAllCount: 1);
       addTearDown(fixture.close);
       await pumpSettings(
         tester,
@@ -195,7 +194,7 @@ void main() {
         quietPlugins: false,
         overrides: fixture.overrides,
       );
-      expect(dotLabel(), findsOneWidget);
+      expect(dotLabel(), findsNothing);
       handle.dispose();
     });
 

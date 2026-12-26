@@ -83,7 +83,6 @@ class PluginActions {
       catalogs: catalogs,
       held: held,
       installer: installer,
-      activity: activity,
     );
     remover = PluginRemover(
       queue: queue,

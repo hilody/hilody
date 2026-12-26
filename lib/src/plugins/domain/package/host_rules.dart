@@ -167,26 +167,3 @@ final class HostPattern {
         _label.hasMatch(name.substring(0, dot));
   }
 }
-
-/// Whether every entry of [candidate] is already allowed by [consented].
-///
-/// Both are host entry lists as stored (plain names and `*.` wildcards). An
-/// entry is covered when [consented] lists it exactly, or when it is a plain
-/// name that a consented wildcard matches (the user already agreed to every
-/// name one label under that base). A wildcard is covered only by the same
-/// wildcard. An empty [candidate] is covered.
-bool hostSetCovers(Iterable<String> consented, Iterable<String> candidate) {
-  final exact = consented.toSet();
-  final wildcards = [
-    for (final entry in exact)
-      if (HostPattern.tryParse(entry) case final HostPattern p
-          when p.isWildcard)
-        p,
-  ];
-  return candidate.every(
-    (entry) =>
-        exact.contains(entry) ||
-        (!entry.startsWith(hostWildcardPrefix) &&
-            wildcards.any((p) => p.matches(entry))),
-  );
-}

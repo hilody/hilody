@@ -11,7 +11,6 @@ class InstalledPlugin {
     required this.kind,
     required this.packageSha256,
     required this.source,
-    required this.consentedHosts,
   });
 
   final int version;
@@ -22,7 +21,6 @@ class InstalledPlugin {
 
   /// Null for a damaged row.
   final HeldSource? source;
-  final List<String> consentedHosts;
 }
 
 enum InstallMode {
@@ -39,16 +37,11 @@ enum InstallMode {
 /// The verdict of [decideInstall]: either a [mode] to write in, or a
 /// [failure].
 class InstallDecision {
-  const InstallDecision.go(InstallMode this.mode, [this.diff]) : failure = null;
-  const InstallDecision.refuse(InstallFailure this.failure)
-    : mode = null,
-      diff = null;
+  const InstallDecision.go(InstallMode this.mode) : failure = null;
+  const InstallDecision.refuse(InstallFailure this.failure) : mode = null;
 
   final InstallMode? mode;
   final InstallFailure? failure;
-
-  /// What an update changes; null for a new install or a refusal.
-  final UpdateDiff? diff;
 }
 
 /// Whether a package from [incoming] may replace a plugin installed from
@@ -85,7 +78,6 @@ InstallDecision decideInstall({
     return const InstallDecision.refuse(InstallFailure.kindChange);
   }
   final diff = diffUpdate(
-    consentedHosts: installed.consentedHosts,
     installedVersion: installed.version,
     installedKind: installedKind,
     candidate: UpdateCandidate.fromPackage(package),
@@ -99,10 +91,10 @@ InstallDecision decideInstall({
     ),
     VersionOrder.same
         when allowRepair && installed.packageSha256 == package.sha256 =>
-      InstallDecision.go(InstallMode.repair, diff),
+      const InstallDecision.go(InstallMode.repair),
     VersionOrder.same => const InstallDecision.refuse(
       InstallFailure.sameVersion,
     ),
-    VersionOrder.newer => InstallDecision.go(InstallMode.update, diff),
+    VersionOrder.newer => const InstallDecision.go(InstallMode.update),
   };
 }

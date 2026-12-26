@@ -14915,18 +14915,6 @@ abstract class AppLocalizations {
   /// **'Not installed ({count})'**
   String pluginsSectionAvailable(int count);
 
-  /// No description provided for @pluginsUpdatesHint.
-  ///
-  /// In en, this message translates to:
-  /// **'“Update all” skips updates with new hosts or permissions: you open those one by one, as when installing.'**
-  String get pluginsUpdatesHint;
-
-  /// No description provided for @pluginsUpdatesHintTooltip.
-  ///
-  /// In en, this message translates to:
-  /// **'About updates'**
-  String get pluginsUpdatesHintTooltip;
-
   /// No description provided for @pluginsUpdateAll.
   ///
   /// In en, this message translates to:
@@ -14944,12 +14932,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Update {name}'**
   String pluginsUpdateTooltip(String name);
-
-  /// No description provided for @pluginsReviewTooltip.
-  ///
-  /// In en, this message translates to:
-  /// **'Review the update of {name}'**
-  String pluginsReviewTooltip(String name);
 
   /// No description provided for @pluginsPageSettingsTitle.
   ///
@@ -15140,7 +15122,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsNoRepoStep3.
   ///
   /// In en, this message translates to:
-  /// **'The repository\'s plugins appear here; press Install to see hosts and facts before installing.'**
+  /// **'The repository\'s plugins appear here; press Install to read the description before installing.'**
   String get pluginsNoRepoStep3;
 
   /// No description provided for @pluginsAddRepository.
@@ -15506,7 +15488,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsRootAlertLabel.
   ///
   /// In en, this message translates to:
-  /// **'A plugin has a problem or an update needs review'**
+  /// **'A plugin has a problem'**
   String get pluginsRootAlertLabel;
 
   /// No description provided for @pluginsPkgClose.
@@ -15524,7 +15506,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsPkgChecking.
   ///
   /// In en, this message translates to:
-  /// **'Checking file names, allowed sites and scripts'**
+  /// **'Checking file names and scripts'**
   String get pluginsPkgChecking;
 
   /// No description provided for @pluginsPkgInstallTitle.
@@ -15581,40 +15563,22 @@ abstract class AppLocalizations {
   /// **'Sends data to'**
   String get pluginsPkgSendTo;
 
-  /// No description provided for @pluginsPkgUserEndpoint.
-  ///
-  /// In en, this message translates to:
-  /// **'Address you enter in {field}'**
-  String pluginsPkgUserEndpoint(String field);
-
   /// No description provided for @pluginsPkgNoHosts.
   ///
   /// In en, this message translates to:
   /// **'No fixed address.'**
   String get pluginsPkgNoHosts;
 
-  /// No description provided for @pluginsPkgNewBadge.
-  ///
-  /// In en, this message translates to:
-  /// **'NEW'**
-  String get pluginsPkgNewBadge;
-
   /// No description provided for @pluginsPkgConsentInstall.
   ///
   /// In en, this message translates to:
-  /// **'Installing a plugin means you agree to let it send data to these addresses. Hilody does not ask again when the plugin runs.'**
+  /// **'The plugin chooses where it sends data. Only install plugins you trust.'**
   String get pluginsPkgConsentInstall;
-
-  /// No description provided for @pluginsPkgConsentUpdate.
-  ///
-  /// In en, this message translates to:
-  /// **'Updating means you agree to let the plugin send data to the new addresses too. Hilody does not ask again when the plugin runs.'**
-  String get pluginsPkgConsentUpdate;
 
   /// No description provided for @pluginsPkgMetadataSends.
   ///
   /// In en, this message translates to:
-  /// **'When you search for a song\'s info, its title and artist are sent to the addresses above. Your music files and music list stay on your device.'**
+  /// **'When you search for a song\'s info, its title and artist are sent to the plugin\'s service. Your music files and music list stay on your device.'**
   String get pluginsPkgMetadataSends;
 
   /// No description provided for @pluginsPkgFacts.
@@ -16061,12 +16025,6 @@ abstract class AppLocalizations {
   /// **'The version of the package differs from the list'**
   String get pluginsMismatchVersion;
 
-  /// No description provided for @pluginsMismatchHosts.
-  ///
-  /// In en, this message translates to:
-  /// **'The hosts of the package differ from the list'**
-  String get pluginsMismatchHosts;
-
   /// No description provided for @pluginsMismatchSha.
   ///
   /// In en, this message translates to:
@@ -16187,23 +16145,11 @@ abstract class AppLocalizations {
   /// **'something went wrong'**
   String get pluginsUpdateReasonOther;
 
-  /// No description provided for @pluginsUpdateNeedsReview.
-  ///
-  /// In en, this message translates to:
-  /// **'The new version of {name} adds hosts or permissions: tap Review.'**
-  String pluginsUpdateNeedsReview(String name);
-
   /// No description provided for @pluginsUpdateAllUpdated.
   ///
   /// In en, this message translates to:
   /// **'{count, plural, one{Updated 1 plugin} other{Updated {count} plugins}}'**
   String pluginsUpdateAllUpdated(int count);
-
-  /// No description provided for @pluginsUpdateAllReview.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, one{1 version to review (new hosts or permissions): open it} other{{count} versions to review (new hosts or permissions): open each one}}'**
-  String pluginsUpdateAllReview(int count);
 
   /// No description provided for @pluginsUpdateAllFailed.
   ///
@@ -16312,24 +16258,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Working'**
   String get pluginsPageUpdateBusy;
-
-  /// No description provided for @pluginsPageReviewBody.
-  ///
-  /// In en, this message translates to:
-  /// **'The new version also connects to {hosts}: look before you update.'**
-  String pluginsPageReviewBody(String hosts);
-
-  /// No description provided for @pluginsPageReviewBodyAny.
-  ///
-  /// In en, this message translates to:
-  /// **'The new version adds hosts or permissions: look before you update.'**
-  String get pluginsPageReviewBodyAny;
-
-  /// No description provided for @pluginsPageReviewButton.
-  ///
-  /// In en, this message translates to:
-  /// **'See the update'**
-  String get pluginsPageReviewButton;
 
   /// No description provided for @pluginsPageRefreshList.
   ///

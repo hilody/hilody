@@ -227,13 +227,11 @@ void main() {
   test('the page of a plugin: row, manifest, alerts, state', () async {
     h = StateHarness();
     final id = await install('a');
-    h.container.read(pluginActionsProvider).activity.flagReview(id);
 
     final page = (await h.settled(pluginPageProvider(id))).requireValue!;
 
     expect(page.row.installId, id);
     expect(page.manifest?.kind, PluginKind.lyrics);
-    expect(page.waitingReview, isTrue);
     expect(page.updating, isFalse);
     expect(page.missing, isNull);
     expect((await h.settled(pluginPageProvider('plugin-none'))).value, isNull);

@@ -296,7 +296,7 @@ void main() {
                 review: const ProblemsReview([
                   CatalogDiffers([
                     CatalogMismatch.version,
-                    CatalogMismatch.hosts,
+                    CatalogMismatch.sha256,
                   ]),
                 ]),
               ),
@@ -320,7 +320,9 @@ void main() {
             findsOneWidget,
           );
           expect(
-            find.text('The hosts of the package differ from the list'),
+            find.text(
+              'The checksum (sha256) of the package differs from the list',
+            ),
             findsOneWidget,
           );
           expect(

@@ -69,7 +69,6 @@ void main() {
         final (activity, events) = watched(scan.future);
         final running = Completer<void>();
         unawaited(activity.track('u', () => running.future));
-        activity.flagReview('r');
         activity.setUpdateAll(const UpdateAllState(running: true, total: 3));
         await pumpEventQueue();
         expect(events, isEmpty, reason: 'nobody saw "nothing is missing"');
@@ -80,7 +79,6 @@ void main() {
         expect(events, hasLength(1));
         expect(events.single.missing.keys, [a]);
         expect(events.single.updating, {'u'});
-        expect(events.single.needsReview, {'r'});
         expect(events.single.updateAll.total, 3);
 
         var late = 0;

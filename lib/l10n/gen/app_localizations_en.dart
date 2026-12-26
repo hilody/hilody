@@ -10933,13 +10933,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get pluginsUpdatesHint =>
-      '“Update all” skips updates with new hosts or permissions: you open those one by one, as when installing.';
-
-  @override
-  String get pluginsUpdatesHintTooltip => 'About updates';
-
-  @override
   String pluginsUpdateAll(int count) {
     return 'Update all ($count)';
   }
@@ -10950,11 +10943,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String pluginsUpdateTooltip(String name) {
     return 'Update $name';
-  }
-
-  @override
-  String pluginsReviewTooltip(String name) {
-    return 'Review the update of $name';
   }
 
   @override
@@ -11074,7 +11062,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsNoRepoStep3 =>
-      'The repository\'s plugins appear here; press Install to see hosts and facts before installing.';
+      'The repository\'s plugins appear here; press Install to read the description before installing.';
 
   @override
   String get pluginsAddRepository => 'Add repository';
@@ -11320,8 +11308,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get pluginsRootAlertLabel =>
-      'A plugin has a problem or an update needs review';
+  String get pluginsRootAlertLabel => 'A plugin has a problem';
 
   @override
   String get pluginsPkgClose => 'Close';
@@ -11330,8 +11317,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsPkgCheckingTitle => 'Checking the package…';
 
   @override
-  String get pluginsPkgChecking =>
-      'Checking file names, allowed sites and scripts';
+  String get pluginsPkgChecking => 'Checking file names and scripts';
 
   @override
   String pluginsPkgInstallTitle(String name) {
@@ -11375,27 +11361,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsPkgSendTo => 'Sends data to';
 
   @override
-  String pluginsPkgUserEndpoint(String field) {
-    return 'Address you enter in $field';
-  }
-
-  @override
   String get pluginsPkgNoHosts => 'No fixed address.';
 
   @override
-  String get pluginsPkgNewBadge => 'NEW';
-
-  @override
   String get pluginsPkgConsentInstall =>
-      'Installing a plugin means you agree to let it send data to these addresses. Hilody does not ask again when the plugin runs.';
-
-  @override
-  String get pluginsPkgConsentUpdate =>
-      'Updating means you agree to let the plugin send data to the new addresses too. Hilody does not ask again when the plugin runs.';
+      'The plugin chooses where it sends data. Only install plugins you trust.';
 
   @override
   String get pluginsPkgMetadataSends =>
-      'When you search for a song\'s info, its title and artist are sent to the addresses above. Your music files and music list stay on your device.';
+      'When you search for a song\'s info, its title and artist are sent to the plugin\'s service. Your music files and music list stay on your device.';
 
   @override
   String get pluginsPkgFacts => 'Static facts';
@@ -11689,10 +11663,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'The version of the package differs from the list';
 
   @override
-  String get pluginsMismatchHosts =>
-      'The hosts of the package differ from the list';
-
-  @override
   String get pluginsMismatchSha =>
       'The checksum (sha256) of the package differs from the list';
 
@@ -11763,29 +11733,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsUpdateReasonOther => 'something went wrong';
 
   @override
-  String pluginsUpdateNeedsReview(String name) {
-    return 'The new version of $name adds hosts or permissions: tap Review.';
-  }
-
-  @override
   String pluginsUpdateAllUpdated(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
       other: 'Updated $count plugins',
       one: 'Updated 1 plugin',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String pluginsUpdateAllReview(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          '$count versions to review (new hosts or permissions): open each one',
-      one: '1 version to review (new hosts or permissions): open it',
     );
     return '$_temp0';
   }
@@ -11865,18 +11818,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsPageUpdateBusy => 'Working';
-
-  @override
-  String pluginsPageReviewBody(String hosts) {
-    return 'The new version also connects to $hosts: look before you update.';
-  }
-
-  @override
-  String get pluginsPageReviewBodyAny =>
-      'The new version adds hosts or permissions: look before you update.';
-
-  @override
-  String get pluginsPageReviewButton => 'See the update';
 
   @override
   String get pluginsPageRefreshList => 'Refresh the list';

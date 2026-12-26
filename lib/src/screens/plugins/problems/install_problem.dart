@@ -95,7 +95,7 @@ InstallProblem? problemOfPrepareFailure(
 };
 
 /// What is wrong with the prepared [held] package, or null when it can be
-/// installed or updated (new hosts are for the screen to show, not a problem).
+/// installed or updated.
 InstallProblem? problemOfHeld(HeldPackage held) {
   final source = held.source;
   final isFile = source is FileHeldSource;

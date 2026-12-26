@@ -27,7 +27,7 @@ class PackageWriter {
   final PluginConfigStore _config;
 
   /// Writes [package] for [installId]. [mode] `install` inserts or revives the
-  /// row from [source] (installing is the consent to the package's hosts);
+  /// row from [source];
   /// `update` and `repair` point the live row at the new folder, keep its
   /// source and config, and (update only) move the config to the new form in
   /// the same transaction.

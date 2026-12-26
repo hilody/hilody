@@ -18,15 +18,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../support/icon_button_finders.dart';
 
-StoreRowView _row(String id, String name, {bool needsReview = false}) =>
-    StoreRowView(
-      installId: id,
-      name: name,
-      author: 'hilody',
-      kind: PluginKind.lyrics,
-      state: StoreItemState.updateAvailable,
-      needsReview: needsReview,
-    );
+StoreRowView _row(String id, String name) => StoreRowView(
+  installId: id,
+  name: name,
+  author: 'hilody',
+  kind: PluginKind.lyrics,
+  state: StoreItemState.updateAvailable,
+);
 
 class _Failures extends UpdateFailures {
   _Failures(this.lines);
@@ -105,38 +103,6 @@ void main() {
     await tester.pump();
     expect(downloads.cancelled, ['a']);
     expect(tapped, ['b']);
-  });
-
-  testWidgets('a row that needs review keeps the eye over a kept error', (
-    tester,
-  ) async {
-    final reviewed = <String>[];
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          updateFailuresProvider.overrideWith(() => _Failures({'a': 'broke'})),
-          pluginIconProvider.overrideWith((ref, id) async => null),
-        ],
-        child: MaterialApp(
-          theme: buildHilodyTheme(brightness: Brightness.light),
-          locale: const Locale('en'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: UpdateRow(
-              row: _row('a', 'First', needsReview: true),
-              actions: StoreActions(
-                onReview: (_, row) => reviewed.add(row.installId),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.pump();
-    expect(find.byIcon(KIcons.refresh), findsNothing);
-    await tester.tap(byIconButton('Review the update of First'));
-    expect(reviewed, ['a']);
   });
 
   testWidgets('a retry shows its status in place of the old red line', (

@@ -99,7 +99,10 @@ void main() {
         expect(read, isA<StreamPlayable>());
         final answer = (read as StreamPlayable).answer;
         expect(_containers[slug], contains(answer.container));
-        expect(hostSetCovers(hosts, [answer.url.host]), isTrue);
+        expect(
+          hosts.any((h) => HostPattern.tryParse(h)!.matches(answer.url.host)),
+          isTrue,
+        );
         expect(answer.url.query, 'fixture=1');
       });
 

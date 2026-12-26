@@ -15,12 +15,7 @@ import '../support/install_fixtures.dart';
 import '../support/page_fixtures.dart';
 import '../support/plugin_fixtures.dart';
 
-const _update = PluginPageUpdate(
-  version: 4,
-  needsReview: false,
-  newHosts: [],
-  repoId: 1,
-);
+const _update = PluginPageUpdate(version: 4, repoId: 1);
 
 Future<(FakeInstallOps, StoreFixture)> _pump(
   WidgetTester tester,
@@ -75,32 +70,6 @@ void main() {
       expect(find.bySemanticsLabel('Working'), findsOneWidget);
       // Kept unseen under the spinner, so the button does not change size.
       expect(find.text('Update').hitTestable(), findsNothing);
-      expect(ops.updateCalls, isEmpty);
-    });
-
-    testWidgets('a version that adds hosts is looked at first', (tester) async {
-      final (ops, _) = await _pump(
-        tester,
-        pageData(
-          update: const PluginPageUpdate(
-            version: 4,
-            needsReview: true,
-            newHosts: ['lyric.zmdcdn.me'],
-            repoId: 1,
-          ),
-        ),
-      );
-      expect(
-        find.text(
-          'The new version also connects to lyric.zmdcdn.me: look before '
-          'you update.',
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('Update'), findsNothing);
-      await tester.tap(find.text('See the update'));
-      await tester.pump();
-      expect(ops.prepared, ['update:id-demo']);
       expect(ops.updateCalls, isEmpty);
     });
 
@@ -304,25 +273,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(ops.repairCalls, ['id-demo']);
       expect(find.text('Reinstalled Demo'), findsOneWidget);
-    });
-
-    testWidgets('a repair that adds hosts opens the update screen', (
-      tester,
-    ) async {
-      final ops = FakeInstallOps()
-        ..onRepair = (_) async => InstallNeedsReview(heldOf());
-      await _pump(
-        tester,
-        pageData(
-          alerts: {PluginAlert.packageMissing},
-          missing: RestoreAction.download,
-        ),
-        ops: ops,
-      );
-      await tester.tap(find.text('Reinstall'));
-      await tester.pump();
-      await tester.pump();
-      expect(ops.prepared, ['update:id-demo']);
     });
 
     testWidgets('a file install gets the sentence and no button', (
