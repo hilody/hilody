@@ -182,7 +182,11 @@ Future<void> retryCloudAccount(WidgetRef ref, String uid) async {
   StorageProvider? provider;
   try {
     provider = connections.openAccount(row.source);
-    final result = await provider.connect(cancel: CancelToken());
+    final opened = provider;
+    final result = await connections.use(
+      opened,
+      () => opened.connect(cancel: CancelToken()),
+    );
     if (result case Err(:final error)) failure = error;
   } on SourceError catch (error) {
     failure = error;
@@ -210,11 +214,12 @@ CloudAccountRepository checkingRepository(
   repo.sync,
   repo.events,
   defaultCancel: token,
-  wrapCheck: (provider) => _AccountCheck(provider, token),
+  wrapCheck: (provider) => _AccountCheck(repo.connections, provider, token),
 );
 
 class _AccountCheck implements StorageProvider, RemoteScanProvider {
-  _AccountCheck(this.provider, this.token);
+  _AccountCheck(this.connections, this.provider, this.token);
+  final CloudConnections connections;
   final StorageProvider provider;
   final CancelToken token;
   // Share one budget across connect and any root probes. Queuing a write
@@ -270,13 +275,19 @@ class _AccountCheck implements StorageProvider, RemoteScanProvider {
   @override
   Future<Result<ConnectionResult, SourceError>> connect({
     required CancelToken cancel,
-  }) => _check(() => provider.connect(cancel: token));
+  }) => _check(
+    // The check may time out here while the request still runs.
+    () => connections.use(provider, () => provider.connect(cancel: token)),
+  );
   @override
   Future<Result<ScanProbe, SourceError>> probe(
     String folderKey, {
     required CancelToken cancel,
   }) => _check(
-    () => (provider as RemoteScanProvider).probe(folderKey, cancel: token),
+    () => connections.use(
+      provider,
+      () => (provider as RemoteScanProvider).probe(folderKey, cancel: token),
+    ),
   );
 
   // This adapter is private to add/edit. No browsing, media or listing calls.

@@ -108,6 +108,21 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   not match `traits.refreshesSongs`, throws `CloudSourceMisconfigured`.
   What is still open starts to close with the services, which does not wait for
   it, and is closed by a before-exit hook, which does.
+- **Borrowing:** `CloudConnections` alone counts who is using a provider.
+  Whoever uses one that another may give back borrows it (`borrow`, or `use`
+  around one body). `giveBack` closes only after the last borrower, and its
+  future completes then; a later borrow fails with a `cancelled` `SourceError`;
+  `closeAll` waits 500 ms for borrowers and then closes anyway. A Riverpod listener
+  is not enough, because `invalidate` disposes a provider that is listened to.
+  Who opens and gives back, and who borrows:
+
+  | Opens and gives back | Borrows |
+  |---|---|
+  | `cloudStorageProvider` | browse lookup (until the runner's call ends), `BrowseTrackWriter` cover imports (`OneShotStorageLookup.use`), folder picker (one level) |
+  | `CloudAccountSessions` (one per account) | a playback stream until it ends, `CloudTrackBytes` until the body is closed (a body nobody listens to: `ProxyLimits.openDeadline`), lyrics, song refresh, sidecar cover on play |
+  | add, edit (`openCheck`) | the login check and probes, which may outlive their 10 s limit |
+  | `retryCloudAccount` | its `connect` |
+  | sync, cover-miss recovery | nothing: their own provider, given back after the work |
 - **Lifecycle (`CloudAccountRepository`):** connects before adding, writing
   the address the source normalizes (`CloudSource.normalizeRoot`; a `root` or
   `account` the sign-in answers replaces the typed one), `sources`, and enabled
@@ -392,9 +407,10 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   adapters pass `cloudBrowseRequestDeadline` (9 s, under
   `AccountBrowseRunner.defaultTimeout` 10 s) so long host pauses surface as
   `rateLimited`. `CloudConnections.browse`
-  asks the source for the adapter, also after the provider was given back
-  (Riverpod disposes the one-shot storage in a microtask under a
-  `ProviderScope`); callers check `is LibraryCloudBrowse` / `is FolderCloudBrowse`.
+  asks the source for the adapter, also after the provider was given back.
+  `cloudBrowseLookupProvider` takes the work to do with the adapter and borrows
+  the storage until it completes (`lendBrowseAdapter` for a runner call);
+  callers check `is LibraryCloudBrowse` / `is FolderCloudBrowse`.
 - **`AccountBrowseRunner` (`account_browse_runner.dart`):** interactive browse
   (`SourcePriority.interactive`, 10 s `defaultTimeout`) for
   `viewedCloudAccountUidProvider(kind)` (sole caller of `setViewedAccount`).

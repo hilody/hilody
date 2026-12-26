@@ -144,6 +144,11 @@ class CloudAccountSessions {
     }
   }
 
+  /// Keeps one of [providerFor] open until the answered call, also when the
+  /// session drops it meanwhile: see [CloudConnections.borrow].
+  void Function() borrow(StorageProvider provider) =>
+      _connections.borrow(provider);
+
   void _giveBack(StorageProvider? provider) {
     if (provider != null) unawaited(_connections.giveBack(provider));
   }
