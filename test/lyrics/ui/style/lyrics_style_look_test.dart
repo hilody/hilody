@@ -4,6 +4,8 @@ import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_body.dart';
 import 'package:hilody/src/lyrics/ui/style/chat_look.dart';
+import 'package:hilody/src/lyrics/ui/style/code_look.dart';
+import 'package:hilody/src/lyrics/ui/style/dialog_look.dart';
 import 'package:hilody/src/lyrics/ui/style/list_look.dart';
 import 'package:hilody/src/lyrics/ui/style/lyrics_style_look.dart';
 import 'package:hilody/src/lyrics/ui/style/route_look.dart';
@@ -24,6 +26,8 @@ void main() {
         LyricsStyle.list: ListLyricsLook,
         LyricsStyle.chat: ChatLyricsLook,
         LyricsStyle.route: RouteLyricsLook,
+        LyricsStyle.code: CodeLyricsLook,
+        LyricsStyle.dialog: DialogLyricsLook,
       },
     );
   });

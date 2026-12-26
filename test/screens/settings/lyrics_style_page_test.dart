@@ -63,6 +63,8 @@ void main() {
       tester,
       location: SettingsPaths.lyricsStyle,
       scaffold: true,
+      // Every card and the switch under them.
+      size: const Size(800, 1400),
     );
     const row = 'Translation as a reply';
     expect(find.text(row), findsNothing);
@@ -79,6 +81,35 @@ void main() {
     await tester.tap(_card('Two-sided chat'));
     await tester.pumpAndSettle();
     expect(h.container.read(lyricsChatReplyProvider), isTrue);
+  });
+
+  testWidgets('the hint switch shows for the styles that type their lines', (
+    tester,
+  ) async {
+    final h = await pumpSettings(
+      tester,
+      location: SettingsPaths.lyricsStyle,
+      scaffold: true,
+      // Every card and the switch under them.
+      size: const Size(800, 1400),
+    );
+    const row = 'Show what comes next';
+    expect(find.text(row), findsNothing);
+    await tester.ensureVisible(_card('Code'));
+    await tester.tap(_card('Code'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(row));
+    await tester.tap(find.text(row));
+    await tester.pumpAndSettle();
+    expect(h.container.read(lyricsHintProvider), isTrue);
+    await tester.ensureVisible(_card('List'));
+    await tester.tap(_card('List'));
+    await tester.pumpAndSettle();
+    expect(find.text(row), findsNothing);
+    await tester.ensureVisible(_card('Game dialog'));
+    await tester.tap(_card('Game dialog'));
+    await tester.pumpAndSettle();
+    expect(find.text(row), findsOneWidget);
   });
 
   testWidgets('the arrow keys choose a card', (tester) async {

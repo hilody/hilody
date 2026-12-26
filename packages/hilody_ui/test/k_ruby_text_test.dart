@@ -6,6 +6,79 @@ import 'support/host.dart';
 
 void main() {
   group('KRubyText', () {
+    testWidgets('painter measures what build draws', (tester) async {
+      const cases = [
+        KRubyText(
+          'Anh vẫn đứng chờ em ở cuối con đường ngập lá vàng mùa thu ấy',
+          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+        ),
+        KRubyText(
+          '夜空に光る星を見上げて君のことを思い出すよ',
+          spans: [
+            KRubySpan(start: 0, end: 2, text: 'よぞら'),
+            KRubySpan(start: 3, end: 4, text: 'ひか'),
+            KRubySpan(start: 5, end: 6, text: 'ほし'),
+            KRubySpan(start: 8, end: 9, text: 'みあ'),
+            KRubySpan(start: 11, end: 12, text: 'きみのなまえのながい'),
+          ],
+          style: TextStyle(fontSize: 24, height: 1.3),
+          rubyGap: 2,
+        ),
+        KRubyText(
+          'أنا أنتظرك في نهاية الطريق المليء بأوراق الخريف',
+          textDirection: TextDirection.rtl,
+          style: TextStyle(fontSize: 22),
+        ),
+      ];
+      for (final scale in const [1.0, 2.0]) {
+        for (final line in cases) {
+          late BuildContext context;
+          await tester.pumpWidget(
+            host(
+              Builder(
+                builder: (c) => MediaQuery(
+                  data: MediaQuery.of(c)
+                      .copyWith(textScaler: TextScaler.linear(scale)),
+                  // Scrolls, so a tall line is not cut to the screen.
+                  child: SingleChildScrollView(
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: SizedBox(
+                        width: 200,
+                        child: Builder(
+                          builder: (c) {
+                            context = c;
+                            return Align(
+                              alignment: Alignment.topLeft,
+                              child: line,
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          final painter = line.painter(context, maxWidth: 200);
+          final drawn = tester.getSize(find.byWidget(line));
+          expect(
+            painter.height,
+            closeTo(drawn.height, 0.01),
+            reason: '${line.text} x$scale',
+          );
+          expect(
+            painter.width,
+            closeTo(drawn.width, 0.01),
+            reason: '${line.text} x$scale',
+          );
+          expect(painter.computeLineMetrics().length, greaterThan(1));
+          painter.dispose();
+        }
+      }
+    });
+
     testWidgets('places ruby centered directly above its base text', (
       tester,
     ) async {

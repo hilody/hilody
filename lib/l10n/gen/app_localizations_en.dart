@@ -8854,6 +8854,47 @@ class AppLocalizationsEn extends AppLocalizations {
       'Each line is a station. The train reaches the next one as the next line starts.';
 
   @override
+  String get lyricsStyleCode => 'Code';
+
+  @override
+  String get lyricsStyleCodeDesc =>
+      'Each line is a line of code, typed as it is sung.';
+
+  @override
+  String get lyricsStyleDialog => 'Game dialog';
+
+  @override
+  String get lyricsStyleDialogDesc =>
+      'Lyrics show in a dialog box, as in a game.';
+
+  @override
+  String get lyricsDialogLog => 'Log';
+
+  @override
+  String get lyricsDialogBack => 'Back to the sung line';
+
+  @override
+  String get lyricsDialogNext => 'Next';
+
+  @override
+  String get lyricsDialogEnd => 'End of song';
+
+  @override
+  String get lyricsDialogReplay => 'sing it again';
+
+  @override
+  String lyricsDialogBoxLabel(String name, String line) {
+    return '$name: $line';
+  }
+
+  @override
+  String get lyricsStyleHint => 'Show what comes next';
+
+  @override
+  String get lyricsStyleHintDesc =>
+      'The part not sung yet shows faintly, to sing along.';
+
+  @override
   String get lyricsStyleReply => 'Translation as a reply';
 
   @override
@@ -9087,6 +9128,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lyricsSettingsSizeLarge => 'Large';
+
+  @override
+  String get lyricsSettingsAlignLeftStyle =>
+      'This lyrics style always starts at the left.';
 
   @override
   String get lyricsSettingsAlign => 'Lyrics alignment';

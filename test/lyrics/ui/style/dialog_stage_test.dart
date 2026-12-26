@@ -1,0 +1,932 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
+import 'package:hilody/src/lyrics/domain/reading/lyrics_reading.dart';
+import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
+import 'package:hilody/src/lyrics/ui/style/dialog_art.dart';
+import 'package:hilody/src/lyrics/ui/style/dialog_box.dart';
+import 'package:hilody/src/lyrics/ui/style/dialog_log_row.dart';
+import 'package:hilody/src/lyrics/ui/style/dialog_stage.dart';
+import 'package:hilody/src/lyrics/ui/synced_lyrics_list.dart';
+import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/ui/track_cover.dart';
+import 'package:hilody/src/text/domain/line_reading.dart';
+import 'package:hilody/src/text/domain/romanizer.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../lyric_playback.dart';
+import '../lyrics_ui_host.dart';
+import '../translation/translation_ui_host.dart';
+
+Duration _s(num seconds) => Duration(milliseconds: (seconds * 1000).round());
+
+/// Forty words, one a second from [from]: more rows than the box holds.
+LyricLine _long(int from) {
+  final text = List.filled(40, 'abcdef').join(' ');
+  return LyricLine(
+    _s(from),
+    text,
+    words: [
+      for (var i = 0; i < 40; i++)
+        LyricWord(_s(from + i), _s(from + i + 1), i * 7, i * 7 + 6),
+    ],
+  );
+}
+
+/// Six short lines 4 s apart, a long one, a short break, a long break.
+Lyrics _lyrics() => Lyrics(
+  lines: [
+    for (var i = 0; i < 6; i++) LyricLine(_s(i * 4), 'line $i'),
+    _long(24),
+    LyricLine(_s(70), 'before the break'),
+    LyricLine(_s(72), ''),
+    LyricLine(_s(74), 'after the break'),
+    LyricLine(_s(76), ''),
+    LyricLine(_s(86), 'last'),
+    LyricLine(_s(90), List.filled(40, 'abcdef').join(' ')),
+  ],
+  synced: true,
+  origin: LyricsOrigin.lrc,
+);
+
+void main() {
+  late LyricsUiHost host;
+  late LyricPlayback playback;
+
+  Future<void> open(
+    WidgetTester tester, {
+    int line = 3,
+    LyricsAutoReturn autoReturn = LyricsAutoReturn.off,
+    bool still = false,
+    Size size = const Size(400, 800),
+    double textScale = 1,
+    Lyrics? lyrics,
+    TrackId? trackId,
+    List<Override> extra = const [],
+    Widget Function(Widget view)? around,
+  }) async {
+    playback = LyricPlayback();
+    addTearDown(playback.dispose);
+    playback.playing.value = true;
+    playback.report(line * 4000);
+    host = LyricsUiHost(extra: [...playback.overrides, ...extra]);
+    final view = SyncedLyricsView(
+      style: LyricsStyle.dialog,
+      lyrics: lyrics ?? _lyrics(),
+      trackId: trackId,
+      lineSize: 25,
+      sidePadding: 24,
+      viewportHeight: size.height,
+      dim: LyricsDim.light,
+      align: LyricsAlign.start,
+      autoReturn: autoReturn,
+    );
+    await host.pump(
+      tester,
+      around?.call(view) ?? view,
+      size: size,
+      textScale: textScale,
+      disableAnimations: still,
+    );
+    host.setLine(line);
+    await settleScroll(tester);
+    await settleScroll(tester);
+  }
+
+  final box = find.byKey(dialogBoxKey);
+  final button = find.byKey(dialogLogButtonKey);
+  bool isOpen(WidgetTester tester) =>
+      find.text('Back to the sung line').evaluate().isNotEmpty;
+
+  Finder inBox(String text) => find.descendant(
+    of: find.byType(DialogBox),
+    matching: find.textContaining(text, findRichText: true),
+  );
+  Finder inColumn(String text) => find.descendant(
+    of: find.byKey(dialogColumnKey),
+    matching: find.text(text),
+  );
+
+  /// The row of the log that holds [text].
+  Finder logRow(String text) =>
+      find.descendant(of: find.byType(DialogLogRow), matching: find.text(text));
+
+  Future<void> settle(WidgetTester tester) async {
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+
+  testWidgets('the box keeps one height as lines and pages change', (
+    tester,
+  ) async {
+    await open(tester);
+    final height = tester.getSize(box).height;
+    for (final (line, at) in [(5, 20000), (6, 24000), (6, 55000), (8, 72000)]) {
+      playback.report(at);
+      host.setLine(line);
+      await settle(tester);
+      expect(tester.getSize(box).height, height, reason: 'line $line at $at');
+    }
+  });
+
+  testWidgets('a long line turns pages with the voice, and a tap starts it '
+      'again on page one while the seek is still on its way', (tester) async {
+    await open(tester, line: 6);
+    String page() => tester.widget<Text>(find.byKey(dialogPageKey)).data!;
+    expect(page(), startsWith('1/'));
+    playback.report(60000);
+    await settle(tester);
+    expect(page(), isNot(startsWith('1/')));
+
+    final gate = Completer<void>();
+    host.player.seekGate = gate.future;
+    await tester.tap(box);
+    await tester.pump();
+    expect(host.player.seekTargets, [_s(24)]);
+    expect(page(), startsWith('1/'));
+    gate.complete();
+  });
+
+  testWidgets('with animations off the page shows whole and still turns', (
+    tester,
+  ) async {
+    await open(tester, line: 6, still: true);
+    expect(
+      find.descendant(of: box, matching: find.byType(KTextSweep)),
+      findsNothing,
+    );
+    String page() => tester.widget<Text>(find.byKey(dialogPageKey)).data!;
+    final first = page();
+    // Where the second page starts, found by the reports alone.
+    var turn = 25000;
+    while (page() == first && turn < 70000) {
+      playback.report(turn += 500);
+      await tester.pump();
+    }
+    playback.report(turn - 800);
+    await tester.pump();
+    // A second report ahead of the first: the song is seen moving.
+    playback.report(turn - 700);
+    await tester.pump();
+    expect(page(), first);
+    // No report: only the clock can carry the song over the turn.
+    for (var i = 0; i < 25; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(page(), isNot(first));
+  });
+
+  testWidgets('a tall line without word times grows the box, but not while '
+      'the log is open', (tester) async {
+    await open(tester);
+    final height = tester.getSize(box).height;
+    await tester.tap(button);
+    await settle(tester);
+    final held = tester.getSize(box).height;
+    host.setLine(12);
+    await settle(tester);
+    expect(tester.getSize(box).height, held);
+    await tester.tap(button);
+    await settle(tester);
+    expect(tester.getSize(box).height, greaterThan(height));
+  });
+
+  testWidgets('a short break keeps the line just sung, once', (tester) async {
+    await open(tester, line: 7);
+    host.setLine(8);
+    await settle(tester);
+    expect(inBox('before the break'), findsOneWidget);
+    expect(inColumn('before the break'), findsNothing);
+    host.setLine(10);
+    await settle(tester);
+    expect(inColumn('after the break'), findsOneWidget);
+    expect(inBox('after the break'), findsNothing);
+    expect(inBox('10'), findsOneWidget);
+  });
+
+  testWidgets('closed, the list is neither read nor pressed', (tester) async {
+    await open(tester);
+    final handle = tester.ensureSemantics();
+    expect(find.bySemanticsLabel('line 4'), findsNothing);
+    await tester.tapAt(const Offset(200, 200));
+    await tester.pump();
+    expect(host.player.seekTargets, isEmpty);
+    handle.dispose();
+  });
+
+  testWidgets('the lines just sung stand in the column and seek', (
+    tester,
+  ) async {
+    await open(tester);
+    for (final text in ['line 0', 'line 1', 'line 2']) {
+      expect(inColumn(text), findsOneWidget);
+    }
+    expect(inColumn('line 3'), findsNothing);
+    await tester.tap(inColumn('line 1'));
+    await tester.pump();
+    expect(host.player.seekTargets, [_s(4)]);
+  });
+
+  for (final start in ['scene', 'column']) {
+    testWidgets('a drag that opens the log from the $start moves a row as far '
+        'as the finger', (tester) async {
+      await open(tester);
+      final from = start == 'column'
+          ? tester.getCenter(inColumn('line 2'))
+          : const Offset(200, 120);
+      final row = logRow('line 3');
+      final before = tester.getTopLeft(row).dy;
+      final finger = await tester.startGesture(from);
+      // Past the slop, then measure from where the list took the drag.
+      await finger.moveBy(const Offset(0, -40));
+      await tester.pump();
+      final taken = tester.getTopLeft(row).dy;
+      expect(taken, lessThan(before));
+      for (var i = 0; i < 4; i++) {
+        await finger.moveBy(const Offset(0, -15));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(tester.getTopLeft(row).dy, closeTo(taken - 15 * (i + 1), 0.5));
+      }
+      expect(isOpen(tester), isTrue);
+      await finger.up();
+    });
+  }
+
+  testWidgets('a wheel on the column opens the log and scrolls it', (
+    tester,
+  ) async {
+    await open(tester);
+    final row = logRow('line 3');
+    final before = tester.getTopLeft(row).dy;
+    final mouse = TestPointer(1, PointerDeviceKind.mouse);
+    mouse.hover(tester.getCenter(inColumn('line 2')));
+    await tester.sendEventToBinding(mouse.scroll(const Offset(0, 40)));
+    await settle(tester);
+    expect(isOpen(tester), isTrue);
+    expect(tester.getTopLeft(row).dy, closeTo(before - 40, 0.5));
+  });
+
+  for (final (name, set, wait) in [
+    ('off', LyricsAutoReturn.off, 5),
+    ('3 s', LyricsAutoReturn.s3, 3),
+  ]) {
+    testWidgets('the log closes by itself after $wait s, set to $name', (
+      tester,
+    ) async {
+      await open(tester, autoReturn: set);
+      await tester.tap(button);
+      await settle(tester);
+      expect(isOpen(tester), isTrue);
+      await tester.pump(Duration(seconds: wait));
+      await settle(tester);
+      expect(isOpen(tester), isFalse);
+    });
+  }
+
+  testWidgets('under a screen reader the log stays open', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(accessibleNavigation: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await open(tester);
+    await tester.tap(button);
+    await tester.pump(const Duration(seconds: 60));
+    expect(isOpen(tester), isTrue);
+  });
+
+  testWidgets('Back and Esc close the log first', (tester) async {
+    await open(tester);
+    await tester.tap(button);
+    await settle(tester);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(isOpen(tester), isFalse);
+    expect(box, findsOneWidget);
+
+    await tester.tap(button);
+    await settle(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
+    expect(isOpen(tester), isFalse);
+  });
+
+  testWidgets('the log button is 97 by 40, 10 down, and the way back stands '
+      'out without an icon', (tester) async {
+    await open(tester);
+    final shape = find.descendant(of: button, matching: find.byType(Material));
+    expect(tester.getSize(shape), const Size(97, 40));
+    expect(
+      tester.getTopLeft(shape).dy -
+          tester.getTopLeft(find.byType(DialogStage)).dy,
+      10,
+    );
+    await tester.tap(button);
+    await settle(tester);
+    final scheme = Theme.of(tester.element(button)).colorScheme;
+    expect(tester.widget<Material>(shape).color, scheme.primary);
+    expect(tester.widget<Material>(shape).textStyle!.color, scheme.onPrimary);
+    expect(
+      find.descendant(of: button, matching: find.byType(Icon)),
+      findsNothing,
+    );
+  });
+
+  testWidgets('a row of the log seeks to its line and closes it', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.tap(button);
+    await settle(tester);
+    await tester.tap(logRow('line 2'));
+    await settle(tester);
+    expect(host.player.seekTargets, [_s(8)]);
+    expect(isOpen(tester), isFalse);
+  });
+
+  for (final (size, share) in [
+    (const Size(360, 800), .56),
+    (const Size(852, 340), .7),
+    (const Size(900, 600), .56),
+  ]) {
+    testWidgets('at 200 % in $size the box stays within its share', (
+      tester,
+    ) async {
+      await open(tester, line: 6, size: size, textScale: 2);
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getSize(box).height,
+        lessThanOrEqualTo(size.height * share),
+      );
+    });
+  }
+
+  testWidgets('the box reads as one button: who, then the whole line', (
+    tester,
+  ) async {
+    await open(tester, line: 6);
+    final handle = tester.ensureSemantics();
+    playback.report(25000);
+    await settle(tester);
+    expect(find.bySemanticsLabel(': ${_long(24).text}'), findsOneWidget);
+    handle.dispose();
+  });
+
+  final scrollOfBox = find.descendant(
+    of: find.byType(DialogBox),
+    matching: find.byType(Scrollable),
+  );
+
+  testWidgets('typed with the clock, marked at its end, still while paused', (
+    tester,
+  ) async {
+    await open(tester, line: 6);
+    final sweep = tester.widget<KTextSweep>(
+      find.descendant(of: box, matching: find.byType(KTextSweep)),
+    );
+    expect(sweep.position, isNotNull);
+    expect(find.byKey(dialogMarkKey), findsNothing);
+    playback.report(65000);
+    await settle(tester);
+    expect(find.byKey(dialogMarkKey), findsOneWidget);
+    playback.report(30000);
+    playback.playing.value = false;
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(dialogMarkKey), findsOneWidget);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
+  testWidgets('the sung row stands at 55 % of the log above a grown box', (
+    tester,
+  ) async {
+    await open(tester, line: 12);
+    await tester.tap(button);
+    await settle(tester);
+    final list = tester.getRect(find.byType(SyncedLyricsList));
+    final row = tester.getRect(
+      find.ancestor(
+        of: find.byKey(dialogLogCurrentKey),
+        matching: find.byType(DialogLogRow),
+      ),
+    );
+    expect(row.top, closeTo(list.top + .55 * (list.height - row.height), 2));
+  });
+
+  testWidgets('a row hidden behind the scene takes no press', (tester) async {
+    await open(tester);
+    await tester.tapAt(Offset(370, tester.getCenter(logRow('line 4')).dy));
+    await tester.pump();
+    expect(host.player.seekTargets, isEmpty);
+  });
+
+  testWidgets('the third line of the column is fainter and the column is '
+      'not read under the log', (tester) async {
+    await open(tester);
+    expect(
+      tester
+          .widget<Opacity>(
+            find
+                .ancestor(
+                  of: inColumn('line 0'),
+                  matching: find.byType(Opacity),
+                )
+                .first,
+          )
+          .opacity,
+      .55,
+    );
+    final handle = tester.ensureSemantics();
+    expect(find.semantics.byLabel('line 2'), findsOne);
+    await tester.tap(button);
+    // While it still fades out.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    // The row of the log alone.
+    expect(find.semantics.byLabel('line 2'), findsOne);
+    handle.dispose();
+  });
+
+  testWidgets('a tall line without word times grows the box to 74 % at most', (
+    tester,
+  ) async {
+    await open(tester, line: 12, size: const Size(400, 500));
+    expect(tester.getSize(box).height, lessThanOrEqualTo(500 * .74));
+    expect(tester.getSize(box).height, greaterThan(500 * .56));
+  });
+
+  testWidgets('the scene has 28 cells across the area', (tester) async {
+    await open(tester);
+    final scene = find.byType(DialogScene);
+    final size = tester.getSize(scene);
+    final cover = tester.widget<TrackCover>(
+      find.descendant(of: scene, matching: find.byType(TrackCover)),
+    );
+    expect(cover.decodePixels, (28 * size.longestSide / size.width).round());
+  });
+
+  testWidgets('a box that fits leaves a drag alone', (tester) async {
+    await open(tester);
+    final position = tester.state<ScrollableState>(scrollOfBox).position;
+    expect(position.physics.shouldAcceptUserOffset(position), isFalse);
+  });
+
+  for (final how in ['a drag', 'the wheel']) {
+    testWidgets('$how on a box too short for its line scrolls it', (
+      tester,
+    ) async {
+      await open(tester, line: 12, size: const Size(400, 500));
+      final position = tester.state<ScrollableState>(scrollOfBox).position;
+      expect(position.maxScrollExtent, greaterThan(0));
+      if (how == 'a drag') {
+        await tester.drag(box, const Offset(0, -100));
+      } else {
+        final mouse = TestPointer(1, PointerDeviceKind.mouse);
+        mouse.hover(tester.getCenter(box));
+        await tester.sendEventToBinding(mouse.scroll(const Offset(0, 50)));
+      }
+      await tester.pump();
+      expect(position.pixels, greaterThan(0));
+      expect(host.player.seekTargets, isEmpty);
+    });
+  }
+
+  testWidgets('hover and press show on the ground of the frame', (
+    tester,
+  ) async {
+    await open(tester);
+    final ink = find.descendant(of: box, matching: find.byType(InkWell));
+    final surface = Theme.of(tester.element(box)).colorScheme.onSurface;
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    // A highlight rounds its alpha to a byte.
+    PaintPattern shows(double alpha) => paints
+      ..something((method, arguments) {
+        if (method != #drawRRect) return false;
+        final color = (arguments[1] as Paint).color;
+        return (color.a - alpha).abs() < .005 &&
+            color.withValues(alpha: 1).toARGB32() == surface.toARGB32();
+      });
+    await mouse.moveTo(tester.getCenter(box));
+    await settle(tester);
+    expect(Material.of(tester.element(ink)), shows(.08));
+    expect(Material.of(tester.element(ink)), isNot(shows(.16)));
+    await mouse.moveTo(Offset.zero);
+    final finger = await tester.press(box);
+    // The press is told after a moment, then fades in.
+    await settle(tester);
+    await settle(tester);
+    expect(Material.of(tester.element(ink)), shows(.16));
+    await finger.up();
+  });
+
+  testWidgets('a translation in place of the line leaves the original above, '
+      'both in view', (tester) async {
+    await open(tester, trackId: trackOne, extra: translationOverrides());
+    await turnTranslationOn(host.container, replace: true);
+    final translation = List.filled(6, 'uvwxyz').join(' ');
+    host.container
+        .read(viewBox.notifier)
+        .set(readyView({'line 3': translation}));
+    await settle(tester);
+    expect(
+      tester.getTopLeft(inBox('line 3')).dy,
+      lessThan(tester.getTopLeft(inBox(translation)).dy),
+    );
+    final position = tester.state<ScrollableState>(scrollOfBox).position;
+    expect(position.maxScrollExtent, 0);
+    final handle = tester.ensureSemantics();
+    expect(find.bySemanticsLabel(': line 3, $translation'), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('the name stays clear of the words at twice the text', (
+    tester,
+  ) async {
+    await open(tester, textScale: 2);
+    final name = find.descendant(
+      of: find.byType(DialogBox),
+      matching: find.text(''),
+    );
+    // Its whole row, not squeezed into the room of a small one.
+    expect(tester.getSize(name).height, greaterThanOrEqualTo(52));
+    expect(
+      tester.getRect(name).bottom,
+      lessThanOrEqualTo(tester.getRect(inBox('line 3')).top),
+    );
+  });
+
+  for (final scale in [1.5, 2.0]) {
+    testWidgets('the page number and the mark stay under the words at $scale '
+        'times the text', (tester) async {
+      await open(tester, line: 6, textScale: scale);
+      playback.report(65000);
+      await settle(tester);
+      final words = tester.getRect(scrollOfBox);
+      for (final key in [dialogPageKey, dialogMarkKey]) {
+        expect(
+          tester.getRect(find.byKey(key)).top,
+          greaterThanOrEqualTo(words.bottom),
+        );
+      }
+    });
+  }
+
+  testWidgets('the box shows where the keyboard stands', (tester) async {
+    await open(tester);
+    expect(find.byKey(dialogFocusKey), findsNothing);
+    for (var i = 0; i < 4; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      if (find.byKey(dialogFocusKey).evaluate().isNotEmpty) break;
+    }
+    expect(find.byKey(dialogFocusKey), findsOneWidget);
+  });
+
+  testWidgets('Tab goes through the stage before the column beside it', (
+    tester,
+  ) async {
+    final beside = [
+      for (var i = 0; i < 3; i++) FocusNode(debugLabel: 'beside $i'),
+    ];
+    addTearDown(() {
+      for (final node in beside) {
+        node.dispose();
+      }
+    });
+    await open(
+      tester,
+      size: const Size(900, 800),
+      around: (view) => Row(
+        children: [
+          SizedBox(
+            width: 200,
+            // One at the height of the button, of the box and of the next
+            // line.
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                for (final node in beside)
+                  TextButton(
+                    focusNode: node,
+                    onPressed: () {},
+                    child: const Text('beside'),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(child: view),
+        ],
+      ),
+    );
+    Future<String> tab() async {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      if (find.byKey(dialogFocusKey).evaluate().isNotEmpty) return 'box';
+      final at = FocusManager.instance.primaryFocus!;
+      if (beside.contains(at)) return at.debugLabel!;
+      final element = at.context! as Element;
+      var name = 'other';
+      element.visitAncestorElements((ancestor) {
+        final key = ancestor.widget.key;
+        if (key == dialogLogButtonKey) name = 'log';
+        if (key == dialogNextKey) name = 'next';
+        return name == 'other';
+      });
+      return name;
+    }
+
+    final button0 = find.descendant(of: button, matching: find.byType(Icon));
+    Focus.of(tester.element(button0)).requestFocus();
+    await tester.pump();
+    expect(
+      [await tab(), await tab(), await tab()],
+      ['box', 'next', startsWith('beside')],
+    );
+  });
+
+  testWidgets('a new line does not build the hidden log again', (tester) async {
+    await open(tester);
+    var built = 0;
+    debugOnRebuildDirtyWidget = (element, _) {
+      if (element.widget is DialogLogRow) built++;
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+    host.setLine(4);
+    await tester.pump();
+    debugOnRebuildDirtyWidget = null;
+    // The line left and the line reached.
+    expect(built, lessThanOrEqualTo(2));
+  });
+
+  testWidgets('opening the log takes no focus from a text field, and gives '
+      'back what it took', (tester) async {
+    final field = FocusNode();
+    final other = FocusNode();
+    addTearDown(field.dispose);
+    addTearDown(other.dispose);
+    await open(
+      tester,
+      autoReturn: LyricsAutoReturn.s3,
+      around: (view) => Column(
+        children: [
+          TextField(focusNode: field),
+          Focus(focusNode: other, child: const SizedBox(height: 10)),
+          Expanded(child: view),
+        ],
+      ),
+      size: const Size(400, 900),
+    );
+    Future<void> wheel() async {
+      final mouse = TestPointer(1, PointerDeviceKind.mouse);
+      mouse.hover(tester.getCenter(inColumn('line 2')));
+      await tester.sendEventToBinding(mouse.scroll(const Offset(0, 40)));
+      await settle(tester);
+      expect(isOpen(tester), isTrue);
+    }
+
+    Future<void> close() async {
+      await tester.pump(const Duration(seconds: 3));
+      await settle(tester);
+      expect(isOpen(tester), isFalse);
+    }
+
+    field.requestFocus();
+    await tester.pump();
+    await wheel();
+    expect(field.hasPrimaryFocus, isTrue);
+    await close();
+    other.requestFocus();
+    await tester.pump();
+    await wheel();
+    expect(other.hasPrimaryFocus, isFalse);
+    await close();
+    expect(other.hasPrimaryFocus, isTrue);
+  });
+
+  testWidgets('closing the log gives focus back to a node of another scope', (
+    tester,
+  ) async {
+    final other = FocusNode();
+    addTearDown(other.dispose);
+    await open(
+      tester,
+      autoReturn: LyricsAutoReturn.s3,
+      around: (view) => Column(
+        children: [
+          Focus(focusNode: other, child: const SizedBox(height: 10)),
+          Expanded(child: FocusScope(child: view)),
+        ],
+      ),
+    );
+    other.requestFocus();
+    await tester.pump();
+    final mouse = TestPointer(1, PointerDeviceKind.mouse);
+    mouse.hover(tester.getCenter(inColumn('line 2')));
+    await tester.sendEventToBinding(mouse.scroll(const Offset(0, 40)));
+    await settle(tester);
+    expect(other.hasPrimaryFocus, isFalse);
+    await tester.pump(const Duration(seconds: 3));
+    await settle(tester);
+    expect(other.hasPrimaryFocus, isTrue);
+  });
+
+  testWidgets('a trackpad fling on the column carries on', (tester) async {
+    await open(tester);
+    final scroll = tester
+        .widget<SyncedLyricsList>(find.byType(SyncedLyricsList))
+        .scroll;
+    final before = scroll.offset;
+    final at = tester.getCenter(inColumn('line 2'));
+    final pad = await tester.createGesture(kind: PointerDeviceKind.trackpad);
+    await pad.panZoomStart(at);
+    for (var i = 1; i <= 4; i++) {
+      await pad.panZoomUpdate(
+        at,
+        pan: Offset(0, -20.0 * i),
+        timeStamp: Duration(milliseconds: 10 * i),
+      );
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    await pad.panZoomEnd(timeStamp: const Duration(milliseconds: 41));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(scroll.offset - before, greaterThan(100));
+  });
+
+  testWidgets('a right-to-left line starts from the right in the column and '
+      'the log', (tester) async {
+    const arabic = 'مرحبا';
+    await open(
+      tester,
+      line: 1,
+      lyrics: Lyrics(
+        lines: [
+          const LyricLine(Duration.zero, arabic),
+          LyricLine(_s(4), 'next'),
+        ],
+        synced: true,
+        origin: LyricsOrigin.lrc,
+      ),
+    );
+    for (final text in [inColumn(arabic), logRow(arabic)]) {
+      expect(tester.widget<Text>(text).textDirection, TextDirection.rtl);
+    }
+  });
+
+  testWidgets('a translation that arrives reaches the log', (tester) async {
+    await open(tester, trackId: trackOne, extra: translationOverrides());
+    await turnTranslationOn(host.container);
+    await settle(tester);
+    await tester.tap(button);
+    await settle(tester);
+    host.container.read(viewBox.notifier).set(readyView({'line 3': 'uvw'}));
+    await settle(tester);
+    expect(
+      find.descendant(
+        of: find.byType(DialogLogRow),
+        matching: find.textContaining('uvw', findRichText: true),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a reading that arrives under the open log does not move the '
+      'box', (tester) async {
+    AsyncValue<LyricsReading?> answer = const AsyncLoading();
+    await open(
+      tester,
+      extra: [
+        lyricsReadingLangProvider.overrideWith((ref, key) => ReadingLang.ko),
+        lyricsReadingProvider.overrideWith((ref, key) => answer),
+      ],
+    );
+    final closed = tester.getSize(box).height;
+    await tester.tap(button);
+    await settle(tester);
+    answer = AsyncData(
+      LyricsReading(
+        source: const InlineReadingSource(),
+        language: 'ko',
+        byText: {
+          'line 3': LineReading(text: List.filled(20, 'uvwxyz').join(' ')),
+        },
+      ),
+    );
+    host.container.invalidate(lyricsReadingProvider);
+    await settle(tester);
+    // The log is built again with it, and the box stays.
+    expect(
+      find.descendant(
+        of: find.byType(DialogLogRow),
+        matching: find.textContaining('uvwxyz', findRichText: true),
+      ),
+      findsOneWidget,
+    );
+    expect(tester.getSize(box).height, closed);
+    await tester.tap(button);
+    await settle(tester);
+    expect(tester.getSize(box).height, greaterThan(closed));
+  });
+
+  testWidgets('a reading still coming has its row already', (tester) async {
+    await open(tester);
+    final without = tester.getSize(box).height;
+    await tester.pumpWidget(const SizedBox());
+    await open(
+      tester,
+      extra: [
+        lyricsReadingLangProvider.overrideWith((ref, key) => ReadingLang.ko),
+        lyricsReadingProvider.overrideWith(
+          (ref, key) => const AsyncLoading<LyricsReading?>(),
+        ),
+      ],
+    );
+    expect(tester.getSize(box).height, greaterThan(without));
+  });
+
+  testWidgets('a row with furigana is measured, however short', (tester) async {
+    late DialogFit plain;
+    late DialogFit annotated;
+    final lines = [
+      for (var i = 0; i < 45; i++) _long(i),
+      const LyricLine(Duration.zero, 'ab'),
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            DialogFit fit(bool Function(int)? ruby) => dialogFit(
+              context,
+              lines: lines,
+              line: (i) => KRubyText(
+                lines[i].text,
+                spans: [
+                  if (i == 45) const KRubySpan(start: 0, end: 2, text: 'xy'),
+                ],
+                style: const TextStyle(fontSize: 20),
+              ),
+              reading: (_) => null,
+              ruby: ruby,
+              translated: false,
+              width: 300,
+              maxHeight: 1000,
+            );
+            plain = fit(null);
+            annotated = fit((i) => i == 45);
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    expect(annotated.height, greaterThan(plain.height));
+  });
+
+  testWidgets('short of room, added rows go before rows of words', (
+    tester,
+  ) async {
+    late DialogFit roomy;
+    late DialogFit tight;
+    var measured = 0;
+    final lines = [for (var i = 0; i < 10000; i++) _long(i)];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            DialogFit fit(double maxHeight) => dialogFit(
+              context,
+              lines: lines,
+              line: (i) {
+                measured++;
+                return KRubyText(
+                  lines[i].text,
+                  spans: const [],
+                  style: const TextStyle(fontSize: 20),
+                );
+              },
+              reading: (_) => null,
+              translated: true,
+              width: 300,
+              maxHeight: maxHeight,
+            );
+            roomy = fit(1000);
+            measured = 0;
+            tight = fit(roomy.height - 1);
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    expect((roomy.rows, roomy.subRows), (3, 2));
+    expect((tight.rows, tight.subRows), (3, 1));
+    expect(measured, lessThanOrEqualTo(dialogMeasured));
+  });
+}

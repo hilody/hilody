@@ -47,6 +47,17 @@ final Setting<bool> lyricsChatReplySetting = Setting<bool>(
   encode: (v) => v,
 );
 
+/// Styles that type the sung line: what is not sung yet shows faintly.
+final Setting<bool> lyricsHintSetting = Setting<bool>(
+  'lyrics.hint',
+  false,
+  decode: (json) {
+    if (json is bool) return json;
+    throw FormatException('not a bool: $json');
+  },
+  encode: (v) => v,
+);
+
 final Setting<LyricsAutoReturn> lyricsAutoReturnSetting = _enumSetting(
   'lyrics.auto_return',
   LyricsAutoReturn.values,
@@ -99,6 +110,7 @@ final lyricsFontScaleProvider = settingNotifierProvider(lyricsFontScaleSetting);
 final lyricsAlignProvider = settingNotifierProvider(lyricsAlignSetting);
 final lyricsStyleProvider = settingNotifierProvider(lyricsStyleSetting);
 final lyricsChatReplyProvider = settingNotifierProvider(lyricsChatReplySetting);
+final lyricsHintProvider = settingNotifierProvider(lyricsHintSetting);
 final lyricsAutoReturnProvider = settingNotifierProvider(
   lyricsAutoReturnSetting,
 );

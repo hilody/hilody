@@ -33,6 +33,8 @@ class TrackCover extends ConsumerStatefulWidget {
     this.circle = false,
     this.blankUntilImage = false,
     this.decodeSize,
+    this.decodePixels,
+    this.filterQuality = FilterQuality.medium,
     this.blurSigma,
   });
 
@@ -43,6 +45,10 @@ class TrackCover extends ConsumerStatefulWidget {
   final bool circle;
   final bool blankUntilImage;
   final double? decodeSize;
+
+  /// See [KCover.decodePixels] and [KCover.filterQuality].
+  final int? decodePixels;
+  final FilterQuality filterQuality;
 
   /// Draws the cover blurred this much, as a ground for text; a song without
   /// one is a plain colour.
@@ -129,6 +135,8 @@ class _TrackCoverState extends ConsumerState<TrackCover> {
       circle: widget.circle,
       blankUntilImage: widget.blankUntilImage,
       decodeSize: widget.decodeSize,
+      decodePixels: widget.decodePixels,
+      filterQuality: widget.filterQuality,
     );
   }
 }
