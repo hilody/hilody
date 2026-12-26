@@ -6313,6 +6313,8 @@
   "lyricsStyleChatDesc": "Each line is a bubble, changing sides with every stanza.",
   "lyricsStyleRoute": "Train line",
   "lyricsStyleRouteDesc": "Each line is a station. The train reaches the next one as the next line starts.",
+  "lyricsStyleCode": "Code",
+  "lyricsStyleCodeDesc": "Each line is a line of code, typed as it is sung.",
   "lyricsStyleReply": "Translation as a reply",
   "lyricsStyleReplyDesc": "Not used when the translation replaces the line.",
   "lyricsStyleUsing": "Using {name}.",

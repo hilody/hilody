@@ -1,0 +1,249 @@
+import 'package:flutter/rendering.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
+import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
+import 'package:hilody/src/lyrics/ui/style/code_look.dart';
+import 'package:hilody/src/lyrics/ui/style/code_row.dart';
+import 'package:hilody/src/lyrics/ui/translation/line_translation.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/state/track_info_providers.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../lyrics_ui_host.dart';
+
+Duration _s(int seconds) => Duration(seconds: seconds);
+
+/// A short line, one with quotes and word times, a long one, and two breaks.
+final _lines = [
+  LyricLine(
+    Duration.zero,
+    'She said "go"',
+    words: [
+      LyricWord(Duration.zero, _s(1), 0, 3),
+      LyricWord(_s(1), _s(2), 4, 8),
+      LyricWord(_s(2), _s(3), 9, 13),
+    ],
+  ),
+  LyricLine(
+    _s(4),
+    'We traded maps for coffee stains and a photograph of somewhere warm',
+    words: [LyricWord(_s(4), _s(9), 0, 66)],
+  ),
+  LyricLine(_s(10), 'Slow down'),
+  LyricLine(_s(14), ''),
+  LyricLine(_s(24), 'Late'),
+  LyricLine(_s(26), ''),
+  LyricLine(_s(27), 'Night'),
+];
+
+void main() {
+  late LyricsUiHost host;
+  late ValueNotifier<int> active;
+  late ValueNotifier<Duration> clock;
+  late List<int> taps;
+
+  setUp(() {
+    active = ValueNotifier(-1);
+    clock = ValueNotifier(Duration.zero);
+    taps = [];
+  });
+
+  Future<void> pump(
+    WidgetTester tester, {
+    String? translation,
+    double width = 400,
+    double textScale = 1,
+    bool hint = false,
+  }) async {
+    host = LyricsUiHost(
+      extra: [trackInfoProvider.overrideWith((ref, id) => Stream.value(null))],
+    );
+    if (hint) {
+      await host.container.read(lyricsHintProvider.notifier).set(true);
+    }
+    final look = CodeLyricsLook(_lines);
+    await host.pump(
+      tester,
+      SingleChildScrollView(
+        child: Column(
+          children: [
+            for (var i = 0; i < _lines.length; i++)
+              LyricsLine(
+                index: i,
+                line: _lines[i],
+                active: active,
+                onTap: () => taps.add(i),
+                size: 25,
+                dim: LyricsDim.light,
+                align: LyricsAlign.start,
+                look: look,
+                trackId: const TrackId(1),
+                column: width,
+                translation: translation == null || i != 0
+                    ? null
+                    : LineTranslation(text: translation),
+                clock: clock,
+              ),
+          ],
+        ),
+      ),
+      size: Size(width, 900),
+      textScale: textScale,
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Finder row(int index) => find.byType(CodeRow).at(index);
+
+  Finder within(int index, Type type) =>
+      find.descendant(of: row(index), matching: find.byType(type));
+
+  double opacity(WidgetTester tester, int index) => tester
+      .widget<FadeTransition>(within(index, FadeTransition).first)
+      .opacity
+      .value;
+
+  KTextSweep sweep(WidgetTester tester, int index) =>
+      tester.widget<KTextSweep>(within(index, KTextSweep));
+
+  List<double> heights(WidgetTester tester) => [
+    for (var i = 0; i < _lines.length; i++) tester.getSize(row(i)).height,
+  ];
+
+  test('the shape of a statement goes by the whole line', () {
+    CodeShape shape(double head, double whole, {bool own = false}) =>
+        codeShape(head: head, whole: whole, column: 400, own: own);
+    expect(shape(96, 900), CodeShape.hang);
+    expect(shape(96.5, 400), CodeShape.one);
+    expect(shape(96.5, 401), CodeShape.broken);
+    expect(shape(20, 100, own: true), CodeShape.broken);
+  });
+
+  test('quote marks of the words become the other pair, unit for unit', () {
+    expect(codeQuotes('she said "a" then “b”'), 'she said “a” then “b”');
+    expect(codeQuotes('{fn} "'), '{fn} “');
+  });
+
+  testWidgets('a row keeps its height however far it is typed', (tester) async {
+    for (final (width, scale) in [(400.0, 1.0), (360.0, 2.0)]) {
+      active = ValueNotifier(-1);
+      await pump(tester, width: width, textScale: scale);
+      final before = heights(tester);
+      for (final (line, at) in [(0, 0), (0, 1500), (0, 9000), (1, 4000)]) {
+        active.value = line;
+        clock.value = Duration(milliseconds: at);
+        await tester.pumpAndSettle();
+        expect(heights(tester), before, reason: '$width $scale $line $at');
+      }
+      expect(
+        find.byKey(codeNumberKey),
+        scale == 1 ? findsNWidgets(_lines.length) : findsNothing,
+      );
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('a screen reader is told the words and the translation only', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await pump(tester, translation: 'Cô ấy bảo đi');
+    // Not sung yet, and still there.
+    expect(
+      find.bySemanticsLabel('She said "go", Cô ấy bảo đi'),
+      findsOneWidget,
+    );
+    expect(find.bySemanticsLabel('Slow down'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('a line not sung takes no tap but that of a screen reader', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await pump(tester);
+    await tester.tap(row(2), warnIfMissed: false);
+    expect(taps, isEmpty);
+    tester.semantics.tap(find.semantics.byLabel('Slow down'));
+    expect(taps, [2]);
+    active.value = 2;
+    await tester.pumpAndSettle();
+    await tester.tap(row(2));
+    expect(taps, [2, 2]);
+    semantics.dispose();
+  });
+
+  testWidgets('sung lines fade by distance, and one sought back over is gone '
+      'at once', (tester) async {
+    await pump(tester);
+    active.value = 6;
+    await tester.pumpAndSettle();
+    expect(
+      [for (var i = 0; i < _lines.length; i++) opacity(tester, i)],
+      [0.58, 0.58, 0.58, 0.64, 0.8, 0.9, 1],
+    );
+    active.value = 1;
+    await tester.pump();
+    expect(opacity(tester, 2), 0);
+    expect(opacity(tester, 6), 0);
+    expect(opacity(tester, 1), 1);
+    expect(opacity(tester, 0), lessThan(1));
+  });
+
+  testWidgets('a line change does not build the words of older lines again', (
+    tester,
+  ) async {
+    await pump(tester);
+    active.value = 2;
+    await tester.pumpAndSettle();
+    final first = sweep(tester, 0);
+    active.value = 4;
+    await tester.pumpAndSettle();
+    expect(sweep(tester, 0), same(first));
+  });
+
+  testWidgets('the hint shows what is not sung faintly', (tester) async {
+    await pump(tester, hint: true);
+    active.value = 0;
+    await tester.pumpAndSettle();
+    expect(sweep(tester, 0).unsung, codeHintUnsung);
+    await host.container.read(lyricsHintProvider.notifier).set(false);
+    await tester.pumpAndSettle();
+    expect(sweep(tester, 0).unsung, 0);
+  });
+
+  testWidgets('only the sung line has a caret, which blinks at rest and not '
+      'while covered', (tester) async {
+    await pump(tester);
+    active.value = 2;
+    await tester.pumpAndSettle();
+    expect(sweep(tester, 0).caret, isNull);
+    final on = sweep(tester, 2).caret!.on;
+    // Past its rest after the last move, then half by half.
+    await tester.pump(const Duration(milliseconds: 500));
+    final first = on.value;
+    await tester.pump(const Duration(milliseconds: 530));
+    expect(on.value, !first);
+    await tester.pump(const Duration(milliseconds: 530));
+    expect(on.value, first);
+    active.value = 4;
+    await tester.pumpAndSettle();
+    expect(sweep(tester, 2).caret, isNull);
+  });
+
+  testWidgets('a break counts down in eight cells; a short one is empty', (
+    tester,
+  ) async {
+    await pump(tester);
+    active.value = 3;
+    await tester.pumpAndSettle();
+    expect(find.textContaining('10 s', findRichText: true), findsOneWidget);
+    expect(within(3, DecoratedBox), findsAtLeastNWidgets(8));
+    expect(tester.getSize(row(5)).height, greaterThan(20));
+    expect(within(5, DecoratedBox).evaluate().length, lessThan(8));
+  });
+}

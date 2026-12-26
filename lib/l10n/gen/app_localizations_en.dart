@@ -8814,6 +8814,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Each line is a station. The train reaches the next one as the next line starts.';
 
   @override
+  String get lyricsStyleCode => 'Code';
+
+  @override
+  String get lyricsStyleCodeDesc =>
+      'Each line is a line of code, typed as it is sung.';
+
+  @override
   String get lyricsStyleReply => 'Translation as a reply';
 
   @override

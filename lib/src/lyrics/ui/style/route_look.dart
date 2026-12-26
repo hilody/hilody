@@ -126,6 +126,8 @@ class RouteLyricsLook extends LyricsStyleLook {
     required ValueListenable<int> active,
     required Listenable scroll,
     required ValueListenable<Duration>? clock,
+    required ValueListenable<KLocateSide> browsing,
+    required VoidCallback follow,
   }) => _train = RouteTrain(
     lines: lines,
     rows: _rows,

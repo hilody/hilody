@@ -5,12 +5,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
 
 import '../../../media/domain/track_art.dart';
+import '../../../media/domain/track_id.dart';
+import '../../../text/domain/line_reading.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
 import '../../domain/lyrics_style.dart';
+import '../../domain/reading/reading_prefs.dart';
 import '../lyric_clock.dart';
 import '../synced_lyrics_scroll.dart' show lyricsAnchor;
+import '../translation/line_translation.dart';
 import 'chat_look.dart';
+import 'code_look.dart';
 import 'list_look.dart';
 import 'lyric_rows.dart';
 import 'route_look.dart';
@@ -28,6 +33,7 @@ LyricsStyleLook lyricsStyleLook(LyricsStyle style, List<LyricLine> lines) =>
       LyricsStyle.list => const ListLyricsLook(),
       LyricsStyle.chat => ChatLyricsLook(lines),
       LyricsStyle.route => RouteLyricsLook(lines),
+      LyricsStyle.code => CodeLyricsLook(lines),
     };
 
 /// What the row of one line is made of.
@@ -48,6 +54,14 @@ class LyricsRowParts {
     required this.nextRuby,
     required this.art,
     required this.bubbleMax,
+    required this.active,
+    required this.trackId,
+    required this.column,
+    required this.translation,
+    required this.reading,
+    required this.readingSize,
+    required this.locale,
+    required this.clock,
   });
 
   final int index;
@@ -76,6 +90,21 @@ class LyricsRowParts {
   /// Cover of the playing song and the widest a bubble may be.
   final TrackArt art;
   final double Function({required bool big}) bubbleMax;
+
+  /// Index of the current line, -1 for none.
+  final ValueListenable<int> active;
+
+  /// The track of the lyrics, and the width of the column of a style that
+  /// sets its rows in one.
+  final TrackId? trackId;
+  final double column;
+
+  /// What a style that draws the text itself is given, apart from [words].
+  final LineTranslation? translation;
+  final LineReading? reading;
+  final ReadingSize readingSize;
+  final Locale? locale;
+  final ValueListenable<Duration>? clock;
 }
 
 /// What a layer drawn over the list is made from.
@@ -273,7 +302,20 @@ abstract class LyricsStyleLook {
     required ValueListenable<int> active,
     required Listenable scroll,
     required ValueListenable<Duration>? clock,
+    required ValueListenable<KLocateSide> browsing,
+    required VoidCallback follow,
   }) {}
+
+  /// [want], the scroll offset that stands [line] (line [index]) at [anchor]
+  /// in a view [height] tall, moved so that what matters of the line is seen.
+  /// [still]: animations are off.
+  double keptOffset(
+    RenderObject line,
+    double want, {
+    required int index,
+    required double height,
+    required bool still,
+  }) => want;
 
   /// Drawn over the lines; see `SyncedLyricsList.over`.
   Widget? over(LyricsOverParts parts) => null;

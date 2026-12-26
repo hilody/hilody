@@ -8006,6 +8006,13 @@ class AppLocalizationsVi extends AppLocalizations {
       'Mỗi câu một ga. Tàu tới ga sau đúng lúc câu sau bắt đầu.';
 
   @override
+  String get lyricsStyleCode => 'Viết code';
+
+  @override
+  String get lyricsStyleCodeDesc =>
+      'Mỗi câu một dòng mã, chữ gõ ra theo tiếng hát.';
+
+  @override
   String get lyricsStyleReply => 'Câu dịch là tin trả lời';
 
   @override

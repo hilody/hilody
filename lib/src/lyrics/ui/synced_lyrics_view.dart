@@ -54,6 +54,7 @@ class SyncedLyricsView extends ConsumerStatefulWidget {
     this.reply = false,
     this.art = TrackArt.none,
     this.bubbleMax = _anyWidth,
+    this.column = double.infinity,
     this.trackId,
     this.onDownloadDict,
     this.dictPrompt = true,
@@ -84,6 +85,9 @@ class SyncedLyricsView extends ConsumerStatefulWidget {
   final double Function({required bool big}) bubbleMax;
 
   static double _anyWidth({required bool big}) => double.infinity;
+
+  /// For a style that sets its rows in a column of its own: its width.
+  final double column;
 
   /// The track whose translation and per-track reading overrides apply; null
   /// uses global reading settings and shows no translation.
@@ -156,6 +160,15 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
   BuildContext? builtLine(int index) => _built[index];
 
   @override
+  double keptOffset(RenderObject line, double want) => _look.keptOffset(
+    line,
+    want,
+    index: lineIndex < 0 ? 0 : lineIndex,
+    height: scroll.position.viewportDimension,
+    still: _still,
+  );
+
+  @override
   void initState() {
     super.initState();
     initPlayback();
@@ -168,7 +181,15 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
       );
       activeLine.addListener(_watchLine);
     }
-    _look.attach(active: activeLine, scroll: scroll, clock: _clock);
+    _look.attach(
+      active: activeLine,
+      scroll: scroll,
+      clock: _clock,
+      browsing: locateSide,
+      follow: () {
+        if (mounted && !paused) reveal(animate: true);
+      },
+    );
   }
 
   @override
@@ -264,6 +285,8 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
       art: widget.art,
       bubbleMax: widget.bubbleMax,
       replies: _replies,
+      trackId: id,
+      column: widget.column,
       nextRuby: _look.nextRuby(i, (next) => _hasRuby(reading, next)),
       clock: _still ? null : _clock,
       unsung: _look.unsung(widget.unsung),

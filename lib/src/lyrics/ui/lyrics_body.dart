@@ -154,6 +154,7 @@ class LyricsBody extends ConsumerWidget {
       lineSize: size,
       art: art,
       bubbleMax: metrics.chatBubbleMax,
+      column: metrics.codeColumn,
       sidePadding: look.sidePadding(metrics),
       viewportHeight: metrics.viewportHeight,
       dim: dim,

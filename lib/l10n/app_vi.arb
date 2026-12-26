@@ -6185,6 +6185,8 @@
   "lyricsStyleChatDesc": "Mỗi câu một bong bóng, đổi phía theo từng khổ.",
   "lyricsStyleRoute": "Tuyến tàu",
   "lyricsStyleRouteDesc": "Mỗi câu một ga. Tàu tới ga sau đúng lúc câu sau bắt đầu.",
+  "lyricsStyleCode": "Viết code",
+  "lyricsStyleCodeDesc": "Mỗi câu một dòng mã, chữ gõ ra theo tiếng hát.",
   "lyricsStyleReply": "Câu dịch là tin trả lời",
   "lyricsStyleReplyDesc": "Không áp dụng khi bản dịch đang ở kiểu Thay dòng.",
   "lyricsStyleUsing": "Đang dùng {name}.",
