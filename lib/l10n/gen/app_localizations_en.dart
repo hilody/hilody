@@ -3974,6 +3974,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Added to Favorites and library';
 
   @override
+  String get libraryAiNotForSong =>
+      'The source of this song does not allow its data to be used with AI.';
+
+  @override
+  String get libraryAiNotForSongs =>
+      'The source of these songs does not allow their data to be used with AI.';
+
+  @override
   String get playlistFavoritesName => 'Favorites';
 
   @override
@@ -10836,6 +10844,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get lyricsTranslateNotForAiTitle => 'Cannot translate with AI';
+
+  @override
+  String get lyricsReadingNotForAiTitle => 'Cannot add pronunciation with AI';
+
+  @override
   String get pluginsStoreTitle => 'Plugin store';
 
   @override
@@ -14720,6 +14734,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get aiChatSkillButtonTooltip =>
       'Choose a skill (or type / in the message box)';
+
+  @override
+  String aiChatNoticeChipNotForAi(String chip) {
+    return 'The music source of the chip “$chip” does not allow its data to be used with AI. Nothing was sent.';
+  }
 
   @override
   String get aiSetServicesTitle => 'AI services';

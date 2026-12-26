@@ -41,6 +41,10 @@ and [plugin-host-api.md](plugin-host-api.md).
   installs (surviving updates between the two kinds). While `installedByKindProvider`
   is loading or errored it returns loading/error — never `AsyncData(null)` — so
   an unread plugin table never looks like "no service chosen".
+- **Sources kept from the AI:** for a song of such a source an `ai-translate`
+  plugin never runs (`translationAiBlockedProvider`, and the AI reading plan):
+  the plan has no service and the view shows `TranslationFailure.notForAi`. A
+  `translate` plugin runs as usual ([ai.md](ai.md#sources-kept-from-the-ai)).
 
 ### Translation settings (`lib/src/lyrics/state/translation/translation_settings.dart`)
 

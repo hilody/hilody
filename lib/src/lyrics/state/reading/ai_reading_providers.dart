@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/misc.dart' show KeepAliveLink;
 import 'package:logging/logging.dart';
 
 import '../../../database/state/database_providers.dart';
+import '../../../library/state/track_search_provider.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/state/plugin_page_provider.dart';
@@ -94,6 +95,7 @@ class AiReadingPlan extends TranslationPlan {
     required super.lines,
     required super.target,
     required super.service,
+    super.aiBlocked,
     required this.installedAt,
     this.settled = true,
     this.version,
@@ -122,11 +124,19 @@ class AiReadingPlan extends TranslationPlan {
       other.service == service &&
       other.installedAt == installedAt &&
       other.settled == settled &&
-      other.version == version;
+      other.version == version &&
+      other.aiBlocked == aiBlocked;
 
   @override
-  int get hashCode =>
-      Object.hash(hash, target, service, installedAt, settled, version);
+  int get hashCode => Object.hash(
+    hash,
+    target,
+    service,
+    installedAt,
+    settled,
+    version,
+    aiBlocked,
+  );
 }
 
 /// The text the AI is asked about for [line], and the key of its answer.
@@ -180,14 +190,18 @@ final aiReadingPlanProvider = Provider.autoDispose
           if (script.detected.languageFor(line) == lang) aiReadingText(line),
       }.where((t) => !_needsTwoReadings(t)).toList(growable: false);
       if (lines.isEmpty) return null;
+      final blocked = ref.watch(aiBlockedTrackProvider(id));
+      if (!blocked.hasValue) return null;
+      final aiBlocked = blocked.requireValue;
       final chosen = prefs.aiPlugin;
       final installed = plugins.where((p) => p.choice == chosen).firstOrNull;
       return AiReadingPlan(
         hash: sha256.convert(utf8.encode(jsonEncode(lines))).toString(),
         lines: lines,
         target: lang.bcp47,
-        service: installed?.installId,
-        installedAt: installed?.installedAt,
+        service: aiBlocked ? null : installed?.installId,
+        aiBlocked: aiBlocked,
+        installedAt: aiBlocked ? null : installed?.installedAt,
         version: installed?.version,
         settled:
             facts.fresh &&

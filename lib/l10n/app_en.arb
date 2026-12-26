@@ -2605,6 +2605,8 @@
     }
   },
   "libraryFavoriteAddedWithLibrary": "Added to Favorites and library",
+  "libraryAiNotForSong": "The source of this song does not allow its data to be used with AI.",
+  "libraryAiNotForSongs": "The source of these songs does not allow their data to be used with AI.",
   "playlistFavoritesName": "Favorites",
   "playlistDefaultName": "New playlist",
   "playlistCopyName": "{name} (copy)",
@@ -7731,6 +7733,8 @@
       }
     }
   },
+  "lyricsTranslateNotForAiTitle": "Cannot translate with AI",
+  "lyricsReadingNotForAiTitle": "Cannot add pronunciation with AI",
   "pluginsStoreTitle": "Plugin store",
   "pluginsFilterTooltip": "Filter",
   "pluginsFilterDiffersLabel": "differs from default",
@@ -11481,6 +11485,14 @@
   },
   "aiChatSkillButtonTooltip": "Choose a skill (or type / in the message box)",
   "@aiChatSkillButtonTooltip": {},
+  "aiChatNoticeChipNotForAi": "The music source of the chip “{chip}” does not allow its data to be used with AI. Nothing was sent.",
+  "@aiChatNoticeChipNotForAi": {
+    "placeholders": {
+      "chip": {
+        "type": "String"
+      }
+    }
+  },
   "aiSetServicesTitle": "AI services",
   "aiSetServicesHint": "Tap a service to open its plugin settings (API key, default model). New chats use the service you picked last in the chat.",
   "aiSetServicesEmpty": "No AI service installed. AI chat needs an AI plugin and your own API key.",

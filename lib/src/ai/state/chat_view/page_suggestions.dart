@@ -5,6 +5,7 @@ import '../../../library/domain/ask_ai_target.dart';
 import '../../../library/state/browse/detail_providers.dart';
 import '../../../library/state/browse/selection_providers.dart';
 import '../../../library/state/playlists/playlist_providers.dart';
+import '../../../library/state/track_search_provider.dart';
 import '../../../library/state/display_names.dart';
 import '../../../media/domain/library_keys.dart';
 import '../../../playback/state/playback_providers.dart';
@@ -29,17 +30,36 @@ final chatPageLocationProvider = NotifierProvider<ChatPageLocation, String?>(
   ChatPageLocation.new,
 );
 
-/// The selected songs as the chat names them: ids only (at most
-/// `askAiMaxSongs`), so a toggle reads nothing from the library; empty
-/// without a selection.
-final selectionTracksProvider = Provider.autoDispose<List<AskAiTrack>>((ref) {
+/// The selected songs that may reach the AI; reads no track while no source
+/// is kept from it.
+final _selectionForAiProvider = FutureProvider.autoDispose<List<int>>((
+  ref,
+) async {
   final ids = ref.watch(librarySelectionProvider.select((s) => s.ids));
-  return askAiTracksOfIds([for (final id in ids) id.value]);
+  if (ids.isEmpty) return const [];
+  return allowedForAi(ref.watch(aiSourceFilterProvider), [
+    for (final id in ids) id.value,
+  ]);
 });
 
-/// How many songs are selected (the chip may carry fewer ids).
+/// [_selectionForAiProvider], or the whole selection until it has answered
+/// (never the answer for an earlier selection).
+List<int> _selectionIds(Ref ref) {
+  final allowed = ref.watch(_selectionForAiProvider).unwrapPrevious().value;
+  final ids = ref.watch(librarySelectionProvider.select((s) => s.ids));
+  return allowed ?? [for (final id in ids) id.value];
+}
+
+/// The selected songs as the chat names them: ids only (at most
+/// `askAiMaxSongs`); empty without a selection.
+final selectionTracksProvider = Provider.autoDispose<List<AskAiTrack>>(
+  (ref) => askAiTracksOfIds(_selectionIds(ref)),
+);
+
+/// How many songs the selection has for the chat (the chip may carry fewer
+/// ids).
 final selectionCountProvider = Provider.autoDispose<int>(
-  (ref) => ref.watch(librarySelectionProvider.select((s) => s.ids.length)),
+  (ref) => _selectionIds(ref).length,
 );
 
 ChipPart _chip(AskAiTarget target, {String? label}) {

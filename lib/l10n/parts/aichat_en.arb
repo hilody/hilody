@@ -1842,5 +1842,13 @@
   "aiChatSkillNoticeUnavailable": "Skill {skill} needs {variable} but the assistant cannot read the playing song. Nothing was sent; your text is still here.",
   "@aiChatSkillNoticeUnavailable": {"placeholders": {"skill": {"type": "String"}, "variable": {"type": "String"}}},
   "aiChatSkillButtonTooltip": "Choose a skill (or type / in the message box)",
-  "@aiChatSkillButtonTooltip": {}
+  "@aiChatSkillButtonTooltip": {},
+  "aiChatNoticeChipNotForAi": "The music source of the chip “{chip}” does not allow its data to be used with AI. Nothing was sent.",
+  "@aiChatNoticeChipNotForAi": {
+    "placeholders": {
+      "chip": {
+        "type": "String"
+      }
+    }
+  }
 }

@@ -96,6 +96,8 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   follow its traits and take its name from the entry.
   `test/online/cloud/cloud_source_names_test.dart` fails when a file of the app
   names a source, and `fake_cloud_journey_test.dart` runs two fake ones.
+  `sharesWithAi: false` keeps every song of a source from the AI
+  ([ai.md](ai.md#sources-kept-from-the-ai)).
   The state of an account on a song row (`cloudAccountStatesAppOverride`,
   `cloudAvailabilityOf`) is decided in this order: removed, `unusable` (no
   source for the kind, or its Pro feature is locked), gone, then the sync
