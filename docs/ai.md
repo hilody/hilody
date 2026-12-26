@@ -269,8 +269,15 @@ refused; `runHilody` overrides `aiSourceKindsProvider` with it.
 - What does not read through them asks `aiSourceFilterProvider`
   (`ToolEnv.aiFilter`): chips (scope ids are filtered before the 200-row cut,
   a chip with nothing left is `ChipNotForAi` and its label is not sent),
-  `list_playlists` counts, the playing position and length, and a cut
-  selection's total.
+  `list_playlists` counts, the playing position and length, the queue (its
+  entries, `current`, length and the playing song's place), the stats ranks,
+  a selection before it is cut (`allowedForAi`) and a cut selection's total.
+- While no source is kept from the AI, every statement is the unfiltered one
+  (`narrowingKinds`), so it keeps its indexes.
+- Known limit: a chat already held is sent again as it was. If a source that
+  shared with the AI stops sharing, song names in earlier tool results and data
+  of that conversation still go out with later turns. A source that never
+  shared is not affected.
 - "Ask AI" is dimmed with its reason when every song is blocked
   (`menuEnvForAi`, `aiBlockedTrackProvider`). AI translation and reading do not
   run on such a song ([lyrics-translation.md](lyrics-translation.md)).
