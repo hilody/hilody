@@ -49,65 +49,60 @@ class M3uImportReportDialog extends StatelessWidget {
     final skipped = _linesOf(const {M3uProblemKind.notScanned});
     final notIndexed = _linesOf(const {M3uProblemKind.notIndexed});
     final noBase = _linesOf(const {M3uProblemKind.noBaseFolder});
-    return AlertDialog(
-      titleTextStyle: pickerTitleStyle(Theme.of(context).textTheme),
-      title: kModalTitleRow(context, Text(l10n.playlistM3uReportTitle)),
-      content: SingleChildScrollView(
-        child: SelectionArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                l10n.playlistM3uReportSummary(
-                  result.added,
-                  result.totalLines,
-                  result.fileName,
-                  result.name,
-                ),
-                style: text.bodyMedium,
+    return KFormDialog(
+      title: l10n.playlistM3uReportTitle,
+      content: SelectionArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              l10n.playlistM3uReportSummary(
+                result.added,
+                result.totalLines,
+                result.fileName,
+                result.name,
               ),
-              if (result.notInLibrary > 0)
-                _Group(
-                  icon: KIcons.musicOff,
-                  text: l10n.playlistM3uReportNotInLibrary(result.notInLibrary),
-                  lines: const [],
-                ),
-              if (unusable.isNotEmpty)
-                _Group(
-                  icon: KIcons.linkOff,
-                  text: l10n.playlistM3uReportUnresolved(unusable.length),
-                  lines: unusable,
-                ),
-              if (skipped.isNotEmpty)
-                _Group(
-                  icon: KIcons.hideFromLibrary,
-                  text: l10n.playlistM3uReportSkipped(skipped.length),
-                  lines: skipped,
-                ),
-              if (notIndexed.isNotEmpty)
-                _Group(
-                  icon: KIcons.hideFromLibrary,
-                  text: l10n.m3uReportNotIndexed(notIndexed.length),
-                  lines: notIndexed,
-                ),
-              if (noBase.isNotEmpty)
-                _Group(
-                  icon: KIcons.folderOff,
-                  text: l10n.playlistM3uReportNoBase(noBase.length),
-                  lines: noBase,
-                ),
-              if (result.truncated) ...[
-                const KGap(KSpace.x3),
-                Text(
-                  l10n.m3uReportTruncated(m3uMaxPathLines),
-                  style: text.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
+              style: text.bodyMedium,
+            ),
+            if (result.notInLibrary > 0)
+              _Group(
+                icon: KIcons.musicOff,
+                text: l10n.playlistM3uReportNotInLibrary(result.notInLibrary),
+                lines: const [],
+              ),
+            if (unusable.isNotEmpty)
+              _Group(
+                icon: KIcons.linkOff,
+                text: l10n.playlistM3uReportUnresolved(unusable.length),
+                lines: unusable,
+              ),
+            if (skipped.isNotEmpty)
+              _Group(
+                icon: KIcons.hideFromLibrary,
+                text: l10n.playlistM3uReportSkipped(skipped.length),
+                lines: skipped,
+              ),
+            if (notIndexed.isNotEmpty)
+              _Group(
+                icon: KIcons.hideFromLibrary,
+                text: l10n.m3uReportNotIndexed(notIndexed.length),
+                lines: notIndexed,
+              ),
+            if (noBase.isNotEmpty)
+              _Group(
+                icon: KIcons.folderOff,
+                text: l10n.playlistM3uReportNoBase(noBase.length),
+                lines: noBase,
+              ),
+            if (result.truncated) ...[
+              const KGap(KSpace.x3),
+              Text(
+                l10n.m3uReportTruncated(m3uMaxPathLines),
+                style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
             ],
-          ),
+          ],
         ),
       ),
       actions: [
