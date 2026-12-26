@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -347,6 +348,26 @@ void main() {
       },
     );
   }
+
+  testWidgets('a mouse over another line brings its name up', (tester) async {
+    await open(tester);
+    final ink = _scheme(tester).onSurface;
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    Future<void> over(Offset at) async {
+      await mouse.moveTo(at);
+      await settleScroll(tester);
+    }
+
+    await over(tester.getCenter(_row(3)));
+    expect(_color(tester, 'Line 3'), ink);
+    await over(Offset.zero);
+    expect(_color(tester, 'Line 3'), ink.withValues(alpha: .7));
+    final sung = _color(tester, 'Line 0');
+    await over(tester.getCenter(_row(0)));
+    expect(_color(tester, 'Line 0'), sung);
+  });
 
   testWidgets('a seek back leaves the later stations not reached', (
     tester,

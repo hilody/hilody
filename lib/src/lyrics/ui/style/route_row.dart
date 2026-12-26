@@ -71,7 +71,7 @@ List<(double, double)> routeRail({
 /// The row of the route style around the words of a lyric line: the time, the
 /// station on the track and the line as its name. The train and the part of
 /// the track being run are drawn over the list, not here.
-class RouteRow extends StatelessWidget {
+class RouteRow extends StatefulWidget {
   const RouteRow({
     super.key,
     required this.data,
@@ -108,7 +108,28 @@ class RouteRow extends StatelessWidget {
   final WidgetBuilder words;
 
   @override
+  State<RouteRow> createState() => _RouteRowState();
+}
+
+class _RouteRowState extends State<RouteRow> {
+  /// A mouse is over the row.
+  bool _hover = false;
+
+  @override
   Widget build(BuildContext context) {
+    final RouteRow(
+      :data,
+      :line,
+      :phase,
+      :dim,
+      :align,
+      :size,
+      :ruby,
+      :nextRuby,
+      :duration,
+      :onTap,
+      :words,
+    ) = widget;
     if (data.hidden) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
@@ -153,7 +174,9 @@ class RouteRow extends StatelessWidget {
       data: theme.copyWith(
         extensions: [
           ...theme.extensions.values,
+          // Under the mouse a name is as full as it gets.
           LyricsDimFloor(switch (dim) {
+            _ when _hover && !current => 1,
             LyricsDim.light => .7,
             LyricsDim.strong => .58,
             LyricsDim.off => 1,
@@ -299,6 +322,7 @@ class RouteRow extends StatelessWidget {
           onTapHint: l10n.lyricsSeekHint(formatClock(line.time)),
           child: InkWell(
             onTap: onTap,
+            onHover: (over) => setState(() => _hover = over),
             borderRadius: KRadius.md,
             child: CustomPaint(
               key: routeStationKey,
