@@ -1,4 +1,5 @@
-/// The in-app web page: the only file that imports the WebView packages.
+/// The in-app web page. Besides it only `data/web_session_cookies.dart`
+/// imports the WebView package.
 library;
 
 import 'dart:async';
