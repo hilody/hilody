@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
 import android.provider.DocumentsContract
@@ -16,7 +17,10 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
 import java.io.FileNotFoundException
 import java.lang.ref.WeakReference
-import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.SynchronousQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 /**
  * Single-document access through the Storage Access Framework (channel
@@ -35,7 +39,11 @@ object DocumentChannel {
     private const val DEFAULT_MIME = "application/octet-stream"
     private const val ORPHAN_CHECK_MS = 2000L
 
-    private val executor = Executors.newFixedThreadPool(2) { r ->
+    private const val PROVIDER_DEADLINE_MS = 30_000L
+
+    // No queue: a call never waits behind a stalled provider, and when every
+    // thread is stuck the next one is refused at once.
+    private val executor = ThreadPoolExecutor(0, 8, 30, TimeUnit.SECONDS, SynchronousQueue()) { r ->
         Thread(r, "hilody-documents").apply { isDaemon = true }
     }
     private val main = Handler(Looper.getMainLooper())
@@ -105,14 +113,7 @@ object DocumentChannel {
             return true
         }
         // Resolving the display name can touch the provider: off the main thread.
-        executor.execute {
-            try {
-                val reply = describe(context, uri)
-                main.post { current.result.success(reply) }
-            } catch (e: Throwable) {
-                main.post { current.result.error("io", e.message, null) }
-            }
-        }
+        background(current.result, PROVIDER_DEADLINE_MS) { signal -> describe(context, uri, signal) }
         return true
     }
 
@@ -187,10 +188,64 @@ object DocumentChannel {
         }
     }
 
+    /**
+     * Runs [work] off the main thread and answers [result] exactly once, from
+     * the main looper: with its outcome, or with an error after [deadlineMs],
+     * when the provider is also told to cancel.
+     */
+    private fun background(
+        result: MethodChannel.Result,
+        deadlineMs: Long?,
+        work: (CancellationSignal) -> Any?,
+    ) {
+        val signal = CancellationSignal()
+        var open: MethodChannel.Result? = result // main looper only
+        fun answer(send: MethodChannel.Result.() -> Unit) {
+            open?.send()
+            open = null
+        }
+        val deadline = Runnable {
+            if (open == null) return@Runnable
+            answer { error("io", "the document provider did not answer", null) }
+            // cancel() calls into the provider: not on the main thread.
+            Thread { signal.cancel() }.start()
+        }
+        fun fail(code: String, e: Throwable) {
+            main.post {
+                main.removeCallbacks(deadline)
+                answer { error(code, e.message, null) }
+            }
+        }
+        try {
+            executor.execute {
+                try {
+                    val reply = work(signal)
+                    main.post {
+                        main.removeCallbacks(deadline)
+                        answer { success(reply) }
+                    }
+                } catch (e: TooLarge) {
+                    fail("too_large", e)
+                } catch (e: FileNotFoundException) {
+                    fail("not_found", e)
+                } catch (e: SecurityException) {
+                    fail("permission", e)
+                } catch (e: Throwable) {
+                    // Always answer: an unanswered call would hang the Dart future.
+                    fail("io", e)
+                }
+            }
+        } catch (e: RejectedExecutionException) {
+            answer { error("busy", "too many document calls are stuck", null) }
+            return
+        }
+        if (deadlineMs != null) main.postDelayed(deadline, deadlineMs)
+    }
+
     /** {uri, name, displayName, authority, documentId} of a picked document. */
-    private fun describe(context: Context, uri: Uri): Map<String, Any?> {
+    private fun describe(context: Context, uri: Uri, signal: CancellationSignal): Map<String, Any?> {
         var name: String? = null
-        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null, signal)?.use {
             if (it.moveToFirst()) name = it.getString(0)
         }
         val documentId = try {
@@ -213,59 +268,49 @@ object DocumentChannel {
             result.error("args", "missing uri", null)
             return
         }
-        executor.execute {
-            try {
-                val reply: Any? = when (call.method) {
-                    "read" -> readBounded(context, uri, (call.argument<Number>("max") ?: 0).toLong())
-                    "write" -> {
-                        val bytes = call.argument<ByteArray>("bytes") ?: ByteArray(0)
-                        // "wt" truncates: a shorter text must not keep an old tail.
-                        val stream = try {
-                            context.contentResolver.openOutputStream(uri, "wt")
-                        } catch (e: Exception) {
-                            // Some providers refuse "wt"; the document was just
-                            // created and is empty, so plain "w" is equivalent.
-                            if (e is IllegalArgumentException || e is FileNotFoundException ||
-                                e is UnsupportedOperationException
-                            ) {
-                                context.contentResolver.openOutputStream(uri, "w")
-                            } else {
-                                throw e
-                            }
-                        } ?: throw FileNotFoundException("no output stream")
-                        stream.use { it.write(bytes) }
-                        null
-                    }
-                    else -> {
-                        DocumentsContract.deleteDocument(context.contentResolver, uri)
-                        null
-                    }
+        // A write or delete is not cut short: an error answer would not stop it.
+        val deadline = if (call.method == "read") PROVIDER_DEADLINE_MS else null
+        background(result, deadline) { signal ->
+            when (call.method) {
+                "read" -> readBounded(context, uri, (call.argument<Number>("max") ?: 0).toLong(), signal)
+                "write" -> {
+                    val bytes = call.argument<ByteArray>("bytes") ?: ByteArray(0)
+                    // "wt" truncates: a shorter text must not keep an old tail.
+                    val stream = try {
+                        context.contentResolver.openOutputStream(uri, "wt")
+                    } catch (e: Exception) {
+                        // Some providers refuse "wt"; the document was just
+                        // created and is empty, so plain "w" is equivalent.
+                        if (e is IllegalArgumentException || e is FileNotFoundException ||
+                            e is UnsupportedOperationException
+                        ) {
+                            context.contentResolver.openOutputStream(uri, "w")
+                        } else {
+                            throw e
+                        }
+                    } ?: throw FileNotFoundException("no output stream")
+                    stream.use { it.write(bytes) }
+                    null
                 }
-                main.post { result.success(reply) }
-            } catch (e: TooLarge) {
-                main.post { result.error("too_large", e.message, null) }
-            } catch (e: FileNotFoundException) {
-                main.post { result.error("not_found", e.message, null) }
-            } catch (e: SecurityException) {
-                main.post { result.error("permission", e.message, null) }
-            } catch (e: Throwable) {
-                // Always answer: an unanswered call would hang the Dart future.
-                main.post { result.error("io", e.message, null) }
-            }
+                else -> {
+                    DocumentsContract.deleteDocument(context.contentResolver, uri)
+                    null
+                }
         }
     }
 
     private class TooLarge : Exception("document is larger than the limit")
 
     /** At most [max] bytes; one byte more is [TooLarge], so nothing bigger crosses the channel. */
-    private fun readBounded(context: Context, uri: Uri, max: Long): ByteArray {
-        val stream = context.contentResolver.openInputStream(uri)
+    private fun readBounded(context: Context, uri: Uri, max: Long, signal: CancellationSignal): ByteArray {
+        val stream = context.contentResolver.openAssetFileDescriptor(uri, "r", signal)?.createInputStream()
             ?: throw FileNotFoundException("no input stream")
         stream.use { input ->
             val out = ByteArrayOutputStream()
             val buffer = ByteArray(64 * 1024)
             var total = 0L
             while (true) {
+                signal.throwIfCanceled()
                 val n = input.read(buffer)
                 if (n < 0) break
                 total += n

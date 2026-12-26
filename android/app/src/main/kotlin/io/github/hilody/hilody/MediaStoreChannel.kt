@@ -32,8 +32,12 @@ object MediaStoreChannel {
     }
     private val main = Handler(Looper.getMainLooper())
 
-    // Callers waiting for the scan in flight. Touched on the main looper only.
-    private var scanWaiters: MutableList<MethodChannel.Result>? = null
+    private class Scan(val paths: List<String>) {
+        val waiters = mutableListOf<MethodChannel.Result>()
+    }
+
+    // The head is running, the rest wait. Touched on the main looper only.
+    private val scans = ArrayDeque<Scan>()
 
     fun register(engine: FlutterEngine, context: Context) {
         MethodChannel(engine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
@@ -80,9 +84,9 @@ object MediaStoreChannel {
      * MediaScannerConnection.scanFile calls back once per path, also when a
      * path fails, and MediaProvider walks a directory recursively from API 29.
      * The scan holds the framework-wide background thread for its whole
-     * duration, so only one runs at a time: a call made while one is running
-     * waits for it and gets its reply (its own paths are not scanned again; the
-     * next call covers them). Runs on the main looper, which owns scanWaiters.
+     * duration, so only one runs at a time: a call for the same paths as a
+     * running or waiting scan shares its reply, any other waits its turn.
+     * Runs on the main looper, which owns scans.
      */
     private fun scanFolders(context: Context, call: MethodCall, result: MethodChannel.Result) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
@@ -94,23 +98,28 @@ object MediaStoreChannel {
             result.error("io", "paths missing", null)
             return
         }
-        val running = scanWaiters
-        if (running != null) {
-            running.add(result)
-            return
-        }
         if (paths.isEmpty()) {
             result.success(mapOf("requested" to 0, "nullUris" to 0))
             return
         }
-        val waiters = mutableListOf(result)
-        scanWaiters = waiters
+        val same = scans.firstOrNull { it.paths == paths }
+        if (same != null) {
+            same.waiters.add(result)
+            return
+        }
+        scans.addLast(Scan(paths).apply { waiters.add(result) })
+        if (scans.size == 1) runScan(context)
+    }
+
+    private fun runScan(context: Context) {
+        val scan = scans.first()
+        val paths = scan.paths
         val left = AtomicInteger(paths.size)
         val nulls = AtomicInteger(0)
         val finished = AtomicBoolean(false)
         // Callbacks arrive on a framework thread; answer on the main looper, once.
         // A callback that never comes (a wedged MediaProvider) would keep every
-        // later call attached to this scan for ever. The watchdog outlasts the
+        // later call behind this scan for ever. The watchdog outlasts the
         // Dart-side limit (2 min), so Dart has already given up when it fires;
         // it frees the single-flight slot and answers the waiters. A late
         // callback is then ignored by `finished`.
@@ -119,10 +128,11 @@ object MediaStoreChannel {
             if (!finished.compareAndSet(false, true)) return
             main.post {
                 main.removeCallbacks(watchdog)
-                scanWaiters = null
-                for (waiter in waiters) {
+                scans.removeFirst()
+                for (waiter in scan.waiters) {
                     if (reply != null) waiter.success(reply) else waiter.error("io", error, null)
                 }
+                if (scans.isNotEmpty()) runScan(context)
             }
         }
         watchdog = Runnable { finish(null, "scan timed out") }
