@@ -29,7 +29,10 @@ void main() {
   setUp(() => h = StateHarness());
   tearDown(() => h.dispose());
 
-  Future<void> setUpRepo(List<Map<String, Object?>> entries) async {
+  Future<void> setUpRepo(
+    List<Map<String, Object?>> entries, {
+    String url = _url,
+  }) async {
     final catalog = okCatalog(
       catalogJson([
         for (final e in entries)
@@ -38,12 +41,12 @@ void main() {
             ...e,
           }),
       ]),
-      url: Uri.parse(_url),
+      url: Uri.parse(url),
     );
     await h.container
         .read(pluginRepoRowsProvider)
         .add(
-          url: _url,
+          url: url,
           name: 'Kho',
           catalogJson: encodeCatalog(catalog),
           addressKind: AddressKind.public,
@@ -51,14 +54,14 @@ void main() {
         );
   }
 
-  Future<void> install(String slug) async {
+  Future<void> install(String slug, {String url = _url}) async {
     await h.started();
     await h.container
         .read(pluginRowsProvider)
         .installOrRevive(
-          repoInstallId(_url, slug),
+          repoInstallId(url, slug),
           draftOf(packageOf(), 'v3-1'),
-          PluginSource.repo(_url, slug),
+          PluginSource.repo(url, slug),
         );
   }
 
@@ -96,25 +99,28 @@ void main() {
         return served(InstallHarness.zipOf(version: 4));
       },
     );
+    // An address, not a name: the download checks the repository's own host,
+    // and a name would be looked up for real.
+    const url = 'https://1.1.1.1/plugins.json';
     const path = 'https://cdn.example.com/b/plugin.zip';
     await setUpRepo([
       {'slug': 'a'},
       {'slug': 'b', 'version': 4, 'path': path},
-    ]);
-    await install('a');
-    await install('b');
+    ], url: url);
+    await install('a', url: url);
+    await install('b', url: url);
     expect((await updates()).count, 1);
     final ops = h.container.read(installOpsProvider);
 
-    final result = await ops.prepareUpdate(repoInstallId(_url, 'b')).result;
+    final result = await ops.prepareUpdate(repoInstallId(url, 'b')).result;
 
     final held = (result as Ok<HeldPackage, PrepareFailure>).value;
     expect(asked, [Uri.parse(path)]);
-    expect(held.installId, repoInstallId(_url, 'b'));
+    expect(held.installId, repoInstallId(url, 'b'));
     expect(held.package.manifest.version, 4);
     expect(held.review, isA<UpdateReview>());
 
-    final none = await ops.prepareUpdate(repoInstallId(_url, 'a')).result;
+    final none = await ops.prepareUpdate(repoInstallId(url, 'a')).result;
     expect((none as Err<HeldPackage, PrepareFailure>).error, isA<EntryGone>());
   });
 

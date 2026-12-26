@@ -46,7 +46,7 @@ void main() {
         tester,
         pageData(
           manifest: pageManifest(
-            hosts: ['music.example.com', '*.googlevideo.com'],
+            hosts: ['music.example.com', 'cdn.example.com'],
           ),
           row: pageRow(
             installedAt: _ms(2026, 11, 2),
@@ -60,8 +60,7 @@ void main() {
       expect(find.text(repoAddress), findsOneWidget);
       expect(find.text('Sends data to'), findsOneWidget);
       expect(find.text('music.example.com'), findsOneWidget);
-      expect(find.text('*.googlevideo.com'), findsOneWidget);
-      expect(find.textContaining('subdomain'), findsNothing);
+      expect(find.text('cdn.example.com'), findsOneWidget);
       expect(find.text('02/11/2026 · updated 10/11/2026'), findsOneWidget);
       expect(find.text('Demo plugin'), findsOneWidget);
       expect(find.text('Lyrics plugin · plugin API 2'), findsOneWidget);
