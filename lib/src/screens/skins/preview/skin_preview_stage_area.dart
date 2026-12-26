@@ -150,6 +150,10 @@ class SkinPreviewStageArea extends StatelessWidget {
   /// between them on the same clock.
   Widget _partStage(BuildContext context, SkinPartPreview preview) {
     final track = samplePreviewTracks[trackIndex % samplePreviewTracks.length];
+    // Fullscreen and beside the panel the stage reaches the system bar.
+    final bottom = fullscreen || KPreviewSplitLayout.isSideBySideOf(context)
+        ? MediaQuery.paddingOf(context).bottom
+        : 0.0;
     return ColoredBox(
       color: Theme.of(context).colorScheme.surface,
       child: Stack(
@@ -158,7 +162,7 @@ class SkinPreviewStageArea extends StatelessWidget {
             // A short stage scrolls instead of losing its buttons.
             builder: (context, area) => SingleChildScrollView(
               child: SizedBox(
-                height: math.max(area.height, _minPartStage),
+                height: math.max(area.height, skinPartStageMinHeight),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -169,29 +173,38 @@ class SkinPreviewStageArea extends StatelessWidget {
                         cover: track.title,
                       ),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: KSpace.x6,
-                        vertical: KSpace.x2,
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: KSpace.x2,
-                        children: [
-                          if (data.draw case final draw?)
-                            PreviewSeekBar(
-                              clock: clock,
-                              draw: draw,
-                              decoded: data.decoded,
-                              hasWaveform: hasWaveform,
-                            ),
-                          PreviewTransport(
-                            clock: clock,
-                            onPrevTrack: onPrevTrack,
-                            onNextTrack: onNextTrack,
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          maxWidth: _partControlsMaxWidth,
+                        ),
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            KSpace.x6,
+                            KSpace.x2,
+                            KSpace.x6,
+                            KSpace.x2 + bottom,
                           ),
-                        ],
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: KSpace.x2,
+                            children: [
+                              if (data.draw case final draw?)
+                                PreviewSeekBar(
+                                  clock: clock,
+                                  draw: draw,
+                                  decoded: data.decoded,
+                                  hasWaveform: hasWaveform,
+                                ),
+                              PreviewTransport(
+                                clock: clock,
+                                onPrevTrack: onPrevTrack,
+                                onNextTrack: onNextTrack,
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -210,4 +223,7 @@ class SkinPreviewStageArea extends StatelessWidget {
 }
 
 /// The least height of a part's stage: a few lines over the buttons.
-const double _minPartStage = 300;
+const double skinPartStageMinHeight = 300;
+
+/// The widest the seek bar and buttons of a part's stage get.
+const double _partControlsMaxWidth = 560;

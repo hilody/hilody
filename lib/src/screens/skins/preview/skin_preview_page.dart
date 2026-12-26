@@ -293,6 +293,9 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
               Expanded(
                 child: KPreviewSplitLayout(
                   stage: stage,
+                  minStageHeight: data.partPreview == null
+                      ? KPreviewSplitLayout.defaultMinStageHeight
+                      : skinPartStageMinHeight,
                   panel: SkinPreviewPanel(
                     data: data,
                     desktop: desktop,

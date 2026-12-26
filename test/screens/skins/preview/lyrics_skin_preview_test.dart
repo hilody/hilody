@@ -22,6 +22,7 @@ import 'package:hilody/src/screens/skins/parts/skin_part_screen.dart';
 import 'package:hilody/src/screens/skins/preview/lyrics_preview_frame.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_controls.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_stage.dart';
+import 'package:hilody/src/screens/skins/preview/skin_preview_stage_area.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_target.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -220,6 +221,73 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
     expect(find.text('0:08'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  Finder playButton() =>
+      find.widgetWithIcon(IconButton, KIcons.pause).hitTestable();
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('on a short screen at text scale $scale the whole play button '
+        'shows', (tester) async {
+      await pumpSkinPreview(
+        tester,
+        SkinStoreFixture(items: [_item(set: true)]),
+        target: InstalledSkinPreviewTarget(_id, part: 'lyrics'),
+        size: const Size(393, 660),
+        textScale: scale,
+      );
+      final stage = tester.getRect(find.byType(SkinPreviewStageArea));
+      final play = tester.getRect(playButton());
+      expect(play.height, 56);
+      expect(play.top, greaterThanOrEqualTo(stage.top));
+      expect(play.bottom, lessThanOrEqualTo(stage.bottom));
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  for (final size in const [Size(412, 915), Size(800, 390)]) {
+    for (final inset in [24.0, 34.0, 48.0]) {
+      testWidgets('at $size the play button stays over a system bar of $inset '
+          'where the stage reaches it', (tester) async {
+        await pumpSkinPreview(
+          tester,
+          SkinStoreFixture(items: [_item(set: true)]),
+          target: InstalledSkinPreviewTarget(_id, part: 'lyrics'),
+          size: size,
+        );
+        tester.view.padding = FakeViewPadding(
+          bottom: inset * tester.view.devicePixelRatio,
+        );
+        addTearDown(tester.view.resetPadding);
+        await tester.pump();
+        // Stacked, the panel is what reaches the bar.
+        if (size.width < size.height) {
+          await tester.tap(find.byIcon(KIcons.openFull));
+          await tester.pump();
+        }
+        expect(
+          tester.getRect(playButton()).bottom,
+          lessThanOrEqualTo(size.height - inset),
+        );
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
+  }
+
+  testWidgets('on a wide window the seek bar of a set stays narrow and '
+      'centred', (tester) async {
+    await pumpSkinPreview(
+      tester,
+      SkinStoreFixture(items: [_item(set: true)]),
+      target: InstalledSkinPreviewTarget(_id, part: 'lyrics'),
+      size: const Size(1300, 800),
+    );
+    final stage = tester.getRect(find.byType(SkinPreviewStageArea));
+    final bar = tester.getRect(find.byType(PreviewSeekBar));
+    expect(stage.width, greaterThan(700));
+    expect(bar.width, lessThanOrEqualTo(560));
+    expect(bar.center.dx, moreOrLessEquals(stage.center.dx, epsilon: 1));
     await tester.pumpWidget(const SizedBox());
   });
 
