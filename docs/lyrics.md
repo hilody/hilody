@@ -448,7 +448,8 @@ the previous availability. Errors are reported through `DictStatus`.
     a shorter empty line keeps the line just sung.
   - **Train line** (`route_row.dart`, `route_train.dart`): each line is a
     station with its time, and a note train runs down the track, reaching the
-    next station as the next line starts. A row's track is only passed or not;
+    next station as the next line starts (a stretch without words under three
+    seconds belongs to the line before it). A row's track is only passed or not;
     the part being run and the train are one layer over the list
     (`SyncedLyricsList.over`), which measures the rows while it paints
     (`lyrics_row_geometry.dart`). The layer is drawn again after a scroll, a
