@@ -1,4 +1,3 @@
-import '../package/host_rules.dart';
 import 'address_class.dart';
 
 /// Largest response body a plugin fetch may read (4 MiB).
@@ -44,36 +43,6 @@ class PluginUrlJudgement {
   final Uri? uri;
 }
 
-/// Whether a plugin may request [raw], decided before any lookup.
-///
-/// The URL must be `https` without user info, name a host that is not an IP
-/// literal and not a local-looking name, and carry no explicit port. Then the
-/// host (no port) must be covered by both [manifestHosts] and
-/// [consentedHosts]; failing that, host and port must equal those of a value
-/// the user saved in a `format: url` field ([userEndpoints]), which may carry
-/// a port. Nothing else is allowed.
-PluginUrlJudgement judgePluginUrl(
-  String raw, {
-  required Set<String> manifestHosts,
-  required Set<String> consentedHosts,
-  required Set<String> userEndpoints,
-}) {
-  final uri = Uri.tryParse(raw);
-  if (uri == null || !uri.hasAuthority || uri.host.isEmpty) {
-    return const PluginUrlJudgement.invalid();
-  }
-  if (!_isPublicHttpsName(uri)) return const PluginUrlJudgement.blocked();
-  final host = uri.host.toLowerCase();
-  final covered =
-      !uri.hasPort &&
-      hostSetCovers(consentedHosts, [host]) &&
-      hostSetCovers(manifestHosts, [host]);
-  if (covered || _isUserEndpoint(uri, userEndpoints)) {
-    return PluginUrlJudgement.allowed(uri.removeFragment());
-  }
-  return const PluginUrlJudgement.blocked();
-}
-
 /// Whether a plugin's script may request [raw]: any `http` or `https` URL
 /// without user info, whatever its host or port (`localhost`, IP literals and
 /// the home network included). Plain `http` to a public address is refused
@@ -99,27 +68,6 @@ Uri? publicHttpsUrl(String raw) {
   return uri != null && _isPublicHttpsName(uri) ? uri : null;
 }
 
-/// Whether the app may follow a redirect to [raw] while it loads media for a
-/// plugin: the rules of [judgePluginUrl] without the host list.
-///
-/// A media server picks its CDN host itself, often a new one each time, so a
-/// plugin cannot declare them all. Call it only for the target of a redirect
-/// from a permitted host; a URL a script gives goes through [judgePluginUrl],
-/// since it could carry data. Accepted limit: a permitted host that redirects
-/// wherever its URL says lets a script pick the target.
-PluginUrlJudgement judgePluginRedirect(String raw) {
-  final uri = Uri.tryParse(raw);
-  if (uri == null || !uri.hasAuthority || uri.host.isEmpty) {
-    return const PluginUrlJudgement.invalid();
-  }
-  if (!_isPublicHttpsName(uri) ||
-      uri.hasPort ||
-      routableHostProblem(uri.host) != null) {
-    return const PluginUrlJudgement.blocked();
-  }
-  return PluginUrlJudgement.allowed(uri.removeFragment());
-}
-
 /// `https`, no user info, a real public-looking name, a usable port.
 bool _isPublicHttpsName(Uri uri) {
   if (uri.scheme != 'https' || uri.userInfo.isNotEmpty) return false;
@@ -137,15 +85,6 @@ bool _isPublicHttpsName(Uri uri) {
 final _hostName = RegExp(
   r'^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$',
 );
-
-bool _isUserEndpoint(Uri request, Set<String> endpoints) {
-  for (final saved in endpoints) {
-    final uri = Uri.tryParse(saved);
-    if (uri == null || !uri.hasAuthority || !_isPublicHttpsName(uri)) continue;
-    if (uri.host == request.host && uri.port == request.port) return true;
-  }
-  return false;
-}
 
 /// Request headers a script may not set: the host owns them.
 const _droppedHeaders = {
