@@ -43,6 +43,7 @@ Future<bool> confirmSkillImport(
             content == null ? null : Scrollable.maybeOf(content)?.position,
           );
         },
+        // reuse-ok: raw-alert-dialog: the box handles the scroll keys itself
         child: AlertDialog(
           scrollable: true,
           title: Text(l10n.aiSetSkillImpTitle(draft.name)),

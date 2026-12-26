@@ -97,6 +97,7 @@ class _AutoModeDialogState extends State<_AutoModeDialog> {
 
   @override
   Widget build(BuildContext context) {
+    // reuse-ok: raw-alert-dialog: has its own "don't ask again" box
     return AlertDialog(
       // Scrolls instead of overflowing at a large text scale.
       scrollable: true,

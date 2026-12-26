@@ -1,3 +1,4 @@
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The lyrics area's one spinner: a ring of [size], a still arc instead of
@@ -19,18 +20,10 @@ class LyricsSpinner extends StatelessWidget {
   final double strokeWidth;
 
   @override
-  Widget build(BuildContext context) {
-    final ring = SizedBox.square(
-      dimension: size,
-      child: CircularProgressIndicator(
-        strokeWidth: strokeWidth,
-        value: MediaQuery.disableAnimationsOf(context) ? 0.3 : null,
-        color: color,
-      ),
-    );
-    final text = label;
-    return text == null
-        ? ExcludeSemantics(child: ring)
-        : Semantics(label: text, child: ring);
-  }
+  Widget build(BuildContext context) => KSpinner(
+    size: size,
+    color: color,
+    label: label,
+    strokeWidth: strokeWidth,
+  );
 }
