@@ -70,7 +70,10 @@ class DeckLyrics extends ConsumerWidget {
     final synced = lyrics is LyricsShown && lyrics.lyrics.synced && id != null;
     final style = synced ? ref.watch(lyricsStyleProvider) : plainLyricsStyle;
     final big = scaler.scale(10) >= 10 * _bigText;
-    final room = size.height - _top;
+    // The words of a synced song take the whole page.
+    final words = synced && (big || style == LyricsStyle.list);
+    final top = words ? 0.0 : _top;
+    final room = size.height - top;
     final actionStyle = theme.textTheme.labelLarge!.copyWith(
       fontWeight: FontWeight.w700,
     );
@@ -84,7 +87,7 @@ class DeckLyrics extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SizedBox(height: _top),
+          SizedBox(height: top),
           if (synced)
             _Sung(
               trackId: id,
@@ -240,7 +243,8 @@ class _SungState extends ConsumerState<_Sung> {
         : _held?.id == trackId
         ? _held!.view
         : null;
-    if (widget.style == LyricsStyle.list) {
+    // Large text leaves room for words only, so every style draws those.
+    if (widget.big || widget.style == LyricsStyle.list) {
       return TranslationPresence(
         trackId: trackId,
         active: visible && layout != null,
@@ -252,6 +256,7 @@ class _SungState extends ConsumerState<_Sung> {
           moves: widget.moves,
           visible: visible,
           low: widget.low,
+          big: widget.big,
           reading: read,
           locale: locale,
           layout: layout,

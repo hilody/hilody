@@ -429,6 +429,11 @@ the previous availability. Errors are reported through `DictStatus`.
     voice is on; any other text by the share of the line's time that has passed
     (`lyricRollRange`). Only such a line runs the clock without word times.
     With animations off rows jump and nothing is swept.
+  - **Large text (from 160 %)** draws every style this way, with no label of
+    its own and no next lines: one large row of the words and one of the
+    translation or reading, or two of the words. The row of the deck wants
+    `55 × scale − 21` for it and may take the room over a square cover down to
+    8 (`KBottomDeck.tallRowHeights`, `tallGap`).
   - Every row has one height (a forced strut, `kRollRowHeight`), ruby and
     fallback fonts included. A line with a translation on a row under 120 dp
     at 100 % text drops its ruby (`deckReading`).

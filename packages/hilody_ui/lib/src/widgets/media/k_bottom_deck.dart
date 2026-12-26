@@ -144,14 +144,20 @@ class KBottomDeck extends StatefulWidget {
 
   /// The height a tall row wants and the least it is worth, for a deck of
   /// lists or, with [lyrics], for one with a page of lyrics: a sung line on
-  /// two lines, its reading, translation and the next line.
+  /// two lines, its reading, translation and the next line. Large text (from
+  /// 160 %) takes one large row of words and one of translation, or two of
+  /// words, for either deck.
   static ({double want, double min}) tallRowHeights({
     required TextScaler scaler,
     required TextTheme text,
     required bool lyrics,
   }) {
     final ({double want, double min}) heights;
-    if (lyrics) {
+    final scale = scaler.scale(10) / 10;
+    if (scale >= 1.6) {
+      final least = 55 * scale - 21;
+      heights = (want: _whole(least) + 3, min: least);
+    } else if (lyrics) {
       final least =
           _line(scaler, text.labelSmall!, _labelHeight) +
           scaler.scale(18) * 24 / 18 * 2 +

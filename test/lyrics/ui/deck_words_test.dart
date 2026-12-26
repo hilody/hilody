@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
 import 'package:hilody/src/lyrics/domain/reading/deck_reading.dart';
+import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/translation/translation_view.dart';
 import 'package:hilody/src/lyrics/ui/lyric_clock.dart';
@@ -55,6 +57,9 @@ Future<(LyricsUiHost, LyricPlayback)> _pump(
   TranslationView? view,
   bool still = false,
   bool playing = false,
+  double height = 141,
+  double textScale = 1,
+  LyricsStyle? style,
 }) async {
   final playback = LyricPlayback()..playing.value = playing;
   addTearDown(playback.dispose);
@@ -65,6 +70,9 @@ Future<(LyricsUiHost, LyricPlayback)> _pump(
     line: line,
     extra: <Override>[...translationOverrides(), ...playback.overrides],
   );
+  if (style != null) {
+    await host.container.read(lyricsStyleProvider.notifier).set(style);
+  }
   final state = PlayingLyrics(
     entryId: 1,
     trackId: const TrackId(1),
@@ -76,16 +84,17 @@ Future<(LyricsUiHost, LyricPlayback)> _pump(
       alignment: Alignment.topCenter,
       child: SizedBox(
         width: 312,
-        height: 141,
+        height: height,
         child: DeckLyrics(
           playing: state,
           state: NowPlayingLyricState.of(AppLocalizationsEn(), state),
-          size: const Size(312, 141),
+          size: Size(312, height),
           visible: true,
         ),
       ),
     ),
     disableAnimations: still,
+    textScale: textScale,
   );
   if (view != null) {
     host.container.read(viewBox.notifier).set(view);
@@ -320,6 +329,52 @@ void main() {
     );
     expect(tester.getSize(find.byType(KRollRows)).width, lessThan(100));
   });
+
+  // The page of a row of 89 and of 92 at 200 %, and of 67 at 160 %.
+  for (final (scale, height) in [(2.0, 78.0), (2.0, 81.0), (1.6, 62.0)]) {
+    for (final style in LyricsStyle.values) {
+      testWidgets('text ×$scale in ${style.name}, $height of page: large '
+          'words and the translation stand whole in it', (tester) async {
+        await _pump(
+          tester,
+          _timed([
+            LyricLine(Duration.zero, _long),
+            const LyricLine(Duration(seconds: 10), 'Next'),
+          ]),
+          view: readyView({_long: 'Hát'}),
+          height: height,
+          textScale: scale,
+          style: style,
+        );
+        final page = tester.getRect(find.byType(DeckLyrics));
+        expect(
+          tester.getRect(find.byType(KRollRows)).bottom,
+          lessThanOrEqualTo(page.bottom),
+        );
+        expect(
+          tester.getRect(find.text('Hát')).bottom,
+          lessThanOrEqualTo(page.bottom),
+        );
+        expect(find.text('Next'), findsNothing);
+      });
+    }
+
+    testWidgets('text ×$scale, $height of page: two rows of words without a '
+        'translation', (tester) async {
+      await _pump(
+        tester,
+        _timed([LyricLine(Duration.zero, _long)]),
+        height: height,
+        textScale: scale,
+      );
+      final words = tester.getRect(find.byType(KRollRows));
+      expect(words.height / 2, greaterThanOrEqualTo(17 * scale * 1.1));
+      expect(
+        words.bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(DeckLyrics)).bottom),
+      );
+    });
+  }
 
   test(
     'the translation takes the room of the reading only when short of it',

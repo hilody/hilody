@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -46,6 +48,7 @@ class DeckWords extends ConsumerStatefulWidget {
     required this.moves,
     required this.visible,
     required this.low,
+    required this.big,
     required this.reading,
     required this.locale,
     required this.layout,
@@ -68,6 +71,9 @@ class DeckWords extends ConsumerStatefulWidget {
 
   /// The row of the deck is low: a translation takes the ruby's room.
   final bool low;
+
+  /// Large text: the sung line alone, smaller against the text size.
+  final bool big;
 
   final LyricsReading? reading;
   final Locale? locale;
@@ -111,7 +117,7 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
             widget.reading?.readingFor(sung),
             translating: of.text != null || of.pending,
             low: widget.low,
-            big: false,
+            big: widget.big,
           );
     final shown = sung == null
         ? null
@@ -193,11 +199,10 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
       );
     }
 
-    final after = lines
-        .skip(at + 1)
-        .where((l) => !l.isGap)
-        .take(_nextLines)
-        .toList();
+    final after = [
+      if (!widget.big)
+        ...lines.skip(at + 1).where((l) => !l.isGap).take(_nextLines),
+    ];
     return KSungStack(
       limit: widget.room,
       reach: widget.room + widget.foot,
@@ -216,7 +221,7 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
               range: range!,
             ),
       after: [for (final l in after) line(l)],
-      before: after.length == _nextLines || at < 0
+      before: widget.big || after.length == _nextLines || at < 0
           ? const []
           : [
               for (final l in lines.take(at).toList().reversed)
@@ -285,21 +290,33 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
     );
     final readingSize = ref.watch(readingSizeProvider);
     final read = chosen(readingSize.lineScale, ReadingSize.medium.lineScale);
+    final big = widget.big;
+    final scaler = MediaQuery.textScalerOf(context);
+    final size = big ? 17.0 : 23.0;
+    var row = scaler.scale(size) * (big ? 20 / 17 : 30 / 23);
+    // Two large rows of words have to fit where there is nothing else.
+    if (big) row = math.min(row, (widget.room / 2).floorToDouble());
+    final addedSize = big ? 14.0 : 16.0;
     final added = theme.textTheme.bodyLarge!.copyWith(
-      height: 1.3,
+      height: big ? 1.25 : 1.3,
       fontWeight: FontWeight.w600,
       letterSpacing: 0,
       color: onSurface.withValues(alpha: .82),
     );
     final original = added.copyWith(fontSize: 14 * read);
+    // Large text gives the words one row where something stands with them.
+    final beside =
+        translation.text != null ||
+        translation.pending ||
+        (reading?.hasText ?? false);
     final still = MediaQuery.disableAnimationsOf(context);
     return KGroundAccent(
       key: key,
       unsung: lyricUnsungOnCover,
       builder: (context, accent) => DefaultTextStyle.merge(
         style: theme.textTheme.bodyLarge!.copyWith(
-          fontSize: 23,
-          height: 30 / 23,
+          fontSize: size,
+          height: row / scaler.scale(size),
           fontWeight: FontWeight.w700,
           letterSpacing: 0,
           color: accent,
@@ -309,7 +326,7 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
           reading: reading,
           readingSize: readingSize,
           translation: translation,
-          translationStyle: added.copyWith(fontSize: 16 * translated),
+          translationStyle: added.copyWith(fontSize: addedSize * translated),
           originalStyle: original,
           readingStyle: original,
           rubyColor: accent.withValues(alpha: .82),
@@ -330,9 +347,9 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
             limit: widget.room,
             position: position,
             range: range,
-            most: const {
-              KRollKind.words: 2,
-              KRollKind.translation: 2,
+            most: {
+              KRollKind.words: big && beside ? 1 : 2,
+              KRollKind.translation: big ? 1 : 2,
               KRollKind.reading: 1,
               KRollKind.original: 1,
             },
