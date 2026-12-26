@@ -230,8 +230,9 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   (`songCardDetailsProvider`, which refreshes nothing from a server and is read
   only while that page shows), a missing fact leaving no tile; album, genre and
   source take what the short facts, as wide as their text, leave; the lyrics page
-  shows the sung line, its reading and translation and the next lines
-  (`DeckLyrics`). Hiding the lyrics leaves
+  shows the sung line, its reading and translation and the next lines, or the
+  first lines of lyrics without times, under the name "Lyrics without times"
+  (`DeckLyrics`; `docs/lyrics.md`). Hiding the lyrics leaves
   the cover and the row as they are. The page keeps one watcher of the
   playing lyrics, so the automatic search runs in every case. With the
   lyrics on the cover (`NowPlayingCoverSides`; a cover of 192 or more, sharing
@@ -335,7 +336,8 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   bar bent along it (`KArcSeekBar`), the text on the left and ♥ · Ask AI ·
   sleep timer · ⋮ on the right. `nowPlayingArcLayout` places them: spare height
   goes to the deck's row first (up to 82, with the lyrics page 144, at least
-  78 / 96), then to the cover (at most 30 % of the width). The lyrics block,
+  78 / 96; 82 with the lyrics page below 160 % text), then to the cover (at most
+  30 % of the width). The lyrics block,
   which on this kind stands over the title, is drawn for both "under the cover" and "under the title";
   where it does not fit they move to the deck, and where the text or column
   still does not fit the page is the full bleed (the square in a window not

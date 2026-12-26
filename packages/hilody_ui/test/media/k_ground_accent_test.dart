@@ -239,6 +239,43 @@ void main() {
       }
     });
 
+    testWidgets('primary that fades under 4.5 : 1 until it is sung is left', (
+      tester,
+    ) async {
+      final scheme = _scheme(Brightness.light);
+      final stop = Color(Hct.from(0, 0, 87).toInt());
+      double ratio(double alpha) => contrastRatio(
+        Color.alphaBlend(scheme.primary.withValues(alpha: alpha), stop),
+        stop,
+      );
+      expect(ratio(1), greaterThanOrEqualTo(4.5));
+      expect(ratio(.8), lessThan(4.5));
+      final probe = _Probe();
+      Widget page(double? unsung) => host(
+        KPageGround(
+          paint: paintOf(stop, strength: 1),
+          child: KGroundAccent(
+            unsung: unsung,
+            builder: (context, color) {
+              probe.accent = color;
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      await tester.pumpWidget(page(null));
+      expect(probe.accent, scheme.primary);
+      await tester.pumpWidget(page(.8));
+      expect(probe.accent, isNot(scheme.primary));
+      expect(
+        contrastRatio(
+          Color.alphaBlend(probe.accent!.withValues(alpha: .8), stop),
+          stop,
+        ),
+        greaterThanOrEqualTo(4.5),
+      );
+    });
+
     testWidgets('a flip during the tint rebuilds exactly once each way', (
       tester,
     ) async {

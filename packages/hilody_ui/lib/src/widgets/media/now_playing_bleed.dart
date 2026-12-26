@@ -87,18 +87,20 @@ class KGroundFade extends StatelessWidget {
   final Listenable? moves;
 
   @override
-  Widget build(BuildContext context) => IgnorePointer(
-    child: RepaintBoundary(
-      child: _Fade(
-        ground: KPageGround.maybeOf(context),
-        surface: Theme.of(context).colorScheme.surface,
-        scroll: Scrollable.maybeOf(context)?.position,
-        moves: moves,
-        solid: solid,
-        axis: axis,
-      ),
-    ),
-  );
+  Widget build(BuildContext context) => KPageGround.coveredOf(context)
+      ? const SizedBox.shrink()
+      : IgnorePointer(
+          child: RepaintBoundary(
+            child: _Fade(
+              ground: KPageGround.maybeOf(context),
+              surface: Theme.of(context).colorScheme.surface,
+              scroll: Scrollable.maybeOf(context)?.position,
+              moves: moves,
+              solid: solid,
+              axis: axis,
+            ),
+          ),
+        );
 }
 
 class _Fade extends LeafRenderObjectWidget {

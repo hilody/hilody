@@ -2,7 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart' show RenderParagraph;
 
-import 'package:flutter/services.dart' show Uint8List;
+import 'package:flutter/services.dart' show ByteData, Uint8List;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -14,18 +14,14 @@ import 'package:hilody/src/lyrics/domain/lyrics_style_choice.dart';
 import 'package:hilody/src/lyrics/domain/reading/lyrics_reading.dart';
 import 'package:hilody/src/lyrics/state/lyrics_scene_provider.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
-import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
 import 'package:hilody/src/lyrics/state/resolved_lyrics_style_provider.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_body.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_gap_mark.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
-import 'package:hilody/src/lyrics/ui/now_playing_deck_lyrics.dart';
-import 'package:hilody/src/lyrics/ui/now_playing_lyric_state.dart';
 import 'package:hilody/src/lyrics/ui/style/chat_row.dart';
 import 'package:hilody/src/lyrics/ui/style/scene_layer.dart';
 import 'package:hilody/src/lyrics/ui/style/scene_look.dart';
-import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/domain/playback_views.dart';
 import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
 import 'package:hilody/src/plugins/state/skins/installed_skin_lyrics_source.dart';
@@ -163,70 +159,22 @@ void main() {
     await tester.pump(const Duration(milliseconds: 40));
   }
 
-  Future<void> openCard(
-    WidgetTester tester, {
-    bool playing = false,
-    void Function(LyricsSceneKey key)? scenes,
-    Lyrics? song,
-    int line = 1,
-  }) async {
-    playback = LyricPlayback();
-    addTearDown(playback.dispose);
-    playback
-      ..playing.value = playing
-      ..report(8000);
-    host = LyricsUiHost(
-      lyrics: LyricsShown(song ?? _song),
-      line: line,
-      extra: [
-        ...playback.overrides,
-        installedLyricsSkinsSourceProvider.overrideWith(_Skins.new),
-        lyricsSceneProvider.overrideWith((ref, key) async {
-          scenes?.call(key);
-          return (
-            rest: _solid(const Color(0xFF00FF00)),
-            played: _solid(const Color(0xFFFF0000)),
-          );
-        }),
-      ],
-    );
-    await host.container
-        .read(lyricsStyleChoiceProvider.notifier)
-        .set(const SkinLyricsStyle(_id));
-  }
+  test('the last line ends with its words, else with the song, else after '
+      'five seconds', () {
+    Duration end(List<LyricWord> words, Duration? length) => sceneLineEnds([
+      const LyricLine(Duration(seconds: 4), 'a'),
+      LyricLine(const Duration(seconds: 8), 'b', words: words),
+    ], length).last;
+    const word = LyricWord(Duration(seconds: 8), Duration(seconds: 9), 0, 1);
+    expect(end(const [word], const Duration(seconds: 30)).inSeconds, 9);
+    expect(end(const [], const Duration(seconds: 30)).inSeconds, 30);
+    expect(end(const [], null).inSeconds, 13);
+    // A length that ends before the line says nothing.
+    expect(end(const [], const Duration(seconds: 8)).inSeconds, 13);
+  });
 
-  /// The tall card over a cover's ground.
-  Future<void> pumpCard(
-    WidgetTester tester, {
-    Brightness brightness = Brightness.light,
-    Lyrics? song,
-  }) async {
-    final playing = PlayingLyrics(
-      entryId: 1,
-      trackId: const TrackId(1),
-      lyrics: LyricsShown(song ?? _song),
-    );
-    await host.pump(
-      tester,
-      CoverTintBackground(
-        palette: const [Color(0xFFD9822B)],
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: DeckLyrics(
-            playing: playing,
-            state: NowPlayingLyricState.of(AppLocalizationsEn(), playing),
-            // The page is as wide as the screen.
-            size: const Size(360, 200),
-            visible: true,
-          ),
-        ),
-      ),
-      brightness: brightness,
-    );
-  }
-
-  testWidgets('a stretch without words counts down in dots and seconds, on '
-      'the page and the card', (tester) async {
+  testWidgets('a stretch without words counts down in dots and seconds on '
+      'the page', (tester) async {
     final song = Lyrics(
       lines: const [
         LyricLine(Duration(seconds: 4), 'One'),
@@ -243,21 +191,6 @@ void main() {
     expect(left, findsOneWidget);
     // The short stretch has no dots, and neither one has notes.
     expect(find.byType(ChatGapContent), findsOneWidget);
-    expect(find.byType(LyricsGapMark), findsNothing);
-    await tester.pumpWidget(const SizedBox());
-
-    await openCard(tester, song: song);
-    await pumpCard(tester, song: song);
-    await tester.pumpAndSettle();
-    expect(left, findsOneWidget);
-    expect(find.byType(LyricsGapMark), findsNothing);
-    await tester.pumpWidget(const SizedBox());
-
-    // Too short to count: nothing stands for it.
-    await openCard(tester, song: song, line: 3);
-    await pumpCard(tester, song: song);
-    await tester.pumpAndSettle();
-    expect(find.byType(ChatGapContent), findsNothing);
     expect(find.byType(LyricsGapMark), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
@@ -412,36 +345,6 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('the last line on the card lasts as long as the song', (
-    tester,
-  ) async {
-    await openCard(tester);
-    await pumpCard(tester);
-    host.setLine(39);
-    await report(tester, 170000);
-    await tester.pumpAndSettle();
-    // Half sung, from 160 s to the end of the song at 180 s.
-    expect(
-      _painter(tester).drawn!.shift,
-      moreOrLessEquals(-39.5 * 48, epsilon: 1),
-    );
-    await tester.pumpWidget(const SizedBox());
-  });
-
-  test('the last line ends with its words, else with the song, else after '
-      'five seconds', () {
-    Duration end(List<LyricWord> words, Duration? length) => sceneLineEnds([
-      const LyricLine(Duration(seconds: 4), 'a'),
-      LyricLine(const Duration(seconds: 8), 'b', words: words),
-    ], length).last;
-    const word = LyricWord(Duration(seconds: 8), Duration(seconds: 9), 0, 1);
-    expect(end(const [word], const Duration(seconds: 30)).inSeconds, 9);
-    expect(end(const [], const Duration(seconds: 30)).inSeconds, 30);
-    expect(end(const [], null).inSeconds, 13);
-    // A length that ends before the line says nothing.
-    expect(end(const [], const Duration(seconds: 8)).inSeconds, 13);
-  });
-
   testWidgets('with animations off the light stands at the end of the line', (
     tester,
   ) async {
@@ -565,96 +468,6 @@ void main() {
     expect(shift(), -300);
   });
 
-  testWidgets('the page and the card ask for the same pictures', (
-    tester,
-  ) async {
-    final keys = <LyricsSceneKey>{};
-    await open(
-      tester,
-      scenes: false,
-      extra: [
-        lyricsSceneProvider.overrideWith((ref, key) async {
-          keys.add(key);
-          return null;
-        }),
-      ],
-    );
-    final page = keys.single.under;
-    await tester.pumpWidget(const SizedBox());
-    keys.clear();
-    await openCard(tester, scenes: keys.add);
-    await pumpCard(tester);
-    await tester.pumpAndSettle();
-    expect(keys.single.under, page);
-    // Where the card's words end.
-    expect(page, lyricsSceneWidth - deckSceneRoom);
-  });
-
-  testWidgets('the sung line on the card reads over the picture on a cover '
-      'ground', (tester) async {
-    await openCard(tester);
-    for (final brightness in Brightness.values) {
-      await pumpCard(tester, brightness: brightness);
-      await tester.pumpAndSettle();
-      final text = find.text('Line 1');
-      final colour = tester
-          .renderObject<RenderParagraph>(text)
-          .text
-          .style!
-          .color!;
-      final ground = KPageGround.maybeOf(tester.element(text))!;
-      for (final stop in ground.stops) {
-        final painted = Color.alphaBlend(
-          stop.withValues(alpha: stop.a * ground.strength),
-          ground.base,
-        );
-        for (final veil in sceneVeils) {
-          expect(
-            contrastRatio(colour, Color.alphaBlend(veil, painted)),
-            greaterThanOrEqualTo(4.5),
-            reason: '$brightness',
-          );
-        }
-      }
-    }
-  });
-
-  testWidgets('the pictures on the card drift with the line, and are drawn '
-      'once a pixel', (tester) async {
-    await openCard(tester, playing: true);
-    await pumpCard(tester);
-    // Two reports: after a jump the clock waits to see the song move.
-    await report(tester, 8700);
-    await report(tester, 8740);
-    final at = _painter(tester).drawn!;
-    expect(
-      at.edge,
-      moreOrLessEquals(.55 * tester.getSize(find.byKey(lyricsSceneKey)).height),
-    );
-    var draws = 0;
-    for (var i = 0; i < 30; i++) {
-      final now = _painter(tester)..drawn = null;
-      await tester.pump(const Duration(milliseconds: 33));
-      if (now.drawn != null) draws++;
-    }
-    // 48 dp over a line of 4 s: about 12 pixels in this second.
-    expect(draws, inInclusiveRange(8, 16));
-    playback.playing.value = false;
-    await tester.pumpAndSettle();
-    await report(tester, 11999);
-    await tester.pumpAndSettle();
-    final before = _painter(tester).drawn!.shift;
-    host.setLine(2);
-    await report(tester, 12000);
-    await tester.pumpAndSettle();
-    expect(before, moreOrLessEquals(-96, epsilon: .5));
-    expect(
-      _painter(tester).drawn!.shift,
-      moreOrLessEquals(before, epsilon: .5),
-    );
-    await tester.pumpWidget(const SizedBox());
-  });
-
   testWidgets('the translation under the sung line is no fainter than the '
       'other lines', (tester) async {
     await open(
@@ -692,6 +505,178 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('the unsung picture is tinted once for each colour, and drawn '
+      'without a filter', (tester) async {
+    await open(tester);
+    final first = _painter(tester).pictures.rest;
+    expect(
+      tester.renderObject(find.byKey(lyricsSceneKey)),
+      isNot(
+        paints..something((method, arguments) {
+          if (method != #drawRect) return false;
+          return (arguments[1] as Paint).colorFilter != null;
+        }),
+      ),
+    );
+    for (var ms = 8500; ms <= 12000; ms += 500) {
+      await report(tester, ms);
+    }
+    host.setLine(2);
+    await settleScroll(tester);
+    // The whole page is built again, with the same colours.
+    await host.pump(
+      tester,
+      const LyricsBody(surface: KLyricsSurface.screen),
+      textScale: 1.1,
+    );
+    expect(_painter(tester).pictures.rest, same(first));
+    expect(first.debugDisposed, isFalse);
+
+    // The colours run to those of a dark theme: a tile for each step, the one
+    // before it let go.
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    final seen = [first];
+    void see() {
+      final now = _painter(tester).pictures.rest;
+      if (!identical(now, seen.last)) seen.add(now);
+      expect(now.debugDisposed, isFalse);
+    }
+
+    await host.pump(
+      tester,
+      const LyricsBody(surface: KLyricsSurface.screen),
+      brightness: Brightness.dark,
+    );
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+      see();
+    }
+    expect(seen.length, greaterThan(1));
+    for (final old in seen.take(seen.length - 1)) {
+      expect(old.debugDisposed, isTrue);
+    }
+    await tester.pumpWidget(const SizedBox());
+    expect(seen.last.debugDisposed, isTrue);
+  });
+
+  testWidgets('a long line timed as a whole is drawn a few times a second', (
+    tester,
+  ) async {
+    await open(tester, playing: true);
+    await report(tester, 8700);
+    var draws = 0;
+    final from = _painter(tester).drawn!.edge;
+    _painter(tester).drawn = null;
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(microseconds: 16667));
+      if (_painter(tester).drawn != null) draws++;
+      _painter(tester).drawn = null;
+    }
+    expect(draws, inInclusiveRange(2, 8), reason: 'from $from');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a light that stops between two steps is drawn where it stops', (
+    tester,
+  ) async {
+    await open(tester);
+    double edge() => _painter(tester).drawn!.edge;
+    final row = tester.getRect(_row(1));
+    final start = edge();
+    // A seek of less than one step: 1 dp down the sung line.
+    await report(tester, 8000 + (4000 / row.height).round());
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(edge() - start, moreOrLessEquals(1, epsilon: .1));
+
+    // A pause a little after the last step.
+    playback.playing.value = true;
+    await report(tester, 9000);
+    for (var i = 0; i < 7; i++) {
+      await tester.pump(const Duration(milliseconds: 33));
+    }
+    playback.playing.value = false;
+    await tester.pump(const Duration(milliseconds: 200));
+    final paused = edge();
+    host.setLine(1);
+    tester.renderObject(find.byKey(lyricsSceneKey)).markNeedsPaint();
+    await tester.pump();
+    expect(edge(), paused);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  test(
+    'a tile tinted beforehand draws what a tint on the shader drew',
+    () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      const tint = Color(0xFF3366CC);
+      // Soft alpha and detail, so that sampling counts.
+      ui.Image rest() {
+        final recorder = ui.PictureRecorder();
+        final canvas = Canvas(recorder);
+        for (var y = 0; y < 300; y += 3) {
+          canvas.drawRect(
+            Rect.fromLTWH((y % 40).toDouble(), y.toDouble(), 90, 2),
+            Paint()..color = Color.fromARGB(40 + y % 200, 200, y % 255, 10),
+          );
+        }
+        return recorder.endRecording().toImageSync(168, 300);
+      }
+
+      // The unsung part under the edge of the light, filtered as it was before.
+      Future<ByteData> drawn(double edge, {required bool before}) async {
+        final recorder = ui.PictureRecorder();
+        final canvas = Canvas(recorder)..scale(2.75);
+        if (before) {
+          withSkinTiles(
+            rest(),
+            tile: const Size(168, 300),
+            axis: Axis.vertical,
+            shift: 123.4 % 300,
+            draw: (paint) => canvas.drawRect(
+              Rect.fromLTRB(0, edge + 24, 168, 400),
+              paint
+                ..isAntiAlias = false
+                ..colorFilter = skinTintFilter(tint),
+            ),
+          );
+        } else {
+          LyricsScenePainter(
+            pictures: (
+              rest: tintedSceneTile(rest(), tint),
+              played: _solid(const Color(0x00000000)),
+            ),
+            tileHeight: 300,
+            pixel: 1 / 2.75,
+            place: () => (shift: 123.4, edge: edge),
+          ).paint(canvas, const Size(168, 400));
+        }
+        final image = await recorder.endRecording().toImage(462, 1100);
+        return (await image.toByteData())!;
+      }
+
+      for (final edge in [40.0, 188.0, 300.0]) {
+        final before = await drawn(edge, before: true);
+        final after = await drawn(edge, before: false);
+        var worst = 0;
+        var lit = 0;
+        // Under the soft edge only: the band has its own test.
+        for (
+          var i = ((edge + 25) * 2.75).ceil() * 462 * 4;
+          i < before.lengthInBytes;
+          i++
+        ) {
+          final off = (before.getUint8(i) - after.getUint8(i)).abs();
+          if (off > worst) worst = off;
+          if (before.getUint8(i) > 0) lit++;
+        }
+        expect(lit, greaterThan(1000), reason: 'edge $edge');
+        expect(worst, lessThanOrEqualTo(1), reason: 'edge $edge');
+      }
+    },
+  );
+
   test('above the edge the lit picture, below it the tinted one, with no gap '
       'between two tiles', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -699,11 +684,13 @@ void main() {
     const size = Size(200, 700);
     final painter = LyricsScenePainter(
       pictures: (
-        rest: _solid(const Color(0xFF00FF00)),
+        rest: tintedSceneTile(
+          _solid(const Color(0xFF00FF00)),
+          const Color(0xFF0000FF),
+        ),
         played: _solid(const Color(0xFFFF0000)),
       ),
       tileHeight: 300,
-      tint: const Color(0xFF0000FF),
       pixel: 1 / ratio,
       place: () => (shift: 123.4, edge: 250.0),
     );
@@ -736,11 +723,13 @@ void main() {
     TestWidgetsFlutterBinding.ensureInitialized();
     final painter = LyricsScenePainter(
       pictures: (
-        rest: _solid(const Color(0x8000FF00)),
+        rest: tintedSceneTile(
+          _solid(const Color(0x8000FF00)),
+          const Color(0xFF0000FF),
+        ),
         played: _solid(const Color(0x80FF0000)),
       ),
       tileHeight: 300,
-      tint: const Color(0xFF0000FF),
       pixel: 1,
       place: () => (shift: 0, edge: 200.0),
     );
