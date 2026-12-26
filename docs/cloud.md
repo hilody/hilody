@@ -112,7 +112,7 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   Whoever uses one that another may give back borrows it (`borrow`, or `use`
   around one body). `giveBack` closes only after the last borrower, and its
   future completes then; a later borrow fails with a `cancelled` `SourceError`;
-  `closeAll` waits 2 s for borrowers and then closes anyway. A Riverpod listener
+  `closeAll` waits 500 ms for borrowers and then closes anyway. A Riverpod listener
   is not enough, because `invalidate` disposes a provider that is listened to.
   Who opens and gives back, and who borrows:
 

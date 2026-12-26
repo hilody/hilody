@@ -170,8 +170,11 @@ final class CloudConnections {
   }
 
   /// Gives back everything that is still open. A borrower that has not ended
-  /// after [limit] loses its provider, so that the app can exit.
-  Future<void> closeAll({Duration limit = const Duration(seconds: 2)}) async {
+  /// after [limit] loses its provider, so that the app can exit: all the hooks
+  /// before an exit share one second.
+  Future<void> closeAll({
+    Duration limit = const Duration(milliseconds: 500),
+  }) async {
     final all = Map.of(_open);
     final closed = Future.wait([for (final p in all.keys) giveBack(p)]);
     if (all.values.every((open) => open.borrowers == 0)) {
