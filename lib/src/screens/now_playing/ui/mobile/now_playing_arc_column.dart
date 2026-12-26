@@ -67,6 +67,10 @@ class NowPlayingArcColumn extends ConsumerWidget {
                   tooltip: aiBlocked
                       ? l10n.libraryAiNotForSong
                       : l10n.playbackAskAi,
+                  // A screen reader hears what the button is, then why not.
+                  semanticLabel: aiBlocked
+                      ? '${l10n.playbackAskAi}, ${l10n.libraryAiNotForSong}'
+                      : null,
                   onPressed: aiBlocked
                       ? null
                       : () => unawaited(

@@ -530,6 +530,13 @@ void main() {
     );
     expect(button.onPressed, isNull);
     expect(button.tooltip, contains('does not allow'));
+    final semantics = tester.ensureSemantics();
+    await tester.pump();
+    expect(
+      find.bySemanticsLabel(RegExp('Ask AI.*does not allow')),
+      findsOneWidget,
+    );
+    semantics.dispose();
   });
 
   testWidgets('the header is 64 dp tall', (tester) async {

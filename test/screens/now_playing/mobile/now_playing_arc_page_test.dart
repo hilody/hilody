@@ -273,6 +273,13 @@ void main() {
     final button = tester.widget<KIconButton>(_button(KIcons.ai));
     expect(button.onPressed, isNull);
     expect(button.tooltip, contains('does not allow'));
+    final semantics = tester.ensureSemantics();
+    await tester.pump();
+    expect(
+      find.bySemanticsLabel(RegExp('Ask AI.*does not allow')),
+      findsOneWidget,
+    );
+    semantics.dispose();
     expect(ask.asked, 0);
   });
 

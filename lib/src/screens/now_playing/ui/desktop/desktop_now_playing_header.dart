@@ -234,6 +234,10 @@ class _DesktopNowPlayingHeaderState
                 KIconButton(
                   icon: KIcons.ai,
                   tooltip: l10n.libraryAiNotForSong,
+                  // A screen reader hears what the button is, then why not.
+                  semanticLabel:
+                      '${l10n.libraryMenuAskAiSong}, '
+                      '${l10n.libraryAiNotForSong}',
                   onPressed: null,
                 )
               else
