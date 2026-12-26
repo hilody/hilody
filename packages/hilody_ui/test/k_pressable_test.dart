@@ -87,4 +87,29 @@ void main() {
     await tester.pumpWidget(pressable(true));
     expect(tester.takeException(), isNull);
   });
+
+  for (final (shrinks, scale) in [(true, 0.97), (false, 1.0)]) {
+    testWidgets('pressed, shrinks $shrinks scales to $scale', (tester) async {
+      await tester.pumpWidget(
+        host(
+          Center(
+            child: KPressable(
+              shrinks: shrinks,
+              onTap: () {},
+              child: const SizedBox.square(dimension: 80),
+            ),
+          ),
+        ),
+      );
+      final finger = await tester.startGesture(
+        tester.getCenter(find.byType(KPressable)),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      expect(
+        tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale,
+        scale,
+      );
+      await finger.up();
+    });
+  }
 }

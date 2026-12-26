@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../l10n/gen/app_localizations.dart';
 import '../../media/domain/track_id.dart';
 import '../../plugins/domain/package/lyrics_spec.dart';
 import '../domain/lyrics.dart';
@@ -26,9 +25,8 @@ import 'sung_clock.dart';
 import 'translation/line_translation.dart';
 import 'translation/shown_translation.dart';
 
-const double _top = 11;
-const double _side = 14;
-const double _labelHeight = 13 / 11;
+const double _top = 4;
+const double _side = 24;
 
 /// From this text scale on the card shows less.
 const double _bigText = 1.6;
@@ -59,10 +57,6 @@ class DeckLyrics extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final scaler = MediaQuery.textScalerOf(context);
-    final label = theme.textTheme.labelSmall!.copyWith(
-      height: _labelHeight,
-      color: theme.colorScheme.onSurfaceVariant,
-    );
     final lyrics = playing.lyrics;
     final id = playing.trackId;
     final synced = lyrics is LyricsShown && lyrics.lyrics.synced && id != null;
@@ -71,17 +65,7 @@ class DeckLyrics extends ConsumerWidget {
         : const ResolvedLyricsStyle(plainLyricsStyle);
     final style = resolved.style;
     final big = scaler.scale(10) >= 10 * _bigText;
-    final look = lyricsStyleLook(style, const [], skin: resolved.skin);
-    final labelled = look.deckLabelled && !(big && look.deckLabelYields);
-    final room =
-        size.height -
-        _top -
-        // A line is laid out on whole pixels.
-        (labelled
-            ? (scaler.scale(label.fontSize!) * _labelHeight - 1e-6)
-                      .ceilToDouble() +
-                  KSpace.x1
-            : 0);
+    final room = size.height - _top;
     final actionStyle = theme.textTheme.labelLarge!.copyWith(
       fontWeight: FontWeight.w700,
     );
@@ -96,22 +80,6 @@ class DeckLyrics extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: _top),
-          if (labelled) ...[
-            // Under the frame of the style, whose ground may bring colours
-            // of its own.
-            Builder(
-              builder: (context) => Text(
-                AppLocalizations.of(context).playbackLyricsCard,
-                maxLines: 1,
-                softWrap: false,
-                overflow: TextOverflow.fade,
-                style: label.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-            const SizedBox(height: KSpace.x1),
-          ],
           if (synced && resolved.pending)
             SizedBox(height: room)
           else if (synced)
@@ -175,7 +143,7 @@ class DeckLyrics extends ConsumerWidget {
       ),
     );
     if (!synced || resolved.pending) return page(_side);
-    return look.deckFrame(
+    return lyricsStyleLook(style, const [], skin: resolved.skin).deckFrame(
       trackId: id,
       lyrics: lyrics.lyrics,
       visible: visible,

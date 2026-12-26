@@ -5,69 +5,45 @@ import 'package:flutter/rendering.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../tokens/k_icon_size.dart';
-import '../../tokens/k_layout.dart';
+import '../../icons/k_icons.dart';
 import '../../tokens/k_motion.dart';
 import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
 import '../k_pressable.dart';
 import '../k_skeleton_line.dart';
 
-/// One page of a [KBottomDeck]: a small [label] over one line of [text].
-class KDeckPage {
-  const KDeckPage({
-    required this.id,
-    required this.label,
-    required this.text,
-    this.action,
-    this.icon,
-    this.leading,
-    this.content,
-    this.tall,
-    this.fade = true,
-    this.onOpen,
-  });
+/// What a [KBottomDeck] gives a page to draw in: [size] is the area under the
+/// name row, [foot] the part of it under the system bar (text and taps stop
+/// above it), [line] whether there is room for one line only and [moves] what
+/// notifies while a swipe carries the page.
+typedef KDeckRoom = ({Size size, double foot, bool line, Listenable moves});
 
-  final String id;
-  final String label;
+/// One page of a [KBottomDeck].
+abstract class KDeckPage {
+  const KDeckPage();
 
-  /// Null while it is not known yet: a skeleton line of the same height,
-  /// unless [content] is given.
-  final String? text;
+  String get id;
 
-  /// What a tap does, after [text] and a dot. It is always shown whole: where
-  /// both do not fit, [text] is cut.
-  final String? action;
+  /// Name of the page.
+  String get label;
 
-  /// Drawn on a tinted tile; [leading] replaces the whole tile.
-  final IconData? icon;
-  final Widget? leading;
-
-  /// Drawn as the line in place of [text], with its style and height: for a
-  /// line that changes by itself, so the deck is not rebuilt for it. A screen
-  /// reader hears [text] only.
-  final Widget? content;
-
-  /// What a row higher than the compact one shows: given the usual row and
-  /// the size of the page, it draws the whole page. Null keeps the usual row
-  /// at the top.
-  final Widget Function(BuildContext context, Widget row, Size size)? tall;
-
-  /// Whether the lower edge of a [tall] page fades; a page that fits what it
-  /// draws to the height turns it off.
-  final bool fade;
+  /// What a screen reader hears after [label]; null while it is not known.
+  String? get spoken;
 
   /// A tap or Enter on the page.
-  final VoidCallback? onOpen;
+  VoidCallback? get onOpen;
 
-  String get _line => action == null ? text! : '$text · $action';
+  /// Draws the page. It runs once for each build of the deck, not for each
+  /// frame of a swipe.
+  Widget build(BuildContext context, KDeckRoom room);
 }
 
-/// The card peeking over the bottom edge of a player page: dots, the card
-/// behind, and the front card whose one row swipes between [pages].
+/// The bottom of a player page: the name of the shown page with a dot for
+/// each, over the page itself, which swipes between [pages]. It has no surface
+/// of its own and spans the width it is given.
 ///
-/// The caller owns the shown [page]. Its body runs under [bottomInset] to the
-/// screen edge; the row stays above it. The height is [heightOf].
+/// The caller owns the shown [page]. A page runs under [bottomInset] to the
+/// screen edge. The height is [heightOf].
 class KBottomDeck extends StatefulWidget {
   const KBottomDeck({
     super.key,
@@ -81,7 +57,8 @@ class KBottomDeck extends StatefulWidget {
     this.row,
   }) : assert(pages.length > 0);
 
-  /// Height of the front card's row; null is the compact one.
+  /// Height of the deck above [bottomInset], less [headHeight]; null is the
+  /// compact one.
   final double? row;
 
   final List<KDeckPage> pages;
@@ -103,13 +80,21 @@ class KBottomDeck extends StatefulWidget {
   static bool pageShownOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_PageShown>()?.shown ?? true;
 
-  /// Side of the square at the start of a page.
+  /// Side of the cover at the start of a one line page.
   static const double leadingSize = 28;
 
-  static const double _dotsHeight = 20;
+  static const double _nameRow = 30;
   static const double _dotSize = 6;
-  static const double _dotActiveWidth = 16;
-  static const double _peek = 7;
+  static const double _dotActiveWidth = 18;
+
+  /// Where the dots, the name and a line stand from the edges.
+  static const double _side = KSpace.x6;
+
+  /// What the dots take off the end of the name row.
+  static const double _dotsRoom = 76;
+
+  /// Each half of the dots to tap.
+  static const Size _half = Size(57, 48);
   static const double _row = 46;
 
   /// A drag this far changes the page.
@@ -117,18 +102,26 @@ class KBottomDeck extends StatefulWidget {
 
   static const double _labelHeight = 13 / 11;
   static const double _textHeight = 18 / 14;
+  static const double _lineHeight = 19 / 16;
 
   static double _line(TextScaler scaler, TextStyle style, double height) =>
       scaler.scale(style.fontSize!) * height;
 
-  static double _rowHeight(TextScaler scaler, TextTheme text) => math.max(
-    _row,
-    _line(scaler, text.titleSmall!, _textHeight) + 2 * KSpace.x1,
-  );
+  // Whole dp; a sum of scaled heights may land a hair off.
+  static double _whole(double v) => (v - 1e-6).ceilToDouble();
 
-  /// Height of the deck above the front card's row: the dots and the card
-  /// behind.
-  static const double headHeight = _dotsHeight + _peek;
+  static double _nameHeight(TextScaler scaler) =>
+      math.max(_nameRow, _whole(scaler.scale(16) + 6));
+
+  static double _oneLine(TextScaler scaler) =>
+      math.max(_nameRow, _whole(scaler.scale(16) * _lineHeight));
+
+  /// The compact row: one line always fits under the name.
+  static double _rowHeight(TextScaler scaler) =>
+      math.max(_row, _oneLine(scaler) + _nameHeight(scaler) - headHeight);
+
+  /// What the deck stands higher than its row.
+  static const double headHeight = 27;
 
   /// The highest a row gets.
   static const double maxRowHeight = 176;
@@ -136,21 +129,18 @@ class KBottomDeck extends StatefulWidget {
   /// Height of the deck with its compact row, for the page to keep free.
   static double heightOf({
     required TextScaler scaler,
-    required TextTheme text,
     required double bottomInset,
-  }) => headHeight + _rowHeight(scaler, text) + bottomInset;
+  }) => headHeight + _rowHeight(scaler) + bottomInset;
 
-  /// Height of the first row of a tall page: the label and the text always
-  /// fit in it.
-  static double firstRowHeight(TextScaler scaler, TextTheme text) => math.max(
+  /// What a deck of lists is worth: a row of two lines, and one under it.
+  static double _firstRowHeight(TextScaler scaler, TextTheme text) => math.max(
     _row,
     _line(scaler, text.labelSmall!, _labelHeight) +
         _line(scaler, text.titleSmall!, _textHeight) +
         KSpace.x1,
   );
 
-  /// Height of one row under the first one.
-  static double extraRowHeight(TextScaler scaler) => scaler.scale(32);
+  static double _extraRowHeight(TextScaler scaler) => scaler.scale(32);
 
   /// The height a tall row wants and the least it is worth, for a deck of
   /// lists or, with [lyrics], for one with a page of lyrics: a sung line on
@@ -171,15 +161,13 @@ class KBottomDeck extends StatefulWidget {
         min: least + 17,
       );
     } else {
-      final first = firstRowHeight(scaler, text);
-      final extra = extraRowHeight(scaler);
+      final first = _firstRowHeight(scaler, text);
+      final extra = _extraRowHeight(scaler);
       heights = (want: first + extra + KSpace.x1, min: first + extra);
     }
-    // Whole dp; a sum of scaled heights may land a hair off.
-    double whole(double v) => (v - 1e-6).ceilToDouble();
     return (
-      want: math.min(whole(heights.want), maxRowHeight),
-      min: whole(heights.min),
+      want: math.min(_whole(heights.want), maxRowHeight),
+      min: _whole(heights.min),
     );
   }
 
@@ -300,192 +288,185 @@ class _KBottomDeckState extends State<KBottomDeck>
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final ink = theme.colorScheme.onSurface;
     final scaler = MediaQuery.textScalerOf(context);
-    final text = theme.textTheme;
-    final compact = KBottomDeck._rowHeight(scaler, text);
+    final compact = KBottomDeck._rowHeight(scaler);
     final row = math.max(widget.row ?? compact, compact);
-    final tall = row > compact;
-    final twoLines =
-        KBottomDeck._line(scaler, text.labelSmall!, KBottomDeck._labelHeight) +
-            KBottomDeck._line(
-              scaler,
-              text.titleSmall!,
-              KBottomDeck._textHeight,
-            ) +
-            // At least 2 above and below, clear of the card's top line.
-            KSpace.x1 <=
-        compact;
+    final name = KBottomDeck._nameHeight(scaler);
+    final height = KBottomDeck.headHeight + row;
+    final foot = widget.bottomInset;
     final index = _index;
     final page = widget.pages[index];
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final previous = index > 0;
     final next = index < widget.pages.length - 1;
 
-    final deck = Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ExcludeSemantics(child: _dots(context, ink, index)),
-        ExcludeSemantics(child: _behind(ink)),
-        LayoutBuilder(
-          builder: (context, constraints) => Listener(
-            onPointerDown: (_) => _cancelled = false,
-            onPointerCancel: (_) => _cancelled = true,
-            child: GestureDetector(
-              // Horizontal only: a vertical drag belongs to the parent.
-              dragStartBehavior: DragStartBehavior.down,
-              excludeFromSemantics: true,
-              onHorizontalDragStart: _onDragStart,
-              onHorizontalDragUpdate: (d) =>
-                  _onDragUpdate(d, constraints.maxWidth),
-              onHorizontalDragEnd: _onDragEnd,
-              child: SizedBox(
-                height: row + widget.bottomInset,
-                width: double.infinity,
-                child: Stack(
-                  clipBehavior: Clip.hardEdge,
-                  children: [
-                    Positioned(
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      // Past the edge, so no bottom line or corner shows.
-                      bottom: -KRadius.floating.topLeft.y,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: ink.withValues(alpha: 0.04),
-                          borderRadius: KRadius.floating,
-                          border: Border.all(
-                            color: ink.withValues(alpha: 0.12),
+    // One button: the other pages are out of reach of a screen reader and of
+    // focus. It lies over what is drawn, so its press and focus show on any
+    // ground, and it stops above the system bar.
+    final button = CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+            _go(_index + (rtl ? 1 : -1)),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+            _go(_index + (rtl ? -1 : 1)),
+      },
+      child: MergeSemantics(
+        child: Semantics(
+          button: true,
+          label: page.spoken == null
+              ? page.label
+              : '${page.label}, ${page.spoken}',
+          customSemanticsActions: {
+            if (previous)
+              CustomSemanticsAction(label: widget.previousLabel): () =>
+                  _go(_index - 1),
+            if (next)
+              CustomSemanticsAction(label: widget.nextLabel): () =>
+                  _go(_index + 1),
+          },
+          child: KPressable(
+            radius: BorderRadius.zero,
+            // What it covers would stand still under a shrinking overlay.
+            shrinks: false,
+            onTap: page.onOpen,
+            child: const SizedBox.expand(),
+          ),
+        ),
+      ),
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) => Listener(
+        onPointerDown: (_) => _cancelled = false,
+        onPointerCancel: (_) => _cancelled = true,
+        child: GestureDetector(
+          // Horizontal only: a vertical drag belongs to the parent.
+          dragStartBehavior: DragStartBehavior.down,
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onHorizontalDragStart: _onDragStart,
+          onHorizontalDragUpdate: (d) => _onDragUpdate(d, constraints.maxWidth),
+          onHorizontalDragEnd: _onDragEnd,
+          child: SizedBox(
+            height: height + foot,
+            width: double.infinity,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  top: name,
+                  child: ExcludeSemantics(
+                    child: ExcludeFocus(
+                      child: ClipRect(
+                        child: _strip(rtl, (
+                          size: Size(
+                            constraints.maxWidth,
+                            height - name + foot,
                           ),
-                        ),
+                          foot: foot,
+                          line: row <= compact,
+                          moves: _position,
+                        )),
                       ),
                     ),
-                    Positioned(
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      height: row,
-                      child: CallbackShortcuts(
-                        bindings: {
-                          const SingleActivator(
-                            LogicalKeyboardKey.arrowLeft,
-                          ): () =>
-                              _go(_index + (rtl ? 1 : -1)),
-                          const SingleActivator(
-                            LogicalKeyboardKey.arrowRight,
-                          ): () =>
-                              _go(_index + (rtl ? -1 : 1)),
-                        },
-                        // One button: the other pages are out of reach of a
-                        // screen reader and of focus.
-                        child: MergeSemantics(
-                          child: Semantics(
-                            button: true,
-                            label: page.text == null
-                                ? page.label
-                                : '${page.label}, ${page._line}',
-                            customSemanticsActions: {
-                              if (previous)
-                                CustomSemanticsAction(
-                                  label: widget.previousLabel,
-                                ): () =>
-                                    _go(_index - 1),
-                              if (next)
-                                CustomSemanticsAction(
-                                  label: widget.nextLabel,
-                                ): () =>
-                                    _go(_index + 1),
-                            },
-                            child: KPressable(
-                              // The card has no lower corners on screen.
-                              radius: BorderRadius.vertical(
-                                top: KRadius.floating.topLeft,
-                              ),
-                              onTap: page.onOpen,
-                              child: ExcludeSemantics(
-                                child: ExcludeFocus(
-                                  child: ClipRect(
-                                    child: _strip(
-                                      rtl,
-                                      tall
-                                          ? Size(constraints.maxWidth, row)
-                                          : null,
-                                      compact,
-                                      twoLines,
-                                      ink,
-                                      theme.colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: name,
+                  child: ExcludeSemantics(
+                    child: _name(context, page.label, constraints.maxWidth),
+                  ),
+                ),
+                Positioned.fill(bottom: foot, child: button),
+                PositionedDirectional(
+                  top: 0,
+                  end: KBottomDeck._side,
+                  height: name,
+                  child: IgnorePointer(
+                    child: ExcludeSemantics(child: _dots(context, index)),
+                  ),
+                ),
+                // A half that leads nowhere is left out: its tap opens the
+                // page.
+                if (previous) _half(1, () => _go(_index - 1)),
+                if (next) _half(0, () => _go(_index + 1)),
+              ],
             ),
           ),
         ),
-      ],
-    );
-    return Align(
-      heightFactor: 1,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: KLayout.sheet),
-        child: deck,
       ),
     );
   }
 
-  Widget _strip(
-    bool rtl,
-    Size? tall,
-    double compact,
-    bool twoLines,
-    Color ink,
-    Color labelColor,
-  ) {
-    final scaler = MediaQuery.textScalerOf(context);
-    final text = Theme.of(context).textTheme;
-    Widget usual(KDeckPage page, {bool two = false}) => _DeckRow(
-      page: page,
-      twoLines: two || twoLines,
-      ink: ink,
-      labelColor: labelColor,
-    );
-    Widget pageOf(KDeckPage page) {
-      if (tall == null) return usual(page);
-      final build = page.tall;
-      if (build == null) {
-        return Align(
-          alignment: Alignment.topCenter,
-          child: SizedBox(height: compact, child: usual(page)),
-        );
-      }
-      final first = SizedBox(
-        height: KBottomDeck.firstRowHeight(scaler, text),
-        child: usual(page, two: true),
-      );
-      final drawn = build(context, first, tall);
-      if (!page.fade) return drawn;
-      // A last row a hair too tall fades at the edge with the rest.
-      return _fadeAtBottom(
-        OverflowBox(
-          alignment: Alignment.topCenter,
-          maxHeight: double.infinity,
-          child: drawn,
-        ),
-      );
-    }
+  /// A place to tap on the dots, [fromEnd] halves in from the end.
+  Widget _half(int fromEnd, VoidCallback onTap) => PositionedDirectional(
+    key: ValueKey(fromEnd),
+    top: 0,
+    end: fromEnd * KBottomDeck._half.width,
+    width: KBottomDeck._half.width,
+    height: KBottomDeck._half.height,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: onTap,
+    ),
+  );
 
+  Widget _name(BuildContext context, String label, double width) {
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.onSurfaceVariant;
+    final scaler = MediaQuery.textScalerOf(context);
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(start: KBottomDeck._side),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: math.max(
+              0,
+              width - KBottomDeck._side - KBottomDeck._dotsRoom,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelMedium!.copyWith(
+                    height: 16 / 12,
+                    fontWeight: FontWeight.w600,
+                    color: color,
+                  ),
+                ),
+              ),
+              Icon(
+                Directionality.of(context) == TextDirection.rtl
+                    ? KIcons.chevronLeft
+                    : KIcons.chevronRight,
+                size: math.min(scaler.scale(14), 22),
+                color: color,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _strip(bool rtl, KDeckRoom room) {
     // Built here, not per frame: a swipe only moves them.
     final rows = [
-      for (final page in widget.pages) (id: page.id, child: pageOf(page)),
+      for (final page in widget.pages)
+        (
+          id: page.id,
+          child: Builder(builder: (context) => page.build(context, room)),
+        ),
     ];
     return AnimatedBuilder(
       animation: _position,
@@ -497,244 +478,146 @@ class _KBottomDeckState extends State<KBottomDeck>
               key: ValueKey(row.id),
               translation: Offset((i - _position.value) * (rtl ? -1 : 1), 0),
               // A page at rest beside the shown one is a whole page away.
-              child: _PageShown(
-                shown: (i - _position.value).abs() < 0.99,
-                child: row.child,
-              ),
+              child: _shownAt((i - _position.value).abs() < 0.99, row.child),
             ),
         ],
       ),
     );
   }
 
-  static Widget _fadeAtBottom(Widget child) => ShaderMask(
-    blendMode: BlendMode.dstIn,
-    shaderCallback: (bounds) => LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: const [Color(0xFF000000), Color(0xFF000000), Color(0x40000000)],
-      stops: [0, math.max(0, 1 - 20 / bounds.height), 1],
-    ).createShader(bounds),
-    child: child,
+  /// A page at rest off screen ticks nothing and asks its providers for
+  /// nothing new.
+  Widget _shownAt(bool shown, Widget child) => _PageShown(
+    shown: shown,
+    child: TickerMode(
+      enabled: shown,
+      child: RepaintBoundary(child: child),
+    ),
   );
 
-  Widget _dots(BuildContext context, Color ink, int index) => SizedBox(
-    height: KBottomDeck._dotsHeight,
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+  Widget _dots(BuildContext context, int index) {
+    final ink = Theme.of(context).colorScheme.onSurface;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: KSpace.x2,
       children: [
         for (var i = 0; i < widget.pages.length; i++)
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => _go(i),
-            child: SizedBox.square(
-              dimension: KBottomDeck._dotsHeight,
-              child: Center(
-                child: AnimatedContainer(
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : KMotion.fast,
-                  width: i == index
-                      ? KBottomDeck._dotActiveWidth
-                      : KBottomDeck._dotSize,
-                  height: KBottomDeck._dotSize,
-                  decoration: BoxDecoration(
-                    color: ink.withValues(alpha: i == index ? 0.9 : 0.3),
-                    borderRadius: KRadius.full,
-                  ),
-                ),
-              ),
+          AnimatedContainer(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : KMotion.fast,
+            width: i == index
+                ? KBottomDeck._dotActiveWidth
+                : KBottomDeck._dotSize,
+            height: KBottomDeck._dotSize,
+            decoration: BoxDecoration(
+              color: ink.withValues(alpha: i == index ? 0.9 : 0.38),
+              borderRadius: KRadius.full,
             ),
           ),
       ],
-    ),
-  );
-
-  /// Only the top strip of the card behind shows.
-  Widget _behind(Color ink) => SizedBox(
-    height: KBottomDeck._peek,
-    child: ClipRect(
-      child: OverflowBox(
-        alignment: Alignment.topCenter,
-        maxHeight: KBottomDeck._row,
-        child: FractionallySizedBox(
-          widthFactor: 0.94,
-          heightFactor: 1,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: ink.withValues(alpha: 0.02),
-                borderRadius: KRadius.floating,
-                border: Border.all(color: ink.withValues(alpha: 0.06)),
-              ),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
+    );
+  }
 }
 
-/// A further row of a tall page: a [leading] square or its empty place, one
-/// line of [text] and a [trailing] word.
-class KDeckRow extends StatelessWidget {
-  const KDeckRow({super.key, required this.text, this.leading, this.trailing});
+/// A one line page: a [leading] square if it has one, then [text].
+class KDeckLine extends StatelessWidget {
+  const KDeckLine({
+    super.key,
+    required this.text,
+    this.action,
+    this.leading,
+    this.content,
+  });
 
+  /// Null while it is not known yet: a skeleton line of the same height,
+  /// unless [content] is given.
   final String? text;
+
+  /// What a tap does, after [text] and a dot. It is always shown whole: where
+  /// both do not fit, [text] is cut.
+  final String? action;
   final Widget? leading;
-  final String? trailing;
+
+  /// Drawn as the line in place of [text], with its style and height: for a
+  /// line that changes by itself, so the deck is not rebuilt for it. A screen
+  /// reader hears [text] only.
+  final Widget? content;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final ink = theme.colorScheme.onSurface;
-    final main = theme.textTheme.titleSmall!.copyWith(
-      height: KBottomDeck._textHeight,
-      color: ink.withValues(alpha: 0.72),
+    final scaler = MediaQuery.textScalerOf(context);
+    final main = theme.textTheme.titleMedium!.copyWith(
+      height: KBottomDeck._lineHeight,
+      fontWeight: FontWeight.w600,
+      color: theme.colorScheme.onSurface,
     );
-    return SizedBox(
-      height: KBottomDeck.extraRowHeight(MediaQuery.textScalerOf(context)),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        child: Row(
+    final Widget words;
+    if (content case final content?) {
+      words = SizedBox(
+        height: KBottomDeck._line(scaler, main, KBottomDeck._lineHeight),
+        child: DefaultTextStyle(style: main, child: content),
+      );
+    } else if ((text, action) case (final text?, final action?)) {
+      // The action takes its width first; only a line narrower than the
+      // action alone scales it down.
+      words = LayoutBuilder(
+        builder: (context, box) => Row(
           children: [
-            SizedBox.square(dimension: KBottomDeck.leadingSize, child: leading),
-            const SizedBox(width: KSpace.x2),
-            Expanded(
+            Flexible(
               child: Text(
-                text ?? '',
+                text,
                 maxLines: 1,
                 softWrap: false,
-                overflow: TextOverflow.fade,
+                overflow: TextOverflow.ellipsis,
                 style: main,
               ),
             ),
-            if (trailing case final word?) ...[
-              const SizedBox(width: KSpace.x2),
-              Text(
-                word,
-                style: theme.textTheme.labelSmall!.copyWith(
-                  color: ink.withValues(alpha: 0.5),
-                ),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: box.maxWidth),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(' · $action', style: main),
               ),
-            ],
+            ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _DeckRow extends StatelessWidget {
-  const _DeckRow({
-    required this.page,
-    required this.twoLines,
-    required this.ink,
-    required this.labelColor,
-  });
-
-  final KDeckPage page;
-  final bool twoLines;
-  final Color ink;
-  final Color labelColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context).textTheme;
-    final main = theme.titleSmall!.copyWith(
-      height: KBottomDeck._textHeight,
-      fontWeight: FontWeight.w600,
-      color: ink,
-    );
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      child: Row(
-        children: [
-          SizedBox.square(
-            dimension: KBottomDeck.leadingSize,
-            child:
-                page.leading ??
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: ink.withValues(alpha: 0.1),
-                    borderRadius: KRadius.xs,
-                  ),
-                  child: Icon(page.icon, size: KIconSize.sm, color: ink),
+      );
+    } else if (text case final text?) {
+      words = Text(
+        text,
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.fade,
+        style: main,
+      );
+    } else {
+      words = KSkeletonLine(
+        fontSize: main.fontSize!,
+        lineHeight: KBottomDeck._lineHeight,
+        widthFactor: 0.6,
+      );
+    }
+    return Align(
+      alignment: Alignment.topCenter,
+      child: SizedBox(
+        height: KBottomDeck._oneLine(scaler),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: KBottomDeck._side),
+          child: Row(
+            children: [
+              if (leading case final leading?) ...[
+                SizedBox.square(
+                  dimension: KBottomDeck.leadingSize,
+                  child: leading,
                 ),
-          ),
-          const SizedBox(width: KSpace.x2),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (twoLines)
-                  Text(
-                    page.label,
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: TextOverflow.fade,
-                    style: theme.labelSmall!.copyWith(
-                      height: KBottomDeck._labelHeight,
-                      color: labelColor,
-                    ),
-                  ),
-                if (page.content case final content?)
-                  SizedBox(
-                    height: KBottomDeck._line(
-                      MediaQuery.textScalerOf(context),
-                      main,
-                      KBottomDeck._textHeight,
-                    ),
-                    child: DefaultTextStyle(style: main, child: content),
-                  )
-                else if ((page.text, page.action) case (
-                  final text?,
-                  final action?,
-                ))
-                  // The action takes its width first; only a row narrower
-                  // than the action alone scales it down.
-                  LayoutBuilder(
-                    builder: (context, box) => Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            text,
-                            maxLines: 1,
-                            softWrap: false,
-                            overflow: TextOverflow.ellipsis,
-                            style: main,
-                          ),
-                        ),
-                        ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: box.maxWidth),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(' · $action', style: main),
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
-                else if (page.text case final text?)
-                  Text(
-                    text,
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: TextOverflow.fade,
-                    style: main,
-                  )
-                else
-                  KSkeletonLine(
-                    fontSize: main.fontSize!,
-                    lineHeight: KBottomDeck._textHeight,
-                    widthFactor: 0.6,
-                  ),
+                const SizedBox(width: KSpace.x2),
               ],
-            ),
+              Expanded(child: words),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

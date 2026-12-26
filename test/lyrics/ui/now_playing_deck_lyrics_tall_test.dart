@@ -11,7 +11,6 @@ import 'package:hilody/src/lyrics/domain/translation/translation_status.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
-import 'package:hilody/src/lyrics/state/resolved_lyrics_style_provider.dart';
 import 'package:hilody/src/lyrics/state/translation/translation_view.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_gap_mark.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_deck_lyrics.dart';
@@ -21,7 +20,6 @@ import 'package:hilody/src/lyrics/ui/style/dialog_box.dart';
 import 'package:hilody/src/lyrics/ui/translation/translation_placeholder.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
-import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
 import 'package:hilody/src/text/domain/line_reading.dart';
 import 'package:hilody/src/text/domain/reading_segment.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -50,8 +48,6 @@ Future<LyricsUiHost> _pump(
   bool reply = false,
   double textScale = 1,
   Lyrics? timed,
-  ResolvedLyricsStyle? resolved,
-  Brightness brightness = Brightness.light,
 }) async {
   final lyrics = LyricsShown(timed ?? _lyrics(lines));
   final host = LyricsUiHost(
@@ -60,8 +56,6 @@ Future<LyricsUiHost> _pump(
     extra: <Override>[
       ...translationOverrides(target: target),
       playbackPositionProvider.overrideWith((ref) => const Stream.empty()),
-      if (resolved != null)
-        resolvedLyricsStyleProvider.overrideWithValue(resolved),
       if (reading != null)
         lyricsReadingProvider.overrideWith(
           (ref, key) => AsyncData(
@@ -103,7 +97,6 @@ Future<LyricsUiHost> _pump(
       ),
     ),
     textScale: textScale,
-    brightness: brightness,
   );
   if (view != null) {
     host.container.read(viewBox.notifier).set(view);
@@ -123,45 +116,6 @@ Color _fill(WidgetTester tester, Key key) =>
         .color!;
 
 void main() {
-  for (final (brightness, ground) in [
-    (Brightness.light, 0x1A0C2E),
-    (Brightness.dark, 0xFDF9EE),
-  ]) {
-    testWidgets('the card label reads on the ground of a skin that goes '
-        'against the ${brightness.name} theme', (tester) async {
-      await _pump(
-        tester,
-        200,
-        brightness: brightness,
-        resolved: ResolvedLyricsStyle(
-          LyricsStyle.code,
-          skin: LyricsSpec(
-            kind: LyricsSkinKind.code,
-            code: LyricsCode(
-              light: (
-                background: [ground],
-                text: ground < 0x808080 ? 0xFFFFFF : 0x101010,
-                primary: null,
-                secondary: null,
-                function: null,
-                code: null,
-                comment: null,
-                accent: null,
-                line: null,
-                pattern: null,
-              ),
-            ),
-          ),
-        ),
-      );
-      final label = _text(tester, AppLocalizationsEn().playbackLyricsCard);
-      expect(
-        contrastRatio(label.style!.color!, Color(0xFF000000 | ground)),
-        greaterThanOrEqualTo(3),
-      );
-    });
-  }
-
   testWidgets('the chat style draws the sung line alone, in a bubble of its '
       'side', (tester) async {
     // Two stanzas: line 2 is on the second side.
@@ -307,7 +261,7 @@ void main() {
       'bubble', (tester) async {
     await _pump(
       tester,
-      96,
+      72,
       style: LyricsStyle.chat,
       reply: true,
       view: readyView({'Sung': 'Hát'}),
@@ -322,21 +276,19 @@ void main() {
     );
   });
 
-  for (final scale in [1.0, 2.0]) {
-    testWidgets('a chat card of 96 with a reading at ×$scale overflows '
+  for (final (scale, height) in [(1.0, 72.0), (2.0, 89.0)]) {
+    testWidgets('a chat card of $height with a reading at ×$scale overflows '
         'nothing', (tester) async {
       await _pump(
         tester,
-        96,
+        height,
         style: LyricsStyle.chat,
         reading: 'utatta',
         textScale: scale,
       );
       expect(find.text('Sung'), findsOneWidget);
-      expect(
-        find.text(AppLocalizationsEn().playbackLyricsCard),
-        scale == 1 ? findsOneWidget : findsNothing,
-      );
+      // The deck's name row names the page, not the card.
+      expect(find.text(AppLocalizationsEn().playbackLyricsCard), findsNothing);
     });
   }
 
@@ -384,12 +336,12 @@ void main() {
     expect(find.text('Later'), findsOneWidget);
   });
 
-  // 80 holds one next line, each further one takes 24.
+  // 56 holds one next line, each further one takes 24.
   for (final (height, count) in [
-    (103.0, 1),
-    (104.0, 2),
-    (127.0, 2),
-    (128.0, 3),
+    (79.0, 1),
+    (80.0, 2),
+    (103.0, 2),
+    (104.0, 3),
   ]) {
     testWidgets('a row of $height shows $count next lines', (tester) async {
       await _pump(tester, height, lines: ['Sung', 'A', '', 'B', 'C', 'D']);
@@ -402,7 +354,7 @@ void main() {
     });
   }
 
-  for (final (height, rows) in [(113.0, 1), (114.0, 2)]) {
+  for (final (height, rows) in [(89.0, 1), (90.0, 2)]) {
     testWidgets('with reading and translation a row of $height gives the sung '
         'line $rows', (tester) async {
       await _pump(
@@ -417,10 +369,10 @@ void main() {
   }
 
   for (final (height, sung, shown) in [
-    (79.0, 'Sung', false),
-    (80.0, 'Sung', true),
-    (103.0, _long, false),
-    (104.0, _long, true),
+    (55.0, 'Sung', false),
+    (56.0, 'Sung', true),
+    (79.0, _long, false),
+    (80.0, _long, true),
   ]) {
     testWidgets('a row of $height ${shown ? 'keeps' : 'leaves out'} the next '
         'line under a sung line of ${sung == _long ? 'two rows' : 'one'}', (
