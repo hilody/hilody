@@ -6,8 +6,10 @@ import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
+import 'package:hilody/src/lyrics/domain/reading/lyrics_reading.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
 import 'package:hilody/src/lyrics/state/resolved_lyrics_style_provider.dart';
 import 'package:hilody/src/lyrics/ui/deck_ground.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
@@ -22,6 +24,8 @@ import 'package:hilody/src/playback/state/playback_position_provider.dart';
 import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
 import 'package:hilody/src/plugins/state/skins/installed_skin_lyrics_source.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/deck_lyrics_page.dart';
+import 'package:hilody/src/text/domain/line_reading.dart';
+import 'package:hilody/src/text/domain/ruby_span.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -70,6 +74,7 @@ Future<LyricsUiHost> _page(
   double foot = _foot,
   String? translation,
   LyricPlayback? playback,
+  List<Override> extra = const [],
 }) async {
   final shown = lyrics ?? LyricsShown(syncedLyrics(6));
   final host = LyricsUiHost(
@@ -82,6 +87,7 @@ Future<LyricsUiHost> _page(
         playbackPositionProvider.overrideWith((ref) => const Stream.empty()),
       resolvedLyricsStyleProvider.overrideWithValue(resolved),
       installedLyricsSkinsSourceProvider.overrideWith(_NoSkins.new),
+      ...extra,
     ],
   );
   final playing = PlayingLyrics(
@@ -302,6 +308,44 @@ void main() {
       }
     }
   }
+
+  testWidgets('rows of code with readings are all one height', (tester) async {
+    final text = '夜空の下で' * 8;
+    await _page(
+      tester,
+      resolved: const ResolvedLyricsStyle(LyricsStyle.code),
+      lyrics: LyricsShown(
+        Lyrics(
+          lines: [LyricLine(Duration.zero, text)],
+          synced: true,
+          origin: LyricsOrigin.lrc,
+        ),
+      ),
+      line: 0,
+      extra: [
+        lyricsReadingProvider.overrideWith(
+          (ref, key) => AsyncData(
+            LyricsReading(
+              source: InlineReadingSource(),
+              language: 'ja',
+              byText: {
+                text: const LineReading(
+                  ruby: [RubySpan(start: 0, end: 2, text: 'よぞら')],
+                ),
+              },
+            ),
+          ),
+        ),
+      ],
+    );
+    final words = find.byType(KRubyText);
+    final rows = tester.widget<KRollText>(
+      find.ancestor(of: words, matching: find.byType(KRollText)),
+    );
+    final height = tester.getSize(words).height;
+    expect(height, greaterThan(2 * rows.row));
+    expect(height % rows.row, moreOrLessEquals(0, epsilon: .01));
+  });
 
   testWidgets('a train line stretch is lower on the deck', (tester) async {
     final song = Lyrics(
