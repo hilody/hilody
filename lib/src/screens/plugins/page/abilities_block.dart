@@ -74,7 +74,7 @@ class AbilitiesBlock extends StatelessWidget {
         ];
       case PluginKind.translate:
         return [
-          (glyph, l10n.pluginsKindTranslate, [l10n.lyricsSettingsTranslation]),
+          (glyph, l10n.pluginsKindTranslate, [l10n.pluginsAbilityTranslate]),
         ];
       case PluginKind.aiTranslate:
         return [

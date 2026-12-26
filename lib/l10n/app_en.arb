@@ -8543,6 +8543,7 @@
   "pluginsAbilitySourceLyrics": "Lyrics of songs from this source",
   "pluginsAbilityFindLyrics": "Find lyrics",
   "pluginsAbilityWordTimed": "Word by word (karaoke)",
+  "pluginsAbilityTranslate": "Translate lyrics",
   "pluginsAbilityTranslateAi": "Translate lyrics with AI",
   "pluginsAbilityRomanizeAi": "Transliterate lyrics with AI",
   "pluginsPageData": "Data",

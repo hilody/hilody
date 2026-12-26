@@ -104,7 +104,7 @@ void main() {
     ),
     'translate': (
       _manifest(PluginKind.translate),
-      ['Translation: Translation'],
+      ['Translation: Translate lyrics'],
     ),
     'ai-translate': (
       _manifest(PluginKind.aiTranslate),

@@ -16355,6 +16355,12 @@ abstract class AppLocalizations {
   /// **'Word by word (karaoke)'**
   String get pluginsAbilityWordTimed;
 
+  /// No description provided for @pluginsAbilityTranslate.
+  ///
+  /// In en, this message translates to:
+  /// **'Translate lyrics'**
+  String get pluginsAbilityTranslate;
+
   /// No description provided for @pluginsAbilityTranslateAi.
   ///
   /// In en, this message translates to:

@@ -11878,6 +11878,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsAbilityWordTimed => 'Word by word (karaoke)';
 
   @override
+  String get pluginsAbilityTranslate => 'Translate lyrics';
+
+  @override
   String get pluginsAbilityTranslateAi => 'Translate lyrics with AI';
 
   @override
