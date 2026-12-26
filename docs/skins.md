@@ -366,10 +366,10 @@ card.
     package of both parts has its seek bar between them, on the same
     `SeekPreviewClock`. A scene whose pictures cannot be decoded shows as
     unreadable and cannot be installed or chosen; one that is only too slow to
-    read (`lyricsSkinSlowProvider`) shows a loading spinner over the preview and
-    is tried again. The part the page is about
-    (what the "only" button takes) is the one it was opened for, else the one on
-    the stage: the lyrics when the package has some, else the seek bar.
+    read (`lyricsSkinSlowProvider`) shows a loading spinner over the preview
+    and is tried again. The part the page is about (what the "only" button
+    takes) is the one it was opened for, else the one on the stage: the lyrics
+    when the package has some, else the seek bar.
   - **Xuất ảnh xem trước** (`skin_preview_export_flow.dart`, hidden when
     `documentPickerSupported` is false) renders both Light and Dark canonical
     previews of every part of the package off-screen, wherever the page was
