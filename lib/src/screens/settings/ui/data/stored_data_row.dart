@@ -18,6 +18,7 @@ class StoredDataRow extends StatefulWidget {
   });
 
   final StoredData data;
+  /// Also the trash button's name: word it as the action ("Clear the cache").
   final String title;
   final String description;
   final String confirmTitle;

@@ -39,7 +39,7 @@ Future<void> _open(WidgetTester tester, _Data data) async {
     home: Scaffold(
       body: StoredDataRow(
         data: data,
-        title: 'Cache',
+        title: 'Clear cache',
         description: 'Recreated on demand',
         confirmTitle: 'Clear cache?',
         confirmMessage: 'Kept copies remain.',
@@ -50,7 +50,7 @@ Future<void> _open(WidgetTester tester, _Data data) async {
 
 /// The row's trash; its tooltip is the row's title.
 final _trash = find.byWidgetPredicate(
-  (w) => w is KIconButton && w.tooltip == 'Cache',
+  (w) => w is KIconButton && w.tooltip == 'Clear cache',
 );
 
 Future<void> _confirm(WidgetTester tester) async {
@@ -88,8 +88,8 @@ void main() {
     tester,
   ) async {
     await _open(tester, _Data());
-    expect(find.bySemanticsLabel('Cache'), findsWidgets);
-    expect(find.bySemanticsLabel('Clear Cache'), findsNothing);
+    expect(find.bySemanticsLabel('Clear cache'), findsWidgets);
+    expect(find.bySemanticsLabel('Clear Clear cache'), findsNothing);
     final row = tester.widget<SetupRowFrame>(find.byType(SetupRowFrame));
     expect(row.leading, isNull);
     expect(tester.widget<KIconButton>(_trash).icon, KIcons.delete);
