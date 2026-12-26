@@ -391,8 +391,30 @@ void main() {
     });
   }
 
+  testWidgets('a folder with too many subfolders says so', (tester) async {
+    final port = _Port();
+    final env = await _pump(
+      tester,
+      port: port,
+      tree: {
+        'a': FolderBrowsePage(
+          folders: [
+            for (var i = 0; i < 1001; i++) CloudFolder(id: 'f$i', name: 'f'),
+          ],
+          files: [_song('a/1')],
+        ),
+      },
+    );
+    _openFolder(env.context, NoCover());
+    await tester.pumpAndSettle();
+    expect(await tester.runAsync(port.targets.single.loadIds!), isNull);
+    await tester.pumpAndSettle();
+    expect(find.text(_en.cloudFolderKeepTooManyFolders), findsOneWidget);
+    expect(await _rows(env.db), isEmpty);
+  });
+
   group('walk', () {
-    Future<BrowseResult<List<CloudSongItem>>> walk(
+    Future<BrowseResult<List<CloudSongItem>?>> walk(
       Future<Result<FolderBrowsePage, SourceError>> Function(
         String? folderId,
         String? token,
@@ -450,12 +472,85 @@ void main() {
       );
       expect(
         [
-          for (final s in (result as BrowseItems<List<CloudSongItem>>).value)
+          for (final s in (result as BrowseItems<List<CloudSongItem>?>).value!)
             s.locator,
         ],
         ['4', '3', '1', '5', '2'],
       );
     });
+
+    List<CloudSongItem>? items(BrowseResult<List<CloudSongItem>?> result) =>
+        (result as BrowseItems<List<CloudSongItem>?>).value;
+
+    test('over the song cap on a page: no further call', () async {
+      var calls = 0;
+      final result = await walk((id, _) async {
+        calls++;
+        return Ok(
+          FolderBrowsePage(
+            folders: id == 'a'
+                ? [for (var i = 0; i < 3000; i++) folder('f$i')]
+                : const [],
+            files: id == 'a'
+                ? [for (var i = 0; i < 1001; i++) _song('$i')]
+                : const [],
+          ),
+        );
+      });
+      expect(items(result), hasLength(1001));
+      expect(calls, 1);
+    });
+
+    test('songs of the levels above count before their folders end', () async {
+      var calls = 0;
+      final result = await walk((id, _) async {
+        calls++;
+        return Ok(
+          FolderBrowsePage(
+            folders: [folder('$id/b'), folder('$id/c')],
+            files: [for (var i = 0; i < 600; i++) _song('$id/$i')],
+          ),
+        );
+      });
+      expect(items(result)!.length, greaterThan(1000));
+      expect(calls, 2);
+    });
+
+    for (final (depth, read) in [(32, true), (33, false)]) {
+      test('a chain $depth levels under the folder', () async {
+        var calls = 0;
+        final result = await walk((id, _) async {
+          final level = calls++;
+          return Ok(
+            FolderBrowsePage(
+              folders: level < depth ? [folder('$id/x')] : const [],
+              files: [_song(id!)],
+            ),
+          );
+        });
+        expect(items(result)?.length, read ? depth + 1 : null);
+        expect(calls, 33);
+      });
+    }
+
+    for (final (count, calls, read) in [(1000, 1001, true), (1001, 1, false)]) {
+      test('$count subfolders', () async {
+        var made = 0;
+        final result = await walk((id, _) async {
+          made++;
+          return Ok(
+            FolderBrowsePage(
+              folders: id == 'a'
+                  ? [for (var i = 0; i < count; i++) folder('f$i')]
+                  : const [],
+              files: const [],
+            ),
+          );
+        });
+        expect(items(result), read ? isEmpty : isNull);
+        expect(made, calls);
+      });
+    }
 
     test('a failure in the middle gives no songs at all', () async {
       final result = await walk(
@@ -463,7 +558,7 @@ void main() {
             ? Ok(FolderBrowsePage(folders: [folder('b')], files: [_song('1')]))
             : const Err(SourceError(SourceErrorKind.offline)),
       );
-      expect(result, isA<BrowseOffline<List<CloudSongItem>>>());
+      expect(result, isA<BrowseOffline<List<CloudSongItem>?>>());
     });
   });
 }

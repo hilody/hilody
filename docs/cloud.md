@@ -536,9 +536,10 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   fetches nothing. `loadIds` reads the songs and calls `ensureTrack` (rows stay
   outside the Library), one run at a time. A folder is walked whole with
   `walkFolderSongs` over `FolderBrowseService.listPage` (no cache, page
-  generation or account touch); any failure keeps nothing, and more than
-  `maxBrowseLibraryAdd` (1000) songs is refused. A song with a local copy shows
-  no blocked line in its menu header.
+  generation or account touch); any failure keeps nothing. More than
+  `maxBrowseLibraryAdd` (1000) songs stops the walk at that page and is
+  refused, as is a tree deeper than 32 levels or with more than 1000 folders.
+  A song with a local copy shows no blocked line in its menu header.
 - **Routes (`lib/src/online/ui/cloud/cloud_routes.dart`, `cloudRoutes(registry)`):**
   under `/online` (unknown `:kind` -> `/online`, except `.../accounts/:uid`,
   which opens `UnsupportedAccountPage`; `cloud/unsupported` lists those

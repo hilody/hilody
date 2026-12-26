@@ -23977,6 +23977,12 @@ abstract class AppLocalizations {
   /// **'This folder has more than 1,000 songs. Add it to the library and keep it from there.'**
   String get cloudFolderKeepTooMany;
 
+  /// No description provided for @cloudFolderKeepTooManyFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'This folder has too many subfolders. Add it to the library and keep it from there.'**
+  String get cloudFolderKeepTooManyFolders;
+
   /// No description provided for @cloudOfflineTitle.
   ///
   /// In en, this message translates to:

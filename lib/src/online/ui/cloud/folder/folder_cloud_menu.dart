@@ -184,6 +184,7 @@ Future<List<int>?> _keepFolder(
           _ => say(l10n.libraryActionFailed),
         };
       case BrowseItems(:final value):
+        if (value == null) return say(l10n.cloudFolderKeepTooManyFolders);
         if (value.isEmpty) return say(l10n.libraryNothingToPlay);
         if (value.length > maxBrowseLibraryAdd) {
           return say(l10n.cloudFolderKeepTooMany);
