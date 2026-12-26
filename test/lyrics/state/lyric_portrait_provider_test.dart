@@ -6,13 +6,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/state/custom_cover_providers.dart';
 import 'package:hilody/src/lyrics/state/lyric_portrait_provider.dart';
+import 'package:hilody/src/media/domain/cover_files.dart';
+import 'package:hilody/src/media/domain/cover_files.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/media/domain/track_art.dart';
+import 'package:hilody/src/media/domain/track_art.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/media/domain/track_info.dart';
+import 'package:hilody/src/platform/state/platform_providers.dart';
+import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
 
+import '../../support/test_app_paths.dart';
+
 const _id = TrackId(1);
-const _cover = 'aaaaaaaaaaaaaaaa';
+const _cover = 'aa/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
 TrackInfo _info({String? artist, List<String> artists = const []}) => TrackInfo(
   id: _id,
@@ -23,6 +31,27 @@ TrackInfo _info({String? artist, List<String> artists = const []}) => TrackInfo(
   artists: artists,
   coverKey: _cover,
 );
+
+/// A dark picture, its left quarter white: the middle of it is dark all over.
+Future<File> _picture() async {
+  final dir = Directory.systemTemp.createTempSync('tones');
+  addTearDown(() => dir.deleteSync(recursive: true));
+  final recorder = ui.PictureRecorder();
+  ui.Canvas(recorder)
+    ..drawRect(
+      const ui.Rect.fromLTWH(0, 0, 48, 48),
+      ui.Paint()..color = const ui.Color(0xFF282828),
+    )
+    ..drawRect(
+      const ui.Rect.fromLTWH(0, 0, 9, 48),
+      ui.Paint()..color = const ui.Color(0xFFFFFFFF),
+    );
+  final image = await recorder.endRecording().toImage(48, 48);
+  final png = await image.toByteData(format: ui.ImageByteFormat.png);
+  image.dispose();
+  return File('${dir.path}/picture.png')
+    ..writeAsBytesSync(png!.buffer.asUint8List());
+}
 
 /// The portrait of [info] when the user chose a picture for [pictured] only,
 /// read once [files] has answered.
@@ -88,24 +117,7 @@ void main() {
   test(
     'the tones of a picture, of its middle alone when cut from it',
     () async {
-      final dir = Directory.systemTemp.createTempSync('tones');
-      addTearDown(() => dir.deleteSync(recursive: true));
-      // Dark, its left quarter white: the middle of it is dark all over.
-      final recorder = ui.PictureRecorder();
-      ui.Canvas(recorder)
-        ..drawRect(
-          const ui.Rect.fromLTWH(0, 0, 48, 48),
-          ui.Paint()..color = const ui.Color(0xFF282828),
-        )
-        ..drawRect(
-          const ui.Rect.fromLTWH(0, 0, 9, 48),
-          ui.Paint()..color = const ui.Color(0xFFFFFFFF),
-        );
-      final image = await recorder.endRecording().toImage(48, 48);
-      final png = await image.toByteData(format: ui.ImageByteFormat.png);
-      image.dispose();
-      final file = File('${dir.path}/cover.png')
-        ..writeAsBytesSync(png!.buffer.asUint8List());
+      final file = await _picture();
 
       final container = ProviderContainer();
       addTearDown(container.dispose);
@@ -122,6 +134,48 @@ void main() {
       expect((await tones(true))!.high, closeTo(40, 1));
     },
   );
+
+  test('a picture is measured once', () async {
+    final file = await _picture();
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final of = pictureTonesProvider((path: file.path, crop: false));
+    final first = container.listen(of, (_, _) {});
+    await container.read(of.future);
+    first.close();
+    await pumpEventQueue();
+    file.deleteSync();
+    container.listen(of, (_, _) {});
+    expect((await container.read(of.future))?.high, closeTo(255, 1));
+  });
+
+  for (final (name, chosen, high) in [
+    ('the cover, cut from its middle', false, 40),
+    ('the artist picture, whole', true, 255),
+  ]) {
+    test('the tones of a portrait are those of $name', () async {
+      final picture = await _picture();
+      final cache = picture.parent;
+      File('${cache.path}/${coverRelativePath(_cover, CoverSize.thumb)}')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(picture.readAsBytesSync());
+      final container = ProviderContainer(
+        overrides: [
+          appPathsProvider.overrideWithValue(TestAppPaths.single(cache)),
+          lyricPortraitProvider.overrideWith(
+            (ref, id) => (
+              artist: chosen ? picture : null,
+              cover: TrackArt.ofOrNone(_info()),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final tones = portraitTonesProvider(_id);
+      container.listen(tones, (_, _) {});
+      expect((await container.read(tones.future))!.high, closeTo(high, 1));
+    });
+  }
 
   test('a picture that is not there has no tones', () async {
     final container = ProviderContainer();

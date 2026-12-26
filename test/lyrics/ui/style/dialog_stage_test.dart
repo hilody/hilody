@@ -627,6 +627,59 @@ void main() {
     });
   }
 
+  testWidgets('the built-in mark stands 16 from the edge, the page number 40, '
+      'and the name keeps the spacing of its style', (tester) async {
+    await open(tester, line: 6);
+    playback.playing.value = false;
+    await settle(tester);
+    final right = tester.getRect(box).right;
+    expect(right - tester.getRect(find.byKey(dialogMarkKey)).right, 16);
+    expect(right - tester.getRect(find.byKey(dialogPageKey)).right, 40);
+    final name = tester.widget<Text>(
+      find.descendant(of: find.byType(DialogBox), matching: find.text('')),
+    );
+    final spacing = Theme.of(tester.element(box))
+        .textTheme
+        .labelLarge!
+        .letterSpacing;
+    expect(spacing, isNot(0));
+    expect(name.style!.letterSpacing, spacing);
+  });
+
+  testWidgets('grey is cut at the middle tone when hard, else stretched from '
+      'the low one to the high one', (tester) async {
+    const tones = (low: 30.0, mid: 60.0, high: 90.0);
+    await tester.runAsync(() async {
+      Future<int> grey(int of, {required bool hard}) async {
+        final recorder = ui.PictureRecorder();
+        Canvas(recorder).drawRect(
+          const Rect.fromLTWH(0, 0, 1, 1),
+          Paint()
+            ..color = Color.fromARGB(255, of, of, of)
+            ..colorFilter = dialogGreyFilter(tones, hard: hard),
+        );
+        final drawn = await recorder.endRecording().toImage(1, 1);
+        final bytes = (await drawn.toByteData())!;
+        drawn.dispose();
+        return bytes.getUint8(0);
+      }
+
+      for (final (of, hard, stretched) in [
+        (30, 0, 0),
+        (50, 0, 85),
+        (62, 100, 136),
+        (90, 255, 255),
+      ]) {
+        expect(await grey(of, hard: true), closeTo(hard, 2), reason: '$of');
+        expect(
+          await grey(of, hard: false),
+          closeTo(stretched, 2),
+          reason: '$of',
+        );
+      }
+    });
+  });
+
   testWidgets('the box shows where the keyboard stands', (tester) async {
     await open(tester);
     expect(find.byKey(dialogFocusKey), findsNothing);
@@ -1294,8 +1347,42 @@ void main() {
         tester.widget<Material>(find.byKey(dialogNextKey)).color!.a,
         closeTo(solid, .01),
       );
+      // The oldest row of the column fades only where the scene may show.
+      expect(
+        find.descendant(
+          of: find.byKey(dialogColumnKey),
+          matching: find.byType(Opacity),
+        ),
+        solid < 1 ? findsOneWidget : findsNothing,
+      );
     });
   }
+
+  testWidgets('a skin with a large face grows the small rows less', (
+    tester,
+  ) async {
+    await openSkin(
+      tester,
+      font: LyricsSkinFont.vt323,
+      trackId: trackOne,
+      extra: translationOverrides(),
+    );
+    await turnTranslationOn(host.container);
+    host.container.read(viewBox.notifier).set(readyView({'line 3': 'uvwxyz'}));
+    await settle(tester);
+    expect(
+      tester
+          .widget<Text>(
+            find.descendant(
+              of: find.byType(DialogBox),
+              matching: find.text('uvwxyz'),
+            ),
+          )
+          .style!
+          .fontSize,
+      closeTo(14 * 1.2, .01),
+    );
+  });
 
   testWidgets('colours given for the dark theme alone draw in it', (
     tester,
