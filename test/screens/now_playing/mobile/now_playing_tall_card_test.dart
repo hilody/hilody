@@ -418,20 +418,31 @@ void main() {
     await _finish(tester);
   });
 
-  testWidgets('a new line on a hidden lyrics page draws no frames', (
-    tester,
-  ) async {
+  testWidgets('a hidden lyrics page does not follow the song until it is '
+      'back', (tester) async {
     final line = NotifierProvider<_Line, int>(_Line.new);
     final (_, container) = await _open(
       tester,
       ownLine: playingLyricsLineProvider.overrideWith((ref) => ref.watch(line)),
     );
+    // The first text of the page is the line being sung.
+    String sung() => tester
+        .widgetList<Text>(
+          find.descendant(
+            of: find.byType(DeckLyrics),
+            matching: find.byType(Text),
+          ),
+        )
+        .first
+        .data!;
+    expect(sung(), _lines[0]);
     await _back(tester);
-    await tester.pump(const Duration(seconds: 1));
-    expect(tester.binding.hasScheduledFrame, isFalse);
     container.read(line.notifier).set(4);
-    await tester.pump();
-    expect(tester.binding.hasScheduledFrame, isFalse);
+    await _rest(tester);
+    expect(sung(), _lines[0]);
+    await tester.drag(find.byType(KBottomDeck), const Offset(-120, 0));
+    await _rest(tester);
+    expect(sung(), _lines[1]);
     await _finish(tester);
   });
 
