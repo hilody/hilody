@@ -27,6 +27,7 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/browse_lookup.dart';
 import '../../../support/cloud_kinds.dart';
 import '../../../support/fake_cloud_source.dart';
 import '../../../support/icon_button_finders.dart';
@@ -236,7 +237,7 @@ Future<_Env> _pumpRoot(
       pluginActivityProvider.overrideWith((ref) => const Stream.empty()),
       pluginStreamingUnlockedProvider.overrideWithValue(false),
       cloudBrowseLookupProvider.overrideWithValue(
-        (uid, cancel) async => _StubLibraryBrowse(),
+        browseLookup((uid, cancel) async => _StubLibraryBrowse()),
       ),
       cloudBrowseTouchProvider.overrideWithValue((uid) async {}),
       localLibraryCoverLookupProvider.overrideWithValue(

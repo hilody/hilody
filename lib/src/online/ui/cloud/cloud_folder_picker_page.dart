@@ -95,6 +95,10 @@ class _PickerState extends ConsumerState<CloudFolderPickerPage> {
       final source = _source ??= FolderCloudPickerSource(
         name,
         () => ref.read(cloudStorageProvider(uid).future),
+        borrow: (storage) => ref
+            .read(cloudAccountRepositoryProvider)
+            .connections
+            .borrow(storage),
         rootLabel: l.cloudRootFolder,
         onError: (e) => ref.read(cloudSyncProvider).reportError(uid, e),
       );

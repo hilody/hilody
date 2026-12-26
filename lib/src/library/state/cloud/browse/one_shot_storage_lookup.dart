@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/cloud/browse/account_browse_runner.dart';
 import '../cloud_account_states_impl.dart';
+import '../cloud_accounts_providers.dart';
 
 /// Shared one-shot, non-retrying, cancellation- and disposal-safe helper for
 /// resolving `cloudStorageProvider(uid)` without leaking container
@@ -27,10 +28,37 @@ final class OneShotStorageLookup {
   bool _disposed = false;
   final _aborts = <void Function()>{};
 
+  /// Resolves the storage of [uid] and borrows it while [body] runs.
+  Future<T> use<T>(
+    String uid,
+    Future<T> Function(StorageProvider storage) body, {
+    CancelToken? cancel,
+  }) async {
+    void Function()? end;
+    try {
+      final storage = await resolve(
+        uid,
+        cancel: cancel,
+        // In the listener: the storage is given back once nobody listens.
+        onValue: (storage) => end = _borrow(storage),
+      );
+      return await body(storage);
+    } finally {
+      end?.call();
+    }
+  }
+
+  // Without connections nothing was opened (a test that overrides the storage).
+  void Function() _borrow(StorageProvider storage) =>
+      _ref.exists(cloudServicesProvider)
+      ? _ref.read(cloudServicesProvider).connections.borrow(storage)
+      : () {};
+
   Future<StorageProvider> resolve(
     String uid, {
     CancelToken? cancel,
     Duration? timeout,
+    void Function(StorageProvider storage)? onValue,
   }) async {
     if (_disposed || (cancel?.isCancelled ?? false)) {
       throw const SourceError(SourceErrorKind.cancelled);
@@ -104,7 +132,12 @@ final class OneShotStorageLookup {
             done.completeError(next.error!, next.stackTrace);
             cleanup();
           } else if (next.hasValue) {
-            done.complete(next.requireValue);
+            try {
+              onValue?.call(next.requireValue);
+              done.complete(next.requireValue);
+            } on SourceError catch (e, s) {
+              done.completeError(e, s);
+            }
             cleanup();
           }
         },
