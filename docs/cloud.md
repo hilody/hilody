@@ -597,15 +597,16 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
     above the first. A position the pages read so far do not reach waits for
     them; after the last page one equal to the number of songs shows at the
     end and a larger one is dropped. Rows of one position keep the order
-    given. In a folder without songs, position 0 stands under the folders or
-    under the empty line.
+    given. Position 0 never waits: in a folder without songs (so far) it
+    stands under the folders or under the empty line.
   - **Size:** the list's width (no padding on mobile, the card gutter on
-    desktop) and unbounded height, so the row sizes and pads itself. A row
+    desktop) and at most one screen of height, so the row sizes and pads
+    itself. A row
     that changes height above the view moves the songs by that much.
   - **`key`:** unique in the folder and stable, or the row's state is lost.
   - **What the app does not do:** rows are not played, queued, counted,
-    selected or reached by the fast scroller; they are hidden while songs are
-    selected. Buttons in a row take keyboard focus like any other. A builder
+    selected or reached by the fast scroller. They stay while songs are
+    selected elsewhere in the app. Buttons in a row take keyboard focus like any other. A builder
     or a `folderInserts` call that throws is left out and only the error type
     is logged; an error further down a row's own widgets is not caught.
   - A source without `folderInserts` keeps the fixed-height list. With it the

@@ -368,8 +368,10 @@ class FolderInsert {
   /// Keeps the row's state across rebuilds; unique within the folder.
   final Key key;
 
-  /// Gets the list's width and any height, so it has to size itself. A builder
-  /// that throws leaves this row out; an error further down its tree does not.
+  /// Gets the list's width and at most one screen of height, so it has to size
+  /// itself. A builder that throws leaves this row out; an error further down
+  /// its tree does not. A row that watches something does it in a `Consumer` of
+  /// its own.
   final WidgetBuilder builder;
 }
 
@@ -407,8 +409,8 @@ class CloudSourceEntry {
   /// every build of the folder page, so it must be cheap and start no work
   /// itself: it watches a provider through [ref], which builds the page again
   /// when the answer changes. Not asked while searching or while the source is
-  /// locked; the rows are hidden while songs are selected. They are no songs:
-  /// not played, counted or selected. Null = none.
+  /// locked. The rows are no songs: not played, counted or selected. Null =
+  /// none.
   final List<FolderInsert> Function(
     WidgetRef ref, {
     required String uid,

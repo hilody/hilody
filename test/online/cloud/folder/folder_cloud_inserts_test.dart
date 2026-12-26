@@ -199,21 +199,42 @@ void main() {
     ]);
   });
 
-  testWidgets('rows hide while songs are selected', (tester) async {
+  testWidgets('the top row shows in a folder whose pages hold no song yet', (
+    tester,
+  ) async {
+    var page = 0;
+    final env = await pumpFolderCloudPage(
+      tester,
+      kind: _kind([]),
+      adapters: {
+        'dav-1': FakeFolderBrowse(
+          onLevel: (_, _, _) async => Ok(
+            FolderBrowsePage(
+              folders: const [],
+              files: const [],
+              nextPageToken: 'page ${++page}',
+            ),
+          ),
+        ),
+      },
+    );
+    await _show(tester, env, [_row('top', 0), _row('one', 1)]);
+    expect(page, greaterThan(1));
+    expect(find.text('top'), findsOneWidget);
+    expect(find.text('one'), findsNothing);
+  });
+
+  testWidgets('rows stay while songs are selected elsewhere', (tester) async {
     final env = await pumpFolderCloudPage(
       tester,
       kind: _kind([]),
       adapters: {'dav-1': _onePage(2)},
     );
     await _show(tester, env, [_row('note', 0)]);
-    final selection = env.container.read(librarySelectionProvider.notifier);
 
-    selection.toggle(const TrackId(1));
-    await tester.pumpAndSettle();
-    expect(find.text('note'), findsNothing);
-    expect(find.text('Song 0'), findsOneWidget);
-
-    selection.clear();
+    env.container
+        .read(librarySelectionProvider.notifier)
+        .toggle(const TrackId(1));
     await tester.pumpAndSettle();
     expect(find.text('note'), findsOneWidget);
   });
@@ -291,6 +312,31 @@ void main() {
       ),
     );
     expect(logged.join(), isNot(contains('private')));
+  });
+
+  testWidgets('a row that fails further down leaves the songs in reach', (
+    tester,
+  ) async {
+    final env = await pumpFolderCloudPage(
+      tester,
+      kind: _kind([]),
+      adapters: {'dav-1': _onePage(2)},
+    );
+    env.container.read(_rowsProvider.notifier).set([
+      FolderInsert(
+        beforeSong: 0,
+        key: const ValueKey('broken'),
+        builder: (_) => Builder(builder: (_) => throw StateError('deep')),
+      ),
+    ]);
+    await tester.pump();
+    expect(tester.takeException(), isStateError);
+    await tester.pump();
+    final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+    expect(
+      tester.getTopLeft(find.text('Song 0', skipOffstage: false)).dy,
+      lessThan(2 * screen.longestSide),
+    );
   });
 
   testWidgets('a source that fails to answer leaves the songs', (tester) async {

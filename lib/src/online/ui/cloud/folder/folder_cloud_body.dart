@@ -8,7 +8,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../extension/state/registry_entries.dart' show FolderInsert;
-import '../../../../library/state/browse/selection_providers.dart';
 import '../../../../library/state/cloud/browse/folder_browse_controller.dart';
 import '../../../../library/state/cloud/cloud_account_states_impl.dart';
 import '../../../../library/ui/browse/library_list_scaffold.dart';
@@ -256,16 +255,15 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
     if (state.accountUid != uid || watchCloudLocked(ref, widget.kind.name)) {
       return shown;
     }
-    // Asked while selecting too, so what the source watches stays alive.
-    final selecting = ref.watch(hasSelectionProvider);
     try {
       final folderId = state.currentFolderId ?? '';
       for (final insert in ask(ref, uid: uid, folderId: folderId)) {
         final at = insert.beforeSong;
         // The place after the last song read waits for the next page, so a
-        // row never moves from one song to another.
-        final waits = at == state.files.length && state.hasMore;
-        if (selecting || waits) continue;
+        // row never moves from one song to another. The top row does not: a
+        // folder may have many pages without a song.
+        final waits = at > 0 && at == state.files.length && state.hasMore;
+        if (waits) continue;
         (shown[at] ??= []).add(insert);
       }
     } catch (e) {
@@ -279,15 +277,20 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
     for (final insert in inserts ?? const <FolderInsert>[])
       KeyedSubtree(
         key: insert.key,
-        child: Builder(
-          builder: (context) {
-            try {
-              return insert.builder(context);
-            } catch (e) {
-              _log.warning('folder insert failed: ${e.runtimeType}');
-              return const SizedBox.shrink();
-            }
-          },
+        // A row that fails in its own build takes any height it can get, and
+        // would push the songs out of reach.
+        child: LimitedBox(
+          maxHeight: MediaQuery.sizeOf(context).longestSide,
+          child: Builder(
+            builder: (context) {
+              try {
+                return insert.builder(context);
+              } catch (e) {
+                _log.warning('folder insert failed: ${e.runtimeType}');
+                return const SizedBox.shrink();
+              }
+            },
+          ),
         ),
       ),
   ];
