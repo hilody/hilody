@@ -12,7 +12,7 @@ typedef OnlineTrackRow = ({
   bool gone,
 });
 
-/// Every cloud and plugin song, in one query.
+/// Every cloud and plugin song the lists can play, in one query.
 Future<List<OnlineTrackRow>> onlineTracks(AppDatabase db) async {
   final rows = await db
       .customSelect(
@@ -21,6 +21,8 @@ Future<List<OnlineTrackRow>> onlineTracks(AppDatabase db) async {
         "t.scan_error IS 'cloud_gone' AS gone "
         'FROM sources s JOIN tracks t ON t.source_id = s.id '
         "WHERE s.kind <> '${SourceKind.local}' "
+        "AND t.status NOT IN "
+        "('${TrackStatus.missing}', '${TrackStatus.hidden}') "
         "AND (s.kind <> '${SourceKind.plugin}' "
         "OR t.status = '${TrackStatus.remote}')",
         readsFrom: {db.tracks, db.sources},

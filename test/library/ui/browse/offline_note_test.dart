@@ -74,6 +74,10 @@ void main() {
     await _cloud(db, removed, 'removed account');
     await _cloud(db, cloud, 'gone', gone: true);
     final plain = await _cloud(db, cloud, 'plain');
+    // Lost or hidden: not waiting for the network, so not counted.
+    for (final status in [TrackStatus.missing, TrackStatus.hidden]) {
+      await addTrack(db, cloud, locator: status, status: status);
+    }
     final copied = await _cloud(db, cloud, 'copied');
     final goneCopied = await _cloud(db, cloud, 'gone copied', gone: true);
     final online = await addTrack(
