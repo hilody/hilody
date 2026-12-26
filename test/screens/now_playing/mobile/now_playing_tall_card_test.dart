@@ -591,7 +591,7 @@ void main() {
             ),
           ),
           sourceLang: null,
-          lines: const {'$_first': 'Home is far away'},
+          lines: const {_first: 'Home is far away'},
           settingsJson: '{}',
           complete: true,
           createdAt: 0,
