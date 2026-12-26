@@ -365,7 +365,7 @@
       }
     }
   },
-  "cloudPagingStalled": "There are more pages to read.",
-  "cloudPagingStalledEmpty": "No songs found yet. There are more pages to read.",
+  "cloudPagingStalled": "There’s more to load.",
+  "cloudPagingStalledEmpty": "Nothing found yet, but there’s more to load.",
   "cloudPagingReadMore": "Load more"
 }

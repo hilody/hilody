@@ -365,7 +365,7 @@
       }
     }
   },
-  "cloudPagingStalled": "Còn trang chưa đọc.",
-  "cloudPagingStalledEmpty": "Chưa thấy bài nào. Còn trang chưa đọc.",
+  "cloudPagingStalled": "Danh sách còn nữa.",
+  "cloudPagingStalledEmpty": "Chưa thấy gì, nhưng danh sách còn nữa.",
   "cloudPagingReadMore": "Tải tiếp"
 }

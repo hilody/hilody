@@ -24256,13 +24256,13 @@ abstract class AppLocalizations {
   /// No description provided for @cloudPagingStalled.
   ///
   /// In en, this message translates to:
-  /// **'There are more pages to read.'**
+  /// **'There’s more to load.'**
   String get cloudPagingStalled;
 
   /// No description provided for @cloudPagingStalledEmpty.
   ///
   /// In en, this message translates to:
-  /// **'No songs found yet. There are more pages to read.'**
+  /// **'Nothing found yet, but there’s more to load.'**
   String get cloudPagingStalledEmpty;
 
   /// No description provided for @cloudPagingReadMore.

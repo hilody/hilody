@@ -317,12 +317,13 @@ class CloudPagedCardGrid<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final emptyBusy =
         state.items.isEmpty &&
+        !state.hasMore &&
         !state.loading &&
         state.error?.kind == SourceErrorKind.rateLimited;
     final Widget child;
     if (state.loading && state.items.isEmpty) {
       child = const PagedListSkeleton(grid: true);
-    } else if (state.items.isEmpty && !state.stalled) {
+    } else if (state.items.isEmpty && !state.hasMore) {
       if (state.offline) {
         child = CloudOfflineView(onRetry: () => unawaited(onRefresh()));
       } else if (state.error?.kind == SourceErrorKind.authFailed) {

@@ -16218,11 +16218,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get cloudPagingStalled => 'Còn trang chưa đọc.';
+  String get cloudPagingStalled => 'Danh sách còn nữa.';
 
   @override
   String get cloudPagingStalledEmpty =>
-      'Chưa thấy bài nào. Còn trang chưa đọc.';
+      'Chưa thấy gì, nhưng danh sách còn nữa.';
 
   @override
   String get cloudPagingReadMore => 'Tải tiếp';
