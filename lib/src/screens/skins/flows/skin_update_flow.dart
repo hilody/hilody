@@ -3,6 +3,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../lyrics/state/lyrics_style_follows_skins_provider.dart';
 import '../../../plugins/domain/install/install_result.dart';
 import '../../../plugins/domain/install/prepare_result.dart';
 import '../../../plugins/domain/net/fetch_failure.dart';
@@ -21,6 +22,7 @@ Future<SkinInstallResult> updateSkinInPlace(
   final messenger = ScaffoldMessenger.of(context);
   final l10n = AppLocalizations.of(context);
   final failures = _failuresOf(context);
+  _followLyricsStyle(context);
   failures.clear(installId);
   final result = await ops.update(installId);
   if (result is SkinInstalled) {
@@ -40,6 +42,7 @@ Future<void> updateAllSkins(BuildContext context, SkinOps ops) async {
   // Taken before the wait: each card is written as its item ends, also when the
   // page is gone by then.
   final failures = _failuresOf(context);
+  _followLyricsStyle(context);
   final state = await ops.updateAll(
     onStart: failures.clear,
     onDone: (id, result) {
@@ -70,6 +73,12 @@ Future<void> updateAllSkins(BuildContext context, SkinOps ops) async {
   if (parts.isEmpty) return;
   showAppSnackBarOn(messenger, parts.join(' · '));
 }
+
+/// Read before an update, to see what the new version drops.
+void _followLyricsStyle(BuildContext context) => ProviderScope.containerOf(
+  context,
+  listen: false,
+).read(lyricsStyleFollowsSkinsProvider);
 
 UpdateFailures _failuresOf(BuildContext context) => ProviderScope.containerOf(
   context,

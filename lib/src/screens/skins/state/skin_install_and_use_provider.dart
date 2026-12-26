@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
+import '../../../lyrics/state/lyrics_style_follows_skins_provider.dart';
 import '../../../plugins/domain/install/install_result.dart';
 import '../../../plugins/domain/skins/skin_install_result.dart';
 import '../../../plugins/state/skins/skin_ops.dart';
@@ -45,6 +46,8 @@ class SkinInstallAndUse {
     final chooseIfUntouched = skinPartScreen(part)
         .beforeInstall(_ref.container);
     final ops = _ref.read(skinOpsProvider);
+    // A newer version of the chosen skin may come without its lyrics.
+    _ref.read(lyricsStyleFollowsSkinsProvider);
 
     final SkinInstallResult result;
     try {
