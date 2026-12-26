@@ -154,7 +154,7 @@ void main() {
           await pumpConfigForm(tester, h, size: size);
           await tester.tap(find.text('Add'));
           await tester.pumpAndSettle();
-          await _type(tester, 1, 'http://b.example.com');
+          await _type(tester, 1, 'http://8.8.8.8');
           await leaveBox(tester);
           expect(find.text('One of the items is not valid'), findsOneWidget);
           expect(_red(tester, 1), isTrue);

@@ -56,7 +56,7 @@ void main() {
         ) async {
           final h = ConfigHarness([_server, _other]);
           await pumpConfigForm(tester, h, size: size);
-          await tester.enterText(boxOf('Server'), 'http://example.com');
+          await tester.enterText(boxOf('Server'), 'http://8.8.8.8');
           await tester.pump();
           await leave(tester);
           expect(find.text('Enter an https address'), findsOneWidget);

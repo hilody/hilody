@@ -167,10 +167,10 @@ void main() {
         expect(h.calls.last, 'set:temp=0.75');
       });
 
-      testWidgets('a url must be https', (tester) async {
+      testWidgets('a public url must be https', (tester) async {
         final h = ConfigHarness([_server]);
         await pumpConfigForm(tester, h, size: size);
-        await typeAndLeave(tester, 'Server', 'http://a.example.com');
+        await typeAndLeave(tester, 'Server', 'http://8.8.8.8');
         expect(find.text('Enter an https address'), findsOneWidget);
         await typeAndLeave(tester, 'Server', 'https://a.example.com');
         expect(find.text('Enter an https address'), findsNothing);
