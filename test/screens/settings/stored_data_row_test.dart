@@ -81,8 +81,8 @@ void main() {
     final data = _Data()..failClear = true;
     await _open(tester, data);
     await _confirm(tester);
-    expect(find.text('2.0 KB · Could not clear data'), findsOneWidget);
-    final error = find.text('2.0 KB · Could not clear data');
+    expect(find.text('2 KB · Could not clear data'), findsOneWidget);
+    final error = find.text('2 KB · Could not clear data');
     expect(
       tester.widget<Text>(error).style?.color,
       Theme.of(tester.element(error)).colorScheme.error,
