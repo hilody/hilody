@@ -6487,6 +6487,7 @@
   "lyricsLabelPaused": "Nguồn lời tạm dừng",
   "lyricsChoiceOnline": "Bản trực tuyến",
   "lyricsOnlineAuto": "tự tìm",
+  "lyricsOnlineKept": "đã giữ",
   "lyricsOnlineRemoved": "plugin đã gỡ",
   "lyricsOnlineInstrumental": "Nhạc không lời",
   "lyricsStatusSearching": "{count, plural, other{Không có lời trên máy · đang tìm ở {count} nguồn đang bật}}",
@@ -6558,19 +6559,8 @@
     }
   },
   "lyricsAddSourceSub": "Chưa cài plugin lời nào · mở kho plugin",
-  "lyricsBarAutoTitle": "Tự tìm thấy trên {plugin}",
-  "@lyricsBarAutoTitle": {
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsBarAutoSub": "Giữ để lần sau không tìm lại",
-  "lyricsBarKeptTitle": "Đang dùng bản đã giữ",
-  "lyricsBarKeptSub": "Chỉ cho bài này",
-  "lyricsBarReject": "Không đúng bài",
-  "lyricsBarKeep": "Giữ bản này",
+  "lyricsChoiceReject": "Không đúng bài",
+  "lyricsChoiceKeep": "Giữ bản này",
   "lyricsStatusEnableAuto": "Bật tự tìm",
   "lyricsPickerTitle": "Chọn lời",
   "lyricsPickerBack": "Về Lời cho bài này",
@@ -12837,6 +12827,9 @@
       }
     }
   },
+  "onlineMenuBarNoFavoriteAll": "Mở trang để thích từng bài",
+  "onlinePageBarNoFavoriteAll": "Bấm ♥ ở từng bài trong trang",
+  "onlineMenuBarLoading": "Đang tải bài",
   "cloudTitle": "Đám mây",
   "cloudConnect": "Kết nối server",
   "cloudChoose": "Chọn loại server của bạn.",

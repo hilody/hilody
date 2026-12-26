@@ -15,7 +15,7 @@ import '../../state/actions/online_library_state.dart'
 import 'online_card_fetch.dart';
 import 'online_card_save.dart';
 import 'online_menu_actions.dart';
-import 'online_menu_footer.dart' show onlineSourceName;
+import 'online_source_name.dart' show onlineSourceName;
 
 /// What the rows of the "Add to…" menu do once chosen.
 class OnlineAddToActions {

@@ -602,5 +602,8 @@
         "type": "String"
       }
     }
-  }
+  },
+  "onlineMenuBarNoFavoriteAll": "Open the page to like each song",
+  "onlinePageBarNoFavoriteAll": "Tap ♥ on each song on this page",
+  "onlineMenuBarLoading": "Loading songs"
 }

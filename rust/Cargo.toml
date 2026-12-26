@@ -58,9 +58,10 @@ material-colors = { version = "=0.4.2", default-features = false, features = ["l
 # Waveform levels: pure Rust audio decoding (MPL-2.0). Only the containers and
 # codecs the library scans are enabled; AIFF is left out (about 130 KB of
 # release binary), so those files show a flat seek bar.
-# `ogg` demuxes Vorbis. `id3v2` stays on: without it the probe scans a leading
-# ID3 tag as junk for at most 1 MiB, so an MP3 with a large cover would be
-# unsupported. 0.6 API (`next_packet() -> Result<Option<Packet>>`), not 0.5.
+# `ogg` demuxes Vorbis. `id3v2` stays on for the recovery of broken tags. The
+# waveform skips leading ID3 tags itself and probes with its own list of
+# formats: a format enabled here must also be registered there
+# (`hilody_media/src/waveform/decode.rs`). 0.6 API (`next_packet() -> Result<Option<Packet>>`), not 0.5.
 symphonia = { version = "=0.6.1", default-features = false, features = ["mp3", "flac", "ogg", "vorbis", "aac", "alac", "isomp4", "pcm", "wav", "id3v2"] }
 # Forward FFT for the spectrum bars (pure Rust on rustfft, MIT).
 realfft = "=3.5.1"
