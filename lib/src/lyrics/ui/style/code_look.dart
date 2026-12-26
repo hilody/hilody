@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../text/domain/line_reading.dart';
 import '../../domain/lyrics.dart';
@@ -80,6 +79,9 @@ class CodeLyricsLook extends LyricsStyleLook {
   @override
   double plainPadding(double side) => 0;
 
+  @override
+  bool get ownPlainRows => true;
+
   /// A finished file: the same rows, no caret and nothing to press.
   @override
   Widget plainRow({
@@ -95,31 +97,20 @@ class CodeLyricsLook extends LyricsStyleLook {
   }) => CodeRow(
     pressable: false,
     data: LyricRow(index: index),
-    parts: LyricsRowParts(
+    parts: codeRowParts(
       index: index,
       line: line,
       // Every line is there in full.
       phase: LyricPhase.past,
       dim: LyricsDim.off,
-      align: LyricsAlign.start,
       size: size,
-      duration: Duration.zero,
-      onTap: () {},
-      words: (_) => const SizedBox.shrink(),
-      reply: null,
-      replies: false,
-      ruby: false,
-      nextRuby: false,
-      art: TrackArt.none,
-      bubbleMax: ({required big}) => double.infinity,
-      active: const AlwaysStoppedAnimation(-1),
-      trackId: trackId,
       column: column,
+      active: -1,
+      trackId: trackId,
       translation: translation,
       reading: reading,
       readingSize: readingSize,
       locale: locale,
-      clock: null,
     ),
   );
 

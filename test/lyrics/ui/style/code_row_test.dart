@@ -5,7 +5,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
-import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/domain/online/online_lyrics_ref.dart';
 import 'package:hilody/src/lyrics/domain/reading/reading_prefs.dart';
 import 'package:hilody/src/lyrics/domain/translation/translation_size.dart';

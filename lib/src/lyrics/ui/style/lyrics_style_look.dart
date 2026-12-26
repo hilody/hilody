@@ -272,6 +272,9 @@ abstract class LyricsStyleLook {
   /// The row of one line.
   Widget row(BuildContext context, LyricsRowParts parts);
 
+  /// Whether lines without times have rows of this style's own.
+  bool get ownPlainRows => false;
+
   /// The row of one line of lyrics without times; null leaves them plain text.
   Widget? plainRow({
     required int index,

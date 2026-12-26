@@ -1,14 +1,14 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart' show ValueListenable;
-import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../foundation/format/duration_clock.dart';
+import '../../../media/domain/track_art.dart';
+import '../../../media/domain/track_id.dart';
 import '../../../playback/state/track_info_providers.dart';
+import '../../../text/domain/line_reading.dart';
 import '../../domain/code_name.dart';
 import '../../domain/lyric_speaker.dart';
 import '../../domain/lyrics.dart';
@@ -21,24 +21,23 @@ import '../../state/translation/translation_settings.dart';
 import '../lyric_sweep.dart';
 import '../lyric_typing.dart';
 import '../reading/reading_text_styles.dart' show toKRubySpans;
-import 'chat_row.dart' show lyricGapSeconds;
+import '../translation/line_translation.dart';
+import 'code_caret.dart';
 import 'code_colors.dart';
+import 'code_font.dart';
+import 'code_gap.dart';
 import 'code_look.dart' show codeWordScale;
 import 'lyric_rows.dart';
 import 'lyrics_style_look.dart';
 
+export 'code_font.dart' show codeFontFamily;
+export 'code_gap.dart' show codeGapCaretKey, codeGapKey;
+
 /// Finds the tinted box of a row (tests read it).
 const Key codeRowKey = ValueKey('code-row');
 
-/// Finds the eight cells of a stretch without words, and its caret.
-const Key codeGapKey = ValueKey('code-gap');
-const Key codeGapCaretKey = ValueKey('code-gap-caret');
-
 /// Finds the number of a line.
 const Key codeNumberKey = ValueKey('code-number');
-
-/// The code font the app ships (pubspec.yaml).
-const String codeFontFamily = 'HilodyMono';
 
 /// Sizes against the line size, and the smallest of the code and the comments.
 const double _codeScale = 0.56;
@@ -54,19 +53,6 @@ const double _rowHeight = 1.45;
 
 const double _numberWidth = 40;
 
-/// A letter the cut of the code font does not hold (tool/subset_code_font.sh).
-final _foreignLetter = RegExp(
-  r'(?![\u0041-\u007A\u00AA-\u017F\u01A0-\u01B0\u1E00-\u1EFF])\p{L}',
-  unicode: true,
-);
-
-/// [style], or with the [app] font for a text the code font cannot write: the
-/// list draws those letters with it, and a monospace one asked for first would
-/// have the system pick its own.
-TextStyle _writing(TextStyle style, String text, String? app) =>
-    app != null && _foreignLetter.hasMatch(text)
-    ? style.copyWith(fontFamily: app, fontFamilyFallback: const [])
-    : style;
 const EdgeInsets _rowPadding = EdgeInsets.only(right: 14, top: 3, bottom: 3);
 
 /// Opacity of a sung line by its distance from the current one; one not sung
@@ -124,6 +110,48 @@ typedef CodeCaretMoved = void Function(
   required bool timed,
 });
 
+/// What a row of code outside the synced list is made of: nothing to press,
+/// none of what the other styles draw.
+LyricsRowParts codeRowParts({
+  required int index,
+  required LyricLine line,
+  required LyricPhase phase,
+  required LyricsDim dim,
+  required double size,
+  required double column,
+  required int active,
+  required TrackId? trackId,
+  required LineTranslation? translation,
+  required LineReading? reading,
+  required ReadingSize readingSize,
+  required Locale? locale,
+  ValueListenable<Duration>? clock,
+}) => LyricsRowParts(
+  index: index,
+  line: line,
+  phase: phase,
+  dim: dim,
+  align: LyricsAlign.start,
+  size: size,
+  duration: Duration.zero,
+  onTap: () {},
+  words: (_) => const SizedBox.shrink(),
+  reply: null,
+  replies: false,
+  ruby: false,
+  nextRuby: false,
+  art: TrackArt.none,
+  bubbleMax: ({required big}) => double.infinity,
+  active: AlwaysStoppedAnimation(active),
+  trackId: trackId,
+  column: column,
+  translation: translation,
+  reading: reading,
+  readingSize: readingSize,
+  locale: locale,
+  clock: clock,
+);
+
 /// The row of one line written as code.
 class CodeRow extends ConsumerStatefulWidget {
   const CodeRow({
@@ -162,7 +190,7 @@ class CodeRow extends ConsumerStatefulWidget {
 }
 
 class _CodeRowState extends ConsumerState<CodeRow> {
-  _Blink? _blink;
+  CodeBlink? _blink;
   bool _hovered = false;
   bool _pressed = false;
   bool _focused = false;
@@ -178,12 +206,12 @@ class _CodeRowState extends ConsumerState<CodeRow> {
   }
 
   /// The caret's blink: only the sung line has one, still with animations off.
-  _Blink? _blinkNow(BuildContext context) {
+  CodeBlink? _blinkNow(BuildContext context) {
     if (!_current) {
       _blink?.dispose();
       return _blink = null;
     }
-    final blink = _blink ??= _Blink();
+    final blink = _blink ??= CodeBlink();
     blink.allowed =
         widget.awake &&
         !MediaQuery.disableAnimationsOf(context) &&
@@ -332,7 +360,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     BuildContext context,
     Color accent,
     CodeColors colors,
-    _Blink? blink,
+    CodeBlink? blink,
     Widget Function(Widget) faded,
   ) {
     final theme = Theme.of(context);
@@ -439,7 +467,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     BuildContext context,
     TextStyle comment,
     Color accent,
-    _Blink? blink,
+    CodeBlink? blink,
   ) {
     final end = widget.data.gapEnd;
     final height = _parts.size * codeWordScale * _rowHeight;
@@ -449,7 +477,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
           ? null
           : Align(
               alignment: AlignmentDirectional.centerStart,
-              child: _CodeGap(
+              child: CodeGap(
                 end: end,
                 line: _parts.line,
                 phase: _parts.phase,
@@ -469,7 +497,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     required double Function(double ratio) commentAt,
     required CodeColors colors,
     required Color accent,
-    required _Blink? blink,
+    required CodeBlink? blink,
     required double column,
     required bool big,
   }) {
@@ -504,7 +532,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
 
     final small = style.copyWith(fontSize: codeSize);
     final app = Theme.of(context).textTheme.bodyLarge!.fontFamily;
-    final lyric = _writing(style, text, app).copyWith(
+    final lyric = codeWriting(style, text, app).copyWith(
       fontSize: _parts.size * codeWordScale,
       height: _rowHeight,
       fontWeight: FontWeight.w700,
@@ -520,7 +548,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
       children: [
         TextSpan(
           text: name,
-          style: _writing(
+          style: codeWriting(
             TextStyle(color: colors.name, fontWeight: FontWeight.w500),
             name,
             app,
@@ -563,13 +591,23 @@ class _CodeRowState extends ConsumerState<CodeRow> {
       ruby: ruby,
       caret: blink == null
           ? null
-          : _caretOf(
+          : codeCaret(
               blink,
               accent,
-              lyric.fontSize!,
-              timed: timed,
+              clock: _parts.clock,
               end: own ? end : null,
               closing: closing,
+              moved: (sweep, cell) {
+                if (!mounted || !_current) return;
+                blink.moved();
+                widget.onCaret?.call(
+                  _parts.index,
+                  sweep,
+                  cell,
+                  row: context.findRenderObject()!,
+                  timed: timed,
+                );
+              },
             ),
       child: child,
     );
@@ -661,7 +699,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     const medium = TranslationSize.medium;
     Widget commented(String text, double ratio) => Text.rich(
       TextSpan(
-        style: _writing(
+        style: codeWriting(
           comment,
           text,
           app,
@@ -727,244 +765,4 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     painter.dispose();
     return width;
   }
-
-  KSweepCaret _caretOf(
-    _Blink blink,
-    Color color,
-    double size, {
-    required bool timed,
-    required Duration? end,
-    required bool closing,
-  }) => KSweepCaret(
-    on: end == null
-        ? blink
-        : _CaretSide(blink, _parts.clock, end, closing: closing),
-    paint: (canvas, cell, direction) => canvas.drawRect(
-      Rect.fromLTWH(
-        direction == TextDirection.rtl ? cell.left - 4 : cell.left + 1,
-        cell.top + cell.height * .08,
-        3,
-        cell.height * .84,
-      ),
-      Paint()..color = color,
-    ),
-    moved: (sweep, cell) {
-      // The list and the card follow the words.
-      if (!mounted || !_current || closing) return;
-      blink.moved();
-      widget.onCaret?.call(
-        _parts.index,
-        sweep,
-        cell,
-        row: context.findRenderObject()!,
-        timed: timed,
-      );
-    },
-  );
-}
-
-/// The blink of the caret on one side of [end]: on the row that closes the
-/// statement when [closing], else on the words. Both repaint as the time
-/// passes it, and read it then.
-class _CaretSide implements ValueListenable<bool> {
-  const _CaretSide(this.blink, this.clock, this.end, {required this.closing});
-
-  final ValueListenable<bool> blink;
-  final ValueListenable<Duration>? clock;
-  final Duration end;
-  final bool closing;
-
-  @override
-  bool get value {
-    final at = clock?.value;
-    return blink.value && (at == null || at >= end) == closing;
-  }
-
-  @override
-  void addListener(VoidCallback listener) => blink.addListener(listener);
-
-  @override
-  void removeListener(VoidCallback listener) => blink.removeListener(listener);
-}
-
-/// Turns the caret while it stands: not while it moves along.
-class _Blink extends ValueNotifier<bool> {
-  _Blink() : super(true) {
-    _lifecycle = AppLifecycleListener(onStateChange: (_) => _run());
-  }
-
-  /// How long the caret holds after a move, then each half of its blink.
-  static const _rest = Duration(milliseconds: 400);
-  static const _half = Duration(milliseconds: 530);
-
-  late final AppLifecycleListener _lifecycle;
-  Timer? _timer;
-  bool _allowed = false;
-  bool _disposed = false;
-
-  set allowed(bool allowed) {
-    if (allowed == _allowed) return;
-    _allowed = allowed;
-    // Called from build: the value only changes off it.
-    if (allowed) {
-      _run();
-    } else {
-      _timer?.cancel();
-      _timer = null;
-      // Stopped in the dark half, it has to show again.
-      SchedulerBinding.instance.addPostFrameCallback((_) {
-        if (!_disposed && !_allowed) value = true;
-      });
-    }
-  }
-
-  void moved() {
-    value = true;
-    _timer?.cancel();
-    _timer = null;
-    _run();
-  }
-
-  void _run() {
-    if (!_allowed || !SchedulerBinding.instance.framesEnabled) {
-      _timer?.cancel();
-      _timer = null;
-      return;
-    }
-    _timer ??= Timer(_rest, () {
-      value = false;
-      _timer = Timer.periodic(_half, (_) => value = !value);
-    });
-  }
-
-  @override
-  void dispose() {
-    _disposed = true;
-    _timer?.cancel();
-    _lifecycle.dispose();
-    super.dispose();
-  }
-}
-
-/// Eight cells and the seconds of a stretch without words.
-class _CodeGap extends ConsumerWidget {
-  const _CodeGap({
-    required this.end,
-    required this.line,
-    required this.phase,
-    required this.style,
-    required this.accent,
-    required this.caret,
-  });
-
-  /// Blinks after the seconds of the stretch being sung.
-  final ValueListenable<bool>? caret;
-
-  final Duration end;
-  final LyricLine line;
-  final LyricPhase phase;
-  final TextStyle style;
-  final Color accent;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final (:total, :left) = lyricGapSeconds(
-      ref,
-      start: line.time,
-      end: end,
-      running: phase == LyricPhase.current,
-    );
-    final filled = switch (phase) {
-      LyricPhase.past => 8,
-      LyricPhase.upcoming => 0,
-      LyricPhase.current => 8 * (total - left) ~/ total,
-    };
-    return Text.rich(
-      TextSpan(
-        style: style,
-        children: [
-          const TextSpan(text: '// '),
-          // One drawing: cells of their own would each land on the pixels in
-          // their own way.
-          WidgetSpan(
-            alignment: PlaceholderAlignment.middle,
-            child: CustomPaint(
-              key: codeGapKey,
-              size: const Size(8 * _Cells.step - _Cells.gap, _Cells.side),
-              painter: _Cells(filled, accent, style.color!),
-            ),
-          ),
-          if (phase == LyricPhase.current)
-            TextSpan(
-              text: ' ${l10n.lyricsChatGapLeft(left)}',
-              style: _writing(
-                style,
-                l10n.lyricsChatGapLeft(left),
-                Theme.of(context).textTheme.bodyLarge!.fontFamily,
-              ),
-            ),
-          if (caret != null)
-            WidgetSpan(
-              alignment: PlaceholderAlignment.middle,
-              child: CustomPaint(
-                key: codeGapCaretKey,
-                size: Size(5, style.fontSize! * 1.2),
-                painter: _Bar(caret!, accent),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The eight cells, the first [filled] of them full.
-class _Cells extends CustomPainter {
-  const _Cells(this.filled, this.fill, this.line);
-
-  static const double side = 9;
-  static const double gap = 4;
-  static const double step = side + gap;
-
-  final int filled;
-  final Color fill;
-  final Color line;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    for (var i = 0; i < 8; i++) {
-      final cell = Rect.fromLTWH(i * step, 0, side, side);
-      canvas.drawRect(
-        i < filled ? cell : cell.deflate(0.5),
-        Paint()
-          ..color = i < filled ? fill : line
-          ..style = i < filled ? PaintingStyle.fill : PaintingStyle.stroke,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Cells old) =>
-      old.filled != filled || old.fill != fill || old.line != line;
-}
-
-/// The caret after the seconds.
-class _Bar extends CustomPainter {
-  _Bar(this.on, this.color) : super(repaint: on);
-
-  final ValueListenable<bool> on;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (!on.value) return;
-    canvas.drawRect(
-      Rect.fromLTWH(size.width - 3, 0, 3, size.height),
-      Paint()..color = color,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_Bar old) => old.on != on || old.color != color;
 }

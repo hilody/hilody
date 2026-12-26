@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../media/domain/track_art.dart';
 import '../../../text/domain/line_reading.dart';
 import '../../domain/lyrics_display_prefs.dart';
 import '../../domain/reading/reading_prefs.dart';
@@ -133,25 +132,15 @@ class _CodeDeckState extends State<CodeDeck> {
       room: current ? card.room : double.infinity,
       data: widget.rows[i],
       onCaret: _onCaret,
-      parts: LyricsRowParts(
+      parts: codeRowParts(
         index: i,
         line: line,
         phase: current ? LyricPhase.current : LyricPhase.upcoming,
         dim: LyricsDim.light,
-        align: LyricsAlign.start,
         size: _size,
-        duration: Duration.zero,
-        onTap: () {},
-        words: (_) => const SizedBox.shrink(),
-        reply: null,
-        replies: false,
-        ruby: false,
-        nextRuby: false,
-        art: TrackArt.none,
-        bubbleMax: ({required big}) => double.infinity,
-        active: AlwaysStoppedAnimation(card.index),
-        trackId: card.trackId,
         column: card.width,
+        active: card.index,
+        trackId: card.trackId,
         translation: translated == null
             ? null
             : LineTranslation(

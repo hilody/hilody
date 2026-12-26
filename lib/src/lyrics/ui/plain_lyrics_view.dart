@@ -171,9 +171,9 @@ class PlainLyricsView extends ConsumerWidget {
                     readingSize: readingSize,
                     locale: lyricsLocale,
                   );
-                  if (styled(null) case final row?) {
+                  if (look.ownPlainRows) {
                     return id == null || layout == null || text.isEmpty
-                        ? row
+                        ? styled(null)!
                         : TranslatedLineScope(
                             trackId: id,
                             line: line,
