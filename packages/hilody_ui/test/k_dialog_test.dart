@@ -210,6 +210,43 @@ void main() {
     }
   });
 
+  group('showKFullPage', () {
+    testWidgets(
+      'a full page closes on Esc, also with focus on a control inside its '
+      'scaffold',
+      (tester) async {
+        final node = FocusNode();
+        addTearDown(node.dispose);
+        await tester.pumpWidget(
+          host(
+            _opener(
+              (c) => showKFullPage<void>(
+                c,
+                builder: (_) => Scaffold(
+                  body: TextButton(
+                    focusNode: node,
+                    onPressed: () {},
+                    child: const Text('inside'),
+                  ),
+                ),
+              ),
+              [],
+            ),
+          ),
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        node.requestFocus();
+        await tester.pump();
+        expect(node.hasPrimaryFocus, isTrue);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.text('inside'), findsNothing);
+        expect(find.text('open'), findsOneWidget);
+      },
+    );
+  });
+
   group('showKFullScreenDialog', () {
     Widget open(
       List<Object?> out, {
