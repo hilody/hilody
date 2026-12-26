@@ -264,6 +264,8 @@ class _Tile extends StatelessWidget {
       ),
       child: ClipRect(
         child: OverflowBox(
+          // The words keep their own height, in the middle of the tile.
+          minHeight: 0,
           maxHeight: double.infinity,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: _tileSide),

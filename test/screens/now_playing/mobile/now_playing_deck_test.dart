@@ -665,6 +665,20 @@ void main() {
       )
       .width;
 
+  testWidgets('the words stand in the middle of a tile', (tester) async {
+    await _pump(tester, details: facts(lastPlayedAt: listened), row: 176);
+    await _toInfo(tester);
+    final tile = tester.getRect(
+      find
+          .ancestor(of: find.text('Album'), matching: find.byType(DecoratedBox))
+          .first,
+    );
+    final over = tester.getRect(find.text('Album')).top - tile.top;
+    final under = tile.bottom - tester.getRect(find.text('Divide')).bottom;
+    expect(over, greaterThan(8));
+    expect(over, moreOrLessEquals(under, epsilon: 1));
+  });
+
   testWidgets('a tall info page: a tile for each fact, the album as wide as '
       'the short ones leave', (tester) async {
     await _pump(tester, details: facts(lastPlayedAt: listened), row: 176);
