@@ -25,12 +25,25 @@ class ConfigCommit {
   bool _hasWaiting = false;
   Object? _waiting;
   Completer<void>? _idle;
+  Object? _last;
+  bool _unseen = false;
+
+  /// A submitted value the store has not shown yet: `stored` is out of date,
+  /// so an edit equal to it must still be sent.
+  bool get unseen => _unseen;
+
+  /// The store now shows [value].
+  void sawStored(Object? value) {
+    if (value == _last) _unseen = false;
+  }
 
   /// A save is under way or waiting.
   bool get busy => _saving || _hasWaiting;
 
   /// Saves [value] now, or after the save under way.
   void submit(Object? value) {
+    _last = value;
+    _unseen = true;
     if (_saving) {
       _waiting = value;
       _hasWaiting = true;
