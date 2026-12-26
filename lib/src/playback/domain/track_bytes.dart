@@ -79,7 +79,7 @@ enum TrackBytesFailure {
   /// The account must sign in again.
   needsLogin,
 
-  /// This one file may not be read.
+  /// This one file may not be read, or its source does not let it be kept.
   denied,
 
   /// The track is no longer on the server.

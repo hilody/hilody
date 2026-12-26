@@ -110,6 +110,17 @@ class CloudTrackBytes implements TrackBytes {
     final SourceStreamResponse response;
     try {
       end = sessions.borrow(provider);
+      if (provider case final KeepPolicyProvider policy) {
+        final kept = await _refusedToKeep(
+          policy,
+          track.read<String>('locator'),
+          cancel,
+        );
+        if (kept != null) {
+          end();
+          return kept;
+        }
+      }
       final result = await provider.openRange(
         track.read<String>('locator'),
         start: start,
@@ -138,6 +149,56 @@ class CloudTrackBytes implements TrackBytes {
       cancel: cancel,
       end: end,
     );
+  }
+
+  /// Null when the source lets [locator] be kept. Neither a silent source nor
+  /// one that ignores [cancel] holds the caller.
+  Future<TrackBytesRefused?> _refusedToKeep(
+    KeepPolicyProvider policy,
+    String locator,
+    CancelToken cancel,
+  ) async {
+    final stop = CancelToken();
+    final cancelled = Completer<Result<bool, SourceError>>();
+    final unlisten = cancel.listen(() {
+      stop.cancel();
+      if (!cancelled.isCompleted) {
+        cancelled.complete(const Err(SourceError(SourceErrorKind.cancelled)));
+      }
+    });
+    try {
+      final answer = await Future.any([
+        policy.mayKeep(locator, cancel: stop),
+        cancelled.future,
+      ]).timeout(limits.openDeadline);
+      switch (answer) {
+        case Ok(:final value):
+          return value
+              ? null
+              : const TrackBytesRefused(TrackBytesFailure.denied);
+        case Err(:final error):
+          return _askFailed(error);
+      }
+    } on SourceError catch (e) {
+      return _askFailed(e);
+    } on TimeoutException {
+      stop.cancel();
+      return _unreachable;
+    } finally {
+      unlisten();
+    }
+  }
+
+  /// A question that failed says nothing about the song, so only what the user
+  /// or a later try can clear is passed on.
+  TrackBytesRefused _askFailed(SourceError error) {
+    final refused = _refusal(error, start: 0);
+    return switch (refused.kind) {
+      TrackBytesFailure.needsLogin ||
+      TrackBytesFailure.busy ||
+      TrackBytesFailure.offline => refused,
+      _ => _unreachable,
+    };
   }
 
   Future<bool> _sessionsReady(CancelToken cancel) async {
