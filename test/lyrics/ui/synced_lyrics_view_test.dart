@@ -10,6 +10,7 @@ import 'package:hilody/src/lyrics/ui/lyric_sweep.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_gap_mark.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
+import 'package:hilody/src/lyrics/ui/synced_lyrics_scroll.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
 import 'package:hilody/src/playback/domain/playback_views.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
@@ -655,6 +656,20 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(_back, findsNothing);
     expect(_offset(tester), closeTo(anchored, 1));
+  });
+
+  testWidgets('taking over and giving back are told to listeners', (
+    tester,
+  ) async {
+    await open(tester, syncedLyrics(50));
+    final view =
+        tester.state(find.byType(SyncedLyricsView)) as SyncedLyricsScroll;
+    final told = <bool>[];
+    view.pausedChanges.addListener(() => told.add(view.paused));
+    await _dragLyrics(tester);
+    await tester.tap(_back);
+    await tester.pump(const Duration(seconds: 1));
+    expect(told, [true, false]);
   });
 
   testWidgets('auto-return 3 s: back after 3 s without input', (tester) async {
