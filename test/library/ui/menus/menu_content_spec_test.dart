@@ -33,19 +33,20 @@ import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/media/domain/remote_track_info.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/media/domain/track_info.dart';
+import 'package:hilody/src/media/domain/track_art.dart';
+import 'package:hilody/src/library/ui/menus/song_menu_header.dart';
+import 'package:hilody/src/library/ui/menus/web_link_rows.dart';
 import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
-import 'package:hilody/src/online/ui/cloud/library/cloud_menus.dart';
+import 'package:hilody/src/online/ui/menus/browse_song_menu.dart';
 import 'package:hilody/src/online/ui/menus/online_song_menu.dart';
 import 'package:hilody/src/platform/state/file_manager_provider.dart';
-import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_ui/hilody_ui.dart' show KIcons;
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart' show Locale;
 
 import 'menu_fakes.dart';
 import 'menu_fixtures.dart';
-import '../../../support/cloud_kinds.dart';
 
 /// Canonical group order bucket index for any root row id.
 int _groupBucket(MenuItemId id) => switch (id) {
@@ -153,80 +154,80 @@ MenuSpec _localSong({
   useActionBar: useActionBar,
 );
 
-MenuSpec _onlineBrowseSong({
-  bool? favorite = false,
-  bool? inLibrary = false,
-  bool withRadio = true,
-  bool canCopyLink = true,
-  List<CardRef> artists = const [
-    CardRef(id: 'a1', name: 'The Weeknd'),
-    CardRef(id: 'a2', name: 'Daft Punk'),
-  ],
-  Duration? duration = const Duration(minutes: 3, seconds: 20),
-}) => buildOnlineSongMenu(
-  l10n: l10n,
-  installId: 'audius',
-  card: OnlineCard(
-    kind: OnlineCardKind.track,
-    id: 'c1',
-    title: 'Starboy',
-    artist: 'The Weeknd, Daft Punk',
-    artists: artists,
-    album: const CardRef(id: 'al1', name: 'Starboy'),
-    duration: duration,
-    webUrl: 'https://audius.co/weeknd/starboy',
-  ),
-  sourceName: 'Audius',
-  favorite: favorite,
-  inLibrary: inLibrary,
-  artists: artists,
-  canCopyLink: canCopyLink,
-  actions: OnlineSongMenuActions(
-    setFavorite: (_, {required on}) async {},
-    addToPlaylist: (_) async => false,
-    addToLibrary: _noop,
-    removeFromLibrary: _noop,
-    goArtist: (_, _) async {},
-    openLink: _noop,
-    playNext: () {},
-    enqueue: () {},
-    radio: withRadio ? _noop : null,
-  ),
+BrowseSongActions _browseActions() => BrowseSongActions(
+  setFavorite: (_, {required on}) async {},
+  addToPlaylist: (_) async => false,
+  addToLibrary: _noop,
+  removeFromLibrary: _noop,
+  playNext: () {},
+  enqueue: () {},
 );
 
-MenuSpec _cloudBrowseSong({
-  bool? inLibrary = true,
+BrowseLibraryState _libraryState(bool? inLibrary) => switch (inLibrary) {
+  true => BrowseLibraryState.inside,
+  false => BrowseLibraryState.outside,
+  null => BrowseLibraryState.unknown,
+};
+
+MenuHeader _browseHeader(String title) => songMenuHeader(
+  l10n,
+  title: title,
+  art: const TrackArt.local(coverKey: null, seed: 's'),
+  remote: true,
+);
+
+MenuSpec _onlineBrowseSong({
   bool? favorite = false,
-  String? albumId = 'al-1',
-  String? artistId = 'ar-1',
-}) => buildCloudSongMenu(
+  BrowseLibraryState? library,
+  bool? inLibrary = false,
+}) => buildBrowseSongMenu(
   l10n: l10n,
-  kind: subsonicKind,
-  accountUid: 'nav-1',
-  accountName: 'Navidrome',
-  song: CloudSongItem(
-    accountUid: 'nav-1',
-    locator: 's1',
-    relPath: 'Ocean Eyes.flac',
-    serverTags: CloudSongTags(
-      title: 'Ocean Eyes',
-      artists: const ['Billie Eilish'],
-      album: 'dont smile at me',
-      albumId: albumId,
-      artistId: artistId,
-      durationMs: 200000,
-    ),
+  header: _browseHeader('Starboy'),
+  goTo: [
+    for (final name in ['The Weeknd', 'Daft Punk'])
+      GoDestination(
+        kind: GoDestKind.artist,
+        name: name,
+        action: MenuAction.run(_noop),
+      ),
+  ],
+  copy: songCopyFields(
+    title: 'Starboy',
+    artist: 'The Weeknd, Daft Punk',
+    album: 'Starboy',
+    webLink: 'https://audius.co/weeknd/starboy',
+    sourceName: 'Audius',
   ),
   favorite: favorite,
-  inLibrary: inLibrary,
-  localCoverKey: null,
-  onPlayNext: () {},
-  onEnqueue: () {},
-  onSetFavorite: (_, {required on}) async {},
-  onAddToPlaylist: (_) async => false,
-  onAddToLibrary: _noop,
-  onRemoveFromLibrary: _noop,
+  library: library ?? _libraryState(inLibrary),
+  actions: _browseActions(),
+  source: [
+    const MenuItemSpec(MenuItemId.radio, icon: KIcons.startRadio, title: 'R'),
+    openOnSourceRow(l10n, sourceName: 'Audius', open: _noop),
+  ],
 );
+
+MenuSpec _cloudBrowseSong({bool? inLibrary = true, bool? favorite = false}) =>
+    buildBrowseSongMenu(
+      l10n: l10n,
+      header: _browseHeader('Ocean Eyes'),
+      goTo: [
+        for (final (kind, name) in [
+          (GoDestKind.album, 'dont smile at me'),
+          (GoDestKind.artist, 'Billie Eilish'),
+        ])
+          GoDestination(kind: kind, name: name, action: MenuAction.run(_noop)),
+      ],
+      copy: songCopyFields(
+        title: 'Ocean Eyes',
+        artist: 'Billie Eilish',
+        album: 'dont smile at me',
+        includeArtistTitle: false,
+      ),
+      favorite: favorite,
+      library: _libraryState(inLibrary),
+      actions: _browseActions(),
+    );
 
 MenuSpec _remoteTrackMenu({
   TrackSourceState state = TrackSourceState.available,
@@ -533,7 +534,7 @@ void main() {
       );
 
       // Online song Advanced order: source actions first, removal last.
-      final oIn = _onlineBrowseSong(inLibrary: true, withRadio: true);
+      final oIn = _onlineBrowseSong(inLibrary: true);
       expect(rowIds(oIn.advanced), [
         MenuItemId.radio,
         MenuItemId.openOnSource,
@@ -561,6 +562,33 @@ void main() {
       );
       expect(eFav.groups.last.single.id, MenuItemId.playlistRemove);
     });
+  });
+
+  test('the library row of a browsed song follows its library state', () {
+    for (final (state, root, advanced) in [
+      (BrowseLibraryState.none, null, false),
+      (BrowseLibraryState.unknown, false, false),
+      (BrowseLibraryState.outside, true, false),
+      (BrowseLibraryState.inside, null, true),
+    ]) {
+      final spec = _onlineBrowseSong(library: state);
+      final rows = spec.groups.expand((g) => g);
+      expect(
+        rows.where((r) => r.id == MenuItemId.library).map((r) => r.enabled),
+        [?root],
+        reason: '$state root',
+      );
+      expect(
+        rowIds(spec.advanced).contains(MenuItemId.library),
+        advanced,
+        reason: '$state advanced',
+      );
+      expect(
+        spec.favoriteClosesWhenOff,
+        state == BrowseLibraryState.outside,
+        reason: '$state heart',
+      );
+    }
   });
 
   group('Go to consolidated row & sub-page', () {
