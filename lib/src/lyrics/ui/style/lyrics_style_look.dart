@@ -8,7 +8,6 @@ import '../../../media/domain/track_art.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
 import '../../domain/lyrics_style.dart';
-import '../../state/lyrics_settings.dart';
 import '../lyric_clock.dart';
 import '../synced_lyrics_scroll.dart' show lyricsAnchor;
 import 'chat_look.dart';
@@ -90,7 +89,7 @@ class LyricsOverParts {
     required this.scaler,
     required this.scheme,
     required this.still,
-    required this.pixel,
+    required this.context,
   });
 
   final Map<int, BuildContext> built;
@@ -106,8 +105,8 @@ class LyricsOverParts {
   /// Animations are off.
   final bool still;
 
-  /// One pixel of the screen.
-  final double pixel;
+  /// The view's, for what only one style depends on.
+  final BuildContext context;
 }
 
 /// What the tall bottom card shows while a song with synced lyrics plays.
@@ -203,8 +202,7 @@ abstract class LyricsStyleLook {
   bool get answers => false;
 
   /// Whether translations do; the setting is read only for a style that can.
-  bool watchReplies(WidgetRef ref) =>
-      answers && ref.watch(lyricsChatReplyProvider);
+  bool watchReplies(WidgetRef ref) => false;
 
   /// Space the area leaves beside the lines.
   double sidePadding(KLyricsMetrics metrics) => metrics.sidePadding;

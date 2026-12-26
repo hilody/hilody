@@ -138,7 +138,7 @@ class RouteLyricsLook extends LyricsStyleLook {
   Widget? over(LyricsOverParts parts) {
     final train = _train!
       ..still = parts.still
-      ..pixel = parts.pixel;
+      ..pixel = 1 / MediaQuery.devicePixelRatioOf(parts.context);
     return RepaintBoundary(
       key: routeTrainKey,
       child: CustomPaint(

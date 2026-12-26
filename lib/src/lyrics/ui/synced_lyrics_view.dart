@@ -232,7 +232,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
   double _estimateExtent(int? index, double crossAxisExtent) =>
       index == lineCount
       ? _estimatedCredit
-      : _look.extent(index, _estimatedLine, MediaQuery.textScalerOf(context));
+      : _look.extent(index, _estimatedLine, _textScaler!);
 
   bool _hasRuby(LyricsReading? reading, int index) =>
       reading?.readingFor(widget.lyrics.lines[index])?.hasRuby ?? false;
@@ -342,7 +342,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
         scaler: scaler,
         scheme: Theme.of(context).colorScheme,
         still: _still,
-        pixel: 1 / MediaQuery.devicePixelRatioOf(context),
+        context: context,
       ),
     );
     final topRoom = _look.topRoom;
