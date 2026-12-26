@@ -11,7 +11,6 @@ import '../domain/lyrics.dart';
 import '../domain/reading/deck_reading.dart';
 import '../domain/reading/lyrics_reading.dart';
 import '../domain/reading/reading_prefs.dart';
-import '../domain/reading/reading_sweep.dart';
 import '../domain/translation/translation_size.dart';
 import '../state/reading/reading_settings.dart';
 import '../state/translation/translation_layout_provider.dart';
