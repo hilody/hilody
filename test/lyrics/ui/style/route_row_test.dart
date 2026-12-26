@@ -16,6 +16,7 @@ import 'package:hilody/src/lyrics/ui/lyrics_body.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_deck_lyrics.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_lyric_state.dart';
+import 'package:hilody/src/lyrics/ui/style/route_look.dart';
 import 'package:hilody/src/lyrics/ui/style/route_row.dart';
 import 'package:hilody/src/lyrics/ui/style/route_train.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
@@ -43,6 +44,16 @@ final _song = Lyrics(
       (22, 'Line 4'),
       (26, 'Line 5'),
     ])
+      LyricLine(Duration(seconds: s), t),
+  ],
+  synced: true,
+  origin: LyricsOrigin.tag,
+);
+
+/// A second without words between the first two lines: no row is shown for it.
+final _shortStretch = Lyrics(
+  lines: [
+    for (final (s, t) in [(0, 'A'), (4, ''), (5, 'B'), (9, 'C')])
       LyricLine(Duration(seconds: s), t),
   ],
   synced: true,
@@ -445,6 +456,23 @@ void main() {
     expect(_share(tester, 1), moreOrLessEquals(0, epsilon: .01));
   });
 
+  testWidgets(
+    'the train reaches the next station as its line starts, over a short stretch',
+    (tester) async {
+      await open(tester, lyrics: _shortStretch, at: 2500);
+      expect(_share(tester, 0), moreOrLessEquals(.5, epsilon: .01));
+      final sung = _color(tester, 'A');
+      host.setLine(1);
+      await report(tester, 4500);
+      expect(_share(tester, 0), moreOrLessEquals(.9, epsilon: .01));
+      expect(_color(tester, 'A'), sung);
+      host.setLine(2);
+      await report(tester, 5000);
+      await settleScroll(tester);
+      expect(_share(tester, 2), moreOrLessEquals(0, epsilon: .01));
+    },
+  );
+
   testWidgets('a mouse over another line brings its name up', (tester) async {
     await open(tester);
     final ink = _scheme(tester).onSurface;
@@ -641,6 +669,18 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets('the card keeps the line and its leg over a short stretch', (
+    tester,
+  ) async {
+    await card(tester, song: _shortStretch, line: 1, at: 4500);
+    expect(find.text('A'), findsOneWidget);
+    expect(find.text('B'), findsOneWidget);
+    expect(leg(tester).line, _shortStretch.lines.first);
+    expect(leg(tester).end, const Duration(seconds: 5));
+    playback.playing.value = false;
+    await tester.pump();
+  });
+
   testWidgets('a hidden or still card asks for no frame', (tester) async {
     for (final still in [false, true]) {
       await card(tester, visible: still, disableAnimations: still);
@@ -754,6 +794,28 @@ void main() {
       _train(tester)!.dx - tester.getTopRight(column).dx,
       moreOrLessEquals(6 + 28 / 2, epsilon: .01),
     );
+  });
+
+  testWidgets('centred, 200 percent: the track goes on below the seconds', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      line: 2,
+      at: 12000,
+      align: LyricsAlign.center,
+      textScale: 2,
+    );
+    final row = tester.getRect(_row(2));
+    final rail = _station(tester, 2);
+    final (top, _) = routeRail(
+      height: row.height,
+      station: rail.station,
+      next: rail.next,
+      centered: true,
+      gap: true,
+    ).last;
+    expect(tester.getRect(find.text('6 s')).bottom, lessThan(row.top + top));
   });
 
   testWidgets('centred, 200 percent, 320 wide: nothing overflows or covers', (

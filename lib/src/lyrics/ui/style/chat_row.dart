@@ -11,15 +11,12 @@ import '../../../playback/ui/track_cover.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
 import '../lyrics_text_styles.dart';
-import 'chat_layout.dart';
+import 'lyric_rows.dart';
 
 /// Finds the bubble of a row (tests read its decoration).
 const Key chatBubbleKey = ValueKey('chat-bubble');
 const Key chatAvatarKey = ValueKey('chat-avatar');
 const Key chatReplyKey = ValueKey('chat-reply');
-
-/// Where a line stands against the one being sung.
-enum LyricPhase { past, current, upcoming }
 
 /// What the rows of one chat view share.
 class ChatStyle {
@@ -38,25 +35,6 @@ class ChatStyle {
   /// A translation is a bubble of its own that answers the line, and every
   /// line is then on the first side.
   final bool replies;
-}
-
-/// The translation of a line, as the answer to it.
-class ChatReply {
-  const ChatReply({
-    required this.text,
-    required this.original,
-    required this.size,
-    this.rtl = false,
-  });
-
-  final String text;
-
-  /// The line as it is shown, for the one label of the two bubbles.
-  final String original;
-
-  /// Font size of the reply.
-  final double size;
-  final bool rtl;
 }
 
 const double _radius = 22;
@@ -86,7 +64,7 @@ class ChatRow extends StatefulWidget {
     this.reply,
   });
 
-  final ChatLine data;
+  final LyricRow data;
   final ChatStyle style;
   final LyricLine line;
   final LyricPhase phase;
@@ -99,7 +77,7 @@ class ChatRow extends StatefulWidget {
   final WidgetBuilder words;
 
   /// The second bubble, when the style answers with the translation.
-  final ChatReply? reply;
+  final LyricReply? reply;
 
   @override
   State<ChatRow> createState() => _ChatRowState();
@@ -325,7 +303,7 @@ class _ChatRowState extends State<ChatRow> {
   /// speaks and takes the focus for both.
   Widget _reply(
     BuildContext context,
-    ChatReply reply, {
+    LyricReply reply, {
     required bool big,
     required double alpha,
   }) {

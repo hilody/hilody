@@ -7,7 +7,7 @@ import '../domain/reading/lyrics_reading.dart';
 import '../domain/translation/translation_status.dart';
 import '../state/translation/translation_layout_provider.dart';
 import '../state/translation/translation_providers.dart';
-import 'lyrics_line.dart';
+import 'style/list_look.dart';
 import 'translation/line_translation.dart';
 import 'lyrics_credit_line.dart';
 

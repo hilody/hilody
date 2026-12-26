@@ -414,13 +414,24 @@ the previous availability. Errors are reported through `DictStatus`.
     line put right: rows laid out on the way may not be the estimated height.
   - Plain lyrics render in `PlainLyricsView`. Both views mount
     `LyricsCreditLine` at the end when showing online lyrics or a translation.
-- **Lyrics styles:** `LyricsBody` is the one place that picks the style
-  (`lyrics.style`); the lyrics on the cover stay the list. The tall bottom card
+- **Lyrics styles:** `LyricsBody` reads the chosen style (`lyrics.style`);
+  the lyrics on the cover stay the list. The tall bottom card
   follows the style (`DeckLyrics`), the one-line card does not.
   A style changes the shell of a row and where the sung line stands; seeking,
   manual scrolling, readings and translation are shared. The view is keyed by
   the style (and, but for the list, the alignment), so a change rebuilds it at
   the sung line.
+  - **What differs** is in one `LyricsStyleLook` per style (`ui/style/`):
+    where the sung line stands, paddings and estimated heights, the row, the
+    clock's range, a layer over the list and the bottom card. The view, the
+    line and the card ask the look and never name a style. A view makes a look
+    for its song and disposes it, so what is worked out about the whole song
+    (stanzas, line ends) is kept there.
+  - **Adding a style:** a value in `LyricsStyle`; a class in its own file under
+    `ui/style/` with `row` and `deckBody`, overriding only what differs from
+    the list; its case in `lyricsStyleLook` (no `default`, so it does not
+    compile without one); its name, sample picture and description on the
+    style page in Settings.
   - **Chat** (`ui/style/`): one bubble per line. `lyricStanzas`
     (`domain/lyric_stanzas.dart`) ends a stanza at a timed empty line and cuts
     a run of more than six lines at its longest wait; stanzas take sides. A
@@ -437,7 +448,8 @@ the previous availability. Errors are reported through `DictStatus`.
     a shorter empty line keeps the line just sung.
   - **Train line** (`route_row.dart`, `route_train.dart`): each line is a
     station with its time, and a note train runs down the track, reaching the
-    next station as the next line starts. A row's track is only passed or not;
+    next station as the next line starts (a stretch without words under three
+    seconds belongs to the line before it). A row's track is only passed or not;
     the part being run and the train are one layer over the list
     (`SyncedLyricsList.over`), which measures the rows while it paints
     (`lyrics_row_geometry.dart`). The layer is drawn again after a scroll, a
