@@ -20,11 +20,16 @@ const _darkTones = [90.0];
 /// HCT tone of `primary` when needed to keep 4.5 : 1 on the base and every
 /// painted stop, or `onSurface` if no step reaches 4.5 : 1.
 ///
+/// With [unsung] the colour also has to keep that ratio drawn at this opacity,
+/// for text that is dimmed until it is sung.
+///
 /// The ground tweens its colours for 300 ms; this widget listens to them but
 /// rebuilds only when the chosen colour changes. With no ground above (or one
 /// that draws nothing yet) the surface is the only colour checked.
 class KGroundAccent extends StatefulWidget {
-  const KGroundAccent({super.key, required this.builder});
+  const KGroundAccent({super.key, this.unsung, required this.builder});
+
+  final double? unsung;
 
   final Widget Function(BuildContext context, Color accent) builder;
 
@@ -57,6 +62,12 @@ class _KGroundAccentState extends State<KGroundAccent> {
     super.dispose();
   }
 
+  @override
+  void didUpdateWidget(KGroundAccent oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.unsung != oldWidget.unsung) _accent = _resolveAccent();
+  }
+
   void _onPaint() {
     final accent = _resolveAccent();
     if (accent != _accent) setState(() => _accent = accent);
@@ -82,19 +93,28 @@ class _KGroundAccentState extends State<KGroundAccent> {
   }
 
   bool _readsEverywhere(Color color, Color surface) {
+    bool reads(Color ground) =>
+        contrastRatio(color, ground) >= _minContrast &&
+        (widget.unsung == null ||
+            contrastRatio(
+                  Color.alphaBlend(
+                    color.withValues(alpha: widget.unsung),
+                    ground,
+                  ),
+                  ground,
+                ) >=
+                _minContrast);
     final paint = _paint;
-    if (paint == null) {
-      return contrastRatio(color, surface) >= _minContrast;
-    }
+    if (paint == null) return reads(surface);
     final base = paint.base.withValues(alpha: 1);
-    if (contrastRatio(color, base) < _minContrast) return false;
+    if (!reads(base)) return false;
     if (!paint.drawn) return true;
     for (final stop in paint.stops) {
       final painted = Color.alphaBlend(
         stop.withValues(alpha: stop.a * paint.strength),
         base,
       );
-      if (contrastRatio(color, painted) < _minContrast) return false;
+      if (!reads(painted)) return false;
     }
     return true;
   }
