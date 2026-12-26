@@ -792,11 +792,22 @@ class CloudAccountRepository {
         .watch();
   }
 
-  Future<AddFolderResult> addLibraryFolder(String uid, String key) async {
+  /// [displayPath] is the folder's name, kept only for a source with
+  /// `songsDirectlyInFolder`; any other one builds its tree from the key. A
+  /// folder that is already there takes the new name.
+  Future<AddFolderResult> addLibraryFolder(
+    String uid,
+    String key, {
+    String? displayPath,
+  }) async {
     final id = await _libraryId(uid);
+    final kind = (await accounts.live(uid)).source.kind;
+    final named =
+        connections.sourceOf(kind)?.traits.songsDirectlyInFolder ?? false;
+    final path = named ? displayPath ?? key : key;
     final result = await sync.exclusive(
       uid,
-      () => addRemoteLibraryFolder(db, id, key, key, _now),
+      () => addRemoteLibraryFolder(db, id, key, path, _now),
     );
     if (result is FolderAdded) sync.requestFull(uid, keys: {key});
     return result;

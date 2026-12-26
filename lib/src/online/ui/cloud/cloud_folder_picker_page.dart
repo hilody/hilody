@@ -140,6 +140,7 @@ class _PickerState extends ConsumerState<CloudFolderPickerPage> {
                   final result = await repo.addLibraryFolder(
                     uid,
                     level.id ?? '',
+                    displayPath: level.title,
                   );
                   if (!mounted) return;
                   switch (result) {

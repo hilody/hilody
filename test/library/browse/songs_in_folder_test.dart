@@ -2,6 +2,8 @@ import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/remote_library_folders.dart';
+import 'package:hilody/src/library/data/cloud/cloud_account_repository.dart';
+import 'package:hilody/src/library/data/cloud/cloud_connections.dart';
 import 'package:hilody/src/library/data/browse/folder_rows_query.dart';
 import 'package:hilody/src/library/data/browse/menu_queries.dart';
 import 'package:hilody/src/library/data/browse/song_ids_query.dart';
@@ -22,8 +24,11 @@ import 'package:hilody/src/library/ui/menus/folder_menu.dart';
 import 'package:hilody/src/library/ui/menus/link_rows.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
+import 'package:hilody_source_api/net.dart';
 
 import '../../database/support/test_db.dart';
+import '../../support/fake_cloud_source.dart';
+import '../cloud/fixture.dart';
 import '../../support/test_cloud_connections.dart';
 import 'support/library_fixture.dart';
 
@@ -39,6 +44,13 @@ const _traits = CloudSourceTraits(
 
 CloudSourceTraits? _traitsOf(String kind) =>
     kind == 'chats' ? _traits : testTraitsOf(kind);
+
+class _Chats extends FakeCloudSource {
+  _Chats() : super(FakeCloudServer());
+
+  @override
+  CloudSourceTraits get traits => _traits;
+}
 
 void main() {
   late AppDatabase db;
@@ -153,9 +165,52 @@ void main() {
     }
 
     await expectNamed('News');
+    // The same key under another name: only the name changes.
+    await db.customStatement(
+      'INSERT INTO remote_scan_nodes(source_id,node_key) VALUES(?,?)',
+      [source, '100'],
+    );
+    final result = await addRemoteLibraryFolder(db, source, '100', 'Old', 2);
+    expect(result, isA<AlreadyCovered>());
+    await expectNamed('Old');
+    final nodes = await db
+        .customSelect('SELECT COUNT(*) AS n FROM remote_scan_nodes')
+        .getSingle();
+    expect(nodes.read<int>('n'), 1);
+    // Without a name the stored one stays.
+    await addRemoteLibraryFolder(db, source, '100', '100', 3);
+    await expectNamed('Old');
     // A removed folder keeps its name in the texts of a song still held.
     await removeRemoteLibraryFolder(db, source, '100', 4);
-    expect(await libraryFolderName(db, source, '100'), 'News');
+    expect(await libraryFolderName(db, source, '100'), 'Old');
+  });
+
+  test('adding a folder that is there takes the name it is given', () async {
+    await addMount(db, source, root: '');
+    final f = Fixture();
+    addTearDown(f.db.close);
+    final http = SourceHttpClient();
+    addTearDown(http.close);
+    final repo = CloudAccountRepository(
+      db,
+      CloudConnections(
+        http: http,
+        sourceOf: (_) => _Chats(),
+        blockOf: (_) => null,
+      ),
+      f,
+      f,
+    );
+    Future<String> name() async =>
+        (await liveRemoteLibraryFolders(db, source)).single.displayPath;
+
+    await repo.addLibraryFolder('c', '100', displayPath: 'News');
+    expect(await name(), 'News');
+    await repo.addLibraryFolder('c', '100', displayPath: 'Renamed');
+    expect(await name(), 'Renamed');
+    await repo.addLibraryFolder('c', '100');
+    expect(await name(), 'Renamed');
+    expect(f.scans, 1);
   });
 
   test('a song of a folder never added shows only its file name', () async {

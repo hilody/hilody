@@ -47,21 +47,9 @@ final currentAlbumGroupingProvider = Provider<AlbumGrouping>(
   (ref) => AlbumGrouping(
     byAlbumArtist: ref.watch(albumByAlbumArtistProvider),
     byYear: ref.watch(albumByYearProvider),
-    songsDirectlyKinds: _songsDirectlyKinds(ref),
+    songsDirectlyKinds: ref.watch(songsDirectlyKindsProvider),
   ),
 );
-
-Set<String> _songsDirectlyKinds(Ref ref) {
-  try {
-    return {
-      for (final entry in ref.watch(extensionRegistryProvider).cloudSources)
-        if (entry.source.traits.songsDirectlyInFolder) entry.source.kind,
-    };
-  } on Object {
-    // No registry (a container that only reads the settings): no such source.
-    return const {};
-  }
-}
 
 /// Runs [runLibraryPasses] one at a time, reading the latest [AlbumGrouping]
 /// when each run starts.
