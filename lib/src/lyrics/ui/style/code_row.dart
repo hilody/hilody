@@ -300,19 +300,21 @@ class _CodeRowState extends ConsumerState<CodeRow> {
         final scheme = Theme.of(context).colorScheme;
         final skin = widget.drawing.palette(scheme);
         final accent = skin?.accent ?? ground;
-        return KGroundColors<CodeColors>(
-          resolve: (grounds) => codeColors(
-            scheme,
-            accent: accent,
-            grounds: skin?.measured ?? grounds,
-            phase: _parts.phase,
-            dim: _parts.dim,
-            skin: skin,
-            marker: _code.activeLine == CodeActiveLine.marker,
-          ),
-          builder: (context, colors) =>
-              _content(context, accent, skin, colors, blink, faded),
+        CodeColors over(List<Color> grounds) => codeColors(
+          scheme,
+          accent: accent,
+          grounds: grounds,
+          phase: _parts.phase,
+          dim: _parts.dim,
+          skin: skin,
+          marker: _code.activeLine == CodeActiveLine.marker,
         );
+        Widget written(BuildContext context, CodeColors colors) =>
+            _content(context, accent, skin, colors, blink, faded);
+        // A skin paints its own ground, so the cover's changes nothing.
+        return skin == null
+            ? KGroundColors<CodeColors>(resolve: over, builder: written)
+            : written(context, over(skin.measured));
       },
     );
     if (!widget.pressable) {

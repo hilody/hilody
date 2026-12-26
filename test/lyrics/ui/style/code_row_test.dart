@@ -23,6 +23,7 @@ import 'package:hilody/src/lyrics/ui/style/lyrics_style_look.dart';
 import 'package:hilody/src/lyrics/ui/translation/line_translation.dart';
 import 'package:hilody/src/lyrics/ui/style/code_art.dart';
 import 'package:hilody/src/lyrics/ui/style/code_caret.dart';
+import 'package:hilody/src/lyrics/ui/style/code_colors.dart';
 import 'package:hilody/src/lyrics/ui/style/code_ground.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
@@ -1049,6 +1050,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(codeNumberKey), findsNothing);
+    // The colours of a skin do not follow the ground of the page.
+    expect(within(0, KGroundColors<CodeColors>), findsNothing);
     final head = find.textContaining(r'$ shout', findRichText: true);
     expect(head, findsNWidgets(_lines.where((l) => !l.isGap).length));
     expect(find.textContaining('# Đi đi', findRichText: true), findsOneWidget);
