@@ -24,6 +24,7 @@ class SkinPreviewStageArea extends StatelessWidget {
     required this.onCancelPrepare,
     required this.trackIndex,
     required this.hasWaveform,
+    required this.translated,
     required this.fullscreen,
     required this.onRetryPrepare,
     required this.onPrevTrack,
@@ -41,6 +42,7 @@ class SkinPreviewStageArea extends StatelessWidget {
   final VoidCallback onCancelPrepare;
   final int trackIndex;
   final bool hasWaveform;
+  final bool translated;
   final bool fullscreen;
   final VoidCallback onRetryPrepare;
   final VoidCallback onPrevTrack;
@@ -83,6 +85,11 @@ class SkinPreviewStageArea extends StatelessWidget {
                 ),
               ),
             );
+          }
+          if (!downloadFailed) {
+            if (data.partPreview case final preview?) {
+              return preview.stage(translated: translated);
+            }
           }
           if (downloadFailed || data.draw == null) {
             return ColoredBox(

@@ -1,3 +1,6 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
@@ -6,9 +9,14 @@ import '../../../lyrics/domain/lyrics_style_choice.dart';
 import '../../../lyrics/state/lyrics_settings.dart';
 import '../../../lyrics/state/resolved_lyrics_style_provider.dart';
 import '../../../plugins/domain/package/lyrics_spec.dart';
+import '../../../plugins/domain/skins/skin_manifest.dart';
 import '../../../plugins/state/skins/skin_views_provider.dart';
 import '../../settings/settings_routes.dart';
 import '../../settings/ui/lyrics/lyrics_style_page.dart' show lyricsStyleName;
+import '../preview/lyrics_preview_frame.dart';
+import '../preview/lyrics_preview_stage.dart';
+import '../preview/skin_preview_capture.dart';
+import 'skin_part_preview.dart';
 import 'skin_part_screen.dart';
 
 /// The lyrics part: choosing a skin is choosing the lyrics style.
@@ -27,6 +35,13 @@ class LyricsPartScreen extends SkinPartScreen {
   @override
   bool watchInUse(Ref ref, String installId) =>
       ref.watch(lyricsStyleChoiceProvider) == SkinLyricsStyle(installId);
+
+  @override
+  SkinPartPreview? previewOf(SkinManifest manifest) =>
+      switch (manifest.specOf<LyricsSpec>()) {
+        null => null,
+        final spec => _LyricsPartPreview(spec),
+      };
 
   Future<void> _write(ProviderContainer container, LyricsStyleChoice next) =>
       container.read(lyricsStyleChoiceProvider.notifier).set(next);
@@ -90,4 +105,21 @@ class LyricsPartScreen extends SkinPartScreen {
       },
     );
   }
+}
+
+class _LyricsPartPreview extends SkinPartPreview {
+  const _LyricsPartPreview(this.spec);
+
+  final LyricsSpec spec;
+
+  @override
+  String get part => 'lyrics';
+
+  @override
+  Widget stage({required bool translated}) =>
+      LyricsPreviewStage(spec: spec, translated: translated);
+
+  @override
+  Future<SkinPreviewPngPair> capture(ui.FlutterView? view) =>
+      captureLyricsPreviewPair(spec, view: view);
 }

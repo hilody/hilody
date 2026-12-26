@@ -11,6 +11,7 @@ import '../../../platform/state/document_picker_provider.dart';
 import '../../../plugins/domain/skins/skin_install_result.dart';
 import '../../../plugins/state/skins/skin_ops.dart';
 import '../../settings/ui/appearance/seek_bar_preview_clock.dart';
+import '../parts/skin_part_screen.dart';
 import '../problems/skin_problem_dialog.dart';
 import '../skin_paths.dart';
 import '../state/skin_install_and_use_provider.dart';
@@ -58,6 +59,7 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
   bool _darkInitialized = false;
   bool _previewDark = false;
   bool _hasWaveform = true;
+  bool _translated = false;
   bool _fullscreen = false;
   bool _exporting = false;
   int _trackIndex = 0;
@@ -155,7 +157,17 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
 
   Future<void> _installAndUse() async {
     final outcome = await _session.installHeld(
-      installAndUse: ref.read(skinInstallAndUseProvider).installAndUse,
+      installAndUse: (token) => ref
+          .read(skinInstallAndUseProvider)
+          .installAndUse(
+            token,
+            part:
+                skinPartPreviewOf(
+                  _session.previewPackage?.manifest,
+                  widget.target.part,
+                )?.part ??
+                'seekbar',
+          ),
       onReadyInstall: _installAndUse,
     );
     if (outcome == null || !mounted) return;
@@ -227,8 +239,7 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
         !_session.downloadFailed &&
         !_session.busyAction &&
         !_exporting &&
-        data.draw != null &&
-        decodedReady;
+        (data.partPreview != null || data.draw != null && decodedReady);
     final stage = SkinPreviewStageArea(
       target: widget.target,
       data: data,
@@ -240,6 +251,7 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
       onCancelPrepare: _pop,
       trackIndex: _trackIndex,
       hasWaveform: _hasWaveform,
+      translated: _translated,
       fullscreen: _fullscreen,
       onRetryPrepare: _session.startPrepare,
       onPrevTrack: () => setState(
@@ -295,6 +307,8 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
                     canInstall: _session.canInstall,
                     previewDark: _previewDark,
                     hasWaveform: _hasWaveform,
+                    translated: _translated,
+                    onTranslatedChanged: (v) => setState(() => _translated = v),
                     onPreviewDarkChanged: (v) =>
                         setState(() => _previewDark = v),
                     onHasWaveformChanged: (v) =>
@@ -304,7 +318,7 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
                       context,
                       installId: id,
                       name: name,
-                      part: 'seekbar',
+                      part: data.part,
                     ),
                     onUpdateInstalled: (id, name) => unawaited(
                       _session.runBusy(

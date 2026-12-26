@@ -19,6 +19,8 @@ class SkinPreviewPanel extends StatelessWidget {
     required this.canInstall,
     required this.previewDark,
     required this.hasWaveform,
+    required this.translated,
+    required this.onTranslatedChanged,
     required this.onPreviewDarkChanged,
     required this.onHasWaveformChanged,
     required this.onInstallAndUse,
@@ -36,6 +38,8 @@ class SkinPreviewPanel extends StatelessWidget {
   final bool canInstall;
   final bool previewDark;
   final bool hasWaveform;
+  final bool translated;
+  final ValueChanged<bool> onTranslatedChanged;
   final ValueChanged<bool> onPreviewDarkChanged;
   final ValueChanged<bool> onHasWaveformChanged;
   final VoidCallback onInstallAndUse;
@@ -107,7 +111,7 @@ class SkinPreviewPanel extends StatelessWidget {
             Text(data.description, style: text.bodyMedium),
           if (data.warnings.isNotEmpty)
             SkinWarningsRow(warnings: data.warnings),
-          if (!waiting && data.draw != null)
+          if (!waiting && data.drawable)
             _controlsRow(
               context,
               l10n: l10n,
@@ -149,15 +153,25 @@ class SkinPreviewPanel extends StatelessWidget {
         KSegment(value: true, label: l10n.skinsPreviewThemeDark),
       ],
     );
-    if (!waveBased) return themeSeg;
+    final lines = data.partPreview != null;
+    if (!waveBased && !lines) return themeSeg;
+    // The second switch: the translation for lyrics, the waveform for a seek
+    // bar.
     final waveSeg = KSegmented<bool>(
-      semanticLabel: l10n.skinsPreviewWaveLabel,
-      value: hasWaveform,
-      onChanged: onHasWaveformChanged,
-      segments: [
-        KSegment(value: true, label: l10n.skinsPreviewWaveYes),
-        KSegment(value: false, label: l10n.skinsPreviewWaveNo),
-      ],
+      semanticLabel: lines
+          ? l10n.skinsPreviewTextLabel
+          : l10n.skinsPreviewWaveLabel,
+      value: lines ? translated : hasWaveform,
+      onChanged: lines ? onTranslatedChanged : onHasWaveformChanged,
+      segments: lines
+          ? [
+              KSegment(value: false, label: l10n.skinsPreviewTextOriginal),
+              KSegment(value: true, label: l10n.skinsPreviewTextTranslated),
+            ]
+          : [
+              KSegment(value: true, label: l10n.skinsPreviewWaveYes),
+              KSegment(value: false, label: l10n.skinsPreviewWaveNo),
+            ],
     );
     if (sideBySide || isLargeText(context)) {
       return Column(
@@ -216,9 +230,9 @@ class SkinPreviewPanel extends StatelessWidget {
             )
           else
             FilledButton.tonal(
-              onPressed: data.draw == null
-                  ? null
-                  : () => onUseInstalled(installId, data.name),
+              onPressed: data.drawable
+                  ? () => onUseInstalled(installId, data.name)
+                  : null,
               child: Text(l10n.skinsPreviewUse),
             ),
         ],
@@ -228,9 +242,9 @@ class SkinPreviewPanel extends StatelessWidget {
       return FilledButton(onPressed: null, child: Text(l10n.skinsPreviewInUse));
     }
     return FilledButton(
-      onPressed: data.draw == null
-          ? null
-          : () => onUseInstalled(installId, data.name),
+      onPressed: data.drawable
+          ? () => onUseInstalled(installId, data.name)
+          : null,
       child: Text(l10n.skinsPreviewUse),
     );
   }

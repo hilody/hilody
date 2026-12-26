@@ -33,6 +33,21 @@ const double _anchor = 0.34;
 const double _edge = 12;
 const double _inset = 28;
 
+const double _stillTrain = 28;
+
+class _StillTrainPainter extends CustomPainter {
+  const _StillTrainPainter(this.scheme);
+
+  final ColorScheme scheme;
+
+  @override
+  void paint(Canvas canvas, Size size) =>
+      paintRouteTrain(canvas, Offset.zero & size, scheme);
+
+  @override
+  bool shouldRepaint(_StillTrainPainter old) => old.scheme != scheme;
+}
+
 /// The train line: a station per line, and a train that runs between them.
 class RouteLyricsLook extends LyricsStyleLook {
   RouteLyricsLook(this.lines, {this.skin});
@@ -169,6 +184,35 @@ class RouteLyricsLook extends LyricsStyleLook {
       ),
     );
   }
+
+  @override
+  Widget stillRow(Widget row, {required double size}) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      row,
+      // Just under the station, on its way to the next.
+      Positioned(
+        left:
+            routeTrackX(TextScaler.noScaling, width: 0, centered: false) -
+            _stillTrain / 2,
+        top:
+            routeStation(
+              TextScaler.noScaling,
+              size: size,
+              ruby: false,
+              centered: false,
+            ) +
+            KSpace.x4,
+        child: lyricsSkinTrack(
+          skin,
+          (context, scheme) => CustomPaint(
+            size: const Size.square(_stillTrain),
+            painter: _StillTrainPainter(scheme),
+          ),
+        ),
+      ),
+    ],
+  );
 
   // A row can grow without a scroll: a translation arriving while paused.
   @override

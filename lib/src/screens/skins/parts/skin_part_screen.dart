@@ -5,9 +5,11 @@ import 'package:logging/logging.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/domain/skins/catalog_skin_entry.dart';
+import '../../../plugins/domain/skins/skin_manifest.dart';
 import '../../../plugins/domain/skins/skin_store_models.dart';
 import 'lyrics_part_screen.dart';
 import 'seekbar_part_screen.dart';
+import 'skin_part_preview.dart';
 
 final _log = Logger('skin_part_screen');
 
@@ -53,6 +55,10 @@ abstract class SkinPartScreen {
   CatalogSkinPreview? catalogPreview(SkinStoreItem item) =>
       item.catalogEntry?.preview[name];
 
+  /// The preview of this part of [manifest]; null without one that is drawn
+  /// from the manifest alone.
+  SkinPartPreview? previewOf(SkinManifest manifest) => null;
+
   /// Whether the skin is the chosen one of this part.
   bool watchInUse(Ref ref, String installId);
 
@@ -77,6 +83,15 @@ const List<SkinPartScreen> skinPartScreens = [
 
 SkinPartScreen skinPartScreen(String name) =>
     skinPartScreens.firstWhere((part) => part.name == name);
+
+/// The preview to show for [manifest] instead of the seek bar's: the part
+/// [wanted], else the first one of a package without a seek bar.
+SkinPartPreview? skinPartPreviewOf(SkinManifest? manifest, String? wanted) {
+  if (manifest == null) return null;
+  final found = [for (final part in skinPartScreens) ?part.previewOf(manifest)];
+  return found.where((p) => p.part == wanted).firstOrNull ??
+      (manifest.seekbar == null ? found.firstOrNull : null);
+}
 
 /// Whether the skin is the chosen one of a part.
 final skinInUseProvider = Provider.autoDispose

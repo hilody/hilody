@@ -409,6 +409,9 @@ abstract class LyricsStyleLook {
     required bool still,
   }) => want;
 
+  /// The sung [row] of a still picture, with what [over] would draw by it.
+  Widget stillRow(Widget row, {required double size}) => row;
+
   /// Drawn over the lines; see `SyncedLyricsList.over`.
   Widget? over(LyricsOverParts parts) => null;
 
