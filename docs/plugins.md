@@ -397,7 +397,8 @@ description behind the title's ⓘ, the "coming soon" rows, "Mở trong app"),
 "Plugin này làm được" (`abilities_block.dart`: one read-only row per role,
 derived from `scripts`, `regexp`, `lyrics` and `romanize` of the manifest;
 hidden when the manifest no longer parses), the plugin's settings, Kết nối,
-Dữ liệu (trash buttons that ask first, off when there is nothing).
+Dữ liệu (trash buttons that ask first, off when there is nothing; the Cookie
+row of the plugin's site, see Web page screen).
 
 State seams (widgets never import `plugins/data/`; state providers map DB
 errors to `AsyncError` with one type-only log line via `joinAsync` /
@@ -444,6 +445,22 @@ over a `WebViewSession` ([platform](platform.md)). Invariants:
   opens a new session on the same address.
 - **Page dialogs** are drawn by the app; from the third one in a screen the user
   can block the rest.
+
+The same plugin's "Dữ liệu" block has the row **Cookie** (site and count, only
+where there is a WebView). It opens `cookie_dialog.dart`: every cookie of
+`webPage` as one `name=value; …` text. Rules in
+`lib/src/platform/domain/web_cookies.dart`:
+
+- **Values never leave the box:** not in the row, a log, an error or a message.
+- **Save compares name by name.** Untouched names are not written; a changed
+  cookie keeps its domain, path, expiry, `Secure`, `HttpOnly` and `SameSite`; a
+  new one is host only, `/`, `Secure`, for a year; a missing one is deleted.
+- **An old Android WebView reports no attributes.** A delete then tries the host
+  and every parent domain, and a changed cookie is written as a new one.
+- **Read back.** A wrong domain deletes nothing and says nothing, so after Save
+  or Clear all the jar is read again and a difference is shown in the box.
+- **Clear all** (also an emptied box, after the same question) removes the
+  site's cookies and the localStorage of its origin.
 
 ## Fixture maintenance
 
