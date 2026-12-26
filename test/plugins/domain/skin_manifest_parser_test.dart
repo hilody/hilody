@@ -421,7 +421,10 @@ void main() {
       expect(two.manifest.parts.keys, ['seekbar']);
       expect(two.manifest.skippedParts, {'lyrics'});
       expect(two.warnings.items.single.path, 'lyrics');
-      expect(two.warnings.items.single.problem, SkinWarningProblem.droppedPart);
+      expect(
+        two.warnings.items.single.problem,
+        SkinWarningProblem.unsupportedPart,
+      );
     });
 
     test('broken lyrics are dropped, or break a lyrics-only package', () {
@@ -430,6 +433,10 @@ void main() {
       final two = _ok(_validSkin({'lyrics': bad}));
       expect(two.manifest.parts.keys, ['seekbar']);
       expect(two.warnings.items.single.part, 'lyrics');
+      expect(
+        two.warnings.items.single.problem,
+        SkinWarningProblem.droppedPart,
+      );
       final alone = _err(_validSkin({'lyrics': bad})..remove('seekbar'));
       expect(alone, isA<InvalidManifest>());
       expect(alone.detail, 'lyrics.rest');
@@ -449,6 +456,10 @@ void main() {
       final two = _ok(_validSkin({'lyrics': chat}));
       expect(two.manifest.parts.keys, ['seekbar']);
       expect(two.warnings.items.single.part, 'lyrics');
+      expect(
+        two.warnings.items.single.problem,
+        SkinWarningProblem.unsupportedPart,
+      );
     });
   });
 }

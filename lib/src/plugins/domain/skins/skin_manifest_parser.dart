@@ -28,10 +28,14 @@ String cleanSkinParagraph(String raw) => raw
     .replaceAll(_whitespaceRun, ' ')
     .trim();
 
-/// The one line a part that is left out reports.
-SkinWarning droppedSkinPart(String name) => SkinWarning(
+/// The one line a part that is left out reports: broken by default, or
+/// [SkinWarningProblem.unsupportedPart].
+SkinWarning droppedSkinPart(
+  String name, [
+  SkinWarningProblem problem = SkinWarningProblem.droppedPart,
+]) => SkinWarning(
   path: name,
-  problem: SkinWarningProblem.droppedPart,
+  problem: problem,
   part: name,
   fallback: SkinWarningFallback.dropped,
 );
@@ -128,7 +132,7 @@ ParsedSkinManifest _read(String text) {
   );
 
   final parts = <String, SkinManifestPart>{};
-  final skipped = <String>{};
+  final skipped = <String, SkinWarningProblem>{};
   PackageProblem? broken;
   for (final part in appSkinParts) {
     if (!root.containsKey(part.name)) continue;
@@ -143,11 +147,11 @@ ParsedSkinManifest _read(String text) {
     } on PackageProblemError catch (e) {
       if (!part.dropsWhenBroken) rethrow;
       broken ??= e.problem;
-      skipped.add(part.name);
+      skipped[part.name] = SkinWarningProblem.droppedPart;
       continue;
     }
     if (spec == null) {
-      skipped.add(part.name);
+      skipped[part.name] = SkinWarningProblem.unsupportedPart;
       continue;
     }
     parts[part.name] = SkinManifestPart(part, spec, preview: preview);
@@ -156,12 +160,12 @@ ParsedSkinManifest _read(String text) {
   if (parts.isEmpty) {
     if (broken != null) throw PackageProblemError(broken);
     if (skipped.isNotEmpty) {
-      throw PackageProblemError(NeedsNewerApp(skipped.first));
+      throw PackageProblemError(NeedsNewerApp(skipped.keys.first));
     }
     invalid('seekbar');
   }
-  for (final name in skipped) {
-    warnings.add(droppedSkinPart(name));
+  for (final MapEntry(key: name, value: problem) in skipped.entries) {
+    warnings.add(droppedSkinPart(name, problem));
   }
 
   return ParsedSkinManifest(
@@ -174,7 +178,7 @@ ParsedSkinManifest _read(String text) {
       license: license,
       description: description,
       parts: Map.unmodifiable(parts),
-      skippedParts: Set.unmodifiable(skipped),
+      skippedParts: Set.unmodifiable(skipped.keys),
     ),
     warnings: warnings.build(),
   );

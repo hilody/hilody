@@ -634,6 +634,18 @@
       }
     }
   },
+  "skinsWarnUnsupportedPart": "{path}: needs a newer app, dropped {part}",
+  "@skinsWarnUnsupportedPart": {
+    "description": "Localized skin.json warning when a whole skin part needs a newer app and was left out.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "part": {
+        "type": "String"
+      }
+    }
+  },
   "skinsWarnPreviewNotFound": "{path}: preview image not found in package, {fallback}",
   "@skinsWarnPreviewNotFound": {
     "description": "Localized warning when a declared preview image is missing from the zip.",

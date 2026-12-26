@@ -24756,6 +24756,12 @@ abstract class AppLocalizations {
   /// **'{path}: invalid, dropped {part}'**
   String skinsWarnDroppedPart(String path, String part);
 
+  /// Localized skin.json warning when a whole skin part needs a newer app and was left out.
+  ///
+  /// In en, this message translates to:
+  /// **'{path}: needs a newer app, dropped {part}'**
+  String skinsWarnUnsupportedPart(String path, String part);
+
   /// Localized warning when a declared preview image is missing from the zip.
   ///
   /// In en, this message translates to:
