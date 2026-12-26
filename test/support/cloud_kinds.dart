@@ -49,5 +49,6 @@ class _ThirdSource extends FakeCloudSource {
     hasFileNames: scans,
     refreshesSongs: !scans,
     loginInKeyring: false,
+    songsDirectlyInFolder: false,
   );
 }
