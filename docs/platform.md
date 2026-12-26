@@ -103,12 +103,41 @@ caller.
   `transfer` task gets `timedOut`.
 - Back on the first page moves the app to the background while a task runs.
 - `show` answers `false` when Android refuses the start (app not on screen, or
-  the daily `dataSync` time used up).
+  the daily `dataSync` time used up); the task's `last` notice then stays.
 - Notice channels are low importance (no sound, no vibration), apart from the
   playback one. Each task's updates are posted at most once a second, the last
   one always.
 - `opened` is held until its task's `events` is listened to, also after a tap
   that started the app.
+- `askForNotices` asks for `POST_NOTIFICATIONS` once (Android 13+, remembered in
+  SharedPreferences); before that it answers whether notices are enabled.
+
+`hilody/web_data` (`WebDataChannel.kt`, called from
+`lib/src/platform/data/web_data_channel.dart`) has one method, `clear`: it
+removes the data of all web pages with `WebStorageCompat.deleteBrowsingData`
+and answers `true`, `false` when the installed WebView cannot (Dart then deletes
+cookies, web storage and cache through the package), or an error.
+
+`hilody/web_view` (`WebViewChannel.kt`, called from
+`lib/src/platform/data/web_view_channel.dart`) has two methods, both with
+the id of the platform view. `blockFullscreen` wraps the package's chrome client
+in one without the full screen callbacks, so the page reports `fullscreenEnabled`
+false and nothing can cover the app. It is called before the first load; when it
+fails, nothing is loaded and the screen gets `unavailable`. iOS does it with
+`isElementFullscreenEnabled: false`. The same call makes sure the view is
+destroyed right after the package disposed it: the package waits for an empty
+page, and a render process that dies meanwhile takes the app down.
+`terminateRenderer` ends the render process of a page that no longer answers.
+
+`OutputSwitcher.kt` selects the system output picker by Android API level and
+falls through on failure: API 34+ `MediaRouter2.showSystemOutputSwitcher()`,
+API 31-33 SystemUI broadcast, API 30 system Settings media-output panel, and
+Bluetooth settings as final fallback.
+
+`initAndroidMediaSession` (`lib/src/platform/state/media_controls_provider.dart`)
+runs once per process for Android and iOS, keeping
+`androidStopForegroundOnPause: false` so Android 12+ can resume from the
+background without foreground-service restrictions.
 
 ## iOS native channels and runtime notes
 
