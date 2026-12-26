@@ -59,6 +59,9 @@ class _CookieDialogState extends State<_CookieDialog>
   final _busy = ValueNotifier(false);
   bool _failed = false;
 
+  /// Names an earlier, failed save may have written.
+  final _tried = <String>{};
+
   @override
   void dispose() {
     _busy.dispose();
@@ -114,6 +117,7 @@ class _CookieDialogState extends State<_CookieDialog>
         ],
         after: after,
         now: DateTime.now(),
+        tried: _tried,
       ),
     );
   }

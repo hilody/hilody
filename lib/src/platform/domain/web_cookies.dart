@@ -164,6 +164,9 @@ List<String> _sorted(Iterable<(String, String)> pairs, String name) => [
 /// [after], name by name; untouched names are left alone. A changed cookie
 /// keeps its attributes, a new one is host only, `/`, `Secure`, for a year.
 ///
+/// [tried] collects the names written; pass the same set to the next save after
+/// a failed one, so a text put back to [before] is written back too.
+///
 /// False when the system, read back, does not hold what was asked.
 Future<bool> saveSiteCookies(
   WebCookieStore store,
@@ -171,6 +174,7 @@ Future<bool> saveSiteCookies(
   required List<(String, String)> before,
   required List<(String, String)> after,
   required DateTime now,
+  Set<String>? tried,
 }) async {
   final current = await readSiteCookies(store, url);
   WebCookie fresh(String name, String value) => WebCookie(
@@ -181,14 +185,15 @@ Future<bool> saveSiteCookies(
     expiresDate: now.add(const Duration(days: 365)).millisecondsSinceEpoch,
   ).copy();
 
-  final changed = [
-    for (final name in {
-      for (final (n, _) in before) n,
-      for (final (n, _) in after) n,
-    })
-      if (_sorted(before, name).join(';') != _sorted(after, name).join(';'))
-        name,
-  ];
+  final changed = (tried ?? <String>{})
+    ..addAll([
+      for (final name in {
+        for (final (n, _) in before) n,
+        for (final (n, _) in after) n,
+      })
+        if (_sorted(before, name).join(';') != _sorted(after, name).join(';'))
+          name,
+    ]);
   final deletes = <WebCookie>[];
   final writes = <WebCookie>[];
   for (final name in changed) {

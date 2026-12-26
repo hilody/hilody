@@ -179,6 +179,22 @@ void main() {
     expect(logs.join(), isNot(contains(_secret)));
   });
 
+  testWidgets('the old text saved after a failure is written back', (
+    tester,
+  ) async {
+    final store = await _pump(tester);
+    store.deleteFails = true;
+    await _open(tester);
+    await _type(tester, 'b=3');
+    await _tap(tester, 'Save');
+    expect([for (final c in store.cookies) c.value], [_secret, '3']);
+
+    await _type(tester, 'SID=$_secret; b=2');
+    await _tap(tester, 'Save');
+    expect(find.byType(TextField), findsNothing);
+    expect([for (final c in store.cookies) c.value], [_secret, '2']);
+  });
+
   testWidgets('the three buttons fit at twice the text size', (tester) async {
     await _pump(tester, textScale: 2);
     await _open(tester);
