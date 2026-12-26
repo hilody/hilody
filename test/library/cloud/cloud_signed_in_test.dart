@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/extension/domain/license.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/library/data/cloud/cloud_account_repository.dart';
@@ -17,6 +19,7 @@ import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
 import 'package:hilody/src/library/library_extension.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
+import 'package:hilody/src/library/state/cloud/cloud_play_touch.dart';
 import 'package:hilody/src/library/state/scan/album_grouping_settings.dart';
 import 'package:hilody/src/library/state/scan/read_rules_settings.dart';
 import 'package:hilody/src/platform/domain/secret_store.dart';
@@ -56,10 +59,16 @@ class _Secrets implements SecretStore {
 }
 
 class _App {
-  _App() {
+  /// [locked]: the source needs a Pro feature that nobody has.
+  _App({bool locked = false}) {
     final registry = ExtensionRegistry()
       ..install(const [LibraryExtension()])
-      ..addCloudSource(fakeLoginEntry(server));
+      ..addCloudSource(
+        fakeLoginEntry(
+          server,
+          requiredFeature: locked ? const ProFeature('pro') : null,
+        ),
+      );
     db = openTestDb();
     final dir = Directory.systemTemp.createTempSync('signed-in-');
     addTearDown(() => dir.deleteSync(recursive: true));
@@ -493,6 +502,216 @@ void main() {
 
       expect(app.server.signedOut, isEmpty);
       expect(app.secrets.entries, isEmpty);
+    });
+  });
+
+  group('lending the connection', () {
+    /// A ref of a page, and an account that is playing.
+    Future<(WidgetRef, String, StorageProvider)> playing(
+      WidgetTester tester,
+      _App app,
+    ) async {
+      late WidgetRef ref;
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: app.container,
+          child: Consumer(
+            builder: (_, value, _) {
+              ref = value;
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      final (uid, provider) = (await tester.runAsync(() async {
+        final uid = (await app.add('one') as Added).uid;
+        final sessions = app.container.read(cloudAccountSessionsProvider);
+        await until(() => sessions.live(uid) != null);
+        return (uid, (sessions.providerFor(uid) as Ok).value);
+      }))!;
+      return (ref, uid, provider as StorageProvider);
+    }
+
+    testWidgets('lends the one that is playing', (tester) async {
+      final app = _App();
+      final (ref, uid, provider) = await playing(tester, app);
+      final opened = app.server.opened;
+
+      await tester.runAsync(() async {
+        final result = await withCloudAccount(ref, uid, (lent, cancel) async {
+          expect(lent, same(provider));
+          expect(cancel.isCancelled, isFalse);
+          return const Ok(7);
+        });
+
+        expect((result as Ok).value, 7);
+        expect(app.server.opened, opened);
+        // Every borrow was returned: the removal can close it.
+        await app.repo.remove(uid);
+        await app.settled();
+      });
+    });
+
+    testWidgets('keeps it open until the work ends, and cancels the work', (
+      tester,
+    ) async {
+      final app = _App();
+      final (ref, uid, _) = await playing(tester, app);
+
+      await tester.runAsync(() async {
+        final end = Completer<void>();
+        late CancelToken token;
+        final result = withCloudAccount<void>(ref, uid, (_, cancel) async {
+          token = cancel;
+          await end.future;
+          // A session that was replaced must not block the new one.
+          return const Err(SourceError(SourceErrorKind.authFailed));
+        });
+        await pumpEventQueue();
+        await app.repo.signInAgain(uid, {'token': 'two', 'who': 'ann'});
+        await until(() => token.isCancelled);
+
+        expect(app.held, 1);
+        end.complete();
+        expect(await result, isA<Err<void, SourceError>>());
+        await app.settled();
+        expect(
+          app.container.read(cloudSyncProvider).status(uid).phase,
+          isNot(SyncPhase.needsLogin),
+        );
+      });
+    });
+
+    testWidgets('an error of the work returns it', (tester) async {
+      final app = _App();
+      final (ref, uid, _) = await playing(tester, app);
+
+      await tester.runAsync(() async {
+        final thrown = await withCloudAccount<void>(
+          ref,
+          uid,
+          (_, _) async => throw const SourceError(SourceErrorKind.timeout),
+        );
+        expect((thrown as Err).error, isA<SourceError>());
+        await expectLater(
+          withCloudAccount<void>(ref, uid, (_, _) => throw StateError('bug')),
+          throwsStateError,
+        );
+        await app.repo.remove(uid);
+        await app.settled();
+      });
+    });
+
+    testWidgets('a refused login blocks the account', (tester) async {
+      final app = _App();
+      final (ref, uid, _) = await playing(tester, app);
+
+      await tester.runAsync(() async {
+        await withCloudAccount<void>(
+          ref,
+          uid,
+          (_, _) async => const Err(SourceError(SourceErrorKind.authFailed)),
+        );
+
+        expect(
+          app.container.read(cloudSyncProvider).status(uid).phase,
+          SyncPhase.needsLogin,
+        );
+        final again = await withCloudAccount<void>(
+          ref,
+          uid,
+          (_, _) => fail('not lent'),
+        );
+        expect((again as Err).error.kind, SourceErrorKind.authFailed);
+        await app.settled();
+      });
+    });
+
+    for (final (why, spoil, kind)
+        in <(String, Future<void> Function(_App, String), SourceErrorKind)>[
+          (
+            'removed',
+            (app, uid) async {
+              await app.repo.remove(uid);
+              await until(
+                () =>
+                    app.container
+                        .read(cloudAccountSessionsProvider)
+                        .live(uid) ==
+                    null,
+              );
+            },
+            SourceErrorKind.notFound,
+          ),
+          (
+            'of a kind this build does not have',
+            (app, uid) async {
+              await app.db
+                  .update(app.db.sources)
+                  .write(const SourcesCompanion(kind: Value('gone')));
+              await until(
+                () =>
+                    app.container
+                        .read(cloudAccountSessionsProvider)
+                        .live(uid)
+                        ?.kind ==
+                    'gone',
+              );
+            },
+            SourceErrorKind.protocol,
+          ),
+        ]) {
+      testWidgets('an account $why is not opened', (tester) async {
+        final app = _App();
+        final (ref, uid, _) = await playing(tester, app);
+
+        await tester.runAsync(() async {
+          await spoil(app, uid);
+          final opened = app.server.opened;
+          final result = await withCloudAccount<void>(
+            ref,
+            uid,
+            (_, _) => fail('not lent'),
+          );
+
+          expect((result as Err).error.kind, kind);
+          expect(app.server.opened, opened);
+        });
+      });
+    }
+
+    testWidgets('a locked account is not opened', (tester) async {
+      final app = _App(locked: true);
+      late WidgetRef ref;
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: app.container,
+          child: Consumer(
+            builder: (_, value, _) {
+              ref = value;
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+
+      await tester.runAsync(() async {
+        final id = await addSource(
+          app.db,
+          kind: 'fake-login',
+          uid: 'acc',
+          root: '',
+        );
+        await addMount(app.db, id, root: '');
+        final result = await withCloudAccount<void>(
+          ref,
+          'acc',
+          (_, _) => fail('not lent'),
+        );
+
+        expect((result as Err).error.kind, SourceErrorKind.protocol);
+        expect(app.server.opened, 0);
+      });
     });
   });
 
