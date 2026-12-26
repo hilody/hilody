@@ -585,7 +585,7 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: scheme.primary,
-                  borderRadius: KRadius.sm,
+                  borderRadius: widget.drawing.corner ?? KRadius.sm,
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),

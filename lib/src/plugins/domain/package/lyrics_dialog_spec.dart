@@ -22,6 +22,9 @@ enum DialogPlace { inside, above, stand }
 
 enum DialogShape { square, round, arch, soft }
 
+/// The corners of the name box, the square portrait and the two buttons.
+enum DialogCorners { round, square }
+
 /// The colours of one theme, as `0xRRGGBB`; a null accent is the words'.
 typedef LyricsDialogColours = ({
   int background,
@@ -80,6 +83,7 @@ class LyricsDialog {
     this.mark,
     this.portrait = dialogDefaultPortrait,
     this.scene = const [],
+    this.corners = DialogCorners.round,
   });
 
   /// Null: the app's colours; [dark] null: [light] in both themes.
@@ -89,6 +93,7 @@ class LyricsDialog {
   final DialogMarkSpec? mark;
   final DialogPortraitSpec portrait;
   final List<DialogLayer> scene;
+  final DialogCorners corners;
 
   /// Every picture it names.
   Set<String> get images => {

@@ -1389,6 +1389,41 @@ void main() {
     });
   }
 
+  testWidgets('a skin with square corners squares the name, the picture and '
+      'both buttons', (tester) async {
+    await openSkin(
+      tester,
+      trackId: const TrackId(1),
+      extra: _singer(),
+      dialog: const LyricsDialog(corners: DialogCorners.square),
+    );
+    const square = BorderRadius.all(Radius.circular(2));
+    final name = find.descendant(
+      of: find.byType(DialogBox),
+      matching: find.text('Adele'),
+    );
+    expect(
+      tester
+          .widgetList<DecoratedBox>(
+            find.ancestor(of: name, matching: find.byType(DecoratedBox)),
+          )
+          .map((box) => (box.decoration as BoxDecoration).borderRadius),
+      contains(square),
+    );
+    final picture = tester.widget<DialogPortrait>(find.byType(DialogPortrait));
+    expect(picture.corner, square);
+    OutlinedBorder? shape() => tester
+        .widget<ButtonStyleButton>(button)
+        .style!
+        .shape
+        ?.resolve(const {});
+    const shaped = RoundedRectangleBorder(borderRadius: square);
+    expect(shape(), shaped);
+    await tester.tap(button);
+    await settle(tester);
+    expect(shape(), shaped);
+  });
+
   testWidgets('the faces of the skins keep rows of 29 and do not cut stacked '
       'marks', (tester) async {
     const marks = 'Ỗ Ễ Ẵ Ặ ỹ ự';

@@ -134,6 +134,11 @@ class DialogDrawing {
   /// The small rows grow less than the words.
   double get subScale => math.min(type.scale, 1.2);
 
+  /// The corners of a skin that asks for square ones; null keeps the app's.
+  BorderRadius? get corner => spec.corners == DialogCorners.square
+      ? const BorderRadius.all(Radius.circular(2))
+      : null;
+
   /// A layer of the scene slides, so the song's time has to be followed.
   bool get drifts => spec.scene.any((layer) => layer.drift != 0);
 

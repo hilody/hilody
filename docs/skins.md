@@ -224,6 +224,7 @@ app's choice.
 | `frame` | `{image, slice 8..40 dp, edge stretch\|repeat, inset 0..16 dp}`: two pixels to the dp; the middle piece is never drawn. `inset`: how far in from the edge the ground starts to be filled, not the margin of the words | drawn lines; `slice` 18, `stretch`, `inset` 9 |
 | `mark` | `{image, bob [dp 0..6, s 1..8] or spin true}`: the end of a line; `❚❚` stays while paused | ▼, blinking |
 | `portrait` | `{place inside\|above\|stand, shape square\|round\|arch\|soft, cells 0 or 8..48, duotone [#rrggbb dark, light], hard bool}` | above, square, 16 cells |
+| `corners` | `round` or `square`: the name box, a `square` portrait and the two buttons | `round` |
 | `scene` | 1 or 2 layers `{image, drift -8..8 dp/s, pixelated bool}`: a 480 x 520 dp tile repeated across, on the foot of the area, scaled up over a taller one; smooth unless `pixelated` keeps its dots sharp | the cover of the song |
 
 A face of its own keeps rows of 29 dp at the phone's line size (`sans` and the

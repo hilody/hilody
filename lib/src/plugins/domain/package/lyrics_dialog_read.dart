@@ -44,6 +44,13 @@ LyricsDialog readLyricsDialog(JsonObject raw, SeekbarFields f) {
     mark: _mark(raw, f),
     portrait: _portrait(raw, f),
     scene: _scene(raw, dark, f),
+    corners: f.pick(
+      raw,
+      'corners',
+      'lyrics',
+      DialogCorners.values,
+      DialogCorners.round,
+    ),
   );
 }
 

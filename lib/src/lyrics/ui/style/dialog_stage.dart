@@ -228,6 +228,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
                   ? side + 12
                   : side,
               spec: portrait,
+              corner: drawing.corner,
             ),
       inside: inside,
       shape: portrait.shape,
@@ -493,11 +494,17 @@ class _DialogStageState extends ConsumerState<DialogStage> {
 
   /// One widget in both states, so it keeps the focus it has.
   Widget _logButton(AppLocalizations l10n, bool open) {
-    const style = ButtonStyle(
-      minimumSize: WidgetStatePropertyAll(_buttonSize),
+    final corner = widget.look.drawing.corner;
+    final style = ButtonStyle(
+      minimumSize: const WidgetStatePropertyAll(_buttonSize),
       // The sizes above on a desktop too.
       visualDensity: VisualDensity.standard,
       tapTargetSize: MaterialTapTargetSize.padded,
+      shape: corner == null
+          ? null
+          : WidgetStatePropertyAll(
+              RoundedRectangleBorder(borderRadius: corner),
+            ),
     );
     if (open) {
       return FilledButton(

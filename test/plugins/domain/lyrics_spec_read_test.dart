@@ -506,6 +506,16 @@ void main() {
     expect(dialog.portrait, dialogDefaultPortrait);
   });
 
+  test('corners are round unless a skin asks for square ones', () {
+    expect(_dialog(const {}).$1.corners, DialogCorners.round);
+    final (square, warned) = _dialog(const {'corners': 'square'});
+    expect(square.corners, DialogCorners.square);
+    expect(warned, isEmpty);
+    final (wrong, named) = _dialog(const {'corners': 'bevel'});
+    expect(wrong.corners, DialogCorners.round);
+    expect(named, ['lyrics.corners']);
+  });
+
   test('every dialog key is read', () {
     final (dialog, _) = _dialog(_dialogSkins['scroll']!);
     expect(dialog.light!.background, 0xefdcb0);

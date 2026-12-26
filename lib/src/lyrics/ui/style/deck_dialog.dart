@@ -43,6 +43,7 @@ class DialogDeck extends ConsumerWidget {
               side: side,
               spec: portrait,
               inside: true,
+              corner: drawing.corner,
             ),
       inside: true,
     );

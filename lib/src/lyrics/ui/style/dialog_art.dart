@@ -73,6 +73,7 @@ class DialogPortrait extends ConsumerWidget {
     this.spec = dialogDefaultPortrait,
     this.inside = false,
     this.stands = false,
+    this.corner,
   });
 
   final TrackId trackId;
@@ -87,6 +88,9 @@ class DialogPortrait extends ConsumerWidget {
 
   /// Stands behind the box: no ring, its edge fading out.
   final bool stands;
+
+  /// In place of the corners of a `square` picture.
+  final BorderRadius? corner;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -177,7 +181,7 @@ class DialogPortrait extends ConsumerWidget {
       );
     }
     final (outer, core) = switch (spec.shape) {
-      DialogShape.square => (KRadius.md, KRadius.sm),
+      DialogShape.square => (corner ?? KRadius.md, corner ?? KRadius.sm),
       DialogShape.round => (
         BorderRadius.circular(side),
         BorderRadius.circular(side),
