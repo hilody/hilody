@@ -549,16 +549,19 @@ void main() {
     bool disableAnimations = false,
     double textScale = 1,
     bool translation = false,
+    Lyrics? song,
+    int line = 0,
+    int at = 0,
   }) async {
     playback = LyricPlayback();
     addTearDown(playback.dispose);
     playback
       ..playing.value = true
-      ..report(0);
-    final lyrics = LyricsShown(_song);
+      ..report(at);
+    final lyrics = LyricsShown(song ?? _song);
     host = LyricsUiHost(
       lyrics: lyrics,
-      line: 0,
+      line: line,
       extra: [
         ...playback.overrides,
         if (translation) ...translationOverrides(target: 'vi'),
@@ -611,6 +614,28 @@ void main() {
     expect(find.text('0:04'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 900));
     expect(leg(tester).share, greaterThan(.15));
+    playback.playing.value = false;
+    await tester.pump();
+  });
+
+  testWidgets('the card waits on a last line that a blank one ends', (
+    tester,
+  ) async {
+    await card(
+      tester,
+      song: Lyrics(
+        lines: [
+          for (final (s, t) in [(0, 'A'), (4, 'B'), (8, '')])
+            LyricLine(Duration(seconds: s), t),
+        ],
+        synced: true,
+        origin: LyricsOrigin.tag,
+      ),
+      line: 1,
+      at: 6000,
+    );
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(leg(tester).share, 0);
     playback.playing.value = false;
     await tester.pump();
   });

@@ -354,7 +354,8 @@ class _SungState extends ConsumerState<_Sung> {
 
     // The route style: the leg takes its room first, then the next line when
     // there is some left; large text shows no next line.
-    final end = widget.route && line != null
+    // The last station has no leg to run, as in the list.
+    final end = widget.route && line != null && !_chatLines()[index].last
         ? lyricLineEnds(lines)[index]
         : null;
     final after = lines.skip(index + 1).where((l) => !l.isGap).firstOrNull;
