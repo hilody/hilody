@@ -161,6 +161,14 @@ class _App {
 
 final _sourceError = throwsA(isA<SourceError>());
 
+class _RootedSource extends FakeLoginSource {
+  _RootedSource(super.server);
+
+  @override
+  Result<String, SourceAddressError> normalizeRoot(String input) =>
+      const Ok('/');
+}
+
 /// Fails after the account is written.
 class _ThrowingEvents implements AccountEvents {
   _ThrowingEvents(this.inner);
@@ -891,6 +899,26 @@ void main() {
         expect(app.server.opened, 0);
       });
     });
+  });
+
+  test('the sign out is opened with a normalized root', () async {
+    final app = _App();
+    app.server.dead.add('one');
+    final repo = CloudAccountRepository(
+      app.db,
+      CloudConnections(
+        http: app.repo.connections.http,
+        sourceOf: (_) => _RootedSource(app.server),
+        blockOf: (_) => null,
+      ),
+      app.repo.sync,
+      app.repo.events,
+    );
+
+    await expectLater(app.add('one', through: repo), _sourceError);
+
+    await until(() => app.server.signedOut.isNotEmpty);
+    expect(app.server.requests.map((r) => r.root), ['/', '/']);
   });
 
   test('only a keyring source takes a finished sign-in', () async {

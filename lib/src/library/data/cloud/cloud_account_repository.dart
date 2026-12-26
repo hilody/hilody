@@ -493,7 +493,11 @@ class CloudAccountRepository {
   /// Ends a session that is not kept: nothing else ever can. Best effort.
   Future<void> _signOutSession(String kind, Map<String, Object?> auth) async {
     try {
-      final provider = connections.openCheck(kind, root: '', storedAuth: auth);
+      final provider = connections.openCheck(
+        kind,
+        root: _normalized(connections.source(kind), ''),
+        storedAuth: auth,
+      );
       await _signOut(provider);
     } on Object catch (e) {
       _log.warning('cloud sign out failed (${e.runtimeType})');
