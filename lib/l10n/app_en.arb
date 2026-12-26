@@ -7878,7 +7878,7 @@
   "pluginsNoRepoBody": "Hilody has no built-in repository. A repository is a list of plugins (a plugins.json file) published by plugin authors.",
   "pluginsNoRepoStep1": "Find the address of the plugins.json file of a repository you trust, usually in the author's README. It starts with https://.",
   "pluginsNoRepoStep2": "Press Add repository, paste the address, then press Add.",
-  "pluginsNoRepoStep3": "The repository's plugins appear here; press Install to see hosts and facts before installing.",
+  "pluginsNoRepoStep3": "The repository's plugins appear here; press Install to read the description before installing.",
   "pluginsAddRepository": "Add repository",
   "pluginsRepoFailedOne": "Couldn't load {name}: {reason}",
   "@pluginsRepoFailedOne": {
@@ -8039,7 +8039,7 @@
   "pluginsRootAlertLabel": "A plugin has a problem or an update needs review",
   "pluginsPkgClose": "Close",
   "pluginsPkgCheckingTitle": "Checking the package…",
-  "pluginsPkgChecking": "Checking file names, allowed sites and scripts",
+  "pluginsPkgChecking": "Checking file names and scripts",
   "pluginsPkgInstallTitle": "Install {name}?",
   "@pluginsPkgInstallTitle": {
     "placeholders": {
@@ -8110,19 +8110,9 @@
   },
   "pluginsPkgFromLink": "From link",
   "pluginsPkgSendTo": "Sends data to",
-  "pluginsPkgUserEndpoint": "Address you enter in {field}",
-  "@pluginsPkgUserEndpoint": {
-    "placeholders": {
-      "field": {
-        "type": "String"
-      }
-    }
-  },
   "pluginsPkgNoHosts": "No fixed address.",
-  "pluginsPkgNewBadge": "NEW",
-  "pluginsPkgConsentInstall": "Installing a plugin means you agree to let it send data to these addresses. Hilody does not ask again when the plugin runs.",
-  "pluginsPkgConsentUpdate": "Updating means you agree to let the plugin send data to the new addresses too. Hilody does not ask again when the plugin runs.",
-  "pluginsPkgMetadataSends": "When you search for a song's info, its title and artist are sent to the addresses above. Your music files and music list stay on your device.",
+  "pluginsPkgConsentInstall": "The plugin chooses where it sends data. Only install plugins you trust.",
+  "pluginsPkgMetadataSends": "When you search for a song's info, its title and artist are sent to the plugin's service. Your music files and music list stay on your device.",
   "pluginsPkgFacts": "Static facts",
   "pluginsPkgFactsUpdate": "Static facts · compared with the installed version",
   "pluginsPkgAskAi": "Ask AI about this plugin",

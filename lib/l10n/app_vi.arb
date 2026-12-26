@@ -7632,7 +7632,7 @@
   "pluginsNoRepoBody": "Hilody không có sẵn repository nào. Repository là một danh sách plugin (tệp plugins.json) do người viết plugin đăng.",
   "pluginsNoRepoStep1": "Tìm địa chỉ tệp plugins.json của repository bạn tin, thường ghi trong trang giới thiệu (README) của người viết plugin. Địa chỉ bắt đầu bằng https://.",
   "pluginsNoRepoStep2": "Bấm Thêm repository, dán địa chỉ, rồi bấm Thêm.",
-  "pluginsNoRepoStep3": "Plugin của repository hiện ở đây; bấm Cài để xem host và dữ kiện trước khi cài.",
+  "pluginsNoRepoStep3": "Plugin của repository hiện ở đây; bấm Cài để xem mô tả trước khi cài.",
   "pluginsAddRepository": "Thêm repository",
   "pluginsRepoFailedOne": "Không tải được {name}: {reason}",
   "@pluginsRepoFailedOne": {
@@ -7793,7 +7793,7 @@
   "pluginsRootAlertLabel": "Có plugin lỗi hoặc bản cập nhật cần xem",
   "pluginsPkgClose": "Đóng",
   "pluginsPkgCheckingTitle": "Đang kiểm gói…",
-  "pluginsPkgChecking": "Kiểm tên tệp, trang được phép truy cập và script",
+  "pluginsPkgChecking": "Kiểm tên tệp và script",
   "pluginsPkgInstallTitle": "Cài {name}?",
   "@pluginsPkgInstallTitle": {
     "placeholders": {
@@ -7864,19 +7864,9 @@
   },
   "pluginsPkgFromLink": "Từ đường dẫn",
   "pluginsPkgSendTo": "Gửi dữ liệu tới",
-  "pluginsPkgUserEndpoint": "Địa chỉ bạn nhập ở ô {field}",
-  "@pluginsPkgUserEndpoint": {
-    "placeholders": {
-      "field": {
-        "type": "String"
-      }
-    }
-  },
   "pluginsPkgNoHosts": "Không có địa chỉ cố định.",
-  "pluginsPkgNewBadge": "MỚI",
-  "pluginsPkgConsentInstall": "Cài plugin là bạn đồng ý cho nó gửi dữ liệu tới các địa chỉ này. Hilody không hỏi thêm khi plugin chạy.",
-  "pluginsPkgConsentUpdate": "Cập nhật là bạn đồng ý cho plugin gửi dữ liệu tới cả các địa chỉ mới. Hilody không hỏi thêm khi plugin chạy.",
-  "pluginsPkgMetadataSends": "Khi bạn bấm tìm thông tin cho một bài, tên bài và nghệ sĩ được gửi tới các địa chỉ trên. Tệp nhạc và danh sách nhạc ở lại trong máy.",
+  "pluginsPkgConsentInstall": "Plugin tự chọn nơi gửi dữ liệu. Chỉ cài plugin bạn tin.",
+  "pluginsPkgMetadataSends": "Khi bạn bấm tìm thông tin cho một bài, tên bài và nghệ sĩ được gửi tới dịch vụ của plugin. Tệp nhạc và danh sách nhạc ở lại trong máy.",
   "pluginsPkgFacts": "Dữ kiện tĩnh",
   "pluginsPkgFactsUpdate": "Dữ kiện tĩnh · so với bản đang cài",
   "pluginsPkgAskAi": "Hỏi AI về plugin này",

@@ -15116,7 +15116,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsNoRepoStep3.
   ///
   /// In en, this message translates to:
-  /// **'The repository\'s plugins appear here; press Install to see hosts and facts before installing.'**
+  /// **'The repository\'s plugins appear here; press Install to read the description before installing.'**
   String get pluginsNoRepoStep3;
 
   /// No description provided for @pluginsAddRepository.
@@ -15500,7 +15500,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsPkgChecking.
   ///
   /// In en, this message translates to:
-  /// **'Checking file names, allowed sites and scripts'**
+  /// **'Checking file names and scripts'**
   String get pluginsPkgChecking;
 
   /// No description provided for @pluginsPkgInstallTitle.
@@ -15557,40 +15557,22 @@ abstract class AppLocalizations {
   /// **'Sends data to'**
   String get pluginsPkgSendTo;
 
-  /// No description provided for @pluginsPkgUserEndpoint.
-  ///
-  /// In en, this message translates to:
-  /// **'Address you enter in {field}'**
-  String pluginsPkgUserEndpoint(String field);
-
   /// No description provided for @pluginsPkgNoHosts.
   ///
   /// In en, this message translates to:
   /// **'No fixed address.'**
   String get pluginsPkgNoHosts;
 
-  /// No description provided for @pluginsPkgNewBadge.
-  ///
-  /// In en, this message translates to:
-  /// **'NEW'**
-  String get pluginsPkgNewBadge;
-
   /// No description provided for @pluginsPkgConsentInstall.
   ///
   /// In en, this message translates to:
-  /// **'Installing a plugin means you agree to let it send data to these addresses. Hilody does not ask again when the plugin runs.'**
+  /// **'The plugin chooses where it sends data. Only install plugins you trust.'**
   String get pluginsPkgConsentInstall;
-
-  /// No description provided for @pluginsPkgConsentUpdate.
-  ///
-  /// In en, this message translates to:
-  /// **'Updating means you agree to let the plugin send data to the new addresses too. Hilody does not ask again when the plugin runs.'**
-  String get pluginsPkgConsentUpdate;
 
   /// No description provided for @pluginsPkgMetadataSends.
   ///
   /// In en, this message translates to:
-  /// **'When you search for a song\'s info, its title and artist are sent to the addresses above. Your music files and music list stay on your device.'**
+  /// **'When you search for a song\'s info, its title and artist are sent to the plugin\'s service. Your music files and music list stay on your device.'**
   String get pluginsPkgMetadataSends;
 
   /// No description provided for @pluginsPkgFacts.

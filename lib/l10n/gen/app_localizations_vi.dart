@@ -10190,7 +10190,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsNoRepoStep3 =>
-      'Plugin của repository hiện ở đây; bấm Cài để xem host và dữ kiện trước khi cài.';
+      'Plugin của repository hiện ở đây; bấm Cài để xem mô tả trước khi cài.';
 
   @override
   String get pluginsAddRepository => 'Thêm repository';
@@ -10443,8 +10443,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsPkgCheckingTitle => 'Đang kiểm gói…';
 
   @override
-  String get pluginsPkgChecking =>
-      'Kiểm tên tệp, trang được phép truy cập và script';
+  String get pluginsPkgChecking => 'Kiểm tên tệp và script';
 
   @override
   String pluginsPkgInstallTitle(String name) {
@@ -10488,27 +10487,15 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsPkgSendTo => 'Gửi dữ liệu tới';
 
   @override
-  String pluginsPkgUserEndpoint(String field) {
-    return 'Địa chỉ bạn nhập ở ô $field';
-  }
-
-  @override
   String get pluginsPkgNoHosts => 'Không có địa chỉ cố định.';
 
   @override
-  String get pluginsPkgNewBadge => 'MỚI';
-
-  @override
   String get pluginsPkgConsentInstall =>
-      'Cài plugin là bạn đồng ý cho nó gửi dữ liệu tới các địa chỉ này. Hilody không hỏi thêm khi plugin chạy.';
-
-  @override
-  String get pluginsPkgConsentUpdate =>
-      'Cập nhật là bạn đồng ý cho plugin gửi dữ liệu tới cả các địa chỉ mới. Hilody không hỏi thêm khi plugin chạy.';
+      'Plugin tự chọn nơi gửi dữ liệu. Chỉ cài plugin bạn tin.';
 
   @override
   String get pluginsPkgMetadataSends =>
-      'Khi bạn bấm tìm thông tin cho một bài, tên bài và nghệ sĩ được gửi tới các địa chỉ trên. Tệp nhạc và danh sách nhạc ở lại trong máy.';
+      'Khi bạn bấm tìm thông tin cho một bài, tên bài và nghệ sĩ được gửi tới dịch vụ của plugin. Tệp nhạc và danh sách nhạc ở lại trong máy.';
 
   @override
   String get pluginsPkgFacts => 'Dữ kiện tĩnh';

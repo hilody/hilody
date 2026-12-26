@@ -7,7 +7,6 @@ import '../../../plugins/domain/install/held_package.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/domain/package/plugin_manifest.dart';
 import '../../settings/ui/soon_row.dart';
-import '../common/hosts_block.dart';
 import 'package_controller.dart';
 import 'package_band.dart';
 import 'install_progress.dart';
@@ -79,39 +78,29 @@ class PackageBody extends StatelessWidget {
     final manifest = held.package.manifest;
     final review = held.review;
     final update = review is UpdateReview;
-    final newHosts = update ? review.diff.newHosts : const <String>[];
-    final fixed = [
-      for (final host in manifest.hosts)
-        if (!newHosts.contains(host)) host,
-    ];
     return [
-      if (!update && manifest.description.isNotEmpty)
+      if (!update) ...[
+        if (manifest.description.isNotEmpty)
+          Text(
+            manifest.description,
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+        // Installing is where the risk is told; an update says nothing.
         Text(
-          manifest.description,
+          [
+            if (manifest.kind == PluginKind.metadata)
+              l10n.pluginsPkgMetadataSends,
+            l10n.pluginsPkgConsentInstall,
+          ].join(' '),
           style: Theme.of(context).textTheme.bodyMedium,
         ),
-      HostsBlock(
-        hosts: fixed,
-        newHosts: newHosts,
-        endpointFields: _endpointLabels(manifest),
-        consent: update
-            ? (newHosts.isEmpty ? HostsConsent.none : HostsConsent.update)
-            : HostsConsent.install,
-        note: manifest.kind == PluginKind.metadata
-            ? l10n.pluginsPkgMetadataSends
-            : null,
-      ),
+      ],
       _SoonRows(
         facts: update ? l10n.pluginsPkgFactsUpdate : l10n.pluginsPkgFacts,
         ask: update ? l10n.pluginsPkgAskAiUpdate : l10n.pluginsPkgAskAi,
       ),
     ];
   }
-
-  static List<String> _endpointLabels(PluginManifest manifest) => [
-    for (final field in manifest.userEndpointFields)
-      field.title.isEmpty ? field.key : field.title,
-  ];
 }
 
 /// The two parts that come later (static facts, ask the AI), shown dimmed.

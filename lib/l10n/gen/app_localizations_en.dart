@@ -11060,7 +11060,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsNoRepoStep3 =>
-      'The repository\'s plugins appear here; press Install to see hosts and facts before installing.';
+      'The repository\'s plugins appear here; press Install to read the description before installing.';
 
   @override
   String get pluginsAddRepository => 'Add repository';
@@ -11316,8 +11316,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsPkgCheckingTitle => 'Checking the package…';
 
   @override
-  String get pluginsPkgChecking =>
-      'Checking file names, allowed sites and scripts';
+  String get pluginsPkgChecking => 'Checking file names and scripts';
 
   @override
   String pluginsPkgInstallTitle(String name) {
@@ -11361,27 +11360,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsPkgSendTo => 'Sends data to';
 
   @override
-  String pluginsPkgUserEndpoint(String field) {
-    return 'Address you enter in $field';
-  }
-
-  @override
   String get pluginsPkgNoHosts => 'No fixed address.';
 
   @override
-  String get pluginsPkgNewBadge => 'NEW';
-
-  @override
   String get pluginsPkgConsentInstall =>
-      'Installing a plugin means you agree to let it send data to these addresses. Hilody does not ask again when the plugin runs.';
-
-  @override
-  String get pluginsPkgConsentUpdate =>
-      'Updating means you agree to let the plugin send data to the new addresses too. Hilody does not ask again when the plugin runs.';
+      'The plugin chooses where it sends data. Only install plugins you trust.';
 
   @override
   String get pluginsPkgMetadataSends =>
-      'When you search for a song\'s info, its title and artist are sent to the addresses above. Your music files and music list stay on your device.';
+      'When you search for a song\'s info, its title and artist are sent to the plugin\'s service. Your music files and music list stay on your device.';
 
   @override
   String get pluginsPkgFacts => 'Static facts';
