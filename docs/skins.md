@@ -155,7 +155,7 @@ default with a warning; a missing or unreadable required one breaks the block.
 | Key | For | Value | Default |
 |---|---|---|---|
 | `kind` | required | `chat` \| `route` \| `scene` | |
-| `font` | every kind | `sans` \| `serif` \| `mono` | `sans` |
+| `font` | every kind | `sans` \| `serif` \| `mono` \| a face the app ships: `jetbrainsMono` \| `vt323` \| `xanhMono` \| `plexMono` \| `mplusCode` (cut to Latin and Vietnamese) | `sans` |
 | `colors.primary` | `chat`, `route` | theme role or `#rrggbb` | the app's |
 | `colors.secondary` | `chat` | theme role or `#rrggbb` | the app's |
 | `rest`, `played` | `scene`, required | `assets/<name>.png\|webp`, same pixel size, caps as above | |

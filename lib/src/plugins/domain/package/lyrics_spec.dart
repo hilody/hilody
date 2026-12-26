@@ -4,7 +4,17 @@ import 'seekbar_spec.dart';
 enum LyricsSkinKind { chat, route, scene }
 
 /// `lyrics.font`; a character the face lacks falls back to the app's font.
-enum LyricsSkinFont { sans, serif, mono }
+/// The names after `mono` are the faces the app ships.
+enum LyricsSkinFont {
+  sans,
+  serif,
+  mono,
+  jetbrainsMono,
+  vt323,
+  xanhMono,
+  plexMono,
+  mplusCode,
+}
 
 /// Height of one tile of a lyrics scene, in dp.
 const lyricsTileHeightRange = (min: 240.0, max: 480.0);

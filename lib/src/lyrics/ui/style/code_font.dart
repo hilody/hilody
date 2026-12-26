@@ -1,7 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../plugins/domain/package/lyrics_spec.dart';
+
 /// The code font the app ships (pubspec.yaml).
 const String codeFontFamily = 'HilodyMono';
+
+/// The family of a skin's font; null is the app's own.
+String? lyricsSkinFamily(LyricsSkinFont font) => switch (font) {
+  LyricsSkinFont.sans => null,
+  LyricsSkinFont.serif => 'serif',
+  LyricsSkinFont.mono || LyricsSkinFont.jetbrainsMono => codeFontFamily,
+  LyricsSkinFont.vt323 => 'HilodyTerm',
+  LyricsSkinFont.xanhMono => 'HilodyXanh',
+  LyricsSkinFont.plexMono => 'HilodySlab',
+  LyricsSkinFont.mplusCode => 'HilodyRound',
+};
 
 /// A letter the cut of the code font does not hold (tool/subset_code_font.sh).
 final _foreignLetter = RegExp(
