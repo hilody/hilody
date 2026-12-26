@@ -1689,24 +1689,28 @@ void main() {
 
   testWidgets('a cover that moves above the frame late takes its room from '
       'the rows of words', (tester) async {
-    Future<Size> boxSize(Stream<File?> files, [void Function()? answer]) async {
+    Future<Size> boxSize(DialogPlace place) async {
       await tester.pumpWidget(const SizedBox());
       await openSkin(
         tester,
         trackId: const TrackId(1),
-        extra: late(files),
-        dialog: standing,
-        size: const Size(400, 330),
+        extra: late(Stream.value(null)),
+        dialog: LyricsDialog(
+          portrait: (
+            place: place,
+            shape: DialogShape.round,
+            cells: 0,
+            duotone: null,
+            hard: false,
+          ),
+        ),
+        size: const Size(400, 260),
       );
-      answer?.call();
-      await settle(tester);
       return tester.getSize(box);
     }
 
-    final atOnce = await boxSize(Stream.value(null));
-    final files = StreamController<File?>();
-    addTearDown(files.close);
-    expect(await boxSize(files.stream, () => files.add(null)), atOnce);
+    // A round cover above from the first frame, and one that starts standing.
+    expect(await boxSize(DialogPlace.stand), await boxSize(DialogPlace.above));
   });
 
   testWidgets('very large text leaves no negative room over the rows', (
