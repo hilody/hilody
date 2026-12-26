@@ -40,7 +40,8 @@ from `package:hilody/`. General Dart rules live in
 - **Modal surface selection (`FormFactor`):** `hilody_ui` picks the modal
   surface from `FormFactor` alone (`FormFactor.mobile` < 1200 dp,
   `FormFactor.desktop` ≥ 1200 dp) — never from `KBreakpoints.compactSheet`
-  (600 dp) and never at a call site:
+  (600 dp) and never at a call site. Width picks the layout only: whether a
+  feature exists is asked of `platform/`, and keys follow the kind of device:
   - `FormFactor.mobile`: always a bottom sheet (portrait and landscape alike,
     capped horizontally at `KLayout.sheet` = 640 and centred on wider viewports).
   - `FormFactor.desktop`: an anchored panel (`showKAnchoredPanel`) when opened

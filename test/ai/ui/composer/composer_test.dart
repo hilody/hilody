@@ -122,6 +122,13 @@ void main() {
       );
     });
 
+    testWidgets('Enter sends in a narrow window on Linux', (tester) async {
+      final setup = await pumpComposer(tester, size: _phone);
+      await typeInComposer(tester, 'hello');
+      await pressEnter(tester);
+      expect(setup.sends, ['send hello']);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
     testWidgets('Enter while composing does not send', (tester) async {
       final setup = await pumpComposer(tester);
       await typeInComposer(tester, '');

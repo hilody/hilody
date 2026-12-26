@@ -3,6 +3,7 @@ library;
 
 export 'src/icons/k_icons.dart';
 export 'src/layout/form_factor.dart';
+export 'src/layout/k_button_metrics.dart';
 export 'src/layout/k_page_bleed.dart';
 export 'src/layout/large_text.dart';
 export 'src/layout/text_input_focus.dart';
