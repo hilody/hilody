@@ -5,6 +5,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../plugins/domain/package/lyrics_spec.dart';
+
 /// The caret of the sung line on one of its sweeps: the words, or with [end]
 /// set the side of it that [closing] names. Only the sweep of the words tells
 /// where it [moved]: the list and the card follow those.
@@ -15,17 +17,31 @@ KSweepCaret codeCaret(
   required Duration? end,
   required bool closing,
   required void Function(RenderBox sweep, Rect cell) moved,
+  CodeCaretShape shape = CodeCaretShape.bar,
+  double fontSize = 0,
 }) => KSweepCaret(
   on: end == null ? blink : _CaretSide(blink, clock, end, closing: closing),
-  paint: (canvas, cell, direction) => canvas.drawRect(
-    Rect.fromLTWH(
-      direction == TextDirection.rtl ? cell.left - 4 : cell.left + 1,
-      cell.top + cell.height * .08,
-      3,
-      cell.height * .84,
-    ),
-    Paint()..color = color,
-  ),
+  paint: (canvas, cell, direction) {
+    // [top] and [height] as shares of the row; before the character in right
+    // to left text.
+    void draw(double width, double top, double height) => canvas.drawRect(
+      Rect.fromLTWH(
+        direction == TextDirection.rtl ? cell.left - width - 1 : cell.left + 1,
+        cell.top + cell.height * top,
+        width,
+        cell.height * height,
+      ),
+      Paint()..color = color,
+    );
+    switch (shape) {
+      case CodeCaretShape.bar:
+        draw(3, .08, .84);
+      case CodeCaretShape.block:
+        draw(fontSize * .42, .14, .76);
+      case CodeCaretShape.underline:
+        draw(fontSize * .55, .92 - 3 / cell.height, 3 / cell.height);
+    }
+  },
   moved: (sweep, cell) {
     if (!closing) moved(sweep, cell);
   },

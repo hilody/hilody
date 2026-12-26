@@ -44,7 +44,7 @@ LyricsStyleLook lyricsStyleLook(
         : SceneLyricsLook(lines, skin!),
   LyricsStyle.chat => ChatLyricsLook(lines, skin: skin),
   LyricsStyle.route => RouteLyricsLook(lines, skin: skin),
-  LyricsStyle.code => CodeLyricsLook(lines),
+  LyricsStyle.code => CodeLyricsLook(lines, skin: skin),
   LyricsStyle.dialog => DialogLyricsLook(lines),
 };
 

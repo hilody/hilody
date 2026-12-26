@@ -8,6 +8,7 @@ import '../../../foundation/format/duration_clock.dart';
 import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../playback/state/track_info_providers.dart';
+import '../../../plugins/domain/package/lyrics_spec.dart';
 import '../../../text/domain/line_reading.dart';
 import '../../domain/code_name.dart';
 import '../../domain/lyric_speaker.dart';
@@ -26,7 +27,7 @@ import 'code_caret.dart';
 import 'code_colors.dart';
 import 'code_font.dart';
 import 'code_gap.dart';
-import 'code_look.dart' show codeWordScale;
+import 'code_skin.dart';
 import 'lyric_rows.dart';
 import 'lyrics_style_look.dart';
 
@@ -39,17 +40,13 @@ const Key codeRowKey = ValueKey('code-row');
 /// Finds the number of a line.
 const Key codeNumberKey = ValueKey('code-number');
 
-/// Sizes against the line size, and the smallest of the code and the comments.
-const double _codeScale = 0.56;
+/// The code and the comments against the words, and their smallest sizes.
+const double _codeShare = 0.7;
 const double _codeMin = 13;
-const double _commentScale = 0.56;
 const double _commentMin = 14;
 
 /// The code and the comments grow no further with large text.
 const double _codeMaxTextScale = 1.3;
-
-/// Height of a row of words, against their font size.
-const double _rowHeight = 1.45;
 
 const double _numberWidth = 40;
 
@@ -84,18 +81,21 @@ CodeShape codeShape({
     ? CodeShape.one
     : CodeShape.broken;
 
-/// The words with the quote marks of the statement turned into the other pair,
-/// on screen only: each stays one UTF-16 unit, so word times still hold.
-String codeQuotes(String text) {
+/// The words with the quote marks of the statement, [mark], turned into the
+/// other pair, on screen only: each stays one UTF-16 unit, so word times still
+/// hold.
+String codeQuotes(String text, [String mark = '"']) {
+  if (mark != '"' && mark != '“') return text;
+  final pair = mark == '"' ? const ['“', '”'] : const ['‘', '’'];
   var open = true;
   return text.replaceAllMapped(RegExp('["“”]'), (match) {
-    final mark = switch (match[0]) {
-      '“' => '“',
-      '”' => '”',
-      _ => open ? '“' : '”',
+    final turned = switch (match[0]) {
+      '“' => pair[0],
+      '”' => pair[1],
+      _ => open ? pair[0] : pair[1],
     };
     open = !open;
-    return mark;
+    return turned;
   });
 }
 
@@ -163,7 +163,15 @@ class CodeRow extends ConsumerStatefulWidget {
     this.pressable = true,
     this.awake = true,
     this.room = double.infinity,
+    this.drawing = const CodeDrawing(),
+    this.still = false,
   });
+
+  /// What a skin changes.
+  final CodeDrawing drawing;
+
+  /// A still picture: the user's settings are not read.
+  final bool still;
 
   final LyricsRowParts parts;
   final LyricRow data;
@@ -198,6 +206,9 @@ class _CodeRowState extends ConsumerState<CodeRow> {
   LyricsRowParts get _parts => widget.parts;
 
   bool get _current => _parts.phase == LyricPhase.current;
+
+  LyricsCode get _code => widget.drawing.code;
+  CodeFace get _face => widget.drawing.face;
 
   @override
   void dispose() {
@@ -275,18 +286,22 @@ class _CodeRowState extends ConsumerState<CodeRow> {
 
     // Built once here: a line change only turns the opacity of its words.
     Widget content = KGroundAccent(
-      builder: (context, accent) {
+      builder: (context, ground) {
         final scheme = Theme.of(context).colorScheme;
+        final skin = widget.drawing.palette(scheme);
+        final accent = skin?.accent ?? ground;
         return KGroundColors<CodeColors>(
           resolve: (grounds) => codeColors(
             scheme,
             accent: accent,
-            grounds: grounds,
+            grounds: skin?.grounds ?? grounds,
             phase: _parts.phase,
             dim: _parts.dim,
+            skin: skin,
+            marker: _code.activeLine == CodeActiveLine.marker,
           ),
           builder: (context, colors) =>
-              _content(context, accent, colors, blink, faded),
+              _content(context, accent, skin, colors, blink, faded),
         );
       },
     );
@@ -348,17 +363,23 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     final distance = _parts.active.value - _parts.index;
     if (distance == 0) return 1;
     if (distance < 0) return browsed ? _browsed : 0;
-    final faded = switch (_parts.dim) {
+    final set = switch (_parts.dim) {
       LyricsDim.off => 1.0,
       LyricsDim.strong => codeFaintest,
       LyricsDim.light => _fadeLight[distance.clamp(0, _fadeLight.length - 1)],
     };
+    // A skin's colours may not take as much fading as the theme's.
+    final floor = widget.drawing
+        .palette(Theme.of(context).colorScheme)
+        ?.faintest;
+    final faded = floor != null && set < floor ? floor : set;
     return browsed && faded < _browsed ? _browsed : faded;
   }
 
   Widget _content(
     BuildContext context,
     Color accent,
+    CodePalette? skin,
     CodeColors colors,
     CodeBlink? blink,
     Widget Function(Widget) faded,
@@ -370,7 +391,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     final base = theme.textTheme.bodyLarge!;
     final app = base.fontFamily;
     final style = TextStyle(
-      fontFamily: codeFontFamily,
+      fontFamily: _face.family,
       fontFamilyFallback: [?app],
       letterSpacing: 0,
       fontWeight: FontWeight.w400,
@@ -384,17 +405,24 @@ class _CodeRowState extends ConsumerState<CodeRow> {
       return scaled > cap ? size * cap / scaled : size;
     }
 
+    // Rounded: 0.8 of 0.7 is to be 0.56.
+    final share = (_face.scale * _codeShare * 100).roundToDouble() / 100;
     final codeSize = capped(
-      (_parts.size * _codeScale).clamp(_codeMin, double.infinity),
+      (_parts.size * share).clamp(_codeMin, double.infinity),
     );
     // At the medium of the user's own sizes.
-    final commentBase = (_parts.size * _commentScale).clamp(
+    final commentBase = (_parts.size * share).clamp(
       _commentMin,
       double.infinity,
     );
+    final numbered = !big && _code.numbers;
     final number = style.copyWith(
       fontSize: capped(12),
-      color: _current ? scheme.onSurface : scheme.onSurfaceVariant,
+      color: _current
+          ? skin?.text ?? scheme.onSurface
+          : skin == null
+          ? scheme.onSurfaceVariant
+          : colors.code,
     );
     final comment = style.copyWith(
       fontSize: capped(commentBase),
@@ -404,13 +432,13 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     );
 
     final row = Padding(
-      padding: big
-          ? _rowPadding.add(const EdgeInsets.only(left: 18))
-          : _rowPadding,
+      padding: numbered
+          ? _rowPadding
+          : _rowPadding.add(const EdgeInsets.only(left: 18)),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (!big)
+          if (numbered)
             SizedBox(
               width: _numberWidth,
               child: Padding(
@@ -435,10 +463,11 @@ class _CodeRowState extends ConsumerState<CodeRow> {
                       codeSize: codeSize,
                       comment: comment,
                       commentAt: (ratio) => capped(commentBase * ratio),
+                      skin: skin,
                       colors: colors,
                       accent: accent,
                       blink: blink,
-                      column: _columnWidth(big: big),
+                      column: _columnWidth(numbered: numbered),
                       big: big,
                     ),
             ),
@@ -446,20 +475,61 @@ class _CodeRowState extends ConsumerState<CodeRow> {
         ],
       ),
     );
+    return _marked(row, accent, skin, numbered: numbered);
+  }
+
+  /// [row] with what marks the sung line.
+  Widget _marked(
+    Widget row,
+    Color accent,
+    CodePalette? skin, {
+    required bool numbered,
+  }) {
+    final fill = skin == null
+        ? accent.withValues(alpha: codeBandAlpha)
+        : skin.line;
+    final bar = Border(left: BorderSide(color: accent, width: 3));
+    final active = _code.activeLine;
+    if (active == CodeActiveLine.pill) {
+      return Stack(
+        children: [
+          Positioned.fill(
+            left: numbered ? 32 : 6,
+            right: 8,
+            child: DecoratedBox(
+              key: codeRowKey,
+              decoration: _current
+                  ? BoxDecoration(
+                      color: fill,
+                      borderRadius: const BorderRadius.all(Radius.circular(16)),
+                    )
+                  : const BoxDecoration(),
+            ),
+          ),
+          Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: row),
+        ],
+      );
+    }
     return DecoratedBox(
       key: codeRowKey,
-      decoration: _current
-          ? BoxDecoration(
-              color: accent.withValues(alpha: codeBandAlpha),
-              border: Border(left: BorderSide(color: accent, width: 3)),
-            )
-          : const BoxDecoration(),
+      decoration: !_current
+          ? const BoxDecoration()
+          : switch (active) {
+              CodeActiveLine.marker => BoxDecoration(border: bar),
+              CodeActiveLine.none => BoxDecoration(
+                gradient: fill == null
+                    ? null
+                    : LinearGradient(colors: [fill, fill.withValues(alpha: 0)]),
+                border: bar,
+              ),
+              _ => BoxDecoration(color: fill, border: bar),
+            },
       child: row,
     );
   }
 
-  double _columnWidth({required bool big}) =>
-      _parts.column - _rowPadding.horizontal - (big ? 18 : _numberWidth);
+  double _columnWidth({required bool numbered}) =>
+      _parts.column - _rowPadding.horizontal - (numbered ? _numberWidth : 18);
 
   /// A stretch without words: eight cells that fill and the seconds left. One
   /// too short to count is an empty row.
@@ -470,7 +540,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     CodeBlink? blink,
   ) {
     final end = widget.data.gapEnd;
-    final height = _parts.size * codeWordScale * _rowHeight;
+    final height = _parts.size * _face.scale * _face.rowHeight;
     return ConstrainedBox(
       constraints: BoxConstraints(minHeight: height),
       child: end == null
@@ -484,6 +554,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
                 style: comment,
                 accent: accent,
                 caret: blink,
+                comment: _code.comment,
               ),
             ),
     );
@@ -495,6 +566,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     required double codeSize,
     required TextStyle comment,
     required double Function(double ratio) commentAt,
+    required CodePalette? skin,
     required CodeColors colors,
     required Color accent,
     required CodeBlink? blink,
@@ -502,7 +574,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     required bool big,
   }) {
     final trackId = _parts.trackId;
-    final info = trackId == null
+    final info = trackId == null || widget.still
         ? null
         : ref.watch(trackInfoProvider(trackId)).value;
     final name = codeName(
@@ -513,13 +585,14 @@ class _CodeRowState extends ConsumerState<CodeRow> {
       ),
     );
     // The call goes by the words as sung, whatever is shown for them.
-    final call = codeFunction(_parts.line.text);
+    final call = codeFunction(_parts.line.text, widget.drawing.functions);
+    final statement = _code.statement;
     final reading = _parts.reading;
     final translation = _parts.translation;
     final translated = translation?.text;
     final replace = translated != null && translation!.replace;
     final original = reading?.shownText(_parts.line.text) ?? _parts.line.text;
-    final text = codeQuotes(replace ? translated : original);
+    final text = codeQuotes(replace ? translated : original, statement.open);
     final ruby = !replace && reading != null && reading.hasRuby
         ? toKRubySpans(reading.ruby)
         : const <KRubySpan>[];
@@ -533,43 +606,57 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     final small = style.copyWith(fontSize: codeSize);
     final app = Theme.of(context).textTheme.bodyLarge!.fontFamily;
     final lyric = codeWriting(style, text, app).copyWith(
-      fontSize: _parts.size * codeWordScale,
-      height: _rowHeight,
-      fontWeight: FontWeight.w700,
+      fontSize: _parts.size * _face.scale,
+      height: _face.rowHeight,
+      fontWeight: _face.weight,
       color: colors.words,
+      // A marker shows as far as the words are typed: it dims with them.
+      backgroundColor: _current && _code.activeLine == CodeActiveLine.marker
+          ? skin?.line
+          : null,
     );
     final quote = style.copyWith(
       fontSize: lyric.fontSize,
-      height: _rowHeight,
+      height: _face.rowHeight,
       color: colors.code,
     );
-    final head = TextSpan(
-      style: small.copyWith(height: lyric.fontSize! * _rowHeight / codeSize),
-      children: [
-        TextSpan(
-          text: name,
-          style: codeWriting(
-            TextStyle(color: colors.name, fontWeight: FontWeight.w500),
-            name,
-            app,
-          ),
-        ),
-        const TextSpan(text: '.'),
-        TextSpan(
-          text: call,
-          style: TextStyle(color: colors.call, fontWeight: FontWeight.w500),
-        ),
-        const TextSpan(text: '('),
-      ],
+    final nameStyle = codeWriting(
+      TextStyle(color: colors.name, fontWeight: FontWeight.w500),
+      name,
+      app,
     );
-    const close = ');';
+    final callStyle = codeWriting(
+      TextStyle(color: colors.call, fontWeight: FontWeight.w500),
+      call,
+      app,
+    );
+    // A side of the statement, its names filled in, in one pass.
+    List<TextSpan> filled(String side) => [
+      for (final piece in _pieces(side))
+        switch (piece) {
+          '{artist}' => TextSpan(text: name, style: nameStyle),
+          '{fn}' => TextSpan(text: call, style: callStyle),
+          _ => TextSpan(text: piece),
+        },
+    ];
+    final head = TextSpan(
+      style: small.copyWith(
+        height: lyric.fontSize! * _face.rowHeight / codeSize,
+      ),
+      children: filled(statement.head),
+    );
+    final tail = filled(statement.tail);
+    final close = [for (final span in tail) span.text].join();
 
     // The words and, on their row, what closes them: the statement too, unless
     // it takes a row of its own.
-    final own = rtl || ruby.isNotEmpty;
-    final ending = own ? '"' : '"$close';
+    final own =
+        rtl ||
+        ruby.isNotEmpty ||
+        statement.close.length + statement.tail.length > 4;
+    final ending = own ? statement.close : '${statement.close}$close';
     final spans = lyricTypedSpans('$text$ending', words, ruby: ruby);
-    final hint = ref.watch(lyricsHintProvider);
+    final hint = !widget.still && ref.watch(lyricsHintProvider);
     // The row that closes a statement of its own row is typed when the last
     // word ends, and the caret goes there with it.
     final end = spans.isEmpty ? Duration.zero : spans.last.end;
@@ -594,6 +681,8 @@ class _CodeRowState extends ConsumerState<CodeRow> {
           : codeCaret(
               blink,
               accent,
+              shape: _code.caret,
+              fontSize: MediaQuery.textScalerOf(context).scale(lyric.fontSize!),
               clock: _parts.clock,
               end: own ? end : null,
               closing: closing,
@@ -611,14 +700,14 @@ class _CodeRowState extends ConsumerState<CodeRow> {
             ),
       child: child,
     );
-    final closingQuote = TextSpan(text: '"', style: quote);
+    final closingQuote = TextSpan(text: statement.close, style: quote);
     // The words as one row draws them: what is measured is what is drawn.
     final sentence = TextSpan(
       style: lyric,
       children: [
         TextSpan(text: text),
         closingQuote,
-        if (!own) TextSpan(text: close, style: small.copyWith(height: null)),
+        if (!own) TextSpan(style: small.copyWith(height: null), children: tail),
       ],
     );
     final sung = swept(
@@ -629,7 +718,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
               text,
               spans: ruby,
               style: lyric,
-              readingScale: _parts.readingSize.lineScale / codeWordScale,
+              readingScale: _parts.readingSize.lineScale / _face.scale,
               rubyColor: colors.code,
               locale: _parts.locale,
               textDirection: direction,
@@ -641,14 +730,14 @@ class _CodeRowState extends ConsumerState<CodeRow> {
               textDirection: direction,
             ),
     );
-    final opening = Text('"', style: quote);
+    final opening = Text(statement.open, style: quote);
     final headText = Text.rich(head, maxLines: 1, softWrap: false);
 
     final shape = codeShape(
       head: _width(context, head),
       whole:
           _width(context, head) +
-          _width(context, TextSpan(text: '"', style: quote)) +
+          _width(context, TextSpan(text: statement.open, style: quote)) +
           _width(context, sentence),
       column: column,
       own: own,
@@ -683,9 +772,9 @@ class _CodeRowState extends ConsumerState<CodeRow> {
             ],
           ),
         ),
-        if (own)
+        if (own && close.isNotEmpty)
           swept(
-            Text(close, style: small),
+            Text.rich(TextSpan(style: small, children: tail)),
             spans: [
               KSweepSpan(start: end, end: end, from: 0, to: close.length),
             ],
@@ -694,8 +783,6 @@ class _CodeRowState extends ConsumerState<CodeRow> {
       ],
     };
 
-    final translationSize = ref.watch(translationSizeProvider);
-    final readingSize = ref.watch(readingSizeProvider);
     const medium = TranslationSize.medium;
     Widget commented(String text, double ratio) => Text.rich(
       TextSpan(
@@ -705,8 +792,9 @@ class _CodeRowState extends ConsumerState<CodeRow> {
           app,
         ).copyWith(fontSize: commentAt(ratio)),
         children: [
-          const TextSpan(text: '// '),
+          TextSpan(text: _code.comment.before),
           TextSpan(text: text),
+          TextSpan(text: _code.comment.after),
         ],
       ),
       // Under right to left words they stand on their side.
@@ -720,6 +808,12 @@ class _CodeRowState extends ConsumerState<CodeRow> {
         : shape == CodeShape.broken && !rtl && !big
         ? lyric.fontSize!
         : 0.0;
+    final translationSize = widget.still
+        ? medium
+        : ref.watch(translationSizeProvider);
+    final readingSize = widget.still
+        ? ReadingSize.medium
+        : ref.watch(readingSizeProvider);
     final comments = [
       if (replace)
         commented(
@@ -752,6 +846,21 @@ class _CodeRowState extends ConsumerState<CodeRow> {
           ),
       ],
     );
+  }
+
+  static final _names = RegExp(r'\{(artist|fn)\}');
+
+  /// [side] cut around the names it asks for, each kept as a piece.
+  static List<String> _pieces(String side) {
+    final pieces = <String>[];
+    var from = 0;
+    for (final match in _names.allMatches(side)) {
+      if (match.start > from) pieces.add(side.substring(from, match.start));
+      pieces.add(match[0]!);
+      from = match.end;
+    }
+    if (from < side.length) pieces.add(side.substring(from));
+    return pieces;
   }
 
   double _width(BuildContext context, InlineSpan span) {

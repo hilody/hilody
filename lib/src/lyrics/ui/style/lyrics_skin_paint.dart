@@ -61,7 +61,10 @@ Widget lyricsSkinTrack(
 /// [child] with the lines set in the skin's font; a character it lacks falls
 /// back to the app's.
 Widget lyricsSkinFace(LyricsSpec? skin, Widget child) {
-  final family = skin == null ? null : lyricsSkinFamily(skin.font);
+  // A code skin sets its own rows; the app's font stays behind them.
+  final family = skin == null || skin.code != null
+      ? null
+      : lyricsSkinFamily(skin.font);
   if (family == null) return child;
   return Builder(
     builder: (context) {
