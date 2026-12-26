@@ -147,11 +147,11 @@ final class CloudConnections {
   Future<void> giveBack(StorageProvider provider) {
     final open = _open[provider];
     if (open == null) return Future.value();
-    open.givenBack = true;
     if (provider is! ClosableProvider) {
       _open.remove(provider);
       return Future.value();
     }
+    open.givenBack = true;
     if (open.borrowers == 0) _close(provider, open);
     return open.closed.future;
   }
