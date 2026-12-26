@@ -396,6 +396,37 @@ void main() {
     expect(height % rows.row, moreOrLessEquals(0, epsilon: .01));
   });
 
+  testWidgets('the seconds of a stretch are as large as a skin\'s face looks', (
+    tester,
+  ) async {
+    await _page(
+      tester,
+      resolved: const ResolvedLyricsStyle(
+        LyricsStyle.route,
+        skin: LyricsSpec(
+          kind: LyricsSkinKind.route,
+          font: LyricsSkinFont.vt323,
+        ),
+      ),
+      lyrics: LyricsShown(
+        Lyrics(
+          lines: const [
+            LyricLine(Duration.zero, 'A'),
+            LyricLine(Duration(seconds: 8), ''),
+            LyricLine(Duration(seconds: 20), 'B'),
+          ],
+          synced: true,
+          origin: LyricsOrigin.lrc,
+        ),
+      ),
+      line: 1,
+    );
+    final seconds = tester.widget<Text>(
+      find.text(AppLocalizationsEn().lyricsChatGapLeft(12)),
+    );
+    expect(seconds.style!.fontSize, greaterThanOrEqualTo(14 * 1.28));
+  });
+
   testWidgets('a train line stretch is lower on the deck', (tester) async {
     final song = Lyrics(
       lines: [

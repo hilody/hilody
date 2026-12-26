@@ -11,9 +11,10 @@ import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
 import '../lyric_sweep.dart' show lyricUnsungOnCover;
 import '../lyrics_text_styles.dart';
+import 'chat_row.dart' show lyricGapSeconds;
+import 'code_font.dart' show lyricsFace;
 import 'lyric_rows.dart';
 import 'lyrics_skin_paint.dart';
-import 'chat_row.dart' show lyricGapSeconds;
 
 /// Finds the station and rail drawing of a row (tests read its painter).
 const Key routeStationKey = ValueKey('route-station');
@@ -231,6 +232,7 @@ class _RouteRowState extends State<RouteRow> {
                       phase: phase,
                       size: size,
                       station: centered ? null : station,
+                      deck: deck != null,
                     )
                   : words,
             ),
@@ -411,7 +413,11 @@ class _Stretch extends ConsumerWidget {
     required this.phase,
     required this.size,
     required this.station,
+    required this.deck,
   });
+
+  /// On the Now Playing deck.
+  final bool deck;
 
   final Duration start;
   final Duration end;
@@ -434,25 +440,34 @@ class _Stretch extends ConsumerWidget {
     );
     final theme = Theme.of(context);
     final ink = theme.colorScheme.onSurface;
-    final fontSize = size * (current ? .68 : .56);
-    final half = MediaQuery.textScalerOf(context).scale(fontSize) * 1.3 / 2;
+    var style = theme.textTheme.bodyMedium!.copyWith(
+      color: current
+          ? ink
+          : ink.withValues(alpha: theme.extension<LyricsDimFloor>()!.alpha),
+      fontSize: size * (current ? .68 : .56),
+      height: 1.3,
+      fontWeight: FontWeight.w500,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    final label = AppLocalizations.of(context).lyricsChatGapLeft(left);
+    // Read at a glance there: at least 14, as large as a skin's face looks.
+    if (deck) {
+      style = lyricsFace(
+        style.copyWith(fontSize: math.max(14, style.fontSize!)),
+        label,
+      );
+    }
+    final half =
+        MediaQuery.textScalerOf(context).scale(style.fontSize!) *
+        style.height! /
+        2;
     return ExcludeSemantics(
       child: Padding(
         padding: EdgeInsets.only(top: math.max(0, (station ?? 0) - half)),
         child: Text(
-          AppLocalizations.of(context).lyricsChatGapLeft(left),
+          label,
           textAlign: station == null ? TextAlign.center : null,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: current
-                ? ink
-                : ink.withValues(
-                    alpha: theme.extension<LyricsDimFloor>()!.alpha,
-                  ),
-            fontSize: fontSize,
-            height: 1.3,
-            fontWeight: FontWeight.w500,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
+          style: style,
         ),
       ),
     );
