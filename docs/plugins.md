@@ -487,8 +487,11 @@ The "Chi tiết" switch (`details_block.dart`) stores, per install id,
    removed, and each cookie is masked in the run log.
 
 It is turned off by "Clear all" in the Cookie box (plugins of that host), by
-clearing website data (every plugin), and for a plugin whose package folder
-went missing (restore), since the copy brought back may be newer. A plugin can
+clearing website data (every plugin), by an update or repair that declares
+another `webPage` host, and for a plugin whose package folder
+went missing (restore), since the copy brought back may be newer. A permission
+taken back is flushed to disk at once and also stops a run already going: the
+handler asks again before and after it reads the cookies. A plugin can
 still read a signed-in page and send what it read elsewhere, and can keep it in
 its own storage, which later runs (AI ones included) can read.
 

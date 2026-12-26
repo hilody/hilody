@@ -153,7 +153,9 @@ its page (Android and iOS, off by default). Signing in happens on the site, in
   allowed: never a run the AI makes, `stream` or any other script. A setting of
   the plugin with that key never reaches the script.
 - Add the header `X-Hilody-Session: 1` to one `fetch` to send the site's
-  cookies with it. The header itself is never sent.
+  cookies with it. The header itself is never sent. A cookie no HTTP header can
+  carry (non-ASCII, control characters) is left out. The user may switch the
+  permission off during a run: the next such `fetch` throws `NotConsentedError`.
 - Only a one-shot `GET` over `https`, port 443, to exactly the host of
   `webPage`; anything else (streamed bodies included) throws
   `InvalidRequestError`, and a run that is not allowed gets `NotConsentedError`.
