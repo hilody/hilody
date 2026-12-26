@@ -117,35 +117,21 @@ void main() {
         expect(list.length, inInclusiveRange(1, 10));
       });
 
-      test('covers persist only on manifest hosts', () {
+      test('covers persist as https links', () {
         final read = readSearchOutput(_read(slug, 'search'));
         final cards = [for (final s in read.page.sections) ...s.cards];
         final persisted = [
           for (final c in cards)
             persistableCoverUrl(
               c.artworkUrl,
-              manifestHosts: hosts.toSet(),
+              typedHosts: const {},
               configValues: const [],
             ),
         ];
-        // Every kept link is https and on a manifest host.
         for (final url in persisted.whereType<String>()) {
-          final uri = Uri.parse(url);
-          expect(uri.scheme, 'https');
-          expect(hostSetCovers(hosts, [uri.host]), isTrue);
+          expect(Uri.parse(url).scheme, 'https');
         }
-        // Covers on a host outside the manifest never persist.
-        for (var i = 0; i < cards.length; i++) {
-          final art = cards[i].artworkUrl;
-          if (art != null && !hostSetCovers(hosts, [Uri.parse(art).host])) {
-            expect(persisted[i], isNull);
-          }
-        }
-        // Audius and Bilibili covers sit on hosts their manifests do not list
-        // (Bilibili: `*.hdslb.com`): none of theirs persist.
-        if (slug != 'audius' && slug != 'bilibili') {
-          expect(persisted.whereType<String>(), isNotEmpty);
-        }
+        expect(persisted.whereType<String>(), isNotEmpty);
       });
     });
   }

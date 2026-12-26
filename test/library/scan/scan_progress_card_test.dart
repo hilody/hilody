@@ -266,6 +266,18 @@ void main() {
     expect(commands.rescans, 1);
   });
 
+  testWidgets('a retry that nothing answers offers Try again once more', (
+    tester,
+  ) async {
+    await pumpCard(tester);
+    await emit(tester, const ScanFailed('permission'));
+    await tester.tap(find.text('Try again'));
+    await tester.pump();
+    expect(find.text('Scanning the library'), findsOneWidget);
+    await tester.pump(scanRetryWait);
+    expect(find.text('Try again'), findsOneWidget);
+  });
+
   testWidgets('the failed card stays however long ago it failed, until a '
       'scan succeeds', (tester) async {
     await pumpCard(tester);

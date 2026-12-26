@@ -162,8 +162,13 @@ void main() {
           if (card) {
             expect(find.text(text), findsOneWidget, reason: name);
             if (action != null) {
-              // The tall card stands the action under the sentence.
-              expect(find.text(action), findsOneWidget, reason: name);
+              // The tall card stands the action under the sentence; lyrics
+              // without times show their lines instead, named by the sentence.
+              expect(
+                find.text(action),
+                lyrics is LyricsShown ? findsNothing : findsOneWidget,
+                reason: name,
+              );
             }
             expect(find.text('Hide'), findsNothing, reason: name);
           } else {

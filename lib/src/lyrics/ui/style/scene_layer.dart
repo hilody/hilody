@@ -18,13 +18,11 @@ const Key lyricsSceneKey = ValueKey('lyrics-scene');
 /// Height of the soft edge between the two pictures.
 const double _fade = 48;
 
-/// Room the words leave for the scene: on a page of lyrics and on the card.
+/// Room the words leave for the scene.
 const double lyricsSceneRoom = 96;
-const double deckSceneRoom = 90;
 
-/// The strip under the words beside a scene. The page and the card share it,
-/// so that one decode serves both; the card's words reach the furthest.
-const double lyricsSceneBeside = lyricsSceneWidth - deckSceneRoom;
+/// The strip under the words beside a scene: a little more than they leave.
+const double lyricsSceneBeside = lyricsSceneWidth - 90;
 
 /// The narrowest column of words beside a scene, and the text scale from which
 /// the words take the whole width.
@@ -107,23 +105,26 @@ class LyricsSceneLayer extends ConsumerWidget {
               )
               .value;
           if (pictures == null) return const SizedBox.expand();
-          return RepaintBoundary(
-            child: CustomPaint(
-              key: lyricsSceneKey,
-              painter: LyricsScenePainter(
-                pictures: pictures,
-                tileHeight: scene.tileHeight,
-                tint: tint,
-                pixel: 1 / dpr,
-                place: () {
-                  final box = context.findRenderObject();
-                  return box is RenderBox && box.hasSize
-                      ? place(box)
-                      : (shift: 0, edge: double.negativeInfinity);
-                },
-                repaint: repaint,
+          return SceneTinted(
+            image: pictures.rest,
+            tint: tint,
+            builder: (rest) => RepaintBoundary(
+              child: CustomPaint(
+                key: lyricsSceneKey,
+                painter: LyricsScenePainter(
+                  pictures: (rest: rest, played: pictures.played),
+                  tileHeight: scene.tileHeight,
+                  pixel: 1 / dpr,
+                  place: () {
+                    final box = context.findRenderObject();
+                    return box is RenderBox && box.hasSize
+                        ? place(box)
+                        : (shift: 0, edge: double.negativeInfinity);
+                  },
+                  repaint: repaint,
+                ),
+                child: const SizedBox.expand(),
               ),
-              child: const SizedBox.expand(),
             ),
           );
         },
@@ -132,11 +133,62 @@ class LyricsSceneLayer extends ConsumerWidget {
   }
 }
 
+/// [image] filled with [tint], keeping its alpha. The caller owns the result.
+ui.Image tintedSceneTile(ui.Image image, Color tint) {
+  final recorder = ui.PictureRecorder();
+  Canvas(
+    recorder,
+  ).drawImage(image, Offset.zero, Paint()..colorFilter = skinTintFilter(tint));
+  final picture = recorder.endRecording();
+  final tinted = picture.toImageSync(image.width, image.height);
+  picture.dispose();
+  return tinted;
+}
+
+/// Tints [image] once for each picture and colour: a filter on the painter's
+/// shader would run over the whole tile again at every frame.
+class SceneTinted extends StatefulWidget {
+  const SceneTinted({
+    super.key,
+    required this.image,
+    required this.tint,
+    required this.builder,
+  });
+
+  final ui.Image image;
+  final Color tint;
+  final Widget Function(ui.Image tinted) builder;
+
+  @override
+  State<SceneTinted> createState() => _SceneTintedState();
+}
+
+class _SceneTintedState extends State<SceneTinted> {
+  late ui.Image _tinted = tintedSceneTile(widget.image, widget.tint);
+
+  @override
+  void didUpdateWidget(SceneTinted old) {
+    super.didUpdateWidget(old);
+    if (identical(old.image, widget.image) && old.tint == widget.tint) return;
+    // What was painted with it keeps its own hold on the pixels.
+    _tinted.dispose();
+    _tinted = tintedSceneTile(widget.image, widget.tint);
+  }
+
+  @override
+  void dispose() {
+    _tinted.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(_tinted);
+}
+
 class LyricsScenePainter extends CustomPainter {
   LyricsScenePainter({
     required this.pictures,
     required this.tileHeight,
-    required this.tint,
     required this.pixel,
     required this.place,
     super.repaint,
@@ -144,7 +196,6 @@ class LyricsScenePainter extends CustomPainter {
 
   final LyricsScenePictures pictures;
   final double tileHeight;
-  final Color tint;
 
   /// One pixel of the screen.
   final double pixel;
@@ -168,29 +219,20 @@ class LyricsScenePainter extends CustomPainter {
       ..save()
       ..clipRect(Offset.zero & size)
       ..translate(size.width - width, 0);
-    void tiles(ui.Image image, Rect rect, {Color? tint}) {
+    void tiles(ui.Image image, Rect rect) {
       if (rect.height <= 0) return;
       withSkinTiles(
         image,
         tile: Size(width, tileHeight),
         axis: Axis.vertical,
         shift: at.shift % tileHeight,
-        draw: (paint) => canvas.drawRect(
-          rect,
-          paint
-            ..isAntiAlias = false
-            ..colorFilter = tint == null ? null : skinTintFilter(tint),
-        ),
+        draw: (paint) => canvas.drawRect(rect, paint..isAntiAlias = false),
       );
     }
 
     final height = size.height;
     tiles(pictures.played, Rect.fromLTRB(0, 0, width, math.min(top, height)));
-    tiles(
-      pictures.rest,
-      Rect.fromLTRB(0, math.max(bottom, 0), width, height),
-      tint: tint,
-    );
+    tiles(pictures.rest, Rect.fromLTRB(0, math.max(bottom, 0), width, height));
     final band = Rect.fromLTRB(
       0,
       math.max(top, 0),
@@ -209,7 +251,7 @@ class LyricsScenePainter extends CustomPainter {
       const clear = Color(0x00FFFFFF);
       const full = Color(0xFFFFFFFF);
       canvas.saveLayer(band, Paint());
-      tiles(pictures.rest, band, tint: tint);
+      tiles(pictures.rest, band);
       canvas
         ..drawRect(band, fading(clear, full))
         ..saveLayer(band, Paint()..blendMode = BlendMode.plus);

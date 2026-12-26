@@ -68,6 +68,7 @@ KSeekSkin skinOf(spec.SeekbarSpec seekbar, DecodedSkin decoded) {
             frames: thumb.frames,
             fps: thumb.fps.toDouble(),
             pausedFrame: thumb.paused,
+            loop: thumb.loop,
             tint: _colourOf(thumb.tint),
             bob: thumb.bob,
             sway: thumb.sway,

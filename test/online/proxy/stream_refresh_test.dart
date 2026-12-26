@@ -76,8 +76,6 @@ const _view = InstallView(
   name: 'Audius',
   installedAt: 1,
   account: null,
-  manifestHosts: {_host},
-  consentedHosts: {_host},
 );
 
 OnlineResult<StreamRead> _answer({
@@ -509,8 +507,6 @@ void main() {
         name: 'Audius',
         installedAt: 2,
         account: null,
-        manifestHosts: {_host},
-        consentedHosts: {_host},
       );
       final out = await refresh.refresh(
         RefreshCause.forbidden,
@@ -705,8 +701,6 @@ void main() {
         name: 'Audius',
         installedAt: 1,
         account: null,
-        manifestHosts: {_host, 'new.example.com'},
-        consentedHosts: {_host, 'new.example.com'},
       );
       installs.current = updated;
       client.calls.single.result.complete(_answer());
@@ -722,8 +716,6 @@ void main() {
           name: 'Audius',
           installedAt: 2,
           account: null,
-          manifestHosts: {_host},
-          consentedHosts: {_host},
         ),
       ]) {
         final fresh = Playthrough(

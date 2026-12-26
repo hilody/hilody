@@ -44,6 +44,18 @@ pub const STOP_INTERNAL: u8 = 3;
 
 const HOST_PRELUDE: &str = include_str!("../js/host_prelude.js");
 
+/// Copies a script string into Rust, at most a character past `cap` bytes, so
+/// the caller's size check still refuses it without a full copy outside the
+/// script heap's limit.
+pub(crate) fn copy_capped(s: rquickjs::String<'_>, cap: usize) -> rquickjs::Result<String> {
+    let text = s.to_cstring()?.validate()?;
+    let mut end = text.len().min(cap.saturating_add(1));
+    while !text.is_char_boundary(end) {
+        end += 1;
+    }
+    Ok(text[..end].to_owned())
+}
+
 /// What answers the I/O a script asks for. The bridge implements it on top of
 /// the app's HTTP client; the runtime calls it on a JS worker thread, which
 /// then waits for the returned future (until the job is cancelled or its
@@ -205,4 +217,24 @@ pub fn install<'js>(ctx: &Ctx<'js>, env: HostEnv) -> rquickjs::Result<()> {
         .into_function()
         .ok_or_else(|| Exception::throw_message(ctx, "host prelude did not return a function"))?;
     init.call::<_, ()>((natives,))
+}
+
+#[cfg(test)]
+mod copy_tests {
+    use rquickjs::{Context, Runtime};
+
+    #[test]
+    fn a_string_over_the_cap_is_not_copied_whole() {
+        let context = Context::full(&Runtime::new().unwrap()).unwrap();
+        context.with(|ctx| {
+            let copy = |text: &str, cap| {
+                let s = rquickjs::String::from_str(ctx.clone(), text).unwrap();
+                super::copy_capped(s, cap).unwrap()
+            };
+            assert_eq!(copy(&"x".repeat(1 << 20), 10).len(), 11);
+            // The cut lands on the next character boundary, still over the cap.
+            assert_eq!(copy(&"é".repeat(100), 10), "é".repeat(6));
+            assert_eq!(copy("abc", 3), "abc");
+        });
+    }
 }

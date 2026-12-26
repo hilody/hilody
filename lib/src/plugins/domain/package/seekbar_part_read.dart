@@ -14,6 +14,7 @@ const _spriteKeys = {
   'anchor',
   'tint',
   'paused',
+  'loop',
   ..._motionKeys,
 };
 const _lottieKeys = {
@@ -132,7 +133,37 @@ SeekbarThumb readSeekbarThumb(Object? value, SeekbarFields f) {
     ),
     tint: f.optionalColour(raw, 'tint', path),
     paused: f.integer(raw, 'paused', path, lo: 0, hi: frames - 1, fallback: 0),
+    loop: _loop(raw, f, frames),
   );
+}
+
+/// `loop: [first, last]` of a sprite of [frames] frames. Strict refuses a
+/// wrong value; lenient drops it (every frame plays) with one warning.
+(int, int)? _loop(JsonObject raw, SeekbarFields f, int frames) {
+  if (!raw.containsKey('loop')) return null;
+  const path = 'seekbar.thumb.loop';
+  var problem = SkinWarningProblem.wrongType;
+  if (raw['loop'] case [final int first, final int last]) {
+    if (first >= 0 && first <= last && last < frames) return (first, last);
+    problem = first > last
+        ? SkinWarningProblem.reversedRange
+        : SkinWarningProblem.outOfRange;
+  }
+  if (f.strict) invalid(path);
+  final ranged = problem == SkinWarningProblem.outOfRange;
+  f.warn(
+    SkinWarning(
+      path: path,
+      problem: problem,
+      expectedType: problem == SkinWarningProblem.wrongType
+          ? SkinExpectedType.numberPair
+          : null,
+      min: ranged ? 0 : null,
+      max: ranged ? frames - 1 : null,
+      fallback: SkinWarningFallback.defaultValue,
+    ),
+  );
+  return null;
 }
 
 SeekbarThumb _lottie(

@@ -87,6 +87,14 @@ class _RigTrackWriter implements OnlineTrackWriter {
       _rig._writer.upsertCards(installId, cards);
 
   @override
+  Future<bool> favorite(String installId, OnlineCard card) async {
+    final ids = await upsertCards(installId, [card]);
+    final outside = !_rig._inLibrary.contains(card.id);
+    _rig._setFavorite(ids, true);
+    return outside;
+  }
+
+  @override
   Future<RemoteAdd> addToLibrary(
     String installId,
     List<OnlineCard> cards,

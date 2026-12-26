@@ -47,13 +47,14 @@ class PluginUpdateAll {
     void Function(String installId, InstallResult result)? onDone,
   ) async {
     var state = const UpdateAllState(running: true);
+    var stopped = false;
     try {
       final updates = findUpdates(
         live: await _rows.live(),
         repos: await _repoRows.all(),
         catalogs: _catalogs,
         lockedIds: await _gate.lockedIds(),
-      );
+      )..removeWhere((u) => u.kindRefused);
       state = UpdateAllState(running: true, total: updates.length);
       _activity.setUpdateAll(state);
       for (final update in updates) {
@@ -77,12 +78,14 @@ class PluginUpdateAll {
         _activity.setUpdateAll(state);
       }
     } on Object catch (error) {
+      stopped = true;
       _log.warning('Update all stopped: ${error.runtimeType}');
     }
     state = UpdateAllState(
       done: state.done,
       total: state.total,
       outcomes: state.outcomes,
+      stopped: stopped,
     );
     _activity.setUpdateAll(state);
     return state;

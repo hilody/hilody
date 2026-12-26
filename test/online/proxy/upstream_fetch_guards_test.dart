@@ -115,6 +115,17 @@ void main() {
       await open.handle.close();
     });
 
+    test('the same host on another port is another origin', () async {
+      rig.h.fixture.redirect('/a', 'https://stream.example.test:9000/b');
+      final open = rig.opened(
+        await follow('https://stream.example.test/a', headers: pluginSecrets),
+      );
+      final second = rig.h.fixture.requests[1].headers;
+      expect(second.containsKey('authorization'), isFalse);
+      expect(second.containsKey('cookie'), isFalse);
+      await open.handle.close();
+    });
+
     test('a same-host redirect keeps every header', () async {
       rig.h.fixture.redirect('/a', '/b');
       final open = rig.opened(
@@ -147,27 +158,22 @@ void main() {
       expect(rig.h.fixture.requests, isEmpty);
     });
 
-    test(
-      'every redirect target that is not https, plain-named is refused',
-      () async {
-        for (final to in [
-          'http://cdn.example.test/b',
-          'https://u:p@cdn.example.test/b',
-          'https://93.184.216.34/b',
-          'https://[2001:db8::1]/b',
-          'https://cdn.example.test:8443/b',
-          'https://localhost/b',
-          'https://nas.local/b',
-        ]) {
-          rig.h.fixture.redirect('/a', to);
-          expect(
-            rig.codeOf(await follow('https://stream.example.test/a')),
-            'redirect-blocked',
-            reason: to,
-          );
-        }
-      },
-    );
+    test('a redirect target that is not allowed is refused', () async {
+      for (final to in [
+        'http://cdn.example.test/b',
+        'http://192.168.1.5/b',
+        'https://u:p@cdn.example.test/b',
+        'ftp://cdn.example.test/b',
+        'https://cdn.example.test:0/b',
+      ]) {
+        rig.h.fixture.redirect('/a', to);
+        expect(
+          rig.codeOf(await follow('https://stream.example.test/a')),
+          'redirect-blocked',
+          reason: to,
+        );
+      }
+    });
 
     test('a connect timeout is offline', () async {
       final client = PluginHttpClient(
@@ -181,7 +187,7 @@ void main() {
         const {},
         (start: 0, end: 99),
         site: testSite,
-        originHost: 'stream.example.test',
+        headerOrigin: 'https://stream.example.test',
         client: client,
         limits: const ProxyLimits(),
         deadline: const Duration(seconds: 5),

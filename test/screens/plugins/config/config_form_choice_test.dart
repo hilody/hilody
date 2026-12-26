@@ -523,6 +523,8 @@ void main() {
         await tester.tap(find.text('English'));
         await tester.pumpAndSettle();
         expect(_chipOn(tester, 'English'), isFalse);
+        // The refused pick does not count against the cap.
+        expect(_chipEnabled(tester, 'Japanese'), isTrue);
         expect(
           find.text('This setting doesn’t accept that value.'),
           findsOneWidget,

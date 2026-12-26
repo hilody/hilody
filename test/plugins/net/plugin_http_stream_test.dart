@@ -26,6 +26,7 @@ void main() {
     final resolver = FakeResolver({
       'repo.example.test': [fakePublicIp],
       'inner.test': ['10.1.2.3'],
+      'public.test': [fakePublicIp],
     });
     streams = PluginHttpStreamClient(
       PluginHttpClient(
@@ -399,11 +400,14 @@ void main() {
     await expectNoSockets();
   });
 
-  test('name resolving to a private address is blocked', () async {
-    expect(
-      await openFails(req: request(host: 'inner.test')),
-      PluginHttpFailure.blockedAddress,
+  test('plain http to a public address is blocked', () async {
+    final req = PluginHttpRequest(
+      method: 'GET',
+      url: Uri.parse('http://public.test:${tls.port}/'),
+      headers: const {},
+      body: Uint8List(0),
     );
+    expect(await openFails(req: req), PluginHttpFailure.blockedAddress);
     expect(tls.requests, isEmpty);
     await expectNoSockets();
   });

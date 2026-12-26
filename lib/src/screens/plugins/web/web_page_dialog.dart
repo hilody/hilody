@@ -53,6 +53,7 @@ class _WebPageDialogState extends State<WebPageDialog> {
     final kind = widget.dialog.kind;
     final alert = kind == WebDialogKind.alert;
     final message = widget.dialog.message;
+    // reuse-ok: raw-alert-dialog: a web page's prompt; KFormDialog would add a close button and another title style
     return AlertDialog(
       scrollable: true,
       title: Text(widget.dialog.host),

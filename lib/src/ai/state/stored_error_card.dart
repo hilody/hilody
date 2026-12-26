@@ -4,14 +4,10 @@ import '../domain/output/chat_outcome.dart';
 /// The card a stored failure shows after a reload: what the chat UI needs
 /// when the live [ChatOutcomeView] of the run is long gone.
 class StoredErrorCard {
-  const StoredErrorCard({
-    required this.card,
-    required this.action,
-    this.retryAfterSec,
-  });
+  const StoredErrorCard({required this.card, this.retryAfterSec});
 
   final ChatCardKind card;
-  final ChatCardAction action;
+  ChatCardAction get action => card.action;
 
   /// Seconds the provider asked to wait (rate limit), as stored.
   final int? retryAfterSec;
@@ -51,33 +47,6 @@ const _byKind = {
   'quota': ChatCardKind.quota,
 };
 
-ChatCardAction _actionOf(ChatCardKind card) => switch (card) {
-  ChatCardKind.rateLimited ||
-  ChatCardKind.previousTurnBusy ||
-  ChatCardKind.previousTurnStuck ||
-  ChatCardKind.pluginUpdated ||
-  ChatCardKind.timeout ||
-  ChatCardKind.pluginError ||
-  ChatCardKind.interrupted ||
-  ChatCardKind.network ||
-  ChatCardKind.badRequest ||
-  ChatCardKind.quota ||
-  ChatCardKind.empty ||
-  ChatCardKind.server => ChatCardAction.retry,
-  ChatCardKind.needsConfig ||
-  ChatCardKind.badKey ||
-  ChatCardKind.config => ChatCardAction.openPluginSettings,
-  ChatCardKind.pluginBroken ||
-  ChatCardKind.hostNotAllowed => ChatCardAction.openPlugin,
-  ChatCardKind.pluginRemoved => ChatCardAction.choosePlugin,
-  ChatCardKind.modelNotFound => ChatCardAction.changeModel,
-  ChatCardKind.contextLength ||
-  ChatCardKind.tooLarge => ChatCardAction.newConversation,
-  ChatCardKind.stopped ||
-  ChatCardKind.blocked ||
-  ChatCardKind.limitReached => ChatCardAction.none,
-};
-
 /// Maps a stored `{code, kind, retryAfterSec?}` to its card. An unknown code
 /// falls back to its kind, then to a server failure, so a newer build's code never breaks the chat.
 ///
@@ -91,7 +60,6 @@ StoredErrorCard cardOfStoredError({
   final card = _byName[code] ?? _byKind[kind] ?? ChatCardKind.server;
   return StoredErrorCard(
     card: card,
-    action: _actionOf(card),
     retryAfterSec: retryAfterSec != null && retryAfterSec > 0
         ? retryAfterSec
         : null,

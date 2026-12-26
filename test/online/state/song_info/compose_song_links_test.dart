@@ -9,7 +9,7 @@ import 'package:hilody/src/online/data/tracks/card_refs_watch.dart';
 import 'package:hilody/src/online/state/song_info/compose_song_links.dart';
 
 const _rule = LinkRule(
-  manifestHosts: {'*.audius.co', 'cdn.example.com'},
+  typedHosts: {'nas.example.com'},
   configValues: ['sk-123'],
 );
 const _good = 'https://music.audius.co/the-weeknd/blinding-lights';
@@ -243,7 +243,7 @@ void main() {
         compose(
           state: TrackSourceState.removed,
           rule: const LinkRule(
-            manifestHosts: {'evil.example'},
+            typedHosts: {'music.audius.co'},
             configValues: ['the-weeknd'],
           ),
         ).webLink,

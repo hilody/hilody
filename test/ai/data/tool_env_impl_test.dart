@@ -52,7 +52,7 @@ void main() {
       library: LibraryPortImpl(
         trackSearch: TrackSearchQuery(db),
         trackLookup: lookup,
-        trackInfo: (id) => watchTrackInfo(db, id).first,
+        trackInfos: (ids) => loadTrackInfos(db, ids),
         overviewReader: LibraryOverviewQuery(db),
       ),
       playback: FakePlayback(),
@@ -93,11 +93,30 @@ void main() {
     return jsonDecode(o.text) as Map<String, Object?>;
   }
 
+  test('LibraryPortImpl.details reads the infos in one batch', () async {
+    final ids = [await track('A'), await track('B')];
+    var reads = 0;
+    final port = LibraryPortImpl(
+      trackSearch: TrackSearchQuery(db),
+      trackLookup: TrackLookupQuery(db),
+      trackInfos: (ids) {
+        reads++;
+        return loadTrackInfos(db, ids);
+      },
+      overviewReader: LibraryOverviewQuery(db),
+    );
+
+    final r = await port.details(ids);
+
+    expect(r.found.map((d) => d.row.title), ['A', 'B']);
+    expect(reads, 1);
+  });
+
   test('LibraryPortImpl.overview maps every total to its own field', () async {
     final port = LibraryPortImpl(
       trackSearch: TrackSearchQuery(db),
       trackLookup: TrackLookupQuery(db),
-      trackInfo: (id) => watchTrackInfo(db, id).first,
+      trackInfos: (ids) => loadTrackInfos(db, ids),
       overviewReader: _FixedOverview(),
     );
     final t = await port.overview();

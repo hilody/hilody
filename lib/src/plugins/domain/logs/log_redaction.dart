@@ -170,7 +170,7 @@ List<String> _build(
     }
   }
   for (final json in storageJsons) {
-    for (final value in _storageStrings(json)) {
+    for (final value in storageStrings(json)) {
       if (value.length >= _minOtherLength) values.add(value);
     }
   }
@@ -217,12 +217,16 @@ Iterable<String> _urlParts(String value) sync* {
   }
 }
 
-/// The string values of a storage map text; nothing for text that is empty or
-/// not a JSON object.
-Iterable<String> _storageStrings(String json) {
+/// The secrets a plugin's storage text holds: every string value, at any
+/// depth. The map's own keys are the plugin's names, never secrets; keys of
+/// maps below it are included only with [nestedKeys]. Nothing for text that
+/// is empty or not JSON.
+Iterable<String> storageStrings(String json, {bool nestedKeys = false}) {
   if (json.isEmpty) return const [];
   try {
-    return _stringLeaves(jsonDecode(json), keys: false);
+    final decoded = jsonDecode(json);
+    final values = decoded is Map ? decoded.values : [decoded];
+    return values.expand((v) => _stringLeaves(v, keys: nestedKeys));
   } on FormatException {
     return const [];
   }

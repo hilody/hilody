@@ -84,9 +84,11 @@ void main() {
 
       final outcomes = await h.actions.restorer.restoreMissing();
 
-      expect(resultOf(outcomes, id), isA<InstallNeedsReview>());
-      final held = (resultOf(outcomes, id) as InstallNeedsReview).held;
-      expect(h.held.peek(held.token), isNull);
+      // The result is kept for the app's life: no package in it.
+      expect(
+        (resultOf(outcomes, id) as InstallRefused).failure,
+        InstallFailure.needsReview,
+      );
       expect(h.actions.activity.snapshot.needsReview, {id});
       expect(await h.files.exists((await h.rows.liveById(id))!), isFalse);
     });

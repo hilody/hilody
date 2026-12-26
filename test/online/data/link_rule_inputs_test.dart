@@ -4,6 +4,7 @@ import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/online/data/lookup/link_rule_inputs.dart';
 import 'package:hilody/src/online/state/actions/online_copy_link.dart';
 import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
+import 'package:hilody/src/plugins/domain/logs/log_redaction.dart';
 
 import '../../database/support/test_db.dart';
 import '../../plugins/data/store_test_support.dart';
@@ -60,9 +61,16 @@ void main() {
         configOf(db, rows),
         storageOf(db),
       ).read(id))!;
-      expect(rule.manifestHosts, contains('*.audius.co'));
+      expect(rule.typedHosts, isNot(contains('abc')));
       expect(rule.configValues, containsAll(['sk-123', 'abc']));
     });
+  });
+
+  test('storage secrets: nested keys only for the link rule', () {
+    const json = '{"session":{"token-key":["abc"]}}';
+    expect(storageStrings(json), ['abc']);
+    expect(storageStrings(json, nestedKeys: true), ['token-key', 'abc']);
+    expect(storageStrings('not json'), isEmpty);
   });
 
   group('copyableLinkProvider', () {
@@ -97,9 +105,9 @@ void main() {
       expect(await copyable('https://music.audius.co/s3cr3t/track'), isFalse);
     });
 
-    test('a host the manifest does not list is not', () async {
+    test('a local name is not', () async {
       await install();
-      expect(await copyable('https://evil.example.com/track'), isFalse);
+      expect(await copyable('https://nas.lan/track'), isFalse);
     });
 
     test('an install that is gone is not', () async {

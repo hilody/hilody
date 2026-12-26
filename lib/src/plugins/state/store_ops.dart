@@ -139,11 +139,15 @@ final pluginIconProvider = FutureProvider.autoDispose
       final icons = ref.watch(pluginServicesProvider).icons;
       final live = ref.watch(installedPluginProvider(installId)).value;
       if (live != null) return icons.installedIcon(live);
-      final items = ref.watch(storeItemsProvider).value ?? const <StoreItem>[];
-      for (final item in items) {
-        if (item.installId == installId) {
-          return icons.catalogIcon(item.repo, item.entry);
-        }
-      }
-      return null;
+      // Only this entry: the list is rebuilt far more often than an icon
+      // changes.
+      final source = ref.watch(
+        storeItemsProvider.select((items) {
+          final item = items.value
+              ?.where((i) => i.installId == installId)
+              .firstOrNull;
+          return item == null ? null : (item.repo, item.entry);
+        }),
+      );
+      return source == null ? null : icons.catalogIcon(source.$1, source.$2);
     });

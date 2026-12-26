@@ -1,9 +1,8 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:drift/drift.dart' show Value, Variable;
+import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/track_gc.dart' show trackOwnedChildTables;
@@ -165,9 +164,7 @@ class CoverCacheRig {
 
   String get installId => row.installId;
 
-  /// Installs the streaming plugin (again, for the same id): manifests may
-  /// not declare `.test` hosts, so [WorldRows] reports them as declared and
-  /// the consent is written here in the same transaction.
+  /// Installs the streaming plugin (again, for the same id).
   Future<PluginRow> installRow({
     PluginSource source = repoSource,
     String? id,
@@ -179,12 +176,7 @@ class CoverCacheRig {
       manifest: streamingWith(hosts: ['example.com']),
     );
     _id = installed.installId;
-    await (db.update(
-      db.plugins,
-    )..where((t) => t.installId.equals(installed.installId))).write(
-      PluginsCompanion(consentedHostsJson: Value(jsonEncode(worldHosts))),
-    );
-    return (await rows.byId(installed.installId))!;
+    return installed;
   });
 
   String? _id;

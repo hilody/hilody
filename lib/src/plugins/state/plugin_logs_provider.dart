@@ -1,21 +1,14 @@
 import 'dart:io';
-import 'dart:isolate';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../data/logs/log_lines.dart';
-import '../data/logs/plugin_log_reader.dart' show runLogReadCap;
-import '../data/logs/plugin_run_log.dart';
 import '../domain/logs/run_log_event.dart';
 import 'plugin_actions_provider.dart';
-import 'plugin_services_provider.dart';
 
 // Screens read the log entry type through this file, never from `domain/`.
 export '../domain/logs/run_log_event.dart' show RunLogEvent, RunLogRequest;
 
-/// Log files bigger than this (both files together) are read and parsed on
-/// another isolate, so a full 1 MB log never stalls a frame.
-const logIsolateThresholdBytes = 64 * 1024;
+export '../data/logs/plugin_log_reader.dart' show logIsolateThresholdBytes;
 
 /// What the log page lists: the entries (newest first) and which ones to keep.
 typedef PluginLogQuery = ({String installId, bool errorsOnly});
@@ -24,11 +17,9 @@ typedef PluginLogQuery = ({String installId, bool errorsOnly});
 /// than the log's age limit. With `errorsOnly` only failed runs.
 final pluginLogEntriesProvider = FutureProvider.autoDispose
     .family<List<RunLogEvent>, PluginLogQuery>(
-      (ref, query) => readPluginLog(
-        ref.watch(pluginRunLogProvider),
-        query.installId,
-        errorsOnly: query.errorsOnly,
-      ),
+      (ref, query) => ref
+          .watch(pluginLogReaderProvider)
+          .readLog(query.installId, errorsOnly: query.errorsOnly),
     );
 
 /// "N lỗi hôm nay · M mục" of the plugin page: failures of today (local
@@ -73,50 +64,4 @@ class PluginLogOps {
     _ref.invalidate(pluginLogEntriesProvider);
     _ref.invalidate(pluginLogSummaryProvider(installId));
   }
-}
-
-/// Reads the entries of [installId] from both log files: newest first, none
-/// older than [PluginRunLog.maxAge], at most [runLogReadCap]; lines that are
-/// not events are skipped. Waits for queued writes first. A big log is
-/// parsed on another isolate.
-Future<List<RunLogEvent>> readPluginLog(
-  PluginRunLog log,
-  String installId, {
-  bool errorsOnly = false,
-  DateTime Function()? clock,
-}) async {
-  final files = [log.fileOf(installId), log.previousFileOf(installId)];
-  if (files.any((f) => f == null)) return const [];
-  await log.whenIdle(installId);
-  final paths = [for (final f in files) f!.path];
-  final cutoff = (clock ?? DateTime.now)().subtract(log.maxAge);
-  final job = (paths: paths, cutoff: cutoff, errorsOnly: errorsOnly);
-  var bytes = 0;
-  for (final f in files) {
-    try {
-      bytes += await f!.length();
-    } on FileSystemException {
-      // A missing file holds nothing.
-    }
-  }
-  if (bytes == 0) return const [];
-  return bytes > logIsolateThresholdBytes
-      ? Isolate.run(() => _parseFiles(job))
-      : _parseFiles(job);
-}
-
-typedef _ReadJob = ({List<String> paths, DateTime cutoff, bool errorsOnly});
-
-Future<List<RunLogEvent>> _parseFiles(_ReadJob job) async {
-  final out = <RunLogEvent>[];
-  for (final path in job.paths) {
-    for (final line in await readLogLines(File(path))) {
-      final event = parseLogLine(line);
-      if (event == null || !event.time.isAfter(job.cutoff)) continue;
-      if (job.errorsOnly && !event.isFailure) continue;
-      out.add(event);
-    }
-  }
-  out.sort((a, b) => b.time.compareTo(a.time));
-  return out.length > runLogReadCap ? out.sublist(0, runLogReadCap) : out;
 }

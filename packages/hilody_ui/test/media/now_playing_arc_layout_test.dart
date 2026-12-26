@@ -16,6 +16,7 @@ NowPlayingLayout _layout(
   double scale = 1,
   NowPlayingLyricsKind chosen = NowPlayingLyricsKind.under,
   bool bleed = true,
+  double? roundMin,
 }) => nowPlayingLayout(
   width: window.width,
   height: window.height - _bar,
@@ -29,6 +30,7 @@ NowPlayingLayout _layout(
   deck: 73,
   cardRow: (want: 144, min: 96),
   blockRow: (want: 82, min: 78),
+  roundMin: roundMin,
   chosen: chosen,
   bleed: bleed,
   arc: _needs(scale),
@@ -74,6 +76,19 @@ void main() {
     // 57 spare: all of it to the card's row, up to 144.
     expect(at.row, 103);
     expect(at.arc!.geometry.spare, 0);
+  });
+
+  test('the page of lyrics is worth less under the round cover', () {
+    NowPlayingLayout at(double? least) => _layout(
+      const Size(393, 852),
+      chosen: NowPlayingLyricsKind.card,
+      roundMin: least,
+    );
+    expect(at(null).row, 46);
+    final round = at(82);
+    expect(round.row, inInclusiveRange(82, 95));
+    expect(KBottomDeck.roundLyricsRow(TextScaler.noScaling), 82);
+    expect(KBottomDeck.roundLyricsRow(const TextScaler.linear(2)), isNull);
   });
 
   test('the block under the title is the block under the cover', () {

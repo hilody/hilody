@@ -106,9 +106,11 @@ class _FirstRunPageState extends ConsumerState<FirstRunPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final status = ref.watch(mediaPermissionStateProvider);
+    // Not known yet is not "not needed": only a cloud account passes then.
+    final checking = !status.hasValue && !status.hasError;
     final permission =
-        ref.watch(mediaPermissionStateProvider).value ??
-        const MediaPermissionState.notApplicable();
+        status.value ?? const MediaPermissionState.notApplicable();
     final hasFolder =
         (ref.watch(musicFoldersProvider).value ?? const []).isNotEmpty;
     final hasAccount =
@@ -122,7 +124,9 @@ class _FirstRunPageState extends ConsumerState<FirstRunPage> {
             ) ??
         false;
     final visible =
-        hasAccount || !permission.applies || permission.allGranted && hasFolder;
+        hasAccount ||
+        !checking &&
+            (!permission.applies || permission.allGranted && hasFolder);
     final inset = MediaQuery.viewPaddingOf(context);
     return Scaffold(
       body: Stack(

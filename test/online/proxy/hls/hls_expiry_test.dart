@@ -1,10 +1,7 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/online/data/proxy/plugin_playthrough.dart';
 import 'package:hilody/src/playback/domain/remote_playback.dart';
 
@@ -306,51 +303,25 @@ void main() {
     expect(rig.freshRuns, 1);
   });
 
-  test(
-    'a plugin update with a newly declared host: the song goes on',
-    () async {
-      await start(moved: _segments);
-      // The fresh playlist puts its segments on a host the plugin declares only
-      // after the update.
-      rig.up.text(
-        '/g2/media.m3u8',
-        mediaText(segments: _segments, host: 'cdn.example.test/g2'),
-      );
-      forbidden([2]);
-      Future<void> consent(List<String> hosts) =>
-          (rig.w.db.update(
-            rig.w.db.plugins,
-          )..where((t) => t.installId.equals(rig.w.installId))).write(
-            PluginsCompanion(consentedHostsJson: Value(jsonEncode(hosts))),
-          );
-      await consent(['stream.example.test']);
-      await until(
-        () => !rig.w.watcher
-            .view(rig.w.installId)!
-            .consentedHosts
-            .contains('cdn.example.test'),
-        what: 'the consent to narrow',
-      );
-      final gate = Completer<void>();
-      rig.freshMoves(['/g2'], gate: () => gate.future);
-      await opened();
-      final running = body(2, 3);
-      await until(() => rig.freshRuns == 1, what: 'the resolve to start');
-      // The update lands while the plugin resolves.
-      await consent(['stream.example.test', 'cdn.example.test']);
-      await until(
-        () => rig.w.watcher
-            .view(rig.w.installId)!
-            .consentedHosts
-            .contains('cdn.example.test'),
-        what: 'the update to arrive',
-      );
-      gate.complete();
-      final r = await running;
-      expect(r.cut, isFalse);
-      expect(rig.w.failureOf(u), isNull);
-    },
-  );
+  test('a plugin update while the plugin resolves: the song goes on', () async {
+    await start(moved: _segments);
+    rig.up.text(
+      '/g2/media.m3u8',
+      mediaText(segments: _segments, host: 'cdn.example.test/g2'),
+    );
+    forbidden([2]);
+    final gate = Completer<void>();
+    rig.freshMoves(['/g2'], gate: () => gate.future);
+    await opened();
+    final running = body(2, 3);
+    await until(() => rig.freshRuns == 1, what: 'the resolve to start');
+    // The update lands while the plugin resolves.
+    await rig.w.updatePlugin();
+    gate.complete();
+    final r = await running;
+    expect(r.cut, isFalse);
+    expect(rig.w.failureOf(u), isNull);
+  });
 
   test('the playthrough ends during the reload: nothing recorded', () async {
     await start();

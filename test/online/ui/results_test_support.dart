@@ -42,6 +42,7 @@ class FakePlay implements OnlinePlayAction {
     bool shuffle = false,
     OnlinePlayPage? page,
     void Function(Map<String, TrackId> idsByCard)? onUpserted,
+    bool Function()? cancelled,
   }) async {
     calls.add((
       installId: installId,

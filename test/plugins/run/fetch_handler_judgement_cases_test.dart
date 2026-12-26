@@ -23,6 +23,9 @@ void main() {
     resolver = FakeResolver({
       judgementHost: [fakePublicIp],
       'my.server.example': [fakePublicIp],
+      'unlisted.example.test': [fakePublicIp],
+      'localhost': ['127.0.0.1'],
+      'nas.lan': ['192.168.1.5'],
     });
     server.handler = (r) async => r.response.close();
   });
@@ -39,11 +42,7 @@ void main() {
         ),
         limiter: PluginLimiter(spacing: Duration.zero),
       );
-      final ctx = streamJob(
-        manifest: c.manifest,
-        consented: c.consented,
-        endpoints: c.endpoints,
-      );
+      final ctx = streamJob(manifest: c.manifest);
       final reply = await handler.handle(
         EngineFetchRequest(
           installId: c.installId,
@@ -61,7 +60,7 @@ void main() {
         // Allowed: the transport was reached. The test certificate covers only
         // the judgement host; another host fails TLS, a network failure.
         final covered = Uri.parse(c.url).host == judgementHost;
-        expect(resolver.lookups, isNotEmpty);
+        expect(dialer.dialed, isNotEmpty);
         expect(
           reply.outcome,
           covered ? EngineFetchOutcome.ok : EngineFetchOutcome.network,
@@ -95,7 +94,7 @@ void main() {
       EngineFetchRequest(
         installId: judgementInstallId,
         method: 'GET',
-        url: 'https://unlisted.example.test/a',
+        url: 'ftp://unlisted.example.test/a',
         headers: const [('Authorization', 'Bearer secret-token-123')],
         body: Uint8List(0),
         deadlineMs: 5000,

@@ -272,22 +272,27 @@ Future<int> clearProviderBlobsIn(
   String installId, {
   required int partsJsonBytes,
 }) async {
-  final holders =
-      await (db.select(db.aiMessages)..where(
-            (m) => m.installId.equals(installId) & m.providerJson.isNotNull(),
-          ))
-          .get();
-  final turnIds = <int>{};
-  for (final r in holders) {
-    final t = await turnIdOfIn(db, r.id);
-    if (t != null) {
-      turnIds.add(t);
-    } else {
-      await (db.update(db.aiMessages)..where((m) => m.id.equals(r.id))).write(
-        const AiMessagesCompanion(providerJson: Value(null)),
-      );
-    }
-  }
+  // Only ids are read: the rows carry up to 256 KiB of blob each.
+  const held = 'm.install_id = ? AND m.provider_json IS NOT NULL';
+  const turnOf =
+      'SELECT u.id FROM ai_messages u '
+      'WHERE u.conversation_id = m.conversation_id '
+      "AND u.role = 'user' AND u.seq <= m.seq "
+      'ORDER BY u.seq DESC LIMIT 1';
+  final rows = await db
+      .customSelect(
+        'SELECT DISTINCT ($turnOf) AS t FROM ai_messages m WHERE $held',
+        variables: [Variable.withString(installId)],
+      )
+      .get();
+  final turnIds = [for (final r in rows) ?r.read<int?>('t')];
+  // A blob before the first user message has no turn to flatten.
+  await db.customUpdate(
+    'UPDATE ai_messages AS m SET provider_json = NULL '
+    'WHERE $held AND NOT EXISTS ($turnOf)',
+    variables: [Variable.withString(installId)],
+    updates: {db.aiMessages},
+  );
   var flattened = 0;
   for (final t in turnIds) {
     if (await flattenTurnIn(db, t, partsJsonBytes: partsJsonBytes)) flattened++;

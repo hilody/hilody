@@ -47,6 +47,7 @@ class WebPageFooter extends StatelessWidget {
                 const Spacer(),
                 openInApp,
                 KIconButton(
+                  // reuse-ok: more-button: footer padding; KMoreButton's would change the height
                   icon: KIcons.moreVert,
                   tooltip: l10n.pluginsWebMenu,
                   onPressed: onMenu,
