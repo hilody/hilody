@@ -182,6 +182,17 @@ class BrowseTrackWriter {
     return outcome.ids;
   }
 
+  /// The rows [locators] of [accountUid] already have; writes nothing.
+  Future<List<TrackId>> existingIds(
+    String accountUid,
+    List<String> locators,
+  ) async {
+    final account = await CloudAccountsQuery(_db).find(accountUid);
+    if (account == null || account.source.deletedAt != null) return const [];
+    final rows = await _readExisting(account.source.id, locators);
+    return [for (final row in rows.values) TrackId(row.id)];
+  }
+
   /// Ensures rows for [items] (1 to [maxBrowseLibraryAdd]) and marks the
   /// distinct `remote` rows as in-library in one transaction.
   ///

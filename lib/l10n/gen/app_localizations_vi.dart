@@ -16001,6 +16001,17 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get cloudFolderKeepTooMany =>
+      'Thư mục có hơn 1.000 bài. Hãy thêm vào thư viện rồi giữ từ đó.';
+
+  @override
+  String get cloudFolderKeepTooManyFolders =>
+      'Thư mục có quá nhiều thư mục con. Hãy thêm vào thư viện rồi giữ từ đó.';
+
+  @override
+  String get cloudKeepReading => 'Đang đọc danh sách bài…';
+
+  @override
   String get cloudOfflineTitle => 'Không có mạng.';
 
   @override
