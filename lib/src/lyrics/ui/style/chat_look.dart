@@ -9,7 +9,6 @@ import '../../state/lyrics_settings.dart';
 import '../lyric_sweep.dart';
 import 'chat_row.dart';
 import 'lyric_rows.dart';
-import 'lyrics_skin_paint.dart';
 import 'lyrics_style_look.dart';
 
 /// Size of the words in a chat bubble, against the line size.

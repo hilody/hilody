@@ -13,7 +13,6 @@ import '../domain/reading/deck_reading.dart';
 import '../state/playing_lyrics_providers.dart';
 import '../state/resolved_lyrics_style_provider.dart';
 import '../state/reading/lyrics_reading_provider.dart';
-import '../state/translation/translation_layout_provider.dart';
 import 'deck_plain.dart';
 import 'deck_scrolling.dart';
 import 'deck_translation.dart';
@@ -297,7 +296,6 @@ class _SungState extends ConsumerState<_Sung> {
   Widget build(BuildContext context) {
     final _Sung(:trackId, :lyrics, :room, :width, :visible) = widget;
     final index = ref.watch(playingLyricsLineProvider);
-    final layout = ref.watch(translationLayoutProvider(trackId));
     final read = ref
         .watch(lyricsReadingProvider((trackId: trackId, lyrics: lyrics)))
         .asData

@@ -21,7 +21,6 @@ import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
 import 'package:hilody/src/text/domain/line_reading.dart';
 import 'package:hilody/src/text/domain/reading_segment.dart';
-import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'lyrics_ui_host.dart';

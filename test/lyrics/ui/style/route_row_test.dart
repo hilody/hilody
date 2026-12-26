@@ -14,7 +14,6 @@ import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_body.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
-import 'package:hilody/src/lyrics/ui/style/route_look.dart';
 import 'package:hilody/src/lyrics/ui/style/route_row.dart';
 import 'package:hilody/src/lyrics/ui/style/route_train.dart';
 import 'package:hilody/src/text/domain/line_reading.dart';
