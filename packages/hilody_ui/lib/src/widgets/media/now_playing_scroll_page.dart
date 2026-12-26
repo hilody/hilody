@@ -98,7 +98,9 @@ typedef TallRow = ({double want, double min});
 /// lyrics), the cover giving up to 40 for it, or stays compact where even its
 /// least does not fit. With neither, the row is always compact.
 ///
-/// Over a square cover a tall row leaves at least [tallGap].
+/// Over a square cover a tall row leaves at least [tallGap]. Under the round
+/// cover the row with the page of lyrics is worth [roundMin], when given,
+/// instead of the least of [cardRow].
 ///
 /// With [arc] (and [bleed]: an upright window) the round cover is tried first
 /// (see [nowPlayingArcLayout]); where it does not fit the page is laid out as
@@ -116,6 +118,7 @@ NowPlayingLayout nowPlayingLayout({
   TallRow? cardRow,
   TallRow? blockRow,
   double tallGap = 16,
+  double? roundMin,
   NowPlayingLyricsKind chosen = NowPlayingLyricsKind.under,
   bool bleed = false,
   double topInset = 0,
@@ -133,6 +136,7 @@ NowPlayingLayout nowPlayingLayout({
       needs: arc,
       cardRow: cardRow,
       blockRow: blockRow,
+      roundMin: roundMin,
       chosen: chosen,
     );
     if (round != null) return round;
@@ -319,6 +323,7 @@ class NowPlayingScrollPage extends StatelessWidget {
     this.cardRow,
     this.blockRow,
     this.tallGap = 16,
+    this.roundMin,
     this.bleed = false,
     this.scrim,
     this.lyricsSideUp = false,
@@ -459,6 +464,7 @@ class NowPlayingScrollPage extends StatelessWidget {
   /// [nowPlayingLayout].
   final TallRow? cardRow;
   final TallRow? blockRow;
+  final double? roundMin;
 
   /// See [nowPlayingLayout].
   final double tallGap;
@@ -662,6 +668,7 @@ class NowPlayingScrollPage extends StatelessWidget {
             cardRow: cardRow,
             blockRow: blockRow,
             tallGap: tallGap,
+            roundMin: roundMin,
             chosen: chosen,
             arc: arc?.needs,
           );

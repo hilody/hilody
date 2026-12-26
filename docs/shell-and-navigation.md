@@ -336,7 +336,8 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   bar bent along it (`KArcSeekBar`), the text on the left and ♥ · Ask AI ·
   sleep timer · ⋮ on the right. `nowPlayingArcLayout` places them: spare height
   goes to the deck's row first (up to 82, with the lyrics page 144, at least
-  78 / 96), then to the cover (at most 30 % of the width). The lyrics block,
+  78 / 96; 82 with the lyrics page below 160 % text), then to the cover (at most
+  30 % of the width). The lyrics block,
   which on this kind stands over the title, is drawn for both "under the cover" and "under the title";
   where it does not fit they move to the deck, and where the text or column
   still does not fit the page is the full bleed (the square in a window not
