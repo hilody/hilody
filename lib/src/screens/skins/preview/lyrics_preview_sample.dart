@@ -1,5 +1,4 @@
 import '../../../lyrics/domain/lyrics.dart';
-import '../../../lyrics/domain/lyrics_status.dart';
 
 /// The made-up song of a lyrics skin preview: two stanzas, with translations.
 const _lines = [
