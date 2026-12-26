@@ -15,6 +15,7 @@ const Key codeGapCaretKey = ValueKey('code-gap-caret');
 /// Eight cells and the seconds of a stretch without words.
 class CodeGap extends ConsumerWidget {
   const CodeGap({
+    super.key,
     required this.end,
     required this.line,
     required this.phase,
