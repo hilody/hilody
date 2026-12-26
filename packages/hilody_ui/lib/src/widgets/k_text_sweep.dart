@@ -29,10 +29,14 @@ class KSweepSpan {
 /// wrapping, "…", ruby and semantics stay its own.
 ///
 /// The unreached part is drawn at [unsung] of its opacity, with a soft edge
-/// half a font size wide. It repaints only when that edge has moved a physical
+/// half a font size wide. The dimming fades in when the [position] arrives,
+/// except at [unsung] 0, where the fade would show the whole text first. It repaints only when that edge has moved a physical
 /// pixel or a span has ended. A `null` [position] draws [child] as it is; losing
 /// it keeps the edge where it was while the dimming fades out. [ruby] is the
 /// list given to a [KRubyText] child.
+///
+/// The text is measured again only for another [spans] or [ruby] list or a new
+/// layout: keep one list, and do not change it in place.
 class KTextSweep extends StatefulWidget {
   const KTextSweep({
     super.key,
@@ -67,7 +71,8 @@ class _KTextSweepState extends State<KTextSweep>
     super.didUpdateWidget(oldWidget);
     if ((widget.position == null) == (oldWidget.position == null)) return;
     final target = widget.position == null ? 0.0 : 1.0;
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (MediaQuery.disableAnimationsOf(context) ||
+        (widget.unsung == 0 && target == 1)) {
       _dim.value = target;
     } else {
       // The curve of the line's colour: any other lets the text flash.
@@ -148,6 +153,9 @@ class _RenderSweep extends RenderProxyBox {
   double _soft = 0;
 
   void update(_Sweep widget) {
+    if (!identical(_spans, widget.spans) || !identical(_ruby, widget.ruby)) {
+      _boxes = null;
+    }
     _spans = widget.spans;
     _ruby = widget.ruby;
     _unsung = widget.unsung;
@@ -161,7 +169,6 @@ class _RenderSweep extends RenderProxyBox {
       _position = widget.position;
       if (attached) _position?.addListener(_moved);
     }
-    _boxes = null;
     markNeedsPaint();
   }
 

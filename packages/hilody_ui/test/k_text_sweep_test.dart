@@ -68,6 +68,20 @@ Future<int Function(int x, int y)> _pixels(WidgetTester tester) async {
   return (x, y) => data!.getUint8((y * width + x) * 4 + 3);
 }
 
+/// Counts its measures: only measuring reads where a span starts in the text.
+class _CountedSpan extends KSweepSpan {
+  _CountedSpan(this.onMeasure)
+    : super(from: 0, to: 4, start: _ms(1000), end: _ms(2000));
+
+  final VoidCallback onMeasure;
+
+  @override
+  int get from {
+    onMeasure();
+    return super.from;
+  }
+}
+
 Matcher get _lit => closeTo(_full, 3);
 Matcher get _unlit => closeTo(_dim, 3);
 
@@ -325,6 +339,22 @@ void main() {
     expect(at(70, 10), _unlit);
   });
 
+  testWidgets('the text is measured once for the same spans', (tester) async {
+    var measures = 0;
+    final position = ValueNotifier(_ms(500));
+    Widget built(List<KSweepSpan> spans) =>
+        _host(_sweep(const Text('aaaa', style: _style), spans, position));
+    List<KSweepSpan> spans() => [_CountedSpan(() => measures++)];
+
+    final first = spans();
+    for (var i = 0; i < 10; i++) {
+      await tester.pumpWidget(built(first));
+    }
+    expect(measures, 1);
+    await tester.pumpWidget(built(spans()));
+    expect(measures, 2);
+  });
+
   testWidgets('a new position repaints without layout', (tester) async {
     final position = ValueNotifier(_ms(100));
     await tester.pumpWidget(
@@ -398,6 +428,27 @@ void main() {
     expect((await _pixels(tester))(10, 10), inExclusiveRange(150, 230));
     await tester.pump(KMotion.lyricStep);
     expect((await _pixels(tester))(10, 10), _unlit);
+  });
+
+  testWidgets('at unsung 0 nothing shows while the position arrives', (
+    tester,
+  ) async {
+    Widget built(ValueListenable<Duration>? position) => _host(
+      _sweep(
+        const Text('aaaa', style: _style),
+        [_span(0, 4, 1000, 1000)],
+        position,
+        unsung: 0,
+      ),
+    );
+    await tester.pumpWidget(built(null));
+    expect((await _pixels(tester))(10, 10), _lit);
+
+    await tester.pumpWidget(built(ValueNotifier(Duration.zero)));
+    for (var i = 0; i < 12; i++) {
+      expect((await _pixels(tester))(10, 10), 0, reason: 'frame $i');
+      await tester.pump(const Duration(milliseconds: 30));
+    }
   });
 
   testWidgets('a line starts and ends without a flash', (tester) async {
