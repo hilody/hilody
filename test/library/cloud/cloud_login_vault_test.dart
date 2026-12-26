@@ -361,6 +361,57 @@ void main() {
     expect(secrets.entries, isEmpty);
   });
 
+  test('a revoked login does not read as not signed in', () async {
+    await signIn('one');
+    final of = vault();
+    final first = of.loginOf((await row())!);
+    await signIn('two', of);
+    final cancelled = throwsA(
+      isA<SourceError>().having(
+        (e) => e.kind,
+        'kind',
+        SourceErrorKind.cancelled,
+      ),
+    );
+
+    await expectLater(first.read(), cancelled);
+
+    final second = of.loginOf((await row())!);
+    await of.remove(_uid, () => save(null, removed: true));
+    await expectLater(second.read(), cancelled);
+  });
+
+  test('cleaning up waits for a sign-in that is being stored', () async {
+    final of = vault();
+    final gate = Completer<void>();
+    final signingIn = of.replace(_uid, {'token': 'one'}, (ref) async {
+      await gate.future;
+      await save(ref);
+    });
+    await pumpEventQueue();
+    expect(secrets.entries, hasLength(1));
+    final cleaning = of.cleanUp();
+    await pumpEventQueue();
+    gate.complete();
+    await Future.wait([signingIn, cleaning]);
+
+    expect(await stored(of), {'token': 'one'});
+    expect(waiting(), isNull);
+  });
+
+  test('an account that cannot be read keeps its entry', () async {
+    await signIn('one');
+    await vault().replace(_uid, {'token': 'two'}, (ref) async {
+      await save(ref);
+      await db.customStatement('ALTER TABLE sources RENAME TO hidden');
+    });
+    await db.customStatement('ALTER TABLE hidden RENAME TO sources');
+
+    expect(secrets.entries, hasLength(2));
+    expect(waiting(), isNotNull);
+    expect(await stored(vault()), {'token': 'two'});
+  });
+
   test('a write waits for the change that revokes it', () async {
     await signIn('one');
     final of = vault();

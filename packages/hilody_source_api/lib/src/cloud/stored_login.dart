@@ -2,7 +2,8 @@
 /// database. Both calls throw `SourceError` with `loginStoreUnavailable` when
 /// the keyring does not answer.
 abstract interface class StoredLogin {
-  /// Null when nothing is stored: the account needs a new sign-in.
+  /// Null when nothing is stored: the account needs a new sign-in. Throws a
+  /// `cancelled` `SourceError` once this login was revoked.
   Future<Map<String, Object?>?> read();
 
   /// Does nothing once this login was revoked (signed in again, or removed).

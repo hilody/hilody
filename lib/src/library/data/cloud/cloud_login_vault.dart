@@ -207,7 +207,14 @@ class _Login implements StoredLogin {
     final name = _name;
     if (name == null) return null;
     final text = await _vault._call(() => _vault._secrets.read(name));
-    if (text == null) return null;
+    if (text == null) {
+      // Null would send an account that has just signed in again back to the
+      // sign-in page.
+      if (await _isRevoked(name)) {
+        throw const SourceError(SourceErrorKind.cancelled);
+      }
+      return null;
+    }
     try {
       final value = jsonDecode(text);
       return value is Map<String, Object?> ? value : null;
@@ -222,12 +229,14 @@ class _Login implements StoredLogin {
     final name = _name;
     if (name == null) return;
     await _vault._locked(_uid, () async {
-      final row = await _vault._row(_uid);
-      if (row == null || row.deletedAt != null || row.credentialRef != name) {
-        return;
-      }
+      if (await _isRevoked(name)) return;
       await _vault._write(name, auth);
     });
+  }
+
+  Future<bool> _isRevoked(String name) async {
+    final row = await _vault._row(_uid);
+    return row == null || row.deletedAt != null || row.credentialRef != name;
   }
 
   @override
