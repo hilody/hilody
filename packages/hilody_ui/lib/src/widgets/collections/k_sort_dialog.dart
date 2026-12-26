@@ -122,22 +122,18 @@ class _SortDialogBody<T> extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(
-          header: true,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              KSpace.x6,
-              KSpace.x6,
-              KSpace.x6,
-              KSpace.x2,
-            ),
-            child: kModalTitleRow(
-              context,
-              Text(
-                strings.title,
-                style: pickerTitleStyle(text)
-                    ?.copyWith(color: scheme.onSurface),
-              ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            KSpace.x6,
+            KSpace.x6,
+            KSpace.x6,
+            KSpace.x2,
+          ),
+          child: kModalTitleRow(
+            context,
+            Text(
+              strings.title,
+              style: pickerTitleStyle(text)?.copyWith(color: scheme.onSurface),
             ),
           ),
         ),

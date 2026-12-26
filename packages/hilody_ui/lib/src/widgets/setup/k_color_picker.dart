@@ -173,15 +173,11 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(
-            header: true,
-            child: kModalTitleRow(
-              context,
-              Text(
-                widget.title,
-                style: pickerTitleStyle(text)
-                    ?.copyWith(color: scheme.onSurface),
-              ),
+          kModalTitleRow(
+            context,
+            Text(
+              widget.title,
+              style: pickerTitleStyle(text)?.copyWith(color: scheme.onSurface),
             ),
           ),
           const SizedBox(height: KSpace.x3),
