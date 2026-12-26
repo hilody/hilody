@@ -46,7 +46,8 @@ final lyricPortraitProvider = Provider.autoDispose
       return (artist: artist, cover: TrackArt.ofOrNone(info));
     });
 
-/// The luminance, 0 to 255, under which 4 %, 50 % and 96 % of a picture lie.
+/// The luminance, 0 to 255, under which 4 % and 96 % of a picture lie, and in
+/// [mid] where two colours part it: the middle one, see [_cut].
 typedef PictureTones = ({double low, double mid, double high});
 
 /// The tones of the picture at `path`; with `crop` of its middle only. Read
@@ -105,7 +106,7 @@ Future<PictureTones?> _tones(File file, bool crop) async {
               data.getUint8((y * side + x) * 4 + 2) * .11,
     ]..sort();
     double at(double share) => light[(light.length * share).floor()];
-    return (low: at(.04), mid: at(.5), high: at(.96));
+    return (low: at(.04), mid: _cut(light), high: at(.96));
   } on Object catch (e) {
     _log.fine('the tones of a portrait were not read: ${e.runtimeType}');
     return null;
@@ -113,6 +114,35 @@ Future<PictureTones?> _tones(File file, bool crop) async {
     image?.dispose();
     codec?.dispose();
   }
+}
+
+/// The level of [light], sorted, above which a two tone picture is light. The
+/// middle pixel, unless it is one of a large flat area or leaves one side next
+/// to nothing: then the level that best parts the dark from the light (Otsu).
+/// A picture of one level is all light, never a black square.
+double _cut(List<double> light) {
+  if (light.last - light.first < 8) return light.first - 8;
+  final middle = light[light.length ~/ 2];
+  final flat = light.where((v) => (v - middle).abs() <= 4).length;
+  final above = light.where((v) => v > middle).length;
+  if (flat < light.length * .2 && above > light.length * .15) return middle;
+  final total = light.fold(0.0, (sum, v) => sum + v);
+  var below = 0.0;
+  var best = 0.0;
+  var cut = middle;
+  for (var i = 0; i < light.length - 1; i++) {
+    below += light[i];
+    if (light[i] == light[i + 1]) continue;
+    final n = i + 1;
+    final apart = below / n - (total - below) / (light.length - n);
+    final between = n * (light.length - n) * apart * apart;
+    if (between > best) {
+      best = between;
+      // A hair above the darker side, which rounding must not light.
+      cut = light[i] + .5;
+    }
+  }
+  return cut;
 }
 
 /// The artist key of the first artist of [info]; null without one.

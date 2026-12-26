@@ -132,6 +132,45 @@ void main() {
     },
   );
 
+  // Grey levels by their share of the picture, in columns.
+  for (final (name, levels, least, most) in [
+    ('a flat light ground', [(.6, 205), (.25, 150), (.15, 40)], .15, .85),
+    ('a flat dark ground', [(.65, 20), (.2, 140), (.15, 230)], .15, .85),
+    ('a full range', [for (var i = 0; i < 12; i++) (1 / 12, i * 23)], .4, .6),
+    // Nothing to part: the light colour, never the dark one.
+    ('one colour', [(1.0, 90)], 1.0, 1.0),
+  ]) {
+    test('two tones of a picture with $name both show', () async {
+      final recorder = ui.PictureRecorder();
+      final canvas = ui.Canvas(recorder);
+      var from = 0.0;
+      for (final (share, grey) in levels) {
+        canvas.drawRect(
+          ui.Rect.fromLTWH(from * 480, 0, share * 480 + 1, 480),
+          ui.Paint()..color = ui.Color.fromARGB(255, grey, grey, grey),
+        );
+        from += share;
+      }
+      final image = await recorder.endRecording().toImage(480, 480);
+      final png = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      final dir = Directory.systemTemp.createTempSync('cut');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/p.png')
+        ..writeAsBytesSync(png!.buffer.asUint8List());
+
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final of = pictureTonesProvider((path: file.path, crop: false));
+      container.listen(of, (_, _) {});
+      final cut = (await container.read(of.future))!.mid;
+      final light = levels
+          .where((l) => l.$2 > cut)
+          .fold(0.0, (sum, l) => sum + l.$1);
+      expect(light, inInclusiveRange(least - .001, most + .001));
+    });
+  }
+
   test('a picture is measured once', () async {
     final file = await _picture();
     final container = ProviderContainer();

@@ -239,8 +239,10 @@ and the column and next line are drawn solid, the oldest row unfaded. `primary` 
 read 3 : 1 on the box, or are dropped. Faded text (translation, unsung part with
 the hint, oldest row of the column) is made more solid where the skin's colours
 need it. `duotone` colours the portrait by the tones of its own picture (the 4 %,
-50 % and 96 % points): stretched between the two colours, or cut at the middle
-one with `hard`.
+50 % and 96 % points): stretched between the two colours, or cut in two with
+`hard`. The cut is the middle point; in a picture with a large flat area, or one
+it would leave almost all of one colour, it goes between the dark and the light
+part. A picture of one grey is all the light colour.
 
 Pictures: frame at most 384 pixels a side and `slice` under a quarter of its
 shorter side in pixels, mark 96, scene 1440 x 1560. A layer is decoded at the
