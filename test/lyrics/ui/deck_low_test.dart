@@ -520,13 +520,14 @@ void main() {
         'the app size for a script it lacks, and no faked bold', (
       tester,
     ) async {
-      for (final (height, lyrics) in [
-        (43.0, LyricsShown(syncedLyrics(4))),
-        (144.0, LyricsShown(syncedLyrics(4))),
-        (144.0, LyricsShown(plainLyrics(4))),
-        (43.0, LyricsShown(syncedLyrics(4, text: (i) => '夜明け$i'))),
-        (144.0, LyricsShown(syncedLyrics(4, text: (i) => '夜明け$i'))),
-        (144.0, LyricsShown(plainLyrics(4, text: (i) => '夜明け$i'))),
+      for (final (height, lyrics, translated) in [
+        (43.0, LyricsShown(syncedLyrics(4)), 'Dịch'),
+        (144.0, LyricsShown(syncedLyrics(4)), 'Dịch'),
+        (144.0, LyricsShown(syncedLyrics(4)), '訳文'),
+        (144.0, LyricsShown(plainLyrics(4)), 'Dịch'),
+        (43.0, LyricsShown(syncedLyrics(4, text: (i) => '夜明け$i')), 'Dịch'),
+        (144.0, LyricsShown(syncedLyrics(4, text: (i) => '夜明け$i')), 'Dịch'),
+        (144.0, LyricsShown(plainLyrics(4, text: (i) => '夜明け$i')), 'Dịch'),
       ]) {
         final line = lyrics.lyrics.lines[1].text;
         Future<(TextStyle, TextStyle, double)> drawn(
@@ -545,7 +546,7 @@ void main() {
             ),
             lyrics: lyrics,
             height: height,
-            translation: 'Dịch',
+            translation: translated,
           );
           Finder shown(String text) =>
               find.textContaining(text, findRichText: true).first;
@@ -559,7 +560,15 @@ void main() {
           final high = tester
               .getSize(rows.evaluate().isEmpty ? shown(line) : rows.first)
               .height;
-          final result = (of(line), of('Dịch'), high);
+          // Every rolling text of a sized face says which face it is.
+          for (final text in tester.widgetList<KRollText>(
+            find.byType(KRollText),
+          )) {
+            if (text.size != 0) {
+              expect(text.family, of(line).fontFamily);
+            }
+          }
+          final result = (of(line), of(translated), high);
           await tester.pumpWidget(const SizedBox());
           return result;
         }
@@ -574,15 +583,17 @@ void main() {
           reason: reason,
         );
         expect(high, moreOrLessEquals(plainHigh, epsilon: 1), reason: reason);
-        if (lyrics.lyrics.synced && k != 1) {
-          // The translation under the words grows the same.
+        if (lyrics.lyrics.synced) {
+          // The translation grows by its own letters, not those of the words.
+          final grown = translated == 'Dịch' ? scale : 1;
           expect(
             added.fontSize,
-            moreOrLessEquals(plainAdded.fontSize! * k, epsilon: .01),
+            moreOrLessEquals(plainAdded.fontSize! * grown, epsilon: .01),
             reason: reason,
           );
         }
-        if (font == LyricsSkinFont.vt323 || font == LyricsSkinFont.itim) {
+        if (translated == 'Dịch' &&
+            (font == LyricsSkinFont.vt323 || font == LyricsSkinFont.itim)) {
           expect(added.fontWeight, FontWeight.w400, reason: reason);
         }
       }

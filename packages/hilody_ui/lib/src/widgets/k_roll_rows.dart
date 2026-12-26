@@ -21,20 +21,49 @@ double kRollRowHeight(double size, {double ratio = 1.3, double ruby = 0}) {
   return (row - 1e-6).ceilToDouble();
 }
 
-/// How far under its row's top a text of font size [size] (scaled) is drawn in
-/// rows of [row], so the accents of a capital stay in the row: what reaches
-/// above it, but no more than the room under the descenders. None where the row
-/// is generous, as one with ruby is.
-// shortcut: fitted to Nunito Bold (23 in 30 is exact). A face taller than the
-// row (Inter; any at 34 in 39) still loses 2 to 4 px of the highest accent or
-// the dot below; only a taller row would hold both.
-double _drop(double size, double row) => math.max(
-  0,
-  math.min(
-    (.76 * size - .48 * row).ceilToDouble(),
-    (.15 * size).floorToDouble(),
-  ),
-);
+/// What a face draws, in ems of its size: its line's ascent and descent, the
+/// accent of a capital above the baseline, the lowest tail or dot below it.
+typedef _Ink = ({double ascent, double descent, double cap, double tail});
+
+/// The families the app ships, from their font files (the tallest weight);
+/// Nunito is the fit below.
+const Map<String, _Ink> _inks = {
+  'Inter': (ascent: .969, descent: .241, cap: 1.105, tail: .222),
+  'HilodyMono': (ascent: 1.02, descent: .3, cap: 1.02, tail: .225),
+  'HilodyTerm': (ascent: .8, descent: .2, cap: 1.04, tail: .16),
+  'HilodyXanh': (ascent: .97, descent: .22, cap: 1.1, tail: .19),
+  'HilodySlab': (ascent: 1.025, descent: .275, cap: 1.127, tail: .212),
+  'HilodyRound': (ascent: 1, descent: .235, cap: 1.235, tail: .23),
+  'HilodyAlegreya': (ascent: 1.016, descent: .345, cap: 1.002, tail: .243),
+  'HilodyItim': (ascent: .95, descent: .25, cap: .955, tail: .225),
+};
+
+/// How far under its row's top a text of [family] at [size] (scaled) is drawn
+/// in rows of [row], so the accents of a capital stay in the row: what reaches
+/// above it, but no more than the room under the tails (less than none: the
+/// text is raised). Inter, a face of the app itself, gives up tails where
+/// accents would lose more than 2 px.
+// shortcut: a face taller than the row loses the top of the highest accent (6
+// px for VT323, 4 for M PLUS at 23 in 30); only a taller row would hold both.
+// A font not in the table is taken for Nunito Bold (23 in 30 is exact).
+double _drop(String? family, double size, double row) {
+  if (size == 0) return 0;
+  final ink = _inks[family];
+  if (ink == null) {
+    return math.max(
+      0,
+      math.min(
+        (.76 * size - .48 * row).ceilToDouble(),
+        (.15 * size).floorToDouble(),
+      ),
+    );
+  }
+  final baseline = row * ink.ascent / (ink.ascent + ink.descent);
+  final need = math.max(0.0, (ink.cap * size - baseline).ceilToDouble());
+  final room = (row - baseline - ink.tail * size).floorToDouble();
+  final drop = math.min(need, room);
+  return family == 'Inter' ? math.max(drop, need - 2) : drop;
+}
 
 /// The strut that holds every row of [style] at [row] (scaled by [scaler]),
 /// whatever fonts the text falls back to. Give the text itself `height: 1`,
@@ -53,6 +82,7 @@ class KRollText extends ParentDataWidget<_RollData> {
     required this.kind,
     required this.row,
     this.size = 0,
+    this.family,
     this.most,
     required this.sung,
     required super.child,
@@ -61,8 +91,10 @@ class KRollText extends ParentDataWidget<_RollData> {
   final KRollKind kind;
   final double row;
 
-  /// The font size (scaled), for accents that reach above a row ([_drop]).
+  /// The font size (scaled) and family, for the ink that reaches out of a row
+  /// ([_drop]).
   final double size;
+  final String? family;
 
   /// Most rows it may take; null: as many as there is room for.
   final int? most;
@@ -78,7 +110,7 @@ class KRollText extends ParentDataWidget<_RollData> {
     final sized = data.kind != kind || data.row != row || data.most != most;
     data
       ..kind = kind
-      ..drop = _drop(size, row)
+      ..drop = _drop(family, size, row)
       ..row = row
       ..most = most
       ..sung = sung;
@@ -469,20 +501,23 @@ class _RenderRollRows extends RenderBox
         continue;
       }
       if (data.shown == 0) continue;
-      final at = data.offset + Offset(0, data.drop - _scroll(data));
+      final scroll = _scroll(data);
+      final at = data.offset + Offset(0, data.drop - scroll);
       if (data.shown >= data.rows) {
         data.clip.layer = null;
         context.paintChild(child, offset + at);
         continue;
       }
+      // Over the first row there is no other to hide: its accents stay whole.
+      final over = scroll == 0 ? data.row : 0.0;
       data.clip.layer = context.pushClipRect(
         needsCompositing,
         offset,
         Rect.fromLTWH(
           -bleed,
-          data.offset.dy,
+          data.offset.dy - over,
           size.width + 2 * bleed,
-          data.shown * data.row,
+          data.shown * data.row + over,
         ),
         (context, offset) => context.paintChild(child, offset + at),
         oldLayer: data.clip.layer,

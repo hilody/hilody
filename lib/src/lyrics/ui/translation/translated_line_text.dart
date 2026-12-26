@@ -319,6 +319,7 @@ class TranslatedLineText extends StatelessWidget {
         kind: kind,
         row: row,
         size: size,
+        family: style.fontFamily,
         most: roll.most[kind],
         sung: (rows) {
           final at = sweep?.position == null ? null : marks?.value;

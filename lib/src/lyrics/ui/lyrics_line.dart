@@ -13,7 +13,7 @@ import '../domain/translation/translation_size.dart';
 import 'lyric_sweep.dart';
 import 'lyrics_gap_mark.dart';
 import 'lyrics_text_styles.dart';
-import 'style/code_font.dart' show lyricsFaceScale, lyricsFaceWeight;
+import 'style/code_font.dart' show lyricsFace, lyricsFaceScale;
 import 'style/lyric_rows.dart';
 import 'style/lyrics_style_look.dart';
 import 'reading/reading_text_styles.dart';
@@ -270,7 +270,7 @@ class _LyricsLineState extends State<LyricsLine> {
                 size: widget.translationSize,
               ),
               deck?.translationSize,
-              face,
+              translation.text ?? text,
             ),
       originalStyle: translation == null
           ? null
@@ -294,7 +294,7 @@ class _LyricsLineState extends State<LyricsLine> {
                 size: widget.readingSize,
               ),
               deck?.readingSize,
-              face,
+              reading.text ?? text,
             ),
       rubyColor: reading == null
           ? null
@@ -309,11 +309,16 @@ class _LyricsLineState extends State<LyricsLine> {
     );
   }
 
-  /// [style] at the [size] of the deck, [face] times that in a skin's font.
-  TextStyle _onDeck(TextStyle style, double? size, double face) => size == null
+  /// [style] at the [size] of the deck, as large as a skin's font sets [text].
+  TextStyle _onDeck(TextStyle style, double? size, String text) => size == null
       ? style
-      : lyricsFaceWeight(
-          style.copyWith(fontSize: size * face, fontWeight: FontWeight.w600),
+      : lyricsFace(
+          style.copyWith(
+            fontSize: size,
+            height: 1.3,
+            fontWeight: FontWeight.w600,
+          ),
+          text,
         );
 
   /// A line not sung yet shows its first rows, a sung one its last, and the
