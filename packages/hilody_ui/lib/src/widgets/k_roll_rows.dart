@@ -21,12 +21,20 @@ double kRollRowHeight(double size, {double ratio = 1.3, double ruby = 0}) {
   return (row - 1e-6).ceilToDouble();
 }
 
-/// How far above its row the accents of a capital reach, for font size [size]
-/// (scaled) in rows of [row]: none where the row is generous.
-// shortcut: fitted to Nunito and Inter Bold at 23 in 30 and 34 in 39; a face
-// with taller accents needs its own numbers.
-double _rise(double size, double row) =>
-    math.max(0, .76 * size - .48 * row).ceilToDouble();
+/// How far under its row's top a text of font size [size] (scaled) is drawn in
+/// rows of [row], so the accents of a capital stay in the row: what reaches
+/// above it, but no more than the room under the descenders. None where the row
+/// is generous, as one with ruby is.
+// shortcut: fitted to Nunito Bold (23 in 30 is exact). A face taller than the
+// row (Inter; any at 34 in 39) still loses 2 to 4 px of the highest accent or
+// the dot below; only a taller row would hold both.
+double _drop(double size, double row) => math.max(
+  0,
+  math.min(
+    (.76 * size - .48 * row).ceilToDouble(),
+    (.15 * size).floorToDouble(),
+  ),
+);
 
 /// The strut that holds every row of [style] at [row] (scaled by [scaler]),
 /// whatever fonts the text falls back to. Give the text itself `height: 1`,
@@ -53,7 +61,7 @@ class KRollText extends ParentDataWidget<_RollData> {
   final KRollKind kind;
   final double row;
 
-  /// The font size (scaled), for accents that reach above a row.
+  /// The font size (scaled), for accents that reach above a row ([_drop]).
   final double size;
 
   /// Most rows it may take; null: as many as there is room for.
@@ -70,7 +78,7 @@ class KRollText extends ParentDataWidget<_RollData> {
     final sized = data.kind != kind || data.row != row || data.most != most;
     data
       ..kind = kind
-      ..rise = _rise(size, row)
+      ..drop = _drop(size, row)
       ..row = row
       ..most = most
       ..sung = sung;
@@ -177,7 +185,7 @@ class _Rows extends MultiChildRenderObjectWidget {
 class _RollData extends ContainerBoxParentData<RenderBox> {
   KRollKind? kind;
   double row = 0;
-  double rise = 0;
+  double drop = 0;
   int? most;
   int Function(int rows)? sung;
 
@@ -461,7 +469,7 @@ class _RenderRollRows extends RenderBox
         continue;
       }
       if (data.shown == 0) continue;
-      final at = data.offset - Offset(0, _scroll(data));
+      final at = data.offset + Offset(0, data.drop - _scroll(data));
       if (data.shown >= data.rows) {
         data.clip.layer = null;
         context.paintChild(child, offset + at);
@@ -472,9 +480,9 @@ class _RenderRollRows extends RenderBox
         offset,
         Rect.fromLTWH(
           -bleed,
-          data.offset.dy - data.rise,
+          data.offset.dy,
           size.width + 2 * bleed,
-          data.shown * data.row + data.rise,
+          data.shown * data.row,
         ),
         (context, offset) => context.paintChild(child, offset + at),
         oldLayer: data.clip.layer,
@@ -487,7 +495,7 @@ class _RenderRollRows extends RenderBox
     final data = _data(child);
     transform.translateByDouble(
       0,
-      data.offset.dy - (data.kind == null ? 0 : _scroll(data)),
+      data.offset.dy + (data.kind == null ? 0 : data.drop - _scroll(data)),
       0,
       1,
     );

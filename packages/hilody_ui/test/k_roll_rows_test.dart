@@ -217,19 +217,21 @@ void main() {
     });
 
     const above = 40;
-    const width = 120;
+    const width = 240;
+    // Accents over, a tail and a dot under.
+    const word = 'ẤẾgyụị';
 
-    /// Three rows of "Ấg" at [size] in rows of [row], [limit] of them in
+    /// [count] rows of [word] at [size] in rows of [row], [limit] of them in
     /// sight with row [sung] sung, as alpha values with [above] rows of pixels
-    /// over the text.
+    /// over the window.
     Future<List<int>> draw(
       WidgetTester tester,
       String family,
       double size,
-      double row,
-      double limit,
-      int sung,
-    ) async {
+      double row, {
+      required int count,
+      int sung = 0,
+    }) async {
       final key = GlobalKey();
       final style = TextStyle(
         fontFamily: family,
@@ -237,6 +239,7 @@ void main() {
         fontSize: size,
         height: 1,
         color: const Color(0xFF000000),
+        decoration: TextDecoration.none,
       );
       await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(
@@ -247,13 +250,13 @@ void main() {
               key: key,
               child: SizedBox(
                 width: width.toDouble(),
-                height: above + 3 * row + above,
+                height: above + row + above,
                 child: Padding(
                   padding: const EdgeInsets.only(top: above + 0.0),
                   child: Align(
                     alignment: Alignment.topLeft,
                     child: KRollRows(
-                      limit: limit,
+                      limit: row,
                       children: [
                         KRollText(
                           kind: KRollKind.words,
@@ -261,7 +264,7 @@ void main() {
                           size: size,
                           sung: (_) => sung,
                           child: Text(
-                            'Ấg\nẤg\nẤg',
+                            List.filled(count, word).join('\n'),
                             style: style,
                             strutStyle: kRollStrut(
                               style,
@@ -292,49 +295,53 @@ void main() {
       ];
     }
 
-    for (final family in ['Nunito', 'Inter']) {
-      for (final (size, row) in [(23.0, 30.0), (34.0, 39.0)]) {
-        testWidgets('$family $size in $row: the accents of the row in sight '
-            'are whole, the other rows are not drawn', (tester) async {
-          final full = await draw(tester, family, size, row, 3 * row, 0);
-          List<int> lines(List<int> of, int from, int to) =>
-              of.sublist(from * width, to * width);
-          // The first and the last row, each alone in sight.
-          for (final sung in [0, 2]) {
-            final one = await draw(tester, family, size, row, row, sung);
-            // Where row [sung] stands in the whole text.
-            final at = above + sung * row.toInt();
-            var top = at - 12;
-            while (lines(full, top, top + 1).every((a) => a == 0)) {
-              top++;
-            }
-            // Its highest pixel, at or under [top], is drawn in the window.
-            final shift = sung * row.toInt();
-            final from = sung == 0 ? top : at - (size == 23 ? 2 : 7);
-            final seen = lines(one, from - shift, above + row.toInt());
-            final whole = lines(full, from, at + row.toInt());
-            // Blending in two layers may round an edge pixel one step away.
-            expect(
-              [
-                for (var i = 0; i < whole.length; i++)
-                  (seen[i] - whole[i]).abs(),
-              ],
-              everyElement(lessThan(3)),
-              reason: 'row $sung',
-            );
-            expect(
-              lines(one, above + row.toInt(), one.length ~/ width),
-              everyElement(0),
-              reason: 'under row $sung',
-            );
-            expect(
-              lines(one, 0, above - 12),
-              everyElement(0),
-              reason: 'over row $sung',
-            );
-          }
-        });
-      }
+    // Last: rows of pixels the ink of the word may stand over and under its
+    // row, where a face is taller than the row whatever the drop.
+    for (final (family, size, row, over, under) in [
+      ('Nunito', 23.0, 30.0, 0, 0),
+      ('Nunito', 34.0, 39.0, 2, 2),
+      ('Inter', 23.0, 30.0, 0, 2),
+      ('Inter', 34.0, 39.0, 3, 4),
+    ]) {
+      testWidgets('$family $size in $row: the window holds the row in sight, '
+          'accents and tails, and nothing of the others', (tester) async {
+        // One row alone is not clipped: all of its ink shows.
+        final alone = await draw(tester, family, size, row, count: 1);
+        final inked = [
+          for (var y = 0; y < alone.length ~/ width; y++)
+            if (alone.sublist(y * width, (y + 1) * width).any((a) => a > 0))
+              y - above,
+        ];
+        expect(inked.first, greaterThanOrEqualTo(-over));
+        expect(inked.last, lessThan(row + under));
+        final from = above * width;
+        final to = (above + row.toInt()) * width;
+        for (final sung in [0, 1, 2]) {
+          final one = await draw(
+            tester,
+            family,
+            size,
+            row,
+            count: 3,
+            sung: sung,
+          );
+          // The tails of the row before and the accents of the row after may
+          // stand in the edges of the window where a face is that tall.
+          expect(
+            [
+              for (var i = from + under * width; i < to - over * width; i++)
+                (one[i] - alone[i]).abs(),
+            ],
+            everyElement(lessThan(3)),
+            reason: 'in the window, row $sung',
+          );
+          expect(
+            [...one.sublist(0, from), ...one.sublist(to)],
+            everyElement(0),
+            reason: 'outside the window, row $sung',
+          );
+        }
+      });
     }
   });
 }
