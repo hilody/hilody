@@ -30,6 +30,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../lyrics/ui/lyrics_ui_host.dart' show syncedLyrics;
 import '../../../playback/support/ui_host.dart';
 import '../../../shell/support/player_panel_harness.dart';
+import '../../../support/async_settle.dart';
+import 'support/now_playing_cover_pixels.dart';
+
+const _bar = 24.0;
 
 /// The fade of the picture, not the one the next songs run out in.
 final _coverFade = find.byElementPredicate(
@@ -38,10 +42,6 @@ final _coverFade = find.byElementPredicate(
       e.findAncestorWidgetOfExactType<NowPlayingDeck>() == null,
   description: 'the fade of the cover',
 );
-import '../../../support/async_settle.dart';
-import 'support/now_playing_cover_pixels.dart';
-
-const _bar = 24.0;
 
 /// What the top of the playing song's cover is taken to be.
 class _Top extends Notifier<Color> {
@@ -147,10 +147,7 @@ void main() {
     expect((picture.left, picture.top, picture.width), (0, 0, 393));
     final title = tester.getRect(find.byType(NowPlayingTitleRow));
     expect(title.top, greaterThanOrEqualTo(picture.bottom + 8));
-    expect(
-      tester.getRect(_coverFade).bottom,
-      closeTo(picture.bottom, 1),
-    );
+    expect(tester.getRect(_coverFade).bottom, closeTo(picture.bottom, 1));
     expect(find.byType(NowPlayingTitleRow).hitTestable(), findsOneWidget);
     expect(find.byIcon(KIcons.moreVert).hitTestable(), findsOneWidget);
   });
