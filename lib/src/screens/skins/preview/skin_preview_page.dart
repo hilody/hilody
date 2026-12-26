@@ -220,12 +220,15 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
         ),
       ),
     );
+    // Before the stage is built, so before anything listens to the clock.
+    if (data.partPreview case final part?) _clock.play(part.length);
     final showExport = ref.watch(documentPickerSupportedProvider);
     final decodedReady =
         data.decoded != null &&
         !data.decoded!.isLoading &&
         data.decoded!.hasValue;
     final canExport =
+        !data.broken &&
         !_session.preparing &&
         !_session.downloadFailed &&
         !_session.busyAction &&

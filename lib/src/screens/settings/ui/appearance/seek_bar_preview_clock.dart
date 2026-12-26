@@ -12,8 +12,8 @@ const double seekPreviewStart = 0.32;
 /// not by everything it missed.
 const Duration _maxStep = Duration(milliseconds: 50);
 
-/// A fake playback clock for the seek bar preview: a position that runs along
-/// [seekPreviewDuration] and loops at the end. No audio and no player: it never
+/// A fake playback clock for the previews: a position that runs along its
+/// [duration] and loops at the end. No audio and no player: it never
 /// touches the real playback state.
 ///
 /// It runs a single [Ticker] only while the clock is [playing]. Under reduced
@@ -39,6 +39,7 @@ class SeekPreviewClock extends ChangeNotifier {
   bool _disposed = false;
   bool _holding = false;
   Duration? _last;
+  Duration _duration = seekPreviewDuration;
 
   /// True while the preview plays (the page opens playing).
   bool get playing => _playing.value;
@@ -50,9 +51,17 @@ class SeekPreviewClock extends ChangeNotifier {
   /// starts playing; a later switch to false pauses it.
   bool get motionAllowed => _motionAllowed;
 
-  Duration get duration => seekPreviewDuration;
+  Duration get duration => _duration;
 
-  Duration get position => seekPreviewDuration * _fraction;
+  Duration get position => _duration * _fraction;
+
+  /// Plays a pretend track [length] long from its start instead; nothing when
+  /// it already does. It tells no listener: call it before there are any.
+  void play(Duration length) {
+    if (_disposed || length == _duration) return;
+    _duration = length;
+    _fraction = 0;
+  }
 
   /// Whether the ticker is running (a muted ticker still counts).
   @visibleForTesting
@@ -87,7 +96,7 @@ class SeekPreviewClock extends ChangeNotifier {
 
   void seekTo(Duration to) {
     if (_disposed) return;
-    final total = seekPreviewDuration.inMicroseconds;
+    final total = _duration.inMicroseconds;
     _fraction = (to.inMicroseconds / total).clamp(0.0, 1.0);
     notifyListeners();
   }
@@ -110,7 +119,7 @@ class SeekPreviewClock extends ChangeNotifier {
     var step = elapsed - last;
     if (step > _maxStep) step = _maxStep;
     if (step.isNegative) return;
-    _fraction += step.inMicroseconds / seekPreviewDuration.inMicroseconds;
+    _fraction += step.inMicroseconds / _duration.inMicroseconds;
     if (_fraction >= 1) _fraction = 0;
     notifyListeners();
   }

@@ -56,14 +56,15 @@ class SkinPreviewViewData {
 
   bool get wholeInUse => set.isNotEmpty && set.every(partsInUse.contains);
 
-  /// Shown instead of the seek bar ([draw] is then null).
+  /// Shown instead of the seek bar; [draw] is then the seek bar of the same
+  /// package, shown under it.
   final SkinPartPreview? partPreview;
 
   /// The pictures of the part cannot be decoded.
   final bool broken;
 
   /// There is something to show and use.
-  bool get drawable => draw != null || partPreview != null;
+  bool get drawable => !broken && (draw != null || partPreview != null);
 
   /// The part being shown.
   String get part => partPreview?.part ?? 'seekbar';
@@ -229,7 +230,9 @@ SkinPreviewViewData _resolveInstalled(
         ),
       );
     }
-  } else if (heldPackage != null && input.packageDecodeKey != null) {
+  } else if (heldPackage != null &&
+      heldPackage.manifest.seekbar != null &&
+      input.packageDecodeKey != null) {
     draw = _drawFromPackage(installedId, heldPackage);
     decoded = ref.watch(
       playback_skin.packageSkinProvider(input.packageDecodeKey!),
@@ -249,10 +252,6 @@ SkinPreviewViewData _resolveInstalled(
             (heldPackage == null ? null : heldSceneFiles(heldPackage));
   final shown = skinPartPreviewOf(manifest, input.target.part, files: files);
   final broken = shown?.part == 'lyrics' && _sceneFailed(ref, files);
-  if (shown != null) {
-    draw = null;
-    decoded = null;
-  }
   // A skin that cannot be read has nothing to show or use.
   final partPreview = installedView?.unreadableReason == null && !broken
       ? shown
@@ -331,9 +330,9 @@ SkinPreviewViewData _resolveUninstalled(Ref ref, SkinPreviewInput input) {
       shown?.part == 'lyrics' &&
       _sceneFailed(ref, files);
   final partPreview = broken ? null : shown;
-  if (shown == null &&
-      previewPackage != null &&
+  if (previewPackage != null &&
       manifest != null &&
+      (shown == null || manifest.seekbar != null) &&
       input.packageDecodeKey != null) {
     draw = _drawFromPackage(previewInstallId ?? '', previewPackage);
     decoded = ref.watch(

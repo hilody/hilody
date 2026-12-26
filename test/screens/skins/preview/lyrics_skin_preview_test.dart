@@ -20,8 +20,10 @@ import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
 import 'package:hilody/src/plugins/state/skins/installed_skin_lyrics_source.dart';
 import 'package:hilody/src/screens/skins/parts/skin_part_screen.dart';
 import 'package:hilody/src/screens/skins/preview/lyrics_preview_frame.dart';
+import 'package:hilody/src/screens/skins/preview/skin_preview_controls.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_stage.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_target.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/skin_store_fixtures.dart';
@@ -116,9 +118,10 @@ void main() {
     Finder sung(int index) => find.byWidgetPredicate(
       (w) => w is LyricsLine && w.index == index && w.active.value == index,
     );
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 5));
-    await tester.pump(const Duration(milliseconds: 100));
+    // The pretend clock takes a frame at a time.
+    for (var i = 0; i < 100; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
     expect(sung(1), findsOneWidget);
 
     await tester.tap(find.text('I keep the window open wide'));
@@ -172,6 +175,48 @@ void main() {
     expect(find.text('Using the lyrics part.'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('a set plays its lyrics over its seek bar on one clock, with '
+      'the player buttons', (tester) async {
+    await pumpSkinPreview(
+      tester,
+      SkinStoreFixture(items: [_item(set: true)]),
+      target: InstalledSkinPreviewTarget(_id, part: 'lyrics'),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(PreviewSeekBar), findsOneWidget);
+    expect(find.byType(CoverTintBackground), findsOneWidget);
+    expect(find.text('0:34'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Pause'));
+    await tester.pump();
+    await tester.tap(find.text('And every car that passes through'));
+    await tester.pump();
+    expect(find.text('0:08'), findsOneWidget);
+    // Paused, the clock stands.
+    for (var i = 0; i < 100; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.text('0:08'), findsOneWidget);
+
+    List<Color>? ground() => tester
+        .widget<CoverTintBackground>(find.byType(CoverTintBackground))
+        .palette;
+    final first = ground();
+    await tester.tap(find.byIcon(KIcons.skipNext));
+    await tester.pump();
+    expect(ground(), isNot(first));
+    await tester.tap(find.byIcon(KIcons.skipPrevious));
+    await tester.pump();
+    expect(ground(), first);
+
+    await tester.tap(find.byTooltip('Play'));
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.text('0:08'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('a lyrics skin with its files gone cannot be used, and the '
