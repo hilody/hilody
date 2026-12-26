@@ -269,17 +269,16 @@ void main() {
   });
 
   group('the own source could not answer', () {
-    final scenarios = <(String, RunOutcome, Type)>[
-      ('fails', const RunFailed(RunFailReason.timeout), LookupFailed),
-      ('is busy', const RunBusy(), LookupFailed),
-      ('is paused', RunPaused(DateTime.utc(2026, 11, 23, 12, 5)), LookupFailed),
+    final scenarios = <(String, RunOutcome)>[
+      ('fails', const RunFailed(RunFailReason.timeout)),
+      ('is busy', const RunBusy()),
+      ('is paused', RunPaused(DateTime.utc(2026, 11, 23, 12, 5))),
       (
         'is unavailable',
         const RunUnavailable(RunUnavailableReason.notInstalled),
-        LookupFailed,
       ),
     ];
-    for (final (name, outcome, type) in scenarios) {
+    for (final (name, outcome) in scenarios) {
       test(
         'it $name: the next source is asked, its find leaves the end',
         () async {
