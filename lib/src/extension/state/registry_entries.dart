@@ -3,7 +3,8 @@ import 'dart:io';
 import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderContainer;
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show ProviderContainer, WidgetRef;
 import 'package:hilody_source_api/hilody_source_api.dart' show CloudSource;
 
 import '../domain/license.dart';
@@ -350,6 +351,30 @@ typedef CloudAccountPageBuilder = Widget Function(
   String? setupPath,
 });
 
+/// A row a cloud source puts between the songs of an open folder. The app gives
+/// it a place and nothing else: the source draws it and pads it.
+class FolderInsert {
+  const FolderInsert({
+    required this.beforeSong,
+    required this.key,
+    required this.builder,
+  });
+
+  /// The songs above it, in the order shown; 0 is above the first one. A
+  /// position past the songs read so far waits for more pages and is dropped
+  /// when the folder ends first. A negative one never shows.
+  final int beforeSong;
+
+  /// Keeps the row's state across rebuilds; unique within the folder.
+  final Key key;
+
+  /// Gets the list's width and at most 800 dp of height, so it has to size
+  /// itself. A builder that throws leaves this row out; an error further down
+  /// its tree does not. A row that watches something does it in a `Consumer` of
+  /// its own.
+  final WidgetBuilder builder;
+}
+
 /// A cloud source and how the app shows it.
 class CloudSourceEntry {
   const CloudSourceEntry({
@@ -361,6 +386,7 @@ class CloudSourceEntry {
     required this.emptyText,
     required this.accountPage,
     this.requiredFeature,
+    this.folderInserts,
     this.sharesWithAi = true,
   });
 
@@ -378,6 +404,20 @@ class CloudSourceEntry {
 
   /// Null = free.
   final ProFeature? requiredFeature;
+
+  /// The rows between the songs of the folder [folderId] (`''` is the root) of
+  /// the account [uid]; only asked for a source of folders. It is called on
+  /// every build of the folder page, so it must be cheap and start no work
+  /// itself: it watches a provider through [ref], which builds the page again
+  /// when the answer changes. Not asked while searching or while the source is
+  /// locked. The rows are no songs: not played, counted or selected. Null =
+  /// none.
+  final List<FolderInsert> Function(
+    WidgetRef ref, {
+    required String uid,
+    required String folderId,
+  })?
+  folderInserts;
 
   /// False = nothing about this source's songs may reach the AI.
   final bool sharesWithAi;

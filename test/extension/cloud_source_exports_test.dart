@@ -83,6 +83,17 @@ Future<Result<void, SourceError>> _ask(WidgetRef ref, String uid) =>
       (provider, cancel) async => const Ok(null),
     );
 
+/// What a source of folders puts between the songs.
+List<FolderInsert> _inserts(
+  WidgetRef ref, {
+  required String uid,
+  required String folderId,
+}) => const [
+  FolderInsert(beforeSong: 0, key: ValueKey('note'), builder: _note),
+];
+
+Widget _note(BuildContext context) => const SizedBox.shrink();
+
 /// The page needs the app's translations to be pumped, which this group does
 /// not export: what is checked here is that it compiles from the package alone.
 void main() {
@@ -115,6 +126,6 @@ void main() {
     expect(page.prefill?.kind, 'fake-cloud');
     expect(cloudAccountsProvider, isNotNull);
     expect(cloudAccountRepositoryProvider, isNotNull);
-    expect(<Function>[_state, _ask], isNotEmpty);
+    expect(<Function>[_state, _ask, _inserts], isNotEmpty);
   });
 }
