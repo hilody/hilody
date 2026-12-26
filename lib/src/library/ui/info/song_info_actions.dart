@@ -50,6 +50,7 @@ class SongInfoMoreButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => KIconButton(
     tooltip: AppLocalizations.of(context).libraryInfoMore,
+    // reuse-ok: more-button: page header padding; KMoreButton's would change the height
     icon: KIcons.moreVert,
     onPressed: onPressed,
   );

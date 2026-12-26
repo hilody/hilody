@@ -237,6 +237,7 @@ class _DesktopNowPlayingHeaderState
               ),
             ViaKeyboardTracker(
               builder: (context, viaKeyboard) => KIconButton(
+                // reuse-ok: more-button: needs a focusNode, which KMoreButton does not take
                 icon: KIcons.moreVert,
                 tooltip: l10n.playbackMore,
                 focusNode: _moreFocus,

@@ -208,6 +208,7 @@ class NowPlayingTitleRow extends StatelessWidget {
               fadeInStart: KPanelFeel.detailFadeInStart,
               child: Align(
                 child: KIconButton(
+                  // reuse-ok: more-button: large player icon, which KMoreButton does not have
                   icon: KIcons.moreVert,
                   size: KIconSize.lg,
                   padding: const EdgeInsets.all(

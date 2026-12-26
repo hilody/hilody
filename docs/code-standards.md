@@ -178,6 +178,7 @@ active rule ids.
 | Copy to the clipboard | `copyText` | `packages/hilody_ui/lib/src/widgets/copy_text.dart` | `raw-clipboard` |
 | Error line under a field or row | `KErrorLine` | `packages/hilody_ui/lib/src/widgets/form/k_error_line.dart` | |
 | Leave your own page | `leavePage`, `leavePageWhenShown` | `lib/src/library/ui/leave_page.dart` | `page-leave` |
+| ⋮ button | `KMoreButton`, `LibraryMoreButton` | `packages/hilody_ui/lib/src/widgets/k_more_button.dart`, `lib/src/library/ui/` | `more-button` |
 | Data for a `ui/` file | a provider or command in `state/`, never an import of `data/` or `database/` | `lib/src/<module>/state/` | `ui-no-data` |
 | Open settings at a section | `?section=` + `KRevealScope` / `KRevealTarget` | `packages/hilody_ui/lib/src/widgets/setup/k_reveal.dart` | |
 | Empty state, notice, detail title, section | `KEmpty`, `KInlineNotice`, `KDetailTitle`, `SetupSection` | `packages/hilody_ui/lib/src/widgets/` | |

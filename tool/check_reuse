@@ -62,6 +62,7 @@ raw-dialog @@ \b(showDialog|showModalBottomSheet|showGeneralDialog)\s*(<[^>]*>)?
 raw-page-route @@ \b(MaterialPageRoute|CupertinoPageRoute|PageRouteBuilder)\s*(<[^>]*>)?\( @@ raw page route: use showKFullPage (hilody_ui) or a go_router route @@ lib/
 raw-control @@ \b(Switch|Checkbox|Radio|Slider|SwitchListTile|CheckboxListTile|RadioListTile|ListTile|FilterChip|ChoiceChip|SegmentedButton|IconButton)(\.adaptive)?(<[^>]*>)?\( @@ raw Material control: use the hilody_ui one (docs/design-system.md, Core rules) @@ lib/
 raw-menu @@ \b(MenuAnchor|PopupMenuButton|DropdownButton|DropdownMenu|showMenu)\s*(<[^>]*>)?\( @@ raw Material menu: use the shared menu or picker of hilody_ui (docs/design-system.md) @@ lib/
+more-button @@ KIcons\.moreVert @@ ⋮ button by hand: use KMoreButton (hilody_ui) or LibraryMoreButton @@ lib/
 text-input-focus @@ findAncestorWidgetOfExactType<EditableText> @@ "is the user typing" by hand: use textInputFocused (hilody_ui text_input_focus.dart) @@ lib/ packages/hilody_ui/lib/ --except packages/hilody_ui/lib/src/layout/text_input_focus.dart
 tab-pager @@ \bPageView(\.[a-z]+)?\( @@ swipeable tabs by hand: use KTabPager (hilody_ui) @@ lib/
 page-gutter @@ KLayout\.gutter(Desktop|Mobile) @@ page gutter by hand: use KLayout.gutterOf or KPageFrame (hilody_ui) @@ lib/ packages/hilody_ui/lib/
