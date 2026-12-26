@@ -210,6 +210,7 @@ class _RouteRowState extends State<RouteRow> {
                       end: data.gapEnd!,
                       phase: phase,
                       size: size,
+                      station: centered ? null : station,
                     )
                   : words,
             ),
@@ -380,12 +381,17 @@ class _Stretch extends ConsumerWidget {
     required this.end,
     required this.phase,
     required this.size,
+    required this.station,
   });
 
   final Duration start;
   final Duration end;
   final LyricPhase phase;
   final double size;
+
+  /// The seconds stand beside the station, this far down; null centres them
+  /// under it.
+  final double? station;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -399,17 +405,25 @@ class _Stretch extends ConsumerWidget {
     );
     final theme = Theme.of(context);
     final ink = theme.colorScheme.onSurface;
+    final fontSize = size * (current ? .68 : .56);
+    final half = MediaQuery.textScalerOf(context).scale(fontSize) * 1.3 / 2;
     return ExcludeSemantics(
-      child: Text(
-        AppLocalizations.of(context).lyricsChatGapLeft(left),
-        style: theme.textTheme.bodyMedium?.copyWith(
-          color: current
-              ? ink
-              : ink.withValues(alpha: theme.extension<LyricsDimFloor>()!.alpha),
-          fontSize: size * (current ? .68 : .56),
-          height: 1.3,
-          fontWeight: FontWeight.w500,
-          fontFeatures: const [FontFeature.tabularFigures()],
+      child: Padding(
+        padding: EdgeInsets.only(top: math.max(0, (station ?? 0) - half)),
+        child: Text(
+          AppLocalizations.of(context).lyricsChatGapLeft(left),
+          textAlign: station == null ? TextAlign.center : null,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: current
+                ? ink
+                : ink.withValues(
+                    alpha: theme.extension<LyricsDimFloor>()!.alpha,
+                  ),
+            fontSize: fontSize,
+            height: 1.3,
+            fontWeight: FontWeight.w500,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
         ),
       ),
     );

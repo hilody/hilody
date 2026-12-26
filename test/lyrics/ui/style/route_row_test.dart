@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -684,6 +685,39 @@ void main() {
     expect(find.text('6 s'), findsNothing);
     expect(find.text('10 s'), findsNothing);
     expect(find.textContaining('Nhạc dạo'), findsNothing);
+  });
+
+  testWidgets('the seconds of a stretch stand level with its station', (
+    tester,
+  ) async {
+    await open(tester, line: 2, at: 12000);
+    expect(
+      tester.getCenter(find.text('6 s')).dy - tester.getTopLeft(_row(2)).dy,
+      moreOrLessEquals(_station(tester, 2).station, epsilon: .5),
+    );
+  });
+
+  testWidgets('centred, the seconds of a stretch stand under its station', (
+    tester,
+  ) async {
+    await open(tester, line: 2, at: 12000, align: LyricsAlign.center);
+    final text = tester.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.text('6 s'),
+        matching: find.byType(RichText),
+        matchRoot: true,
+      ),
+    );
+    final drawn = text
+        .getBoxesForSelection(
+          const TextSelection(baseOffset: 0, extentOffset: 3),
+        )
+        .map((box) => box.toRect())
+        .reduce((a, b) => a.expandToInclude(b));
+    expect(
+      text.localToGlobal(drawn.center).dx,
+      moreOrLessEquals(tester.getCenter(_row(2)).dx, epsilon: 1),
+    );
   });
 
   testWidgets('semantics has the lines, not the track, train or times', (
