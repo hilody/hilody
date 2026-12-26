@@ -32,7 +32,7 @@ mixin SyncedLyricsPlayback<T extends ConsumerStatefulWidget>
   /// The lyrics currently shown by this view.
   Lyrics get currentLyrics;
 
-  /// The clock the lines are swept by; null when none of them has word times.
+  /// The clock words are swept and the train is run by; null when nothing is.
   LyricClock? get lyricClock;
 
   /// Initializes playback index tracking and seekability observation.
