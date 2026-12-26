@@ -225,7 +225,7 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   its pages are `DeckInfoPage`, `DeckQueuePage` and `DeckLyricsPage` under a
   name row that stands still. A tall page counts for itself what fits: the next
   songs as rows with cover and artist (`upcomingProvider`, name "Next up · n
-  left"), two sharing the height where three do not fit, else one more fading
+  left"), two sharing the height where two rows do not fit, else one more fading
   under the system bar; what the app already knows of the song as tiles
   (`songCardDetailsProvider`, which refreshes nothing from a server and is read
   only while that page shows), a missing fact leaving no tile; album, genre and

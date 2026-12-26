@@ -503,17 +503,17 @@ void main() {
     expect(find.text('Tiếp theo · còn 2 bài'), findsOneWidget);
   });
 
-  testWidgets('a row too low for three songs gives its height to two', (
-    tester,
-  ) async {
+  testWidgets('a row too low for two songs of the usual height gives its '
+      'height to two', (tester) async {
     await _pump(
       tester,
       next: _known(5),
       infos: songs(),
       upcoming: wrapped,
-      row: 112,
+      row: 90,
     );
     expect(titles(tester), ['Song 5', 'Song 6']);
+    expect(find.byType(KGroundFade), findsNothing);
     final first = tester.getRect(find.text('Song 5'));
     final second = tester.getRect(find.text('Song 6'));
     final covers = find.byType(TrackCover);
@@ -527,6 +527,24 @@ void main() {
       tester.getRect(covers.at(1)).bottom,
       lessThanOrEqualTo(tester.getRect(find.byType(KBottomDeck)).bottom),
     );
+  });
+
+  testWidgets('a row with room for two songs keeps their usual height, a '
+      'third faded under them', (tester) async {
+    await _pump(
+      tester,
+      next: _known(5),
+      infos: songs(),
+      upcoming: wrapped,
+      row: 112,
+    );
+    expect(titles(tester), ['Song 5', 'Song 6', 'Song 2']);
+    final covers = find.byType(TrackCover);
+    expect(
+      tester.getCenter(covers.at(1)).dy - tester.getCenter(covers.at(0)).dy,
+      closeTo(46, .001),
+    );
+    expect(find.byType(KGroundFade), findsOneWidget);
   });
 
   testWidgets('text that is not scaled in proportion: the queue rows and the '
