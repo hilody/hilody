@@ -170,7 +170,7 @@ void main() {
               trackId: TrackId(playing.track),
               playing: true,
               index: playing.index,
-              length: 2,
+              length: 3,
             ),
           ),
         ),
@@ -189,6 +189,7 @@ void main() {
               items: [
                 QueueItem(entryId: 1, trackId: TrackId(hidden), sortKey: 'a'),
                 QueueItem(entryId: 2, trackId: TrackId(open), sortKey: 'b'),
+                QueueItem(entryId: 3, trackId: TrackId(unknown), sortKey: 'c'),
               ],
               current: playing.index,
             ),
@@ -347,6 +348,26 @@ void main() {
     final now = await run('get_now_playing');
     expect((now['queueIndex'], now['queueLength']), (0, 1));
     expect((await run('get_queue'))['current'], 0);
+  });
+
+  // Unlike `hidden`, this song shares no artist, album or genre with the open
+  // one, so any of them showing up is a leak.
+  test('the playing and queued song tells nothing of its own', () async {
+    playing = (track: unknown, index: 2);
+    container.invalidate(nowPlayingProvider);
+    container.invalidate(queueViewProvider);
+    final toolEnv = env();
+    final tools = container.read(aiToolRegistryProvider);
+    final sent = StringBuffer();
+    for (final name in ['get_now_playing', 'get_queue']) {
+      sent.writeln((await tools.byName(name)!.run(const {}, toolEnv)).text);
+    }
+    for (final variable in variableCatalog) {
+      final read = await readVariable(variable, toolEnv);
+      if (read is VariableFound) sent.writeln(read.full);
+    }
+    expectNothingSecret('$sent');
+    expect('$sent', contains('Openword'));
   });
 
   test('a blocked song leaves no gap in the ranks', () async {
