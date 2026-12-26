@@ -172,12 +172,16 @@ nothing).
   without ids clears stale refs.
 - **Persistable URLs (`persistableCoverUrl`, `cover_rule.dart`).** `cover_url`
   and `web_url` persist only for `https` URLs <= 2000 chars without userinfo,
-  port, or fragment, targeting a declared manifest host (never user-typed),
-  with no credential-shaped query params (`token`, `key`, `sig`, `hmac`, `t`,
-  `s`, `u`, etc.) or values/segments matching user settings or plugin
-  `localStorage`. Refused `web_url` clears stale links. `LinkOpener`
-  (`hilody/links` mobile, `gio open`/`xdg-open` Linux) opens validated `https`
-  links without logging them.
+  port, or fragment, on a public host name (no IP address or local name) that
+  is not one the user typed in the plugin's settings (as a URL or as
+  `host[:port]`; `localStorage` does not count). A query parameter named like a
+  credential (`t`, `s`, `u`, `sig`, `jwt`, `sid`, ..., any name holding
+  `token`, `auth`, `secret`, `session` or `signature`, or ending in `key`), or
+  a query value or path segment equal to a setting or `localStorage` value,
+  refuses the link. A refused `web_url` clears stale links; a refused picture
+  is still shown while browsing. `LinkOpener` (`hilody/links` mobile,
+  `gio open`/`xdg-open` Linux) opens validated `https` links without logging
+  them.
 - **Saved tag edits (`online_track_edits.dart`, `online/data/edits/`).** Upsert,
   insert and album refresh lay `track_edits` over the row in the same
   transaction. The artist and album ids in `extra_tags` stay the plugin's own,
@@ -208,9 +212,10 @@ tiles, top result, menus).
   `(itemKey, account)` (`CoverJob`), holds against eviction while watched, and
   cancels on last `release()`. Non-live accounts read disk only (no fetch/queue/lock).
   `CoverJobQueue` runs 4 concurrent fetches with `urgent` promotion.
-  `cover_fetch.dart` checks manifest hosts + consent, fetches via proxy
-  `fetchWhole` (<= 2 MiB, 15 s, redirects allowed off declared hosts to public
-  IPs, PNG/JPEG/WebP header check), and imports via `RustCoverImporter` (60 s
+  `cover_fetch.dart` takes any URL `judgeRequestUrl` allows, fetches via proxy
+  `fetchWhole` (<= 2 MiB, 15 s, redirects never from `https` to `http`, plain
+  `http` to local addresses only, PNG/JPEG/WebP header check), and imports via
+  `RustCoverImporter` (60 s
   cap). `CoverFailureMemory` (512 entries) keeps definite failures for session
   and temporary ones 60 s.
 - **Disk LRU and uninstall retention (`DiskLru`, `CoverInstalls`, `CoverRetain`).**
@@ -262,8 +267,9 @@ tiles, top result, menus).
 - **Opening a link from elsewhere:** `linkTargetsProvider((url, openerId))`
   lists the installed streaming plugins that declare `resolve` and whose
   pattern takes the address (opener first, then install order; patterns run
-  one at a time, no `resolve`), each with `ownSite` (host consented; `m.x`
-  also counts as `x` / `www.x`) and `locked` (Free rule). The caller debounces
+  one at a time, no `resolve`), each with `ownSite` (host declared in
+  `metadata.hosts`, the plugin's own claim and only a hint; `m.x` also counts
+  as `x` / `www.x`) and `locked` (Free rule). The caller debounces
   the address, asks before using a plugin that is not on its own site, and
   calls `openOnlineLink(context, installId, url)`. The link page then keeps the
   skeleton and, once on screen (`onlinePageCanLeave`), is replaced by the
@@ -345,8 +351,8 @@ tiles, top result, menus).
   `nowPlayingSongLinksProvider` and song menus read per track (prior answers
   never leak); online songs never open library pages. Artist/album pages link
   only while `available` and declared (album via stored ref). `songWebLink`
-  checks `persistableCoverUrl` (live: hosts + settings; removed/reinstalled:
-  public host only, no settings). `composeSongLinks` runs no plugin/network.
+  checks `persistableCoverUrl` (live: with the settings; removed/reinstalled:
+  without them). `composeSongLinks` runs no plugin/network.
   An edited album name keeps the stored album link. For an edited artist
   (`watchEditedArtists`) the stored names are matched against the plugin's: an
   equal name keeps its link, the others take the remaining plugin artists in
