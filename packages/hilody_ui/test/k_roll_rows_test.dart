@@ -67,11 +67,11 @@ Map<KRollKind, int> _shown(WidgetTester tester) {
     for (var i = 0; i < order.length; i++)
       order[i]:
           ((i + 1 == order.length
-                      ? box.size.height
-                      : top(_key(order[i + 1])) -
-                            (order[i + 1] == KRollKind.translation ? 6 : 0)) -
-                  top(_key(order[i]))) ~/
-              _row,
+                  ? box.size.height
+                  : top(_key(order[i + 1])) -
+                        (order[i + 1] == KRollKind.translation ? 6 : 0)) -
+              top(_key(order[i]))) ~/
+          _row,
   };
 }
 
