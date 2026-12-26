@@ -182,7 +182,8 @@ class _DialogStageState extends ConsumerState<DialogStage> {
     final view = layout == null || trackId == null
         ? null
         : ref.watch(trackTranslationProvider(trackId));
-    final translated = layout != null && !layout.replace;
+    // In place of the words, a translation leaves the original a small row.
+    final translated = layout != null;
 
     final key = (
       textWidth,
@@ -280,9 +281,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
 
     final line = shown >= 0 ? lines[shown] : const LyricLine(Duration.zero, '');
     final l10n = AppLocalizations.of(context);
-    final words = said.translation == null
-        ? said.text
-        : '${said.text}, ${said.translation}';
+    final words = [?said.above, said.text, ?said.translation].join(', ');
 
     Widget faded({required bool visible, required Widget child}) =>
         AnimatedOpacity(

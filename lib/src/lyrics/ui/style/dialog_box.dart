@@ -570,8 +570,8 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
       overflow: TextOverflow.ellipsis,
       textDirection: direction,
     );
+    final above = said.above;
     final added = [
-      if (said.above case final above?) small(above),
       if (said.reading case final reading?) small(reading),
       if (said.translation case final translation?)
         small(translation, direction: said.rtl ? TextDirection.rtl : null)
@@ -582,6 +582,7 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (above != null) small(above),
         words,
         if (added.isNotEmpty) const SizedBox(height: _subGap),
         ...added,
