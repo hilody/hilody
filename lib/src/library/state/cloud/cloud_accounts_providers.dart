@@ -55,7 +55,7 @@ final cloudServicesProvider = Provider<CloudServices>(
 void Function() borrowCloudStorage(
   ProviderContainer container,
   StorageProvider storage,
-) => container.exists(cloudServicesProvider)
+) => container.read(cloudServicesProvider.exists)
     ? container.read(cloudServicesProvider).connections.borrow(storage)
     : () {};
 
