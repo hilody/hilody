@@ -22,6 +22,7 @@ final browseTrackWriterProvider = Provider<BrowseTrackWriter>((ref) {
     covers: covers,
     sidecarCovers: sidecarCovers,
     providerFor: storageLookup.resolve,
+    useProvider: storageLookup.use,
     traitsOf: (kind) => cloudSourceTraitsOf(ref, kind),
     onNoLrc: lyricsMisses.mark,
     onLrcUpdated: lyricsMisses.clearLocator,

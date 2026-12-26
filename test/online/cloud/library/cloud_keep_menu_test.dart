@@ -35,6 +35,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../playback/support/fake_local_copies.dart';
+import '../../../support/browse_lookup.dart';
 import '../../../support/cloud_kinds.dart';
 import '../../../support/memory_settings_store.dart';
 import '../../../support/test_cloud_connections.dart';
@@ -153,13 +154,15 @@ Future<_Env> _pump(
       )),
       cloudBrowseTouchProvider.overrideWithValue((_) async {}),
       cloudBrowseLookupProvider.overrideWithValue(
-        (uid, cancel) async => FakeCloudBrowse(
-          onAlbum: (_, _) async => Ok(await album!),
-          onLevel: (folderId, _, _) async {
-            levels.add(folderId);
-            if (level != null) return level(folderId);
-            return Ok(tree[folderId]!);
-          },
+        browseLookup(
+          (uid, cancel) => FakeCloudBrowse(
+            onAlbum: (_, _) async => Ok(await album!),
+            onLevel: (folderId, _, _) async {
+              levels.add(folderId);
+              if (level != null) return level(folderId);
+              return Ok(tree[folderId]!);
+            },
+          ),
         ),
       ),
       // Without a resolver the account status is not read at all.

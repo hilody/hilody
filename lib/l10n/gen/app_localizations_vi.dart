@@ -15563,6 +15563,19 @@ class AppLocalizationsVi extends AppLocalizations {
       'Kiểm tra server đang chạy và máy này cùng mạng với nó. Bài đã thêm vào Thư viện chưa phát được tới khi kết nối lại.';
 
   @override
+  String get cloudKeyringTitle => 'Không mở được kho khoá của máy';
+
+  @override
+  String get cloudKeyringMessage =>
+      'Hilody chưa đọc được phiên đăng nhập nên chưa mở được tài khoản này. Tài khoản và bài trong Thư viện còn nguyên.';
+
+  @override
+  String get cloudKeyringBroken => 'Kho khoá hỏng hẳn thì đăng nhập lại.';
+
+  @override
+  String get cloudSignInAgain => 'Đăng nhập lại';
+
+  @override
   String cloudSongs(Object n) {
     return '$n bài';
   }

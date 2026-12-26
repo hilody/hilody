@@ -53,7 +53,8 @@ class Sources extends Table {
   /// Cloud accounts store their secrets under the single top-level auth key.
   TextColumn get configJson => text().withDefault(const Constant('{}'))();
 
-  /// Platform secret-store reference. Null for cloud accounts (config_json.auth).
+  /// Name of the keyring entry that holds the login of an account of a
+  /// `loginInKeyring` source. Null otherwise (config_json.auth).
   TextColumn get credentialRef => text().nullable()();
 
   // Lifecycle
