@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -39,11 +40,12 @@ class AccountStatusBand extends ConsumerWidget {
     if (phase == SyncPhase.failed) {
       // A retry of a source that cannot be used does nothing.
       final blocked = ref.watch(cloudSourceBlockProvider(account.kind)) != null;
+      final keyring = status.error?.loginStoreUnavailable ?? false;
       return KInlineNotice(
-        icon: KIcons.serverUnreachable,
+        icon: keyring ? KIcons.lockClosed : KIcons.serverUnreachable,
         tone: KInlineNoticeTone.error,
-        title: l.cloudOffline,
-        message: l.cloudReconnect,
+        title: keyring ? l.cloudKeyringTitle : l.cloudOffline,
+        message: keyring ? l.cloudKeyringMessage : l.cloudReconnect,
         actionLabel: blocked ? null : l.scanSetupRetry,
         onAction: blocked
             ? null
@@ -58,6 +60,18 @@ class AccountStatusBand extends ConsumerWidget {
                   );
                 }
               },
+        secondaryActionLabel: keyring && !blocked ? l.cloudSignInAgain : null,
+        onSecondaryAction: keyring && !blocked
+            ? () => context.push(
+                // The sign-in of the source: it makes a new keyring entry.
+                '${cloudKindOf(ref.read(extensionRegistryProvider), account.kind)!.accountsPath}/add',
+                extra: AccountPrefill(
+                  account.kind,
+                  account.root ?? '',
+                  account.account,
+                ),
+              )
+            : null,
       );
     }
     if (!scans ||

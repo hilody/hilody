@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/database/tables.dart' show PluginRow;
 import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/library/state/cloud/browse/cloud_browse_lookup.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_browse_providers.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/extension/state/registry_entries.dart';
@@ -24,6 +25,7 @@ import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 import 'package:hilody/src/plugins/state/streaming_slot_preference.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
+import 'package:hilody_source_api/testing.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -51,11 +53,17 @@ CloudAccountView _account(
 class _FakePluginRows extends Fake implements PluginRows {}
 
 class _StubLibraryBrowse implements LibraryCloudBrowse {
+  _StubLibraryBrowse([this.newestError]);
+  final SourceError? newestError;
+
   @override
   Future<Result<BrowsePage<CloudAlbumCard>, SourceError>> newest({
     String? pageToken,
     required CancelToken cancel,
-  }) async => const Ok(BrowsePage(items: []));
+  }) async => switch (newestError) {
+    final error? => Err(error),
+    null => const Ok(BrowsePage(items: [])),
+  };
 
   @override
   Future<Result<BrowsePage<CloudAlbumCard>, SourceError>> albums({
@@ -200,6 +208,7 @@ Future<_Env> _pumpRoot(
   bool disableAnimations = false,
   List<Override> overrides = const [],
   ExtensionRegistry? registry,
+  CloudBrowseLookup? lookup,
 }) async {
   tester.view.physicalSize = Size(width, 840);
   tester.view.devicePixelRatio = 1;
@@ -237,7 +246,7 @@ Future<_Env> _pumpRoot(
       pluginActivityProvider.overrideWith((ref) => const Stream.empty()),
       pluginStreamingUnlockedProvider.overrideWithValue(false),
       cloudBrowseLookupProvider.overrideWithValue(
-        browseLookup((uid, cancel) async => _StubLibraryBrowse()),
+        lookup ?? browseLookup((uid, cancel) async => _StubLibraryBrowse()),
       ),
       cloudBrowseTouchProvider.overrideWithValue((uid) async {}),
       localLibraryCoverLookupProvider.overrideWithValue(
@@ -613,5 +622,31 @@ void main() {
       ],
     );
     expect(tester.takeException(), isNull);
+  });
+
+  const closed = SourceError(
+    SourceErrorKind.unreachable,
+    loginStoreUnavailable: true,
+  );
+  const title = 'Không mở được kho khoá của máy';
+
+  testWidgets('a failed account with a closed keyring says so', (tester) async {
+    await _pumpRoot(
+      tester,
+      accounts: [_account('a', 'subsonic', 'Home')],
+      statuses: const {'a': CloudSyncStatus(SyncPhase.failed, error: closed)},
+    );
+    expect(find.text(title), findsOneWidget);
+    expect(find.text('Thử lại'), findsOneWidget);
+  });
+
+  testWidgets('a library that meets a closed keyring says so', (tester) async {
+    await _pumpRoot(
+      tester,
+      accounts: [_account('a', 'subsonic', 'Home')],
+      lookup: browseLookup((uid, cancel) async => _StubLibraryBrowse(closed)),
+    );
+    expect(find.text(title), findsOneWidget);
+    expect(find.text('Thử lại'), findsOneWidget);
   });
 }

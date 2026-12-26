@@ -26,6 +26,10 @@ String cloudStatusText(
   int? count,
 }) {
   if (s.phase == SyncPhase.needsLogin) return l.cloudLogin;
+  if (s.phase == SyncPhase.failed &&
+      (s.error?.loginStoreUnavailable ?? false)) {
+    return l.cloudKeyringTitle;
+  }
   if (!scans) {
     return s.phase == SyncPhase.failed ? l.cloudOffline : l.cloudOnline;
   }

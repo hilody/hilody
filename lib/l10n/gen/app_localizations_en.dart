@@ -16850,6 +16850,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'Make sure the server is running and on the same network. Songs in your library will play once you reconnect.';
 
   @override
+  String get cloudKeyringTitle => 'Can’t open this device’s keyring';
+
+  @override
+  String get cloudKeyringMessage =>
+      'Hilody couldn’t read the saved sign-in, so it can’t open this account. The account and the songs in your library are still there. If the keyring is broken for good, sign in again.';
+
+  @override
+  String get cloudSignInAgain => 'Sign in again';
+
+  @override
   String cloudSongs(Object n) {
     return '$n songs';
   }
