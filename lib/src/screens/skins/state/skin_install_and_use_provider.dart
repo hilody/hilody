@@ -51,7 +51,7 @@ class SkinInstallAndUse {
     };
     final ops = _ref.read(skinOpsProvider);
     // A newer version of the chosen skin may come without its lyrics.
-    _ref.read(lyricsStyleFollowsSkinsProvider);
+    followLyricsStyle(_ref.container);
 
     final SkinInstallResult result;
     try {

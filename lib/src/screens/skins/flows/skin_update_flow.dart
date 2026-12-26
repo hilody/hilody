@@ -74,11 +74,9 @@ Future<void> updateAllSkins(BuildContext context, SkinOps ops) async {
   showAppSnackBarOn(messenger, parts.join(' · '));
 }
 
-/// Read before an update, to see what the new version drops.
-void _followLyricsStyle(BuildContext context) => ProviderScope.containerOf(
-  context,
-  listen: false,
-).read(lyricsStyleFollowsSkinsProvider);
+/// Before an update, to see what the new version drops.
+void _followLyricsStyle(BuildContext context) =>
+    followLyricsStyle(ProviderScope.containerOf(context, listen: false));
 
 UpdateFailures _failuresOf(BuildContext context) => ProviderScope.containerOf(
   context,

@@ -7,6 +7,7 @@ import '../../../playback/domain/skin_seek_style.dart';
 import '../../../playback/state/installed_skin_seek_styles_provider.dart';
 import '../../../playback/state/seek_skin_providers.dart' as playback_skin;
 import '../../../playback/state/seek_skin_random_provider.dart';
+import '../../../plugins/domain/package/lyrics_spec.dart';
 import '../../../plugins/domain/package/skin_warning.dart';
 import '../../../plugins/domain/skins/skin_manifest.dart';
 import '../../../plugins/domain/skins/skin_package.dart';
@@ -226,7 +227,9 @@ SkinPreviewViewData _resolveInstalled(
   final partPreview = skinPartPreviewOf(
     manifest,
     input.target.part,
-    files: heldPackage != null
+    files: manifest?.specOf<LyricsSpec>()?.scene == null
+        ? null
+        : heldPackage != null
         ? _heldScene(heldPackage)
         : ref.watch(
             installedLyricsSkinsSourceProvider.select(

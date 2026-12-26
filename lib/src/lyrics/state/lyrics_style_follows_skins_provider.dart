@@ -9,7 +9,18 @@ import 'resolved_lyrics_style_provider.dart';
 
 final _log = Logger('lyrics_style');
 
-/// Once read, watches for a new version of the chosen lyrics skin that has no
+final _following = Expando<bool>();
+
+/// Starts [lyricsStyleFollowsSkinsProvider] for the life of [container]; call
+/// before a skin is installed or updated. A provider nothing listens to is
+/// paused, so reading it would not do.
+void followLyricsStyle(ProviderContainer container) {
+  if (_following[container] ?? false) return;
+  _following[container] = true;
+  container.listen(lyricsStyleFollowsSkinsProvider, (_, _) {});
+}
+
+/// While listened to, watches for a new version of the chosen lyrics skin that has no
 /// lyrics part, and stores the built-in style the old one stood on. A removed
 /// or unreadable skin leaves the choice alone.
 final lyricsStyleFollowsSkinsProvider = Provider<void>((ref) {

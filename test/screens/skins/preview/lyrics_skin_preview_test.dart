@@ -3,11 +3,13 @@ import 'package:hilody/src/lyrics/domain/lyrics_style_choice.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
+import 'package:hilody/src/playback/domain/seek_style_choice.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/seek_bar_style_provider.dart';
 import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
 import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
+import 'package:hilody/src/plugins/domain/skins/skin_manifest.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_manifest_parser.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
 import 'package:hilody/src/screens/skins/preview/lyrics_preview_frame.dart';
@@ -19,11 +21,25 @@ import '../support/skin_store_fixtures.dart';
 
 final _id = skinInstallIdOf(7);
 
-SkinStoreItem _item() {
-  final manifest = parseSkinManifest(
+/// A package with both parts when [set].
+SkinStoreItem _item({bool set = false}) {
+  final read = parseSkinManifest(
     '{"schema":1,"id":"letters","version":1,"name":"Letters",'
     '"license":"CC0","lyrics":{"kind":"chat"}}',
   ).fold((m) => m.manifest, (e) => throw StateError('$e'));
+  final manifest = !set
+      ? read
+      : SkinManifest(
+          schema: 1,
+          id: 'letters',
+          version: 1,
+          name: 'Letters',
+          author: '',
+          license: 'CC0',
+          description: '',
+          parts: {...sampleSkinManifest().parts, ...read.parts},
+        );
+  final parts = [if (set) 'seekbar', 'lyrics'];
   return SkinStoreItem(
     installId: _id,
     id: 'letters',
@@ -31,13 +47,13 @@ SkinStoreItem _item() {
     author: '',
     description: '',
     version: 1,
-    parts: const ['lyrics'],
+    parts: parts,
     state: SkinStoreItemState.installed,
     installed: InstalledSkinView(
       installId: _id,
       id: 'letters',
       version: 1,
-      parts: const ['lyrics'],
+      parts: parts,
       name: 'Letters',
       author: '',
       description: '',
@@ -103,6 +119,41 @@ void main() {
     expect(h.container.read(seekStyleChoiceProvider), seek);
     expect(player, 0);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a set takes both parts at once, and Undo gives both back', (
+    tester,
+  ) async {
+    showLyricsPart();
+    final h = await pumpSkinPreview(
+      tester,
+      SkinStoreFixture(items: [_item(set: true)]),
+      target: InstalledSkinPreviewTarget(_id, part: 'lyrics'),
+    );
+    final lyrics = h.container.read(lyricsStyleChoiceProvider);
+    final seek = h.container.read(seekStyleChoiceProvider);
+    expect(find.text('Lyrics only'), findsOneWidget);
+
+    await tester.tap(find.text('Use the whole set'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 750));
+    expect(h.container.read(lyricsStyleChoiceProvider), SkinLyricsStyle(_id));
+    expect(h.container.read(seekStyleChoiceProvider), SkinSeekStyle(_id));
+    expect(find.text('Using the whole set'), findsOneWidget);
+    expect(find.text('Lyrics only'), findsNothing);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pump();
+    expect(h.container.read(lyricsStyleChoiceProvider), lyrics);
+    expect(h.container.read(seekStyleChoiceProvider), seek);
+
+    await tester.tap(find.text('Lyrics only'));
+    await tester.pump();
+    expect(h.container.read(lyricsStyleChoiceProvider), SkinLyricsStyle(_id));
+    expect(h.container.read(seekStyleChoiceProvider), seek);
+    expect(find.text('Using the lyrics part.'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
   });
 
   testWidgets('both kinds draw their 800 x 320 pictures', (tester) async {
