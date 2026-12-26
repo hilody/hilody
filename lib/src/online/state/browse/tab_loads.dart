@@ -22,6 +22,9 @@ class TabLoads extends LazyLoads {
     required super.lastTitle,
   });
 
+  /// Tabs whose next page was asked for during their reload.
+  final _owedNext = <int>{};
+
   /// Loads the next page of the flat list of tab [i], only when nothing
   /// ran or failed there: a failed page waits for [retryNext], so scrolling
   /// never asks again by itself.
@@ -38,6 +41,11 @@ class TabLoads extends LazyLoads {
     if (s == null || state is! TabLoaded || call == null) return;
     final token = state.next;
     if (token == null || state.content is! TabFlat) return;
+    // The token belongs to the list the reload is about to replace.
+    if (state.refreshing) {
+      _owedNext.add(i);
+      return;
+    }
     final paging = state.paging;
     if (retry ? paging is! PagingFailed : paging is! PagingIdle) return;
     page = s.withTab(i, state.copyWith(paging: const PagingLoading()));
@@ -84,8 +92,12 @@ class TabLoads extends LazyLoads {
     if (s == null || tab == null || loaded is! TabLoaded) {
       return Future.value();
     }
+    if (loaded.refreshRetryAt?.isAfter(DateTime.now()) ?? false) {
+      return Future.value();
+    }
     final done = awaitRefresh(i);
     if (loaded.refreshing) return done;
+    _owedNext.remove(i);
     final call = tab.call;
     final generation = bump(call == null ? homeTab : i);
     if (call == null) bump(i); // lazy and next loads of the single page
@@ -131,8 +143,10 @@ class TabLoads extends LazyLoads {
     if (s == null || loaded is! TabLoaded) return;
     page = s.withTab(
       i,
-      tabAfterRefresh(loaded, result) ?? loaded.copyWith(refreshing: false),
+      tabAfterRefresh(loaded, result, DateTime.now()) ?? refreshEnded(loaded),
     );
+    // Only after an answer: a failed reload drops the owed ask.
+    if (_owedNext.remove(i) && result is OnlineOk) loadNext(i);
   }
 
   void _applyHomeRefresh(OnlineResult<HomeRead> result) {
@@ -143,12 +157,9 @@ class TabLoads extends LazyLoads {
       case OnlineOk(:final value):
         showHome(value.answer);
       case OnlineFailed(:final failure):
-        page = s.withTab(
-          0,
-          loaded.copyWith(refreshing: false, refreshFailure: failure),
-        );
+        page = s.withTab(0, refreshFailed(loaded, failure, DateTime.now()));
       case OnlineAbandoned():
-        page = s.withTab(0, loaded.copyWith(refreshing: false));
+        page = s.withTab(0, refreshEnded(loaded));
     }
   }
 

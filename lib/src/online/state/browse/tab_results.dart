@@ -86,16 +86,34 @@ TabLoaded? tabAfterLazy(
 /// (the caller clears `refreshing`).
 TabLoaded? tabAfterRefresh(
   TabLoaded loaded,
-  OnlineResult<PageRead> result, {
+  OnlineResult<PageRead> result,
+  DateTime now, {
   bool ignoreNext = false,
 }) => switch (result) {
   OnlineAbandoned() => null,
-  OnlineFailed(:final failure) => loaded.copyWith(
-    refreshing: false,
-    refreshFailure: failure,
-  ),
+  OnlineFailed(:final failure) => refreshFailed(loaded, failure, now),
   OnlineOk(:final value) => tabFromPage(value.page, ignoreNext: ignoreNext),
 };
+
+/// [loaded] with its reload over and the old content kept. A lazy section
+/// asked during the reload was never run: forgotten, so it is asked again.
+TabLoaded refreshEnded(TabLoaded loaded) => loaded.copyWith(
+  refreshing: false,
+  lazy: {
+    for (final e in loaded.lazy.entries)
+      if (e.value is! LazyLoading) e.key: e.value,
+  },
+);
+
+/// A reload that failed, with its rate limit fixed as of [now].
+TabLoaded refreshFailed(TabLoaded loaded, OnlineFailure failure, DateTime now) {
+  final at = retryAtOf(failure, now);
+  return refreshEnded(loaded).copyWith(
+    refreshFailure: failure,
+    refreshRetryAt: at,
+    refreshSpan: rateSpanOf(at, now),
+  );
+}
 
 /// Whether a failure is one the user's settings can fix.
 bool isConfigFailure(OnlineFailure failure) => const {

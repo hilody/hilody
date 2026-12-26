@@ -58,6 +58,8 @@ Widget refreshBandSliver(
   required String sourceName,
   required String tabTitle,
   required VoidCallback onRetry,
+  required DateTime? retryAt,
+  required Duration? span,
 }) => tabBandSliver(
   context,
   OnlineFailureBand(
@@ -66,8 +68,8 @@ Widget refreshBandSliver(
     compactMessage: AppLocalizations.of(context)
         .onlineTabRefreshFailed(tabTitle),
     failure: failure,
-    retryAt: failure.until,
-    span: failure.retryAfter,
+    retryAt: retryAt,
+    span: span,
     installId: installId,
     sourceName: sourceName,
     onRetry: onRetry,
