@@ -95,7 +95,15 @@ mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
   /// moved for what else has to be in view.
   double keptOffset(RenderObject object, double want) => want;
 
+  /// The offset of a view that stands its current line by a rule of its own;
+  /// null for one anchored as the style says.
+  double? ownOffset(RenderObject object) => null;
+
+  /// Whether [ownOffset] places the line.
+  bool get placesItself => false;
+
   double _revealOffset(RenderObject object) {
+    if (ownOffset(object) case final want?) return want;
     final viewport = RenderAbstractViewport.of(object);
     if (anchorsTop) {
       return keptOffset(
@@ -253,7 +261,7 @@ mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
       if (paused) return;
       if (!instant) {
         _reveal(animate: true, approached: true);
-      } else if ((anchorsFoot || anchorsTop) && !footed) {
+      } else if ((anchorsFoot || anchorsTop || placesItself) && !footed) {
         // The jump put a point of the line at the anchor, not its edge.
         _reveal(animate: false, approached: true, footed: true);
       }

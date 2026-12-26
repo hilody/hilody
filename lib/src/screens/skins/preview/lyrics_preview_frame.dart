@@ -126,17 +126,20 @@ class LyricsPreviewFrame extends StatelessWidget {
   /// [rows] with the scene behind them, lit down to the middle.
   Widget _behind(ColorScheme scheme, Widget rows) => switch (scene) {
     null => rows,
-    final pictures => CustomPaint(
-      painter: LyricsScenePainter(
-        pictures: pictures,
-        tileHeight: spec.scene!.tileHeight,
-        tint:
-            lyricsSkinColour(spec.scene!.restTint, scheme) ??
-            scheme.onSurfaceVariant,
-        pixel: 1 / skinPreviewPixelRatio,
-        place: () => (shift: 0, edge: skinPreviewLogicalSize.height / 2),
+    final pictures => SceneTinted(
+      image: pictures.rest,
+      tint:
+          lyricsSkinColour(spec.scene!.restTint, scheme) ??
+          scheme.onSurfaceVariant,
+      builder: (rest) => CustomPaint(
+        painter: LyricsScenePainter(
+          pictures: (rest: rest, played: pictures.played),
+          tileHeight: spec.scene!.tileHeight,
+          pixel: 1 / skinPreviewPixelRatio,
+          place: () => (shift: 0, edge: skinPreviewLogicalSize.height / 2),
+        ),
+        child: rows,
       ),
-      child: rows,
     ),
   };
 }

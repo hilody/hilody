@@ -560,6 +560,7 @@ class _KArcSeekBarState extends State<KArcSeekBar>
                       progress: progress,
                       width: g.width,
                       active: drag != null,
+                      dragging: drag != null,
                       seekable: _seekable,
                     ),
                     head: head,

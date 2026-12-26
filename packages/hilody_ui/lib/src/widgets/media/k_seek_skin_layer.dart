@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'k_seek_frozen_time.dart';
@@ -142,7 +144,49 @@ class _KSeekSkinLayerState extends State<KSeekSkinLayer>
       usesTime: needsTime,
       // A waveform that goes away lets the thumb down instead of dropping it.
       instant: !_motion || !widget.state.seekable,
+      rest: _rest(),
     );
+  }
+
+  /// A thumb that only bobs or sways is slow: a frame is due when its fastest
+  /// point has moved one pixel. Zero (every frame) for anything else and while
+  /// dragging.
+  Duration _rest() {
+    final thumb = widget.style.skin.thumb;
+    final emitter = widget.style.skin.emitter;
+    if (thumb == null ||
+        widget.state.dragging ||
+        thumb.animated ||
+        (emitter != null && !(emitter.overBar && widget.head != null)) ||
+        capSkinBounce(thumb.bounce) != null ||
+        thumb.pulse > 0) {
+      return Duration.zero;
+    }
+    final size = capSkinThumbSize(thumb.size);
+    final ax = thumb.anchor.dx.clamp(0.0, 1.0);
+    final ay = thumb.anchor.dy.clamp(0.0, 1.0);
+    // The corner farthest from the anchor, which the sway turns about.
+    final reach = Offset(
+      math.max(ax, 1 - ax) * size.width,
+      math.max(ay, 1 - ay) * size.height,
+    ).distance;
+    double peak(KSkinMotion? motion, double max) {
+      final capped = capSkinMotion(motion, max);
+      return capped == null ? 0 : 2 * math.pi * capped.amount / capped.seconds;
+    }
+
+    // Pixels per second.
+    final speed =
+        (peak(thumb.bob, skinMaxBob) +
+            peak(thumb.sway, skinMaxSway) * math.pi / 180 * reach) *
+        MediaQuery.devicePixelRatioOf(context);
+    if (speed <= 0) return Duration.zero;
+    final seconds = math.min(1 / speed, 0.2);
+    // Under two frames of a 60 Hz screen a rest saves nothing worth a step of
+    // two pixels.
+    return seconds < 1 / 30
+        ? Duration.zero
+        : Duration(microseconds: (seconds * 1e6).round());
   }
 
   @override
