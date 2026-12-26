@@ -1,33 +1,43 @@
-import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style_choice.dart';
 import 'package:hilody/src/lyrics/state/lyrics_scene_provider.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
-import 'package:hilody/src/playback/data/seek_skin_loader.dart';
+import 'package:hilody/src/lyrics/ui/style/scene_layer.dart';
+import 'package:hilody/src/platform/domain/document_picker.dart';
 import 'package:hilody/src/playback/domain/seek_style_choice.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/seek_bar_style_provider.dart';
+import 'package:hilody/src/plugins/domain/install/install_result.dart';
 import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
 import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
+import 'package:hilody/src/plugins/domain/package/skin_warning.dart';
+import 'package:hilody/src/plugins/domain/skins/skin_install_result.dart';
+import 'package:hilody/src/plugins/domain/skins/skin_install_rules.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_manifest.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_manifest_parser.dart';
+import 'package:hilody/src/plugins/domain/skins/skin_package.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
 import 'package:hilody/src/plugins/state/skins/installed_skin_lyrics_source.dart';
 import 'package:hilody/src/screens/skins/parts/skin_part_screen.dart';
 import 'package:hilody/src/screens/skins/preview/lyrics_preview_frame.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_controls.dart';
+import 'package:hilody/src/screens/skins/preview/skin_preview_panel.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_stage.dart';
+import 'package:hilody/src/screens/skins/preview/skin_preview_stage_area.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_target.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/memory_settings_store.dart';
+import '../../settings/support/settings_host.dart';
 import '../support/skin_store_fixtures.dart';
 
 final _id = skinInstallIdOf(7);
@@ -183,6 +193,58 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
   });
 
+  for (final (from, part) in const [('the seek bar', 'seekbar'), ('', null)]) {
+    testWidgets('a set opened from ${from.isEmpty ? 'no part' : from} runs its '
+        'lyrics over its seek bar and can take the seek bar alone', (
+      tester,
+    ) async {
+      final h = await pumpSkinPreview(
+        tester,
+        SkinStoreFixture(items: [_item(set: true)]),
+        target: InstalledSkinPreviewTarget(_id, part: part),
+      );
+      final lyrics = h.container.read(lyricsStyleChoiceProvider);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byType(SyncedLyricsView), findsOneWidget);
+      expect(find.byType(PreviewSeekBar), findsOneWidget);
+      expect(find.text('0:34'), findsOneWidget);
+      expect(find.text('Lyrics only'), findsNothing);
+      // An export draws the seek bar, not what the stage runs.
+      expect(
+        tester
+            .widget<SkinPreviewPanel>(find.byType(SkinPreviewPanel))
+            .data
+            .ownPreview,
+        isNull,
+      );
+
+      await tester.tap(find.text('Seek bar only'));
+      await tester.pump();
+      expect(h.container.read(seekStyleChoiceProvider), SkinSeekStyle(_id));
+      expect(h.container.read(lyricsStyleChoiceProvider), lyrics);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 10));
+    });
+  }
+
+  testWidgets('a skin with only a seek bar shows no lyrics', (tester) async {
+    final neon = skinStoreItemOf(
+      2,
+      id: 'neon',
+      name: 'Neon',
+      state: SkinStoreItemState.installed,
+    );
+    await pumpSkinPreview(
+      tester,
+      SkinStoreFixture(items: [neon]),
+      target: InstalledSkinPreviewTarget(neon.installId, part: 'seekbar'),
+    );
+    expect(find.byType(SkinPreviewStage), findsOneWidget);
+    expect(find.byType(SyncedLyricsView), findsNothing);
+    expect(find.text('Translated'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('a set plays its lyrics over its seek bar on one clock, with '
       'the player buttons', (tester) async {
     await pumpSkinPreview(
@@ -225,6 +287,73 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  Finder playButton() =>
+      find.widgetWithIcon(IconButton, KIcons.pause).hitTestable();
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('on a short screen at text scale $scale the whole play button '
+        'shows', (tester) async {
+      await pumpSkinPreview(
+        tester,
+        SkinStoreFixture(items: [_item(set: true)]),
+        target: InstalledSkinPreviewTarget(_id, part: 'lyrics'),
+        size: const Size(393, 660),
+        textScale: scale,
+      );
+      final stage = tester.getRect(find.byType(SkinPreviewStageArea));
+      final play = tester.getRect(playButton());
+      expect(play.height, 56);
+      expect(play.top, greaterThanOrEqualTo(stage.top));
+      expect(play.bottom, lessThanOrEqualTo(stage.bottom));
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  for (final size in const [Size(412, 915), Size(800, 390)]) {
+    for (final inset in [24.0, 34.0, 48.0]) {
+      testWidgets('at $size the play button stays over a system bar of $inset '
+          'where the stage reaches it', (tester) async {
+        await pumpSkinPreview(
+          tester,
+          SkinStoreFixture(items: [_item(set: true)]),
+          target: InstalledSkinPreviewTarget(_id, part: 'lyrics'),
+          size: size,
+        );
+        tester.view.padding = FakeViewPadding(
+          bottom: inset * tester.view.devicePixelRatio,
+        );
+        addTearDown(tester.view.resetPadding);
+        await tester.pump();
+        // Stacked, the panel is what reaches the bar.
+        if (size.width < size.height) {
+          await tester.tap(find.byIcon(KIcons.openFull));
+          await tester.pump();
+        }
+        expect(
+          tester.getRect(playButton()).bottom,
+          lessThanOrEqualTo(size.height - inset),
+        );
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
+  }
+
+  testWidgets('on a wide window the seek bar of a set stays narrow and '
+      'centred', (tester) async {
+    await pumpSkinPreview(
+      tester,
+      SkinStoreFixture(items: [_item(set: true)]),
+      target: InstalledSkinPreviewTarget(_id, part: 'lyrics'),
+      size: const Size(1300, 800),
+    );
+    final stage = tester.getRect(find.byType(SkinPreviewStageArea));
+    final bar = tester.getRect(find.byType(PreviewSeekBar));
+    expect(stage.width, greaterThan(700));
+    expect(bar.width, lessThanOrEqualTo(560));
+    expect(bar.center.dx, moreOrLessEquals(stage.center.dx, epsilon: 1));
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('a scene whose pictures cannot be decoded says so instead of '
       'playing', (tester) async {
     final item = _item(
@@ -262,6 +391,82 @@ void main() {
     final use = find.widgetWithText(FilledButton, 'Use');
     expect(tester.widget<FilledButton>(use).onPressed, isNull);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  /// A file picked for install that holds [item]'s package without its files.
+  Future<SettingsHarness> openFile(
+    WidgetTester tester,
+    SkinStoreItem item, {
+    MemorySettingsStore? store,
+    Map<String, Uint8List> assets = const {},
+  }) async {
+    final held = sampleHeldSkin(
+      installId: _id,
+      package: SkinPackage(
+        manifestBytes: Uint8List(0),
+        manifestText: '{}',
+        manifest: item.installed!.manifest!,
+        assets: assets,
+        previews: const {},
+        warnings: SkinWarnings.empty,
+        sha256: 'a' * 64,
+        size: 1,
+      ),
+      source: const FileSkinSource('letters.zip'),
+    );
+    final fixture = SkinStoreFixture();
+    fixture.skinOps.onPrepareFile = (_) async => Ok(held);
+    fixture.skinOps.onInstall = (_) async =>
+        SkinInstalled(_id, InstallOutcome.installed);
+    final h = await pumpSkinPreview(
+      tester,
+      fixture,
+      target: const FileSkinPreviewTarget(
+        PickedDocument(handle: 'h', name: 'letters.zip'),
+      ),
+      store: store,
+    );
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    return h;
+  }
+
+  for (final set in [false, true]) {
+    testWidgets('a picked scene ${set ? 'set' : 'skin'} whose pictures cannot '
+        'be decoded cannot be installed', (tester) async {
+      await openFile(
+        tester,
+        _item(
+          set: set,
+          lyrics:
+              '{"kind":"scene","rest":"assets/r.png",'
+              '"played":"assets/p.png","tileHeight":360}',
+        ),
+      );
+      expect(find.byIcon(KIcons.errorCircle), findsOneWidget);
+      final buttons = tester.widgetList<FilledButton>(
+        find.byType(FilledButton),
+      );
+      expect(buttons.length, set ? 2 : 1);
+      expect(buttons.map((b) => b.onPressed), everyElement(isNull));
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('installing a set again, its lyrics already chosen, tells of the '
+      'whole set', (tester) async {
+    final h = await openFile(tester, _item(set: true));
+    await h.container
+        .read(lyricsStyleChoiceProvider.notifier)
+        .set(SkinLyricsStyle(_id));
+    await tester.pump();
+    await tester.tap(find.text('Install and use the set'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 750));
+    expect(find.text('Using the whole “Letters” set.'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
   });
 
   testWidgets('a lyrics skin with its files gone cannot be used, and the '
@@ -306,11 +511,106 @@ void main() {
         captureLyricsPreviewPair(
           manifest.specOf<LyricsSpec>()!,
           files: LyricsSceneFiles('hill', (_) async => bytes),
-          loader: SeekSkinLoader(
-            codecFactory: (_, {targetWidth, targetHeight}) =>
-                Completer<ui.Codec>().future,
-            timeBox: const Duration(milliseconds: 1),
-          ),
+          decode: (_) async => null,
+          view: tester.view,
+        ),
+        throwsStateError,
+      );
+    });
+  });
+
+  SkinStoreItem coded() => _item(
+    lyrics:
+        '{"kind":"code","caret":{"image":"assets/a.png"},'
+        '"pictures":["assets/b.png"]}',
+  );
+
+  testWidgets('the preview of an installed code skin is handed its files', (
+    tester,
+  ) async {
+    final item = coded();
+    await pumpSkinPreview(
+      tester,
+      SkinStoreFixture(items: [item]),
+      target: InstalledSkinPreviewTarget(_id, part: 'lyrics'),
+      extraOverrides: [
+        installedLyricsSkinsSourceProvider.overrideWithBuild(
+          (ref, _) => AsyncData([
+            InstalledLyricsSkinRecord(
+              installId: _id,
+              name: 'Letters',
+              // Not the manifest's own, by which the rows could find it.
+              spec: null,
+              scene: LyricsSceneFiles('kept', (_) async => null),
+              readPreview: null,
+              previewLight: null,
+              previewDark: null,
+              hasUpdate: false,
+            ),
+          ]),
+        ),
+      ],
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    final scope = tester.widget<LyricsSceneScope>(
+      find.byType(LyricsSceneScope),
+    );
+    expect(scope.files.id, 'kept');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a picked code skin shows its pictures before it is installed', (
+    tester,
+  ) async {
+    await openFile(tester, coded(), assets: {'a.png': Uint8List(1)});
+    final scope = tester.widget<LyricsSceneScope>(
+      find.byType(LyricsSceneScope),
+    );
+    await tester.runAsync(
+      () async => expect(await scope.files.read('a.png'), isNotNull),
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the pictures of a code package hold its pictures', (
+    tester,
+  ) async {
+    final manifest = coded().installed!.manifest!;
+    expect(manifest.specOf<LyricsSpec>()!.code!.pictures, ['assets/b.png']);
+    await tester.runAsync(() async {
+      final bytes = await _green();
+      Future<Uint8List> light(LyricsSceneFiles? files) async {
+        final preview = skinPartScreen('lyrics').previewOf(manifest, files)!;
+        return (await preview.capture(tester.view)).light;
+      }
+
+      expect(
+        await light(LyricsSceneFiles('art', (_) async => bytes)),
+        isNot(await light(null)),
+      );
+    });
+  });
+
+  testWidgets('the pictures of a code skin are decoded by the given decoder', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      final asked = <String>[];
+      await captureLyricsPreviewPair(
+        coded().installed!.manifest!.specOf<LyricsSpec>()!,
+        files: LyricsSceneFiles('art', (_) async => null),
+        decodeArt: (_, request, _) async {
+          asked.add(request.path);
+          return createTestImage(width: 8, height: 8);
+        },
+        view: tester.view,
+      );
+      expect(asked, ['assets/a.png', 'assets/b.png']);
+      await expectLater(
+        captureLyricsPreviewPair(
+          coded().installed!.manifest!.specOf<LyricsSpec>()!,
+          files: LyricsSceneFiles('art', (_) async => null),
+          decodeArt: (_, _, _) async => null,
           view: tester.view,
         ),
         throwsStateError,

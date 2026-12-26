@@ -1,6 +1,5 @@
-import 'package:intl/intl.dart';
-
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../foundation/format/date_text.dart';
 import '../../../media/domain/play_context.dart';
 import '../../domain/history/history_days.dart';
 import '../../domain/playlists/playlist_models.dart';
@@ -17,9 +16,8 @@ export '../../state/display_names.dart' show savedQueueExportName;
 String savedQueueName(AppLocalizations l10n, int savedAt, DateTime today) {
   final day = localDay(DateTime.fromMillisecondsSinceEpoch(savedAt));
   final label = switch (dayLabelKind(day, today)) {
-    DayLabelKind.date => DateFormat(
-      day.year == today.year ? 'dd/MM' : 'dd/MM/yyyy',
-    ).format(day),
+    DayLabelKind.date =>
+      day.year == today.year ? dayMonthText(day) : dayText(day),
     _ => historyDayLabel(l10n, day, today),
   };
   return l10n.savedQueueName(label, historyClock(savedAt));

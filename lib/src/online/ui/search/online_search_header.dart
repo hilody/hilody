@@ -90,15 +90,14 @@ class _OnlineSearchHeaderState extends State<OnlineSearchHeader> {
     widget.focusNode.requestFocus();
   }
 
+  /// Esc with the field empty, and ↓. The empty case stays out of
+  /// [KFieldEscape]: that claims the press, and the shell's "go back" leaves a
+  /// claimed press alone.
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     if (event.logicalKey == LogicalKeyboardKey.escape) {
-      // A held Esc clears, but does not go on to leave the page.
-      if (widget.controller.text.isNotEmpty) {
-        _clear();
-      } else if (event is KeyDownEvent) {
-        widget.onEscapeWhenEmpty(event);
-      }
+      // A held Esc that just cleared the field does not go on to leave.
+      if (event is KeyDownEvent) widget.onEscapeWhenEmpty(event);
       return KeyEventResult.handled;
     }
     return event is KeyDownEvent &&
@@ -120,28 +119,33 @@ class _OnlineSearchHeaderState extends State<OnlineSearchHeader> {
         canRequestFocus: false,
         skipTraversal: true,
         onKeyEvent: _onKey,
-        // reuse-ok: raw-text-field: the page's search box, submitted by the keyboard
-        child: TextField(
+        child: KFieldEscape(
           controller: widget.controller,
-          focusNode: widget.focusNode,
-          autofocus: widget.autofocus,
-          onEditingComplete: widget.onEditingComplete,
-          textInputAction: TextInputAction.search,
-          inputFormatters: [_RuneLimit(maxQueryRunes)],
-          onChanged: widget.onChanged,
-          onSubmitted: widget.onSubmitted,
-          style: Theme.of(context).textTheme.bodyLarge,
-          cursorColor: scheme.primary,
-          decoration: InputDecoration(
-            hintText: widget.placeholder,
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            filled: false,
-            // Mockup: the text sits 3 px inside the field box on mobile.
-            contentPadding: desktop
-                ? null
-                : const EdgeInsetsDirectional.only(start: 3),
+          onEscape: _clear,
+          canEscape: () => widget.controller.text.isNotEmpty,
+          // reuse-ok: raw-text-field: the page's search box, submitted by the keyboard
+          child: TextField(
+            controller: widget.controller,
+            focusNode: widget.focusNode,
+            autofocus: widget.autofocus,
+            onEditingComplete: widget.onEditingComplete,
+            textInputAction: TextInputAction.search,
+            inputFormatters: [_RuneLimit(maxQueryRunes)],
+            onChanged: widget.onChanged,
+            onSubmitted: widget.onSubmitted,
+            style: Theme.of(context).textTheme.bodyLarge,
+            cursorColor: scheme.primary,
+            decoration: InputDecoration(
+              hintText: widget.placeholder,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              filled: false,
+              // Mockup: the text sits 3 px inside the field box on mobile.
+              contentPadding: desktop
+                  ? null
+                  : const EdgeInsetsDirectional.only(start: 3),
+            ),
           ),
         ),
       ),

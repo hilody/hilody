@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/hilody.dart';
 import 'package:hilody/src/router/app_router.dart';
-import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody/src/screens/first_run/state/first_run_gate.dart';
 import 'package:hilody/src/shell/ui/desktop_sidebar.dart';
 import 'package:hilody_ui/hilody_ui.dart';

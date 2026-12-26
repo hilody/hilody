@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_inappwebview_platform_interface/flutter_inappwebview_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -133,6 +134,26 @@ void main() {
     // The page moving on keeps what is in the field.
     await rig.commit('${homeUrl}b');
     expect(field.controller!.text, '${homeUrl}a?q=1');
+  });
+
+  testWidgets('Esc while composing keeps the address field', (tester) async {
+    final rig = WebRig(tester);
+    await rig.open();
+    await rig.commit(homeUrl);
+    await tester.tap(find.textContaining('example.com'));
+    await rig.settle();
+    await tester.showKeyboard(find.byType(TextField));
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: 'xin',
+        selection: TextSelection.collapsed(offset: 3),
+        composing: TextRange(start: 0, end: 3),
+      ),
+    );
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await rig.settle();
+    expect(find.byType(TextField), findsOneWidget);
   });
 
   for (final (typed, toast) in [

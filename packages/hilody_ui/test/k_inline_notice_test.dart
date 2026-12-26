@@ -42,6 +42,31 @@ void main() {
     expect(button.left, greaterThan(line.right - 1));
   });
 
+  for (final (width, height) in [(400.0, 40.0), (1280.0, 32.0)]) {
+    testWidgets('the main action has the shell button height at $width', (
+      tester,
+    ) async {
+      useWindow(tester, Size(width, 800));
+      await tester.pumpWidget(
+        host(
+          KInlineNotice(
+            icon: KIcons.info,
+            message: _msg,
+            actionLabel: 'Bật',
+            onAction: () {},
+            prominentAction: true,
+          ),
+        ),
+      );
+      // The painted shape; the button's own box also holds the tap target.
+      final shape = find.descendant(
+        of: find.byType(FilledButton),
+        matching: find.byType(Material),
+      );
+      expect(tester.getSize(shape).height, height);
+    });
+  }
+
   testWidgets('text only has no button', (tester) async {
     await tester.pumpWidget(host(_notice()));
     expect(find.byType(TextButton), findsNothing);

@@ -3,6 +3,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../library/ui/browse/library_list_scaffold.dart';
 import '../../../library/ui/selection/selection_inset.dart';
 import '../../state/online_data_providers.dart';
 import '../../state/search/suggest_controller.dart';
@@ -138,7 +139,7 @@ class _OnlineInputPageState extends ConsumerState<OnlineInputPage> {
             ),
             child: Padding(
               padding: EdgeInsets.symmetric(
-                horizontal: desktop ? KLayout.gutterDesktop : 0,
+                horizontal: libraryRowGutter(context),
               ),
               child: Column(
                 children: [

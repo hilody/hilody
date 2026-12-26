@@ -233,7 +233,7 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
         !_session.downloadFailed &&
         !_session.busyAction &&
         !_exporting &&
-        (data.partPreview != null || data.draw != null && decodedReady);
+        (data.ownPreview != null || data.draw != null && decodedReady);
     final stage = SkinPreviewStageArea(
       target: widget.target,
       data: data,
@@ -265,9 +265,7 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
             children: [
               Padding(
                 padding: EdgeInsets.symmetric(
-                  horizontal: desktop
-                      ? KLayout.gutterDesktop
-                      : KLayout.gutterMobile,
+                  horizontal: KLayout.gutterOf(context),
                 ),
                 child: PageHeader(
                   title: l10n.skinsPreviewTitle,
@@ -293,6 +291,9 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
               Expanded(
                 child: KPreviewSplitLayout(
                   stage: stage,
+                  minStageHeight: data.partPreview == null
+                      ? KPreviewSplitLayout.defaultMinStageHeight
+                      : skinPartStageMinHeight,
                   panel: SkinPreviewPanel(
                     data: data,
                     desktop: desktop,

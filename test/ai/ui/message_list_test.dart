@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +8,8 @@ import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/loop/loop_state.dart';
 import 'package:hilody/src/ai/state/chat_view/message_view.dart';
 import 'package:hilody/src/ai/ui/chat_jump_button.dart';
+import 'package:hilody/src/ai/ui/message_time.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../support/icon_button_finders.dart';
 import 'support/chat_list_harness.dart';
@@ -43,6 +46,20 @@ ScrollPosition _position(WidgetTester tester) =>
   final widget = tester.widget<Text>(finder);
   final text = widget.data ?? widget.textSpan!.toPlainText();
   return (text: text, top: tester.getTopLeft(finder).dy);
+}
+
+/// Tabs until the ring around [inside] reports focus.
+Future<bool> _tabToRing(WidgetTester tester, Finder inside) async {
+  final ring = find.ancestor(of: inside, matching: find.byType(KFocusRing));
+  for (var i = 0; i < 30; i++) {
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    if (ring.evaluate().isNotEmpty &&
+        tester.widget<KFocusRing>(ring.first).focused) {
+      return true;
+    }
+  }
+  return false;
 }
 
 void main() {
@@ -234,6 +251,19 @@ void main() {
       expect(jumpVisible(tester), isTrue);
     });
 
+    testWidgets('the jump button shows a focus ring', (tester) async {
+      await open(tester);
+      final p = _position(tester);
+      p.jumpTo(p.maxScrollExtent - p.viewportDimension - 100);
+      await tester.pump();
+      await tester.pump();
+      final arrow = find.descendant(
+        of: find.byType(ChatJumpButton),
+        matching: find.byIcon(KIcons.arrowDown),
+      );
+      expect(await _tabToRing(tester, arrow), isTrue);
+    });
+
     testWidgets('after a jump the scroll state is live again', (tester) async {
       await open(tester);
       final p = _position(tester);
@@ -315,6 +345,33 @@ void main() {
       await tester.tap(find.text('14:32 · 27/11/2026'));
       await tester.pump();
       expect(find.text('14:32 · 27/11/2026'), findsNothing);
+    });
+
+    testWidgets('hovering a message shows the date in a narrow window', (
+      tester,
+    ) async {
+      final setup = await pumpChatList(tester, size: const Size(400, 800));
+      await setup.setMessages(tester, [_user(1, 'hi'), _answer(2, 'hello')]);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.text('14:32').first));
+      await tester.pump();
+      expect(find.text('14:32 · 27/11/2026'), findsOneWidget);
+    });
+
+    testWidgets('the time shows a focus ring and opens on focus', (
+      tester,
+    ) async {
+      final setup = await pumpChatList(tester, size: const Size(400, 800));
+      await setup.setMessages(tester, [_user(1, 'hi'), _answer(2, 'hello')]);
+      // The label widens once focused, so look for the text inside the ink.
+      final label = find.descendant(
+        of: find.byType(MessageTime).first,
+        matching: find.byType(Text),
+      );
+      expect(await _tabToRing(tester, label), isTrue);
+      expect(find.text('14:32 · 27/11/2026'), findsOneWidget);
     });
 
     testWidgets('the footer names the model after the time', (tester) async {

@@ -24,6 +24,7 @@ import 'package:hilody/src/lyrics/ui/now_playing_lyric_state.dart';
 import 'package:hilody/src/lyrics/ui/style/scene_layer.dart';
 import 'package:hilody/src/lyrics/ui/style/scene_look.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/domain/playback_views.dart';
 import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
 import 'package:hilody/src/plugins/state/skins/installed_skin_lyrics_source.dart';
 import 'package:hilody/src/text/domain/line_reading.dart';
@@ -111,12 +112,20 @@ void main() {
     List<Override> extra = const [],
     bool scenes = true,
     Lyrics? song,
+    bool lengthKnown = true,
   }) async {
     playback = LyricPlayback();
     addTearDown(playback.dispose);
-    playback
-      ..playing.value = playing
-      ..report(at);
+    playback.playing.value = playing;
+    if (lengthKnown) {
+      playback.report(at);
+    } else {
+      playback.position.value = PlaybackPosition(
+        entryId: 1,
+        position: Duration(milliseconds: at),
+        duration: null,
+      );
+    }
     host = LyricsUiHost(
       lyrics: LyricsShown(song ?? _song),
       line: line,
@@ -338,6 +347,42 @@ void main() {
     // The last line starts at 160 s; the song ends at 180 s.
     await open(tester, line: 39, at: 170000);
     expect(_edgeShare(tester, 39), moreOrLessEquals(.5, epsilon: .03));
+  });
+
+  testWidgets('a song length that arrives under the last line lets the light '
+      'go on coming down', (tester) async {
+    // Without a length the line is over after five seconds: the clock stands.
+    await open(tester, line: 39, at: 170000, playing: true, lengthKnown: false);
+    expect(_edgeShare(tester, 39), moreOrLessEquals(1, epsilon: .03));
+    // Now 40 s to sing it in.
+    playback.position.value = const PlaybackPosition(
+      entryId: 1,
+      position: Duration(seconds: 170),
+      duration: Duration(seconds: 200),
+    );
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(_edgeShare(tester, 39), moreOrLessEquals(.25, epsilon: .03));
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(_edgeShare(tester, 39), greaterThan(.26));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the last line on the card lasts as long as the song', (
+    tester,
+  ) async {
+    await openCard(tester);
+    await pumpCard(tester);
+    host.setLine(39);
+    await report(tester, 170000);
+    await tester.pumpAndSettle();
+    // Half sung, from 160 s to the end of the song at 180 s.
+    expect(
+      _painter(tester).drawn!.shift,
+      moreOrLessEquals(-39.5 * 48, epsilon: 1),
+    );
+    await tester.pumpWidget(const SizedBox());
   });
 
   test('the last line ends with its words, else with the song, else after '

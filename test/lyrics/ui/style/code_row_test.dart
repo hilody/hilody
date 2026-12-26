@@ -23,6 +23,8 @@ import 'package:hilody/src/lyrics/ui/style/lyrics_style_look.dart';
 import 'package:hilody/src/lyrics/ui/translation/line_translation.dart';
 import 'package:hilody/src/lyrics/ui/style/code_art.dart';
 import 'package:hilody/src/lyrics/ui/style/code_caret.dart';
+import 'package:hilody/src/lyrics/ui/style/code_colors.dart';
+import 'package:hilody/src/lyrics/ui/style/code_skin.dart';
 import 'package:hilody/src/lyrics/ui/style/code_ground.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
@@ -59,6 +61,12 @@ final _lines = [
   LyricLine(_s(26), ''),
   LyricLine(_s(27), 'Night'),
 ];
+
+/// A line of one letter [length] times that has a picture, of the letters from
+/// [first].
+String pictured(int length, {int first = 97}) =>
+    [for (var i = 0; i < 26; i++) String.fromCharCode(first + i) * length]
+        .firstWhere((text) => (codeHash(text) >> 5) % 3 == 0);
 
 void main() {
   late LyricsUiHost host;
@@ -149,6 +157,22 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  Future<void> skinned(
+    WidgetTester tester,
+    LyricsCode code, {
+    List<LyricLine>? lines,
+    String? translation,
+    Map<String, ui.Image>? art,
+    bool still = false,
+  }) => pump(
+    tester,
+    lines: lines,
+    translation: translation,
+    art: art,
+    still: still,
+    skin: LyricsSpec(kind: LyricsSkinKind.code, code: code),
+  );
 
   Finder row(int index) => find.byType(CodeRow).at(index);
 
@@ -1030,7 +1054,7 @@ void main() {
         font: LyricsSkinFont.vt323,
         code: LyricsCode(
           light: _dark,
-          statement: (head: r'$ {fn} ', open: '"', close: '"', tail: ''),
+          statement: (head: r'$ {fn} ', open: '"', close: '"', tail: ';'),
           comment: (before: '# ', after: ''),
           functions: ['shout'],
           numbers: false,
@@ -1043,6 +1067,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(codeNumberKey), findsNothing);
+    // The colours of a skin do not follow the ground of the page.
+    expect(within(0, KGroundColors<CodeColors>), findsNothing);
     final head = find.textContaining(r'$ shout', findRichText: true);
     expect(head, findsNWidgets(_lines.where((l) => !l.isGap).length));
     expect(find.textContaining('# Đi đi', findRichText: true), findsOneWidget);
@@ -1061,10 +1087,66 @@ void main() {
     expect(spans.first.style!.backgroundColor, const Color(0xFF303030));
     // The closing quote would vanish on a marker of its own colour.
     expect(spans[1].style!.backgroundColor, Colors.transparent);
+    expect(spans[2].style!.backgroundColor, Colors.transparent);
     final painter =
         tester.widget<CustomPaint>(find.byKey(codeGroundKey)).painter!
             as CodeGroundPainter;
     expect(painter.grounds, const [Color(0xFF101010)]);
+  });
+
+  testWidgets('a marker lies behind words with readings, not behind the '
+      'readings', (tester) async {
+    active.value = 0;
+    await pump(
+      tester,
+      lines: const [LyricLine(Duration.zero, '漢字')],
+      reading: const LineReading(ruby: [RubySpan(start: 0, end: 2, text: 'か')]),
+      skin: const LyricsSpec(
+        kind: LyricsSkinKind.code,
+        code: LyricsCode(light: _dark, activeLine: CodeActiveLine.marker),
+      ),
+    );
+    final words = find.byType(KRubyText);
+    expect(
+      tester.widget<KRubyText>(words).style!.backgroundColor,
+      const Color(0xFF303030),
+    );
+    final reading = tester.widget<RichText>(
+      find.descendant(of: words, matching: find.text('か', findRichText: true)),
+    );
+    expect(reading.text.style!.backgroundColor, Colors.transparent);
+  });
+
+  testWidgets('the colours of a skin are lifted to read on its texture too', (
+    tester,
+  ) async {
+    active.value = 0;
+    await skinned(
+      tester,
+      const LyricsCode(
+        light: (
+          background: [0x000000],
+          text: 0xFFFFFF,
+          primary: null,
+          secondary: null,
+          function: null,
+          // 3.3 to 1 on the ground, 2.6 to 1 on a dot.
+          code: SkinRgbColor(0x606060),
+          comment: null,
+          accent: null,
+          line: null,
+          pattern: 0x202020,
+        ),
+        texture: CodeTexture.dots,
+      ),
+    );
+    final quote = tester.widget<Text>(
+      find.descendant(of: row(0), matching: find.text('"')),
+    );
+    expect(
+      contrastRatio(quote.style!.color!, const Color(0xFF202020)),
+      greaterThanOrEqualTo(3),
+    );
   });
 
   testWidgets('the ground is painted once, whatever line is sung', (
@@ -1191,27 +1273,6 @@ void main() {
     expect(find.byKey(codeGroundKey), findsOneWidget);
   });
 
-  Future<void> skinned(
-    WidgetTester tester,
-    LyricsCode code, {
-    List<LyricLine>? lines,
-    String? translation,
-    Map<String, ui.Image>? art,
-    bool still = false,
-  }) => pump(
-    tester,
-    lines: lines,
-    translation: translation,
-    art: art,
-    still: still,
-    skin: LyricsSpec(kind: LyricsSkinKind.code, code: code),
-  );
-
-  /// A line of one letter [length] times that has a picture.
-  String pictured(int length) =>
-      [for (var i = 0; i < 26; i++) String.fromCharCode(97 + i) * length]
-          .firstWhere((text) => (codeHash(text) >> 5) % 3 == 0);
-
   testWidgets('a picture waits for the sung line to be typed, and takes only '
       'the room left on its last row', (tester) async {
     final image = await tester.runAsync(
@@ -1254,6 +1315,114 @@ void main() {
     expect(tester.getSize(row(0)).height, before);
   });
 
+  testWidgets('a picture taller than the closing row is not cut', (
+    tester,
+  ) async {
+    final image = await tester.runAsync(
+      () => createTestImage(width: 8, height: 8),
+    );
+    active.value = 0;
+    await pump(
+      tester,
+      lines: [LyricLine(Duration.zero, pictured(3))],
+      reading: const LineReading(ruby: [RubySpan(start: 0, end: 1, text: 'k')]),
+      skin: const LyricsSpec(
+        kind: LyricsSkinKind.code,
+        code: LyricsCode(pictures: ['assets/a.png']),
+      ),
+      art: {'assets/a.png': image!},
+    );
+    final picture = find.byType(RawImage);
+    final stack = find
+        .ancestor(of: picture, matching: find.byType(Stack))
+        .first;
+    expect(
+      tester.getTopLeft(picture).dy,
+      lessThan(tester.getTopLeft(stack).dy),
+    );
+    expect(tester.widget<Stack>(stack).clipBehavior, Clip.none);
+  });
+
+  testWidgets('no picture with large text or right to left words', (
+    tester,
+  ) async {
+    final image = await tester.runAsync(
+      () => createTestImage(width: 8, height: 8),
+    );
+    active.value = 0;
+    for (final (text, scale) in [
+      (pictured(2), 2.0),
+      (pictured(2, first: 0x628), 1.0),
+    ]) {
+      await pump(
+        tester,
+        textScale: scale,
+        lines: [LyricLine(Duration.zero, text)],
+        skin: const LyricsSpec(
+          kind: LyricsSkinKind.code,
+          code: LyricsCode(
+            statement: (head: '', open: '"', close: '"', tail: ');'),
+            pictures: ['assets/a.png'],
+          ),
+        ),
+        art: {'assets/a.png': image!},
+      );
+      expect(find.byType(RawImage), findsNothing, reason: '$text $scale');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('the sung line on the card has no picture', (tester) async {
+    final image = await tester.runAsync(
+      () => createTestImage(width: 8, height: 8),
+    );
+    final line = LyricLine(Duration.zero, pictured(3));
+    host = LyricsUiHost(
+      extra: [trackInfoProvider.overrideWith((ref, id) => Stream.value(null))],
+    );
+    await host.pump(
+      tester,
+      CodeArtScope(
+        images: {'assets/a.png': image!},
+        child: CodeDeck(
+          drawing: CodeDrawing.of(
+            const LyricsSpec(
+              kind: LyricsSkinKind.code,
+              code: LyricsCode(pictures: ['assets/a.png']),
+            ),
+          ),
+          rows: lyricRows([line]),
+          card: LyricsDeckCard(
+            trackId: const TrackId(1),
+            lines: [line],
+            index: 0,
+            at: 0,
+            sung: line,
+            room: 300,
+            width: 360,
+            visible: true,
+            big: false,
+            bare: false,
+            replies: false,
+            original: line.text,
+            readingText: null,
+            translated: null,
+            pending: false,
+            replace: false,
+            rtl: null,
+            locale: null,
+            position: ValueNotifier(_s(60)),
+            words: const [],
+            readingWords: const [],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(RawImage), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('on ruled paper every part of a row is whole lines tall', (
     tester,
   ) async {
@@ -1267,8 +1436,9 @@ void main() {
     const step = 29.0;
     for (var i = 0; i < _lines.length; i++) {
       if (_lines[i].isGap) continue;
-      final rows = tester.getSize(row(i)).height / step;
-      expect(rows, closeTo(rows.roundToDouble(), .1), reason: 'line $i');
+      final height = tester.getSize(row(i)).height;
+      final whole = (height / step).round() * step;
+      expect(height, closeTo(whole, .5), reason: 'line $i');
     }
     expect(
       find.byWidgetPredicate(

@@ -18,8 +18,7 @@ class PromptEditorFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final desktop = FormFactor.of(context) == FormFactor.desktop;
-    final gutter = desktop ? KLayout.gutterDesktop : KLayout.gutterMobile;
+    final gutter = KLayout.gutterOf(context);
     return Material(
       color: Theme.of(context).colorScheme.surface,
       child: Align(

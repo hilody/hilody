@@ -16,7 +16,6 @@ import '../../../lyrics/ui/style/dialog_skin.dart';
 import '../../../lyrics/ui/style/lyrics_skin_paint.dart';
 import '../../../lyrics/ui/style/lyrics_style_look.dart';
 import '../../../lyrics/ui/style/scene_layer.dart';
-import '../../../playback/data/seek_skin_loader.dart';
 import '../../../plugins/domain/package/lyrics_spec.dart';
 import '../../../plugins/state/skins/installed_skin_lyrics_source.dart';
 import 'lyrics_preview_sample.dart';
@@ -147,37 +146,28 @@ Future<SkinPreviewPngPair> captureLyricsPreviewPair(
   LyricsSpec spec, {
   LyricsSceneFiles? files,
   ui.FlutterView? view,
-  SeekSkinLoader loader = const SeekSkinLoader(),
+  Future<LyricsScenePictures?> Function(LyricsSceneKey key) decode =
+      decodeLyricsScene,
+  Future<ui.Image?> Function(
+        LyricsSceneFiles files,
+        LyricsArtRequest request,
+        double dpr,
+      )
+      decodeArt =
+      decodeLyricsArt,
 }) async {
   LyricsScenePictures? scene;
   if (spec.scene != null && files != null) {
-    scene = await decodeLyricsScene((
+    scene = await decode((
       files: files,
       scene: spec.scene!,
       under: lyricsSceneBeside,
       dpr: skinPreviewPixelRatio,
-    ), loader);
+    ));
     // A picture without its scene is not the picture of the skin.
     if (scene == null) throw StateError('the scene took too long to decode');
   }
   final art = <String, ui.Image>{};
-  if (files != null) {
-    final drawing = DialogDrawing.of(spec);
-    final requests = <LyricsArtRequest>{
-      for (final path in CodeDrawing.of(spec).art)
-        (path: path, width: codeArtBox, height: codeArtBox, full: false),
-      // Both themes are drawn below.
-      for (final brightness in Brightness.values) ...drawing.art(brightness),
-    };
-    for (final request in requests) {
-      final image = await decodeLyricsArt(
-        files,
-        request,
-        skinPreviewPixelRatio,
-      );
-      if (image != null) art[request.path] = image;
-    }
-  }
   Future<Uint8List> capture(Brightness brightness) => captureWidgetPng(
     Directionality(
       textDirection: TextDirection.ltr,
@@ -193,6 +183,21 @@ Future<SkinPreviewPngPair> captureLyricsPreviewPair(
     view: view,
   );
   try {
+    if (files != null) {
+      final drawing = DialogDrawing.of(spec);
+      final requests = <LyricsArtRequest>{
+        for (final path in CodeDrawing.of(spec).art)
+          (path: path, width: codeArtBox, height: codeArtBox, full: false),
+        // Both themes are drawn below.
+        for (final brightness in Brightness.values) ...drawing.art(brightness),
+      };
+      for (final request in requests) {
+        final image = await decodeArt(files, request, skinPreviewPixelRatio);
+        // Nor one without a picture it brings.
+        if (image == null) throw StateError('a picture did not decode');
+        art[request.path] = image;
+      }
+    }
     return (
       light: await capture(Brightness.light),
       dark: await capture(Brightness.dark),

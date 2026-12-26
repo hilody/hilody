@@ -188,7 +188,7 @@ void main() {
       tester,
     ) async {
       await _open(tester, width: width, scale: 2);
-      expect(find.textContaining('1.0 KB ·'), findsOneWidget);
+      expect(find.textContaining('1 KB ·'), findsOneWidget);
       await tester.tap(find.text('Transliteration source'));
       await tester.pumpAndSettle();
       expect(

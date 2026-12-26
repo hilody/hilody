@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:hilody_ui/hilody_ui.dart' show KIcons;
 
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart' show BuildContext, FontWeight, Size, Text;
 import 'package:material_ui/material_ui.dart'
     show Dialog, FilledButton, Material, TextButton, Tooltip;
@@ -80,6 +81,33 @@ void main() {
         }
       });
     }
+  });
+
+  testWidgets('Esc leaves the full-page install screen, but not while it '
+      'writes', (tester) async {
+    final gate = Completer<InstallResult>();
+    final ops = FakeInstallOps();
+    await pumpFlowHost(
+      tester,
+      ops: ops,
+      size: const Size(900, 800),
+      onTap: (c) => _open(c, ops),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(PluginPackageScreen), findsNothing);
+    expect(ops.discarded, ['token-1']);
+
+    ops.onInstall = (_) => gate.future;
+    await tester.tap(find.text('go'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Install'));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(PluginPackageScreen), findsOneWidget);
+    gate.complete(const Installed('id-demo', InstallOutcome.installed));
+    await tester.pumpAndSettle();
   });
 
   for (final (name, size) in [('narrow', narrowWindow), ('wide', wideWindow)]) {

@@ -230,6 +230,38 @@ void main() {
     });
   }
 
+  testWidgets('the end icon of a disabled row changes ink and does not fade', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(
+      host(
+        ListView(
+          children: const [
+            SetupRowFrame(
+              title: Text('T'),
+              trailing: Icon(KIcons.chevronRight),
+              enabled: false,
+            ),
+          ],
+        ),
+      ),
+    );
+    final icon = find.byIcon(KIcons.chevronRight);
+    final theme = Theme.of(tester.element(icon));
+    final glyph = tester.widget<RichText>(
+      find.descendant(of: icon, matching: find.byType(RichText)),
+    );
+    expect(
+      glyph.text.style?.color,
+      KRowColors.disabledIcon(theme.colorScheme, theme.brightness),
+    );
+    for (final e
+        in find.ancestor(of: icon, matching: find.byType(Opacity)).evaluate()) {
+      expect((e.widget as Opacity).opacity, 1);
+    }
+  });
+
   testWidgets('pictures, badges, marks and controls fade once and keep their '
       'state when the row turns off', (tester) async {
     useWindow(tester, const Size(400, 800));

@@ -136,13 +136,19 @@ class RemovedSongsPage extends ConsumerWidget {
             const KGap(SettingsScaffold.blockGap - KMediaCard.gap),
             SetupCard(
               children: [
-                KListRow(
-                  leading: const Icon(KIcons.reset),
-                  title: Text(l10n.settingsLibraryRemovedRestoreAll),
-                  subtitle: Text(
-                    l10n.settingsLibraryRemovedRestoreAllNote(songs.length),
+                MergeSemantics(
+                  child: Semantics(
+                    button: true,
+                    enabled: true,
+                    child: SetupRowFrame(
+                      leading: const Icon(KIcons.reset),
+                      title: Text(l10n.settingsLibraryRemovedRestoreAll),
+                      subtitle: Text(
+                        l10n.settingsLibraryRemovedRestoreAllNote(songs.length),
+                      ),
+                      onTap: () => unawaited(_restoreAll(context, ref)),
+                    ),
                   ),
-                  onTap: () => unawaited(_restoreAll(context, ref)),
                 ),
               ],
             ),

@@ -94,12 +94,13 @@ abstract class SkinPartScreen {
 }
 
 /// Chooses every part of [choose] and words it as one; [set]: the package has
-/// more parts than one; [fresh]: none of them was in use, so one that is left
-/// alone is not worded as used. Null when nothing changed.
+/// more parts than one; [had]: the parts that already had the skin, so one that
+/// is neither there nor changed was left alone and is not worded as used (null:
+/// every part ends up with it). Null when nothing changed.
 SkinUsed? useSkinParts(
   Map<SkinPartScreen, SkinUsed? Function()> choose, {
   required bool set,
-  bool fresh = false,
+  Set<SkinPartScreen>? had,
 }) {
   final done = {
     for (final MapEntry(key: part, value: use) in choose.entries) part: use(),
@@ -110,7 +111,7 @@ SkinUsed? useSkinParts(
   final randomOff = used.any((u) => u.turnedOffRandom);
   final told = [
     for (final MapEntry(:key, :value) in done.entries)
-      if (!fresh || value != null) key,
+      if (had == null || value != null || had.contains(key)) key,
   ];
   return SkinUsed(
     turnedOffRandom: randomOff,
@@ -136,20 +137,17 @@ const List<SkinPartScreen> skinPartScreens = [
 SkinPartScreen skinPartScreen(String name) =>
     skinPartScreens.firstWhere((part) => part.name == name);
 
-/// The preview to show for [manifest] instead of the seek bar's: the part
-/// [wanted], else the first one of a package without a seek bar.
+/// The preview to show for [manifest] instead of the seek bar's, whichever
+/// part was opened: a package with one shows its seek bar under it.
 SkinPartPreview? skinPartPreviewOf(
-  SkinManifest? manifest,
-  String? wanted, {
+  SkinManifest? manifest, {
   LyricsSceneFiles? files,
-}) {
-  if (manifest == null) return null;
-  final found = [
-    for (final part in skinPartScreens) ?part.previewOf(manifest, files),
-  ];
-  return found.where((p) => p.part == wanted).firstOrNull ??
-      (manifest.seekbar == null ? found.firstOrNull : null);
-}
+}) => manifest == null
+    ? null
+    : skinPartScreens
+          .map((part) => part.previewOf(manifest, files))
+          .nonNulls
+          .firstOrNull;
 
 /// Whether the skin is the chosen one of a part.
 final skinInUseProvider = Provider.autoDispose

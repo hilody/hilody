@@ -13,6 +13,8 @@ import '../../../../library/ui/browse/library_list_scaffold.dart';
 import '../../../../library/ui/collections/album_tile.dart'
     show albumCardMaxWidth, albumCardSpacing;
 import '../../../../library/ui/selection/selection_inset.dart';
+import '../../../domain/contract/online_card.dart' show OnlineCardKind;
+import '../../detail/detail_lines.dart' show detailFallbackName;
 import '../../rows/online_card_tile.dart' show OnlineCardTile;
 import '../../states/near_end_listener.dart';
 import '../../states/paged_list_skeleton.dart';
@@ -38,6 +40,7 @@ class CloudAlbumTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final artist = album.artist?.trim() ?? '';
     void openMenu({required bool viaKeyboard}) => unawaited(
       openCloudCardMenu(
         context,
@@ -59,7 +62,13 @@ class CloudAlbumTile extends StatelessWidget {
       child: KGridCard(
         filled: true,
         title: album.title,
-        subtitle: album.artist ?? '',
+        subtitle: artist.isNotEmpty
+            ? artist
+            : detailFallbackName(
+                l10n,
+                OnlineCardKind.album,
+                kind.shortTitle(context),
+              ),
         onTap: () => context.push<void>(
           cloudAlbumPath(kind.name, account.uid, album.id),
           extra: album,
@@ -88,20 +97,22 @@ class CloudArtistTile extends StatelessWidget {
     required this.kind,
     required this.account,
     required this.artist,
-    this.forceKindSubtitle = false,
   });
 
   final CloudKind kind;
   final CloudAccountView account;
   final CloudArtistCard artist;
-  final bool forceKindSubtitle;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final albumCount = artist.albumCount;
-    final subtitle = forceKindSubtitle || albumCount == null
-        ? l10n.onlineKindArtist
+    final subtitle = albumCount == null
+        ? detailFallbackName(
+            l10n,
+            OnlineCardKind.artist,
+            kind.shortTitle(context),
+          )
         : l10n.libraryAlbumCount(albumCount);
     return KGridCard(
       circle: true,
@@ -141,9 +152,16 @@ class CloudPlaylistTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final count = playlist.songCount;
-    final subtitle = count == null
+    final menuSubtitle = count == null
         ? l10n.onlineKindPlaylist
         : l10n.onlineDetailSongCount(count);
+    final cardSubtitle = count == null
+        ? detailFallbackName(
+            l10n,
+            OnlineCardKind.playlist,
+            kind.shortTitle(context),
+          )
+        : menuSubtitle;
     void openMenu({required bool viaKeyboard}) => unawaited(
       openCloudCardMenu(
         context,
@@ -152,7 +170,7 @@ class CloudPlaylistTile extends StatelessWidget {
         accountName: account.name,
         id: playlist.id,
         title: playlist.name,
-        subtitle: subtitle,
+        subtitle: menuSubtitle,
         coverRef: playlist.coverRef,
         isPlaylist: true,
         viaKeyboard: viaKeyboard,
@@ -162,7 +180,7 @@ class CloudPlaylistTile extends StatelessWidget {
       onOpen: (at) => openMenu(viaKeyboard: at == null),
       child: KGridCard(
         title: playlist.name,
-        subtitle: subtitle,
+        subtitle: cardSubtitle,
         onTap: () => context.push<void>(
           cloudPlaylistPath(kind.name, account.uid, playlist.id),
           extra: playlist,

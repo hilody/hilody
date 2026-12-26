@@ -300,19 +300,21 @@ class _CodeRowState extends ConsumerState<CodeRow> {
         final scheme = Theme.of(context).colorScheme;
         final skin = widget.drawing.palette(scheme);
         final accent = skin?.accent ?? ground;
-        return KGroundColors<CodeColors>(
-          resolve: (grounds) => codeColors(
-            scheme,
-            accent: accent,
-            grounds: skin?.measured ?? grounds,
-            phase: _parts.phase,
-            dim: _parts.dim,
-            skin: skin,
-            marker: _code.activeLine == CodeActiveLine.marker,
-          ),
-          builder: (context, colors) =>
-              _content(context, accent, skin, colors, blink, faded),
+        CodeColors over(List<Color> grounds) => codeColors(
+          scheme,
+          accent: accent,
+          grounds: grounds,
+          phase: _parts.phase,
+          dim: _parts.dim,
+          skin: skin,
+          marker: _code.activeLine == CodeActiveLine.marker,
         );
+        Widget written(BuildContext context, CodeColors colors) =>
+            _content(context, accent, skin, colors, blink, faded);
+        // A skin paints its own ground, so the cover's changes nothing.
+        return skin == null
+            ? KGroundColors<CodeColors>(resolve: over, builder: written)
+            : written(context, over(skin.measured));
       },
     );
     if (!widget.pressable) {
@@ -825,7 +827,15 @@ class _CodeRowState extends ConsumerState<CodeRow> {
           )
         : written(lyric);
     final opening = Text(statement.open, style: quote);
-    final headText = Text.rich(head, maxLines: 1, softWrap: false);
+    final headText = Text.rich(
+      head,
+      maxLines: 1,
+      softWrap: false,
+      // On ruled paper, on the words' baseline: apart, the row passes a line.
+      strutStyle: step == null
+          ? null
+          : StrutStyle.fromTextStyle(quote, forceStrutHeight: true),
+    );
 
     final whole =
         _width(context, head) +
@@ -873,6 +883,8 @@ class _CodeRowState extends ConsumerState<CodeRow> {
         ? line
         : Stack(
             fit: StackFit.passthrough,
+            // It is taller than the row that closes a statement.
+            clipBehavior: Clip.none,
             children: [
               line,
               Positioned(

@@ -10,7 +10,6 @@ import 'package:hilody/src/ai/ui/chat_surface.dart';
 import 'package:hilody/src/ai/ui/composer/composer.dart';
 import 'package:hilody/src/library/domain/ask_ai_target.dart';
 import 'package:hilody/src/library/ui/menus/ask_ai_entry.dart';
-import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody/src/shell/state/right_panel.dart';
 import 'package:material_ui/material_ui.dart';
 

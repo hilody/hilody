@@ -20,19 +20,25 @@ KIconButton kModalCloseButton(
       : onClose ?? () => Navigator.of(context).maybePop(),
 );
 
-/// Append a close control to a desktop dialog title. Anchored panels and
-/// mobile option sheets keep the original title and its layout.
+/// The title of a dialog or sheet, announced as a heading, with a close control
+/// appended on the desktop. Anchored panels and mobile option sheets keep the
+/// original layout. [align] places the close control against a tall title.
 Widget kModalTitleRow(
   BuildContext context,
   Widget title, {
   bool compact = false,
   bool busy = false,
+  String? closeTooltip,
+  CrossAxisAlignment align = CrossAxisAlignment.center,
 }) {
-  if (compact || FormFactor.of(context) != FormFactor.desktop) return title;
+  // Its own node, or the flag lands on the whole dialog.
+  final heading = Semantics(container: true, header: true, child: title);
+  if (compact || FormFactor.of(context) != FormFactor.desktop) return heading;
   return Row(
+    crossAxisAlignment: align,
     children: [
-      Expanded(child: title),
-      kModalCloseButton(context, busy: busy),
+      Expanded(child: heading),
+      kModalCloseButton(context, tooltip: closeTooltip, busy: busy),
     ],
   );
 }

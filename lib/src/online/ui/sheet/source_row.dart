@@ -3,6 +3,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../library/domain/history/history_days.dart';
 import '../../../plugins/state/plugin_store_providers.dart';
 import '../../../plugins/state/store_ops.dart' show pluginIconProvider;
 import '../../domain/contract/online_capabilities.dart';
@@ -120,11 +121,7 @@ List<String> capabilityParts(AppLocalizations l10n, OnlineCapabilities c) => [
 /// source was never used.
 String? usedLine(AppLocalizations l10n, DateTime? usedAt, DateTime now) {
   if (usedAt == null) return null;
-  final days = DateTime(
-    now.year,
-    now.month,
-    now.day,
-  ).difference(DateTime(usedAt.year, usedAt.month, usedAt.day)).inDays;
+  final days = daysBetween(usedAt, now);
   if (days <= 0) return l10n.onlineSourcesUsedToday;
   if (days == 1) return l10n.onlineSourcesUsedYesterday;
   return l10n.onlineSourcesUsedDaysAgo(days);

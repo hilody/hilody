@@ -569,7 +569,6 @@
       }
     }
   },
-  "settingsLibraryGotIt": "Đã hiểu",
   "settingsLibraryExclusionRemoved": "Thôi loại trừ “{name}” · đang quét lại",
   "@settingsLibraryExclusionRemoved": {
     "placeholders": {

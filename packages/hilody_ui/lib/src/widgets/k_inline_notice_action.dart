@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../tokens/k_layout.dart';
 import 'k_busy_label.dart';
 import 'k_error_action.dart';
 
@@ -65,7 +64,6 @@ class KInlineNoticeAction extends StatelessWidget {
         ? FilledButton(
             onPressed: onPressed,
             style: FilledButton.styleFrom(
-              minimumSize: const Size(0, KLayout.compactButton),
               disabledBackgroundColor: isBusy ? scheme.primary : null,
               disabledForegroundColor: isBusy ? scheme.onPrimary : null,
             ),

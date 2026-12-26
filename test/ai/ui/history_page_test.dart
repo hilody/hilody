@@ -395,6 +395,26 @@ void main() {
   });
 
   group('rename', () {
+    testWidgets('Esc while composing keeps the rename open', (tester) async {
+      await _pump(
+        tester,
+        conversations: [historyConversation(2, 'Old name', at: _daysAgo(1))],
+      );
+      await _rowMenu(tester, 'Old name', 'Rename');
+      await tester.showKeyboard(_renameField);
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(
+          text: 'xin',
+          selection: TextSelection.collapsed(offset: 3),
+          composing: TextRange(start: 0, end: 3),
+        ),
+      );
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(_renameField, findsOneWidget);
+    });
+
     testWidgets('rename is an input on the row; Enter saves', (tester) async {
       final setup = await _pump(
         tester,
