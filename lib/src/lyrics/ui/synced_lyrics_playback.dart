@@ -23,6 +23,7 @@ class LyricsSample {
     required this.seek,
     this.length,
     this.translation,
+    this.playing,
   });
 
   final ValueListenable<int> line;
@@ -30,6 +31,9 @@ class LyricsSample {
 
   /// How long the made-up song is.
   final Duration? length;
+
+  /// Whether the made-up song runs; null reads as paused.
+  final ValueListenable<bool>? playing;
 
   /// A line was pressed.
   final void Function(int index) seek;

@@ -468,6 +468,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
       readingSize: readingSize,
       locale: lyricsLocale,
       wideScene: widget.wideScene,
+      sample: widget.sample,
     );
     final list = TranslationPresence(
       trackId: id,

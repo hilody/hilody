@@ -37,6 +37,7 @@ import 'package:hilody/src/screens/skins/parts/skin_part_screen.dart';
 import 'package:hilody/src/screens/skins/preview/lyrics_preview_frame.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_capture.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_controls.dart';
+import 'package:hilody/src/lyrics/ui/style/dialog_box.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_stage.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_stage_area.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_target.dart';
@@ -183,6 +184,36 @@ void main() {
     expect(h.container.read(seekStyleChoiceProvider), seek);
     expect(player, 0);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the sample song of a dialog skin shows its translation in the '
+      'box', (tester) async {
+    await pumpSkinPreview(
+      tester,
+      SkinStoreFixture(items: [_item(lyrics: '{"kind":"dialog"}')]),
+      target: InstalledSkinPreviewTarget(_id),
+      extraOverrides: [
+        installedLyricsSkinsSourceProvider.overrideWithBuild(
+          (ref, _) => const AsyncData([]),
+        ),
+        // The box of the preview goes by the pretend clock, not the player.
+        isPlayingProvider.overrideWith(
+          (ref) => throw StateError('the preview touched the player'),
+        ),
+      ],
+    );
+    final box = find.byType(DialogBox);
+    // Into the first line.
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    Finder said(String text) =>
+        find.descendant(of: box, matching: find.text(text));
+    expect(said('Đèn phố thức dậy từng ngọn một'), findsNothing);
+    await tester.tap(find.text('Translated'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(said('Đèn phố thức dậy từng ngọn một'), findsOneWidget);
   });
 
   testWidgets('a set takes both parts at once, and Undo gives both back', (

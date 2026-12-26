@@ -79,6 +79,7 @@ class _LyricsPreviewStageState extends State<LyricsPreviewStage> {
       position: _position,
       seek: _seek,
       length: lyricsPreviewLength,
+      playing: widget.clock.playingListenable,
       translation: widget.translated ? lyricsPreviewTranslation : null,
     );
     final cover = KCoverPlaceholderColors.of(

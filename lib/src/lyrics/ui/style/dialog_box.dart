@@ -332,6 +332,7 @@ class DialogBox extends ConsumerStatefulWidget {
     this.pending = false,
     this.scrolls = true,
     this.drawing = const DialogDrawing(),
+    this.playing,
   });
 
   final DialogSaid said;
@@ -371,6 +372,9 @@ class DialogBox extends ConsumerStatefulWidget {
   /// The skin's frame, mark and face.
   final DialogDrawing drawing;
 
+  /// Whether the song runs, for a box that must not ask the player.
+  final ValueListenable<bool>? playing;
+
   @override
   ConsumerState<DialogBox> createState() => _DialogBoxState();
 }
@@ -390,11 +394,16 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
   void initState() {
     super.initState();
     widget.position?.addListener(_moved);
+    widget.playing?.addListener(_played);
   }
 
   @override
   void didUpdateWidget(DialogBox old) {
     super.didUpdateWidget(old);
+    if (old.playing != widget.playing) {
+      old.playing?.removeListener(_played);
+      widget.playing?.addListener(_played);
+    }
     if (old.position != widget.position) {
       old.position?.removeListener(_moved);
       widget.position?.addListener(_moved);
@@ -404,8 +413,11 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
   @override
   void dispose() {
     widget.position?.removeListener(_moved);
+    widget.playing?.removeListener(_played);
     super.dispose();
   }
+
+  void _played() => setState(() {});
 
   void _moved() {
     final (page, ended) = _at();
@@ -455,7 +467,7 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
     final picture = face.picture;
     final inside = face.inside && picture != null;
     final still = MediaQuery.disableAnimationsOf(context);
-    final playing = ref.watch(isPlayingProvider);
+    final bool playing = widget.playing?.value ?? ref.watch(isPlayingProvider);
     // Before the frame: its page number and end mark go by the pages.
     final words = said.gap == null ? _words(context) : null;
     if (words == null) _pages = const [];

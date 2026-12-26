@@ -244,8 +244,10 @@ class _DialogStageState extends ConsumerState<DialogStage> {
     final view = layout == null || trackId == null
         ? null
         : ref.watch(trackTranslationProvider(trackId));
+    // The sample song of a preview brings its own translation.
+    final made = stage.sample?.translation;
     // In place of the words, a translation leaves the original a small row.
-    final translated = layout != null;
+    final translated = layout != null || made != null;
 
     final room = (
       textWidth,
@@ -291,7 +293,11 @@ class _DialogStageState extends ConsumerState<DialogStage> {
     }
     final fit = _fit!.$2;
 
-    final of = shown < 0 || view == null
+    final of = shown < 0 || lines[shown].isGap
+        ? (text: null, pending: false)
+        : made != null
+        ? (text: made(shown), pending: false)
+        : view == null
         ? (text: null, pending: false)
         : lineTranslationOf(lines[shown], view);
     final said = _said(
@@ -300,8 +306,8 @@ class _DialogStageState extends ConsumerState<DialogStage> {
           ? null
           : LineTranslation(
               text: of.text,
-              replace: layout!.replace,
-              rtl: layout.rtl,
+              replace: layout?.replace ?? false,
+              rtl: layout?.rtl ?? false,
             ),
     );
 
@@ -459,6 +465,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
             big: big,
             readingScale: stage.readingSize.lineScale,
             drawing: drawing,
+            playing: stage.sample?.playing,
             pending: of.pending,
             onTap: shown < 0 || line.isGap
                 ? null
