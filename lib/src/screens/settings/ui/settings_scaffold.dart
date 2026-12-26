@@ -109,6 +109,7 @@ class SettingsScaffold extends ConsumerStatefulWidget {
   static void _back(BuildContext context, WidgetRef ref, String parent) {
     // A page the phone chat opened leads back to the chat.
     if (returnToChatIfPending(ref, GoRouter.of(context))) return;
+    // reuse-ok: page-leave: the back button the user presses, so this page is on top
     if (context.canPop()) {
       context.pop();
     } else {

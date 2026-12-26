@@ -238,9 +238,13 @@ impl<T> Completer<T> {
 
 impl<T> Drop for Completer<T> {
     fn drop(&mut self) {
-        let mut state = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        state.closed = true;
-        if let Some(w) = state.waker.take() {
+        let waker = {
+            let mut state = self.0.lock().unwrap_or_else(|e| e.into_inner());
+            state.closed = true;
+            state.waker.take()
+        };
+        // Outside the lock: a waker may poll right away on this thread.
+        if let Some(w) = waker {
             w.wake();
         }
     }
@@ -395,6 +399,26 @@ mod tests {
         let mut cx = Context::from_waker(waker);
         let mut rx = Box::pin(rx);
         assert_eq!(rx.as_mut().poll(&mut cx), Poll::Ready(None));
+    }
+
+    #[test]
+    fn the_waker_is_woken_with_the_lock_released() {
+        struct Probe(Arc<Mutex<OneshotState<u8>>>, Arc<AtomicUsize>);
+        impl std::task::Wake for Probe {
+            fn wake(self: Arc<Self>) {
+                if self.0.try_lock().is_ok() {
+                    self.1.fetch_add(1, Ordering::SeqCst);
+                }
+            }
+        }
+        let (tx, rx) = completion::<u8>();
+        let free = Arc::new(AtomicUsize::new(0));
+        let waker = Waker::from(Arc::new(Probe(rx.0.clone(), free.clone())));
+        let mut cx = Context::from_waker(&waker);
+        let mut rx = Box::pin(rx);
+        assert_eq!(rx.as_mut().poll(&mut cx), Poll::Pending);
+        tx.send(7);
+        assert_eq!(free.load(Ordering::SeqCst), 1);
     }
 
     #[test]

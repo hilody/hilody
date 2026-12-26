@@ -4,7 +4,8 @@
 
 use rquickjs::{Coerced, Ctx, Exception, FromJs, Object, Value};
 
-use crate::limits::{MAX_FETCH_PAIRS, MAX_FETCH_PAIRS_BYTES};
+use crate::host::copy_capped;
+use crate::limits::{MAX_FETCH_PAIRS, MAX_FETCH_PAIRS_BYTES, MAX_FETCH_REQUEST_BODY_BYTES};
 
 /// What a script passed in the options object.
 pub struct Parsed {
@@ -130,14 +131,12 @@ pub fn parse_options<'js>(
     if body.is_undefined() || body.is_null() {
         // no body
     } else if let Some(text) = body.as_string() {
-        parsed.body = text
-            .to_string()
+        parsed.body = copy_capped(text.clone(), MAX_FETCH_REQUEST_BODY_BYTES)
             .map_err(|e| string_error(ctx, e))?
             .into_bytes();
     } else if body.is_object() {
         if let Some(json) = ctx.json_stringify(body)? {
-            parsed.body = json
-                .to_string()
+            parsed.body = copy_capped(json, MAX_FETCH_REQUEST_BODY_BYTES)
                 .map_err(|e| string_error(ctx, e))?
                 .into_bytes();
         }

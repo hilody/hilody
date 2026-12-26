@@ -573,16 +573,25 @@ fn class_scans_end_by_the_deadline() {
 #[test]
 fn a_long_run_of_comments_is_walked_under_the_deadline() {
     let _t = common::test();
-    // 150 000 comment nodes after the first <i>, probed 100 times over.
+    // 70 000 comments fit the byte budget; every `b ~ i` probe of each <i>
+    // after them walks all of them back.
+    let started = Instant::now();
     let r = run_script(
         "function execute() {
-           var doc = Html.parse('<body><i></i>' + '<!--c-->'.repeat(150000) + '<i></i></body>');
-           doc.select(Array(100).fill('i:first-child').join(','));
+           var doc = Html.parse('<body>' + '<!--c-->'.repeat(70000) + '<i></i>'.repeat(300));
+           console.log('parsed');
+           doc.select(Array(100).fill('b~i').join(','));
            return Response.success(1);
          }",
-        150,
+        1500,
     );
-    assert!(matches!(r.status, S::Timeout | S::Memory), "{r:?}");
+    assert_eq!(r.status, S::Timeout, "{r:?}");
+    assert_eq!(r.logs, vec!["parsed".to_owned()], "{r:?}");
+    assert!(
+        started.elapsed() < Duration::from_secs(20),
+        "{:?}",
+        started.elapsed()
+    );
 }
 
 const NAMES: &str = "function names(n, desc) { var a = []; for (var i = 0; i < n; i++) {

@@ -78,6 +78,12 @@ class DocumentsAudioCatalog extends FileTreeAudioCatalog {
       _channel.invokeMethod<void>('adoptAccess', {'id': id, 'path': path});
 
   @override
+  Future<void> discardAccess(String path) {
+    _bookmarks.remove(path);
+    return _channel.invokeMethod<void>('discardAccess', {'path': path});
+  }
+
+  @override
   Future<void> closeAccess(int id) =>
       _channel.invokeMethod<void>('closeAccess', {'id': id});
 }

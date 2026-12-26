@@ -121,6 +121,8 @@ class PluginUpdater {
         if (result is InstallNeedsReview) {
           _activity.flagReview(installId);
           keep = keepForReview;
+          // The dropped package must not live on in the result.
+          if (!keep) return const InstallRefused(InstallFailure.needsReview);
         } else if (result case InstallRefused(
           failure: InstallFailure.needsReview,
         )) {
