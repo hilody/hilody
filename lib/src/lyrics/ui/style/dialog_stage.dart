@@ -174,7 +174,7 @@ class _DialogStageState extends ConsumerState<DialogStage> {
     );
     final chrome = dialogChrome(face);
     final textWidth = math.max(1.0, boxWidth - chrome.width);
-    final rise = face.rise(big: big);
+    final rise = face.rise(big: big, scaler: scaler);
     final nextHeight = math.max(32.0, scaler.scale(13) * 1.4 + 14);
     final boxBottom = nextHeight + KSpace.x4;
 

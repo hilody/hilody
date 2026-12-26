@@ -65,7 +65,10 @@ class DialogDeck extends ConsumerWidget {
           );
     final size = dialogTextSize(0);
     final chrome = dialogChrome(face);
-    final rise = face.rise(big: card.big);
+    final rise = face.rise(
+      big: card.big,
+      scaler: MediaQuery.textScalerOf(context),
+    );
     final room = math.max(0.0, card.room - rise - chrome.height);
     final fit = dialogFit(
       context,

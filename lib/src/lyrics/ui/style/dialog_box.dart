@@ -225,9 +225,19 @@ class DialogFace {
       ? _bigSide
       : _side;
 
-  /// How far the picture and the name stand above the frame.
-  double rise({required bool big}) =>
+  /// The name grows with the text; it sits [_nameSink] into the frame.
+  static double nameHeight(TextScaler scaler) => scaler.scale(14) * 26 / 14;
+  static const double _nameSink = 12;
+
+  /// How far the picture stands above the frame.
+  double _pictureRise({required bool big}) =>
       picture == null || inside ? 14 : side(big: big) - (big ? 10 : 14);
+
+  /// The room above the frame, for the picture and the name.
+  double rise({required bool big, required TextScaler scaler}) => math.max(
+    _pictureRise(big: big),
+    (nameHeight(scaler) - _nameSink).ceilToDouble(),
+  );
 }
 
 /// Room of the frame around its words, [width] wide, with [face].
@@ -371,7 +381,8 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
     final scheme = theme.colorScheme;
     final face = widget.face;
     final big = widget.big;
-    final rise = face.rise(big: big);
+    final scaler = MediaQuery.textScalerOf(context);
+    final rise = face.rise(big: big, scaler: scaler);
     final side = face.side(big: big);
     final picture = face.picture;
     final inside = face.inside && picture != null;
@@ -413,7 +424,9 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
         if (picture != null)
           Positioned(
             left: inside ? 16 : 10,
-            top: inside ? rise + _padding.top : 0,
+            top: inside
+                ? rise + _padding.top
+                : rise - face._pictureRise(big: big),
             child: AnimatedOpacity(
               opacity: widget.showPicture ? 1 : 0,
               duration: still ? Duration.zero : KMotion.lineFade,
@@ -423,9 +436,10 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
         Positioned(
           left: picture == null || inside ? 14 : side + 18,
           right: 14,
-          top: rise - 14,
+          top: 0,
+          height: rise + DialogFace._nameSink,
           child: Align(
-            alignment: Alignment.centerLeft,
+            alignment: Alignment.bottomLeft,
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: scheme.primary,
