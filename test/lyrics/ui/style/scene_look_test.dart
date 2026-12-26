@@ -2,7 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart' show RenderParagraph;
 
-import 'package:flutter/services.dart' show Uint8List;
+import 'package:flutter/services.dart' show ByteData, Uint8List;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -505,6 +505,178 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('the unsung picture is tinted once for each colour, and drawn '
+      'without a filter', (tester) async {
+    await open(tester);
+    final first = _painter(tester).pictures.rest;
+    expect(
+      tester.renderObject(find.byKey(lyricsSceneKey)),
+      isNot(
+        paints..something((method, arguments) {
+          if (method != #drawRect) return false;
+          return (arguments[1] as Paint).colorFilter != null;
+        }),
+      ),
+    );
+    for (var ms = 8500; ms <= 12000; ms += 500) {
+      await report(tester, ms);
+    }
+    host.setLine(2);
+    await settleScroll(tester);
+    // The whole page is built again, with the same colours.
+    await host.pump(
+      tester,
+      const LyricsBody(surface: KLyricsSurface.screen),
+      textScale: 1.1,
+    );
+    expect(_painter(tester).pictures.rest, same(first));
+    expect(first.debugDisposed, isFalse);
+
+    // The colours run to those of a dark theme: a tile for each step, the one
+    // before it let go.
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    final seen = [first];
+    void see() {
+      final now = _painter(tester).pictures.rest;
+      if (!identical(now, seen.last)) seen.add(now);
+      expect(now.debugDisposed, isFalse);
+    }
+
+    await host.pump(
+      tester,
+      const LyricsBody(surface: KLyricsSurface.screen),
+      brightness: Brightness.dark,
+    );
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+      see();
+    }
+    expect(seen.length, greaterThan(1));
+    for (final old in seen.take(seen.length - 1)) {
+      expect(old.debugDisposed, isTrue);
+    }
+    await tester.pumpWidget(const SizedBox());
+    expect(seen.last.debugDisposed, isTrue);
+  });
+
+  testWidgets('a long line timed as a whole is drawn a few times a second', (
+    tester,
+  ) async {
+    await open(tester, playing: true);
+    await report(tester, 8700);
+    var draws = 0;
+    final from = _painter(tester).drawn!.edge;
+    _painter(tester).drawn = null;
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(microseconds: 16667));
+      if (_painter(tester).drawn != null) draws++;
+      _painter(tester).drawn = null;
+    }
+    expect(draws, inInclusiveRange(2, 8), reason: 'from $from');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a light that stops between two steps is drawn where it stops', (
+    tester,
+  ) async {
+    await open(tester);
+    double edge() => _painter(tester).drawn!.edge;
+    final row = tester.getRect(_row(1));
+    final start = edge();
+    // A seek of less than one step: 1 dp down the sung line.
+    await report(tester, 8000 + (4000 / row.height).round());
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(edge() - start, moreOrLessEquals(1, epsilon: .1));
+
+    // A pause a little after the last step.
+    playback.playing.value = true;
+    await report(tester, 9000);
+    for (var i = 0; i < 7; i++) {
+      await tester.pump(const Duration(milliseconds: 33));
+    }
+    playback.playing.value = false;
+    await tester.pump(const Duration(milliseconds: 200));
+    final paused = edge();
+    host.setLine(1);
+    tester.renderObject(find.byKey(lyricsSceneKey)).markNeedsPaint();
+    await tester.pump();
+    expect(edge(), paused);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  test(
+    'a tile tinted beforehand draws what a tint on the shader drew',
+    () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      const tint = Color(0xFF3366CC);
+      // Soft alpha and detail, so that sampling counts.
+      ui.Image rest() {
+        final recorder = ui.PictureRecorder();
+        final canvas = Canvas(recorder);
+        for (var y = 0; y < 300; y += 3) {
+          canvas.drawRect(
+            Rect.fromLTWH((y % 40).toDouble(), y.toDouble(), 90, 2),
+            Paint()..color = Color.fromARGB(40 + y % 200, 200, y % 255, 10),
+          );
+        }
+        return recorder.endRecording().toImageSync(168, 300);
+      }
+
+      // The unsung part under the edge of the light, filtered as it was before.
+      Future<ByteData> drawn(double edge, {required bool before}) async {
+        final recorder = ui.PictureRecorder();
+        final canvas = Canvas(recorder)..scale(2.75);
+        if (before) {
+          withSkinTiles(
+            rest(),
+            tile: const Size(168, 300),
+            axis: Axis.vertical,
+            shift: 123.4 % 300,
+            draw: (paint) => canvas.drawRect(
+              Rect.fromLTRB(0, edge + 24, 168, 400),
+              paint
+                ..isAntiAlias = false
+                ..colorFilter = skinTintFilter(tint),
+            ),
+          );
+        } else {
+          LyricsScenePainter(
+            pictures: (
+              rest: tintedSceneTile(rest(), tint),
+              played: _solid(const Color(0x00000000)),
+            ),
+            tileHeight: 300,
+            pixel: 1 / 2.75,
+            place: () => (shift: 123.4, edge: edge),
+          ).paint(canvas, const Size(168, 400));
+        }
+        final image = await recorder.endRecording().toImage(462, 1100);
+        return (await image.toByteData())!;
+      }
+
+      for (final edge in [40.0, 188.0, 300.0]) {
+        final before = await drawn(edge, before: true);
+        final after = await drawn(edge, before: false);
+        var worst = 0;
+        var lit = 0;
+        // Under the soft edge only: the band has its own test.
+        for (
+          var i = ((edge + 25) * 2.75).ceil() * 462 * 4;
+          i < before.lengthInBytes;
+          i++
+        ) {
+          final off = (before.getUint8(i) - after.getUint8(i)).abs();
+          if (off > worst) worst = off;
+          if (before.getUint8(i) > 0) lit++;
+        }
+        expect(lit, greaterThan(1000), reason: 'edge $edge');
+        expect(worst, lessThanOrEqualTo(1), reason: 'edge $edge');
+      }
+    },
+  );
+
   test('above the edge the lit picture, below it the tinted one, with no gap '
       'between two tiles', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -512,11 +684,13 @@ void main() {
     const size = Size(200, 700);
     final painter = LyricsScenePainter(
       pictures: (
-        rest: _solid(const Color(0xFF00FF00)),
+        rest: tintedSceneTile(
+          _solid(const Color(0xFF00FF00)),
+          const Color(0xFF0000FF),
+        ),
         played: _solid(const Color(0xFFFF0000)),
       ),
       tileHeight: 300,
-      tint: const Color(0xFF0000FF),
       pixel: 1 / ratio,
       place: () => (shift: 123.4, edge: 250.0),
     );
@@ -549,11 +723,13 @@ void main() {
     TestWidgetsFlutterBinding.ensureInitialized();
     final painter = LyricsScenePainter(
       pictures: (
-        rest: _solid(const Color(0x8000FF00)),
+        rest: tintedSceneTile(
+          _solid(const Color(0x8000FF00)),
+          const Color(0xFF0000FF),
+        ),
         played: _solid(const Color(0x80FF0000)),
       ),
       tileHeight: 300,
-      tint: const Color(0xFF0000FF),
       pixel: 1,
       place: () => (shift: 0, edge: 200.0),
     );

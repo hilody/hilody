@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show ValueListenable, clampDouble;
@@ -39,6 +40,13 @@ const List<Color> sceneVeils = [
   Color.fromRGBO(255, 255, 255, lyricsSceneUnder),
   Color.fromRGBO(0, 0, 0, lyricsSceneUnder),
 ];
+
+/// The least the edge of the light moves before the pictures are drawn again:
+/// every frame costs the whole screen.
+const double _lightStep = 2;
+
+/// How long after the clock's last move the light is drawn where it ends.
+const Duration _lightSettle = Duration(milliseconds: 100);
 
 /// How long the last line is sung when nothing says when it ends.
 const Duration _lastLine = Duration(seconds: 5);
@@ -279,9 +287,7 @@ class SceneLyricsLook extends LyricsStyleLook {
 
   @override
   Widget? under(LyricsOverParts parts) {
-    final drift = _drift!
-      ..still = parts.still
-      ..pixel = 1 / MediaQuery.devicePixelRatioOf(parts.context);
+    final drift = _drift!..still = parts.still;
     return LyricsSceneLayer(
       skin: skin,
       under: (width) => _under(lyricsSceneFull(width, _left, parts.scaler)),
@@ -356,8 +362,8 @@ class SceneDrift extends ChangeNotifier {
   /// Reduced motion: the light stands at the end of the sung line.
   bool still = false;
 
-  /// One pixel of the screen.
-  double pixel = 1;
+  /// Runs while the light is drawn short of where the clock has it.
+  Timer? _settle;
 
   /// The row followed and where its top was.
   int? _row;
@@ -424,10 +430,20 @@ class SceneDrift extends ChangeNotifier {
   }
 
   /// The rows may stand elsewhere.
-  void moved() => notifyListeners();
+  void moved() {
+    _settle?.cancel();
+    notifyListeners();
+  }
 
   void _tick() {
-    if ((_share * _span - _travel).abs() >= pixel) moved();
+    final behind = (_share * _span - _travel).abs();
+    if (behind >= _lightStep) {
+      moved();
+    } else if (behind > 0) {
+      // A pause, a seek or the end of a line leaves no further tick.
+      _settle?.cancel();
+      _settle = Timer(_lightSettle, moved);
+    }
   }
 
   @override
@@ -435,6 +451,7 @@ class SceneDrift extends ChangeNotifier {
     active.removeListener(moved);
     scroll.removeListener(moved);
     clock?.removeListener(_tick);
+    _settle?.cancel();
     super.dispose();
   }
 }
