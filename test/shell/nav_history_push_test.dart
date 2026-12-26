@@ -33,6 +33,18 @@ class _Pushed implements HilodyExtension {
       )
       ..addNavItem(
         NavItem(
+          id: 'recent',
+          parentId: 'albums',
+          path: '/albums/recent',
+          icon: KIcons.placeholder,
+          selectedIcon: KIcons.placeholder,
+          label: (_) => 'Recent',
+          order: 121,
+          mobileTab: false,
+        ),
+      )
+      ..addNavItem(
+        NavItem(
           id: 'prefs',
           path: '/prefs',
           icon: KIcons.placeholder,
@@ -60,6 +72,10 @@ class _Pushed implements HilodyExtension {
           path: '/albums',
           builder: (_, _) => const Scaffold(body: Text('albums list')),
           routes: [
+            GoRoute(
+              path: 'recent',
+              builder: (_, _) => const Scaffold(body: Text('recent')),
+            ),
             GoRoute(
               path: 'a/:id',
               builder: (_, s) =>
@@ -359,13 +375,13 @@ void main() {
       tester,
     ) async {
       await _pumpDesktop(tester);
-      _router(tester).go('/playlists/history');
+      _router(tester).go('/albums/recent');
       await tester.pumpAndSettle();
       await tester.tap(_sidebarRow('Beta'));
       await tester.pumpAndSettle();
-      await tester.tap(_sidebarRow('Playlists'));
+      await tester.tap(_sidebarRow('Albums'));
       await tester.pumpAndSettle();
-      expect(_top(tester), '/playlists');
+      expect(_top(tester), '/albums');
     });
 
     testWidgets('re-selecting the open tab opens its root', (tester) async {

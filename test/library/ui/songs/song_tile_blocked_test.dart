@@ -234,10 +234,11 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(SnackBar),
-        matching: find.text('Cần mạng · NAS'),
+        matching: find.text('Không có mạng: chưa phát được bài trực tuyến'),
       ),
       findsOneWidget,
     );
+    expect(find.widgetWithText(SnackBarAction, 'Thử lại'), findsOneWidget);
     expect(host.playback.calls, isEmpty);
 
     await t.fling(find.text(song.title).first, const Offset(-400, 0), 1200);

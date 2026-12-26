@@ -22,6 +22,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../online/proxy/support/scripted_network_cost.dart';
+import '../../../support/async_settle.dart';
 import '../../../support/blocked_source_support.dart';
 import '../../history/state/fake_history_store.dart';
 import '../history/history_page_harness.dart';
@@ -112,9 +113,7 @@ void main() {
 
     cost.current = NetworkCostLevel.offline;
     cost.emit(NetworkCostLevel.offline);
-    for (var i = 0; i < 20 && sub.read() == null; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-    }
+    await until(() => sub.read() != null, what: 'the offline songs');
     expect(sub.read()?.waiting, {TrackId(plain), TrackId(online)});
     expect(sub.read()?.kept, {TrackId(copied), TrackId(goneCopied)});
   });
