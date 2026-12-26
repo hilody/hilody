@@ -94,12 +94,13 @@ abstract class SkinPartScreen {
 }
 
 /// Chooses every part of [choose] and words it as one; [set]: the package has
-/// more parts than one; [fresh]: none of them was in use, so one that is left
-/// alone is not worded as used. Null when nothing changed.
+/// more parts than one; [had]: the parts that already had the skin, so one that
+/// is neither there nor changed was left alone and is not worded as used (null:
+/// every part ends up with it). Null when nothing changed.
 SkinUsed? useSkinParts(
   Map<SkinPartScreen, SkinUsed? Function()> choose, {
   required bool set,
-  bool fresh = false,
+  Set<SkinPartScreen>? had,
 }) {
   final done = {
     for (final MapEntry(key: part, value: use) in choose.entries) part: use(),
@@ -110,7 +111,7 @@ SkinUsed? useSkinParts(
   final randomOff = used.any((u) => u.turnedOffRandom);
   final told = [
     for (final MapEntry(:key, :value) in done.entries)
-      if (!fresh || value != null) key,
+      if (had == null || value != null || had.contains(key)) key,
   ];
   return SkinUsed(
     turnedOffRandom: randomOff,

@@ -3,19 +3,26 @@ import 'dart:ui' as ui;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style_choice.dart';
 import 'package:hilody/src/lyrics/state/lyrics_scene_provider.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
+import 'package:hilody/src/platform/domain/document_picker.dart';
 import 'package:hilody/src/playback/domain/seek_style_choice.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/seek_bar_style_provider.dart';
+import 'package:hilody/src/plugins/domain/install/install_result.dart';
 import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
 import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
+import 'package:hilody/src/plugins/domain/package/skin_warning.dart';
+import 'package:hilody/src/plugins/domain/skins/skin_install_result.dart';
+import 'package:hilody/src/plugins/domain/skins/skin_install_rules.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_manifest.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_manifest_parser.dart';
+import 'package:hilody/src/plugins/domain/skins/skin_package.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
 import 'package:hilody/src/plugins/state/skins/installed_skin_lyrics_source.dart';
 import 'package:hilody/src/screens/skins/parts/skin_part_screen.dart';
@@ -28,6 +35,8 @@ import 'package:hilody/src/screens/skins/preview/skin_preview_target.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/memory_settings_store.dart';
+import '../../settings/support/settings_host.dart';
 import '../support/skin_store_fixtures.dart';
 
 final _id = skinInstallIdOf(7);
@@ -381,6 +390,81 @@ void main() {
     final use = find.widgetWithText(FilledButton, 'Use');
     expect(tester.widget<FilledButton>(use).onPressed, isNull);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  /// A file picked for install that holds [item]'s package without its files.
+  Future<SettingsHarness> openFile(
+    WidgetTester tester,
+    SkinStoreItem item, {
+    MemorySettingsStore? store,
+  }) async {
+    final held = sampleHeldSkin(
+      installId: _id,
+      package: SkinPackage(
+        manifestBytes: Uint8List(0),
+        manifestText: '{}',
+        manifest: item.installed!.manifest!,
+        assets: const {},
+        previews: const {},
+        warnings: SkinWarnings.empty,
+        sha256: 'a' * 64,
+        size: 1,
+      ),
+      source: const FileSkinSource('letters.zip'),
+    );
+    final fixture = SkinStoreFixture();
+    fixture.skinOps.onPrepareFile = (_) async => Ok(held);
+    fixture.skinOps.onInstall = (_) async =>
+        SkinInstalled(_id, InstallOutcome.installed);
+    final h = await pumpSkinPreview(
+      tester,
+      fixture,
+      target: const FileSkinPreviewTarget(
+        PickedDocument(handle: 'h', name: 'letters.zip'),
+      ),
+      store: store,
+    );
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    return h;
+  }
+
+  for (final set in [false, true]) {
+    testWidgets('a picked scene ${set ? 'set' : 'skin'} whose pictures cannot '
+        'be decoded cannot be installed', (tester) async {
+      await openFile(
+        tester,
+        _item(
+          set: set,
+          lyrics:
+              '{"kind":"scene","rest":"assets/r.png",'
+              '"played":"assets/p.png","tileHeight":360}',
+        ),
+      );
+      expect(find.byIcon(KIcons.errorCircle), findsOneWidget);
+      final buttons = tester.widgetList<FilledButton>(
+        find.byType(FilledButton),
+      );
+      expect(buttons.length, set ? 2 : 1);
+      expect(buttons.map((b) => b.onPressed), everyElement(isNull));
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('installing a set again, its lyrics already chosen, tells of the '
+      'whole set', (tester) async {
+    final h = await openFile(tester, _item(set: true));
+    await h.container
+        .read(lyricsStyleChoiceProvider.notifier)
+        .set(SkinLyricsStyle(_id));
+    await tester.pump();
+    await tester.tap(find.text('Install and use the set'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 750));
+    expect(find.text('Using the whole “Letters” set.'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
   });
 
   testWidgets('a lyrics skin with its files gone cannot be used, and the '
