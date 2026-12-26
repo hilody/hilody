@@ -362,6 +362,7 @@ void main() {
             scansIntoLibrary: false,
             hasFileNames: false,
             refreshesSongs: false,
+            loginInKeyring: false,
           ),
           now: () => clock,
         );

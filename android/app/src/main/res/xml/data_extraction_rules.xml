@@ -3,6 +3,10 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="data/device_id"/>
+        <!-- Cloud logins are encrypted with a key that stays on this phone. -->
+        <exclude domain="sharedpref" path="hilody_sessions.xml"/>
+        <exclude domain="sharedpref" path="FlutterSecureKeyStorage:hilody_sessions.xml"/>
+        <exclude domain="sharedpref" path="FlutterSecureStorageConfiguration:hilody_sessions.xml"/>
         <!-- Sign-in files belong to one install. -->
         <exclude domain="file" path="data/account"/>
         <exclude domain="file" path="data/custom_covers"/>
@@ -19,6 +23,10 @@
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="data/device_id"/>
+        <!-- Cloud logins are encrypted with a key that stays on this phone. -->
+        <exclude domain="sharedpref" path="hilody_sessions.xml"/>
+        <exclude domain="sharedpref" path="FlutterSecureKeyStorage:hilody_sessions.xml"/>
+        <exclude domain="sharedpref" path="FlutterSecureStorageConfiguration:hilody_sessions.xml"/>
         <!-- Sign-in files belong to one install. -->
         <exclude domain="file" path="data/account"/>
         <exclude domain="root" path="app_webview/"/>

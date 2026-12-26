@@ -21,6 +21,7 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
 import 'package:hilody_source_api/testing.dart';
 
+import '../../../support/browse_lookup.dart';
 import '../../../database/support/test_db.dart';
 import '../../../support/memory_settings_store.dart';
 
@@ -38,10 +39,11 @@ void main() {
       final adapters = <Object?>[];
       await _withAccount(tester, kind, (container) async {
         final lookup = container.read(cloudBrowseLookupProvider);
-        adapters.add(await lookup('uid', CancelToken()));
+        adapters.add(await lookup('uid', CancelToken(), (a) async => a));
         adapters.addAll(
           await Future.wait([
-            for (var i = 0; i < 2; i++) lookup('uid', CancelToken()),
+            for (var i = 0; i < 2; i++)
+              lookup('uid', CancelToken(), (a) async => a),
           ]),
         );
       });
@@ -99,7 +101,9 @@ void main() {
       tester,
       'subsonic',
       overrides: [
-        cloudBrowseLookupProvider.overrideWithValue((_, _) async => browse),
+        cloudBrowseLookupProvider.overrideWithValue(
+          browseLookup((_, _) async => browse),
+        ),
       ],
       (container) async {
         await _accounts(container);

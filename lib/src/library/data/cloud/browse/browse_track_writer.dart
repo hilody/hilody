@@ -119,6 +119,7 @@ class BrowseTrackWriter {
     required this.traitsOf,
     this.covers,
     this.providerFor,
+    this.useProvider,
     this.sidecarCovers,
     this.onNoLrc,
     this.onLrcUpdated,
@@ -131,6 +132,14 @@ class BrowseTrackWriter {
   final CloudSourceTraits? Function(String kind) traitsOf;
   final CloudCoverRefImport? covers;
   final FutureOr<StorageProvider?> Function(String uid)? providerFor;
+
+  /// Runs [body] with the provider of [uid], borrowed. Without it the answer of
+  /// [providerFor] is used as it is.
+  final Future<void> Function(
+    String uid,
+    Future<void> Function(StorageProvider provider) body,
+  )?
+  useProvider;
   final CloudSidecarCoverImport? sidecarCovers;
   final void Function(String uid, String lrcLocator, {String? revision})?
   onNoLrc;
@@ -1377,8 +1386,9 @@ class BrowseTrackWriter {
     int? maxRefs,
   }) {
     final coverImport = covers;
-    final resolveProvider = providerFor;
-    if (coverImport == null || resolveProvider == null) return;
+    if (coverImport == null || providerFor == null && useProvider == null) {
+      return;
+    }
     final refs = <String>[];
     final seen = <String>{};
     for (final item in items) {
@@ -1389,9 +1399,7 @@ class BrowseTrackWriter {
       }
     }
     if (refs.isEmpty) return;
-    unawaited(
-      _runCoverImport(coverImport, resolveProvider, sourceId, accountUid, refs),
-    );
+    unawaited(_runCoverImport(coverImport, sourceId, accountUid, refs));
   }
 
   void _importSidecarCovers(
@@ -1401,8 +1409,9 @@ class BrowseTrackWriter {
     int? maxRefs,
   }) {
     final coverImport = sidecarCovers;
-    final resolveProvider = providerFor;
-    if (coverImport == null || resolveProvider == null) return;
+    if (coverImport == null || providerFor == null && useProvider == null) {
+      return;
+    }
     final refs = <({String coverLocator, String coverSrc})>[];
     final seen = <String>{};
     for (final item in items) {
@@ -1417,95 +1426,85 @@ class BrowseTrackWriter {
       }
     }
     if (refs.isEmpty) return;
-    unawaited(
-      _runSidecarCoverImport(
-        coverImport,
-        resolveProvider,
-        sourceId,
-        accountUid,
-        refs,
-      ),
-    );
+    unawaited(_runSidecarCoverImport(coverImport, sourceId, accountUid, refs));
+  }
+
+  Future<void> _withProvider(
+    String accountUid,
+    String lookupFailed,
+    Future<void> Function(StorageProvider provider) body,
+  ) async {
+    try {
+      await Future<void>.value();
+      if (useProvider case final use?) {
+        await use(accountUid, body);
+      } else if (await providerFor!(accountUid) case final provider?) {
+        await body(provider);
+      }
+    } on Exception catch (e) {
+      _log.warning('$lookupFailed (${e.runtimeType})');
+    }
+  }
+
+  /// Loads [refs], a few at a time, each failure on its own.
+  Future<void> _loadEach<T>(
+    List<T> refs,
+    String failed,
+    Future<void> Function(T ref) load,
+  ) async {
+    var next = 0;
+    final workerCount = refs.length < _maxConcurrentCoverImports
+        ? refs.length
+        : _maxConcurrentCoverImports;
+    Future<void> worker() async {
+      while (next < refs.length) {
+        final ref = refs[next++];
+        try {
+          await load(ref);
+        } on Exception catch (e) {
+          _log.warning('$failed (${e.runtimeType})');
+        }
+      }
+    }
+
+    await Future.wait([for (var i = 0; i < workerCount; i++) worker()]);
   }
 
   Future<void> _runSidecarCoverImport(
     CloudSidecarCoverImport coverImport,
-    FutureOr<StorageProvider?> Function(String uid) resolveProvider,
     int sourceId,
     String accountUid,
     List<({String coverLocator, String coverSrc})> refs,
-  ) async {
-    final StorageProvider? provider;
-    try {
-      await Future<void>.value();
-      provider = await resolveProvider(accountUid);
-    } on Exception catch (e) {
-      _log.warning(
-        'webdav cover import provider lookup failed (${e.runtimeType})',
-      );
-      return;
-    }
-    if (provider == null) return;
-    final resolved = provider;
-    var next = 0;
-    final workerCount = refs.length < _maxConcurrentCoverImports
-        ? refs.length
-        : _maxConcurrentCoverImports;
-    Future<void> worker() async {
-      while (next < refs.length) {
-        final ref = refs[next++];
-        try {
-          await coverImport.load(
-            sourceId,
-            coverLocator: ref.coverLocator,
-            coverSrc: ref.coverSrc,
-            provider: resolved,
-            cancel: CancelToken(),
-          );
-        } on Exception catch (e) {
-          _log.warning('webdav cover import failed (${e.runtimeType})');
-        }
-      }
-    }
-
-    await Future.wait([for (var i = 0; i < workerCount; i++) worker()]);
-  }
+  ) => _withProvider(
+    accountUid,
+    'webdav cover import provider lookup failed',
+    (provider) => _loadEach(
+      refs,
+      'webdav cover import failed',
+      (ref) => coverImport.load(
+        sourceId,
+        coverLocator: ref.coverLocator,
+        coverSrc: ref.coverSrc,
+        provider: provider,
+        cancel: CancelToken(),
+      ),
+    ),
+  );
 
   Future<void> _runCoverImport(
     CloudCoverRefImport coverImport,
-    FutureOr<StorageProvider?> Function(String uid) resolveProvider,
     int sourceId,
     String accountUid,
     List<String> refs,
-  ) async {
-    final StorageProvider? provider;
-    try {
-      await Future<void>.value();
-      provider = await resolveProvider(accountUid);
-    } on Exception catch (e) {
-      _log.warning('cover import provider lookup failed (${e.runtimeType})');
-      return;
-    }
-    if (provider == null) return;
-    final resolved = provider;
-    var next = 0;
-    final workerCount = refs.length < _maxConcurrentCoverImports
-        ? refs.length
-        : _maxConcurrentCoverImports;
-    Future<void> worker() async {
-      while (next < refs.length) {
-        final ref = refs[next++];
-        try {
-          await coverImport.load(sourceId, ref, resolved, CancelToken());
-        } on Exception catch (e) {
-          // Keep individual cover failures isolated.
-          _log.warning('cover import failed (${e.runtimeType})');
-        }
-      }
-    }
-
-    await Future.wait([for (var i = 0; i < workerCount; i++) worker()]);
-  }
+  ) => _withProvider(
+    accountUid,
+    'cover import provider lookup failed',
+    (provider) => _loadEach(
+      refs,
+      'cover import failed',
+      (ref) => coverImport.load(sourceId, ref, provider, CancelToken()),
+    ),
+  );
 }
 
 List<CloudSongItem> _snapshotItems(List<CloudSongItem> items) =>

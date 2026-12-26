@@ -121,6 +121,14 @@ class CloudAccountRepository {
     Ok(:final value) => value,
   };
 
+  /// Address and password would put the login of such a source in the
+  /// database.
+  void _refuseKeyring(CloudSource source) {
+    if (source.traits.loginInKeyring) {
+      throw StateError('This source signs in itself');
+    }
+  }
+
   Future<AccountResult> add(
     String kind,
     String address,
@@ -133,6 +141,7 @@ class CloudAccountRepository {
     final token = cancel ?? defaultCancel;
     _checkCancel(token);
     final source = connections.usable(kind);
+    _refuseKeyring(source);
     final url = _normalized(source, address);
     final checked = _openCheck(
       kind,
@@ -231,7 +240,7 @@ class CloudAccountRepository {
   }
 
   Future<void> remove(String uid) async {
-    await sync.exclusive(
+    Future<void> change() => sync.exclusive(
       uid,
       () => db.transaction(() async {
         final src = (await accounts.live(uid)).source;
@@ -239,10 +248,14 @@ class CloudAccountRepository {
         await (db.update(db.sources)..where((s) => s.id.equals(src.id))).write(
           SourcesCompanion(
             configJson: Value(cloudConfig(src.configJson, null)),
+            credentialRef: const Value(null),
           ),
         );
       }),
     );
+    // The vault works also when this build has no source of the kind.
+    final vault = connections.vault?.call();
+    await (vault == null ? change() : vault.remove(uid, change));
     await events.prune(
       (await accounts.watch().first).map((a) => a.uid).toSet(),
     );
@@ -295,6 +308,7 @@ class CloudAccountRepository {
       await events.touch(uid);
       return Edited();
     }
+    _refuseKeyring(source);
     if (keep && !source.sameServer(old, url)) {
       return NeedsPassword();
     }

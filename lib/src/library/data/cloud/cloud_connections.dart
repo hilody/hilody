@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
 import 'package:logging/logging.dart';
@@ -5,6 +7,7 @@ import 'package:logging/logging.dart';
 import '../../../database/database.dart';
 import '../../../extension/domain/cloud_source_block.dart';
 import 'cloud_credentials.dart';
+import 'cloud_login_vault.dart';
 
 final _log = Logger('cloud.connections');
 
@@ -17,19 +20,35 @@ final class CloudSourceMisconfigured implements Exception {
   String toString() => 'CloudSourceMisconfigured($kind)';
 }
 
-/// Opens every cloud provider of the app and closes it. Whoever opens one
-/// gives it back.
+/// Borrows a provider and answers the call that returns it.
+typedef CloudBorrow = void Function() Function(StorageProvider provider);
+
+class _Open {
+  int borrowers = 0;
+  bool givenBack = false;
+  bool closing = false;
+  final closed = Completer<void>();
+}
+
+/// Opens every cloud provider of the app, counts who is using it and closes it.
+/// Whoever opens one gives it back; whoever uses one that another may give
+/// back borrows it. Nobody else counts.
 final class CloudConnections {
   CloudConnections({
     required this.http,
     required this.sourceOf,
     required this.blockOf,
+    this.vault,
   });
   final SourceHttpClient http;
   final CloudSource? Function(String kind) sourceOf;
   final CloudSourceCheck blockOf;
 
-  final _open = Set<StorageProvider>.identity();
+  /// The logins of `loginInKeyring` sources. A call, so that the keyring and
+  /// its settings are only asked for when an account needs them.
+  final CloudLoginVault Function()? vault;
+
+  final _open = Map<StorageProvider, _Open>.identity();
 
   /// Kept after the give back: the app may ask for the browse adapter then.
   final _openedBy = Expando<({CloudSource source, String? uid})>();
@@ -50,14 +69,18 @@ final class CloudConnections {
   StorageProvider openAccount(Source account) {
     final root = account.root;
     if (root == null) throw StateError('Invalid cloud mount');
+    final kind = source(account.kind);
+    final keyring = kind.traits.loginInKeyring;
     return _track(
-      source(account.kind),
+      kind,
       CloudOpenRequest(
         http: http,
         root: root,
         user: account.account,
         accountUid: account.uid,
-        storedAuth: cloudAuth(account.configJson),
+        storedAuth: keyring ? null : cloudAuth(account.configJson),
+        login: keyring ? vault?.call().loginOf(account) : null,
+        loginGeneration: keyring ? account.credentialRef : null,
       ),
     );
   }
@@ -82,7 +105,7 @@ final class CloudConnections {
 
   StorageProvider _track(CloudSource source, CloudOpenRequest request) {
     final provider = source.open(request);
-    _open.add(provider);
+    _open[provider] = _Open();
     _openedBy[provider] = (source: source, uid: request.accountUid);
     if (source.traits.scansIntoLibrary != (provider is RemoteScanProvider) ||
         source.traits.refreshesSongs != (provider is SongRefreshProvider)) {
@@ -100,19 +123,82 @@ final class CloudConnections {
     return uid == null ? null : opened!.source.browse(provider, uid);
   }
 
-  /// Closes [provider] when it is a [ClosableProvider]. A second call does
-  /// nothing. Never throws.
-  Future<void> giveBack(StorageProvider provider) async {
-    if (!_open.remove(provider)) return;
-    if (provider case final ClosableProvider closable) {
-      try {
-        await closable.close();
-      } on Object catch (e) {
-        _log.warning('cloud provider close failed (${e.runtimeType})');
-      }
+  /// Keeps [provider] open until the answered call, even if it is given back
+  /// meanwhile. Throws a `cancelled` [SourceError] once it was given back. A
+  /// provider that was not opened here is not counted.
+  void Function() borrow(StorageProvider provider) {
+    final open = _open[provider];
+    if (open == null ? _openedBy[provider] != null : open.givenBack) {
+      throw const SourceError(SourceErrorKind.cancelled);
+    }
+    if (open == null) return () {};
+    open.borrowers++;
+    var ended = false;
+    return () {
+      if (ended) return;
+      ended = true;
+      if (--open.borrowers == 0 && open.givenBack) _close(provider, open);
+    };
+  }
+
+  /// Borrows [provider] while [body] runs.
+  Future<T> use<T>(StorageProvider provider, Future<T> Function() body) async {
+    final end = borrow(provider);
+    try {
+      return await body();
+    } finally {
+      end();
     }
   }
 
-  /// Starts to give back everything that is still open.
-  Future<void> closeAll() => Future.wait(_open.toList().map(giveBack));
+  /// Gives [provider] back: it is closed, when it is a [ClosableProvider], as
+  /// soon as nobody borrows it, and the answer completes then. A second call
+  /// does nothing more. Never throws.
+  Future<void> giveBack(StorageProvider provider) {
+    final open = _open[provider];
+    if (open == null) return Future.value();
+    if (provider is! ClosableProvider) {
+      _open.remove(provider);
+      return Future.value();
+    }
+    open.givenBack = true;
+    if (open.borrowers == 0) _close(provider, open);
+    return open.closed.future;
+  }
+
+  Future<void> _close(StorageProvider provider, _Open open) async {
+    if (open.closing) return;
+    open.closing = true;
+    try {
+      await (provider as ClosableProvider).close();
+    } on Object catch (e) {
+      _log.warning('cloud provider close failed (${e.runtimeType})');
+    } finally {
+      _open.remove(provider);
+      open.closed.complete();
+    }
+  }
+
+  /// Gives back everything that is still open. A borrower that has not ended
+  /// after [limit] loses its provider, so that the app can exit: all the hooks
+  /// before an exit share one second.
+  Future<void> closeAll({
+    Duration limit = const Duration(milliseconds: 500),
+  }) async {
+    final all = Map.of(_open);
+    final closed = Future.wait([for (final p in all.keys) giveBack(p)]);
+    if (all.values.every((open) => open.borrowers == 0)) {
+      await closed;
+      return;
+    }
+    await closed.timeout(
+      limit,
+      onTimeout: () {
+        for (final MapEntry(:key, :value) in all.entries) {
+          if (_open.containsKey(key)) _close(key, value);
+        }
+        return closed;
+      },
+    );
+  }
 }

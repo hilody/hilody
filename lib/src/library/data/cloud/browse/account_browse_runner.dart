@@ -4,6 +4,13 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../../domain/cloud/browse/browse_result.dart';
 
+/// The token of one call of the runner. [ended] completes when the call itself
+/// has returned, so that what was borrowed for it can be given back.
+final class BrowseCallToken extends CancelToken {
+  final _ended = Completer<void>();
+  Future<void> get ended => _ended.future;
+}
+
 /// Runs cloud browse calls against the single viewed account with a 10-second
 /// timeout, offline short-circuit, auth-failure reporting and cancellation on
 /// account switches.
@@ -130,7 +137,7 @@ final class AccountBrowseRunner {
       return const BrowseOffline();
     }
 
-    final effective = CancelToken();
+    final effective = BrowseCallToken();
     final done = Completer<BrowseResult<T>>();
 
     void onCancelled() {
@@ -204,6 +211,8 @@ final class AccountBrowseRunner {
               done.completeError(error, stack);
             }
           }
+        } finally {
+          effective._ended.complete();
         }
       }),
     );
