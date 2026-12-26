@@ -183,7 +183,7 @@ _installedFirefly({
     id: pkg.manifest.id,
     name: pkg.manifest.name,
     state: SkinStoreItemState.installed,
-    track: pkg.manifest.seekbar.track,
+    track: pkg.manifest.seekbar!.track,
   );
   final style = InstalledSkinSeekStyle(
     installId: installId,
@@ -193,7 +193,7 @@ _installedFirefly({
     revision: 1,
     author: pkg.manifest.author,
     description: pkg.manifest.description,
-    spec: pkg.manifest.seekbar,
+    spec: pkg.manifest.seekbar!,
     readAsset: (name) async {
       if (readAsset != null) return readAsset(name, pkg.assets);
       return dropEmitterAsset ? null : pkg.assets[name];
@@ -725,7 +725,7 @@ void main() {
           manifestText: pkg.manifestText,
           manifest: pkg.manifest,
           assets: const {},
-          seekbarPreview: pkg.seekbarPreview,
+          previews: pkg.previews,
           warnings: pkg.warnings,
           sha256: pkg.sha256,
           size: pkg.size,
@@ -747,7 +747,7 @@ void main() {
           id: pkg.manifest.id,
           name: pkg.manifest.name,
           state: SkinStoreItemState.notInstalled,
-          track: pkg.manifest.seekbar.track,
+          track: pkg.manifest.seekbar!.track,
         );
         final fixture = SkinStoreFixture(
           repos: const [_hilodyRepo],
@@ -769,7 +769,7 @@ void main() {
         await tester.tap(
           find.widgetWithText(OutlinedButton, 'Export preview images'),
         );
-        expect(pkg.manifest.seekbar.emitter!.image, 'assets/firefly.png');
+        expect(pkg.manifest.seekbar!.emitter!.image, 'assets/firefly.png');
         const expectedMessage =
             "This skin has a broken file (firefly.png), so it can't be exported.";
         await pumpUntil(

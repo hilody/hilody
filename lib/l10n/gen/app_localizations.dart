@@ -24798,11 +24798,17 @@ abstract class AppLocalizations {
   /// **'{path}: invalid path, {fallback}'**
   String skinsWarnInvalidPath(String path, String fallback);
 
-  /// Localized skin.json warning when an optional seekbar part (thumb or emitter) was dropped.
+  /// Localized skin.json warning when a broken optional part (thumb, emitter or a whole skin part) was dropped.
   ///
   /// In en, this message translates to:
   /// **'{path}: invalid, dropped {part}'**
   String skinsWarnDroppedPart(String path, String part);
+
+  /// Localized skin.json warning when a whole skin part needs a newer app and was left out.
+  ///
+  /// In en, this message translates to:
+  /// **'{path}: needs a newer app, dropped {part}'**
+  String skinsWarnUnsupportedPart(String path, String part);
 
   /// Localized warning when a declared preview image is missing from the zip.
   ///

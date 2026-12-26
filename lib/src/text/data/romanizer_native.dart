@@ -4,6 +4,7 @@ import '../../foundation/async/cancel_token.dart';
 import '../../rust/api/error.dart';
 import '../../rust/api/text.dart';
 import '../domain/line_reading.dart';
+import '../domain/radicals.dart';
 import '../domain/reading_segment.dart';
 import '../domain/romanizer.dart';
 import '../domain/ruby_span.dart';
@@ -16,9 +17,10 @@ typedef RomanizeLinesFn = Future<ReadingBatchDto> Function(
   CancelToken? cancel,
 });
 
-/// Version of the readings the linked engine produces; stored readings of
-/// another one are read again.
-String textEngineVersion() => '${readingVersion()}';
+/// Version of the readings [RomanizerNative] produces; stored readings of
+/// another one are read again. The suffix counts changes on this side of the
+/// bridge (folding radicals).
+String textEngineVersion() => '${readingVersion()}-radicals';
 
 /// [Romanizer] backed by the Rust `hilody_text` engine via `hilody_bridge`.
 class RomanizerNative implements Romanizer {
@@ -55,7 +57,12 @@ class RomanizerNative implements Romanizer {
     try {
       Future<ReadingBatchDto> call() async => (cancel?.isCancelled ?? false)
           ? const ReadingBatchDto(lines: [], usedDictionary: false)
-          : await _romanize(unique, nativeLang, cancel: cancel);
+          // The engine knows no radicals. Offsets stay those of the original.
+          : await _romanize(
+              [for (final text in unique) foldRadicals(text)],
+              nativeLang,
+              cancel: cancel,
+            );
       final engine = lang.needsDictionary ? dictionaries?.call() : null;
       batch = engine == null
           ? await call()

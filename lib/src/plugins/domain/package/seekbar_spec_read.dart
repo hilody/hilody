@@ -43,7 +43,7 @@ SeekbarSpec readSeekbarSpec(
   f.noUnknownKeys(raw, _topKeys, 'seekbar');
   if (strict && !raw.containsKey('track')) invalid('seekbar.track');
   final track = readSeekbarTrack(raw['track'], f);
-  final colors = _colors(raw, f);
+  final colors = f.colors(raw, 'seekbar.colors');
   final baseline = f.number(
     raw,
     'baseline',
@@ -110,30 +110,4 @@ T? _part<T>(
     );
     return null;
   }
-}
-
-({SkinColor? primary, SkinColor? secondary}) _colors(
-  JsonObject block,
-  SeekbarFields f,
-) {
-  const none = (primary: null, secondary: null);
-  if (!block.containsKey('colors')) return none;
-  final raw = asObject(block['colors']);
-  if (raw == null) {
-    return f.refuse(
-      'seekbar.colors',
-      none,
-      warning: () => const SkinWarning(
-        path: 'seekbar.colors',
-        problem: SkinWarningProblem.wrongType,
-        expectedType: SkinExpectedType.object,
-        fallback: SkinWarningFallback.defaultValue,
-      ),
-    );
-  }
-  f.noUnknownKeys(raw, const {'primary', 'secondary'}, 'seekbar.colors');
-  return (
-    primary: f.optionalColour(raw, 'primary', 'seekbar.colors'),
-    secondary: f.optionalColour(raw, 'secondary', 'seekbar.colors'),
-  );
 }

@@ -286,6 +286,33 @@ class SeekbarFields {
           );
   }
 
+  /// `colors {primary, secondary}` of [block]; [path] names the `colors` key.
+  ({SkinColor? primary, SkinColor? secondary}) colors(
+    JsonObject block,
+    String path,
+  ) {
+    const none = (primary: null, secondary: null);
+    if (!block.containsKey('colors')) return none;
+    final raw = asObject(block['colors']);
+    if (raw == null) {
+      return refuse(
+        path,
+        none,
+        warning: () => SkinWarning(
+          path: path,
+          problem: SkinWarningProblem.wrongType,
+          expectedType: SkinExpectedType.object,
+          fallback: SkinWarningFallback.defaultValue,
+        ),
+      );
+    }
+    noUnknownKeys(raw, const {'primary', 'secondary'}, path);
+    return (
+      primary: optionalColour(raw, 'primary', path),
+      secondary: optionalColour(raw, 'secondary', path),
+    );
+  }
+
   /// A theme role or `#rrggbb`; null (lenient) when it is neither.
   /// [warningPath] lets callers avoid echoing untrusted map keys in warnings.
   SkinColor? colour(Object? v, String path, {String? warningPath}) {

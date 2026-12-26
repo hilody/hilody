@@ -23,6 +23,7 @@ import 'package:hilody/src/plugins/domain/package/skin_warning.dart';
 import 'package:hilody/src/plugins/domain/skins/catalog_skin_entry.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_install_result.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_install_rules.dart';
+import 'package:hilody/src/plugins/domain/skins/seekbar_skin_part.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_manifest.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_package.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
@@ -86,11 +87,16 @@ SkinManifest sampleSkinManifest({
   author: author,
   license: 'CC0-1.0',
   description: description,
-  seekbarPreview: const SkinPreviewPaths(
-    light: 'seekbar-light.png',
-    dark: 'seekbar-dark.png',
-  ),
-  seekbar: SeekbarSpec(track: track),
+  parts: {
+    'seekbar': SkinManifestPart(
+      SeekbarSkinPart(),
+      SeekbarSpec(track: track),
+      preview: const SkinPreviewPaths(
+        light: 'seekbar-light.png',
+        dark: 'seekbar-dark.png',
+      ),
+    ),
+  },
 );
 
 SkinPackage sampleSkinPackage({
@@ -114,7 +120,7 @@ SkinPackage sampleSkinPackage({
     track: track,
   ),
   assets: const {},
-  seekbarPreview: SkinPreviewImages.empty,
+  previews: {'seekbar': SkinPreviewImages.empty},
   warnings: warnings,
   sha256: 'a' * 64,
   size: size,
