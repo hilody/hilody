@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../foundation/async/download_progress.dart';
-import '../../../playback/state/seek_skin_random_provider.dart';
+import '../../../plugins/domain/skins/skin_parts.dart';
 import '../../../plugins/domain/skins/skin_store_models.dart';
 import '../../../plugins/state/skins/skin_ops.dart';
 import '../../../plugins/state/skins/skin_services_provider.dart';
@@ -16,9 +16,9 @@ import '../../../plugins/state/store_ops.dart';
 import '../../../plugins/state/store_view_models.dart';
 import '../../../plugins/state/update_downloads_provider.dart';
 import '../../plugins/updates/update_failures.dart';
-import '../../settings/settings_routes.dart';
 import '../../store_frame/store_frame.dart';
 import '../../store_frame/store_repo_banner.dart';
+import '../parts/skin_part_screen.dart';
 import 'skin_store_actions.dart';
 import 'skin_store_card.dart';
 import 'skin_store_empty.dart';
@@ -28,7 +28,11 @@ import 'skin_store_menu.dart';
 /// Cửa hàng skin: built on [StoreFrame] with 2-column (mobile) / 4-column
 /// (desktop) preview cards grouped into Cập nhật / Đã cài / Chưa cài.
 class SkinStorePage extends ConsumerStatefulWidget {
-  const SkinStorePage({super.key});
+  const SkinStorePage({super.key, this.part});
+
+  /// The part the store was opened for; the seek bar without one the app can
+  /// draw.
+  final String? part;
 
   @override
   ConsumerState<SkinStorePage> createState() => _SkinStorePageState();
@@ -37,13 +41,21 @@ class SkinStorePage extends ConsumerStatefulWidget {
 class _SkinStorePageState extends ConsumerState<SkinStorePage> {
   final _search = TextEditingController();
 
+  late final SkinKindFilter _home =
+      SkinKindFilter.values
+          .where((k) => k.part == widget.part && isDrawableSkinPart(k.part))
+          .firstOrNull ??
+      SkinKindFilter.seekbar;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _search.text = '';
-      ref.read(skinStoreFilterProvider.notifier).clear();
+      ref
+          .read(skinStoreFilterProvider.notifier)
+          .set(SkinStoreFilter(home: _home));
       unawaited(ref.read(skinOpsProvider).onOpen());
     });
   }
@@ -61,7 +73,6 @@ class _SkinStorePageState extends ConsumerState<SkinStorePage> {
     final filter = ref.watch(skinStoreFilterProvider);
     final bannerRepos = ref.watch(skinStoreBannerReposProvider);
     final actions = ref.watch(skinStoreActionsProvider);
-    final selectedSkinId = ref.watch(manuallySelectedSeekSkinIdProvider);
     final activity =
         ref.watch(skinActivityProvider).value ?? const SkinActivitySnapshot();
 
@@ -80,7 +91,7 @@ class _SkinStorePageState extends ConsumerState<SkinStorePage> {
 
     return StoreFrame(
       title: l10n.skinsStoreTitle,
-      parentPath: SettingsPaths.seekBar,
+      parentPath: skinPartScreen(_home.part).settingsPath,
       maxWidth: double.infinity,
       searchController: _search,
       searchHint: l10n.skinsSearchHint,
@@ -142,7 +153,7 @@ class _SkinStorePageState extends ConsumerState<SkinStorePage> {
               context: context,
               l10n: l10n,
               data: data,
-              selectedSkinId: selectedSkinId,
+              kinds: filter.kinds,
               activity: activity,
               actions: actions,
               footerExtent: footerExtent,
@@ -187,7 +198,7 @@ class _SkinStorePageState extends ConsumerState<SkinStorePage> {
     required BuildContext context,
     required AppLocalizations l10n,
     required SkinStoreView data,
-    required String? selectedSkinId,
+    required Set<SkinKindFilter> kinds,
     required SkinActivitySnapshot activity,
     required SkinStoreActions actions,
     required double footerExtent,
@@ -205,16 +216,23 @@ class _SkinStorePageState extends ConsumerState<SkinStorePage> {
       itemKey: (i) => ValueKey(items[i].installId),
       itemBuilder: (context, i) {
         final item = items[i];
-        final inUse = isManuallySelectedSeekSkin(
-          selectedSkinId,
-          item.installId,
-        );
+        // The part of the type being shown, the opened one first.
+        final part = [_home, ...kinds]
+            .where((k) => kinds.contains(k) && item.parts.contains(k.part))
+            .firstOrNull
+            ?.part;
         final writing = activity.updating.contains(item.installId);
         // Each card listens to its own id, not the page to every chunk.
         return Consumer(
           builder: (context, ref, _) => SkinStoreCard(
             item: item,
-            inUse: inUse,
+            part: part ?? _home.part,
+            inUse: ref.watch(
+              skinInUseProvider((
+                part: part ?? _home.part,
+                installId: item.installId,
+              )),
+            ),
             progress:
                 ref.watch(
                   updateProgressProvider.select(
@@ -227,7 +245,7 @@ class _SkinStorePageState extends ConsumerState<SkinStorePage> {
             ),
             onCancel: () =>
                 ref.read(updateDownloadsProvider).cancel(item.installId),
-            onTap: () => actions.onOpenPreview?.call(context, item),
+            onTap: () => actions.onOpenPreview?.call(context, item, part: part),
             onAction: () => switch (item.state) {
               SkinStoreItemState.updateAvailable => actions.onUpdate?.call(
                 context,
@@ -241,6 +259,7 @@ class _SkinStorePageState extends ConsumerState<SkinStorePage> {
               SkinStoreItemState.needsNewerApp => actions.onOpenPreview?.call(
                 context,
                 item,
+                part: part,
               ),
             },
           ),

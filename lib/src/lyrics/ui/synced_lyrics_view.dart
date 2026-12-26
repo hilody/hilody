@@ -1,9 +1,12 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../media/domain/track_art.dart';
 import '../../media/domain/track_id.dart';
+import '../../playback/state/playback_position_provider.dart';
+import '../../plugins/domain/package/lyrics_spec.dart';
 import '../../text/domain/romanizer.dart';
 import '../domain/lyrics.dart';
 import '../domain/lyrics_display_prefs.dart';
@@ -19,6 +22,7 @@ import 'lyric_clock.dart';
 import 'lyric_sweep.dart';
 import 'lyrics_credit_line.dart' show hasCreditItem;
 import 'lyrics_line.dart';
+import 'style/lyrics_skin_paint.dart';
 import 'style/lyrics_style_look.dart';
 import 'reading/lyrics_dict_prompt.dart';
 import 'reading/reading_text_styles.dart' show readingLangLocale;
@@ -51,6 +55,7 @@ class SyncedLyricsView extends ConsumerStatefulWidget {
     required this.align,
     required this.autoReturn,
     this.style = plainLyricsStyle,
+    this.skin,
     this.reply = false,
     this.art = TrackArt.none,
     this.bubbleMax = _anyWidth,
@@ -60,7 +65,11 @@ class SyncedLyricsView extends ConsumerStatefulWidget {
     this.dictPrompt = true,
     this.unsung = lyricUnsung,
     this.wideScene = false,
+    this.sample,
   });
+
+  /// See [SyncedLyricsPlayback.sample].
+  final LyricsSample? sample;
 
   final Lyrics lyrics;
 
@@ -76,6 +85,9 @@ class SyncedLyricsView extends ConsumerStatefulWidget {
 
   /// Fixed for the life of the view: the owner keys it by the style.
   final LyricsStyle style;
+
+  /// The skin over [style], fixed like it.
+  final LyricsSpec? skin;
 
   /// The setting for a translation as a reply, for a style that can.
   final bool reply;
@@ -124,6 +136,12 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
   @override
   LyricClock? get lyricClock => _clock;
 
+  @override
+  LyricsSample? get sample => widget.sample;
+
+  /// The position the rows are drawn by.
+  ValueListenable<Duration>? get _time => widget.sample?.position ?? _clock;
+
   /// Reduced motion: nothing is swept.
   bool _still = false;
 
@@ -146,6 +164,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
   late final LyricsStyleLook _look = lyricsStyleLook(
     widget.style,
     widget.lyrics.lines,
+    skin: widget.skin,
   );
 
   /// Replies show: the setting is on and a translation is shown under the
@@ -182,18 +201,29 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     super.initState();
     initPlayback();
     revealAfterLayout();
-    if (_look.clocksEveryLine ||
-        widget.lyrics.lines.any((line) => line.words.isNotEmpty)) {
+    if (widget.sample case final sample?) _look.songLasts(sample.length);
+    if (widget.sample == null &&
+        (_look.clocksEveryLine ||
+            widget.lyrics.lines.any((line) => line.words.isNotEmpty))) {
       _clock = LyricClock(
         ref,
         entryId: ref.read(playingLyricsProvider).entryId,
       );
       activeLine.addListener(_watchLine);
+      // The length may arrive after the line it ends.
+      ref.listenManual(
+        playbackPositionProvider.select((report) => report.value?.duration),
+        (before, length) {
+          _look.songLasts(length);
+          if (before != length) _watchLine();
+        },
+        fireImmediately: true,
+      );
     }
     _look.attach(
       active: activeLine,
       scroll: scroll,
-      clock: _clock,
+      clock: _time,
       browsing: locateSide,
       follow: () {
         if (mounted && !paused) reveal(animate: true);
@@ -219,8 +249,10 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
   void _watchLine() {
     final index = activeLine.value;
     _clock?.watch(
-      (_still && !_look.clocksStill(index)) || _covered || index < 0
+      (_still && !_look.clocksStill(index)) || _covered
           ? null
+          : index < 0
+          ? _look.introRange
           : _look.clockRange(
               index,
               lyricSweepRange(widget.lyrics.lines[index].words),
@@ -297,9 +329,12 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
       trackId: id,
       column: widget.column,
       nextRuby: _look.nextRuby(i, (next) => _hasRuby(reading, next)),
-      clock: _still ? null : _clock,
+      clock: _still ? null : _time,
       unsung: _look.unsung(widget.unsung),
     );
+    if (widget.sample?.translation case final translated?) {
+      return make(LineTranslation(text: translated(i)));
+    }
     return translatedLine(
       trackId: id,
       layout: layout,
@@ -311,7 +346,9 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
   @override
   Widget build(BuildContext context) {
     final lyrics = widget.lyrics;
-    ref.listen<int>(playingLyricsLineProvider, (_, i) => onLineChanged(i));
+    if (widget.sample == null) {
+      ref.listen<int>(playingLyricsLineProvider, (_, i) => onLineChanged(i));
+    }
     final height = widget.viewportHeight;
     final id = widget.trackId;
     final readingKey = (trackId: id, lyrics: lyrics);
@@ -364,19 +401,19 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
             : scaler.scale(widget.lineSize * trSize.translation) * 1.3 +
                   _look.translationExtra(replies: _replies));
     final side = _look.listPadding(widget.sidePadding, centered: centered);
-    final over = _look.over(
-      LyricsOverParts(
-        built: _built,
-        list: listController,
-        size: widget.lineSize,
-        ruby: (i) => _hasRuby(reading, i),
-        centered: centered,
-        scaler: scaler,
-        scheme: Theme.of(context).colorScheme,
-        still: _still,
-        context: context,
-      ),
+    final drawn = LyricsOverParts(
+      built: _built,
+      list: listController,
+      size: widget.lineSize,
+      ruby: (i) => _hasRuby(reading, i),
+      centered: centered,
+      scaler: scaler,
+      scheme: Theme.of(context).colorScheme,
+      still: _still,
+      context: context,
     );
+    final under = _look.under(drawn);
+    final over = _look.over(drawn);
     final topRoom = _look.topRoom;
     Widget listFor(double height) => SyncedLyricsList(
       scroll: scroll,
@@ -388,8 +425,10 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
       onBackToLine: backToLine,
       estimateExtent: _estimateExtent,
       sidePadding: side,
+      endPadding: _look.listEnd(scaler),
       viewportHeight: height,
       fadeTopOnlyScrolled: topRoom != null,
+      under: under,
       over: over,
       topRoom: topRoom ?? height * anchor,
       bottomRoom: height * (1 - anchor),
@@ -410,9 +449,10 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
       lyrics: lyrics,
       height: height,
       size: widget.lineSize,
+      dim: widget.dim,
       activeLine: activeLine,
       paused: pausedChanges,
-      clock: _clock,
+      clock: _time,
       scroll: scroll,
       onPointerInput: onPointerInput,
       backToLine: backToLine,
@@ -428,6 +468,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
       readingSize: readingSize,
       locale: lyricsLocale,
       wideScene: widget.wideScene,
+      sample: widget.sample,
     );
     final list = TranslationPresence(
       trackId: id,
@@ -441,7 +482,9 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
               sidePadding: widget.sidePadding,
               onDownload: widget.onDownloadDict,
             ),
-          Expanded(child: _look.frame(stage, listFor)),
+          Expanded(
+            child: lyricsSkinFace(widget.skin, _look.frame(stage, listFor)),
+          ),
         ],
       ),
     );

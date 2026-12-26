@@ -8,10 +8,13 @@ import '../../../media/domain/cover_files.dart';
 import '../../../media/domain/track_art.dart';
 import '../../../playback/state/playback_position_provider.dart';
 import '../../../playback/ui/track_cover.dart';
+import '../../../plugins/domain/package/lyrics_spec.dart';
+import '../../../plugins/domain/package/seekbar_spec.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
 import '../lyrics_text_styles.dart';
 import 'lyric_rows.dart';
+import 'lyrics_skin_paint.dart';
 
 /// Finds the bubble of a row (tests read its decoration).
 const Key chatBubbleKey = ValueKey('chat-bubble');
@@ -24,7 +27,11 @@ class ChatStyle {
     required this.art,
     required this.bubbleMax,
     this.replies = false,
+    this.skin,
   });
+
+  /// The skin whose colours the bubbles take.
+  final LyricsSpec? skin;
 
   /// Cover of the playing song, cut into the two pictures.
   final TrackArt art;
@@ -102,14 +109,32 @@ class _ChatRowState extends State<ChatRow> {
     final reply = widget.reply;
     final right = widget.align == LyricsAlign.style && second;
 
+    final skin = widget.style.skin;
+    final bubbles = lyricsSkinBubbles(scheme, skin);
+    // A sung bubble of a skin colour keeps some of it over the neutral one.
+    (Color, Color) sung(SkinColor? own, Color fill, Color ink) {
+      final colour = lyricsSkinColour(own, scheme);
+      return colour == null
+          ? (fill, ink)
+          : (
+              Color.alphaBlend(
+                colour.withValues(alpha: .24),
+                scheme.surfaceContainerHighest,
+              ),
+              scheme.onSurface,
+            );
+    }
+
     final (Color fill, Color ink) = switch ((phase, second)) {
-      (LyricPhase.current, false) => (scheme.primary, scheme.onPrimary),
-      (LyricPhase.current, true) => (scheme.tertiary, scheme.onTertiary),
-      (LyricPhase.past, false) => (
+      (LyricPhase.current, false) => (bubbles.primary, bubbles.onPrimary),
+      (LyricPhase.current, true) => (bubbles.tertiary, bubbles.onTertiary),
+      (LyricPhase.past, false) => sung(
+        skin?.primary,
         scheme.surfaceContainerHighest,
         scheme.onSurface,
       ),
-      (LyricPhase.past, true) => (
+      (LyricPhase.past, true) => sung(
+        skin?.secondary,
         scheme.tertiaryContainer,
         scheme.onTertiaryContainer,
       ),

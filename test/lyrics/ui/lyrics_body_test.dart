@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_style_choice.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
@@ -63,8 +64,8 @@ void main() {
     expect(tester.state(find.byType(SyncedLyricsView)), same(before));
 
     await host.container
-        .read(lyricsStyleProvider.notifier)
-        .set(LyricsStyle.chat);
+        .read(lyricsStyleChoiceProvider.notifier)
+        .set(BuiltinLyricsStyle(LyricsStyle.chat));
     await tester.pump();
     expect(style(), LyricsStyle.chat);
     final chat = tester.state(find.byType(SyncedLyricsView));
@@ -77,8 +78,8 @@ void main() {
   testWidgets('the lyrics on the cover stay a list', (tester) async {
     final host = LyricsUiHost(lyrics: LyricsShown(syncedLyrics(5)), line: 1);
     await host.container
-        .read(lyricsStyleProvider.notifier)
-        .set(LyricsStyle.chat);
+        .read(lyricsStyleChoiceProvider.notifier)
+        .set(BuiltinLyricsStyle(LyricsStyle.chat));
     await host.pump(tester, _body(surface: KLyricsSurface.cover));
     expect(
       tester.widget<SyncedLyricsView>(find.byType(SyncedLyricsView)).style,

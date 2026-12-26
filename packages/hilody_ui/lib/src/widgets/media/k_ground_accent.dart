@@ -27,9 +27,23 @@ const _darkTones = [90.0];
 /// rebuilds only when the chosen colour changes. With no ground above (or one
 /// that draws nothing yet) the surface is the only colour checked.
 class KGroundAccent extends StatefulWidget {
-  const KGroundAccent({super.key, this.unsung, required this.builder});
+  const KGroundAccent({
+    super.key,
+    this.seed,
+    this.veils = const [],
+    this.unsung,
+    required this.builder,
+  });
 
   final double? unsung;
+
+  /// See-through colours that may lie between the ground and the text; the
+  /// accent has to read over each. Fixed for the life of the widget.
+  final List<Color> veils;
+
+  /// A colour to keep as near as it can read, instead of the theme's accent:
+  /// it is moved towards `onSurface` until it reaches 3 : 1.
+  final Color? seed;
 
   final Widget Function(BuildContext context, Color accent) builder;
 
@@ -57,15 +71,17 @@ class _KGroundAccentState extends State<KGroundAccent> {
   }
 
   @override
-  void dispose() {
-    _paint?.removeListener(_onPaint);
-    super.dispose();
+  void didUpdateWidget(KGroundAccent oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.seed != widget.seed || oldWidget.unsung != widget.unsung) {
+      _accent = _resolveAccent();
+    }
   }
 
   @override
-  void didUpdateWidget(KGroundAccent oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.unsung != oldWidget.unsung) _accent = _resolveAccent();
+  void dispose() {
+    _paint?.removeListener(_onPaint);
+    super.dispose();
   }
 
   void _onPaint() {
@@ -74,6 +90,12 @@ class _KGroundAccentState extends State<KGroundAccent> {
   }
 
   List<Color> _accentCandidates(ColorScheme scheme) {
+    if (widget.seed case final seed?) {
+      return [
+        for (var step = 0; step < 20; step++)
+          Color.lerp(seed, scheme.onSurface, step / 20)!,
+      ];
+    }
     if (scheme.primary == _cachedPrimary &&
         scheme.brightness == _cachedBrightness) {
       return _candidates;
@@ -93,8 +115,9 @@ class _KGroundAccentState extends State<KGroundAccent> {
   }
 
   bool _readsEverywhere(Color color, Color surface) {
-    bool reads(Color ground) =>
-        contrastRatio(color, ground) >= _minContrast &&
+    final min = widget.seed == null ? _minContrast : 3.0;
+    bool readsOn(Color ground) =>
+        contrastRatio(color, ground) >= min &&
         (widget.unsung == null ||
             contrastRatio(
                   Color.alphaBlend(
@@ -103,7 +126,10 @@ class _KGroundAccentState extends State<KGroundAccent> {
                   ),
                   ground,
                 ) >=
-                _minContrast);
+                min);
+    bool reads(Color ground) => widget.veils.isEmpty
+        ? readsOn(ground)
+        : widget.veils.every((veil) => readsOn(Color.alphaBlend(veil, ground)));
     final paint = _paint;
     if (paint == null) return reads(surface);
     final base = paint.base.withValues(alpha: 1);

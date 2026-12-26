@@ -46,6 +46,17 @@ void main() {
     'JetBrainsMono-Regular',
     'JetBrainsMono-Medium',
     'JetBrainsMono-Bold',
+    'VT323-Regular',
+    'XanhMono-Regular',
+    'HilodySlabMono-Regular',
+    'HilodySlabMono-Medium',
+    'HilodySlabMono-Bold',
+    'MPLUS1Code-Regular',
+    'MPLUS1Code-Medium',
+    'MPLUS1Code-Bold',
+    'Alegreya-Regular',
+    'Alegreya-SemiBold',
+    'Itim-Regular',
   ];
 
   test('the bundled fonts hold every Vietnamese letter', () {
@@ -54,10 +65,14 @@ void main() {
         'uùúủũụưừứửữựyỳýỷỹỵđ';
     const marks = '“”‘’…–—₫';
     final wanted = '$letters${letters.toUpperCase()}$marks'.runes.toSet();
+    // Signs a face was drawn without; the app's font stands in for them.
+    final without = {'XanhMono-Regular': '₫'.runes.toSet()};
     for (final font in fonts) {
       expect(
         String.fromCharCodes(
-          wanted.difference(_characters('assets/fonts/$font.ttf')),
+          wanted
+              .difference(_characters('assets/fonts/$font.ttf'))
+              .difference(without[font] ?? const {}),
         ),
         isEmpty,
         reason: font,
@@ -70,6 +85,19 @@ void main() {
     final named = await LicenseRegistry.licenses
         .expand((entry) => entry.packages)
         .toSet();
-    expect(named, containsAll(['Inter', 'Nunito', 'JetBrains Mono']));
+    expect(
+      named,
+      containsAll([
+        'Inter',
+        'Nunito',
+        'JetBrains Mono',
+        'VT323',
+        'Xanh Mono',
+        'Hilody Slab Mono',
+        'M PLUS 1 Code',
+        'Alegreya',
+        'Itim',
+      ]),
+    );
   });
 }

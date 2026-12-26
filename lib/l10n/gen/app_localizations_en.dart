@@ -10831,6 +10831,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String lyricsStyleUnreadableNote(String skin) {
+    return '$skin cannot be read, so lyrics show as a list. They go back to $skin once it can be read.';
+  }
+
+  @override
   String get pluginsStoreTitle => 'Plugin store';
 
   @override
@@ -17762,6 +17767,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get skinsPreviewInstallAndUse => 'Install and use';
 
   @override
+  String get skinsPreviewLoading => 'Loading the skin…';
+
+  @override
   String get skinsPreviewInstalling => 'Installing…';
 
   @override
@@ -17875,6 +17883,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String skinsWarnUnknownValue(String path, String fallback) {
     return '$path: unknown value, $fallback';
+  }
+
+  @override
+  String skinsWarnLowContrast(String path, String fallback) {
+    return '$path: hard to read, $fallback';
   }
 
   @override
@@ -18146,4 +18159,77 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get skinsNoRepoBodyAlone =>
       'Skins come from repositories: lists published by skin makers. Add a repository you trust.';
+
+  @override
+  String skinsRemoveLyrics(String style) {
+    return 'Lyrics go back to $style.';
+  }
+
+  @override
+  String get skinsRemoveBodyBoth =>
+      'The skin will be removed from this device, lyrics and seek bar.';
+
+  @override
+  String get skinsFilterKindLyrics => 'Lyrics';
+
+  @override
+  String get skinsStateWaiting => 'Cannot be read · waiting';
+
+  @override
+  String get skinsPreviewTextLabel => 'Sample lyrics';
+
+  @override
+  String get skinsPreviewTextOriginal => 'Original';
+
+  @override
+  String get skinsPreviewTextTranslated => 'Translated';
+
+  @override
+  String get skinsBothParts => 'Lyrics + seek bar';
+
+  @override
+  String get skinsPreviewUseSet => 'Use the whole set';
+
+  @override
+  String get skinsPreviewInstallAndUseSet => 'Install and use the set';
+
+  @override
+  String get skinsPreviewSetInUse => 'Using the whole set';
+
+  @override
+  String get skinsPreviewOnlyLyrics => 'Lyrics only';
+
+  @override
+  String get skinsPreviewOnlySeekbar => 'Seek bar only';
+
+  @override
+  String get skinsPreviewLyricsInUse => 'Using the lyrics part.';
+
+  @override
+  String get skinsPreviewSeekbarInUse => 'Using the seek bar part.';
+
+  @override
+  String skinsUsingSet(String name) {
+    return 'Using the whole “$name” set.';
+  }
+
+  @override
+  String skinsUsingSetRandomOff(String name) {
+    return 'Using the whole “$name” set. Random skin turned off.';
+  }
+
+  @override
+  String skinsUsingLyricsOfSet(String name) {
+    return 'Using the lyrics of “$name”.';
+  }
+
+  @override
+  String skinsUsingSeekbarOfSet(String name) {
+    return 'Using the seek bar of “$name”.';
+  }
+
+  @override
+  String skinsUsingSeekbarOfSetRandomOff(String name) {
+    return 'Using the seek bar of “$name”. Random skin turned off.';
+  }
 }

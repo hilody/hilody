@@ -72,12 +72,15 @@ final skinAssetProvider = FutureProvider.autoDispose
 
 /// Reads the installed seekbar preview image of a live skin from its folder.
 final skinInstalledPreviewProvider = FutureProvider.autoDispose
-    .family<Uint8List?, ({String installId, bool dark})>((ref, key) async {
+    .family<Uint8List?, ({String installId, bool dark, String part})>((
+      ref,
+      key,
+    ) async {
       final row = ref.watch(installedSkinRowProvider(key.installId)).value;
       if (row == null) return null;
       final manifest = ref.watch(skinRowsProvider).manifestOf(row);
       if (manifest == null) return null;
       return ref
           .watch(skinFilesProvider)
-          .readSeekbarPreview(row, manifest, dark: key.dark);
+          .readSeekbarPreview(row, manifest, dark: key.dark, part: key.part);
     }, retry: _noRetry);

@@ -9,10 +9,12 @@ import '../../../foundation/async/download_progress.dart';
 import '../../../foundation/format/size_text.dart';
 import '../../../library/ui/downloads/download_status.dart';
 import '../../../plugins/domain/package/image_header.dart';
+import '../../../plugins/domain/skins/skin_parts.dart';
 import '../../../plugins/domain/skins/skin_store_models.dart';
 import '../../../plugins/state/skins/skin_ops.dart';
 import '../../../plugins/state/skins/skin_services_provider.dart';
 import '../../../plugins/state/skins/skin_store_providers.dart';
+import '../parts/skin_part_screen.dart';
 
 /// Height-to-width ratio of a seek bar preview image (800 × 320 = 5:2).
 const double skinPreviewTileAspect = 2 / 5;
@@ -60,7 +62,11 @@ class SkinStoreCard extends ConsumerStatefulWidget {
     required this.onCancel,
     this.progress,
     this.error,
+    this.part = 'seekbar',
   });
+
+  /// The part whose picture the card shows.
+  final String part;
 
   final SkinStoreItem item;
   final bool inUse;
@@ -132,6 +138,12 @@ class _SkinStoreCardState extends ConsumerState<SkinStoreCard> {
       }
       line3 = sizeText;
     }
+    final bothParts = skinPartScreens.every(
+      (p) => isDrawableSkinPart(p.name) && item.parts.contains(p.name),
+    );
+    final shownLine2 = !inUse && bothParts
+        ? [l10n.skinsBothParts, if (line2.isNotEmpty) line2].join(' · ')
+        : line2;
 
     final stateLabel = inUse
         ? l10n.skinsInUse
@@ -195,7 +207,10 @@ class _SkinStoreCardState extends ConsumerState<SkinStoreCard> {
                               children: [
                                 AspectRatio(
                                   aspectRatio: 1 / skinPreviewTileAspect,
-                                  child: _SkinStorePreviewPicture(item: item),
+                                  child: _SkinStorePreviewPicture(
+                                    item: item,
+                                    part: widget.part,
+                                  ),
                                 ),
                                 const KGap(KSpace.x2),
                                 Expanded(
@@ -247,7 +262,7 @@ class _SkinStoreCardState extends ConsumerState<SkinStoreCard> {
                                                             .start,
                                                     children: [
                                                       Text(
-                                                        line2,
+                                                        shownLine2,
                                                         maxLines: 1,
                                                         overflow: TextOverflow
                                                             .ellipsis,
@@ -392,16 +407,17 @@ class _SkinStoreCardState extends ConsumerState<SkinStoreCard> {
 }
 
 class _SkinStorePreviewPicture extends ConsumerWidget {
-  const _SkinStorePreviewPicture({required this.item});
+  const _SkinStorePreviewPicture({required this.item, required this.part});
 
   final SkinStoreItem item;
+  final String part;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final scheme = Theme.of(context).colorScheme;
     final installed = item.installed;
-    final preview = item.preview;
+    final preview = skinPartScreen(part).catalogPreview(item);
     final catalogUrl = dark
         ? (preview?.dark ?? preview?.light)
         : (preview?.light ?? preview?.dark);
@@ -411,7 +427,11 @@ class _SkinStorePreviewPicture extends ConsumerWidget {
 
     if (installed != null && installed.packageDir != null) {
       final local = ref.watch(
-        skinInstalledPreviewProvider((installId: item.installId, dark: dark)),
+        skinInstalledPreviewProvider((
+          installId: item.installId,
+          dark: dark,
+          part: part,
+        )),
       );
       if (local.isLoading) {
         loading = true;

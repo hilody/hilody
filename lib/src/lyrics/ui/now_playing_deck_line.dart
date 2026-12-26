@@ -10,11 +10,14 @@ import '../domain/lyric_stanzas.dart';
 import '../domain/lyrics.dart';
 import '../state/playing_lyrics_providers.dart';
 import '../state/reading/lyrics_reading_provider.dart';
+import '../state/resolved_lyrics_style_provider.dart';
 import 'deck_roll_clock.dart';
 import 'deck_translation.dart';
 import 'lyric_sweep.dart';
 import 'lyrics_gap_mark.dart';
 import 'reading/reading_text_styles.dart' show readingLangLocale;
+import 'style/code_font.dart' show lyricsFaceWeight;
+import 'style/lyrics_skin_paint.dart';
 import 'translation/line_translation.dart';
 import 'translation/translated_line_text.dart';
 
@@ -69,25 +72,28 @@ class DeckLyricLine extends ConsumerWidget {
         ? const <LyricWord>[]
         : lyricShownWords(sung.words, sung.text, shown!);
 
-    final theme = Theme.of(context);
+    final skin = ref.watch(resolvedLyricsStyleProvider).skin;
     final scaler = MediaQuery.textScalerOf(context);
-    final onSurface = theme.colorScheme.onSurface;
+    final onSurface = Theme.of(context).colorScheme.onSurface;
     final big = scaler.scale(10) >= 16;
-    final base = theme.textTheme.bodyLarge!.copyWith(
-      fontSize: 16,
-      fontWeight: FontWeight.w600,
-      letterSpacing: 0,
-    );
     double wordRow(double ratio) =>
         kRollRowHeight(scaler.scale(16), ratio: ratio);
     double underRow(double ratio) =>
         kRollRowHeight(scaler.scale(13), ratio: ratio);
     final still = MediaQuery.disableAnimationsOf(context);
 
-    return DeckTranslation(
+    final page = DeckTranslation(
       trackId: trackId,
       visible: visible,
       builder: (context, layout, view) {
+        // Under the skin's face.
+        final base = lyricsFaceWeight(
+          Theme.of(context).textTheme.bodyLarge!.copyWith(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0,
+          ),
+        );
         var row = wordRow(23 / 16);
         var under = underRow(18 / 13);
         // Closer rows before the translation is given up.
@@ -164,5 +170,6 @@ class DeckLyricLine extends ConsumerWidget {
         );
       },
     );
+    return lyricsSkinFace(skin, page);
   }
 }

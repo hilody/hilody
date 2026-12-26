@@ -5,6 +5,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../foundation/format/duration_clock.dart';
+import '../../../plugins/domain/package/lyrics_spec.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
 import '../lyric_clock.dart';
@@ -12,6 +13,7 @@ import '../lyric_sweep.dart';
 import '../now_playing_sung_line.dart';
 import 'deck_rows.dart';
 import 'lyric_rows.dart';
+import 'lyrics_skin_paint.dart';
 import 'lyrics_style_look.dart';
 import 'route_row.dart';
 import 'route_train.dart';
@@ -30,11 +32,27 @@ const double _anchor = 0.34;
 const double _edge = 12;
 const double _inset = 28;
 
+const double _stillTrain = 28;
+
+class _StillTrainPainter extends CustomPainter {
+  const _StillTrainPainter(this.scheme);
+
+  final ColorScheme scheme;
+
+  @override
+  void paint(Canvas canvas, Size size) =>
+      paintRouteTrain(canvas, Offset.zero & size, scheme);
+
+  @override
+  bool shouldRepaint(_StillTrainPainter old) => old.scheme != scheme;
+}
+
 /// The train line: a station per line, and a train that runs between them.
 class RouteLyricsLook extends LyricsStyleLook {
-  RouteLyricsLook(this.lines);
+  RouteLyricsLook(this.lines, {this.skin});
 
   final List<LyricLine> lines;
+  final LyricsSpec? skin;
   late final List<LyricRow> _rows = lyricRows(lines);
   late final List<Duration?> _ends = routeLegEnds(lines, _rows);
   RouteTrain? _train;
@@ -96,6 +114,7 @@ class RouteLyricsLook extends LyricsStyleLook {
     duration: parts.duration,
     onTap: parts.onTap,
     words: parts.words,
+    skin: skin,
   );
 
   @override
@@ -153,25 +172,57 @@ class RouteLyricsLook extends LyricsStyleLook {
       ..pixel = 1 / MediaQuery.devicePixelRatioOf(parts.context);
     return RepaintBoundary(
       key: routeTrainKey,
-      child: CustomPaint(
-        key: train.frame,
-        painter: RouteTrainPainter(
-          train: train,
-          built: parts.built,
-          list: parts.list,
-          station: (i) => routeStation(
-            parts.scaler,
-            size: parts.size,
-            ruby: parts.ruby(i),
+      child: lyricsSkinTrack(
+        skin,
+        (context, scheme) => CustomPaint(
+          key: train.frame,
+          painter: RouteTrainPainter(
+            train: train,
+            built: parts.built,
+            list: parts.list,
+            station: (i) => routeStation(
+              parts.scaler,
+              size: parts.size,
+              ruby: parts.ruby(i),
+              centered: parts.centered,
+            ),
             centered: parts.centered,
+            scaler: parts.scaler,
+            scheme: scheme,
           ),
-          centered: parts.centered,
-          scaler: parts.scaler,
-          scheme: parts.scheme,
         ),
       ),
     );
   }
+
+  @override
+  Widget stillRow(Widget row, {required double size}) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      row,
+      // Just under the station, on its way to the next.
+      Positioned(
+        left:
+            routeTrackX(TextScaler.noScaling, width: 0, centered: false) -
+            _stillTrain / 2,
+        top:
+            routeStation(
+              TextScaler.noScaling,
+              size: size,
+              ruby: false,
+              centered: false,
+            ) +
+            KSpace.x2,
+        child: lyricsSkinTrack(
+          skin,
+          (context, scheme) => CustomPaint(
+            size: const Size.square(_stillTrain),
+            painter: _StillTrainPainter(scheme),
+          ),
+        ),
+      ),
+    ],
+  );
 
   // A row can grow without a scroll: a translation arriving while paused.
   @override
@@ -230,20 +281,23 @@ class RouteLyricsLook extends LyricsStyleLook {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ...deckSungRows(context, card, mainLines: mainLines),
+        ...deckSungRows(context, card, mainLines: mainLines, veils: veils),
         if (leg)
           RepaintBoundary(
             child: ExcludeSemantics(
-              child: CustomPaint(
-                key: deckLegKey,
-                size: const Size(double.infinity, _legHeight),
-                painter: RouteLegPainter(
-                  line: card.at < 0 || card.at >= lines.length
-                      ? null
-                      : lines[card.at],
-                  end: _legEnd(card.at),
-                  position: card.position,
-                  scheme: scheme,
+              child: lyricsSkinTrack(
+                skin,
+                (context, scheme) => CustomPaint(
+                  key: deckLegKey,
+                  size: const Size(double.infinity, _legHeight),
+                  painter: RouteLegPainter(
+                    line: card.at < 0 || card.at >= lines.length
+                        ? null
+                        : lines[card.at],
+                    end: _legEnd(card.at),
+                    position: card.position,
+                    scheme: scheme,
+                  ),
                 ),
               ),
             ),

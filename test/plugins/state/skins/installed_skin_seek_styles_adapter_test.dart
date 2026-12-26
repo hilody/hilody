@@ -503,8 +503,8 @@ void main() {
       var updatesAsync = const AsyncValue<List<SkinUpdate>>.data([]);
 
       final logs = <LogRecord>[];
-      final logSub = Logger('skin_seek_source').onRecord.listen((record) {
-        if (record.loggerName == 'skin_seek_source') logs.add(record);
+      final logSub = Logger('skin_source').onRecord.listen((record) {
+        if (record.loggerName == 'skin_source') logs.add(record);
       });
       addTearDown(logSub.cancel);
 
