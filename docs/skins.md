@@ -220,24 +220,37 @@ app's choice.
 | `colors.background` | `#rrggbb`: the box, rows and log | the app's colours, and no other colour of the skin applies |
 | `colors.text` | `#rrggbb` | black or white |
 | `colors.primary`, `secondary` | theme role or `#rrggbb`: name box, picture ring, marks (`secondary` is read, not drawn yet) | the words' |
-| `dark` | `colors` keys laid over them, `frame.image`, `scene[].image` | one set for both |
-| `frame` | `{image, slice 8..40 dp, edge stretch\|repeat, inset 0..16 dp}`: two pixels to the dp; the middle piece is never drawn, the box is filled `inset` dp in from the edge | drawn lines; `slice` 18, `stretch`, `inset` 9 |
+| `dark` | what changes in the dark theme: `colors` (laid over `colors`, or alone for a skin with colours in the dark only), `frame.image` (needs `frame`), `scene[].image` by position | one set for both |
+| `frame` | `{image, slice 8..40 dp, edge stretch\|repeat, inset 0..16 dp}`: two pixels to the dp; the middle piece is never drawn. `inset`: how far in from the edge the ground starts to be filled, not the margin of the words | drawn lines; `slice` 18, `stretch`, `inset` 9 |
 | `mark` | `{image, bob [dp 0..6, s 1..8] or spin true}`: the end of a line; `❚❚` stays while paused | ▼, blinking |
 | `portrait` | `{place inside\|above\|stand, shape square\|round\|arch\|soft, cells 0 or 8..48, duotone [#rrggbb dark, light], hard bool}` | above, square, 16 cells |
-| `scene` | 1 or 2 layers `{image, drift -8..8 dp/s}`: a 480 x 520 dp tile repeated across, on the foot of the area | the cover of the song |
+| `scene` | 1 or 2 layers `{image, drift -8..8 dp/s, pixelated bool}`: a 480 x 520 dp tile repeated across, on the foot of the area, scaled up over a taller one; smooth unless `pixelated` keeps its dots sharp | the cover of the song |
+
+The words stand `max(18, slice x 0.75)` dp in from the sides of the box (at
+least 20 above and below); the mark and the page number move in with them. No
+part of the frame picture is drawn inside that room, so the words always stand
+on `colors.background`. The name, the column, the log and the next line are set
+in the skin's font at its size; translation and reading grow at most 1.2 times.
 
 Words must read 4.5 : 1 on the box and on the box at 86 % over black and over
-white (a row over the scene); else they become black or white. `primary` and
-`secondary` must read 3 : 1 on the box, or are dropped. Faded text (translation,
-unsung part with the hint, oldest row of the column) is made more solid where
-the skin's colours need it. Pictures: frame at most 384 pixels a side and
-`slice` at most a quarter of its shorter side in pixels, mark 96, scene
-1440 x 1560. A layer's offset is the song's time times `drift`; it is redrawn
-only when it moves a whole pixel, and stands still while paused, covered, with
-the log open or with reduced motion. Only the pictures of the theme in use are
-decoded; one that cannot be read leaves the built-in dialog, the choice kept.
-Large text shows the small picture above the frame. The bottom card keeps the
-picture inside the frame and has no scene.
+white (a row over the scene); else they become black or white. On a middle grey
+where neither black nor white can do that, they only have to read on the box,
+and the column and next line are drawn solid. `primary` and `secondary` must
+read 3 : 1 on the box, or are dropped. Faded text (translation, unsung part with
+the hint, oldest row of the column) is made more solid where the skin's colours
+need it. `duotone` colours the portrait by the tones of its own picture (the 4 %,
+50 % and 96 % points): stretched between the two colours, or cut at the middle
+one with `hard`.
+
+Pictures: frame at most 384 pixels a side and `slice` under a quarter of its
+shorter side in pixels, mark 96, scene 1440 x 1560. A layer is decoded at the
+size it is drawn over the display, never larger than its file (at most 9 MB a
+layer). Its offset is the song's time times `drift`; it is redrawn only when it
+moves a whole pixel, and stands still while paused, covered, with the log open
+or with reduced motion. Only the pictures of the theme in use are decoded; one
+that cannot be read leaves the built-in dialog, the choice kept. Large text
+shows the small picture above the frame. The bottom card keeps the picture
+inside the frame and has no scene.
 
 ## Catalog `skins` array
 
