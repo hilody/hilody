@@ -72,7 +72,7 @@ class DialogDeck extends ConsumerWidget {
             locale: card.locale,
           );
     final size = dialogTextSize(0);
-    final chrome = dialogChrome(face);
+    final chrome = dialogChrome(context, face);
     final rise = face.rise(
       big: card.big,
       scaler: MediaQuery.textScalerOf(context),

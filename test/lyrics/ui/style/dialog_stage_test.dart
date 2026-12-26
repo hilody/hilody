@@ -18,6 +18,7 @@ import 'package:hilody/src/lyrics/ui/synced_lyrics_list.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/ui/track_cover.dart';
+import 'package:hilody/src/text/domain/line_reading.dart';
 import 'package:hilody/src/text/domain/romanizer.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -317,6 +318,27 @@ void main() {
     expect(isOpen(tester), isFalse);
   });
 
+  testWidgets('the log button is 97 by 40, 10 down, and the way back stands '
+      'out without an icon', (tester) async {
+    await open(tester);
+    final shape = find.descendant(of: button, matching: find.byType(Material));
+    expect(tester.getSize(shape), const Size(97, 40));
+    expect(
+      tester.getTopLeft(shape).dy -
+          tester.getTopLeft(find.byType(DialogStage)).dy,
+      10,
+    );
+    await tester.tap(button);
+    await settle(tester);
+    final scheme = Theme.of(tester.element(button)).colorScheme;
+    expect(tester.widget<Material>(shape).color, scheme.primary);
+    expect(tester.widget<Material>(shape).textStyle!.color, scheme.onPrimary);
+    expect(
+      find.descendant(of: button, matching: find.byType(Icon)),
+      findsNothing,
+    );
+  });
+
   testWidgets('a row of the log seeks to its line and closes it', (
     tester,
   ) async {
@@ -456,6 +478,56 @@ void main() {
     expect(position.physics.shouldAcceptUserOffset(position), isFalse);
   });
 
+  for (final how in ['a drag', 'the wheel']) {
+    testWidgets('$how on a box too short for its line scrolls it', (
+      tester,
+    ) async {
+      await open(tester, line: 12, size: const Size(400, 500));
+      final position = tester.state<ScrollableState>(scrollOfBox).position;
+      expect(position.maxScrollExtent, greaterThan(0));
+      if (how == 'a drag') {
+        await tester.drag(box, const Offset(0, -100));
+      } else {
+        final mouse = TestPointer(1, PointerDeviceKind.mouse);
+        mouse.hover(tester.getCenter(box));
+        await tester.sendEventToBinding(mouse.scroll(const Offset(0, 50)));
+      }
+      await tester.pump();
+      expect(position.pixels, greaterThan(0));
+      expect(host.player.seekTargets, isEmpty);
+    });
+  }
+
+  testWidgets('hover and press show on the ground of the frame', (
+    tester,
+  ) async {
+    await open(tester);
+    final ink = find.descendant(of: box, matching: find.byType(InkWell));
+    final surface = Theme.of(tester.element(box)).colorScheme.onSurface;
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    // A highlight rounds its alpha to a byte.
+    PaintPattern shows(double alpha) => paints
+      ..something((method, arguments) {
+        if (method != #drawRRect) return false;
+        final color = (arguments[1] as Paint).color;
+        return (color.a - alpha).abs() < .005 &&
+            color.withValues(alpha: 1).toARGB32() == surface.toARGB32();
+      });
+    await mouse.moveTo(tester.getCenter(box));
+    await settle(tester);
+    expect(Material.of(tester.element(ink)), shows(.08));
+    expect(Material.of(tester.element(ink)), isNot(shows(.16)));
+    await mouse.moveTo(Offset.zero);
+    final finger = await tester.press(box);
+    // The press is told after a moment, then fades in.
+    await settle(tester);
+    await settle(tester);
+    expect(Material.of(tester.element(ink)), shows(.16));
+    await finger.up();
+  });
+
   testWidgets('a translation in place of the line leaves the original above, '
       'both in view', (tester) async {
     await open(tester, trackId: trackOne, extra: translationOverrides());
@@ -492,6 +564,22 @@ void main() {
     );
   });
 
+  for (final scale in [1.5, 2.0]) {
+    testWidgets('the page number and the mark stay under the words at $scale '
+        'times the text', (tester) async {
+      await open(tester, line: 6, textScale: scale);
+      playback.report(65000);
+      await settle(tester);
+      final words = tester.getRect(scrollOfBox);
+      for (final key in [dialogPageKey, dialogMarkKey]) {
+        expect(
+          tester.getRect(find.byKey(key)).top,
+          greaterThanOrEqualTo(words.bottom),
+        );
+      }
+    });
+  }
+
   testWidgets('the box shows where the keyboard stands', (tester) async {
     await open(tester);
     expect(find.byKey(dialogFocusKey), findsNothing);
@@ -501,6 +589,68 @@ void main() {
       if (find.byKey(dialogFocusKey).evaluate().isNotEmpty) break;
     }
     expect(find.byKey(dialogFocusKey), findsOneWidget);
+  });
+
+  testWidgets('Tab goes through the stage before the column beside it', (
+    tester,
+  ) async {
+    final beside = [
+      for (var i = 0; i < 3; i++) FocusNode(debugLabel: 'beside $i'),
+    ];
+    addTearDown(() {
+      for (final node in beside) {
+        node.dispose();
+      }
+    });
+    await open(
+      tester,
+      size: const Size(900, 800),
+      around: (view) => Row(
+        children: [
+          SizedBox(
+            width: 200,
+            // One at the height of the button, of the box and of the next
+            // line.
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                for (final node in beside)
+                  TextButton(
+                    focusNode: node,
+                    onPressed: () {},
+                    child: const Text('beside'),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(child: view),
+        ],
+      ),
+    );
+    Future<String> tab() async {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      if (find.byKey(dialogFocusKey).evaluate().isNotEmpty) return 'box';
+      final at = FocusManager.instance.primaryFocus!;
+      if (beside.contains(at)) return at.debugLabel!;
+      final element = at.context! as Element;
+      var name = 'other';
+      element.visitAncestorElements((ancestor) {
+        final key = ancestor.widget.key;
+        if (key == dialogLogButtonKey) name = 'log';
+        if (key == dialogNextKey) name = 'next';
+        return name == 'other';
+      });
+      return name;
+    }
+
+    final button0 = find.descendant(of: button, matching: find.byType(Icon));
+    Focus.of(tester.element(button0)).requestFocus();
+    await tester.pump();
+    expect(
+      [await tab(), await tab(), await tab()],
+      ['box', 'next', startsWith('beside')],
+    );
   });
 
   testWidgets('a new line does not build the hidden log again', (tester) async {
@@ -562,6 +712,33 @@ void main() {
     expect(other.hasPrimaryFocus, isTrue);
   });
 
+  testWidgets('closing the log gives focus back to a node of another scope', (
+    tester,
+  ) async {
+    final other = FocusNode();
+    addTearDown(other.dispose);
+    await open(
+      tester,
+      autoReturn: LyricsAutoReturn.s3,
+      around: (view) => Column(
+        children: [
+          Focus(focusNode: other, child: const SizedBox(height: 10)),
+          Expanded(child: FocusScope(child: view)),
+        ],
+      ),
+    );
+    other.requestFocus();
+    await tester.pump();
+    final mouse = TestPointer(1, PointerDeviceKind.mouse);
+    mouse.hover(tester.getCenter(inColumn('line 2')));
+    await tester.sendEventToBinding(mouse.scroll(const Offset(0, 40)));
+    await settle(tester);
+    expect(other.hasPrimaryFocus, isFalse);
+    await tester.pump(const Duration(seconds: 3));
+    await settle(tester);
+    expect(other.hasPrimaryFocus, isTrue);
+  });
+
   testWidgets('a trackpad fling on the column carries on', (tester) async {
     await open(tester);
     final scroll = tester
@@ -603,6 +780,61 @@ void main() {
     for (final text in [inColumn(arabic), logRow(arabic)]) {
       expect(tester.widget<Text>(text).textDirection, TextDirection.rtl);
     }
+  });
+
+  testWidgets('a translation that arrives reaches the log', (tester) async {
+    await open(tester, trackId: trackOne, extra: translationOverrides());
+    await turnTranslationOn(host.container);
+    await settle(tester);
+    await tester.tap(button);
+    await settle(tester);
+    host.container.read(viewBox.notifier).set(readyView({'line 3': 'uvw'}));
+    await settle(tester);
+    expect(
+      find.descendant(
+        of: find.byType(DialogLogRow),
+        matching: find.textContaining('uvw', findRichText: true),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a reading that arrives under the open log does not move the '
+      'box', (tester) async {
+    AsyncValue<LyricsReading?> answer = const AsyncLoading();
+    await open(
+      tester,
+      extra: [
+        lyricsReadingLangProvider.overrideWith((ref, key) => ReadingLang.ko),
+        lyricsReadingProvider.overrideWith((ref, key) => answer),
+      ],
+    );
+    final closed = tester.getSize(box).height;
+    await tester.tap(button);
+    await settle(tester);
+    answer = AsyncData(
+      LyricsReading(
+        source: const InlineReadingSource(),
+        language: 'ko',
+        byText: {
+          'line 3': LineReading(text: List.filled(20, 'uvwxyz').join(' ')),
+        },
+      ),
+    );
+    host.container.invalidate(lyricsReadingProvider);
+    await settle(tester);
+    // The log is built again with it, and the box stays.
+    expect(
+      find.descendant(
+        of: find.byType(DialogLogRow),
+        matching: find.textContaining('uvwxyz', findRichText: true),
+      ),
+      findsOneWidget,
+    );
+    expect(tester.getSize(box).height, closed);
+    await tester.tap(button);
+    await settle(tester);
+    expect(tester.getSize(box).height, greaterThan(closed));
   });
 
   testWidgets('a reading still coming has its row already', (tester) async {

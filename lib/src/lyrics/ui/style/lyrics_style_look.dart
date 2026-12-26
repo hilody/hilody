@@ -409,6 +409,9 @@ abstract class LyricsStyleLook {
   /// The stretch the clock runs over before the first line.
   LyricRange? get introRange => null;
 
+  /// The card names its page.
+  bool get deckLabelled => true;
+
   /// Large text takes the room of the card's label.
   bool get deckLabelYields => false;
 

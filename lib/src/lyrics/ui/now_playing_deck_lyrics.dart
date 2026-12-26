@@ -72,7 +72,7 @@ class DeckLyrics extends ConsumerWidget {
     final style = resolved.style;
     final big = scaler.scale(10) >= 10 * _bigText;
     final look = lyricsStyleLook(style, const [], skin: resolved.skin);
-    final labelled = !(big && look.deckLabelYields);
+    final labelled = look.deckLabelled && !(big && look.deckLabelYields);
     final room =
         size.height -
         _top -
