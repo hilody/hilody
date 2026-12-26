@@ -98,6 +98,36 @@ void main() {
     }
   });
 
+  testWidgets('lyrics opened while others wait for the timer try at once, and '
+      'once for all that open together', (tester) async {
+    var reads = 0;
+    Completer<Uint8List?>? gate;
+    final slow = (
+      files: LyricsSceneFiles('slow', (_) {
+        reads++;
+        return gate?.future ?? Future.error(TimeoutException('read'));
+      }),
+      art: art,
+      dpr: 1.0,
+      strict: false,
+    );
+    final container = ProviderContainer();
+    void watch() => container.listen(lyricsCodeArtProvider(slow), (_, _) {});
+    watch();
+    await tester.pump();
+    expect(reads, 1);
+
+    gate = Completer();
+    watch();
+    watch();
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(reads, 2);
+    watch();
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(reads, 2);
+    container.dispose();
+  });
+
   test(
     'the pictures are disposed with the last lyrics that show them',
     () async {

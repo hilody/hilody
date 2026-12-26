@@ -74,7 +74,10 @@ final lyricsCodeArtProvider = FutureProvider.autoDispose
           );
         } on TimeoutException {
           _log.warning('Reading a picture of a lyrics skin timed out');
-          if (!disposed) slow.add(key.files.id);
+          if (!disposed) {
+            slow.add(key.files.id);
+            lyricsSkinRetryOnNewViewer(ref);
+          }
           rethrow;
         }
         if (disposed) {

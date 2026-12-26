@@ -36,6 +36,9 @@ class _Loader extends SeekSkinLoader {
   final List<ui.Image> images;
   var _next = 0;
 
+  /// Decodes that time out before one gives a picture.
+  var refusals = 0;
+
   @override
   Future<SkinImageResult> decode(
     String name,
@@ -44,7 +47,13 @@ class _Loader extends SeekSkinLoader {
     required double boxHeight,
     required double dpr,
     int frames = 1,
-  }) async => SkinImageDecoded(images[_next++]);
+  }) async {
+    if (refusals > 0) {
+      refusals--;
+      return const SkinImageRefused('timeout');
+    }
+    return SkinImageDecoded(images[_next++]);
+  }
 }
 
 Future<int> _alpha(ui.Image image, int x) async {
@@ -131,6 +140,67 @@ void main() {
     await tester.pump();
     expect(watching.read().value, isNotNull);
     expect(container.read(lyricsSkinSlowProvider), isEmpty);
+    container.dispose();
+  });
+
+  testWidgets('a picture decoded too slowly does not break the scene', (
+    tester,
+  ) async {
+    final images = (await tester.runAsync(
+      () async => [
+        for (var i = 0; i < 2; i++)
+          await createTestImage(width: 168, height: 300, cache: false),
+      ],
+    ))!;
+    final key = (
+      files: LyricsSceneFiles('slow', (_) async => Uint8List(1)),
+      scene: _scene,
+      under: 72.0,
+      dpr: 1.0,
+    );
+    final container = ProviderContainer(
+      overrides: [
+        seekSkinLoaderProvider.overrideWithValue(_Loader(images)..refusals = 1),
+      ],
+    );
+    final watching = container.listen(lyricsSceneProvider(key), (_, _) {});
+    await tester.pump();
+    expect(container.read(lyricsSceneFailuresProvider), isEmpty);
+    expect(container.read(lyricsSkinSlowProvider), {'slow'});
+
+    await tester.pump(const Duration(seconds: 11));
+    await tester.pump();
+    expect(watching.read().value, isNotNull);
+    container.dispose();
+  });
+
+  testWidgets('lyrics opened while others wait for the timer try at once, and '
+      'once for all that open together', (tester) async {
+    var reads = 0;
+    Completer<Uint8List?>? gate;
+    final key = (
+      files: LyricsSceneFiles('slow', (_) {
+        reads++;
+        return gate?.future ?? Future.error(TimeoutException('read'));
+      }),
+      scene: _scene,
+      under: 72.0,
+      dpr: 1.0,
+    );
+    final container = ProviderContainer();
+    void watch() => container.listen(lyricsSceneProvider(key), (_, _) {});
+    watch();
+    await tester.pump();
+    expect(reads, 1);
+
+    gate = Completer();
+    watch();
+    watch();
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(reads, 2);
+    watch();
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(reads, 2);
     container.dispose();
   });
 

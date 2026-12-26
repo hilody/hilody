@@ -61,6 +61,17 @@ Duration? lyricsSkinRetry(int count, Object error) => error is TimeoutException
     ? Duration(seconds: 10 << math.min(count, 5))
     : null;
 
+/// For a provider waiting for [lyricsSkinRetry]: lyrics that start to show the
+/// skin while others still hold it must not wait for the timer. The next build
+/// drops this listener, so more of them arriving then read nothing again.
+void lyricsSkinRetryOnNewViewer(Ref ref) {
+  ref.onAddListener(
+    () => scheduleMicrotask(() {
+      if (ref.mounted) ref.invalidateSelf();
+    }),
+  );
+}
+
 /// Decodes the two pictures of a scene and bakes the dimming into them; null
 /// when they cannot be decoded. Disposed with the last lyrics that show them.
 final lyricsSceneProvider = FutureProvider.autoDispose
@@ -84,7 +95,10 @@ final lyricsSceneProvider = FutureProvider.autoDispose
         if (pictures == null && !disposed) throw TimeoutException('decode');
       } on TimeoutException {
         _log.warning('Reading a lyrics scene timed out');
-        if (!disposed) slow.add(key.files.id);
+        if (!disposed) {
+          slow.add(key.files.id);
+          lyricsSkinRetryOnNewViewer(ref);
+        }
         rethrow;
       } on Object catch (e) {
         _log.warning('A lyrics scene failed to decode: ${e.runtimeType}');
