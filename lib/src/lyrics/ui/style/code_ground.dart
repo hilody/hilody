@@ -126,8 +126,9 @@ class CodeGroundPainter extends CustomPainter {
             canvas.drawRect(Rect.fromLTWH(0, y, size.width, 1), paint);
           }
         case CodeTexture.dots:
-          for (var y = 0.0; y < size.height; y += _dotStep) {
-            for (var x = 0.0; x < size.width; x += _dotStep) {
+          // In the middle of each tile, so none is cut at an edge.
+          for (var y = _dotStep / 2; y < size.height; y += _dotStep) {
+            for (var x = _dotStep / 2; x < size.width; x += _dotStep) {
               canvas.drawCircle(Offset(x, y), _dotRadius, paint);
             }
           }
@@ -143,6 +144,25 @@ class CodeGroundPainter extends CustomPainter {
       !listEquals(old.grounds, grounds) ||
       old.texture != texture ||
       old.pattern != pattern;
+}
+
+/// The indent guide beside the words of a statement broken over rows. It
+/// takes no room of its own.
+class CodeGuidePainter extends CustomPainter {
+  const CodeGuidePainter({required this.x, required this.colour});
+
+  final double x;
+  final Color colour;
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawRect(
+    Rect.fromLTWH(x, 0, 1, size.height),
+    Paint()..color = colour,
+  );
+
+  @override
+  bool shouldRepaint(CodeGuidePainter old) =>
+      old.x != x || old.colour != colour;
 }
 
 /// The lines of ruled paper through a row, every [step] from its top, and the
@@ -164,8 +184,9 @@ class CodeRuledPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // shortcut: each row rules itself, so a row that is not whole steps tall
-    // breaks the rhythm at its edge; rule from the list's top if it shows.
+    // shortcut: each row rules itself; one that is not whole steps tall, as
+    // with readings above its words, breaks the rhythm at its edge; rule from
+    // the list's top if it shows.
     for (var y = step; y <= size.height + .5; y += step) {
       canvas.drawRect(
         Rect.fromLTWH(0, y - 1, size.width, 1),

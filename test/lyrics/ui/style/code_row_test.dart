@@ -22,10 +22,12 @@ import 'package:hilody/src/lyrics/ui/style/lyric_rows.dart';
 import 'package:hilody/src/lyrics/ui/style/lyrics_style_look.dart';
 import 'package:hilody/src/lyrics/ui/translation/line_translation.dart';
 import 'package:hilody/src/lyrics/ui/style/code_art.dart';
+import 'package:hilody/src/lyrics/ui/style/code_caret.dart';
 import 'package:hilody/src/lyrics/ui/style/code_ground.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
 import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
+import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
 import 'package:hilody/src/text/domain/line_reading.dart';
 import 'package:hilody/src/text/domain/ruby_span.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -1055,7 +1057,10 @@ void main() {
     expect(style.style!.fontSize, 25 * 1.08);
     expect(style.style!.color, const Color(0xFFF0F0F0));
     // The marker lies behind the words, so it shows as far as they are typed.
-    expect(style.style!.backgroundColor, const Color(0xFF303030));
+    final spans = style.children!.cast<TextSpan>();
+    expect(spans.first.style!.backgroundColor, const Color(0xFF303030));
+    // The closing quote would vanish on a marker of its own colour.
+    expect(spans[1].style!.backgroundColor, Colors.transparent);
     final painter =
         tester.widget<CustomPaint>(find.byKey(codeGroundKey)).painter!
             as CodeGroundPainter;
@@ -1097,7 +1102,7 @@ void main() {
     List<double> tall() => [
       for (var i = 0; i < 12; i++) tester.getSize(row(i)).height,
     ];
-    // The last one is sung: those before it are sung lines.
+    // The last one is sung: with no clock it stands typed, as the others.
     active.value = 11;
     await pump(tester, lines: lines, skin: skin, art: const {});
     expect(find.byType(RawImage), findsNothing);
@@ -1106,7 +1111,7 @@ void main() {
 
     await pump(tester, lines: lines, skin: skin, art: {'assets/a.png': image!});
     final pictured = [
-      for (var i = 0; i < 11; i++)
+      for (var i = 0; i < 12; i++)
         if ((codeHash('la $i') >> 5) % 3 == 0) i,
     ];
     expect(pictured, isNotEmpty);
@@ -1184,6 +1189,292 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     expect(find.byKey(codeGroundKey), findsOneWidget);
+  });
+
+  Future<void> skinned(
+    WidgetTester tester,
+    LyricsCode code, {
+    List<LyricLine>? lines,
+    String? translation,
+    Map<String, ui.Image>? art,
+    bool still = false,
+  }) => pump(
+    tester,
+    lines: lines,
+    translation: translation,
+    art: art,
+    still: still,
+    skin: LyricsSpec(kind: LyricsSkinKind.code, code: code),
+  );
+
+  /// A line of one letter [length] times that has a picture.
+  String pictured(int length) =>
+      [for (var i = 0; i < 26; i++) String.fromCharCode(97 + i) * length]
+          .firstWhere((text) => (codeHash(text) >> 5) % 3 == 0);
+
+  testWidgets('a picture waits for the sung line to be typed, and takes only '
+      'the room left on its last row', (tester) async {
+    final image = await tester.runAsync(
+      () => createTestImage(width: 8, height: 8),
+    );
+    const code = LyricsCode(
+      statement: (head: '', open: '"', close: '"', tail: ''),
+      pictures: ['assets/a.png'],
+    );
+    Future<void> line(String text) async {
+      await tester.pumpWidget(const SizedBox());
+      await skinned(
+        tester,
+        code,
+        art: {'assets/a.png': image!},
+        lines: [
+          LyricLine(
+            Duration.zero,
+            text,
+            words: [LyricWord(Duration.zero, _s(2), 0, text.length)],
+          ),
+        ],
+      );
+    }
+
+    active.value = 0;
+    // One row, filled to its end; then the same letters over two rows.
+    await line(pictured(15));
+    clock.value = _s(3);
+    await tester.pumpAndSettle();
+    expect(find.byType(RawImage), findsNothing);
+
+    clock.value = _s(1);
+    await line(pictured(20));
+    expect(find.byType(RawImage), findsNothing);
+    final before = tester.getSize(row(0)).height;
+    clock.value = _s(2);
+    await tester.pumpAndSettle();
+    expect(find.byType(RawImage), findsOneWidget);
+    expect(tester.getSize(row(0)).height, before);
+  });
+
+  testWidgets('on ruled paper every part of a row is whole lines tall', (
+    tester,
+  ) async {
+    active.value = 0;
+    await skinned(
+      tester,
+      const LyricsCode(light: _dark, texture: CodeTexture.ruled),
+      translation: 'Đi đi',
+    );
+    // 25 sp, 0.8 of it, rows 1.45 tall.
+    const step = 29.0;
+    for (var i = 0; i < _lines.length; i++) {
+      if (_lines[i].isGap) continue;
+      final rows = tester.getSize(row(i)).height / step;
+      expect(rows, closeTo(rows.roundToDouble(), .1), reason: 'line $i');
+    }
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.painter is CodeRuledPainter,
+      ),
+      findsWidgets,
+    );
+  });
+
+  testWidgets('the indent guide stands 6 dp in and pushes no word', (
+    tester,
+  ) async {
+    Offset words() => tester.getTopLeft(within(1, KTextSweep).first);
+    await skinned(tester, const LyricsCode(light: _dark));
+    final bare = words();
+    await tester.pumpWidget(const SizedBox());
+    await skinned(
+      tester,
+      const LyricsCode(light: _dark, texture: CodeTexture.guides),
+    );
+    expect(words(), bare);
+    final guide = tester.widget<CustomPaint>(
+      find.descendant(
+        of: row(1),
+        matching: find.byWidgetPredicate(
+          (w) => w is CustomPaint && w.painter is CodeGuidePainter,
+        ),
+      ),
+    );
+    expect((guide.painter! as CodeGuidePainter).x, 6);
+  });
+
+  testWidgets('line numbers not sung are of the code colour, and the focus '
+      'ring is of the accent', (tester) async {
+    active.value = 1;
+    await skinned(
+      tester,
+      const LyricsCode(
+        light: (
+          background: [0x101010],
+          text: 0xF0F0F0,
+          primary: null,
+          secondary: null,
+          function: null,
+          code: SkinRgbColor(0x909090),
+          comment: null,
+          accent: SkinRgbColor(0x40C0A0),
+          line: 0x303030,
+          pattern: null,
+        ),
+      ),
+    );
+    Color number(int i) => tester
+        .widget<Text>(
+          find.descendant(of: row(i), matching: find.byKey(codeNumberKey)),
+        )
+        .style!
+        .color!;
+    expect(number(0), const Color(0xFF909090));
+    expect(number(1), const Color(0xFFF0F0F0));
+    // One to come, its words not shown.
+    expect(number(2), const Color(0xFF909090));
+
+    tester.widget<InkWell>(within(1, InkWell)).onFocusChange!(true);
+    await tester.pump();
+    final ring = tester
+        .widgetList<DecoratedBox>(within(1, DecoratedBox))
+        .where((b) => b.position == DecorationPosition.foreground)
+        .map((b) => (b.decoration as BoxDecoration).border)
+        .whereType<Border>()
+        .single;
+    expect(ring.top.color, const Color(0xFF40C0A0));
+  });
+
+  testWidgets('a sung line fades no further than the skin colours allow', (
+    tester,
+  ) async {
+    active.value = 2;
+    await skinned(
+      tester,
+      const LyricsCode(
+        light: (
+          background: [0x000000],
+          // 4.6 to 1: at 58 % it would read 2 to 1.
+          text: 0x767676,
+          primary: null,
+          secondary: null,
+          function: null,
+          code: null,
+          comment: null,
+          accent: null,
+          line: null,
+          pattern: null,
+        ),
+      ),
+    );
+    expect(opacity(tester, 0), greaterThan(.75));
+  });
+
+  testWidgets('a right to left line without a closing row keeps its caret '
+      'once sung', (tester) async {
+    active.value = 0;
+    clock.value = _s(9);
+    await skinned(
+      tester,
+      const LyricsCode(
+        statement: (head: r'$ {fn} ', open: '"', close: '"', tail: ''),
+      ),
+      still: true,
+      lines: [
+        LyricLine(
+          Duration.zero,
+          'مرحبا',
+          words: [LyricWord(Duration.zero, _s(2), 0, 5)],
+        ),
+      ],
+    );
+    expect(sweep(tester, 0).caret!.on.value, isTrue);
+  });
+
+  testWidgets('names the words themselves hold are shown as they are', (
+    tester,
+  ) async {
+    active.value = 0;
+    await pump(tester, lines: [LyricLine(Duration.zero, 'a {fn} b {artist}')]);
+    expect(
+      find.textContaining('a {fn} b {artist}', findRichText: true),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a pill rounds the sung line', (tester) async {
+    active.value = 0;
+    await skinned(
+      tester,
+      const LyricsCode(light: _dark, activeLine: CodeActiveLine.pill),
+    );
+    final pill =
+        tester
+                .widget<DecoratedBox>(
+                  find.descendant(of: row(0), matching: find.byKey(codeRowKey)),
+                )
+                .decoration
+            as BoxDecoration;
+    expect(pill.borderRadius, const BorderRadius.all(Radius.circular(16)));
+    expect(pill.color, const Color(0xFF303030));
+  });
+
+  testWidgets('each shape of caret, and its picture', (tester) async {
+    final image = await tester.runAsync(
+      () => createTestImage(width: 8, height: 8),
+    );
+    final blink = CodeBlink();
+    addTearDown(blink.dispose);
+    void Function(Canvas) caret(CodeCaretShape shape, [ui.Image? picture]) {
+      final made = codeCaret(
+        blink,
+        Colors.red,
+        clock: null,
+        end: null,
+        closing: false,
+        moved: (_, _) {},
+        shape: shape,
+        fontSize: 20,
+        image: picture,
+      );
+      return (canvas) => made.paint(
+        canvas,
+        const Rect.fromLTWH(50, 0, 0, 30),
+        TextDirection.ltr,
+      );
+    }
+
+    Object drawn(double width, double top, double height) =>
+        paints..rect(rect: Rect.fromLTWH(51, top, width, height));
+    expect(caret(CodeCaretShape.bar), drawn(3, 30 * .08, 30 * .84));
+    expect(caret(CodeCaretShape.block), drawn(20 * .42, 30 * .14, 30 * .76));
+    expect(caret(CodeCaretShape.underline), drawn(20 * .55, 30 * .92 - 3, 3));
+    expect(caret(CodeCaretShape.bar, image), paints..drawImageRect());
+  });
+
+  test('the ground paints what stands still of each texture, again only when '
+      'it changes', () {
+    CodeGroundPainter ground(CodeTexture? texture, [int colour = 0]) =>
+        CodeGroundPainter(
+          grounds: [Color(0xFF000000 | colour)],
+          texture: texture,
+          pattern: const Color(0xFF202020),
+        );
+    void Function(Canvas) drawn(CodeTexture texture) =>
+        (canvas) => ground(texture).paint(canvas, const Size(100, 100));
+    // In the middle of its tile.
+    expect(drawn(CodeTexture.dots), paints..circle(x: 14, y: 14, radius: 3));
+    expect(drawn(CodeTexture.halo), paints..circle(x: 0, y: 0, radius: 1));
+    expect(
+      drawn(CodeTexture.scanlines),
+      paints
+        ..rect()
+        ..rect(rect: const Rect.fromLTWH(0, 0, 100, 1)),
+    );
+    expect(ground(null).shouldRepaint(ground(null)), isFalse);
+    expect(ground(null, 1).shouldRepaint(ground(null)), isTrue);
+    expect(
+      ground(CodeTexture.dots).shouldRepaint(ground(CodeTexture.halo)),
+      isTrue,
+    );
   });
 }
 
