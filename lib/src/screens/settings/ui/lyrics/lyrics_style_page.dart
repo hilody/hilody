@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +13,10 @@ import '../../../../lyrics/domain/lyrics_style_choice.dart';
 import '../../../../lyrics/state/lyrics_settings.dart';
 import '../../../../lyrics/state/resolved_lyrics_style_provider.dart';
 import '../../../../lyrics/ui/style/lyrics_style_look.dart';
+import '../../../../plugins/domain/skins/skin_parts.dart';
+import '../../../../plugins/state/skins/installed_skin_lyrics_source.dart';
+import '../../../../plugins/state/skins/installed_skin_source.dart';
+import '../../../skins/skin_paths.dart';
 import '../../settings_routes.dart';
 import '../settings_scaffold.dart';
 import 'lyrics_style_preview.dart';
@@ -38,17 +44,22 @@ class LyricsStylePage extends ConsumerWidget {
     }
   }
 
-  void _choose(BuildContext context, WidgetRef ref, LyricsStyle next) {
+  void _choose(
+    BuildContext context,
+    WidgetRef ref,
+    LyricsStyleChoice next,
+    String name,
+  ) {
     final before = ref.read(lyricsStyleChoiceProvider);
-    if (before == BuiltinLyricsStyle(next)) return;
+    if (before == next) return;
     final l10n = AppLocalizations.of(context);
     // The snack bar may outlive this page.
     final style = ProviderScope.containerOf(context)
         .read(lyricsStyleChoiceProvider.notifier);
-    unawaited(_store(style.set(BuiltinLyricsStyle(next))));
+    unawaited(_store(style.set(next)));
     showAppSnackBar(
       context,
-      l10n.lyricsStyleUsing(lyricsStyleName(l10n, next)),
+      l10n.lyricsStyleUsing(name),
       actionLabel: l10n.settingsSeekBarColourUndo,
       onAction: () => unawaited(_store(style.set(before))),
     );
@@ -58,39 +69,115 @@ class LyricsStylePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final selected = ref.watch(resolvedLyricsStyleProvider).style;
+    final choice = ref.watch(lyricsStyleChoiceProvider);
+    final resolved = ref.watch(resolvedLyricsStyleProvider);
+    final selected = resolved.style;
+    // Hidden until the app draws lyrics skins: no store, no skin cards.
+    final parts = isDrawableSkinPart('lyrics');
+    final installed = parts
+        ? ref.watch(installedLyricsSkinsSourceProvider)
+        : const AsyncData(<InstalledLyricsSkinRecord>[]);
+    final skins = installed.value ?? const <InstalledLyricsSkinRecord>[];
+    final loading = installed.isLoading && !installed.hasValue;
+    final names = {
+      for (final style in LyricsStyle.values)
+        BuiltinLyricsStyle(style): lyricsStyleName(l10n, style),
+    };
+    final waiting = skins
+        .where((s) => s.spec == null && choice == SkinLyricsStyle(s.installId))
+        .firstOrNull;
+    void openStore() => unawaited(context.push(SkinPaths.storeFor('lyrics')));
+    void openSkin(String id) =>
+        unawaited(context.push(SkinPaths.previewInstalled(id, part: 'lyrics')));
+
     return SettingsScaffold(
       title: l10n.lyricsStyleSetting,
       parentPath: SettingsPaths.lyrics,
       maxWidth: KLayout.settingsWide,
       children: [
         SetupSection(
-          title: Text(l10n.lyricsStyleBuiltIn),
+          title: Text(
+            parts ? l10n.lyricsStyleSetting : l10n.lyricsStyleBuiltIn,
+          ),
           card: false,
+          action: parts
+              ? TextButton(
+                  onPressed: openStore,
+                  child: Text(
+                    l10n.skinsStoreButton,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                )
+              : null,
           children: [
-            KPreviewCardGroup<LyricsStyle>(
-              selected: selected,
-              onChanged: (next) => _choose(context, ref, next),
+            KPreviewCardGroup<LyricsStyleChoice?>(
+              selected: choice,
+              onChanged: (next) {
+                if (next == null) return;
+                _choose(
+                  context,
+                  ref,
+                  next,
+                  names[next] ??
+                      skins
+                          .firstWhere(
+                            (s) => next == SkinLyricsStyle(s.installId),
+                          )
+                          .name,
+                );
+              },
+              addAction: parts && installed.hasValue && skins.isEmpty
+                  ? KPreviewAddAction(
+                      label: l10n.skinsAddCardLabel,
+                      semanticLabel: l10n.skinsAddCardSemantics,
+                      onTap: openStore,
+                    )
+                  : null,
               options: [
                 for (final style in LyricsStyle.values)
                   KPreviewOption(
-                    value: style,
+                    value: BuiltinLyricsStyle(style),
                     preview: LyricsStylePreview(style: style),
                     title: lyricsStyleName(l10n, style),
                     fullPicture: true,
+                  ),
+                for (final skin in skins)
+                  KPreviewOption(
+                    value: SkinLyricsStyle(skin.installId),
+                    preview: _SkinPicture(skin: skin),
+                    title: skin.name,
+                    status: skin.spec == null
+                        ? (skin == waiting
+                              ? l10n.skinsStateWaiting
+                              : l10n.skinsStateUnreadable)
+                        : skin.hasUpdate
+                        ? l10n.skinsStateHasUpdate
+                        : null,
+                    unreadable: skin.spec == null,
+                    onReselect: () => openSkin(skin.installId),
+                  ),
+                // Where the skins will be, while they are listed.
+                if (loading)
+                  const KPreviewOption(
+                    value: null,
+                    preview: SizedBox.shrink(),
+                    title: '',
+                    enabled: false,
                   ),
               ],
             ),
             Padding(
               padding: const EdgeInsets.only(top: KSpace.x3),
               child: Text(
-                switch (selected) {
-                  LyricsStyle.list => l10n.lyricsStyleListDesc,
-                  LyricsStyle.chat => l10n.lyricsStyleChatDesc,
-                  LyricsStyle.route => l10n.lyricsStyleRouteDesc,
-                  LyricsStyle.code => l10n.lyricsStyleCodeDesc,
-                  LyricsStyle.dialog => l10n.lyricsStyleDialogDesc,
-                },
+                waiting != null
+                    ? l10n.lyricsStyleUnreadableNote(waiting.name)
+                    : switch (selected) {
+                        LyricsStyle.list => l10n.lyricsStyleListDesc,
+                        LyricsStyle.chat => l10n.lyricsStyleChatDesc,
+                        LyricsStyle.route => l10n.lyricsStyleRouteDesc,
+                        LyricsStyle.code => l10n.lyricsStyleCodeDesc,
+                        LyricsStyle.dialog => l10n.lyricsStyleDialogDesc,
+                      },
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -128,3 +215,48 @@ class LyricsStylePage extends ConsumerWidget {
     );
   }
 }
+
+/// The still preview picture a lyrics skin carries.
+class _SkinPicture extends ConsumerWidget {
+  const _SkinPicture({required this.skin});
+
+  final InstalledLyricsSkinRecord skin;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final path = dark
+        ? skin.previewDark ?? skin.previewLight
+        : skin.previewLight ?? skin.previewDark;
+    final read = skin.readPreview;
+    final empty = Center(
+      child: Icon(
+        KIcons.imageOff,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+    );
+    final picture = path == null || read == null
+        ? empty
+        : switch (ref.watch(_pictureProvider((read: read, path: path)))) {
+            AsyncData(value: final bytes?) => AspectRatio(
+              aspectRatio: 5 / 2,
+              child: Image.memory(
+                bytes,
+                fit: BoxFit.cover,
+                cacheWidth: 800,
+                errorBuilder: (_, _, _) => empty,
+              ),
+            ),
+            AsyncLoading() => const SizedBox.shrink(),
+            _ => empty,
+          };
+    return ExcludeSemantics(
+      child: SizedBox(height: 134, child: Center(child: picture)),
+    );
+  }
+}
+
+final _pictureProvider = FutureProvider.autoDispose
+    .family<Uint8List?, ({SkinFileBytesReader read, String path})>(
+      (ref, key) => key.read(key.path),
+    );

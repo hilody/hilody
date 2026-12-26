@@ -1,14 +1,18 @@
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style_choice.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
+import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
+import 'package:hilody/src/plugins/state/skins/installed_skin_lyrics_source.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody/src/screens/settings/ui/lyrics/lyrics_style_page.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../plugins/fixtures/lyrics_parts.dart';
 import '../../support/memory_settings_store.dart';
 import 'support/settings_host.dart';
 
@@ -16,6 +20,24 @@ class _FailingStore extends MemorySettingsStore {
   @override
   Future<void> write(String key, Object? value) async =>
       throw StateError('disk full');
+}
+
+InstalledLyricsSkinRecord _skin(LyricsSpec? spec) => InstalledLyricsSkinRecord(
+  installId: 'skin-00000000000000000000000000000001',
+  name: 'Letters',
+  spec: spec,
+  readPreview: null,
+  previewLight: null,
+  previewDark: null,
+  hasUpdate: false,
+);
+
+class _Skins extends InstalledLyricsSkinsSourceNotifier {
+  @override
+  AsyncValue<List<InstalledLyricsSkinRecord>> build() =>
+      AsyncData([_skin(const LyricsSpec(kind: LyricsSkinKind.chat))]);
+
+  void unreadable() => state = AsyncData([_skin(null)]);
 }
 
 Finder _card(String name) => find.byWidgetPredicate(
@@ -27,6 +49,43 @@ bool _selected(WidgetTester tester, String name) =>
     tester.widget<KSeekStyleCard>(_card(name)).selected;
 
 void main() {
+  testWidgets('without the lyrics part there is no store and no skin card', (
+    tester,
+  ) async {
+    await pumpSettings(tester, location: SettingsPaths.lyricsStyle);
+    expect(find.text('Store'), findsNothing);
+    expect(find.text('Built in'), findsOneWidget);
+  });
+
+  testWidgets('with the lyrics part an installed skin is a card: a press '
+      'uses it, and one that cannot be read says the list shows', (
+    tester,
+  ) async {
+    showLyricsPart();
+    const id = 'skin-00000000000000000000000000000001';
+    final h = await pumpSettings(
+      tester,
+      location: SettingsPaths.lyricsStyle,
+      scaffold: true,
+      overrides: [installedLyricsSkinsSourceProvider.overrideWith(_Skins.new)],
+    );
+    expect(find.text('Store'), findsOneWidget);
+    await tester.tap(_card('Letters'));
+    await tester.pumpAndSettle();
+    expect(
+      h.container.read(lyricsStyleChoiceProvider),
+      const SkinLyricsStyle(id),
+    );
+    expect(find.text('Using Letters.'), findsOneWidget);
+    expect(find.textContaining('show as a list'), findsNothing);
+
+    (h.container.read(installedLyricsSkinsSourceProvider.notifier) as _Skins)
+        .unreadable();
+    await tester.pumpAndSettle();
+    expect(find.text('Cannot be read · waiting'), findsOneWidget);
+    expect(find.textContaining('show as a list'), findsOneWidget);
+  });
+
   testWidgets('the lyrics row names the style and opens its page', (
     tester,
   ) async {
