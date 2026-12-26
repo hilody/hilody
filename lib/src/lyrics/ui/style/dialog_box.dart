@@ -591,14 +591,11 @@ class _DialogBoxState extends ConsumerState<DialogBox> {
           Positioned(
             right: insets.markSide,
             bottom: insets.markFoot,
-            // It may move at every frame: nothing else is painted with it.
-            child: RepaintBoundary(
-              child: _DialogMark(
-                key: dialogMarkKey,
-                paused: !playing,
-                color: scheme.primary,
-                skin: widget.drawing.spec.mark,
-              ),
+            child: _DialogMark(
+              key: dialogMarkKey,
+              paused: !playing,
+              color: scheme.primary,
+              skin: widget.drawing.spec.mark,
             ),
           ),
       ],
@@ -901,7 +898,8 @@ class _DialogMarkState extends State<_DialogMark>
         : CodeArtScope.of(context, skin.image);
     final moves = skin != null && (skin.bob != null || skin.spin);
     // A moving mark is painted again, never built again: a build would lay
-    // out and paint the whole stage at every frame.
+    // out and paint the whole stage at every frame. The opacity above the
+    // painter is a layer of its own.
     return Opacity(
       opacity: _on ? 1 : 0,
       child: CustomPaint(
