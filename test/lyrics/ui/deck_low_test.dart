@@ -18,6 +18,7 @@ import 'package:hilody/src/lyrics/ui/style/chat_row.dart';
 import 'package:hilody/src/lyrics/ui/style/code_ground.dart';
 import 'package:hilody/src/lyrics/ui/style/code_row.dart';
 import 'package:hilody/src/lyrics/ui/style/scene_layer.dart';
+import 'package:hilody/src/lyrics/ui/synced_lyrics_list.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
@@ -75,6 +76,9 @@ Future<LyricsUiHost> _page(
   String? translation,
   LyricPlayback? playback,
   List<Override> extra = const [],
+
+  /// The page comes in when this turns true, and nothing is pumped after.
+  ValueNotifier<bool>? comesIn,
 }) async {
   final shown = lyrics ?? LyricsShown(syncedLyrics(6));
   final host = LyricsUiHost(
@@ -102,24 +106,32 @@ Future<LyricsUiHost> _page(
     visible: true,
     onOpen: null,
   );
-  await host.pump(
-    tester,
-    Align(
-      alignment: Alignment.topLeft,
-      child: SizedBox(
-        width: 360,
-        height: height + foot,
-        child: Builder(
-          builder: (context) => page.build(context, (
-            size: Size(360, height + foot),
-            foot: foot,
-            line: height <= 46,
-            moves: const AlwaysStoppedAnimation(0),
-          )),
-        ),
+  final page0 = Align(
+    alignment: Alignment.topLeft,
+    child: SizedBox(
+      width: 360,
+      height: height + foot,
+      child: Builder(
+        builder: (context) => page.build(context, (
+          size: Size(360, height + foot),
+          foot: foot,
+          line: height <= 46,
+          moves: const AlwaysStoppedAnimation(0),
+        )),
       ),
     ),
   );
+  await host.pump(
+    tester,
+    comesIn == null
+        ? page0
+        : ValueListenableBuilder(
+            valueListenable: comesIn,
+            builder: (context, shown, _) =>
+                shown ? page0 : const SizedBox.shrink(),
+          ),
+  );
+  if (comesIn != null) return host;
   await tester.pump();
   if (translation != null) {
     host.container
@@ -308,6 +320,43 @@ void main() {
       }
     }
   }
+
+  testWidgets('a view built far into the song is not drawn before it stands '
+      'on its line', (tester) async {
+    final comesIn = ValueNotifier(false);
+    addTearDown(comesIn.dispose);
+    await _page(
+      tester,
+      resolved: _chat,
+      lyrics: LyricsShown(syncedLyrics(40)),
+      line: 30,
+      comesIn: comesIn,
+    );
+    comesIn.value = true;
+    for (var frame = 1; frame <= 3; frame++) {
+      await tester.pump();
+      final shown = tester
+          .widgetList<Opacity>(
+            find.ancestor(
+              of: find.byType(SyncedLyricsList),
+              matching: find.byType(Opacity),
+            ),
+          )
+          .fold(1.0, (all, veil) => all * veil.opacity);
+      if (frame == 3) expect(shown, 1);
+      if (shown > 0) {
+        final line = find.byWidgetPredicate(
+          (w) => w is LyricsLine && w.index == 30,
+        );
+        expect(line, findsOneWidget, reason: 'drawn at frame $frame');
+        expect(
+          tester.getRect(line).top,
+          inInclusiveRange(0, 144),
+          reason: 'frame $frame',
+        );
+      }
+    }
+  });
 
   testWidgets('rows of code with readings are all one height', (tester) async {
     final text = '夜空の下で' * 8;
