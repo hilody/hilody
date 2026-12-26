@@ -22,6 +22,7 @@ import 'dialog_look.dart';
 import 'list_look.dart';
 import 'lyric_rows.dart';
 import 'route_look.dart';
+import 'scene_look.dart';
 
 /// The style of a place that offers no choice: the lyrics on the cover, the
 /// card of a song without synced lyrics.
@@ -36,7 +37,11 @@ LyricsStyleLook lyricsStyleLook(
   List<LyricLine> lines, {
   LyricsSpec? skin,
 }) => switch (style) {
-  LyricsStyle.list => const ListLyricsLook(),
+  // A scrolling scene is the list with its own rows and pictures.
+  LyricsStyle.list =>
+    skin?.scene == null
+        ? const ListLyricsLook()
+        : SceneLyricsLook(lines, skin!),
   LyricsStyle.chat => ChatLyricsLook(lines, skin: skin),
   LyricsStyle.route => RouteLyricsLook(lines, skin: skin),
   LyricsStyle.code => CodeLyricsLook(lines),
@@ -316,6 +321,9 @@ abstract class LyricsStyleLook {
   double listPadding(double side, {required bool centered}) =>
       (side - lyricsLineInset).clamp(0.0, double.infinity);
 
+  /// Space the list leaves at its right when that is not [listPadding].
+  double? listEnd(TextScaler scaler) => null;
+
   /// Size of the words, against the line size.
   double get wordScale => 1;
 
@@ -381,6 +389,9 @@ abstract class LyricsStyleLook {
   /// word times.
   LyricRange? clockRange(int index, LyricRange? words) => words;
 
+  /// The stretch the clock runs over before the first line.
+  LyricRange? get introRange => null;
+
   /// Large text takes the room of the card's label.
   bool get deckLabelYields => false;
 
@@ -421,6 +432,9 @@ abstract class LyricsStyleLook {
 
   /// The sung [row] of a still picture, with what [over] would draw by it.
   Widget stillRow(Widget row, {required double size}) => row;
+
+  /// Drawn behind the lines; see `SyncedLyricsList.under`.
+  Widget? under(LyricsOverParts parts) => null;
 
   /// Drawn over the lines; see `SyncedLyricsList.over`.
   Widget? over(LyricsOverParts parts) => null;

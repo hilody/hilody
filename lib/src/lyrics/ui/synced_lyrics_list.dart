@@ -23,6 +23,7 @@ class SyncedLyricsList extends StatelessWidget {
     required this.onBackToLine,
     required this.estimateExtent,
     required this.sidePadding,
+    this.endPadding,
     required this.viewportHeight,
     required this.topRoom,
     required this.bottomRoom,
@@ -44,6 +45,9 @@ class SyncedLyricsList extends StatelessWidget {
   final VoidCallback onBackToLine;
   final double Function(int? index, double crossAxisExtent) estimateExtent;
   final double sidePadding;
+
+  /// Space at the right, when it is not that of the left.
+  final double? endPadding;
   final double viewportHeight;
 
   /// Room above and below, so the first and last lines can reach the anchor.
@@ -146,7 +150,7 @@ class SyncedLyricsList extends StatelessWidget {
                         padding: EdgeInsets.fromLTRB(
                           sidePadding,
                           topRoom,
-                          sidePadding,
+                          endPadding ?? sidePadding,
                           bottomRoom,
                         ),
                         itemCount: lineCount + (hasCredit ? 1 : 0),
