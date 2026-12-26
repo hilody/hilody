@@ -5,15 +5,19 @@ import '../../../database/track_visibility.dart';
 import '../../../media/domain/track_id.dart';
 import '../../domain/search/track_hit.dart';
 import '../../domain/search/track_lookup.dart';
+import 'source_kind_where.dart';
 
 /// Ids per statement, matching the 500-id SQLite batch limit.
 const int _chunk = 500;
 
 /// [TrackLookup] over the app database, with the library lists' visibility.
 class TrackLookupQuery implements TrackLookup {
-  TrackLookupQuery(this._db);
+  TrackLookupQuery(this._db, {this.kinds});
 
   final AppDatabase _db;
+
+  /// Only tracks of these source kinds are found; null = every kind.
+  final Set<String>? kinds;
 
   @override
   Future<({List<TrackHit> visible, List<int> absent})> visibleOf(
@@ -42,6 +46,7 @@ class TrackLookupQuery implements TrackLookup {
   _lookup(List<int> ids, String where) async {
     final unique = ids.toSet().toList();
     final found = <int, ({TrackHit hit, bool inLibrary})>{};
+    final ofKind = sourceKindWhere('t', kinds);
     for (var i = 0; i < unique.length; i += _chunk) {
       final end = i + _chunk > unique.length ? unique.length : i + _chunk;
       final chunk = unique.sublist(i, end);
@@ -49,9 +54,12 @@ class TrackLookupQuery implements TrackLookup {
           .customSelect(
             'SELECT t.id, t.title, t.artist, t.album, t.year, t.lib '
             'FROM tracks t '
-            'WHERE $where '
+            'WHERE $where${ofKind.sql} '
             'AND t.id IN (${List.filled(chunk.length, '?').join(',')})',
-            variables: [for (final id in chunk) Variable.withInt(id)],
+            variables: [
+              ...ofKind.variables,
+              for (final id in chunk) Variable.withInt(id),
+            ],
             readsFrom: {_db.tracks},
           )
           .get();

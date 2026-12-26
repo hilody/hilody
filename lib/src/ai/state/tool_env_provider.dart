@@ -48,10 +48,10 @@ final toolEnvFactoryProvider = Provider<ToolEnv Function(Ref ref)>(
 /// conversation's transcript) are set by the caller with `ToolEnv.copyWith`;
 /// the defaults here are English text and "nothing used".
 ToolEnv buildToolEnv(Ref ref) {
-  final lookup = ref.read(trackLookupProvider);
+  final lookup = ref.read(aiTrackLookupProvider);
   return ToolEnv(
     library: LibraryPortImpl(
-      trackSearch: ref.read(trackSearchProvider),
+      trackSearch: ref.read(aiTrackSearchProvider),
       trackLookup: lookup,
       trackInfos: ref.read(queueRowInfoLoaderProvider),
       overviewReader: ref.read(libraryOverviewReaderProvider),

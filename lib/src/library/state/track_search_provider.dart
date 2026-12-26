@@ -37,3 +37,19 @@ final trackSearchProvider = Provider<TrackSearch>(
 final trackLookupProvider = Provider<TrackLookup>(
   (ref) => TrackLookupQuery(ref.watch(appDatabaseProvider)),
 );
+
+/// [trackSearchProvider] for anything the AI reads.
+final aiTrackSearchProvider = Provider<TrackSearch>(
+  (ref) => TrackSearchQuery(
+    ref.watch(appDatabaseProvider),
+    kinds: ref.watch(aiSourceKindsProvider),
+  ),
+);
+
+/// [trackLookupProvider] for anything the AI reads.
+final aiTrackLookupProvider = Provider<TrackLookup>(
+  (ref) => TrackLookupQuery(
+    ref.watch(appDatabaseProvider),
+    kinds: ref.watch(aiSourceKindsProvider),
+  ),
+);
