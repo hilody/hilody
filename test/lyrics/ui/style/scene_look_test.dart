@@ -512,7 +512,10 @@ void main() {
         .text
         .style!
         .color!;
-    expect(colour.a, moreOrLessEquals(sceneDimAlpha(LyricsDim.light), .01));
+    expect(
+      colour.a,
+      moreOrLessEquals(sceneDimAlpha(LyricsDim.light), epsilon: .01),
+    );
     await tester.pumpWidget(const SizedBox());
   });
 
