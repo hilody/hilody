@@ -249,7 +249,7 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
                 child: ChatGapContent(
                   // The seconds as large as four fifths of the sung words.
                   timeStyle: theme.textTheme.bodyMedium?.copyWith(
-                    fontSize: (widget.big ? 17 : 23) * .8,
+                    fontSize: (widget.big ? 16 : 23) * .8,
                     fontWeight: FontWeight.w700,
                     color: theme.colorScheme.onSurface,
                   ),
@@ -291,8 +291,9 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
     final read = chosen(readingSize.lineScale, ReadingSize.medium.lineScale);
     final big = widget.big;
     final scaler = MediaQuery.textScalerOf(context);
-    final size = big ? 17.0 : 23.0;
-    var row = scaler.scale(size) * (big ? 20 / 17 : 30 / 23);
+    // At 17 the accents of large text are taller than its row.
+    final size = big ? 16.0 : 23.0;
+    var row = scaler.scale(size) * (big ? 20 / 16 : 30 / 23);
     // Two large rows of words have to fit where there is nothing else.
     if (big) row = math.min(row, (widget.room / 2).floorToDouble());
     final addedSize = big ? 14.0 : 16.0;
