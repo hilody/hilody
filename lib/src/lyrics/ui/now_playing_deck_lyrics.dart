@@ -199,6 +199,7 @@ class _SungState extends ConsumerState<_Sung> {
     if (kept == null ||
         kept.style != widget.style ||
         !identical(kept.of, widget.lyrics)) {
+      kept?.look.dispose();
       kept = _kept = (
         of: widget.lyrics,
         style: widget.style,
@@ -206,6 +207,12 @@ class _SungState extends ConsumerState<_Sung> {
       );
     }
     return kept.look;
+  }
+
+  @override
+  void dispose() {
+    _kept?.look.dispose();
+    super.dispose();
   }
 
   @override

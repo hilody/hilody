@@ -24,6 +24,7 @@ import 'src/database/state/database_providers.dart';
 import 'src/extension/domain/local_copies.dart' show localCopiesDirName;
 import 'src/extension/hilody_extension.dart';
 import 'src/extension/state/extension_providers.dart';
+import 'src/fonts/data/bundled_font_licenses.dart';
 import 'src/fonts/data/font_downloader.dart';
 import 'src/fonts/data/font_registrar.dart';
 import 'src/fonts/data/font_storage.dart';
@@ -788,6 +789,7 @@ Future<void> _launchHilody({
   );
   final edgeToEdge = await resolveWindowMode();
 
+  registerBundledFontLicenses();
   // Licences of downloaded fonts: not needed for the first frame.
   WidgetsBinding.instance.addPostFrameCallback((_) {
     registerInstalledCatalogLicenses(FontStorage(started.paths), fontRegistrar);

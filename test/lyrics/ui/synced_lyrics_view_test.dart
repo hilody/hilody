@@ -10,10 +10,12 @@ import 'package:hilody/src/lyrics/ui/lyric_sweep.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_gap_mark.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
+import 'package:hilody/src/lyrics/ui/style/code_row.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_scroll.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
 import 'package:hilody/src/playback/domain/playback_views.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
+import 'package:hilody/src/playback/state/track_info_providers.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -105,6 +107,122 @@ Lyrics _timedLyrics() => Lyrics(
 
 void main() {
   late LyricsUiHost host;
+
+  group('the code style keeps a line taller than the area in view', () {
+    const height = 400.0;
+    late LyricPlayback playback;
+
+    /// Sixty words a second apart, from 1 s, between two short lines.
+    Lyrics tall({required bool timed}) {
+      final text = List.filled(60, 'abcd').join(' ');
+      return Lyrics(
+        lines: [
+          const LyricLine(Duration.zero, 'before'),
+          LyricLine(
+            const Duration(seconds: 1),
+            text,
+            words: [
+              if (timed)
+                for (var i = 0; i < 60; i++)
+                  LyricWord(
+                    Duration(seconds: 1 + i),
+                    Duration(seconds: 2 + i),
+                    i * 5,
+                    i * 5 + 4,
+                  ),
+            ],
+          ),
+          const LyricLine(Duration(seconds: 61), 'after'),
+        ],
+        synced: true,
+        origin: LyricsOrigin.lrc,
+      );
+    }
+
+    Future<void> open(WidgetTester tester, {required bool timed}) async {
+      playback = LyricPlayback();
+      addTearDown(playback.dispose);
+      playback.playing.value = true;
+      playback.report(1000);
+      host = LyricsUiHost(
+        extra: [
+          ...playback.overrides,
+          trackInfoProvider.overrideWith((ref, id) => Stream.value(null)),
+        ],
+      );
+      await host.pump(
+        tester,
+        _view(
+          tall(timed: timed),
+          height: height,
+          style: LyricsStyle.code,
+        ),
+        size: const Size(400, height),
+      );
+      host.setLine(1);
+      await settleScroll(tester);
+      await settleScroll(tester);
+    }
+
+    Finder words() => find.textContaining('abcd', findRichText: true);
+
+    /// The middle of word [i] on screen.
+    double wordAt(WidgetTester tester, int i) {
+      final paragraph = tester.renderObject<RenderParagraph>(words());
+      final box = paragraph
+          .getBoxesForSelection(
+            TextSelection(baseOffset: i * 5, extentOffset: i * 5 + 4),
+          )
+          .first;
+      return paragraph.localToGlobal(box.toRect().center).dy;
+    }
+
+    testWidgets('the row of the caret is followed, off both edges', (
+      tester,
+    ) async {
+      await open(tester, timed: true);
+      for (final word in [0, 30, 59]) {
+        playback.report(1500 + word * 1000);
+        await settleScroll(tester);
+        await settleScroll(tester);
+        expect(
+          wordAt(tester, word),
+          inInclusiveRange(height * 0.12, height * 0.88),
+          reason: 'word $word',
+        );
+      }
+      // The user reads on their own: nothing moves under them.
+      await _dragLyrics(tester);
+      await tester.pump(const Duration(seconds: 1));
+      final at = _offset(tester);
+      playback.report(1500);
+      await settleScroll(tester);
+      expect(_offset(tester), at);
+    });
+
+    testWidgets('a line without word times stands at the top of the area', (
+      tester,
+    ) async {
+      await open(tester, timed: false);
+      double top() => tester.getTopLeft(find.byType(CodeRow).at(1)).dy;
+      expect(top(), closeTo(height * 0.12, 0.5));
+      final at = _offset(tester);
+      playback.report(30000);
+      await settleScroll(tester);
+      expect(_offset(tester), at);
+    });
+
+    testWidgets('a line that fits stands at 46 %', (tester) async {
+      await open(tester, timed: true);
+      host.setLine(2);
+      await settleScroll(tester);
+      await settleScroll(tester);
+      expect(
+        tester.getTopLeft(find.byType(CodeRow).last).dy,
+        closeTo(height * 0.46, 0.5),
+      );
+    });
+  });
 
   group('a seek shows nothing that is not sung', () {
     late LyricPlayback playback;

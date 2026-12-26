@@ -91,11 +91,18 @@ mixin SyncedLyricsScroll<T extends StatefulWidget> on State<T> {
 
   static const double _tallTop = 0.12;
 
+  /// [want], the offset that stands the current line's [object] at [anchor],
+  /// moved for what else has to be in view.
+  double keptOffset(RenderObject object, double want) => want;
+
   double _revealOffset(RenderObject object) {
     final viewport = RenderAbstractViewport.of(object);
     if (anchorsTop) {
-      return viewport.getOffsetToReveal(object, 0).offset -
-          anchor * scroll.position.viewportDimension;
+      return keptOffset(
+        object,
+        viewport.getOffsetToReveal(object, 0).offset -
+            anchor * scroll.position.viewportDimension,
+      );
     }
     if (!anchorsFoot) {
       return viewport.getOffsetToReveal(object, anchor).offset;

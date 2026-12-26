@@ -1,9 +1,11 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/lyric_stanzas.dart' show lyricGapShown;
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
+import '../../state/lyrics_settings.dart';
 import '../lyric_sweep.dart';
 import '../lyrics_text_styles.dart' show LyricsDimFloor;
 import '../now_playing_sung_line.dart';
@@ -69,6 +71,9 @@ class ChatLyricsLook extends LyricsStyleLook {
 
   @override
   bool get answers => true;
+
+  @override
+  bool watchReplies(WidgetRef ref) => ref.watch(lyricsChatReplyProvider);
 
   @override
   double sidePadding(KLyricsMetrics metrics) => metrics.chatSidePadding;

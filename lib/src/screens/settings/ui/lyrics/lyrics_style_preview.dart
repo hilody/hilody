@@ -26,6 +26,7 @@ class LyricsStylePreview extends StatelessWidget {
               LyricsStyle.list => _ListPainter(scheme),
               LyricsStyle.chat => _ChatPainter(scheme),
               LyricsStyle.route => _RoutePainter(scheme),
+              LyricsStyle.code => _CodePainter(scheme),
             },
           ),
         ),
@@ -194,4 +195,36 @@ class _RoutePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_RoutePainter old) => old.scheme != scheme;
+}
+
+/// Numbered rows of code: a short name, then the words.
+class _CodePainter extends CustomPainter {
+  const _CodePainter(this.scheme);
+
+  final ColorScheme scheme;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final quiet = scheme.onSurfaceVariant.withValues(alpha: .5);
+    final ink = scheme.onSurface.withValues(alpha: .22);
+    _box(
+      canvas,
+      const Rect.fromLTWH(0, 46, 160, 36),
+      0,
+      scheme.primary.withValues(alpha: .16),
+    );
+    _box(canvas, const Rect.fromLTWH(0, 46, 3, 36), 0, scheme.primary);
+    for (final (y, width) in [(16.0, 66.0), (32.0, 84.0), (94.0, 72.0)]) {
+      _bar(canvas, 10, y, 7, quiet);
+      _bar(canvas, 28, y, 26, quiet);
+      _bar(canvas, 58, y, width, ink);
+    }
+    _bar(canvas, 10, 54, 7, quiet);
+    _bar(canvas, 28, 54, 26, scheme.secondary);
+    _bar(canvas, 40, 68, 84, scheme.onSurface, 6);
+    _box(canvas, const Rect.fromLTWH(127, 63, 3, 16), 1, scheme.primary);
+  }
+
+  @override
+  bool shouldRepaint(_CodePainter old) => old.scheme != scheme;
 }

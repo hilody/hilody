@@ -136,6 +136,8 @@ class LyricsBody extends ConsumerWidget {
         align: align,
         trackId: playing.trackId,
         dictPrompt: surface != KLyricsSurface.cover,
+        look: look,
+        column: metrics.codeColumn,
       );
     }
     // A new style lays the rows out again from the sung line, and so does a
@@ -154,6 +156,7 @@ class LyricsBody extends ConsumerWidget {
       lineSize: size,
       art: art,
       bubbleMax: metrics.chatBubbleMax,
+      column: metrics.codeColumn,
       sidePadding: look.sidePadding(metrics),
       viewportHeight: metrics.viewportHeight,
       dim: dim,

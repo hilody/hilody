@@ -1,0 +1,756 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../l10n/gen/app_localizations.dart';
+import '../../../foundation/format/duration_clock.dart';
+import '../../../playback/state/track_info_providers.dart';
+import '../../domain/code_name.dart';
+import '../../domain/lyric_speaker.dart';
+import '../../domain/lyrics.dart';
+import '../../domain/lyrics_display_prefs.dart';
+import '../../state/lyrics_settings.dart';
+import '../lyric_sweep.dart';
+import '../lyric_typing.dart';
+import '../reading/reading_text_styles.dart' show toKRubySpans;
+import 'chat_row.dart' show lyricGapSeconds;
+import 'code_look.dart' show codeWordScale;
+import 'lyric_rows.dart';
+import 'lyrics_style_look.dart';
+
+/// Finds the tinted box of a row (tests read it).
+const Key codeRowKey = ValueKey('code-row');
+
+/// Finds the number of a line.
+const Key codeNumberKey = ValueKey('code-number');
+
+/// The code font the app ships (pubspec.yaml).
+const String codeFontFamily = 'HilodyMono';
+
+/// Sizes against the line size, and the smallest of the code and the comments.
+const double _codeScale = 0.56;
+const double _codeMin = 13;
+const double _commentScale = 0.7;
+const double _commentMin = 14;
+
+/// The code and the comments grow no further with large text.
+const double _codeMaxTextScale = 1.3;
+
+/// Height of a row of words, against their font size.
+const double _rowHeight = 1.45;
+
+const double _numberWidth = 40;
+const EdgeInsets _rowPadding = EdgeInsets.only(right: 14, top: 3, bottom: 3);
+
+/// Opacity of a sung line by its distance from the current one; one not sung
+/// shows only while the user scrolls.
+const List<double> _fadeLight = [1, 0.9, 0.8, 0.64, 0.58];
+const double _fadeStrong = 0.58;
+const double _browsed = 0.8;
+
+/// Opacity of the unsung part of the sung line with the hint on.
+const double codeHintUnsung = 0.72;
+
+/// How a statement is laid out: its words beside the call, [hang]ing under
+/// their first letter or all in [one] row, or [broken] onto rows of their own.
+enum CodeShape { hang, one, broken }
+
+/// The shape of a statement by the width of its [head], of the [whole] of it
+/// in one row and of the [column]; [own]: the words ask for their own row
+/// (right to left, or with readings above them). Taken from the whole line, so
+/// it holds while the words are typed.
+CodeShape codeShape({
+  required double head,
+  required double whole,
+  required double column,
+  bool own = false,
+}) => own
+    ? CodeShape.broken
+    : head <= column * 0.24
+    ? CodeShape.hang
+    : whole <= column
+    ? CodeShape.one
+    : CodeShape.broken;
+
+/// The words with the quote marks of the statement turned into the other pair,
+/// on screen only: each stays one UTF-16 unit, so word times still hold.
+String codeQuotes(String text) {
+  var open = true;
+  return text.replaceAllMapped(RegExp('["“”]'), (match) {
+    final mark = switch (match[0]) {
+      '“' => '“',
+      '”' => '”',
+      _ => open ? '“' : '”',
+    };
+    open = !open;
+    return mark;
+  });
+}
+
+/// The row of one line written as code.
+class CodeRow extends ConsumerStatefulWidget {
+  const CodeRow({
+    super.key,
+    required this.parts,
+    required this.data,
+    this.browsing,
+    this.onCaret,
+    this.plain = false,
+  });
+
+  final LyricsRowParts parts;
+  final LyricRow data;
+
+  /// Which way the sung line lies while the user has the scroll.
+  final ValueListenable<KLocateSide>? browsing;
+
+  /// Told where the caret of line `index` stands.
+  final void Function(int index, RenderBox sweep, Rect cell)? onCaret;
+
+  /// A line without times: no line is the sung one, and none is pressed.
+  final bool plain;
+
+  @override
+  ConsumerState<CodeRow> createState() => _CodeRowState();
+}
+
+class _CodeRowState extends ConsumerState<CodeRow> {
+  _Blink? _blink;
+  bool _hovered = false;
+  bool _pressed = false;
+  bool _focused = false;
+
+  LyricsRowParts get _parts => widget.parts;
+
+  bool get _current => !widget.plain && _parts.phase == LyricPhase.current;
+
+  @override
+  void dispose() {
+    _blink?.dispose();
+    super.dispose();
+  }
+
+  /// The caret's blink: only the sung line has one, still with animations off.
+  _Blink? _blinkNow(BuildContext context) {
+    if (!_current) {
+      _blink?.dispose();
+      return _blink = null;
+    }
+    final blink = _blink ??= _Blink();
+    blink.allowed =
+        !MediaQuery.disableAnimationsOf(context) &&
+        TickerMode.valuesOf(context).enabled;
+    return blink;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final translation = _parts.translation?.text;
+    final original =
+        _parts.reading?.shownText(_parts.line.text) ?? _parts.line.text;
+    final label = _parts.line.isGap
+        ? l10n.lyricsGapLabel
+        : translation == null
+        ? original
+        : '$original, $translation';
+    if (widget.plain) {
+      return Semantics(
+        container: true,
+        label: _parts.line.isGap ? null : label,
+        child: ExcludeSemantics(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: KLyricsMetrics.codeMaxColumn,
+              ),
+              child: KGroundAccent(
+                builder: (context, accent) => _content(context, accent, null),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    final browsing = widget.browsing;
+    final blink = _blinkNow(context);
+
+    // Built once here: a line change only turns the opacity around it.
+    final content = KGroundAccent(
+      builder: (context, accent) => _content(context, accent, blink),
+    );
+
+    Widget shown(BuildContext context, Widget? child) {
+      final browsed = (browsing?.value ?? KLocateSide.none) != KLocateSide.none;
+      // A line nobody can see takes no tap; a screen reader's still does.
+      final upcoming = _parts.phase == LyricPhase.upcoming;
+      final tappable = !upcoming || browsed;
+      var opacity = _opacity(browsed);
+      if ((_hovered || _pressed) && !upcoming && opacity < _browsed) {
+        opacity = _browsed;
+      }
+      final onSurface = Theme.of(context).colorScheme.onSurface;
+      return InkWell(
+        onTap: tappable ? _parts.onTap : null,
+        excludeFromSemantics: true,
+        hoverColor: onSurface.withValues(alpha: .08),
+        highlightColor: onSurface.withValues(alpha: .16),
+        onHover: (on) => setState(() => _hovered = on),
+        onHighlightChanged: (on) => setState(() => _pressed = on),
+        onFocusChange: (on) => setState(() => _focused = on),
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            border: _focused
+                ? Border.all(
+                    color: Theme.of(context).colorScheme.primary,
+                    width: 2,
+                  )
+                : null,
+          ),
+          child: AnimatedOpacity(
+            opacity: opacity,
+            // A line that goes out of sight, as after a seek back, is gone at
+            // once: a fade would show what is not typed yet.
+            duration: opacity == 0 || _current
+                ? Duration.zero
+                : _parts.duration,
+            curve: KMotion.lyricStepCurve,
+            child: child,
+          ),
+        ),
+      );
+    }
+
+    return RepaintBoundary(
+      child: Semantics(
+        container: true,
+        button: true,
+        selected: _current,
+        label: label,
+        onTap: _parts.onTap,
+        onTapHint: l10n.lyricsSeekHint(formatClock(_parts.line.time)),
+        child: ExcludeSemantics(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: KLyricsMetrics.codeMaxColumn,
+              ),
+              child: ListenableBuilder(
+                listenable: Listenable.merge([_parts.active, ?browsing]),
+                builder: shown,
+                child: content,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  double _opacity(bool browsed) {
+    final distance = _parts.active.value - _parts.index;
+    if (distance == 0) return 1;
+    if (distance < 0) return browsed ? _browsed : 0;
+    final faded = switch (_parts.dim) {
+      LyricsDim.off => 1.0,
+      LyricsDim.strong => _fadeStrong,
+      LyricsDim.light => _fadeLight[distance.clamp(0, _fadeLight.length - 1)],
+    };
+    return browsed && faded < _browsed ? _browsed : faded;
+  }
+
+  Widget _content(BuildContext context, Color accent, _Blink? blink) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final scaler = MediaQuery.textScalerOf(context);
+    final big = scaler.scale(10) > 10 * _codeMaxTextScale;
+    final colors = _CodeColors(scheme, accent, _parts.phase, _parts.dim);
+    final base = theme.textTheme.bodyLarge!;
+    final app = base.fontFamily;
+    final style = TextStyle(
+      fontFamily: codeFontFamily,
+      fontFamilyFallback: [?app],
+      letterSpacing: 0,
+      fontWeight: FontWeight.w400,
+      color: colors.code,
+      locale: _parts.locale,
+    );
+    // Large text grows the code less than the words.
+    double capped(double size) {
+      final scaled = scaler.scale(size);
+      final cap = size * _codeMaxTextScale;
+      return scaled > cap ? size * cap / scaled : size;
+    }
+
+    final codeSize = capped(
+      (_parts.size * _codeScale).clamp(_codeMin, double.infinity),
+    );
+    final commentSize = capped(
+      (_parts.size * _commentScale).clamp(_commentMin, double.infinity),
+    );
+    final number = style.copyWith(
+      fontSize: capped(12),
+      color: _current ? scheme.onSurface : scheme.onSurfaceVariant,
+    );
+    final comment = style.copyWith(
+      fontSize: commentSize,
+      height: 1.4,
+      fontWeight: FontWeight.w500,
+      color: colors.comment,
+    );
+
+    final row = Padding(
+      padding: big
+          ? _rowPadding.add(const EdgeInsets.only(left: 18))
+          : _rowPadding,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!big)
+            SizedBox(
+              width: _numberWidth,
+              child: Padding(
+                padding: const EdgeInsets.only(right: 12, top: 4),
+                child: Text(
+                  '${_parts.index + 1}',
+                  key: codeNumberKey,
+                  textAlign: TextAlign.right,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: number,
+                ),
+              ),
+            ),
+          Expanded(
+            child: _parts.line.isGap
+                ? _gap(context, comment, accent)
+                : _statement(
+                    context,
+                    style: style,
+                    codeSize: codeSize,
+                    comment: comment,
+                    colors: colors,
+                    accent: accent,
+                    blink: blink,
+                    column: _columnWidth(context, big: big),
+                  ),
+          ),
+        ],
+      ),
+    );
+    return DecoratedBox(
+      key: codeRowKey,
+      decoration: _current
+          ? BoxDecoration(
+              color: accent.withValues(alpha: .16),
+              border: Border(left: BorderSide(color: accent, width: 3)),
+            )
+          : const BoxDecoration(),
+      child: row,
+    );
+  }
+
+  double _columnWidth(BuildContext context, {required bool big}) {
+    final column = _parts.column.isFinite
+        ? _parts.column
+        : MediaQuery.sizeOf(context).width;
+    return column - _rowPadding.horizontal - (big ? 18 : _numberWidth);
+  }
+
+  /// A stretch without words: eight cells that fill and the seconds left. One
+  /// too short to count is an empty row.
+  Widget _gap(BuildContext context, TextStyle comment, Color accent) {
+    final end = widget.data.gapEnd;
+    final height = _parts.size * codeWordScale * _rowHeight;
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: height),
+      child: end == null
+          ? null
+          : Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: _CodeGap(
+                end: end,
+                line: _parts.line,
+                phase: _parts.phase,
+                style: comment,
+                accent: accent,
+              ),
+            ),
+    );
+  }
+
+  Widget _statement(
+    BuildContext context, {
+    required TextStyle style,
+    required double codeSize,
+    required TextStyle comment,
+    required _CodeColors colors,
+    required Color accent,
+    required _Blink? blink,
+    required double column,
+  }) {
+    final trackId = _parts.trackId;
+    final info = trackId == null
+        ? null
+        : ref.watch(trackInfoProvider(trackId)).value;
+    final name = codeName(
+      lyricSpeaker(
+        title: info?.title ?? '',
+        artist: info?.artist,
+        artists: info?.artists ?? const [],
+      ),
+    );
+    // The call goes by the words as sung, whatever is shown for them.
+    final call = codeFunction(_parts.line.text);
+    final reading = _parts.reading;
+    final translation = _parts.translation;
+    final translated = translation?.text;
+    final replace = translated != null && translation!.replace;
+    final original = reading?.shownText(_parts.line.text) ?? _parts.line.text;
+    final text = codeQuotes(replace ? translated : original);
+    final ruby = !replace && reading != null && reading.hasRuby
+        ? toKRubySpans(reading.ruby)
+        : const <KRubySpan>[];
+    // A translation has no word times of its own.
+    final words = replace
+        ? const <LyricWord>[]
+        : lyricShownWords(_parts.line.words, _parts.line.text, original);
+    final direction = lyricDirectionOf(text);
+    final rtl = direction == TextDirection.rtl;
+
+    final small = style.copyWith(fontSize: codeSize);
+    final lyric = style.copyWith(
+      fontSize: _parts.size * codeWordScale,
+      height: _rowHeight,
+      fontWeight: FontWeight.w700,
+      color: colors.words,
+    );
+    final quote = lyric.copyWith(
+      fontWeight: FontWeight.w400,
+      color: colors.code,
+    );
+    final head = TextSpan(
+      style: small.copyWith(height: lyric.fontSize! * _rowHeight / codeSize),
+      children: [
+        TextSpan(
+          text: name,
+          style: TextStyle(color: colors.name, fontWeight: FontWeight.w500),
+        ),
+        const TextSpan(text: '.'),
+        TextSpan(
+          text: call,
+          style: TextStyle(color: colors.call, fontWeight: FontWeight.w500),
+        ),
+        const TextSpan(text: '('),
+      ],
+    );
+    const close = ');';
+
+    // The words and, on their row, what closes the statement.
+    final own = rtl || ruby.isNotEmpty;
+    final ending = own ? '' : '"$close';
+    final spans = lyricTypedSpans('$text$ending', words, ruby: ruby);
+    final hint = ref.watch(lyricsHintProvider);
+    Widget swept(Widget child) => KTextSweep(
+      // Anew as it becomes the sung one, so its dimming is there at once.
+      key: ValueKey(_current),
+      spans: spans,
+      position: _current ? _parts.clock : null,
+      unsung: hint ? codeHintUnsung : 0,
+      ruby: ruby,
+      caret: blink == null ? null : _caretOf(blink, accent, lyric.fontSize!),
+      child: child,
+    );
+    final sung = swept(
+      ruby.isNotEmpty
+          ? KRubyText(
+              text,
+              spans: ruby,
+              style: lyric,
+              readingScale: _parts.readingSize.lineScale / codeWordScale,
+              rubyColor: colors.code,
+              locale: _parts.locale,
+              textDirection: direction,
+            )
+          : Text.rich(
+              TextSpan(
+                style: lyric,
+                children: [
+                  TextSpan(text: text),
+                  if (!own) ...[
+                    TextSpan(text: '"', style: quote),
+                    TextSpan(text: close, style: small.copyWith(height: null)),
+                  ],
+                ],
+              ),
+              locale: _parts.locale,
+              textDirection: direction,
+            ),
+    );
+    final opening = Text('"', style: quote);
+    final headText = Text.rich(head, maxLines: 1, softWrap: false);
+
+    final shape = codeShape(
+      head: _width(context, head),
+      whole:
+          _width(context, head) +
+          _width(context, TextSpan(text: '"$text', style: lyric)) +
+          _width(context, TextSpan(text: '"$close', style: small)),
+      column: column,
+      own: own,
+    );
+    final lines = switch (shape) {
+      CodeShape.hang || CodeShape.one => <Widget>[
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            headText,
+            opening,
+            Flexible(child: sung),
+          ],
+        ),
+      ],
+      CodeShape.broken => <Widget>[
+        Text.rich(
+          TextSpan(style: const TextStyle(height: 1.5), children: [head]),
+        ),
+        Padding(
+          padding: EdgeInsetsDirectional.only(start: rtl ? 0 : lyric.fontSize!),
+          child: Row(
+            textDirection: direction,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              opening,
+              Flexible(child: sung),
+            ],
+          ),
+        ),
+        if (own) Text('"$close', style: small),
+      ],
+    };
+
+    Widget commented(String text) => Text.rich(
+      TextSpan(
+        style: comment,
+        children: [
+          const TextSpan(text: '// '),
+          TextSpan(text: text),
+        ],
+      ),
+    );
+    final readingText = reading != null && reading.hasText
+        ? reading.text
+        : null;
+    final indent = shape == CodeShape.hang
+        ? _width(context, head)
+        : shape == CodeShape.broken && !rtl
+        ? lyric.fontSize!
+        : 0.0;
+    final comments = [
+      if (replace) commented(original),
+      if (readingText != null) commented(readingText),
+      if (!replace && translated != null) commented(translated),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ...lines,
+        if (comments.isNotEmpty)
+          Padding(
+            padding: EdgeInsetsDirectional.only(start: indent, bottom: 2),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: comments,
+            ),
+          ),
+      ],
+    );
+  }
+
+  double _width(BuildContext context, InlineSpan span) {
+    final painter = TextPainter(
+      text: span,
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
+
+  KSweepCaret _caretOf(_Blink blink, Color color, double size) => KSweepCaret(
+    on: blink,
+    paint: (canvas, cell, direction) => canvas.drawRect(
+      Rect.fromLTWH(
+        direction == TextDirection.rtl ? cell.left - 4 : cell.left + 1,
+        cell.top + cell.height * .08,
+        3,
+        cell.height * .84,
+      ),
+      Paint()..color = color,
+    ),
+    moved: (sweep, cell) {
+      if (!mounted || !_current) return;
+      blink.moved();
+      widget.onCaret?.call(_parts.index, sweep, cell);
+    },
+  );
+}
+
+/// Turns the caret while it stands: not while it moves along.
+class _Blink extends ValueNotifier<bool> {
+  _Blink() : super(true) {
+    _lifecycle = AppLifecycleListener(onStateChange: (_) => _run());
+  }
+
+  /// How long the caret holds after a move, then each half of its blink.
+  static const _rest = Duration(milliseconds: 400);
+  static const _half = Duration(milliseconds: 530);
+
+  late final AppLifecycleListener _lifecycle;
+  Timer? _timer;
+  bool _allowed = false;
+
+  set allowed(bool allowed) {
+    if (allowed == _allowed) return;
+    _allowed = allowed;
+    // Called from build: the value only changes off it.
+    if (allowed) {
+      _run();
+    } else {
+      _timer?.cancel();
+      _timer = null;
+    }
+  }
+
+  void moved() {
+    value = true;
+    _timer?.cancel();
+    _timer = null;
+    _run();
+  }
+
+  void _run() {
+    if (!_allowed || !SchedulerBinding.instance.framesEnabled) {
+      _timer?.cancel();
+      _timer = null;
+      return;
+    }
+    _timer ??= Timer(_rest, () {
+      value = false;
+      _timer = Timer.periodic(_half, (_) => value = !value);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _lifecycle.dispose();
+    super.dispose();
+  }
+}
+
+/// The colours of a row, from the theme. A line not sung is one colour; a sung
+/// one that fades moves its quieter colours towards the words' until they read
+/// 3 to 1 at the faintest the setting fades to.
+class _CodeColors {
+  _CodeColors(ColorScheme scheme, Color accent, LyricPhase phase, LyricsDim dim)
+    : words = scheme.onSurface,
+      name = _lifted(accent, scheme, phase, dim),
+      call = _lifted(scheme.secondary, scheme, phase, dim),
+      code = _lifted(scheme.onSurfaceVariant, scheme, phase, dim),
+      comment = scheme.onSurface;
+
+  final Color words;
+  final Color name;
+  final Color call;
+  final Color code;
+  final Color comment;
+
+  static Color _lifted(
+    Color color,
+    ColorScheme scheme,
+    LyricPhase phase,
+    LyricsDim dim,
+  ) {
+    if (phase == LyricPhase.upcoming) return scheme.onSurface;
+    if (phase == LyricPhase.current || dim == LyricsDim.off) return color;
+    final ground = scheme.surface;
+    for (var share = 0.0; share < 1; share += 0.1) {
+      final mixed = Color.lerp(color, scheme.onSurface, share)!;
+      final seen = Color.alphaBlend(
+        mixed.withValues(alpha: _fadeStrong),
+        ground,
+      );
+      if (contrastRatio(seen, ground) >= 3) return mixed;
+    }
+    return scheme.onSurface;
+  }
+}
+
+/// Eight cells and the seconds of a stretch without words.
+class _CodeGap extends ConsumerWidget {
+  const _CodeGap({
+    required this.end,
+    required this.line,
+    required this.phase,
+    required this.style,
+    required this.accent,
+  });
+
+  final Duration end;
+  final LyricLine line;
+  final LyricPhase phase;
+  final TextStyle style;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final (:total, :left) = lyricGapSeconds(
+      ref,
+      start: line.time,
+      end: end,
+      running: phase == LyricPhase.current,
+    );
+    final filled = switch (phase) {
+      LyricPhase.past => 8,
+      LyricPhase.upcoming => 0,
+      LyricPhase.current => 8 * (total - left) ~/ total,
+    };
+    return Text.rich(
+      TextSpan(
+        style: style,
+        children: [
+          const TextSpan(text: '// '),
+          for (var i = 0; i < 8; i++)
+            WidgetSpan(
+              child: Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: i < filled ? accent : null,
+                    border: Border.all(
+                      color: i < filled ? accent : style.color!,
+                    ),
+                  ),
+                  child: const SizedBox.square(dimension: 9),
+                ),
+              ),
+            ),
+          if (phase == LyricPhase.current)
+            TextSpan(text: ' ${l10n.lyricsChatGapLeft(left)}'),
+        ],
+      ),
+    );
+  }
+}

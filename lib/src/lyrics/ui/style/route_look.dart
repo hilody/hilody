@@ -126,6 +126,8 @@ class RouteLyricsLook extends LyricsStyleLook {
     required ValueListenable<int> active,
     required Listenable scroll,
     required ValueListenable<Duration>? clock,
+    required ValueListenable<KLocateSide> browsing,
+    required VoidCallback follow,
   }) => _train = RouteTrain(
     lines: lines,
     rows: _rows,
@@ -138,7 +140,7 @@ class RouteLyricsLook extends LyricsStyleLook {
   Widget? over(LyricsOverParts parts) {
     final train = _train!
       ..still = parts.still
-      ..pixel = parts.pixel;
+      ..pixel = 1 / MediaQuery.devicePixelRatioOf(parts.context);
     return RepaintBoundary(
       key: routeTrainKey,
       child: CustomPaint(
