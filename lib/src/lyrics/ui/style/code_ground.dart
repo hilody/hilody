@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../plugins/domain/package/lyrics_spec.dart';
@@ -13,9 +14,17 @@ const Key codeGroundKey = ValueKey('code-ground');
 /// with the theme's colours turned into the skin's so that what the app writes
 /// over it reads. [child] as it is without colours of the skin's.
 class CodeGround extends StatelessWidget {
-  const CodeGround({super.key, required this.drawing, required this.child});
+  const CodeGround({
+    super.key,
+    required this.drawing,
+    this.corners = BorderRadius.zero,
+    required this.child,
+  });
 
   final CodeDrawing drawing;
+
+  /// Cut off the ground, not off [child].
+  final BorderRadius corners;
   final Widget child;
 
   @override
@@ -39,18 +48,21 @@ class CodeGround extends StatelessWidget {
         fit: StackFit.passthrough,
         children: [
           Positioned.fill(
-            child: RepaintBoundary(
-              child: CustomPaint(
-                key: codeGroundKey,
-                painter: CodeGroundPainter(
-                  grounds: skin.grounds,
-                  texture: drawing.code.texture,
-                  pattern: skin.pattern,
+            child: ClipRRect(
+              borderRadius: corners,
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  key: codeGroundKey,
+                  painter: CodeGroundPainter(
+                    grounds: skin.grounds,
+                    texture: drawing.code.texture,
+                    pattern: skin.pattern,
+                  ),
                 ),
               ),
             ),
           ),
-          child,
+          KPageGround.covered(child: child),
         ],
       ),
     );

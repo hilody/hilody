@@ -261,7 +261,8 @@ moves a whole pixel, and stands still while paused, covered, with the log open
 or with reduced motion. Only the pictures of the theme in use are decoded; one
 that cannot be read leaves the built-in dialog, the choice kept. Large text
 shows the small picture above the frame. The bottom card keeps the picture
-inside the frame and has no scene.
+inside the frame. Its ground reaches the edges of the screen with the scene
+standing still; a code skin's ground does the same.
 
 ## Catalog `skins` array
 

@@ -8,11 +8,13 @@ import '../../domain/lyric_stanzas.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
 import '../lyric_clock.dart';
+import '../deck_ground.dart' show deckGroundCorners, deckGroundKey;
 import 'code_art.dart';
 import '../../../plugins/domain/package/lyrics_spec.dart';
 import 'deck_dialog.dart';
 import 'dialog_log_row.dart';
 import 'dialog_skin.dart';
+import 'dialog_skin_art.dart';
 import 'dialog_stage.dart';
 import 'dialog_still.dart';
 import 'lyrics_skin_paint.dart';
@@ -133,6 +135,36 @@ class DialogLyricsLook extends LyricsStyleLook {
   @override
   Widget deckBody(BuildContext context, LyricsDeckCard card) =>
       _skinned(DialogDeck(look: this, card: card), scene: false);
+
+  /// A skin's box and its scene, standing still.
+  @override
+  Widget deckGround(Widget page) => drawing.skin == null
+      ? page
+      : _skinned(
+          Stack(
+            fit: StackFit.passthrough,
+            children: [
+              Positioned.fill(
+                child: ClipRRect(
+                  borderRadius: deckGroundCorners,
+                  child: Builder(
+                    builder: (context) => drawing.spec.scene.isEmpty
+                        ? ColoredBox(
+                            key: deckGroundKey,
+                            color: Theme.of(context).colorScheme.surface,
+                          )
+                        : DialogSkinScene(
+                            key: deckGroundKey,
+                            layers: drawing.spec.scene,
+                            clock: null,
+                          ),
+                  ),
+                ),
+              ),
+              KPageGround.covered(child: page),
+            ],
+          ),
+        );
 
   @override
   Widget stillPicture(Widget lines) => drawing.spec == const LyricsDialog()

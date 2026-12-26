@@ -385,6 +385,10 @@ abstract class LyricsStyleLook {
   Widget plainFrame(double side, Widget Function(double? end) list) =>
       list(null);
 
+  /// [page], a page of the deck with lyrics, on the style's own ground, which
+  /// takes the whole area given, to the edge of the screen.
+  Widget deckGround(Widget page) => page;
+
   /// Lays out the tall card's page: [page] makes it for the space it leaves at
   /// its right, [side] without anything there.
   Widget deckFrame({

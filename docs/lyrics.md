@@ -415,6 +415,13 @@ the previous availability. Errors are reported through `DictStatus`.
     line put right: rows laid out on the way may not be the estimated height.
   - Plain lyrics render in `PlainLyricsView`. Both views mount
     `LyricsCreditLine` at the end when showing online lyrics or a translation.
+- **The ground of a skin on the deck (`deck_ground.dart`,
+  `LyricsStyleLook.deckGround`):** a code or dialog skin paints its ground from
+  under the name of the page to the edges of the screen, the system bar
+  included, with the two top corners round; a dialog skin's scene stands still.
+  Lyrics without times, large text and the one-line row stand on it too; there
+  is none while lyrics are looked for or without any. Nothing fades on it, and
+  the accent is picked against it (`KPageGround.covered`).
 - **The deck's lyrics page as words (`now_playing_deck_lyrics.dart`,
   `deck_words.dart`; the list style):** the line being sung at 23 in the
   accent colour (only one that still reads 4.5 : 1 where it is dimmed until
@@ -532,9 +539,8 @@ the previous availability. Errors are reported through `DictStatus`.
     script is written in the app font, as the list does (`code_font.dart`). A skin of
     `kind: "code"` is the same rows drawn from a `CodeDrawing` (`code_skin.dart`:
     face, templates, colours, marks, caret, pictures); the built-in style is the
-    one that changes nothing. Its ground is painted once behind the lines and
-    the tall card (`code_ground.dart`), with the theme's text colours turned
-    into the skin's; `ruled` and `guides` are drawn by the rows. Removing the
+    one that changes nothing. Its ground is painted once behind the lines
+    (`code_ground.dart`), with the theme's text colours turned into the skin's; `ruled` and `guides` are drawn by the rows. Removing the
     skin goes back to the built-in code style.
   - **Game dialog** (`ui/style/dialog_*.dart`, `deck_dialog.dart`): the sung
     line typed in a box at the foot, with the singer's name

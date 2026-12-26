@@ -9,6 +9,7 @@ import '../../../text/domain/line_reading.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
 import '../../domain/reading/reading_prefs.dart';
+import '../deck_ground.dart' show deckGroundCorners;
 import '../translation/line_translation.dart';
 import 'code_art.dart';
 import 'code_ground.dart';
@@ -80,15 +81,14 @@ class CodeLyricsLook extends LyricsStyleLook {
       backdrop(list(null));
 
   @override
-  Widget deckFrame({
-    required TrackId trackId,
-    required Lyrics lyrics,
-    required bool visible,
-    required double width,
-    required double side,
-    required TextScaler scaler,
-    required Widget Function(double end) page,
-  }) => backdrop(page(side));
+  Widget deckGround(Widget page) {
+    final ground = CodeGround(
+      drawing: drawing,
+      corners: deckGroundCorners,
+      child: page,
+    );
+    return drawing.art.isEmpty ? ground : CodeArt.of(drawing, child: ground);
+  }
 
   @override
   double get wordScale => drawing.face.scale;

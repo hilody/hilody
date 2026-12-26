@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../lyrics/domain/lyrics_status.dart';
 import '../../../../lyrics/state/playing_lyrics_providers.dart';
+import '../../../../lyrics/ui/deck_ground.dart';
 import '../../../../lyrics/ui/now_playing_deck_line.dart';
 import '../../../../lyrics/ui/now_playing_deck_lyrics.dart';
 import '../../../../lyrics/ui/now_playing_lyric_state.dart';
@@ -47,6 +48,16 @@ class DeckLyricsPage extends KDeckPage {
 
   @override
   Widget build(BuildContext context, KDeckRoom room) {
+    final page = _page(room);
+    // No ground while the lyrics are looked for, or without any.
+    if (playing.lyrics is! LyricsShown) return page;
+    return SizedBox.fromSize(
+      size: room.size,
+      child: DeckGround(child: page),
+    );
+  }
+
+  Widget _page(KDeckRoom room) {
     if (!room.line) {
       return DeckLyrics(
         playing: playing,
