@@ -95,6 +95,7 @@ class WebRig {
     double bottomInset = 0,
     double width = 360,
     bool createView = true,
+    bool canMinimise = false,
   }) async {
     tester.view.physicalSize = Size(width, 800);
     tester.view.devicePixelRatio = 1;
@@ -116,7 +117,10 @@ class WebRig {
     // Not awaited: a close waited on in a tear-down never completes.
     addTearDown(() => unawaited(rows.close()));
     await tester.pumpWidget(
-      UncontrolledProviderScope(container: container, child: _app(textScale)),
+      UncontrolledProviderScope(
+        container: container,
+        child: _app(textScale, canMinimise),
+      ),
     );
     await tester.tap(find.text('host page'));
     await settle();
@@ -125,7 +129,7 @@ class WebRig {
     await settle();
   }
 
-  Widget _app(double textScale) {
+  Widget _app(double textScale, bool canMinimise) {
     final theme = buildHilodyTheme(brightness: Brightness.light);
     Widget scale(BuildContext context, Widget? child) => MediaQuery(
       data: MediaQuery.of(context)
@@ -149,7 +153,17 @@ class WebRig {
     final router = this.router = GoRouter(
       routes: [
         ShellRoute(
-          builder: (_, _, child) => WebPageHost(child: child),
+          builder: (_, _, child) => WebPageHost(
+            canMinimise: canMinimise,
+            child: canMinimise
+                ? Column(
+                    children: [
+                      Expanded(child: child),
+                      const KMorphStrip(),
+                    ],
+                  )
+                : child,
+          ),
           routes: [
             GoRoute(path: '/', builder: (_, _) => host),
             GoRoute(

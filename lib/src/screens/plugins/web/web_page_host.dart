@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -21,6 +23,7 @@ import '../../../plugins/state/plugin_store_providers.dart';
 import 'open_in_app_button.dart';
 import 'web_address_bar.dart';
 import 'web_error_view.dart';
+import 'web_page_fold.dart';
 import 'web_page_menu.dart';
 import 'web_page_pill.dart';
 import 'web_page_questions.dart';
@@ -80,6 +83,12 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
   TextEditingController? _editing;
   final _addressFocus = FocusNode();
 
+  /// Whether the bars are folded away, the user having scrolled down.
+  final _folded = ValueNotifier(false);
+
+  /// Whether the session was loading at its last change.
+  var _wasLoading = false;
+
   /// The page is closing: a second exit does nothing.
   Completer<void>? _leaving;
 
@@ -133,6 +142,7 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
     _session?.removeListener(_onSession);
     _editing?.dispose();
     _addressFocus.dispose();
+    _folded.dispose();
     super.dispose();
   }
 
@@ -214,6 +224,7 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
   void _onPhase(KMorphPhase phase) => setState(() {
     // Opening from the strip, over wherever the user has gone since.
     if (_minimised && phase != KMorphPhase.closed) {
+      _folded.value = false;
       _location = routerTopLocation(context);
       final dead = _dead;
       if (dead != null && _next == null) {
@@ -226,11 +237,15 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
     if (phase != KMorphPhase.moving) _arriving = false;
   });
 
-  WebViewSession _newSession(Uri url) => WebViewSession(
-    url: _opening = url,
-    onDialog: _questions.ask,
-    onDownload: (url) => unawaited(_offerDownload(url)),
-  )..addListener(_onSession);
+  WebViewSession _newSession(Uri url) {
+    _folded.value = false;
+    _wasLoading = true;
+    return WebViewSession(
+      url: _opening = url,
+      onDialog: _questions.ask,
+      onDownload: (url) => unawaited(_offerDownload(url)),
+    )..addListener(_onSession);
+  }
 
   /// Dialogs, sheets and menus the page opened over the app. A pull page (the
   /// chat, the lyrics) is a popup route too, but never one of the web page.
@@ -250,6 +265,13 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
       if (_minimised) return _drop();
       unawaited(_leave(toast: AppLocalizations.of(context).pluginsWebPageGone));
     }
+    // A new load and an error both need the bars.
+    if (state.loading && !_wasLoading ||
+        state.error != null ||
+        state.errorPage) {
+      _folded.value = false;
+    }
+    _wasLoading = state.loading;
     if (state.url != _address) {
       _address = state.url;
       _questions.allowDownloads();
@@ -337,6 +359,13 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
     unawaited(SystemChannels.textInput.invokeMethod<void>('TextInput.hide'));
     return _sheet.currentState!.startDrag();
   }
+
+  /// Whether a swipe on the page may fold the bars now.
+  /// An error or a blank page covers the page, so no swipe reaches it there.
+  bool _canFold() =>
+      _editing == null &&
+      MediaQuery.viewInsetsOf(context).bottom == 0 &&
+      !MediaQuery.accessibleNavigationOf(context);
 
   /// Back: stop editing, then the page before, then out.
   void _back() {

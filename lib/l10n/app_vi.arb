@@ -8905,6 +8905,14 @@
       }
     }
   },
+  "pluginsWebShowBars": "Hiện thanh công cụ, {host}",
+  "@pluginsWebShowBars": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
   "pluginsWebMenu": "Tùy chọn",
   "pluginsWebCopyLink": "Chép link",
   "pluginsWebLinkCopied": "Đã chép link",

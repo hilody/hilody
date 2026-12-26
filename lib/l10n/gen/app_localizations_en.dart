@@ -12633,6 +12633,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String pluginsWebShowBars(String host) {
+    return 'Show the toolbar, $host';
+  }
+
+  @override
   String get pluginsWebMenu => 'Options';
 
   @override

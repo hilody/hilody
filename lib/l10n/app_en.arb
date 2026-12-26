@@ -9151,6 +9151,14 @@
       }
     }
   },
+  "pluginsWebShowBars": "Show the toolbar, {host}",
+  "@pluginsWebShowBars": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
   "pluginsWebMenu": "Options",
   "pluginsWebCopyLink": "Copy link",
   "pluginsWebLinkCopied": "Link copied",

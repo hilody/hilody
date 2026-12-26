@@ -466,7 +466,13 @@ void main() {
     of: find.byType(WebPagePill),
     matching: find.byType(KFloatingBlock),
   );
-  Rect pageRect(WebRig rig) => rig.tester.getRect(find.byType(PlatformWebView));
+  // What is seen of the page: with the bar in full it reaches past the cut.
+  Rect pageRect(WebRig rig) {
+    final page = find.byType(PlatformWebView);
+    final cut = find.ancestor(of: page, matching: find.byType(ClipRect)).first;
+    return rig.tester.getRect(page).intersect(rig.tester.getRect(cut));
+  }
+
   const names = [
     'Back',
     'Forward',

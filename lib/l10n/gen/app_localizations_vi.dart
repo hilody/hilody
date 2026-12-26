@@ -11685,6 +11685,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String pluginsWebShowBars(String host) {
+    return 'Hiện thanh công cụ, $host';
+  }
+
+  @override
   String get pluginsWebMenu => 'Tùy chọn';
 
   @override

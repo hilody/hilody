@@ -153,3 +153,48 @@ class WebAddressBar extends StatelessWidget {
     );
   }
 }
+
+/// The address folded to a line: the lock and the host, no ground. A tap
+/// brings the bars back.
+class WebHostLine extends StatelessWidget {
+  const WebHostLine({
+    super.key,
+    required this.url,
+    required this.secure,
+    required this.onTap,
+  });
+
+  final Uri url;
+  final bool secure;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final host = webHostLabel(url);
+    return Semantics(
+      button: true,
+      label: l10n.pluginsWebShowBars(host),
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            secure ? KIcons.lockClosed : KIcons.insecure,
+            size: KIconSize.xs,
+            color: secure ? scheme.onSurfaceVariant : scheme.error,
+          ),
+          const KGap(WebAddressBar._lockGap),
+          Flexible(
+            child: KTailText(
+              host,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

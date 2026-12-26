@@ -17434,6 +17434,12 @@ abstract class AppLocalizations {
   /// **'Hilody does not download files in the app. Open the download link from {host} in the browser.'**
   String pluginsWebDownloadBody(String host);
 
+  /// No description provided for @pluginsWebShowBars.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the toolbar, {host}'**
+  String pluginsWebShowBars(String host);
+
   /// No description provided for @pluginsWebMenu.
   ///
   /// In en, this message translates to:

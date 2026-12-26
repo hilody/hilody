@@ -465,6 +465,14 @@ of layout keeps the page. It runs one `WebViewSession`
   `bottomNavigationBar` with `extendBody`: the page runs under it and ends at
   the system bar or the keyboard, a toast sits above it, and a touch beside it
   reaches the page.
+- **Folding.** A finger going up 6 dp on the page folds the top bar to a 28 dp
+  line with the host and slides the pill away; going down, a tap on the line, a
+  new load, an error, the keyboard and opening from the strip bring both back
+  (`web_page_fold.dart`). It follows the finger, not the scroll position: the
+  engine reports no scroll of an inner frame. Nothing folds while the address is
+  edited or with a screen reader's navigation. The page is never laid out again:
+  it keeps the size it has under the folded bar and is moved down, and cut at
+  the system bar, while the bar is in full.
 - **🧩** asks `linkTargetsProvider` once the committed address has stayed
   300 ms. With a strip, `openOnlineLink` is called and the page shrinks over
   it; without one the page is closed first.
