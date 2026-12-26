@@ -159,6 +159,36 @@ void main() {
     expect(_rolled(tester, _long).offset, (rows - 2) * _row);
   });
 
+  testWidgets('words with times go by the voice, not by the clock', (
+    tester,
+  ) async {
+    // Every word but the last in the first second, the last one over three.
+    final sung = _marked(_long, 1);
+    final last = sung.words.last;
+    final (_, playback) = await _pump(
+      tester,
+      _timed([
+        LyricLine(
+          Duration.zero,
+          _long,
+          words: [
+            ...sung.words.take(sung.words.length - 1),
+            LyricWord(
+              const Duration(seconds: 1),
+              const Duration(seconds: 4),
+              last.from,
+              last.to,
+            ),
+          ],
+        ),
+        const LyricLine(Duration(seconds: 24), 'N'),
+      ]),
+    );
+    await _at(tester, playback, 2000);
+    final rows = _rolled(tester, _long).rows;
+    expect(_rolled(tester, _long).offset, (rows - 2) * _row);
+  });
+
   testWidgets('the translation stands by the words and reaches its last row '
       'with the last word', (tester) async {
     final (_, playback) = await _pump(
