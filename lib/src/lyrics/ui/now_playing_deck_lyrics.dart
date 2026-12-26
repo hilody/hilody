@@ -292,15 +292,18 @@ class _SungState extends ConsumerState<_Sung> {
         : lineTranslationOf(sung, view);
     // No bar pulses on a page nobody sees.
     final shown = (text: of.text, pending: visible && of.pending);
+    // The route style with large text shows the line and the leg only.
+    final bare = widget.route && widget.big;
     final lineReading = sung == null ? null : reading?.readingFor(sung);
     final original = sung == null
         ? null
         : lineReading?.shownText(sung.text) ?? sung.text;
-    final readingText = lineReading != null && lineReading.hasText
+    final readingText = !bare && lineReading != null && lineReading.hasText
         ? lineReading.text
         : null;
-    final translated = shown.text;
-    final replace = translated != null && layout!.replace;
+    final replace = shown.text != null && layout!.replace;
+    final translated = bare && !replace ? null : shown.text;
+    final pending = !bare && shown.pending;
     final rtl = layout != null && layout.rtl ? TextDirection.rtl : null;
 
     const main = SungLineRow.line;
@@ -336,7 +339,7 @@ class _SungState extends ConsumerState<_Sung> {
                   ? const []
                   : readingSweep(words, lineReading!.segments),
               translated: translated,
-              pending: shown.pending,
+              pending: pending,
               replace: replace,
               rtl: rtl,
               locale: locale,
@@ -347,7 +350,7 @@ class _SungState extends ConsumerState<_Sung> {
     }
     final others =
         (readingText == null ? 0.0 : small.heightIn(context)) +
-        (translated == null && !shown.pending ? 0.0 : extra.heightIn(context));
+        (translated == null && !pending ? 0.0 : extra.heightIn(context));
 
     // The route style: the leg takes its room first, then the next line when
     // there is some left; large text shows no next line.
@@ -451,7 +454,7 @@ class _SungState extends ConsumerState<_Sung> {
                 )
               else if (!replace)
                 mainText(original, words, locale: locale)
-              else
+              else if (!bare)
                 swept(
                   small.deckText(
                     context,
@@ -479,7 +482,7 @@ class _SungState extends ConsumerState<_Sung> {
                         color: scheme.onSurface,
                         direction: rtl,
                       )
-              else if (shown.pending)
+              else if (pending)
                 SizedBox(
                   height: extra.heightIn(context),
                   child: Align(

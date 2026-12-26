@@ -1,4 +1,3 @@
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
@@ -285,6 +284,7 @@ void main() {
     bool visible = true,
     bool disableAnimations = false,
     double textScale = 1,
+    bool translation = false,
   }) async {
     playback = LyricPlayback();
     addTearDown(playback.dispose);
@@ -292,7 +292,14 @@ void main() {
       ..playing.value = true
       ..report(0);
     final lyrics = LyricsShown(_song);
-    host = LyricsUiHost(lyrics: lyrics, line: 0, extra: playback.overrides);
+    host = LyricsUiHost(
+      lyrics: lyrics,
+      line: 0,
+      extra: [
+        ...playback.overrides,
+        if (translation) ...translationOverrides(target: 'vi'),
+      ],
+    );
     await host.container
         .read(lyricsStyleProvider.notifier)
         .set(LyricsStyle.route);
@@ -320,6 +327,12 @@ void main() {
       disableAnimations: disableAnimations,
     );
     await tester.pump();
+    if (translation) {
+      host.container.read(viewBox.notifier).set(readyView({'Line 0': 'Dòng'}));
+      await turnTranslationOn(host.container);
+      await tester.pump();
+      await tester.pump();
+    }
     expect(tester.takeException(), isNull);
   }
 
@@ -351,7 +364,11 @@ void main() {
   });
 
   testWidgets('large text keeps the line and the leg only', (tester) async {
-    await card(tester, textScale: 2);
+    await card(tester, translation: true);
+    expect(find.text('Dòng'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await card(tester, textScale: 2, translation: true);
+    expect(find.text('Dòng'), findsNothing);
     expect(find.byKey(deckLegKey), findsOneWidget);
     expect(find.text('0:04'), findsNothing);
     playback.playing.value = false;
