@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/hilody.dart' show cloudAccountStatesAppOverride;
 import 'package:hilody/l10n/gen/app_localizations.dart';
@@ -11,9 +12,11 @@ import 'package:hilody/src/extension/domain/local_copies.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
+import 'package:hilody/src/library/state/browse/song_list_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/cloud/cloud_play_touch.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
+import 'package:hilody/src/library/ui/songs/song_list.dart';
 import 'package:hilody/src/library/ui/songs/song_tile.dart';
 import 'package:hilody/src/media/domain/cloud_account_states.dart';
 import 'package:hilody/src/media/domain/play_context.dart';
@@ -58,6 +61,8 @@ Future<_Host> _pump(
   void Function(String)? reAdd,
   Locale locale = const Locale('vi'),
   LocalCopies? copies,
+  Widget? body,
+  List<Override> overrides = const [],
 }) async {
   tester.view.physicalSize = const Size(400, 900);
   tester.view.devicePixelRatio = 1;
@@ -73,6 +78,7 @@ Future<_Host> _pump(
         settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
         ...blockedSourceOverrides(),
         if (copies != null) localCopiesProvider.overrideWithValue(copies),
+        ...overrides,
         if (reAdd != null) ...[
           cloudAccountResolverProvider.overrideWithValue(
             (_, _) => (
@@ -101,19 +107,21 @@ Future<_Host> _pump(
             ],
             supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
-              body: Column(
-                children: [
-                  for (final (i, info) in songs.indexed)
-                    tile?.call(info, i, songs) ??
-                        SongTile(
-                          key: ValueKey(info.id),
-                          info: info,
-                          index: i,
-                          ids: [for (final s in songs) s.id],
-                          playContext: _context,
-                        ),
-                ],
-              ),
+              body:
+                  body ??
+                  Column(
+                    children: [
+                      for (final (i, info) in songs.indexed)
+                        tile?.call(info, i, songs) ??
+                            SongTile(
+                              key: ValueKey(info.id),
+                              info: info,
+                              index: i,
+                              ids: [for (final s in songs) s.id],
+                              playContext: _context,
+                            ),
+                    ],
+                  ),
             ),
           );
         },
@@ -244,6 +252,47 @@ void main() {
     await t.fling(find.text(song.title).first, const Offset(-400, 0), 1200);
     await t.pumpAndSettle();
     expect(host.playback.calls, isEmpty);
+  });
+
+  testWidgets('Try again plays after a search row left the page', (t) async {
+    final song = localSong();
+    final shown = ValueNotifier(true);
+    addTearDown(shown.dispose);
+    var used = 0;
+    final host = await _pump(
+      t,
+      const [],
+      availability: CloudAvailability.offline,
+      reAdd: (_) {},
+      overrides: [
+        trackRowLoaderProvider.overrideWithValue((ids) async => [song]),
+      ],
+      body: ValueListenableBuilder(
+        valueListenable: shown,
+        builder: (_, on, _) => on
+            ? CustomScrollView(
+                slivers: [
+                  SongSlivers.ids(
+                    ids: [song.id],
+                    playContext: _context,
+                    onPlayed: () => used++,
+                  ),
+                ],
+              )
+            : const SizedBox(),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.text(song.title).first);
+    await t.pumpAndSettle();
+    shown.value = false;
+    await t.pumpAndSettle();
+
+    await t.tap(find.widgetWithText(SnackBarAction, 'Thử lại'));
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    expect(host.playback.calls.single, isA<PlayTracksCall>());
+    expect(used, 0);
   });
 
   testWidgets('an offline cloud row with a local copy plays on tap', (t) async {
