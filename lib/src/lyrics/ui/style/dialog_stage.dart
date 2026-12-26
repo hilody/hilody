@@ -81,8 +81,9 @@ class _DialogStageState extends ConsumerState<DialogStage> {
   /// The finger on the column, passed to the list.
   Drag? _drag;
 
-  /// The button has focus only so that Esc is heard.
+  /// The button has focus only so that Esc is heard, and what had it before.
   bool _tookFocus = false;
+  FocusNode? _before;
 
   /// The log, made once for a height: a new line must not build it again.
   (double, Widget)? _list;
@@ -117,15 +118,27 @@ class _DialogStageState extends ConsumerState<DialogStage> {
   void _onOpen() {
     if (!_stage.paused.value) {
       if (_tookFocus && _button.hasPrimaryFocus) {
-        _button.unfocus(disposition: UnfocusDisposition.previouslyFocusedChild);
+        // Its own scope forgets a node of another one.
+        final before = _before;
+        if (before != null &&
+            before is! FocusScopeNode &&
+            before.context != null) {
+          before.requestFocus();
+        } else {
+          _button.unfocus(
+            disposition: UnfocusDisposition.previouslyFocusedChild,
+          );
+        }
       }
       _tookFocus = false;
+      _before = null;
       return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_stage.paused.value || textInputFocused()) return;
       if (_button.hasPrimaryFocus) return;
       _tookFocus = true;
+      _before = FocusManager.instance.primaryFocus;
       _button.requestFocus();
     });
   }

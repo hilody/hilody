@@ -18,6 +18,7 @@ import 'package:hilody/src/lyrics/ui/synced_lyrics_list.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/ui/track_cover.dart';
+import 'package:hilody/src/text/domain/line_reading.dart';
 import 'package:hilody/src/text/domain/romanizer.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -711,6 +712,33 @@ void main() {
     expect(other.hasPrimaryFocus, isTrue);
   });
 
+  testWidgets('closing the log gives focus back to a node of another scope', (
+    tester,
+  ) async {
+    final other = FocusNode();
+    addTearDown(other.dispose);
+    await open(
+      tester,
+      autoReturn: LyricsAutoReturn.s3,
+      around: (view) => Column(
+        children: [
+          Focus(focusNode: other, child: const SizedBox(height: 10)),
+          Expanded(child: FocusScope(child: view)),
+        ],
+      ),
+    );
+    other.requestFocus();
+    await tester.pump();
+    final mouse = TestPointer(1, PointerDeviceKind.mouse);
+    mouse.hover(tester.getCenter(inColumn('line 2')));
+    await tester.sendEventToBinding(mouse.scroll(const Offset(0, 40)));
+    await settle(tester);
+    expect(other.hasPrimaryFocus, isFalse);
+    await tester.pump(const Duration(seconds: 3));
+    await settle(tester);
+    expect(other.hasPrimaryFocus, isTrue);
+  });
+
   testWidgets('a trackpad fling on the column carries on', (tester) async {
     await open(tester);
     final scroll = tester
@@ -752,6 +780,53 @@ void main() {
     for (final text in [inColumn(arabic), logRow(arabic)]) {
       expect(tester.widget<Text>(text).textDirection, TextDirection.rtl);
     }
+  });
+
+  testWidgets('a translation that arrives reaches the log', (tester) async {
+    await open(tester, trackId: trackOne, extra: translationOverrides());
+    await turnTranslationOn(host.container);
+    await settle(tester);
+    await tester.tap(button);
+    await settle(tester);
+    host.container.read(viewBox.notifier).set(readyView({'line 3': 'uvw'}));
+    await settle(tester);
+    expect(
+      find.descendant(
+        of: find.byType(DialogLogRow),
+        matching: find.textContaining('uvw', findRichText: true),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a reading that arrives under the open log does not move the '
+      'box', (tester) async {
+    AsyncValue<LyricsReading?> answer = const AsyncLoading();
+    await open(
+      tester,
+      extra: [
+        lyricsReadingLangProvider.overrideWith((ref, key) => ReadingLang.ko),
+        lyricsReadingProvider.overrideWith((ref, key) => answer),
+      ],
+    );
+    final closed = tester.getSize(box).height;
+    await tester.tap(button);
+    await settle(tester);
+    answer = AsyncData(
+      LyricsReading(
+        source: const InlineReadingSource(),
+        language: 'ko',
+        byText: {
+          'line 3': LineReading(text: List.filled(20, 'uvwxyz').join(' ')),
+        },
+      ),
+    );
+    host.container.invalidate(lyricsReadingProvider);
+    await settle(tester);
+    expect(tester.getSize(box).height, closed);
+    await tester.tap(button);
+    await settle(tester);
+    expect(tester.getSize(box).height, greaterThan(closed));
   });
 
   testWidgets('a reading still coming has its row already', (tester) async {
