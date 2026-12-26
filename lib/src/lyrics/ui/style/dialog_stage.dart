@@ -138,25 +138,29 @@ class _DialogStageState extends ConsumerState<DialogStage> {
   }
 
   @override
-  Widget build(BuildContext context) => Focus(
-    canRequestFocus: false,
-    skipTraversal: true,
-    onKeyEvent: _onKey,
-    child: ValueListenableBuilder<bool>(
-      valueListenable: _stage.paused,
-      builder: (context, open, _) => PopScope(
-        // Not PageLayerScope: it leaves Esc to any route the root navigator
-        // can still close, and the lyrics screen is one.
-        canPop: !(open && TickerMode.valuesOf(context).enabled),
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _stage.backToLine();
-        },
-        child: KAreaBuilder(
-          builder: (context, area) => ValueListenableBuilder<int>(
-            valueListenable: _stage.activeLine,
-            builder: (context, active, _) =>
-                _layers(context, area, active, open),
-          ),
+  Widget build(BuildContext context) => FocusTraversalGroup(
+    // Tab goes through the stage before what stands beside it.
+    child: Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: _onKey,
+      child: _area(),
+    ),
+  );
+
+  Widget _area() => ValueListenableBuilder<bool>(
+    valueListenable: _stage.paused,
+    builder: (context, open, _) => PopScope(
+      // Not PageLayerScope: it leaves Esc to any route the root navigator
+      // can still close, and the lyrics screen is one.
+      canPop: !(open && TickerMode.valuesOf(context).enabled),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _stage.backToLine();
+      },
+      child: KAreaBuilder(
+        builder: (context, area) => ValueListenableBuilder<int>(
+          valueListenable: _stage.activeLine,
+          builder: (context, active, _) => _layers(context, area, active, open),
         ),
       ),
     ),

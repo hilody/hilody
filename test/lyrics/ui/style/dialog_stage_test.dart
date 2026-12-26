@@ -549,6 +549,68 @@ void main() {
     expect(find.byKey(dialogFocusKey), findsOneWidget);
   });
 
+  testWidgets('Tab goes through the stage before the column beside it', (
+    tester,
+  ) async {
+    final beside = [
+      for (var i = 0; i < 3; i++) FocusNode(debugLabel: 'beside $i'),
+    ];
+    addTearDown(() {
+      for (final node in beside) {
+        node.dispose();
+      }
+    });
+    await open(
+      tester,
+      size: const Size(900, 800),
+      around: (view) => Row(
+        children: [
+          SizedBox(
+            width: 200,
+            // One at the height of the button, of the box and of the next
+            // line.
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                for (final node in beside)
+                  TextButton(
+                    focusNode: node,
+                    onPressed: () {},
+                    child: const Text('beside'),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(child: view),
+        ],
+      ),
+    );
+    Future<String> tab() async {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      if (find.byKey(dialogFocusKey).evaluate().isNotEmpty) return 'box';
+      final at = FocusManager.instance.primaryFocus!;
+      if (beside.contains(at)) return at.debugLabel!;
+      final element = at.context! as Element;
+      var name = 'other';
+      element.visitAncestorElements((ancestor) {
+        final key = ancestor.widget.key;
+        if (key == dialogLogButtonKey) name = 'log';
+        if (key == dialogNextKey) name = 'next';
+        return name == 'other';
+      });
+      return name;
+    }
+
+    final button0 = find.descendant(of: button, matching: find.byType(Icon));
+    Focus.of(tester.element(button0)).requestFocus();
+    await tester.pump();
+    expect(
+      [await tab(), await tab(), await tab()],
+      ['box', 'next', startsWith('beside')],
+    );
+  });
+
   testWidgets('a new line does not build the hidden log again', (tester) async {
     await open(tester);
     var built = 0;
