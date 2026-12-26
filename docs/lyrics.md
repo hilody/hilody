@@ -446,6 +446,24 @@ the previous availability. Errors are reported through `DictStatus`.
     filling in; the one-line card and the lyrics on or under the cover have no
     style. A synced view can follow a `LyricsSample` instead of the player,
     which is how the skin preview runs.
+  - **Scrolling scene** (`scene_look.dart`, `scene_layer.dart`): a skin of
+    kind `scene` is the list without its fills, over two tiled pictures 168 dp
+    wide along the right edge. `rest` (tinted) lies below the lit edge and
+    `played` above it, crossing over 48 dp; each picture must be complete on
+    its own. The pictures follow a row on the screen, not the scroll offset,
+    which the list corrects while nothing moves. The edge is as far down the
+    sung line as it has been sung, comes down to the first line before it, and
+    with animations off stands at the line's end. Under the words the picture
+    is baked to 10 % once after decoding (again for another width mode or pixel
+    ratio; `lyrics_scene_provider.dart`), and the words stop 96 dp from the
+    edge; with text from 1.6× or a column under 200 dp they take the width and
+    the whole strip is 10 %. Other lines are 70 % (68 % strong dim), the unsung
+    part 80 %, the sung line in the accent when it reads over the veil. Lines
+    without times: the pictures stand still, lit to the song's progress. Tall
+    card: the edge stands at 55 %, the pictures drift 48 dp a line. A picture
+    that fails to decode shows the list and keeps the choice.
+  - A new version of the chosen skin without lyrics stores the built-in style
+    the old one stood on (`lyrics_style_follows_skins_provider.dart`).
   - **Code** (`ui/style/code_*.dart`, `deck_code.dart`): a line is a statement,
     `name.call("words");`, numbered, typed with a caret as it is sung
     (`lyricTypedSpans`). The name is the only artist, else the title

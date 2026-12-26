@@ -68,7 +68,7 @@ is refused with `CodeNotAllowed`.
 | `description` | Optional cleaned string `<= 200` code points |
 | `preview` | Optional `{<part>: "<path>" | {light, dark}}` |
 | `seekbar` | Seekbar spec block |
-| `lyrics` | Lyrics block (see [Parts](#parts-skin_partsdart)); hidden in this build |
+| `lyrics` | Lyrics block (see [Parts](#parts-skin_partsdart)) |
 
 A package needs at least one part the build can draw.
 
@@ -147,9 +147,10 @@ A broken `seekbar` block is never dropped in favour of another part.
 
 ### `lyrics` block (`lyrics_spec_read.dart`)
 
-This build draws no lyrics kind yet (`LyricsSkinPart.kinds` is empty), so a
-lyrics-only package needs a newer app. A wrong optional value gives its default
-with a warning; a missing or unreadable required one breaks the block.
+This build draws `chat`, `route` and `scene` (`appSkinParts`). The two
+pictures of a `scene` are each complete on their own: `played` replaces `rest`
+above the lit edge, it is not drawn over it. A wrong optional value gives its
+default with a warning; a missing or unreadable required one breaks the block.
 
 | Key | For | Value | Default |
 |---|---|---|---|
@@ -248,8 +249,8 @@ which part a page was opened for).
 **One class per part** (`parts/`): `SkinPartScreen` answers what the screens ask
 about a part (label, catalog picture, in use, use, install-and-use, removal
 note and reset, and for a part drawn from `skin.json` alone a
-`SkinPartPreview`). No screen branches on a part's name. The lyrics part is
-hidden until `LyricsSkinPart.kinds` is filled: no store button, filter chip or
+`SkinPartPreview`). No screen branches on a part's name. A part with no
+drawable kind in `appSkinParts` is hidden: no store button, filter chip or
 card.
 
 - **Store (`SkinStorePage`):** built on the shared `StoreFrame`
@@ -267,6 +268,9 @@ card.
     part shown, unless the user chose something else in the meantime. The seek
     bar also turns random off; lyrics write `lyrics.style` only.
   - **Dùng** chooses an installed skin for the part shown.
+  - **A package of both parts:** **Dùng cả bộ** (not installed: **Cài và dùng
+    cả bộ**) takes both and one Hoàn tác gives both back; **Chỉ lời** or **Chỉ
+    thanh tua** takes the part shown alone.
   - **Lyrics** (opened for lyrics, or a package without a seek bar):
     `LyricsPreviewStage` runs a made-up song in `SyncedLyricsView` on a
     `LyricsSample`, with light/dark and original/translated toggles.
