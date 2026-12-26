@@ -8013,6 +8013,33 @@ class AppLocalizationsVi extends AppLocalizations {
       'Mỗi câu một dòng mã, chữ gõ ra theo tiếng hát.';
 
   @override
+  String get lyricsStyleDialog => 'Hộp thoại game';
+
+  @override
+  String get lyricsStyleDialogDesc =>
+      'Lời hiện trong khung thoại, như đang chơi game.';
+
+  @override
+  String get lyricsDialogLog => 'Nhật ký';
+
+  @override
+  String get lyricsDialogBack => 'Về câu đang hát';
+
+  @override
+  String get lyricsDialogNext => 'Câu sau';
+
+  @override
+  String get lyricsDialogEnd => 'Hết bài';
+
+  @override
+  String get lyricsDialogReplay => 'hát lại';
+
+  @override
+  String lyricsDialogBoxLabel(String name, String line) {
+    return '$name: $line';
+  }
+
+  @override
   String get lyricsStyleReply => 'Câu dịch là tin trả lời';
 
   @override

@@ -6315,6 +6315,24 @@
   "lyricsStyleRouteDesc": "Each line is a station. The train reaches the next one as the next line starts.",
   "lyricsStyleCode": "Code",
   "lyricsStyleCodeDesc": "Each line is a line of code, typed as it is sung.",
+  "lyricsStyleDialog": "Game dialog",
+  "lyricsStyleDialogDesc": "Lyrics show in a dialog box, as in a game.",
+  "lyricsDialogLog": "Log",
+  "lyricsDialogBack": "Back to the sung line",
+  "lyricsDialogNext": "Next",
+  "lyricsDialogEnd": "End of song",
+  "lyricsDialogReplay": "sing it again",
+  "lyricsDialogBoxLabel": "{name}: {line}",
+  "@lyricsDialogBoxLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
   "lyricsStyleReply": "Translation as a reply",
   "lyricsStyleReplyDesc": "Not used when the translation replaces the line.",
   "lyricsStyleUsing": "Using {name}.",
