@@ -62,6 +62,9 @@ class DialogDrawing {
   final LyricsDialog spec;
   final DialogType type;
 
+  /// A layer of the scene slides, so the song's time has to be followed.
+  bool get drifts => spec.scene.any((layer) => layer.drift != 0);
+
   /// The pictures shown in the theme of [brightness], to be decoded.
   List<LyricsArtRequest> art(Brightness brightness) {
     final dark = brightness == Brightness.dark;

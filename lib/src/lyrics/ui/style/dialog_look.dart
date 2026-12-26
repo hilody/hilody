@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/lyric_stanzas.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
+import '../lyric_clock.dart';
 import 'code_art.dart';
 import '../../../plugins/domain/package/lyrics_spec.dart';
 import 'deck_dialog.dart';
@@ -13,6 +14,9 @@ import 'dialog_skin.dart';
 import 'dialog_skin_art.dart';
 import 'dialog_stage.dart';
 import 'lyrics_style_look.dart';
+
+/// The clock of a sliding scene.
+const LyricRange _wholeSong = (from: Duration.zero, to: Duration(days: 1));
 
 /// Where the sung line stands in the log.
 const double _anchor = 0.55;
@@ -85,6 +89,17 @@ class DialogLyricsLook extends LyricsStyleLook {
 
   @override
   bool clocksStill(int index) => index == pagedLine;
+
+  /// A sliding scene follows the song from end to end.
+  @override
+  bool get clocksEveryLine => drawing.drifts;
+
+  @override
+  LyricRange? clockRange(int index, LyricRange? words) =>
+      drawing.drifts ? _wholeSong : words;
+
+  @override
+  LyricRange? get introRange => drawing.drifts ? _wholeSong : null;
 
   @override
   Widget row(BuildContext context, LyricsRowParts parts) => DialogLogRow(

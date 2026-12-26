@@ -359,7 +359,11 @@ class _DialogStageState extends ConsumerState<DialogStage> {
           child: ExcludeSemantics(
             child: drawing.spec.scene.isEmpty
                 ? DialogScene(art: stage.art, wide: stage.wideScene)
-                : DialogSkinScene(layers: drawing.spec.scene),
+                : DialogSkinScene(
+                    layers: drawing.spec.scene,
+                    clock: stage.clock,
+                    frozen: open,
+                  ),
           ),
         ),
         Positioned.fill(

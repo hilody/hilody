@@ -12,6 +12,11 @@ import 'dialog_skin.dart';
 /// [value] on a whole device pixel.
 double _snap(double value, double dpr) => (value * dpr).roundToDouble() / dpr;
 
+/// Device pixels a layer drifting [drift] dp a second has slid at [at] of the
+/// song.
+int dialogDriftPixels(Duration at, double drift, double dpr) =>
+    (at.inMicroseconds / Duration.microsecondsPerSecond * drift * dpr).floor();
+
 /// The frame of a skin around the box: the ground filled, then the eight outer
 /// pieces of its picture. The middle piece is never drawn, so the words always
 /// stand on the ground.
@@ -112,17 +117,81 @@ class DialogFramePainter extends CustomPainter {
 }
 
 /// The scene of a skin on the ground of its box: each layer a tile repeated
-/// across and standing on the foot of the area.
-class DialogSkinScene extends StatelessWidget {
-  const DialogSkinScene({super.key, required this.layers});
+/// across and standing on the foot of the area, slid by the time of the song.
+/// It stands still with [frozen] and with animations off.
+class DialogSkinScene extends StatefulWidget {
+  const DialogSkinScene({
+    super.key,
+    required this.layers,
+    required this.clock,
+    this.frozen = false,
+  });
 
   final List<DialogLayer> layers;
+
+  /// The position in the song; null stands still.
+  final ValueListenable<Duration>? clock;
+
+  /// Keeps the layers where they are.
+  final bool frozen;
+
+  @override
+  State<DialogSkinScene> createState() => _DialogSkinSceneState();
+}
+
+class _DialogSkinSceneState extends State<DialogSkinScene> {
+  /// Device pixels each layer has slid; it changes only when one moves by a
+  /// whole one.
+  final _slid = ValueNotifier<List<int>>(const []);
+  bool _still = false;
+  double _dpr = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.clock?.addListener(_move);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _still = MediaQuery.disableAnimationsOf(context);
+    _dpr = MediaQuery.devicePixelRatioOf(context);
+    _move();
+  }
+
+  @override
+  void didUpdateWidget(DialogSkinScene old) {
+    super.didUpdateWidget(old);
+    if (old.clock != widget.clock) {
+      old.clock?.removeListener(_move);
+      widget.clock?.addListener(_move);
+    }
+    _move();
+  }
+
+  void _move() {
+    if (widget.frozen && _slid.value.length == widget.layers.length) return;
+    final at = _still ? null : widget.clock?.value;
+    final next = [
+      for (final layer in widget.layers)
+        at == null ? 0 : dialogDriftPixels(at, layer.drift, _dpr),
+    ];
+    if (!listEquals(next, _slid.value)) _slid.value = next;
+  }
+
+  @override
+  void dispose() {
+    widget.clock?.removeListener(_move);
+    _slid.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final images = [
-      for (final layer in layers)
+      for (final layer in widget.layers)
         CodeArtScope.of(
           context,
           dark ? layer.darkImage ?? layer.image : layer.image,
@@ -133,10 +202,7 @@ class DialogSkinScene extends StatelessWidget {
         color: Theme.of(context).colorScheme.surface,
         child: CustomPaint(
           size: Size.infinite,
-          painter: _ScenePainter(
-            images,
-            MediaQuery.devicePixelRatioOf(context),
-          ),
+          painter: _ScenePainter(images, _slid, _dpr),
         ),
       ),
     );
@@ -144,9 +210,10 @@ class DialogSkinScene extends StatelessWidget {
 }
 
 class _ScenePainter extends CustomPainter {
-  _ScenePainter(this.images, this.dpr);
+  _ScenePainter(this.images, this.slid, this.dpr) : super(repaint: slid);
 
   final List<ui.Image?> images;
+  final ValueListenable<List<int>> slid;
   final double dpr;
 
   @override
@@ -154,7 +221,8 @@ class _ScenePainter extends CustomPainter {
     canvas.clipRect(Offset.zero & size);
     final grow = math.max(1.0, size.height / dialogTileHeight);
     final width = _snap(dialogTileWidth * grow, dpr);
-    for (final image in images) {
+    for (var i = 0; i < images.length; i++) {
+      final image = images[i];
       if (image == null) continue;
       final height = _snap(width * image.height / image.width, dpr);
       final source = Rect.fromLTWH(
@@ -169,7 +237,8 @@ class _ScenePainter extends CustomPainter {
         ..filterQuality = image.width < width * dpr
             ? FilterQuality.none
             : FilterQuality.medium;
-      for (var x = 0.0; x < size.width; x += width) {
+      final moved = i < slid.value.length ? slid.value[i] / dpr : 0.0;
+      for (var x = -(moved % width); x < size.width; x += width) {
         canvas.drawImageRect(
           image,
           source,
@@ -182,7 +251,7 @@ class _ScenePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ScenePainter old) =>
-      !listEquals(old.images, images) || old.dpr != dpr;
+      !listEquals(old.images, images) || old.dpr != dpr || old.slid != slid;
 }
 
 /// The still picture of a skin: its box with [line] on its scene.
@@ -236,7 +305,7 @@ class DialogStill extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        DialogSkinScene(layers: drawing.spec.scene),
+        DialogSkinScene(layers: drawing.spec.scene, clock: null),
         Padding(
           padding: const EdgeInsets.all(KSpace.x4),
           child: Align(
