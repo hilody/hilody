@@ -45,6 +45,7 @@ LyricsCode readLyricsCode(JsonObject raw, SeekbarFields f) {
     caretImage: caretImage,
     texture: texture,
     pictures: _pictures(raw, f),
+    glow: f.number(raw, 'glow', 'lyrics', lo: 0, hi: codeGlowCap, fallback: 0),
   );
 }
 

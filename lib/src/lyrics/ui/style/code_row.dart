@@ -738,14 +738,14 @@ class _CodeRowState extends ConsumerState<CodeRow> {
         if (!own) TextSpan(style: small.copyWith(height: null), children: tail),
       ],
     );
-    final sung = swept(
+    Widget written(TextStyle words) => swept(
       spans: spans,
       ruby: ruby,
       ruby.isNotEmpty
           ? KRubyText(
               text,
               spans: ruby,
-              style: lyric,
+              style: words,
               readingScale: _parts.readingSize.lineScale / _face.scale,
               rubyColor: colors.code,
               locale: _parts.locale,
@@ -753,11 +753,32 @@ class _CodeRowState extends ConsumerState<CodeRow> {
               trailing: closingQuote,
             )
           : Text.rich(
-              sentence,
+              TextSpan(style: words, children: sentence.children),
               locale: _parts.locale,
               textDirection: direction,
             ),
     );
+    // A glow reaches past the letters, where the sweep would cut it and show
+    // what is not typed yet: it comes on once the line is typed to its end.
+    // A shadow moves nothing.
+    final sung = _current && _code.glow > 0
+        ? _WhenTyped(
+            clock: timed ? _parts.clock : null,
+            end: end,
+            builder: (typed) => written(
+              typed
+                  ? lyric.copyWith(
+                      shadows: [
+                        Shadow(
+                          color: accent.withValues(alpha: .6),
+                          blurRadius: _code.glow * 2,
+                        ),
+                      ],
+                    )
+                  : lyric,
+            ),
+          )
+        : written(lyric);
     final opening = Text(statement.open, style: quote);
     final headText = Text.rich(head, maxLines: 1, softWrap: false);
 
@@ -948,4 +969,56 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     painter.dispose();
     return width;
   }
+}
+
+/// Builds with whether [clock] has passed [end], again only when that turns;
+/// without a clock the line is there whole.
+class _WhenTyped extends StatefulWidget {
+  const _WhenTyped({
+    required this.clock,
+    required this.end,
+    required this.builder,
+  });
+
+  final ValueListenable<Duration>? clock;
+  final Duration end;
+  final Widget Function(bool typed) builder;
+
+  @override
+  State<_WhenTyped> createState() => _WhenTypedState();
+}
+
+class _WhenTypedState extends State<_WhenTyped> {
+  late bool _typed = _now;
+
+  bool get _now => (widget.clock?.value ?? widget.end) >= widget.end;
+
+  void _tick() {
+    if (_now != _typed) setState(() => _typed = _now);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.clock?.addListener(_tick);
+  }
+
+  @override
+  void didUpdateWidget(_WhenTyped oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.clock != widget.clock) {
+      oldWidget.clock?.removeListener(_tick);
+      widget.clock?.addListener(_tick);
+    }
+    _typed = _now;
+  }
+
+  @override
+  void dispose() {
+    widget.clock?.removeListener(_tick);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(_typed);
 }

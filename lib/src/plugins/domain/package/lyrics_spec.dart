@@ -45,6 +45,9 @@ double codeTextureDensity(CodeTexture texture) =>
 const int codeImageSide = 96;
 const int codePictureCap = 6;
 
+/// The widest glow a `code` skin may ask for.
+const double codeGlowCap = 8;
+
 /// The colours of a `code` skin for one brightness, held to what reads on its
 /// ground. A null one is the colour of the words; [line] and [pattern] null
 /// draw no fill and no texture.
@@ -93,6 +96,7 @@ class LyricsCode {
     this.caretImage,
     this.texture,
     this.pictures = const [],
+    this.glow = 0,
   });
 
   final LyricsCodeColours? light;
@@ -106,6 +110,9 @@ class LyricsCode {
   final String? caretImage;
   final CodeTexture? texture;
   final List<String> pictures;
+
+  /// How far the words of a line typed to its end glow; 0 is not at all.
+  final double glow;
 }
 
 /// The `lyrics` block of `skin.json`. A null colour is the app's own; only a

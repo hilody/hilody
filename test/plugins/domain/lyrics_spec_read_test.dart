@@ -157,6 +157,7 @@ void main() {
         'caret': {'image': 'assets/berry.png'},
         'texture': 'dots',
         'pictures': ['assets/cat.png', 'assets/cup.webp'],
+        'glow': 6,
       });
       expect(read.statement, (
         head: r'$ {fn} ',
@@ -171,7 +172,11 @@ void main() {
       expect(read.caretImage, 'assets/berry.png');
       expect(read.texture, CodeTexture.dots);
       expect(read.pictures, ['assets/cat.png', 'assets/cup.webp']);
+      expect(read.glow, 6);
       expect(warned, isEmpty);
+      final (wide, told) = code({'glow': 9});
+      expect(wide.glow, codeGlowCap);
+      expect(told, ['lyrics.glow']);
       expect(code({'caret': 'block'}).$1.caret, CodeCaretShape.block);
     });
 

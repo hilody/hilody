@@ -186,6 +186,7 @@ is set in JetBrains Mono.
 | `activeLine` | `band` \| `marker` \| `pill` \| `none` | `band` |
 | `caret` | `bar` \| `block` \| `underline` \| `{ "image": "assets/…" }` | `bar` |
 | `texture` | `halo` \| `scanlines` \| `ruled` \| `guides` \| `dots` | none |
+| `glow` | number 0 to 8 (clamped): the words of the sung line glow once typed to their end | 0 |
 | `pictures` | at most 6 images, drawn 24 dp at the end of about one sung line in three | none |
 
 Images are at most 96 pixels a side. Control and direction characters are

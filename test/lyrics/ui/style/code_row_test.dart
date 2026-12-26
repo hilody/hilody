@@ -1111,6 +1111,44 @@ void main() {
     expect(tall(), before);
   });
 
+  testWidgets('a skin glows only once the line is typed, and no row grows', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      skin: const LyricsSpec(
+        kind: LyricsSkinKind.code,
+        code: LyricsCode(glow: 4),
+      ),
+    );
+    List<Shadow>? glow() {
+      final words = tester.widget<RichText>(
+        find
+            .descendant(
+              of: within(0, KTextSweep),
+              matching: find.byType(RichText),
+            )
+            .first,
+      );
+      return ((words.text as TextSpan).children!.first as TextSpan)
+          .style!
+          .shadows;
+    }
+
+    active.value = 0;
+    final before = heights(tester);
+    for (final (at, lit) in [(500, false), (2999, false), (3000, true)]) {
+      clock.value = Duration(milliseconds: at);
+      await tester.pumpAndSettle();
+      expect(glow(), lit ? hasLength(1) : isNull, reason: '$at');
+      expect(heights(tester), before);
+    }
+    // Sought back into the line: it goes again.
+    clock.value = _s(1);
+    await tester.pumpAndSettle();
+    expect(glow(), isNull);
+  });
+
   testWidgets('a still picture of a skin needs nothing of the app', (
     tester,
   ) async {
