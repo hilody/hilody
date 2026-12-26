@@ -43,7 +43,6 @@ SkinPackage _read(Uint8List bytes) {
     Err(:final error) => throw PackageProblemError(error),
   };
   var manifest = parsed.manifest;
-  final warnings = SkinWarningCollector()..addAll(parsed.warnings);
 
   // Referenced assets are required and must pass header/Lottie checks.
   final assets = <String, Uint8List>{};
@@ -67,12 +66,24 @@ SkinPackage _read(Uint8List bytes) {
         rethrow;
       }
       dropped.add(part);
-      warnings.add(droppedSkinPart(part));
       continue;
     }
     assets.addAll(found);
   }
-  if (dropped.isNotEmpty) manifest = manifest.without(dropped);
+  var found = parsed.warnings;
+  if (dropped.isNotEmpty) {
+    manifest = manifest.without(dropped);
+    // A part left out reports one line, not what was wrong inside it.
+    final kept = SkinWarningCollector()..addAll(parsed.outsideParts);
+    for (final entry in manifest.parts.values) {
+      kept.addAll(entry.warnings);
+    }
+    for (final part in dropped) {
+      kept.add(droppedSkinPart(part));
+    }
+    found = kept.build();
+  }
+  final warnings = SkinWarningCollector()..addAll(found);
 
   // Preview images are validated non-fatally: wrong dimensions warn and keep;
   // missing/corrupt/oversized warn and fall back to an empty tile.

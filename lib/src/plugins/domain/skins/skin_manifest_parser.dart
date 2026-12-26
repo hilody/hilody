@@ -154,8 +154,12 @@ ParsedSkinManifest _read(String text) {
       skipped[part.name] = SkinWarningProblem.unsupportedPart;
       continue;
     }
-    parts[part.name] = SkinManifestPart(part, spec, preview: preview);
-    warnings.addAll(found.build());
+    parts[part.name] = SkinManifestPart(
+      part,
+      spec,
+      preview: preview,
+      warnings: found.build(),
+    );
   }
   if (parts.isEmpty) {
     if (broken != null) throw PackageProblemError(broken);
@@ -164,8 +168,17 @@ ParsedSkinManifest _read(String text) {
     }
     invalid('seekbar');
   }
-  for (final MapEntry(key: name, value: problem) in skipped.entries) {
-    warnings.add(droppedSkinPart(name, problem));
+  final leftOut = [
+    for (final MapEntry(key: name, value: problem) in skipped.entries)
+      droppedSkinPart(name, problem),
+  ];
+  final outside = SkinWarningCollector()..addAll(warnings.build());
+  for (final entry in parts.values) {
+    warnings.addAll(entry.warnings);
+  }
+  for (final line in leftOut) {
+    warnings.add(line);
+    outside.add(line);
   }
 
   return ParsedSkinManifest(
@@ -181,6 +194,7 @@ ParsedSkinManifest _read(String text) {
       skippedParts: Set.unmodifiable(skipped.keys),
     ),
     warnings: warnings.build(),
+    outsideParts: outside.build(),
   );
 }
 

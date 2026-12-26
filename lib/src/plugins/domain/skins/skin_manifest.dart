@@ -25,6 +25,7 @@ class SkinManifestPart {
     this.part,
     this.spec, {
     this.preview = SkinPreviewPaths.empty,
+    this.warnings = SkinWarnings.empty,
   });
 
   final SkinPart part;
@@ -33,6 +34,9 @@ class SkinManifestPart {
   final Object spec;
 
   final SkinPreviewPaths preview;
+
+  /// What was wrong in this part's block and preview paths.
+  final SkinWarnings warnings;
 }
 
 /// Parsed fields of a `skin.json` manifest.
@@ -100,8 +104,17 @@ class SkinManifest {
 /// Result of parsing `skin.json`: the parsed [manifest] plus any non-fatal
 /// [warnings] collected under the lenient D2 rules.
 class ParsedSkinManifest {
-  const ParsedSkinManifest({required this.manifest, required this.warnings});
+  const ParsedSkinManifest({
+    required this.manifest,
+    required this.warnings,
+    this.outsideParts = SkinWarnings.empty,
+  });
 
   final SkinManifest manifest;
+
+  /// Every warning of this manifest.
   final SkinWarnings warnings;
+
+  /// The ones about no kept part: top-level fields and parts left out.
+  final SkinWarnings outsideParts;
 }

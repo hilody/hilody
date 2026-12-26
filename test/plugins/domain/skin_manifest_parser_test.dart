@@ -429,7 +429,7 @@ void main() {
 
     test('broken lyrics are dropped, or break a lyrics-only package', () {
       showLyricsPart();
-      const bad = {'kind': 'scene'};
+      const bad = {'kind': 'scene', 'font': 5};
       final two = _ok(_validSkin({'lyrics': bad}));
       expect(two.manifest.parts.keys, ['seekbar']);
       expect(two.warnings.items.single.part, 'lyrics');

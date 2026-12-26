@@ -613,7 +613,8 @@ void main() {
 
     Uint8List zip({bool seekbar = true, Uint8List? played}) {
       final json = _skinJson({
-        'lyrics': scene,
+        // A wrong value of its own, silent once the part is left out.
+        'lyrics': {...scene, if (played == null) 'font': 5},
         'preview': {
           'seekbar': 'preview/seekbar-light.webp',
           'lyrics': 'preview/lyrics.webp',
@@ -648,6 +649,8 @@ void main() {
         expect(pkg.previews.keys, ['seekbar']);
         expect(pkg.warnings.items.single.part, 'lyrics');
       }
+      final kept = _ok(zip(played: pngBytes(16, 32)));
+      expect(kept.warnings.isEmpty, isTrue);
       expect(_refused(zip(seekbar: false)), isA<MissingAsset>());
       final pair = _refused(zip(seekbar: false, played: pngBytes(16, 48)));
       expect((pair as InvalidAsset).reason, 'pair');
