@@ -3,8 +3,10 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../plugins/domain/skins/skin_parts.dart';
 import '../../../plugins/state/skins/skin_store_filter.dart';
 import '../../../plugins/state/skins/skin_views_provider.dart';
+import '../parts/skin_part_screen.dart';
 
 /// Content of the skin store Lọc sheet (mobile) or 360 dp anchored panel
 /// (desktop): Loại skin (only Thanh tua until Cover/App exist), Trạng thái,
@@ -40,11 +42,13 @@ class SkinStoreFilterBody extends ConsumerWidget {
           title: l10n.skinsFilterGroupKind,
           chips: [
             for (final kind in SkinKindFilter.values)
-              KStoreFilterChip(
-                label: _kindLabel(l10n, kind),
-                selected: filter.kinds.contains(kind),
-                onTap: () => edit((f) => f.toggleKind(kind)),
-              ),
+              // A part the app cannot draw yet has no chip.
+              if (isDrawableSkinPart(kind.part))
+                KStoreFilterChip(
+                  label: skinPartScreen(kind.part).kindLabel(l10n),
+                  selected: filter.kinds.contains(kind),
+                  onTap: () => edit((f) => f.toggleKind(kind)),
+                ),
           ],
         ),
         KStoreFilterGroup(
@@ -83,11 +87,6 @@ class SkinStoreFilterBody extends ConsumerWidget {
       ],
     );
   }
-
-  static String _kindLabel(AppLocalizations l10n, SkinKindFilter kind) =>
-      switch (kind) {
-        SkinKindFilter.seekbar => l10n.skinsFilterKindSeekbar,
-      };
 
   static String _stateLabel(AppLocalizations l10n, SkinStateChip chip) =>
       switch (chip) {

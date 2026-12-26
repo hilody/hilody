@@ -1441,5 +1441,7 @@
         "type": "String"
       }
     }
-  }
+  },
+  "lyricsStyleUnreadableNote": "{skin} cannot be read, so lyrics show as a list. They go back to {skin} once it can be read.",
+  "@lyricsStyleUnreadableNote": {"description": "Under the lyrics style grid when the chosen skin cannot be read.", "placeholders": {"skin": {"type": "String"}}}
 }

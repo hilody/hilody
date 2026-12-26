@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
@@ -12,6 +13,42 @@ import 'lyric_clock.dart';
 import 'synced_lyrics_scroll.dart';
 
 final _log = Logger('lyrics_view');
+
+/// What a synced view follows instead of the player: the made-up song of a
+/// preview.
+class LyricsSample {
+  const LyricsSample({
+    required this.line,
+    required this.position,
+    required this.seek,
+    this.length,
+    this.translation,
+    this.playing,
+    this.speaker,
+    this.endCorner = 0,
+  });
+
+  final ValueListenable<int> line;
+  final ValueListenable<Duration> position;
+
+  /// How long the made-up song is.
+  final Duration? length;
+
+  /// Whether the made-up song runs; null reads as paused.
+  final ValueListenable<bool>? playing;
+
+  /// Who sings it, for a style that names the singer.
+  final String? speaker;
+
+  /// Width of the top end corner the host draws its own button in.
+  final double endCorner;
+
+  /// A line was pressed.
+  final void Function(int index) seek;
+
+  /// The translation under line [index]; null shows none.
+  final String Function(int index)? translation;
+}
 
 /// Connects a synced lyrics view to playback: tracks the active line index,
 /// re-anchors when line heights change, and seeks when the user taps a line.
@@ -29,6 +66,12 @@ mixin SyncedLyricsPlayback<T extends ConsumerStatefulWidget>
   /// Line presses so far: only the last one says which line is sung.
   int _presses = 0;
 
+  /// Followed instead of the player, which is then not read at all; fixed for
+  /// the life of the view.
+  LyricsSample? get sample => null;
+
+  void _followSample() => onLineChanged(sample!.line.value);
+
   /// The lyrics currently shown by this view.
   Lyrics get currentLyrics;
 
@@ -37,6 +80,11 @@ mixin SyncedLyricsPlayback<T extends ConsumerStatefulWidget>
 
   /// Initializes playback index tracking and seekability observation.
   void initPlayback() {
+    if (sample case final sample?) {
+      setActiveIndex(sample.line.value);
+      sample.line.addListener(_followSample);
+      return;
+    }
     setActiveIndex(ref.read(playingLyricsLineProvider));
     ref.listenManual<bool>(
       playbackPositionProvider.select((p) => p.value?.seekable ?? true),
@@ -47,6 +95,7 @@ mixin SyncedLyricsPlayback<T extends ConsumerStatefulWidget>
 
   /// Disposes playback notifiers; call from `dispose`.
   void disposePlayback() {
+    sample?.line.removeListener(_followSample);
     activeLine.dispose();
   }
 
@@ -85,6 +134,12 @@ mixin SyncedLyricsPlayback<T extends ConsumerStatefulWidget>
 
   /// Seeks playback to [index] when the current track is seekable.
   void seekToLine(int index) {
+    if (sample case final sample?) {
+      setActiveIndex(index);
+      backToLine();
+      sample.seek(index);
+      return;
+    }
     // The file is not open: a seek has nothing to act on, and marking the
     // line first would leave it marked while the song stays where it is.
     if (!_seekable) return;

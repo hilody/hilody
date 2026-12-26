@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../media/domain/track_art.dart';
+import '../../plugins/domain/package/lyrics_spec.dart';
 import '../../playback/state/track_info_providers.dart';
 import '../domain/lyrics.dart';
 import '../domain/lyrics_display_prefs.dart';
@@ -10,6 +11,7 @@ import '../domain/lyrics_status.dart';
 import '../domain/lyrics_style.dart';
 import '../state/lyrics_settings.dart';
 import '../state/playing_lyrics_providers.dart';
+import '../state/resolved_lyrics_style_provider.dart';
 import 'lyric_sweep.dart';
 import 'reading/lyrics_open.dart';
 import 'lyrics_state_view.dart';
@@ -58,11 +60,12 @@ class LyricsBody extends ConsumerWidget {
         ? LyricsAutoReturn.s5
         : ref.watch(lyricsAutoReturnProvider);
     // The lyrics on the cover are always the plain list.
-    final style = surface == KLyricsSurface.cover
-        ? plainLyricsStyle
-        : ref.watch(lyricsStyleProvider);
+    final resolved = surface == KLyricsSurface.cover
+        ? const ResolvedLyricsStyle(plainLyricsStyle)
+        : ref.watch(resolvedLyricsStyleProvider);
+    final style = resolved.style;
     // Only the traits of the style are read here: the view makes its own look.
-    final look = lyricsStyleLook(style, const []);
+    final look = lyricsStyleLook(style, const [], skin: resolved.skin);
     final reply = look.watchReplies(ref);
     final desktop = surface == KLyricsSurface.tab;
     final trackId = playing.trackId;
@@ -76,6 +79,8 @@ class LyricsBody extends ConsumerWidget {
     }
     return switch (playing.lyrics) {
       LyricsLoading() => const SizedBox.expand(),
+      // Not the list in the meantime: the skin would replace it at once.
+      LyricsShown() when resolved.pending => const SizedBox.expand(),
       LyricsShown(:final lyrics) => KLyricsMetricsBuilder(
         surface: surface,
         coverColumnShown: coverColumnShown,
@@ -84,6 +89,7 @@ class LyricsBody extends ConsumerWidget {
           lyrics,
           metrics,
           style: style,
+          skin: resolved.skin,
           look: look,
           reply: reply,
           art: art,
@@ -113,6 +119,7 @@ class LyricsBody extends ConsumerWidget {
     Lyrics lyrics,
     KLyricsMetrics metrics, {
     required LyricsStyle style,
+    required LyricsSpec? skin,
     required LyricsStyleLook look,
     required bool reply,
     required TrackArt art,
@@ -147,10 +154,12 @@ class LyricsBody extends ConsumerWidget {
         playing.entryId,
         lyrics,
         style,
+        skin,
         look.shapedByAlign ? align : null,
         reply,
       )),
       style: style,
+      skin: skin,
       reply: reply,
       lyrics: lyrics,
       lineSize: size,

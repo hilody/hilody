@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_style_choice.dart';
 import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
@@ -173,7 +174,9 @@ void main() {
       ],
     );
     final c = host.container;
-    await c.read(lyricsStyleProvider.notifier).set(LyricsStyle.route);
+    await c
+        .read(lyricsStyleChoiceProvider.notifier)
+        .set(BuiltinLyricsStyle(LyricsStyle.route));
     await c.read(lyricsAlignProvider.notifier).set(align);
     if (translation) await turnTranslationOn(c, replace: replace);
     await host.pump(
@@ -597,8 +600,8 @@ void main() {
       ],
     );
     await host.container
-        .read(lyricsStyleProvider.notifier)
-        .set(LyricsStyle.route);
+        .read(lyricsStyleChoiceProvider.notifier)
+        .set(BuiltinLyricsStyle(LyricsStyle.route));
     final playing = PlayingLyrics(
       entryId: 1,
       trackId: const TrackId(1),

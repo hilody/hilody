@@ -212,7 +212,7 @@ Audio file / .lrc ──► Rust read_embedded_lyrics / lrc_file_read
 |---|---|---|
 | `lyrics.font_scale` | `medium` | `small`, `medium`, `large` (`LyricsFontScale`) |
 | `lyrics.align` | `style` | `style` (left, or two sides in the chat style), `start`, `center` (`LyricsAlign`); a stored `start` or `center` is kept |
-| `lyrics.style` | `list` | `list`, `chat`, `route`, `code` (`LyricsStyle`); picked on `/settings/lyrics/style` |
+| `lyrics.style` | `list` | `list`, `chat`, `route`, `code`, `dialog` (`LyricsStyle`) or `skin:<installId>` (`LyricsStyleChoice`); picked on `/settings/lyrics/style` |
 | `lyrics.hint` | `false` | Code: what is not sung yet of the sung line shows faintly |
 | `lyrics.chat_reply` | `false` | Chat: the translation as a reply bubble |
 | `lyrics.auto_return` | `off` | `off`, `s3`, `s5`, `s10` (`LyricsAutoReturn`) |
@@ -434,6 +434,49 @@ the previous availability. Errors are reported through `DictStatus`.
     the list; its case in `lyricsStyleLook` (no `default`, so it does not
     compile without one); its name, sample picture and description on the
     style page in Settings.
+  - **Lyrics skins:** `resolvedLyricsStyleProvider` turns the choice into a
+    built-in style plus the skin's `LyricsSpec` (none for a built-in). A skin
+    still being listed draws nothing; one that cannot be read, or is gone,
+    shows the list and the stored choice stays. The look of the built-in style
+    takes the skin: chat colours the two sung bubbles (a sung-before bubble
+    keeps 24 % of the colour), the train line its track, moved towards
+    `onSurface` until it reads at 3 : 1 on the page ground. A skin never sets
+    the text colour: black or white is picked (`lyrics_skin_paint.dart`). Its
+    font (`serif`, `mono`) goes on the lines and the tall card, the app's font
+    filling in; the one-line card and the lyrics on or under the cover have no
+    style. A synced view can follow a `LyricsSample` instead of the player,
+    which is how the skin preview runs.
+    A skin font the app ships in one weight (VT323, Xanh Mono, Itim) is never
+    emboldened (`lyricsFaceWeight`, `code_font.dart`).
+  - **Scrolling scene** (`scene_look.dart`, `scene_layer.dart`): a skin of
+    kind `scene` is the list without its fills, over two tiled pictures 168 dp
+    wide along the right edge. `rest` (tinted) lies below the lit edge and
+    `played` above it, crossing over 48 dp; each picture must be complete on
+    its own. The pictures follow a row on the screen, not the scroll offset,
+    which the list corrects while nothing moves. A wordless stretch of 3 s or
+    more is three filling dots and the seconds left, on the page and the tall
+    card (no music notes; a shorter one stays empty). The edge is as far down
+    the sung line as it has been sung (the last line ends with its words, else
+    with the song, else 5 s after it starts), comes down to the first line
+    before it, and with animations off stands at the line's end. Under the
+    words the picture
+    is baked to 10 % once after decoding (again for another width mode or pixel
+    ratio; `lyrics_scene_provider.dart`), and the words stop 96 dp from the
+    edge (90 dp on the tall card, and the baked dimming is the card's, so one
+    decode serves both); with text from 1.6× or a column under 200 dp they take
+    the width and the whole strip is 10 %. Other lines and the rows added under
+    every line are 70 % (68 % strong dim), the unsung part 80 %, the sung line
+    in the accent when it reads over the veil, else `onSurface`. Lines
+    without times: the pictures stand still, lit to the song's progress. Tall
+    card: the edge stands at 55 %, the pictures drift 48 dp a line. A picture
+    that fails to decode shows the list and keeps the choice, and the style page
+    says the skin cannot be read. A read or a decode that times out (a busy
+    machine) marks nothing: the lines stand without the pictures and the
+    provider tries again after 10 s, doubling up to 320 s, while some lyrics
+    show the skin, and at once when they are opened anew (`lyricsSkinRetry`;
+    the pictures of `code` and `dialog` skins too).
+  - A new version of the chosen skin without lyrics stores the built-in style
+    the old one stood on (`lyrics_style_follows_skins_provider.dart`).
   - **Code** (`ui/style/code_*.dart`, `deck_code.dart`): a line is a statement,
     `name.call("words");`, numbered, typed with a caret as it is sung
     (`lyricTypedSpans`). The name is the only artist, else the title
@@ -451,7 +494,13 @@ the previous availability. Errors are reported through `DictStatus`.
     it follows a timed caret, else stands at the start. Lyrics without times are
     the same rows with no caret. The code font is JetBrains Mono cut to Latin
     and Vietnamese (`tool/subset_code_font.sh`); a text with letters of another
-    script is written in the app font, as the list does (`code_font.dart`).
+    script is written in the app font, as the list does (`code_font.dart`). A skin of
+    `kind: "code"` is the same rows drawn from a `CodeDrawing` (`code_skin.dart`:
+    face, templates, colours, marks, caret, pictures); the built-in style is the
+    one that changes nothing. Its ground is painted once behind the lines and
+    the tall card (`code_ground.dart`), with the theme's text colours turned
+    into the skin's; `ruled` and `guides` are drawn by the rows. Removing the
+    skin goes back to the built-in code style.
   - **Game dialog** (`ui/style/dialog_*.dart`, `deck_dialog.dart`): the sung
     line typed in a box at the foot, with the singer's name
     (`lyric_speaker.dart`) and picture (`lyric_portrait_provider.dart`: the one
@@ -467,6 +516,11 @@ the previous availability. Errors are reported through `DictStatus`.
     (after 5 s when auto return is off), never under a screen reader; Back and
     Esc close it before the screen. Alignment and the dim level do not apply.
     The scene is the cover in big cells, blurred on a desktop tab from 900 dp.
+    A skin of kind `dialog` is the same style drawn from a `DialogDrawing`
+    (`dialog_skin.dart`): colours laid over the theme, frame, mark, portrait and
+    a scene that slides with the song (`dialog_skin_art.dart`; its clock then
+    runs over the whole song). The built-in style is the drawing that changes
+    nothing. See `skins.md`.
   - **Chat** (`ui/style/`): one bubble per line. `lyricStanzas`
     (`domain/lyric_stanzas.dart`) ends a stanza at a timed empty line and cuts
     a run of more than six lines at its longest wait; stanzas take sides. A

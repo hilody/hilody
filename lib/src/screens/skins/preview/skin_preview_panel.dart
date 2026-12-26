@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../foundation/format/size_text.dart';
 import '../../../playback/domain/seek_bar_style.dart';
+import '../parts/skin_part_screen.dart';
 import '../state/skin_preview_view_provider.dart';
 import 'skin_warnings_sheet.dart';
 
@@ -19,6 +20,8 @@ class SkinPreviewPanel extends StatelessWidget {
     required this.canInstall,
     required this.previewDark,
     required this.hasWaveform,
+    required this.translated,
+    required this.onTranslatedChanged,
     required this.onPreviewDarkChanged,
     required this.onHasWaveformChanged,
     required this.onInstallAndUse,
@@ -36,10 +39,15 @@ class SkinPreviewPanel extends StatelessWidget {
   final bool canInstall;
   final bool previewDark;
   final bool hasWaveform;
+  final bool translated;
+  final ValueChanged<bool> onTranslatedChanged;
   final ValueChanged<bool> onPreviewDarkChanged;
   final ValueChanged<bool> onHasWaveformChanged;
-  final VoidCallback onInstallAndUse;
-  final void Function(String installId, String name) onUseInstalled;
+
+  /// Both take the parts to choose.
+  final ValueChanged<List<String>> onInstallAndUse;
+  final void Function(String installId, String name, List<String> parts)
+  onUseInstalled;
   final void Function(String installId, String name) onUpdateInstalled;
   final bool showExport;
   final bool canExport;
@@ -107,14 +115,23 @@ class SkinPreviewPanel extends StatelessWidget {
             Text(data.description, style: text.bodyMedium),
           if (data.warnings.isNotEmpty)
             SkinWarningsRow(warnings: data.warnings),
-          if (!waiting && data.draw != null)
+          if (!waiting && data.drawable)
             _controlsRow(
               context,
               l10n: l10n,
               waveBased: waveBased,
               sideBySide: sideBySide,
             ),
-          _actionButtons(l10n),
+          if (data.set.isNotEmpty &&
+              !data.wholeInUse &&
+              data.partsInUse.contains(data.part))
+            Text(
+              skinPartScreen(data.part).inUseLine(l10n),
+              style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          data.set.isEmpty || busyAction
+              ? _actionButtons(l10n)
+              : _setButtons(l10n),
           if (showExport)
             OutlinedButton.icon(
               icon: const Icon(KIcons.fileExport, size: KIconSize.sm),
@@ -149,15 +166,25 @@ class SkinPreviewPanel extends StatelessWidget {
         KSegment(value: true, label: l10n.skinsPreviewThemeDark),
       ],
     );
-    if (!waveBased) return themeSeg;
+    final lines = data.partPreview != null;
+    if (!waveBased && !lines) return themeSeg;
+    // The second switch: the translation for lyrics, the waveform for a seek
+    // bar.
     final waveSeg = KSegmented<bool>(
-      semanticLabel: l10n.skinsPreviewWaveLabel,
-      value: hasWaveform,
-      onChanged: onHasWaveformChanged,
-      segments: [
-        KSegment(value: true, label: l10n.skinsPreviewWaveYes),
-        KSegment(value: false, label: l10n.skinsPreviewWaveNo),
-      ],
+      semanticLabel: lines
+          ? l10n.skinsPreviewTextLabel
+          : l10n.skinsPreviewWaveLabel,
+      value: lines ? translated : hasWaveform,
+      onChanged: lines ? onTranslatedChanged : onHasWaveformChanged,
+      segments: lines
+          ? [
+              KSegment(value: false, label: l10n.skinsPreviewTextOriginal),
+              KSegment(value: true, label: l10n.skinsPreviewTextTranslated),
+            ]
+          : [
+              KSegment(value: true, label: l10n.skinsPreviewWaveYes),
+              KSegment(value: false, label: l10n.skinsPreviewWaveNo),
+            ],
     );
     if (sideBySide || isLargeText(context)) {
       return Column(
@@ -175,10 +202,56 @@ class SkinPreviewPanel extends StatelessWidget {
     );
   }
 
-  Widget _actionButtons(AppLocalizations l10n) {
-    String updateLabel() => l10n.skinsPreviewUpdateTo(
-      data.updateVersion ?? (data.version ?? 1) + 1,
+  String _updateLabel(AppLocalizations l10n) =>
+      l10n.skinsPreviewUpdateTo(data.updateVersion ?? (data.version ?? 1) + 1);
+
+  /// The whole set first, then the shown part alone.
+  Widget _setButtons(AppLocalizations l10n) {
+    VoidCallback? take(List<String> parts) {
+      if (!data.isInstalled) {
+        return !waiting && canInstall && !data.broken
+            ? () => onInstallAndUse(parts)
+            : null;
+      }
+      return data.drawable
+          ? () => onUseInstalled(data.installId!, data.name, parts)
+          : null;
+    }
+
+    final part = data.part;
+    return Wrap(
+      spacing: KSpace.x2,
+      runSpacing: KSpace.x2,
+      alignment: WrapAlignment.center,
+      children: [
+        if (data.hasUpdate)
+          FilledButton(
+            onPressed: () => onUpdateInstalled(data.installId!, data.name),
+            child: Text(_updateLabel(l10n)),
+          ),
+        if (data.wholeInUse)
+          FilledButton(onPressed: null, child: Text(l10n.skinsPreviewSetInUse))
+        else ...[
+          FilledButton(
+            onPressed: take(data.set),
+            child: Text(
+              data.isInstalled
+                  ? l10n.skinsPreviewUseSet
+                  : l10n.skinsPreviewInstallAndUseSet,
+            ),
+          ),
+          if (!data.partsInUse.contains(part))
+            FilledButton.tonal(
+              onPressed: take([part]),
+              child: Text(skinPartScreen(part).onlyLabel(l10n)),
+            ),
+        ],
+      ],
     );
+  }
+
+  Widget _actionButtons(AppLocalizations l10n) {
+    String updateLabel() => _updateLabel(l10n);
     if (busyAction) {
       return KMainButton(
         busy: true,
@@ -195,7 +268,9 @@ class SkinPreviewPanel extends StatelessWidget {
     }
     if (!data.isInstalled) {
       return FilledButton(
-        onPressed: !waiting && canInstall ? onInstallAndUse : null,
+        onPressed: !waiting && canInstall && !data.broken
+            ? () => onInstallAndUse([data.part])
+            : null,
         child: Text(l10n.skinsPreviewInstallAndUse),
       );
     }
@@ -216,9 +291,9 @@ class SkinPreviewPanel extends StatelessWidget {
             )
           else
             FilledButton.tonal(
-              onPressed: data.draw == null
-                  ? null
-                  : () => onUseInstalled(installId, data.name),
+              onPressed: data.drawable
+                  ? () => onUseInstalled(installId, data.name, [data.part])
+                  : null,
               child: Text(l10n.skinsPreviewUse),
             ),
         ],
@@ -228,9 +303,9 @@ class SkinPreviewPanel extends StatelessWidget {
       return FilledButton(onPressed: null, child: Text(l10n.skinsPreviewInUse));
     }
     return FilledButton(
-      onPressed: data.draw == null
-          ? null
-          : () => onUseInstalled(installId, data.name),
+      onPressed: data.drawable
+          ? () => onUseInstalled(installId, data.name, [data.part])
+          : null,
       child: Text(l10n.skinsPreviewUse),
     );
   }
