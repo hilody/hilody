@@ -93,7 +93,17 @@ String _candidateSql(List<_Reference> refs) {
       -- carrying the flag is not protected by it.)
       AND (excluded_at IS NULL OR status IN ('${TrackStatus.missing}', '${TrackStatus.remote}'))
       AND (
-        (status = '${TrackStatus.missing}' AND missing_since <= ?1 - $missingGraceMs)
+        (status = '${TrackStatus.missing}' AND missing_since <= ?1 - $missingGraceMs
+          -- A cloud song goes only after a finished scan confirms it: a build
+          -- without the source never scans, and must not lose the song.
+          AND NOT EXISTS (
+            SELECT 1 FROM main.sources s
+            LEFT JOIN main.source_mounts sm ON sm.source_id = s.id
+            WHERE s.id = tracks.source_id AND s.deleted_at IS NULL
+              AND EXISTS (SELECT 1 FROM main.remote_library_folders f
+                          WHERE f.source_id = s.id AND f.deleted_at IS NULL)
+              AND (sm.last_scan_at IS NULL
+                   OR sm.last_scan_at < tracks.missing_since + $missingGraceMs)))
         OR (status = '${TrackStatus.hidden}' AND updated_at <= ?1 - $hiddenGraceMs
             AND NOT EXISTS (
               SELECT 1 FROM main.sources s JOIN main.source_mounts sm ON sm.source_id = s.id

@@ -117,36 +117,13 @@ void main() {
     expect(await status('p.flac'), TrackStatus.missing);
   });
 
-  test('unhideTracks with a locator range touches only that range', () async {
-    await addTrack(db, source, locator: 'a/1.flac', status: TrackStatus.hidden);
-    await addTrack(db, source, locator: 'b/1.flac', status: TrackStatus.hidden);
-    await unhideTracks(db, source, 70, locatorFrom: 'a/', locatorTo: 'a0');
-    expect(await status('a/1.flac'), TrackStatus.missing);
-    expect(await status('b/1.flac'), TrackStatus.hidden);
-    expect((await mount()).scanCursor, isNull);
-  });
-
   test('a removed source cannot be unhidden except by revive', () async {
     await seed();
     await removeSource(db, source, 50);
     await expectLater(setMountEnabled(db, source, true, 60), throwsStateError);
-    await expectLater(unhideTracks(db, source, 60), throwsStateError);
     expect(await status('p.flac'), TrackStatus.hidden);
     expect((await mount()).enabled, isFalse);
     await setMountEnabled(db, source, false, 61); // still safe
-  });
-
-  test('a locator range needs both bounds', () async {
-    await expectLater(
-      unhideTracks(db, source, 1, locatorFrom: 'a'),
-      throwsArgumentError,
-    );
-  });
-
-  test('present rows are not touched by unhide', () async {
-    await seed();
-    await unhideTracks(db, source, 70);
-    expect(await status('p.flac'), TrackStatus.present);
   });
 
   test('removing a cloud account of any kind keeps only held songs', () async {
@@ -194,10 +171,9 @@ void main() {
   });
 
   test('remote rows are untouched by every helper', () async {
-    await db.customStatement(
-      'UPDATE tracks SET in_library = 1 WHERE id = ?',
-      [remoteTrack],
-    );
+    await db.customStatement('UPDATE tracks SET in_library = 1 WHERE id = ?', [
+      remoteTrack,
+    ]);
     await setMountEnabled(db, plugin, false, 51);
     await setMountEnabled(db, plugin, true, 52);
     await removeSource(db, plugin, 50);
@@ -211,7 +187,7 @@ void main() {
       credentialRef: null,
       scansIntoLibrary: false,
     );
-    await unhideTracks(db, plugin, 54);
+    await setMountEnabled(db, plugin, true, 54);
     final row = await (db.select(
       db.tracks,
     )..where((t) => t.id.equals(remoteTrack))).getSingle();

@@ -92,6 +92,9 @@ void showAppSnackBar(
 /// [onSecondAction]). Both then sit, in that order, with the close icon on
 /// their own row under the message, and either one closes the bar with
 /// [SnackBarClosedReason.action].
+///
+/// A persistent bar also goes once [until] completes: off the screen if it is
+/// there, dropped if still waiting for its turn. Other bars are left alone.
 ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? showAppSnackBarOn(
   ScaffoldMessengerState? messenger,
   String message, {
@@ -104,6 +107,7 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? showAppSnackBarOn(
   bool persistent = false,
   String? secondActionLabel,
   VoidCallback? onSecondAction,
+  Future<void>? until,
 }) {
   if (messenger == null || !messenger.mounted) {
     // No bar means no Undo: what waits for the bar to close runs now.
@@ -113,6 +117,7 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? showAppSnackBarOn(
   final hasAction = actionLabel != null && onAction != null;
   assert((secondActionLabel == null) == (onSecondAction == null));
   assert(secondActionLabel == null || (persistent && hasAction));
+  assert(until == null || persistent);
   obsoleteQueuedPersistentSnackBars(messenger);
   if (hideCurrent) messenger.hideCurrentSnackBar();
   final text = Text(message);
@@ -177,6 +182,17 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? showAppSnackBarOn(
   }
   final shown = messenger.showSnackBar(snackBar);
   if (waiting case final entry?) {
+    if (until != null) {
+      unawaited(
+        until.whenComplete(() {
+          if (!identical(_shownPersistent[messenger], entry)) {
+            entry.obsolete = true;
+          } else if (messenger.mounted && entry.choose()) {
+            messenger.hideCurrentSnackBar();
+          }
+        }),
+      );
+    }
     unawaited(
       shown.closed.then((_) {
         entry.handled = true;

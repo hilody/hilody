@@ -101,10 +101,8 @@ final libraryBrowseServiceProvider =
       final service = LibraryBrowseService(
         runner: runner,
         cache: cache,
-        browseFor: (uid, cancel) async {
-          final adapter = await lookup(uid, cancel);
-          return adapter is LibraryCloudBrowse ? adapter : null;
-        },
+        browseFor: (uid, cancel) =>
+            lendBrowseAdapter<LibraryCloudBrowse>(lookup, uid, cancel),
         touch: touch,
         now: now,
       );
@@ -125,10 +123,8 @@ final folderBrowseServiceProvider =
         runner: runner,
         cache: cache,
         db: db,
-        browseFor: (uid, cancel) async {
-          final adapter = await lookup(uid, cancel);
-          return adapter is FolderCloudBrowse ? adapter : null;
-        },
+        browseFor: (uid, cancel) =>
+            lendBrowseAdapter<FolderCloudBrowse>(lookup, uid, cancel),
         liveLibraryFolderKeys: liveKeys,
         touch: touch,
       );

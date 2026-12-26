@@ -9,6 +9,7 @@ import '../../domain/tags/extra_tags.dart'
     show mergeExtraTags, replayGainEquals, updateExtraTagsReplayGain;
 import '../../domain/tags/track_edits.dart' show TrackSource;
 import '../edits/track_edits_store.dart';
+import 'cloud_connections.dart';
 import 'cloud_cover_ref_import.dart';
 import 'cloud_row_builder.dart';
 
@@ -34,6 +35,7 @@ final class CloudSongRefresh {
     required this.traitsOf,
     required this.reportAuthFailed,
     required this.covers,
+    this.borrow,
     this.readRules,
     this.runLibraryPasses,
   });
@@ -44,6 +46,7 @@ final class CloudSongRefresh {
   final CloudSourceTraits? Function(String kind) traitsOf;
   final Future<void> Function(String uid) reportAuthFailed;
   final CloudCoverRefImport covers;
+  final CloudBorrow? borrow;
   final LibraryReadRules Function()? readRules;
   final Future<void> Function(Set<String> baseTitleKeys)? runLibraryPasses;
   final _pending = <int, Future<void>>{};
@@ -99,6 +102,20 @@ final class CloudSongRefresh {
     if (old == null || cancel.isCancelled) return;
     final provider = providerFor(old.sourceUid);
     if (provider == null) return;
+    final end = borrow?.call(provider);
+    try {
+      await _refreshFrom(provider, id, old, cancel);
+    } finally {
+      end?.call();
+    }
+  }
+
+  Future<void> _refreshFrom(
+    StorageProvider provider,
+    int id,
+    _Target old,
+    CancelToken cancel,
+  ) async {
     final SongRefreshProvider songs;
     switch (provider) {
       case final SongRefreshProvider refreshable:

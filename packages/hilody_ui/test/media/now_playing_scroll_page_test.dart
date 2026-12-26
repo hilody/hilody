@@ -629,6 +629,29 @@ void main() {
       });
     }
 
+    test('a row may take the room over a square cover down to tallGap', () {
+      ({double gap, double side, double row}) laid(double tallGap) {
+        final layout = nowPlayingLayout(
+          width: 360,
+          height: 696,
+          bottomInset: 0,
+          screenHeight: 720,
+          below: 288,
+          line: 88,
+          titleLine: 56,
+          deck: 76,
+          cardRow: (want: 92, min: 89),
+          tallGap: tallGap,
+          chosen: NowPlayingLyricsKind.card,
+        );
+        return (gap: layout.gap, side: layout.side, row: layout.row);
+      }
+
+      // 373 for the gap, the cover (296, giving up to 40) and the row.
+      expect(laid(16).row, 49);
+      expect(laid(8), (gap: 9.0, side: 256.0, row: 92.0));
+    });
+
     testWidgets('the tall row heights follow the text size', (tester) async {
       await tester.pumpWidget(host(const SizedBox()));
       final text = Theme.of(tester.element(find.byType(SizedBox))).textTheme;
@@ -640,8 +663,11 @@ void main() {
           );
       expect(rows(1, lyrics: true), (want: 144.0, min: 96.0));
       expect(rows(1, lyrics: false), (want: 82.0, min: 78.0));
-      expect(rows(2, lyrics: true), (want: 176.0, min: 175.0));
-      expect(rows(2, lyrics: false), (want: 134.0, min: 130.0));
+      // Large text: one large row of words and one of translation.
+      for (final lyrics in [true, false]) {
+        expect(rows(1.6, lyrics: lyrics), (want: 70.0, min: 67.0));
+        expect(rows(2, lyrics: lyrics), (want: 92.0, min: 89.0));
+      }
     });
 
     for (final (size, scale, cells) in _table) {

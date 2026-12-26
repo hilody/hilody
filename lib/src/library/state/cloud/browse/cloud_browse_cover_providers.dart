@@ -220,10 +220,8 @@ final cloudBrowseCoverProvider = FutureProvider.autoDispose
         coverRef: arg.coverRef,
         cardPx: arg.cardPx,
         runner: runner,
-        browseFor: (uid, token) async {
-          final adapter = await lookup(uid, token);
-          return adapter is LibraryCloudBrowse ? adapter : null;
-        },
+        browseFor: (uid, token) =>
+            lendBrowseAdapter<LibraryCloudBrowse>(lookup, uid, token),
         loadLocal: () => localArtwork(arg, cancel: cancel),
         localMissKey: arg.localLookupKey,
         cancel: cancel,

@@ -66,7 +66,11 @@ class LibraryCloudBody extends ConsumerWidget {
           ),
         );
       } else if (newest.error != null) {
-        child = CloudUnreachableView(accountName: account.name, onRetry: retry);
+        child = CloudUnreachableView(
+          accountName: account.name,
+          onRetry: retry,
+          error: newest.error,
+        );
       } else {
         child = LibraryCloudTabs(
           key: ValueKey(account.uid),

@@ -13,6 +13,7 @@ import '../../../plugins/domain/package/seekbar_spec.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
 import '../lyrics_text_styles.dart';
+import 'code_font.dart' show lyricsFace;
 import 'lyric_rows.dart';
 import 'lyrics_skin_paint.dart';
 
@@ -69,7 +70,12 @@ class ChatRow extends StatefulWidget {
     required this.onTap,
     required this.words,
     this.reply,
+    this.deck,
   });
+
+  /// Set on the Now Playing deck: a low row is tighter and keeps to the
+  /// bubble, and a right to left line stands on the right.
+  final ({bool low, bool rtl})? deck;
 
   final LyricRow data;
   final ChatStyle style;
@@ -107,7 +113,10 @@ class _ChatRowState extends State<ChatRow> {
     final replies = widget.style.replies;
     final second = data.second && !replies;
     final reply = widget.reply;
-    final right = widget.align == LyricsAlign.style && second;
+    final low = widget.deck?.low ?? false;
+    final right = widget.deck?.rtl ?? false
+        ? true
+        : widget.align == LyricsAlign.style && second;
 
     final skin = widget.style.skin;
     final bubbles = lyricsSkinBubbles(scheme, skin);
@@ -200,9 +209,9 @@ class _ChatRowState extends State<ChatRow> {
               splashFactory: NoSplash.splashFactory,
               child: Padding(
                 // 16 by 10 with the border.
-                padding: const EdgeInsets.symmetric(
+                padding: EdgeInsets.symmetric(
                   horizontal: KSpace.x4 - 1.5,
-                  vertical: 10 - 1.5,
+                  vertical: (low ? 7 : 10) - 1.5,
                 ),
                 child: Theme(
                   data: theme.copyWith(
@@ -255,7 +264,7 @@ class _ChatRowState extends State<ChatRow> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (data.header)
+            if (data.header && !low)
               ExcludeSemantics(
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 10),
@@ -296,7 +305,7 @@ class _ChatRowState extends State<ChatRow> {
                 ),
               ],
             ),
-            if (again != null)
+            if (again != null && widget.deck == null)
               ExcludeSemantics(
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(
@@ -387,11 +396,14 @@ class _ChatRowState extends State<ChatRow> {
                     child: AnimatedDefaultTextStyle(
                       duration: widget.duration,
                       curve: KMotion.lyricStepCurve,
-                      style: theme.textTheme.bodyMedium!.copyWith(
-                        fontSize: reply.size,
-                        height: 1.4,
-                        fontWeight: FontWeight.w500,
-                        color: ink.withValues(alpha: alpha),
+                      style: lyricsFace(
+                        theme.textTheme.bodyMedium!.copyWith(
+                          fontSize: reply.size,
+                          height: 1.4,
+                          fontWeight: FontWeight.w500,
+                          color: ink.withValues(alpha: alpha),
+                        ),
+                        reply.text,
                       ),
                       child: Text(
                         reply.text,
@@ -476,11 +488,15 @@ class ChatGapContent extends ConsumerWidget {
     required this.end,
     required this.line,
     required this.phase,
+    this.timeStyle,
   });
 
   final Duration end;
   final LyricLine line;
   final LyricPhase phase;
+
+  /// The seconds left; null: small, in the ink of the dots.
+  final TextStyle? timeStyle;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -525,11 +541,15 @@ class ChatGapContent extends ConsumerWidget {
               Flexible(
                 child: Text(
                   l10n.lyricsChatGapLeft(left),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: ink,
-                    fontWeight: FontWeight.w500,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
+                  style:
+                      (timeStyle ??
+                              theme.textTheme.bodyMedium?.copyWith(
+                                color: ink,
+                                fontWeight: FontWeight.w500,
+                              ))
+                          ?.copyWith(
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
                 ),
               ),
           ],

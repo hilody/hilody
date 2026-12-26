@@ -16,9 +16,9 @@ import android.os.SystemClock
 import android.util.Log
 
 /**
- * The foreground service (type dataSync) behind [BackgroundTaskChannel], which
- * holds the tasks. One notice per task; the service is in the foreground with
- * one of them. It holds a wake lock of [LOCK_MS], renewed by every update, and
+ * The foreground service behind [BackgroundTaskChannel], which holds the tasks.
+ * One notice per task; the service is in the foreground with one of them, and
+ * has the types of all of them. It holds a wake lock of [LOCK_MS], renewed by every update, and
  * never outlives the Flutter engine or the app's task.
  */
 class BackgroundTaskService : Service() {
@@ -27,6 +27,10 @@ class BackgroundTaskService : Service() {
 
     /** The task whose notice keeps the service in the foreground. */
     private var shown: BackgroundTask? = null
+
+    /** The service types last asked for, and those the system gave. */
+    private var types = 0
+    private var given = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -72,23 +76,33 @@ class BackgroundTaskService : Service() {
         BackgroundTaskChannel.started(true)
     }
 
+    private fun typesOf(tasks: List<BackgroundTask>) =
+        tasks.fold(0) { types, task -> types or task.work.serviceType }
+
     // Again with another task: the system swaps the notice, the service stays in
     // the foreground.
     private fun enterForeground(task: BackgroundTask) {
         val built = running(this, task)
+        types = typesOf(BackgroundTaskChannel.running() + task)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(task.noticeId, built, task.work.serviceType)
+            startForeground(task.noticeId, built, types)
         } else {
             startForeground(task.noticeId, built)
         }
+        given = types
         shown = task
         task.postedAt = SystemClock.uptimeMillis()
     }
 
-    /** A new notice of [task]: posted at most once a second, the last one always. */
-    fun update(task: BackgroundTask) {
+    /**
+     * A new notice of [task]: posted at most once a second, the last one always.
+     * False when the system does not give the type its work needs.
+     */
+    fun update(task: BackgroundTask): Boolean {
+        matchTypes()
+        if ((given and task.work.serviceType) == 0) return false
         holdAwake()
-        if (task.postQueued) return
+        if (task.postQueued) return true
         val wait = task.postedAt + POST_EVERY_MS - SystemClock.uptimeMillis()
         if (wait <= 0) {
             post(task)
@@ -96,12 +110,28 @@ class BackgroundTaskService : Service() {
             task.postQueued = true
             main.postDelayed(task.postLater, wait)
         }
+        return true
     }
 
     fun post(task: BackgroundTask) {
         if (!task.wanted) return
         task.postedAt = SystemClock.uptimeMillis()
         manager(this).notify(task.noticeId, running(this, task))
+    }
+
+    /**
+     * Work of another type started or ended next to what runs. Its time limit
+     * counts only while the service has that type.
+     */
+    private fun matchTypes() {
+        val kept = shown ?: return
+        if (types == typesOf(BackgroundTaskChannel.running())) return
+        try {
+            enterForeground(kept)
+        } catch (e: RuntimeException) {
+            // The service stays in the foreground with the types it had.
+            Log.w("BackgroundTask", "types not changed: ${e.javaClass.simpleName}")
+        }
     }
 
     /** [task] ended: the others go on, or the service stops with the last one. */
@@ -116,6 +146,8 @@ class BackgroundTaskService : Service() {
                 BackgroundTaskChannel.endAll()
                 return
             }
+        } else {
+            matchTypes()
         }
         manager(this).cancel(task.noticeId)
     }
@@ -168,16 +200,20 @@ class BackgroundTaskService : Service() {
 
     override fun onTimeout(startId: Int, fgsType: Int) = timedOut()
 
+    // Only transfers have a time limit; other work goes on without that type.
     private fun timedOut() {
-        val ended = BackgroundTaskChannel.endAll()
-        // Also when this instance is not the current one: Android ends an app
-        // whose timed-out service stays.
-        finish()
-        for (task in ended) {
-            if (task.work == BackgroundWork.TRANSFER) {
-                BackgroundTaskChannel.emit(task.id, "timedOut")
-            }
+        val ended = BackgroundTaskChannel.running().filter { it.work == BackgroundWork.TRANSFER }
+        for (task in ended) task.wanted = false
+        for (task in ended) if (BackgroundTaskChannel.service === this) drop(task)
+        // Android ends an app whose timed-out service stays: stop when the type
+        // could not be given up, and when this instance is not the current one.
+        val timed = (given and BackgroundWork.TRANSFER.serviceType) != 0
+        if (BackgroundTaskChannel.service !== this) {
+            finish()
+        } else if (timed) {
+            BackgroundTaskChannel.endAll()
         }
+        for (task in ended) BackgroundTaskChannel.emit(task.id, "timedOut")
     }
 
     companion object {

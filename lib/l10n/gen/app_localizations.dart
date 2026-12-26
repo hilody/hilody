@@ -23173,6 +23173,30 @@ abstract class AppLocalizations {
   /// **'Make sure the server is running and on the same network. Songs in your library will play once you reconnect.'**
   String get cloudReconnect;
 
+  /// No description provided for @cloudKeyringTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Can’t open this device’s keyring'**
+  String get cloudKeyringTitle;
+
+  /// No description provided for @cloudKeyringMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody couldn’t read the saved sign-in, so it can’t open this account. The account and the songs in your library are still there.'**
+  String get cloudKeyringMessage;
+
+  /// No description provided for @cloudKeyringBroken.
+  ///
+  /// In en, this message translates to:
+  /// **'If the keyring is broken for good, sign in again.'**
+  String get cloudKeyringBroken;
+
+  /// No description provided for @cloudSignInAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in again'**
+  String get cloudSignInAgain;
+
   /// No description provided for @cloudSongs.
   ///
   /// In en, this message translates to:
@@ -23862,6 +23886,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Manage accounts ({n})'**
   String cloudManageAccounts(int n);
+
+  /// No description provided for @cloudFolderKeepTooMany.
+  ///
+  /// In en, this message translates to:
+  /// **'This folder has more than 1,000 songs. Add it to the library and keep it from there.'**
+  String get cloudFolderKeepTooMany;
+
+  /// No description provided for @cloudFolderKeepTooManyFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'This folder has too many subfolders. Add it to the library and keep it from there.'**
+  String get cloudFolderKeepTooManyFolders;
+
+  /// No description provided for @cloudKeepReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading the song list…'**
+  String get cloudKeepReading;
 
   /// No description provided for @cloudOfflineTitle.
   ///

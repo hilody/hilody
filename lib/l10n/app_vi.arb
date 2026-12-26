@@ -12751,6 +12751,10 @@
   "cloudLoginHint": "Server từ chối mật khẩu đã lưu (có thể bạn vừa đổi mật khẩu). Nhập mật khẩu mới ở dưới rồi bấm Kiểm tra và lưu.",
   "cloudRejected": "Server từ chối mật khẩu đã lưu. Nhập mật khẩu mới.",
   "cloudReconnect": "Kiểm tra server đang chạy và máy này cùng mạng với nó. Bài đã thêm vào Thư viện chưa phát được tới khi kết nối lại.",
+  "cloudKeyringTitle": "Không mở được kho khoá của máy",
+  "cloudKeyringMessage": "Hilody chưa đọc được phiên đăng nhập nên chưa mở được tài khoản này. Tài khoản và bài trong Thư viện còn nguyên.",
+  "cloudKeyringBroken": "Kho khoá hỏng hẳn thì đăng nhập lại.",
+  "cloudSignInAgain": "Đăng nhập lại",
   "cloudSongs": "{n} bài",
   "cloudSynced": "Đã đồng bộ {time}",
   "cloudMinutes": "{n} phút trước",
@@ -12911,6 +12915,9 @@
       }
     }
   },
+  "cloudFolderKeepTooMany": "Thư mục có hơn 1.000 bài. Hãy thêm vào thư viện rồi giữ từ đó.",
+  "cloudFolderKeepTooManyFolders": "Thư mục có quá nhiều thư mục con. Hãy thêm vào thư viện rồi giữ từ đó.",
+  "cloudKeepReading": "Đang đọc danh sách bài…",
   "cloudOfflineTitle": "Không có mạng.",
   "cloudOfflineMessage": "Đám mây cần mạng. Nhạc trong máy vẫn nghe được ở Thư viện.",
   "cloudAccountNeedsLoginTitle": "{account} cần đăng nhập lại.",
