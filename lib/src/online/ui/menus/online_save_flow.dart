@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hilody_source_api/hilody_source_api.dart' show CancelToken;
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart'
@@ -50,6 +51,59 @@ final class _ContainerActionGuard {
     }
   }
 }
+
+/// A keep read running longer than this says so.
+const _sayReadingAfter = Duration(seconds: 1);
+
+/// Shows the bar of each running [KeepTarget.loadIds] read again, per app
+/// container.
+final _keeping = Expando<Map<Object, VoidCallback>>('online keeps running');
+
+/// [load] as a [KeepTarget.loadIds] for [id], with a bar while it takes long.
+/// Only its Cancel cancels the token and gives null at once, whatever [load]
+/// does later: leaving the page the user pressed on does not. A second call while the first runs brings the
+/// bar back and gives null, so nothing is kept twice. [root] is the root
+/// navigator's context.
+Future<List<int>?> Function() guardedKeepIds(
+  ProviderContainer container,
+  BuildContext root,
+  Object id,
+  Future<List<int>?> Function(CancelToken cancel) load,
+) => () async {
+  final running = _keeping[container] ??= {};
+  if (running[id] case final showAgain?) {
+    showAgain();
+    return null;
+  }
+  final l10n = AppLocalizations.of(root);
+  final messenger = ScaffoldMessenger.maybeOf(root);
+  final cancel = CancelToken();
+  final cancelled = Completer<List<int>?>();
+  cancel.listen(() => cancelled.complete(null));
+  final done = Completer<void>();
+  Timer? timer;
+  void showBar() {
+    timer?.cancel();
+    showAppSnackBarOn(
+      messenger,
+      l10n.cloudKeepReading,
+      actionLabel: l10n.onlineSaveCancel,
+      onAction: cancel.cancel,
+      persistent: true,
+      until: done.future,
+    );
+  }
+
+  running[id] = showBar;
+  timer = Timer(_sayReadingAfter, showBar);
+  try {
+    return await Future.any([load(cancel), cancelled.future]);
+  } finally {
+    timer.cancel();
+    done.complete();
+    running.remove(id);
+  }
+};
 
 /// Saves [snapshot] as a new playlist and says so. No `next` to follow: it
 /// saves at once. Otherwise a dialog loads the pages first; Huỷ, Esc, Back or

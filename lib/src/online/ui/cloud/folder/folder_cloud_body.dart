@@ -500,6 +500,7 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
                           onMenu: ({required viaKeyboard}) => unawaited(
                             openCloudFolderMenu(
                               context,
+                              kind: kind,
                               accountUid: account.uid,
                               accountName: account.name,
                               folder: entry.folder,

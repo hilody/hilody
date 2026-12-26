@@ -528,6 +528,23 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   cancelled). While the favourite state cannot be read, the row heart and the
   menu's heart are dimmed; the menu waits for it at most `menuLoadLimit`. The
   header of a song menu says when the source is blocked (`cloudSourceBlockProvider`).
+- **Keeping from the browse menus** (`LocalCopiesUi.menuRows`, only with an
+  extension): song, album and playlist (card and page ⋮; not artist, not a page
+  without a server id) and folder menus add its rows under the library row via
+  `loadBrowsedKeepRows`. `KeepTarget.trackIds` holds only rows that already
+  exist (`BrowseTrackWriter.existingIds`, songs only); opening writes and
+  fetches nothing. `loadIds` reads the songs and calls `ensureTrack` (rows stay
+  outside the Library), one run at a time. A read longer than a second shows a
+  bar with Cancel (`guardedKeepIds`): only Cancel gives null at once and starts
+  no further server call; leaving the page does not stop the read, and choosing
+  keep again brings the bar back. Switching or deleting the account does stop
+  it, with `libraryActionFailed`; the read listens to the browse service so this
+  still happens once the page is gone. A folder is walked whole with
+  `walkFolderSongs` over `FolderBrowseService.listPage` (no cache, page
+  generation or account touch); any failure keeps nothing. More than
+  `maxBrowseLibraryAdd` (1000) songs stops the walk at that page and is
+  refused, as is a tree deeper than 32 levels or with more than 1000 folders.
+  A song with a local copy shows no blocked line in its menu header.
 - **Routes (`lib/src/online/ui/cloud/cloud_routes.dart`, `cloudRoutes(registry)`):**
   under `/online` (unknown `:kind` -> `/online`, except `.../accounts/:uid`,
   which opens `UnsupportedAccountPage`; `cloud/unsupported` lists those
