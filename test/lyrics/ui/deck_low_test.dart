@@ -17,6 +17,7 @@ import 'package:hilody/src/lyrics/ui/now_playing_lyric_state.dart';
 import 'package:hilody/src/lyrics/ui/style/chat_row.dart';
 import 'package:hilody/src/lyrics/ui/style/code_ground.dart';
 import 'package:hilody/src/lyrics/ui/style/code_row.dart';
+import 'package:hilody/src/lyrics/ui/style/dialog_skin_art.dart';
 import 'package:hilody/src/lyrics/ui/style/scene_layer.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_list.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
@@ -425,6 +426,34 @@ void main() {
       find.text(AppLocalizationsEn().lyricsChatGapLeft(12)),
     );
     expect(seconds.style!.fontSize, greaterThanOrEqualTo(14 * 1.28));
+  });
+
+  testWidgets('a scene behind a dialog page shows the slice its preview does', (
+    tester,
+  ) async {
+    await _page(
+      tester,
+      resolved: const ResolvedLyricsStyle(
+        LyricsStyle.dialog,
+        skin: LyricsSpec(
+          kind: LyricsSkinKind.dialog,
+          dialog: LyricsDialog(
+            scene: [
+              (
+                image: 'assets/s.png',
+                darkImage: null,
+                drift: 0,
+                pixelated: false,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(
+      tester.widget<DialogSkinScene>(find.byKey(deckGroundKey)).fromTop,
+      dialogSliceAbove,
+    );
   });
 
   testWidgets('a train line stretch is lower on the deck', (tester) async {
