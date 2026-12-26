@@ -34,9 +34,8 @@ enum class BackgroundWork(val wire: String, val serviceType: Int) {
 
 /** Everything about one task; kept for the whole run, so its ids are stable. */
 class BackgroundTask(val id: String, index: Int) {
-    // Two ids per task, all above audio_service's 1124.
-    val noticeId = 2001 + 2 * index
-    val lastId = noticeId + 1
+    // Above audio_service's 1124.
+    val noticeId = 2001 + index
 
     var work = BackgroundWork.TRANSFER
 
@@ -105,6 +104,7 @@ object BackgroundTaskChannel {
         answerOrphanedAsk(host.applicationContext)
         if (!engines.add(engine)) return
         val app = host.applicationContext
+        if (service == null && !starting) BackgroundTaskService.cancelStale(app)
         MethodChannel(engine.dartExecutor.binaryMessenger, CHANNEL)
             .setMethodCallHandler { call, result -> handle(app, engine, call, result) }
         EventChannel(engine.dartExecutor.binaryMessenger, EVENTS).setStreamHandler(
@@ -232,8 +232,8 @@ object BackgroundTaskChannel {
     private fun show(context: Context, task: BackgroundTask, result: MethodChannel.Result) {
         task.wanted = true
         latest = task
-        BackgroundTaskService.cancelLast(context, task)
         service?.let {
+            BackgroundTaskService.cancelLast(context, task)
             it.update(task)
             result.success(true)
             return

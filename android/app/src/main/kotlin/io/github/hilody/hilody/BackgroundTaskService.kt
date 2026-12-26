@@ -65,6 +65,8 @@ class BackgroundTaskService : Service() {
         } else {
             BackgroundTaskChannel.service = this
             holdAwake()
+            // Only now: a refused start leaves the last notice in place.
+            for (task in wanted) cancelLast(this, task)
             for (task in wanted.drop(1)) post(task)
         }
         BackgroundTaskChannel.started(true)
@@ -121,7 +123,9 @@ class BackgroundTaskService : Service() {
     private fun unschedule(task: BackgroundTask) {
         main.removeCallbacks(task.postLater)
         task.postQueued = false
-        task.postedAt = 0
+        // The system removes a foreground notice a moment later: one posted
+        // again at once would go with it.
+        task.postedAt = SystemClock.uptimeMillis()
     }
 
     /** Leaves the foreground, removes the ongoing notices and stops. */
@@ -180,6 +184,8 @@ class BackgroundTaskService : Service() {
         // Apart from audio_service's channel; one per task.
         private const val CHANNEL_ID = "io.github.hilody.hilody.background_task."
         private const val ACTION_BUTTON = "io.github.hilody.hilody.BACKGROUND_TASK_ACTION."
+        // With the task's id as the tag, so a later run of the app still finds it.
+        private const val LAST_ID = 2000
         private const val LOCK_MS = 11 * 60 * 1000L
         private const val POST_EVERY_MS = 1000L
 
@@ -189,13 +195,23 @@ class BackgroundTaskService : Service() {
         /** The plain notice left after the task: swiped away or gone on tap. */
         fun showLast(context: Context, task: BackgroundTask, notice: BackgroundNotice) {
             manager(context).notify(
-                task.lastId,
+                task.id,
+                LAST_ID,
                 builder(context, task.id, notice).setAutoCancel(true).build(),
             )
         }
 
         fun cancelLast(context: Context, task: BackgroundTask) =
-            manager(context).cancel(task.lastId)
+            manager(context).cancel(task.id, LAST_ID)
+
+        /** Ongoing notices of a process that died: the system only removes the foreground one. */
+        fun cancelStale(context: Context) {
+            for (posted in manager(context).activeNotifications) {
+                if (posted.isOngoing && posted.notification.channelId.startsWith(CHANNEL_ID)) {
+                    manager(context).cancel(posted.tag, posted.id)
+                }
+            }
+        }
 
         private fun running(context: Context, task: BackgroundTask): Notification {
             val notice = task.notice

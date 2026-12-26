@@ -137,7 +137,7 @@ void main() {
     });
 
     test('opened waits for its own task, once', () async {
-      native([('b', 'opened'), ('b', 'action')]);
+      native([('b', 'opened'), ('b', 'action'), ('c', 'action')]);
       final tasks = ChannelBackgroundTasks();
       final a = <BackgroundTaskEvent>[];
       task(tasks, 'a').events.listen(a.add);
@@ -153,6 +153,12 @@ void main() {
       task(tasks, 'b').events.listen(b.add);
       await pumpEventQueue();
       expect(b, [BackgroundTaskEvent.opened]);
+
+      // A press nobody heard is dropped, not turned into a tap.
+      final c = <BackgroundTaskEvent>[];
+      task(tasks, 'c').events.listen(c.add);
+      await pumpEventQueue();
+      expect(c, isEmpty);
     });
   });
 
