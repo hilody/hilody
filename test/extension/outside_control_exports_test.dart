@@ -84,6 +84,8 @@ void main() {
       "export 'src/screens/settings/ui/soon_row.dart' show SoonRow;",
       "export 'src/playback/domain/outside_listens.dart' show OutsideListens;",
       "export 'src/playback/state/listen_recorder_provider.dart' show outsideListensProvider;",
+      "export 'src/router/state/router_provider.dart' show routerProvider;",
+      "export 'src/screens/settings/state/appearance_settings.dart' show AppLanguage, appLanguageProvider;",
     ]);
   });
 
@@ -195,6 +197,7 @@ void main() {
       SkinAssetReader,
       SoonRow,
       OutsideListens,
+      AppLanguage,
     ], isNotEmpty);
     expect(<Object>[
       playIds,
@@ -248,6 +251,8 @@ void main() {
       seekFallbackDrawProvider,
       nowPlayingCoverProvider,
       outsideListensProvider,
+      routerProvider,
+      appLanguageProvider,
     ], isNotEmpty);
     expect(KIcons.qrCode, isNotNull);
   });
