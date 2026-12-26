@@ -94,6 +94,32 @@ void main() {
   });
 
   group('requests', () {
+    test('only the user\'s own home and tab may use the web sign-in', () async {
+      for (final s in ['home', 'tab', 'album']) {
+        runner.answer(id, s, s == 'album' ? detail() : page());
+      }
+      final cancel = RunCancel();
+      const tab = ScriptCall(installId: id, script: 'tab', input: 'in');
+      const ai = AiRunOptions();
+      await client.home(scripts, cancel: cancel);
+      await client.page(scripts, tab, cancel: cancel);
+      await client.lazy(scripts, tab, cancel: cancel);
+      await client.album(scripts, 'a1', cancel: cancel);
+      await client.home(scripts, cancel: cancel, aiOptions: ai);
+      await client.page(scripts, tab, cancel: cancel, aiOptions: ai);
+      expect(
+        [for (final c in runner.calls) (c.script, c.webSession)],
+        [
+          ('home', true),
+          ('tab', true),
+          ('tab', true),
+          ('album', false),
+          ('home', false),
+          ('tab', false),
+        ],
+      );
+    });
+
     test('script, input and the shared settings of every method', () async {
       for (final s in [
         'home',
