@@ -46,15 +46,19 @@ LyricsSource _own({
   item: _item,
 );
 
-OnlineCacheEntry _found(String id, {OnlineText? text = _text}) =>
-    OnlineCacheEntry(
-      providerId: id,
-      fetchedAt: _now,
-      found: true,
-      remoteId: id == 'own' ? 'i1' : 'r-$id',
-      text: text,
-      instrumental: text == null,
-    );
+OnlineCacheEntry _found(
+  String id, {
+  OnlineText? text = _text,
+  int? durationMs,
+}) => OnlineCacheEntry(
+  remoteDurationMs: durationMs,
+  providerId: id,
+  fetchedAt: _now,
+  found: true,
+  remoteId: id == 'own' ? 'i1' : 'r-$id',
+  text: text,
+  instrumental: text == null,
+);
 
 OnlineCacheEntry _missed(String id) =>
     OnlineCacheEntry(providerId: id, fetchedAt: _now);
@@ -186,23 +190,23 @@ void main() {
       expect(r.wakeAt, isNull);
     });
 
-    test('in the middle: the plugins above the result are not asked', () {
+    test('of unknown length: every source without a row, wherever it '
+        'stands', () {
       final r = _resolve(
         [_plugin('a'), _own(), _plugin('b')],
         cache: [_found('b')],
       );
-      expect(r.sourcesToAsk, ['own']);
-      expect(
-        _resolve(
-          [_plugin('a'), _own(), _plugin('b')],
-          cache: [lrclib],
-        ).sourcesToAsk,
-        isEmpty,
-      );
+      expect(r.sourcesToAsk, ['a', 'own']);
+      expect(_resolve([_plugin('a'), _own()], cache: [lrclib]).sourcesToAsk, [
+        'own',
+      ]);
     });
 
-    test('the source below the result is not asked', () {
-      final r = _resolve([_plugin('a'), _own()], cache: [lrclib]);
+    test('of this recording: nothing is asked', () {
+      final r = _resolve(
+        [_own(), _plugin('a'), _plugin('b')],
+        cache: [_found('a', durationMs: 200000)],
+      );
       expect(r.sourcesToAsk, isEmpty);
       expect(r.wakeAt, isNull);
     });

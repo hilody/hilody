@@ -44,7 +44,10 @@ void main() {
     h.runner.answer(
       lrclib,
       'search',
-      searchAnswer([searchItem(id: 'x', lyrics: _lrclibText)]),
+      // Of another length: the source is still asked for a better one.
+      searchAnswer([
+        searchItem(id: 'x', lyrics: _lrclibText, durationMs: 202000),
+      ]),
     );
   });
   tearDown(() => h.dispose());
@@ -367,7 +370,11 @@ void main() {
         final sub = watch(track);
         await h.until(() => h.runner.callsOf(lrclib) == 1);
         h.play(track);
-        gate.complete(searchAnswer([searchItem(id: 'x', lyrics: _lrclibText)]));
+        gate.complete(
+          searchAnswer([
+            searchItem(id: 'x', lyrics: _lrclibText, durationMs: 202000),
+          ]),
+        );
         await h.until(() => from(sub.read()) == src);
         expect(h.sourceLyrics.callsOf(src), 1);
       },
