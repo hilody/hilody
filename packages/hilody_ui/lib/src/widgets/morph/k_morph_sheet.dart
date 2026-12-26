@@ -191,7 +191,13 @@ class KMorphSheetState extends State<KMorphSheet>
   void _setPhase(KMorphPhase phase) {
     if (!mounted || phase == _phase) return;
     setState(() => _phase = phase);
-    if (phase == KMorphPhase.full) _focus.requestFocus();
+    if (phase == KMorphPhase.full) {
+      // With reduced motion no frame has been built yet, and the page still
+      // refuses focus.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _phase == KMorphPhase.full) _focus.requestFocus();
+      });
+    }
     widget.onPhase?.call(phase);
   }
 

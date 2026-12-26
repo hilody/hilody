@@ -380,4 +380,19 @@ void main() {
       expect(host.phases.last, KMorphPhase.closed);
     });
   }
+
+
+  for (final reduced in [false, true]) {
+    testWidgets('a reopened page takes focus, reduced motion $reduced', (
+      tester,
+    ) async {
+      final host = await _pump(tester, reduceMotion: reduced);
+      await _minimize(tester, host);
+
+      host.sheet.expand();
+      await tester.pumpAndSettle();
+
+      expect(FocusScope.of(tester.element(find.byKey(_page))).hasFocus, isTrue);
+    });
+  }
 }
