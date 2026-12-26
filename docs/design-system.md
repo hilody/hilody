@@ -261,6 +261,7 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | Preview card choice (theme, seek style) | `showPreviewCardPicker`, `KSeekStyleCard` |
 | Generic list row / settings rows | `KListRow`, `SetupSection`, `SetupPathRow`, `SetupRowFrame`, `KLockedRow`, `KDependentRows`, `KRevealScope` / `KRevealTarget` |
 | Library media row / grid / shelf | `KMediaCard`, `KMiniMediaRow`, `KGridCard`, `KCollectionGrid`, `KShelf`, `KShelfBlock` |
+| A menu bar action that loads first | `KMenuAction.onLoad` (spinner in the slot, failure said over the menu) |
 | Collection sort / filter / detail / menu | `KListSortFilterBar`, `KFilterField`, `showKSortDialog`, `showKSortPopover`, `KDetailHero`, `KDetailLayout`, `showKLayeredMenu` |
 | One page per tab, swiped on mobile, under a tab bar | `KTabPager` (the caller holds `selectedIndex`; `position` drives the underline) |
 | Multi-select action bar | `KSelectionPanel` |

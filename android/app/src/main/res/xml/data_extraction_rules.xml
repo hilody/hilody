@@ -12,6 +12,8 @@
         <exclude domain="file" path="data/dicts"/>
         <exclude domain="file" path="data/offline"/>
         <exclude domain="root" path="app_webview/"/>
+        <!-- Whether this install asked for the right to show notices. -->
+        <exclude domain="sharedpref" path="background_task.xml"/>
         <!-- State of extensions belongs to one install. -->
         <exclude domain="file" path="config/extensions"/>
     </cloud-backup>
@@ -20,6 +22,8 @@
         <!-- Sign-in files belong to one install. -->
         <exclude domain="file" path="data/account"/>
         <exclude domain="root" path="app_webview/"/>
+        <!-- Whether this install asked for the right to show notices. -->
+        <exclude domain="sharedpref" path="background_task.xml"/>
         <!-- State of extensions belongs to one install. -->
         <exclude domain="file" path="config/extensions"/>
     </device-transfer>

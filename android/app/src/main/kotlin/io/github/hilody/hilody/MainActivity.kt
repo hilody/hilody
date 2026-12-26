@@ -34,7 +34,36 @@ class MainActivity : AudioServiceActivity() {
         WebDataChannel.register(flutterEngine)
         WebViewChannel.register(flutterEngine)
         DocumentChannel.attach(flutterEngine, this, restored)
+        BackgroundTaskChannel.attach(flutterEngine, this)
+        // A re-created activity carries the intent already handled.
+        if (!restored) BackgroundTaskChannel.onIntent(intent)
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        BackgroundTaskChannel.onIntent(intent)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        // Not passed on: permission_handler loses count over a code it does not know.
+        if (!BackgroundTaskChannel.onRequestPermissionsResult(
+                applicationContext,
+                requestCode,
+                permissions,
+            )
+        ) {
+            super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        }
+    }
+
+    // Back on the first page. Finishing would destroy the engine, and the
+    // running tasks with it.
+    override fun popSystemNavigator(): Boolean =
+        BackgroundTaskChannel.running().isNotEmpty() && moveTaskToBack(true)
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -44,6 +73,7 @@ class MainActivity : AudioServiceActivity() {
 
     override fun onDestroy() {
         DocumentChannel.detach(this)
+        BackgroundTaskChannel.detach(this)
         super.onDestroy()
     }
 }

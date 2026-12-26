@@ -5,6 +5,7 @@ import '../../tokens/k_space.dart';
 import '../k_gap.dart';
 import '../k_row_edges.dart';
 import '../k_sheet_back_header.dart';
+import '../setup/k_sheet_toast_host.dart';
 import 'k_layered_menu_header.dart';
 import 'k_menu_action_bar.dart';
 import 'k_menu_row.dart';
@@ -48,6 +49,9 @@ class KMenuPanel extends StatefulWidget {
 }
 
 class KMenuPanelState extends State<KMenuPanel> {
+  /// The rows: a load that fails says so over them, right above the bar.
+  final _noticeKey = GlobalKey();
+
   final _scroll = ScrollController(keepScrollOffset: false);
 
   /// Moves the lazy list toward [rowId] when its tile has been recycled so the
@@ -91,6 +95,13 @@ class KMenuPanelState extends State<KMenuPanel> {
       menuRowIdsUnique(page),
       'Two menu rows share a sub-page and title: give them a KMenuRow.key.',
     );
+    Widget body = _body(page);
+    if (page.actions.any((a) => a.onLoad != null)) {
+      body = KSheetToastHost(
+        overBottom: true,
+        child: KeyedSubtree(key: _noticeKey, child: body),
+      );
+    }
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -110,11 +121,13 @@ class KMenuPanelState extends State<KMenuPanel> {
             ),
             child: KMenuHeader(page: page, onTap: widget.onHeader),
           ),
-        Flexible(child: _body(page)),
+        Flexible(child: body),
         if (page.actions.isNotEmpty)
           KMenuActionBar(
             onToggle: widget.onStay,
             onRunOver: widget.onRunOver,
+            onNotice: (message) =>
+                KSheetToastHost.show(_noticeKey.currentContext!, message),
             actions: page.actions,
             onActivate: widget.onActivate,
           )

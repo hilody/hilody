@@ -28,12 +28,13 @@ OnlineRowInfo _info({
   OnlineHow how = OnlineHow.auto,
   LyricsKind kind = LyricsKind.synced,
   bool instrumental = false,
+  bool selected = true,
   Duration? duration = const Duration(minutes: 4, seconds: 12),
 }) => OnlineRowInfo(
   providerId: 'netease',
   providerName: 'NetEase',
   how: how,
-  selected: true,
+  selected: selected,
   kind: kind,
   instrumental: instrumental,
   duration: duration,
@@ -52,11 +53,22 @@ void main() {
           _info(how: OnlineHow.kept, kind: LyricsKind.plain),
           removed: false,
         ),
-        'NetEase · Thường · 4:12',
+        'NetEase · Thường · 4:12 · đã giữ',
       );
       expect(
         onlineRowSubtitle(_vi, _info(how: OnlineHow.kept), removed: true),
-        'NetEase · plugin đã gỡ · Đồng bộ · 4:12',
+        'NetEase · plugin đã gỡ · Đồng bộ · 4:12 · đã giữ',
+      );
+    });
+
+    test('a kept copy that does not show is not called kept', () {
+      expect(
+        onlineRowSubtitle(
+          _vi,
+          _info(how: OnlineHow.kept, selected: false),
+          removed: false,
+        ),
+        'NetEase · Đồng bộ · 4:12',
       );
     });
 

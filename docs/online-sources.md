@@ -293,7 +293,7 @@ tiles, top result, menus).
   (`state/actions/online_library_state.dart`, shared with
   `cloudLibraryLocatorsProvider` in `cloud_play.dart`) wait for
   `installedPluginProvider` while loading, rethrow plugin-load errors, and
-  check library membership for `buildOnlineSongMenu` (disabling the library
+  check library membership for `buildBrowseSongMenu` (disabling the library
   row on failure/timeout so an unknown state never offers an actionable Add);
   group 1 renders `[favorite, playlist, library]` (`MenuItemId.library`,
   omitted for live stations with `card.duration == null`), and
@@ -308,12 +308,19 @@ tiles, top result, menus).
   album and playlist card menus (`buildOnlineCardMenu` / `openOnlineCardMenu`)
   show `MenuItemId.library` ("Add to library" / "Remove from library", no
   subtitle) before "Save as playlist" (omitted for artists and cards without a
-  page); opening reads local `savedRemoteIds` within `menuLoadLimit` (never
+  page). Card menus and the page's ⋮ share `onlineCollectionMenu` (plugin and
+  cloud): then Go to, Copy and, under Advanced, "Open on <source>", over the
+  four-slot collection bar (`onlineCollectionBar`: Next, Queue, Like all
+  dimmed with its reason, Playlist). A card's Playlist slot loads the songs
+  while the menu stays usable (`MenuActionBarSpec.playlistLoad`) and opens no
+  picker when the menu was closed or covered meanwhile. Artist cards and cards
+  without a page have no bar. Opening reads local `savedRemoteIds` within `menuLoadLimit` (never
   calls the plugin; errors fall back to Add). An album, playlist or artist
   page's hero is one line, [▶] [⤮] [⋮] (an artist: a worded ⤮ and ⋮); the
   filled button drops its word when there is no room. The page's ⋮
-  (`openOnlinePageMenu`) has Library, Add to playlist, Save as new playlist,
-  Start radio (`related` and a loaded song), the link rows and a queue footer.
+  (`openOnlinePageMenu`) has Library, Save as new playlist, Start radio
+  (`related` and a loaded song), Go to (artists), Copy, Advanced and the
+  collection bar once a song is loaded.
   The top result card's "Add to…" (`buildOnlineAddToMenu` /
   `openOnlineCardAddToMenu`) shows `MenuItemId.library`
   ("Library", before "Your playlist…"; saved adds subtitle "Saved · tap to

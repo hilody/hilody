@@ -6,7 +6,7 @@
 //! the rest of the tag; a content error inside one frame (a bad text
 //! encoding byte) only skips that frame.
 //!
-//! [`read_frames`] is the only code that hands bytes to symphonia, and it
+//! [`read_frames`] is the only code that hands ID3 bytes to symphonia, and it
 //! always cuts them with [`bound::bound_tag`] first: symphonia logs a warning
 //! for every frame it skips and keeps reading, so a hostile tag of millions
 //! of empty frames would otherwise flood the log, and a declared size past

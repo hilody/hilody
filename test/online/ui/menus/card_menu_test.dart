@@ -41,9 +41,11 @@ import 'package:hilody/src/plugins/data/store/plugin_row_types.dart'
     show pluginSourceAccount;
 import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
-import 'package:hilody_ui/hilody_ui.dart' show buildHilodyTheme;
+import 'package:hilody_ui/hilody_ui.dart'
+    show KMenuActionBar, KSpinner, buildHilodyTheme;
 import 'package:material_ui/material_ui.dart' show MaterialApp, Scaffold;
 
+import '../../../support/icon_button_finders.dart';
 import '../../../database/support/test_db.dart';
 import '../../../library/browse/support/library_fixture.dart';
 import '../../../library/ui/membership/membership_invariant.dart';
@@ -85,6 +87,10 @@ Widget _tile(OnlineCard card) => Center(
   ),
 );
 
+Finder get _next => byMenuAction(_en.libraryMenuPlayNext);
+Finder get _queueEnd => byMenuAction(_en.libraryMenuAddToQueueEnd);
+Finder get _playlistSlot => byMenuAction(_en.libraryMenuAddToPlaylist);
+
 Future<void> _openMenu(WidgetTester tester, OnlineCard card) async {
   await tester.longPress(find.text(card.title));
   await settleMenu(tester);
@@ -92,16 +98,18 @@ Future<void> _openMenu(WidgetTester tester, OnlineCard card) async {
 
 void main() {
   testWidgets('an album card opens a menu: source in its header, play, '
-      'shuffle, link and the queue footer', (tester) async {
+      'shuffle, copy, advanced and the bar', (tester) async {
     final rig = MenuRig();
     await rig.pump(tester, _tile(_album));
     await _openMenu(tester, _album);
     expect(find.text('Audius'), findsOneWidget);
     expect(find.text(_en.libraryPlay), findsOneWidget);
     expect(find.text(_en.libraryShuffle), findsOneWidget);
-    expect(find.text(_en.onlineMenuCopyLink), findsOneWidget);
-    expect(find.text(_en.libraryMenuPlayNext), findsOneWidget);
-    expect(find.text(_en.libraryMenuAddToQueue), findsOneWidget);
+    expect(find.text(_en.libraryMenuCopy), findsOneWidget);
+    expect(find.text(_en.libraryMenuAdvanced), findsOneWidget);
+    expect(_next, findsOneWidget);
+    expect(_queueEnd, findsOneWidget);
+    expect(_playlistSlot, findsOneWidget);
     expect(find.textContaining('Ask AI'), findsNothing);
   });
 
@@ -145,13 +153,12 @@ void main() {
     expect(find.text('2022 plugin subtitle'), findsOneWidget);
   });
 
-  testWidgets('an artist card has no queue footer', (tester) async {
+  testWidgets('an artist card has no bar', (tester) async {
     final rig = MenuRig();
     await rig.pump(tester, _tile(_artist));
     await _openMenu(tester, _artist);
     expect(find.text(_en.libraryPlay), findsOneWidget);
-    expect(find.text(_en.libraryMenuPlayNext), findsNothing);
-    expect(find.text(_en.libraryMenuAddToQueue), findsNothing);
+    expect(find.byType(KMenuActionBar), findsNothing);
   });
 
   testWidgets('right click opens it too', (tester) async {
@@ -177,12 +184,17 @@ void main() {
     expect(find.text(_en.libraryShuffle), findsNothing);
   });
 
-  testWidgets('no link that passes the rule, no copy row', (tester) async {
+  testWidgets('no link that passes the rule, no link and no Advanced', (
+    tester,
+  ) async {
     final rig = MenuRig(copyable: false);
     await rig.pump(tester, _tile(_album));
     await _openMenu(tester, _album);
-    expect(find.text(_en.onlineMenuCopyLink), findsNothing);
-    expect(find.text(_en.libraryInfoOpenOn('Audius')), findsNothing);
+    expect(find.text(_en.libraryMenuAdvanced), findsNothing);
+    await tapMenuRow(tester, find.text(_en.libraryMenuCopy));
+    await settleMenu(tester);
+    expect(find.text(_album.webUrl!), findsNothing);
+    expect(find.text('The Weeknd – After Hours'), findsOneWidget);
   });
 
   testWidgets('open on the source hands the link to the system', (
@@ -191,6 +203,8 @@ void main() {
     final rig = MenuRig();
     await rig.pump(tester, _tile(_album));
     await _openMenu(tester, _album);
+    await tapMenuRow(tester, find.text(_en.libraryMenuAdvanced));
+    await settleMenu(tester);
     await tapMenuRow(tester, find.text(_en.libraryInfoOpenOn('Audius')));
     await settleMenu(tester);
     expect(rig.opener.opened, [Uri.parse(_album.webUrl!)]);
@@ -213,7 +227,10 @@ void main() {
     final rig = MenuRig();
     await rig.pump(tester, _tile(_album));
     await _openMenu(tester, _album);
-    await tapMenuRow(tester, find.text(_en.onlineMenuCopyLink));
+    await tapMenuRow(tester, find.text(_en.libraryMenuCopy));
+    await settleMenu(tester);
+    expect(find.text(_en.libraryMenuCopyFieldAlbumName), findsOneWidget);
+    await tapMenuRow(tester, find.text(_album.webUrl!));
     await settleMenu(tester);
     expect(rig.clipboard, [_album.webUrl]);
     expect(find.text(_en.onlineMenuLinkCopied), findsOneWidget);
@@ -312,14 +329,14 @@ void main() {
     });
   });
 
-  group('the album footer', () {
+  group('the album bar', () {
     testWidgets('loads the album, writes its rows and queues them next', (
       tester,
     ) async {
       final rig = MenuRig();
       await rig.pump(tester, _tile(_album));
       await _openMenu(tester, _album);
-      await tester.tap(find.text(_en.libraryMenuPlayNext));
+      await tester.tap(_next);
       await tester.pump();
       await tester.runAsync(settle);
       expect(rig.writer.written, isEmpty);
@@ -340,7 +357,7 @@ void main() {
       final rig = MenuRig();
       await rig.pump(tester, _tile(_album));
       await _openMenu(tester, _album);
-      await tester.tap(find.text(_en.libraryMenuAddToQueue));
+      await tester.tap(_queueEnd);
       await tester.pump();
       await tester.runAsync(settle);
       rig.client.details.single.answer(detailOk());
@@ -358,7 +375,7 @@ void main() {
         tester.element(find.byType(OnlineCardTile)),
       );
       await _openMenu(tester, _album);
-      await tester.tap(find.text(_en.libraryMenuAddToQueue));
+      await tester.tap(_queueEnd);
       await tester.pump();
       await tester.runAsync(settle);
       container.read(playRequestsProvider.notifier).begin();
@@ -366,6 +383,114 @@ void main() {
       await tester.runAsync(settle);
       await tester.pumpAndSettle();
       expect(rig.commands.calls.whereType<EnqueueCall>(), hasLength(1));
+    });
+  });
+
+  group('the slots of the bar', () {
+    testWidgets('the like-all slot is dimmed and says why', (tester) async {
+      final rig = MenuRig();
+      await rig.pump(tester, _tile(_album));
+      await _openMenu(tester, _album);
+      expect(
+        byMenuAction(
+          '${_en.libraryMenuFavoriteAll}, ${_en.onlineMenuBarNoFavoriteAll}',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('the playlist slot spins while it loads, loads once, and the '
+        'menu stays usable', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final rig = MenuRig();
+      await rig.pump(tester, _tile(_album));
+      await _openMenu(tester, _album);
+      final size = tester.getSize(_playlistSlot);
+      await tester.tap(_playlistSlot);
+      await tester.pump();
+      await tester.runAsync(settle);
+      final busy = byMenuAction(
+        '${_en.libraryMenuAddToPlaylist}, ${_en.onlineMenuBarLoading}',
+      );
+      expect(busy, findsOneWidget);
+      expect(find.byType(KSpinner), findsOneWidget);
+      expect(tester.getSize(busy), size);
+      await tester.tap(busy);
+      await tester.pump();
+      await tester.runAsync(settle);
+      expect(rig.client.details, hasLength(1));
+      // The other slots still work.
+      await tester.tap(_queueEnd);
+      await tester.pump(const Duration(seconds: 1));
+      expect(rig.client.details, hasLength(2));
+      semantics.dispose();
+    });
+
+    testWidgets('the playlist slot writes the rows for its picker', (
+      tester,
+    ) async {
+      final rig = MenuRig();
+      await rig.pump(tester, _tile(_album));
+      await _openMenu(tester, _album);
+      await tester.tap(_playlistSlot);
+      await tester.pump();
+      await tester.runAsync(settle);
+      rig.client.details.single.answer(detailOk(tracks: ['a', 'b']));
+      await tester.runAsync(settle);
+      await tester.pumpAndSettle();
+      expect(rig.writer.written.single, ['a', 'b']);
+    });
+
+    testWidgets('the playlist slot loads the songs once and opens no picker '
+        'when the menu closed meanwhile', (tester) async {
+      final rig = MenuRig();
+      await rig.pump(tester, _tile(_album));
+      await _openMenu(tester, _album);
+      await tester.tap(_playlistSlot);
+      await tester.pump();
+      await tester.runAsync(settle);
+      await tester.tapAt(const Offset(2, 2));
+      await tester.pump(const Duration(seconds: 1));
+      rig.client.details.single.answer(detailOk(tracks: ['a', 'b']));
+      await tester.runAsync(settle);
+      await tester.pumpAndSettle();
+      expect(rig.client.details, hasLength(1));
+      expect(rig.writer.written, isEmpty);
+    });
+
+    testWidgets('a failed load says it over the open menu', (tester) async {
+      final rig = MenuRig();
+      await rig.pump(tester, _tile(_album));
+      await _openMenu(tester, _album);
+      await tester.tap(_playlistSlot);
+      await tester.pump();
+      await tester.runAsync(settle);
+      rig.client.details.single.answer(
+        const OnlineFailed(OnlineFailure(OnlineFailureKind.server)),
+      );
+      await tester.runAsync(settle);
+      await tester.pumpAndSettle();
+      expect(find.byType(KMenuActionBar), findsOneWidget);
+      expect(find.text(_en.playlistAddFailed).hitTestable(), findsOneWidget);
+      expect(find.text(_en.libraryMenuQueueFailed), findsNothing);
+    });
+
+    testWidgets('go to offers the album itself and its artist', (tester) async {
+      const card = OnlineCard(
+        kind: OnlineCardKind.album,
+        id: 'after-hours',
+        title: 'After Hours',
+        artists: [CardRef(id: 'the-weeknd', name: 'The Weeknd')],
+      );
+      final rig = MenuRig();
+      await rig.pump(tester, _tile(card));
+      await _openMenu(tester, card);
+      await tapMenuRow(tester, find.text(_en.libraryMenuGoTo));
+      await settleMenu(tester);
+      expect(find.text(_en.libraryMenuKindArtist), findsOneWidget);
+      await tapMenuRow(tester, find.text(_en.libraryMenuKindAlbum));
+      await settleMenu(tester);
+      expect(find.text('album page after-hours'), findsOneWidget);
     });
   });
 
