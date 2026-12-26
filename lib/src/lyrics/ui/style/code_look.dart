@@ -32,8 +32,9 @@ class CodeLyricsLook extends LyricsStyleLook {
   ValueListenable<KLocateSide>? _browsing;
   VoidCallback? _follow;
 
-  /// The caret of the sung line, as its row last told.
-  ({int index, RenderBox sweep, Rect cell})? _caret;
+  /// The caret of the sung line as its row last told, in the row's own
+  /// coordinates: they hold for the row built anew once it is scrolled back.
+  ({int index, Rect cell})? _caret;
 
   @override
   double anchor({required bool replies}) => _anchor;
@@ -126,14 +127,16 @@ class CodeLyricsLook extends LyricsStyleLook {
     int index,
     RenderBox sweep,
     Rect cell, {
+    required RenderObject row,
     required bool timed,
   }) {
     final before = _caret;
-    _caret = (index: index, sweep: sweep, cell: cell);
+    final at = MatrixUtils.transformRect(sweep.getTransformTo(row), cell);
+    _caret = (index: index, cell: at);
     // Along its row the caret asks for no scroll.
     if (before == null ||
         before.index != index ||
-        (before.cell.top - cell.top).abs() > 1) {
+        (before.cell.top - at.top).abs() > 1) {
       _follow?.call();
     }
   }
@@ -157,13 +160,9 @@ class CodeLyricsLook extends LyricsStyleLook {
           .clamp(double.negativeInfinity, top - _edge * height);
     }
     final caret = _caret;
-    if (caret == null || caret.index != index || !caret.sweep.attached) {
-      return want;
-    }
-    final cell = MatrixUtils.transformRect(
-      caret.sweep.getTransformTo(line),
-      caret.cell,
-    );
+    if (caret == null || caret.index != index) return want;
+    // The top of the line is the top of its row.
+    final cell = caret.cell;
     final low = top + cell.bottom - (1 - _edge) * height;
     final high = top + cell.top - _edge * height;
     final kept = want < low ? low : want;

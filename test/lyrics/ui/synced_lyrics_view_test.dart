@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
@@ -113,7 +114,7 @@ void main() {
     late LyricPlayback playback;
 
     /// Sixty words a second apart, from 1 s, between two short lines.
-    Lyrics tall({required bool timed}) {
+    Lyrics tall({required bool timed, int after = 1}) {
       final text = List.filled(60, 'abcd').join(' ');
       return Lyrics(
         lines: [
@@ -132,14 +133,19 @@ void main() {
                   ),
             ],
           ),
-          const LyricLine(Duration(seconds: 61), 'after'),
+          for (var i = 0; i < after; i++)
+            LyricLine(Duration(seconds: 61 + i), 'after'),
         ],
         synced: true,
         origin: LyricsOrigin.lrc,
       );
     }
 
-    Future<void> open(WidgetTester tester, {required bool timed}) async {
+    Future<void> open(
+      WidgetTester tester, {
+      required bool timed,
+      int after = 1,
+    }) async {
       playback = LyricPlayback();
       addTearDown(playback.dispose);
       playback.playing.value = true;
@@ -153,7 +159,7 @@ void main() {
       await host.pump(
         tester,
         _view(
-          tall(timed: timed),
+          tall(timed: timed, after: after),
           height: height,
           style: LyricsStyle.code,
         ),
@@ -210,6 +216,28 @@ void main() {
       playback.report(30000);
       await settleScroll(tester);
       expect(_offset(tester), at);
+    });
+
+    testWidgets('the back button glides straight to the row of the caret', (
+      tester,
+    ) async {
+      await open(tester, timed: true, after: 40);
+      playback.report(31500);
+      await settleScroll(tester);
+      await settleScroll(tester);
+      final kept = _offset(tester);
+      // Far enough that the sung line is built anew.
+      await tester.drag(_list, const Offset(0, -2000));
+      await tester.pump();
+      expect(words(), findsNothing);
+      await tester.tap(_back);
+      final seen = <double>[];
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 25));
+        seen.add(_offset(tester));
+      }
+      expect(seen.last, closeTo(kept, 1));
+      expect(seen.reduce(math.min), greaterThan(kept - 1), reason: '$seen');
     });
 
     testWidgets('a line that fits stands at 46 %', (tester) async {

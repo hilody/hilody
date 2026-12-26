@@ -95,12 +95,14 @@ String codeQuotes(String text) {
   });
 }
 
-/// Where the caret stands: [cell] in the coordinates of [sweep]. [timed]: it
-/// follows the singer; else it only marks the end of the line.
+/// Where the caret stands: [cell] in the coordinates of [sweep], which is in
+/// [row]. [timed]: it follows the singer; else it only marks the end of the
+/// line.
 typedef CodeCaretMoved = void Function(
   int index,
   RenderBox sweep,
   Rect cell, {
+  required RenderObject row,
   required bool timed,
 });
 
@@ -703,7 +705,13 @@ class _CodeRowState extends ConsumerState<CodeRow> {
       // The list and the card follow the words.
       if (!mounted || !_current || closing) return;
       blink.moved();
-      widget.onCaret?.call(_parts.index, sweep, cell, timed: timed);
+      widget.onCaret?.call(
+        _parts.index,
+        sweep,
+        cell,
+        row: context.findRenderObject()!,
+        timed: timed,
+      );
     },
   );
 }

@@ -54,7 +54,13 @@ class _CodeDeckState extends State<CodeDeck> {
     }
   }
 
-  void _onCaret(int index, RenderBox sweep, Rect cell, {required bool timed}) {
+  void _onCaret(
+    int index,
+    RenderBox sweep,
+    Rect cell, {
+    required RenderObject row,
+    required bool timed,
+  }) {
     _caret = (sweep: sweep, cell: cell, timed: timed);
     _place();
   }
