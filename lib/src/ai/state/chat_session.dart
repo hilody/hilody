@@ -412,8 +412,6 @@ class ChatSessionController extends Notifier<ChatSessionState> {
   /// A chat made before any chat plugin was installed takes the first one to
   /// appear. A chat whose plugin was removed keeps its install id and is left.
   Future<void> _bindFirstPlugin() async {
-    // Also called while the provider builds, before there is a state.
-    await null;
     if (!ref.mounted) return;
     final id = state.conversationId;
     if (id != null) await _bindIfUnbound(id);

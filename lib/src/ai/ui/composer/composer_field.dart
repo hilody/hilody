@@ -341,12 +341,8 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
     final skills = _skills(ref.watch(chatSkillsProvider).value);
     final broken = ref.watch(brokenSkillIdsProvider);
     final lines = ref.watch(skillLinesProvider);
-    // Painted only with a draft after it: alone it needs no marking.
     final slash = skills == null ? null : _slash;
-    widget.controller.slashEnd =
-        slash != null && widget.controller.text.length > slash.length + 1
-        ? slash.length + 1
-        : 0;
+    widget.controller.slashEnd = slash == null ? 0 : slash.length + 1;
     final field = Focus(
       onKeyEvent: _onKey,
       child: Semantics(
@@ -377,7 +373,7 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
               broken: broken,
               lines: lines,
               selected: _highlightedSkill(skills),
-              onChoose: (skill) => _chooseSkill(skill, slash!),
+              onChoose: (skill) => _chooseSkill(skill, slash),
               onStore: () => _openSkills(aiSettingsSkillStoreLocation),
               onManage: () => _openSkills(aiSettingsSkillsLocation),
             )

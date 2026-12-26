@@ -70,11 +70,14 @@ class _OptionsButtonState extends State<_OptionsButton> {
         : needed
         ? l10n.aiChatModelNeeded
         : view.model!;
-    final service = gone
+    // "Plugin removed · choose another" already says what [text] would.
+    final service = plugin != null
+        ? '${plugin.name} · $text'
+        : gone
         ? l10n.aiChatPluginGone
-        : plugin?.name ?? l10n.aiChatActionPickPlugin;
+        : '${l10n.aiChatActionPickPlugin} · $text';
     final label =
-        '${l10n.aiChatOptionsTitle}: $service · $text · '
+        '${l10n.aiChatOptionsTitle}: $service · '
         '${l10n.aiChatPermissionLabel(permissionName(l10n, view.permission))}';
     // Locked while a turn runs: nothing in the panel could be changed.
     final open = view.permissionPickerEnabled

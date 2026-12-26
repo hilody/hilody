@@ -10,7 +10,7 @@ typedef AutoModeConfirm = Future<bool> Function(
   required AutoModeScope scope,
 });
 
-/// The confirm the permission picker uses; tests override it.
+/// The confirm the chat options panel uses; tests override it.
 final chatAutoModeConfirmProvider = Provider<AutoModeConfirm>(
   (ref) => confirmAutoMode,
 );

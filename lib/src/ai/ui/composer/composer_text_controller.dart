@@ -24,8 +24,8 @@ class ComposerTextController extends TextEditingController {
   /// field. Shown as warnings until the text changes.
   Set<String> missing = const {};
 
-  /// Length of the leading "/word" to paint like a variable, 0 for none; set
-  /// by the field while the skill list is open over a draft.
+  /// Length of the leading "/word" while the skill list is open, else 0.
+  /// Painted like a variable when a draft follows; alone it needs no marking.
   int slashEnd = 0;
 
   @override
@@ -48,10 +48,10 @@ class ComposerTextController extends TextEditingController {
       composing: withComposing ? value.composing : TextRange.empty,
       style: style,
       spans: [
-        if (slashEnd > 0)
+        if (slashEnd > 0 && slashEnd < text.length)
           TemplateSpan(
             start: 0,
-            end: slashEnd.clamp(0, text.length),
+            end: slashEnd,
             name: '',
             kind: TemplateSpanKind.ok,
           ),
