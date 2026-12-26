@@ -112,6 +112,21 @@ void main() {
       expect(store.deletes, isEmpty);
     });
 
+    test('a name the user left alone keeps what the site set since', () async {
+      final store = FakeWebCookieStore([_c('a', 'rotated'), _c('b', '2')]);
+      expect(
+        await saveSiteCookies(
+          store,
+          _url,
+          before: const [('a', 'old'), ('b', '2')],
+          after: const [('a', 'old'), ('b', '9')],
+          now: _now,
+        ),
+        isTrue,
+      );
+      expect(_jar(store), 'a=rotated@null b=9@null');
+    });
+
     test('a changed value keeps every attribute', () async {
       final store = FakeWebCookieStore([
         _c('a', '1', domain: '.youtube.com'),
@@ -193,7 +208,7 @@ void main() {
           '__Host-a',
           '1',
           domain: 'music.youtube.com',
-          path: '/x',
+          path: '/',
           isSecure: false,
         ),
       ]);
