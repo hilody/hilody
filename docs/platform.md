@@ -146,7 +146,7 @@ inside `didInitializeImplicitFlutterEngine`:
 
 | Channel | Native owner | Dart caller | Methods / events |
 |---|---|---|---|
-| `hilody/documents` | `DocumentChannel.swift` | `DocumentChannel`, `IosDocumentPicker`, `DocumentsAudioCatalog` | `pickFolder` (optional security-scoped bookmark when external to container), `openAccess` (batch resolve + renew bookmarks, 4 s deadline, skips `.Trash`), `adoptAccess`, `closeAccess`, `open`, `export` (temp copy via `UIDocumentPickerViewController`), `read` (bounded `NSFileCoordinator`, 30 s timeout), `discard` (no-op); `create` returns `unavailable`, `write` returns `unsupported` |
+| `hilody/documents` | `DocumentChannel.swift` | `DocumentChannel`, `IosDocumentPicker`, `DocumentsAudioCatalog` | `pickFolder` (optional security-scoped bookmark when external to container), `openAccess` (batch resolve + renew bookmarks, 4 s deadline, skips `.Trash`), `adoptAccess`, `discardAccess` (releases a picked folder that was not adopted), `closeAccess`, `open`, `export` (temp copy via `UIDocumentPickerViewController`), `read` (bounded `NSFileCoordinator`, 30 s timeout), `discard` (no-op); `create` returns `unavailable`, `write` returns `unsupported` |
 | `hilody/links` | `LinkChannel.swift` | `ChannelLinkOpener` | `open({url})` -> `bool`. Same `https`/no-userinfo rule and no-logging invariant as Android; calls `UIApplication.shared.open`. |
 | `hilody/network_cost` | `NetworkCostChannel.swift` | `ChannelNetworkCost` | EventChannel backed by `NWPathMonitor` while Dart listens (`unsatisfied` -> `offline`, `isExpensive || isConstrained` -> `metered`, else `unmetered`). |
 | `hilody/web_data` | `WebDataChannel.swift` | `clearWebsiteData` | `clear` -> `true`: every data type of the default `WKWebsiteDataStore`. |

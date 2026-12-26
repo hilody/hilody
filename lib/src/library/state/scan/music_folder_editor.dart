@@ -74,6 +74,7 @@ class MusicFolderEditor {
     String path, {
     bool fromCatalog = false,
   }) async {
+    var adopted = false;
     try {
       final normal = normalizeRootPath(path.trim());
       final root = fromCatalog ? normal : await catalog.canonicalize(normal);
@@ -107,6 +108,7 @@ class MusicFolderEditor {
       if (bookmark != null) {
         try {
           await catalog.adoptAccess(written.sourceId, path);
+          adopted = true;
         } on Object catch (e, st) {
           _log.warning('could not adopt folder access', e, st);
         }
@@ -123,6 +125,15 @@ class MusicFolderEditor {
     } on Object catch (e, st) {
       _log.warning('adding $path failed', e, st);
       return const FolderWriteFailed();
+    } finally {
+      // A refused or failed pick must not keep its access until the app exits.
+      if (!adopted) {
+        try {
+          await catalog.discardAccess(path);
+        } on Object catch (e, st) {
+          _log.warning('could not release folder access', e, st);
+        }
+      }
     }
   }
 
