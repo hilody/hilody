@@ -398,6 +398,66 @@ void main() {
     },
   );
 
+  testWidgets('a long line of code follows its caret, a whole row at a time', (
+    tester,
+  ) async {
+    final playback = LyricPlayback();
+    addTearDown(playback.dispose);
+    final parts = [for (var i = 0; i < 24; i++) 'word$i'];
+    var from = 0;
+    final words = <LyricWord>[];
+    for (final (i, part) in parts.indexed) {
+      words.add(
+        LyricWord(
+          Duration(seconds: i),
+          Duration(seconds: i + 1),
+          from,
+          from + part.length,
+        ),
+      );
+      from += part.length + 1;
+    }
+    final song = Lyrics(
+      lines: [LyricLine(Duration.zero, parts.join(' '), words: words)],
+      synced: true,
+      origin: LyricsOrigin.lrc,
+    );
+    playback
+      ..playing.value = true
+      ..report(0);
+    await _page(
+      tester,
+      resolved: _code,
+      lyrics: LyricsShown(song),
+      line: 0,
+      playback: playback,
+    );
+    final paragraph = find.textContaining('word23', findRichText: true);
+    final rows = find.byType(KRollRows);
+    expect(
+      tester.getRect(paragraph).bottom,
+      greaterThan(tester.getRect(rows).bottom),
+    );
+    final before = tester.getRect(paragraph).top;
+    playback.report(23500);
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(tester.getRect(paragraph).top, lessThan(before));
+    playback.playing.value = false;
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('code without times is numbered from one and stands still', (
+    tester,
+  ) async {
+    await _page(tester, resolved: _code, lyrics: LyricsShown(plainLyrics(3)));
+    expect(find.byType(CodeRow), findsNWidgets(3));
+    expect(find.text('1'), findsOneWidget);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
   final ground = find.byKey(codeGroundKey);
 
   for (final height in [43.0, 144.0]) {
