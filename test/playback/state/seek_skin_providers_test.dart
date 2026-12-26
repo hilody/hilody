@@ -32,7 +32,7 @@ SkinPackage _readSkin(String slug) =>
 HeldSkinPackage _heldOf(String slug, {double dpr = 2}) {
   final pkg = _readSkin(slug);
   return HeldSkinPackage(
-    spec: pkg.manifest.seekbar,
+    spec: pkg.manifest.seekbar!,
     assets: pkg.assets,
     dpr: dpr,
   );
@@ -211,7 +211,7 @@ void main() {
       final pkg = _readSkin('rocket');
       var cancelAfterFirst = false;
       final result = await decodeSkin(
-        pkg.manifest.seekbar,
+        pkg.manifest.seekbar!,
         pkg.assets,
         2,
         loader: codec.loader(),
@@ -228,7 +228,7 @@ void main() {
     test('a skin without images decodes to an empty skin', () async {
       final pkg = _readSkin('neon');
       final skin = (await decodeSkin(
-        pkg.manifest.seekbar,
+        pkg.manifest.seekbar!,
         pkg.assets,
         2,
         loader: codec.loader(),
@@ -241,7 +241,7 @@ void main() {
     test('a missing asset is a problem by name', () async {
       final pkg = _readSkin('rocket');
       final skin = (await decodeSkin(
-        pkg.manifest.seekbar,
+        pkg.manifest.seekbar!,
         const {},
         2,
         loader: codec.loader(),

@@ -234,7 +234,8 @@ class SkinPreviewSession extends ChangeNotifier {
 
   playback_skin.HeldSkinPackage? decodeKeyFor(double dpr) {
     final package = previewPackage;
-    if (package == null) return null;
+    final spec = package?.manifest.seekbar;
+    if (package == null || spec == null) return null;
     final sourceKey = _held?.token ?? package;
     final norm = playback_skin.normalizeSkinDpr(dpr);
     if (_decodedHeldKey != null &&
@@ -245,7 +246,7 @@ class SkinPreviewSession extends ChangeNotifier {
     _decodedSource = sourceKey;
     _decodedHeldDpr = norm;
     return _decodedHeldKey = playback_skin.HeldSkinPackage(
-      spec: package.manifest.seekbar,
+      spec: spec,
       assets: package.assets,
       dpr: norm,
     );

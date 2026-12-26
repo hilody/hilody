@@ -11,6 +11,9 @@ import '../../../playback/domain/seek_style_tuning.dart';
 import '../../../playback/domain/skin_seek_style.dart';
 import '../../../playback/state/seek_skin_providers.dart';
 import '../../../plugins/domain/package/package_problem.dart';
+import '../../../plugins/domain/package/seekbar_spec.dart';
+import '../../../plugins/domain/package/seekbar_track_read.dart';
+import '../../../plugins/domain/skins/skin_manifest.dart';
 import '../../../plugins/domain/skins/skin_package.dart';
 import '../../../plugins/domain/skins/skin_package_reader.dart';
 import 'skin_preview_frame.dart';
@@ -257,6 +260,11 @@ Future<SkinPreviewPngPair> renderSkinPreviewPair({
   }
 }
 
+/// Xem thử and the export draw the seek bar: a skin without one gets the
+/// flat bar.
+SeekbarSpec seekbarSpecForPreview(SkinManifest manifest) =>
+    manifest.seekbar ?? const SeekbarSpec(track: defaultSeekbarTrack);
+
 /// Builds a [SeekStyleDraw] for an in-memory [SkinPackage].
 SeekStyleDraw skinPreviewDrawOfPackage(
   SkinPackage package, {
@@ -271,7 +279,7 @@ SeekStyleDraw skinPreviewDrawOfPackage(
     revision: 0,
     author: m.author,
     description: m.description,
-    spec: m.seekbar,
+    spec: seekbarSpecForPreview(m),
   );
   return seekStyleDrawOf(DrawnSkin(style), SeekStyleTuning.empty);
 }
@@ -286,7 +294,7 @@ Future<SkinPreviewPngPair> renderSkinPackagePreviewPair(
   return renderSkinPreviewPair(
     draw: draw,
     decode: () => decodeSkin(
-      package.manifest.seekbar,
+      seekbarSpecForPreview(package.manifest),
       package.assets,
       skinPreviewPixelRatio,
     ),

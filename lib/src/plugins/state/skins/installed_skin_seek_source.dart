@@ -83,7 +83,8 @@ List<InstalledSeekbarSkinRecord> buildInstalledSeekbarSkinRecords(
     final manifest = view.manifest;
     final unreadableReason = switch (view.unreadableReason) {
       final reason? => reason,
-      null when manifest == null || !validDir => SkinUnreadableReason.broken,
+      null when manifest?.seekbar == null || !validDir =>
+        SkinUnreadableReason.broken,
       null => null,
     };
 

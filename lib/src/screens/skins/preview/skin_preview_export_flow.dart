@@ -96,7 +96,7 @@ Future<void> exportSkinPreviewZip(
   final Future<DecodedSkin?> Function() decode;
   if (previewPackage != null) {
     decode = () => decodeSkin(
-      previewPackage.manifest.seekbar,
+      seekbarSpecForPreview(previewPackage.manifest),
       previewPackage.assets,
       skinPreviewPixelRatio,
       loader: loader,

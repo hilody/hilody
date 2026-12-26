@@ -3,12 +3,15 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
 import 'package:hilody/src/plugins/domain/package/package_problem.dart';
 import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_limits.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_manifest.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_manifest_parser.dart';
 import 'package:hilody/src/plugins/domain/package/skin_warning.dart';
+
+import '../fixtures/lyrics_parts.dart';
 
 Map<String, Object?> _validSkin([Map<String, Object?>? over]) => {
   'schema': 1,
@@ -60,8 +63,8 @@ void main() {
     expect(m.seekbarPreview.light, 'preview/seekbar-light.webp');
     expect(m.seekbarPreview.dark, 'preview/seekbar-dark.webp');
     expect(m.seekbarPreview.isSinglePath, isFalse);
-    expect(m.seekbar.track, isA<WaveTrack>());
-    expect(m.seekbar.glow, 8);
+    expect(m.seekbar!.track, isA<WaveTrack>());
+    expect(m.seekbar!.glow, 8);
   });
 
   test('accepts a UTF-8 BOM', () {
@@ -140,13 +143,13 @@ void main() {
         },
       }),
     );
-    expect(parsed.manifest.seekbar.glow, 16);
-    expect(parsed.manifest.seekbar.baseline, 0.2);
+    expect(parsed.manifest.seekbar!.glow, 16);
+    expect(parsed.manifest.seekbar!.baseline, 0.2);
     expect(
-      (parsed.manifest.seekbar.track as WaveTrack).density,
+      (parsed.manifest.seekbar!.track as WaveTrack).density,
       WaveDensity.mid,
     );
-    expect(parsed.manifest.seekbar.primary, isNull);
+    expect(parsed.manifest.seekbar!.primary, isNull);
 
     expect(parsed.warnings.total, 4);
     expect(parsed.warnings.items, const [
@@ -229,7 +232,7 @@ void main() {
         },
       }),
     );
-    final thumb = parsed.manifest.seekbar.thumb as SpriteThumb;
+    final thumb = parsed.manifest.seekbar!.thumb as SpriteThumb;
     expect(thumb.width, 32);
     expect(thumb.height, 32);
     expect(parsed.warnings.items, const [
@@ -351,7 +354,7 @@ void main() {
         },
       }),
     );
-    expect(parsed.manifest.seekbar.thumb, isNull);
+    expect(parsed.manifest.seekbar!.thumb, isNull);
     expect(parsed.warnings.total, 1);
     expect(
       parsed.warnings.items.single,
@@ -362,5 +365,104 @@ void main() {
         fallback: SkinWarningFallback.dropped,
       ),
     );
+  });
+
+  group('parts', () {
+    const chat = {'kind': 'chat'};
+    const unknown = {'kind': 'code'};
+
+    test('a package with a seek bar, lyrics, or both', () {
+      showLyricsPart();
+      expect(_ok(_validSkin()).manifest.parts.keys, ['seekbar']);
+
+      final lyricsOnly = _ok(
+        _validSkin({'lyrics': chat, 'preview': <String, Object?>{}})
+          ..remove('seekbar'),
+      ).manifest;
+      expect(lyricsOnly.parts.keys, ['lyrics']);
+      expect(lyricsOnly.seekbar, isNull);
+      expect(lyricsOnly.specOf<LyricsSpec>()!.kind, LyricsSkinKind.chat);
+
+      final both = _ok(
+        _validSkin({
+          'lyrics': chat,
+          'preview': {
+            'seekbar': 'preview/seekbar.webp',
+            'lyrics': 'preview/lyrics.webp',
+          },
+        }),
+      );
+      expect(both.manifest.parts.keys, ['seekbar', 'lyrics']);
+      expect(
+        both.manifest.previewPathsOf('lyrics').light,
+        'preview/lyrics.webp',
+      );
+      expect(both.warnings.isEmpty, isTrue);
+    });
+
+    test('a preview that is not an object warns once for two parts', () {
+      showLyricsPart();
+      final parsed = _ok(_validSkin({'lyrics': chat, 'preview': 'x'}));
+      expect(parsed.warnings.items.map((w) => w.path), ['preview']);
+    });
+
+    test('no part, or only a part the app does not know, is broken', () {
+      showLyricsPart();
+      for (final json in [
+        _validSkin()..remove('seekbar'),
+        _validSkin({'cover': chat})..remove('seekbar'),
+      ]) {
+        expect(_err(json), isA<InvalidManifest>());
+      }
+      expect(_ok(_validSkin({'cover': chat})).warnings.isEmpty, isTrue);
+    });
+
+    test('an unknown lyrics kind needs a newer app only when alone', () {
+      showLyricsPart();
+      expect(
+        _err(_validSkin({'lyrics': unknown})..remove('seekbar')),
+        isA<NeedsNewerApp>(),
+      );
+      final two = _ok(_validSkin({'lyrics': unknown}));
+      expect(two.manifest.parts.keys, ['seekbar']);
+      expect(two.manifest.skippedParts, {'lyrics'});
+      expect(two.warnings.items.single.path, 'lyrics');
+      expect(
+        two.warnings.items.single.problem,
+        SkinWarningProblem.unsupportedPart,
+      );
+    });
+
+    test('broken lyrics are dropped, or break a lyrics-only package', () {
+      showLyricsPart();
+      const bad = {'kind': 'scene', 'font': 5};
+      final two = _ok(_validSkin({'lyrics': bad}));
+      expect(two.manifest.parts.keys, ['seekbar']);
+      expect(two.warnings.items.single.part, 'lyrics');
+      expect(two.warnings.items.single.problem, SkinWarningProblem.droppedPart);
+      final alone = _err(_validSkin({'lyrics': bad})..remove('seekbar'));
+      expect(alone, isA<InvalidManifest>());
+      expect(alone.detail, 'lyrics.rest');
+    });
+
+    test('a broken seek bar is not dropped in favour of the lyrics', () {
+      showLyricsPart();
+      final problem = _err(_validSkin({'seekbar': 'x', 'lyrics': chat}));
+      expect(problem.detail, 'seekbar');
+    });
+
+    test('while lyrics are hidden a lyrics-only package needs a newer app', () {
+      expect(
+        _err(_validSkin({'lyrics': chat})..remove('seekbar')),
+        isA<NeedsNewerApp>(),
+      );
+      final two = _ok(_validSkin({'lyrics': chat}));
+      expect(two.manifest.parts.keys, ['seekbar']);
+      expect(two.warnings.items.single.part, 'lyrics');
+      expect(
+        two.warnings.items.single.problem,
+        SkinWarningProblem.unsupportedPart,
+      );
+    });
   });
 }

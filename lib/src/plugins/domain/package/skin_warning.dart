@@ -13,6 +13,9 @@ enum SkinWarningProblem {
   invalidColor,
   invalidPath,
   droppedPart,
+
+  /// A whole part made for a newer app was left out.
+  unsupportedPart,
   previewNotFound,
   previewTooLarge,
   previewUnreadable,
@@ -117,8 +120,9 @@ class SkinWarning {
   final int? expectedWidth;
   final int? expectedHeight;
 
-  /// Part name (`thumb` or `emitter`) when [problem] is
-  /// [SkinWarningProblem.droppedPart].
+  /// Name of what was left out (`thumb`, `emitter`, or a whole skin part such
+  /// as `lyrics`) when [problem] is [SkinWarningProblem.droppedPart] or
+  /// [SkinWarningProblem.unsupportedPart].
   final String? part;
 
   /// Concrete replacement value when [fallback] is [SkinWarningFallback.value]:

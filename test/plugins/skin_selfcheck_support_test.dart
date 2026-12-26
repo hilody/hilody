@@ -15,6 +15,7 @@ import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
 import 'package:hilody/src/plugins/domain/package/skin_warning.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_install_result.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_install_rules.dart';
+import 'package:hilody/src/plugins/domain/skins/seekbar_skin_part.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_manifest.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_package.dart';
 import 'package:hilody/src/plugins/state/skins/skin_ops.dart';
@@ -61,11 +62,16 @@ HeldSkinPackage _heldSkin(String installId) => HeldSkinPackage(
       author: 'test',
       license: 'MIT',
       description: '',
-      seekbarPreview: SkinPreviewPaths.empty,
-      seekbar: const SeekbarSpec(track: WaveTrack(kind: WaveKind.bars)),
+      parts: {
+        'seekbar': SkinManifestPart(
+          SeekbarSkinPart(),
+          const SeekbarSpec(track: WaveTrack(kind: WaveKind.bars)),
+          preview: SkinPreviewPaths.empty,
+        ),
+      },
     ),
     assets: const {},
-    seekbarPreview: SkinPreviewImages.empty,
+    previews: {'seekbar': SkinPreviewImages.empty},
     warnings: SkinWarnings.empty,
     sha256: 'a' * 64,
     size: 128,

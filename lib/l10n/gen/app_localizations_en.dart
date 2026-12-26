@@ -17923,6 +17923,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String skinsWarnUnsupportedPart(String path, String part) {
+    return '$path: needs a newer app, dropped $part';
+  }
+
+  @override
   String skinsWarnPreviewNotFound(String path, String fallback) {
     return '$path: preview image not found in package, $fallback';
   }

@@ -16605,6 +16605,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String skinsWarnUnsupportedPart(String path, String part) {
+    return '$path: cần bản app mới, bỏ phần $part';
+  }
+
+  @override
   String skinsWarnPreviewNotFound(String path, String fallback) {
     return '$path: không có ảnh này trong gói, $fallback';
   }
