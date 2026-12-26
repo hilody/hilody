@@ -38,6 +38,7 @@ import 'package:hilody/src/screens/skins/preview/skin_preview_capture.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_controls.dart';
 import 'package:hilody/src/lyrics/ui/style/dialog_box.dart';
 import 'package:hilody/src/lyrics/ui/style/dialog_art.dart';
+import 'package:hilody/src/lyrics/ui/style/dialog_skin_art.dart';
 import 'package:hilody/src/lyrics/ui/style/dialog_stage.dart';
 import 'package:hilody/src/lyrics/ui/style/dialog_still.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_stage.dart';
@@ -924,6 +925,8 @@ void main() {
       Finder shown(Finder matching) =>
           find.descendant(of: still, matching: matching);
       expect(shown(find.text('Mira Vale')), findsOneWidget);
+      // One slice of the scene: two laid over each other look broken.
+      expect(shown(find.byType(DialogSkinScene)), findsOneWidget);
       expect(shown(find.byType(DialogPortraitFrame)), findsOneWidget);
       final frame = tester.widget<DialogPortraitFrame>(
         find.byType(DialogPortraitFrame),
@@ -937,19 +940,23 @@ void main() {
     }
   });
 
-  testWidgets('the picture of a dialog skin holds the sky and the foot of its '
-      'scene', (tester) async {
+  testWidgets('the picture of a dialog skin holds one slice of its scene, '
+      'its sliding layers moved along', (tester) async {
     await tester.runAsync(() async {
-      // A tile red above and blue below.
+      // A tile red above and blue below, with a green post near its left.
       final recorder = ui.PictureRecorder();
       Canvas(recorder)
         ..drawRect(
-          const Rect.fromLTWH(0, 0, 480, 260),
+          const Rect.fromLTWH(0, 0, 480, 316),
           Paint()..color = const Color(0xFFFF0000),
         )
         ..drawRect(
-          const Rect.fromLTWH(0, 260, 480, 260),
+          const Rect.fromLTWH(0, 316, 480, 204),
           Paint()..color = const Color(0xFF0000FF),
+        )
+        ..drawRect(
+          const Rect.fromLTWH(30, 316, 6, 204),
+          Paint()..color = const Color(0xFF00FF00),
         );
       final tile = await recorder.endRecording().toImage(480, 520);
       final pair = await captureLyricsPreviewPair(
@@ -970,8 +977,9 @@ void main() {
         for (var c = 0; c < 3; c++)
           rgba.getUint8((y * image.width + x) * 4 + c),
       ];
-      expect(at(2, 2), [255, 0, 0]);
-      expect(at(2, 317), [0, 0, 255]);
+      expect(at(4, 20), [255, 0, 0]);
+      expect(at(4, 100), [0, 255, 0]);
+      expect(at(796, 100), [0, 0, 255]);
       image.dispose();
       codec.dispose();
     });

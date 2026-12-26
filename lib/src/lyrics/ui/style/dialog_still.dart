@@ -15,16 +15,18 @@ import 'dialog_skin_art.dart';
 /// Who speaks in the picture: nobody the user has.
 const String _speaker = 'Mira Vale';
 
-/// How much of a scene tile stands above the top of the picture, in the two
-/// cuts of it: the sky with its moon or sun, and the foot, lifted so that what
-/// stands on the ground shows over the box.
-const double _sky = 56;
-const double _foot = 300;
+/// How much of a scene tile stands above the top of the picture: the slice
+/// with the sky over what stands on the ground.
+const double _above = 296;
+
+/// Where the sliding layers stand: at its start one may lie over a shape of
+/// the layer under it.
+const Duration _slid = Duration(seconds: 15);
 
 /// Tones of [_FigurePainter]: the ground and the hair part from the face.
 const _tones = (low: 40.0, mid: 120.0, high: 230.0);
 
-/// The still picture of a skin: the top and the foot of its scene, and its box
+/// The still picture of a skin: a slice of its scene, and its box
 /// half way through [line], with a figure the app draws as the singer.
 class DialogStill extends StatelessWidget {
   const DialogStill({super.key, required this.drawing, required this.line});
@@ -89,20 +91,13 @@ class DialogStill extends StatelessWidget {
           return Stack(
             fit: StackFit.expand,
             children: [
-              DialogSkinScene(layers: spec.scene, clock: null, fromTop: _sky),
-              // The foot of the tile, fading into its sky.
-              ShaderMask(
-                blendMode: BlendMode.dstIn,
-                shaderCallback: (bounds) => ui.Gradient.linear(
-                  bounds.topCenter,
-                  bounds.bottomCenter,
-                  const [Colors.transparent, Colors.black],
-                  const [.18, .45],
-                ),
+              // The clock stands, so this moves nothing.
+              MediaQuery(
+                data: MediaQuery.of(context).copyWith(disableAnimations: false),
                 child: DialogSkinScene(
                   layers: spec.scene,
-                  clock: null,
-                  fromTop: _foot,
+                  clock: const AlwaysStoppedAnimation(_slid),
+                  fromTop: _above,
                 ),
               ),
               if (stands)
