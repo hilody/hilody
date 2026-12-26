@@ -153,7 +153,7 @@ void main() {
     final first = page();
     // Where the second page starts, found by the reports alone.
     var turn = 25000;
-    while (page() == first) {
+    while (page() == first && turn < 70000) {
       playback.report(turn += 500);
       await tester.pump();
     }
