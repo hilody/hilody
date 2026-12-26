@@ -4595,6 +4595,271 @@ void main() {
       },
     );
   });
+
+  group('a page that brings nothing but a new token', () {
+    CloudSongItem hit(String locator) => _song('a', locator, locator);
+
+    /// Pages by token; a missing one fails.
+    Future<Result<T, SourceError>> answer<T>(
+      List<String?> asked,
+      Map<String?, T> pages,
+      String? token,
+    ) async {
+      asked.add(token);
+      return switch (pages[token]) {
+        final page? => Ok(page),
+        null => const Err(SourceError(SourceErrorKind.protocol)),
+      };
+    }
+
+    BrowsePage<CloudAlbumCard> albums(List<String> ids, [String? next]) =>
+        BrowsePage(
+          items: [for (final id in ids) _album('a', id, id)],
+          nextPageToken: next,
+        );
+
+    Future<(ProviderContainer, List<String?>)> openAlbums(
+      Map<String?, BrowsePage<CloudAlbumCard>> pages,
+    ) async {
+      final asked = <String?>[];
+      final container = createContainer(
+        accounts: [_account('a', SourceKind.subsonic)],
+        adapters: {
+          'a': FakeCloudBrowse(
+            onAlbums: (token, _) => answer(asked, pages, token),
+          ),
+        },
+      );
+      container.listen(cloudAccountsProvider, (_, _) {});
+      container.listen(cloudAlbumsProvider(SourceKind.subsonic), (_, _) {});
+      await pumpEventQueue();
+      return (container, asked);
+    }
+
+    CloudPagedListState<CloudAlbumCard> shown(ProviderContainer container) =>
+        container.read(cloudAlbumsProvider(SourceKind.subsonic));
+
+    test('a list reads on until something shows', () async {
+      final (container, asked) = await openAlbums({
+        null: albums([], '1'),
+        '1': albums([], '2'),
+        '2': albums(['x'], '3'),
+      });
+      expect(asked, [null, '1', '2']);
+      expect(shown(container).items.single.id, 'x');
+      expect(shown(container).nextPageToken, '3');
+    });
+
+    test('a list is empty only after the last page', () async {
+      final (container, asked) = await openAlbums({
+        null: albums([], '1'),
+        '1': albums([], '2'),
+        '2': albums([]),
+      });
+      expect(asked, [null, '1', '2']);
+      expect(shown(container).items, isEmpty);
+      expect(shown(container).hasMore, isFalse);
+      expect(shown(container).error, isNull);
+    });
+
+    test('a token handed back again ends the list', () async {
+      final (container, asked) = await openAlbums({
+        null: albums([], '1'),
+        '1': albums([], '1'),
+      });
+      expect(asked, [null, '1']);
+      expect(shown(container).hasMore, isFalse);
+    });
+
+    test('a failure on the way is retried from the page that failed', () async {
+      final pages = {
+        null: albums(['x'], '1'),
+        '1': albums([], '2'),
+      };
+      final (container, asked) = await openAlbums(pages);
+      final list = container.read(
+        cloudAlbumsProvider(SourceKind.subsonic).notifier,
+      );
+      await list.loadMore();
+      expect(shown(container).loadMoreFailed, isTrue);
+      expect(shown(container).nextPageToken, '2');
+      pages['2'] = albums(['y']);
+      await list.loadMore();
+      expect(asked, [null, '1', '2', '2']);
+      expect(shown(container).items.map((a) => a.id), ['x', 'y']);
+    });
+
+    test('a list that is gone asks for no further page', () async {
+      final asked = <String?>[];
+      final gate = Completer<void>();
+      final container = createContainer(
+        accounts: [_account('a', SourceKind.subsonic)],
+        adapters: {
+          'a': FakeCloudBrowse(
+            onAlbums: (token, _) async {
+              asked.add(token);
+              await gate.future;
+              return Ok(albums([], '${asked.length}'));
+            },
+          ),
+        },
+      );
+      container.listen(cloudAccountsProvider, (_, _) {});
+      final held = container.listen(
+        cloudAlbumsProvider(SourceKind.subsonic),
+        (_, _) {},
+      );
+      await pumpEventQueue();
+      held.close();
+      await pumpEventQueue();
+      gate.complete();
+      await pumpEventQueue();
+      expect(asked, [null]);
+    });
+
+    test('a folder reads on, at first and further down', () async {
+      FolderBrowsePage level(List<String> files, [String? next]) =>
+          FolderBrowsePage(
+            folders: const [],
+            files: [for (final f in files) hit(f)],
+            nextPageToken: next,
+          );
+      final asked = <String?>[];
+      final pages = {
+        null: level([], '1'),
+        '1': level([], '2'),
+        '2': level(['x.mp3'], '3'),
+        // A page of what is listed already brings nothing either.
+        '3': level(['x.mp3'], '4'),
+        '4': level([], '5'),
+      };
+      final container = createContainer(
+        accounts: [_account('a', SourceKind.webdav)],
+        adapters: {
+          'a': FakeCloudBrowse(
+            onLevel: (_, token, _) => answer(asked, pages, token),
+          ),
+        },
+      );
+      container.listen(cloudAccountsProvider, (_, _) {});
+      final provider = folderBrowseControllerProvider(SourceKind.webdav);
+      container.listen(provider, (_, _) {});
+      await pumpEventQueue();
+      expect(asked, [null, '1', '2']);
+      expect(container.read(provider).files.single.item.locator, 'x.mp3');
+
+      await container.read(provider.notifier).loadMore();
+      expect(container.read(provider).nextPageToken, '5');
+      expect(container.read(provider).loadMoreFailed, isTrue);
+      pages['5'] = level(['y.mp3']);
+      await container.read(provider.notifier).loadMore();
+      expect(asked, [null, '1', '2', '3', '4', '5', '5']);
+      expect(container.read(provider).files.map((f) => f.item.locator), [
+        'x.mp3',
+        'y.mp3',
+      ]);
+      expect(container.read(provider).hasMore, isFalse);
+    });
+
+    test('a folder with nothing to the last page is empty', () async {
+      final asked = <String?>[];
+      final pages = {
+        null: const FolderBrowsePage(
+          folders: [],
+          files: [],
+          nextPageToken: '1',
+        ),
+        '1': const FolderBrowsePage(folders: [], files: []),
+      };
+      final container = createContainer(
+        accounts: [_account('a', SourceKind.webdav)],
+        adapters: {
+          'a': FakeCloudBrowse(
+            onLevel: (_, token, _) => answer(asked, pages, token),
+          ),
+        },
+      );
+      container.listen(cloudAccountsProvider, (_, _) {});
+      final provider = folderBrowseControllerProvider(SourceKind.webdav);
+      container.listen(provider, (_, _) {});
+      await pumpEventQueue();
+      expect(asked, [null, '1']);
+      expect(container.read(provider).loading, isFalse);
+      expect(container.read(provider).hasMore, isFalse);
+    });
+
+    test('a library search reads on, at first and further down', () async {
+      CloudLibrarySearchResult found(List<String> songs, [String? next]) =>
+          CloudLibrarySearchResult(
+            songs: BrowsePage(
+              items: [for (final s in songs) hit(s)],
+              nextPageToken: next,
+            ),
+            albums: const BrowsePage(items: []),
+            artists: const BrowsePage(items: []),
+          );
+      final asked = <String?>[];
+      final container = createContainer(
+        accounts: [_account('a', SourceKind.subsonic)],
+        adapters: {
+          'a': FakeCloudBrowse(
+            onLibrarySearch: (_, token, _) => answer(asked, {
+              null: found([], '1'),
+              '1': found(['x'], '2'),
+              '2': found([], '3'),
+              '3': found(['y']),
+            }, token),
+          ),
+        },
+      );
+      container.listen(cloudAccountsProvider, (_, _) {});
+      final provider = cloudLibrarySearchProvider(SourceKind.subsonic);
+      container.listen(provider, (_, _) {});
+      await pumpEventQueue();
+      final search = container.read(provider.notifier);
+      await search.refresh('q');
+      await search.loadMore();
+      expect(asked, [null, '1', '2', '3']);
+      final state = container.read(provider) as CloudSearchLibraryResults;
+      expect(state.result.songs.items.map((s) => s.locator), ['x', 'y']);
+      expect(state.result.songs.nextPageToken, isNull);
+    });
+
+    test('a folder search reads on, at first and further down', () async {
+      FolderBrowsePage found(List<String> files, [String? next]) =>
+          FolderBrowsePage(
+            folders: const [],
+            files: [for (final f in files) hit(f)],
+            nextPageToken: next,
+          );
+      final asked = <String?>[];
+      final container = createContainer(
+        accounts: [_account('a', SourceKind.webdav)],
+        adapters: {
+          'a': FakeCloudBrowse(
+            supportsServerSearch: true,
+            onFolderSearch: (_, token, _) => answer(asked, {
+              null: found([], '1'),
+              '1': found(['x.mp3'], '2'),
+              '2': found([], '3'),
+              '3': found(['y.mp3']),
+            }, token),
+          ),
+        },
+      );
+      container.listen(cloudAccountsProvider, (_, _) {});
+      final provider = cloudFolderSearchProvider(SourceKind.webdav);
+      container.listen(provider, (_, _) {});
+      await pumpEventQueue();
+      final search = container.read(provider.notifier);
+      await search.refresh('q');
+      await search.loadMore();
+      expect(asked, [null, '1', '2', '3']);
+      final state = container.read(provider) as CloudSearchFolderResults;
+      expect(state.files.map((f) => f.item.locator), ['x.mp3', 'y.mp3']);
+      expect(state.hasMore, isFalse);
+    });
+  });
 }
 
 class _PostFilterListingBrowse extends Fake implements FolderCloudBrowse {

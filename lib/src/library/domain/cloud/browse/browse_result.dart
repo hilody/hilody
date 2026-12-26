@@ -29,6 +29,36 @@ final class BrowseOffline<T> extends BrowseResult<T> {
   const BrowseOffline();
 }
 
+/// Reads on from [from] while a page brings nothing but a new token, as a
+/// source that walks message ids often does. Stops at a page with content, at
+/// the last page and at a failure; a cancelled call answers one.
+/// `asked` is the token of the answered page, so a retry goes on from there. `looped`: the source handed a
+/// token back again, so its token leads nowhere.
+Future<({BrowseResult<T> result, String? asked, bool looped})>
+readPastEmptyPages<T>({
+  String? from,
+  required Future<BrowseResult<T>> Function(String? pageToken) read,
+  required bool Function(T page) isEmpty,
+  required String? Function(T page) next,
+}) async {
+  final seen = <String>{?from};
+  var token = from;
+  while (true) {
+    final result = await read(token);
+    if (result case BrowseItems(:final value) when isEmpty(value)) {
+      final following = next(value);
+      if (following != null) {
+        if (seen.add(following)) {
+          token = following;
+          continue;
+        }
+        return (result: result, asked: token, looped: true);
+      }
+    }
+    return (result: result, asked: token, looped: false);
+  }
+}
+
 /// A browsed folder paired with its current library membership state.
 final class BrowsedFolder {
   const BrowsedFolder({required this.folder, required this.cover});

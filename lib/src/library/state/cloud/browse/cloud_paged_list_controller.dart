@@ -109,10 +109,10 @@ final class CloudPagedListController<T>
       loadingMore: true,
     );
     try {
-      final result = await _load(
+      final (:result, :asked, :looped) = await _loadFilled(
         service,
         uid,
-        pageToken: nextToken,
+        from: nextToken,
         refresh: false,
         seen: nextSeen,
         cancel: token,
@@ -124,20 +124,20 @@ final class CloudPagedListController<T>
           state = CloudPagedListState<T>(
             accountUid: uid,
             items: [...current.items, ...value.items],
-            nextPageToken: value.nextPageToken,
+            nextPageToken: looped ? null : value.nextPageToken,
           );
         case BrowseOffline():
           state = CloudPagedListState<T>(
             accountUid: uid,
             items: current.items,
-            nextPageToken: nextToken,
+            nextPageToken: asked,
             offline: true,
           );
         case BrowseFailure(:final error):
           state = CloudPagedListState<T>(
             accountUid: uid,
             items: current.items,
-            nextPageToken: nextToken,
+            nextPageToken: asked,
             error: error,
             loadMoreFailed: true,
           );
@@ -176,10 +176,10 @@ final class CloudPagedListController<T>
       );
     }
     try {
-      final result = await _load(
+      final (:result, asked: _, :looped) = await _loadFilled(
         service,
         uid,
-        pageToken: null,
+        from: null,
         refresh: refresh,
         seen: nextSeen,
         cancel: token,
@@ -191,7 +191,7 @@ final class CloudPagedListController<T>
           state = CloudPagedListState<T>(
             accountUid: uid,
             items: value.items,
-            nextPageToken: value.nextPageToken,
+            nextPageToken: looped ? null : value.nextPageToken,
           );
         case BrowseOffline():
           state = CloudPagedListState<T>(accountUid: uid, offline: true);
@@ -224,6 +224,28 @@ final class CloudPagedListController<T>
       _clearToken(token);
     }
   }
+
+  Future<({BrowseResult<BrowsePage<T>> result, String? asked, bool looped})>
+  _loadFilled(
+    LibraryBrowseService service,
+    String uid, {
+    required String? from,
+    required bool refresh,
+    required Set<(String, String)> seen,
+    required CancelToken cancel,
+  }) => readPastEmptyPages<BrowsePage<T>>(
+    from: from,
+    read: (pageToken) => _load(
+      service,
+      uid,
+      pageToken: pageToken,
+      refresh: refresh && pageToken == null,
+      seen: seen,
+      cancel: cancel,
+    ),
+    isEmpty: (page) => page.items.isEmpty,
+    next: (page) => page.nextPageToken,
+  );
 
   CancelToken _startToken() {
     _activeCancel?.cancel();

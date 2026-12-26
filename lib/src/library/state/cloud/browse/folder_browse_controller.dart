@@ -186,17 +186,26 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
     );
 
     try {
-      final result = await service.level(
-        uid,
-        folderId: current.currentFolderId,
-        trailIds: current.trailIds,
-        pageToken: nextToken,
-        cancel: token,
+      final (:result, :asked, :looped) = await readPastEmptyPages(
+        from: nextToken,
+        read: (pageToken) => service.level(
+          uid,
+          folderId: current.currentFolderId,
+          trailIds: current.trailIds,
+          pageToken: pageToken,
+          cancel: token,
+        ),
+        // Nothing this list does not show already.
+        isEmpty: (level) =>
+            level.folders.every((e) => nextSeenFolders.contains(e.folder.id)) &&
+            level.files.every((e) => nextSeenFiles.contains(e.item.locator)),
+        next: (level) => level.nextPageToken,
       );
       if (_disposed || gen != _requestGen) return;
 
       switch (result) {
         case BrowseItems(:final value):
+          final following = looped ? null : value.nextPageToken;
           final addedFolders = <BrowsedFolder>[
             for (final entry in value.folders)
               if (nextSeenFolders.add(entry.folder.id)) entry,
@@ -210,7 +219,7 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
           final allFolders = [...current.folders, ...addedFolders];
           final allFiles = [...current.files, ...addedFiles];
           final session = ref.read(folderSessionEntriesProvider);
-          if (value.nextPageToken == null) {
+          if (following == null) {
             session.replaceLevel(
               uid,
               current.currentFolderId,
@@ -223,7 +232,7 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
               FolderBrowseLevel(
                 folders: addedFolders,
                 files: addedFiles,
-                nextPageToken: value.nextPageToken,
+                nextPageToken: following,
               ),
             );
           }
@@ -232,7 +241,7 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
             trail: current.trail,
             folders: allFolders,
             files: allFiles,
-            nextPageToken: value.nextPageToken,
+            nextPageToken: following,
           );
         case BrowseOffline():
           state = FolderBrowseState(
@@ -240,7 +249,7 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
             trail: current.trail,
             folders: current.folders,
             files: current.files,
-            nextPageToken: nextToken,
+            nextPageToken: asked,
             offline: true,
           );
         case BrowseFailure(:final error):
@@ -249,7 +258,7 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
             trail: current.trail,
             folders: current.folders,
             files: current.files,
-            nextPageToken: nextToken,
+            nextPageToken: asked,
             error: error,
             loadMoreFailed: true,
           );
@@ -354,12 +363,19 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
           return;
       }
 
-      if (targetFolderId != null &&
-          !nextSeenFolders.contains(targetFolderId) &&
-          nextToken != null) {
+      // Reads on until something shows, or the folder just left does.
+      bool nothing() => allFolders.isEmpty && allFiles.isEmpty;
+      bool wanted() =>
+          nothing() ||
+          (targetFolderId != null && !nextSeenFolders.contains(targetFolderId));
+      if (wanted() && nextToken != null) {
         final seenTokens = <String>{};
-        while (nextToken != null && !nextSeenFolders.contains(targetFolderId)) {
-          if (!seenTokens.add(nextToken)) break;
+        while (nextToken != null && wanted()) {
+          if (!seenTokens.add(nextToken)) {
+            // A token that comes back with nothing leads nowhere.
+            if (nothing()) nextToken = null;
+            break;
+          }
           final pageResult = await service.level(
             uid,
             folderId: folderId,
