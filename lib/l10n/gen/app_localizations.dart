@@ -16403,6 +16403,60 @@ abstract class AppLocalizations {
   /// **'Connection'**
   String get pluginsPageConnection;
 
+  /// No description provided for @pluginsPageAbilities.
+  ///
+  /// In en, this message translates to:
+  /// **'What this plugin does'**
+  String get pluginsPageAbilities;
+
+  /// No description provided for @pluginsAbilitySearchMusic.
+  ///
+  /// In en, this message translates to:
+  /// **'Search music'**
+  String get pluginsAbilitySearchMusic;
+
+  /// No description provided for @pluginsAbilityDiscover.
+  ///
+  /// In en, this message translates to:
+  /// **'Discover page'**
+  String get pluginsAbilityDiscover;
+
+  /// No description provided for @pluginsAbilityRadio.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio'**
+  String get pluginsAbilityRadio;
+
+  /// No description provided for @pluginsAbilitySourceLyrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics of songs from this source'**
+  String get pluginsAbilitySourceLyrics;
+
+  /// No description provided for @pluginsAbilityFindLyrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Find lyrics'**
+  String get pluginsAbilityFindLyrics;
+
+  /// No description provided for @pluginsAbilityWordTimed.
+  ///
+  /// In en, this message translates to:
+  /// **'Word by word (karaoke)'**
+  String get pluginsAbilityWordTimed;
+
+  /// No description provided for @pluginsAbilityTranslateAi.
+  ///
+  /// In en, this message translates to:
+  /// **'Translate lyrics with AI'**
+  String get pluginsAbilityTranslateAi;
+
+  /// No description provided for @pluginsAbilityRomanizeAi.
+  ///
+  /// In en, this message translates to:
+  /// **'Transliterate lyrics with AI'**
+  String get pluginsAbilityRomanizeAi;
+
   /// No description provided for @pluginsPageData.
   ///
   /// In en, this message translates to:

@@ -11024,6 +11024,33 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsPageConnection => 'Kết nối';
 
   @override
+  String get pluginsPageAbilities => 'Plugin này làm được';
+
+  @override
+  String get pluginsAbilitySearchMusic => 'Tìm nhạc';
+
+  @override
+  String get pluginsAbilityDiscover => 'Trang khám phá';
+
+  @override
+  String get pluginsAbilityRadio => 'Radio';
+
+  @override
+  String get pluginsAbilitySourceLyrics => 'Lời của bài từ nguồn này';
+
+  @override
+  String get pluginsAbilityFindLyrics => 'Tìm lời';
+
+  @override
+  String get pluginsAbilityWordTimed => 'Theo chữ (karaoke)';
+
+  @override
+  String get pluginsAbilityTranslateAi => 'Dịch lời bằng AI';
+
+  @override
+  String get pluginsAbilityRomanizeAi => 'Phiên âm lời bằng AI';
+
+  @override
   String get pluginsPageData => 'Dữ liệu';
 
   @override

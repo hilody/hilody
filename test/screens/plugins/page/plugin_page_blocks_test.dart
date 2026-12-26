@@ -202,6 +202,12 @@ void main() {
         matching: find.byType(SetupSection),
       );
       final details = tester.getBottomLeft(section('Details')).dy;
+      final abilitiesTop = tester
+          .getTopLeft(section('What this plugin does'))
+          .dy;
+      final abilitiesBottom = tester
+          .getBottomLeft(section('What this plugin does'))
+          .dy;
       final settingsTop = tester
           .getTopLeft(section('The plugin’s settings'))
           .dy;
@@ -209,8 +215,11 @@ void main() {
           .getBottomLeft(section('The plugin’s settings'))
           .dy;
       final connectionTop = tester.getTopLeft(section('Connection')).dy;
-      expect(settingsTop - details, greaterThan(0));
-      expect(settingsTop - details, connectionTop - settingsBottom);
+      // Details, then the abilities, then the settings, one gap apart.
+      final gap = abilitiesTop - details;
+      expect(gap, greaterThan(0));
+      expect(settingsTop - abilitiesBottom, gap);
+      expect(connectionTop - settingsBottom, gap);
     });
   });
 

@@ -11918,6 +11918,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsPageConnection => 'Connection';
 
   @override
+  String get pluginsPageAbilities => 'What this plugin does';
+
+  @override
+  String get pluginsAbilitySearchMusic => 'Search music';
+
+  @override
+  String get pluginsAbilityDiscover => 'Discover page';
+
+  @override
+  String get pluginsAbilityRadio => 'Radio';
+
+  @override
+  String get pluginsAbilitySourceLyrics => 'Lyrics of songs from this source';
+
+  @override
+  String get pluginsAbilityFindLyrics => 'Find lyrics';
+
+  @override
+  String get pluginsAbilityWordTimed => 'Word by word (karaoke)';
+
+  @override
+  String get pluginsAbilityTranslateAi => 'Translate lyrics with AI';
+
+  @override
+  String get pluginsAbilityRomanizeAi => 'Transliterate lyrics with AI';
+
+  @override
   String get pluginsPageData => 'Data';
 
   @override
