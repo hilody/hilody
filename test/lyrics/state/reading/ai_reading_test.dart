@@ -94,6 +94,17 @@ void main() {
   }
 
   group('nothing is sent', () {
+    test(
+      'while better lyrics are looked for, then once they are not',
+      () async {
+        t.show(id, _lines, searching: true);
+        await expectNoRun();
+        t.show(id, _lines);
+        await t.run();
+        expect(t.runs, isNotEmpty);
+      },
+    );
+
     for (final mode in [
       ReadingSourceMode.auto,
       ReadingSourceMode.onDeviceOnly,

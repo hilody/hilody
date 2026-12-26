@@ -280,6 +280,16 @@ class TrackTranslation extends Notifier<TranslationView> {
     final key = plan.keyFor(service);
     _hold(key);
     final status = ref.read(jobsProvider)[key];
+    // Nothing paid starts for lyrics that may give way; lines already saved
+    // still show. "Dịch lại" and "Thử lại" do not come through here.
+    if (status == null && plan.searching) {
+      if (showsPartial) {
+        unawaited(_addPartial(TranslationView.idle, key, null));
+      } else {
+        _emit(TranslationView.idle);
+      }
+      return;
+    }
     _emitJob(status, key);
     final request = plan.request;
     if (status != null) {

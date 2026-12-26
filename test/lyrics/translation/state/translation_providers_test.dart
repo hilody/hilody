@@ -121,6 +121,35 @@ void main() {
   });
 
   group('a job', () {
+    test(
+      'waits while better lyrics are looked for; "Dịch lại" does not',
+      () async {
+        t.show(id, ['hello'], searching: true);
+        final sub = watch(id);
+        await t.settle();
+        expect(sub.read(), TranslationView.idle);
+        expect(t.timers, isEmpty);
+        t.c.read(translationCommandsProvider).retranslate(id);
+        await untilStatus(sub, (s) => s is StatusReady);
+        expect(t.h.runner.calls, hasLength(1));
+        // The same text once the search is over: the saved one, no second run.
+        t.show(id, ['hello']);
+        await t.settle();
+        expect(t.h.runner.calls, hasLength(1));
+      },
+    );
+
+    test('starts once the search for better lyrics is over', () async {
+      t.show(id, ['hello'], searching: true);
+      final sub = watch(id);
+      await t.settle();
+      expect(t.timers, isEmpty);
+      t.show(id, ['hello']);
+      await t.h.until(() => t.timers.isNotEmpty);
+      t.timers.single.fire();
+      await untilStatus(sub, (s) => s is StatusReady);
+    });
+
     test('starts after the 1 s debounce, then shows ready; showing it again '
         'is a cache hit', () async {
       t.show(id, ['hello', 'world', 'hello']);

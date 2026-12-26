@@ -95,6 +95,7 @@ class AiReadingPlan extends TranslationPlan {
     required super.target,
     required super.service,
     required this.installedAt,
+    super.searching,
     this.settled = true,
     this.version,
   }) : super(song: const SongContext());
@@ -122,11 +123,19 @@ class AiReadingPlan extends TranslationPlan {
       other.service == service &&
       other.installedAt == installedAt &&
       other.settled == settled &&
+      other.searching == searching &&
       other.version == version;
 
   @override
-  int get hashCode =>
-      Object.hash(hash, target, service, installedAt, settled, version);
+  int get hashCode => Object.hash(
+    hash,
+    target,
+    service,
+    installedAt,
+    settled,
+    searching,
+    version,
+  );
 }
 
 /// The text the AI is asked about for [line], and the key of its answer.
@@ -189,6 +198,7 @@ final aiReadingPlanProvider = Provider.autoDispose
         service: installed?.installId,
         installedAt: installed?.installedAt,
         version: installed?.version,
+        searching: shown.searching,
         settled:
             facts.fresh &&
             !read.isLoading &&
