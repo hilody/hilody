@@ -62,6 +62,7 @@ void main() {
     double width = 400,
     double textScale = 1,
     bool hint = false,
+    bool still = false,
   }) async {
     host = LyricsUiHost(
       extra: [trackInfoProvider.overrideWith((ref, id) => Stream.value(null))],
@@ -97,6 +98,7 @@ void main() {
       ),
       size: Size(width, 900),
       textScale: textScale,
+      disableAnimations: still,
     );
     await tester.pumpAndSettle();
   }
@@ -237,6 +239,18 @@ void main() {
     active.value = 4;
     await tester.pumpAndSettle();
     expect(sweep(tester, 2).caret, isNull);
+  });
+
+  testWidgets('with animations off the caret stands', (tester) async {
+    await pump(tester, still: true);
+    active.value = 2;
+    await tester.pumpAndSettle();
+    final on = sweep(tester, 2).caret!.on;
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 530));
+      expect(on.value, isTrue);
+    }
+    expect(tester.binding.hasScheduledFrame, isFalse);
   });
 
   testWidgets('a break counts down in eight cells; a short one is empty', (

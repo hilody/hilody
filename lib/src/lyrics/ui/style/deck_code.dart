@@ -1,12 +1,10 @@
 import 'dart:math' as math;
 
-import 'package:flutter/rendering.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../media/domain/track_art.dart';
 import '../../../text/domain/line_reading.dart';
-import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
 import '../../domain/reading/reading_prefs.dart';
 import '../translation/line_translation.dart';
