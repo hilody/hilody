@@ -532,7 +532,8 @@ the previous availability. Errors are reported through `DictStatus`.
     every line are 70 % (68 % strong dim), the unsung part 80 %, the sung line
     in the accent when it reads over the veil, else `onSurface`. Lines
     without times: the pictures stand still, lit to the song's progress, on the
-    deck too. On the deck synced lines are this same view, low (below). A picture
+    deck too. On the deck synced lines are this same view, low (below), its foot
+    fade over the words only. A picture
     that fails to decode shows the list and keeps the choice, and the style page
     says the skin cannot be read. A read or a decode that times out (a busy
     machine) marks nothing: the lines stand without the pictures and the

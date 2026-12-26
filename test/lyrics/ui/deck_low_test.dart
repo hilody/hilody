@@ -588,6 +588,51 @@ void main() {
     });
   }
 
+  testWidgets('the fade of a low scene leaves its pictures clear', (
+    tester,
+  ) async {
+    await _page(tester, resolved: _scene);
+    expect(tester.getRect(find.byType(KGroundFade)).right, 360 - 96);
+    await tester.pumpWidget(const SizedBox());
+    await _page(tester, resolved: _chat);
+    expect(tester.getRect(find.byType(KGroundFade)).right, 360);
+  });
+
+  testWidgets('a sung line of code is in the ink of the page and fades no '
+      'further than 72 %', (tester) async {
+    await _page(
+      tester,
+      resolved: const ResolvedLyricsStyle(LyricsStyle.code),
+      line: 4,
+      height: 400,
+    );
+    final row = find.byWidgetPredicate(
+      (w) => w is LyricsLine && w.index == 1,
+      skipOffstage: false,
+    );
+    final words = find.descendant(
+      of: row,
+      matching: find.textContaining('Line 1', findRichText: true),
+      skipOffstage: false,
+    );
+    expect(
+      tester.renderObject<RenderParagraph>(words.first).text.style!.color,
+      Theme.of(tester.element(words.first)).colorScheme.onSurface,
+    );
+    expect(
+      tester
+          .widget<AnimatedOpacity>(
+            find.descendant(
+              of: row,
+              matching: find.byType(AnimatedOpacity),
+              skipOffstage: false,
+            ),
+          )
+          .opacity,
+      .72,
+    );
+  });
+
   final ground = find.byKey(codeGroundKey);
 
   for (final height in [43.0, 144.0]) {

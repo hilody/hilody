@@ -9,7 +9,8 @@ const BorderRadius deckGroundCorners = BorderRadius.vertical(
   top: Radius.circular(24),
 );
 
-/// Finds the ground of a dialog skin on the deck.
+/// Finds the ground of a dialog skin on the deck; a code skin's is
+/// `codeGroundKey`.
 const Key deckGroundKey = ValueKey('deck-ground');
 
 /// [child], a page of the deck with lyrics, on the ground of the lyrics style,

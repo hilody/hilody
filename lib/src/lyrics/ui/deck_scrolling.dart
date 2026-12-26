@@ -12,6 +12,7 @@ import '../domain/lyrics_style.dart';
 import '../state/playing_lyrics_providers.dart';
 import 'deck_translation.dart';
 import 'style/lyrics_style_look.dart';
+import 'style/scene_layer.dart' show lyricsSceneRoom;
 import 'synced_lyrics_view.dart';
 
 /// The room the view on the deck leaves at its sides.
@@ -97,7 +98,8 @@ class DeckScrolling extends ConsumerWidget {
               if (look.deckFades)
                 Positioned(
                   left: 0,
-                  right: 0,
+                  // The pictures of a scene run on to the edge.
+                  right: skin?.scene == null ? 0 : lyricsSceneRoom,
                   top: floor,
                   bottom: 0,
                   child: KGroundFade(moves: moves),

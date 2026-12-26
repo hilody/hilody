@@ -63,10 +63,10 @@ class SyncedLyricsList extends StatelessWidget {
   /// the top does not dim its first line.
   final bool fadeTopOnlyScrolled;
 
-  /// The back button is shown; false: the caller has its own.
   /// Whether the edges fade.
   final bool fades;
 
+  /// The back button is shown; false: the caller has its own.
   final bool locates;
 
   /// Drawings behind and in front of the lines: inside the soft edges, under
