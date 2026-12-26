@@ -310,6 +310,7 @@ class CloudAccountRepository {
   /// Whether [row] can still use the login it has. No network.
   Future<bool> _signedIn(Source row) async {
     if (needsLogin?.call(row.uid) ?? false) return false;
+    if (connections.ending.contains(row.credentialRef)) return false;
     try {
       return await _vault.loginOf(row).read() != null;
     } on SourceError {
@@ -340,7 +341,8 @@ class CloudAccountRepository {
           final row = (await accounts.find(kept.uid))?.source;
           if (row != null &&
               row.deletedAt == null &&
-              row.credentialRef == kept.ref) {
+              row.credentialRef == kept.ref &&
+              !connections.ending.contains(kept.ref)) {
             if (only == null) return AlreadyAdded(kept.uid);
             return kept.uid == only ? Added(kept.uid) : null;
           }
@@ -537,19 +539,21 @@ class CloudAccountRepository {
   }
 
   /// Signs out at the server first, then removes whatever the answer is. False
-  /// when a session of the account may still be alive there.
+  /// when a session of the account may still be alive there. A sign-in that is
+  /// stored meanwhile wins: the account stays and this throws a [StateError].
   Future<bool> remove(String uid) async {
     final account = (await accounts.live(uid)).source;
     // Before the lock of the vault: the source may store its session meanwhile,
     // and that waits for the lock. Nothing is written yet, so an app killed
     // here leaves a live account that needs a new sign-in.
-    var signedOut = await _signOutStored(account);
+    final signedOut = await _signOutStored(account);
     Future<void> change() => sync.exclusive(
       uid,
       () => db.transaction(() async {
         final src = (await accounts.live(uid)).source;
-        // Signed in again meanwhile: that session was not ended.
-        if (src.credentialRef != account.credentialRef) signedOut = false;
+        if (src.credentialRef != account.credentialRef) {
+          throw StateError('Account changed during removal');
+        }
         await removeSource(db, src.id, _now);
         await (db.update(db.sources)..where((s) => s.id.equals(src.id))).write(
           SourcesCompanion(
@@ -584,6 +588,8 @@ class CloudAccountRepository {
       unawaited(connections.giveBack(provider));
       return false;
     }
+    final ref = account.credentialRef;
+    if (provider is SignOutProvider && ref != null) connections.ending.add(ref);
     return _signOut(provider);
   }
 

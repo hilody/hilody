@@ -54,6 +54,10 @@ final class CloudConnections {
   /// being signed out. Memory only: it holds secrets.
   final handedIn = <String, ({String uid, String ref})?>{};
 
+  /// Stored logins, by entry name, that a removal has asked the server to end.
+  /// Such a login may be dead even when the account is still here.
+  final ending = <String>{};
+
   /// One hand-in of a session at a time, so it never has two checks.
   final handInTurns = <String, SerialChain>{};
 

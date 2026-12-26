@@ -571,6 +571,67 @@ void main() {
       expect(_App().repo.limit, const Duration(seconds: 5));
     });
 
+    /// Holds the sign out of the stored session, not of a finished sign-in.
+    Completer<void> holdRemoval(_App app) {
+      final hold = Completer<void>();
+      app.server.onSignOut = (request) async {
+        if (request.login != null) await hold.future;
+      };
+      return hold;
+    }
+
+    for (final (why, signIn) in <(String, Future<void> Function(_App, String))>[
+      (
+        'signed in again',
+        (app, uid) async => expect(
+          await app.repo.signInAgain(uid, {'token': 'two', 'who': 'ann'}),
+          isTrue,
+        ),
+      ),
+      (
+        'added again',
+        (app, _) async => expect(await app.add('two'), isA<Added>()),
+      ),
+      (
+        'handed the same session again',
+        (app, _) async {
+          expect(await app.add('one'), isA<Added>());
+        },
+      ),
+    ]) {
+      test('an account $why meanwhile stays', () async {
+        final app = _App();
+        final uid = (await app.add('one') as Added).uid;
+        final hold = holdRemoval(app);
+
+        final removal = expectLater(app.repo.remove(uid), throwsStateError);
+        await until(() => app.server.requests.last.login != null);
+        await signIn(app, uid);
+        hold.complete();
+        await removal;
+
+        expect((await app.row()).deletedAt, isNull);
+        expect(app.secrets.entries.keys, [(await app.row()).credentialRef]);
+        await app.settled();
+      });
+    }
+
+    test('a session that was ended is replaced by the next add', () async {
+      final app = _App();
+      final uid = (await app.add('one') as Added).uid;
+      await app.db.customStatement(
+        'CREATE TRIGGER refuse BEFORE UPDATE ON sources '
+        'WHEN NEW.deleted_at IS NOT NULL '
+        "BEGIN SELECT RAISE(ABORT, 'no'); END",
+      );
+      await expectLater(app.repo.remove(uid), throwsA(anything));
+      expect(app.server.signedOut, ['one']);
+
+      expect(await app.add('two'), isA<Added>());
+
+      expect(app.tokens, ['two']);
+    });
+
     test('a source that stores while it signs out is not blocked', () async {
       final app = _App();
       final uid = (await app.add('one') as Added).uid;
