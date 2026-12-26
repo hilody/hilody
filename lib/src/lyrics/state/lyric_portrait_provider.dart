@@ -85,16 +85,16 @@ final portraitTonesProvider = FutureProvider.autoDispose
 
 Future<PictureTones?> _tones(File file, bool crop) async {
   const side = 48;
+  ui.Codec? codec;
+  ui.Image? image;
   try {
-    final codec = await ui.instantiateImageCodec(
+    codec = await ui.instantiateImageCodec(
       await file.readAsBytes(),
       targetWidth: side,
       targetHeight: side,
     );
-    final image = (await codec.getNextFrame()).image;
+    image = (await codec.getNextFrame()).image;
     final data = await image.toByteData();
-    image.dispose();
-    codec.dispose();
     if (data == null) return null;
     final from = crop ? (side * (1 - portraitCoverCut) / 2).round() : 0;
     final light = <double>[
@@ -109,6 +109,9 @@ Future<PictureTones?> _tones(File file, bool crop) async {
   } on Object catch (e) {
     _log.fine('the tones of a portrait were not read: ${e.runtimeType}');
     return null;
+  } finally {
+    image?.dispose();
+    codec?.dispose();
   }
 }
 
