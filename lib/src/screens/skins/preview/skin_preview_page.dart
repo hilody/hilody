@@ -233,7 +233,7 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
         !_session.downloadFailed &&
         !_session.busyAction &&
         !_exporting &&
-        (data.partPreview != null || data.draw != null && decodedReady);
+        (data.ownPreview != null || data.draw != null && decodedReady);
     final stage = SkinPreviewStageArea(
       target: widget.target,
       data: data,

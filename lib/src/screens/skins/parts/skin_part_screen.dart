@@ -136,20 +136,17 @@ const List<SkinPartScreen> skinPartScreens = [
 SkinPartScreen skinPartScreen(String name) =>
     skinPartScreens.firstWhere((part) => part.name == name);
 
-/// The preview to show for [manifest] instead of the seek bar's: the part
-/// [wanted], else the first one of a package without a seek bar.
+/// The preview to show for [manifest] instead of the seek bar's, whichever
+/// part was opened: a package with one shows its seek bar under it.
 SkinPartPreview? skinPartPreviewOf(
-  SkinManifest? manifest,
-  String? wanted, {
+  SkinManifest? manifest, {
   LyricsSceneFiles? files,
-}) {
-  if (manifest == null) return null;
-  final found = [
-    for (final part in skinPartScreens) ?part.previewOf(manifest, files),
-  ];
-  return found.where((p) => p.part == wanted).firstOrNull ??
-      (manifest.seekbar == null ? found.firstOrNull : null);
-}
+}) => manifest == null
+    ? null
+    : skinPartScreens
+          .map((part) => part.previewOf(manifest, files))
+          .nonNulls
+          .firstOrNull;
 
 /// Whether the skin is the chosen one of a part.
 final skinInUseProvider = Provider.autoDispose

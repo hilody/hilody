@@ -21,6 +21,7 @@ import 'package:hilody/src/plugins/state/skins/installed_skin_lyrics_source.dart
 import 'package:hilody/src/screens/skins/parts/skin_part_screen.dart';
 import 'package:hilody/src/screens/skins/preview/lyrics_preview_frame.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_controls.dart';
+import 'package:hilody/src/screens/skins/preview/skin_preview_panel.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_stage.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_stage_area.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_target.dart';
@@ -180,6 +181,58 @@ void main() {
     expect(find.text('Using the lyrics part.'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 10));
+  });
+
+  for (final (from, part) in const [('the seek bar', 'seekbar'), ('', null)]) {
+    testWidgets('a set opened from ${from.isEmpty ? 'no part' : from} runs its '
+        'lyrics over its seek bar and can take the seek bar alone', (
+      tester,
+    ) async {
+      final h = await pumpSkinPreview(
+        tester,
+        SkinStoreFixture(items: [_item(set: true)]),
+        target: InstalledSkinPreviewTarget(_id, part: part),
+      );
+      final lyrics = h.container.read(lyricsStyleChoiceProvider);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byType(SyncedLyricsView), findsOneWidget);
+      expect(find.byType(PreviewSeekBar), findsOneWidget);
+      expect(find.text('0:34'), findsOneWidget);
+      expect(find.text('Lyrics only'), findsNothing);
+      // An export draws the seek bar, not what the stage runs.
+      expect(
+        tester
+            .widget<SkinPreviewPanel>(find.byType(SkinPreviewPanel))
+            .data
+            .ownPreview,
+        isNull,
+      );
+
+      await tester.tap(find.text('Seek bar only'));
+      await tester.pump();
+      expect(h.container.read(seekStyleChoiceProvider), SkinSeekStyle(_id));
+      expect(h.container.read(lyricsStyleChoiceProvider), lyrics);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 10));
+    });
+  }
+
+  testWidgets('a skin with only a seek bar shows no lyrics', (tester) async {
+    final neon = skinStoreItemOf(
+      2,
+      id: 'neon',
+      name: 'Neon',
+      state: SkinStoreItemState.installed,
+    );
+    await pumpSkinPreview(
+      tester,
+      SkinStoreFixture(items: [neon]),
+      target: InstalledSkinPreviewTarget(neon.installId, part: 'seekbar'),
+    );
+    expect(find.byType(SkinPreviewStage), findsOneWidget);
+    expect(find.byType(SyncedLyricsView), findsNothing);
+    expect(find.text('Translated'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('a set plays its lyrics over its seek bar on one clock, with '
