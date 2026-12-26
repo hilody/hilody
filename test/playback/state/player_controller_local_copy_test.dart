@@ -2,9 +2,11 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/extension/domain/cloud_source_block.dart';
 import 'package:hilody/src/extension/domain/local_copies.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/data/local_copy_resolver.dart';
+import 'package:hilody/src/playback/data/playable_resolver.dart';
 import 'package:hilody/src/playback/domain/audio_engine.dart';
 import 'package:hilody/src/playback/domain/play_intent.dart';
 import 'package:hilody/src/playback/domain/playable.dart';
@@ -414,5 +416,66 @@ void main() {
     await w.h.c.setRepeat(w.h.c.queueState.repeat);
     await _settle(w.h);
     expect(w.h.engine.commands, hasLength(calls));
+  });
+
+  test('a lapse while a copy plays: it goes on and the next kept song plays '
+      'from its copy', () async {
+    CloudSourceBlock? block;
+    final data = Directory.systemTemp.createTempSync('copies');
+    addTearDown(() => data.deleteSync(recursive: true));
+    final offline = Directory(p.join(data.path, localCopiesDirName))
+      ..createSync();
+    final copies = FakeLocalCopies();
+    late Harness h;
+    h = await Harness.create(
+      tracks: 0,
+      remoteTracks: 3,
+      remote: _CloudPort(),
+      wrapResolver: (_) => LocalCopyResolver(
+        LocalPlayableResolver(
+          h.db,
+          remote: _CloudPort(),
+          blockOf: (_) => block,
+        ),
+        h.db,
+        copies: copies,
+        dataDir: data.path,
+        typeOf: (path) async =>
+            FileSystemEntity.typeSync(path, followLinks: false),
+        lapsed: (_) => true,
+      ),
+      prepare: (created) async {
+        h = created;
+        await h.db.customStatement(
+          "UPDATE sources SET kind = '${SourceKind.subsonic}' "
+          "WHERE kind = '${SourceKind.plugin}'",
+        );
+        for (final id in created.tracks) {
+          File(p.join(offline.path, '${id.value}.flac'))
+              .writeAsBytesSync('fLaC'.codeUnits);
+          copies.ready[id.value] = LocalCopyFile(
+            fileName: '${id.value}.flac',
+            format: 'flac',
+          );
+        }
+      },
+    );
+    addTearDown(h.close);
+    await h.play();
+    await _settle(h);
+    await _opens(h);
+
+    block = CloudSourceBlock.locked;
+    await _settle(h);
+    expect(h.engine.loads, hasLength(1), reason: 'the current one stays');
+
+    await h.c.next();
+    await _settle(h);
+    await h.c.next();
+    await _settle(h);
+    expect(h.c.queueState.current, 2);
+    expect(h.engine.loads.last.remote, isFalse);
+    expect(h.engine.loads.last.path, endsWith('${h.tracks[2].value}.flac'));
+    expect(h.notices, isEmpty);
   });
 }
