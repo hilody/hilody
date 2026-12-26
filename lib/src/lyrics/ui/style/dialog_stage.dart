@@ -460,7 +460,9 @@ class _DialogStageState extends ConsumerState<DialogStage> {
             said: said,
             fit: fit,
             face: face,
-            showPicture: !open,
+            // A picture inside the frame is part of it; one above it would
+            // stand in the log.
+            showPicture: !open || inside,
             height: height,
             width: textWidth,
             size: textSize,

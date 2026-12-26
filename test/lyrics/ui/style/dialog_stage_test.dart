@@ -1435,6 +1435,39 @@ void main() {
   });
 
   for (final place in DialogPlace.values) {
+    final stays = place == DialogPlace.inside;
+    testWidgets('with the log open the ${place.name} portrait '
+        '${stays ? 'stays' : 'goes'}', (tester) async {
+      await openSkin(
+        tester,
+        trackId: const TrackId(1),
+        extra: _singer(),
+        dialog: LyricsDialog(
+          portrait: (
+            place: place,
+            shape: DialogShape.square,
+            cells: 16,
+            duotone: null,
+            hard: false,
+          ),
+        ),
+      );
+      await tester.tap(button);
+      await settle(tester);
+      expect(isOpen(tester), isTrue);
+      final fade = tester.widget<AnimatedOpacity>(
+        find
+            .ancestor(
+              of: find.byType(DialogPortrait),
+              matching: find.byType(AnimatedOpacity),
+            )
+            .first,
+      );
+      expect(fade.opacity, stays ? 1 : 0);
+    });
+  }
+
+  for (final place in DialogPlace.values) {
     testWidgets('the portrait of a skin stands ${place.name}', (tester) async {
       const tones = (low: 30.0, mid: 60.0, high: 90.0);
       await openSkin(
