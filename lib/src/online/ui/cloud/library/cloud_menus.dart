@@ -383,23 +383,6 @@ Future<void> openCloudCardMenu(
   return presentMenuPage(context, (container, root) async {
     final runner = MenuActionRunner(container, root);
     final l10n = AppLocalizations.of(root);
-    final (localCoverKey, savedState) = await (
-      _tryResolveLocalCoverKey(
-        container,
-        CloudBrowseCoverRequest(
-          kind: kind.name,
-          uid: accountUid,
-          cardPx: 0,
-          coverRef: coverRef,
-          albumTitle: isPlaylist ? null : title,
-          albumArtist: isPlaylist ? null : albumArtist,
-        ),
-      ),
-      savedRef != null
-          ? tryReadCloudSaved(container, savedRef, log: _log)
-          : Future<bool?>.value(null),
-    ).wait;
-
     Future<List<CloudSongItem>?> fetchTracks({
       VoidCallback? onFailed,
       CancelToken? cancel,
@@ -416,6 +399,39 @@ Future<void> openCloudCardMenu(
         onFailed: onFailed,
       );
     }
+
+    final (localCoverKey, savedState, keep) = await (
+      _tryResolveLocalCoverKey(
+        container,
+        CloudBrowseCoverRequest(
+          kind: kind.name,
+          uid: accountUid,
+          cardPx: 0,
+          coverRef: coverRef,
+          albumTitle: isPlaylist ? null : title,
+          albumArtist: isPlaylist ? null : albumArtist,
+        ),
+      ),
+      savedRef != null
+          ? tryReadCloudSaved(container, savedRef, log: _log)
+          : Future<bool?>.value(null),
+      // Never fails, and writes and fetches nothing.
+      loadBrowsedKeepRows(
+        container,
+        l10n,
+        kind: isPlaylist ? 'playlist' : 'album',
+        key: '$accountUid:$id',
+        title: title,
+        loadIds: _keepIds(
+          container,
+          root,
+          originRoute: originRoute,
+          accountUid: accountUid,
+          id: id,
+          load: (cancel) => fetchTracks(cancel: cancel),
+        ),
+      ),
+    ).wait;
 
     Future<void> play({required bool shuffle}) async {
       final songs = await fetchTracks();
@@ -468,22 +484,6 @@ Future<void> openCloudCardMenu(
           songs: songs,
         );
       },
-    );
-
-    final keep = await loadBrowsedKeepRows(
-      container,
-      l10n,
-      kind: isPlaylist ? 'playlist' : 'album',
-      key: '$accountUid:$id',
-      title: title,
-      loadIds: _keepIds(
-        container,
-        root,
-        originRoute: originRoute,
-        accountUid: accountUid,
-        id: id,
-        load: (cancel) => fetchTracks(cancel: cancel),
-      ),
     );
 
     final trimmedCoverRef = coverRef?.trim();
@@ -672,7 +672,7 @@ Future<void> openCloudPageMenu(
     final runner = MenuActionRunner(container, root);
     final l10n = AppLocalizations.of(root);
     final isAlbum = !isArtist && !isPlaylist;
-    final (localCoverKey, savedState) = await (
+    final (localCoverKey, savedState, keep) = await (
       kind == null
           ? Future<String?>.value()
           : _tryResolveLocalCoverKey(
@@ -689,6 +689,24 @@ Future<void> openCloudPageMenu(
       savedRef != null
           ? tryReadCloudSaved(container, savedRef, log: _log)
           : Future<bool?>.value(),
+      // Never fails, and writes and fetches nothing.
+      isArtist || remoteId == null
+          ? Future.value(const <MenuItemSpec>[])
+          : loadBrowsedKeepRows(
+              container,
+              l10n,
+              kind: isPlaylist ? 'playlist' : 'album',
+              key: '$accountUid:$remoteId',
+              title: title,
+              loadIds: _keepIds(
+                container,
+                root,
+                originRoute: originRoute,
+                accountUid: accountUid,
+                id: remoteId,
+                load: (_) => loadSongs(),
+              ),
+            ),
     ).wait;
     final trimmedCover = coverRef?.trim();
     final line = artistLine?.trim() ?? '';
@@ -704,24 +722,6 @@ Future<void> openCloudPageMenu(
         next: next,
       );
     }
-
-    final keep = isArtist || remoteId == null
-        ? const <MenuItemSpec>[]
-        : await loadBrowsedKeepRows(
-            container,
-            l10n,
-            kind: isPlaylist ? 'playlist' : 'album',
-            key: '$accountUid:$remoteId',
-            title: title,
-            loadIds: _keepIds(
-              container,
-              root,
-              originRoute: originRoute,
-              accountUid: accountUid,
-              id: remoteId,
-              load: (_) => loadSongs(),
-            ),
-          );
 
     final spec = buildOnlinePageMenu(
       l10n,

@@ -80,6 +80,7 @@ Future<_Env> _pump(
   LocalCopies? copies,
   Future<Result<FolderBrowsePage, SourceError>> Function(String? folderId)?
   level,
+  Future<String?>? coverKey,
 }) async {
   final db = openTestDb();
   addTearDown(db.close);
@@ -100,7 +101,7 @@ Future<_Env> _pump(
         (ref, uid) => Stream.value(CloudSyncStatus(phase)),
       ),
       localLibraryCoverKeyLookupProvider.overrideWithValue(
-        (_, {cancel}) async => null,
+        (_, {cancel}) async => await coverKey,
       ),
       cloudBrowseCoverProvider.overrideWith((ref, request) async => null),
       cloudFavoriteLocatorsProvider('sub-1')
@@ -293,6 +294,38 @@ void main() {
     };
     expect([for (final id in both[0]!) byId[id]], ['b', 'a']);
   });
+
+  for (final (name, open) in <(String, void Function(BuildContext))>[
+    ('page', (context) => _openPage(context)),
+    (
+      'card',
+      (context) => unawaited(
+        openCloudCardMenu(
+          context,
+          kind: subsonicKind,
+          accountUid: 'sub-1',
+          accountName: 'Nhà',
+          id: 'al-1',
+          title: 'Tides',
+          isPlaylist: false,
+        ),
+      ),
+    ),
+  ]) {
+    testWidgets('album $name menu asks for the rows beside its other reads', (
+      tester,
+    ) async {
+      final port = _Port();
+      final cover = Completer<String?>();
+      final env = await _pump(tester, port: port, coverKey: cover.future);
+      open(env.context);
+      await tester.pump();
+      expect(port.targets, hasLength(1));
+      cover.complete(null);
+      await tester.pumpAndSettle();
+      expect(find.text('Keep'), findsOneWidget);
+    });
+  }
 
   testWidgets('an artist page and a page without a server id have no row', (
     tester,
