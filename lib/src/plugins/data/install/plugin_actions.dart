@@ -23,6 +23,7 @@ import 'updater.dart';
 import 'write_queue.dart';
 
 List<String> _noRecentSources() => const [];
+Future<void> _noSession(String installId) async {}
 
 /// Every action of the plugin store the screens call, wired to one queue.
 class PluginActions {
@@ -42,6 +43,7 @@ class PluginActions {
     required Future<List<RestoreCandidate>> startupRestore,
     required Future<List<RestoreCandidate>?> Function() findMissing,
     List<String> Function() streamingRecent = _noRecentSources,
+    Future<void> Function(String installId) forgetSession = _noSession,
   }) {
     gate = StreamingGate(
       rows: rows,
@@ -99,6 +101,7 @@ class PluginActions {
       scan: findMissing,
       repairer: repairer,
       activity: activity,
+      forgetSession: forgetSession,
     );
     configWrites = PluginConfigWrites(queue: queue, store: config);
   }

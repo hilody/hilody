@@ -10,6 +10,7 @@ import 'plugin_services_provider.dart';
 import 'plugin_store_providers.dart';
 import 'streaming_slot_preference.dart';
 import 'update_downloads_provider.dart';
+import 'web_session_provider.dart';
 
 /// The Pro feature that lifts the Free music-source limit.
 const multiStreamingFeature = ProFeature('plugins.multi-streaming');
@@ -48,6 +49,7 @@ final pluginActionsProvider = Provider<PluginActions>((ref) {
     streamingRecent: () => ref.read(streamingSlotPreferenceProvider),
     startupRestore: services.startupRestore,
     findMissing: services.findMissingPackages,
+    forgetSession: (id) => ref.read(webSessionProvider.notifier).revoke(id),
   );
   ref.onDispose(actions.activity.dispose);
   return actions;
