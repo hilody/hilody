@@ -1,8 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/library/ui/selection/selection_row.dart';
+import 'package:hilody/src/media/domain/cloud_account_states.dart';
+import 'package:hilody/src/playback/ui/track_block.dart';
 import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/media/domain/track_info.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -12,8 +15,9 @@ import '../../../support/blocked_source_support.dart';
 
 Future<ProviderContainer> _pump(
   WidgetTester tester,
-  List<TrackInfo> songs,
-) async {
+  List<TrackInfo> songs, {
+  List<Override> overrides = const [],
+}) async {
   tester.view.physicalSize = const Size(400, 900);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -23,6 +27,7 @@ Future<ProviderContainer> _pump(
       overrides: [
         favoriteTrackIdsProvider.overrideWith((ref) => Stream.value(const {})),
         ...blockedSourceOverrides(),
+        ...overrides,
       ],
       child: Builder(
         builder: (context) {
@@ -93,6 +98,29 @@ void main() {
     expect(locked.line3, 'ZingMP3');
     expect(locked.broken, isFalse);
     expect(locked.dimmed, isTrue);
+  });
+
+  testWidgets('a cloud song that cannot play is dimmed and says why', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      [local],
+      overrides: [
+        cloudAccountResolverProvider.overrideWithValue(
+          (_, _) => (
+            uid: 'old',
+            kind: 'webdav',
+            name: 'NAS',
+            availability: CloudAvailability.removed,
+            block: null,
+            refreshesSongs: false,
+          ),
+        ),
+      ],
+    );
+    expect(_card(tester, local.title).dimmed, isTrue);
+    expect(_card(tester, local.title).line3, 'Đã xoá tài khoản · NAS');
   });
 
   testWidgets('the row comes back when the plugin does', (tester) async {
