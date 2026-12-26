@@ -443,6 +443,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
       lyrics: lyrics,
       height: height,
       size: widget.lineSize,
+      dim: widget.dim,
       activeLine: activeLine,
       paused: pausedChanges,
       clock: _time,

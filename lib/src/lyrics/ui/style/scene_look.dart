@@ -86,7 +86,19 @@ class SceneLyricsLook extends ListLyricsLook {
       LayoutBuilder(
         builder: (context, constraints) {
           _width = constraints.maxWidth;
-          return list(stage.height);
+          // Above the rows: what a line reads for the rows added under the
+          // sung one is the theme over it.
+          final theme = Theme.of(context);
+          final alpha = sceneDimAlpha(stage.dim);
+          return Theme(
+            data: theme.copyWith(
+              extensions: [
+                ...theme.extensions.values,
+                LyricsDimFloor(alpha, added: alpha),
+              ],
+            ),
+            child: list(stage.height),
+          );
         },
       );
 

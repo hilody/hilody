@@ -30,6 +30,7 @@ import 'package:super_sliver_list/super_sliver_list.dart';
 
 import '../lyric_playback.dart';
 import '../lyrics_ui_host.dart';
+import '../translation/translation_ui_host.dart';
 
 const _id = 'skin-00000000000000000000000000000001';
 
@@ -409,6 +410,23 @@ void main() {
         }
       }
     }
+  });
+
+  testWidgets('the translation under the sung line is no fainter than the '
+      'other lines', (tester) async {
+    await open(tester, extra: translationOverrides());
+    host.container.read(viewBox.notifier).set(readyView({'Line 1': 'Dòng 1'}));
+    await turnTranslationOn(host.container);
+    await tester.pumpAndSettle();
+    final colour = tester
+        .renderObject<RenderParagraph>(
+          find.textContaining('Dòng 1', findRichText: true).last,
+        )
+        .text
+        .style!
+        .color!;
+    expect(colour.a, moreOrLessEquals(sceneDimAlpha(LyricsDim.light), .01));
+    await tester.pumpWidget(const SizedBox());
   });
 
   test('above the edge the lit picture, below it the tinted one, with no gap '

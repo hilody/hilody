@@ -156,6 +156,7 @@ class LyricsStage {
     required this.lyrics,
     required this.height,
     required this.size,
+    required this.dim,
     required this.activeLine,
     required this.paused,
     required this.clock,
@@ -181,6 +182,9 @@ class LyricsStage {
   /// Height of the area, and the font size of a line.
   final double height;
   final double size;
+
+  /// The dim level of the setting.
+  final LyricsDim dim;
   final ValueListenable<int> activeLine;
 
   /// The user has the scroll.
