@@ -400,6 +400,12 @@ void main() {
       expect(both.warnings.isEmpty, isTrue);
     });
 
+    test('a preview that is not an object warns once for two parts', () {
+      showLyricsPart();
+      final parsed = _ok(_validSkin({'lyrics': chat, 'preview': 'x'}));
+      expect(parsed.warnings.items.map((w) => w.path), ['preview']);
+    });
+
     test('no part, or only a part the app does not know, is broken', () {
       showLyricsPart();
       for (final json in [

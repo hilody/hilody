@@ -131,6 +131,18 @@ ParsedSkinManifest _read(String text) {
     warnings: warnings,
   );
 
+  // Once here, not once per part that looks for its pictures.
+  if (root.containsKey('preview') && asObject(root['preview']) == null) {
+    warnings.add(
+      const SkinWarning(
+        path: 'preview',
+        problem: SkinWarningProblem.wrongType,
+        expectedType: SkinExpectedType.object,
+        fallback: SkinWarningFallback.emptyPreview,
+      ),
+    );
+  }
+
   final parts = <String, SkinManifestPart>{};
   final skipped = <String, SkinWarningProblem>{};
   PackageProblem? broken;
@@ -296,17 +308,7 @@ SkinPreviewPaths _readPreviewPaths(
     return SkinPreviewPaths.empty;
   }
   final preview = asObject(root['preview']);
-  if (preview == null) {
-    warnings.add(
-      const SkinWarning(
-        path: 'preview',
-        problem: SkinWarningProblem.wrongType,
-        expectedType: SkinExpectedType.object,
-        fallback: SkinWarningFallback.emptyPreview,
-      ),
-    );
-    return SkinPreviewPaths.empty;
-  }
+  if (preview == null) return SkinPreviewPaths.empty;
   if (!preview.containsKey(part)) {
     warnings.add(
       SkinWarning(
