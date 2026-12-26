@@ -2,7 +2,7 @@ import 'dart:async' show Timer, unawaited;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_source_api/hilody_source_api.dart'
-    show RangeReadProvider;
+    show RangeReadProvider, StorageProvider;
 import 'package:logging/logging.dart';
 
 import '../../../database/database.dart';
@@ -49,6 +49,15 @@ typedef CloudServices = ({
 final cloudServicesProvider = Provider<CloudServices>(
   (_) => throw UnimplementedError('Override at the app root'),
 );
+
+/// Borrows [storage], or nothing when the services were never read: then it was
+/// not opened by the connections.
+void Function() borrowCloudStorage(
+  ProviderContainer container,
+  StorageProvider storage,
+) => container.exists(cloudServicesProvider)
+    ? container.read(cloudServicesProvider).connections.borrow(storage)
+    : () {};
 
 /// App exit does not dispose the providers, so open connections are closed here.
 Future<void> closeCloudConnectionsOnExit(ProviderContainer container) async {

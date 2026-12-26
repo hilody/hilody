@@ -92,13 +92,11 @@ class _PickerState extends ConsumerState<CloudFolderPickerPage> {
     } else if (name == null || keys.value == null) {
       body = Center(child: KProgressBar(semanticLabel: l.cloudLoading));
     } else {
+      final container = ProviderScope.containerOf(context, listen: false);
       final source = _source ??= FolderCloudPickerSource(
         name,
         () => ref.read(cloudStorageProvider(uid).future),
-        borrow: (storage) => ref
-            .read(cloudAccountRepositoryProvider)
-            .connections
-            .borrow(storage),
+        borrow: (storage) => borrowCloudStorage(container, storage),
         rootLabel: l.cloudRootFolder,
         onError: (e) => ref.read(cloudSyncProvider).reportError(uid, e),
       );

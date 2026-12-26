@@ -40,19 +40,13 @@ final class OneShotStorageLookup {
         uid,
         cancel: cancel,
         // In the listener: the storage is given back once nobody listens.
-        onValue: (storage) => end = _borrow(storage),
+        onValue: (storage) => end = borrowCloudStorage(_ref.container, storage),
       );
       return await body(storage);
     } finally {
       end?.call();
     }
   }
-
-  // Without connections nothing was opened (a test that overrides the storage).
-  void Function() _borrow(StorageProvider storage) =>
-      _ref.exists(cloudServicesProvider)
-      ? _ref.read(cloudServicesProvider).connections.borrow(storage)
-      : () {};
 
   Future<StorageProvider> resolve(
     String uid, {
