@@ -121,7 +121,9 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   |---|---|
   | `cloudStorageProvider` | browse lookup (until the runner's call ends), `BrowseTrackWriter` cover imports (`OneShotStorageLookup.use`), folder picker (one level) |
   | `CloudAccountSessions` (one per account) | a playback stream until it ends, `CloudTrackBytes` until the body is closed (a body nobody listens to: `ProxyLimits.openDeadline`), lyrics, song refresh, sidecar cover on play |
-  | add, edit (`openCheck`) | the login check and probes, which may outlive their 10 s limit |
+  | add, edit, `addSignedIn`, `signInAgain` (`openCheck`) | the login check and probes, which may outlive their 10 s limit |
+  | `remove` (`openAccount`, to sign out) | nothing: a sign out that hangs loses its connection |
+  | `withCloudAccount` (the session's provider) | its `body` |
   | `retryCloudAccount` | its `connect` |
   | sync, cover-miss recovery | nothing: their own provider, given back after the work |
 - **Lifecycle (`CloudAccountRepository`):** connects before adding, writing
@@ -259,6 +261,23 @@ For a source with `CloudSourceTraits.loginInKeyring`; Subsonic and WebDAV keep
   sign-in).
 - Android: `flutter_secure_storage` with `resetOnError: false` in its own
   namespace `hilody_sessions`, left out of backup and device transfer.
+- **A finished sign-in:** the source's own page hands its new session to
+  `CloudAccountRepository.addSignedIn` or `signInAgain`. The session is checked
+  with `openCheck` (`storedAuth`), which must answer `ConnectionResult.account`;
+  the check is closed before the account is written. From that call on the
+  repository owns the session: it is kept, or signed out at the server.
+  `addSignedIn` answers `AlreadyAdded` only for a live account that has not been
+  told to sign in again and whose stored login can be read (no network);
+  otherwise the new session takes its place. `signInAgain` answers false for a
+  sign-in of someone else.
+- **Sign out (`SignOutProvider`, optional):** `remove` calls it first, only for
+  a kind this build has and only with a network, and waits 5 seconds at most.
+  It removes the account whatever the answer, and answers false when a session
+  may still be alive. The call is outside the account's lock, so the source may
+  `write` its login meanwhile; nothing is changed before it, so an app killed
+  there leaves a live account that needs a new sign-in.
+- **A page of the source** borrows the account's connection with
+  `withCloudAccount`, and shows `AccountStatusBand` with `cloudStatusProvider`.
 
 ## Playback, play touch, and lyrics
 
