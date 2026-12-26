@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style_choice.dart';
+import 'package:hilody/src/lyrics/state/lyrics_scene_provider.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
@@ -31,10 +33,14 @@ import '../support/skin_store_fixtures.dart';
 final _id = skinInstallIdOf(7);
 
 /// A package with both parts when [set].
-SkinStoreItem _item({bool set = false, SkinUnreadableReason? unreadable}) {
+SkinStoreItem _item({
+  bool set = false,
+  SkinUnreadableReason? unreadable,
+  String lyrics = '{"kind":"chat"}',
+}) {
   final read = parseSkinManifest(
     '{"schema":1,"id":"letters","version":1,"name":"Letters",'
-    '"license":"CC0","lyrics":{"kind":"chat"}}',
+    '"license":"CC0","lyrics":$lyrics}',
   ).fold((m) => m.manifest, (e) => throw StateError('$e'));
   final manifest = !set
       ? read
@@ -216,6 +222,45 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
     expect(find.text('0:08'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a scene whose pictures cannot be decoded says so instead of '
+      'playing', (tester) async {
+    final item = _item(
+      lyrics:
+          '{"kind":"scene","rest":"assets/r.png",'
+          '"played":"assets/p.png","tileHeight":360}',
+    );
+    final h = await pumpSkinPreview(
+      tester,
+      SkinStoreFixture(items: [item]),
+      target: InstalledSkinPreviewTarget(_id, part: 'lyrics'),
+      extraOverrides: [
+        installedLyricsSkinsSourceProvider.overrideWithBuild(
+          (ref, _) => AsyncData([
+            InstalledLyricsSkinRecord(
+              installId: _id,
+              name: 'Letters',
+              spec: item.installed!.manifest!.specOf<LyricsSpec>(),
+              scene: LyricsSceneFiles('gone', (_) async => null),
+              readPreview: null,
+              previewLight: null,
+              previewDark: null,
+              hasUpdate: false,
+            ),
+          ]),
+        ),
+      ],
+    );
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(h.container.read(lyricsSceneFailuresProvider), {'gone'});
+    expect(find.byType(SyncedLyricsView), findsNothing);
+    expect(find.byIcon(KIcons.errorCircle), findsOneWidget);
+    final use = find.widgetWithText(FilledButton, 'Use');
+    expect(tester.widget<FilledButton>(use).onPressed, isNull);
     await tester.pumpWidget(const SizedBox());
   });
 
