@@ -53,7 +53,7 @@ class SkinRepairer {
       if (entry == null) {
         return const SkinInstallRefused(InstallFailure.entryGone);
       }
-      if (entry.needsNewerApp || !entry.hasSeekbar) {
+      if (entry.needsNewerApp) {
         return const SkinInstallRefused(InstallFailure.needsNewerApp);
       }
       final generation = skinRowGenerationOf(row);

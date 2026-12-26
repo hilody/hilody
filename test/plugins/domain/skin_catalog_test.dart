@@ -64,7 +64,7 @@ void main() {
     final aurora = catalog.skins.first;
     expect(aurora.id, 'aurora');
     expect(aurora.parts, ['seekbar']);
-    expect(aurora.hasSeekbar, isTrue);
+    expect(aurora.parts, contains('seekbar'));
     expect(aurora.needsNewerApp, isFalse);
     expect(
       aurora.path,
