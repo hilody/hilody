@@ -827,7 +827,15 @@ class _CodeRowState extends ConsumerState<CodeRow> {
           )
         : written(lyric);
     final opening = Text(statement.open, style: quote);
-    final headText = Text.rich(head, maxLines: 1, softWrap: false);
+    final headText = Text.rich(
+      head,
+      maxLines: 1,
+      softWrap: false,
+      // On ruled paper, on the words' baseline: apart, the row passes a line.
+      strutStyle: step == null
+          ? null
+          : StrutStyle.fromTextStyle(quote, forceStrutHeight: true),
+    );
 
     final whole =
         _width(context, head) +

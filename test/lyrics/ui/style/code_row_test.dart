@@ -1436,8 +1436,9 @@ void main() {
     const step = 29.0;
     for (var i = 0; i < _lines.length; i++) {
       if (_lines[i].isGap) continue;
-      final rows = tester.getSize(row(i)).height / step;
-      expect(rows, closeTo(rows.roundToDouble(), .1), reason: 'line $i');
+      final height = tester.getSize(row(i)).height;
+      final whole = (height / step).round() * step;
+      expect(height, closeTo(whole, .5), reason: 'line $i');
     }
     expect(
       find.byWidgetPredicate(
