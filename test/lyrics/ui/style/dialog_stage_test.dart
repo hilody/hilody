@@ -1,14 +1,23 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/library/state/custom_cover_providers.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
 import 'package:hilody/src/lyrics/domain/reading/lyrics_reading.dart';
+import 'package:hilody/src/lyrics/state/lyric_portrait_provider.dart';
+import 'package:hilody/src/lyrics/state/lyrics_scene_provider.dart';
+import 'package:hilody/src/lyrics/ui/style/code_font.dart';
+import 'package:hilody/src/playback/data/seek_skin_loader.dart';
+import 'package:hilody/src/playback/state/seek_skin_providers.dart';
+import 'package:hilody/src/playback/state/track_info_providers.dart';
 import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
 import 'package:hilody/src/lyrics/ui/style/dialog_art.dart';
 import 'package:hilody/src/lyrics/ui/style/dialog_box.dart';
@@ -19,6 +28,7 @@ import 'package:hilody/src/lyrics/ui/style/scene_layer.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_list.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/media/domain/track_info.dart';
 import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
 import 'package:hilody/src/plugins/state/skins/installed_skin_lyrics_source.dart';
 import 'package:hilody/src/playback/ui/track_cover.dart';
@@ -32,6 +42,29 @@ import '../lyrics_ui_host.dart';
 import '../translation/translation_ui_host.dart';
 
 Duration _s(num seconds) => Duration(milliseconds: (seconds * 1000).round());
+
+/// Gives [image] for every picture of a skin.
+class _Loader extends SeekSkinLoader {
+  const _Loader(this.image);
+
+  final ui.Image image;
+
+  @override
+  Future<SkinImageResult> decode(
+    String name,
+    Uint8List bytes, {
+    required double boxWidth,
+    required double boxHeight,
+    required double dpr,
+    int frames = 1,
+  }) async => SkinImageDecoded(image.clone());
+}
+
+/// A scene that slides fast and a mark that moves.
+const _moving = LyricsDialog(
+  mark: (image: 'assets/mark.png', bob: null, spin: true),
+  scene: [(image: 'assets/a.png', darkImage: null, drift: 8, pixelated: false)],
+);
 
 /// Forty words, one a second from [from]: more rows than the box holds.
 LyricLine _long(int from) {
@@ -78,6 +111,7 @@ void main() {
     List<Override> extra = const [],
     Widget Function(Widget view)? around,
     LyricsSpec? skin,
+    Brightness brightness = Brightness.light,
   }) async {
     playback = LyricPlayback();
     addTearDown(playback.dispose);
@@ -102,6 +136,7 @@ void main() {
       size: size,
       textScale: textScale,
       disableAnimations: still,
+      brightness: brightness,
     );
     host.setLine(line);
     await settleScroll(tester);
@@ -982,4 +1017,323 @@ void main() {
     expect(find.byType(DialogSkinScene), findsOneWidget);
     expect(find.byType(DialogScene), findsNothing);
   });
+
+  /// Opens the lyrics with a skin of [dialog] whose pictures decode, unless
+  /// [broken].
+  Future<void> openSkin(
+    WidgetTester tester, {
+    LyricsDialog dialog = _moving,
+    LyricsSkinFont font = LyricsSkinFont.sans,
+    bool broken = false,
+    Brightness brightness = Brightness.light,
+    TrackId? trackId,
+    List<Override> extra = const [],
+  }) async {
+    final image = (await tester.runAsync(
+      () => createTestImage(width: 48, height: 52, cache: false),
+    ))!;
+    addTearDown(image.dispose);
+    await open(
+      tester,
+      trackId: trackId,
+      brightness: brightness,
+      extra: [
+        seekSkinLoaderProvider.overrideWithValue(_Loader(image)),
+        ...extra,
+      ],
+      around: (view) => LyricsSceneScope(
+        files: LyricsSceneFiles('x', (_) async => broken ? null : Uint8List(1)),
+        child: view,
+      ),
+      skin: LyricsSpec(kind: LyricsSkinKind.dialog, font: font, dialog: dialog),
+    );
+    await settle(tester);
+  }
+
+  /// Where the first tile of the scene is drawn.
+  double sceneAt(WidgetTester tester) {
+    final scene = find.byType(DialogSkinScene, skipOffstage: false);
+    final paint = tester.widget<CustomPaint>(
+      find.descendant(
+        of: scene,
+        matching: find.byType(CustomPaint, skipOffstage: false),
+        skipOffstage: false,
+      ),
+    );
+    final canvas = TestRecordingCanvas();
+    paint.painter!.paint(canvas, const Size(400, 800));
+    final tile = canvas.invocations
+        .map((call) => call.invocation)
+        .firstWhere((call) => call.memberName == #drawImageRect);
+    return (tile.positionalArguments[2] as Rect).left;
+  }
+
+  Future<void> play(WidgetTester tester, [int frames = 10]) async {
+    for (var i = 0; i < frames; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  testWidgets('the scene of a skin slides with the song, and stands with the '
+      'log open, paused and covered', (tester) async {
+    /// A second report ahead of the first: the song is seen moving.
+    Future<void> moving(int ms) async {
+      playback.report(ms);
+      await tester.pump();
+      playback.report(ms + 100);
+      await tester.pump();
+    }
+
+    await openSkin(tester);
+    await moving(12500);
+    var at = sceneAt(tester);
+    await play(tester);
+    expect(sceneAt(tester), isNot(at));
+
+    await tester.tap(button);
+    await settle(tester);
+    at = sceneAt(tester);
+    await play(tester);
+    expect(sceneAt(tester), at);
+    await tester.tap(button);
+    await settle(tester);
+
+    playback.playing.value = false;
+    await settle(tester);
+    at = sceneAt(tester);
+    await play(tester);
+    expect(sceneAt(tester), at);
+    playback.playing.value = true;
+    await moving(15000);
+    at = sceneAt(tester);
+    await play(tester);
+    expect(sceneAt(tester), isNot(at));
+
+    unawaited(
+      Navigator.of(tester.element(box))
+          .push(MaterialPageRoute<void>(builder: (_) => const Scaffold())),
+    );
+    await tester.pumpAndSettle();
+    at = sceneAt(tester);
+    await play(tester);
+    expect(sceneAt(tester), at);
+  });
+
+  testWidgets('a sliding scene and a moving mark build nothing and repaint '
+      'neither the box nor the log', (tester) async {
+    await openSkin(tester);
+    playback.report(12500);
+    await tester.pump();
+    playback.report(12600);
+    await tester.pump();
+    expect(
+      find.descendant(
+        of: find.byKey(dialogMarkKey),
+        matching: find.byType(CustomPaint),
+      ),
+      paints..drawImageRect(),
+    );
+    final frame = tester.renderObject(box);
+    final log = tester.renderObject(find.byType(SyncedLyricsList));
+    final scene = sceneAt(tester);
+    final built = <Type>{};
+    final painted = <RenderObject>{};
+    debugOnRebuildDirtyWidget = (element, _) =>
+        built.add(element.widget.runtimeType);
+    debugOnProfilePaint = painted.add;
+    try {
+      await play(tester);
+    } finally {
+      debugOnRebuildDirtyWidget = null;
+      debugOnProfilePaint = null;
+    }
+    expect(sceneAt(tester), isNot(scene));
+    expect(
+      built.intersection({
+        DialogStage,
+        DialogBox,
+        DialogLogRow,
+        SyncedLyricsList,
+      }),
+      isEmpty,
+    );
+    expect(painted, isNot(contains(frame)));
+    expect(painted, isNot(contains(log)));
+  });
+
+  testWidgets('a picture of a skin that cannot be read drops the skin', (
+    tester,
+  ) async {
+    await openSkin(tester, broken: true);
+    expect(host.container.read(lyricsSceneFailuresProvider), {'x'});
+  });
+
+  testWidgets('a skin sets every row and the name in its font and size', (
+    tester,
+  ) async {
+    await openSkin(
+      tester,
+      font: LyricsSkinFont.vt323,
+      trackId: const TrackId(1),
+      extra: [
+        trackInfoProvider.overrideWith(
+          (ref, id) => Stream.value(
+            const TrackInfo(
+              id: TrackId(1),
+              title: 'Song',
+              status: TrackAvailability.present,
+              relPath: 'song.flac',
+              artist: 'Adele',
+              artists: ['Adele'],
+            ),
+          ),
+        ),
+        customCoverFileProvider.overrideWith((ref, item) => Stream.value(null)),
+      ],
+    );
+    final family = lyricsSkinFamily(LyricsSkinFont.vt323);
+    TextStyle style(Finder finder) => tester.widget<Text>(finder).style!;
+    for (final (finder, size) in [
+      (inColumn('line 2'), 15 * 1.3),
+      (
+        find.descendant(
+          of: find.byType(DialogBox),
+          matching: find.text('Adele'),
+        ),
+        14 * 1.3,
+      ),
+    ]) {
+      expect(style(finder).fontSize, closeTo(size, .01));
+      expect(style(finder).fontFamily, family);
+      expect(style(finder).fontWeight, FontWeight.w400);
+    }
+    final next = tester.widget<Text>(
+      find.descendant(
+        of: find.byKey(dialogNextKey),
+        matching: find.byType(Text),
+      ),
+    );
+    final said = (next.textSpan! as TextSpan).style!;
+    expect(said.fontSize, closeTo(13 * 1.3, .01));
+    expect(said.fontFamily, family);
+
+    await tester.tap(button);
+    await settle(tester);
+    expect(style(logRow('line 2')).fontSize, closeTo(15 * 1.3, .01));
+  });
+
+  for (final (ground, text, solid) in [
+    (0x102030, 0xfafafa, .86),
+    (0x747474, 0xffffff, 1.0),
+  ]) {
+    testWidgets('the rows over the scene are $solid solid on '
+        '#${ground.toRadixString(16)}', (tester) async {
+      await openSkin(
+        tester,
+        dialog: LyricsDialog(
+          light: (
+            background: ground,
+            text: text,
+            primary: null,
+            secondary: null,
+          ),
+        ),
+      );
+      final column = tester.widget<Material>(
+        find
+            .ancestor(of: inColumn('line 2'), matching: find.byType(Material))
+            .first,
+      );
+      expect(column.color!.a, closeTo(solid, .01));
+      expect(
+        tester.widget<Material>(find.byKey(dialogNextKey)).color!.a,
+        closeTo(solid, .01),
+      );
+    });
+  }
+
+  testWidgets('colours given for the dark theme alone draw in it', (
+    tester,
+  ) async {
+    await openSkin(
+      tester,
+      brightness: Brightness.dark,
+      dialog: const LyricsDialog(
+        dark: (
+          background: 0x102030,
+          text: 0xfafafa,
+          primary: null,
+          secondary: null,
+        ),
+      ),
+    );
+    final words = tester.widget<Text>(
+      find.descendant(of: box, matching: find.text('line 3')),
+    );
+    expect(words.style!.color, const Color(0xFFFAFAFA));
+  });
+
+  for (final place in DialogPlace.values) {
+    testWidgets('the portrait of a skin stands ${place.name}', (tester) async {
+      const tones = (low: 30.0, mid: 60.0, high: 90.0);
+      await openSkin(
+        tester,
+        trackId: const TrackId(1),
+        extra: [
+          trackInfoProvider.overrideWith((ref, id) => Stream.value(null)),
+          portraitTonesProvider.overrideWith((ref, id) async => tones),
+        ],
+        dialog: LyricsDialog(
+          frame: const (
+            image: 'assets/frame.png',
+            darkImage: null,
+            slice: 30,
+            inset: 9,
+            edge: DialogFrameEdge.stretch,
+          ),
+          portrait: (
+            place: place,
+            shape: DialogShape.arch,
+            cells: 16,
+            duotone: (0x102030, 0xf0f0f0),
+            hard: true,
+          ),
+        ),
+      );
+      final portrait = find.byType(DialogPortrait);
+      final shown = tester.widget<DialogPortrait>(portrait);
+      expect(shown.stands, place == DialogPlace.stand);
+      final picture = tester.getRect(portrait);
+      final top = tester.getRect(box).top;
+      switch (place) {
+        case DialogPlace.inside:
+          // Past the frame of the skin, the words beside it.
+          expect(picture.top, greaterThanOrEqualTo(top + 22));
+          expect(
+            tester
+                .getRect(
+                  find.descendant(of: box, matching: find.text('line 3')),
+                )
+                .left,
+            greaterThan(picture.right),
+          );
+        case DialogPlace.above:
+          expect(picture.top, lessThan(top));
+          expect(picture.height, picture.width + 12);
+        case DialogPlace.stand:
+          expect(picture.top, lessThan(top));
+      }
+      expect(
+        tester
+            .widgetList<ColorFiltered>(
+              find.descendant(
+                of: portrait,
+                matching: find.byType(ColorFiltered),
+              ),
+            )
+            .map((filtered) => filtered.colorFilter),
+        contains(dialogGreyFilter(tones, hard: true)),
+      );
+    });
+  }
 }

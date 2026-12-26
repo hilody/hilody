@@ -618,9 +618,91 @@ void main() {
     expect(warned, ['lyrics.colors.text', 'lyrics.colors.primary']);
   });
 
+  test('colours given for the dark theme alone are kept', () {
+    final (dialog, warned) = _dialog({
+      'dark': {
+        'colors': {'background': '#102030'},
+      },
+    });
+    expect(warned, isEmpty);
+    expect(dialog.light, isNull);
+    expect(dialog.dark!.background, 0x102030);
+  });
+
+  test('a dark part that would be skipped is told of', () {
+    final (_, flat) = _dialog({
+      'dark': {'background': '#102030'},
+    });
+    expect(flat, ['lyrics.dark.background']);
+    final (_, frame) = _dialog({
+      'dark': {
+        'frame': {'image': 'assets/frame-dark.png'},
+      },
+    });
+    expect(frame, ['lyrics.dark.frame']);
+    final (_, layer) = _dialog({
+      'scene': [
+        {'image': 'assets/a.png'},
+      ],
+      'dark': {
+        'scene': ['assets/a-dark.png'],
+      },
+    });
+    expect(layer, ['lyrics.dark.scene']);
+  });
+
+  test('a turning mark, the fill inset and sharp dots are read', () {
+    final (dialog, warned) = _dialog({
+      'frame': {'image': 'assets/frame.png', 'inset': 4},
+      'mark': {'image': 'assets/mark.png', 'spin': true},
+      'scene': [
+        {'image': 'assets/a.png', 'pixelated': true},
+        {'image': 'assets/b.png'},
+      ],
+    });
+    expect(warned, isEmpty);
+    expect(dialog.frame!.inset, 4);
+    expect(dialog.mark!.spin, isTrue);
+    expect(dialog.scene.map((l) => l.pixelated), [true, false]);
+  });
+
+  test('words are held to the rows over a scene, not only to the box', () {
+    // Reads 5.9 : 1 on the box, under 4.5 : 1 over a white scene.
+    final (dialog, warned) = _dialog({
+      'colors': {'background': '#102030', 'text': '#999999'},
+    });
+    expect(warned, ['lyrics.colors.text']);
+    expect(dialog.light!.text, 0xffffff);
+  });
+
+  test('on a middle grey the words only have to read on the box', () {
+    final (dialog, warned) = _dialog({
+      'colors': {'background': '#747474', 'text': '#ffffff'},
+    });
+    expect(warned, isEmpty);
+    expect(dialog.light!.text, 0xffffff);
+  });
+
   test('the pictures of a dialog skin are held to their sizes', () {
     final frame = {'frame': _frame(18)};
     expect(_refused(frame, {'frame.png': _png(96, 96)}), isNull);
+    // Both corners of a side must leave room for the edge between them.
+    expect(_refused(frame, {'frame.png': _png(72, 72)}), 'slice');
+    expect(_refused(frame, {'frame.png': _png(73, 73)}), isNull);
+    final dark = {
+      'scene': [
+        {'image': 'assets/a.png'},
+      ],
+      'dark': {
+        'scene': [
+          {'image': 'assets/b.png'},
+        ],
+      },
+    };
+    expect(
+      _refused(dark, {'a.png': _png(10, 10), 'b.png': _png(1441, 100)}),
+      'side',
+    );
     expect(_refused(frame, {'frame.png': _png(64, 64)}), 'slice');
     expect(_refused(frame, {'frame.png': _png(385, 96)}), 'side');
     final mark = {

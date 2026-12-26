@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -57,6 +58,8 @@ Future<LyricPortrait> _portrait(
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   test('the picture chosen for the first artist', () async {
     final shown = await _portrait(
       _info(artist: 'Adele, Sia', artists: ['Adele', 'Sia']),
@@ -80,6 +83,52 @@ void main() {
     );
     expect(shown.artist, isNull);
     expect(shown.cover.coverKey, _cover);
+  });
+
+  test(
+    'the tones of a picture, of its middle alone when cut from it',
+    () async {
+      final dir = Directory.systemTemp.createTempSync('tones');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      // Dark, its left quarter white: the middle of it is dark all over.
+      final recorder = ui.PictureRecorder();
+      ui.Canvas(recorder)
+        ..drawRect(
+          const ui.Rect.fromLTWH(0, 0, 48, 48),
+          ui.Paint()..color = const ui.Color(0xFF282828),
+        )
+        ..drawRect(
+          const ui.Rect.fromLTWH(0, 0, 9, 48),
+          ui.Paint()..color = const ui.Color(0xFFFFFFFF),
+        );
+      final image = await recorder.endRecording().toImage(48, 48);
+      final png = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      final file = File('${dir.path}/cover.png')
+        ..writeAsBytesSync(png!.buffer.asUint8List());
+
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      Future<PictureTones?> tones(bool crop) {
+        final of = pictureTonesProvider((path: file.path, crop: crop));
+        container.listen(of, (_, _) {});
+        return container.read(of.future);
+      }
+
+      final whole = (await tones(false))!;
+      expect(whole.low, closeTo(40, 1));
+      expect(whole.mid, closeTo(40, 1));
+      expect(whole.high, closeTo(255, 1));
+      expect((await tones(true))!.high, closeTo(40, 1));
+    },
+  );
+
+  test('a picture that is not there has no tones', () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final of = pictureTonesProvider((path: 'no-such.png', crop: false));
+    container.listen(of, (_, _) {});
+    expect(await container.read(of.future), isNull);
   });
 
   test('the cover of the song while the picture is looked for', () async {

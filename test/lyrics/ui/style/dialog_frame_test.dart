@@ -27,6 +27,7 @@ Future<Color Function(int x, int y)> _painted(
   DialogFrameEdge edge, {
   Size size = const Size(200, 100),
   double dpr = 2.75,
+  EdgeInsets words = EdgeInsets.zero,
 }) async {
   final image = await _picture();
   addTearDown(image.dispose);
@@ -43,6 +44,7 @@ Future<Color Function(int x, int y)> _painted(
     image: image,
     fill: _fill,
     dpr: dpr,
+    words: words,
   ).paint(canvas, size);
   final width = (size.width * dpr).ceil();
   final height = (size.height * dpr).ceil();
@@ -80,6 +82,53 @@ void main() {
           expect(at(x, 270).a, 1, reason: '$edge x $x');
         }
       }
+    });
+  });
+
+  testWidgets('every piece lands on whole device pixels', (tester) async {
+    await tester.runAsync(() async {
+      final image = await _picture();
+      addTearDown(image.dispose);
+      for (final edge in DialogFrameEdge.values) {
+        final canvas = TestRecordingCanvas();
+        DialogFramePainter(
+          frame: (
+            image: 'assets/frame.png',
+            darkImage: null,
+            slice: 18,
+            inset: 9,
+            edge: edge,
+          ),
+          image: image,
+          fill: _fill,
+          dpr: 2.75,
+        ).paint(canvas, const Size(200, 100));
+        final pieces = [
+          for (final call in canvas.invocations)
+            if (call.invocation.memberName == #drawImageRect)
+              call.invocation.positionalArguments[2] as Rect,
+        ];
+        expect(pieces, isNotEmpty);
+        for (final piece in pieces) {
+          for (final at in [piece.left, piece.top, piece.right, piece.bottom]) {
+            expect(at * 2.75, closeTo((at * 2.75).round(), 1e-6));
+          }
+        }
+      }
+    });
+  });
+
+  testWidgets('no part of the picture is drawn under the words', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      final at = await _painted(
+        DialogFrameEdge.stretch,
+        words: const EdgeInsets.all(10),
+      );
+      // 12 dp in: inside the corner piece, and inside the room for words.
+      expect(at(33, 33), _fill);
+      expect(at(11, 11), _green);
     });
   });
 
