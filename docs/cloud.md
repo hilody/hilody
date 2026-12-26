@@ -601,7 +601,7 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
     given. Position 0 never waits: in a folder without songs (so far) it
     stands under the folders or under the empty line.
   - **Size:** the list's width (no padding on mobile, the card gutter on
-    desktop) and at most one screen of height, so the row sizes and pads
+    desktop) and at most 800 dp of height, so the row sizes and pads
     itself. A row
     that changes height above the view moves the songs by that much.
   - **`key`:** unique in the folder and stable, or the row's state is lost.

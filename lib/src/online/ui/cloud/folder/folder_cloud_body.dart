@@ -29,6 +29,9 @@ import 'folder_search_results.dart';
 
 final _log = Logger('cloud.folder_inserts');
 
+/// The most height one inserted row gets.
+const double _insertMaxHeight = 800;
+
 /// Shared content body for folder-capable cloud kinds (e.g. WebDAV).
 ///
 /// Opens directly at the viewed account's root, renders [FolderRootRow] at the
@@ -280,7 +283,7 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
         // A row that fails in its own build takes any height it can get, and
         // would push the songs out of reach.
         child: LimitedBox(
-          maxHeight: MediaQuery.sizeOf(context).longestSide,
+          maxHeight: _insertMaxHeight,
           child: Builder(
             builder: (context) {
               try {
