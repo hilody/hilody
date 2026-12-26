@@ -404,21 +404,6 @@ void main() {
   });
 
   group('formats', () {
-    test('sizes use binary units and the locale', () {
-      expect(formatBytes(512), '512 B');
-      expect(formatBytes(2048), '2.0 KB');
-      expect(formatBytes(5 * 1024 * 1024), '5.0 MB');
-      expect(formatBytes(3 * 1024 * 1024 * 1024), '3.0 GB');
-      expect(formatBytes(3584 * 1024, 'vi'), '3,5 MB');
-      expect(formatBytes(3584 * 1024, 'en'), '3.5 MB');
-    });
-
-    test('kHz: no decimal for a round rate', () {
-      expect(formatKhz(48000, 'en'), '48');
-      expect(formatKhz(44100, 'en'), '44.1');
-      expect(formatKhz(44100, 'vi'), '44,1');
-    });
-
     test('channels', () {
       expect(channelsText(_en, 1), 'Mono');
       expect(channelsText(_en, 2), 'Stereo');

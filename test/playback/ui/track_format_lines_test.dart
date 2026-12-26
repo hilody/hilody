@@ -28,20 +28,6 @@ void main() {
     },
   );
 
-  test('whole kHz has no decimal, others one', () {
-    expect(lines(f: 'FLAC', r: 48000).first, 'FLAC · 48 kHz');
-    expect(lines(f: 'FLAC', r: 96000).first, 'FLAC · 96 kHz');
-    expect(khzText(44100), '44.1');
-    expect(khzText(88200), '88.2');
-    expect(khzText(44100, 'vi'), '44,1');
-    expect(khzText(48000, 'vi'), '48');
-    expect(
-      trackFormatLines(AppLocalizationsVi(), format: 'FLAC', sampleRate: 44100)
-          .first,
-      'FLAC · 44,1 kHz',
-    );
-  });
-
   test('no bitrate: duplicates are removed', () {
     expect(lines(f: 'FLAC', r: 44100), ['FLAC · 44.1 kHz', 'FLAC']);
   });

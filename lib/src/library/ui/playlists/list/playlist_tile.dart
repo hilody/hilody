@@ -50,7 +50,6 @@ class PlaylistTile extends ConsumerWidget {
         : desktop
         ? l10n.playlistEditedOn(
             playlistMenuDate(
-              l10n,
               DateTime.fromMillisecondsSinceEpoch(playlist.updatedAt),
             ),
           )

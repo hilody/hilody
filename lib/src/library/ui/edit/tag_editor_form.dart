@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../foundation/format/duration_clock.dart';
+import '../../../foundation/format/size_text.dart';
 import '../../../media/domain/cover_files.dart';
 import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_info.dart';
@@ -17,7 +18,6 @@ import '../../domain/tags/tag_editor.dart';
 import '../../domain/tags/track_edits.dart';
 import '../../state/edit/track_edits_providers.dart';
 import '../../state/scan/read_rules_settings.dart';
-import '../info/song_info_formats.dart';
 import 'tag_editor_texts.dart';
 import 'tag_field.dart';
 
