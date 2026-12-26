@@ -2110,36 +2110,6 @@ abstract class AppLocalizations {
   /// **'Next up · {count} left'**
   String playbackDeckNextLeft(int count);
 
-  /// No description provided for @playbackDeckLastPlayed.
-  ///
-  /// In en, this message translates to:
-  /// **'Last played {date}'**
-  String playbackDeckLastPlayed(String date);
-
-  /// No description provided for @playbackDeckYear.
-  ///
-  /// In en, this message translates to:
-  /// **'Year {year}'**
-  String playbackDeckYear(String year);
-
-  /// No description provided for @playbackDeckAdded.
-  ///
-  /// In en, this message translates to:
-  /// **'Added to library {date}'**
-  String playbackDeckAdded(String date);
-
-  /// No description provided for @playbackDeckSource.
-  ///
-  /// In en, this message translates to:
-  /// **'Source {name}'**
-  String playbackDeckSource(String name);
-
-  /// No description provided for @playbackDeckPublished.
-  ///
-  /// In en, this message translates to:
-  /// **'Published {date}'**
-  String playbackDeckPublished(String date);
-
   /// No description provided for @playbackEqTitle.
   ///
   /// In en, this message translates to:

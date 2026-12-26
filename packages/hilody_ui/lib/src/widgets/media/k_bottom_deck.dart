@@ -132,17 +132,15 @@ class KBottomDeck extends StatefulWidget {
     required double bottomInset,
   }) => headHeight + _rowHeight(scaler) + bottomInset;
 
-  /// Height of the first row of a tall page: the label and the text always
-  /// fit in it.
-  static double firstRowHeight(TextScaler scaler, TextTheme text) => math.max(
+  /// What a deck of lists is worth: a row of two lines, and one under it.
+  static double _firstRowHeight(TextScaler scaler, TextTheme text) => math.max(
     _row,
     _line(scaler, text.labelSmall!, _labelHeight) +
         _line(scaler, text.titleSmall!, _textHeight) +
         KSpace.x1,
   );
 
-  /// Height of one row under the first one.
-  static double extraRowHeight(TextScaler scaler) => scaler.scale(32);
+  static double _extraRowHeight(TextScaler scaler) => scaler.scale(32);
 
   /// The height a tall row wants and the least it is worth, for a deck of
   /// lists or, with [lyrics], for one with a page of lyrics: a sung line on
@@ -163,8 +161,8 @@ class KBottomDeck extends StatefulWidget {
         min: least + 17,
       );
     } else {
-      final first = firstRowHeight(scaler, text);
-      final extra = extraRowHeight(scaler);
+      final first = _firstRowHeight(scaler, text);
+      final extra = _extraRowHeight(scaler);
       heights = (want: first + extra + KSpace.x1, min: first + extra);
     }
     return (
@@ -518,56 +516,6 @@ class _KBottomDeckState extends State<KBottomDeck>
             ),
           ),
       ],
-    );
-  }
-}
-
-/// A further row of a tall page: a [leading] square or its empty place, one
-/// line of [text] and a [trailing] word.
-class KDeckRow extends StatelessWidget {
-  const KDeckRow({super.key, required this.text, this.leading, this.trailing});
-
-  final String? text;
-  final Widget? leading;
-  final String? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final ink = theme.colorScheme.onSurface;
-    final main = theme.textTheme.titleSmall!.copyWith(
-      height: KBottomDeck._textHeight,
-      color: ink.withValues(alpha: 0.72),
-    );
-    return SizedBox(
-      height: KBottomDeck.extraRowHeight(MediaQuery.textScalerOf(context)),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        child: Row(
-          children: [
-            SizedBox.square(dimension: KBottomDeck.leadingSize, child: leading),
-            const SizedBox(width: KSpace.x2),
-            Expanded(
-              child: Text(
-                text ?? '',
-                maxLines: 1,
-                softWrap: false,
-                overflow: TextOverflow.fade,
-                style: main,
-              ),
-            ),
-            if (trailing case final word?) ...[
-              const SizedBox(width: KSpace.x2),
-              Text(
-                word,
-                style: theme.textTheme.labelSmall!.copyWith(
-                  color: ink.withValues(alpha: 0.5),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
     );
   }
 }
