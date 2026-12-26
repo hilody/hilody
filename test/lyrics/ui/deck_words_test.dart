@@ -6,6 +6,7 @@ import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_style_choice.dart';
 import 'package:hilody/src/lyrics/domain/reading/deck_reading.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/domain/reading/lyrics_reading.dart';
@@ -81,7 +82,9 @@ Future<(LyricsUiHost, LyricPlayback)> _pump(
     ],
   );
   if (style != null) {
-    await host.container.read(lyricsStyleProvider.notifier).set(style);
+    await host.container
+        .read(lyricsStyleChoiceProvider.notifier)
+        .set(BuiltinLyricsStyle(style));
   }
   final state = PlayingLyrics(
     entryId: 1,

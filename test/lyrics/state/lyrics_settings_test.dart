@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_style_choice.dart';
 import 'package:hilody/src/lyrics/domain/local_lyrics_pick.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
@@ -56,9 +57,14 @@ void main() {
   });
 
   test('the style and the chat reply are stored', () async {
-    expect(c.read(lyricsStyleProvider), LyricsStyle.list);
+    expect(
+      c.read(lyricsStyleChoiceProvider),
+      const BuiltinLyricsStyle(LyricsStyle.list),
+    );
     expect(c.read(lyricsChatReplyProvider), isFalse);
-    await c.read(lyricsStyleProvider.notifier).set(LyricsStyle.chat);
+    await c
+        .read(lyricsStyleChoiceProvider.notifier)
+        .set(BuiltinLyricsStyle(LyricsStyle.chat));
     await c.read(lyricsChatReplyProvider.notifier).set(true);
     expect(store.read('lyrics.style'), 'chat');
     expect(store.read('lyrics.chat_reply'), true);

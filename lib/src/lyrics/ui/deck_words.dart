@@ -21,6 +21,7 @@ import 'lyric_clock.dart' show LyricRange;
 import 'lyric_sweep.dart';
 import 'lyrics_gap_mark.dart';
 import 'lyrics_text_styles.dart' show LyricsDimFloor;
+import 'style/code_font.dart' show lyricsFaceWeight;
 import 'style/chat_row.dart' show ChatGapContent;
 import 'style/lyric_rows.dart' show LyricPhase;
 import 'translation/line_translation.dart';
@@ -51,7 +52,11 @@ class DeckWords extends ConsumerStatefulWidget {
     required this.locale,
     required this.layout,
     required this.view,
+    this.veils = const [],
   });
+
+  /// See `LyricsStyleLook.veils`.
+  final List<Color> veils;
 
   final Lyrics lyrics;
 
@@ -156,12 +161,14 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
     final scaler = MediaQuery.textScalerOf(context);
     final row = (scaler.scale(_nextRow) - 1e-6).ceilToDouble();
     final onSurface = Theme.of(context).colorScheme.onSurface;
-    final next = Theme.of(context).textTheme.bodyLarge!.copyWith(
-      fontSize: _nextSize,
-      height: 1,
-      fontWeight: FontWeight.w600,
-      letterSpacing: 0,
-      color: onSurface.withValues(alpha: .72),
+    final next = lyricsFaceWeight(
+      Theme.of(context).textTheme.bodyLarge!.copyWith(
+        fontSize: _nextSize,
+        height: 1,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0,
+        color: onSurface.withValues(alpha: .72),
+      ),
     );
     Widget line(LyricLine line) {
       final text =
@@ -280,11 +287,13 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
     // Two large rows of words have to fit where there is nothing else.
     if (big) row = math.min(row, (widget.room / 2).floorToDouble());
     final addedSize = big ? 14.0 : 16.0;
-    final added = theme.textTheme.bodyLarge!.copyWith(
-      height: big ? 1.25 : 1.3,
-      fontWeight: FontWeight.w600,
-      letterSpacing: 0,
-      color: onSurface.withValues(alpha: .82),
+    final added = lyricsFaceWeight(
+      theme.textTheme.bodyLarge!.copyWith(
+        height: big ? 1.25 : 1.3,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0,
+        color: onSurface.withValues(alpha: .82),
+      ),
     );
     final original = added.copyWith(fontSize: 14 * read);
     // Large text gives the words one row where something stands with them.
@@ -295,14 +304,17 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
     final still = MediaQuery.disableAnimationsOf(context);
     return KGroundAccent(
       key: key,
+      veils: widget.veils,
       unsung: lyricUnsungOnCover,
       builder: (context, accent) => DefaultTextStyle.merge(
-        style: theme.textTheme.bodyLarge!.copyWith(
-          fontSize: size,
-          height: row / scaler.scale(size),
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0,
-          color: accent,
+        style: lyricsFaceWeight(
+          theme.textTheme.bodyLarge!.copyWith(
+            fontSize: size,
+            height: row / scaler.scale(size),
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0,
+            color: accent,
+          ),
         ),
         child: TranslatedLineText(
           original: sung.text,

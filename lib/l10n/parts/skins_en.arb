@@ -411,6 +411,10 @@
   "@skinsPreviewInstallAndUse": {
     "description": "Primary action button in Preview for an uninstalled skin."
   },
+  "skinsPreviewLoading": "Loading the skin…",
+  "@skinsPreviewLoading": {
+    "description": "Screen reader label of the spinner over a skin preview while its pictures are still being read"
+  },
   "skinsPreviewInstalling": "Installing…",
   "@skinsPreviewInstalling": {
     "description": "Primary action button label while installing a skin from Preview."
@@ -589,6 +593,18 @@
   "skinsWarnUnknownValue": "{path}: unknown value, {fallback}",
   "@skinsWarnUnknownValue": {
     "description": "Localized skin.json warning for an unrecognized enum value.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnLowContrast": "{path}: hard to read, {fallback}",
+  "@skinsWarnLowContrast": {
+    "description": "Localized skin.json warning for a colour that does not read on its ground.",
     "placeholders": {
       "path": {
         "type": "String"
@@ -1043,5 +1059,45 @@
     }
   },
   "skinsNoRepoWithSkins": "No repository with skins yet",
-  "skinsNoRepoBodyAlone": "Skins come from repositories: lists published by skin makers. Add a repository you trust."
+  "skinsNoRepoBodyAlone": "Skins come from repositories: lists published by skin makers. Add a repository you trust.",
+  "skinsRemoveLyrics": "Lyrics go back to {style}.",
+  "@skinsRemoveLyrics": {"description": "Remove skin dialog: what the lyrics style becomes.", "placeholders": {"style": {"type": "String"}}},
+  "skinsRemoveBodyBoth": "The skin will be removed from this device, lyrics and seek bar.",
+  "@skinsRemoveBodyBoth": {"description": "Body of the remove dialog of a skin with both parts."},
+  "skinsFilterKindLyrics": "Lyrics",
+  "@skinsFilterKindLyrics": {"description": "Skin type filter chip for lyrics skins."},
+  "skinsStateWaiting": "Cannot be read · waiting",
+  "@skinsStateWaiting": {"description": "Card of the chosen lyrics skin that cannot be read."},
+  "skinsPreviewTextLabel": "Sample lyrics",
+  "@skinsPreviewTextLabel": {"description": "Accessible label of the original / translated switch in the lyrics skin preview."},
+  "skinsPreviewTextOriginal": "Original",
+  "@skinsPreviewTextOriginal": {"description": "Lyrics skin preview: show the lines alone."},
+  "skinsPreviewTextTranslated": "Translated",
+  "@skinsPreviewTextTranslated": {"description": "Lyrics skin preview: show a sample translation."},
+  "skinsBothParts": "Lyrics + seek bar",
+  "@skinsBothParts": {"description": "Card of a skin with both parts."},
+  "skinsPreviewUseSet": "Use the whole set",
+  "@skinsPreviewUseSet": {"description": "Skin preview: buttons and snack bars of a package with lyrics and a seek bar."},
+  "skinsPreviewInstallAndUseSet": "Install and use the set",
+  "@skinsPreviewInstallAndUseSet": {"description": "Skin preview: buttons and snack bars of a package with lyrics and a seek bar."},
+  "skinsPreviewSetInUse": "Using the whole set",
+  "@skinsPreviewSetInUse": {"description": "Skin preview: buttons and snack bars of a package with lyrics and a seek bar."},
+  "skinsPreviewOnlyLyrics": "Lyrics only",
+  "@skinsPreviewOnlyLyrics": {"description": "Skin preview: buttons and snack bars of a package with lyrics and a seek bar."},
+  "skinsPreviewOnlySeekbar": "Seek bar only",
+  "@skinsPreviewOnlySeekbar": {"description": "Skin preview: buttons and snack bars of a package with lyrics and a seek bar."},
+  "skinsPreviewLyricsInUse": "Using the lyrics part.",
+  "@skinsPreviewLyricsInUse": {"description": "Skin preview: buttons and snack bars of a package with lyrics and a seek bar."},
+  "skinsPreviewSeekbarInUse": "Using the seek bar part.",
+  "@skinsPreviewSeekbarInUse": {"description": "Skin preview: buttons and snack bars of a package with lyrics and a seek bar."},
+  "skinsUsingSet": "Using the whole “{name}” set.",
+  "@skinsUsingSet": {"description": "Skin preview: buttons and snack bars of a package with lyrics and a seek bar.", "placeholders": {"name": {"type": "String"}}},
+  "skinsUsingSetRandomOff": "Using the whole “{name}” set. Random skin turned off.",
+  "@skinsUsingSetRandomOff": {"description": "Skin preview: buttons and snack bars of a package with lyrics and a seek bar.", "placeholders": {"name": {"type": "String"}}},
+  "skinsUsingLyricsOfSet": "Using the lyrics of “{name}”.",
+  "@skinsUsingLyricsOfSet": {"description": "Skin preview: buttons and snack bars of a package with lyrics and a seek bar.", "placeholders": {"name": {"type": "String"}}},
+  "skinsUsingSeekbarOfSet": "Using the seek bar of “{name}”.",
+  "@skinsUsingSeekbarOfSet": {"description": "Skin preview: buttons and snack bars of a package with lyrics and a seek bar.", "placeholders": {"name": {"type": "String"}}},
+  "skinsUsingSeekbarOfSetRandomOff": "Using the seek bar of “{name}”. Random skin turned off.",
+  "@skinsUsingSeekbarOfSetRandomOff": {"description": "Skin preview: buttons and snack bars of a package with lyrics and a seek bar.", "placeholders": {"name": {"type": "String"}}}
 }

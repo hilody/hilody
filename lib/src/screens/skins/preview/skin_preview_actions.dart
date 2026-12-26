@@ -1,82 +1,47 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
-import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart'
     show BuildContext, ScaffoldMessenger;
 
 import '../../../../l10n/gen/app_localizations.dart';
-import '../../../playback/domain/seek_skin_random.dart';
-import '../../../playback/domain/seek_style_choice.dart';
-import '../../../playback/state/seek_skin_random_provider.dart';
 import '../../../plugins/domain/skins/skin_install_result.dart';
 import '../../../plugins/state/skins/skin_ops.dart';
 import '../flows/skin_remove_flow.dart';
 import '../flows/skin_update_flow.dart';
+import '../parts/skin_part_screen.dart';
 import '../problems/skin_problem_dialog.dart';
 import 'skin_preview_target.dart';
 
-final _log = Logger('skin_preview_actions');
-
-void _logWriteFailure(String action, Future<Object?> future) {
-  unawaited(() async {
-    try {
-      await future;
-    } on Object catch (e, st) {
-      _log.warning('$action failed: $e', e, st);
-    }
-  }());
-}
-
-/// Shows the "Đang dùng {name}" SnackBar with Hoàn tác for an already-applied
-/// [selection] of [installId].
+/// Shows the "Đang dùng {name}" SnackBar with Hoàn tác for a skin just [used].
 void showUsedSkinSnackBar(
   BuildContext context, {
-  required String installId,
   required String name,
-  required SeekStyleSelectionResult selection,
+  required SkinUsed used,
 }) {
-  if (!selection.changed) return;
   final l10n = AppLocalizations.of(context);
-  final messenger = ScaffoldMessenger.of(context);
-  final container = ProviderScope.containerOf(context, listen: false);
-  final applied = SkinSeekStyle(installId);
   showAppSnackBarOn(
-    messenger,
-    selection.turnedOffRandom
-        ? l10n.skinsSeekBarUsingRandomOff(name)
-        : l10n.skinsSeekBarUsing(name),
+    ScaffoldMessenger.of(context),
+    used.message(l10n, name),
     actionLabel: l10n.settingsSeekBarColourUndo,
-    onAction: () => _logWriteFailure(
-      'undoing seek bar skin choice',
-      container
-          .read(seekRandomStateProvider.notifier)
-          .undoChooseStyle(selection, applied: applied),
-    ),
+    onAction: used.undo,
   );
 }
 
-/// Applies [installId] as the chosen seek bar skin from Xem thử, turning
-/// random-per-song off when active, and shows a SnackBar with Hoàn tác.
+/// Chooses [installId] for [parts] from Xem thử; [set]: the package has more
+/// parts than one.
 void useSkinFromPreview(
   BuildContext context, {
   required String installId,
   required String name,
+  required List<String> parts,
+  bool set = false,
 }) {
   final container = ProviderScope.containerOf(context, listen: false);
-  final next = SkinSeekStyle(installId);
-  final result = container
-      .read(seekRandomStateProvider.notifier)
-      .chooseStyle(next);
-  if (!result.changed) return;
-  _logWriteFailure('choosing seek bar skin', result.persisted);
-  showUsedSkinSnackBar(
-    context,
-    installId: installId,
-    name: name,
-    selection: result,
-  );
+  final used = useSkinParts({
+    for (final part in parts.map(skinPartScreen))
+      part: () => part.use(container, installId),
+  }, set: set);
+  if (used != null) showUsedSkinSnackBar(context, name: name, used: used);
 }
 
 /// Shows the problem dialog for a refused install from Xem thử.

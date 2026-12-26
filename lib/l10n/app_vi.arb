@@ -7484,6 +7484,7 @@
   "lyricsReadingDone": "Đã phiên âm lại · {plugin}",
   "lyricsReadingBarDiffTitle": "Lựa chọn khác bản đang hiện",
   "lyricsReadingBarModel": "Bản đã lưu dùng {plugin} · {from}, đang chọn {to}",
+  "lyricsStyleUnreadableNote": "{skin} không đọc được nên lời đang hiện kiểu Danh sách. Khi skin đọc lại được, lời tự quay về {skin}.",
   "pluginsStoreTitle": "Kho plugin",
   "pluginsFilterTooltip": "Lọc",
   "pluginsFilterDiffersLabel": "đang lọc khác mặc định",
@@ -13358,6 +13359,7 @@
     }
   },
   "skinsPreviewInstallAndUse": "Cài và dùng",
+  "skinsPreviewLoading": "Đang tải skin…",
   "skinsPreviewInstalling": "Đang cài…",
   "skinsPreviewUse": "Dùng",
   "skinsPreviewUpdateTo": "Cập nhật lên bản {version}",
@@ -13478,6 +13480,17 @@
   },
   "skinsWarnUnknownValue": "{path}: không có giá trị này, {fallback}",
   "@skinsWarnUnknownValue": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnLowContrast": "{path}: chữ khó đọc, {fallback}",
+  "@skinsWarnLowContrast": {
     "placeholders": {
       "path": {
         "type": "String"
@@ -13814,5 +13827,60 @@
     }
   },
   "skinsNoRepoWithSkins": "Chưa có repository nào có skin",
-  "skinsNoRepoBodyAlone": "Skin đến từ repository: danh sách skin do người làm skin đăng. Thêm repository bạn tin."
+  "skinsNoRepoBodyAlone": "Skin đến từ repository: danh sách skin do người làm skin đăng. Thêm repository bạn tin.",
+  "skinsRemoveLyrics": "Lời về {style}.",
+  "skinsRemoveBodyBoth": "Skin bị xoá khỏi máy, cả lời và thanh tua.",
+  "skinsFilterKindLyrics": "Lời",
+  "skinsStateWaiting": "Không đọc được · đang chờ",
+  "skinsPreviewTextLabel": "Lời mẫu",
+  "skinsPreviewTextOriginal": "Lời gốc",
+  "skinsPreviewTextTranslated": "Có dịch",
+  "skinsBothParts": "Lời + thanh tua",
+  "skinsPreviewUseSet": "Dùng cả bộ",
+  "skinsPreviewInstallAndUseSet": "Cài và dùng cả bộ",
+  "skinsPreviewSetInUse": "Đang dùng cả bộ",
+  "skinsPreviewOnlyLyrics": "Chỉ lời",
+  "skinsPreviewOnlySeekbar": "Chỉ thanh tua",
+  "skinsPreviewLyricsInUse": "Đang dùng phần lời.",
+  "skinsPreviewSeekbarInUse": "Đang dùng phần thanh tua.",
+  "skinsUsingSet": "Đang dùng cả bộ “{name}”.",
+  "@skinsUsingSet": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsUsingSetRandomOff": "Đang dùng cả bộ “{name}”. Đã tắt đổi ngẫu nhiên.",
+  "@skinsUsingSetRandomOff": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsUsingLyricsOfSet": "Đang dùng lời của “{name}”.",
+  "@skinsUsingLyricsOfSet": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsUsingSeekbarOfSet": "Đang dùng thanh tua của “{name}”.",
+  "@skinsUsingSeekbarOfSet": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsUsingSeekbarOfSetRandomOff": "Đang dùng thanh tua của “{name}”. Đã tắt đổi ngẫu nhiên.",
+  "@skinsUsingSeekbarOfSetRandomOff": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

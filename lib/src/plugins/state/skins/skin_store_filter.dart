@@ -10,15 +10,13 @@ import 'skin_views_provider.dart';
 /// Skin types shown in Lọc › Loại skin (Cover and App stay hidden until they
 /// exist).
 enum SkinKindFilter {
-  seekbar('seekbar');
+  seekbar('seekbar'),
+  lyrics('lyrics');
 
   const SkinKindFilter(this.part);
 
   final String part;
 }
-
-/// Default Loại skin selection when opening the skin store.
-const Set<SkinKindFilter> defaultSkinStoreKinds = {SkinKindFilter.seekbar};
 
 /// State chips in Lọc › Trạng thái (overlapping: Đã cài includes skins with an
 /// available update).
@@ -41,14 +39,19 @@ enum SkinStateChip {
 class SkinStoreFilter {
   const SkinStoreFilter({
     this.query = '',
-    this.kinds = defaultSkinStoreKinds,
+    this.home = SkinKindFilter.seekbar,
+    this._kinds,
     this.states = const {},
     this.authors = const {},
     this.repoIds = const {},
   });
 
   final String query;
-  final Set<SkinKindFilter> kinds;
+
+  /// The type the store was opened for: its default Loại skin.
+  final SkinKindFilter home;
+  final Set<SkinKindFilter>? _kinds;
+  Set<SkinKindFilter> get kinds => _kinds ?? {home};
   final Set<SkinStateChip> states;
   final Set<String> authors;
   final Set<int> repoIds;
@@ -56,7 +59,7 @@ class SkinStoreFilter {
   /// True when any Lọc sheet value differs from default (lights up the header
   /// dot and enables Đặt lại). Search text does not light up the filter dot.
   bool get differsFromDefault =>
-      !setEquals(kinds, defaultSkinStoreKinds) ||
+      !setEquals(kinds, {home}) ||
       states.isNotEmpty ||
       authors.isNotEmpty ||
       repoIds.isNotEmpty;
@@ -65,7 +68,8 @@ class SkinStoreFilter {
   bool get isEmpty => query.trim().isEmpty && !differsFromDefault;
 
   /// Resets Lọc sheet selections while keeping the search text.
-  SkinStoreFilter get withoutValues => SkinStoreFilter(query: query);
+  SkinStoreFilter get withoutValues =>
+      SkinStoreFilter(query: query, home: home);
 
   SkinStoreFilter toggleKind(SkinKindFilter kind) =>
       copyWith(kinds: _flip(kinds, kind));
@@ -87,6 +91,7 @@ class SkinStoreFilter {
     Set<int>? repoIds,
   }) => SkinStoreFilter(
     query: query ?? this.query,
+    home: home,
     kinds: kinds ?? this.kinds,
     states: states ?? this.states,
     authors: authors ?? this.authors,
@@ -103,7 +108,7 @@ class SkinStoreFilterNotifier extends Notifier<SkinStoreFilter> {
 
   void set(SkinStoreFilter filter) => state = filter;
 
-  void clear() => state = const SkinStoreFilter();
+  void clear() => state = SkinStoreFilter(home: state.home);
 }
 
 final skinStoreFilterProvider =

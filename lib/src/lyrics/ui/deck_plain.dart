@@ -10,6 +10,7 @@ import '../state/reading/lyrics_reading_provider.dart';
 import 'deck_translation.dart';
 import 'lyric_sweep.dart';
 import 'reading/reading_text_styles.dart' show readingLangLocale;
+import 'style/code_font.dart' show lyricsFaceWeight;
 import 'translation/line_translation.dart';
 
 /// The first lines of lyrics without times, standing still on the deck.
@@ -52,12 +53,14 @@ class DeckPlain extends ConsumerWidget {
     // Two large lines have to fit.
     if (big) row = math.min(row, (room / 2).floorToDouble());
     row = (row - 1e-6).ceilToDouble();
-    final line = theme.textTheme.bodyLarge!.copyWith(
-      fontSize: size,
-      height: 1,
-      fontWeight: FontWeight.w600,
-      letterSpacing: 0,
-      color: onSurface,
+    final line = lyricsFaceWeight(
+      theme.textTheme.bodyLarge!.copyWith(
+        fontSize: size,
+        height: 1,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0,
+        color: onSurface,
+      ),
     );
     final under = line.copyWith(
       fontSize: 14,

@@ -49,9 +49,13 @@ String codeName(String name) {
 }
 
 /// The function a line is written as a call of: the same words give the same
-/// one of [names] on every run, whatever their case and punctuation
-/// (32-bit FNV-1a; `hashCode` may differ between runs).
-String codeFunction(String text, [List<String> names = codeFunctions]) {
+/// one of [names] on every run.
+String codeFunction(String text, [List<String> names = codeFunctions]) =>
+    names[codeHash(text) % names.length];
+
+/// The same words give the same number on every run, whatever their case and
+/// punctuation (32-bit FNV-1a; `hashCode` may differ between runs).
+int codeHash(String text) {
   final words = unorm
       .nfc(text)
       .toLowerCase()
@@ -61,7 +65,7 @@ String codeFunction(String text, [List<String> names = codeFunctions]) {
   for (final rune in words.runes) {
     hash = ((hash ^ rune) * 0x01000193) & 0xFFFFFFFF;
   }
-  return names[hash % names.length];
+  return hash;
 }
 
 /// The calls of the built-in style.
