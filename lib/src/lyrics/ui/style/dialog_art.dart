@@ -93,8 +93,10 @@ class DialogPortrait extends ConsumerWidget {
     final portrait = ref.watch(lyricPortraitProvider(trackId));
     final artist = portrait.artist;
     final tall = height ?? side;
+    // Standing, it keeps a clear edge inside its fade: a picture that reached
+    // the bounds of the mask would leave a hairline where a pixel is shared.
     final border = stands
-        ? 0.0
+        ? 1.0
         : (spec.place == DialogPlace.inside ? 3.0 : 4.0);
     final wide = math.max(0.0, side - 2 * border);
     final high = math.max(0.0, tall - 2 * border);
@@ -170,7 +172,7 @@ class DialogPortrait extends ConsumerWidget {
               bounds.width * .5, bounds.height * .56, 0, 1,
             ]),
           ),
-          child: picture,
+          child: Padding(padding: EdgeInsets.all(border), child: picture),
         ),
       );
     }

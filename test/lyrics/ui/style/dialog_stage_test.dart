@@ -1524,6 +1524,13 @@ void main() {
           expect(picture.height, picture.width + 12);
         case DialogPlace.stand:
           expect(picture.top, lessThan(top));
+          // Nothing of the picture reaches the edge of the fade.
+          final drawn = tester.getRect(
+            find
+                .descendant(of: portrait, matching: find.byType(ColorFiltered))
+                .first,
+          );
+          expect(drawn, picture.deflate(1));
           // The fade is over before it reaches any side.
           final mask = tester.widget<ShaderMask>(
             find.descendant(of: portrait, matching: find.byType(ShaderMask)),
