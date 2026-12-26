@@ -25,8 +25,6 @@ class PreparedRun {
     required this.entry,
     required this.config,
     required this.manifestHosts,
-    required this.consentedHosts,
-    required this.userEndpoints,
     required this.storageJson,
     required this.storageRev,
     required this.rowUpdatedAt,
@@ -42,8 +40,6 @@ class PreparedRun {
   /// `(key, JSON text)`, `configAppend` already merged.
   final List<(String, String)> config;
   final Set<String> manifestHosts;
-  final Set<String> consentedHosts;
-  final Set<String> userEndpoints;
   final String storageJson;
 
   /// The storage's clear counter and the plugin row's `updated_at` as read
@@ -126,8 +122,6 @@ Future<RunSetup> prepareRun(
     );
   }
 
-  // One read of the stored values: the run config (stored, then defaults) and
-  // the user's saved endpoints come from the same snapshot.
   final stored = await config.read(request.installId);
   // A run that keeps no storage starts empty and is never written back.
   final StoredStorage kept = request.persistStorage
@@ -151,8 +145,6 @@ Future<RunSetup> prepareRun(
       entry: entry,
       config: [for (final e in merged.entries) (e.key, jsonEncode(e.value))],
       manifestHosts: manifest.hosts.toSet(),
-      consentedHosts: row.consentedHosts.toSet(),
-      userEndpoints: _savedEndpoints(manifest.config, stored.values),
       storageJson: kept.json,
       storageRev: kept.rev,
       rowUpdatedAt: row.updatedAt,
@@ -184,29 +176,6 @@ Map<String, Object>? _withAppend(
       entry.value,
     ].where((s) => s.isNotEmpty).join('\n');
     if (text.isNotEmpty) out[entry.key] = text;
-  }
-  return out;
-}
-
-/// The `format: url` values the user saved: stored values only, never the
-/// manifest defaults.
-Set<String> _savedEndpoints(
-  List<ConfigField> schema,
-  Map<String, Object?> stored,
-) {
-  final out = <String>{};
-  for (final field in schema) {
-    final value = stored[field.key];
-    // Only a value the form accepts: what a script would not be given as
-    // config must not widen where it may connect either.
-    if (value == null || !valueFits(field, value)) continue;
-    if (field is InputField && field.format == InputFormat.url) {
-      if (value is String && value.isNotEmpty) out.add(value);
-    } else if (field is ListField && field.format == ListFormat.url) {
-      if (value is List) {
-        out.addAll(value.whereType<String>().where((s) => s.isNotEmpty));
-      }
-    }
   }
   return out;
 }

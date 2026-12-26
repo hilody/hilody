@@ -5,6 +5,7 @@ import 'package:logging/logging.dart';
 import '../../domain/logs/run_log_event.dart';
 import '../../../foundation/async/cancel_token.dart';
 import '../../domain/net/plugin_fetch_rules.dart';
+import '../../domain/package/host_rules.dart';
 import '../../domain/run/plugin_engine.dart';
 import '../net/plugin_http.dart';
 import 'plugin_limiter.dart';
@@ -22,11 +23,7 @@ class JobContext {
     required this.job,
     required this.cancel,
     required Set<String> manifestHosts,
-    required Set<String> consentedHosts,
-    required Set<String> userEndpoints,
-  }) : manifestHosts = Set.unmodifiable(manifestHosts),
-       consentedHosts = Set.unmodifiable(consentedHosts),
-       userEndpoints = Set.unmodifiable(userEndpoints);
+  }) : manifestHosts = Set.unmodifiable(manifestHosts);
 
   final String installId;
 
@@ -37,15 +34,9 @@ class JobContext {
   /// deadline): the handler answers every pending and later fetch `abandoned`.
   final RunCancel cancel;
 
-  /// Hosts the manifest declares.
+  /// Hosts the manifest declares: they only shape what is reported as
+  /// contacted, never what may be reached.
   final Set<String> manifestHosts;
-
-  /// Hosts the user consented to at install.
-  final Set<String> consentedHosts;
-
-  /// The `format: url` values the user saved (as stored, never manifest
-  /// defaults and never a run's `configAppend`).
-  final Set<String> userEndpoints;
 
   /// Set by the handler when a 429 / 503 answer reached the script: its
   /// `Retry-After` clamped to 1 s .. 15 min, else 60 s.
@@ -138,9 +129,8 @@ final class AllowedFetch extends FetchJudgement {
   /// What is left of the request's deadline after the spacing wait.
   final Duration timeLeft;
 
-  /// Host to record as contacted when bytes go out: exact host for exact
-  /// manifest entries and user-saved endpoints, or the `*.base` pattern for
-  /// wildcard manifest matches.
+  /// Host to record as contacted when bytes go out: the `*.base` pattern when
+  /// only a wildcard manifest entry matches, else the exact host.
   final String reportedHost;
 }
 
@@ -151,9 +141,8 @@ final class RefusedFetch extends FetchJudgement {
   final EngineFetchOutcome outcome;
 }
 
-/// Judges one request in the order: job, cancelled run, consent, URL and
-/// allowlist (IP literals are refused here; names that resolve to private
-/// addresses are refused later by the transport), method / body / headers,
+/// Judges one request in the order: job, cancelled run, URL (plain `http` to a
+/// public address is refused later by the transport), method / body / headers,
 /// then the plugin's spacing slot. The slot wait counts against the request's
 /// deadline and stops when [cancel] (default: the run's token) fires. Credential
 /// header values become masks first, so refused requests are covered too.
@@ -176,17 +165,8 @@ Future<FetchJudgement> judgeFetch(
   if (context.cancel.isCancelled) {
     return const RefusedFetch(EngineFetchOutcome.abandoned);
   }
-  // 2 consent, from the run's snapshot
-  if (context.consentedHosts.isEmpty) {
-    return const RefusedFetch(EngineFetchOutcome.notConsented);
-  }
-  // 3 + 4 URL shape, allowlist, saved endpoints
-  final judged = judgePluginUrl(
-    request.url,
-    manifestHosts: context.manifestHosts,
-    consentedHosts: context.consentedHosts,
-    userEndpoints: context.userEndpoints,
-  );
+  // 2 URL shape
+  final judged = judgeRequestUrl(request.url);
   final url = judged.uri;
   switch (judged.verdict) {
     case PluginUrlVerdict.invalid:
@@ -196,7 +176,7 @@ Future<FetchJudgement> judgeFetch(
     case PluginUrlVerdict.allowed:
       break;
   }
-  // 5 method, body, headers
+  // 3 method, body, headers
   final method = request.method.toUpperCase();
   if (url == null ||
       requested == null ||
@@ -204,7 +184,7 @@ Future<FetchJudgement> judgeFetch(
       (method == 'GET' && request.body.isNotEmpty)) {
     return const RefusedFetch(EngineFetchOutcome.invalidRequest);
   }
-  // 6 spacing; the wait counts against the deadline
+  // 4 spacing; the wait counts against the deadline
   final deadline = Duration(milliseconds: request.deadlineMs);
   final granted = await limiter.acquire(
     context.installId,
@@ -230,8 +210,23 @@ Future<FetchJudgement> judgeFetch(
     headers: requested.headers,
     body: request.body,
     timeLeft: left,
-    reportedHost: judged.reportedHost ?? url.host.toLowerCase(),
+    reportedHost: _reportedHost(url, context.manifestHosts),
   );
+}
+
+/// What a request to [url] is reported as: a declared host is itself; a host
+/// only a wildcard covers is reported as the `*.base` pattern, since its label
+/// may carry a value of the plugin's settings.
+String _reportedHost(Uri url, Set<String> manifestHosts) {
+  final host = url.host.toLowerCase();
+  if (manifestHosts.contains(host)) return host;
+  for (final entry in manifestHosts) {
+    final pattern = HostPattern.tryParse(entry);
+    if (pattern != null && pattern.isWildcard && pattern.matches(host)) {
+      return pattern.entry;
+    }
+  }
+  return host;
 }
 
 /// Notes what an answer tells the run: a 429 / 503 sets
