@@ -157,9 +157,9 @@ active rule ids.
 | List filter and Back/Esc layer | `ListFilter`, `PageLayerScope` | `lib/src/library/ui/browse/` | `page-layer` |
 | Plugin run failure mapping | `classifyFault` -> `RunFault` | `lib/src/plugins/domain/run/run_fault.dart` | `run-fault` |
 | Confirm / destructive confirm | `confirmAction`, `KDestructiveButton` | `packages/hilody_ui/lib/src/widgets/k_dialog.dart`, `packages/hilody_ui/lib/src/widgets/k_destructive_button.dart` | `confirm-dialog`, `destructive-color` |
-| A page over the whole app | `showKFullPage` (root navigator, Esc closes) | `packages/hilody_ui/lib/src/widgets/k_dialog.dart` | — |
+| A page over the whole app | `showKFullPage` (root navigator, Esc closes) | `packages/hilody_ui/lib/src/widgets/k_dialog.dart` | `raw-page-route` |
 | Say something, one button | `showNotice` | `packages/hilody_ui/lib/src/widgets/k_dialog.dart` | — |
-| Dialog with choices or fields | `KFormDialog` (`KInputDialog` for a text field over the keyboard) | `packages/hilody_ui/lib/src/widgets/k_form_dialog.dart` | — |
+| Dialog with choices or fields | `KFormDialog` (`KInputDialog` for a text field over the keyboard) | `packages/hilody_ui/lib/src/widgets/k_form_dialog.dart` | `raw-alert-dialog` |
 | Dialogs and sheets | `showKDialog`, `showKSheet` (root navigator by default) | `packages/hilody_ui` | `raw-dialog`, `kui-raw-dialog`, `sheet-root`, `kui-scrim-45` |
 | Controls, menus, text fields | the `hilody_ui` widgets (`docs/design-system.md`, Core rules) | `packages/hilody_ui` | `raw-control`, `raw-menu`, `raw-text-field` |
 | "Is the user typing" (a key belongs to the text field) | `textInputFocused` | `packages/hilody_ui/lib/src/layout/text_input_focus.dart` | `text-input-focus` |
@@ -173,6 +173,12 @@ active rule ids.
 | Audio permission blocked check | `MediaPermissionState.audioBlocked` | `lib/src/platform/domain/media_permissions.dart` | `audio-blocked` |
 | Link to a plugin page | `pluginPageLocation` | `lib/src/plugins/domain/plugin_page_location.dart` | `plugin-page-location` |
 | Top route check | `routerTopLocation` | `lib/src/library/ui/router_top_location.dart` | `router-top-location` |
+| Work in progress | `KSpinner`, `KProgressBar`, `KMainButton(busy:)`, `KBusyLabel` | `packages/hilody_ui/lib/src/widgets/` | `raw-progress` |
+| Snack bar | `showAppSnackBar`, `showAppSnackBarOn`, `showCountdownSnackBar` | `packages/hilody_ui/lib/src/widgets/app_snack_bar.dart`, `app_snack_bar_countdown.dart` | `raw-snack-bar` |
+| Copy to the clipboard | `copyText` | `packages/hilody_ui/lib/src/widgets/copy_text.dart` | `raw-clipboard` |
+| Error line under a field or row | `KErrorLine` | `packages/hilody_ui/lib/src/widgets/form/k_error_line.dart` | |
+| Leave your own page | `leavePage`, `leavePageWhenShown` | `lib/src/library/ui/leave_page.dart` | `page-leave` |
+| ⋮ button | `KMoreButton`, `LibraryMoreButton` | `packages/hilody_ui/lib/src/widgets/k_more_button.dart`, `lib/src/library/ui/` | `more-button` |
 | Data for a `ui/` file | a provider or command in `state/`, never an import of `data/` or `database/` | `lib/src/<module>/state/` | `ui-no-data` |
 | Open settings at a section | `?section=` + `KRevealScope` / `KRevealTarget` | `packages/hilody_ui/lib/src/widgets/setup/k_reveal.dart` | |
 | Empty state, notice, detail title, section | `KEmpty`, `KInlineNotice`, `KDetailTitle`, `SetupSection` | `packages/hilody_ui/lib/src/widgets/` | |

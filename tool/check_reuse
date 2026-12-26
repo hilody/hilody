@@ -46,6 +46,7 @@ play-request @@ [rR]equests[A-Za-z_]*\.begin\(\)|playRequestsProvider\.notifier\
 run-fault @@ FetchFailureKind\. @@ plugin run result classifier copy: use classifyFault -> RunFault (plugins/domain/run/run_fault.dart) @@ lib/src/lyrics/ lib/src/online/ lib/src/ai/
 page-layer @@ PopScope\( @@ page Back/Esc layer copy: use PageLayerScope + ListFilter (library/ui/browse/) @@ lib/src/library/ui/browse/ lib/src/library/ui/detail/
 confirm-dialog @@ showKDialog<bool\??>\( @@ confirm dialog copy: use confirmAction (hilody_ui k_dialog.dart) @@ lib/ packages/hilody_source_api/lib/
+raw-alert-dialog @@ \b(AlertDialog|SimpleDialog)\( @@ raw Material dialog box: use confirmAction, showNotice, KFormDialog or KInputDialog (hilody_ui) @@ lib/
 destructive-color @@ backgroundColor:\s*(scheme|colorScheme|Theme\.of\(context\)\.colorScheme)\.error\b @@ destructive fill copy: use KDestructiveButton or confirmAction(destructive: ...) @@ lib/ packages/hilody_source_api/lib/
 name-field-filter @@ FilteringTextInputFormatter\.deny\( @@ playlist name field copy: use the field of edit_playlist_fields.dart @@ lib/src/library/ui/
 plugin-image @@ Image\.memory\( @@ plugin picture copy: use KImageTile (hilody_ui k_image_tile.dart) @@ lib/ packages/hilody_source_api/lib/
@@ -55,10 +56,13 @@ modal-close-once @@ \b_closeWhenCurrent\b @@ modal close-once copy: use KModalCl
 audio-blocked @@ audio != MediaPermissionStatus\.granted @@ audio permission test copy: use MediaPermissionState.audioBlocked @@ lib/ packages/hilody_source_api/lib/
 plugin-page-location @@ settings/plugins/p/ @@ plugin page link by hand: use pluginPageLocation (plugins/domain/plugin_page_location.dart) @@ lib/ packages/hilody_source_api/lib/
 router-top-location @@ ImperativeRouteMatch @@ page-on-top test copy: use routerTopLocation (library/ui/router_top_location.dart) @@ lib/ packages/hilody_source_api/lib/
+page-leave @@ context\.canPop\(\) @@ page leaving itself by hand: use leavePage / leavePageWhenShown (library/ui/leave_page.dart), context.canPop asks the whole app @@ lib/
 ui-no-data @@ ^(import|export) .*/(data|database)/ @@ ui code reads data directly: go through state/ (ARCHITECTURE.md) @@ lib/src/*/ui/* --except lib/src/screens/
 raw-dialog @@ \b(showDialog|showModalBottomSheet|showGeneralDialog)\s*(<[^>]*>)?\( @@ raw Material dialog or sheet: use showKDialog / showKSheet / confirmAction @@ lib/ packages/hilody_source_api/lib/
+raw-page-route @@ \b(MaterialPageRoute|CupertinoPageRoute|PageRouteBuilder)\s*(<[^>]*>)?\( @@ raw page route: use showKFullPage (hilody_ui) or a go_router route @@ lib/
 raw-control @@ \b(Switch|Checkbox|Radio|Slider|SwitchListTile|CheckboxListTile|RadioListTile|ListTile|FilterChip|ChoiceChip|SegmentedButton|IconButton)(\.adaptive)?(<[^>]*>)?\( @@ raw Material control: use the hilody_ui one (docs/design-system.md, Core rules) @@ lib/
 raw-menu @@ \b(MenuAnchor|PopupMenuButton|DropdownButton|DropdownMenu|showMenu)\s*(<[^>]*>)?\( @@ raw Material menu: use the shared menu or picker of hilody_ui (docs/design-system.md) @@ lib/
+more-button @@ KIcons\.moreVert @@ ⋮ button by hand: use KMoreButton (hilody_ui) or LibraryMoreButton @@ lib/
 text-input-focus @@ findAncestorWidgetOfExactType<EditableText> @@ "is the user typing" by hand: use textInputFocused (hilody_ui text_input_focus.dart) @@ lib/ packages/hilody_ui/lib/ --except packages/hilody_ui/lib/src/layout/text_input_focus.dart
 tab-pager @@ \bPageView(\.[a-z]+)?\( @@ swipeable tabs by hand: use KTabPager (hilody_ui) @@ lib/
 page-gutter @@ KLayout\.gutter(Desktop|Mobile) @@ page gutter by hand: use KLayout.gutterOf or KPageFrame (hilody_ui) @@ lib/ packages/hilody_ui/lib/
@@ -67,6 +71,9 @@ material-import @@ package:flutter/(material|cupertino)\.dart @@ direct Material
 sheet-root @@ useRootNavigator:\s*false @@ modal on a tab navigator: sheets and dialogs use the root navigator; a stay-in-tab opener needs a marker with the reason @@ lib/ packages/hilody_ui/lib/ packages/hilody_source_api/lib/
 kui-raw-dialog @@ \b(showDialog|showModalBottomSheet|showGeneralDialog)\s*(<[^>]*>)?\( @@ raw Material dialog or sheet in hilody_ui: only the modal surface owners call it @@ packages/hilody_ui/lib/
 kui-scrim-45 @@ Color\(0x73000000\) @@ scrim colour copy: use KModalScrim (hilody_ui tokens/k_modal.dart) @@ packages/hilody_ui/lib/
+raw-snack-bar @@ \bSnackBar\(|\.showSnackBar\( @@ snack bar by hand: use showAppSnackBar / showAppSnackBarOn / showCountdownSnackBar (hilody_ui) @@ lib/ packages/hilody_ui/lib/ packages/hilody_source_api/lib/ --except packages/hilody_ui/lib/src/widgets/app_snack_bar.dart packages/hilody_ui/lib/src/widgets/app_snack_bar_countdown.dart
+raw-clipboard @@ Clipboard\.setData\( @@ clipboard write by hand: use copyText (hilody_ui), which says when the system refuses @@ lib/ packages/hilody_ui/lib/ packages/hilody_source_api/lib/ --except packages/hilody_ui/lib/src/widgets/copy_text.dart
+raw-progress @@ \b(Circular|Linear)ProgressIndicator(\.adaptive)?\( @@ raw Material progress widget: use KSpinner, KProgressBar, KMainButton(busy:) or KBusyLabel (hilody_ui), which honour reduced motion @@ lib/ packages/hilody_ui/lib/ packages/hilody_source_api/lib/
 test-fake @@ implements[^{]*\b(AppPaths|LibraryScanCommands|DocumentPicker|PlaybackCommands|FavoritesController)\b @@ test double of a cross-area interface: use the shared fake in test/support/ (TestAppPaths, FakeScanCommands, FakeDocumentPicker, FakePlaybackCommands, FakeFavorites), or mark a scenario double that does more @@ test/ packages/hilody_source_api/test/ packages/hilody_source_api/lib/src/testing/
 test-settle-def @@ ^\s*(static\s+)?Future<\w+>\s+_?(settleIo|pumpUntil|until|untilAsync|flushIo|letStreamsArrive|eventually|waitUntil)\s*\( @@ async settle / until helper copy in a test: use settleIo / pumpUntil / until (test/support/async_settle.dart), or mark a helper that must wait differently with the reason @@ test/ packages/hilody_source_api/test/ packages/hilody_source_api/lib/src/testing/
 # test-real-sleep: a real sleep is a Future.delayed( call (also Future<T>.delayed)

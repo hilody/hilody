@@ -78,12 +78,10 @@ class DayHeaderBar extends StatelessWidget {
                   child: text,
                 ),
               ),
-              KIconButton(
+              KMoreButton(
                 tooltip: menuTooltip,
-                size: KIconSize.sm,
-                padding: const EdgeInsets.all(KSpace.x2),
-                onPressed: () => onMenu(viaKeyboard: false),
-                icon: KIcons.moreVert,
+                onPressed: ({required viaKeyboard}) =>
+                    onMenu(viaKeyboard: false),
               ),
               SizedBox(width: libraryBarGutter(context) - KSpace.x2),
             ],

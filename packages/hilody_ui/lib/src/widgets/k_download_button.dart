@@ -162,6 +162,7 @@ class _KDownloadButtonState extends State<KDownloadButton> {
   Widget _ring(BuildContext context, ColorScheme scheme) {
     final still = MediaQuery.disableAnimationsOf(context);
     final v = widget.value;
+    // reuse-ok: raw-progress: the download button's own ring around its icon
     Widget indicator(double? fill) => CircularProgressIndicator(
       value: fill,
       strokeWidth: 3,

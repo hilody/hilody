@@ -288,6 +288,7 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | Empty, notice, error, loading, toast | `KEmpty`, `KEmptyPage`, `KInlineNotice`, `KErrorAction`, `KHintCard`, `KStreamingDots`, `KSkeletonLine`, `showAppSnackBar` (`persistent` stays with a ✕; `showAppSnackBarOn` also takes a second action, the two then on their own row under the message; Esc closes it on desktop; only the first tap counts and a message too tall for the window scrolls), `showCountdownSnackBar` |
 | One line cut at its start (a host: the end names the site) | `KTailText` |
 | Work in progress: a ring, a bar | `KSpinner` (never a raw `CircularProgressIndicator`), `KProgressBar` (`thickness`); both stand still with animations off |
+| Copy to the clipboard | `copyText` (says when the system refuses) |
 | Main button of a dialog or form footer, with its working state | `KMainButton`, `KDestructiveButton(busy:)`, `KBusyLabel` |
 | Ruby / phonetic annotations over text | `KRubyText`, `KRubySpan`; `trailing` draws a span of its own style right after the text |
 | Timed sweep over a text (sung part full, the rest dimmed) | `KTextSweep` around the `Text` / `KRubyText` already there, `KSweepSpan`; a `null` `position` draws it as it is; at `unsung: 0` (hidden until reached) the dimming comes at once, with no fade, and a span with `start == end` lights at once; `caret` (`KSweepCaret`) stands after the last span reached, after the last one without a `position` |

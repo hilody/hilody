@@ -77,6 +77,7 @@ class NowPlayingArcColumn extends ConsumerWidget {
         ),
         slot(
           KIconButton(
+            // reuse-ok: more-button: player colour and padding, which KMoreButton does not take
             icon: KIcons.moreVert,
             padding: _padding,
             color: color,

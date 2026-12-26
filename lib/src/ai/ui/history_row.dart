@@ -89,6 +89,7 @@ class HistoryRow extends ConsumerWidget {
         ),
         onTap: renaming ? null : () => unawaited(actions.open(id)),
         trailingAction: SelectionRowAction(
+          // reuse-ok: more-button: the icon of a SelectionRowAction, not a button
           icon: KIcons.moreVert,
           tooltip: l10n.aiChatHistoryRowOptions(name),
           onPressed: busy
