@@ -213,7 +213,10 @@ recovery in `lib/hilody_ios_start.dart`. Columns live in
   file is retained while `present`/`hidden` and never resurrected by a rescan,
   but ages out once `missing`), and:
   - `status = 'missing'` with `missing_since <= now - missingGraceMs` (7 d;
-    a `missing` row with `missing_since IS NULL` is never collected);
+    a `missing` row with `missing_since IS NULL` is never collected). For a
+    live source with a live library folder, a scan must also have finished
+    (`last_scan_at`) at least `missingGraceMs` after `missing_since`, so a build
+    without that source, or one not scanned yet, keeps the song;
   - `status = 'hidden'` with `updated_at <= now - hiddenGraceMs` (7 d) and not
     belonging to a live source whose mount is disabled (`enabled = 0`);
   - `status = 'remote'` with `in_library = 0` and

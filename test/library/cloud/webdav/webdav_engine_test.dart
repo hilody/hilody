@@ -921,6 +921,10 @@ void main() {
             DateTime.now().millisecondsSinceEpoch +
             missingGraceMs +
             const Duration(days: 1).inMilliseconds;
+        await fixture.db.customStatement(
+          'UPDATE source_mounts SET last_scan_at=?',
+          [dayEight],
+        );
         final collected = await collectOrphanTracks(fixture.db, now: dayEight);
         expect(collected, 2);
 

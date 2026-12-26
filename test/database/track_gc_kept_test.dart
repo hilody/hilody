@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/remote_library_folders.dart';
 import 'package:hilody/src/library/data/playlists/playlist_entry_writes.dart';
 import 'package:hilody/src/library/data/scan/track_gc_runner.dart';
 
@@ -25,6 +26,13 @@ void main() {
   Future<Set<int>> remaining() async => {
     for (final t in await db.select(db.tracks).get()) t.id,
   };
+
+  Future<int> cloudMissing({required bool folder}) async {
+    final cloud = await addSource(db, kind: 'x-gone', name: 'cloud');
+    await addMount(db, cloud, root: '/cloud');
+    if (folder) await addRemoteLibraryFolder(db, cloud, 'in', 'in', 1);
+    return addAgedTrack(db, cloud, 'in/a', TrackStatus.missing);
+  }
 
   test('inside the grace period', () async {
     final ids = [
@@ -53,6 +61,18 @@ void main() {
     expect(await collectOrphanTracks(db, now: _now), 0);
     expect(await remaining(), ids.toSet());
   });
+
+  test(
+    'a missing song of a cloud source never scanned since is kept',
+    () async {
+      final id = await cloudMissing(folder: true);
+      expect(await collectOrphanTracks(db, now: _now), 0);
+      // A scan that finished when the song went missing confirms nothing.
+      await db.customStatement('UPDATE source_mounts SET last_scan_at = 1000');
+      expect(await collectOrphanTracks(db, now: _now), 0);
+      expect(await remaining(), {id});
+    },
+  );
 
   test('present rows, however old', () async {
     await addAgedTrack(db, local, 'p', TrackStatus.present);

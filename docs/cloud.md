@@ -361,7 +361,8 @@ direct writes until `occ files:scan`/access; rclone caches ~5 min
   rules are separated before move matching and missing reconciliation: saved
   rows (in library, favorites, or regular playlists) transition to `remote`
   references keeping their IDs and links, while unsaved excluded rows go
-  `missing` and are collected after the normal grace period; legacy `missing`
+  `missing` and are collected after the normal grace period, once a
+  later finished scan confirms it; legacy `missing`
   saved excluded rows under live non-absent roots are repaired before GC and
   when unchanged roots skip listing. An excluded file deleted on the server
   stays a `remote` row that fails to play until the user removes it.
