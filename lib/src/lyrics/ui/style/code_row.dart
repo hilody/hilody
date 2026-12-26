@@ -354,7 +354,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
                       colors: colors,
                       accent: accent,
                       blink: blink,
-                      column: _columnWidth(context, big: big),
+                      column: _columnWidth(big: big),
                     ),
             ),
           ),
@@ -373,12 +373,8 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     );
   }
 
-  double _columnWidth(BuildContext context, {required bool big}) {
-    final column = _parts.column.isFinite
-        ? _parts.column
-        : MediaQuery.sizeOf(context).width;
-    return column - _rowPadding.horizontal - (big ? 18 : _numberWidth);
-  }
+  double _columnWidth({required bool big}) =>
+      _parts.column - _rowPadding.horizontal - (big ? 18 : _numberWidth);
 
   /// A stretch without words: eight cells that fill and the seconds left. One
   /// too short to count is an empty row.

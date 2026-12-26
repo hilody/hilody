@@ -42,6 +42,7 @@ Widget _view(
   lyrics: lyrics,
   lineSize: size,
   sidePadding: 24,
+  column: 400,
   viewportHeight: height,
   dim: dim,
   align: align,
