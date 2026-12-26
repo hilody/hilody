@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
+import '../../extension/state/extension_providers.dart';
 import '../../foundation/async/cancel_token.dart';
 import '../../library/domain/cloud/cloud_lyrics.dart';
 import '../../media/domain/track_id.dart';
@@ -198,6 +199,10 @@ final cloudLyricsReadProvider = FutureProvider.family<LocalLyricsRead, TrackId>(
       case RemoteStream(:final origin) when origin is CloudOrigin:
         break;
       case LocalCopy():
+        // A lapsed licence opens the copy only, not the server.
+        if (ref.watch(cloudSourceBlockProvider(cloudItem.kind)) != null) {
+          return const LocalLyricsRead();
+        }
         final cost = ref.read(networkCostProvider);
         if (cost.current == NetworkCostLevel.offline) {
           final back = cost.changes.listen((level) {

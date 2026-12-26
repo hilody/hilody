@@ -792,12 +792,32 @@ class CloudAccountRepository {
         .watch();
   }
 
-  Future<AddFolderResult> addLibraryFolder(String uid, String key) async {
+  /// [displayPath] is the folder's name, kept only for a source with
+  /// `songsDirectlyInFolder`; any other one builds its tree from the key. A
+  /// folder that is already there takes the new name. Without one (null or
+  /// blank) such a source keeps the stored name, also of a removed folder, and
+  /// a folder that never had a name is refused with a [StateError].
+  Future<AddFolderResult> addLibraryFolder(
+    String uid,
+    String key, {
+    String? displayPath,
+  }) async {
     final id = await _libraryId(uid);
-    final result = await sync.exclusive(
-      uid,
-      () => addRemoteLibraryFolder(db, id, key, key, _now),
-    );
+    final kind = (await accounts.live(uid)).source.kind;
+    final named =
+        connections.sourceOf(kind)?.traits.songsDirectlyInFolder ?? false;
+    final result = await sync.exclusive(uid, () async {
+      var path = key;
+      if (named) {
+        path = displayPath?.trim().isNotEmpty ?? false
+            ? displayPath!
+            : await libraryFolderName(db, id, key) ?? '';
+        if (path.trim().isEmpty) {
+          throw StateError('A folder of this source needs a name');
+        }
+      }
+      return addRemoteLibraryFolder(db, id, key, path, _now);
+    });
     if (result is FolderAdded) sync.requestFull(uid, keys: {key});
     return result;
   }

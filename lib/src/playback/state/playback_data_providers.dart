@@ -88,6 +88,8 @@ final playableResolverProvider = Provider<PlayableResolver>((ref) {
     db,
     copies: copies,
     dataDir: ref.watch(appPathsProvider).dataDir.path,
+    lapsed: (kind) =>
+        ref.mounted && ref.read(cloudSourceLapsedProvider(kind)),
   );
 });
 

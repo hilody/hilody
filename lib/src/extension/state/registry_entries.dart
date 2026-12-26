@@ -361,6 +361,7 @@ class CloudSourceEntry {
     required this.emptyText,
     required this.accountPage,
     this.requiredFeature,
+    this.sharesWithAi = true,
   });
 
   final CloudSource source;
@@ -377,4 +378,7 @@ class CloudSourceEntry {
 
   /// Null = free.
   final ProFeature? requiredFeature;
+
+  /// False = nothing about this source's songs may reach the AI.
+  final bool sharesWithAi;
 }

@@ -21,8 +21,11 @@ PlayContext levelPlayContext(LevelPlace place) =>
     folderPlayContext(place.sourceUid, place.node.key, place.node.name);
 
 /// Song scope of the direct songs of a level of the tree view.
-SongScope levelSongScope(LevelPlace place) =>
-    SongScope.folder(place.root.source.sourceId, place.node.key, direct: true);
+SongScope levelSongScope(LevelPlace place) => SongScope.folder(
+  place.root.source.sourceId,
+  place.node.key,
+  direct: place.root.source.directOnly(place.node.key),
+);
 
 /// Play context of a folder opened from the flat list.
 PlayContext flatPlayContext(FlatOpenPlace place) => folderPlayContext(

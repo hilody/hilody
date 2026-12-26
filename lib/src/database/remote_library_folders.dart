@@ -68,6 +68,48 @@ Future<List<RemoteLibraryFolder>> liveRemoteLibraryFolders(
       .get();
 }
 
+/// Names the live folder [key] again. Only `display_path` changes: no track or
+/// scan node. A source without `songsDirectlyInFolder` builds its tree from
+/// that column, so only such a source may call this. A blank [name] is
+/// ignored.
+Future<void> renameRemoteLibraryFolder(
+  DatabaseConnectionUser db,
+  int sourceId,
+  String key,
+  String name,
+  int now,
+) async {
+  if (name.trim().isEmpty) return;
+  final changed = await db.customUpdate(
+    'UPDATE remote_library_folders SET display_path=?,updated_at=max(updated_at+1,?) WHERE source_id=? AND folder_key=? AND deleted_at IS NULL AND display_path<>?',
+    variables: [
+      Variable(name),
+      Variable(now),
+      Variable(sourceId),
+      Variable(key),
+      Variable(name),
+    ],
+    updateKind: UpdateKind.update,
+  );
+  if (changed > 0) {
+    db.notifyUpdates({const TableUpdate('remote_library_folders')});
+  }
+}
+
+/// The name of folder [key], also of a removed one: a source with
+/// `songsDirectlyInFolder` has no other text for it.
+Future<String?> libraryFolderName(
+  DatabaseConnectionUser db,
+  int sourceId,
+  String key,
+) => db
+    .customSelect(
+      'SELECT display_path FROM remote_library_folders WHERE source_id=? AND folder_key=?',
+      variables: [Variable(sourceId), Variable(key)],
+    )
+    .map((row) => row.read<String>('display_path'))
+    .getSingleOrNull();
+
 Future<void> clearRemoteScanNodes(
   DatabaseConnectionUser db,
   int id,
@@ -155,6 +197,16 @@ Future<AddFolderResult> addRemoteLibraryFolder(
   final children = <String>[];
   for (final f in live) {
     if (_covers(f.folderKey, folderKey)) {
+      // A display path equal to the key is a caller without a name.
+      if (f.folderKey == folderKey && displayPath != folderKey) {
+        await renameRemoteLibraryFolder(
+          db,
+          sourceId,
+          folderKey,
+          displayPath,
+          now,
+        );
+      }
       return AlreadyCovered(f.folderKey);
     }
     if (_covers(folderKey, f.folderKey)) {

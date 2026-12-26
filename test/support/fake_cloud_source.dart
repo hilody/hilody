@@ -59,6 +59,7 @@ class FakeCloudSource implements CloudSource {
     hasFileNames: false,
     refreshesSongs: true,
     loginInKeyring: false,
+    songsDirectlyInFolder: false,
   );
 
   @override
@@ -111,6 +112,7 @@ class FakeFolderSource implements CloudSource {
     hasFileNames: true,
     refreshesSongs: false,
     loginInKeyring: false,
+    songsDirectlyInFolder: false,
   );
 
   @override
@@ -396,6 +398,7 @@ class FakeLoginSource extends FakeCloudSource {
     hasFileNames: false,
     refreshesSongs: true,
     loginInKeyring: true,
+    songsDirectlyInFolder: false,
   );
 
   @override

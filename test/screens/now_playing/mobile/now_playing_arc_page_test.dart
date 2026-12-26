@@ -1,3 +1,7 @@
+import 'package:hilody/src/library/state/track_search_provider.dart';
+
+import '../../../support/blocks_all_ai_source_filter.dart';
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -251,6 +255,32 @@ void main() {
     await tester.tap(find.byIcon(KIcons.ai));
     await tester.pump();
     expect(ask.asked, 1);
+  });
+
+  testWidgets('the column: Ask AI is off on a song kept from the AI', (
+    tester,
+  ) async {
+    final ask = _Ask();
+    await _open(
+      tester,
+      overrides: [
+        askAiEntryProvider.overrideWithValue(ask),
+        aiSourceFilterProvider.overrideWithValue(
+          const BlocksAllAiSourceFilter(),
+        ),
+      ],
+    );
+    final button = tester.widget<KIconButton>(_button(KIcons.ai));
+    expect(button.onPressed, isNull);
+    expect(button.tooltip, contains('does not allow'));
+    final semantics = tester.ensureSemantics();
+    await tester.pump();
+    expect(
+      find.bySemanticsLabel(RegExp('Ask AI.*does not allow')),
+      findsOneWidget,
+    );
+    semantics.dispose();
+    expect(ask.asked, 0);
   });
 
   testWidgets('a running sleep timer is marked and named', (tester) async {

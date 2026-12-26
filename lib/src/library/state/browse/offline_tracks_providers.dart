@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../database/database.dart' show SourceKind;
 import '../../../database/state/database_providers.dart';
+import '../../../extension/domain/cloud_source_block.dart';
 import '../../../extension/state/extension_providers.dart';
 import '../../../media/domain/remote_sources.dart';
 import '../../../media/domain/remote_track_info.dart';
@@ -59,10 +60,17 @@ final offlineTracksProvider = Provider.autoDispose<OfflineTracks?>((ref) {
         locator: '',
       );
       if (sources.stateOf(remote) != TrackSourceState.available) continue;
-    } else if (!cloudWired ||
-        row.removed ||
-        ref.watch(cloudSourceBlockProvider(row.kind)) != null) {
+    } else if (!cloudWired || row.removed) {
       continue;
+    } else if (ref.watch(cloudSourceBlockProvider(row.kind))
+        case final block?) {
+      // A blocked song does not wait for the network; a lapsed source still
+      // plays the copies.
+      if (block != CloudSourceBlock.locked ||
+          !copies.containsKey(row.id) ||
+          !ref.watch(cloudSourceLapsedProvider(row.kind))) {
+        continue;
+      }
     }
     final id = TrackId(row.id);
     if (copies.containsKey(row.id)) {

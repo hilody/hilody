@@ -5060,6 +5060,18 @@ abstract class AppLocalizations {
   /// **'Added to Favorites and library'**
   String get libraryFavoriteAddedWithLibrary;
 
+  /// No description provided for @libraryAiNotForSong.
+  ///
+  /// In en, this message translates to:
+  /// **'The source of this song does not allow its data to be used with AI.'**
+  String get libraryAiNotForSong;
+
+  /// No description provided for @libraryAiNotForSongs.
+  ///
+  /// In en, this message translates to:
+  /// **'The source of these songs does not allow their data to be used with AI.'**
+  String get libraryAiNotForSongs;
+
   /// No description provided for @playlistFavoritesName.
   ///
   /// In en, this message translates to:
@@ -14777,6 +14789,18 @@ abstract class AppLocalizations {
   /// **'{skin} cannot be read, so lyrics show as a list. They go back to {skin} once it can be read.'**
   String lyricsStyleUnreadableNote(String skin);
 
+  /// No description provided for @lyricsTranslateNotForAiTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot translate with AI'**
+  String get lyricsTranslateNotForAiTitle;
+
+  /// No description provided for @lyricsReadingNotForAiTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot add pronunciation with AI'**
+  String get lyricsReadingNotForAiTitle;
+
   /// No description provided for @pluginsStoreTitle.
   ///
   /// In en, this message translates to:
@@ -20148,6 +20172,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Choose a skill (or type / in the message box)'**
   String get aiChatSkillButtonTooltip;
+
+  /// No description provided for @aiChatNoticeChipNotForAi.
+  ///
+  /// In en, this message translates to:
+  /// **'The music source of the chip “{chip}” does not allow its data to be used with AI. Nothing was sent.'**
+  String aiChatNoticeChipNotForAi(String chip);
 
   /// No description provided for @aiSetServicesTitle.
   ///

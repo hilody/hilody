@@ -7,9 +7,12 @@ import 'package:hilody/src/library/domain/ask_ai_target.dart';
 import 'package:hilody/src/library/domain/browse/browse_items.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
 import 'package:hilody/src/library/state/browse/detail_providers.dart';
+import 'package:hilody/src/library/state/browse/selection_providers.dart';
 import 'package:hilody/src/library/state/playlists/playlist_providers.dart';
+import 'package:hilody/src/library/state/track_search_provider.dart';
 import 'package:hilody/src/library/ui/library_locations.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 
 final _l10n = AppLocalizationsEn();
@@ -74,6 +77,17 @@ Future<List<ChipPart>> _suggestions(ProviderContainer container) async {
   addTearDown(album.close);
   await container.read(albumDetailProvider(_album).future);
   return container.read(chatSuggestionsProvider(_l10n));
+}
+
+/// Keeps the songs with the first `askAiMaxSongs` ids from the AI.
+class _BlocksFirst extends NoAiSourceFilter {
+  const _BlocksFirst();
+
+  @override
+  Future<Set<int>> blockedOf(List<int> ids) async => {
+    for (final id in ids)
+      if (id <= askAiMaxSongs) id,
+  };
 }
 
 void main() {
@@ -196,5 +210,31 @@ void main() {
     expect(chip.kind, ChipKind.songs);
     expect(chip.label, '250');
     expect(chip.tracks, hasLength(askAiMaxSongs));
+  });
+
+  test('blocked songs take no place in the cut of the selection', () async {
+    final container = ProviderContainer(
+      overrides: [
+        hasCurrentTrackProvider.overrideWithValue(false),
+        aiSourceFilterProvider.overrideWithValue(const _BlocksFirst()),
+      ],
+    );
+    addTearDown(container.dispose);
+    final selection = container.read(librarySelectionProvider.notifier);
+    for (var i = 1; i <= askAiMaxSongs + 5; i++) {
+      selection.toggle(TrackId(i));
+    }
+    final provider = chatSuggestionsProvider(_l10n);
+    final keep = container.listen(provider, (_, _) {});
+    addTearDown(keep.close);
+    await pumpEventQueue();
+
+    final chip = container.read(provider).single;
+
+    expect(
+      [for (final t in chip.tracks) t.trackId],
+      [for (var i = 1; i <= 5; i++) askAiMaxSongs + i],
+    );
+    expect(chip.label, isNull);
   });
 }

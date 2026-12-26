@@ -456,7 +456,22 @@ class MenuEnv {
     required this.pathOf,
     this.trash = false,
     this.askAi,
+    this.aiBlockedReason,
   });
+
+  /// Why "Ask AI" is dimmed for this menu's songs; null = it is not.
+  final String? aiBlockedReason;
+
+  /// This env with "Ask AI" dimmed for [reason].
+  MenuEnv withAiBlocked(String reason) => MenuEnv(
+    optionalLimit: optionalLimit,
+    l10n: l10n,
+    canReveal: canReveal,
+    pathOf: pathOf,
+    trash: trash,
+    askAi: askAi,
+    aiBlockedReason: reason,
+  );
 
   /// Shorter limit for the reads a menu can open without; null = their own.
   final Duration? optionalLimit;
