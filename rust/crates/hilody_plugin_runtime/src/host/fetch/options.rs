@@ -4,6 +4,8 @@
 
 use rquickjs::{Coerced, Ctx, Exception, FromJs, Object, Value};
 
+use crate::limits::{MAX_FETCH_PAIRS, MAX_FETCH_PAIRS_BYTES};
+
 /// What a script passed in the options object.
 pub struct Parsed {
     pub method: &'static str,
@@ -13,6 +15,8 @@ pub struct Parsed {
     pub timeout_ms: Option<f64>,
     /// `stream: true`; honoured in streaming runs only.
     pub stream: bool,
+    /// `headers` or `queries` passed their limit; nothing after it was read.
+    pub oversized: bool,
 }
 
 pub fn type_error<'js>(ctx: &Ctx<'js>, message: &str) -> rquickjs::Error {
@@ -42,9 +46,14 @@ fn string_error<'js>(ctx: &Ctx<'js>, e: rquickjs::Error) -> rquickjs::Error {
     }
 }
 
-fn string_pairs<'js>(ctx: &Ctx<'js>, v: Value<'js>) -> rquickjs::Result<Vec<(String, String)>> {
+/// The pairs of a `headers` or `queries` object; `None` past a limit, found
+/// before the pair that passes it is copied to Rust.
+fn string_pairs<'js>(
+    ctx: &Ctx<'js>,
+    v: Value<'js>,
+) -> rquickjs::Result<Option<Vec<(String, String)>>> {
     if v.is_undefined() || v.is_null() {
-        return Ok(Vec::new());
+        return Ok(Some(Vec::new()));
     }
     let Some(object) = v.into_object() else {
         return Err(type_error(
@@ -53,13 +62,31 @@ fn string_pairs<'js>(ctx: &Ctx<'js>, v: Value<'js>) -> rquickjs::Result<Vec<(Str
         ));
     };
     let mut out = Vec::new();
-    for prop in object.props::<String, Value>() {
+    let mut bytes = 0usize;
+    for (walked, prop) in object.props::<rquickjs::String, Value>().enumerate() {
         let (key, value) = prop.map_err(|e| string_error(ctx, e))?;
-        if let Some(text) = coerce(ctx, value)? {
-            out.push((key, text));
+        if walked >= MAX_FETCH_PAIRS {
+            return Ok(None);
         }
+        if value.is_undefined() || value.is_null() {
+            continue;
+        }
+        let value =
+            Coerced::<rquickjs::String>::from_js(ctx, value).map_err(|e| string_error(ctx, e))?;
+        // Both stay in the script heap until the size is known.
+        let utf8 = |s: rquickjs::String<'js>| {
+            s.to_cstring()
+                .and_then(|c| c.validate())
+                .map_err(|e| string_error(ctx, e))
+        };
+        let (key, value) = (utf8(key)?, utf8(value.0)?);
+        bytes = bytes.saturating_add(key.len() + value.len());
+        if bytes > MAX_FETCH_PAIRS_BYTES {
+            return Ok(None);
+        }
+        out.push((key.as_str().to_owned(), value.as_str().to_owned()));
     }
-    Ok(out)
+    Ok(Some(out))
 }
 
 pub fn parse_options<'js>(
@@ -73,6 +100,7 @@ pub fn parse_options<'js>(
         queries: Vec::new(),
         timeout_ms: None,
         stream: false,
+        oversized: false,
     };
     let Some(options) = options else {
         return Ok(parsed);
@@ -84,8 +112,16 @@ pub fn parse_options<'js>(
             _ => return Err(type_error(ctx, "fetch: method must be GET or POST")),
         };
     }
-    parsed.headers = string_pairs(ctx, options.get("headers")?)?;
-    parsed.queries = string_pairs(ctx, options.get("queries")?)?;
+    let Some(headers) = string_pairs(ctx, options.get("headers")?)? else {
+        parsed.oversized = true;
+        return Ok(parsed);
+    };
+    parsed.headers = headers;
+    let Some(queries) = string_pairs(ctx, options.get("queries")?)? else {
+        parsed.oversized = true;
+        return Ok(parsed);
+    };
+    parsed.queries = queries;
     let timeout: Value = options.get("timeout")?;
     parsed.timeout_ms = timeout.as_number();
     parsed.stream = options.get::<_, Value>("stream")?.as_bool() == Some(true);

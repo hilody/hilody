@@ -4,8 +4,8 @@
 //! object or a named error.
 //!
 //! Rust checks only what must not cross the boundary: the method and the
-//! request body size. URLs, hosts, consent, headers and the response size are
-//! judged by the host. Error texts made here never contain the URL, the
+//! sizes of the request body, headers and queries. URLs, hosts, consent, header
+//! rules and the response size are judged by the host. Error texts made here never contain the URL, the
 //! headers, the body or any configuration value.
 
 mod body;
@@ -50,6 +50,16 @@ fn fetch<'js>(
 ) -> rquickjs::Result<Object<'js>> {
     let parsed = parse_options(ctx, options)?;
     env.check_alive(ctx)?;
+    if parsed.oversized {
+        return failure(
+            ctx,
+            env,
+            Kind::InvalidRequest,
+            "InvalidRequestError",
+            "the request headers or queries are too large",
+            None,
+        );
+    }
     if parsed.body.len() > MAX_FETCH_REQUEST_BODY_BYTES {
         return failure(
             ctx,
