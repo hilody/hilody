@@ -1,0 +1,81 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
+
+import '../../platform/domain/setting.dart';
+import '../../platform/state/settings_providers.dart';
+import '../domain/run/web_session.dart';
+import 'plugin_store_providers.dart';
+
+final _log = Logger('plugins.webSession');
+
+/// By install id. A value of the wrong shape reads as nothing allowed.
+Map<String, WebSessionGrant> decodeWebSessions(Object? json) {
+  if (json is! Map) throw const FormatException('not a map');
+  return {
+    for (final MapEntry(:key, :value) in json.entries)
+      if (value case {'at': final int at, 'host': final String host}
+          when key is String)
+        key: (installedAt: at, host: host),
+  };
+}
+
+/// Settings key `plugins.webSession`.
+final Setting<Map<String, WebSessionGrant>> webSessionSetting = Setting(
+  'plugins.webSession',
+  const {},
+  decode: decodeWebSessions,
+  encode: (grants) => {
+    for (final MapEntry(:key, :value) in grants.entries)
+      key: {'at': value.installedAt, 'host': value.host},
+  },
+);
+
+class WebSessionNotifier extends SettingNotifier<Map<String, WebSessionGrant>> {
+  WebSessionNotifier() : super(webSessionSetting);
+
+  /// Plugins that are gone drop out here; an unknown list drops nothing.
+  Future<void> allow(String installId, WebSessionGrant grant) {
+    final installed = ref.read(installedPluginsProvider).value;
+    final ids = installed == null
+        ? null
+        : {for (final r in installed) r.installId};
+    return _save({
+      for (final e in state.entries)
+        if (ids == null || ids.contains(e.key)) e.key: e.value,
+      installId: grant,
+    });
+  }
+
+  Future<void> revoke(String installId) =>
+      _revokeWhere((id, _) => id == installId);
+
+  /// The cookies of [host] were cleared: the next sign-in may be another
+  /// account.
+  Future<void> revokeHost(String host) =>
+      _revokeWhere((_, grant) => grant.host == host);
+
+  Future<void> revokeAll() => _revokeWhere((_, _) => true);
+
+  Future<void> _revokeWhere(bool Function(String, WebSessionGrant) gone) {
+    final next = {
+      for (final e in state.entries)
+        if (!gone(e.key, e.value)) e.key: e.value,
+    };
+    return next.length == state.length ? Future.value() : _save(next);
+  }
+
+  Future<void> _save(Map<String, WebSessionGrant> next) async {
+    try {
+      await set(next);
+    } on Object catch (e) {
+      _log.warning('Saving the web sign-in choice failed: ${e.runtimeType}');
+    }
+  }
+}
+
+final webSessionProvider =
+    NotifierProvider<WebSessionNotifier, Map<String, WebSessionGrant>>(
+      WebSessionNotifier.new,
+    );

@@ -23,6 +23,8 @@ class FakeWebCookieStore implements WebCookieStore {
   /// Reads wait for this, as the first one does while Chromium loads.
   Future<void>? hold;
 
+  int reads = 0;
+
   final writes = <WebCookie>[];
   final deletes = <WebCookie>[];
   final clearedStorage = <Uri>[];
@@ -41,6 +43,7 @@ class FakeWebCookieStore implements WebCookieStore {
 
   @override
   Future<List<WebCookie>> get(Uri url) async {
+    reads++;
     await hold;
     return [
       for (final c in cookies) hidesAttributes ? WebCookie(c.name, c.value) : c,

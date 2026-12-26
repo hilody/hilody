@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
 import '../../platform/state/device_memory_provider.dart';
+import '../../platform/state/web_view_provider.dart';
 import '../data/net/plugin_http.dart';
 import '../data/net/plugin_http_stream.dart';
 import '../data/run/fetch_handler.dart';
@@ -13,8 +14,10 @@ import '../data/run/run_log_recorder.dart';
 import '../data/run/rust_plugin_engine.dart';
 import '../data/run/stream_fetch_handler.dart';
 import '../domain/run/plugin_engine.dart';
+import '../domain/run/web_session.dart';
 import 'plugin_services_provider.dart';
 import 'plugin_store_providers.dart';
+import 'web_session_provider.dart';
 
 /// The plugin runtime. Tests override it with a fake.
 final pluginEngineProvider = Provider<PluginEngine>(
@@ -34,6 +37,9 @@ final pluginFetchHandlerProvider = Provider<PluginFetchHandler>(
   (ref) => HttpPluginFetchHandler(
     http: ref.watch(pluginHttpClientProvider),
     limiter: ref.watch(pluginLimiterProvider),
+    cookies: ref.watch(webViewSupportedProvider)
+        ? ref.watch(webCookieStoreProvider)
+        : null,
   ),
 );
 
@@ -88,6 +94,15 @@ final pluginRunnerProvider = Provider<PluginRunner>(
     admission: ref.watch(runAdmissionProvider),
     streamAdmission: ref.watch(streamRunAdmissionProvider),
     streamHandler: ref.watch(pluginStreamHandlerProvider),
+    // Read at each run, never watched: a rebuilt runner loses its state.
+    sessionHostOf: (row, manifest) => ref.read(webViewSupportedProvider)
+        ? grantedSessionHost(
+            ref.read(webSessionProvider),
+            row.installId,
+            row.installedAt,
+            manifest,
+          )
+        : null,
     rows: ref.watch(pluginRowsProvider),
     files: ref.watch(pluginFilesProvider),
     config: ref.watch(pluginConfigStoreProvider),

@@ -1,3 +1,4 @@
+import '../run/web_session.dart';
 import 'address_class.dart';
 
 /// Largest response body a plugin fetch may read (4 MiB).
@@ -98,6 +99,7 @@ const _droppedHeaders = {
   'keep-alive',
   'trailer',
   'expect',
+  webSessionHeader,
 };
 
 // RFC 9110 token.

@@ -7,6 +7,7 @@ import '../../../foundation/async/cancel_token.dart';
 import '../../domain/net/plugin_fetch_rules.dart';
 import '../../domain/package/host_rules.dart';
 import '../../domain/run/plugin_engine.dart';
+import '../../domain/run/web_session.dart';
 import '../net/plugin_http.dart';
 import 'plugin_limiter.dart';
 import 'run_cancel.dart';
@@ -23,6 +24,7 @@ class JobContext {
     required this.job,
     required this.cancel,
     required Set<String> manifestHosts,
+    this.sessionHost,
   }) : manifestHosts = Set.unmodifiable(manifestHosts);
 
   final String installId;
@@ -37,6 +39,9 @@ class JobContext {
   /// Hosts the manifest declares: they only shape what is reported as
   /// contacted, never what may be reached.
   final Set<String> manifestHosts;
+
+  /// The one host this run may send cookies to; null: none.
+  final String? sessionHost;
 
   /// Set by the handler when a 429 / 503 answer reached the script: its
   /// `Retry-After` clamped to 1 s .. 15 min, else 60 s.
@@ -116,6 +121,7 @@ final class AllowedFetch extends FetchJudgement {
     required this.body,
     required this.timeLeft,
     required this.reportedHost,
+    this.session = false,
   });
 
   /// Upper-case `GET` or `POST`.
@@ -132,6 +138,10 @@ final class AllowedFetch extends FetchJudgement {
   /// Host to record as contacted when bytes go out: the `*.base` pattern when
   /// only a wildcard manifest entry matches, else the exact host.
   final String reportedHost;
+
+  /// The request carries the site cookies: an allowed `GET` over `https` to
+  /// [JobContext.sessionHost].
+  final bool session;
 }
 
 /// The request is not sent; [outcome] is the answer the script gets.
@@ -184,6 +194,22 @@ Future<FetchJudgement> judgeFetch(
       (method == 'GET' && request.body.isNotEmpty)) {
     return const RefusedFetch(EngineFetchOutcome.invalidRequest);
   }
+  // The cookies: only the user's site, only a read, never in the clear.
+  final session = request.headers.any(
+    (h) => h.$1.toLowerCase() == webSessionHeader,
+  );
+  if (session) {
+    final host = context.sessionHost;
+    if (host == null) {
+      return const RefusedFetch(EngineFetchOutcome.notConsented);
+    }
+    if (method != 'GET' ||
+        url.scheme != 'https' ||
+        url.port != 443 ||
+        url.host != host) {
+      return const RefusedFetch(EngineFetchOutcome.invalidRequest);
+    }
+  }
   // 4 spacing; the wait counts against the deadline
   final deadline = Duration(milliseconds: request.deadlineMs);
   final granted = await limiter.acquire(
@@ -211,6 +237,7 @@ Future<FetchJudgement> judgeFetch(
     body: request.body,
     timeLeft: left,
     reportedHost: _reportedHost(url, context.manifestHosts),
+    session: session,
   );
 }
 
