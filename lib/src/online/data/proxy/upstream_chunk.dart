@@ -142,9 +142,6 @@ Future<UpstreamResult<ChunkResult>> openChunk(
   if (from < 0 || to < from || to - from + 1 > limits.chunkBytes) {
     return Err(refusal(ProxyRefusal.badAnswer));
   }
-  if (start.cached && judgeKnownUrl(origin.url, site) == null) {
-    return Err(refusal(ProxyRefusal.blockedHost));
-  }
   final clock = Stopwatch()..start();
   final cap = limits.chunkHeadDeadline;
   final allowed = deadline == null || deadline > cap ? cap : deadline;
@@ -156,12 +153,11 @@ Future<UpstreamResult<ChunkResult>> openChunk(
       target.headers,
       (start: from, end: to),
       site: site,
-      originHost: origin.url.host,
+      headerOrigin: origin.url.origin,
       client: client,
       limits: limits,
       deadline: allowed - clock.elapsed,
       cancel: cancel,
-      redirected: target.cached,
       takeRequest: takeRequest,
     );
     final UpstreamOpen open;

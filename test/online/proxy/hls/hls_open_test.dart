@@ -58,7 +58,7 @@ void main() {
       slots += layout.slotSizeOf(i);
     }
     expect(layout.total, layout.initLength + slots);
-    expect(flat.originHost, 'stream.example.test');
+    expect(flat.headerOrigin, 'https://stream.example.test');
     expect(flat.mediaSequence, 0);
     expect(flat.toString(), isNot(contains('example')));
     expect(flat.toString(), isNot(contains('m4s')));
@@ -116,13 +116,13 @@ void main() {
     expect(flat.toString(), isNot(contains(secret)));
   });
 
-  test('a key URI on an undeclared host is refused as blocked-host', () async {
+  test('a key over plain http is refused as blocked-host', () async {
     up.text(
       '/media.m3u8',
       mediaText(
         extra:
             '#EXT-X-KEY:METHOD=AES-128,'
-            'URI="https://evil.example.org/key"\n',
+            'URI="http://evil.example.org/key"\n',
       ),
     );
     expect(failureCode(await open()), 'blocked-host');

@@ -4,6 +4,7 @@ import '../../../foundation/result.dart';
 import '../../../playback/domain/remote_playback.dart';
 import '../../../plugins/data/net/plugin_http.dart';
 import '../../../plugins/data/net/plugin_http_stream.dart';
+import '../../../plugins/domain/net/plugin_fetch_rules.dart';
 import '../../../foundation/async/cancel_token.dart';
 import '../../../playback/data/stream_proxy/proxy_limits.dart';
 import '../../../playback/data/stream_proxy/proxy_refusal.dart';
@@ -19,11 +20,20 @@ typedef UpstreamResult<T> = Result<T, RemoteFailure?>;
 /// finally came from and the headers that were sent to it. Never printed:
 /// the URL and headers can carry credentials.
 class UpstreamOpen {
-  const UpstreamOpen(this.handle, this.finalUrl, this.headersUsed);
+  const UpstreamOpen(
+    this.handle,
+    this.finalUrl,
+    this.headersUsed, {
+    required this.crossed,
+  });
 
   final PluginHttpStreamHandle handle;
   final Uri finalUrl;
   final Map<String, String> headersUsed;
+
+  /// A URL of the chain was on another origin than the one the plugin's
+  /// headers are meant for, so they were cut.
+  final bool crossed;
 
   @override
   String toString() => 'UpstreamOpen';
@@ -47,15 +57,11 @@ bool isEncodedBody(List<(String, String)> headers) => headers.any(
 
 /// Opens `GET url` for the closed [range] on [client]'s pinned transport and
 /// follows at most `limits.maxRedirects` redirects by hand. Every URL is
-/// judged before it is requested: the first against the hosts of [site], a
-/// redirect target by [judgeRedirectedUrl] (any public host). [redirected]
-/// says that [url] itself was reached through a redirect of an earlier open;
-/// the caller must then have judged the stream URL it started from. The
-/// plugin headers are cut to an allow-list from the first hop whose host is
-/// not [originHost] on, for the rest of the chain. One [deadline] covers the
-/// whole chain. A returned handle is open; every other path closes it.
-/// [url] is judged from a parsed value, which no longer shows a spelled
-/// `:443`: the caller must judge the raw first URL with `judgeUpstreamUrl`.
+/// judged before it is requested ([judgeRequestUrl]), and a redirect may not
+/// go from `https` to `http` ([judgeRedirectTarget]). The plugin headers are
+/// cut to an allow-list from the first hop whose origin (scheme, host, port)
+/// is not [headerOrigin] on, for the rest of the chain. One [deadline] covers
+/// the whole chain. A returned handle is open; every other path closes it.
 /// [takeRequest], when given, is called before every upstream request; a
 /// `false` answer (budget spent) refuses the chain as a bad answer. A head
 /// timeout (a socket connected, no head came) is `busy`; a failed or timed
@@ -66,12 +72,11 @@ Future<UpstreamResult<UpstreamOpen>> openFollowing(
   Map<String, String> pluginHeaders,
   ({int start, int end}) range, {
   required UpstreamSite site,
-  required String originHost,
+  required String headerOrigin,
   required PluginHttpClient client,
   required ProxyLimits limits,
   required Duration deadline,
   required CancelToken cancel,
-  bool redirected = false,
   bool Function()? takeRequest,
 }) async {
   RemoteFailure refusal(ProxyRefusal why) => failureOfRefusal(
@@ -93,11 +98,9 @@ Future<UpstreamResult<UpstreamOpen>> openFollowing(
   for (var hop = 0; ; hop++) {
     if (cancel.isCancelled) return const Err(null);
     // The judge re-parses the URL and answers with a normalised copy: use it
-    // for the verdict and the host only. The request, and the URL kept as
+    // for the verdict and the origin only. The request, and the URL kept as
     // final, stay [current], so a playlist URL keeps its raw path and query.
-    final judged = hop > 0 || redirected
-        ? judgeRedirectedUrl(current)
-        : judgeKnownUrl(current, site);
+    final judged = judgeRequestUrl(current.toString()).uri;
     if (judged == null) {
       return Err(
         refusal(
@@ -112,7 +115,7 @@ Future<UpstreamResult<UpstreamOpen>> openFollowing(
     if (takeRequest != null && !takeRequest()) {
       return Err(refusal(ProxyRefusal.badAnswer));
     }
-    stripped = stripped || judged.host != originHost;
+    stripped = stripped || judged.origin != headerOrigin;
     final headers = requestHeadersFor(
       pluginHeaders,
       range,
@@ -140,7 +143,7 @@ Future<UpstreamResult<UpstreamOpen>> openFollowing(
       return const Err(null);
     }
     if (!_redirects.contains(handle.status)) {
-      return Ok(UpstreamOpen(handle, current, headers));
+      return Ok(UpstreamOpen(handle, current, headers, crossed: stripped));
     }
     final location = headerOf(handle.headers, 'location')?.trim();
     await handle.close();

@@ -8,7 +8,7 @@ import 'package:hilody/src/online/data/proxy/upstream_judge.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
 
 import '../proxy/hls/support/hls_upstream.dart';
-import '../proxy/support/proxy_harness.dart' show streamOnlySite, testSite;
+import '../proxy/support/proxy_harness.dart' show testSite;
 import 'cover_cache_support.dart';
 
 void main() {
@@ -45,22 +45,23 @@ void main() {
     expect(await up.settledSockets(), 0);
   });
 
-  test(
-    'a link to a host the install did not declare opens no connection',
-    () async {
-      up.put('/a', jpegBytes());
-      final r = await fetch('https://evil.example.org/a');
-      expect(failureOf(r), CoverFetchFailure.refused);
-      expect(up.requests, isEmpty);
-      expect(up.sockets.openSockets, 0);
-    },
-  );
+  test('a link with user info or another scheme opens no connection', () async {
+    up.put('/a', jpegBytes());
+    for (final bad in [
+      'https://u:p@stream.example.test/a',
+      'file://stream.example.test/a',
+    ]) {
+      expect(failureOf(await fetch(bad)), CoverFetchFailure.refused);
+    }
+    expect(up.requests, isEmpty);
+    expect(up.sockets.openSockets, 0);
+  });
 
   test('a link that is not a web address is refused', () async {
     expect(failureOf(await fetch('not a url')), CoverFetchFailure.refused);
     expect(
       failureOf(await fetch('http://stream.example.test/a')),
-      CoverFetchFailure.refused,
+      CoverFetchFailure.blockedAddress,
     );
     expect(up.requests, isEmpty);
   });
@@ -71,11 +72,11 @@ void main() {
     expect(await up.settledSockets(), 0);
   });
 
-  test('a redirect to an undeclared host is followed', () async {
+  test('a redirect to another host is followed', () async {
     final body = jpegBytes(300);
     up.put('/b', body);
     up.answer('/a', 302, {'location': 'https://cdn.example.test/b'});
-    final r = await fetch(url, site: streamOnlySite);
+    final r = await fetch(url);
     expect((r as Ok<Uint8List, CoverFetchFailure>).value, body);
   });
 

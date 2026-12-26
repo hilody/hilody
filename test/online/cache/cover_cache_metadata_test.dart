@@ -1,15 +1,10 @@
-import 'dart:convert';
-
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/media/domain/remote_covers.dart';
 import 'package:hilody/src/online/data/cache/cover_names.dart';
 import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
 
 import '../../plugins/data/store_test_support.dart';
 import '../../plugins/domain/plugin_test_support.dart';
-import '../proxy/support/world_rows.dart';
 import 'cover_cache_support.dart';
 
 void main() {
@@ -21,7 +16,6 @@ void main() {
       'https://repo.example.com/plugins.json',
       'meta',
     ),
-    List<String> consented = worldHosts,
   }) => rig.rows.transaction(() async {
     final json = kind == 'lyrics' ? validManifest() : metadataManifest();
     final package = packageOf(json, {
@@ -33,12 +27,7 @@ void main() {
       draftOf(package),
       source,
     );
-    await (rig.db.update(
-      rig.db.plugins,
-    )..where((t) => t.installId.equals(row.installId))).write(
-      PluginsCompanion(consentedHostsJson: Value(jsonEncode(consented))),
-    );
-    return (await rig.rows.byId(row.installId))!;
+    return row;
   });
 
   RemoteCoverRef refOf(PluginRow row, {String host = 'stream.example.test'}) =>
@@ -64,26 +53,12 @@ void main() {
     expect(cache.groupOf(row.installId), groupOf(row));
   });
 
-  test('an undeclared host is not asked', () async {
+  test('a cover on a host the plugin did not declare is downloaded', () async {
     serve();
     final row = await installKind('metadata');
     rig.start();
     final result = await rig.fetch(refOf(row, host: 'other.example.test'));
-    expect(result, isA<RemoteCoverNone>());
-    expect(rig.importer.calls, 0);
-    expect(rig.up.requests, isEmpty);
-    // The same cache does serve the declared host.
-    expect(await rig.fetch(refOf(row)), isA<RemoteCoverFiles>());
-  });
-
-  test('a host that was not agreed to is not asked', () async {
-    serve();
-    final row = await installKind('metadata', consented: const []);
-    final cache = rig.start();
-    expect(await rig.fetch(refOf(row)), isA<RemoteCoverNone>());
-    expect(rig.up.requests, isEmpty);
-    // The plugin is served: only the consent is missing.
-    expect(cache.groupOf(row.installId), groupOf(row));
+    expect(result, isA<RemoteCoverFiles>());
   });
 
   test('removing it deletes the folder; installing again downloads', () async {

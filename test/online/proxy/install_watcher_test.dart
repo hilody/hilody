@@ -76,13 +76,10 @@ void main() {
     expect(r.installedAt, repo.installedAt);
     expect(r.account, pluginSourceAccount(repo));
     expect(r.account, isNull);
-    expect(r.manifestHosts, {'a.example.com'});
-    expect(r.consentedHosts, {'a.example.com'});
     final f = watcher.view(file.installId)!;
     expect(f.account, 'install:${file.installedAt}');
     expect(f.site.installId, file.installId);
     expect(f.site.sourceName, 'Audius');
-    expect(f.site.manifestHosts, {'b.example.com'});
   });
 
   test('a metadata plugin has no view unless it is asked for', () async {
@@ -145,7 +142,7 @@ void main() {
     expect(watcher.view(row.installId)!.installedAt, isNot(row.installedAt));
   });
 
-  test('an update refreshes the hosts and drops nothing', () async {
+  test('an update drops nothing', () async {
     final row = await installStreaming(
       rows,
       manifest: manifest(['a.example.com']),
@@ -160,10 +157,6 @@ void main() {
     await rows.switchPackage(row.installId, draftOf(package, 'v3-2000'));
     await settle();
     expect(drops, isEmpty);
-    expect(watcher.view(row.installId)!.manifestHosts, {
-      'a.example.com',
-      'new.example.com',
-    });
     expect(watcher.view(row.installId)!.installedAt, row.installedAt);
   });
 

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import '../../../foundation/result.dart';
 import '../../../playback/domain/remote_playback.dart';
 import '../../../plugins/data/net/plugin_http.dart';
+import '../../../plugins/domain/net/plugin_fetch_rules.dart';
 import '../../../foundation/async/cancel_token.dart';
 import '../proxy/hls/hls_fetch.dart';
 import '../../../playback/data/stream_proxy/proxy_limits.dart';
@@ -45,8 +46,8 @@ enum CoverFetchFailure {
 }
 
 /// Downloads the cover at [url] for the install [site]: the proxy's whole-body
-/// fetch ([url] on a declared and consented host, redirects to any public
-/// host, one deadline, [coverMaxBytes]), then a cheap check of the image
+/// fetch (any URL [judgeRequestUrl] allows, redirects too but never from
+/// `https` to `http`, one deadline, [coverMaxBytes]), then a cheap check of the image
 /// signature. Decoding is the importer's job. Never throws.
 Future<Result<Uint8List, CoverFetchFailure>> fetchCover(
   String url, {
@@ -57,15 +58,14 @@ Future<Result<Uint8List, CoverFetchFailure>> fetchCover(
   Duration deadline = coverFetchDeadline,
   int cap = coverMaxBytes,
 }) async {
-  // The raw text is judged (a spelled `:443` is refused, Uri would drop it).
-  final uri = judgeUpstreamUrl(url, site);
+  final uri = judgeRequestUrl(url).uri;
   if (uri == null) return const Err(CoverFetchFailure.refused);
   final WholeResult whole;
   try {
     whole = await fetchWhole(
       uri,
       const {},
-      originHost: uri.host,
+      headerOrigin: uri.origin,
       site: site,
       client: client,
       limits: limits,

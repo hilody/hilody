@@ -9,7 +9,6 @@ import '../run/streaming_run_client.dart';
 import 'install_view.dart';
 import '../../../playback/data/stream_proxy/proxy_refusal.dart';
 import 'remote_failure_map.dart';
-import 'upstream_judge.dart';
 
 final _log = Logger('online.proxy');
 
@@ -86,10 +85,7 @@ Future<ResolveResult> resolveStream(
   }
   if (timedOut) return ResolveFailed(refusal(ProxyRefusal.timeout));
   return switch (result) {
-    OnlineOk(value: StreamPlayable(:final answer)) =>
-      judgeUpstreamUrl(answer.url.toString(), view.site) == null
-          ? ResolveFailed(refusal(ProxyRefusal.blockedHost))
-          : ResolvedStream(answer),
+    OnlineOk(value: StreamPlayable(:final answer)) => ResolvedStream(answer),
     OnlineOk() => ResolveFailed(refusal(ProxyRefusal.formatUnsupported)),
     OnlineFailed(:final failure) => ResolveFailed(
       failureOfOnline(

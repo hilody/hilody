@@ -7,7 +7,7 @@ import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
 import 'package:hilody/src/online/data/proxy/upstream_judge.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
 
-import '../support/proxy_harness.dart' show streamOnlySite, testSite;
+import '../support/proxy_harness.dart' show testSite;
 import 'support/hls_upstream.dart';
 
 void main() {
@@ -29,7 +29,7 @@ void main() {
   }) => fetchWhole(
     Uri.parse(url),
     headers,
-    originHost: 'stream.example.test',
+    headerOrigin: 'https://stream.example.test',
     site: site,
     client: up.client,
     limits: limits,
@@ -126,10 +126,10 @@ void main() {
     expect(await up.settledSockets(), 0);
   });
 
-  test('a redirect to an undeclared host is followed', () async {
+  test('a redirect to another host is followed', () async {
     up.put('/b', data);
     up.answer('/a', 302, {'location': 'https://cdn.example.test/b'});
-    final r = await fetch(url, site: streamOnlySite);
+    final r = await fetch(url);
     expect((r as WholeOk).finalUrl.host, 'cdn.example.test');
   });
 

@@ -1,18 +1,21 @@
 import 'dart:typed_data';
 
 import '../../../../playback/domain/remote_playback.dart';
+import '../upstream_fetch.dart' show UpstreamOpen;
 
 /// What [fetchWhole] found. Never printed with its URL.
 sealed class WholeResult {
   const WholeResult();
 }
 
-/// The whole resource: [bytes] and the URL it finally came from.
+/// The whole resource: [bytes] and the URL it finally came from. [crossed]:
+/// see [UpstreamOpen.crossed].
 final class WholeOk extends WholeResult {
-  const WholeOk(this.bytes, this.finalUrl);
+  const WholeOk(this.bytes, this.finalUrl, {required this.crossed});
 
   final Uint8List bytes;
   final Uri finalUrl;
+  final bool crossed;
 
   @override
   String toString() => 'WholeOk(${bytes.length} bytes)';
