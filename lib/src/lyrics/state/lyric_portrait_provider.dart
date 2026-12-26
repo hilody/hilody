@@ -121,7 +121,10 @@ Future<PictureTones?> _tones(File file, bool crop) async {
 /// to nothing: then the level that best parts the dark from the light (Otsu).
 /// A picture of one level is all light, never a black square.
 double _cut(List<double> light) {
-  if (light.last - light.first < 8) return light.first - 8;
+  // Without its ends, which a few specks of noise would set.
+  final spread =
+      light[(light.length * .96).floor()] - light[(light.length * .04).floor()];
+  if (spread < 8) return light.first - 8;
   final middle = light[light.length ~/ 2];
   final flat = light.where((v) => (v - middle).abs() <= 4).length;
   final above = light.where((v) => v > middle).length;

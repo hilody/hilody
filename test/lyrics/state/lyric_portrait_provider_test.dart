@@ -139,6 +139,7 @@ void main() {
     ('a full range', [for (var i = 0; i < 12; i++) (1 / 12, i * 23)], .4, .6),
     // Nothing to part: the light colour, never the dark one.
     ('one colour', [(1.0, 90)], 1.0, 1.0),
+    ('one colour and specks', [(.02, 75), (.96, 90), (.02, 105)], .98, 1.0),
   ]) {
     test('two tones of a picture with $name both show', () async {
       final recorder = ui.PictureRecorder();
