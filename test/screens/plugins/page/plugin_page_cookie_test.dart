@@ -213,6 +213,22 @@ void main() {
     expect([for (final c in store.cookies) c.value], [_secret, '2']);
   });
 
+  testWidgets('Save after a clear that failed writes the cookies back', (
+    tester,
+  ) async {
+    final store = await _pump(tester);
+    store.clearsSite = false;
+    await _open(tester);
+    await _tap(tester, 'Clear all');
+    await _tap(tester, 'Clear');
+    expect(store.cookies, isEmpty);
+    expect(find.text("Couldn't change every cookie"), findsOneWidget);
+
+    await _tap(tester, 'Save');
+    expect(find.byType(TextField), findsNothing);
+    expect([for (final c in store.cookies) c.value], [_secret, '2']);
+  });
+
   testWidgets('a failed read says so and opens no box', (tester) async {
     final store = await _pump(tester);
     await tester.ensureVisible(find.text('Cookie'));

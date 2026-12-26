@@ -102,6 +102,11 @@ class _CookieDialogState extends State<_CookieDialog>
       destructive: true,
     );
     if (!ok || !mounted) return;
+    // A failed clear may have taken cookies: the next Save writes them back.
+    _tried.addAll([
+      for (final c in widget.cookies)
+        if (c.name.isNotEmpty) c.name,
+    ]);
     await _run(() => clearSiteData(widget.store, widget.url));
   }
 
