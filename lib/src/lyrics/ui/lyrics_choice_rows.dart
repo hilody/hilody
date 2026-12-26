@@ -13,6 +13,7 @@ import '../domain/online/online_lyrics_ref.dart';
 import '../state/lyrics_choice_commands.dart';
 import '../state/online/playing_source_info_provider.dart';
 import '../state/track_lyrics_providers.dart';
+import 'lyrics_copy_buttons.dart';
 import 'online/online_labels.dart';
 import 'online/online_row_info.dart';
 import 'online/online_source_providers.dart';
@@ -39,7 +40,8 @@ LyricsSummary? fileLyricsSummary(TrackLyrics lyrics) => switch (lyrics) {
 /// online copy (only when the track has one: shown, kept, or what automatic
 /// selection would show, and it is not the own source's: that row shows it)
 /// and no lyrics. The chosen row is shown by its tint
-/// and bold title only.
+/// and bold title only; while an online copy shows, the row that stands for it
+/// also holds [LyricsCopyButtons].
 ///
 /// Choosing reads the commands, closes the modal through [close], then writes
 /// one choice. The row that is already chosen only closes. [close] returns
@@ -90,11 +92,19 @@ class LyricsChoiceRows extends ConsumerWidget {
     final shownOnline = online?.providerId == playing?.providerId
         ? null
         : online;
+    final buttons = online != null && online.selected
+        ? LyricsCopyButtons(trackId: trackId, info: online, close: close)
+        : null;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (playing != null)
-          PlayingSourceRow(trackId: trackId, info: playing, close: close),
+          PlayingSourceRow(
+            trackId: trackId,
+            info: playing,
+            close: close,
+            below: shownOnline == null ? buttons : null,
+          ),
         SelectionRow(
           leading: const Icon(KIcons.musicFile),
           title: Text(l10n.lyricsChoiceFile),
@@ -129,6 +139,7 @@ class LyricsChoiceRows extends ConsumerWidget {
               ),
             ),
             selected: shownOnline.selected,
+            below: buttons,
             onTap: () => _choose(
               ref,
               (c) => c.clear(trackId),

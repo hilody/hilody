@@ -33,7 +33,7 @@ class OnlineRowInfo {
   /// The duration the source declared for it; null when it declared none.
   final Duration? duration;
 
-  /// The user can still refuse or keep what shows: the bottom bar's cases.
+  /// The user can still refuse or keep what shows: the cases with buttons under the row.
   bool get autoShown => selected && how == OnlineHow.auto;
   bool get keptShown => selected && how == OnlineHow.kept;
 
