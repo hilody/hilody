@@ -112,6 +112,7 @@ class PluginRunRequest {
   final int? expectedInstalledAt;
 
   /// The run may ask for the site cookies, if the user allowed this plugin.
-  /// Only calls the user made themself set it, never an AI run.
+  /// Only the app's own reads for the user set it (their pages, tabs and
+  /// lyrics, automatic lookups included), never an AI run.
   final bool webSession;
 }
