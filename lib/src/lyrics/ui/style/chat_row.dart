@@ -37,25 +37,6 @@ class ChatStyle {
   final bool replies;
 }
 
-/// The translation of a line, as the answer to it.
-class ChatReply {
-  const ChatReply({
-    required this.text,
-    required this.original,
-    required this.size,
-    this.rtl = false,
-  });
-
-  final String text;
-
-  /// The line as it is shown, for the one label of the two bubbles.
-  final String original;
-
-  /// Font size of the reply.
-  final double size;
-  final bool rtl;
-}
-
 const double _radius = 22;
 const double _replyRadius = 18;
 const double _corner = 6;
@@ -96,7 +77,7 @@ class ChatRow extends StatefulWidget {
   final WidgetBuilder words;
 
   /// The second bubble, when the style answers with the translation.
-  final ChatReply? reply;
+  final LyricReply? reply;
 
   @override
   State<ChatRow> createState() => _ChatRowState();
@@ -322,7 +303,7 @@ class _ChatRowState extends State<ChatRow> {
   /// speaks and takes the focus for both.
   Widget _reply(
     BuildContext context,
-    ChatReply reply, {
+    LyricReply reply, {
     required bool big,
     required double alpha,
   }) {

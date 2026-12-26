@@ -4,6 +4,25 @@ import '../../domain/lyrics.dart';
 /// Where a line stands against the one being sung.
 enum LyricPhase { past, current, upcoming }
 
+/// The translation of a line, set apart as the answer to it.
+class LyricReply {
+  const LyricReply({
+    required this.text,
+    required this.original,
+    required this.size,
+    this.rtl = false,
+  });
+
+  final String text;
+
+  /// The line as it is shown, for the one label of the two.
+  final String original;
+
+  /// Font size of the reply.
+  final double size;
+  final bool rtl;
+}
+
 /// What a style that shows stanzas knows about line [index]; worked out once
 /// per lyrics.
 class LyricRow {
