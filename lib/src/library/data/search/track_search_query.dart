@@ -6,6 +6,7 @@ import '../../../database/track_visibility.dart';
 import '../../../media/domain/library_keys.dart';
 import '../../domain/search/track_hit.dart';
 import '../../domain/search/track_search.dart';
+import 'source_kind_where.dart';
 import 'track_lookup_query.dart';
 
 /// bm25 weight of each `track_search` column, in column order: title, artist,
@@ -15,9 +16,12 @@ const String trackSearchWeights = '10.0, 6.0, 4.0, 3.0, 1.0, 0.5';
 
 /// [TrackSearch] over the `track_search` FTS5 table.
 class TrackSearchQuery implements TrackSearch {
-  TrackSearchQuery(this._db);
+  TrackSearchQuery(this._db, {this.kinds});
 
   final AppDatabase _db;
+
+  /// Only tracks of these source kinds are found; null = every kind.
+  final Set<String>? kinds;
 
   @override
   Future<({List<TrackHit> rows, int total})> searchTracks(
@@ -27,16 +31,17 @@ class TrackSearchQuery implements TrackSearch {
   }) async {
     final match = ftsPrefixQuery(capSearchQuery(searchForm(query)));
     if (match == null) return (rows: <TrackHit>[], total: 0);
+    final ofKind = sourceKindWhere('t', await narrowingKinds(_db, kinds));
     final from =
         'FROM track_search JOIN tracks t ON t.id = track_search.rowid '
-        'WHERE track_search MATCH ? AND ${visibleTrackWhere('t')}';
+        'WHERE track_search MATCH ? AND ${visibleTrackWhere('t')}${ofKind.sql}';
     // One transaction: a scan commit between the two reads cannot make the
     // total disagree with the page.
     return _db.transaction(() async {
       final totalRow = await _db
           .customSelect(
             'SELECT COUNT(*) AS n $from',
-            variables: [Variable.withString(match)],
+            variables: [Variable.withString(match), ...ofKind.variables],
             readsFrom: {_db.tracks},
           )
           .getSingle();
@@ -47,6 +52,7 @@ class TrackSearchQuery implements TrackSearch {
             'LIMIT ? OFFSET ?',
             variables: [
               Variable.withString(match),
+              ...ofKind.variables,
               Variable.withInt(limit.clamp(1, trackSearchMaxLimit)),
               Variable.withInt(offset < 0 ? 0 : offset),
             ],

@@ -21,8 +21,11 @@ class _FakeRepo extends Fake implements CloudAccountRepository {
   final Future<bool> Function(String uid, FolderReceipt receipt)? onUndo;
 
   @override
-  Future<AddFolderResult> addLibraryFolder(String uid, String key) =>
-      onAdd(uid, key);
+  Future<AddFolderResult> addLibraryFolder(
+    String uid,
+    String key, {
+    String? displayPath,
+  }) => onAdd(uid, key);
 
   @override
   Future<bool> undoAdd(String uid, FolderReceipt receipt) =>

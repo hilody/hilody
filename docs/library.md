@@ -300,7 +300,9 @@ trio). Readers always use stored columns and never recompute keys. Changing
   no owner rows. Folder trees (`folder_tree.dart`, `folder_rows_query.dart`)
   combine `LocalFolderRoot` and live `cloudFolderRoots` of every source that
   scans (`remote_library_folders`; `docs/cloud.md`). Each cloud root shows only its
-  display-path subtree; folder identity is `(sourceId, folderKey)`. In
+  display-path subtree; folder identity is `(sourceId, folderKey)`. A root of a
+  `songsDirectlyInFolder` source is matched by its folder key, has no
+  subfolders and is titled with its display path as one name. In
   `RootsPlace`, each cloud root uses `RootIcon.cloud()`, shows the account on
   mobile or `host › displayPath` on desktop (host only for a whole-account
   root, `cloudRootLocationLabel`), and maps `cloudStatusProvider`

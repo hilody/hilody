@@ -19,6 +19,7 @@ final class WebDavSource implements CloudSource {
     hasFileNames: true,
     refreshesSongs: false,
     loginInKeyring: false,
+    songsDirectlyInFolder: false,
   );
 
   @override

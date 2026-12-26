@@ -387,6 +387,7 @@ class CloudSourceEntry {
     required this.accountPage,
     this.requiredFeature,
     this.folderInserts,
+    this.sharesWithAi = true,
   });
 
   final CloudSource source;
@@ -417,4 +418,7 @@ class CloudSourceEntry {
     required String folderId,
   })?
   folderInserts;
+
+  /// False = nothing about this source's songs may reach the AI.
+  final bool sharesWithAi;
 }

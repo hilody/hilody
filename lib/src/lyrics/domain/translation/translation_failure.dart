@@ -5,6 +5,9 @@ import 'package:collection/collection.dart';
 sealed class TranslationFailure {
   const TranslationFailure();
 
+  /// The song's source keeps it from the AI; only AI plugins are refused.
+  const factory TranslationFailure.notForAi() = NotForAi;
+
   /// No translate plugin is installed or chosen.
   const factory TranslationFailure.noService() = NoService;
 
@@ -39,6 +42,16 @@ sealed class TranslationFailure {
   /// The plugin does not list [target] among its languages; nothing is sent.
   const factory TranslationFailure.unsupportedLanguage(String target) =
       UnsupportedLanguage;
+}
+
+final class NotForAi extends TranslationFailure {
+  const NotForAi();
+
+  @override
+  bool operator ==(Object other) => other is NotForAi;
+
+  @override
+  int get hashCode => (NotForAi).hashCode;
 }
 
 final class NoService extends TranslationFailure {
