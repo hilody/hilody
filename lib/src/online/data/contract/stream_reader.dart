@@ -1,4 +1,3 @@
-import '../../../plugins/domain/net/link_port.dart';
 import '../../../plugins/domain/net/plugin_fetch_rules.dart';
 import '../../domain/contract/contract_limits.dart';
 import '../../domain/contract/online_output_exception.dart';
@@ -83,18 +82,11 @@ const _containers = {
 
 Uri _streamUrl(Object? value) {
   const problem = OnlineOutputException(
-    'url must be absolute https without port or user info',
+    'url must be an absolute http or https URL without user info',
   );
   if (value is! String || tokenBytes(value) > maxTokenBytes) throw problem;
-  final uri = Uri.tryParse(value);
-  if (uri == null ||
-      uri.scheme != 'https' ||
-      uri.host.isEmpty ||
-      uri.hasPort ||
-      writesPort(value) ||
-      uri.userInfo.isNotEmpty) {
-    throw problem;
-  }
+  final uri = judgeRequestUrl(value).uri;
+  if (uri == null) throw problem;
   return uri;
 }
 

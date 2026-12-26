@@ -50,35 +50,37 @@ class OnlineMenuActions {
   }) async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.maybeOf(context);
+    void say(String text) {
+      if (messenger != null && messenger.mounted) {
+        showAppSnackBarOn(messenger, text);
+      }
+    }
+
+    final writer = container.read(onlineTrackWriterProvider);
     final List<TrackId> ids;
     try {
-      ids = await container.read(onlineTrackWriterProvider).upsertCards(
-        installId,
-        [card],
-      );
+      if (on) {
+        final added = await writer.favorite(installId, card);
+        say(
+          added
+              ? l10n.libraryFavoriteAddedWithLibrary
+              : l10n.onlineFavoriteAdded,
+        );
+        return;
+      }
+      ids = await writer.upsertCards(installId, [card]);
     } on Object catch (e) {
       _log.warning('favourite failed: ${e.runtimeType}');
-      if (messenger != null && messenger.mounted) {
-        showAppSnackBarOn(messenger, l10n.libraryFavoriteFailed);
-      }
+      say(l10n.libraryFavoriteFailed);
       return;
     }
     if (!context.mounted) return;
-    if (on) {
-      await favoriteAndSay(
-        context,
-        ids,
-        fallbackToast: l10n.onlineFavoriteAdded,
-        container: container,
-      );
-    } else {
-      await unfavoriteAndSay(
-        context,
-        ids,
-        singleTitle: card.title,
-        container: container,
-      );
-    }
+    await unfavoriteAndSay(
+      context,
+      ids,
+      singleTitle: card.title,
+      container: container,
+    );
   }
 
   /// Adds [card] to the library and announces it when newly added.

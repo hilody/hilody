@@ -141,6 +141,7 @@ class _BusyRingState extends State<_BusyRing>
   @override
   Widget build(BuildContext context) => RotationTransition(
     turns: _turn,
+    // reuse-ok: raw-progress: the setup button's own busy ring
     child: CircularProgressIndicator(
       value: _arc,
       strokeWidth: 3,

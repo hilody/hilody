@@ -4,6 +4,12 @@ import 'dart:io';
 /// Resolves a host name to its addresses. Tests replace it.
 typedef HostResolver = Future<List<InternetAddress>> Function(String host);
 
+/// Thrown by a [SocketDialer] for an address it will not dial: the next one is
+/// tried and nothing is recorded.
+class SkippedAddress implements Exception {
+  const SkippedAddress();
+}
+
 /// Opens a connection to one already checked [address]. Tests replace it.
 typedef SocketDialer = Future<ConnectionTask<Socket>> Function(
   InternetAddress address,
@@ -338,6 +344,9 @@ class _PinnedAttempt {
           break;
         }
         return tls;
+      } on SkippedAddress {
+        // Not an attempt: it must not colour the error of the others.
+        continue;
       } on SocketException catch (e) {
         note(e);
       } on ConnectTimeout catch (e) {

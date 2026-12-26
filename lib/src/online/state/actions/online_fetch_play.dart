@@ -139,6 +139,7 @@ class OnlineFetchPlay {
           shuffle ? _random.nextInt(value.length) : null,
           shuffle: shuffle,
           page: (kind: kind, title: title),
+          cancelled: () => cancel.isCancelled,
         );
     }
   }

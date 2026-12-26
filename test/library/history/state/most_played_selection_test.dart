@@ -109,6 +109,14 @@ void main() {
     expect(store.topCalls.length, 2);
   });
 
+  test('re-reads on a change of tracks', () async {
+    c.listen(mostPlayedProvider, (_, _) {});
+    await pumpEventQueue();
+    store.tracksChanged.add(null);
+    await pumpEventQueue();
+    expect(store.topCalls.length, 2);
+  });
+
   test('a failed read is reported', () async {
     final bad = _Failing();
     final c2 = ProviderContainer(

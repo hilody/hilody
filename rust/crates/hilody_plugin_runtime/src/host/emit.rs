@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use rquickjs::{Ctx, Exception, Function, Object};
 
 use super::quiet::quietly_catching;
-use super::{HostEnv, STOP_CANCELLED, STOP_INTERNAL, STOP_TIMEOUT};
+use super::{copy_capped, HostEnv, STOP_CANCELLED, STOP_INTERNAL, STOP_TIMEOUT};
 use crate::limits::{
     CANCEL_POLL, EMIT_BURST, EMIT_RATE_PER_SEC, MAX_EMIT_EVENT_BYTES, MAX_EMIT_TOTAL_BYTES,
 };
@@ -135,9 +135,12 @@ pub fn register<'js>(
     };
     natives.set(
         "emit",
-        Function::new(ctx.clone(), move |ctx: Ctx<'js>, text: String| {
-            emit(&ctx, &env, &state, text)
-        })?,
+        Function::new(
+            ctx.clone(),
+            move |ctx: Ctx<'js>, text: rquickjs::String<'js>| {
+                emit(&ctx, &env, &state, copy_capped(text, MAX_EMIT_EVENT_BYTES)?)
+            },
+        )?,
     )
 }
 

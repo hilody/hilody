@@ -116,7 +116,7 @@ void main() {
     expect(flat, isNot(same(before)));
     expect(flat.segmentUris[1].path, '/b/seg/1.m4s');
     expect(flat.origin.headers['cookie'], 'new');
-    expect(flat.originHost, 'stream.example.test');
+    expect(flat.headerOrigin, 'https://stream.example.test');
     expect(p.answer!.url.path, '/b/media.m3u8');
   });
 

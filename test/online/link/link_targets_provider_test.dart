@@ -25,7 +25,7 @@ typedef _Plugin = ({
   String kind,
   String? regexp,
   bool resolve,
-  String consented,
+  List<String> hosts,
 });
 
 _Plugin _plugin(
@@ -33,14 +33,8 @@ _Plugin _plugin(
   String kind = 'streaming',
   String? regexp = _match,
   bool resolve = true,
-  String consented = '["music.example.com"]',
-}) => (
-  id: id,
-  kind: kind,
-  regexp: regexp,
-  resolve: resolve,
-  consented: consented,
-);
+  List<String> hosts = const ['music.example.com'],
+}) => (id: id, kind: kind, regexp: regexp, resolve: resolve, hosts: hosts);
 
 class _Rows extends Fake implements PluginRows {
   _Rows(this.plugins);
@@ -57,6 +51,7 @@ class _Rows extends Fake implements PluginRows {
         if (p.resolve) 'resolve': 'r.js',
       },
     );
+    (json['metadata']! as Map<String, Object?>)['hosts'] = p.hosts;
     if (p.regexp != null) {
       (json['metadata']! as Map<String, Object?>)['regexp'] = p.regexp;
     }
@@ -75,10 +70,7 @@ List<Override> _overrides(
   installedPluginsProvider.overrideWith(
     (ref) => Stream.value([
       for (final p in plugins)
-        pageRow(
-          name: 'Name ${p.id}',
-          kind: p.kind,
-        ).copyWith(installId: p.id, consentedHostsJson: p.consented),
+        pageRow(name: 'Name ${p.id}', kind: p.kind).copyWith(installId: p.id),
     ]),
   ),
   pluginRowsProvider.overrideWithValue(_Rows(plugins)),
@@ -139,18 +131,19 @@ void main() {
     expect([for (final t in found) t.locked], [false, true]);
   });
 
-  test('a host outside the consented ones is not its own site', () async {
+  test('a host outside the declared ones is not its own site', () async {
     final found = await _targets([
-      _plugin('a', consented: '["other.example.com"]'),
-      _plugin('b', consented: '["*.example.com"]'),
-      _plugin('c', consented: 'not json'),
+      _plugin('a', hosts: ['other.example.com']),
+      _plugin('b', hosts: ['*.example.com']),
+      // Declaring nothing means every link is asked about.
+      _plugin('c', hosts: const []),
     ]);
     expect([for (final t in found) t.ownSite], [false, true, false]);
   });
 
   test('a mobile host counts as the bare and the www one', () async {
-    Future<bool> own(String url, String consented) async => (await _targets([
-      _plugin('a', consented: '["$consented"]'),
+    Future<bool> own(String url, String declared) async => (await _targets([
+      _plugin('a', hosts: [declared]),
     ], url: url)).single.ownSite;
 
     const mobile = 'https://m.youtube.com/watch?v=x';

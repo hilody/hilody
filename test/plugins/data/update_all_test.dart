@@ -90,12 +90,10 @@ void main() {
 
     final state = await h.actions.updateAll.run();
 
-    expect(outcome(state, 'a').result, isA<InstallNeedsReview>());
+    // No package stays in the run's result.
     expect(
-      h.held.peek(
-        (outcome(state, 'a').result as InstallNeedsReview).held.token,
-      ),
-      isNull,
+      (outcome(state, 'a').result as InstallRefused).failure,
+      InstallFailure.needsReview,
     );
     expect(h.actions.activity.snapshot.needsReview, {
       repoInstallId(_repoUrl, 'a'),
@@ -213,6 +211,38 @@ void main() {
     ]);
     expect(outcome(state, first).result, isA<InstallPrepareFailed>());
     expect(outcome(state, first == 'a' ? 'b' : 'a').result, isA<Installed>());
+  });
+
+  test('an entry of a refused kind is not part of the run', () async {
+    await h.setCatalog(repo, {
+      'a': {'version': 4, 'type': 'streaming'},
+    });
+
+    final state = await h.actions.updateAll.run();
+
+    expect(state.total, 0);
+    expect(state.outcomes, isEmpty);
+  });
+
+  test('a run that breaks off says so and keeps what it did', () async {
+    await h.setCatalog(repo, {
+      'a': {'version': 4},
+      'b': {'version': 4},
+    });
+    h.zips[_zipOf('a')] = h.zips[_zipOf('b')] = InstallHarness.zipOf(
+      version: 4,
+    );
+    var started = 0;
+
+    final state = await h.actions.updateAll.run(
+      onStart: (_) {
+        if (++started == 2) throw StateError('broken');
+      },
+    );
+
+    expect(state.stopped, isTrue);
+    expect(state.running, isFalse);
+    expect(state.outcomes, hasLength(1));
   });
 
   test('nothing to update is an empty run', () async {

@@ -834,7 +834,16 @@ void main() {
       expect(border.top.color, scheme(tester).primary);
       await tester.pumpWidget(host(circle()));
       await tester.pump();
-      expect(find.byType(KIconButton), findsOneWidget);
+      final off = tester.widget<DecoratedBox>(
+        find
+            .descendant(
+              of: find.byKey(KIconButton.ringKey),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
+      final offBorder = (off.decoration as BoxDecoration).border! as Border;
+      expect(offBorder.top.color.a, 0);
     });
   });
 

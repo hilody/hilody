@@ -71,6 +71,9 @@ class FakeStore implements PlaylistStore {
   Completer<void>? loadGate;
   Object? loadError;
 
+  /// What the first `loadPlaylist` returns, when it differs from the rest.
+  PlaylistDetail? firstLoad;
+
   final stream = StreamController<PlaylistDetail?>.broadcast();
   final moves = <PendingCall<PlaylistMove>>[];
   final removals = <PendingCall<PlaylistRemoval?>>[];
@@ -84,10 +87,10 @@ class FakeStore implements PlaylistStore {
 
   @override
   Future<PlaylistDetail?> loadPlaylist(String uid) async {
-    loads++;
+    final first = ++loads == 1;
     await loadGate?.future;
     if (loadError != null) throw loadError!;
-    return loadResult;
+    return first && firstLoad != null ? firstLoad : loadResult;
   }
 
   @override

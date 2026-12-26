@@ -105,12 +105,6 @@ void main() {
       );
     });
 
-    test('does not depend on how many lines the title really has', () {
-      // The reserve counts two title lines; a one-line title changes nothing
-      // because nothing here reads the title.
-      expect(_reserve(TextScaler.noScaling), _reserve(TextScaler.noScaling));
-    });
-
     test('a taller seek slot shrinks the cover by the same amount', () {
       final a = splitCoverSide(
         innerWidth: 500,
@@ -183,5 +177,45 @@ void main() {
       expect(inset, closeTo(16 + controls * scale, 1e-9));
       expect(inset, lessThan(16 + controls));
     });
+  });
+
+  testWidgets('the block does not depend on how long the title is', (
+    tester,
+  ) async {
+    final seen = <SplitMetrics>[];
+    for (final title in ['Short', 'A title long enough to wrap ' * 4]) {
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: NowPlayingSplitLayout(
+            columnBuilder: (_, metrics) {
+              seen.add(metrics);
+              return OverflowBox(
+                alignment: Alignment.topCenter,
+                maxHeight: double.infinity,
+                child: Text(title, maxLines: 2, style: _title),
+              );
+            },
+            pane: const SizedBox(),
+            titleStyle: _title,
+            lineStyle: _line,
+            seekHeight: 48,
+          ),
+        ),
+      );
+    }
+    expect(seen.last.coverSide, seen.first.coverSide);
+    expect(seen.last.blockHeight, seen.first.blockHeight);
+    // Room for both title lines, though the first title takes one.
+    expect(
+      seen.first.blockHeight - seen.first.coverSide,
+      greaterThan(
+        splitTextReserve(
+          TextScaler.noScaling,
+          titleStyle: _title,
+          lineStyle: _line,
+        ),
+      ),
+    );
   });
 }

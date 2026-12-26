@@ -12,8 +12,6 @@ class InstallView {
     required this.name,
     required this.installedAt,
     required this.account,
-    required this.manifestHosts,
-    required this.consentedHosts,
   });
 
   final String installId;
@@ -27,16 +25,9 @@ class InstallView {
 
   /// `sources.account` of the install's source row.
   final String? account;
-  final Set<String> manifestHosts;
-  final Set<String> consentedHosts;
 
   /// What an upstream request of this install is judged against.
-  UpstreamSite get site => UpstreamSite(
-    installId: installId,
-    sourceName: name,
-    manifestHosts: manifestHosts,
-    consentedHosts: consentedHosts,
-  );
+  UpstreamSite get site => UpstreamSite(installId: installId, sourceName: name);
 
   @override
   String toString() => 'InstallView';
@@ -56,8 +47,6 @@ InstallView? viewOf(
     name: row.name,
     installedAt: row.installedAt,
     account: pluginSourceAccount(row),
-    manifestHosts: Set.unmodifiable(manifest.hosts),
-    consentedHosts: Set.unmodifiable(row.consentedHosts),
   );
 }
 

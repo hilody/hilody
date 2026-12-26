@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -272,16 +273,20 @@ void main() {
     final scheme = Theme.of(tester.element(byModalButton('Tạm dừng đếm')))
         .colorScheme;
     final c = tester.getCenter(byModalButton('Tạm dừng đếm'));
-    final g = await tester.startGesture(c);
-    await tester.pumpAndSettle();
-    expect(
-      _deco(tester).color,
-      Color.alphaBlend(
-        scheme.onPrimary.withValues(alpha: 0.10),
-        scheme.primary,
-      ),
+    Color layered(double alpha) => Color.alphaBlend(
+      scheme.onPrimary.withValues(alpha: alpha),
+      scheme.primary,
     );
-    await g.up();
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(c);
+    await tester.pumpAndSettle();
+    expect(_deco(tester).color, layered(0.08));
+    await mouse.down(c);
+    await tester.pumpAndSettle();
+    expect(_deco(tester).color, layered(0.10));
+    await mouse.up();
   });
 
   testWidgets('reduced motion: emphasis changes apply at once', (tester) async {

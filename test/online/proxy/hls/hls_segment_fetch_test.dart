@@ -218,14 +218,10 @@ void main() {
   });
 
   test(
-    'a plugin update applies from the next fetch; a removal stops',
+    'a segment on another host gets no plugin cookie; a removal stops',
     () async {
       final f = await fetcher();
-      expect(await f.fetch(0, cancel: CancelToken()), isA<SegmentOk>());
-      site = streamOnlyView.site;
       up.put('/seg/1.m4s', segmentBytes(1));
-      // The origin host is still allowed, so the update changes nothing here;
-      // a segment on a host the install no longer declares is refused.
       flat = HlsFlat(
         layout: flat.layout,
         segmentUris: [
@@ -233,11 +229,11 @@ void main() {
             Uri.parse('https://cdn.example.test/seg/$k.m4s'),
         ],
         origin: flat.origin,
-        originHost: flat.originHost,
+        headerOrigin: flat.headerOrigin,
         mediaSequence: flat.mediaSequence,
       );
-      final blocked = await f.fetch(1, cancel: CancelToken()) as SegmentCut;
-      expect(blocked.failure!.code, 'blocked-host');
+      expect(await f.fetch(1, cancel: CancelToken()), isA<SegmentOk>());
+      expect(up.requests.last.headers.containsKey('cookie'), isFalse);
       final requests = up.requests.length;
       site = null;
       final gone = await f.fetch(2, cancel: CancelToken()) as SegmentCut;

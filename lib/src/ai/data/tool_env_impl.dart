@@ -23,13 +23,13 @@ class LibraryPortImpl implements LibraryPort {
   LibraryPortImpl({
     required this.trackSearch,
     required this.trackLookup,
-    required this.trackInfo,
+    required this.trackInfos,
     required this.overviewReader,
   });
 
   final TrackSearch trackSearch;
   final TrackLookup trackLookup;
-  final Future<TrackInfo?> Function(TrackId id) trackInfo;
+  final Future<List<TrackInfo>> Function(List<TrackId> ids) trackInfos;
   final LibraryOverviewReader overviewReader;
 
   @override
@@ -80,10 +80,13 @@ class LibraryPortImpl implements LibraryPort {
     final r = await trackLookup.visibleOf(ids);
     final found = <TrackDetail>[];
     final absent = [...r.absent];
-    // `TrackHit` has no genre, language or length, and there is no batch
-    // read: one query per id (at most 50).
+    // `TrackHit` has no genre, language or length.
+    final infos = {
+      for (final i in await trackInfos([for (final h in r.visible) h.id]))
+        i.id: i,
+    };
     for (final hit in r.visible) {
-      final info = await trackInfo(hit.id);
+      final info = infos[hit.id];
       if (info == null) {
         absent.add(hit.id.value);
         continue;

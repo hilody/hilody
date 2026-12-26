@@ -475,37 +475,18 @@ void main() {
   });
 
   group('fetch binding', () {
-    test(
-      'the snapshot holds saved endpoints only, not manifest defaults',
-      () async {
-        final manifest = withForm({
-          'saved': {'title': 'Saved', 'mode': 'input', 'format': 'url'},
-          'fallback': {
-            'title': 'Fallback',
-            'mode': 'input',
-            'format': 'url',
-            'default': 'https://default.example.com',
-          },
-        });
-        final engine = FakePluginEngine((req, fetch) async {
-          await fetch(_request(req.installId));
-          return FakePluginEngine.okResult();
-        });
-        await start(engine: engine, manifest: manifest);
-        await h.actions.configWrites.setValue(
-          demoPluginId,
-          'saved',
-          'https://mine.example.com:8443',
-        );
-        await r.runner.run(runRequest());
+    test('the snapshot holds the manifest hosts', () async {
+      final engine = FakePluginEngine((req, fetch) async {
+        await fetch(_request(req.installId));
+        return FakePluginEngine.okResult();
+      });
+      await start(engine: engine);
+      await r.runner.run(runRequest());
 
-        final (_, ctx) = r.handler.seen.single;
-        expect(ctx.userEndpoints, {'https://mine.example.com:8443'});
-        expect(ctx.manifestHosts, {'music.example.com'});
-        expect(ctx.consentedHosts, {'music.example.com'});
-        expect(ctx.installId, demoPluginId);
-      },
-    );
+      final (_, ctx) = r.handler.seen.single;
+      expect(ctx.manifestHosts, {'music.example.com'});
+      expect(ctx.installId, demoPluginId);
+    });
 
     test(
       'a request of another plugin is invalid and never reaches the handler',

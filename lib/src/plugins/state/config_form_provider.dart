@@ -62,9 +62,14 @@ final configFormProvider = Provider.autoDispose
                   effectiveField(f, choices[f.key] ?? const []),
               ],
               values: status.data.values,
+              // A choice the plugin now lists itself is not the user's.
               ownChoices: {
                 for (final e in choices.entries)
-                  e.key: {for (final c in e.value) c.value},
+                  e.key: {for (final c in e.value) c.value}.difference({
+                    for (final f in manifest.config)
+                      if (f is SelectField && f.key == e.key)
+                        for (final o in f.options) o.value,
+                  }),
               },
             );
           }),

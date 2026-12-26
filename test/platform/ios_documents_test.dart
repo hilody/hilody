@@ -73,6 +73,11 @@ void main() {
       expect(calls.last.arguments, {'id': 7, 'path': '/music'});
       await catalog.closeAccess(7);
       expect(calls.last.arguments, {'id': 7});
+      await catalog.pickMusicFolder();
+      await catalog.discardAccess('/music');
+      expect(calls.last.method, 'discardAccess');
+      expect(calls.last.arguments, {'path': '/music'});
+      expect(catalog.takeBookmark('/music'), isNull);
     },
   );
   late Directory tmp;

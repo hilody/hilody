@@ -94,6 +94,14 @@ final pluginConfigProvider = StreamProvider.autoDispose
       ),
     );
 
+/// [pluginConfigProvider] of every plugin at once, for lists over all of them.
+final pluginConfigsProvider = StreamProvider<Map<String, PluginConfigData>>(
+  (ref) => _logged(
+    ref.watch(pluginConfigStoreProvider).watchAll(),
+    'plugin configs',
+  ),
+);
+
 /// One installed plugin with its config and what is still missing.
 class PluginConfigStatus {
   const PluginConfigStatus({

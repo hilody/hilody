@@ -56,6 +56,7 @@ final mostPlayedReadProvider = FutureProvider.autoDispose<MostPlayed>((
   final now = ref.watch(historyClockProvider)();
   ref.watch(localDayProvider);
   watchPlayChanges(ref, store, (_) => ref.invalidateSelf());
+  watchTrackChanges(ref, store, ref.invalidateSelf);
   var window = range.window(now);
   if (window != null) {
     final played = await store.playedRange();

@@ -165,6 +165,7 @@ class _PanelHeader extends ConsumerWidget {
           ),
           ViaKeyboardTracker(
             builder: (context, viaKeyboard) => _Button(
+              // reuse-ok: more-button: the selection bar's own button shape
               icon: KIcons.moreVert,
               tooltip: l10n.libraryPanelMore,
               onPressed: () =>

@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/domain/contract/online_page.dart';
@@ -71,6 +72,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(play.calls, hasLength(1));
     expect(find.text('Không phát được'), findsNothing);
+    final container = ProviderScope.containerOf(
+      tester.element(find.text('Starboy 2')),
+    );
+    expect(container.read(playedIdsProvider(const SearchListKey(searchKey))), {
+      's2': const TrackId(5),
+    });
   });
 
   testWidgets('an id in the top card and the list counts once, first wins', (

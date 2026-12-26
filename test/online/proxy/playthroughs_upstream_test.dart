@@ -121,12 +121,13 @@ void main() {
       expect(w.failureOf(u)?.kind, RemoteFailureKind.offline);
     });
 
-    test('a url the install did not declare is blocked-host', () async {
+    test('a url with user info is never requested', () async {
       w = await ProxyWorld.start();
-      w.scriptStream(url: 'https://evil.example.test/a.mp3');
+      w.scriptStream(url: 'https://me:pw@cdn.example.test/a.mp3');
       final u = w.url();
       expect(await w.open(u), isNull);
-      expectRefused(u, 'blocked-host');
+      // Dropped while the script answer is read: no proxy refusal code.
+      expect(w.failureOf(u)?.kind, RemoteFailureKind.track);
       expect(w.fixture.requests, isEmpty);
     });
 

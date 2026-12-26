@@ -197,6 +197,7 @@ class SplitRulesPage extends ConsumerWidget {
       actions: [
         Builder(
           builder: (buttonContext) => KIconButton(
+            // reuse-ok: more-button: page header padding; KMoreButton's would change the height
             icon: KIcons.moreVert,
             tooltip: l10n.settingsSplitMenuTooltip,
             onPressed: () => unawaited(

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/data/scan/scan_folders.dart';
 import 'package:hilody/src/library/state/music_folders_providers.dart';
@@ -8,6 +10,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../../support/async_settle.dart';
 import '../../support/icon_button_finders.dart';
 import 'support/first_run_host.dart';
 
@@ -31,6 +34,19 @@ FakeCatalog _androidCatalog({
     AudioFolderSummary(path: '/storage/emulated/0/Download', audioCount: 18),
     AudioFolderSummary(path: '/storage/emulated/0/Telegram', audioCount: 41),
   ];
+
+/// Answers the status check only when [answer] completes.
+class _SlowPermissions extends FakePermissions {
+  _SlowPermissions(super.state);
+
+  final answer = Completer<void>();
+
+  @override
+  Future<MediaPermissionState> status() async {
+    await answer.future;
+    return state;
+  }
+}
 
 /// The app goes to the background and comes back, step by step as the
 /// platform reports it.
@@ -225,6 +241,25 @@ void main() {
         catalog: _androidCatalog(),
       );
       await h.editor.addFolder(_music, fromCatalog: true);
+      await tester.pumpAndSettle();
+      expect(_next(tester).visible, isFalse);
+    });
+
+    testWidgets('the arrow waits for the permission check of a resumed setup', (
+      tester,
+    ) async {
+      final permissions = _SlowPermissions(_p(_ok, _none));
+      final h = await pumpFirstRun(
+        tester,
+        android: true,
+        permissions: permissions,
+        catalog: _androidCatalog(),
+        settle: false,
+      );
+      await h.editor.addFolder(_music, fromCatalog: true);
+      await settleIo(tester);
+      expect(_next(tester).visible, isFalse);
+      permissions.answer.complete();
       await tester.pumpAndSettle();
       expect(_next(tester).visible, isFalse);
     });

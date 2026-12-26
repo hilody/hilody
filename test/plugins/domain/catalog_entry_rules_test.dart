@@ -150,7 +150,6 @@ void main() {
         {'version': 2147483648},
         {'apiVersion': 0},
         {'apiVersion': 'one'},
-        {'hosts': <Object?>[]},
         {'hosts': 'music.163.com'},
         {
           'hosts': ['localhost'],
@@ -188,6 +187,16 @@ void main() {
           'netease',
         ], reason: '$over');
         expect(catalog.dropped, 1, reason: '$over');
+      }
+    });
+
+    test('hosts may be empty or missing', () {
+      for (final entry in [
+        entryJson({'hosts': <Object?>[]}),
+        entryJson()..remove('hosts'),
+      ]) {
+        final e = okCatalog(catalogJson([entry])).entries.single;
+        expect(e.hosts, isEmpty);
       }
     });
 

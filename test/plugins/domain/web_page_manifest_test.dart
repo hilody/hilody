@@ -71,12 +71,26 @@ void main() {
     refused('https://music.example.com:8443/');
   });
 
-  test('the host is a plain entry of hosts', () {
-    refused('https://other.example.com/');
-    refused('https://a.cdn.example.com/');
-    refused('https://music.example.com./');
+  test('any public host name, declared or not', () {
+    for (final url in const [
+      'https://other.example.com/',
+      'https://a.cdn.example.com/',
+    ]) {
+      expect(webPage(url), url);
+    }
+    expect(
+      parseOk(_manifest('https://music.example.com/', hosts: [])).webPage,
+      isNotNull,
+    );
+  });
+
+  test('no IP, local name or trailing dot', () {
     refused('https://127.0.0.1/');
-    refused('https://müsic.example.com/', hosts: ['music.example.com']);
+    refused('https://[::1]/');
+    refused('https://localhost/');
+    refused('https://nas.lan/');
+    refused('https://music.example.com./');
+    refused('https://müsic.example.com/');
   });
 
   test('at most 2000 characters', () {

@@ -68,6 +68,10 @@ class CountingWriter implements OnlineTrackWriter {
   int? saveItemAdded;
   int? saveItemAlready;
 
+  /// Puts a written track into Favorites; true when that also put it into the
+  /// library.
+  Future<bool> Function(TrackId id)? onFavorite;
+
   TrackId idOf(String locator) => _idsByLocator.putIfAbsent(locator, () {
     final id = TrackId(100 + _idsByLocator.length);
     _locatorsById[id] = locator;
@@ -86,6 +90,10 @@ class CountingWriter implements OnlineTrackWriter {
     if (failure != null) throw failure!;
     return [for (final c in cards) idOf(c.id)];
   }
+
+  @override
+  Future<bool> favorite(String installId, OnlineCard card) async =>
+      onFavorite!((await upsertCards(installId, [card])).single);
 
   @override
   Future<RemoteAdd> addToLibrary(
@@ -303,6 +311,10 @@ class MenuRig {
     this.pluginRowOverride,
   }) {
     membership = FakeMenuMembership(this);
+    writer.onFavorite = (id) async {
+      await favorites.setFavorite([id], true);
+      return !libraryLocators.inLibrary.contains(writer.locatorOf(id));
+    };
   }
 
   /// Replaces [writer] as the track writer when a test needs to wait or fail.

@@ -17,8 +17,6 @@ InstallView view({String? account = 'acc'}) => InstallView(
   name: 'Source',
   installedAt: 1,
   account: account,
-  manifestHosts: const {},
-  consentedHosts: const {},
 );
 
 void main() {

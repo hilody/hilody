@@ -110,9 +110,8 @@ class _PluginBody implements UpstreamBody {
 ///
 /// [start] is where to ask; [origin] is the stream URL with the plugin's
 /// headers. A cached [start] that answers 403 or 410 is replaced once by
-/// [origin], following its redirects again. A cached [start] may be on any
-/// public host (a redirect led there), but [origin] must still be allowed for
-/// [site]. Accepted: a `206` that starts at
+/// [origin], following its redirects again. Every hop is judged by the
+/// request URL rules (`openFollowing`). Accepted: a `206` that starts at
 /// [from], ends within [to], knows the total, is not encoded and makes the
 /// minimum progress unless it reaches the end; a `416` is [ChunkPastEnd].
 /// A `200` to a ranged request is refused (the upstream ignores `Range`).
@@ -142,9 +141,6 @@ Future<UpstreamResult<ChunkResult>> openChunk(
   if (from < 0 || to < from || to - from + 1 > limits.chunkBytes) {
     return Err(refusal(ProxyRefusal.badAnswer));
   }
-  if (start.cached && judgeKnownUrl(origin.url, site) == null) {
-    return Err(refusal(ProxyRefusal.blockedHost));
-  }
   final clock = Stopwatch()..start();
   final cap = limits.chunkHeadDeadline;
   final allowed = deadline == null || deadline > cap ? cap : deadline;
@@ -156,12 +152,11 @@ Future<UpstreamResult<ChunkResult>> openChunk(
       target.headers,
       (start: from, end: to),
       site: site,
-      originHost: origin.url.host,
+      headerOrigin: origin.url.origin,
       client: client,
       limits: limits,
       deadline: allowed - clock.elapsed,
       cancel: cancel,
-      redirected: target.cached,
       takeRequest: takeRequest,
     );
     final UpstreamOpen open;
@@ -223,12 +218,7 @@ Future<UpstreamResult<ChunkResult>> openChunk(
   int to,
   ProxyLimits limits,
 ) {
-  for (final (name, value) in handle.headers) {
-    if (name == 'content-encoding' &&
-        value.trim().toLowerCase() != 'identity') {
-      return null;
-    }
-  }
+  if (isEncodedBody(handle.headers)) return null;
   final length = int.tryParse(headerOf(handle.headers, 'content-length') ?? '');
   final parsed = parseContentRange(headerOf(handle.headers, 'content-range'));
   final total = parsed?.total;

@@ -3,13 +3,13 @@ import 'package:hilody/src/online/domain/tracks/cover_rule.dart';
 
 String? rule(
   String? url, {
-  Set<String> hosts = const {
-    'i.ytimg.com',
-    'usercontent.jamendo.com',
-    '*.audius.co',
-  },
+  List<String> typed = const [],
   List<String> config = const [],
-}) => persistableCoverUrl(url, manifestHosts: hosts, configValues: config);
+}) => persistableCoverUrl(
+  url,
+  typedHosts: typedHostsOf(typed),
+  configValues: [...typed, ...config],
+);
 
 void main() {
   group('kept', () {
@@ -17,6 +17,7 @@ void main() {
       'https://i.ytimg.com/vi/x/hq720.jpg?sqp=abc&rs=def',
       'https://usercontent.jamendo.com/?type=album&id=1&width=300',
       'https://creatornode.audius.co/content/cover/480x480.jpg',
+      'https://a.b.hdslb.com/x.jpg',
     ]) {
       test(url, () => expect(rule(url), url));
     }
@@ -35,13 +36,25 @@ void main() {
     final cases = <String, String?>{
       'null': null,
       'http': 'http://i.ytimg.com/vi/x.jpg',
-      'host not in the manifest': 'https://other.example.com/x.jpg',
+      'local name': 'https://nas.lan/x.jpg',
       'userinfo': 'https://me:pw@i.ytimg.com/x.jpg',
       'port 443': 'https://i.ytimg.com:443/x.jpg',
       'other port': 'https://i.ytimg.com:8443/x.jpg',
       'ip literal': 'https://203.0.113.9/x.jpg',
-      'wildcard two labels deep': 'https://a.b.audius.co/x.jpg',
+      'X-Plex-Token': 'https://i.ytimg.com/x.jpg?X-Plex-Token=abc',
+      'X-Emby-Token': 'https://i.ytimg.com/x.jpg?X-Emby-Token=abc',
+      'jwt': 'https://i.ytimg.com/x.jpg?jwt=abc',
+      'sid': 'https://i.ytimg.com/x.jpg?SID=abc',
+      'a name ending in key': 'https://i.ytimg.com/x.jpg?client_key=abc',
+      'a name holding secret': 'https://i.ytimg.com/x.jpg?clientSecret=abc',
+      'a name holding session': 'https://i.ytimg.com/x.jpg?sessionid=abc',
       'token': 'https://i.ytimg.com/x.jpg?token=abc',
+      'a name holding auth': 'https://i.ytimg.com/x.jpg?authsig=abc',
+      'a name holding signature': 'https://i.ytimg.com/x.jpg?X-Signature=abc',
+      'a name holding pass': 'https://i.ytimg.com/x.jpg?passwd=abc',
+      'a name holding credential': 'https://i.ytimg.com/x.jpg?X-Credential=abc',
+      'sig': 'https://i.ytimg.com/x.jpg?sig=abc',
+      'sign': 'https://i.ytimg.com/x.jpg?sign=abc',
       'API_KEY in upper case': 'https://i.ytimg.com/x.jpg?API_KEY=abc',
       'fragment': 'https://i.ytimg.com/x.jpg#frag',
       'subsonic signature': subsonic,
@@ -58,8 +71,25 @@ void main() {
     };
     cases.forEach((name, url) => test(name, () => expect(rule(url), isNull)));
 
-    test('a user endpoint even when the manifest lists its host', () {
-      expect(rule(subsonic, hosts: {'music.example.net'}), isNull);
+    test('a host the user typed, however it was typed', () {
+      const art = 'https://music.example.net/c.jpg';
+      expect(rule(art), art);
+      for (final typed in [
+        'https://music.example.net/rest',
+        'http://music.example.net:4533',
+        'music.example.net',
+        'Music.Example.NET:4533',
+        ' music.example.net. ',
+      ]) {
+        expect(rule(art, typed: [typed]), isNull, reason: typed);
+      }
+      // An e-mail address is a user name, not a server.
+      expect(rule(art, typed: ['me@music.example.net']), art);
+    });
+
+    test('a host only the plugin storage holds is kept', () {
+      const art = 'https://i.ytimg.com/vi/x.jpg';
+      expect(rule(art, config: ['https://i.ytimg.com/api']), art);
     });
 
     test('a query value equal to a config value', () {

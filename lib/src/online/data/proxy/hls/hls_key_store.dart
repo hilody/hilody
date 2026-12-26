@@ -73,7 +73,7 @@ class HlsKeyStore {
   Future<KeyRead> get(
     Uri uri, {
     required Map<String, String> headers,
-    required String originHost,
+    required String headerOrigin,
     required UpstreamSite site,
     required CancelToken cancel,
     bool Function()? takeRequest,
@@ -87,7 +87,7 @@ class HlsKeyStore {
         flight = _fetch(
           uri,
           headers: headers,
-          originHost: originHost,
+          headerOrigin: headerOrigin,
           site: site,
           cancel: cancel,
           takeRequest: takeRequest,
@@ -113,7 +113,7 @@ class HlsKeyStore {
   Future<KeyRead> _fetch(
     Uri uri, {
     required Map<String, String> headers,
-    required String originHost,
+    required String headerOrigin,
     required UpstreamSite site,
     required CancelToken cancel,
     bool Function()? takeRequest,
@@ -122,7 +122,7 @@ class HlsKeyStore {
       final got = await fetchWhole(
         uri,
         headers,
-        originHost: originHost,
+        headerOrigin: headerOrigin,
         site: site,
         client: client,
         limits: limits,

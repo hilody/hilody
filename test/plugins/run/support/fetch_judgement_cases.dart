@@ -18,8 +18,6 @@ class FetchJudgementCase {
     this.installId = judgementInstallId,
     this.headers = const [],
     this.manifest = const {judgementHost},
-    this.consented = const {judgementHost},
-    this.endpoints = const {},
   });
 
   final String name;
@@ -28,48 +26,31 @@ class FetchJudgementCase {
   final String installId;
   final List<(String, String)> headers;
   final Set<String> manifest;
-  final Set<String> consented;
-  final Set<String> endpoints;
 }
 
 const fetchJudgementCases = <FetchJudgementCase>[
-  FetchJudgementCase('manifest host consented', 'https://repo.example.test/a'),
-  FetchJudgementCase(
-    'manifest host not consented',
-    'https://repo.example.test/a',
-    consented: {'other.example.test'},
-    expected: EngineFetchOutcome.blockedHost,
-  ),
-  FetchJudgementCase(
-    'no consented host at all',
-    'https://repo.example.test/a',
-    consented: {},
-    expected: EngineFetchOutcome.notConsented,
-  ),
+  FetchJudgementCase('manifest host', 'https://repo.example.test/a'),
   FetchJudgementCase(
     'host not declared by the manifest',
     'https://unlisted.example.test/a',
+  ),
+  FetchJudgementCase(
+    'no declared host at all',
+    'https://repo.example.test/a',
+    manifest: {},
+  ),
+  FetchJudgementCase('a port', 'https://my.server.example:8443/api'),
+  FetchJudgementCase('ip literal', 'https://192.168.1.5/'),
+  FetchJudgementCase('localhost', 'http://localhost:8765/x.json'),
+  FetchJudgementCase('plain http', 'http://nas.lan/a'),
+  FetchJudgementCase(
+    'user info',
+    'https://u:p@repo.example.test/a',
     expected: EngineFetchOutcome.blockedHost,
   ),
   FetchJudgementCase(
-    'user url endpoint with a port',
-    'https://my.server.example:8443/api',
-    endpoints: {'https://my.server.example:8443'},
-  ),
-  FetchJudgementCase(
-    'user url endpoint on another port',
-    'https://my.server.example:9000/api',
-    endpoints: {'https://my.server.example:8443'},
-    expected: EngineFetchOutcome.blockedHost,
-  ),
-  FetchJudgementCase(
-    'ip literal',
-    'https://93.184.216.34/',
-    expected: EngineFetchOutcome.blockedHost,
-  ),
-  FetchJudgementCase(
-    'plain http',
-    'http://repo.example.test/a',
+    'another scheme',
+    'ftp://repo.example.test/a',
     expected: EngineFetchOutcome.blockedHost,
   ),
   FetchJudgementCase(

@@ -112,7 +112,7 @@ class StatusLog {
 
 ScanPipelineDeps pipelineDeps(
   AppDatabase db, {
-  required MapCatalog catalog,
+  required LocalAudioCatalog catalog,
   required TagReader reader,
   required FakeCoverMaker maker,
   required Directory cache,
