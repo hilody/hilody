@@ -71,7 +71,7 @@ MenuSpec buildSavedQueueMenu(
   final canPlay = detail.playableIds.isNotEmpty;
   return MenuSpec(
     header: MenuHeader(
-      image: MenuImage.playlist,
+      image: MenuImage.savedQueue,
       itemKey: uid,
       autoCovers: summary.autoCovers,
       title: name,

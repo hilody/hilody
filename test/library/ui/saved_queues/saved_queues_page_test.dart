@@ -341,9 +341,6 @@ void main() {
         );
         await mouse.up();
       });
-      // Only the menu head watched the custom cover: drift closes that stream
-      // on a zero timer.
-      await t.pump(Duration.zero);
     });
   });
 

@@ -1,6 +1,5 @@
-import 'history_days.dart';
-
 import '../../../foundation/format/date_text.dart';
+import 'history_days.dart';
 
 /// The days from [first] to [last] (inclusive, local midnights) as
 /// dd/MM dates: one date for a single day ("09/11/2026"), "07/10 – 24/10/2026"
