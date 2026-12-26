@@ -105,6 +105,14 @@ Future<void> openCloudSongMenu(
     (container, root) async {
       final runner = MenuActionRunner(container, root);
       final l10n = AppLocalizations.of(root);
+      // Before the first await: it holds [root] for later.
+      final loadIds = _keepIds(
+        container,
+        root,
+        accountUid: accountUid,
+        id: song.locator,
+        load: () async => [song],
+      );
       final (favorite, inLibrary) = await (
         readMenuFavorite(
           container,
@@ -149,13 +157,7 @@ Future<void> openCloudSongMenu(
         l10n,
         title: title,
         readIds: () => rows,
-        loadIds: _keepIds(
-          container,
-          root,
-          accountUid: accountUid,
-          id: song.locator,
-          load: () async => [song],
-        ),
+        loadIds: loadIds,
       );
       final sourceBlock = container.read(cloudSourceBlockProvider(kind.name));
       // A source this build cannot use has no status worth waiting for.
