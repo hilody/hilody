@@ -145,8 +145,26 @@ class TabLoads extends LazyLoads {
       i,
       tabAfterRefresh(loaded, result, DateTime.now()) ?? refreshEnded(loaded),
     );
-    // Only after an answer: a failed reload drops the owed ask.
-    if (_owedNext.remove(i) && result is OnlineOk) loadNext(i);
+    if (_owedNext.remove(i) && _mayAskAgain(i, result)) loadNext(i);
+    if (result is OnlineFailed) _askOwedLazy(i, loaded, result);
+  }
+
+  /// Whether what was asked during a reload may run now: not after an
+  /// abandoned one, nor while the source asks to wait.
+  bool _mayAskAgain<T>(int i, OnlineResult<T> result) {
+    final tab = ready?.tabs[i].state;
+    return result is! OnlineAbandoned<T> &&
+        tab is TabLoaded &&
+        tab.refreshRetryAt == null;
+  }
+
+  /// The old sections stay after a failed reload: loads those asked for
+  /// meanwhile. [before] is the tab as it was then.
+  void _askOwedLazy<T>(int i, TabLoaded before, OnlineResult<T> result) {
+    if (!_mayAskAgain(i, result)) return;
+    for (final e in before.lazy.entries) {
+      if (e.value is LazyLoading) requestLazy(i, e.key);
+    }
   }
 
   void _applyHomeRefresh(OnlineResult<HomeRead> result) {
@@ -158,6 +176,7 @@ class TabLoads extends LazyLoads {
         showHome(value.answer);
       case OnlineFailed(:final failure):
         page = s.withTab(0, refreshFailed(loaded, failure, DateTime.now()));
+        _askOwedLazy(0, loaded, result);
       case OnlineAbandoned():
         page = s.withTab(0, refreshEnded(loaded));
     }

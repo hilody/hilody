@@ -96,7 +96,7 @@ TabLoaded? tabAfterRefresh(
 };
 
 /// [loaded] with its reload over and the old content kept. A lazy section
-/// asked during the reload was never run: forgotten, so it is asked again.
+/// asked during the reload was never run: forgotten, so it can be asked again.
 TabLoaded refreshEnded(TabLoaded loaded) => loaded.copyWith(
   refreshing: false,
   lazy: {

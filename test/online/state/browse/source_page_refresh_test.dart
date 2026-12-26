@@ -212,9 +212,10 @@ void main() {
       );
       await f;
       await settle();
-      expect(rig.client.lazies, isEmpty, reason: 'ok: $ok');
-      // Forgotten, so the section on screen asks again.
-      expect(rig.loaded(0).lazy, isEmpty, reason: 'ok: $ok');
+      // New sections are asked for by the screen; the old ones that stayed
+      // are loaded now.
+      expect(rig.client.lazies, hasLength(ok ? 0 : 1), reason: 'ok: $ok');
+      expect(rig.loaded(0).lazy, hasLength(ok ? 0 : 1), reason: 'ok: $ok');
     }
   });
 }
