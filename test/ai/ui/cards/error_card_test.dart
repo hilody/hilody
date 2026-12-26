@@ -18,14 +18,12 @@ final _t0 = DateTime(2026, 11, 27, 19, 5);
 
 ChatOutcomeView _view(
   ChatCardKind card, {
-  ChatCardAction action = ChatCardAction.retry,
   ChatMessageEnd end = ChatMessageEnd.error,
   String? host,
   DateTime? retryAt,
 }) => ChatOutcomeView(
   end: end,
   card: card,
-  action: action,
   errorCode: AiErrorCode.server,
   host: host,
   retryAt: retryAt,
@@ -51,18 +49,18 @@ AiMessage _stored(
 
 List<_Row> _rows() => [
   (
-    name: 'network names the host',
+    name: 'network names no host',
     message: _stored('network'),
     view: null,
-    title: 'Không kết nối được tới api.anthropic.com',
+    title: 'Không kết nối được tới máy chủ',
     body: 'Kiểm tra mạng rồi thử lại. Tin của bạn vẫn ở đây.',
     button: 'Thử lại',
   ),
   (
-    name: 'network seen live names the host it saw',
+    name: 'network seen live names no host either',
     message: _stored('network'),
     view: _view(ChatCardKind.network, host: 'live.example'),
-    title: 'Không kết nối được tới live.example',
+    title: 'Không kết nối được tới máy chủ',
     body: null,
     button: 'Thử lại',
   ),
@@ -188,10 +186,10 @@ List<_Row> _rows() => [
     name: 'blocked host has no button',
     message: _stored('host_not_allowed'),
     view: null,
-    title: 'Plugin không được phép gọi api.anthropic.com',
+    title: 'Plugin không được phép gọi địa chỉ này',
     body:
-        'Địa chỉ này không có trong danh sách plugin đã khai khi cài, '
-        'nên Hilody chặn.',
+        'Địa chỉ công khai phải dùng https. '
+        'http chỉ dùng được với máy trong mạng nhà.',
     button: null,
   ),
   (
@@ -219,7 +217,7 @@ List<_Row> _rows() => [
   (
     name: 'broken package',
     message: _stored('server'),
-    view: _view(ChatCardKind.pluginBroken, action: ChatCardAction.openPlugin),
+    view: _view(ChatCardKind.pluginBroken),
     title: 'Plugin hỏng, cần cài lại',
     body: 'Không đọc được gói của Claude. Mở trang plugin để cài lại.',
     button: 'Mở plugin',
@@ -428,10 +426,7 @@ void main() {
         tester,
         row,
         messages: [userRow(1), row],
-        view: _view(
-          ChatCardKind.pluginBroken,
-          action: ChatCardAction.openPlugin,
-        ),
+        view: _view(ChatCardKind.pluginBroken),
       );
       await tester.tap(find.text('Mở plugin'));
       await settle(tester);

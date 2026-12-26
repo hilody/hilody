@@ -65,7 +65,7 @@ String? cleanedText(Object? value, int max) {
       duration: ms == null || ms > maxDurationMs
           ? null
           : Duration(milliseconds: ms),
-      artworkUrl: httpsLink(raw['artworkUrl']),
+      artworkUrl: artworkLink(raw['artworkUrl']),
       webUrl: httpsLink(raw['webUrl']),
       plays: _plays(raw['plays']),
       hasLyrics: raw['hasLyrics'] == true,

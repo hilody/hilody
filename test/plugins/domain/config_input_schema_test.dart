@@ -221,7 +221,7 @@ void main() {
     );
     cfgBad(
       'url default http',
-      cfgInput('url', {'default': 'http://example.com'}),
+      cfgInput('url', {'default': 'http://8.8.8.8'}),
       'default',
     );
     cfgBad(

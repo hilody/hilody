@@ -38,9 +38,8 @@ void main() {
   test('bad url is invalid, even with an HLS type', () {
     final base = 'https://cdn.example.com/';
     for (final url in [
-      'http://cdn.example.com/a',
-      'https://cdn.example.com:443/a',
-      'https://cdn.example.com:8443/a',
+      'ftp://cdn.example.com/a',
+      'https://cdn.example.com:0/a',
       'https://u:p@cdn.example.com/a',
       '/relative/a.mp3',
       'https://cdn.example.com/${'a' * (8 * 1024)}',
@@ -55,6 +54,13 @@ void main() {
     expect(() => readStreamOutput('[]'), invalid);
     expect(() => readStreamOutput('nope'), invalid);
     expect(ok(body({'url': '${base}ok'})).url.path, '/ok');
+    for (final url in [
+      'http://192.168.1.5:8096/a.mp3',
+      'https://cdn.example.com:8443/a',
+      'http://localhost/a',
+    ]) {
+      expect(ok(body({'url': url})).url.toString(), url);
+    }
   });
 
   test('headers', () {

@@ -97,6 +97,7 @@ class PlaylistHero extends ConsumerWidget {
               size: KIconSize.md,
               padding: const EdgeInsets.all(KSpace.x3),
               onPressed: null,
+              // reuse-ok: more-button: a disabled stand-in; KMoreButton has no off state
               icon: KIcons.moreVert,
             )
           else

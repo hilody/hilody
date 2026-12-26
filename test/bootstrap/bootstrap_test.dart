@@ -27,6 +27,18 @@ class _Store implements SettingsStore {
 Future<SettingsStore> _settings(AppPaths _) async => _Store();
 Future<String> _deviceId(AppPaths _) async => 'ID';
 
+class _SpyDb extends AppDatabase {
+  _SpyDb() : super(NativeDatabase.memory());
+
+  bool closed = false;
+
+  @override
+  Future<void> close() {
+    closed = true;
+    return super.close();
+  }
+}
+
 class _Ext implements HilodyExtension {
   _Ext(this.log, {this.hook, this.secondHook});
   final List<String> log;
@@ -142,7 +154,7 @@ void main() {
 
   test('a failing hook closes the database and rethrows', () async {
     final log = <String>[];
-    var opened = false;
+    _SpyDb? db;
     await expectLater(
       bootstrap(
         extensions: [_Ext(log, hook: (_) async => throw StateError('boom'))],
@@ -150,14 +162,11 @@ void main() {
         createPaths: () async => _paths(),
         openSettings: _settings,
         loadDeviceId: _deviceId,
-        openDatabase: (_) {
-          opened = true;
-          return AppDatabase(NativeDatabase.memory());
-        },
+        openDatabase: (_) => db = _SpyDb(),
       ),
       throwsStateError,
     );
-    expect(opened, isTrue);
+    expect(db?.closed, isTrue);
   });
 
   test('a failing native load stops before paths', () async {

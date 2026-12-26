@@ -12,7 +12,7 @@ route). Related: [playback.md](playback.md), [online-sources.md](online-sources.
 
 Remote tracks never pass upstream URLs directly to libmpv. Every remote stream
 is served over an ephemeral loopback server (`127.0.0.1`) so the app controls
-pinned DNS/TLS, host allowlists, header stripping, mid-stream reconnects,
+pinned DNS/TLS, redirect rules, header stripping, mid-stream reconnects,
 signed-URL refresh, and HLS flattening while libmpv stays pinned to
 `protocol_whitelist=[none]`.
 
@@ -149,20 +149,22 @@ Test seams: `onlineStreamingLocksProvider` and `onlineProxyLimitsProvider`.
   4. **Check B:** re-check `LockGate`, install, `gen`, and not-ended
      synchronously before incrementing `refs`. Any failure is recorded in
      `FailureMemory` before returning `null`; engine abandonment records nothing.
-- **Upstream host and redirect rules (`upstream_judge.dart`, `upstream_fetch.dart`, `upstream_headers.dart`):**
-  every hop must be HTTPS on a public hostname (no IP literal, explicit port,
-  or userinfo) and dialled through `PluginHttpClient` with pinned public IPs
-  (at most `maxRedirects = 3`). The initial stream URL and every HLS playlist
-  hop (including redirects and derived variant/segment/init/key URIs) must stay
-  on declared, consented plugin hosts; progressive media and HLS segment
-  redirects may land on any public CDN host. Cross-host hops retain only
-  `user-agent`, `accept`, and `accept-language` cumulatively. Responses must
-  use `accept-encoding: identity`. A `403`/`410` on a cached redirect target
+- **Upstream URL, redirect and header rules (`upstream_judge.dart`, `upstream_fetch.dart`, `upstream_request.dart`):**
+  the stream URL, every redirect hop and every URI a playlist derives may name
+  any host, port or IP address (`judgeRequestUrl`: `http` or `https`, no user
+  info), dialled through `PluginHttpClient`, where plain `http` reaches only
+  local addresses. A redirect (at most `maxRedirects = 3`) or a playlist may
+  not go from `https` to `http`. Plugin headers go only to the origin (scheme,
+  host, port) of the stream URL: from the first hop off it, only `user-agent`,
+  `accept`, and `accept-language` are kept, cumulatively. Once an HLS playlist
+  was reached through another origin, everything it names is requested with
+  the cut headers, URLs back on the stream origin included. Responses must use
+  `accept-encoding: identity`. A `403`/`410` on a cached redirect target
   re-follows the origin URL once before triggering refresh.
 - **Install watcher (`install_watcher.dart`):** watches `PluginRows.watchLive()`.
   A removed plugin or changed `installed_at` records `sourceRemoved`, cancels
-  tokens, and cuts active bodies; an in-place update updates the host view for
-  subsequent chunks without cutting playback.
+  tokens, and cuts active bodies; an in-place update refreshes the view without cutting
+  playback.
 - **Expiry and `StreamRefresh` (`answer_validity.dart`, `stream_refresh.dart`, `refresh_adopt.dart`):**
   `validUntil = expiresAt - expiryMargin` (2 min; already inside margin counts
   as unknown). `StreamRefresh` is single-flight per playthrough with per-caller
@@ -196,7 +198,7 @@ determined from the playlist and init alone (`format = mov`, `total = layout.tot
   `chooseHlsVariant` selects the audio media playlist. Enforces `hls_limits.dart`:
   4 MiB playlist, 20 000 segments, 200 variants/renditions, 100 000 kept lines,
   16 KiB line, 8 KiB URI, 24 h total duration, `2^53` byte-range end. Refuses
-  live playlists (`live`), non-AES encryption (`protected`), and blocked hosts
+  live playlists (`live`), non-AES encryption (`protected`), and blocked URLs
   (`blockedHost`). Exception text never includes URLs.
 - **HLS open (`hls_open.dart`, `hls_media_load.dart`, `hls_flat_rules.dart`, `fmp4_init_check.dart`, `flat_layout.dart`):**
   1. `fetchWhole` (`hls_fetch.dart`) reads closed range `0..cap-1` with
@@ -215,7 +217,7 @@ determined from the playlist and init alone (`format = mov`, `total = layout.tot
 - **Segment fetch, AES-128, and key store (`hls_segment_fetch.dart`, `hls_aes.dart`, `hls_key_store.dart`, `fmp4_segment_check.dart`):**
   - `HlsKeyStore` is per-playthrough, single-flight per key URI, caches valid
     16-byte keys only (never caches failures/cancels; never logs keys, URIs, or
-    IVs), fetches with `originHost` headers (cap 64 B, must be 16 B else
+    IVs), fetches with the headers and header origin its caller passes (cap 64 B, must be 16 B else
     `bad-answer`), and exposes `forget(uri, stale)` by object identity so a
     decrypt/check failure evicts only the exact failing key instance.
   - Keyed segments allow +16 bytes for PKCS7, decrypt via `decryptAes128Cbc` in

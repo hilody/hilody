@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/plugins/state/config_form_provider.dart';
 import 'package:hilody/src/plugins/data/install/sweep_and_restore.dart';
 import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
 import 'package:hilody/src/plugins/domain/install/install_id.dart';
@@ -68,6 +69,45 @@ void main() {
         .configWrites
         .setValue(id, 'token', 'abc');
     expect((await alerts()).any, isFalse);
+  });
+
+  test('the configs are read at once, not one query per plugin', () async {
+    h = StateHarness();
+    final a = await install('a');
+    final b = await install('b');
+    await alerts();
+    // ignore: deprecated_member_use -- riverpod 3.5 has no `.exist` yet
+    expect(h.container.exists(pluginConfigProvider(a)), isFalse);
+    // ignore: deprecated_member_use -- riverpod 3.5 has no `.exist` yet
+    expect(h.container.exists(pluginConfigProvider(b)), isFalse);
+  });
+
+  test('a choice the plugin lists itself is not the user\'s', () async {
+    h = StateHarness();
+    final id = await install(
+      'a',
+      manifest: withConfig({
+        'model': {
+          'title': 'Model',
+          'mode': 'select',
+          'custom': true,
+          'options': [
+            {'value': 'fast', 'title': 'Fast'},
+          ],
+        },
+      }),
+    );
+    await h.db.customStatement(
+      'INSERT OR REPLACE INTO plugin_data '
+      '(install_id, config_json, custom_choices_json) '
+      "VALUES ('$id', '{}', "
+      '\'{"model":[{"value":"fast"},{"value":"mine"}]}\')',
+    );
+
+    final form = (await h.settled(configFormProvider(id))).requireValue!;
+
+    expect(form.isOwn('model', 'fast'), isFalse);
+    expect(form.isOwn('model', 'mine'), isTrue);
   });
 
   test('missing folders: download or pick the file', () async {

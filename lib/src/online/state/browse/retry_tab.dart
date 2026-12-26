@@ -17,10 +17,9 @@ void retryTab(
   if (tab is TabFailed) {
     if (!waiting(tab.retryAt)) loads.requestFirst(at);
   } else if (tab is TabLoaded) {
-    final reload = tab.refreshFailure;
     final paging = tab.paging;
-    if (reload != null) {
-      if (!waiting(reload.until)) unawaited(loads.refresh(at));
+    if (tab.refreshFailure != null) {
+      unawaited(loads.refresh(at)); // waits out its own rate limit
     } else if (paging is PagingFailed && !waiting(paging.retryAt)) {
       loads.retryNext(at);
     }

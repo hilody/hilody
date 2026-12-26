@@ -21,7 +21,7 @@
 #          afterwards, so the installed Hilody build and ALL its data on the
 #          phone are removed (the user allows wiping Hilody dev data). Fixtures
 #          are pushed to /sdcard/Music/hilody-it/ and indexed; a background
-#          loop keeps granting READ_MEDIA_AUDIO / READ_MEDIA_IMAGES with
+#          loop keeps granting the media permissions of the phone's SDK with
 #          `pm grant` until the test ends (no system dialog). The Nix SDK
 #          package is copied through a temporary pubspec_overrides.yaml (the
 #          script refuses to start if one exists; tool/android_writable_sdk.sh).
@@ -94,12 +94,13 @@ case "$PLATFORM" in
           -d "file://$DIR" >/dev/null 2>&1 || true
     }
     granter=""
+    created=0
     cleanup() {
       rc=$?
       trap - EXIT
-      [ -n "$granter" ] && kill "$granter" 2>/dev/null
+      [ -n "$granter" ] && { kill "$granter" 2>/dev/null || true; }
       hilody_sdk_restore
-      if [ "$KEEP" = 0 ]; then
+      if [ "$created" = 1 ] && [ "$KEEP" = 0 ]; then
         "${ADB[@]}" shell "rm -rf $DIR" >/dev/null 2>&1 || true
         scan_media
       fi
@@ -113,11 +114,24 @@ case "$PLATFORM" in
     # copy of the integration_test package for this run (tool/android_writable_sdk.sh).
     hilody_sdk_setup
 
-    "${ADB[@]}" shell "rm -rf $DIR && mkdir -p $DIR"
+    # Only a folder a run of this script made (it holds the marker) is replaced.
+    if "${ADB[@]}" shell "[ -d $DIR ] && [ ! -e $DIR/.hilody-it ]"; then
+      echo "integration_test: $DIR on $SERIAL was not made by this script; remove it first" >&2
+      exit 1
+    fi
+    created=1
+    "${ADB[@]}" shell "rm -rf $DIR && mkdir -p $DIR && touch $DIR/.hilody-it"
     "${ADB[@]}" push "$FIXTURES/." "$DIR/" >/dev/null
     scan_media
     if [ "$CLEAR" = 1 ] && "${ADB[@]}" shell pm path "$APP_ID" | grep -q package; then
       "${ADB[@]}" shell pm clear "$APP_ID"
+    fi
+    # Up to API 32 the app asks for the one storage permission instead.
+    sdk=$("${ADB[@]}" shell getprop ro.build.version.sdk | tr -d '\r')
+    if [ "$sdk" -lt 33 ]; then
+      PERMISSIONS=(READ_EXTERNAL_STORAGE)
+    else
+      PERMISSIONS=(READ_MEDIA_AUDIO READ_MEDIA_IMAGES)
     fi
     failed=0
     for file in "${FILES[@]}"; do
@@ -125,9 +139,18 @@ case "$PLATFORM" in
       # yet, and every file reinstalls it), so a loop grants them again and
       # again until the test ends; the harness re-reads the permission state.
       (
+        refused=0
         while true; do
-          "${ADB[@]}" shell pm grant "$APP_ID" android.permission.READ_MEDIA_AUDIO >/dev/null 2>&1 || true
-          "${ADB[@]}" shell pm grant "$APP_ID" android.permission.READ_MEDIA_IMAGES >/dev/null 2>&1 || true
+          for permission in "${PERMISSIONS[@]}"; do
+            if ! error=$("${ADB[@]}" shell pm grant "$APP_ID" "android.permission.$permission" 2>&1) &&
+              "${ADB[@]}" shell pm path "$APP_ID" 2>/dev/null | grep -q package; then
+              # A failure or two can be the install still settling.
+              refused=$((refused + 1))
+              if [ "$refused" = 3 ]; then
+                echo "integration_test: pm grant $permission keeps failing: $error" >&2
+              fi
+            fi
+          done
           sleep 1
         done
       ) &

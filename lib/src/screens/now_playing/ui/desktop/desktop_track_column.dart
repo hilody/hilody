@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/rendering.dart' show RenderObject, RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -6,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../media/domain/cover_files.dart';
 import '../../../../media/domain/track_art.dart';
 import '../../../../media/domain/track_id.dart';
+import '../../../../playback/state/now_playing_panel.dart';
 import '../../../../playback/state/playback_providers.dart';
 import '../../../../playback/state/track_info_providers.dart';
 import '../../../../playback/ui/play_pause_button.dart';
@@ -80,7 +83,7 @@ class DesktopTrackColumn extends ConsumerWidget {
               height: textReserve,
               child: Align(
                 alignment: Alignment.topCenter,
-                child: _TitleBlock(trackId: trackId),
+                child: _TitleBlock(trackId: trackId, chrome: chrome),
               ),
             ),
             const SizedBox(height: splitSeekGap),
@@ -155,13 +158,19 @@ class _Artwork extends ConsumerWidget {
 /// Title (two lines at most), then artist and album, each behind a small icon
 /// and a link to its library page.
 class _TitleBlock extends ConsumerWidget {
-  const _TitleBlock({required this.trackId});
+  const _TitleBlock({required this.trackId, required this.chrome});
 
   final TrackId trackId;
+  final NowPlayingChrome chrome;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final info = ref.watch(trackInfoProvider(trackId)).value;
+    // Already on that page: no route change closes Now Playing, so a link does.
+    void close() => ref.read(nowPlayingPanelProvider.notifier).close();
+    final artistTap = info == null
+        ? null
+        : artistLineTap(context, ref, trackId, info, beforeNavigate: close);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -171,7 +180,15 @@ class _TitleBlock extends ConsumerWidget {
           _Line(
             icon: KIcons.artists,
             text: trackArtistNames(info).join(', '),
-            onTap: artistLineTap(context, ref, trackId, info),
+            // The header stays while the artist picker is open.
+            onTap: artistTap == null
+                ? null
+                : () => unawaited(
+                    chrome.whilePinned(
+                      artistTap,
+                      stillOwned: () => context.mounted,
+                    ),
+                  ),
           ),
         ],
         if (info != null && info.album != null) ...[
@@ -179,7 +196,13 @@ class _TitleBlock extends ConsumerWidget {
           _Line(
             icon: KIcons.album,
             text: info.album!,
-            onTap: albumLineTap(context, ref, trackId, info),
+            onTap: albumLineTap(
+              context,
+              ref,
+              trackId,
+              info,
+              beforeNavigate: close,
+            ),
           ),
         ],
       ],

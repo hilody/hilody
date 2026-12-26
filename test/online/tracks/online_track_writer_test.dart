@@ -82,6 +82,21 @@ void main() {
       now: () => clock,
     );
   });
+
+  test('a favorite and its track are written together', () async {
+    await installStreaming(rows);
+    await db.customStatement(
+      'CREATE TRIGGER no_favorite BEFORE INSERT ON playlist_entries '
+      "BEGIN SELECT RAISE(ABORT, 'no'); END",
+    );
+    await expectLater(writer.favorite(id, track('a')), throwsA(anything));
+    expect(await db.select(db.tracks).get(), isEmpty);
+    await db.customStatement('DROP TRIGGER no_favorite');
+    // True only the first time: the song is in the Library after it.
+    expect(await writer.favorite(id, track('a')), isTrue);
+    expect(await writer.favorite(id, track('a')), isFalse);
+    expect(await db.select(db.playlistEntries).get(), hasLength(1));
+  });
   tearDown(() => db.close());
 
   Future<Map<String, Object?>> trackRow(int trackId) async =>
@@ -602,6 +617,27 @@ void main() {
       expect(saved.trackCount, 3);
     });
 
+    test('a home server picture is shown but never stored', () async {
+      await installStreaming(
+        rows,
+        manifest: streamingWith(
+          config: {
+            'server': {'title': 'Server', 'mode': 'input', 'format': 'url'},
+          },
+        ),
+      );
+      await configOf(
+        db,
+        rows,
+      ).setValue(id, 'server', 'https://nas.example.com');
+      final ids = await writer.upsertCards(id, [
+        track('a1', artworkUrl: 'http://192.168.1.5:8096/a.jpg'),
+        track('b2', artworkUrl: 'https://nas.example.com/a.jpg'),
+      ]);
+      expect((await trackRow(ids[0].value))['cover_url'], isNull);
+      expect((await trackRow(ids[1].value))['cover_url'], isNull);
+    });
+
     test('a safe link is stored; one with a config value is not', () async {
       await installStreaming(
         rows,
@@ -640,10 +676,10 @@ void main() {
       expect((await trackRow(ok.single.value))['web_url'], isNull);
     });
 
-    test('an unlisted host is refused', () async {
+    test('an address instead of a public name is refused', () async {
       await installStreaming(rows);
       final ids = await writer.upsertCards(id, [
-        track('a1', webUrl: 'https://evil.example.org/song/1'),
+        track('a1', webUrl: 'https://203.0.113.9/song/1'),
       ]);
       expect((await trackRow(ids.single.value))['web_url'], isNull);
     });

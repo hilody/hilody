@@ -36,10 +36,14 @@ final updatesProvider = Provider<AsyncValue<PluginUpdates>>((ref) {
   final unlocked = ref.watch(pluginStreamingUnlockedProvider);
   final recent = ref.watch(streamingSlotPreferenceProvider);
   final missing =
-      ref.watch(pluginActivityProvider).value?.missing.keys.toSet() ??
+      ref
+          .watch(pluginActivityProvider.select((a) => a.value?.missing))
+          ?.keys
+          .toSet() ??
       const <String>{};
   final flagged =
-      ref.watch(pluginActivityProvider).value?.needsReview ?? const <String>{};
+      ref.watch(pluginActivityProvider.select((a) => a.value?.needsReview)) ??
+      const <String>{};
   return joinAsync(
     ref.watch(installedPluginsProvider),
     ref.watch(pluginReposProvider),
@@ -76,12 +80,13 @@ final updatesProvider = Provider<AsyncValue<PluginUpdates>>((ref) {
 /// Plugins being installed, updated or repaired right now.
 final updatingIdsProvider = Provider<Set<String>>(
   (ref) =>
-      ref.watch(pluginActivityProvider).value?.updating ?? const <String>{},
+      ref.watch(pluginActivityProvider.select((a) => a.value?.updating)) ??
+      const <String>{},
 );
 
 /// The progress and result of the "update all" run.
 final updateAllStateProvider = Provider<UpdateAllState>(
   (ref) =>
-      ref.watch(pluginActivityProvider).value?.updateAll ??
+      ref.watch(pluginActivityProvider.select((a) => a.value?.updateAll)) ??
       const UpdateAllState(),
 );

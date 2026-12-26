@@ -15,8 +15,8 @@ abstract interface class PluginFetchHandler {
   );
 }
 
-/// The one network path of a plugin run: judges each request (job, consent,
-/// URL and allowlist, headers; see [judgeFetch]), waits for the plugin's
+/// The one network path of a plugin run: judges each request (job, URL,
+/// method and headers; see [judgeFetch]), waits for the plugin's
 /// spacing slot, then makes exactly one exchange. Redirects are not followed
 /// and 429 / 503 are answers like any other: the script decides what they
 /// mean.

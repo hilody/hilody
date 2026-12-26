@@ -15068,7 +15068,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsSandboxNote.
   ///
   /// In en, this message translates to:
-  /// **'Plugins run in a sandbox and can only connect to the addresses declared when installed. Music and covers may load from other servers those addresses redirect to.'**
+  /// **'Plugins run in a sandbox and choose where they connect. Music and covers may load from other servers.'**
   String get pluginsSandboxNote;
 
   /// No description provided for @pluginsNoMatch.
@@ -16616,7 +16616,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsCfgBadUrl.
   ///
   /// In en, this message translates to:
-  /// **'Enter an https address'**
+  /// **'Enter an https address, or http for a device on your home network'**
   String get pluginsCfgBadUrl;
 
   /// No description provided for @pluginsCfgTooFew.
@@ -17839,7 +17839,7 @@ abstract class AppLocalizations {
   /// Consent line at the foot of the no-plugin guide.
   ///
   /// In en, this message translates to:
-  /// **'Installing a plugin lets it send data to the addresses it declares. The chat does not ask again.'**
+  /// **'Installing a plugin lets it choose where it sends data. The chat does not ask again.'**
   String get aiChatGuideFoot;
 
   /// Tooltip of the copy button under a message.
@@ -18928,17 +18928,11 @@ abstract class AppLocalizations {
   /// **'Plugin'**
   String get aiChatErrPluginFallback;
 
-  /// Title of the network error card.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not reach {host}'**
-  String aiChatErrNetworkTitle(String host);
-
-  /// Title of the network error card when the host is not known.
+  /// Title of the network error card. It names no host.
   ///
   /// In en, this message translates to:
   /// **'Could not reach the server'**
-  String get aiChatErrNetworkTitleNoHost;
+  String get aiChatErrNetworkTitle;
 
   /// No description provided for @aiChatErrNetworkBody.
   ///
@@ -19105,19 +19099,13 @@ abstract class AppLocalizations {
   /// No description provided for @aiChatErrHostTitle.
   ///
   /// In en, this message translates to:
-  /// **'The plugin is not allowed to call {host}'**
-  String aiChatErrHostTitle(String host);
-
-  /// No description provided for @aiChatErrHostTitleNoHost.
-  ///
-  /// In en, this message translates to:
   /// **'The plugin is not allowed to call this address'**
-  String get aiChatErrHostTitleNoHost;
+  String get aiChatErrHostTitle;
 
   /// No description provided for @aiChatErrHostBody.
   ///
   /// In en, this message translates to:
-  /// **'This address is not in the list the plugin declared at install, so Hilody blocks it.'**
+  /// **'A public address must use https. http works only for a device on your home network.'**
   String get aiChatErrHostBody;
 
   /// No description provided for @aiChatErrUpdatedTitle.
@@ -23070,6 +23058,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Saved the first {cap} songs as playlist “{name}” (up to {cap} songs per save).'**
   String onlineSavedCapped(String name, int cap);
+
+  /// No description provided for @onlineSavedCutShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved {count, plural, =1{1 song} other{{count} songs}} to “{name}”. The source has more, but they could not be loaded.'**
+  String onlineSavedCutShort(String name, int count);
 
   /// No description provided for @onlineSaved.
   ///

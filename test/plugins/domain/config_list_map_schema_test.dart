@@ -98,7 +98,7 @@ void main() {
       'url default with http',
       cfgField('list', {
         'format': 'url',
-        'default': ['http://a.io'],
+        'default': ['http://8.8.8.8'],
       }),
       'default',
     );

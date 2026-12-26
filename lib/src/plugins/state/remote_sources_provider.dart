@@ -58,11 +58,14 @@ final _liveInputsProvider = Provider<void>((ref) {
 final remoteSourcesProvider = Provider<RemoteSources>((ref) {
   ref.watch(_liveInputsProvider);
   final rows = ref.watch(streamingPluginRowsProvider).value;
-  final activity = ref.watch(pluginActivityProvider).value;
+  // Null until the activity has a value.
+  final missing = ref.watch(
+    pluginActivityProvider.select((a) => a.value?.missing),
+  );
   if (rows == null) return RemoteSources.unknown;
   final unlocked = ref.watch(pluginStreamingUnlockedProvider);
   final recent = ref.watch(streamingSlotPreferenceProvider);
-  final locked = activity == null
+  final locked = missing == null
       ? const <String>{}
       : lockedStreamingIds(
           unlocked: unlocked,
@@ -70,7 +73,7 @@ final remoteSourcesProvider = Provider<RemoteSources>((ref) {
             for (final row in rows)
               if (row.isLive) row.installId,
           ],
-          missingIds: activity.missing.keys.toSet(),
+          missingIds: missing.keys.toSet(),
           recent: recent,
         );
   return RemoteSources({

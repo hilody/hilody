@@ -182,6 +182,32 @@ void main() {
     },
   );
 
+  test('the reads of a load are not kept alive after it', () async {
+    final released = <String>[];
+    final container = ProviderContainer(
+      overrides: [
+        appPathsProvider.overrideWithValue(TestAppPaths.single(cache)),
+        customCoverIndexProvider.overrideWith(
+          (ref, kind) => Stream.value(<String>{}),
+        ),
+        customCoverFileProvider.overrideWith((ref, i) => Stream.value(null)),
+        customCoverThumbProvider.overrideWith((ref, i) => Stream.value(null)),
+        albumDetailProvider.overrideWith((ref, k) {
+          ref.onDispose(() => released.add(k.titleKey));
+          return Stream.value(_album(k.titleKey, coverKeyOf(1)));
+        }),
+      ],
+    );
+    addTearDown(container.dispose);
+    final options = coverDialogOptionsProvider(
+      item(CustomCoverKind.album, _albumKey('x')),
+    );
+    container.listen(options, (_, _) {});
+    await container.read(options.future);
+    await container.pump();
+    expect(released, ['x']);
+  });
+
   test(
     'playlist: album reads run at most coverResolveConcurrency at once',
     () async {

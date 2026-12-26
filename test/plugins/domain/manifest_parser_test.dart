@@ -258,8 +258,12 @@ void main() {
       });
     }
 
+    test('are optional', () {
+      expect(parseOk(withMeta((m) => m.remove('hosts'))).hosts, isEmpty);
+      expect(parseOk(withMeta((m) => m['hosts'] = <String>[])).hosts, isEmpty);
+    });
+
     for (final bad in [
-      <String>[],
       'a.com',
       [1],
       List.filled(21, 'a.com'),

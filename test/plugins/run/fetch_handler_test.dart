@@ -27,8 +27,8 @@ void main() {
     dialer = RecordingDialer((_, _) => server.port);
     resolver = FakeResolver({
       _host: [fakePublicIp],
-      'private.example.test': ['10.0.0.9'],
-      'my.server.example': [fakePublicIp],
+      'private.example.test': ['192.168.1.20'],
+      'public.example.test': [fakePublicIp],
     });
   });
 
@@ -44,19 +44,13 @@ void main() {
         limiter: limiter ?? PluginLimiter(spacing: Duration.zero),
       );
 
-  JobContext job({
-    Set<String> manifest = const {_host},
-    Set<String> consented = const {_host},
-    Set<String> endpoints = const {},
-    RunCancel? cancel,
-  }) => JobContext(
-    installId: _id,
-    job: 1,
-    cancel: cancel ?? RunCancel(),
-    manifestHosts: manifest,
-    consentedHosts: consented,
-    userEndpoints: endpoints,
-  );
+  JobContext job({Set<String> manifest = const {_host}, RunCancel? cancel}) =>
+      JobContext(
+        installId: _id,
+        job: 1,
+        cancel: cancel ?? RunCancel(),
+        manifestHosts: manifest,
+      );
 
   EngineFetchRequest req(
     String url, {
@@ -101,22 +95,8 @@ void main() {
       expectNothingSent();
     });
 
-    test('no consented host is not consented', () async {
-      final r = await handler().handle(req(onServer('/')), job(consented: {}));
-      expect(r.outcome, EngineFetchOutcome.notConsented);
-      expectNothingSent();
-    });
-
     test('blocked urls', () async {
-      for (final url in [
-        'http://$_host/',
-        'https://u:p@$_host/',
-        'https://93.184.216.34/',
-        'https://localhost/',
-        'https://$_host:8443/',
-        'https://unlisted.example.test/',
-        'ftp://$_host/',
-      ]) {
+      for (final url in ['https://u:p@$_host/', 'ftp://$_host/']) {
         final r = await handler().handle(req(url), job());
         expect(r.outcome, EngineFetchOutcome.blockedHost, reason: url);
       }
@@ -166,89 +146,99 @@ void main() {
     });
   });
 
-  test(
-    'a private resolution of an allowed name is blocked, not dialed',
-    () async {
-      final r = await handler().handle(
-        req(onServer('/', host: 'private.example.test')),
-        job(
-          manifest: {'private.example.test'},
-          consented: {'private.example.test'},
-        ),
-      );
-      expect(r.outcome, EngineFetchOutcome.blockedHost);
-      expect(resolver.lookups, ['private.example.test']);
-      expect(dialer.dialed, isEmpty);
-    },
-  );
+  group('open network', () {
+    late TestServer plain;
 
-  group('user endpoints', () {
-    test('a saved url with a port allows that host and port', () async {
+    setUp(() async {
+      plain = await TestServer.start();
+      plain.handler = (r) async => r.response.close();
+    });
+
+    tearDown(() => plain.close());
+
+    HttpPluginFetchHandler overPlain({RecordingDialer? on}) {
+      dialer = on ?? RecordingDialer((_, _) => plain.port);
+      return handler();
+    }
+
+    test('an undeclared host with a port is reached', () async {
       server.handler = (r) async => r.response.close();
-      final ctx = job(
-        manifest: {'x.example.com'},
-        consented: {'x.example.com'},
-        endpoints: {'https://$_host:${server.port}'},
-      );
       final r = await handler().handle(
-        req('https://$_host:${server.port}/v1'),
-        ctx,
+        req('https://$_host:8443/'),
+        job(manifest: const {}),
       );
       expect(r.outcome, EngineFetchOutcome.ok);
       expect(server.requests, hasLength(1));
     });
 
-    test('a saved url without a port allows the default port only', () async {
-      server.handler = (r) async => r.response.close();
-      final ctx = job(
-        manifest: {'x.example.com'},
-        consented: {'x.example.com'},
-        endpoints: {'https://$_host'},
+    test('localhost and IP literals are reached over http', () async {
+      resolver.answers['localhost'] = ['127.0.0.1'];
+      final h = overPlain();
+      for (final url in ['http://127.0.0.1/', 'http://localhost/']) {
+        final r = await h.handle(req(url), job(manifest: const {}));
+        expect(r.outcome, EngineFetchOutcome.ok, reason: url);
+      }
+      expect(plain.requests, hasLength(2));
+    });
+
+    test('http to a name of the home network is sent', () async {
+      final r = await overPlain().handle(
+        req('http://private.example.test/'),
+        job(),
       );
-      final withPort = await handler().handle(
-        req('https://$_host:${server.port}/'),
+      expect(r.outcome, EngineFetchOutcome.ok);
+      expect(plain.requests, hasLength(1));
+      expect(dialer.dialed.single.address, '192.168.1.20');
+    });
+
+    test('http to a public address is blocked, nothing is dialed', () async {
+      final ctx = job();
+      final r = await overPlain().handle(
+        req('http://public.example.test/'),
         ctx,
       );
-      expect(withPort.outcome, EngineFetchOutcome.blockedHost);
-      expectNothingSent();
-      final plain = await handler().handle(req('https://$_host/'), ctx);
-      expect(plain.outcome, EngineFetchOutcome.ok);
+      expect(r.outcome, EngineFetchOutcome.blockedHost);
+      expect(dialer.dialed, isEmpty);
+      expect(ctx.contactedHosts, isEmpty);
+      expect(ctx.requests.single.blocked, isTrue);
     });
 
-    test('http, local and unsaved endpoints are refused', () async {
-      final ctx = job(
-        manifest: {'x.example.com'},
-        consented: {'x.example.com'},
-        endpoints: {'http://$_host', 'https://192.168.1.5'},
+    test('a home server that is off is a network failure, the public '
+        'address is not tried', () async {
+      resolver.answers['nas.example.test'] = [
+        '192.168.1.20',
+        '2606:2800:220:1::1',
+      ];
+      final refusing = _RefusingDialer();
+      final r = await overPlain(on: refusing)
+          .handle(req('http://nas.example.test/'), job());
+      expect(r.outcome, EngineFetchOutcome.network);
+      expect(refusing.dialed.map((a) => a.address), ['192.168.1.20']);
+    });
+
+    test('a local address behind a public one is still reached', () async {
+      resolver.answers['nas.example.test'] = [fakePublicIp, 'fd00::5'];
+      final r = await overPlain().handle(
+        req('http://nas.example.test/'),
+        job(),
       );
-      for (final url in [
-        'http://$_host/',
-        'https://$_host/',
-        'https://192.168.1.5/',
-      ]) {
-        final r = await handler().handle(req(url), ctx);
-        expect(r.outcome, EngineFetchOutcome.blockedHost, reason: url);
-      }
-      expectNothingSent();
+      expect(r.outcome, EngineFetchOutcome.ok);
+      expect(dialer.dialed.map((a) => a.address), ['fd00::5']);
     });
 
-    test(
-      'a saved name that resolves to a private address is refused',
-      () async {
-        resolver.answers['my.server.example'] = ['192.168.1.20'];
-        final ctx = job(
-          manifest: {'x.example.com'},
-          consented: {'x.example.com'},
-          endpoints: {'https://my.server.example'},
-        );
-        final r = await handler().handle(
-          req('https://my.server.example/'),
-          ctx,
-        );
-        expect(r.outcome, EngineFetchOutcome.blockedHost);
-        expect(dialer.dialed, isEmpty);
-      },
-    );
+    test('a 302 to the local machine is returned, not followed', () async {
+      plain.handler = (r) async {
+        r.response.statusCode = 302;
+        r.response.headers.set('location', 'http://127.0.0.1/admin');
+        await r.response.close();
+      };
+      final r = await overPlain().handle(
+        req('http://private.example.test/'),
+        job(),
+      );
+      expect(r.status, 302);
+      expect(plain.requests, hasLength(1));
+    });
   });
 
   group('the exchange', () {
@@ -452,10 +442,7 @@ void main() {
     test('header secrets of a refused request are collected', () async {
       final ctx = job();
       await handler().handle(
-        req(
-          onServer('/', host: 'private.example.test'),
-          headers: [('X-Api-Key', 'refused-key-123456')],
-        ),
+        req('ftp://$_host/', headers: [('X-Api-Key', 'refused-key-123456')]),
         ctx,
       );
       expect(ctx.maskValues, contains('refused-key-123456'));
@@ -465,7 +452,7 @@ void main() {
       final ctx = job();
       await handler().handle(
         req(
-          onServer('/', host: 'private.example.test'),
+          'ftp://$_host/',
           headers: [
             ('Bad Name', 'x'),
             ('Authorization', 'Bearer invalid-set-123'),
@@ -481,7 +468,7 @@ void main() {
       for (var i = 0; i < 300; i++) {
         await handler().handle(
           req(
-            onServer('/', host: 'private.example.test'),
+            'ftp://$_host/',
             headers: [('X-Api-Key', 'refused-key-${i + 100000}')],
           ),
           ctx,
@@ -531,68 +518,42 @@ void main() {
 
     test('refused requests are recorded without a status', () async {
       final ctx = job();
-      await handler().handle(
-        req(onServer('/x?k=v', host: 'private.example.test')),
-        ctx,
-      );
+      await handler().handle(req('ftp://$_host/x?k=v'), ctx);
       await handler().handle(req('not a url'), ctx);
       await handler().handle(req(onServer('/'), method: 'DELETE'), ctx);
       expect(ctx.requests, hasLength(3));
       expect(ctx.requests.every((r) => r.status == null), isTrue);
-      expect(ctx.requests.first.host, 'private.example.test');
+      expect(ctx.requests.first.host, _host);
       expect(ctx.requests.first.path, '/x');
       expect(ctx.requests[1].host, '');
     });
 
     test('a blocked address is flagged', () async {
-      final ctx = job(
-        manifest: {'private.example.test'},
-        consented: {'private.example.test'},
-      );
-      final r = await handler().handle(
-        req(onServer('/', host: 'private.example.test')),
-        ctx,
-      );
+      final ctx = job();
+      final r = await handler().handle(req('http://public.example.test/'), ctx);
       expect(r.outcome, EngineFetchOutcome.blockedHost);
       expect(ctx.requests.single.blocked, isTrue);
     });
 
     test('a run keeps at most 100 records', () async {
       // Refused requests are recorded too and never reach the network.
-      final ctx = job(consented: {});
+      final ctx = job();
       final h = handler();
       for (var i = 0; i < 105; i++) {
-        await h.handle(req(onServer('/')), ctx);
+        await h.handle(req('ftp://$_host/'), ctx);
       }
       expect(ctx.requests, hasLength(100));
     });
   });
 
-  test('a snapshot is not changed by later changes of its sources', () async {
-    server.handler = (r) async => r.response.close();
+  test('a snapshot is not changed by later changes of its sources', () {
     final manifest = {_host};
-    final consented = {_host};
-    final endpoints = <String>{};
-    final ctx = job(
-      manifest: manifest,
-      consented: consented,
-      endpoints: endpoints,
-    );
+    final ctx = job(manifest: manifest);
     // The live plugin changes after the run started.
     manifest
       ..clear()
       ..add('new.example.test');
-    consented.clear();
-    endpoints.add('https://other.example.test');
-    final h = handler();
-    expect(
-      (await h.handle(req(onServer('/')), ctx)).outcome,
-      EngineFetchOutcome.ok,
-    );
-    expect(
-      (await h.handle(req('https://other.example.test/'), ctx)).outcome,
-      EngineFetchOutcome.blockedHost,
-    );
+    expect(ctx.manifestHosts, {_host});
   });
 
   test('a connect timeout is a network failure for the plugin', () async {
@@ -638,23 +599,20 @@ void main() {
   test(
     'contactedHosts records only requests actually sent on the wire',
     () async {
-      // Blocked DNS address (private IP): openUrl fails before sending bytes.
-      final privateCtx = job(
-        manifest: const {'private.example.test'},
-        consented: const {'private.example.test'},
-      );
+      // Blocked address (http to a public one): nothing is sent.
+      final publicCtx = job();
       final blockedAddr = await handler().handle(
-        req('https://private.example.test/x'),
-        privateCtx,
+        req('http://public.example.test/x'),
+        publicCtx,
       );
       expect(blockedAddr.outcome, EngineFetchOutcome.blockedHost);
-      expect(privateCtx.contactedHosts, isEmpty);
+      expect(publicCtx.contactedHosts, isEmpty);
 
-      // Refused before sending (no consent / bad method / spacing expired).
-      final refusedCtx = job(consented: const {});
+      // Refused before sending (another scheme).
+      final refusedCtx = job();
       expect(
-        (await handler().handle(req(onServer('/')), refusedCtx)).outcome,
-        EngineFetchOutcome.notConsented,
+        (await handler().handle(req('ftp://$_host/'), refusedCtx)).outcome,
+        EngineFetchOutcome.blockedHost,
       );
       expect(refusedCtx.contactedHosts, isEmpty);
 
@@ -707,4 +665,15 @@ class _ThrowingLimiter extends PluginLimiter {
     required Duration timeLeft,
     CancelToken? cancel,
   }) => throw StateError('limiter');
+}
+
+/// Every connect is refused, as by a server that is off.
+class _RefusingDialer extends RecordingDialer {
+  _RefusingDialer() : super((_, _) => 0);
+
+  @override
+  Future<ConnectionTask<Socket>> call(InternetAddress address, int port) {
+    dialed.add(address);
+    throw const SocketException('Connection refused');
+  }
 }
