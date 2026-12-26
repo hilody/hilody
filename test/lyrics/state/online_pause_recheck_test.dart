@@ -5,7 +5,6 @@ import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 import 'package:hilody/src/plugins/state/plugin_run_provider.dart';
 
-import '../support/fake_plugin_runner.dart';
 import '../support/lyrics_harness.dart';
 
 /// A rate limit pauses one plugin: the list of sources changes, and the
