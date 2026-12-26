@@ -552,6 +552,8 @@ Widget buildHilodyRoot({
     db: started.database,
   );
   return ProviderScope(
+    // A failed read shows at once; the screen has its own Retry.
+    retry: (_, _) => null,
     overrides: [
       if (documents != null)
         storageVolumesProvider.overrideWithValue(IosStorageVolumes(documents)),
