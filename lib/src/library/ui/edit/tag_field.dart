@@ -47,8 +47,10 @@ class TagField extends StatefulWidget {
     this.autofocus = false,
     this.suggestions,
     this.dock,
+    required this.desktop,
   });
 
+  final bool desktop;
   final TextEditingController controller;
   final String label;
 
@@ -417,6 +419,7 @@ class _TagFieldState extends State<TagField> {
       onTapOutside: _matches.isEmpty ? null : (_) => _close(),
       decoration: tagFieldDecoration(
         context,
+        desktop: widget.desktop,
         label: tagFieldLabel(widget.label, mark),
         hint: widget.hint,
         helper: widget.support,
@@ -521,6 +524,7 @@ class _FieldBorder extends OutlineInputBorder {
 /// The filled look every field of the screen shares.
 InputDecoration tagFieldDecoration(
   BuildContext context, {
+  required bool desktop,
   required Widget label,
   String? hint,
   String? helper,
@@ -554,9 +558,7 @@ InputDecoration tagFieldDecoration(
           ),
     suffixIcon: suffix,
     // A dialog is surfaceContainerHigh: the theme's fill would not show.
-    fillColor: FormFactor.of(context) == FormFactor.desktop
-        ? scheme.surfaceContainerHighest
-        : null,
+    fillColor: desktop ? scheme.surfaceContainerHighest : null,
     border: const _FieldBorder(),
     enabledBorder: const _FieldBorder(),
     disabledBorder: const _FieldBorder(),

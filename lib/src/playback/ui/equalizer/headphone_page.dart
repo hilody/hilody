@@ -25,22 +25,18 @@ Future<void> showHeadphones(BuildContext context) {
   }
   final navigator = Navigator.of(context, rootNavigator: true);
   final themes = InheritedTheme.capture(from: context, to: navigator.context);
-  return navigator.push<void>(
-    MaterialPageRoute<void>(
-      builder: (context) => themes.wrap(
-        KModalEscScope(
-          onDismiss: () => unawaited(Navigator.of(context).maybePop()),
-          child: Scaffold(
-            body: SafeArea(
-              bottom: false,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  EqualizerPhoneHeader(title: title),
-                  const Expanded(child: HeadphoneList(desktop: false)),
-                ],
-              ),
-            ),
+  return showKFullPage<void>(
+    context,
+    builder: (_) => themes.wrap(
+      Scaffold(
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              EqualizerPhoneHeader(title: title),
+              const Expanded(child: HeadphoneList(desktop: false)),
+            ],
           ),
         ),
       ),

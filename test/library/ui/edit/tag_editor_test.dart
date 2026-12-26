@@ -598,6 +598,38 @@ void main() {
     expect(_text(tester, .genre), 'Pop; Rock');
   });
 
+  testWidgets('Esc on the separators page returns to the form', (tester) async {
+    final h = await pumpLibrary(tester, overrides: [tagSplitPageOverride]);
+    final id = await _add(tester, h, 'a.mp3', _song);
+    await _open(tester, h, [id]);
+    await _type(tester, .genre, 'Pop; Rock');
+    await tester.ensureVisible(find.text('Separators'));
+    await tester.pump();
+    await tester.tap(find.text('Separators'));
+    await _io(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await _io(tester);
+    expect(find.byType(GenreSplitPage), findsNothing);
+    expect(_text(tester, .genre), 'Pop; Rock');
+  });
+
+  testWidgets('a form opened as a page stays a page in a wider window', (
+    tester,
+  ) async {
+    final h = await pumpLibrary(tester, width: 900);
+    final id = await _add(tester, h, 'a.mp3', _song);
+    await _open(tester, h, [id]);
+    await _type(tester, .title, 'Other');
+    Color? fill() =>
+        tester.widget<TextField>(_field(.title)).decoration!.fillColor;
+    final before = fill();
+    tester.view.physicalSize = Size(1400, tester.view.physicalSize.height);
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+    expect(_text(tester, .title), 'Other');
+    expect(fill(), before);
+  });
+
   testWidgets('desktop: an empty field offers names, none selected', (
     tester,
   ) async {

@@ -72,21 +72,35 @@ Future<bool> openTagEditor(
     );
     return false;
   }
-  Widget view(BuildContext context) =>
-      _TagEditor(data: data, albumTitle: albumTitle, focus: focus);
+  Widget view(BuildContext context) => _TagEditor(
+    data: data,
+    albumTitle: albumTitle,
+    focus: focus,
+    desktop: desktop,
+  );
   final host = navigator.context;
   if (!host.mounted) return false;
   final message = desktop
       ? await showKDialog<String>(host, maxWidth: 760, builder: view)
-      : await navigator.push<String>(
-          MaterialPageRoute(fullscreenDialog: true, builder: view),
+      : await showKFullPage<String>(
+          host,
+          fullscreenDialog: true,
+          builder: view,
         );
   if (message != null) showAppSnackBarOn(messenger, message);
   return message != null;
 }
 
 class _TagEditor extends ConsumerStatefulWidget {
-  const _TagEditor({required this.data, this.albumTitle, this.focus});
+  const _TagEditor({
+    required this.data,
+    required this.desktop,
+    this.albumTitle,
+    this.focus,
+  });
+
+  /// Fixed when opened: the dialog or page it sits in does not change.
+  final bool desktop;
 
   final TagEditorData data;
   final String? albumTitle;
@@ -386,9 +400,7 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
     }
     if (_draft.multi) return l10n.tagEditSubtitleMany(_songs.length);
     final song = _songs.first;
-    return FormFactor.of(context) == FormFactor.desktop
-        ? tagSongName(song)
-        : song.info.title;
+    return widget.desktop ? tagSongName(song) : song.info.title;
   }
 
   Widget _saveButton(AppLocalizations l10n, {required bool valid}) {
@@ -399,7 +411,7 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
       busy: _saving,
       onPressed: canSave ? () => unawaited(_save()) : null,
     );
-    return FormFactor.of(context) == FormFactor.desktop
+    return widget.desktop
         ? Tooltip(message: l10n.tagEditSaveShortcut, child: button)
         : button;
   }
@@ -441,7 +453,7 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
           child: Row(
             spacing: KSpace.x4,
             children: [
-              TagCovers(songs: _songs, size: 104),
+              TagCovers(songs: _songs, size: 104, desktop: widget.desktop),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -535,7 +547,7 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
     Map<TrackEditField, FieldError> errors, {
     required bool cover,
   }) {
-    final desktop = FormFactor.of(context) == FormFactor.desktop;
+    final desktop = widget.desktop;
     final theme = Theme.of(context);
     final plugins = _songs.every((s) => s.type == .plugin);
     const side = EdgeInsets.symmetric(horizontal: KSpace.x4);
@@ -559,6 +571,7 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
                   onUndo: _undo,
                   dock: desktop ? null : _dock,
                   focus: widget.focus,
+                  desktop: desktop,
                 ),
                 if (_draft.multi)
                   TagGroupTitle(l10n.tagEditGroupSongs(_songs.length))
@@ -745,7 +758,11 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             spacing: KSpace.x3,
                             children: [
-                              TagCovers(songs: _songs, size: 200),
+                              TagCovers(
+                                songs: _songs,
+                                size: 200,
+                                desktop: widget.desktop,
+                              ),
                               if (_draft.multi) _coverText(l10n),
                               if (_lookupButton(l10n) case final button?)
                                 SizedBox(width: 200, child: button),
@@ -818,7 +835,7 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final desktop = FormFactor.of(context) == FormFactor.desktop;
+    final desktop = widget.desktop;
     // Once per build: it walks every song.
     final errors = _draft.errors;
     final body = desktop ? _desktop(l10n, errors) : _mobile(l10n, errors);
@@ -834,12 +851,10 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
           const SingleActivator(LogicalKeyboardKey.keyS, control: true): () =>
               unawaited(_save()),
         },
-        child: KModalEscScope(
-          child: Focus(
-            autofocus: widget.focus == null,
-            skipTraversal: true,
-            child: body,
-          ),
+        child: Focus(
+          autofocus: widget.focus == null,
+          skipTraversal: true,
+          child: body,
         ),
       ),
     );
