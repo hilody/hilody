@@ -52,6 +52,7 @@ export 'src/widgets/k_context_chip.dart';
 export 'src/widgets/k_context_region.dart';
 export 'src/widgets/k_cover.dart'
     show KCover, KCoverOutlineScope, KCoverPlaceholderColors, kCoverOutlineKey;
+export 'src/widgets/k_covered_layer.dart';
 export 'src/widgets/k_capped_list.dart';
 export 'src/widgets/k_confirm_check.dart';
 export 'src/widgets/k_cover_mosaic.dart';

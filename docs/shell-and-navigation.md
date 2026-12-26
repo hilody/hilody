@@ -205,7 +205,7 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   one continuous pull value (`KPullController` / `KPullScrollController`,
   tokens in `packages/hilody_ui/lib/src/tokens/k_panel_feel.dart`) transitions
   mini player (0) <-> Now Playing (1) <-> `QueueStage` (2), flying
-  cover/title/Play/Next via `FlightSource`. `PanelCoveredLayer` keeps pages
+  cover/title/Play/Next via `FlightSource`. `KCoveredLayer` keeps pages
   mounted and moves them `Offstage` (with `HeroMode` off) once settled at >= 1.
   `MobileNowPlaying` has no header: a pull or the cover's screen reader button
   collapses it. `NowPlayingScrollPage` shows `CoverSwiper`, the lyrics where
