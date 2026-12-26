@@ -15,6 +15,9 @@ class _Host {
   final phases = <KMorphPhase>[];
   final behindFocus = FocusNode();
   var behindTaps = 0;
+
+  /// Runs inside the next `onPhase`, once.
+  VoidCallback? onNextPhase;
   late KMorphSheetState sheet;
 }
 
@@ -89,7 +92,12 @@ Future<_Host> _pump(
           page: hasPage ? const _Page() : null,
           strip: strip ? const Center(child: Text('strip')) : null,
           stripLabel: 'Web page',
-          onPhase: host.phases.add,
+          onPhase: (phase) {
+            host.phases.add(phase);
+            final hook = host.onNextPhase;
+            host.onNextPhase = null;
+            hook?.call();
+          },
         ),
       ),
     ),
@@ -349,4 +357,27 @@ void main() {
     expect(host.phases, [KMorphPhase.moving, KMorphPhase.strip]);
     expect(_frame(tester).height, 48);
   });
+
+
+  for (final from in ['the strip', 'a first open']) {
+    testWidgets('close() from onPhase(moving), from $from, goes through', (
+      tester,
+    ) async {
+      final host = await _pump(tester);
+      if (from == 'the strip') {
+        await _minimize(tester, host);
+      } else {
+        host.page.value = false;
+        await tester.pumpAndSettle();
+      }
+
+      var done = false;
+      host.onNextPhase = () => host.sheet.close().then((_) => done = true);
+      from == 'the strip' ? host.sheet.expand() : host.page.value = true;
+      await tester.pumpAndSettle();
+
+      expect(done, isTrue);
+      expect(host.phases.last, KMorphPhase.closed);
+    });
+  }
 }

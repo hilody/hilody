@@ -94,6 +94,9 @@ class KMorphSheetState extends State<KMorphSheet>
   var _bottom = false;
   Completer<void>? _closing;
 
+  /// Counts the runs of [_go]: `onPhase` may start a newer one.
+  int _latestRun = 0;
+
   /// The shape goes from [_m0] to [_mTo] while the value goes from [_v0] to
   /// [_vTo]: 0 is the page's frame, 1 the strip's.
   double _v0 = 0, _vTo = 0, _m0 = 0, _mTo = 0;
@@ -170,8 +173,9 @@ class KMorphSheetState extends State<KMorphSheet>
     // told anything while it builds.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || widget.page == null || _closing != null) return;
+      final runBefore = _latestRun;
       widget.onPhase?.call(KMorphPhase.moving);
-      _go(1);
+      if (runBefore == _latestRun) _go(1);
     });
   }
 
@@ -207,11 +211,13 @@ class KMorphSheetState extends State<KMorphSheet>
   }
 
   Future<void> _go(int to, {double speed = 0}) async {
+    final run = ++_latestRun;
     _pull.interrupt();
     _measure();
     if (to == 0 && _bottom && _closing == null) _rebase(bottom: false);
     _morph(to.toDouble(), _closing != null ? _m : 1.0 - to);
     _setPhase(KMorphPhase.moving);
+    if (run != _latestRun || !mounted) return;
     final arrived = await _pull.settle(
       to,
       dpPerSecond: speed,
