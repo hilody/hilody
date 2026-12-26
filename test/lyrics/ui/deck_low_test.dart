@@ -322,6 +322,33 @@ void main() {
     }
   }
 
+  testWidgets('one sung line at most stands over the one being sung', (
+    tester,
+  ) async {
+    for (final resolved in [
+      _chat,
+      const ResolvedLyricsStyle(LyricsStyle.route),
+      _scene,
+      const ResolvedLyricsStyle(LyricsStyle.code),
+    ]) {
+      await tester.pumpWidget(const SizedBox());
+      await _page(
+        tester,
+        resolved: resolved,
+        lyrics: LyricsShown(syncedLyrics(12)),
+        line: 6,
+        height: 400,
+      );
+      final seen = [
+        for (final e in find.byType(LyricsLine).evaluate())
+          if ((e.widget as LyricsLine).index < 6)
+            if (tester.getRect(find.byWidget(e.widget)).bottom > 8.5)
+              (e.widget as LyricsLine).index,
+      ];
+      expect(seen, [5], reason: '${resolved.style}');
+    }
+  });
+
   testWidgets('a view built far into the song is not drawn before it stands '
       'on its line', (tester) async {
     final comesIn = ValueNotifier(false);
@@ -763,8 +790,7 @@ void main() {
     expect(tester.getRect(find.byType(KGroundFade)).right, 360);
   });
 
-  testWidgets('a sung line of code is in the ink of the page and fades no '
-      'further than 72 %', (tester) async {
+  testWidgets('a sung line of code is in the ink of the page', (tester) async {
     await _page(
       tester,
       resolved: const ResolvedLyricsStyle(LyricsStyle.code),
@@ -772,12 +798,12 @@ void main() {
       height: 400,
     );
     final row = find.byWidgetPredicate(
-      (w) => w is LyricsLine && w.index == 1,
+      (w) => w is LyricsLine && w.index == 3,
       skipOffstage: false,
     );
     final words = find.descendant(
       of: row,
-      matching: find.textContaining('Line 1', findRichText: true),
+      matching: find.textContaining('Line 3', findRichText: true),
       skipOffstage: false,
     );
     expect(
@@ -794,7 +820,7 @@ void main() {
             ),
           )
           .opacity,
-      .72,
+      .9,
     );
   });
 
