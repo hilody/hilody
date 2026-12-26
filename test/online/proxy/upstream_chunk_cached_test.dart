@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/online/data/proxy/upstream_chunk.dart';
-import 'package:hilody/src/playback/domain/remote_playback.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
 
 import '../../support/async_settle.dart';

@@ -483,7 +483,8 @@ void main() {
       'https://music.audius.co:8443/x',
       'https://music.audius.co/x#t',
       'https://music.audius.co/x?token=1',
-      'https://elsewhere.example.org/x',
+      'https://nas.lan/x',
+      'https://203.0.113.9/x',
       null,
     ]) {
       final id = await addSong(await install(_a), webUrl: url, extra: refs());
@@ -495,21 +496,20 @@ void main() {
     }
   });
 
-  test('an update of the hosts changes the live link', () async {
-    final row = await install(_a, hosts: const ['cdn.example.com']);
+  test('typing the host of the link as a setting hides it', () async {
+    final row = await install(
+      _a,
+      config: {
+        'server': {'title': 'Server', 'mode': 'input', 'format': 'text'},
+      },
+    );
     final id = await addSong(row);
     await watch(id);
-    await pumpEventQueue(times: 50);
-    await waitFor((l) => l.album != null && l.webLink == null, 'the state');
+    await waitFor((l) => l.webLink == _web, 'the link');
 
-    final json = streamingWith(script: _pages);
-    final package = packageOf(json, {
-      for (final f in _pages.values) 'src/$f': 'function execute(i) {}',
-    });
-    await w.container
-        .read(pluginRowsProvider)
-        .switchPackage(_a, draftOf(package));
-    await waitFor((l) => l.webLink == _web, 'the new hosts');
+    final config = configOf(w.db, w.container.read(pluginRowsProvider));
+    await config.setValue(_a, 'server', 'https://music.audius.co');
+    await waitFor((l) => l.webLink == null, 'the typed host to hide it');
   });
 
   group('a one-time read gives what the watched facts give', () {

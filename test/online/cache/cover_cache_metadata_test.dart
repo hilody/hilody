@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/database/tables.dart' show PluginRow;
 import 'package:hilody/src/media/domain/remote_covers.dart';
 import 'package:hilody/src/online/data/cache/cover_names.dart';
 import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';

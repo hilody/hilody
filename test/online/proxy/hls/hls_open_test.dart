@@ -190,7 +190,14 @@ void main() {
     serve();
     up.answer('/init.mp4', 403);
     await open();
-    up.text('/media.m3u8', mediaText(host: 'evil.example.org'));
+    up.text(
+      '/media.m3u8',
+      mediaText(
+        segmentTag: (i) => i == 1
+            ? '#EXTINF:10.000,\nhttp://evil.example.org/seg/x.m4s\n'
+            : '',
+      ),
+    );
     await open();
     up.text('/media.m3u8', mediaText(endlist: false));
     await open();

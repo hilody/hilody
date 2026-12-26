@@ -141,13 +141,13 @@ void main() {
     expect(failure.definite, isFalse);
   });
 
-  test('a spelled :443 is refused before any connection', () async {
+  test('a spelled :443 is fetched', () async {
     up.put('/a', jpegBytes());
     expect(
       failureOf(await fetch('https://stream.example.test:443/a')),
-      CoverFetchFailure.refused,
+      isNull,
     );
-    expect(up.requests, isEmpty);
+    expect(up.requests, hasLength(1));
   });
 
   group('signature check', () {
