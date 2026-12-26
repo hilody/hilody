@@ -1,7 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/screens/skins/parts/seekbar_part_screen.dart';
-import 'package:hilody/src/screens/skins/parts/lyrics_part_screen.dart';
 import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style_choice.dart';
@@ -13,6 +11,8 @@ import 'package:hilody/src/playback/state/seek_skin_random_provider.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_manifest_parser.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
 import 'package:hilody/src/plugins/state/skins/skin_views_provider.dart';
+import 'package:hilody/src/screens/skins/parts/lyrics_part_screen.dart';
+import 'package:hilody/src/screens/skins/parts/seekbar_part_screen.dart';
 import 'package:hilody/src/screens/skins/parts/skin_part_screen.dart';
 
 import '../../support/memory_settings_store.dart';
