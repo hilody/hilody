@@ -11,7 +11,6 @@ import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody/src/playback/ui/mini_player.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:hilody/src/shell/ui/app_shell.dart';
-import 'package:hilody/src/shell/ui/mobile_player_panel_layers.dart';
 import 'package:hilody/src/shell/ui/mobile_shell.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
