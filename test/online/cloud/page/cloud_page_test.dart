@@ -27,7 +27,9 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/browse_lookup.dart';
 import '../../../support/cloud_kinds.dart';
+import '../../../support/cloud_lock.dart';
 import '../../../support/fake_cloud_source.dart';
 import '../../../support/icon_button_finders.dart';
 import '../../../support/memory_settings_store.dart';
@@ -50,11 +52,17 @@ CloudAccountView _account(
 class _FakePluginRows extends Fake implements PluginRows {}
 
 class _StubLibraryBrowse implements LibraryCloudBrowse {
+  _StubLibraryBrowse([this.newestError]);
+  final SourceError? newestError;
+
   @override
   Future<Result<BrowsePage<CloudAlbumCard>, SourceError>> newest({
     String? pageToken,
     required CancelToken cancel,
-  }) async => const Ok(BrowsePage(items: []));
+  }) async => switch (newestError) {
+    final error? => Err(error),
+    null => const Ok(BrowsePage(items: [])),
+  };
 
   @override
   Future<Result<BrowsePage<CloudAlbumCard>, SourceError>> albums({
@@ -199,6 +207,7 @@ Future<_Env> _pumpRoot(
   bool disableAnimations = false,
   List<Override> overrides = const [],
   ExtensionRegistry? registry,
+  CloudBrowseLookup? lookup,
 }) async {
   tester.view.physicalSize = Size(width, 840);
   tester.view.devicePixelRatio = 1;
@@ -236,7 +245,7 @@ Future<_Env> _pumpRoot(
       pluginActivityProvider.overrideWith((ref) => const Stream.empty()),
       pluginStreamingUnlockedProvider.overrideWithValue(false),
       cloudBrowseLookupProvider.overrideWithValue(
-        (uid, cancel) async => _StubLibraryBrowse(),
+        lookup ?? browseLookup((uid, cancel) async => _StubLibraryBrowse()),
       ),
       cloudBrowseTouchProvider.overrideWithValue((uid) async {}),
       localLibraryCoverLookupProvider.overrideWithValue(
@@ -331,6 +340,8 @@ class _FolderSource extends FakeCloudSource {
     scansIntoLibrary: false,
     hasFileNames: true,
     refreshesSongs: false,
+    loginInKeyring: false,
+    songsDirectlyInFolder: false,
   );
 }
 
@@ -611,5 +622,74 @@ void main() {
       ],
     );
     expect(tester.takeException(), isNull);
+  });
+
+  const closed = SourceError(
+    SourceErrorKind.unreachable,
+    loginStoreUnavailable: true,
+  );
+  const title = 'Không mở được kho khoá của máy';
+
+  testWidgets('a failed account with a closed keyring says so', (tester) async {
+    await _pumpRoot(
+      tester,
+      accounts: [_account('a', 'subsonic', 'Home')],
+      statuses: const {'a': CloudSyncStatus(SyncPhase.failed, error: closed)},
+    );
+    expect(find.text(title), findsOneWidget);
+    expect(find.text('Thử lại'), findsOneWidget);
+  });
+
+  testWidgets('a library that meets a closed keyring says so', (tester) async {
+    await _pumpRoot(
+      tester,
+      accounts: [_account('a', 'subsonic', 'Home')],
+      lookup: browseLookup((uid, cancel) async => _StubLibraryBrowse(closed)),
+    );
+    expect(find.text(title), findsOneWidget);
+    expect(find.text('Thử lại'), findsOneWidget);
+  });
+
+  testWidgets('a locked source without an account offers nothing to add', (
+    tester,
+  ) async {
+    final locked = ValueNotifier(true);
+    addTearDown(locked.dispose);
+    await _pumpRoot(tester, overrides: [cloudLockOverride(locked)]);
+    expect(find.textContaining('cần Hilody Pro.'), findsOneWidget);
+    expect(find.textContaining('Có Pro thì bạn nghe được'), findsOneWidget);
+    expect(find.byType(FilledButton), findsNothing);
+
+    locked.value = false;
+    await tester.pumpAndSettle();
+    expect(find.textContaining('cần Hilody Pro'), findsNothing);
+    expect(find.byType(FilledButton), findsOneWidget);
+  });
+
+  testWidgets('Back under the locked view leaves the search as typed', (
+    tester,
+  ) async {
+    final locked = ValueNotifier(false);
+    addTearDown(locked.dispose);
+    await _pumpRoot(
+      tester,
+      accounts: [_account('sub-1', 'subsonic', 'Navidrome')],
+      overrides: [cloudLockOverride(locked)],
+    );
+    await tester.enterText(find.byType(TextField), 'halo');
+    await tester.pumpAndSettle();
+
+    locked.value = true;
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    locked.value = false;
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      'halo',
+    );
   });
 }

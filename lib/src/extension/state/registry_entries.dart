@@ -3,7 +3,8 @@ import 'dart:io';
 import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderContainer;
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show ProviderContainer, WidgetRef;
 import 'package:hilody_source_api/hilody_source_api.dart' show CloudSource;
 
 import '../domain/license.dart';
@@ -236,18 +237,34 @@ class LocalCopiesUi {
 
 /// What the user points at. The app builds it; the extension only reads it.
 class KeepTarget {
-  const KeepTarget({required this.trackIds, this.kind, this.key, this.title});
+  const KeepTarget({
+    required this.trackIds,
+    this.kind,
+    this.key,
+    this.title,
+    this.loadIds,
+  });
 
+  /// With [loadIds] only the ones that already have a row: none for an album,
+  /// a playlist or a folder.
   final List<int> trackIds;
 
-  /// `'playlist'` or `'album'`; null = one or several loose tracks.
+  /// `'playlist'` or `'album'`; null = one or several loose tracks. With
+  /// [loadIds] these are the server's own, and `'folder'` is one more.
   final String? kind;
 
   /// `playlists.uid` is stable. An album key changes when tags are edited or
   /// the album grouping changes: it is only a hint, an album is recognised by
-  /// [trackIds].
+  /// [trackIds]. With [loadIds] it is stable: the account's uid, a colon and
+  /// the server's id of the item.
   final String? key;
   final String? title;
+
+  /// Set for something browsed on a server: reads its songs, makes the rows
+  /// they lack and gives all their ids. To be called only once the user chose
+  /// to keep it. It goes on when the user leaves the page. Null when that
+  /// failed, which the app has then said, or when the user cancelled it.
+  final Future<List<int>?> Function()? loadIds;
 }
 
 /// One menu row an extension adds for a [KeepTarget].
@@ -334,6 +351,30 @@ typedef CloudAccountPageBuilder = Widget Function(
   String? setupPath,
 });
 
+/// A row a cloud source puts between the songs of an open folder. The app gives
+/// it a place and nothing else: the source draws it and pads it.
+class FolderInsert {
+  const FolderInsert({
+    required this.beforeSong,
+    required this.key,
+    required this.builder,
+  });
+
+  /// The songs above it, in the order shown; 0 is above the first one. A
+  /// position past the songs read so far waits for more pages and is dropped
+  /// when the folder ends first. A negative one never shows.
+  final int beforeSong;
+
+  /// Keeps the row's state across rebuilds; unique within the folder.
+  final Key key;
+
+  /// Gets the list's width and at most 800 dp of height, so it has to size
+  /// itself. A builder that throws leaves this row out; an error further down
+  /// its tree does not. A row that watches something does it in a `Consumer` of
+  /// its own.
+  final WidgetBuilder builder;
+}
+
 /// A cloud source and how the app shows it.
 class CloudSourceEntry {
   const CloudSourceEntry({
@@ -345,6 +386,8 @@ class CloudSourceEntry {
     required this.emptyText,
     required this.accountPage,
     this.requiredFeature,
+    this.folderInserts,
+    this.sharesWithAi = true,
   });
 
   final CloudSource source;
@@ -361,4 +404,21 @@ class CloudSourceEntry {
 
   /// Null = free.
   final ProFeature? requiredFeature;
+
+  /// The rows between the songs of the folder [folderId] (`''` is the root) of
+  /// the account [uid]; only asked for a source of folders. It is called on
+  /// every build of the folder page, so it must be cheap and start no work
+  /// itself: it watches a provider through [ref], which builds the page again
+  /// when the answer changes. Not asked while searching or while the source is
+  /// locked. The rows are no songs: not played, counted or selected. Null =
+  /// none.
+  final List<FolderInsert> Function(
+    WidgetRef ref, {
+    required String uid,
+    required String folderId,
+  })?
+  folderInserts;
+
+  /// False = nothing about this source's songs may reach the AI.
+  final bool sharesWithAi;
 }

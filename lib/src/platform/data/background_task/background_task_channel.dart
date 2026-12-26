@@ -28,8 +28,11 @@ class ChannelBackgroundTasks implements BackgroundTasks {
   bool get supported => true;
 
   @override
-  BackgroundTask task(String id, {required BackgroundWork work}) =>
-      _tasks.putIfAbsent(id, () => _ChannelTask(this, id, work));
+  BackgroundTask task(String id, {required BackgroundWork work}) {
+    final task = _tasks.putIfAbsent(id, () => _ChannelTask(this, id, work));
+    assert(task._work == work, 'Task $id already does ${task._work.name}');
+    return task;
+  }
 
   @override
   Future<bool> askForNotices() => _ask('askForNotices');

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../support/host.dart';
 
+import 'package:hilody_ui/src/widgets/media/seek_clock.dart';
 import 'package:hilody_ui/src/widgets/media/skin_overlay_painter.dart';
 import 'package:hilody_ui/src/widgets/media/skin_particles.dart';
 
@@ -474,6 +475,162 @@ void main() {
       expect(first, isNotEmpty);
       expect(await at(0.5), first);
       expect(await at(0.25), isNot(first));
+    });
+  });
+
+  group('a slow thumb', () {
+    late KSpriteThumb lantern;
+
+    setUp(() async {
+      lantern = KSpriteThumb(
+        image: await skinTestImage(4, 4),
+        size: const Size(32, 32),
+        bob: (amount: 1, seconds: 3.4),
+        sway: (amount: 5, seconds: 3.4),
+      );
+    });
+
+    SeekClock clock(WidgetTester tester) => tester
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .map((c) => c.painter)
+        .whereType<SkinOverlayPainter>()
+        .single
+        .clock!;
+
+    /// The frames asked for in [count] steps of 16 ms (a pump draws one only
+    /// when it was asked for). The callback cannot be removed: add it once.
+    var drawn = 0;
+    var counting = false;
+    Future<int> frames(WidgetTester tester, [int count = 62]) async {
+      if (!counting) {
+        counting = true;
+        tester.binding.addPersistentFrameCallback((_) => drawn++);
+      }
+      final from = drawn;
+      for (var i = 0; i < count; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      return drawn - from;
+    }
+
+    Future<void> play(
+      WidgetTester tester,
+      KSeekSkin skin, {
+      bool playing = true,
+      bool ticking = true,
+      KSeekState state = _state,
+    }) async {
+      tester.view.devicePixelRatio = 2.75;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        TickerMode(
+          enabled: ticking,
+          child: layer(skin, playing: playing, state: state),
+        ),
+      );
+    }
+
+    testWidgets('asks for a few frames a second and keeps real time', (
+      tester,
+    ) async {
+      await play(tester, KSeekSkin(thumb: lantern));
+      await frames(tester, 30);
+      expect(await frames(tester), inInclusiveRange(10, 16));
+      expect(clock(tester).running, isTrue);
+      final before = clock(tester).time;
+      // One cycle of 3.4 s: the same phase again.
+      await frames(tester, 212);
+      expect(clock(tester).time - before, closeTo(212 * 0.016, 0.09));
+    });
+
+    testWidgets('particles and a drag keep every frame', (tester) async {
+      await play(tester, KSeekSkin(thumb: lantern, emitter: emitter));
+      await frames(tester, 30);
+      expect(await frames(tester), 62);
+      await play(
+        tester,
+        KSeekSkin(thumb: lantern),
+        state: const KSeekState(
+          progress: 0.4,
+          width: 300,
+          active: true,
+          seekable: true,
+          dragging: true,
+        ),
+      );
+      expect(await frames(tester), 62);
+    });
+
+    testWidgets('sprite frames, a hop and a pulse keep every frame', (
+      tester,
+    ) async {
+      final image = lantern.image;
+      const size = Size(32, 32);
+      const bob = (amount: 1.0, seconds: 3.4);
+      for (final thumb in [
+        KSpriteThumb(image: image, size: size, frames: 4, fps: 10, bob: bob),
+        KSpriteThumb(
+          image: image,
+          size: size,
+          bob: bob,
+          bounce: (amount: 6, seconds: 0.4),
+        ),
+        KSpriteThumb(image: image, size: size, bob: bob, pulse: 0.3),
+      ]) {
+        await tester.pumpWidget(const SizedBox());
+        await play(tester, KSeekSkin(thumb: thumb));
+        await frames(tester, 30);
+        expect(await frames(tester), 62);
+      }
+    });
+
+    testWidgets('a hidden app and a removed bar leave no timer', (
+      tester,
+    ) async {
+      await play(tester, KSeekSkin(thumb: lantern));
+      await frames(tester, 32);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      addTearDown(
+        () => tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(clock(tester).resting, isFalse);
+      expect(await frames(tester), 0);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await frames(tester, 30);
+      expect(clock(tester).resting, isTrue);
+      // A timer left behind fails the test binding at the end.
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('pausing fades every frame, then no frame and no timer', (
+      tester,
+    ) async {
+      await play(tester, KSeekSkin(thumb: lantern));
+      await frames(tester, 32);
+      expect(clock(tester).resting, isTrue);
+      await play(tester, KSeekSkin(thumb: lantern), playing: false);
+      expect(await frames(tester, 10), 10);
+      await tester.pumpAndSettle();
+      expect(clock(tester).running, isFalse);
+      expect(await frames(tester), 0);
+    });
+
+    testWidgets('a muted ticker stops the timer and resumes without a jump', (
+      tester,
+    ) async {
+      await play(tester, KSeekSkin(thumb: lantern));
+      await frames(tester, 32);
+      await play(tester, KSeekSkin(thumb: lantern), ticking: false);
+      await frames(tester, 10);
+      expect(clock(tester).resting, isFalse);
+      final before = clock(tester).time;
+      expect(await frames(tester, 300), 0);
+      await play(tester, KSeekSkin(thumb: lantern));
+      await frames(tester, 1);
+      expect(clock(tester).time - before, lessThan(0.13));
     });
   });
 

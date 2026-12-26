@@ -5060,6 +5060,18 @@ abstract class AppLocalizations {
   /// **'Added to Favorites and library'**
   String get libraryFavoriteAddedWithLibrary;
 
+  /// No description provided for @libraryAiNotForSong.
+  ///
+  /// In en, this message translates to:
+  /// **'The source of this song does not allow its data to be used with AI.'**
+  String get libraryAiNotForSong;
+
+  /// No description provided for @libraryAiNotForSongs.
+  ///
+  /// In en, this message translates to:
+  /// **'The source of these songs does not allow their data to be used with AI.'**
+  String get libraryAiNotForSongs;
+
   /// No description provided for @playlistFavoritesName.
   ///
   /// In en, this message translates to:
@@ -14777,6 +14789,18 @@ abstract class AppLocalizations {
   /// **'{skin} cannot be read, so lyrics show as a list. They go back to {skin} once it can be read.'**
   String lyricsStyleUnreadableNote(String skin);
 
+  /// No description provided for @lyricsTranslateNotForAiTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot translate with AI'**
+  String get lyricsTranslateNotForAiTitle;
+
+  /// No description provided for @lyricsReadingNotForAiTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot add pronunciation with AI'**
+  String get lyricsReadingNotForAiTitle;
+
   /// No description provided for @pluginsStoreTitle.
   ///
   /// In en, this message translates to:
@@ -20101,6 +20125,12 @@ abstract class AppLocalizations {
   /// **'Choose a skill (or type / in the message box)'**
   String get aiChatSkillButtonTooltip;
 
+  /// No description provided for @aiChatNoticeChipNotForAi.
+  ///
+  /// In en, this message translates to:
+  /// **'The music source of the chip “{chip}” does not allow its data to be used with AI. Nothing was sent.'**
+  String aiChatNoticeChipNotForAi(String chip);
+
   /// No description provided for @aiSetServicesTitle.
   ///
   /// In en, this message translates to:
@@ -23179,6 +23209,30 @@ abstract class AppLocalizations {
   /// **'Make sure the server is running and on the same network. Songs in your library will play once you reconnect.'**
   String get cloudReconnect;
 
+  /// No description provided for @cloudKeyringTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Can’t open this device’s keyring'**
+  String get cloudKeyringTitle;
+
+  /// No description provided for @cloudKeyringMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody couldn’t read the saved sign-in, so it can’t open this account. The account and the songs in your library are still there.'**
+  String get cloudKeyringMessage;
+
+  /// No description provided for @cloudKeyringBroken.
+  ///
+  /// In en, this message translates to:
+  /// **'If the keyring is broken for good, sign in again.'**
+  String get cloudKeyringBroken;
+
+  /// No description provided for @cloudSignInAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in again'**
+  String get cloudSignInAgain;
+
   /// No description provided for @cloudSongs.
   ///
   /// In en, this message translates to:
@@ -23869,6 +23923,24 @@ abstract class AppLocalizations {
   /// **'Manage accounts ({n})'**
   String cloudManageAccounts(int n);
 
+  /// No description provided for @cloudFolderKeepTooMany.
+  ///
+  /// In en, this message translates to:
+  /// **'This folder has more than 1,000 songs. Add it to the library and keep it from there.'**
+  String get cloudFolderKeepTooMany;
+
+  /// No description provided for @cloudFolderKeepTooManyFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'This folder has too many subfolders. Add it to the library and keep it from there.'**
+  String get cloudFolderKeepTooManyFolders;
+
+  /// No description provided for @cloudKeepReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading the song list…'**
+  String get cloudKeepReading;
+
   /// No description provided for @cloudOfflineTitle.
   ///
   /// In en, this message translates to:
@@ -24126,6 +24198,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Liked songs and songs in playlists stay, dimmed. History keeps song titles.'**
   String get cloudRetainedUnsupported;
+
+  /// No description provided for @cloudLockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} needs Hilody Pro.'**
+  String cloudLockedTitle(String name);
+
+  /// No description provided for @cloudLockedNoAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'With Pro you can listen to music from {name}. Already have Pro? Sign in under Settings › Account.'**
+  String cloudLockedNoAccount(String name);
+
+  /// No description provided for @cloudLockedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to Hilody under Settings › Account to go on. Your {name} accounts and the songs in your Library stay.'**
+  String cloudLockedMessage(String name);
+
+  /// No description provided for @cloudPagingStalled.
+  ///
+  /// In en, this message translates to:
+  /// **'There’s more to load.'**
+  String get cloudPagingStalled;
+
+  /// No description provided for @cloudPagingStalledEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing found yet, but there’s more to load.'**
+  String get cloudPagingStalledEmpty;
+
+  /// No description provided for @cloudPagingReadMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Load more'**
+  String get cloudPagingReadMore;
 
   /// Text button at the right of the seek bar style section heading that opens the skin store.
   ///

@@ -38,6 +38,57 @@ class _Provider extends Fake implements StorageProvider {
   }
 }
 
+/// A provider with a keep policy, whose reads all answer "not found".
+class _Keeper extends Fake implements StorageProvider, KeepPolicyProvider {
+  late Future<Result<bool, SourceError>> Function(String locator) answer;
+  final asked = <String>[];
+  final read = <String>[];
+  CancelToken? cancel;
+
+  @override
+  Future<Result<bool, SourceError>> mayKeep(
+    String locator, {
+    required CancelToken cancel,
+  }) {
+    asked.add(locator);
+    this.cancel = cancel;
+    return answer(locator);
+  }
+
+  @override
+  Future<Result<SourceStreamResponse, SourceError>> openRange(
+    String locator, {
+    required int start,
+    int? endInclusive,
+    SourcePriority priority = SourcePriority.playback,
+    required CancelToken cancel,
+  }) async {
+    read.add(locator);
+    return const Err(SourceError(SourceErrorKind.notFound));
+  }
+}
+
+/// Ready sessions that lend one provider and count what is still lent.
+class _Sessions extends Fake implements CloudAccountSessions {
+  _Sessions(this.provider);
+
+  final StorageProvider provider;
+  int lent = 0;
+
+  @override
+  bool get isReady => true;
+
+  @override
+  Result<StorageProvider, CloudProviderFailure> providerFor(String uid) =>
+      Ok(provider);
+
+  @override
+  void Function() borrow(StorageProvider provider) {
+    lent++;
+    return () => lent--;
+  }
+}
+
 /// Sessions whose account list is never read.
 class _NeverReady extends Fake implements CloudAccountSessions {
   @override
@@ -314,7 +365,9 @@ void main() {
                         '"error":{"code":50}}}'
                     .codeUnits,
           );
-          expect((await refused(track)).kind, TrackBytesFailure.denied);
+          final outcome = await refused(track);
+          expect(outcome.kind, TrackBytesFailure.denied);
+          expect(outcome.keepForbidden, isFalse);
           expect(authFailed, isEmpty);
         });
       }
@@ -545,4 +598,109 @@ void main() {
       });
     });
   }
+
+  group('a source that says what may be kept', () {
+    late AppDatabase db;
+    late _Sessions sessions;
+    late _Keeper keeper;
+    late CloudTrackBytes bytes;
+    late int account;
+
+    setUp(() async {
+      db = openTestDb();
+      account = await addSource(db, kind: SourceKind.webdav, name: 'a');
+      keeper = _Keeper();
+      sessions = _Sessions(keeper);
+      bytes = CloudTrackBytes(
+        db: db,
+        sessions: sessions,
+        usable: (_) => true,
+        limits: const ProxyLimits(openDeadline: Duration(milliseconds: 20)),
+      );
+    });
+
+    tearDown(() => db.close());
+
+    Future<TrackBytesRefused> open(
+      String locator, [
+      CancelToken? cancel,
+    ]) async {
+      final id = await addTrack(db, account, locator: locator);
+      return await bytes.open(id, start: 0, cancel: cancel ?? CancelToken())
+          as TrackBytesRefused;
+    }
+
+    test('a song it forbids is denied and never read', () async {
+      keeper.answer = (_) async => const Ok(false);
+      final refused = await open('a.flac');
+      expect(refused.kind, TrackBytesFailure.denied);
+      expect(refused.keepForbidden, isTrue);
+      expect(keeper.read, isEmpty);
+      expect(sessions.lent, 0);
+    });
+
+    test('each song of a mixed folder is asked about', () async {
+      keeper.answer = (locator) async => Ok(locator.startsWith('free'));
+      await open('free.flac');
+      expect((await open('paid.flac')).kind, TrackBytesFailure.denied);
+      expect(keeper.asked, ['free.flac', 'paid.flac']);
+      expect(keeper.read, ['free.flac']);
+      expect(sessions.lent, 0);
+    });
+
+    test('a failed question keeps nothing and may be asked again', () async {
+      keeper.answer = (_) async =>
+          const Err(SourceError(SourceErrorKind.protocol));
+      expect((await open('a.flac')).kind, TrackBytesFailure.unreachable);
+      keeper.answer = (_) async => throw const SourceError(
+        SourceErrorKind.rateLimited,
+        retryAfter: Duration(seconds: 3),
+      );
+      final busy = await open('b.flac');
+      expect(busy.kind, TrackBytesFailure.busy);
+      expect(busy.retryAfter, const Duration(seconds: 3));
+      expect(keeper.read, isEmpty);
+      expect(sessions.lent, 0);
+    });
+
+    test('a silent source runs out of time and is told to stop', () async {
+      final answer = Completer<Result<bool, SourceError>>();
+      keeper.answer = (_) => answer.future;
+      expect((await open('a.flac')).kind, TrackBytesFailure.unreachable);
+      expect(keeper.cancel!.isCancelled, isTrue);
+      expect(keeper.read, isEmpty);
+      // The question still runs on the connection.
+      expect(sessions.lent, 1);
+      answer.complete(const Ok(true));
+      await pumpEventQueue();
+      expect(sessions.lent, 0);
+    });
+
+    test('a question that throws gives the connection back once', () async {
+      keeper.answer = (_) async => throw StateError('broken policy');
+      expect((await open('a.flac')).kind, TrackBytesFailure.unreachable);
+      expect(sessions.lent, 0);
+    });
+
+    test('cancel ends the wait for a source that ignores it', () async {
+      final cancel = CancelToken();
+      final answer = Completer<Result<bool, SourceError>>();
+      keeper.answer = (_) {
+        scheduleMicrotask(cancel.cancel);
+        return answer.future;
+      };
+      bytes = CloudTrackBytes(db: db, sessions: sessions, usable: (_) => true);
+      final refused = await open(
+        'a.flac',
+        cancel,
+      ).timeout(const Duration(seconds: 5));
+      expect(refused.kind, TrackBytesFailure.unreachable);
+      expect(keeper.cancel!.isCancelled, isTrue);
+      expect(keeper.read, isEmpty);
+      expect(sessions.lent, 1);
+      answer.completeError(StateError('late'));
+      await pumpEventQueue();
+      expect(sessions.lent, 0);
+    });
+  });
 }

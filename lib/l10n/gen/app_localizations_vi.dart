@@ -3637,6 +3637,14 @@ class AppLocalizationsVi extends AppLocalizations {
       'Đã thêm vào Yêu thích và Thư viện';
 
   @override
+  String get libraryAiNotForSong =>
+      'Nguồn của bài này không cho dùng dữ liệu với AI.';
+
+  @override
+  String get libraryAiNotForSongs =>
+      'Nguồn của các bài này không cho dùng dữ liệu với AI.';
+
+  @override
   String get playlistFavoritesName => 'Yêu thích';
 
   @override
@@ -9971,6 +9979,12 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get lyricsTranslateNotForAiTitle => 'Không dịch bằng AI được';
+
+  @override
+  String get lyricsReadingNotForAiTitle => 'Không phiên âm bằng AI được';
+
+  @override
   String get pluginsStoreTitle => 'Kho plugin';
 
   @override
@@ -13466,6 +13480,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get aiChatSkillButtonTooltip => 'Chọn skill (hoặc gõ / trong ô nhập)';
 
   @override
+  String aiChatNoticeChipNotForAi(String chip) {
+    return 'Nguồn nhạc của thẻ “$chip” không cho dùng dữ liệu với AI. Chưa gửi gì.';
+  }
+
+  @override
   String get aiSetServicesTitle => 'Dịch vụ AI';
 
   @override
@@ -15506,6 +15525,19 @@ class AppLocalizationsVi extends AppLocalizations {
       'Kiểm tra server đang chạy và máy này cùng mạng với nó. Bài đã thêm vào Thư viện chưa phát được tới khi kết nối lại.';
 
   @override
+  String get cloudKeyringTitle => 'Không mở được kho khoá của máy';
+
+  @override
+  String get cloudKeyringMessage =>
+      'Hilody chưa đọc được phiên đăng nhập nên chưa mở được tài khoản này. Tài khoản và bài trong Thư viện còn nguyên.';
+
+  @override
+  String get cloudKeyringBroken => 'Kho khoá hỏng hẳn thì đăng nhập lại.';
+
+  @override
+  String get cloudSignInAgain => 'Đăng nhập lại';
+
+  @override
   String cloudSongs(Object n) {
     return '$n bài';
   }
@@ -15944,6 +15976,17 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get cloudFolderKeepTooMany =>
+      'Thư mục có hơn 1.000 bài. Hãy thêm vào thư viện rồi giữ từ đó.';
+
+  @override
+  String get cloudFolderKeepTooManyFolders =>
+      'Thư mục có quá nhiều thư mục con. Hãy thêm vào thư viện rồi giữ từ đó.';
+
+  @override
+  String get cloudKeepReading => 'Đang đọc danh sách bài…';
+
+  @override
   String get cloudOfflineTitle => 'Không có mạng.';
 
   @override
@@ -16120,6 +16163,31 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get cloudRetainedUnsupported =>
       'Bài đã ♥ hoặc trong playlist vẫn ở lại, mờ. Lịch sử giữ tên bài.';
+
+  @override
+  String cloudLockedTitle(String name) {
+    return '$name cần Hilody Pro.';
+  }
+
+  @override
+  String cloudLockedNoAccount(String name) {
+    return 'Có Pro thì bạn nghe được nhạc từ $name. Đã có Pro: đăng nhập ở Cài đặt › Tài khoản.';
+  }
+
+  @override
+  String cloudLockedMessage(String name) {
+    return 'Đăng nhập Hilody ở Cài đặt › Tài khoản để dùng tiếp. Tài khoản $name và bài trong Thư viện giữ nguyên.';
+  }
+
+  @override
+  String get cloudPagingStalled => 'Danh sách còn nữa.';
+
+  @override
+  String get cloudPagingStalledEmpty =>
+      'Chưa thấy gì, nhưng danh sách còn nữa.';
+
+  @override
+  String get cloudPagingReadMore => 'Tải tiếp';
 
   @override
   String get skinsStoreButton => 'Cửa hàng';

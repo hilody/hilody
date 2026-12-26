@@ -5,11 +5,26 @@ import '../../../library/state/cloud/cloud_account_states_impl.dart';
 
 /// IDs belong to the adapter. Only the edges we visited define ancestry.
 class FolderCloudPickerSource implements KFolderPickerSource {
-  FolderCloudPickerSource(this.name, this.open, {this.rootLabel, this.onError});
+  FolderCloudPickerSource(
+    this.name,
+    this.open, {
+    this.borrow,
+    this.rootLabel,
+    this.onError,
+    this.opensMusic = true,
+  });
   final String name;
   final Future<StorageProvider> Function() open;
+
+  /// Keeps the storage open while a level is read, when the account is edited
+  /// or tried again meanwhile.
+  final void Function() Function(StorageProvider)? borrow;
   final String? rootLabel;
   final void Function(SourceError)? onError;
+
+  /// Starts in a folder named "music", when there is one. Not for a source
+  /// whose folders are not directories.
+  final bool opensMusic;
   final _nodes = <String, ({String label, String parent})>{};
   CancelToken? _active;
   void dispose() => _active?.cancel();
@@ -22,6 +37,7 @@ class FolderCloudPickerSource implements KFolderPickerSource {
     _active?.cancel();
     final token = _active = CancelToken();
     final provider = await open();
+    final end = borrow?.call(provider);
     Future<KFolderLevel> read(String key) async {
       final entries = <KFolderEntry>[];
       String? page;
@@ -78,13 +94,17 @@ class FolderCloudPickerSource implements KFolderPickerSource {
       );
     }
 
-    final result = await read(_nodes.containsKey(id) ? id! : '');
-    if (id == null) {
-      final music = result.entries.firstWhereOrNull(
-        (e) => const {'music', 'nhạc'}.contains(e.name.toLowerCase()),
-      );
-      if (music != null) return read(music.id);
+    try {
+      final result = await read(_nodes.containsKey(id) ? id! : '');
+      if (id == null && opensMusic) {
+        final music = result.entries.firstWhereOrNull(
+          (e) => const {'music', 'nhạc'}.contains(e.name.toLowerCase()),
+        );
+        if (music != null) return await read(music.id);
+      }
+      return result;
+    } finally {
+      end?.call();
     }
-    return result;
   }
 }

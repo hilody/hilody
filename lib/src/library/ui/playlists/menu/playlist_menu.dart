@@ -5,7 +5,7 @@ import '../../../domain/playlists/playlist_models.dart';
 import '../../../state/playlists/playlist_page_controller.dart';
 import '../../../state/playlists/playlist_providers.dart';
 import '../../menus/keep_rows.dart';
-import '../../menus/menu_loaders.dart' show ItemGoneException;
+import '../../menus/menu_loaders.dart' show ItemGoneException, menuEnvForAi;
 import '../../menus/menu_model.dart';
 import '../../menus/open_menu.dart';
 import '../../playlist_common/playlist_labels.dart';
@@ -51,7 +51,7 @@ Future<void> openPlaylistMenu(
     );
     return _buildSpec(
       detail,
-      env,
+      await menuEnvForAi(container, env, [for (final info in infos) info.id]),
       keep: keep,
       onOwnPage: onOwnPage,
       desktop: desktop,

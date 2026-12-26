@@ -29,6 +29,8 @@ Future<List<CloudFolderRoot>> cloudFolderRoots(
           host: _hostOf(r.readNullable<String>('root')),
           folderKey: r.read<String>('folder_key'),
           displayPath: r.read<String>('display_path'),
+          songsDirectly:
+              traitsOf(r.read<String>('kind'))?.songsDirectlyInFolder ?? false,
         ),
       )
       .get();

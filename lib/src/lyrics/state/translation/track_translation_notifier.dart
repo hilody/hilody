@@ -83,6 +83,7 @@ class TrackTranslation extends Notifier<TranslationView> {
     ref.listen(translationOnProvider, (_, _) => refresh());
     ref.listen(trackLyricsProvider(trackId), (_, _) => refresh());
     ref.listen(effectiveTranslationServiceProvider, (_, _) => refresh());
+    ref.listen(translationAiBlockedProvider(trackId), (_, _) => refresh());
     ref.listen(trackTranslationTargetProvider(trackId), (_, _) => refresh());
     ref.listen(translationTargetProvider, (_, _) => refresh());
     ref.listen(translationAppLanguageProvider, (_, _) => refresh());
@@ -187,6 +188,16 @@ class TrackTranslation extends Notifier<TranslationView> {
   }
 
   Future<void> _resolve(TranslationPlan plan, int gen, bool afterJob) async {
+    if (plan.aiBlocked) {
+      _drop();
+      _watchConfig(null);
+      _emit(
+        const TranslationView(
+          status: TranslationStatus.failed(TranslationFailure.notForAi()),
+        ),
+      );
+      return;
+    }
     final cache = cacheStore;
     final service = plan.service;
     _watchConfig(service);

@@ -3974,6 +3974,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Added to Favorites and library';
 
   @override
+  String get libraryAiNotForSong =>
+      'The source of this song does not allow its data to be used with AI.';
+
+  @override
+  String get libraryAiNotForSongs =>
+      'The source of these songs does not allow their data to be used with AI.';
+
+  @override
   String get playlistFavoritesName => 'Favorites';
 
   @override
@@ -10836,6 +10844,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get lyricsTranslateNotForAiTitle => 'Cannot translate with AI';
+
+  @override
+  String get lyricsReadingNotForAiTitle => 'Cannot add pronunciation with AI';
+
+  @override
   String get pluginsStoreTitle => 'Plugin store';
 
   @override
@@ -14669,6 +14683,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Choose a skill (or type / in the message box)';
 
   @override
+  String aiChatNoticeChipNotForAi(String chip) {
+    return 'The music source of the chip “$chip” does not allow its data to be used with AI. Nothing was sent.';
+  }
+
+  @override
   String get aiSetServicesTitle => 'AI services';
 
   @override
@@ -16789,6 +16808,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Make sure the server is running and on the same network. Songs in your library will play once you reconnect.';
 
   @override
+  String get cloudKeyringTitle => 'Can’t open this device’s keyring';
+
+  @override
+  String get cloudKeyringMessage =>
+      'Hilody couldn’t read the saved sign-in, so it can’t open this account. The account and the songs in your library are still there.';
+
+  @override
+  String get cloudKeyringBroken =>
+      'If the keyring is broken for good, sign in again.';
+
+  @override
+  String get cloudSignInAgain => 'Sign in again';
+
+  @override
   String cloudSongs(Object n) {
     return '$n songs';
   }
@@ -17236,6 +17269,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get cloudFolderKeepTooMany =>
+      'This folder has more than 1,000 songs. Add it to the library and keep it from there.';
+
+  @override
+  String get cloudFolderKeepTooManyFolders =>
+      'This folder has too many subfolders. Add it to the library and keep it from there.';
+
+  @override
+  String get cloudKeepReading => 'Reading the song list…';
+
+  @override
   String get cloudOfflineTitle => 'No internet connection.';
 
   @override
@@ -17415,6 +17459,31 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get cloudRetainedUnsupported =>
       'Liked songs and songs in playlists stay, dimmed. History keeps song titles.';
+
+  @override
+  String cloudLockedTitle(String name) {
+    return '$name needs Hilody Pro.';
+  }
+
+  @override
+  String cloudLockedNoAccount(String name) {
+    return 'With Pro you can listen to music from $name. Already have Pro? Sign in under Settings › Account.';
+  }
+
+  @override
+  String cloudLockedMessage(String name) {
+    return 'Sign in to Hilody under Settings › Account to go on. Your $name accounts and the songs in your Library stay.';
+  }
+
+  @override
+  String get cloudPagingStalled => 'There’s more to load.';
+
+  @override
+  String get cloudPagingStalledEmpty =>
+      'Nothing found yet, but there’s more to load.';
+
+  @override
+  String get cloudPagingReadMore => 'Load more';
 
   @override
   String get skinsStoreButton => 'Store';

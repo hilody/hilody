@@ -65,6 +65,7 @@ NowPlayingLayout? nowPlayingArcLayout({
   required NowPlayingArcNeeds needs,
   TallRow? cardRow,
   TallRow? blockRow,
+  double? roundMin,
   required NowPlayingLyricsKind chosen,
 }) {
   // A sum of scaled heights may land a hair under a whole dp.
@@ -150,7 +151,14 @@ NowPlayingLayout? nowPlayingArcLayout({
       }
     case NowPlayingLyricsKind.card:
   }
-  return fit(NowPlayingLyricsKind.card, 0, cardRow);
+  // The page of lyrics is worth less here: the round cover leaves little.
+  return fit(
+    NowPlayingLyricsKind.card,
+    0,
+    cardRow == null || roundMin == null
+        ? cardRow
+        : (want: cardRow.want, min: roundMin),
+  );
 }
 
 /// How far down the cover is clear of the resting bar's touch band.

@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/lyrics_display_prefs.dart';
-import 'style/code_font.dart' show lyricsFaceWeight;
+import 'style/code_font.dart' show lyricsFace;
 
 /// The least opacity a line that is not sung may have under this theme,
 /// whatever the dimming setting: over a picture it must stay readable.
@@ -36,9 +36,10 @@ TextStyle lyricsLineStyle(
   required double size,
   required bool current,
   required LyricsDim dim,
+  String text = '',
 }) {
   final scheme = Theme.of(context).colorScheme;
-  return lyricsFaceWeight(
+  return lyricsFace(
     Theme.of(context).textTheme.bodyLarge!.copyWith(
       fontSize: size,
       fontWeight: FontWeight.w700,
@@ -48,6 +49,7 @@ TextStyle lyricsLineStyle(
           ? scheme.onSurface
           : scheme.onSurface.withValues(alpha: lyricsDimAlpha(context, dim)),
     ),
+    text,
   );
 }
 

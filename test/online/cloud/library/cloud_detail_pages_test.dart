@@ -44,9 +44,11 @@ import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../support/browse_lookup.dart';
 import '../../../database/support/test_db.dart';
 import '../../../support/async_settle.dart';
 import '../../../support/cloud_kinds.dart';
+import '../../../support/cloud_lock.dart';
 import '../../../support/fake_playback_commands.dart';
 import '../../../support/icon_button_finders.dart';
 import '../../../support/memory_settings_store.dart';
@@ -325,6 +327,7 @@ Future<_DetailEnv> _pumpDetailRoute(
   List<Override> Function(AppDatabase db)? extraOverrides,
   double dpr = 1,
   Object? extra,
+  bool settle = true,
 }) async {
   tester.view.physicalSize = Size(412 * dpr, 840 * dpr);
   tester.view.devicePixelRatio = dpr;
@@ -372,7 +375,7 @@ Future<_DetailEnv> _pumpDetailRoute(
       cloudAccountsProvider.overrideWith((ref) => Stream.value(list)),
       cloudBrowseClockProvider.overrideWithValue(() => now),
       cloudBrowseLookupProvider.overrideWithValue(
-        (uid, cancel) async => byUid[uid],
+        browseLookup((uid, cancel) async => byUid[uid]),
       ),
       cloudBrowseTouchProvider.overrideWithValue((uid) async {}),
       localLibraryCoverLookupProvider.overrideWithValue((
@@ -428,7 +431,12 @@ Future<_DetailEnv> _pumpDetailRoute(
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+    await tester.pump();
+  }
   return _DetailEnv(
     db: db,
     container: container,
@@ -2690,4 +2698,132 @@ void main() {
       expect(holdsByLocator['p-removed']?.deletedAt, 2000);
     },
   );
+
+  for (final (page, path) in [
+    ('album', cloudAlbumPath('subsonic', 'sub-1', 'al-1')),
+    ('artist', cloudArtistPath('subsonic', 'sub-1', 'ar-1')),
+    ('top songs', cloudArtistTopSongsPath('subsonic', 'sub-1', 'ar-1')),
+    ('playlist', cloudPlaylistPath('subsonic', 'sub-1', 'pl-1')),
+  ]) {
+    testWidgets('the $page page follows a lock while open', (tester) async {
+      final locked = ValueNotifier(true);
+      addTearDown(locked.dispose);
+      var loads = 0;
+      // Long enough to scroll, so a page built again would show its top.
+      final songs = [
+        for (var i = 0; i < 30; i++) _song('t-$i', 'Song $i', 'The Weeknd'),
+      ];
+      final browse = _FakeDetailBrowse(
+        onAlbum: (id) async {
+          loads++;
+          return Ok(
+            CloudAlbumDetail(
+              album: const CloudAlbumCard(
+                accountUid: 'sub-1',
+                id: 'al-1',
+                title: 'After Hours',
+              ),
+              songs: songs,
+            ),
+          );
+        },
+        onArtist: (id) async {
+          loads++;
+          return Ok(
+            CloudArtistDetail(
+              artist: const CloudArtistCard(
+                accountUid: 'sub-1',
+                id: 'ar-1',
+                name: 'The Weeknd',
+              ),
+              albums: const [],
+              topSongs: songs,
+            ),
+          );
+        },
+        onPlaylist: (id) async {
+          loads++;
+          return Ok(
+            CloudPlaylistDetail(
+              playlist: const CloudPlaylistCard(
+                accountUid: 'sub-1',
+                id: 'pl-1',
+                name: 'Night Drive',
+                songCount: 30,
+              ),
+              songs: songs,
+            ),
+          );
+        },
+      );
+      await _pumpDetailRoute(
+        tester,
+        initialLocation: path,
+        browse: browse,
+        extraOverrides: (_) => [cloudLockOverride(locked)],
+      );
+      expect(find.textContaining('cần Hilody Pro.'), findsOneWidget);
+      expect(loads, 0);
+
+      locked.value = false;
+      await tester.pumpAndSettle();
+      final loaded = loads;
+      ScrollPosition position() =>
+          tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+      position().jumpTo(300);
+      await tester.pumpAndSettle();
+
+      locked.value = true;
+      await tester.pumpAndSettle();
+      expect(find.textContaining('cần Hilody Pro.'), findsOneWidget);
+      expect(find.textContaining('Song '), findsNothing);
+
+      locked.value = false;
+      await tester.pumpAndSettle();
+      expect(position().pixels, 300);
+      expect(loads, loaded);
+    });
+  }
+
+  testWidgets('unlocking reloads a detail page the lock cut off', (
+    tester,
+  ) async {
+    final locked = ValueNotifier(false);
+    addTearDown(locked.dispose);
+    final answer = Completer<Result<CloudAlbumDetail, SourceError>>();
+    var loads = 0;
+    final browse = _FakeDetailBrowse(
+      onAlbum: (id) async {
+        if (++loads == 1) return answer.future;
+        return Ok(
+          CloudAlbumDetail(
+            album: const CloudAlbumCard(
+              accountUid: 'sub-1',
+              id: 'al-1',
+              title: 'After Hours',
+            ),
+            songs: [_song('t-1', 'Blinding Lights', 'The Weeknd')],
+          ),
+        );
+      },
+    );
+    await _pumpDetailRoute(
+      tester,
+      initialLocation: cloudAlbumPath('subsonic', 'sub-1', 'al-1'),
+      browse: browse,
+      extraOverrides: (_) => [cloudLockOverride(locked)],
+      settle: false,
+    );
+    locked.value = true;
+    await tester.pump();
+    await tester.pump();
+    answer.complete(const Err(SourceError(SourceErrorKind.protocol)));
+    await tester.pump();
+    await tester.pump();
+
+    locked.value = false;
+    await tester.pumpAndSettle();
+    expect(find.text('Blinding Lights'), findsOneWidget);
+    expect(loads, 2);
+  });
 }

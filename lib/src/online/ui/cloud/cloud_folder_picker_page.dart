@@ -9,6 +9,7 @@ import '../../../../l10n/gen/app_localizations.dart';
 // reuse-ok: ui-no-data: types FolderReceipt, FolderAdded, AlreadyCovered
 import '../../../database/remote_library_folders.dart'
     show AlreadyCovered, FolderAdded, FolderReceipt;
+import '../../../extension/state/extension_providers.dart';
 // reuse-ok: ui-no-data: CloudAccountRepository: addLibraryFolder, undoAdd
 import '../../../library/data/cloud/cloud_account_repository.dart';
 import '../../../library/domain/cloud/library_folder_cover.dart';
@@ -52,7 +53,12 @@ class _PickerState extends ConsumerState<CloudFolderPickerPage> {
     final dismissLabel = widget.afterAdd ? l.cloudSkip : l.scanSetupSheetCancel;
     final accounts = ref.watch(cloudAccountsProvider);
     final keys = ref.watch(cloudFoldersProvider(uid));
-    final name = accounts.value?.where((a) => a.uid == uid).firstOrNull?.name;
+    final account = accounts.value?.where((a) => a.uid == uid).firstOrNull;
+    final name = account?.name;
+    // The whole account of such a source would show its folders by their ids.
+    final songsDirectly = ref
+        .watch(songsDirectlyKindsProvider)
+        .contains(account?.kind);
     final storage = ref.watch(cloudStorageProvider(uid));
     final missingAccount =
         accounts.hasValue && !accounts.isLoading && name == null;
@@ -92,11 +98,14 @@ class _PickerState extends ConsumerState<CloudFolderPickerPage> {
     } else if (name == null || keys.value == null) {
       body = Center(child: KProgressBar(semanticLabel: l.cloudLoading));
     } else {
+      final container = ProviderScope.containerOf(context, listen: false);
       final source = _source ??= FolderCloudPickerSource(
         name,
         () => ref.read(cloudStorageProvider(uid).future),
+        borrow: (storage) => borrowCloudStorage(container, storage),
         rootLabel: l.cloudRootFolder,
         onError: (e) => ref.read(cloudSyncProvider).reportError(uid, e),
+        opensMusic: !songsDirectly,
       );
       LibraryFolderCover cover(KFolderLevel level) => coverOf(
         keys.requireValue,
@@ -120,7 +129,10 @@ class _PickerState extends ConsumerState<CloudFolderPickerPage> {
                 empty: l.cloudNoChildren,
                 upHint: l.scanFolderPickerUpHint,
               ),
-              primaryEnabled: (level) => !_saving && cover(level) is NoCover,
+              primaryEnabled: (level) =>
+                  !_saving &&
+                  cover(level) is NoCover &&
+                  !(songsDirectly && (level.id ?? '').isEmpty),
               primaryLabel: (level) => switch (cover(level)) {
                 NoCover() => l.cloudUse,
                 InLibrary() => l.cloudIncluded,
@@ -138,6 +150,7 @@ class _PickerState extends ConsumerState<CloudFolderPickerPage> {
                   final result = await repo.addLibraryFolder(
                     uid,
                     level.id ?? '',
+                    displayPath: level.title,
                   );
                   if (!mounted) return;
                   switch (result) {

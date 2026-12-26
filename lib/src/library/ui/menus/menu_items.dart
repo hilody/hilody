@@ -146,7 +146,8 @@ MenuItemSpec askAiRow(
     id,
     icon: KIcons.ai,
     title: title,
-    enabled: enabled,
+    subtitle: env.aiBlockedReason,
+    enabled: enabled && env.aiBlockedReason == null,
     action: MenuAction.run((ctx) => entry.ask(ctx, target)),
   );
 }

@@ -1,8 +1,8 @@
 import 'package:drift/drift.dart' show QueryRow, TableUpdate, Variable;
 
 import '../../../database/database.dart';
-import '../../../foundation/path/posix_path.dart';
 import '../../../media/domain/library_keys.dart';
+import '../../domain/cloud/song_folder.dart';
 import '../../domain/scan/album_grouping.dart';
 import 'scan_yield.dart';
 
@@ -105,13 +105,17 @@ Future<AlbumResolveResult> albumResolvePass(
   final trackUpdates = <_TrackUpdate>[];
 
   if (baseTitleKeys == null) {
-    final rows = await _loadAllTracks(db);
+    final rows = await _loadAllTracks(db, grouping);
     await _resolveGrouped(db, rows, grouping, trackUpdates, pause);
   } else {
     final keys = baseTitleKeys.toList();
     for (var i = 0; i < keys.length; i += _titleChunk) {
       final end = i + _titleChunk > keys.length ? keys.length : i + _titleChunk;
-      final rows = await _loadTracksForTitles(db, keys.sublist(i, end));
+      final rows = await _loadTracksForTitles(
+        db,
+        keys.sublist(i, end),
+        grouping,
+      );
       await _resolveGrouped(db, rows, grouping, trackUpdates, pause);
       await pause.tick();
     }
@@ -188,7 +192,10 @@ const _selectCols =
     't.year, t.mb_album_id '
     'FROM tracks t JOIN sources s ON s.id = t.source_id ';
 
-Future<List<_TrackRow>> _loadAllTracks(AppDatabase db) async {
+Future<List<_TrackRow>> _loadAllTracks(
+  AppDatabase db,
+  AlbumGrouping grouping,
+) async {
   final rows = await db
       .customSelect(
         '$_selectCols WHERE t.album_base_title_key IS NOT NULL '
@@ -196,12 +203,13 @@ Future<List<_TrackRow>> _loadAllTracks(AppDatabase db) async {
         readsFrom: {db.tracks, db.sources},
       )
       .get();
-  return [for (final r in rows) _parseRow(r)];
+  return [for (final r in rows) _parseRow(r, grouping)];
 }
 
 Future<List<_TrackRow>> _loadTracksForTitles(
   AppDatabase db,
   List<String> titles,
+  AlbumGrouping grouping,
 ) async {
   final placeholders = List.filled(titles.length, '?').join(', ');
   final rows = await db
@@ -212,10 +220,10 @@ Future<List<_TrackRow>> _loadTracksForTitles(
         readsFrom: {db.tracks, db.sources},
       )
       .get();
-  return [for (final r in rows) _parseRow(r)];
+  return [for (final r in rows) _parseRow(r, grouping)];
 }
 
-_TrackRow _parseRow(QueryRow r) {
+_TrackRow _parseRow(QueryRow r, AlbumGrouping grouping) {
   final rawMbid = r.readNullable<String>('mb_album_id');
   final mbid = rawMbid == null ? null : groupKey(rawMbid);
   return _TrackRow(
@@ -224,7 +232,12 @@ _TrackRow _parseRow(QueryRow r) {
     sourceKind: r.read<String>('source_kind'),
     status: r.read<String>('status'),
     lib: r.read<int>('lib'),
-    dir: folderKeyOf(r.read<String>('rel_path')),
+    dir: songFolderOf(
+      r.read<String>('rel_path'),
+      directly: grouping.songsDirectlyKinds.contains(
+        r.read<String>('source_kind'),
+      ),
+    ).folder,
     albumArtist: r.readNullable<String>('album_artist'),
     storedBaseArtistKey: r.readNullable<String>('album_base_artist_key'),
     baseTitleKey: r.read<String>('album_base_title_key'),

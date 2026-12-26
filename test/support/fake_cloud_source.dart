@@ -29,6 +29,18 @@ class FakeCloudServer {
   final lyrics = <String, String>{};
   int opened = 0, closed = 0, coverAsks = 0;
   final requests = <CloudOpenRequest>[];
+
+  /// The tokens [FakeLoginSource] was asked to end, in order.
+  final signedOut = <String>[];
+
+  /// Tokens its `connect` refuses.
+  final dead = <String>{};
+
+  /// Run inside its `signOut`, with what that provider was opened with.
+  Future<void> Function(CloudOpenRequest request)? onSignOut;
+
+  /// Its `connect` and its `close` wait for these.
+  Future<void>? holdConnect, holdClose;
 }
 
 /// A source without an address: the sign-in alone tells who the account is.
@@ -46,6 +58,8 @@ class FakeCloudSource implements CloudSource {
     scansIntoLibrary: false,
     hasFileNames: false,
     refreshesSongs: true,
+    loginInKeyring: false,
+    songsDirectlyInFolder: false,
   );
 
   @override
@@ -97,6 +111,8 @@ class FakeFolderSource implements CloudSource {
     scansIntoLibrary: true,
     hasFileNames: true,
     refreshesSongs: false,
+    loginInKeyring: false,
+    songsDirectlyInFolder: false,
   );
 
   @override
@@ -364,4 +380,79 @@ CloudSourceEntry fakeFolderEntry(FakeCloudServer server) => CloudSourceEntry(
   emptyText: (_) => 'No folder account',
   accountPage: (_, {uid, prefill, setupPath}) =>
       FakeAccountPage(kind: 'fake-folder', uid: uid),
+);
+
+/// A [FakeCloudSource] that keeps its login in the keyring, as
+/// `{'token': ..., 'who': ...}`, and can end its session.
+class FakeLoginSource extends FakeCloudSource {
+  FakeLoginSource(super.server);
+
+  @override
+  String get kind => 'fake-login';
+
+  @override
+  CloudSourceTraits get traits => const CloudSourceTraits(
+    browseView: CloudBrowseView.library,
+    savesCollections: false,
+    scansIntoLibrary: false,
+    hasFileNames: false,
+    refreshesSongs: true,
+    loginInKeyring: true,
+    songsDirectlyInFolder: false,
+  );
+
+  @override
+  StorageProvider open(CloudOpenRequest request) {
+    server.requests.add(request);
+    server.opened++;
+    return _LoginProvider(server, request);
+  }
+}
+
+class _LoginProvider extends _FakeProvider implements SignOutProvider {
+  _LoginProvider(super.server, super.request);
+
+  @override
+  Future<Result<ConnectionResult, SourceError>> connect({
+    required CancelToken cancel,
+  }) async {
+    await server.holdConnect;
+    final auth = request.storedAuth ?? await request.login?.read();
+    final token = auth?['token'];
+    if (auth == null || server.dead.contains(token)) {
+      return const Err(SourceError(SourceErrorKind.authFailed));
+    }
+    return Ok(ConnectionResult(auth: auth, account: auth['who']! as String));
+  }
+
+  @override
+  Future<Result<void, SourceError>> signOut({
+    required CancelToken cancel,
+  }) async {
+    final auth = request.storedAuth ?? await request.login?.read();
+    await server.onSignOut?.call(request);
+    server.signedOut.add(auth?['token'] as String? ?? '');
+    return const Ok(null);
+  }
+
+  @override
+  Future<void> close() async {
+    await server.holdClose;
+    await super.close();
+  }
+}
+
+CloudSourceEntry fakeLoginEntry(
+  FakeCloudServer server, {
+  ProFeature? requiredFeature,
+}) => CloudSourceEntry(
+  source: FakeLoginSource(server),
+  name: (_) => 'Fake login',
+  shortName: (_) => 'Login',
+  icon: KIcons.placeholder,
+  hint: (_) => 'Fake login',
+  emptyText: (_) => 'No login account',
+  accountPage: (_, {uid, prefill, setupPath}) =>
+      FakeAccountPage(kind: 'fake-login', uid: uid),
+  requiredFeature: requiredFeature,
 );

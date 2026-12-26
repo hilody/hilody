@@ -2,6 +2,7 @@ import '../net/source_http_client.dart';
 import '../net/source_address.dart';
 import '../result.dart';
 import 'source_error.dart';
+import 'stored_login.dart';
 import 'storage_provider.dart';
 
 /// How the pages of a source are laid out. Asked before a provider exists.
@@ -22,7 +23,9 @@ abstract interface class CloudSource {
   bool sameServer(String rootA, String rootB);
 
   /// Builds a provider without network. Returns a new object on every call.
-  /// Throws [SourceError] `authFailed` when the credentials are missing.
+  /// Throws [SourceError] `authFailed` when the credentials are missing. With
+  /// `loginInKeyring` a missing login is only known at the first network call,
+  /// which answers `authFailed`; `open` does not throw it.
   ///
   /// A source that holds one connection per account shares it itself, by
   /// [CloudOpenRequest.accountUid]. An opening with `accountUid` null never
@@ -42,6 +45,8 @@ final class CloudOpenRequest {
     this.accountUid,
     this.password,
     this.storedAuth,
+    this.login,
+    this.loginGeneration,
   });
 
   /// Accepts every TLS certificate. Use it only for a server whose address the
@@ -61,6 +66,13 @@ final class CloudOpenRequest {
 
   /// The login of an existing account.
   final Map<String, Object?>? storedAuth;
+
+  /// Set instead of [storedAuth] for an account of a `loginInKeyring` source.
+  final StoredLogin? login;
+
+  /// Changes at every sign-in: a source shares a connection by
+  /// `(accountUid, loginGeneration)`.
+  final String? loginGeneration;
 }
 
 /// Traits decide which path the app takes. Interfaces are only how that path
@@ -72,6 +84,8 @@ final class CloudSourceTraits {
     required this.scansIntoLibrary,
     required this.hasFileNames,
     required this.refreshesSongs,
+    required this.loginInKeyring,
+    required this.songsDirectlyInFolder,
   });
   final CloudBrowseView browseView;
 
@@ -92,6 +106,16 @@ final class CloudSourceTraits {
   /// One song can be asked again by its locator: the provider is then a
   /// `SongRefreshProvider`.
   final bool refreshesSongs;
+
+  /// The login is kept in the device keyring, never in the database. Such an
+  /// account is added by its own sign-in, not by address and password.
+  final bool loginInKeyring;
+
+  /// Songs sit directly in their library folder: the folder key is the first
+  /// part of a locator, and the parts between it and the file name are ids the
+  /// app never shows. Such a source leaves `CloudSongItem.relPath` empty, and
+  /// names a folder with `displayPath`. Only with [scansIntoLibrary].
+  final bool songsDirectlyInFolder;
 }
 
 /// Optional: a provider that holds a connection. Called once per open.

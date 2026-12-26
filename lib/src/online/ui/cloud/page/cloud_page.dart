@@ -19,6 +19,7 @@ import '../cloud_kinds.dart';
 import '../cloud_routes.dart';
 import '../folder/folder_cloud_body.dart';
 import '../library/library_cloud_body.dart';
+import 'cloud_lock_gate.dart';
 import 'cloud_page_header.dart';
 import 'cloud_page_states.dart';
 import 'cloud_search_field.dart';
@@ -172,10 +173,13 @@ class _CloudPageState extends ConsumerState<CloudPage> {
         kind: kind,
         onSources: widget.onSources,
         sourcesFocus: widget.sourcesFocus,
-        child: CloudEmptyAccountsView(
-          kind: kind,
-          onAddAccount: () => context.push<void>('${kind.accountsPath}/add'),
-        ),
+        child: watchCloudLocked(ref, kind.name)
+            ? CloudLockedView(kind: kind)
+            : CloudEmptyAccountsView(
+                kind: kind,
+                onAddAccount: () =>
+                    context.push<void>('${kind.accountsPath}/add'),
+              ),
       );
     }
 
@@ -203,42 +207,46 @@ class _CloudPageState extends ConsumerState<CloudPage> {
       kind: kind,
       onSources: widget.onSources,
       sourcesFocus: widget.sourcesFocus,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          CloudSearchField(
-            kind: kind,
-            accountName: viewed.name,
-            controller: _search,
-            accountButtonKey: _accountButtonKey,
-            enabled: !offline,
-            onChanged: _onQueryChanged,
-            onOpenAccounts: () => unawaited(
-              showCloudAccountSheet(
-                context,
-                ref,
-                kind: kind,
-                anchor: _accountButtonKey,
-                kindAccounts: kindAccounts,
-                viewedUid: viewed.uid,
+      child: CloudLockGate(
+        kind: kind,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            CloudSearchField(
+              kind: kind,
+              accountName: viewed.name,
+              controller: _search,
+              accountButtonKey: _accountButtonKey,
+              enabled: !offline,
+              onChanged: _onQueryChanged,
+              onOpenAccounts: () => unawaited(
+                showCloudAccountSheet(
+                  context,
+                  ref,
+                  kind: kind,
+                  anchor: _accountButtonKey,
+                  kindAccounts: kindAccounts,
+                  viewedUid: viewed.uid,
+                ),
               ),
             ),
-          ),
-          Expanded(
-            child: _body(
-              context,
-              kind: kind,
-              viewed: viewed,
-              offline: offline,
-              status: status,
+            Expanded(
+              child: _body(
+                context,
+                kind: kind,
+                viewed: viewed,
+                offline: offline,
+                status: status,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
     // Esc (and Back) clear the search before they leave the page.
     return PageLayerScope(
-      active: _query.trim().isNotEmpty,
+      // A hidden search has nothing for Back to clear.
+      active: _query.trim().isNotEmpty && !watchCloudLocked(ref, kind.name),
       closeTop: () {
         _clearSearch();
         return true;
@@ -267,6 +275,7 @@ class _CloudPageState extends ConsumerState<CloudPage> {
     if (status.phase == SyncPhase.failed) {
       return CloudUnreachableView(
         accountName: viewed.name,
+        error: status.error,
         onRetry: ref.watch(cloudSourceBlockProvider(kind.name)) != null
             ? null
             : () => unawaited(_retryAccount(viewed)),

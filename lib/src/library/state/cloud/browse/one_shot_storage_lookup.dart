@@ -27,10 +27,31 @@ final class OneShotStorageLookup {
   bool _disposed = false;
   final _aborts = <void Function()>{};
 
+  /// Resolves the storage of [uid] and borrows it while [body] runs.
+  Future<T> use<T>(
+    String uid,
+    Future<T> Function(StorageProvider storage) body, {
+    CancelToken? cancel,
+  }) async {
+    void Function()? end;
+    try {
+      final storage = await resolve(
+        uid,
+        cancel: cancel,
+        // In the listener: the storage is given back once nobody listens.
+        onValue: (storage) => end = borrowCloudStorage(_ref.container, storage),
+      );
+      return await body(storage);
+    } finally {
+      end?.call();
+    }
+  }
+
   Future<StorageProvider> resolve(
     String uid, {
     CancelToken? cancel,
     Duration? timeout,
+    void Function(StorageProvider storage)? onValue,
   }) async {
     if (_disposed || (cancel?.isCancelled ?? false)) {
       throw const SourceError(SourceErrorKind.cancelled);
@@ -104,7 +125,12 @@ final class OneShotStorageLookup {
             done.completeError(next.error!, next.stackTrace);
             cleanup();
           } else if (next.hasValue) {
-            done.complete(next.requireValue);
+            try {
+              onValue?.call(next.requireValue);
+              done.complete(next.requireValue);
+            } on SourceError catch (e, s) {
+              done.completeError(e, s);
+            }
             cleanup();
           }
         },

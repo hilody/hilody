@@ -88,6 +88,12 @@ TranslateStatusText failureStatusText(
   ),
   PluginGone() => goneStatusText(l10n),
   NoService() => unsetStatusText(l10n),
+  NotForAi() => TranslateStatusText(
+    icon: KIcons.errorCircle,
+    title: l10n.lyricsTranslateNotForAiTitle,
+    line: l10n.libraryAiNotForSong,
+    actions: const [TranslateAction.changeService],
+  ),
 };
 
 /// The strip of a failed AI reading: the translation's words where they do not
@@ -111,6 +117,12 @@ TranslateStatusText? readingFailureText(
   );
   return switch (failure) {
     PluginGone() || NoService() => null,
+    // Every reading plugin is an AI one: nothing to change to.
+    NotForAi() => own(
+      l10n.lyricsReadingNotForAiTitle,
+      l10n.libraryAiNotForSong,
+      const [],
+    ),
     NetworkFailure() ||
     ServerFailure() ||
     BadKey() ||
@@ -189,4 +201,6 @@ String failureReason(
   ),
   PluginGone() => l10n.lyricsTranslateReasonGone,
   NoService() => l10n.lyricsTranslateReasonNoService,
+  // Never stops a run half way: nothing of such a song is sent.
+  NotForAi() => l10n.libraryAiNotForSong,
 };

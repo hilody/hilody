@@ -347,6 +347,7 @@ final cloudPlayTouchProvider = Provider<CloudPlayTouch>((ref) {
   final refresher = CloudSongRefresh(
     db,
     providerFor: providerFor,
+    borrow: sessions.borrow,
     traitsOf: traitsOf,
     // Metadata 401 stays on the metadata path so active playback sessions are
     // never invalidated by a background getSong failure.
@@ -374,13 +375,18 @@ final cloudPlayTouchProvider = Provider<CloudPlayTouch>((ref) {
       if (!ref.mounted) return;
       final provider = providerFor(uid);
       if (provider == null) return;
-      await sidecarCovers.load(
-        sourceId,
-        coverLocator: coverLocator,
-        coverSrc: coverSrc,
-        provider: provider,
-        cancel: CancelToken(),
-      );
+      final end = sessions.borrow(provider);
+      try {
+        await sidecarCovers.load(
+          sourceId,
+          coverLocator: coverLocator,
+          coverSrc: coverSrc,
+          provider: provider,
+          cancel: CancelToken(),
+        );
+      } finally {
+        end();
+      }
     },
     isAccountReady: (uid) =>
         ref.mounted && sync.status(uid).phase != SyncPhase.needsLogin,

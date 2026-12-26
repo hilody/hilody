@@ -23,7 +23,9 @@ import '../../data/cloud/cloud_account_repository.dart';
 import '../../data/cloud/cloud_connections.dart';
 import '../../data/cloud/cloud_cover_redo.dart';
 import '../../data/cloud/enrich_runner.dart';
+import '../../data/cloud/playback/cloud_account_sessions.dart';
 import 'cloud_accounts_providers.dart';
+import 'cloud_login_vault_provider.dart';
 import 'cloud_play_touch.dart';
 import 'cloud_sync_controller.dart';
 
@@ -86,6 +88,7 @@ Override cloudServicesOverride({
     sourceOf: (kind) =>
         ref.read(extensionRegistryProvider).cloudSource(kind)?.source,
     blockOf: (kind) => ref.read(cloudSourceBlockProvider(kind)),
+    vault: () => ref.read(cloudLoginVaultProvider),
   );
   // Providers start to close before their client does.
   ref.onDispose(() => unawaited(connections.closeAll()));
@@ -182,7 +185,11 @@ Future<void> retryCloudAccount(WidgetRef ref, String uid) async {
   StorageProvider? provider;
   try {
     provider = connections.openAccount(row.source);
-    final result = await provider.connect(cancel: CancelToken());
+    final opened = provider;
+    final result = await connections.use(
+      opened,
+      () => opened.connect(cancel: CancelToken()),
+    );
     if (result case Err(:final error)) failure = error;
   } on SourceError catch (error) {
     failure = error;
@@ -199,6 +206,64 @@ Future<void> retryCloudAccount(WidgetRef ref, String uid) async {
   }
 }
 
+/// Lends [body] the connection that account [uid] plays through, opening it
+/// only when nothing is playing from it, and takes it back when [body] ends,
+/// also with an error. The token is cancelled when the account is removed or
+/// signs in again. A removed, locked or unknown account is not opened; a
+/// refused login is reported like one of a song.
+Future<Result<T, SourceError>> withCloudAccount<T>(
+  WidgetRef ref,
+  String uid,
+  Future<Result<T, SourceError>> Function(
+    StorageProvider provider,
+    CancelToken cancel,
+  )
+  body,
+) async {
+  final sessions = ref.read(cloudAccountSessionsProvider);
+  final connections = ref.read(cloudServicesProvider).connections;
+  await sessions.ready;
+  final account = sessions.live(uid);
+  if (account == null) {
+    return const Err(SourceError(SourceErrorKind.notFound));
+  }
+  // The sessions never ask for the licence: a playing song plays to its end.
+  if (connections.blockOf(account.kind) != null) {
+    return const Err(SourceError(SourceErrorKind.protocol));
+  }
+  final StorageProvider provider;
+  switch (sessions.providerFor(uid)) {
+    case Ok(:final value):
+      provider = value;
+    case Err(:final error):
+      return Err(
+        SourceError(switch (error) {
+          CloudProviderFailure.needsLogin => SourceErrorKind.authFailed,
+          CloudProviderFailure.removed => SourceErrorKind.notFound,
+          _ => SourceErrorKind.protocol,
+        }),
+      );
+  }
+  final cancel = CancelToken();
+  final forget = sessions.addDropListener((dropped) {
+    if (dropped == uid) cancel.cancel();
+  });
+  Result<T, SourceError> result;
+  try {
+    result = await connections.use(provider, () => body(provider, cancel));
+  } on SourceError catch (error) {
+    result = Err(error);
+  } finally {
+    forget();
+  }
+  // Not for a login that was replaced while [body] ran.
+  if (result case Err(:final error)
+      when error.kind == SourceErrorKind.authFailed && !cancel.isCancelled) {
+    sessions.reportAuthFailed(uid);
+  }
+  return result;
+}
+
 /// Route cancellation reaches the network and stops pending commits before
 /// mutation. Never return late successes.
 CloudAccountRepository checkingRepository(
@@ -210,11 +275,15 @@ CloudAccountRepository checkingRepository(
   repo.sync,
   repo.events,
   defaultCancel: token,
-  wrapCheck: (provider) => _AccountCheck(provider, token),
+  limit: repo.limit,
+  isOffline: repo.isOffline,
+  needsLogin: repo.needsLogin,
+  wrapCheck: (provider) => _AccountCheck(repo.connections, provider, token),
 );
 
 class _AccountCheck implements StorageProvider, RemoteScanProvider {
-  _AccountCheck(this.provider, this.token);
+  _AccountCheck(this.connections, this.provider, this.token);
+  final CloudConnections connections;
   final StorageProvider provider;
   final CancelToken token;
   // Share one budget across connect and any root probes. Queuing a write
@@ -270,13 +339,19 @@ class _AccountCheck implements StorageProvider, RemoteScanProvider {
   @override
   Future<Result<ConnectionResult, SourceError>> connect({
     required CancelToken cancel,
-  }) => _check(() => provider.connect(cancel: token));
+  }) => _check(
+    // The check may time out here while the request still runs.
+    () => connections.use(provider, () => provider.connect(cancel: token)),
+  );
   @override
   Future<Result<ScanProbe, SourceError>> probe(
     String folderKey, {
     required CancelToken cancel,
   }) => _check(
-    () => (provider as RemoteScanProvider).probe(folderKey, cancel: token),
+    () => connections.use(
+      provider,
+      () => (provider as RemoteScanProvider).probe(folderKey, cancel: token),
+    ),
   );
 
   // This adapter is private to add/edit. No browsing, media or listing calls.

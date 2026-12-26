@@ -6,6 +6,7 @@ import 'package:logging/logging.dart';
 
 import '../../../data/cloud/browse/library_browse_service.dart';
 import '../../../domain/cloud/browse/browse_result.dart';
+import 'cloud_browse_lookup.dart';
 import 'cloud_browse_services.dart';
 import 'viewed_cloud_account.dart';
 
@@ -93,6 +94,12 @@ final class CloudDetailController<T> extends AsyncNotifier<BrowseResult<T>?> {
       _cancelInFlight();
     });
     if (uid == null) return null;
+    retryAfterUnlock(
+      ref,
+      arg.kind,
+      failed: () => state.value is BrowseFailure<T>,
+      retry: () => unawaited(refresh()),
+    );
     final hasCached = _hasCached;
     final wasCached =
         !forceRefresh && hasCached != null && hasCached(service, uid, arg.id);

@@ -9,12 +9,12 @@ import '../../../text/domain/line_reading.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
 import '../../domain/reading/reading_prefs.dart';
+import '../deck_ground.dart' show deckGroundCorners;
 import '../translation/line_translation.dart';
 import 'code_art.dart';
 import 'code_ground.dart';
 import 'code_row.dart';
 import 'code_skin.dart';
-import 'deck_code.dart';
 import 'lyric_rows.dart';
 import 'lyrics_style_look.dart';
 
@@ -80,15 +80,14 @@ class CodeLyricsLook extends LyricsStyleLook {
       backdrop(list(null));
 
   @override
-  Widget deckFrame({
-    required TrackId trackId,
-    required Lyrics lyrics,
-    required bool visible,
-    required double width,
-    required double side,
-    required TextScaler scaler,
-    required Widget Function(double end) page,
-  }) => backdrop(page(side));
+  Widget deckGround(Widget page) {
+    final ground = CodeGround(
+      drawing: drawing,
+      corners: deckGroundCorners,
+      child: page,
+    );
+    return drawing.art.isEmpty ? ground : CodeArt.of(drawing, child: ground);
+  }
 
   @override
   double get wordScale => drawing.face.scale;
@@ -203,9 +202,24 @@ class CodeLyricsLook extends LyricsStyleLook {
   }
 
   @override
-  bool get deckLabelYields => true;
+  bool get scrollsOnDeck => true;
+
+  // Rows of code are not faded into the ground.
+  @override
+  bool get deckFades => false;
 
   @override
-  Widget deckBody(BuildContext context, LyricsDeckCard card) =>
-      CodeDeck(card: card, rows: _rows, drawing: drawing);
+  double get deckLineSize => 23;
+
+  @override
+  double deckTop(bool low) => drawing.skin != null ? 12 : super.deckTop(low);
+
+  // The padding under a row.
+  @override
+  double deckTail(bool low) => KSpace.x1;
+
+  // The deck paints the ground, to the edges of the screen.
+  @override
+  Widget deckStage(LyricsStage stage, Widget Function(double height) list) =>
+      list(stage.height);
 }

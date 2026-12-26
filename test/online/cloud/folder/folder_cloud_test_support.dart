@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
@@ -9,6 +10,7 @@ import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/remote_library_folders.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/library/data/cloud/browse/browse_track_writer.dart';
 import 'package:hilody/src/library/data/cloud/cloud_account_repository.dart';
 import 'package:hilody/src/library/domain/cloud/cloud_account_prefs.dart';
@@ -16,6 +18,7 @@ import 'package:hilody/src/library/state/cloud/browse/cloud_browse_providers.dar
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
+import 'package:hilody/src/online/ui/cloud/cloud_kinds.dart';
 import 'package:hilody/src/online/ui/cloud/page/cloud_page.dart';
 import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
@@ -24,6 +27,7 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/browse_lookup.dart';
 import '../../../database/support/test_db.dart';
 import '../../../support/cloud_kinds.dart';
 import '../../../support/fake_favorites.dart';
@@ -307,6 +311,8 @@ Future<FolderCloudEnv> pumpFolderCloudPage(
   Brightness brightness = Brightness.light,
   bool disableAnimations = false,
   bool settle = true,
+  CloudKind? kind,
+  List<Override> extraOverrides = const [],
   Future<void> Function(AppDatabase db, Map<String, int> sourceIds)? seedDb,
 }) async {
   tester.view.physicalSize = Size(width, height);
@@ -364,7 +370,11 @@ Future<FolderCloudEnv> pumpFolderCloudPage(
 
   final container = ProviderContainer(
     overrides: [
-      extensionRegistryProvider.overrideWithValue(testCloudRegistry),
+      extensionRegistryProvider.overrideWithValue(
+        kind == null
+            ? testCloudRegistry
+            : (ExtensionRegistry()..addCloudSource(kind.entry)),
+      ),
       appDatabaseProvider.overrideWithValue(db),
       settingsStoreProvider.overrideWithValue(settings),
       networkCostProvider.overrideWithValue(network),
@@ -376,7 +386,7 @@ Future<FolderCloudEnv> pumpFolderCloudPage(
         BrowseTrackWriter(db, traitsOf: testTraitsOf),
       ),
       cloudBrowseLookupProvider.overrideWithValue(
-        (uid, cancel) async => adapters[uid],
+        browseLookup((uid, cancel) async => adapters[uid]),
       ),
       cloudBrowseTouchProvider.overrideWithValue((uid) async {}),
       localLibraryCoverLookupProvider.overrideWithValue(
@@ -385,6 +395,7 @@ Future<FolderCloudEnv> pumpFolderCloudPage(
       localLibraryCoverKeyLookupProvider.overrideWithValue(
         (req, {cancel}) async => null,
       ),
+      ...extraOverrides,
     ],
   );
   addTearDown(container.dispose);
@@ -400,7 +411,7 @@ Future<FolderCloudEnv> pumpFolderCloudPage(
         path: '/online',
         builder: (_, _) => Scaffold(
           body: CloudPage(
-            kind: webdavKind,
+            kind: kind ?? webdavKind,
             onSources: () => pushed.add('sources'),
             sourcesFocus: sourcesFocus,
           ),

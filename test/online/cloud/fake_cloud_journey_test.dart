@@ -275,16 +275,18 @@ Future<void> _addAndSave(_App app) async {
   await _see(t, find.textContaining('Đã thêm'));
 }
 
-/// Account sheet → manage accounts → the account → delete → confirm.
-Future<void> _removeThroughPages(_App app) async {
+/// Account sheet → manage accounts → the account → delete → confirm. A locked
+/// page has no account sheet: its own button manages the accounts.
+Future<void> _removeThroughPages(_App app, {bool locked = false}) async {
   final t = app.t;
   app.router.go('/online');
   // A toast at the bottom would take the tap meant for the sheet.
   for (var i = 0; i < 10; i++) {
     await t.pump(const Duration(seconds: 1));
   }
-  await _tap(t, find.byIcon(KIcons.personSettings));
+  if (!locked) await _tap(t, find.byIcon(KIcons.personSettings));
   await _tap(t, find.text('Quản lý tài khoản (1)'));
+  await _see(t, find.text('Home'));
   await _tap(t, find.text('Home').last);
   await _tap(t, find.text('Delete fake'));
   await _tap(
@@ -388,7 +390,7 @@ void main() {
 
       license.set(LicenseStatus.locked);
       await t.pump();
-      await _removeThroughPages(app);
+      await _removeThroughPages(app, locked: true);
     } finally {
       await app.close();
     }

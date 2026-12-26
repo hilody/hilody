@@ -5,6 +5,7 @@ import 'package:drift/drift.dart' show Variable;
 import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../../../database/database.dart';
+import '../../../../database/remote_library_folders.dart';
 import '../../../domain/cloud/browse/browse_result.dart';
 import '../../../domain/cloud/browse/browse_search_filter.dart';
 import '../../../domain/cloud/library_folder_cover.dart';
@@ -36,6 +37,7 @@ final class FolderBrowseService {
     required this._browseFor,
     required this._liveLibraryFolderKeys,
     required this._touch,
+    this._songsDirectlyInFolder = false,
   }) {
     _removeCacheListener = _cache.addRemovalListener(
       cacheKind,
@@ -52,6 +54,7 @@ final class FolderBrowseService {
   _browseFor;
   final FutureOr<Set<String>> Function(String uid) _liveLibraryFolderKeys;
   final FutureOr<void> Function(String uid) _touch;
+  final bool _songsDirectlyInFolder;
   late final _pages = BrowsePageGenerations<(String, String?)>(
     hasCachedPage: (list) => _cache.hasEntryWhere(
       cacheKind,
@@ -189,6 +192,8 @@ final class FolderBrowseService {
               isSuperseded()) {
             return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
           }
+          // Only a listing just read: a cached one may hold an older name.
+          if (_songsDirectlyInFolder) await _renameAdded(uid, decorated);
           if (pageToken == null) {
             _cache.invalidateWhere(
               cacheKind,
@@ -218,6 +223,28 @@ final class FolderBrowseService {
       _pages.end(folderGenKey, firstPageGeneration: reservedFirstPageGen);
     }
   }
+
+  /// One page of [folderId] as the server lists it, for walking a subtree: no
+  /// cache, page generation or recency touch, so the open page and the account
+  /// order are left as they are.
+  Future<BrowseResult<FolderBrowsePage>> listPage(
+    String uid, {
+    required String folderId,
+    String? pageToken,
+    required CancelToken cancel,
+  }) => _runner.run<FolderBrowsePage>(uid, (token) async {
+    final browse = await _browseFor(uid, token);
+    final gen = _runner.activeGenerationFor(uid);
+    if (gen == null) {
+      return const Err(SourceError(SourceErrorKind.cancelled));
+    }
+    final blocked = _runner.checkBeforeDispatch(uid, gen, token);
+    if (blocked != null) return Err(blocked);
+    if (browse == null) {
+      return const Err(SourceError(SourceErrorKind.notThisProtocol));
+    }
+    return browse.level(folderId, pageToken: pageToken, cancel: token);
+  }, cancel: cancel);
 
   /// Resolves the folder adapter once inside the runner and either filters
   /// session entries locally (network-free) when `supportsServerSearch` is
@@ -371,6 +398,26 @@ final class FolderBrowseService {
         return BrowseFailure(error);
       case BrowseOffline<FolderBrowsePage>():
         return const BrowseOffline();
+    }
+  }
+
+  /// A library folder the server lists under another name takes it.
+  Future<void> _renameAdded(String uid, FolderBrowseLevel level) async {
+    final added = [
+      for (final f in level.folders)
+        if (f.cover is InLibrary) f.folder,
+    ];
+    if (added.isEmpty) return;
+    final account = await CloudAccountsQuery(_db).find(uid);
+    if (account == null || account.source.deletedAt != null) return;
+    for (final folder in added) {
+      await renameRemoteLibraryFolder(
+        _db,
+        account.source.id,
+        folder.id,
+        folder.name,
+        DateTime.now().millisecondsSinceEpoch,
+      );
     }
   }
 
