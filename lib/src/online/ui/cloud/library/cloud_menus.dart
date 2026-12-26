@@ -43,6 +43,7 @@ import '../../menus/online_page_menu.dart';
 import '../../menus/browse_song_menu.dart';
 import '../../menus/online_menu_present.dart'
     show MenuFavoriteWatch, readMenuFavorite;
+import '../../menus/online_song_info_tap.dart';
 import '../../menus/online_page_cancel.dart' show pageRouteOf;
 import '../../menus/online_save_flow.dart'
     show guardOnlineLibrarySave, guardOnlinePlaylistSave;
@@ -51,6 +52,7 @@ import '../cloud_routes.dart';
 import 'cloud_cover.dart';
 import 'cloud_play.dart';
 import 'cloud_saved_actions.dart';
+import 'cloud_track_resolve.dart';
 
 final _log = Logger('cloud.menus');
 
@@ -294,7 +296,20 @@ Future<void> openCloudSongMenu(
           ),
         ),
       );
-      return (renderMenu(spec, l10n, runner), runner);
+      // One per menu, so its guard covers every tap on this menu's header.
+      final infoTap = RemoteSongInfoOpener(
+        container,
+        () => resolveCloudTrack(container, accountUid, song),
+      );
+      return (
+        renderMenu(
+          spec,
+          l10n,
+          runner,
+          onHeaderTap: (viaKeyboard) => unawaited(infoTap(root, viaKeyboard)),
+        ),
+        runner,
+      );
     },
     viaKeyboard: viaKeyboard,
     cleanup: watch.close,
