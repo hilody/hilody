@@ -60,7 +60,7 @@ void main() {
         configOf(db, rows),
         storageOf(db),
       ).read(id))!;
-      expect(rule.manifestHosts, contains('*.audius.co'));
+      expect(rule.typedHosts, isNot(contains('abc')));
       expect(rule.configValues, containsAll(['sk-123', 'abc']));
     });
   });
@@ -99,7 +99,7 @@ void main() {
 
     test('a host the manifest does not list is not', () async {
       await install();
-      expect(await copyable('https://evil.example.com/track'), isFalse);
+      expect(await copyable('https://nas.lan/track'), isFalse);
     });
 
     test('an install that is gone is not', () async {

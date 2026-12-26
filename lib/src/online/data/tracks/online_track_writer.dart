@@ -407,8 +407,6 @@ class OnlineTrackWriter {
       data.values,
       (await _storage.read(installId)).json,
     );
-    final hosts = linkRule.manifestHosts;
-    final configValues = linkRule.configValues;
     final rules = _readRules?.call() ?? LibraryReadRules.defaults;
     final grouping = _albumGrouping?.call() ?? AlbumGrouping.defaults;
     final languages = await _languages(cards, rules);
@@ -482,10 +480,10 @@ class OnlineTrackWriter {
               sourceUid: source.sourceUid,
               coverUrl: persistableCoverUrl(
                 card.artworkUrl,
-                manifestHosts: hosts,
-                configValues: configValues,
+                typedHosts: linkRule.typedHosts,
+                configValues: linkRule.configValues,
               ),
-              webUrl: _webUrlValue(card.webUrl, hosts, configValues),
+              webUrl: _webUrlValue(card.webUrl, linkRule),
               now: stamp,
             ),
           ),
@@ -663,17 +661,13 @@ class OnlineTrackWriter {
   /// A card with a link the rule keeps stores it; a card with a link the rule
   /// refuses writes null (clears a stale stored link); a card without one
   /// leaves the stored value alone.
-  Value<String?> _webUrlValue(
-    String? link,
-    Set<String> hosts,
-    List<String> configValues,
-  ) {
+  Value<String?> _webUrlValue(String? link, LinkRule rule) {
     if (link == null) return const Value.absent();
     return Value(
       persistableCoverUrl(
         link,
-        manifestHosts: hosts,
-        configValues: configValues,
+        typedHosts: rule.typedHosts,
+        configValues: rule.configValues,
       ),
     );
   }
