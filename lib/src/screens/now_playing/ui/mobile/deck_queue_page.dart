@@ -47,7 +47,7 @@ class DeckQueuePage extends KDeckPage {
   /// The song that plays next; null where [spoken] says what happens instead.
   final TrackId? next;
 
-  /// The cover of the next song on a one line page; null draws the queue icon.
+  /// The cover of the next song on a one line page; null draws none.
   final Widget? cover;
 
   @override
