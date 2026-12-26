@@ -73,6 +73,8 @@ class RepoView {
     required this.url,
     required this.pluginCount,
     this.skinCount = 0,
+    this.skillCount = 0,
+    this.newerSkillCount = 0,
     this.errorKind,
     this.refreshedAt,
   });
@@ -84,6 +86,10 @@ class RepoView {
   final String url;
   final int pluginCount;
   final int skinCount;
+
+  /// Every listed skill, those needing a newer app included.
+  final int skillCount;
+  final int newerSkillCount;
 
   /// The kind of the last failed fetch (a `RepoError` name), null when the
   /// last fetch worked.
@@ -98,8 +104,12 @@ class RepoView {
   /// True when the cached catalog lists at least one skin entry.
   bool get hasSkins => skinCount > 0;
 
-  /// True only when the cached catalog is known to list skins and no plugins.
-  bool get isSkinsOnly => skinCount > 0 && pluginCount == 0;
+  /// True when the cached catalog lists at least one skill entry.
+  bool get hasSkills => skillCount > 0;
+
+  /// True only when the cached catalog is known to list skins or skills and no
+  /// plugins.
+  bool get holdsNoPlugins => (hasSkins || hasSkills) && pluginCount == 0;
 }
 
 /// The values the filter offers, from every known plugin (not filtered).

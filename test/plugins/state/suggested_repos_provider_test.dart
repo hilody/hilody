@@ -77,9 +77,9 @@ void main() {
     return seen;
   }
 
-  const builtIn = ['Hilody skin', 'Hilody Plugins'];
+  const builtIn = ['Hilody skin', 'Hilody Plugins', 'Hilody skill'];
 
-  test('nothing kept and no network: the two built-in entries', () async {
+  test('nothing kept and no network: the three built-in entries', () async {
     final fetcher = FakeFetcher(_offline);
     expect(await load(fetcher), [builtIn]);
     expect(fetcher.calls.single.uri, Uri.parse(suggestedReposUrl));
@@ -142,11 +142,17 @@ void main() {
 
     test('an added repository is hidden', () async {
       expect(await left(), builtIn);
-      expect(await left(added: [_added(_basic)]), ['Hilody skin']);
+      expect(await left(added: [_added(_basic)]), [
+        'Hilody skin',
+        'Hilody skill',
+      ]);
     });
 
     test('an added repository that holds the same hides it', () async {
-      expect(await left(added: [_added(_plugins)]), ['Hilody skin']);
+      expect(await left(added: [_added(_plugins)]), [
+        'Hilody skin',
+        'Hilody skill',
+      ]);
     });
 
     test('the address GitHub gives for Raw hides it too', () async {
@@ -155,16 +161,22 @@ void main() {
         await left(
           added: [_added('${repos}hilody-skins/refs/heads/main/skins.json')],
         ),
-        ['Hilody Plugins'],
+        ['Hilody Plugins', 'Hilody skill'],
       );
       for (final file in ['plugins-basic.json', 'plugins.json']) {
         final url = '${repos}hilody-plugins/refs/heads/main/$file';
-        expect(await left(added: [_added(url)]), ['Hilody skin'], reason: file);
+        expect(await left(added: [_added(url)]), [
+          'Hilody skin',
+          'Hilody skill',
+        ], reason: file);
       }
     });
 
     test('a plugin left from the covering repository hides it', () async {
-      expect(await left(live: [_from(_plugins)]), ['Hilody skin']);
+      expect(await left(live: [_from(_plugins)]), [
+        'Hilody skin',
+        'Hilody skill',
+      ]);
       expect(await left(live: [_from(_basic)]), builtIn);
     });
 

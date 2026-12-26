@@ -27,6 +27,9 @@ enum NetPolicy {
   /// A skin preview image a catalog points to (100 KiB cap).
   skinPreview(maxBytes: maxSkinPreviewBytes, fromCatalog: true),
 
+  /// A SKILL.md file a catalog points to (64 KiB cap).
+  skill(maxBytes: maxSkillFileBytes, fromCatalog: true),
+
   /// A link the user opens to install a package: the package rules, but the
   /// address is the user's own choice.
   link(maxBytes: maxPackageBytes, fromCatalog: false);

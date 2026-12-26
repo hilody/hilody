@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/ai/state/store_skill_providers.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
@@ -25,6 +26,9 @@ import 'package:hilody/src/screens/plugins/repos/add_repository_dialog.dart';
 import 'package:hilody/src/screens/plugins/repos/repo_suggestions.dart';
 import 'package:hilody/src/screens/plugins/repos/repositories_page.dart';
 import 'package:hilody/src/screens/plugins/store/store_page.dart';
+import 'package:hilody/src/screens/settings/ui/settings_scaffold.dart';
+import 'package:hilody/src/screens/skills/skill_paths.dart';
+import 'package:hilody/src/screens/skills/store/skill_store_page.dart';
 import 'package:hilody/src/screens/skins/skin_paths.dart';
 import 'package:hilody/src/screens/skins/store/skin_store_page.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -45,6 +49,7 @@ import 'package:material_ui/material_ui.dart'
 
 import '../../../support/icon_button_finders.dart';
 import '../../../support/memory_settings_store.dart';
+import '../../settings/ai/ai_skills_host.dart' show SkillDb;
 import '../../skins/support/skin_store_fixtures.dart' show FakeSkinOps;
 import '../support/plugin_fixtures.dart';
 
@@ -479,6 +484,13 @@ void main() {
       await tester.tap(byIconButton('Remove repository Nhạc Việt Plugins'));
       await tester.pumpAndSettle();
       expect(find.text('Remove Nhạc Việt Plugins?'), findsOneWidget);
+      expect(
+        find.text(
+          'Everything already installed from this repository is kept, but it '
+          'will no longer get updates.',
+        ),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(fixture.ops.removed, isEmpty);
@@ -498,6 +510,36 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Couldn\'t remove Broken'), findsOneWidget);
     });
+  });
+
+  testWidgets('from the skill store: its sentence, and Back returns to it', (
+    tester,
+  ) async {
+    final h = await pumpPlugins(
+      tester,
+      _fixture(),
+      location: SkillPaths.repositories,
+      overrides: [
+        ...SkillDb().overrides,
+        storeSkillItemsProvider.overrideWithValue(const AsyncData([])),
+      ],
+    );
+    expect(
+      find.textContaining('This page is shared with the plugin store and the'),
+      findsOneWidget,
+    );
+    // Where Back goes when there is nothing under the page to pop to.
+    expect(
+      tester.widget<SettingsScaffold>(find.byType(SettingsScaffold)).parentPath,
+      SkillPaths.home,
+    );
+    await tester.tap(byIconButton('Back'));
+    await tester.pumpAndSettle();
+    expect(
+      h.router.routerDelegate.currentConfiguration.last.matchedLocation,
+      SkillPaths.home,
+    );
+    expect(find.byType(SkillStorePage), findsOneWidget);
   });
 
   group('plugin and skin counts', () {
@@ -520,11 +562,28 @@ void main() {
             pluginCount: 0,
             skinCount: 28,
           ),
+          RepoView(
+            id: 3,
+            name: 'All Three',
+            url: 'https://a.example.org/p.json',
+            pluginCount: 3,
+            skinCount: 2,
+            skillCount: 4,
+          ),
+          RepoView(
+            id: 4,
+            name: 'Skills',
+            url: 'https://k.example.org/skills.json',
+            pluginCount: 0,
+            skillCount: 4,
+          ),
         ],
       );
       await pumpPlugins(tester, fixture, location: _path);
       expect(find.text('3 plugins · 5 skins'), findsOneWidget);
       expect(find.text('28 skins'), findsOneWidget);
+      expect(find.text('3 plugins · 2 skins · 4 skills'), findsOneWidget);
+      expect(find.text('4 skills'), findsOneWidget);
     });
 
     testWidgets('add dialog SnackBar shows both plugin and skin counts', (
@@ -564,7 +623,7 @@ void main() {
           location: location,
         );
         final rows = find.byType(RepoSuggestionRow);
-        expect(rows, findsNWidgets(2));
+        expect(rows, findsNWidgets(3));
         expect(
           tester.getTopLeft(rows.first).dy,
           greaterThan(tester.getBottomLeft(find.text('No repository yet.')).dy),
@@ -584,7 +643,7 @@ void main() {
         StoreFixture(repos: _repos, suggestions: builtInSuggestedRepos),
         location: _path,
       );
-      expect(find.byType(RepoSuggestionRow), findsNWidgets(2));
+      expect(find.byType(RepoSuggestionRow), findsNWidgets(3));
       expect(
         tester.getTopLeft(find.text('Suggested')).dy,
         greaterThan(tester.getBottomLeft(find.text('Broken')).dy),
@@ -669,7 +728,8 @@ void main() {
           routes: [
             GoRoute(
               path: SkinPaths.repositories,
-              builder: (_, _) => const RepositoriesPage(fromSkins: true),
+              builder: (_, _) =>
+                  const RepositoriesPage(from: RepositoriesFrom.skins),
             ),
             GoRoute(
               path: SkinPaths.store,

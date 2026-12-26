@@ -13,7 +13,7 @@ import 'skill_slash.dart';
 /// No skill: the store's ids are never empty.
 const _none = '';
 
-/// Picks the skill of the next message among all the user's skills, the ones
+/// Picks the skill of the next message among all the skills, the ones
 /// hidden from "/" included.
 Future<void> showSkillPicker(
   BuildContext context,
@@ -25,8 +25,9 @@ Future<void> showSkillPicker(
   if (id == null) return;
   final choices = ref.read(composerSkillOverridesProvider.notifier);
   final host = ref.read(chatHostProvider);
-  final skills = ref.read(aiSkillsProvider).value ?? const [];
+  final skills = ref.read(chatSkillsProvider).value ?? const [];
   final broken = ref.read(brokenSkillIdsProvider);
+  final lines = ref.read(skillLinesProvider);
   var manage = false;
   Widget line(String text) =>
       Text(text, maxLines: 1, overflow: TextOverflow.ellipsis);
@@ -57,7 +58,7 @@ Future<void> showSkillPicker(
           subtitle: line(
             broken.contains(skill.id)
                 ? l10n.aiChatSkillBroken
-                : skill.description,
+                : lines[skill.id]!,
           ),
           leading: const _SkillTile(),
           enabled: !broken.contains(skill.id),

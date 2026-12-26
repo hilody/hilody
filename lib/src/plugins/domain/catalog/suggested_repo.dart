@@ -13,7 +13,11 @@ const maxSuggestedRepos = 20;
 const maxSuggestedRepoUrlLength = 300;
 
 /// What a suggested repository holds, as far as this app can show it.
-enum SuggestedRepoKind { plugin, skin }
+enum SuggestedRepoKind { plugin, skin, skill }
+
+/// Whether the repository at [url] is one of Hilody's own.
+bool isHilodyRepoUrl(String url) =>
+    url.startsWith('https://raw.githubusercontent.com/hilody/');
 
 /// A repository the app may suggest. Suggesting never adds it.
 class SuggestedRepo {
@@ -38,8 +42,7 @@ class SuggestedRepo {
   final Set<String> coveredBy;
 
   /// Decided by the address alone: the name is whatever the list says.
-  bool get isByHilody =>
-      url.startsWith('https://raw.githubusercontent.com/hilody/');
+  bool get isByHilody => isHilodyRepoUrl(url);
 
   /// The text for [language], else the English one, else any; '' without one.
   String descriptionFor(String language) =>

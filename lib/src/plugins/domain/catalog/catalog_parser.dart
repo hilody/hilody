@@ -8,6 +8,7 @@ import '../package/manifest_rules.dart';
 import '../package/package_limits.dart';
 import '../package/package_problem.dart';
 import '../package/plugin_languages.dart';
+import '../skills/catalog_skill_parser.dart';
 import '../skins/catalog_skin_parser.dart';
 import 'catalog.dart';
 
@@ -75,6 +76,10 @@ Result<Catalog, CatalogProblem> parseCatalog(
     root!,
     resolveReference: (v) => _reference(v, url, allowed),
   );
+  final skills = parseCatalogSkills(
+    root,
+    resolveReference: (v) => _reference(v, url, allowed),
+  );
   return Ok(
     Catalog(
       name: name,
@@ -84,6 +89,9 @@ Result<Catalog, CatalogProblem> parseCatalog(
       skins: skins,
       droppedSkins: droppedSkins,
       skinsDropReason: skinsDropReason,
+      skills: skills.skills,
+      newerSkills: skills.newerSkills,
+      droppedSkills: skills.dropped,
     ),
   );
 }

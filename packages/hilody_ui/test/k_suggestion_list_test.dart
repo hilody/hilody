@@ -24,6 +24,9 @@ Widget _list({
   int? selected,
   void Function(int)? onChoose,
   VoidCallback? onFooter,
+
+  /// A second button, above "Manage".
+  VoidCallback? store,
   String? emptyText,
   double? height,
 }) => Align(
@@ -41,11 +44,19 @@ Widget _list({
       selected: selected,
       emptyText: emptyText,
       onChoose: onChoose ?? (_) {},
-      footerAction: KSuggestionAction(
-        label: 'Manage',
-        icon: KIcons.settings,
-        onTap: onFooter ?? () {},
-      ),
+      footerActions: [
+        if (store != null)
+          KSuggestionAction(
+            label: 'Store',
+            icon: KIcons.pluginStore,
+            onTap: store,
+          ),
+        KSuggestionAction(
+          label: 'Manage',
+          icon: KIcons.settings,
+          onTap: onFooter ?? () {},
+        ),
+      ],
     ),
   ),
 );
@@ -227,6 +238,30 @@ void main() {
     await tester.pumpWidget(host(_list(height: 70)));
     expect(find.text('Skills').hitTestable(), findsNothing);
     expect(_scrollRect(tester).height, 70 - 2 * KSpace.x2);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('two buttons stand in their order and go together', (
+    tester,
+  ) async {
+    useWindow(tester, _phone);
+    var opened = 0;
+    await tester.pumpWidget(host(_list(store: () => opened++)));
+    expect(
+      tester.getCenter(find.text('Store')).dy,
+      lessThan(tester.getCenter(find.text('Manage')).dy),
+    );
+    await tester.tap(find.text('Store'));
+    expect(opened, 1);
+
+    await tester.pumpWidget(host(_list(height: 250, store: () {})));
+    expect(_scrollRect(tester).height, lessThan(4.5 * 48));
+    expect(find.text('Store').hitTestable(), findsOneWidget);
+    expect(find.text('Manage').hitTestable(), findsOneWidget);
+
+    await tester.pumpWidget(host(_list(height: 150, store: () {})));
+    expect(find.text('Store').hitTestable(), findsNothing);
+    expect(find.text('Manage').hitTestable(), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

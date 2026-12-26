@@ -103,6 +103,30 @@ Code: `lib/src/plugins/domain/{catalog,net}/` and `lib/src/plugins/data/{net,rep
   also carry a `skins` array (see [skins.md](skins.md)). `canonicalRepoUrl`
   lower-cases scheme/host, strips default port/fragment/bare `/` for repo
   identity.
+- **Skills (`skills/catalog_skill_parser.dart`).** The root `skills` array is
+  optional; `data` is always required (`[]` for a repository of skills only). A
+  wrong type or more than 500 entries drops only this section. A bad entry or a
+  repeated `id` is dropped, first one kept.
+
+  | Field | Rule (`schema` 1) |
+  |---|---|
+  | `id` | required, `^[a-z0-9][a-z0-9_-]{0,63}$`, unique in the catalog |
+  | `schema` | required, integer >= 1 |
+  | `version` | required, 1 to 1 000 000 |
+  | `name` | required, 1 to 40 characters |
+  | `description` | required, 1 to 1 024 characters |
+  | `author` | optional, at most 80 characters |
+  | `tools` | required, at most 64 names matching `[A-Za-z0-9_.:*()/-]{1,64}`; `[]` = no tools |
+  | `path` | required, address of the `SKILL.md`, same address rules as other references |
+  | `size` | required, 1 to 65 536 bytes |
+  | `sha256` | required, 64 hex characters |
+
+  Of an entry with `schema` above 1 the app reads only `id` and `schema`, lists
+  it as needing a newer app and stores just those two. A build that learns a new
+  `schema` must therefore reset `plugin_repos.refreshed_at` when it upgrades.
+  Keep a catalog under 1 MiB **including the absolute addresses** the app stores
+  in place of relative ones: over it, the app drops the whole `skills` array,
+  only logs it, and the repository row counts no skill.
 - **Address classes (`address_class.dart`, `address_rules.dart`).** DNS results
   classify as `public`, `local` (loopback, RFC 1918, CGNAT, link-local, ULA,
   site-local), `refused` (`0/8`, `::`, multicast, broadcast, reserved,
@@ -114,7 +138,7 @@ Code: `lib/src/plugins/domain/{catalog,net}/` and `lib/src/plugins/data/{net,rep
   reference only public `https`; local catalogs may reference local
   (`http`/`https`) or public `https`.
 - **`HttpFetcher` (`net/fetcher.dart`).** Policies: `repo` (1 MiB),
-  `package`/`link` (5 MiB), `icon` (64 KiB). Fresh `HttpClient` per call,
+  `package`/`link` (5 MiB), `icon` (64 KiB), `skill` (64 KiB). Fresh `HttpClient` per call,
   `findProxy` `DIRECT`, no `badCertificateCallback`. Resolves DNS once, checks
   all answers, dials pinned IPs (`pinnedConnectionFactory`), validates TLS
   SNI/cert against the original hostname. Up to 3 manual redirects
@@ -140,8 +164,11 @@ Code: `lib/src/plugins/domain/{catalog,net}/` and `lib/src/plugins/data/{net,rep
   (`InstallFailure.repoRemoved`).
 - **Suggested repositories (`SuggestedRepoList`, `suggestedReposProvider`).**
   A list read from `suggestedReposUrl` (at most 64 KiB, 20 usable entries, only
-  public `https` addresses): the kept copy in the cache folder or the two
-  built-in entries first, then the network's. An entry is hidden once its
+  public `https` addresses): the kept copy in the cache folder or the three
+  built-in entries first, then the network's. `contains` names what a
+  repository holds (`plugin`, `skin`, `skill`); unknown words are skipped and an
+  entry with none is dropped. Each store suggests only its own kind, the
+  Repositories page all of them. An entry is hidden once its
   address is added, or an address in its `coveredBy` is added or still has a
   plugin installed. "By Hilody" is decided by the address alone. Nothing is
   ever added by itself.
@@ -361,7 +388,8 @@ Routes (`lib/src/screens/plugins/plugin_routes.dart`, `PluginPaths`):
 `/settings/plugins` (`?kind=lyrics|translate|streaming|metadata|aiChat` pre-fills first
 `#tag` via `storeSearchForKind`; unknown kinds such as `seekbar` are ignored),
 `/settings/plugins/repositories` (`RepositoriesPage`, shared with Cửa hàng skin
-at `/settings/skins/repositories`), `/settings/plugins/p/:installId`
+at `/settings/skins/repositories` and Cửa hàng skill at
+`/settings/ai/skills/store/repositories`), `/settings/plugins/p/:installId`
 (`PluginPage`, `?section=config` via `pluginPageLocation`),
 `/settings/plugins/p/:installId/logs` (`PluginLogsPage`).
 

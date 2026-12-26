@@ -105,11 +105,14 @@ so swaps are seamless:
   - **Skills in the composer (`skill_slash.dart`, `skill_picker.dart`,
     `skill_chip.dart`):** a field that is one `/word` with the caret at its end
     opens the "/" list; unlike `{{` the composing text counts, and a field
-    that starts with `/` never opens `{{`. It lists skills with `showInSlash`
-    by name or name slug, then description; a skill with a bad variable is
+    that starts with `/` never opens `{{`. It lists the user's and the installed
+    repository skills (`chatSkillsProvider`) with `showInSlash`, by name or
+    name slug, then description; a repository skill whose name another has
+    leads its second line with the author (`skillAuthorLines`); a skill with a bad variable is
     dimmed (`brokenSkillIdsProvider`, once per catalogue). Desktop chooses with
     Enter / Tab, the phone by tap; while the list has rows Enter never sends,
-    nor does a held Enter. The marked row is kept by skill id. The skill button
+    nor does a held Enter. The marked row is kept by skill id. Under the rows
+    are "find in the store" and "manage skills". The skill button
     opens a picker of every skill. Both are locked while a turn runs; the
     chip's × is not; a chat whose plugin is gone draws no button. Chip, button
     and notes read `composerSkillProvider` (an `AsyncValue`: loading and error
@@ -217,10 +220,22 @@ saves immediately.
   "show in /" switch and a ⋮ menu (edit, duplicate, export, delete), then "new
   skill" and "import from a file". Loading and a failed load are rows of their
   own, never the empty note. The import and export entries show only where
-  `documentPickerSupportedProvider` is true.
+  `documentPickerSupportedProvider` is true. Under it, "From the store"
+  (`store_skills_section.dart`) lists the installed repository skills with the
+  same switch and a button to the store.
+- **Repository skills (`screens/skills/`):** `skills/store` (`SkillStorePage`
+  on `StoreFrame`), `skills/store/repositories` (the shared `RepositoriesPage`)
+  and `skills/store/:installId` (`SkillPage`). `storeSkillViewProvider`
+  (`ai/state/store_skill_filter.dart`) searches and filters into update /
+  installed / not installed; `flows/skill_store_flows.dart` holds install,
+  update, update all and remove for both pages. Update all never stores a
+  version the user has to read.
 - **Skill files (`skill_import_flow.dart`, `skill_import_dialog.dart`,
   `skill_export_flow.dart`):** one `.md` (`skill_md_codec.dart`) through the
-  system dialogs. Import reads at most 64 KiB as strict UTF-8, shows exactly
+  system dialogs. Import also takes a `.zip` (at most 1 MiB): `readSkillZip`
+  (`plugins/domain/package/`) inflates only its `SKILL.md`, refuses a zip that
+  carries code, and the dialog counts the files left out. Import reads the
+  `SKILL.md`, at most 64 KiB, as strict UTF-8, shows exactly
   what `SkillOps.importDraft` would store (name made free with " (n)",
   description cut to its limit, tool scope as the file says) and stores it
   with `importSkill`, which accepts unfillable variables. Export writes

@@ -10206,8 +10206,13 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String pluginsRepoCounts(String plugins, String skins) {
-    return '$plugins · $skins';
+  String pluginsRepoSkillCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count skill',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -10308,7 +10313,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsRemoveRepoBody =>
-      'Plugin đã cài từ repository này vẫn được giữ, nhưng sẽ không còn nhận cập nhật.';
+      'Những gì đã cài từ repository này vẫn được giữ, nhưng sẽ không còn nhận cập nhật.';
 
   @override
   String get pluginsRemoveRepoConfirm => 'Gỡ';
@@ -11467,13 +11472,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsSuggestThirdParty => 'Bên thứ ba';
 
   @override
-  String get pluginsSuggestPlugins => 'Plugin';
+  String get pluginsSuggestPlugins => 'plugin';
 
   @override
-  String get pluginsSuggestSkins => 'Skin';
+  String get pluginsSuggestSkins => 'skin';
 
   @override
-  String get pluginsSuggestPluginsAndSkins => 'Plugin, skin';
+  String get pluginsSuggestSkills => 'skill';
 
   @override
   String pluginsSuggestAdd(String name) {
@@ -13287,6 +13292,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get aiChatSkillManage => 'Quản lý skill';
 
   @override
+  String get aiChatSkillStore => 'Tìm trong cửa hàng';
+
+  @override
   String get aiChatSkillManageMore => 'Quản lý skill…';
 
   @override
@@ -14271,7 +14279,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get aiSetSkillReloadKeep => 'Tiếp tục sửa';
 
   @override
-  String get aiSetSkillImport => 'Nhập từ tệp (.md)…';
+  String get aiSetSkillImport => 'Nhập từ tệp (.md, .zip)…';
 
   @override
   String get aiSetSkillImpFileType => 'Tệp skill';
@@ -14363,7 +14371,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String aiSetSkillImpErrNotMd(String file) {
-    return '“$file” không phải tệp .md.';
+    return '“$file” không phải tệp .md hoặc .zip.';
   }
 
   @override
@@ -14374,6 +14382,36 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String aiSetSkillImpErrBig(String file) {
     return 'Tệp “$file” lớn hơn 64 KB nên Hilody không đọc.';
+  }
+
+  @override
+  String aiSetSkillImpIgnored(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tệp khác',
+    );
+    return 'Gói còn $_temp0. Hilody chỉ đọc SKILL.md nên các tệp đó không được nhập.';
+  }
+
+  @override
+  String aiSetSkillImpErrCode(String file, String entry) {
+    return '“$file” có mã ($entry). Skill chỉ là lời dặn, không chạy mã. Nếu đây là plugin, cài ở Cài đặt › Plugin.';
+  }
+
+  @override
+  String aiSetSkillImpErrNoMd(String file) {
+    return '“$file” không có SKILL.md ở gốc hoặc trong một thư mục duy nhất.';
+  }
+
+  @override
+  String aiSetSkillImpErrZipBig(String file) {
+    return 'Gói “$file” quá lớn: tối đa 1 MB, và SKILL.md tối đa 64 KB.';
+  }
+
+  @override
+  String aiSetSkillImpErrZip(String file) {
+    return 'Không đọc được gói “$file”.';
   }
 
   @override
@@ -14452,6 +14490,227 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String aiSetSkillExpErrOther(String name) {
     return 'Đã xảy ra lỗi. “$name” chưa được xuất.';
+  }
+
+  @override
+  String aiSetStoreByline(int version) {
+    return 'bản $version';
+  }
+
+  @override
+  String aiSetStoreFrom(String repository) {
+    return 'Từ $repository';
+  }
+
+  @override
+  String get aiSetStoreToolsTitle => 'Công cụ được dùng';
+
+  @override
+  String get aiSetStoreToolOnline =>
+      'Chỉ đọc · gửi từ khoá tìm tới nguồn nhạc đang bật';
+
+  @override
+  String get aiSetStoreDataTitle => 'Dữ liệu gửi kèm';
+
+  @override
+  String get aiSetStoreShowAll => 'Xem toàn bộ';
+
+  @override
+  String get aiSetStoreFoot =>
+      'Chữ của tác giả, gửi kèm tin nhắn khi bạn chọn skill này. Mọi thay đổi vẫn theo quyền của cuộc trò chuyện.';
+
+  @override
+  String get aiSetStoreInstall => 'Cài';
+
+  @override
+  String get aiSetStoreInstalling => 'Đang cài…';
+
+  @override
+  String get aiSetStoreUpdating => 'Đang cập nhật…';
+
+  @override
+  String get aiSetStoreLoading => 'Đang tải skill';
+
+  @override
+  String get aiSetStoreLoadNetwork => 'Không tải được hướng dẫn của skill.';
+
+  @override
+  String get aiSetStoreLoadFile =>
+      'Không lấy được đúng tệp của skill từ repository này. Thử lại sau, hoặc báo cho người đăng.';
+
+  @override
+  String get aiSetStoreLoadUnusable =>
+      'Hilody không dùng được skill này. Có thể skill cần bản Hilody mới hơn, hoặc tệp bị lỗi.';
+
+  @override
+  String get aiSetStoreLoadStorage =>
+      'Có lỗi trên máy này nên chưa đọc được skill.';
+
+  @override
+  String get aiSetStoreSlash => 'Hiện trong “/” của chat';
+
+  @override
+  String get aiSetStoreRemove => 'Gỡ skill';
+
+  @override
+  String get aiSetStoreCopy => 'Tạo bản để sửa';
+
+  @override
+  String aiSetStoreRemoveTitle(String name) {
+    return 'Gỡ “$name”?';
+  }
+
+  @override
+  String get aiSetStoreRemoveBody =>
+      'Skill bị xoá khỏi máy. Tin nhắn đã dùng skill này vẫn ghi tên của nó; bản bạn đã tạo để sửa vẫn giữ.';
+
+  @override
+  String get aiSetStoreRemoveConfirm => 'Gỡ';
+
+  @override
+  String get aiSetStoreReviewTitle => 'Bản mới có thay đổi:';
+
+  @override
+  String aiSetStoreReviewTools(String items) {
+    return 'Dùng thêm công cụ: $items';
+  }
+
+  @override
+  String aiSetStoreReviewData(String items) {
+    return 'Gửi thêm dữ liệu: $items';
+  }
+
+  @override
+  String get aiSetStoreReviewInstructions => 'Lời dặn cho AI đã đổi.';
+
+  @override
+  String aiSetStoreReviewMore(int count) {
+    return 'và $count mục khác';
+  }
+
+  @override
+  String aiSetStoreInstalled(String name) {
+    return 'Đã cài “$name” · gõ “/” trong chat để dùng';
+  }
+
+  @override
+  String aiSetStoreUpdated(String name) {
+    return 'Đã cập nhật “$name”.';
+  }
+
+  @override
+  String aiSetStoreRemoved(String name) {
+    return 'Đã gỡ “$name”.';
+  }
+
+  @override
+  String aiSetStoreUpdateFailed(String name, String reason) {
+    return 'Không cập nhật được “$name”: $reason';
+  }
+
+  @override
+  String get aiSetStoreReasonFile => 'không lấy được đúng tệp từ repository';
+
+  @override
+  String get aiSetStoreReasonUnusable => 'Hilody không dùng được bản mới này';
+
+  @override
+  String aiSetStoreInstallFailed(String name) {
+    return 'Không cài được “$name”: không lưu được';
+  }
+
+  @override
+  String aiSetStoreRemoveFailed(String name) {
+    return 'Không gỡ được “$name”.';
+  }
+
+  @override
+  String aiSetStoreGone(String name) {
+    return '“$name” vừa đổi hoặc không còn nữa.';
+  }
+
+  @override
+  String aiSetStoreLatest(String name) {
+    return '“$name” đã là bản mới nhất.';
+  }
+
+  @override
+  String get aiSetStoreTitle => 'Cửa hàng skill';
+
+  @override
+  String get aiSetStoreSection => 'Từ cửa hàng';
+
+  @override
+  String get aiSetStoreButton => 'Cửa hàng';
+
+  @override
+  String get aiSetStoreSectionEmpty => 'Chưa cài skill nào từ cửa hàng.';
+
+  @override
+  String get aiSetStoreRowNew => 'Có bản mới';
+
+  @override
+  String get aiSetStoreSearchHint => 'Tìm tên, mô tả, tác giả';
+
+  @override
+  String aiSetStoreNewer(int count) {
+    return '$count skill cần Hilody mới hơn';
+  }
+
+  @override
+  String get aiSetStoreNote =>
+      'Skill chỉ là lời dặn cho AI, không chạy mã. Mọi thay đổi vẫn theo quyền của cuộc trò chuyện.';
+
+  @override
+  String get aiSetStoreNoMatch => 'Không có skill khớp.';
+
+  @override
+  String get aiSetStoreOffline => 'Không có mạng. Chỉ hiện skill đã cài.';
+
+  @override
+  String get aiSetStoreListFailed => 'Không đọc được danh sách skill.';
+
+  @override
+  String get aiSetStoreFilterTools => 'Công cụ';
+
+  @override
+  String aiSetStoreShowing(int count) {
+    return 'Hiện $count skill';
+  }
+
+  @override
+  String get aiSetStoreNoRepoWithSkills => 'Chưa có repository nào có skill';
+
+  @override
+  String get aiSetStoreNoRepoBody =>
+      'Skill đến từ repository: danh sách skill do người làm skill đăng. Thêm repository bạn tin.';
+
+  @override
+  String get aiSetStoreNoRepoBodySuggest =>
+      'Skill đến từ repository: danh sách skill do người làm skill đăng. Thêm repository bạn tin, hoặc thêm gợi ý dưới đây.';
+
+  @override
+  String get aiSetStoreReposFooter =>
+      'Trang dùng chung với Kho plugin và Cửa hàng skin. Gỡ một repository thì những gì đã cài từ đó vẫn giữ, nhưng không nhận cập nhật nữa.';
+
+  @override
+  String aiSetStoreAllDone(int count) {
+    return 'Đã cập nhật $count skill';
+  }
+
+  @override
+  String aiSetStoreAllDoneAlone(int count) {
+    return 'Đã cập nhật $count skill.';
+  }
+
+  @override
+  String aiSetStoreAllReview(int count) {
+    return '$count bản cần xem trước khi cập nhật';
+  }
+
+  @override
+  String aiSetStoreAllFailed(int count) {
+    return '$count skill lỗi';
   }
 
   @override
