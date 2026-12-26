@@ -5,6 +5,9 @@ import 'package:flutter/widgets.dart' show Size, ValueKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_style_choice.dart';
+import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/platform/state/document_picker_provider.dart';
 import 'package:hilody/src/playback/domain/seek_bar_style.dart';
 import 'package:hilody/src/playback/domain/seek_style_choice.dart';
@@ -643,4 +646,101 @@ void main() {
       );
     }
   }, timeout: const Timeout(Duration(minutes: 6)));
+
+  testWidgets('a set with lyrics: install, use both, remove', (tester) async {
+    final picker = SkinSelfcheckFilePicker();
+    final app = await startHilody(
+      tester,
+      overrides: [documentPickerProvider.overrideWithValue(picker)],
+    );
+    final container = app.container;
+    final zipDir = await resolveSkinZipDir(
+      tester,
+      requiredSlugs: const ['firefly'],
+    );
+    final style0 = container.read(seekStyleChoiceProvider);
+    final lyrics0 = container.read(lyricsStyleChoiceProvider);
+    final installedByRun = <String>{};
+    // Kept out of the repository: a seek bar skin with a chat lyrics block.
+    final zip = File('${Directory.systemTemp.path}/selfcheck-set.zip')
+      ..writeAsBytesSync(
+        repackSkinZip(
+          File('${zipDir.path}/firefly.zip').readAsBytesSync(),
+          version: 1,
+          id: 'selfcheck-set',
+          name: 'Selfcheck Set',
+          extra: {
+            'lyrics': {'kind': 'chat'},
+          },
+        ),
+      );
+    Object? primaryError;
+    try {
+      final id = await installSkinZipOrFail(
+        container,
+        zip.path,
+        installedByRun: installedByRun,
+      );
+      container
+          .read(routerProvider)
+          .go(SkinPaths.previewInstalled(id, part: 'lyrics'));
+      await app.pumpUntil(
+        () => find.byType(SkinPreviewPage).evaluate().isNotEmpty,
+        what: 'SkinPreviewPage of the set',
+      );
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(SkinPreviewPage)),
+      );
+      final useSet = find.widgetWithText(FilledButton, l10n.skinsPreviewUseSet);
+      await app.pumpUntil(
+        () => useSet.hitTestable().evaluate().isNotEmpty,
+        what: 'Use the whole set',
+      );
+      await captureSelfcheckShot(
+        tester,
+        prefix: _p,
+        androidDirName: 'skinstore-shots',
+        fileName: 'skinstore-set-preview',
+      );
+      await tester.tap(useSet);
+      await app.pumpUntil(
+        () =>
+            container.read(lyricsStyleChoiceProvider) == SkinLyricsStyle(id) &&
+            container.read(seekStyleChoiceProvider) == SkinSeekStyle(id),
+        what: 'both parts chosen',
+      );
+
+      await tester.tap(find.byTooltip(l10n.skinsSeekBarRemove));
+      await app.pumpUntil(
+        () => find.byType(KDestructiveButton).evaluate().isNotEmpty,
+        what: 'the remove dialog',
+      );
+      await tester.tap(find.byType(KDestructiveButton));
+      await app.pumpUntil(
+        () =>
+            container.read(lyricsStyleChoiceProvider) ==
+                const BuiltinLyricsStyle(LyricsStyle.chat) &&
+            container.read(seekStyleChoiceProvider) != SkinSeekStyle(id),
+        what: 'both parts back to built-in styles',
+      );
+      installedByRun.remove(id);
+    } on Object catch (e) {
+      primaryError = e;
+      rethrow;
+    } finally {
+      if (zip.existsSync()) zip.deleteSync();
+      await cleanupSkinSelfcheck(
+        container: container,
+        pumpUntil: app.pumpUntil,
+        prefix: _p,
+        installedByRun: installedByRun,
+        addedRepoIds: <int>{},
+        primaryError: primaryError,
+        restoreSteps: [
+          () => container.read(seekStyleChoiceProvider.notifier).set(style0),
+          () => container.read(lyricsStyleChoiceProvider.notifier).set(lyrics0),
+        ],
+      );
+    }
+  }, timeout: const Timeout(Duration(minutes: 4)));
 }
