@@ -6,7 +6,7 @@ import 'package:super_sliver_list/super_sliver_list.dart';
 
 import '../../domain/lyric_stanzas.dart';
 import '../../domain/lyrics.dart';
-import 'chat_layout.dart';
+import 'lyric_rows.dart';
 import 'lyrics_row_geometry.dart';
 import 'route_row.dart';
 
@@ -39,7 +39,7 @@ class RouteTrain extends ChangeNotifier {
   }
 
   final List<LyricLine> lines;
-  final List<ChatLine> rows;
+  final List<LyricRow> rows;
   final List<Duration?> ends;
   final ValueListenable<int> active;
   final Listenable scroll;

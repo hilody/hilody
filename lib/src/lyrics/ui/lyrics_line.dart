@@ -12,8 +12,8 @@ import '../domain/translation/translation_size.dart';
 import 'lyric_sweep.dart';
 import 'lyrics_gap_mark.dart';
 import 'lyrics_text_styles.dart';
-import 'style/chat_layout.dart';
 import 'style/chat_row.dart';
+import 'style/lyric_rows.dart';
 import 'style/route_row.dart';
 import 'reading/reading_text_styles.dart';
 import 'translation/line_translation.dart';
@@ -94,7 +94,7 @@ class LyricsLine extends StatefulWidget {
 
   /// Set for the two-sided chat style, with what stands around this line.
   final ChatStyle? chat;
-  final ChatLine? chatLine;
+  final LyricRow? chatLine;
 
   /// The line is a station of the route style.
   final bool route;

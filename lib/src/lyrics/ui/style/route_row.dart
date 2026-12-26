@@ -9,8 +9,8 @@ import '../../../foundation/format/duration_clock.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
 import '../lyrics_text_styles.dart';
-import 'chat_layout.dart';
-import 'chat_row.dart' show LyricPhase, lyricGapSeconds;
+import 'lyric_rows.dart';
+import 'chat_row.dart' show lyricGapSeconds;
 
 /// Finds the station and rail drawing of a row (tests read its painter).
 const Key routeStationKey = ValueKey('route-station');
@@ -96,7 +96,7 @@ class RouteRow extends StatefulWidget {
     required this.words,
   });
 
-  final ChatLine data;
+  final LyricRow data;
   final LyricLine line;
   final LyricPhase phase;
   final LyricsDim dim;

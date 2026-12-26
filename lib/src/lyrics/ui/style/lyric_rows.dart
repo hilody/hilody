@@ -1,10 +1,13 @@
 import '../../domain/lyric_stanzas.dart';
 import '../../domain/lyrics.dart';
 
-/// What the chat and route styles show around line [index]; worked out once
+/// Where a line stands against the one being sung.
+enum LyricPhase { past, current, upcoming }
+
+/// What a style that shows stanzas knows about line [index]; worked out once
 /// per lyrics.
-class ChatLine {
-  const ChatLine({
+class LyricRow {
+  const LyricRow({
     required this.index,
     this.second = false,
     this.first = false,
@@ -39,12 +42,12 @@ class ChatLine {
   final Duration? gapEnd;
 }
 
-List<ChatLine> chatLines(List<LyricLine> lines) {
+List<LyricRow> lyricRows(List<LyricLine> lines) {
   final stanzas = lyricStanzas(lines);
   final sides = chatSides(stanzas);
   final ends = lyricLineEnds(lines);
   final repeats = lyricStanzaRepeats(lines, stanzas);
-  final rows = <ChatLine>[];
+  final rows = <LyricRow>[];
   var last = lines.length - 1;
   while (last >= 0 && lines[last].isGap && !lyricGapShown(lines, ends, last)) {
     last--;
@@ -53,7 +56,7 @@ List<ChatLine> chatLines(List<LyricLine> lines) {
     if (lines[i].isGap) {
       final shown = lyricGapShown(lines, ends, i);
       rows.add(
-        ChatLine(
+        LyricRow(
           index: i,
           hidden: !shown,
           last: i == last,
@@ -66,7 +69,7 @@ List<ChatLine> chatLines(List<LyricLine> lines) {
     // Not above the first stanza, nor right after a music-only bubble.
     final afterBubble = i > 0 && lines[i - 1].isGap && !rows[i - 1].hidden;
     rows.add(
-      ChatLine(
+      LyricRow(
         index: i,
         second: sides[i],
         first: first,

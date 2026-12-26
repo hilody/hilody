@@ -21,7 +21,7 @@ import 'lyric_clock.dart';
 import 'lyric_sweep.dart';
 import 'lyrics_credit_line.dart' show hasCreditItem;
 import 'lyrics_line.dart';
-import 'style/chat_layout.dart';
+import 'style/lyric_rows.dart';
 import 'style/chat_row.dart';
 import 'style/route_row.dart';
 import 'style/route_train.dart';
@@ -161,7 +161,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
   RouteTrain? _train;
 
   /// Worked out once: the view is built for one set of lyrics.
-  late final List<ChatLine> _chatLines = chatLines(widget.lyrics.lines);
+  late final List<LyricRow> _chatLines = lyricRows(widget.lyrics.lines);
 
   /// Replies show: the setting is on and a translation is shown under the
   /// lines. Set by build.

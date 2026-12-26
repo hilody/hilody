@@ -26,8 +26,8 @@ import 'lyrics_text_styles.dart' show LyricsDimFloor;
 import 'now_playing_lyric_state.dart';
 import 'now_playing_sung_line.dart';
 import 'reading/reading_text_styles.dart' show readingLangLocale;
-import 'style/chat_layout.dart';
-import 'style/chat_row.dart' show ChatGapContent, LyricPhase;
+import 'style/lyric_rows.dart';
+import 'style/chat_row.dart' show ChatGapContent;
 import 'style/route_train.dart' show RouteLegPainter;
 import 'sung_clock.dart';
 import 'translation/line_translation.dart';
@@ -240,12 +240,12 @@ class _SungState extends ConsumerState<_Sung> {
   ({TrackId id, TranslationView view})? _held;
 
   /// What the chat style knows about each line.
-  ({Lyrics of, List<ChatLine> rows})? _chat;
+  ({Lyrics of, List<LyricRow> rows})? _chat;
 
-  List<ChatLine> _chatLines() {
+  List<LyricRow> _chatLines() {
     var chat = _chat;
     if (chat == null || !identical(chat.of, widget.lyrics)) {
-      chat = _chat = (of: widget.lyrics, rows: chatLines(widget.lyrics.lines));
+      chat = _chat = (of: widget.lyrics, rows: lyricRows(widget.lyrics.lines));
     }
     return chat.rows;
   }

@@ -11,15 +11,12 @@ import '../../../playback/ui/track_cover.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
 import '../lyrics_text_styles.dart';
-import 'chat_layout.dart';
+import 'lyric_rows.dart';
 
 /// Finds the bubble of a row (tests read its decoration).
 const Key chatBubbleKey = ValueKey('chat-bubble');
 const Key chatAvatarKey = ValueKey('chat-avatar');
 const Key chatReplyKey = ValueKey('chat-reply');
-
-/// Where a line stands against the one being sung.
-enum LyricPhase { past, current, upcoming }
 
 /// What the rows of one chat view share.
 class ChatStyle {
@@ -86,7 +83,7 @@ class ChatRow extends StatefulWidget {
     this.reply,
   });
 
-  final ChatLine data;
+  final LyricRow data;
   final ChatStyle style;
   final LyricLine line;
   final LyricPhase phase;
