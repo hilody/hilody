@@ -1,14 +1,38 @@
 import '../../domain/lyric_stanzas.dart';
 import '../../domain/lyrics.dart';
 
-/// What the chat style shows around line [index]; worked out once per lyrics.
-class ChatLine {
-  const ChatLine({
+/// Where a line stands against the one being sung.
+enum LyricPhase { past, current, upcoming }
+
+/// The translation of a line, set apart as the answer to it.
+class LyricReply {
+  const LyricReply({
+    required this.text,
+    required this.original,
+    required this.size,
+    this.rtl = false,
+  });
+
+  final String text;
+
+  /// The line as it is shown, for the one label of the two.
+  final String original;
+
+  /// Font size of the reply.
+  final double size;
+  final bool rtl;
+}
+
+/// What a style that shows stanzas knows about line [index]; worked out once
+/// per lyrics.
+class LyricRow {
+  const LyricRow({
     required this.index,
     this.second = false,
     this.first = false,
     this.header = false,
     this.hidden = false,
+    this.last = false,
     this.again,
     this.gapEnd,
   });
@@ -27,6 +51,9 @@ class ChatLine {
   /// An empty line with no row of its own.
   final bool hidden;
 
+  /// No row is shown after this one.
+  final bool last;
+
   /// Which time the whole stanza is sung, on its first line, from 2.
   final int? again;
 
@@ -34,17 +61,26 @@ class ChatLine {
   final Duration? gapEnd;
 }
 
-List<ChatLine> chatLines(List<LyricLine> lines) {
+List<LyricRow> lyricRows(List<LyricLine> lines) {
   final stanzas = lyricStanzas(lines);
   final sides = chatSides(stanzas);
   final ends = lyricLineEnds(lines);
   final repeats = lyricStanzaRepeats(lines, stanzas);
-  final rows = <ChatLine>[];
+  final rows = <LyricRow>[];
+  var last = lines.length - 1;
+  while (last >= 0 && lines[last].isGap && !lyricGapShown(lines, ends, last)) {
+    last--;
+  }
   for (var i = 0; i < lines.length; i++) {
     if (lines[i].isGap) {
       final shown = lyricGapShown(lines, ends, i);
       rows.add(
-        ChatLine(index: i, hidden: !shown, gapEnd: shown ? ends[i] : null),
+        LyricRow(
+          index: i,
+          hidden: !shown,
+          last: i == last,
+          gapEnd: shown ? ends[i] : null,
+        ),
       );
       continue;
     }
@@ -52,10 +88,11 @@ List<ChatLine> chatLines(List<LyricLine> lines) {
     // Not above the first stanza, nor right after a music-only bubble.
     final afterBubble = i > 0 && lines[i - 1].isGap && !rows[i - 1].hidden;
     rows.add(
-      ChatLine(
+      LyricRow(
         index: i,
         second: sides[i],
         first: first,
+        last: i == last,
         header: first && stanzas[i] > 0 && !afterBubble,
         again: repeats[i],
       ),

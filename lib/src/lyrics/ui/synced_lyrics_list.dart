@@ -31,6 +31,8 @@ class SyncedLyricsList extends StatelessWidget {
     required this.lineBuilder,
     this.creditBuilder,
     this.fadeTopOnlyScrolled = false,
+    this.under,
+    this.over,
   });
 
   final ScrollController scroll;
@@ -54,6 +56,25 @@ class SyncedLyricsList extends StatelessWidget {
   /// The top edge fades only what has scrolled away, so a list that starts at
   /// the top does not dim its first line.
   final bool fadeTopOnlyScrolled;
+
+  /// Drawings behind and in front of the lines: inside the soft edges, under
+  /// the back button, never taking a press.
+  final Widget? under;
+  final Widget? over;
+
+  static Widget _drawing(Widget child) => Positioned.fill(
+    child: IgnorePointer(child: ExcludeSemantics(child: child)),
+  );
+
+  Widget _layered(Widget list) => under == null && over == null
+      ? list
+      : Stack(
+          children: [
+            if (under case final under?) _drawing(under),
+            Positioned.fill(child: list),
+            if (over case final over?) _drawing(over),
+          ],
+        );
 
   /// [child] under the soft top and bottom edges.
   Widget _faded(Widget child) {
@@ -105,33 +126,35 @@ class SyncedLyricsList extends StatelessWidget {
                   behavior: ScrollConfiguration.of(context)
                       .copyWith(scrollbars: false),
                   child: _faded(
-                    SuperListView.builder(
-                      // Hand the first move to the page even in a single-update drag.
-                      dragStartBehavior: scroll is KPullScrollController
-                          ? DragStartBehavior.down
-                          : DragStartBehavior.start,
-                      controller: scroll,
-                      listController: listController,
-                      extentEstimation: estimateExtent,
-                      // Each line has its own repaint boundary, and nothing
-                      // off screen is worth keeping.
-                      addAutomaticKeepAlives: false,
-                      addRepaintBoundaries: false,
-                      padding: EdgeInsets.fromLTRB(
-                        sidePadding,
-                        topRoom,
-                        sidePadding,
-                        bottomRoom,
+                    _layered(
+                      SuperListView.builder(
+                        // Hand the first move to the page even in a single-update drag.
+                        dragStartBehavior: scroll is KPullScrollController
+                            ? DragStartBehavior.down
+                            : DragStartBehavior.start,
+                        controller: scroll,
+                        listController: listController,
+                        extentEstimation: estimateExtent,
+                        // Each line has its own repaint boundary, and nothing
+                        // off screen is worth keeping.
+                        addAutomaticKeepAlives: false,
+                        addRepaintBoundaries: false,
+                        padding: EdgeInsets.fromLTRB(
+                          sidePadding,
+                          topRoom,
+                          sidePadding,
+                          bottomRoom,
+                        ),
+                        itemCount: lineCount + (hasCredit ? 1 : 0),
+                        itemBuilder: (context, i) {
+                          if (i == lineCount) return creditBuilder!(context);
+                          return _BuiltLine(
+                            index: i,
+                            built: builtLines,
+                            child: lineBuilder(context, i),
+                          );
+                        },
                       ),
-                      itemCount: lineCount + (hasCredit ? 1 : 0),
-                      itemBuilder: (context, i) {
-                        if (i == lineCount) return creditBuilder!(context);
-                        return _BuiltLine(
-                          index: i,
-                          built: builtLines,
-                          child: lineBuilder(context, i),
-                        );
-                      },
                     ),
                   ),
                 ),
@@ -189,10 +212,18 @@ class _BuiltLineState extends State<_BuiltLine> {
     }
   }
 
+  // A row dropped during layout stays in the tree until the frame ends, and a
+  // layer that paints meanwhile must not find it.
   @override
-  void dispose() {
+  void deactivate() {
     _forget(widget);
-    super.dispose();
+    super.deactivate();
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    widget.built[widget.index] = context;
   }
 
   void _forget(_BuiltLine of) {

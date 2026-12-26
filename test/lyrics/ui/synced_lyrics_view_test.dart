@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_intro_gap.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
+import 'package:hilody/src/lyrics/ui/lyric_sweep.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_gap_mark.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
@@ -28,8 +32,10 @@ Widget _view(
   LyricsDim dim = LyricsDim.light,
   double size = 25,
   LyricsStyle style = LyricsStyle.list,
+  double unsung = lyricUnsung,
 }) => SyncedLyricsView(
   style: style,
+  unsung: unsung,
   lyrics: lyrics,
   lineSize: size,
   sidePadding: 24,
@@ -69,8 +75,212 @@ Lyrics _wordLyrics({String first = 'one two'}) => Lyrics(
   origin: LyricsOrigin.lrc,
 );
 
+/// Three lines, 10 s apart, whose first word starts a second into the line.
+Lyrics _timedLyrics() => Lyrics(
+  lines: [
+    for (var i = 0; i < 3; i++)
+      LyricLine(
+        Duration(seconds: i * 10),
+        'line $i',
+        words: [
+          LyricWord(
+            Duration(seconds: i * 10 + 1),
+            Duration(seconds: i * 10 + 2),
+            0,
+            4,
+          ),
+          LyricWord(
+            Duration(seconds: i * 10 + 2),
+            Duration(seconds: i * 10 + 3),
+            5,
+            6,
+          ),
+        ],
+      ),
+  ],
+  synced: true,
+  origin: LyricsOrigin.lrc,
+);
+
 void main() {
   late LyricsUiHost host;
+
+  group('a seek shows nothing that is not sung', () {
+    late LyricPlayback playback;
+
+    Finder sweepOf(String text) =>
+        find.ancestor(of: find.text(text), matching: find.byType(KTextSweep));
+
+    Duration clockOf(WidgetTester tester, String text) =>
+        tester.widget<KTextSweep>(sweepOf(text)).position!.value;
+
+    /// How many pixels of the line's text can be seen.
+    Future<int> ink(WidgetTester tester, String text) async {
+      final render = tester.renderObject<RenderBox>(sweepOf(text));
+      final layer = render.debugLayer! as OffsetLayer;
+      final data = await tester.runAsync(() async {
+        final image = await layer.toImage(Offset.zero & render.size);
+        final bytes = await image.toByteData();
+        image.dispose();
+        return bytes!;
+      });
+      var seen = 0;
+      for (var i = 3; i < data!.lengthInBytes; i += 4) {
+        if (data.getUint8(i) > 0) seen++;
+      }
+      return seen;
+    }
+
+    /// Playing the last line, at 21.5 s.
+    Future<void> open(WidgetTester tester) async {
+      playback = LyricPlayback();
+      addTearDown(playback.dispose);
+      playback.playing.value = true;
+      playback.report(21500);
+      host = LyricsUiHost(extra: playback.overrides);
+      await host.pump(tester, _view(_timedLyrics(), unsung: 0));
+      host.setLine(2);
+      await settleScroll(tester);
+      playback.report(21500);
+      await tester.pump();
+    }
+
+    /// [ms] of frames, each with nothing of [text] to be seen.
+    Future<void> staysHidden(
+      WidgetTester tester,
+      String text, [
+      int ms = 300,
+    ]) async {
+      for (var at = 0; at <= ms; at += 30) {
+        expect(await ink(tester, text), 0, reason: 'after $at ms');
+        await tester.pump(const Duration(milliseconds: 30));
+      }
+    }
+
+    testWidgets('pressing a sung line, the seek done at once', (tester) async {
+      await open(tester);
+      expect(await ink(tester, 'line 0'), greaterThan(0));
+      await tester.tap(find.text('line 0'));
+      playback.report(0);
+      await tester.pump();
+      await staysHidden(tester, 'line 0');
+    });
+
+    testWidgets('a seek back that takes long, with a report of before it', (
+      tester,
+    ) async {
+      await open(tester);
+      final seek = Completer<void>();
+      host.player.seekGate = seek.future;
+      await tester.tap(find.text('line 0'));
+      await tester.pump();
+      await staysHidden(tester, 'line 0', 240);
+      playback.report(21700);
+      await tester.pump();
+      await staysHidden(tester, 'line 0', 240);
+      expect(clockOf(tester, 'line 0'), Duration.zero);
+      seek.complete();
+      playback.report(0);
+      await tester.pump();
+      await staysHidden(tester, 'line 0', 90);
+      expect(clockOf(tester, 'line 0'), Duration.zero);
+      // The song is seen moving: the clock runs again.
+      playback.report(200);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(
+        clockOf(tester, 'line 0'),
+        greaterThan(const Duration(milliseconds: 200)),
+      );
+    });
+
+    for (final (name, seekable) in [
+      ('fails', true),
+      ('finds the file being opened', false),
+    ]) {
+      testWidgets('a seek that $name gives back the line and clock', (
+        tester,
+      ) async {
+        final handle = tester.ensureSemantics();
+        await open(tester);
+        final seek = Completer<void>();
+        host.player.seekGate = seek.future;
+        await tester.tap(find.text('line 0'));
+        await tester.pump();
+        playback.position.value = PlaybackPosition(
+          entryId: 1,
+          position: const Duration(milliseconds: 21600),
+          seekable: seekable,
+        );
+        await tester.pump();
+        seekable ? seek.completeError(StateError('gone')) : seek.complete();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(isSelectedLine(tester, find.text('line 2')), isTrue);
+        expect(isSelectedLine(tester, find.text('line 0')), isFalse);
+        expect(
+          clockOf(tester, 'line 2'),
+          greaterThan(const Duration(milliseconds: 21600)),
+        );
+        handle.dispose();
+      });
+    }
+
+    testWidgets('the end of an earlier seek does not release the clock', (
+      tester,
+    ) async {
+      await open(tester);
+      final first = Completer<void>();
+      host.player.seekGate = first.future;
+      await tester.tap(find.text('line 1'));
+      await settleScroll(tester);
+      final second = Completer<void>();
+      host.player.seekGate = second.future;
+      await tester.tap(find.text('line 0'));
+      await tester.pump();
+      first.complete();
+      await tester.pump();
+      playback.report(21700);
+      await tester.pump();
+      await staysHidden(tester, 'line 0', 90);
+      expect(clockOf(tester, 'line 0'), Duration.zero);
+      second.complete();
+      await tester.pump();
+    });
+
+    testWidgets('an earlier seek that fails leaves the newer line', (
+      tester,
+    ) async {
+      await open(tester);
+      final first = Completer<void>();
+      host.player.seekGate = first.future;
+      await tester.tap(find.text('line 1'));
+      await settleScroll(tester);
+      final second = Completer<void>();
+      host.player.seekGate = second.future;
+      await tester.tap(find.text('line 0'));
+      await tester.pump();
+      first.completeError(StateError('no seek'));
+      await tester.pump();
+      await staysHidden(tester, 'line 0', 90);
+      second.complete();
+      await tester.pump();
+    });
+
+    testWidgets('a seek of the seek bar into a sung line', (tester) async {
+      await open(tester);
+      final whole = await ink(tester, 'line 0');
+      // The line and the clock take the same report.
+      host.setLine(0);
+      playback.report(2000);
+      await tester.pump();
+      final sung = await ink(tester, 'line 0');
+      expect(sung, inExclusiveRange(0, whole));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 30));
+        expect(await ink(tester, 'line 0'), sung, reason: 'frame $i');
+      }
+    });
+  });
 
   group('word by word', () {
     late LyricPlayback playback;

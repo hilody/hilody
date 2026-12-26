@@ -400,6 +400,27 @@ void main() {
     expect((await _pixels(tester))(10, 10), _unlit);
   });
 
+  testWidgets('at unsung 0 nothing shows while the position arrives', (
+    tester,
+  ) async {
+    Widget built(ValueListenable<Duration>? position) => _host(
+      _sweep(
+        const Text('aaaa', style: _style),
+        [_span(0, 4, 1000, 1000)],
+        position,
+        unsung: 0,
+      ),
+    );
+    await tester.pumpWidget(built(null));
+    expect((await _pixels(tester))(10, 10), _lit);
+
+    await tester.pumpWidget(built(ValueNotifier(Duration.zero)));
+    for (var i = 0; i < 12; i++) {
+      expect((await _pixels(tester))(10, 10), 0, reason: 'frame $i');
+      await tester.pump(const Duration(milliseconds: 30));
+    }
+  });
+
   testWidgets('a line starts and ends without a flash', (tester) async {
     final position = ValueNotifier(_ms(500));
     // As a lyric line does: the whole text changes colour with the sweep.
