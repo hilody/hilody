@@ -21,6 +21,7 @@ String lyricsStyleName(AppLocalizations l10n, LyricsStyle style) =>
       LyricsStyle.chat => l10n.lyricsStyleChat,
       LyricsStyle.route => l10n.lyricsStyleRoute,
       LyricsStyle.code => l10n.lyricsStyleCode,
+      LyricsStyle.dialog => l10n.lyricsStyleDialog,
     };
 
 /// Settings › Lyrics › Lyrics style: one card per style, applied at once.
@@ -86,6 +87,7 @@ class LyricsStylePage extends ConsumerWidget {
                   LyricsStyle.chat => l10n.lyricsStyleChatDesc,
                   LyricsStyle.route => l10n.lyricsStyleRouteDesc,
                   LyricsStyle.code => l10n.lyricsStyleCodeDesc,
+                  LyricsStyle.dialog => l10n.lyricsStyleDialogDesc,
                 },
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,

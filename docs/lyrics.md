@@ -424,7 +424,8 @@ the previous availability. Errors are reported through `DictStatus`.
   the sung line.
   - **What differs** is in one `LyricsStyleLook` per style (`ui/style/`):
     where the sung line stands, paddings and estimated heights, the row, the
-    clock's range, a layer over the list and the bottom card. The view, the
+    clock's range, a layer over the list, the layout of the whole area
+    (`frame`), auto return and the bottom card. The view, the
     line and the card ask the look and never name a style. A view makes a look
     for its song and disposes it, so what is worked out about the whole song
     (stanzas, line ends) is kept there.
@@ -451,6 +452,21 @@ the previous availability. Errors are reported through `DictStatus`.
     the same rows with no caret. The code font is JetBrains Mono cut to Latin
     and Vietnamese (`tool/subset_code_font.sh`); a text with letters of another
     script is written in the app font, as the list does (`code_font.dart`).
+  - **Game dialog** (`ui/style/dialog_*.dart`, `deck_dialog.dart`): the sung
+    line typed in a box at the foot, with the singer's name
+    (`lyric_speaker.dart`) and picture (`lyric_portrait_provider.dart`: the one
+    the user chose for the artist, else the song's cover, in big cells). The
+    view's list is the log: always laid out as a log and shown only while the
+    user has the scroll, so opening it moves no row. Above the box stand the
+    lines just sung; under it the next one. The box keeps one height for the
+    song (the longest lines are measured, three rows of words at most); a line
+    timed word by word that is longer turns pages with the voice
+    (`lyric_pages.dart`), any other makes the box taller for that line and
+    scrolls inside when still too tall. The bottom card has no page name. Over a
+    break too short to show, the line just sung stays. The log closes by itself
+    (after 5 s when auto return is off), never under a screen reader; Back and
+    Esc close it before the screen. Alignment and the dim level do not apply.
+    The scene is the cover in big cells, blurred on a desktop tab from 900 dp.
   - **Chat** (`ui/style/`): one bubble per line. `lyricStanzas`
     (`domain/lyric_stanzas.dart`) ends a stanza at a timed empty line and cuts
     a run of more than six lines at its longest wait; stanzas take sides. A

@@ -29,6 +29,7 @@ class KLyricsMetrics {
     this.chatColumn = double.infinity,
     this.codeColumn = double.infinity,
     this.chatBubbleCap = double.infinity,
+    this.wideScene = false,
   });
 
   /// Chat style: space at each side of the column, the column's widest on the
@@ -54,6 +55,9 @@ class KLyricsMetrics {
   /// Width of a row of the lyrics written as code, its paddings in it.
   final double codeColumn;
   final double chatBubbleCap;
+
+  /// The desktop tab is wide enough to blur the cover behind the dialog style.
+  final bool wideScene;
 
   /// Widest a chat bubble may be; [big] for large text.
   double chatBubbleMax({required bool big}) {
@@ -135,6 +139,7 @@ class KLyricsMetrics {
       lineSize: size,
       sidePadding: padding,
       viewportHeight: height,
+      wideScene: tab && width >= narrowPaneWidth,
     );
   }
 
@@ -147,7 +152,8 @@ class KLyricsMetrics {
       other.chatSidePadding == chatSidePadding &&
       other.chatColumn == chatColumn &&
       other.codeColumn == codeColumn &&
-      other.chatBubbleCap == chatBubbleCap;
+      other.chatBubbleCap == chatBubbleCap &&
+      other.wideScene == wideScene;
 
   @override
   int get hashCode => Object.hash(
@@ -158,6 +164,7 @@ class KLyricsMetrics {
     chatColumn,
     chatBubbleCap,
     codeColumn,
+    wideScene,
   );
 }
 

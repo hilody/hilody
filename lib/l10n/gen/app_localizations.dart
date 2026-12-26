@@ -11646,6 +11646,54 @@ abstract class AppLocalizations {
   /// **'Each line is a line of code, typed as it is sung.'**
   String get lyricsStyleCodeDesc;
 
+  /// No description provided for @lyricsStyleDialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Game dialog'**
+  String get lyricsStyleDialog;
+
+  /// No description provided for @lyricsStyleDialogDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics show in a dialog box, as in a game.'**
+  String get lyricsStyleDialogDesc;
+
+  /// No description provided for @lyricsDialogLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Log'**
+  String get lyricsDialogLog;
+
+  /// No description provided for @lyricsDialogBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the sung line'**
+  String get lyricsDialogBack;
+
+  /// No description provided for @lyricsDialogNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get lyricsDialogNext;
+
+  /// No description provided for @lyricsDialogEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End of song'**
+  String get lyricsDialogEnd;
+
+  /// No description provided for @lyricsDialogReplay.
+  ///
+  /// In en, this message translates to:
+  /// **'sing it again'**
+  String get lyricsDialogReplay;
+
+  /// No description provided for @lyricsDialogBoxLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: {line}'**
+  String lyricsDialogBoxLabel(String name, String line);
+
   /// No description provided for @lyricsStyleHint.
   ///
   /// In en, this message translates to:

@@ -11,11 +11,13 @@ import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
 import '../../domain/lyrics_style.dart';
 import '../../domain/reading/reading_prefs.dart';
+import '../../state/translation/translation_layout_provider.dart';
 import '../lyric_clock.dart';
 import '../synced_lyrics_scroll.dart' show lyricsAnchor;
 import '../translation/line_translation.dart';
 import 'chat_look.dart';
 import 'code_look.dart';
+import 'dialog_look.dart';
 import 'list_look.dart';
 import 'lyric_rows.dart';
 import 'route_look.dart';
@@ -34,6 +36,7 @@ LyricsStyleLook lyricsStyleLook(LyricsStyle style, List<LyricLine> lines) =>
       LyricsStyle.chat => ChatLyricsLook(lines),
       LyricsStyle.route => RouteLyricsLook(lines),
       LyricsStyle.code => CodeLyricsLook(lines),
+      LyricsStyle.dialog => DialogLyricsLook(lines),
     };
 
 /// What the row of one line is made of.
@@ -136,6 +139,67 @@ class LyricsOverParts {
 
   /// The view's, for what only one style depends on.
   final BuildContext context;
+}
+
+/// What a style that lays out the whole area of the synced view is given.
+class LyricsStage {
+  const LyricsStage({
+    required this.lyrics,
+    required this.height,
+    required this.size,
+    required this.activeLine,
+    required this.paused,
+    required this.clock,
+    required this.scroll,
+    required this.onPointerInput,
+    required this.backToLine,
+    required this.takeOver,
+    required this.seekToLine,
+    required this.onHeight,
+    required this.rewatch,
+    required this.trackId,
+    required this.art,
+    required this.layout,
+    required this.reading,
+    required this.readings,
+    required this.readingSize,
+    required this.locale,
+    required this.wideScene,
+  });
+
+  final Lyrics lyrics;
+
+  /// Height of the area, and the font size of a line.
+  final double height;
+  final double size;
+  final ValueListenable<int> activeLine;
+
+  /// The user has the scroll.
+  final ValueListenable<bool> paused;
+  final ValueListenable<Duration>? clock;
+  final ScrollController scroll;
+  final void Function(PointerEvent event) onPointerInput;
+  final VoidCallback backToLine;
+  final VoidCallback takeOver;
+  final void Function(int index) seekToLine;
+
+  /// Told the height of the list when it is not that of the area.
+  final void Function(double height) onHeight;
+
+  /// Asks [LyricsStyleLook.clocksStill] again.
+  final VoidCallback rewatch;
+  final TrackId? trackId;
+  final TrackArt art;
+  final TranslationLayout? layout;
+  final LineReading? Function(int index) reading;
+
+  /// Changes when what [reading] answers does.
+  final Object? readings;
+  final ReadingSize readingSize;
+  final Locale? locale;
+
+  /// The area is wide enough for a blurred picture behind it.
+  final bool wideScene;
 }
 
 /// What the tall bottom card shows while a song with synced lyrics plays.
@@ -313,6 +377,9 @@ abstract class LyricsStyleLook {
   /// word times.
   LyricRange? clockRange(int index, LyricRange? words) => words;
 
+  /// The card names its page.
+  bool get deckLabelled => true;
+
   /// Large text takes the room of the card's label.
   bool get deckLabelYields => false;
 
@@ -324,6 +391,9 @@ abstract class LyricsStyleLook {
 
   /// A stretch the card's clock also runs over.
   LyricRange? deckSpan(int index) => null;
+
+  /// The card's clock runs with animations off too.
+  bool get deckClocksStill => false;
 
   /// The card under its label.
   Widget deckBody(BuildContext context, LyricsDeckCard card);
@@ -353,6 +423,20 @@ abstract class LyricsStyleLook {
 
   /// Around the whole view.
   Widget wrap(Widget view) => view;
+
+  /// Lays the lines out in their area; [list] makes them for a height.
+  Widget frame(LyricsStage stage, Widget Function(double height) list) =>
+      list(stage.height);
+
+  /// The round button back to the sung line is the list's.
+  bool get locates => true;
+
+  /// How long after the last scroll the view returns, [set] being the
+  /// setting's; null: never.
+  Duration? autoReturn(BuildContext context, Duration? set) => set;
+
+  /// The clock runs over line [index] with animations off too.
+  bool clocksStill(int index) => false;
 
   void dispose() {}
 }

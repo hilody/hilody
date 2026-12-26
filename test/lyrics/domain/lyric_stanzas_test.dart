@@ -84,4 +84,23 @@ void main() {
     ]);
     expect(lyricStanzaRepeats(lines, lyricStanzas(lines)), {5: 2});
   });
+
+  test('the line shown stays the one just sung over an unshown gap', () {
+    LyricLine at(int seconds, [String text = '']) =>
+        LyricLine(Duration(seconds: seconds), text);
+    final lines = [
+      at(0), // a short lead-in
+      at(2, 'a'),
+      at(10), // 2 s of music
+      at(12, 'b'),
+      at(20), // 5 s of music
+      at(25, 'c'),
+      at(30), // ends the song
+    ];
+    final ends = lyricLineEnds(lines);
+    expect(
+      [for (var i = -1; i < lines.length; i++) lyricShownLine(lines, ends, i)],
+      [-1, -1, 1, 1, 3, 4, 5, 5],
+    );
+  });
 }

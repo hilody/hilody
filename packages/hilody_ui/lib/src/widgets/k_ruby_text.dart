@@ -124,31 +124,7 @@ class KRubyText extends StatelessWidget {
       effectiveLocale,
     );
 
-    final children = <InlineSpan>[];
-    var cursor = 0;
-    for (final span in valid) {
-      if (span.start > cursor) {
-        children.add(TextSpan(text: text.substring(cursor, span.start)));
-      }
-      children.add(
-        WidgetSpan(
-          alignment: PlaceholderAlignment.baseline,
-          baseline: TextBaseline.alphabetic,
-          child: _RubyCluster(
-            base: text.substring(span.start, span.end),
-            ruby: span.text,
-            baseStyle: baseStyle,
-            rubyStyle: effectiveRubyStyle,
-            gap: rubyGap,
-          ),
-        ),
-      );
-      cursor = span.end;
-    }
-    if (cursor < text.length) {
-      children.add(TextSpan(text: text.substring(cursor)));
-    }
-    if (trailing != null) children.add(trailing!);
+    final children = _children(valid, baseStyle, effectiveRubyStyle);
 
     return Semantics(
       label: text,
@@ -163,6 +139,174 @@ class KRubyText extends StatelessWidget {
         strutStyle: strutStyle,
       ),
     );
+  }
+
+  /// The text laid out at [maxWidth] as [build] draws it, to know its lines
+  /// and height before building it. A ruby cluster is one code unit of the
+  /// painter's text (see [textOffset]). The caller disposes it.
+  ///
+  /// shortcut: the web-only text spacing overrides of [MediaQuery] are not
+  /// applied; add them if a platform of the app ever sets them.
+  TextPainter painter(BuildContext context, {required double maxWidth}) {
+    final defaults = DefaultTextStyle.of(context);
+    final mergedBase = defaults.style.merge(style);
+    final effectiveLocale = locale ?? mergedBase.locale;
+    final valid = _sanitizeSpans(spans, text);
+    final scaler = MediaQuery.textScalerOf(context);
+    final align = textAlign ?? defaults.textAlign;
+    if (valid.isEmpty && trailing == null) {
+      return _layOut(
+        context,
+        TextSpan(
+          style: _textStyle(
+            context,
+            effectiveLocale == null
+                ? style
+                : (style ?? const TextStyle()).copyWith(
+                    locale: effectiveLocale,
+                  ),
+          ),
+          text: text,
+          locale: effectiveLocale,
+        ),
+        maxWidth: maxWidth,
+        scaler: scaler,
+        align: align,
+        direction: textDirection,
+        locale: effectiveLocale,
+        maxLines: maxLines,
+        overflow: overflow,
+        strutStyle: strutStyle,
+      );
+    }
+    final baseStyle = effectiveLocale == null
+        ? mergedBase
+        : mergedBase.copyWith(locale: effectiveLocale);
+    final ruby = _resolveRubyStyle(context, baseStyle, effectiveLocale);
+    final root = _textStyle(context, null);
+    // What [WidgetSpan] does: the cluster is laid out unscaled and then
+    // scaled as a whole by the factor of its font size.
+    final size = baseStyle.fontSize ?? root.fontSize ?? kDefaultFontSize;
+    final factor = size == 0 ? 0.0 : scaler.scale(size) / size;
+    return _layOut(
+      context,
+      TextSpan(
+        style: root,
+        children: [
+          TextSpan(
+            style: baseStyle,
+            children: _children(valid, baseStyle, ruby),
+          ),
+        ],
+      ),
+      placeholders: [
+        for (final span in valid)
+          _clusterSize(
+            context,
+            text.substring(span.start, span.end),
+            span.text,
+            baseStyle,
+            ruby,
+            maxWidth: maxWidth / factor,
+            factor: factor,
+          ),
+      ],
+      maxWidth: maxWidth,
+      scaler: scaler,
+      align: align,
+      direction: textDirection,
+      locale: effectiveLocale,
+      maxLines: maxLines,
+      overflow: overflow ?? defaults.overflow,
+      strutStyle: strutStyle,
+    );
+  }
+
+  /// The offset in [text] of the offset [painted] of a [painter]'s text.
+  int textOffset(int painted) {
+    var folded = 0;
+    for (final span in _sanitizeSpans(spans, text)) {
+      if (painted <= span.start - folded) break;
+      folded += span.end - span.start - 1;
+    }
+    return painted + folded;
+  }
+
+  List<InlineSpan> _children(
+    List<KRubySpan> valid,
+    TextStyle baseStyle,
+    TextStyle ruby,
+  ) {
+    final children = <InlineSpan>[];
+    var cursor = 0;
+    for (final span in valid) {
+      if (span.start > cursor) {
+        children.add(TextSpan(text: text.substring(cursor, span.start)));
+      }
+      children.add(
+        WidgetSpan(
+          alignment: PlaceholderAlignment.baseline,
+          baseline: TextBaseline.alphabetic,
+          child: _RubyCluster(
+            base: text.substring(span.start, span.end),
+            ruby: span.text,
+            baseStyle: baseStyle,
+            rubyStyle: ruby,
+            gap: rubyGap,
+          ),
+        ),
+      );
+      cursor = span.end;
+    }
+    if (cursor < text.length) {
+      children.add(TextSpan(text: text.substring(cursor)));
+    }
+    if (trailing != null) children.add(trailing!);
+    return children;
+  }
+
+  /// The size [_RenderRubyCluster] takes, scaled as its line shows it.
+  PlaceholderDimensions _clusterSize(
+    BuildContext context,
+    String base,
+    String ruby,
+    TextStyle baseStyle,
+    TextStyle rubyStyle, {
+    required double maxWidth,
+    required double factor,
+  }) {
+    TextPainter measure(String data, TextStyle style) => _layOut(
+      context,
+      TextSpan(
+        style: _textStyle(context, style),
+        text: data,
+        locale: style.locale,
+      ),
+      maxWidth: maxWidth,
+      scaler: TextScaler.noScaling,
+      align: TextAlign.center,
+      locale: style.locale,
+    );
+    final above = measure(ruby, rubyStyle);
+    final below = measure(base, baseStyle);
+    final top = above.height + rubyGap;
+    final result = PlaceholderDimensions(
+      size:
+          Size(
+            math.min(math.max(above.width, below.width), maxWidth),
+            top + below.height,
+          ) *
+          factor,
+      alignment: PlaceholderAlignment.baseline,
+      baseline: TextBaseline.alphabetic,
+      baselineOffset:
+          (top +
+              below.computeDistanceToActualBaseline(TextBaseline.alphabetic)) *
+          factor,
+    );
+    above.dispose();
+    below.dispose();
+    return result;
   }
 
   TextStyle _resolveRubyStyle(
@@ -188,6 +332,54 @@ class KRubyText extends StatelessWidget {
       color: rubyColor ?? baseStyle.color,
     );
   }
+}
+
+/// The style [Text] gives its root span.
+TextStyle _textStyle(BuildContext context, TextStyle? style) {
+  var effective = style == null || style.inherit
+      ? DefaultTextStyle.of(context).style.merge(style)
+      : style;
+  if (MediaQuery.boldTextOf(context)) {
+    effective = effective.merge(const TextStyle(fontWeight: FontWeight.bold));
+  }
+  return effective;
+}
+
+/// A painter laid out as [Text] and [RenderParagraph] lay out [span].
+TextPainter _layOut(
+  BuildContext context,
+  InlineSpan span, {
+  required double maxWidth,
+  required TextScaler scaler,
+  TextAlign? align,
+  TextDirection? direction,
+  Locale? locale,
+  int? maxLines,
+  TextOverflow? overflow,
+  StrutStyle? strutStyle,
+  List<PlaceholderDimensions>? placeholders,
+}) {
+  final defaults = DefaultTextStyle.of(context);
+  final cut =
+      (overflow ?? span.style?.overflow ?? defaults.overflow) ==
+      TextOverflow.ellipsis;
+  final painter = TextPainter(
+    text: span,
+    textAlign: align ?? defaults.textAlign ?? TextAlign.start,
+    textDirection: direction ?? Directionality.of(context),
+    textScaler: scaler,
+    maxLines: maxLines ?? defaults.maxLines,
+    ellipsis: cut ? '\u2026' : null,
+    locale: locale ?? Localizations.maybeLocaleOf(context),
+    strutStyle: strutStyle,
+    textWidthBasis: defaults.textWidthBasis,
+    textHeightBehavior:
+        defaults.textHeightBehavior ??
+        DefaultTextHeightBehavior.maybeOf(context),
+  );
+  if (placeholders != null) painter.setPlaceholderDimensions(placeholders);
+  return painter
+    ..layout(maxWidth: defaults.softWrap || cut ? maxWidth : double.infinity);
 }
 
 bool _isUtf16Boundary(String text, int offset) {

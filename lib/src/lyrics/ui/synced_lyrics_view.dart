@@ -59,6 +59,7 @@ class SyncedLyricsView extends ConsumerStatefulWidget {
     this.onDownloadDict,
     this.dictPrompt = true,
     this.unsung = lyricUnsung,
+    this.wideScene = false,
   });
 
   final Lyrics lyrics;
@@ -103,6 +104,9 @@ class SyncedLyricsView extends ConsumerStatefulWidget {
   /// Opacity of the unsung part of a line sung word by word.
   final double unsung;
 
+  /// See [LyricsStage.wideScene].
+  final bool wideScene;
+
   @override
   ConsumerState<SyncedLyricsView> createState() => _SyncedLyricsViewState();
 }
@@ -132,7 +136,8 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
   Lyrics get currentLyrics => widget.lyrics;
 
   @override
-  Duration? get autoReturnDelay => widget.autoReturn.delay;
+  Duration? get autoReturnDelay =>
+      _look.autoReturn(context, widget.autoReturn.delay);
 
   @override
   int get lineCount => widget.lyrics.lines.length;
@@ -214,7 +219,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
   void _watchLine() {
     final index = activeLine.value;
     _clock?.watch(
-      _still || _covered || index < 0
+      (_still && !_look.clocksStill(index)) || _covered || index < 0
           ? null
           : _look.clockRange(
               index,
@@ -373,6 +378,57 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
       ),
     );
     final topRoom = _look.topRoom;
+    Widget listFor(double height) => SyncedLyricsList(
+      scroll: scroll,
+      listController: listController,
+      locateSide: locateSide,
+      locates: _look.locates,
+      onPointerInput: onPointerInput,
+      onScrollUpdate: onScrollUpdate,
+      onBackToLine: backToLine,
+      estimateExtent: _estimateExtent,
+      sidePadding: side,
+      viewportHeight: height,
+      fadeTopOnlyScrolled: topRoom != null,
+      over: over,
+      topRoom: topRoom ?? height * anchor,
+      bottomRoom: height * (1 - anchor),
+      lineCount: lyrics.lines.length,
+      builtLines: _built,
+      lineBuilder: (context, i) =>
+          _line(i, id, layout, reading, readingSize, lyricsLocale),
+      creditBuilder: hasCreditItem(lyrics, layout, reading: reading)
+          ? (_) => lyricsCreditItem(
+              lyrics,
+              translatedTrack: layout == null ? null : id,
+              readingSource: reading?.source,
+              centered: widget.align == LyricsAlign.center,
+            )
+          : null,
+    );
+    final stage = LyricsStage(
+      lyrics: lyrics,
+      height: height,
+      size: widget.lineSize,
+      activeLine: activeLine,
+      paused: pausedChanges,
+      clock: _clock,
+      scroll: scroll,
+      onPointerInput: onPointerInput,
+      backToLine: backToLine,
+      takeOver: takeOver,
+      seekToLine: seekToLine,
+      onHeight: onViewportHeight,
+      rewatch: _watchLine,
+      trackId: id,
+      art: widget.art,
+      layout: layout,
+      reading: (i) => reading?.readingFor(lyrics.lines[i]),
+      readings: reading,
+      readingSize: readingSize,
+      locale: lyricsLocale,
+      wideScene: widget.wideScene,
+    );
     final list = TranslationPresence(
       trackId: id,
       active: layout != null,
@@ -385,35 +441,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
               sidePadding: widget.sidePadding,
               onDownload: widget.onDownloadDict,
             ),
-          Expanded(
-            child: SyncedLyricsList(
-              scroll: scroll,
-              listController: listController,
-              locateSide: locateSide,
-              onPointerInput: onPointerInput,
-              onScrollUpdate: onScrollUpdate,
-              onBackToLine: backToLine,
-              estimateExtent: _estimateExtent,
-              sidePadding: side,
-              viewportHeight: height,
-              fadeTopOnlyScrolled: topRoom != null,
-              over: over,
-              topRoom: topRoom ?? height * anchor,
-              bottomRoom: height * (1 - anchor),
-              lineCount: lyrics.lines.length,
-              builtLines: _built,
-              lineBuilder: (context, i) =>
-                  _line(i, id, layout, reading, readingSize, lyricsLocale),
-              creditBuilder: hasCreditItem(lyrics, layout, reading: reading)
-                  ? (_) => lyricsCreditItem(
-                      lyrics,
-                      translatedTrack: layout == null ? null : id,
-                      readingSource: reading?.source,
-                      centered: widget.align == LyricsAlign.center,
-                    )
-                  : null,
-            ),
-          ),
+          Expanded(child: _look.frame(stage, listFor)),
         ],
       ),
     );
