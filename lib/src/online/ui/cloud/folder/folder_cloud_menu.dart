@@ -116,16 +116,18 @@ Future<void> openCloudFolderMenu(
       title: folder.name,
       loadIds: guardedKeepIds(
         container,
+        root,
         (accountUid, folder.id),
-        () => _keepFolder(
+        (cancel) => _keepFolder(
           container,
           root,
-          originRoute: originRoute,
+          cancel: cancel,
           kind: kind,
           accountUid: accountUid,
           accountName: accountName,
           folderId: folder.id,
         ),
+        originRoute: originRoute,
       ),
     );
     final spec = MenuSpec(
@@ -139,11 +141,11 @@ Future<void> openCloudFolderMenu(
 }
 
 /// Reads the whole subtree, then gives its songs rows the way play does. Null
-/// when any of it failed (said here) or the page was left: never half a folder.
+/// when any of it failed (said here) or was cancelled: never half a folder.
 Future<List<int>?> _keepFolder(
   ProviderContainer container,
   BuildContext root, {
-  required ModalRoute<Object?>? originRoute,
+  required CancelToken cancel,
   required CloudKind kind,
   required String accountUid,
   required String accountName,
@@ -158,10 +160,6 @@ Future<List<int>?> _keepFolder(
     return null;
   }
 
-  final cancel = CancelToken();
-  if (originRoute != null && !originRoute.isFirst) {
-    unawaited(originRoute.popped.then((_) => cancel.cancel()));
-  }
   try {
     final result = await walkFolderSongs(
       container.read(folderBrowseServiceProvider(kind.name)),
@@ -196,7 +194,7 @@ Future<List<int>?> _keepFolder(
     }
   } on Object catch (e) {
     _log.warning('cloud folder keep failed: ${e.runtimeType}');
-    return say(l10n.libraryActionFailed);
+    return cancel.isCancelled ? null : say(l10n.libraryActionFailed);
   }
 }
 

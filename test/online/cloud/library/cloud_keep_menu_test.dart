@@ -23,6 +23,8 @@ import 'package:hilody/src/online/state/actions/online_library_state.dart';
 import 'package:hilody/src/online/ui/cloud/folder/folder_cloud_menu.dart';
 import 'package:hilody/src/online/ui/cloud/library/cloud_menus.dart';
 import 'package:hilody/src/online/ui/cloud/library/cloud_play.dart';
+import 'package:hilody/src/online/ui/menus/online_save_flow.dart'
+    show guardedKeepIds;
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/testing.dart';
@@ -76,6 +78,8 @@ Future<_Env> _pump(
   Map<String?, FolderBrowsePage> tree = const {},
   SyncPhase phase = SyncPhase.idle,
   LocalCopies? copies,
+  Future<Result<FolderBrowsePage, SourceError>> Function(String? folderId)?
+  level,
 }) async {
   final db = openTestDb();
   addTearDown(db.close);
@@ -112,6 +116,7 @@ Future<_Env> _pump(
         (uid, cancel) async => FakeCloudBrowse(
           onLevel: (folderId, _, _) async {
             levels.add(folderId);
+            if (level != null) return level(folderId);
             return Ok(tree[folderId]!);
           },
         ),
@@ -411,6 +416,223 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(_en.cloudFolderKeepTooManyFolders), findsOneWidget);
     expect(await _rows(env.db), isEmpty);
+  });
+
+  group('reading bar', () {
+    final bar = find.text(_en.cloudKeepReading);
+
+    /// A guarded read that ends when the test says.
+    ({
+      Future<List<int>?> Function() run,
+      List<CancelToken> tokens,
+      Completer<List<int>?> read,
+    })
+    guarded(BuildContext context, {ModalRoute<Object?>? originRoute}) {
+      final read = Completer<List<int>?>();
+      final tokens = <CancelToken>[];
+      final run = guardedKeepIds(
+        ProviderScope.containerOf(context),
+        context,
+        'x',
+        (cancel) {
+          tokens.add(cancel);
+          return read.future;
+        },
+        originRoute: originRoute,
+      );
+      return (run: run, tokens: tokens, read: read);
+    }
+
+    testWidgets('none for a read under a second', (tester) async {
+      final env = await _pump(tester);
+      final keep = guarded(env.context);
+      final ids = keep.run();
+      await tester.pump(const Duration(milliseconds: 900));
+      expect(bar, findsNothing);
+      keep.read.complete([1]);
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      expect(bar, findsNothing);
+      expect(await ids, [1]);
+    });
+
+    testWidgets('after a second, gone when the read ends', (tester) async {
+      final env = await _pump(tester);
+      final keep = guarded(env.context);
+      final ids = keep.run();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(bar, findsOneWidget);
+      // It stays past the time of an ordinary bar.
+      await tester.pump(const Duration(seconds: 30));
+      expect(bar, findsOneWidget);
+      keep.read.complete([1]);
+      await tester.pumpAndSettle();
+      expect(bar, findsNothing);
+      expect(await ids, [1]);
+    });
+
+    testWidgets('Cancel gives null at once and drops the late result', (
+      tester,
+    ) async {
+      final env = await _pump(tester);
+      final keep = guarded(env.context);
+      var done = false;
+      List<int>? ids = [0];
+      unawaited(
+        keep.run().then((v) {
+          ids = v;
+          done = true;
+        }),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(_en.onlineSaveCancel));
+      await tester.pumpAndSettle();
+      expect(done, isTrue);
+      expect(ids, isNull);
+      expect(keep.tokens.single.isCancelled, isTrue);
+      expect(find.byType(SnackBar), findsNothing);
+
+      // The lock is free, and the old read ending changes nothing.
+      unawaited(keep.run());
+      expect(keep.tokens, hasLength(2));
+      keep.read.complete([1]);
+      await tester.pumpAndSettle();
+      expect(ids, isNull);
+    });
+
+    testWidgets('a second call brings a swiped bar back', (tester) async {
+      final env = await _pump(tester);
+      final keep = guarded(env.context);
+      final first = keep.run();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      await tester.drag(bar, const Offset(0, 200));
+      await tester.pumpAndSettle();
+      expect(bar, findsNothing);
+      expect(keep.tokens.single.isCancelled, isFalse);
+
+      expect(await keep.run(), isNull);
+      await tester.pumpAndSettle();
+      expect(bar, findsOneWidget);
+      expect(keep.tokens, hasLength(1));
+      keep.read.complete([1]);
+      await tester.pumpAndSettle();
+      expect(bar, findsNothing);
+      expect(await first, [1]);
+    });
+
+    for (final persistent in [false, true]) {
+      testWidgets('another bar (persistent: $persistent) is left alone', (
+        tester,
+      ) async {
+        final env = await _pump(tester);
+        final keep = guarded(env.context);
+        unawaited(keep.run());
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+        showAppSnackBar(env.context, 'other', persistent: persistent);
+        await tester.pumpAndSettle();
+        keep.read.complete([1]);
+        await tester.pumpAndSettle();
+        expect(find.text('other'), findsOneWidget);
+        expect(bar, findsNothing);
+      });
+    }
+
+    testWidgets('a read ending while its bar waits its turn leaves none', (
+      tester,
+    ) async {
+      final env = await _pump(tester);
+      final keep = guarded(env.context);
+      showAppSnackBar(env.context, 'before');
+      await tester.pumpAndSettle();
+      unawaited(keep.run());
+      await tester.pump(const Duration(seconds: 1));
+      // The bar in front is still leaving.
+      keep.read.complete([1]);
+      await tester.pumpAndSettle();
+      expect(bar, findsNothing);
+    });
+
+    testWidgets('leaving the page takes the bar and gives null', (
+      tester,
+    ) async {
+      final env = await _pump(tester);
+      final route = MaterialPageRoute<void>(builder: (_) => const Scaffold());
+      unawaited(Navigator.of(env.context).push(route));
+      await tester.pumpAndSettle();
+      final keep = guarded(env.context, originRoute: route);
+      final ids = keep.run();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(bar, findsOneWidget);
+      Navigator.of(env.context).pop();
+      await tester.pumpAndSettle();
+      expect(bar, findsNothing);
+      expect(await ids, isNull);
+    });
+
+    testWidgets('folder: Cancel stops the walk and writes nothing', (
+      tester,
+    ) async {
+      final port = _Port();
+      final held = Completer<FolderBrowsePage>();
+      final env = await _pump(
+        tester,
+        port: port,
+        writer: _NoWriter(),
+        level: (_) async => Ok(await held.future),
+      );
+      _openFolder(env.context, NoCover());
+      await tester.pumpAndSettle();
+      Navigator.of(env.context).pop();
+      await tester.pumpAndSettle();
+      final ids = port.targets.single.loadIds!();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(_en.onlineSaveCancel));
+      await tester.pumpAndSettle();
+      expect(await ids, isNull);
+      held.complete(
+        FolderBrowsePage(
+          folders: const [CloudFolder(id: 'b', name: 'b')],
+          files: [_song('a/1')],
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(env.levels, ['a']);
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('folder: a failure shows its message, not the reading bar', (
+      tester,
+    ) async {
+      final port = _Port();
+      final held = Completer<void>();
+      final env = await _pump(
+        tester,
+        port: port,
+        writer: _NoWriter(),
+        level: (_) async {
+          await held.future;
+          return const Err(SourceError(SourceErrorKind.protocol));
+        },
+      );
+      _openFolder(env.context, NoCover());
+      await tester.pumpAndSettle();
+      Navigator.of(env.context).pop();
+      await tester.pumpAndSettle();
+      final ids = port.targets.single.loadIds!();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(bar, findsOneWidget);
+      held.complete();
+      await tester.pumpAndSettle();
+      expect(await ids, isNull);
+      expect(bar, findsNothing);
+      expect(find.text(_en.libraryActionFailed), findsOneWidget);
+    });
   });
 
   group('walk', () {

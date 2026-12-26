@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hilody_source_api/hilody_source_api.dart' show CancelToken;
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart'
@@ -51,19 +52,61 @@ final class _ContainerActionGuard {
   }
 }
 
-/// Running [KeepTarget.loadIds] reads, per app container.
-final _keeping = _ContainerActionGuard('online keeps running');
+/// A keep read running longer than this says so.
+const _sayReadingAfter = Duration(seconds: 1);
 
-/// [load] as a [KeepTarget.loadIds] for [id]: a second call while the first
-/// runs gives null, so nothing is kept twice.
+/// Shows the bar of each running [KeepTarget.loadIds] read again, per app
+/// container.
+final _keeping = Expando<Map<Object, VoidCallback>>('online keeps running');
+
+/// [load] as a [KeepTarget.loadIds] for [id], with a bar while it takes long.
+/// Its Huỷ, and leaving [originRoute], cancel the token and give null at once,
+/// whatever [load] does later. A second call while the first runs brings the
+/// bar back and gives null, so nothing is kept twice. [root] is the root
+/// navigator's context.
 Future<List<int>?> Function() guardedKeepIds(
   ProviderContainer container,
+  BuildContext root,
   Object id,
-  Future<List<int>?> Function() load,
-) => () async {
-  List<int>? ids;
-  await _keeping.run(container, id, () async => ids = await load());
-  return ids;
+  Future<List<int>?> Function(CancelToken cancel) load, {
+  ModalRoute<Object?>? originRoute,
+}) => () async {
+  final running = _keeping[container] ??= {};
+  if (running[id] case final showAgain?) {
+    showAgain();
+    return null;
+  }
+  final l10n = AppLocalizations.of(root);
+  final messenger = ScaffoldMessenger.maybeOf(root);
+  final cancel = CancelToken();
+  final cancelled = Completer<List<int>?>();
+  cancel.listen(() => cancelled.complete(null));
+  if (originRoute != null && !originRoute.isFirst) {
+    unawaited(originRoute.popped.then((_) => cancel.cancel()));
+  }
+  final done = Completer<void>();
+  Timer? timer;
+  void showBar() {
+    timer?.cancel();
+    showAppSnackBarOn(
+      messenger,
+      l10n.cloudKeepReading,
+      actionLabel: l10n.onlineSaveCancel,
+      onAction: cancel.cancel,
+      persistent: true,
+      until: done.future,
+    );
+  }
+
+  running[id] = showBar;
+  timer = Timer(_sayReadingAfter, showBar);
+  try {
+    return await Future.any([load(cancel), cancelled.future]);
+  } finally {
+    timer?.cancel();
+    done.complete();
+    running.remove(id);
+  }
 };
 
 /// Saves [snapshot] as a new playlist and says so. No `next` to follow: it

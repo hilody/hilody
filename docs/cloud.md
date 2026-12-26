@@ -534,7 +534,10 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   `loadBrowsedKeepRows`. `KeepTarget.trackIds` holds only rows that already
   exist (`BrowseTrackWriter.existingIds`, songs only); opening writes and
   fetches nothing. `loadIds` reads the songs and calls `ensureTrack` (rows stay
-  outside the Library), one run at a time. A folder is walked whole with
+  outside the Library), one run at a time. A read longer than a second shows a
+  bar with Cancel (`guardedKeepIds`): Cancel or leaving the page gives null at
+  once and starts no further server call; choosing keep again brings the bar
+  back. A folder is walked whole with
   `walkFolderSongs` over `FolderBrowseService.listPage` (no cache, page
   generation or account touch); any failure keeps nothing. More than
   `maxBrowseLibraryAdd` (1000) songs stops the walk at that page and is

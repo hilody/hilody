@@ -16035,6 +16035,9 @@ class AppLocalizationsVi extends AppLocalizations {
       'Thư mục có quá nhiều thư mục con. Hãy thêm vào thư viện rồi giữ từ đó.';
 
   @override
+  String get cloudKeepReading => 'Đang đọc danh sách bài…';
+
+  @override
   String get cloudOfflineTitle => 'Không có mạng.';
 
   @override

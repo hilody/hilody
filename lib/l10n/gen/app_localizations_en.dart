@@ -17324,6 +17324,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'This folder has too many subfolders. Add it to the library and keep it from there.';
 
   @override
+  String get cloudKeepReading => 'Reading the song list…';
+
+  @override
   String get cloudOfflineTitle => 'No internet connection.';
 
   @override

@@ -99,6 +99,7 @@ Future<void> openCloudSongMenu(
   String? ownArtistId,
   bool viaKeyboard = false,
 }) {
+  final originRoute = pageRouteOf(context);
   final watch = MenuFavoriteWatch();
   return presentMenuPage(
     context,
@@ -109,9 +110,10 @@ Future<void> openCloudSongMenu(
       final loadIds = _keepIds(
         container,
         root,
+        originRoute: originRoute,
         accountUid: accountUid,
         id: song.locator,
-        load: () async => [song],
+        load: (_) async => [song],
       );
       final (favorite, inLibrary) = await (
         readMenuFavorite(
@@ -398,8 +400,10 @@ Future<void> openCloudCardMenu(
           : Future<bool?>.value(null),
     ).wait;
 
-    Future<List<CloudSongItem>?> fetchTracks({VoidCallback? onFailed}) {
-      final cancel = _cancelOnPop(originRoute);
+    Future<List<CloudSongItem>?> fetchTracks({
+      VoidCallback? onFailed,
+      CancelToken? cancel,
+    }) {
       return _loadCardTracks(
         container,
         root,
@@ -408,7 +412,7 @@ Future<void> openCloudCardMenu(
         accountName: accountName,
         id: id,
         isPlaylist: isPlaylist,
-        cancel: cancel,
+        cancel: cancel ?? _cancelOnPop(originRoute),
         onFailed: onFailed,
       );
     }
@@ -475,9 +479,10 @@ Future<void> openCloudCardMenu(
       loadIds: _keepIds(
         container,
         root,
+        originRoute: originRoute,
         accountUid: accountUid,
         id: id,
-        load: fetchTracks,
+        load: (cancel) => fetchTracks(cancel: cancel),
       ),
     );
 
@@ -662,6 +667,7 @@ Future<void> openCloudPageMenu(
   final SavedRef? savedRef = savedKind == null
       ? null
       : (sourceUid: accountUid, kind: savedKind, remoteId: remoteId!);
+  final originRoute = pageRouteOf(context);
   return presentMenuPage(context, (container, root) async {
     final runner = MenuActionRunner(container, root);
     final l10n = AppLocalizations.of(root);
@@ -710,9 +716,10 @@ Future<void> openCloudPageMenu(
             loadIds: _keepIds(
               container,
               root,
+              originRoute: originRoute,
               accountUid: accountUid,
               id: remoteId,
-              load: loadSongs,
+              load: (_) => loadSongs(),
             ),
           );
 
@@ -1015,7 +1022,7 @@ Future<List<CloudSongItem>?> _loadCardTracks(
     }
   } on Object catch (e) {
     _log.warning('cloud card load failed: ${e.runtimeType}');
-    say(l10n.libraryPlayFailed);
+    if (!cancel.isCancelled) say(l10n.libraryPlayFailed);
     return null;
   }
 }
@@ -1025,29 +1032,37 @@ Future<List<CloudSongItem>?> _loadCardTracks(
 Future<List<int>?> Function() _keepIds(
   ProviderContainer container,
   BuildContext root, {
+  required ModalRoute<Object?>? originRoute,
   required String accountUid,
   required String id,
-  required Future<List<CloudSongItem>?> Function() load,
-}) => guardedKeepIds(container, (accountUid, id), () async {
-  final l10n = AppLocalizations.of(root);
-  final messenger = ScaffoldMessenger.maybeOf(root);
-  final songs = await load();
-  if (songs == null) return null;
-  if (songs.isEmpty) {
-    _sayLoadFailed(messenger, l10n.libraryNothingToPlay, null);
-    return null;
-  }
-  try {
-    final ids = await container
-        .read(browseTrackWriterProvider)
-        .ensureTrack(accountUid, songs);
-    return [for (final id in ids) id.value];
-  } on Object catch (e) {
-    _log.warning('cloud keep write failed: ${e.runtimeType}');
-    _sayLoadFailed(messenger, l10n.libraryActionFailed, null);
-    return null;
-  }
-});
+  required Future<List<CloudSongItem>?> Function(CancelToken cancel) load,
+}) => guardedKeepIds(
+  container,
+  root,
+  (accountUid, id),
+  originRoute: originRoute,
+  (cancel) async {
+    final l10n = AppLocalizations.of(root);
+    final messenger = ScaffoldMessenger.maybeOf(root);
+    final songs = await load(cancel);
+    if (songs == null || cancel.isCancelled) return null;
+    if (songs.isEmpty) {
+      _sayLoadFailed(messenger, l10n.libraryNothingToPlay, null);
+      return null;
+    }
+    try {
+      final ids = await container
+          .read(browseTrackWriterProvider)
+          .ensureTrack(accountUid, songs);
+      return [for (final id in ids) id.value];
+    } on Object catch (e) {
+      _log.warning('cloud keep write failed: ${e.runtimeType}');
+      if (cancel.isCancelled) return null;
+      _sayLoadFailed(messenger, l10n.libraryActionFailed, null);
+      return null;
+    }
+  },
+);
 
 Future<void> _setFavorite(
   ProviderContainer container,
