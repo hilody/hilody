@@ -53,20 +53,25 @@ SkinStoreItem _item() {
   );
 }
 
-/// A preview that reads the player fails.
-Never _player() => throw StateError('the preview touched the player');
-
 void main() {
   testWidgets('a lyrics-only skin runs on a sample song of its own, then Use '
       'chooses it', (tester) async {
     showLyricsPart();
+    // Every read of the player by the preview.
+    var player = 0;
     final h = await pumpSkinPreview(
       tester,
       SkinStoreFixture(items: [_item()]),
       target: InstalledSkinPreviewTarget(_id),
       extraOverrides: [
-        playerControllerProvider.overrideWith((ref) => _player()),
-        playbackPositionProvider.overrideWith((ref) => _player()),
+        playerControllerProvider.overrideWith((ref) {
+          player++;
+          throw StateError('the preview touched the player');
+        }),
+        playbackPositionProvider.overrideWith((ref) {
+          player++;
+          return const Stream.empty();
+        }),
       ],
     );
     final seek = h.container.read(seekStyleChoiceProvider);
@@ -96,6 +101,7 @@ void main() {
     await tester.pump();
     expect(h.container.read(lyricsStyleChoiceProvider), SkinLyricsStyle(_id));
     expect(h.container.read(seekStyleChoiceProvider), seek);
+    expect(player, 0);
     expect(tester.takeException(), isNull);
   });
 
