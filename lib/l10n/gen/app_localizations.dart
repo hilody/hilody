@@ -23254,8 +23254,14 @@ abstract class AppLocalizations {
   /// No description provided for @cloudKeyringMessage.
   ///
   /// In en, this message translates to:
-  /// **'Hilody couldn’t read the saved sign-in, so it can’t open this account. The account and the songs in your library are still there. If the keyring is broken for good, sign in again.'**
+  /// **'Hilody couldn’t read the saved sign-in, so it can’t open this account. The account and the songs in your library are still there.'**
   String get cloudKeyringMessage;
+
+  /// No description provided for @cloudKeyringBroken.
+  ///
+  /// In en, this message translates to:
+  /// **'If the keyring is broken for good, sign in again.'**
+  String get cloudKeyringBroken;
 
   /// No description provided for @cloudSignInAgain.
   ///

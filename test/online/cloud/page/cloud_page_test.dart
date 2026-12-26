@@ -8,7 +8,6 @@ import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/database/tables.dart' show PluginRow;
 import 'package:hilody/src/extension/state/extension_providers.dart';
-import 'package:hilody/src/library/state/cloud/browse/cloud_browse_lookup.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_browse_providers.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/extension/state/registry_entries.dart';
@@ -25,7 +24,6 @@ import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 import 'package:hilody/src/plugins/state/streaming_slot_preference.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
-import 'package:hilody_source_api/testing.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 

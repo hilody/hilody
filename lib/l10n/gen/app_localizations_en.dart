@@ -16854,7 +16854,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudKeyringMessage =>
-      'Hilody couldn’t read the saved sign-in, so it can’t open this account. The account and the songs in your library are still there. If the keyring is broken for good, sign in again.';
+      'Hilody couldn’t read the saved sign-in, so it can’t open this account. The account and the songs in your library are still there.';
+
+  @override
+  String get cloudKeyringBroken =>
+      'If the keyring is broken for good, sign in again.';
 
   @override
   String get cloudSignInAgain => 'Sign in again';

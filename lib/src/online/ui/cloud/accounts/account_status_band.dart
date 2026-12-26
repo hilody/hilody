@@ -45,7 +45,9 @@ class AccountStatusBand extends ConsumerWidget {
         icon: keyring ? KIcons.lockClosed : KIcons.serverUnreachable,
         tone: KInlineNoticeTone.error,
         title: keyring ? l.cloudKeyringTitle : l.cloudOffline,
-        message: keyring ? l.cloudKeyringMessage : l.cloudReconnect,
+        message: keyring
+            ? '${l.cloudKeyringMessage} ${l.cloudKeyringBroken}'
+            : l.cloudReconnect,
         actionLabel: blocked ? null : l.scanSetupRetry,
         onAction: blocked
             ? null

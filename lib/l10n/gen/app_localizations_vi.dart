@@ -15567,7 +15567,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get cloudKeyringMessage =>
-      'Hilody chưa đọc được phiên đăng nhập nên chưa mở được tài khoản này. Tài khoản và bài trong Thư viện còn nguyên. Kho khoá hỏng hẳn thì đăng nhập lại.';
+      'Hilody chưa đọc được phiên đăng nhập nên chưa mở được tài khoản này. Tài khoản và bài trong Thư viện còn nguyên.';
+
+  @override
+  String get cloudKeyringBroken => 'Kho khoá hỏng hẳn thì đăng nhập lại.';
 
   @override
   String get cloudSignInAgain => 'Đăng nhập lại';
