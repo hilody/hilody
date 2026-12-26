@@ -264,13 +264,16 @@ class _Line extends StatelessWidget {
       children: [
         Icon(icon, size: splitLineIconSize, color: scheme.onSurfaceVariant),
         Flexible(
-          child: InkWell(
-            borderRadius: KRadius.xs,
-            onTap: onTap,
-            child: KMarqueeText(
-              text,
-              style: desktopLineStyle(context)
-                  ?.copyWith(color: scheme.onSurfaceVariant),
+          child: Semantics(
+            button: onTap != null ? true : null,
+            child: KFocusInkWell(
+              borderRadius: KRadius.xs,
+              onTap: onTap,
+              child: KMarqueeText(
+                text,
+                style: desktopLineStyle(context)
+                    ?.copyWith(color: scheme.onSurfaceVariant),
+              ),
             ),
           ),
         ),

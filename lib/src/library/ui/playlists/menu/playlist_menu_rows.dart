@@ -1,7 +1,7 @@
-import 'package:intl/intl.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../foundation/format/date_text.dart';
 import '../../../../media/domain/play_context.dart';
 import '../../../domain/playlists/playlist_models.dart';
 import '../../../state/custom_cover_providers.dart' show CustomCoverKind;
@@ -14,8 +14,7 @@ import 'playlist_menu_actions.dart';
 
 /// A date as the menu shows it (the head's "edited" line, the name of a copy
 /// of Favorites).
-String playlistMenuDate(AppLocalizations l10n, DateTime date) =>
-    DateFormat.yMd(l10n.localeName).format(date);
+String playlistMenuDate(DateTime date) => dayText(date);
 
 /// The play context of the songs a playlist menu starts.
 PlayContext playlistPlayContext(AppLocalizations l10n, PlaylistSummary s) =>
@@ -40,7 +39,6 @@ MenuHeader playlistMenuHeader(
       : desktop
       ? l10n.playlistEditedOn(
           playlistMenuDate(
-            l10n,
             DateTime.fromMillisecondsSinceEpoch(summary.updatedAt),
           ),
         )

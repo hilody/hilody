@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../foundation/format/size_text.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/state/plugin_logs_provider.dart';
 import '../../../plugins/state/plugin_run_info_provider.dart';
@@ -58,6 +58,7 @@ class DataBlock extends ConsumerWidget {
           value: bytes == null
               ? null
               : l10n.pluginsDataStorageValue(
+                  // reuse-ok: byte-size: the sentence has its own KB and a quota
                   (bytes / 1024).ceil(),
                   pluginStorageQuotaKb,
                 ),
@@ -79,7 +80,7 @@ class DataBlock extends ConsumerWidget {
                 : saved.count > 0
                 ? l10n.pluginsDataSavedLyricsValue(
                     saved.count,
-                    _size(saved.bytes, Localizations.localeOf(context)),
+                    formatBytes(saved.bytes, l10n.localeName),
                   )
                 : saved.misses > 0
                 ? l10n.pluginsDataSavedLyricsMisses(saved.misses)
@@ -181,13 +182,4 @@ class _DataRow extends StatelessWidget {
       ),
     );
   }
-}
-
-/// "850 KB" below a megabyte, "1,2 MB" above (decimal comma in Vietnamese).
-String _size(int bytes, Locale locale) {
-  final tag = locale.toLanguageTag();
-  if (bytes < 1024 * 1024) {
-    return '${NumberFormat('#,##0', tag).format((bytes / 1024).ceil())} KB';
-  }
-  return '${NumberFormat('#,##0.#', tag).format(bytes / (1024 * 1024))} MB';
 }

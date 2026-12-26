@@ -299,16 +299,22 @@ class SplitRulesPage extends ConsumerWidget {
         ),
         SetupCard(
           children: [
-            KListRow(
-              leading: const Icon(KIcons.reset),
-              title: Text(l10n.settingsArtistSplitReset),
-              subtitle: Text(
-                isDefault
-                    ? l10n.settingsArtistSplitResetIsDefault
-                    : config.resetToSummary,
+            MergeSemantics(
+              child: Semantics(
+                button: true,
+                enabled: !isDefault,
+                child: SetupRowFrame(
+                  leading: const Icon(KIcons.reset),
+                  title: Text(l10n.settingsArtistSplitReset),
+                  subtitle: Text(
+                    isDefault
+                        ? l10n.settingsArtistSplitResetIsDefault
+                        : config.resetToSummary,
+                  ),
+                  enabled: !isDefault,
+                  onTap: () => _reset(context, ref, l10n),
+                ),
               ),
-              enabled: !isDefault,
-              onTap: () => _reset(context, ref, l10n),
             ),
           ],
         ),

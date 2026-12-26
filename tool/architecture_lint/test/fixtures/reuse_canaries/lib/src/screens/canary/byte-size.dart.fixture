@@ -1,0 +1,2 @@
+final sizeKb = bytes / 1024;
+final sizeMb = bytes / (1024 * 1024);

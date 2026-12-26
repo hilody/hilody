@@ -88,11 +88,17 @@ class AlbumGroupingPage extends ConsumerWidget {
         ),
         SetupCard(
           children: [
-            KListRow(
-              leading: const Icon(KIcons.rescan),
-              title: Text(l10n.settingsAlbumGroupingRegroup),
-              subtitle: Text(l10n.settingsAlbumGroupingRegroupDesc),
-              onTap: () => _regroup(context, ref, l10n),
+            MergeSemantics(
+              child: Semantics(
+                button: true,
+                enabled: true,
+                child: SetupRowFrame(
+                  leading: const Icon(KIcons.rescan),
+                  title: Text(l10n.settingsAlbumGroupingRegroup),
+                  subtitle: Text(l10n.settingsAlbumGroupingRegroupDesc),
+                  onTap: () => _regroup(context, ref, l10n),
+                ),
+              ),
             ),
           ],
         ),

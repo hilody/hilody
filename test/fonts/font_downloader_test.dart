@@ -8,6 +8,7 @@ import 'package:hilody/src/fonts/data/font_registrar.dart';
 import 'package:hilody/src/fonts/data/font_storage.dart';
 import 'package:hilody/src/fonts/data/zip_font_extractor.dart';
 import 'package:hilody/src/fonts/domain/font_catalog.dart';
+import 'package:hilody/src/foundation/format/size_text.dart';
 import 'package:hilody/src/foundation/async/download_progress.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/plugins/data/net/fetcher.dart';
@@ -301,6 +302,7 @@ void main() {
       expect(f.downloadUri.toString(), startsWith('https://github.com/'));
       expect(f.sha256, matches(RegExp(r'^[0-9a-f]{64}$')));
     }
-    expect(catalogFontById('be-vietnam-pro')!.formattedSize, '160 KB');
+    final size = catalogFontById('be-vietnam-pro')!.sizeBytes;
+    expect(formatBytes(size, 'en'), '160 KB');
   });
 }

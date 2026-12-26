@@ -569,7 +569,6 @@
       }
     }
   },
-  "settingsLibraryGotIt": "Got it",
   "settingsLibraryExclusionRemoved": "“{name}” is no longer excluded · rescanning",
   "@settingsLibraryExclusionRemoved": {
     "placeholders": {

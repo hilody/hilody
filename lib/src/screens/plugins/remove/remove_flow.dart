@@ -83,6 +83,7 @@ Future<bool> _removeFlow(
     title: l10n.pluginsRemoveTitle(preview.name),
     details: RemovePluginDetails(
       preview: preview,
+      // reuse-ok: byte-size: the sentence has its own KB
       storageKb: (storageBytes / 1024).ceil(),
       savedLyrics: saved.count,
       keepsLyrics: savesLyrics,

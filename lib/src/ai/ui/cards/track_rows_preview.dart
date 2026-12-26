@@ -30,9 +30,6 @@ const int _shortRows = 5;
 double _textIndent(BuildContext context) =>
     FormFactor.of(context) == FormFactor.desktop ? KIconSize.lg + KSpace.x3 : 0;
 
-double _buttonHeight(BuildContext context) =>
-    FormFactor.of(context) == FormFactor.desktop ? KSpace.x7 : KSpace.x8;
-
 /// The songs of a card as compact rows (cover 40, title, artist): the whole
 /// list up to six songs, else five and "+N bài" that opens the rest. Rows
 /// only show; nothing in them is tappable. Once every song shows, a list of
@@ -160,7 +157,10 @@ class _TrackRowsPreviewState extends ConsumerState<TrackRowsPreview> {
                     _load();
                   },
                   style: TextButton.styleFrom(
-                    minimumSize: Size(0, _buttonHeight(context)),
+                    minimumSize: Size(
+                      0,
+                      KButtonMetrics.height(FormFactor.of(context)),
+                    ),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                   child: Text(l10n.aiChatCardMoreTracks(rest)),
@@ -212,7 +212,10 @@ class _TrackListFoldState extends State<TrackListFold> {
               child: TextButton(
                 onPressed: () => setState(() => _open = !_open),
                 style: TextButton.styleFrom(
-                  minimumSize: Size(0, _buttonHeight(context)),
+                  minimumSize: Size(
+                    0,
+                    KButtonMetrics.height(FormFactor.of(context)),
+                  ),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   // The label lines up with the card text: the tap shape's inset
                   // only exists where the row is indented.

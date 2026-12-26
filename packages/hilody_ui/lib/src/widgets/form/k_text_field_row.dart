@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -49,6 +50,7 @@ class KTextFieldRow extends StatelessWidget {
     this.obscure = false,
     this.visibilityLabels,
     this.onSubmitted,
+    this.next = false,
     this.onChanged,
     this.focusNode,
     this.autofocus = false,
@@ -63,6 +65,7 @@ class KTextFieldRow extends StatelessWidget {
   }) : assert(label != null || hint != null, 'needs a label or a hint'),
        assert(!obscure || rows == null && number == null),
        assert(!obscure || visibilityLabels != null),
+       assert(!next || rows == null, 'next is for a one-line field'),
        assert(rows == null || rows >= 1, 'rows is at least 1'),
        assert(rows == null || number == null, 'a number field is one line'),
        assert(maxLength == null || maxLength > 0, 'maxLength is positive');
@@ -84,6 +87,10 @@ class KTextFieldRow extends StatelessWidget {
   final bool obscure;
   final ({String show, String hide})? visibilityLabels;
   final ValueChanged<String>? onSubmitted;
+
+  /// More fields follow: on a phone the keyboard's key moves to the next one
+  /// instead of calling [onSubmitted]. Enter on a desktop still submits.
+  final bool next;
 
   /// Typing only. A [number] step does not call it: it reports through
   /// [KNumberSpec.onStepped] (the save path) and updates the controller.
@@ -204,6 +211,10 @@ class KTextFieldRow extends StatelessWidget {
         : null;
     final footer =
         maxLength != null || (warning != null && warning!.isNotEmpty);
+    final goesOn =
+        next &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS);
     return TextField(
       controller: controller,
       // Null would turn autofill off; empty is the TextField default.
@@ -226,8 +237,11 @@ class KTextFieldRow extends StatelessWidget {
       maxLines: lines == null ? 1 : (grow ? lines * 3 : lines),
       textInputAction: lines != null
           ? TextInputAction.newline
+          : goesOn
+          ? TextInputAction.next
           : TextInputAction.done,
-      onSubmitted: onSubmitted,
+      // The framework moves focus and would still call it.
+      onSubmitted: goesOn ? null : onSubmitted,
       onChanged: onChanged,
       style: spec == null
           ? theme.textTheme.bodyLarge

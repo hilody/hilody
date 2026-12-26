@@ -154,9 +154,18 @@ class _SetupRowFrameState extends State<SetupRowFrame> {
     final brightness = Theme.of(context).brightness;
     final off = !w.enabled || w.comingSoon;
     final pressable = w.onLongPress != null || w.onSecondaryTap != null;
-    final trailing = pressable && w.trailing != null
-        ? RowGestureShield(child: w.trailing!)
-        : w.trailing;
+    Widget? trailing;
+    if (w.trailing != null) {
+      trailing = IconTheme.merge(
+        data: IconThemeData(
+          color: off
+              ? KRowColors.disabledIcon(scheme, brightness)
+              : scheme.onSurfaceVariant,
+        ),
+        child: KRowFade(off: off, child: w.trailing!),
+      );
+      if (pressable) trailing = RowGestureShield(child: trailing);
+    }
     final content = ConstrainedBox(
       constraints: BoxConstraints(
         minHeight: w.minimumHeight ?? SetupRowFrame.minHeight(context),
@@ -224,11 +233,11 @@ class _SetupRowFrameState extends State<SetupRowFrame> {
                   flex: 2,
                   child: Align(
                     alignment: AlignmentDirectional.centerEnd,
-                    child: Opacity(opacity: off ? .5 : 1, child: trailing!),
+                    child: trailing!,
                   ),
                 )
               else
-                Opacity(opacity: off ? .5 : 1, child: trailing!),
+                trailing!,
             ],
           ],
         ),

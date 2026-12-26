@@ -45,13 +45,13 @@ class _PluginLogsPageState extends ConsumerState<PluginLogsPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final desktop = FormFactor.of(context) == FormFactor.desktop;
+    final canReveal = ref.watch(fileManagerProvider).canReveal;
     final entries = ref.watch(pluginLogEntriesProvider(_query));
     return SettingsScaffold(
       title: l10n.pluginsLogsTitle,
       parentPath: PluginPaths.plugin(widget.installId),
       actions: [
-        if (desktop)
+        if (canReveal)
           KIconButton(
             icon: KIcons.folderOpen,
             tooltip: l10n.pluginsLogsOpenFolder,

@@ -526,7 +526,7 @@ void main() {
     );
 
     testWidgets('header: outlined pick icon right of the titles, centred on '
-        'them; the 36 dp Xem thêm is a text button', (tester) async {
+        'them; the 40 dp Xem thêm is a text button', (tester) async {
       final many = [for (var i = 0; i < 8; i++) suggestion('Album $i')];
       await open(
         tester,
@@ -576,7 +576,7 @@ void main() {
             )
             .first,
       );
-      expect(tester.getSize(more).height, 36);
+      expect(tester.getSize(more).height, 40);
     });
 
     for (final (name, size) in [

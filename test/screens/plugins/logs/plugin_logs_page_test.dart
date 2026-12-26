@@ -186,12 +186,31 @@ void main() {
     testWidgets('share is dimmed "Coming soon", no folder button', (
       tester,
     ) async {
-      await _pump(tester, run: RunState());
+      await _pump(
+        tester,
+        run: RunState(files: FakeFileManager(canReveal: false)),
+      );
       expect(_button('Open the log folder'), findsNothing);
       expect(_button('Share · Coming soon'), findsOneWidget);
       expect(_enabled(tester, 'Share · Coming soon'), isFalse);
       expect(_enabled(tester, 'Clear the log'), isTrue);
     });
+  });
+
+  testWidgets('a narrow window still opens the log folder', (tester) async {
+    final run = RunState();
+    await _pump(tester, run: run);
+    await tester.tap(_button('Open the log folder'));
+    await tester.pumpAndSettle();
+    expect(run.files.revealed, ['/data/plugin-logs']);
+  });
+
+  testWidgets('a wide window without a file manager has no folder button', (
+    tester,
+  ) async {
+    final run = RunState(files: FakeFileManager(canReveal: false));
+    await _pump(tester, run: run, size: wideWindow);
+    expect(_button('Open the log folder'), findsNothing);
   });
 
   group('desktop', () {

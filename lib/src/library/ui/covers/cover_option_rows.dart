@@ -137,7 +137,6 @@ class CoverOptionRows extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: KSpace.x4),
                 child: TextButton(
                   style: TextButton.styleFrom(
-                    minimumSize: const Size(0, KLayout.compactButton),
                     padding: const EdgeInsets.symmetric(horizontal: KSpace.x3),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),

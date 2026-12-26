@@ -56,35 +56,28 @@ class _HomePageState extends ConsumerState<HomePage> {
   Widget build(BuildContext context) {
     final gutter = libraryGutter(context);
     final l10n = AppLocalizations.of(context);
-    return Column(
-      children: [
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: gutter),
-          child: PageHeader(title: l10n.navHome),
-        ),
-        Expanded(
-          child: CustomScrollView(
-            slivers: [
-              // One box for the card and the shelves: a card that hides itself
-              // leaves a zero-height sliver, which the framework treats as not
-              // visible (its widgets drop out of semantics and finders).
-              SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: EdgeInsets.symmetric(horizontal: gutter),
-                      child: const HomeStatusSlot(),
-                    ),
-                    const HomeBody(),
-                  ],
+    return KPageFrame(
+      header: PageHeader(title: l10n.navHome),
+      child: CustomScrollView(
+        slivers: [
+          // One box for the card and the shelves: a card that hides itself
+          // leaves a zero-height sliver, which the framework treats as not
+          // visible (its widgets drop out of semantics and finders).
+          SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: gutter),
+                  child: const HomeStatusSlot(),
                 ),
-              ),
-              const SelectionInsetSliver(),
-            ],
+                const HomeBody(),
+              ],
+            ),
           ),
-        ),
-      ],
+          const SelectionInsetSliver(),
+        ],
+      ),
     );
   }
 }

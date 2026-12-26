@@ -38,6 +38,10 @@ class _RefusingPrefs extends OnlineSourcePrefsNotifier {
   bool pick({String? from, required String to, required DateTime now}) => false;
 }
 
+bool get _isBerlin =>
+    DateTime(2026, 1, 1).timeZoneOffset == const Duration(hours: 1) &&
+    DateTime(2026, 7, 1).timeZoneOffset == const Duration(hours: 2);
+
 void main() {
   for (final width in [400.0, 1400.0]) {
     testWidgets('plain close button at $width', (tester) async {
@@ -585,6 +589,14 @@ void main() {
       );
     }
   });
+
+  test('used yesterday is one day, also across a clock change', () {
+    final l10n = lookupAppLocalizations(const Locale('vi'));
+    expect(
+      usedLine(l10n, DateTime(2026, 3, 29, 12), DateTime(2026, 3, 30, 12)),
+      l10n.onlineSourcesUsedYesterday,
+    );
+  }, skip: _isBerlin ? false : 'needs TZ=Europe/Berlin');
 
   testWidgets('the store location is one the store reads as streaming', (
     tester,

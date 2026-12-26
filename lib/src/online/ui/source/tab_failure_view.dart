@@ -5,6 +5,7 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/browse/library_list_scaffold.dart';
 import '../../domain/failure/online_failure.dart';
 import '../states/failure_style.dart';
+import '../states/first_page_states.dart' show aboveDock;
 import '../states/online_failure_band.dart';
 import '../states/online_icons.dart';
 
@@ -103,10 +104,9 @@ List<Widget> tabFailedSlivers(
   return [
     SliverFillRemaining(
       hasScrollBody: true,
-      child: Padding(
-        // Centres the message above a floating dock.
-        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-        child: TabFailureView(
+      child: aboveDock(
+        context,
+        TabFailureView(
           tabTitle: tabTitle,
           message: failure.kind == OnlineFailureKind.busy
               ? AppLocalizations.of(context).onlineBusyMessage

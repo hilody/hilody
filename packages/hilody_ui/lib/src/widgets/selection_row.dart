@@ -294,15 +294,8 @@ class SelectionRow extends StatelessWidget {
           announceSelected: !multi,
           filled: false,
           dimmed: !enabled,
-          // Full-width sheet rows: the cover starts where the sheet's title does.
-          startInset: edges == KRowEdges.fullBleed
-              ? KSpace.x6 - KMediaCard.sidePadding
-              : 0,
-          style: switch (edges) {
-            KRowEdges.fullBleed || KRowEdges.card => KMediaCardStyle.flat,
-            KRowEdges.inset => KMediaCardStyle.card,
-            null => KMediaCardStyle.auto,
-          },
+          startInset: edges.mediaStartInset,
+          style: edges.mediaStyle,
           trailing: showTick
               ? Padding(
                   padding: const EdgeInsets.only(right: KSpace.x2),
@@ -564,4 +557,17 @@ class SelectionRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// How a [KMediaCard] sits on a sheet or dialog that gives these edges.
+extension KMediaCardEdges on KRowEdges? {
+  /// Full-width sheet rows: the cover starts where the sheet's title does.
+  double get mediaStartInset =>
+      this == KRowEdges.fullBleed ? KSpace.x6 - KMediaCard.sidePadding : 0;
+
+  KMediaCardStyle get mediaStyle => switch (this) {
+    KRowEdges.fullBleed || KRowEdges.card => KMediaCardStyle.flat,
+    KRowEdges.inset => KMediaCardStyle.card,
+    null => KMediaCardStyle.auto,
+  };
 }

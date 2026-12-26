@@ -1,29 +1,10 @@
-import 'package:intl/intl.dart' show DateFormat, NumberFormat;
+import 'package:intl/intl.dart' show DateFormat;
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/info/release_date.dart';
 
-/// `44.1` for 44100 Hz, `48` for 48000.
-String formatKhz(int hz, String locale) {
-  final k = hz / 1000;
-  return k == k.roundToDouble()
-      ? '${k.round()}'
-      : NumberFormat('0.0', locale).format(k);
-}
-
-/// `3.4 MB`: binary units, one decimal.
-String formatBytes(int bytes, [String locale = 'en']) {
-  const units = ['B', 'KB', 'MB', 'GB'];
-  var value = bytes.toDouble();
-  var unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit++;
-  }
-  return unit == 0
-      ? '$bytes B'
-      : '${NumberFormat('0.0', locale).format(value)} ${units[unit]}';
-}
+// The public library keeps exporting it from here.
+export '../../../foundation/format/size_text.dart' show formatBytes;
 
 /// A moment as `8 thg 6, 2025 21:14` (locale's `yMMMd` + `Hm`), local time.
 String formatInfoDate(int epochMs, String locale) =>

@@ -15,7 +15,7 @@ import '../plugin_paths.dart';
 import 'store_actions.dart';
 
 /// Opens the ⋮ menu of the store: the two install flows, the repositories,
-/// refresh, and the plugin logs: on desktop "Mở thư mục nhật ký", on the phone
+/// refresh, and the plugin logs: with a file manager "Mở thư mục nhật ký", without one
 /// the share entry, dimmed "Sắp có" until the share sheet exists.
 Future<void> showStoreMenu(
   BuildContext context, {
@@ -25,9 +25,9 @@ Future<void> showStoreMenu(
   required bool viaKeyboard,
 }) {
   final l10n = AppLocalizations.of(context);
-  final desktop = FormFactor.of(context) == FormFactor.desktop;
   final messenger = ScaffoldMessenger.of(context);
   final container = ProviderScope.containerOf(context, listen: false);
+  final canReveal = container.read(fileManagerProvider).canReveal;
   return showKLayeredMenu(
     context,
     viaKeyboard: viaKeyboard,
@@ -59,14 +59,14 @@ Future<void> showStoreMenu(
         ),
         [
           KMenuRow(
-            title: desktop
+            title: canReveal
                 ? l10n.pluginsMenuLogsDesktop
                 : l10n.pluginsMenuLogsMobile,
             icon: KIcons.pluginLogs,
-            onTap: desktop
+            onTap: canReveal
                 ? () => unawaited(_openLogFolder(container, messenger, l10n))
                 : null,
-            soonLabel: desktop ? null : l10n.appComingSoon,
+            soonLabel: canReveal ? null : l10n.appComingSoon,
           ),
         ],
       ],
