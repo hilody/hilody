@@ -9,6 +9,7 @@ import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/resolved_lyrics_style_provider.dart';
+import 'package:hilody/src/lyrics/ui/deck_ground.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_lyric_state.dart';
 import 'package:hilody/src/lyrics/ui/style/chat_row.dart';
@@ -630,6 +631,92 @@ void main() {
           )
           .opacity,
       .72,
+    );
+  });
+
+  testWidgets('a long line without word times rolls to its end in its time, '
+      'and the one sung rests on its last rows', (tester) async {
+    final playback = LyricPlayback();
+    addTearDown(playback.dispose);
+    playback
+      ..playing.value = true
+      ..report(16000);
+    final host = await _page(
+      tester,
+      resolved: _chat,
+      lyrics: LyricsShown(_long(10)),
+      line: 4,
+      playback: playback,
+    );
+    // The words of line [i] against the window they roll in.
+    ({Rect words, Rect window}) line(int i) {
+      final words = find.textContaining(
+        'Line $i',
+        findRichText: true,
+        skipOffstage: false,
+      );
+      return (
+        words: tester.getRect(words),
+        window: tester.getRect(
+          find.ancestor(
+            of: words,
+            matching: find.byType(KRollRows, skipOffstage: false),
+          ),
+        ),
+      );
+    }
+
+    final start = line(4);
+    expect(start.words.bottom, greaterThan(start.window.bottom + 20));
+    // The last reports stop a second short of the next line: the clock goes
+    // that far by itself.
+    for (final at in [19000, 19040, 19080]) {
+      playback.report(at);
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    for (var i = 0; i < 15; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    final end = line(4);
+    expect(end.words.bottom, moreOrLessEquals(end.window.bottom, epsilon: 4));
+
+    // Sung before its time ran out: its last rows all the same.
+    playback.report(16000);
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    host.setLine(5);
+    await tester.pump();
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    final sung = line(4);
+    expect(sung.words.bottom, moreOrLessEquals(sung.window.bottom, epsilon: 4));
+    expect(sung.words.top, lessThan(sung.window.top - 20));
+    playback.playing.value = false;
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the ground of a dialog skin reaches the edges of the screen', (
+    tester,
+  ) async {
+    await _page(
+      tester,
+      resolved: const ResolvedLyricsStyle(
+        LyricsStyle.dialog,
+        skin: LyricsSpec(kind: LyricsSkinKind.dialog, dialog: LyricsDialog()),
+      ),
+    );
+    final box = find.byKey(deckGroundKey);
+    expect(tester.getRect(box), const Rect.fromLTWH(0, 0, 360, 144 + _foot));
+    expect(
+      tester
+          .widget<ClipRRect>(
+            find.ancestor(of: box, matching: find.byType(ClipRRect)).first,
+          )
+          .borderRadius,
+      deckGroundCorners,
     );
   });
 

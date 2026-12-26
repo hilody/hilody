@@ -541,20 +541,29 @@ void main() {
       ),
     );
     final lyrics = _timed([const LyricLine(Duration.zero, '夜空')]);
-    for (final (height, has) in [(141.0, true), (89.0, false)]) {
+    // Low is under 120 times the text scale of the row, its label included.
+    for (final (scale, height, has) in [
+      (1.0, 141.0, true),
+      (1.0, 89.0, false),
+      (1.3, 154.0, true),
+      (1.3, 152.0, false),
+      (1.5, 178.0, true),
+      (1.5, 176.0, false),
+    ]) {
       await tester.pumpWidget(const SizedBox());
       await _pump(
         tester,
         lyrics,
         view: readyView({'夜空': 'Đêm'}),
         height: height,
+        textScale: scale,
         extra: [ruby],
       );
       expect(find.text('Đêm'), findsOneWidget);
       expect(
         find.byType(KRubyText),
         has ? findsOneWidget : findsNothing,
-        reason: '$height',
+        reason: '$height at $scale',
       );
     }
   });
