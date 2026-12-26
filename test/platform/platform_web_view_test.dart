@@ -947,6 +947,51 @@ void main() {
     expect(platform.log, ['goBack', 'stopLoading', 'pause', 'resume']);
   });
 
+  for (final (platformName, target, hold, release) in [
+    ('Android', TargetPlatform.android, 'pause', 'resume'),
+    (
+      'iOS',
+      TargetPlatform.iOS,
+      'media suspended true',
+      'media suspended false',
+    ),
+  ]) {
+    testWidgets('$platformName: a paused page stays paused when the app comes '
+        'back', (tester) async {
+      debugDefaultTargetPlatformOverride = target;
+      final session = await open(tester);
+      Future<void> show({required bool paused}) =>
+          tester.pumpWidget(PlatformWebView(session: session, paused: paused));
+
+      await show(paused: true);
+      background(tester);
+      await tester.pump();
+      expect(platform.log, [hold]);
+
+      await show(paused: false);
+      await tester.pump();
+      expect(platform.log, [hold, release]);
+      debugDefaultTargetPlatformOverride = null;
+    });
+  }
+
+  testWidgets('a view made while paused is paused too', (tester) async {
+    final session = WebViewSession(url: Uri.parse(_home));
+    await tester.pumpWidget(PlatformWebView(session: session, paused: true));
+    await tester.pump();
+    platform.views.last.create();
+    await tester.pump();
+    expect(platform.log, containsAllInOrder(['pause', 'load $_home']));
+  });
+
+  testWidgets('the title is the one of the page on screen', (tester) async {
+    final session = await open(tester);
+    params().onTitleChanged!(controller(), 'Top songs');
+    expect(session.state.title, 'Top songs');
+    params().onLoadStart!(controller(), WebUri('https://b.test/'));
+    expect(session.state.title, isNull);
+  });
+
   group('clearing data', () {
     const channel = MethodChannel('hilody/web_data');
     void native(WidgetTester tester, Object? Function() reply) => tester

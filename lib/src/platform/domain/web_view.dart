@@ -108,6 +108,7 @@ class WebViewState {
     this.errorUrl,
     this.errorPage = false,
     this.processGone = false,
+    this.title,
   });
 
   /// The committed address: what is on screen, not what is being fetched.
@@ -132,6 +133,9 @@ class WebViewState {
   /// The render process died: the view is unusable, the screen must leave.
   final bool processGone;
 
+  /// The title the page gave itself; null until it gives one.
+  final String? title;
+
   WebViewState copyWith({
     Uri? url,
     bool? canGoBack,
@@ -140,6 +144,7 @@ class WebViewState {
     ({WebErrorKind kind, Uri url})? Function()? failure,
     bool? errorPage,
     bool? processGone,
+    String? Function()? title,
   }) {
     final failed = failure?.call();
     return WebViewState(
@@ -151,6 +156,7 @@ class WebViewState {
       errorUrl: failure == null ? errorUrl : failed?.url,
       errorPage: errorPage ?? this.errorPage,
       processGone: processGone ?? this.processGone,
+      title: title == null ? this.title : title(),
     );
   }
 }
