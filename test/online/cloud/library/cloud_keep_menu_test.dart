@@ -18,8 +18,10 @@ import 'package:hilody/src/library/domain/cloud/browse/browse_result.dart';
 import 'package:hilody/src/library/domain/cloud/library_folder_cover.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_browse_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/data/lookup/online_library_locators.dart';
 import 'package:hilody/src/online/state/actions/online_library_state.dart';
+import 'package:hilody/src/online/ui/cloud/cloud_kinds.dart';
 import 'package:hilody/src/online/ui/cloud/folder/folder_cloud_menu.dart';
 import 'package:hilody/src/online/ui/cloud/library/cloud_menus.dart';
 import 'package:hilody/src/online/ui/cloud/library/cloud_play.dart';
@@ -69,6 +71,39 @@ class _NoWriter implements BrowseTrackWriter {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// The library writer whose writes always fail.
+class _BrokenWriter implements BrowseTrackWriter {
+  int writes = 0;
+
+  @override
+  Future<List<TrackId>> ensureTrack(
+    String accountUid,
+    List<CloudSongItem> items, {
+    int? priorityIndex,
+  }) async {
+    writes++;
+    throw StateError('disk');
+  }
+
+  @override
+  Future<List<TrackId>> existingIds(
+    String accountUid,
+    List<String> locators,
+  ) async => const [];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Viewed extends Notifier<String?> {
+  @override
+  String? build() => 'sub-1';
+
+  void switchTo(String uid) => state = uid;
+}
+
+final _viewed = NotifierProvider<_Viewed, String?>(_Viewed.new);
+
 typedef _Env = ({AppDatabase db, BuildContext context, List<String?> levels});
 
 Future<_Env> _pump(
@@ -107,7 +142,8 @@ Future<_Env> _pump(
       cloudFavoriteLocatorsProvider('sub-1')
           .overrideWith((_) => Stream.value(const <String>{})),
       onlineLibraryLocatorsProvider.overrideWithValue(_NotInLibrary()),
-      viewedCloudAccountUidProvider('webdav').overrideWithValue('sub-1'),
+      viewedCloudAccountUidProvider('webdav')
+          .overrideWith((ref) => ref.watch(_viewed)),
       cloudBrowseAuthProvider.overrideWithValue((
         isNeedsLogin: (_) => false,
         reportAuthFailed: (_) {},
@@ -159,10 +195,10 @@ Future<List<String>> _rows(AppDatabase db) async => [
     '${t.locator} ${t.inLibrary}',
 ];
 
-void _openSong(BuildContext context) => unawaited(
+void _openSong(BuildContext context, {CloudKind? kind}) => unawaited(
   openCloudSongMenu(
     context,
-    kind: subsonicKind,
+    kind: kind ?? subsonicKind,
     accountUid: 'sub-1',
     accountName: 'Nhà',
     song: _song('s-1'),
@@ -480,6 +516,121 @@ void main() {
     expect(find.text(_en.cloudFolderKeepTooManyFolders), findsOneWidget);
     expect(await _rows(env.db), isEmpty);
   });
+
+  testWidgets('a song of a scanned source has the keep row and no library '
+      'row', (tester) async {
+    final env = await _pump(tester, port: _Port());
+    _openSong(env.context, kind: webdavKind);
+    await tester.pumpAndSettle();
+    expect(find.text(_en.libraryMenuAddToLibrary), findsNothing);
+    expect(find.text('Keep'), findsOneWidget);
+  });
+
+  for (final (name, open) in <(String, void Function(BuildContext))>[
+    ('song', _openSong),
+    ('folder', (context) => _openFolder(context, NoCover())),
+  ]) {
+    testWidgets('$name: a failed write says so once and frees the lock', (
+      tester,
+    ) async {
+      final port = _Port();
+      final writer = _BrokenWriter();
+      final env = await _pump(
+        tester,
+        port: port,
+        writer: writer,
+        tree: {
+          'a': FolderBrowsePage(folders: const [], files: [_song('a/1')]),
+        },
+      );
+      open(env.context);
+      await tester.pumpAndSettle();
+      Navigator.of(env.context).pop();
+      await tester.pumpAndSettle();
+      for (var run = 1; run <= 2; run++) {
+        expect(await port.targets.single.loadIds!(), isNull);
+        await tester.pumpAndSettle();
+        expect(find.text(_en.libraryActionFailed), findsOneWidget);
+        expect(writer.writes, run);
+      }
+    });
+  }
+
+  for (final (kind, message) in [
+    (SourceErrorKind.offline, _en.cloudOfflineTitle),
+    (SourceErrorKind.authFailed, _en.cloudAccountNeedsLoginTitle('Cloud')),
+    (SourceErrorKind.timeout, _en.libraryActionFailed),
+  ]) {
+    testWidgets('folder: ${kind.name} says its own message', (tester) async {
+      final port = _Port();
+      final env = await _pump(
+        tester,
+        port: port,
+        level: (_) async => Err(SourceError(kind)),
+      );
+      _openFolder(env.context, NoCover());
+      await tester.pumpAndSettle();
+      Navigator.of(env.context).pop();
+      await tester.pumpAndSettle();
+      expect(await port.targets.single.loadIds!(), isNull);
+      await tester.pumpAndSettle();
+      expect(find.text(message), findsOneWidget);
+      expect(await _rows(env.db), isEmpty);
+    });
+  }
+
+  for (final leave in ['the page is left', 'the account changes']) {
+    testWidgets('folder: $leave mid-walk, nothing said or written', (
+      tester,
+    ) async {
+      final port = _Port();
+      final held = Completer<FolderBrowsePage>();
+      final env = await _pump(
+        tester,
+        port: port,
+        level: (_) async => Ok(await held.future),
+      );
+      late BuildContext page;
+      unawaited(
+        Navigator.of(env.context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => Scaffold(
+              body: Builder(
+                builder: (c) {
+                  page = c;
+                  return const SizedBox.shrink();
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      // The folder page under the menu keeps the service listening.
+      final service = ProviderScope.containerOf(env.context)
+          .listen(folderBrowseServiceProvider('webdav'), (_, _) {});
+      addTearDown(service.close);
+      _openFolder(page, NoCover());
+      await tester.pumpAndSettle();
+      Navigator.of(env.context).pop();
+      await tester.pumpAndSettle();
+      final ids = port.targets.single.loadIds!();
+      await tester.pump();
+      if (leave == 'the page is left') {
+        Navigator.of(env.context).pop();
+      } else {
+        ProviderScope.containerOf(env.context)
+            .read(_viewed.notifier)
+            .switchTo('other');
+      }
+      await tester.pumpAndSettle();
+      expect(await ids, isNull);
+      held.complete(FolderBrowsePage(folders: const [], files: [_song('a/1')]));
+      await tester.pumpAndSettle(const Duration(seconds: 2));
+      expect(find.byType(SnackBar), findsNothing);
+      expect(await _rows(env.db), isEmpty);
+    });
+  }
 
   group('reading bar', () {
     final bar = find.text(_en.cloudKeepReading);
