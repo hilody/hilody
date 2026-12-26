@@ -43,6 +43,12 @@ class CodeLyricsLook extends LyricsStyleLook {
   bool get anchorsTop => true;
 
   @override
+  bool get alignsLeft => true;
+
+  @override
+  bool get hints => true;
+
+  @override
   double listPadding(double side, {required bool centered}) => 0;
 
   @override

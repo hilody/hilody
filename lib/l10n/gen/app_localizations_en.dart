@@ -8821,6 +8821,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Each line is a line of code, typed as it is sung.';
 
   @override
+  String get lyricsStyleHint => 'Show what comes next';
+
+  @override
+  String get lyricsStyleHintDesc =>
+      'The part not sung yet shows faintly, to sing along.';
+
+  @override
   String get lyricsStyleReply => 'Translation as a reply';
 
   @override
@@ -9054,6 +9061,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lyricsSettingsSizeLarge => 'Large';
+
+  @override
+  String get lyricsSettingsAlignLeftStyle =>
+      'This lyrics style always starts at the left.';
 
   @override
   String get lyricsSettingsAlign => 'Lyrics alignment';

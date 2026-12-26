@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../lyrics/domain/lyrics_style.dart';
 import '../../../../lyrics/state/lyrics_settings.dart';
+import '../../../../lyrics/ui/style/lyrics_style_look.dart';
 import '../../settings_routes.dart';
 import '../settings_scaffold.dart';
 import 'lyrics_style_preview.dart';
@@ -93,6 +94,19 @@ class LyricsStylePage extends ConsumerWidget {
             ),
           ],
         ),
+        if (lyricsStyleLook(selected, const []).hints)
+          SetupCard(
+            children: [
+              KSwitchRow(
+                title: Text(l10n.lyricsStyleHint),
+                subtitle: Text(l10n.lyricsStyleHintDesc),
+                value: ref.watch(lyricsHintProvider),
+                onChanged: (on) => unawaited(
+                  _store(ref.read(lyricsHintProvider.notifier).set(on)),
+                ),
+              ),
+            ],
+          ),
         if (selected == LyricsStyle.chat)
           SetupCard(
             children: [

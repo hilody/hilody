@@ -81,6 +81,23 @@ void main() {
     expect(h.container.read(lyricsChatReplyProvider), isTrue);
   });
 
+  testWidgets('the hint switch shows for the code style only', (tester) async {
+    final h = await pumpSettings(
+      tester,
+      location: SettingsPaths.lyricsStyle,
+      scaffold: true,
+    );
+    const row = 'Show what comes next';
+    expect(find.text(row), findsNothing);
+    await tester.ensureVisible(_card('Code'));
+    await tester.tap(_card('Code'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(row));
+    await tester.tap(find.text(row));
+    await tester.pumpAndSettle();
+    expect(h.container.read(lyricsHintProvider), isTrue);
+  });
+
   testWidgets('the arrow keys choose a card', (tester) async {
     final h = await pumpSettings(
       tester,
