@@ -546,7 +546,7 @@ void main() {
             name: 'network',
             code: 'network',
             kind: 'server',
-            title: 'Không kết nối được tới api.anthropic.com',
+            title: 'Không kết nối được tới máy chủ',
             button: 'Thử lại',
           ),
           (

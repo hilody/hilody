@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
-import '../../../plugins/state/plugin_store_providers.dart';
 import '../../domain/conversation/ai_message.dart';
 import '../../domain/conversation/parts.dart';
 import '../../domain/loop/card_results.dart'
@@ -154,8 +153,8 @@ CardRoundInterruption cardRoundInterruptionOf(
 }
 
 /// The live outcome of the round that just failed, for the newest message
-/// only: it knows more than the stored error (the host a network card names,
-/// a busy or timeout card the store keeps as a plain server error). Null
+/// only: it knows more than the stored error (a busy or timeout card the
+/// store keeps as a plain server error). Null
 /// after a reload or for any older message.
 final chatLiveOutcomeProvider = Provider.autoDispose
     .family<ChatOutcomeView?, ChatCardPosition>((ref, position) {
@@ -167,16 +166,6 @@ final chatLiveOutcomeProvider = Provider.autoDispose
       final edges = ref.watch(chatTurnEdgesProvider(position.conversationId));
       return position.seq == edges.newestSeq ? view : null;
     });
-
-/// The first host a plugin declared: the one a network card names. Null when the plugin is gone or declared none.
-final chatCardHostProvider = FutureProvider.autoDispose.family<String?, String>(
-  (ref, installId) async {
-    final rows = ref.read(pluginRowsProvider);
-    final row = await rows.liveById(installId);
-    final hosts = row == null ? null : rows.manifestOf(row)?.hosts;
-    return hosts == null || hosts.isEmpty ? null : hosts.first;
-  },
-);
 
 /// The display name of the installed chat plugin [installId], or null when
 /// it is not installed.

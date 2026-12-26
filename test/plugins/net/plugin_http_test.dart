@@ -383,6 +383,24 @@ void main() {
       });
     }
 
+    test('a skipped public address does not hide an unreachable one', () async {
+      resolver.answers['both.test'] = [
+        '192.168.1.2',
+        '2606:2800:220:1:248:1893:25c8:1946',
+      ];
+      final failure = await failed(
+        PluginHttpClient(
+          resolver: resolver.call,
+          dialer: (_, _) =>
+              Future.error(SocketException('x', osError: OSError('x', 113))),
+        ).send(
+          request(host: 'both.test', scheme: 'http'),
+          deadline: deadline,
+        ),
+      );
+      expect(failure, PluginHttpFailure.unreachable);
+    });
+
     test('https may reach a private address', () async {
       resolver.answers['repo.example.test'] = ['10.1.2.3'];
       await ok(client().send(request(), deadline: deadline));

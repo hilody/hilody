@@ -4,13 +4,15 @@ import '../../../plugins/data/store/plugin_storage_store.dart';
 import '../../../plugins/domain/logs/log_redaction.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/domain/package/plugin_manifest.dart';
+import '../../domain/tracks/cover_rule.dart';
 
 /// What `persistableCoverUrl` needs to judge a link of one plugin.
 class LinkRule {
-  const LinkRule({required this.manifestHosts, required this.configValues});
+  const LinkRule({required this.typedHosts, required this.configValues});
 
-  /// The hosts the plugin's manifest lists.
-  final Set<String> manifestHosts;
+  /// The hosts of the settings the user typed. Storage is left out: a plugin
+  /// caching a public URL there would lose every picture of that host.
+  final Set<String> typedHosts;
 
   /// Settings the user typed and string values the plugin keeps in its
   /// storage: a link holding one of them is never shown for copying.
@@ -47,10 +49,10 @@ LinkRule linkRuleOf(
   PluginManifest manifest,
   Map<String, Object?> config,
   String storageJson,
-) => LinkRule(
-  manifestHosts: manifest.hosts.toSet(),
-  configValues: [
-    ...userEnteredStrings(manifest.config, config),
-    ...storageStrings(storageJson, nestedKeys: true),
-  ],
-);
+) {
+  final typed = userEnteredStrings(manifest.config, config).toList();
+  return LinkRule(
+    typedHosts: typedHostsOf(typed),
+    configValues: [...typed, ...storageStrings(storageJson, nestedKeys: true)],
+  );
+}

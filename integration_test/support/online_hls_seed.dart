@@ -1,9 +1,6 @@
 import 'dart:convert';
 
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/database/state/database_providers.dart';
-import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/state/online_data_providers.dart';
 import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
@@ -11,7 +8,6 @@ import 'package:hilody/src/plugins/domain/install/install_id.dart';
 import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 
-import '../../test/online/proxy/support/world_rows.dart';
 import '../../test/online/tracks/tracks_test_support.dart';
 import '../../test/plugins/data/store_test_support.dart'
     show draftOf, packageOf;
@@ -39,7 +35,6 @@ extension HlsFakePlugin on HlsHarness {
   /// item with its HLS playlist on the fake origin.
   Future<String> installFakePlugin(String slug) async {
     final rows = c.read(pluginRowsProvider);
-    final db = c.read(appDatabaseProvider);
     final json = streamingWith(name: 'IT $slug', hosts: ['example.com']);
     final scripts = (json['script']! as Map<String, Object?>).values;
     final package = packageOf(json, {
@@ -53,9 +48,6 @@ extension HlsFakePlugin on HlsHarness {
       id,
       draftOf(package, folder),
       PluginSource.repo(url, slug),
-    );
-    await (db.update(db.plugins)..where((t) => t.installId.equals(id))).write(
-      PluginsCompanion(consentedHostsJson: Value(jsonEncode(worldHosts))),
     );
     runner.on(id, 'stream', (request, _) {
       final input = request.input! as Map;

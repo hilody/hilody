@@ -187,7 +187,7 @@ sealed class SeekbarThumb {
 }
 
 /// A horizontal sprite strip: [frames] equal frames, frame = floor(t * fps)
-/// mod frames.
+/// mod frames, or inside [loop] only.
 final class SpriteThumb extends SeekbarThumb {
   const SpriteThumb({
     required this.image,
@@ -204,6 +204,7 @@ final class SpriteThumb extends SeekbarThumb {
     this.fps = 12,
     this.tint,
     this.paused = 0,
+    this.loop,
   });
 
   /// Package path, `assets/<name>.png|webp`.
@@ -214,6 +215,10 @@ final class SpriteThumb extends SeekbarThumb {
 
   /// Frame shown while paused and with reduced motion, 0..frames-1.
   final int paused;
+
+  /// First and last frame played, 0 <= first <= last <= frames-1; null plays
+  /// every frame.
+  final (int, int)? loop;
 }
 
 /// A Lottie thumb. Its file is held to `lottie_rules.dart` at install and at

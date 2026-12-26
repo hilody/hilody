@@ -132,12 +132,6 @@ class _ErrorCardState extends ConsumerState<ErrorCard> {
     );
     final kind = liveView?.card ?? stored.card;
     final installId = message.installId;
-    final needsHost = kind == ChatCardKind.network;
-    final host =
-        liveView?.host ??
-        (needsHost && installId != null
-            ? ref.watch(chatCardHostProvider(installId)).value
-            : null);
     final until = kind == ChatCardKind.rateLimited
         ? (part?.retryAt ?? liveView?.retryAt)
         : null;
@@ -150,7 +144,6 @@ class _ErrorCardState extends ConsumerState<ErrorCard> {
         plugin:
             ref.watch(chatCardPluginNameProvider(installId)) ??
             l10n.aiChatErrPluginFallback,
-        host: host,
         model: message.model,
         code: AiErrorCode.parse('ai:${part?.code ?? 'server'}').wire,
       ),

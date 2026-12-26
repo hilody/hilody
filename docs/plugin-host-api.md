@@ -259,7 +259,7 @@ ignored and preserved in raw stored `plugin.json`.
 | `metadata.type` | Required: `lyrics`, `translate`, `ai-translate`, `streaming`, `metadata`, `ai-chat` (other kinds fail as `UnsupportedKind`) |
 | `metadata.name` | Required cleaned string 1-80 code points |
 | `metadata.version` | Required int `1..1000000` |
-| `metadata.hosts` | Optional, for information (`fetch` is not limited to it; media and cover URLs still are). Older app versions require 1-20. When present: up to 20 public DNS names (trimmed, lower-cased, deduped; no IP/single-label/local). `*.` single-label wildcards **only** on `streaming` (max 10, no shared-hosting/registries) |
+| `metadata.hosts` | Optional, for information (it limits neither `fetch` nor media and cover URLs). Older app versions require 1-20. When present: up to 20 public DNS names (trimmed, lower-cased, deduped; no IP/single-label/local). `*.` single-label wildcards **only** on `streaming` (max 10, no shared-hosting/registries) |
 | `metadata.author` | Optional cleaned string `<= 80` in app |
 | `metadata.description` | Optional cleaned string `<= 500` (newlines kept) |
 | `metadata` › `languages` | Optional list (<= 50 entries, <= 20 kept): ISO 639-1/639-3, script/region suffixes (4 letters, 2 letters, or 3 digits after `-`/`_`), or common English names; unusable skipped; `*`/`all`/`any` or invalid/empty = global. Never invalidates |
@@ -478,16 +478,17 @@ App contract output `{sections?, items?, filters?, next?}`:
 - `durationMs`: integer `1..86400000` (24 h), else unknown.
 - `plays`: integer `0..10000000000000`, else unknown.
 - `hasLyrics`: only `true` counts (omit rather than sending `false`; use only on track cards).
-- `artworkUrl`, `webUrl`: absolute `https` URL, printable ASCII, <= 2000 chars, no userinfo, no written port (`:443` included), else absent. `artworkUrl` host must be declared in `metadata.hosts` (redirects up to 3 hops to public `https` hosts without ports are allowed).
+- `artworkUrl`: absolute `http` or `https` URL, any host, port or IP address, printable ASCII, <= 2000 chars, no userinfo, else absent. Plain `http` reaches only local addresses; redirects (up to 3 hops) may not go from `https` to `http`. It is stored with the song only when it is `https` to a public host name the user did not type, without a written port or a credential.
+- `webUrl`: absolute `https` URL, printable ASCII, <= 2000 chars, no userinfo, no written port (`:443` included), else absent (it opens in a browser).
 - Track cards should provide `artist`; `subtitle` carries extra info only and must not repeat `artist`, `album`, kind, count, or source name.
 
 **`stream`.** Input: `{id, fresh?}` (`fresh: true` sent only on refresh).
 Output: `{url, headers?, mimeType, bitrate?, expiresAtMs?}`:
 
-- `url`: absolute `https`, <= 8 KiB, no written port (`:443` included), no userinfo; host must be in `metadata.hosts`. Redirects (max 3, public `https` without ports) need not be declared and receive only `user-agent`, `accept`, and `accept-language`.
+- `url`: absolute `http` or `https`, <= 8 KiB, no userinfo; any host, port or IP address, plain `http` to local addresses only. Redirects (max 3) may not go from `https` to `http`. `headers` go only to the origin (scheme, host, port) of `url`; any other origin receives only `user-agent`, `accept`, and `accept-language`. Older app versions require `https` on a `metadata.hosts` name without a port.
 - `headers`: optional object, max 20 string pairs filtered by plugin request header rules; `range` and `if-range` are stripped.
 - `mimeType`: <= 200 UTF-16 code units, no controls; prefix before `;` must match `^(audio|video|application)/[a-z0-9!#$&^_.+-]+$` (normalised lower-case; parameters stripped). Checked after `url` and `headers`.
-- Playable types: `audio/mpeg`, `audio/mp3` (mp3); `audio/mp4`, `audio/x-m4a`, `video/mp4` (mp4); `audio/webm`, `video/webm`, `audio/x-matroska` (webm); `audio/flac`, `audio/x-flac` (flac); `audio/ogg`, `application/ogg`, `audio/opus`, `audio/vorbis` (ogg: Vorbis, Opus or FLAC in Ogg); HLS `application/vnd.apple.mpegurl`, `application/x-mpegurl`, `audio/mpegurl`, `audio/x-mpegurl` (VOD CMAF fMP4 AAC only, clear or single-key `AES-128` CBC+PKCS7; one unchanged unencrypted whole-resource `EXT-X-MAP` init section, no discontinuities or `EXT-X-GAP`, 1-20 000 segments of `(0, 60]` s each, total `<= 24 h`; DRM/`SAMPLE-AES`, MPEG-TS, live, and byte-range playlists are refused; playlists must stay on declared hosts **after redirects as well**, while segment/key URLs must be on declared hosts before redirects). Other well-formed types (`audio/wav`, `audio/aac`, `video/mp2t`, ...) read as unsupported. For a non-HLS stream the first bytes decide the format, not `mimeType`: a label that names another playable type still plays, and HTML or a playlist is refused.
+- Playable types: `audio/mpeg`, `audio/mp3` (mp3); `audio/mp4`, `audio/x-m4a`, `video/mp4` (mp4); `audio/webm`, `video/webm`, `audio/x-matroska` (webm); `audio/flac`, `audio/x-flac` (flac); `audio/ogg`, `application/ogg`, `audio/opus`, `audio/vorbis` (ogg: Vorbis, Opus or FLAC in Ogg); HLS `application/vnd.apple.mpegurl`, `application/x-mpegurl`, `audio/mpegurl`, `audio/x-mpegurl` (VOD CMAF fMP4 AAC only, clear or single-key `AES-128` CBC+PKCS7; one unchanged unencrypted whole-resource `EXT-X-MAP` init section, no discontinuities or `EXT-X-GAP`, 1-20 000 segments of `(0, 60]` s each, total `<= 24 h`; DRM/`SAMPLE-AES`, MPEG-TS, live, and byte-range playlists are refused; playlist, segment and key URLs follow the rules of `url` and may not go from the playlist's `https` to `http`; a playlist reached on another origin than `url` gets none of the other `headers` for anything it names). Other well-formed types (`audio/wav`, `audio/aac`, `video/mp2t`, ...) read as unsupported. For a non-HLS stream the first bytes decide the format, not `mimeType`: a label that names another playable type still plays, and HTML or a playlist is refused.
 - `bitrate` (positive integer) and `expiresAtMs` (UTC epoch ms, integer `1..8640000000000000`), else unknown.
 
 **`autocomplete`.** Input: `{query}`. Output: JSON array of strings (not an
@@ -717,8 +718,8 @@ screen is the installed plugin's name, never taken from the answer.
 **Pictures:** a link is an absolute `https` URL with a host, no user info, at
 most 2048 characters; anything else drops only the picture, without a log line.
 The app downloads it from that server when the result's row is shown, under the
-rules of a card's `artworkUrl`: the host is declared in `metadata.hosts`, no
-written port, at most 2 MiB, PNG, JPEG or WebP. The server therefore sees the
+rules of a card's `artworkUrl` (the link itself stays `https`): at most 2 MiB,
+PNG, JPEG or WebP. The server therefore sees the
 user's address. A recording with at most one release shows its own picture,
 else the album's; with several releases each row shows its album's, else the
 recording's. A picture is only shown, never filled into the song. Older apps

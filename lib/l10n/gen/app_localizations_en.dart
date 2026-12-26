@@ -13785,12 +13785,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiChatErrPluginFallback => 'Plugin';
 
   @override
-  String aiChatErrNetworkTitle(String host) {
-    return 'Could not reach $host';
-  }
-
-  @override
-  String get aiChatErrNetworkTitleNoHost => 'Could not reach the server';
+  String get aiChatErrNetworkTitle => 'Could not reach the server';
 
   @override
   String get aiChatErrNetworkBody =>

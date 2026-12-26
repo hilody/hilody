@@ -2,8 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/online/data/proxy/upstream_judge.dart';
 import 'package:hilody/src/online/data/proxy/upstream_request.dart';
 
-import 'support/proxy_harness.dart';
-
 const _range = (start: 0, end: 99);
 const _secrets = {
   'x-api-key': 'key-value-1',
@@ -17,57 +15,51 @@ const _secrets = {
 };
 
 void main() {
-  group('judgeUpstreamUrl', () {
-    test('allows a declared and consented host', () {
-      expect(
-        judgeUpstreamUrl('https://stream.example.test/a.mp3', testSite),
-        isNotNull,
-      );
-    });
-
-    test('refuses an undeclared host', () {
-      expect(judgeUpstreamUrl('https://evil.example.test/a', testSite), isNull);
-    });
-
-    test('refuses a declared host the user did not consent to', () {
-      const site = UpstreamSite(
-        installId: 'i',
-        sourceName: 'n',
-        manifestHosts: declaredHosts,
-        consentedHosts: {'cdn.example.test'},
-      );
-      expect(judgeUpstreamUrl('https://stream.example.test/a', site), isNull);
-      expect(judgeUpstreamUrl('https://cdn.example.test/a', site), isNotNull);
-    });
-
-    test('refuses an IP literal, a spelled port, http and user info', () {
-      for (final raw in [
-        'https://93.184.216.34/a',
-        'https://stream.example.test:443/a',
-        'https://stream.example.test:8443/a',
-        'http://stream.example.test/a',
-        'https://user:pw@stream.example.test/a',
-      ]) {
-        expect(judgeUpstreamUrl(raw, testSite), isNull, reason: raw);
-      }
-    });
+  group('judgeRedirectTarget', () {
+    final current = Uri.parse('https://cdn.example.test/a');
 
     test('a relative location resolves against the current URL', () {
-      final target = judgeRedirectTarget(
-        '/next?x=1',
-        Uri.parse('https://cdn.example.test/a'),
-      );
+      final target = judgeRedirectTarget('/next?x=1', current);
       expect(target.toString(), 'https://cdn.example.test/next?x=1');
     });
 
-    test('an absolute location that spells a port is refused', () {
-      final current = Uri.parse('https://cdn.example.test/a');
+    test('any host, port or address over https is followed', () {
       for (final location in [
-        'https://cdn.example.test:443/b',
-        '//cdn.example.test:443/b',
+        'https://cdn.example.test:8443/b',
+        'https://192.168.1.5/b',
+        'https://localhost/b',
+        '//nas.local:443/b',
       ]) {
-        expect(judgeRedirectTarget(location, current), isNull);
+        expect(
+          judgeRedirectTarget(location, current),
+          isNotNull,
+          reason: location,
+        );
       }
+    });
+
+    test('leaving https, user info and other schemes are refused', () {
+      for (final location in [
+        'http://cdn.example.test/b',
+        'https://u:p@cdn.example.test/b',
+        'file:///etc/passwd',
+      ]) {
+        expect(
+          judgeRedirectTarget(location, current),
+          isNull,
+          reason: location,
+        );
+      }
+    });
+
+    test('http may go on to http', () {
+      expect(
+        judgeRedirectTarget(
+          'http://10.0.0.3/b',
+          Uri.parse('http://10.0.0.2/a'),
+        ),
+        isNotNull,
+      );
     });
   });
 

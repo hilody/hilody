@@ -1178,18 +1178,9 @@
   "@aiChatErrPluginFallback": {
     "description": "Name used when the chat's plugin is not installed any more."
   },
-  "aiChatErrNetworkTitle": "Could not reach {host}",
+  "aiChatErrNetworkTitle": "Could not reach the server",
   "@aiChatErrNetworkTitle": {
-    "description": "Title of the network error card.",
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatErrNetworkTitleNoHost": "Could not reach the server",
-  "@aiChatErrNetworkTitleNoHost": {
-    "description": "Title of the network error card when the host is not known."
+    "description": "Title of the network error card. It names no host."
   },
   "aiChatErrNetworkBody": "Check your connection and try again. Your message is still here.",
   "aiChatErrRateTitle": "{plugin} is limiting requests",

@@ -12657,12 +12657,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get aiChatErrPluginFallback => 'Plugin';
 
   @override
-  String aiChatErrNetworkTitle(String host) {
-    return 'Không kết nối được tới $host';
-  }
-
-  @override
-  String get aiChatErrNetworkTitleNoHost => 'Không kết nối được tới máy chủ';
+  String get aiChatErrNetworkTitle => 'Không kết nối được tới máy chủ';
 
   @override
   String get aiChatErrNetworkBody =>

@@ -10237,18 +10237,9 @@
   "@aiChatErrPluginFallback": {
     "description": "Name used when the chat's plugin is not installed any more."
   },
-  "aiChatErrNetworkTitle": "Không kết nối được tới {host}",
+  "aiChatErrNetworkTitle": "Không kết nối được tới máy chủ",
   "@aiChatErrNetworkTitle": {
-    "description": "Title of the network error card.",
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatErrNetworkTitleNoHost": "Không kết nối được tới máy chủ",
-  "@aiChatErrNetworkTitleNoHost": {
-    "description": "Title of the network error card when the host is not known."
+    "description": "Title of the network error card. It names no host."
   },
   "aiChatErrNetworkBody": "Kiểm tra mạng rồi thử lại. Tin của bạn vẫn ở đây.",
   "aiChatErrRateTitle": "{plugin} đang giới hạn số yêu cầu",
