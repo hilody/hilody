@@ -368,6 +368,7 @@ void main() {
         scansIntoLibrary: kind == 'third-scans',
         hasFileNames: false,
         refreshesSongs: false,
+        loginInKeyring: false,
       ),
       scheduleReread: scheduled.add,
       fetchStoredCover: (_, uid, ref, _) async => asked.add((uid, ref)),

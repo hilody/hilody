@@ -8,7 +8,8 @@ final class ConnectionResult {
     this.root,
   });
 
-  /// Opaque adapter credential to store as config_json.auth. Secret, never log.
+  /// Opaque adapter credential, stored as config_json.auth, or in the device
+  /// keyring for a `loginInKeyring` source. Secret, never log.
   final Map<String, Object?> auth;
   final String? serverName;
   final String? serverVersion;

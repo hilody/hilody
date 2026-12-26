@@ -105,8 +105,11 @@ class CloudTrackBytes implements TrackBytes {
         };
     }
 
+    // Borrowed from before the request until the body is closed.
+    void Function()? end;
     final SourceStreamResponse response;
     try {
+      end = sessions.borrow(provider);
       final result = await provider.openRange(
         track.read<String>('locator'),
         start: start,
@@ -115,13 +118,16 @@ class CloudTrackBytes implements TrackBytes {
       );
       switch (result) {
         case Err(:final error):
+          end();
           return _refusal(error, start: start);
         case Ok(:final value):
           response = value;
       }
     } on SourceError catch (e) {
+      end?.call();
       return _refusal(e, start: start);
     } on Object catch (e) {
+      end?.call();
       _log.warning('open threw (${e.runtimeType})');
       return _unreachable;
     }
@@ -130,6 +136,7 @@ class CloudTrackBytes implements TrackBytes {
       start: start,
       knownSize: track.readNullable<int>('size_bytes'),
       cancel: cancel,
+      end: end,
     );
   }
 
@@ -156,8 +163,9 @@ class CloudTrackBytes implements TrackBytes {
     required int start,
     required int? knownSize,
     required CancelToken cancel,
+    required void Function() end,
   }) async {
-    final body = _Body(response);
+    final body = _Body(response, end);
     TrackBytesResult refuse(TrackBytesResult why) {
       body.close();
       return why;
@@ -206,6 +214,7 @@ class CloudTrackBytes implements TrackBytes {
       if (format == null) return refuse(_notAudio);
     }
 
+    body.endIfUnheard(limits.openDeadline);
     final etag = headers['etag']?.trim();
     return TrackBody(
       bytes: body.stream,
@@ -260,11 +269,18 @@ class CloudTrackBytes implements TrackBytes {
 /// server is silent: cancelling a subscription alone does not reach a body
 /// that an `async*` function is waiting on.
 class _Body {
-  _Body(this._response);
+  _Body(this._response, this._end);
 
   final SourceStreamResponse _response;
+
+  /// Returns the borrowed provider.
+  final void Function() _end;
+  Timer? _unheard;
   late final _controller = StreamController<List<int>>(
-    onListen: _forward,
+    onListen: () {
+      _unheard?.cancel();
+      _forward();
+    },
     onPause: () => _sub?.pause(),
     onResume: () => _sub?.resume(),
     onCancel: close,
@@ -355,12 +371,19 @@ class _Body {
     }
   }
 
+  /// A body nobody listens to nor closes must not keep the provider for ever.
+  void endIfUnheard(Duration wait) {
+    if (!_closed) _unheard = Timer(wait, _end);
+  }
+
   void close() {
     if (_closed) return;
     _closed = true;
+    _unheard?.cancel();
     // An `async*` body throws into the cancel future what the close raised.
     _sub?.cancel().ignore();
     _response.close();
+    _end();
     final sniffing = _sniffing;
     if (sniffing != null && !sniffing.isCompleted) sniffing.complete(null);
     unawaited(_controller.close());

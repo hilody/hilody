@@ -6,6 +6,7 @@ import 'package:hilody/src/library/data/cloud/cloud_connections.dart';
 import 'package:hilody/src/online/online_extension.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
+import 'package:logging/logging.dart';
 
 class _Plain implements StorageProvider, ClosableProvider {
   int closed = 0;
@@ -47,6 +48,7 @@ final class _Source implements CloudSource {
     scansIntoLibrary: scans,
     hasFileNames: false,
     refreshesSongs: refreshes,
+    loginInKeyring: false,
   );
 
   @override
@@ -140,6 +142,32 @@ void main() {
         reason: entry.source.kind,
       );
     }
+  });
+
+  test('a provider with nothing to close is given back in silence', () async {
+    final registry = ExtensionRegistry()..install(const [OnlineExtension()]);
+    final connections = CloudConnections(
+      http: http,
+      sourceOf: (kind) => registry.cloudSource(kind)?.source,
+      blockOf: (_) => null,
+    );
+    final records = <LogRecord>[];
+    final sub = Logger.root.onRecord.listen(records.add);
+    addTearDown(sub.cancel);
+    for (final entry in registry.cloudSources) {
+      final provider = connections.openCheck(
+        entry.source.kind,
+        root: 'https://host.test',
+        user: 'u',
+        password: 'p',
+      );
+      final end = connections.borrow(provider);
+      await connections.giveBack(provider);
+      expect(() => connections.borrow(provider), throwsA(isA<SourceError>()));
+      end();
+    }
+    await pumpEventQueue();
+    expect(records, isEmpty);
   });
 
   test('a provider is closed once, and closeAll closes the rest', () async {
