@@ -117,7 +117,7 @@ Future<void> openCloudFolderMenu(
       loadIds: guardedKeepIds(
         container,
         root,
-        (accountUid, folder.id),
+        (accountUid, 'folder', folder.id),
         (cancel) => _keepFolder(
           container,
           root,

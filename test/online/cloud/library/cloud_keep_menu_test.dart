@@ -327,6 +327,36 @@ void main() {
     });
   }
 
+  testWidgets('an album and a playlist with one id are kept side by side', (
+    tester,
+  ) async {
+    final port = _Port();
+    final env = await _pump(tester, port: port);
+    for (final isPlaylist in [false, true]) {
+      unawaited(
+        openCloudPageMenu(
+          env.context,
+          kind: subsonicKind,
+          accountUid: 'sub-1',
+          accountName: 'Nhà',
+          remoteId: '12',
+          title: 'Tides',
+          isPlaylist: isPlaylist,
+          loadSongs: ({onFailed}) async => [_song('a')],
+        ),
+      );
+      await tester.pumpAndSettle();
+      Navigator.of(env.context).pop();
+      await tester.pumpAndSettle();
+    }
+    final ids = await tester.runAsync(
+      () => Future.wait([for (final t in port.targets) t.loadIds!()]),
+    );
+    expect(ids, [hasLength(1), hasLength(1)]);
+    // Lets the database close its query streams.
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('an artist page and a page without a server id have no row', (
     tester,
   ) async {

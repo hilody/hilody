@@ -112,6 +112,7 @@ Future<void> openCloudSongMenu(
         root,
         originRoute: originRoute,
         accountUid: accountUid,
+        kind: 'song',
         id: song.locator,
         load: (_) async => [song],
       );
@@ -427,6 +428,7 @@ Future<void> openCloudCardMenu(
           root,
           originRoute: originRoute,
           accountUid: accountUid,
+          kind: isPlaylist ? 'playlist' : 'album',
           id: id,
           load: (cancel) => fetchTracks(cancel: cancel),
         ),
@@ -703,6 +705,7 @@ Future<void> openCloudPageMenu(
                 root,
                 originRoute: originRoute,
                 accountUid: accountUid,
+                kind: isPlaylist ? 'playlist' : 'album',
                 id: remoteId,
                 load: (_) => loadSongs(),
               ),
@@ -1034,12 +1037,13 @@ Future<List<int>?> Function() _keepIds(
   BuildContext root, {
   required ModalRoute<Object?>? originRoute,
   required String accountUid,
+  required String kind,
   required String id,
   required Future<List<CloudSongItem>?> Function(CancelToken cancel) load,
 }) => guardedKeepIds(
   container,
   root,
-  (accountUid, id),
+  (accountUid, kind, id),
   originRoute: originRoute,
   (cancel) async {
     final l10n = AppLocalizations.of(root);
