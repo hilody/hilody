@@ -18,7 +18,7 @@ import 'link_rows.dart';
 import 'menu_items.dart';
 import 'menu_model.dart';
 import 'menu_origin.dart';
-import 'online_song_entry.dart';
+import '../../state/menus/online_song_entry.dart';
 import 'song_menu_header.dart';
 import 'web_link_rows.dart';
 

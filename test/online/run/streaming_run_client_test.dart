@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
 import 'package:hilody/src/online/data/run/ai_run_options.dart';
 import 'package:hilody/src/online/data/run/install_run_queue.dart';
-import 'package:hilody/src/online/data/run/isolate_runner.dart';
+import 'package:hilody/src/online/data/run/run_reads.dart';
 import 'package:hilody/src/online/data/run/streaming_run_client.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/domain/contract/online_page.dart';

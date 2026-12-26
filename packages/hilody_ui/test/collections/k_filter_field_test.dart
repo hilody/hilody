@@ -52,6 +52,51 @@ void main() {
     );
   });
 
+  /// Shows [field] while a button beside it holds focus, as the toggle that
+  /// opened it does; true when the field took it.
+  Future<bool> takesFocus(WidgetTester tester, {bool autofocus = true}) async {
+    useWindow(tester, const Size(400, 800));
+    final button = FocusNode();
+    addTearDown(button.dispose);
+    Widget page({required bool open}) => host(
+      Column(
+        children: [
+          TextButton(
+            focusNode: button,
+            onPressed: () {},
+            child: const Text('Toggle'),
+          ),
+          if (open) Expanded(child: field(autofocus: autofocus)),
+        ],
+      ),
+    );
+    await tester.pumpWidget(page(open: false));
+    button.requestFocus();
+    await tester.pump();
+    expect(button.hasFocus, isTrue);
+    await tester.pumpWidget(page(open: true));
+    await tester.pump();
+    return tester
+        .widget<EditableText>(find.byType(EditableText))
+        .focusNode
+        .hasFocus;
+  }
+
+  testWidgets('takes focus from the button that opened it', (tester) async {
+    expect(await takesFocus(tester), isTrue);
+  });
+
+  testWidgets('leaves focus alone with autofocus off', (tester) async {
+    expect(await takesFocus(tester, autofocus: false), isFalse);
+  });
+
+  testWidgets('leaves focus alone when it comes back with its text', (
+    tester,
+  ) async {
+    controller.text = 'abc';
+    expect(await takesFocus(tester), isFalse);
+  });
+
   testWidgets('grows with the text so the whole line shows (200 %)', (
     tester,
   ) async {

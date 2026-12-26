@@ -27,14 +27,13 @@ import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/playback/state/cover_providers.dart';
-import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
-import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
+import 'package:hilody_subsonic/testing.dart';
+import 'package:hilody_subsonic/testing.dart' as subsonic_server;
 import 'package:logging/logging.dart';
 
 import '../../database/support/test_db.dart';
-import '../../storage/subsonic/server.dart' as subsonic_server;
 import '../../support/async_settle.dart';
 import '../../support/memory_settings_store.dart';
 import '../../support/test_app_paths.dart';
@@ -290,8 +289,8 @@ void main() {
       [davPresentKey, davRemoteKey, subsonicKey, 'not-a-valid-key'],
       cancel: CancelToken(),
       traitsOf: testTraitsOf,
-      scheduleWebDav: scheduledWebDav.add,
-      recoverSubsonicRemote: (sourceId, accountUid, ref, _) async {
+      scheduleReread: scheduledWebDav.add,
+      fetchStoredCover: (sourceId, accountUid, ref, _) async {
         recoveredSubsonic.add((sourceId, accountUid, ref));
       },
     );
@@ -344,8 +343,8 @@ void main() {
       [lost],
       cancel: CancelToken(),
       traitsOf: testTraitsOf,
-      scheduleWebDav: calls.add,
-      recoverSubsonicRemote: (_, uid, _, _) async => calls.add(uid),
+      scheduleReread: calls.add,
+      fetchStoredCover: (_, uid, _, _) async => calls.add(uid),
     );
     expect(calls, isEmpty);
     for (final id in ids) {
@@ -368,8 +367,8 @@ void main() {
         hasFileNames: false,
         refreshesSongs: false,
       ),
-      scheduleWebDav: scheduled.add,
-      recoverSubsonicRemote: (_, uid, ref, _) async => asked.add((uid, ref)),
+      scheduleReread: scheduled.add,
+      fetchStoredCover: (_, uid, ref, _) async => asked.add((uid, ref)),
     );
     expect(scheduled, ['third-scans']);
     expect(asked, [('third-asks', 'third-asks-ref')]);
@@ -451,7 +450,7 @@ void main() {
       [keyA, keyB],
       cancel: disposeCancel,
       traitsOf: testTraitsOf,
-      recoverSubsonicRemote: (_, accountUid, ref, jobCancel) async {
+      fetchStoredCover: (_, accountUid, ref, jobCancel) async {
         seenTokens.add((accountUid, ref, jobCancel.isCancelled));
         if (accountUid == uidA) {
           jobCancel.cancel();
@@ -474,7 +473,7 @@ void main() {
       [keyC],
       cancel: disposeCancel,
       traitsOf: testTraitsOf,
-      recoverSubsonicRemote: (_, accountUid, ref, jobCancel) async {
+      fetchStoredCover: (_, accountUid, ref, jobCancel) async {
         secondBatch.add((accountUid, ref, jobCancel.isCancelled));
       },
     );
@@ -494,7 +493,7 @@ void main() {
       [keyC],
       cancel: disposeCancel,
       traitsOf: testTraitsOf,
-      recoverSubsonicRemote: (_, _, _, jobCancel) async {
+      fetchStoredCover: (_, _, _, jobCancel) async {
         inFlightToken = jobCancel;
         started.complete();
         await release.future;
@@ -516,12 +515,12 @@ void main() {
     addTearDown(() => cacheDir.delete(recursive: true));
 
     final subCalls = <String>[];
-    final failServer = subsonic_server.Server();
+    final failServer = subsonic_server.Server(addTearDown);
     await failServer.start((r) {
       subCalls.add('fail:${r.uri.queryParameters['id']}');
       r.response.statusCode = 500;
     });
-    final okServer = subsonic_server.Server();
+    final okServer = subsonic_server.Server(addTearDown);
     await okServer.start((r) {
       subCalls.add('ok:${r.uri.queryParameters['id']}');
       r.response.statusCode = 200;
@@ -937,7 +936,7 @@ void main() {
     addTearDown(() => cacheDir.delete(recursive: true));
 
     final subCalls = <String>[];
-    final server = subsonic_server.Server();
+    final server = subsonic_server.Server(addTearDown);
     await server.start((r) {
       subCalls.add(r.uri.queryParameters['id'] ?? '');
       r.response.statusCode = 200;

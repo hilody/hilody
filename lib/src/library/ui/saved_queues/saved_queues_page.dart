@@ -31,6 +31,7 @@ class SavedQueuesPage extends ConsumerWidget {
       child: collectionBody<SavedQueueRow>(
         context,
         async,
+        onRetry: () => ref.invalidate(savedQueuesProvider),
         (rows) => rows.isEmpty
             ? Column(
                 children: [

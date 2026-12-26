@@ -5,8 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../library/state/cloud/cloud_account_states_impl.dart';
 import '../../../../library/state/cloud/cloud_settings.dart';
+import 'sync_action.dart';
 
-class RescanActions extends ConsumerWidget {
+class RescanActions extends ConsumerStatefulWidget {
   const RescanActions({
     super.key,
     required this.account,
@@ -16,16 +17,62 @@ class RescanActions extends ConsumerWidget {
   final CloudAccountView account;
   final CloudSyncStatus status;
   final bool busy;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<RescanActions> createState() => _RescanActionsState();
+}
+
+class _RescanActionsState extends ConsumerState<RescanActions> {
+  bool _running = false;
+
+  Future<void> _rescan() async {
+    // A second tap can arrive before the row is drawn as off.
+    if (_running) return;
+    setState(() => _running = true);
+    final account = widget.account;
+    try {
+      await runSyncAction(context, account, () => _start(account));
+    } finally {
+      if (mounted) setState(() => _running = false);
+    }
+  }
+
+  Future<void> _start(CloudAccountView account) async {
+    final l = AppLocalizations.of(context);
+    final ask =
+        FormFactor.of(context) != FormFactor.desktop &&
+        ref.read(cloudServicesProvider).metered() &&
+        !ref.read(cloudUseMeteredDataProvider);
+    var allowMetered = false;
+    if (ask) {
+      final n = await ref.read(cloudSongCountProvider(account.uid).future);
+      if (!mounted) return;
+      final choice = await chooseAction(
+        context,
+        title: l.cloudCell,
+        message: l.cloudCellDetail(n, account.name),
+        cancelLabel: l.cloudWifi,
+        confirmLabel: l.cloudScanNow,
+      );
+      if (!mounted || choice == null) return;
+      allowMetered = choice;
+    }
+    await ref
+        .read(cloudSyncProvider)
+        .fullRescan(account.uid, allowMetered: allowMetered);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final enabled =
-        !busy &&
+        !widget.busy &&
+        !_running &&
         !const {
           SyncPhase.checking,
           SyncPhase.listing,
           SyncPhase.enriching,
-        }.contains(status.phase);
+        }.contains(widget.status.phase);
     return SetupCard(
       children: [
         SetupRowFrame(
@@ -33,33 +80,7 @@ class RescanActions extends ConsumerWidget {
           subtitle: Text(l.cloudRescanDetail),
           leading: const Icon(KIcons.rescan),
           enabled: enabled,
-          onTap: !enabled
-              ? null
-              : () async {
-                  final ask =
-                      FormFactor.of(context) != FormFactor.desktop &&
-                      ref.read(cloudServicesProvider).metered() &&
-                      !ref.read(cloudUseMeteredDataProvider);
-                  var allowMetered = false;
-                  if (ask) {
-                    final n = await ref.read(
-                      cloudSongCountProvider(account.uid).future,
-                    );
-                    if (!context.mounted) return;
-                    final choice = await chooseAction(
-                      context,
-                      title: l.cloudCell,
-                      message: l.cloudCellDetail(n, account.name),
-                      cancelLabel: l.cloudWifi,
-                      confirmLabel: l.cloudScanNow,
-                    );
-                    if (!context.mounted || choice == null) return;
-                    allowMetered = choice;
-                  }
-                  await ref
-                      .read(cloudSyncProvider)
-                      .fullRescan(account.uid, allowMetered: allowMetered);
-                },
+          onTap: enabled ? _rescan : null,
         ),
       ],
     );

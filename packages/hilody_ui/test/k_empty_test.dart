@@ -42,6 +42,18 @@ void main() {
     expect(find.textContaining('Thêm bài'), findsOneWidget);
   });
 
+  testWidgets('announce covers the title too', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      host(KEmpty(icon: KIcons.heart, title: 'Gone', announce: true)),
+    );
+    expect(
+      tester.getSemantics(find.text('Gone')),
+      isSemantics(isLiveRegion: true),
+    );
+    handle.dispose();
+  });
+
   testWidgets('the single action still shows', (tester) async {
     useWindow(tester, const Size(400, 800));
     await tester.pumpWidget(

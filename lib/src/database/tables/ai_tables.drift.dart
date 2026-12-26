@@ -1224,6 +1224,406 @@ typedef $$AiSkillsTableProcessedTableManager =
       i1.AiSkillRow,
       i0.PrefetchHooks Function()
     >;
+typedef $$AiStoreSkillsTableCreateCompanionBuilder =
+    i1.AiStoreSkillsCompanion Function({
+      required String installId,
+      required String skillId,
+      required String repoUrl,
+      required int version,
+      required String sha256,
+      required int size,
+      required String name,
+      required String author,
+      required String description,
+      required String instructions,
+      required String toolsJson,
+      i0.Value<bool> showInSlash,
+      required int installedAt,
+      required int updatedAt,
+      i0.Value<int> rowid,
+    });
+typedef $$AiStoreSkillsTableUpdateCompanionBuilder =
+    i1.AiStoreSkillsCompanion Function({
+      i0.Value<String> installId,
+      i0.Value<String> skillId,
+      i0.Value<String> repoUrl,
+      i0.Value<int> version,
+      i0.Value<String> sha256,
+      i0.Value<int> size,
+      i0.Value<String> name,
+      i0.Value<String> author,
+      i0.Value<String> description,
+      i0.Value<String> instructions,
+      i0.Value<String> toolsJson,
+      i0.Value<bool> showInSlash,
+      i0.Value<int> installedAt,
+      i0.Value<int> updatedAt,
+      i0.Value<int> rowid,
+    });
+
+class $$AiStoreSkillsTableFilterComposer
+    extends i0.Composer<i0.GeneratedDatabase, i1.$AiStoreSkillsTable> {
+  $$AiStoreSkillsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  i0.ColumnFilters<String> get installId => $composableBuilder(
+    column: $table.installId,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get skillId => $composableBuilder(
+    column: $table.skillId,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get repoUrl => $composableBuilder(
+    column: $table.repoUrl,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get sha256 => $composableBuilder(
+    column: $table.sha256,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<int> get size => $composableBuilder(
+    column: $table.size,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get author => $composableBuilder(
+    column: $table.author,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get instructions => $composableBuilder(
+    column: $table.instructions,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get toolsJson => $composableBuilder(
+    column: $table.toolsJson,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<bool> get showInSlash => $composableBuilder(
+    column: $table.showInSlash,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<int> get installedAt => $composableBuilder(
+    column: $table.installedAt,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+}
+
+class $$AiStoreSkillsTableOrderingComposer
+    extends i0.Composer<i0.GeneratedDatabase, i1.$AiStoreSkillsTable> {
+  $$AiStoreSkillsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  i0.ColumnOrderings<String> get installId => $composableBuilder(
+    column: $table.installId,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get skillId => $composableBuilder(
+    column: $table.skillId,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get repoUrl => $composableBuilder(
+    column: $table.repoUrl,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get sha256 => $composableBuilder(
+    column: $table.sha256,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<int> get size => $composableBuilder(
+    column: $table.size,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get author => $composableBuilder(
+    column: $table.author,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get instructions => $composableBuilder(
+    column: $table.instructions,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get toolsJson => $composableBuilder(
+    column: $table.toolsJson,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<bool> get showInSlash => $composableBuilder(
+    column: $table.showInSlash,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<int> get installedAt => $composableBuilder(
+    column: $table.installedAt,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+}
+
+class $$AiStoreSkillsTableAnnotationComposer
+    extends i0.Composer<i0.GeneratedDatabase, i1.$AiStoreSkillsTable> {
+  $$AiStoreSkillsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  i0.GeneratedColumn<String> get installId =>
+      $composableBuilder(column: $table.installId, builder: (column) => column);
+
+  i0.GeneratedColumn<String> get skillId =>
+      $composableBuilder(column: $table.skillId, builder: (column) => column);
+
+  i0.GeneratedColumn<String> get repoUrl =>
+      $composableBuilder(column: $table.repoUrl, builder: (column) => column);
+
+  i0.GeneratedColumn<int> get version =>
+      $composableBuilder(column: $table.version, builder: (column) => column);
+
+  i0.GeneratedColumn<String> get sha256 =>
+      $composableBuilder(column: $table.sha256, builder: (column) => column);
+
+  i0.GeneratedColumn<int> get size =>
+      $composableBuilder(column: $table.size, builder: (column) => column);
+
+  i0.GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  i0.GeneratedColumn<String> get author =>
+      $composableBuilder(column: $table.author, builder: (column) => column);
+
+  i0.GeneratedColumn<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => column,
+  );
+
+  i0.GeneratedColumn<String> get instructions => $composableBuilder(
+    column: $table.instructions,
+    builder: (column) => column,
+  );
+
+  i0.GeneratedColumn<String> get toolsJson =>
+      $composableBuilder(column: $table.toolsJson, builder: (column) => column);
+
+  i0.GeneratedColumn<bool> get showInSlash => $composableBuilder(
+    column: $table.showInSlash,
+    builder: (column) => column,
+  );
+
+  i0.GeneratedColumn<int> get installedAt => $composableBuilder(
+    column: $table.installedAt,
+    builder: (column) => column,
+  );
+
+  i0.GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$AiStoreSkillsTableTableManager
+    extends
+        i0.RootTableManager<
+          i0.GeneratedDatabase,
+          i1.$AiStoreSkillsTable,
+          i1.AiStoreSkillRow,
+          i1.$$AiStoreSkillsTableFilterComposer,
+          i1.$$AiStoreSkillsTableOrderingComposer,
+          i1.$$AiStoreSkillsTableAnnotationComposer,
+          $$AiStoreSkillsTableCreateCompanionBuilder,
+          $$AiStoreSkillsTableUpdateCompanionBuilder,
+          (
+            i1.AiStoreSkillRow,
+            i0.BaseReferences<
+              i0.GeneratedDatabase,
+              i1.$AiStoreSkillsTable,
+              i1.AiStoreSkillRow
+            >,
+          ),
+          i1.AiStoreSkillRow,
+          i0.PrefetchHooks Function()
+        > {
+  $$AiStoreSkillsTableTableManager(
+    i0.GeneratedDatabase db,
+    i1.$AiStoreSkillsTable table,
+  ) : super(
+        i0.TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              i1.$$AiStoreSkillsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              i1.$$AiStoreSkillsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              i1.$$AiStoreSkillsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                i0.Value<String> installId = const i0.Value.absent(),
+                i0.Value<String> skillId = const i0.Value.absent(),
+                i0.Value<String> repoUrl = const i0.Value.absent(),
+                i0.Value<int> version = const i0.Value.absent(),
+                i0.Value<String> sha256 = const i0.Value.absent(),
+                i0.Value<int> size = const i0.Value.absent(),
+                i0.Value<String> name = const i0.Value.absent(),
+                i0.Value<String> author = const i0.Value.absent(),
+                i0.Value<String> description = const i0.Value.absent(),
+                i0.Value<String> instructions = const i0.Value.absent(),
+                i0.Value<String> toolsJson = const i0.Value.absent(),
+                i0.Value<bool> showInSlash = const i0.Value.absent(),
+                i0.Value<int> installedAt = const i0.Value.absent(),
+                i0.Value<int> updatedAt = const i0.Value.absent(),
+                i0.Value<int> rowid = const i0.Value.absent(),
+              }) => i1.AiStoreSkillsCompanion(
+                installId: installId,
+                skillId: skillId,
+                repoUrl: repoUrl,
+                version: version,
+                sha256: sha256,
+                size: size,
+                name: name,
+                author: author,
+                description: description,
+                instructions: instructions,
+                toolsJson: toolsJson,
+                showInSlash: showInSlash,
+                installedAt: installedAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String installId,
+                required String skillId,
+                required String repoUrl,
+                required int version,
+                required String sha256,
+                required int size,
+                required String name,
+                required String author,
+                required String description,
+                required String instructions,
+                required String toolsJson,
+                i0.Value<bool> showInSlash = const i0.Value.absent(),
+                required int installedAt,
+                required int updatedAt,
+                i0.Value<int> rowid = const i0.Value.absent(),
+              }) => i1.AiStoreSkillsCompanion.insert(
+                installId: installId,
+                skillId: skillId,
+                repoUrl: repoUrl,
+                version: version,
+                sha256: sha256,
+                size: size,
+                name: name,
+                author: author,
+                description: description,
+                instructions: instructions,
+                toolsJson: toolsJson,
+                showInSlash: showInSlash,
+                installedAt: installedAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<i1.$AiStoreSkillsTable, i1.AiStoreSkillRow>(
+                    table,
+                  ),
+                  i0.BaseReferences<
+                    i0.GeneratedDatabase,
+                    i1.$AiStoreSkillsTable,
+                    i1.AiStoreSkillRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AiStoreSkillsTableProcessedTableManager =
+    i0.ProcessedTableManager<
+      i0.GeneratedDatabase,
+      i1.$AiStoreSkillsTable,
+      i1.AiStoreSkillRow,
+      i1.$$AiStoreSkillsTableFilterComposer,
+      i1.$$AiStoreSkillsTableOrderingComposer,
+      i1.$$AiStoreSkillsTableAnnotationComposer,
+      $$AiStoreSkillsTableCreateCompanionBuilder,
+      $$AiStoreSkillsTableUpdateCompanionBuilder,
+      (
+        i1.AiStoreSkillRow,
+        i0.BaseReferences<
+          i0.GeneratedDatabase,
+          i1.$AiStoreSkillsTable,
+          i1.AiStoreSkillRow
+        >,
+      ),
+      i1.AiStoreSkillRow,
+      i0.PrefetchHooks Function()
+    >;
 i0.Index get aiConversationsLastMessage => i0.Index(
   'ai_conversations_last_message',
   'CREATE INDEX ai_conversations_last_message ON ai_conversations (last_message_at)',
@@ -3252,6 +3652,836 @@ class AiSkillsCompanion extends i0.UpdateCompanion<i1.AiSkillRow> {
           ..write('showInSlash: $showInSlash, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AiStoreSkillsTable extends i2.AiStoreSkills
+    with i0.TableInfo<$AiStoreSkillsTable, i1.AiStoreSkillRow> {
+  @override
+  final i0.GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AiStoreSkillsTable(this.attachedDatabase, [this._alias]);
+  static const i0.VerificationMeta _installIdMeta = const i0.VerificationMeta(
+    'installId',
+  );
+  @override
+  late final i0.GeneratedColumn<String> installId = i0.GeneratedColumn<String>(
+    'install_id',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const i0.VerificationMeta _skillIdMeta = const i0.VerificationMeta(
+    'skillId',
+  );
+  @override
+  late final i0.GeneratedColumn<String> skillId = i0.GeneratedColumn<String>(
+    'skill_id',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const i0.VerificationMeta _repoUrlMeta = const i0.VerificationMeta(
+    'repoUrl',
+  );
+  @override
+  late final i0.GeneratedColumn<String> repoUrl = i0.GeneratedColumn<String>(
+    'repo_url',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const i0.VerificationMeta _versionMeta = const i0.VerificationMeta(
+    'version',
+  );
+  @override
+  late final i0.GeneratedColumn<int> version = i0.GeneratedColumn<int>(
+    'version',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const i0.VerificationMeta _sha256Meta = const i0.VerificationMeta(
+    'sha256',
+  );
+  @override
+  late final i0.GeneratedColumn<String> sha256 = i0.GeneratedColumn<String>(
+    'sha256',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const i0.VerificationMeta _sizeMeta = const i0.VerificationMeta(
+    'size',
+  );
+  @override
+  late final i0.GeneratedColumn<int> size = i0.GeneratedColumn<int>(
+    'size',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const i0.VerificationMeta _nameMeta = const i0.VerificationMeta(
+    'name',
+  );
+  @override
+  late final i0.GeneratedColumn<String> name = i0.GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const i0.VerificationMeta _authorMeta = const i0.VerificationMeta(
+    'author',
+  );
+  @override
+  late final i0.GeneratedColumn<String> author = i0.GeneratedColumn<String>(
+    'author',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const i0.VerificationMeta _descriptionMeta = const i0.VerificationMeta(
+    'description',
+  );
+  @override
+  late final i0.GeneratedColumn<String> description =
+      i0.GeneratedColumn<String>(
+        'description',
+        aliasedName,
+        false,
+        type: i0.DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const i0.VerificationMeta _instructionsMeta =
+      const i0.VerificationMeta('instructions');
+  @override
+  late final i0.GeneratedColumn<String> instructions =
+      i0.GeneratedColumn<String>(
+        'instructions',
+        aliasedName,
+        false,
+        type: i0.DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const i0.VerificationMeta _toolsJsonMeta = const i0.VerificationMeta(
+    'toolsJson',
+  );
+  @override
+  late final i0.GeneratedColumn<String> toolsJson = i0.GeneratedColumn<String>(
+    'tools_json',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const i0.VerificationMeta _showInSlashMeta = const i0.VerificationMeta(
+    'showInSlash',
+  );
+  @override
+  late final i0.GeneratedColumn<bool> showInSlash = i0.GeneratedColumn<bool>(
+    'show_in_slash',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: i0.GeneratedColumn.constraintIsAlways(
+      'CHECK ("show_in_slash" IN (0, 1))',
+    ),
+    defaultValue: const i3.Constant(true),
+  );
+  static const i0.VerificationMeta _installedAtMeta = const i0.VerificationMeta(
+    'installedAt',
+  );
+  @override
+  late final i0.GeneratedColumn<int> installedAt = i0.GeneratedColumn<int>(
+    'installed_at',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const i0.VerificationMeta _updatedAtMeta = const i0.VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final i0.GeneratedColumn<int> updatedAt = i0.GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<i0.GeneratedColumn> get $columns => [
+    installId,
+    skillId,
+    repoUrl,
+    version,
+    sha256,
+    size,
+    name,
+    author,
+    description,
+    instructions,
+    toolsJson,
+    showInSlash,
+    installedAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'ai_store_skills';
+  @override
+  i0.VerificationContext validateIntegrity(
+    i0.Insertable<i1.AiStoreSkillRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = i0.VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('install_id')) {
+      context.handle(
+        _installIdMeta,
+        installId.isAcceptableOrUnknown(data['install_id']!, _installIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_installIdMeta);
+    }
+    if (data.containsKey('skill_id')) {
+      context.handle(
+        _skillIdMeta,
+        skillId.isAcceptableOrUnknown(data['skill_id']!, _skillIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_skillIdMeta);
+    }
+    if (data.containsKey('repo_url')) {
+      context.handle(
+        _repoUrlMeta,
+        repoUrl.isAcceptableOrUnknown(data['repo_url']!, _repoUrlMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_repoUrlMeta);
+    }
+    if (data.containsKey('version')) {
+      context.handle(
+        _versionMeta,
+        version.isAcceptableOrUnknown(data['version']!, _versionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_versionMeta);
+    }
+    if (data.containsKey('sha256')) {
+      context.handle(
+        _sha256Meta,
+        sha256.isAcceptableOrUnknown(data['sha256']!, _sha256Meta),
+      );
+    } else if (isInserting) {
+      context.missing(_sha256Meta);
+    }
+    if (data.containsKey('size')) {
+      context.handle(
+        _sizeMeta,
+        size.isAcceptableOrUnknown(data['size']!, _sizeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sizeMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('author')) {
+      context.handle(
+        _authorMeta,
+        author.isAcceptableOrUnknown(data['author']!, _authorMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_authorMeta);
+    }
+    if (data.containsKey('description')) {
+      context.handle(
+        _descriptionMeta,
+        description.isAcceptableOrUnknown(
+          data['description']!,
+          _descriptionMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_descriptionMeta);
+    }
+    if (data.containsKey('instructions')) {
+      context.handle(
+        _instructionsMeta,
+        instructions.isAcceptableOrUnknown(
+          data['instructions']!,
+          _instructionsMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_instructionsMeta);
+    }
+    if (data.containsKey('tools_json')) {
+      context.handle(
+        _toolsJsonMeta,
+        toolsJson.isAcceptableOrUnknown(data['tools_json']!, _toolsJsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_toolsJsonMeta);
+    }
+    if (data.containsKey('show_in_slash')) {
+      context.handle(
+        _showInSlashMeta,
+        showInSlash.isAcceptableOrUnknown(
+          data['show_in_slash']!,
+          _showInSlashMeta,
+        ),
+      );
+    }
+    if (data.containsKey('installed_at')) {
+      context.handle(
+        _installedAtMeta,
+        installedAt.isAcceptableOrUnknown(
+          data['installed_at']!,
+          _installedAtMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_installedAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<i0.GeneratedColumn> get $primaryKey => {installId};
+  @override
+  i1.AiStoreSkillRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return i1.AiStoreSkillRow(
+      installId: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}install_id'],
+      )!,
+      skillId: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}skill_id'],
+      )!,
+      repoUrl: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}repo_url'],
+      )!,
+      version: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.int,
+        data['${effectivePrefix}version'],
+      )!,
+      sha256: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}sha256'],
+      )!,
+      size: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.int,
+        data['${effectivePrefix}size'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      author: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}author'],
+      )!,
+      description: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}description'],
+      )!,
+      instructions: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}instructions'],
+      )!,
+      toolsJson: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}tools_json'],
+      )!,
+      showInSlash: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.bool,
+        data['${effectivePrefix}show_in_slash'],
+      )!,
+      installedAt: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.int,
+        data['${effectivePrefix}installed_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $AiStoreSkillsTable createAlias(String alias) {
+    return $AiStoreSkillsTable(attachedDatabase, alias);
+  }
+}
+
+class AiStoreSkillRow extends i0.DataClass
+    implements i0.Insertable<i1.AiStoreSkillRow> {
+  final String installId;
+  final String skillId;
+  final String repoUrl;
+  final int version;
+  final String sha256;
+  final int size;
+  final String name;
+  final String author;
+  final String description;
+  final String instructions;
+
+  /// JSON array of tool names; never NULL: a repository skill always says.
+  final String toolsJson;
+  final bool showInSlash;
+  final int installedAt;
+  final int updatedAt;
+  const AiStoreSkillRow({
+    required this.installId,
+    required this.skillId,
+    required this.repoUrl,
+    required this.version,
+    required this.sha256,
+    required this.size,
+    required this.name,
+    required this.author,
+    required this.description,
+    required this.instructions,
+    required this.toolsJson,
+    required this.showInSlash,
+    required this.installedAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, i0.Expression> toColumns(bool nullToAbsent) {
+    final map = <String, i0.Expression>{};
+    map['install_id'] = i0.Variable<String>(installId);
+    map['skill_id'] = i0.Variable<String>(skillId);
+    map['repo_url'] = i0.Variable<String>(repoUrl);
+    map['version'] = i0.Variable<int>(version);
+    map['sha256'] = i0.Variable<String>(sha256);
+    map['size'] = i0.Variable<int>(size);
+    map['name'] = i0.Variable<String>(name);
+    map['author'] = i0.Variable<String>(author);
+    map['description'] = i0.Variable<String>(description);
+    map['instructions'] = i0.Variable<String>(instructions);
+    map['tools_json'] = i0.Variable<String>(toolsJson);
+    map['show_in_slash'] = i0.Variable<bool>(showInSlash);
+    map['installed_at'] = i0.Variable<int>(installedAt);
+    map['updated_at'] = i0.Variable<int>(updatedAt);
+    return map;
+  }
+
+  i1.AiStoreSkillsCompanion toCompanion(bool nullToAbsent) {
+    return i1.AiStoreSkillsCompanion(
+      installId: i0.Value(installId),
+      skillId: i0.Value(skillId),
+      repoUrl: i0.Value(repoUrl),
+      version: i0.Value(version),
+      sha256: i0.Value(sha256),
+      size: i0.Value(size),
+      name: i0.Value(name),
+      author: i0.Value(author),
+      description: i0.Value(description),
+      instructions: i0.Value(instructions),
+      toolsJson: i0.Value(toolsJson),
+      showInSlash: i0.Value(showInSlash),
+      installedAt: i0.Value(installedAt),
+      updatedAt: i0.Value(updatedAt),
+    );
+  }
+
+  factory AiStoreSkillRow.fromJson(
+    Map<String, dynamic> json, {
+    i0.ValueSerializer? serializer,
+  }) {
+    serializer ??= i0.driftRuntimeOptions.defaultSerializer;
+    return AiStoreSkillRow(
+      installId: serializer.fromJson<String>(json['installId']),
+      skillId: serializer.fromJson<String>(json['skillId']),
+      repoUrl: serializer.fromJson<String>(json['repoUrl']),
+      version: serializer.fromJson<int>(json['version']),
+      sha256: serializer.fromJson<String>(json['sha256']),
+      size: serializer.fromJson<int>(json['size']),
+      name: serializer.fromJson<String>(json['name']),
+      author: serializer.fromJson<String>(json['author']),
+      description: serializer.fromJson<String>(json['description']),
+      instructions: serializer.fromJson<String>(json['instructions']),
+      toolsJson: serializer.fromJson<String>(json['toolsJson']),
+      showInSlash: serializer.fromJson<bool>(json['showInSlash']),
+      installedAt: serializer.fromJson<int>(json['installedAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({i0.ValueSerializer? serializer}) {
+    serializer ??= i0.driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'installId': serializer.toJson<String>(installId),
+      'skillId': serializer.toJson<String>(skillId),
+      'repoUrl': serializer.toJson<String>(repoUrl),
+      'version': serializer.toJson<int>(version),
+      'sha256': serializer.toJson<String>(sha256),
+      'size': serializer.toJson<int>(size),
+      'name': serializer.toJson<String>(name),
+      'author': serializer.toJson<String>(author),
+      'description': serializer.toJson<String>(description),
+      'instructions': serializer.toJson<String>(instructions),
+      'toolsJson': serializer.toJson<String>(toolsJson),
+      'showInSlash': serializer.toJson<bool>(showInSlash),
+      'installedAt': serializer.toJson<int>(installedAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+    };
+  }
+
+  i1.AiStoreSkillRow copyWith({
+    String? installId,
+    String? skillId,
+    String? repoUrl,
+    int? version,
+    String? sha256,
+    int? size,
+    String? name,
+    String? author,
+    String? description,
+    String? instructions,
+    String? toolsJson,
+    bool? showInSlash,
+    int? installedAt,
+    int? updatedAt,
+  }) => i1.AiStoreSkillRow(
+    installId: installId ?? this.installId,
+    skillId: skillId ?? this.skillId,
+    repoUrl: repoUrl ?? this.repoUrl,
+    version: version ?? this.version,
+    sha256: sha256 ?? this.sha256,
+    size: size ?? this.size,
+    name: name ?? this.name,
+    author: author ?? this.author,
+    description: description ?? this.description,
+    instructions: instructions ?? this.instructions,
+    toolsJson: toolsJson ?? this.toolsJson,
+    showInSlash: showInSlash ?? this.showInSlash,
+    installedAt: installedAt ?? this.installedAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  AiStoreSkillRow copyWithCompanion(i1.AiStoreSkillsCompanion data) {
+    return AiStoreSkillRow(
+      installId: data.installId.present ? data.installId.value : this.installId,
+      skillId: data.skillId.present ? data.skillId.value : this.skillId,
+      repoUrl: data.repoUrl.present ? data.repoUrl.value : this.repoUrl,
+      version: data.version.present ? data.version.value : this.version,
+      sha256: data.sha256.present ? data.sha256.value : this.sha256,
+      size: data.size.present ? data.size.value : this.size,
+      name: data.name.present ? data.name.value : this.name,
+      author: data.author.present ? data.author.value : this.author,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
+      instructions: data.instructions.present
+          ? data.instructions.value
+          : this.instructions,
+      toolsJson: data.toolsJson.present ? data.toolsJson.value : this.toolsJson,
+      showInSlash: data.showInSlash.present
+          ? data.showInSlash.value
+          : this.showInSlash,
+      installedAt: data.installedAt.present
+          ? data.installedAt.value
+          : this.installedAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AiStoreSkillRow(')
+          ..write('installId: $installId, ')
+          ..write('skillId: $skillId, ')
+          ..write('repoUrl: $repoUrl, ')
+          ..write('version: $version, ')
+          ..write('sha256: $sha256, ')
+          ..write('size: $size, ')
+          ..write('name: $name, ')
+          ..write('author: $author, ')
+          ..write('description: $description, ')
+          ..write('instructions: $instructions, ')
+          ..write('toolsJson: $toolsJson, ')
+          ..write('showInSlash: $showInSlash, ')
+          ..write('installedAt: $installedAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    installId,
+    skillId,
+    repoUrl,
+    version,
+    sha256,
+    size,
+    name,
+    author,
+    description,
+    instructions,
+    toolsJson,
+    showInSlash,
+    installedAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is i1.AiStoreSkillRow &&
+          other.installId == this.installId &&
+          other.skillId == this.skillId &&
+          other.repoUrl == this.repoUrl &&
+          other.version == this.version &&
+          other.sha256 == this.sha256 &&
+          other.size == this.size &&
+          other.name == this.name &&
+          other.author == this.author &&
+          other.description == this.description &&
+          other.instructions == this.instructions &&
+          other.toolsJson == this.toolsJson &&
+          other.showInSlash == this.showInSlash &&
+          other.installedAt == this.installedAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class AiStoreSkillsCompanion extends i0.UpdateCompanion<i1.AiStoreSkillRow> {
+  final i0.Value<String> installId;
+  final i0.Value<String> skillId;
+  final i0.Value<String> repoUrl;
+  final i0.Value<int> version;
+  final i0.Value<String> sha256;
+  final i0.Value<int> size;
+  final i0.Value<String> name;
+  final i0.Value<String> author;
+  final i0.Value<String> description;
+  final i0.Value<String> instructions;
+  final i0.Value<String> toolsJson;
+  final i0.Value<bool> showInSlash;
+  final i0.Value<int> installedAt;
+  final i0.Value<int> updatedAt;
+  final i0.Value<int> rowid;
+  const AiStoreSkillsCompanion({
+    this.installId = const i0.Value.absent(),
+    this.skillId = const i0.Value.absent(),
+    this.repoUrl = const i0.Value.absent(),
+    this.version = const i0.Value.absent(),
+    this.sha256 = const i0.Value.absent(),
+    this.size = const i0.Value.absent(),
+    this.name = const i0.Value.absent(),
+    this.author = const i0.Value.absent(),
+    this.description = const i0.Value.absent(),
+    this.instructions = const i0.Value.absent(),
+    this.toolsJson = const i0.Value.absent(),
+    this.showInSlash = const i0.Value.absent(),
+    this.installedAt = const i0.Value.absent(),
+    this.updatedAt = const i0.Value.absent(),
+    this.rowid = const i0.Value.absent(),
+  });
+  AiStoreSkillsCompanion.insert({
+    required String installId,
+    required String skillId,
+    required String repoUrl,
+    required int version,
+    required String sha256,
+    required int size,
+    required String name,
+    required String author,
+    required String description,
+    required String instructions,
+    required String toolsJson,
+    this.showInSlash = const i0.Value.absent(),
+    required int installedAt,
+    required int updatedAt,
+    this.rowid = const i0.Value.absent(),
+  }) : installId = i0.Value(installId),
+       skillId = i0.Value(skillId),
+       repoUrl = i0.Value(repoUrl),
+       version = i0.Value(version),
+       sha256 = i0.Value(sha256),
+       size = i0.Value(size),
+       name = i0.Value(name),
+       author = i0.Value(author),
+       description = i0.Value(description),
+       instructions = i0.Value(instructions),
+       toolsJson = i0.Value(toolsJson),
+       installedAt = i0.Value(installedAt),
+       updatedAt = i0.Value(updatedAt);
+  static i0.Insertable<i1.AiStoreSkillRow> custom({
+    i0.Expression<String>? installId,
+    i0.Expression<String>? skillId,
+    i0.Expression<String>? repoUrl,
+    i0.Expression<int>? version,
+    i0.Expression<String>? sha256,
+    i0.Expression<int>? size,
+    i0.Expression<String>? name,
+    i0.Expression<String>? author,
+    i0.Expression<String>? description,
+    i0.Expression<String>? instructions,
+    i0.Expression<String>? toolsJson,
+    i0.Expression<bool>? showInSlash,
+    i0.Expression<int>? installedAt,
+    i0.Expression<int>? updatedAt,
+    i0.Expression<int>? rowid,
+  }) {
+    return i0.RawValuesInsertable({
+      if (installId != null) 'install_id': installId,
+      if (skillId != null) 'skill_id': skillId,
+      if (repoUrl != null) 'repo_url': repoUrl,
+      if (version != null) 'version': version,
+      if (sha256 != null) 'sha256': sha256,
+      if (size != null) 'size': size,
+      if (name != null) 'name': name,
+      if (author != null) 'author': author,
+      if (description != null) 'description': description,
+      if (instructions != null) 'instructions': instructions,
+      if (toolsJson != null) 'tools_json': toolsJson,
+      if (showInSlash != null) 'show_in_slash': showInSlash,
+      if (installedAt != null) 'installed_at': installedAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  i1.AiStoreSkillsCompanion copyWith({
+    i0.Value<String>? installId,
+    i0.Value<String>? skillId,
+    i0.Value<String>? repoUrl,
+    i0.Value<int>? version,
+    i0.Value<String>? sha256,
+    i0.Value<int>? size,
+    i0.Value<String>? name,
+    i0.Value<String>? author,
+    i0.Value<String>? description,
+    i0.Value<String>? instructions,
+    i0.Value<String>? toolsJson,
+    i0.Value<bool>? showInSlash,
+    i0.Value<int>? installedAt,
+    i0.Value<int>? updatedAt,
+    i0.Value<int>? rowid,
+  }) {
+    return i1.AiStoreSkillsCompanion(
+      installId: installId ?? this.installId,
+      skillId: skillId ?? this.skillId,
+      repoUrl: repoUrl ?? this.repoUrl,
+      version: version ?? this.version,
+      sha256: sha256 ?? this.sha256,
+      size: size ?? this.size,
+      name: name ?? this.name,
+      author: author ?? this.author,
+      description: description ?? this.description,
+      instructions: instructions ?? this.instructions,
+      toolsJson: toolsJson ?? this.toolsJson,
+      showInSlash: showInSlash ?? this.showInSlash,
+      installedAt: installedAt ?? this.installedAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, i0.Expression> toColumns(bool nullToAbsent) {
+    final map = <String, i0.Expression>{};
+    if (installId.present) {
+      map['install_id'] = i0.Variable<String>(installId.value);
+    }
+    if (skillId.present) {
+      map['skill_id'] = i0.Variable<String>(skillId.value);
+    }
+    if (repoUrl.present) {
+      map['repo_url'] = i0.Variable<String>(repoUrl.value);
+    }
+    if (version.present) {
+      map['version'] = i0.Variable<int>(version.value);
+    }
+    if (sha256.present) {
+      map['sha256'] = i0.Variable<String>(sha256.value);
+    }
+    if (size.present) {
+      map['size'] = i0.Variable<int>(size.value);
+    }
+    if (name.present) {
+      map['name'] = i0.Variable<String>(name.value);
+    }
+    if (author.present) {
+      map['author'] = i0.Variable<String>(author.value);
+    }
+    if (description.present) {
+      map['description'] = i0.Variable<String>(description.value);
+    }
+    if (instructions.present) {
+      map['instructions'] = i0.Variable<String>(instructions.value);
+    }
+    if (toolsJson.present) {
+      map['tools_json'] = i0.Variable<String>(toolsJson.value);
+    }
+    if (showInSlash.present) {
+      map['show_in_slash'] = i0.Variable<bool>(showInSlash.value);
+    }
+    if (installedAt.present) {
+      map['installed_at'] = i0.Variable<int>(installedAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = i0.Variable<int>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = i0.Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AiStoreSkillsCompanion(')
+          ..write('installId: $installId, ')
+          ..write('skillId: $skillId, ')
+          ..write('repoUrl: $repoUrl, ')
+          ..write('version: $version, ')
+          ..write('sha256: $sha256, ')
+          ..write('size: $size, ')
+          ..write('name: $name, ')
+          ..write('author: $author, ')
+          ..write('description: $description, ')
+          ..write('instructions: $instructions, ')
+          ..write('toolsJson: $toolsJson, ')
+          ..write('showInSlash: $showInSlash, ')
+          ..write('installedAt: $installedAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }

@@ -17,10 +17,10 @@ import 'package:hilody/src/library/state/cloud/cloud_account_prefs_provider.dart
 import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
-import 'package:hilody/src/storage/data/webdav/webdav_provider.dart';
-import 'package:hilody/src/storage/data/webdav/webdav_source.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
+import 'package:hilody_webdav/hilody_webdav.dart';
+import 'package:hilody_webdav/testing.dart';
 import 'package:logging/logging.dart';
 
 import '../database/support/test_db.dart';
@@ -246,7 +246,7 @@ class _Fixture {
   late final sync = CloudSyncController(
     db,
     () => connections,
-    (p) => EnrichRunner.webDav(
+    (p) => EnrichRunner.ranged(
       db,
       p as WebDavProvider,
       cache,

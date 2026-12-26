@@ -96,6 +96,9 @@ abstract class $AppDatabase extends i0.GeneratedDatabase {
       .$AiConversationsTable(this);
   late final i20.$AiMessagesTable aiMessages = i20.$AiMessagesTable(this);
   late final i20.$AiSkillsTable aiSkills = i20.$AiSkillsTable(this);
+  late final i20.$AiStoreSkillsTable aiStoreSkills = i20.$AiStoreSkillsTable(
+    this,
+  );
   i1.PlaybackStatsDrift get playbackStatsDrift =>
       i21.ReadDatabaseContainer(this)
           .accessor<i1.PlaybackStatsDrift>(i1.PlaybackStatsDrift.new);
@@ -189,6 +192,7 @@ abstract class $AppDatabase extends i0.GeneratedDatabase {
     aiConversations,
     aiMessages,
     aiSkills,
+    aiStoreSkills,
     i12.remoteFolderKey,
     i15.lyricsReadingsLookup,
     i16.lyricsTranslationsLookup,
@@ -435,4 +439,6 @@ class $AppDatabaseManager {
       i20.$$AiMessagesTableTableManager(_db, _db.aiMessages);
   i20.$$AiSkillsTableTableManager get aiSkills =>
       i20.$$AiSkillsTableTableManager(_db, _db.aiSkills);
+  i20.$$AiStoreSkillsTableTableManager get aiStoreSkills =>
+      i20.$$AiStoreSkillsTableTableManager(_db, _db.aiStoreSkills);
 }

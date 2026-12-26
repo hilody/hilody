@@ -21,10 +21,7 @@ class LyricsNotices {
   final AppLocalizations _l10n;
 
   void _say(String message) {
-    final messenger = _messenger;
-    if (messenger != null && messenger.mounted) {
-      showAppSnackBarOn(messenger, message);
-    }
+    showAppSnackBarOn(_messenger, message);
   }
 
   /// The copy could not be saved.

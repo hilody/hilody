@@ -84,6 +84,34 @@ void main() {
     expect(await insert(), greaterThan(first));
   });
 
+  test('an installed skill is read back, shown in the slash list unless told '
+      'otherwise, one row per install id', () async {
+    Future<void> insert() => db.customStatement(
+      'INSERT INTO ai_store_skills '
+      '(install_id, skill_id, repo_url, version, sha256, size, name, author, '
+      'description, instructions, tools_json, installed_at, updated_at) '
+      "VALUES ('skill-1', 'mix', 'https://example.com/c.json', 2, 'ab', 3, "
+      "'Mix', 'An', 'Makes a mix', 'Do it', '[]', 4, 5)",
+    );
+    await insert();
+    final row = await db.select(db.aiStoreSkills).getSingle();
+    expect(row.installId, 'skill-1');
+    expect(row.skillId, 'mix');
+    expect(row.repoUrl, 'https://example.com/c.json');
+    expect(row.version, 2);
+    expect(row.sha256, 'ab');
+    expect(row.size, 3);
+    expect(row.name, 'Mix');
+    expect(row.author, 'An');
+    expect(row.description, 'Makes a mix');
+    expect(row.instructions, 'Do it');
+    expect(row.toolsJson, '[]');
+    expect(row.showInSlash, isTrue);
+    expect(row.installedAt, 4);
+    expect(row.updatedAt, 5);
+    await expectLater(insert(), throwsConstraint('UNIQUE'));
+  });
+
   test('fresh database passes the schema guard', () async {
     final dir = await Directory.systemTemp.createTemp('hilody-ai-tables');
     addTearDown(() => dir.delete(recursive: true));

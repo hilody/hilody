@@ -384,7 +384,7 @@
       }
     }
   },
-  "libraryRetry": "Retry",
+  "libraryRetry": "Try again",
   "libraryPermissionMissing": "Missing permission to read music",
   "libraryGrantPermission": "Grant",
   "libraryNotFoundTitle": "Not found",

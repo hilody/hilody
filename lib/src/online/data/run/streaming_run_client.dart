@@ -1,3 +1,4 @@
+import '../../../foundation/async/isolate_runner.dart';
 import '../../../plugins/data/run/plugin_runner.dart';
 import '../../../plugins/data/run/run_cancel.dart';
 import '../../../foundation/async/cancel_token.dart';
@@ -11,7 +12,6 @@ import '../../domain/failure/online_failure.dart';
 import '../contract/autocomplete_reader.dart';
 import 'ai_run_options.dart';
 import 'install_run_queue.dart';
-import 'isolate_runner.dart';
 import 'run_finish.dart';
 import 'run_reads.dart';
 

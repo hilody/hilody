@@ -179,10 +179,8 @@ void main() {
   });
 
   group('loading, gone and error', () {
-    testWidgets('loading shows six bars; with animations off nothing runs', (
-      tester,
-    ) async {
-      await pumpInfo(tester, still: true);
+    testWidgets('loading shows six still bars', (tester) async {
+      await pumpInfo(tester);
       expect(find.byType(SongInfoSkeleton), findsOneWidget);
       expect(
         find.descendant(
@@ -191,13 +189,29 @@ void main() {
         ),
         findsNWidgets(SongInfoSkeleton.bars),
       );
-      // A pulse that never stopped would time pumpAndSettle out.
+      // A bar that kept moving would time pumpAndSettle out.
       await tester.pumpAndSettle();
       // The eye is dimmed until the details are there.
       expect(
         iconButtonAround(tester, find.byIcon(KIcons.eye)).enabled,
         isFalse,
       );
+    });
+
+    testWidgets('the bars grow with the text size', (tester) async {
+      await pumpInfo(tester);
+      double height() =>
+          tester.getSize(find.byType(KSkeletonLine).first).height;
+      final before = height();
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      await tester.pump();
+      expect(height(), moreOrLessEquals(before * 2));
+    });
+
+    testWidgets('the bars fit a low window at 200 % text', (tester) async {
+      await pumpInfo(tester, size: const Size(590, 360), textScale: 2);
+      expect(find.byType(SongInfoSkeleton), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('a song that is gone says so and Back closes the page', (

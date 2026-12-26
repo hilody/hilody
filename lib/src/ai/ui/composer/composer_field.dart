@@ -195,9 +195,10 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
     widget.focusNode.requestFocus();
   }
 
-  void _manageSkills() {
+  /// Leaves the "/" list for the settings page at [location].
+  void _openSkills(String location) {
     _close();
-    ref.read(chatHostProvider).openSettings(aiSettingsSkillsLocation);
+    ref.read(chatHostProvider).openSettings(location);
   }
 
   /// The keys of the open "/" list; null leaves the key to the field.
@@ -266,7 +267,7 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
     }
     if (isComposing(widget.controller.value)) return KeyEventResult.ignored;
     final key = event.logicalKey;
-    final skills = _skills(ref.read(aiSkillsProvider).value);
+    final skills = _skills(ref.read(chatSkillsProvider).value);
     if (skills != null) {
       final handled = _onSkillKey(event, skills);
       if (handled != null) return handled;
@@ -322,8 +323,9 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
       ..missing = widget.missing;
     final matches = _matches;
     // Watched with no "/" typed too, so the list is there on its first key.
-    final skills = _skills(ref.watch(aiSkillsProvider).value);
+    final skills = _skills(ref.watch(chatSkillsProvider).value);
     final broken = ref.watch(brokenSkillIdsProvider);
+    final lines = ref.watch(skillLinesProvider);
     final field = Focus(
       onKeyEvent: _onKey,
       child: Semantics(
@@ -352,9 +354,11 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
               query: _slash!,
               items: skills,
               broken: broken,
+              lines: lines,
               selected: _highlightedSkill(skills),
               onChoose: _chooseSkill,
-              onManage: _manageSkills,
+              onStore: () => _openSkills(aiSettingsSkillStoreLocation),
+              onManage: () => _openSkills(aiSettingsSkillsLocation),
             )
           : matches.isEmpty
           ? null

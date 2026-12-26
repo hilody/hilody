@@ -1,0 +1,11 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - build/**
+  errors:
+    avoid_dynamic_calls: error
+
+linter:
+  rules:
+    avoid_dynamic_calls: true

@@ -39,7 +39,7 @@ import 'src/library/state/cloud/cloud_play_touch.dart';
 import 'src/library/state/edit/track_edits_providers.dart';
 import 'src/library/ui/edit/tag_editor.dart' show tagSplitPageProvider;
 import 'src/library/ui/menus/ask_ai_entry.dart';
-import 'src/library/ui/menus/online_song_entry.dart';
+import 'src/library/state/menus/online_song_entry.dart';
 import 'src/library/ui/menus/song_lyrics_entry.dart';
 import 'src/lyrics/data/native_local_lyrics_reader.dart';
 import 'src/lyrics/lyrics_extension.dart';
@@ -318,6 +318,8 @@ export 'src/library/state/cloud/cloud_accounts_providers.dart'
     show cloudAccountRepositoryProvider, cloudAccountsProvider;
 export 'src/online/ui/cloud/accounts/account_list_page.dart'
     show CloudAccountPage;
+export 'src/online/ui/cloud/accounts/delete_account_dialog.dart'
+    show deleteAccount;
 export 'src/online/ui/cloud/cloud_routes.dart' show openCloudAccountPage;
 
 /// Extensions of the public app, registered before any bundled (Pro) ones.
@@ -369,18 +371,16 @@ final cloudLyricsOverride = cloudLyricsProvider.overrideWith(
   (ref) => ref.read(cloudLyricsServiceProvider),
 );
 
-/// Subsonic Song Info refreshes share the session throttle with playback.
-final cloudSubsonicRefreshOverride = cloudSubsonicSongRefreshProvider
-    .overrideWith(
-      (ref) => ref.read(cloudPlayTouchProvider).refreshSubsonicSong,
-    );
+/// Source Song Info refreshes share the session throttle with playback.
+final cloudSongRefreshOverride = cloudSongRefreshProvider.overrideWith(
+  (ref) => ref.read(cloudPlayTouchProvider).refreshSong,
+);
 
-/// Tapping a dimmed gone Subsonic row checks the server in the background under
+/// Tapping a dimmed gone source row checks the server in the background under
 /// the same 30 s per-track throttle so a restored song clears its gone state.
 final cloudGoneRetryOverride = cloudGoneRetryProvider.overrideWith(
   (ref) =>
-      (id, uid) =>
-          ref.read(cloudPlayTouchProvider).refreshSubsonicSong(id, uid: uid),
+      (id, uid) => ref.read(cloudPlayTouchProvider).refreshSong(id, uid: uid),
 );
 
 /// Resolves cloud account availability for track rows without per-row SQL.
@@ -421,11 +421,11 @@ final cloudTrackBytesOverride = trackBytesProvider.overrideWith(
 );
 
 /// Composition-root overrides wiring cloud playback, lyrics, account states,
-/// account navigation, Subsonic Song Info refresh and track bytes.
+/// account navigation, source Song Info refresh and track bytes.
 final List<Override> cloudAppOverrides = [
   cloudRemotePlaybackOverride,
   cloudLyricsOverride,
-  cloudSubsonicRefreshOverride,
+  cloudSongRefreshOverride,
   cloudGoneRetryOverride,
   cloudAccountStatesAppOverride,
   openCloudAccountOverride,

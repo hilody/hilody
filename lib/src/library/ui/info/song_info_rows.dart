@@ -111,6 +111,7 @@ class SongInfoRow extends ConsumerWidget {
           unknownText: spec.value == null ? unknown : null,
           copyText: spec.copyText,
           onCopied: actions.copied,
+          onCopyFailed: actions.copyFailed,
           edit: pencil,
         );
     }

@@ -4,8 +4,8 @@ import 'package:drift/drift.dart' show Value, Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart' hide SavedItems;
 import 'package:hilody/src/library/data/cloud/browse/browse_track_writer.dart';
-import 'package:hilody/src/library/data/cloud/subsonic/subsonic_cover_import.dart';
-import 'package:hilody/src/library/data/cloud/subsonic/subsonic_song_refresh.dart';
+import 'package:hilody/src/library/data/cloud/cloud_cover_ref_import.dart';
+import 'package:hilody/src/library/data/cloud/cloud_song_refresh.dart';
 import 'package:hilody/src/library/data/favorites_repository.dart';
 import 'package:hilody/src/library/data/membership/membership_writes.dart';
 import 'package:hilody/src/library/data/membership/saved_item_store.dart';
@@ -15,12 +15,12 @@ import 'package:hilody/src/library/domain/membership/saved_items.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
 import 'package:hilody/src/library/domain/tags/extra_tags.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody_subsonic/testing.dart';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../library/ui/membership/membership_invariant.dart';
-import '../../../storage/subsonic/server.dart';
 
 import '../../../support/test_cloud_connections.dart';
 
@@ -1001,7 +1001,7 @@ void main() {
     });
 
     test('relinking invalidates changed or removed artwork, updates browse tags, and allows the next detail refresh to write tags', () async {
-      final server = Server();
+      final server = Server(addTearDown);
       final detailSong = <String, Object>{
         'id': 'new-id-1',
         'title': 'Restored',
@@ -1031,7 +1031,7 @@ void main() {
       });
 
       final coverImporter = _StubCoverImporter('fresh-art-key');
-      final subCovers = SubsonicCoverImport(
+      final subCovers = CloudCoverRefImport(
         db,
         'unused',
         importer: coverImporter,
@@ -1120,8 +1120,8 @@ void main() {
       )..where((d) => d.trackId.equals(origRow.id))).getSingle();
       expect(details.coverSrc, 'new-art');
 
-      // Next SubsonicSongRefresh does NOT skip writing detail-only tags.
-      final refresher = SubsonicSongRefresh(
+      // Next CloudSongRefresh does NOT skip writing detail-only tags.
+      final refresher = CloudSongRefresh(
         db,
         traitsOf: testTraitsOf,
         providerFor: (uid) => uid == accountUid ? server.provider : null,

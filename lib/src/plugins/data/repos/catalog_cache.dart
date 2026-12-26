@@ -52,6 +52,14 @@ class CatalogCache {
     return null;
   }
 
+  /// The skill entry [skillId] of [row]'s catalog, or null.
+  CatalogSkillEntry? skillEntryOf(PluginRepoRow row, String skillId) {
+    for (final entry in catalogOf(row)?.skills ?? const <CatalogSkillEntry>[]) {
+      if (entry.id == skillId) return entry;
+    }
+    return null;
+  }
+
   /// Forgets a removed repository.
   void forget(int repoId) => _decoded.remove(repoId);
 }

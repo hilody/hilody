@@ -32,6 +32,7 @@ class AiSkill {
     required this.instructions,
     this.source = SkillSource.user,
     this.description = '',
+    this.author = '',
     this.tools,
     this.toolsDamaged = false,
     this.showInSlash = true,
@@ -43,6 +44,9 @@ class AiSkill {
   final SkillSource source;
   final String name;
   final String description;
+
+  /// '' for a skill of the user's, and when a repository names none.
+  final String author;
   final String instructions;
 
   /// The tools the skill may use: null = every enabled tool, empty = none.

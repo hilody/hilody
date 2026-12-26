@@ -11,14 +11,10 @@ class FakeSearch extends OnlineSearchController {
   final OnlineSearchView initial;
   int loads = 0;
   int retries = 0;
-  int configReady = 0;
   int configChanged = 0;
 
   @override
   void retry() => retries++;
-
-  @override
-  void onConfigReady() => configReady++;
 
   @override
   void onConfigChanged() => configChanged++;

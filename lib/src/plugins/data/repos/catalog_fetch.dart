@@ -92,6 +92,9 @@ Result<FetchedCatalog, CatalogFetchError> _finishFetch(
           skins: const [],
           droppedSkins: parsed.droppedSkins + parsed.skins.length,
           skinsDropReason: CatalogSkinsDropReason.encodedTooLarge,
+          skills: parsed.skills,
+          newerSkills: parsed.newerSkills,
+          droppedSkills: parsed.droppedSkills,
         )
       : parsed;
   return Ok(

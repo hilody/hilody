@@ -73,7 +73,8 @@ void main() {
           .set(AsyncData(pageData(update: _update, updating: true)));
       await tester.pump();
       expect(find.bySemanticsLabel('Working'), findsOneWidget);
-      expect(find.text('Update'), findsNothing);
+      // Kept unseen under the spinner, so the button does not change size.
+      expect(find.text('Update').hitTestable(), findsNothing);
       expect(ops.updateCalls, isEmpty);
     });
 

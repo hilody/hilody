@@ -6,6 +6,7 @@ import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/extension/state/registry_entries.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
+import 'package:hilody/src/online/ui/cloud/accounts/unsupported_accounts.dart';
 import 'package:hilody/src/online/ui/cloud/cloud_routes.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -120,8 +121,12 @@ void main() {
     await _go(tester, router, '$base/accounts');
     expect(find.text('Third'), findsOneWidget);
 
+    await _go(tester, router, '/online/cloud/telegram/accounts/id');
+    expect(find.byType(UnsupportedAccountPage), findsOneWidget);
+
     for (final path in [
-      'accounts/id',
+      'accounts',
+      'accounts/add',
       'album/uid/1',
       'artist/uid/1',
       'playlist/uid/1',

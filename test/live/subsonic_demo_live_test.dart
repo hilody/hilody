@@ -1,11 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
-import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
-import 'package:hilody/src/storage/data/subsonic/subsonic_source.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_source_api/net.dart';
+import 'package:hilody_subsonic/hilody_subsonic.dart';
+import 'package:hilody_subsonic/testing.dart';
 
 void main() {
   test('Navidrome demo accepts login, song lookup and byte range', () async {

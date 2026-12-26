@@ -5,6 +5,7 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart' show ScaffoldMessenger;
 
 import '../../../../l10n/gen/app_localizations.dart';
+// reuse-ok: ui-no-data: only the type RunCancel, passed in by the caller
 import '../../../plugins/data/run/run_cancel.dart';
 import '../../../plugins/state/plugin_store_providers.dart';
 import '../../domain/contract/online_card.dart';

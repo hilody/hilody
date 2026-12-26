@@ -423,12 +423,18 @@ void main() {
     );
 
     testWidgets('read and write groups are headed', (tester) async {
+      final handle = tester.ensureSemantics();
       await openAiSettings(tester, location: SettingsPaths.aiTools);
-      expect(find.text('Read'), findsOneWidget);
-      expect(
-        find.text('Edits data · follows the chat permission'),
-        findsOneWidget,
-      );
+      for (final heading in [
+        'Read',
+        'Edits data · follows the chat permission',
+      ]) {
+        expect(
+          tester.getSemantics(find.text(heading)),
+          isSemantics(label: heading, isHeader: true),
+        );
+      }
+      handle.dispose();
       expect(
         find.textContaining('variables {{now_playing}}, {{title}}'),
         findsOneWidget,

@@ -382,7 +382,7 @@ void main() {
     // Not asked again on its own.
     expect(fetcher.asked, hasLength(1));
     fetcher.offline = false;
-    await tester.tap(find.text('Retry'));
+    await tester.tap(find.text('Try again'));
     await _listed(tester);
     expect(_row(_hd600), findsOneWidget);
     expect(find.text(_offline), findsNothing);
@@ -414,7 +414,7 @@ void main() {
     expect(host.presets, isEmpty);
     expect(host.writes, 0);
     fetcher.numbers.remove(_hd600);
-    await tester.tap(find.text('Retry'));
+    await tester.tap(find.text('Try again'));
     await settle(tester);
     expect(host.saved.gains, hd600Levels);
   });
@@ -520,8 +520,8 @@ void main() {
     await tester.pump();
     await tester.tapAt(tester.getTopLeft(_row(long)) + const Offset(40, 40));
     await settle(tester);
-    await tester.ensureVisible(find.text('Retry'));
-    expect(find.text('Retry'), findsOneWidget);
+    await tester.ensureVisible(find.text('Try again'));
+    expect(find.text('Try again'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

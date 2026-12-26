@@ -1,3 +1,4 @@
+import '../../../foundation/async/isolate_runner.dart';
 import '../../domain/contract/declared_scripts.dart';
 import '../../domain/contract/genre_list.dart';
 import '../../domain/contract/home_answer.dart';
@@ -11,7 +12,10 @@ import '../contract/home_reader.dart';
 import '../contract/page_reader.dart';
 import '../contract/resolve_reader.dart';
 import '../contract/stream_reader.dart';
-import 'isolate_runner.dart';
+
+/// Output longer than this many characters is read off the UI isolate;
+/// smaller output is cheaper inline than the isolate hand-off.
+const onlineIsolateThreshold = 64 * 1024;
 
 // These take only plain values, so what reaches the isolate is the output
 // text, the declared scripts and the cursor: a closure made inside a client

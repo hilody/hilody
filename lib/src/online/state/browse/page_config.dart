@@ -50,12 +50,14 @@ class PageConfig {
     }
     final was = _last;
     _last = now;
-    _timer?.cancel();
     if (now.missingRequired.isNotEmpty) {
+      _timer?.cancel();
       onMissing([for (final f in now.missingRequired) f.title]);
     } else if (was == null || was.missingRequired.isNotEmpty) {
+      _timer?.cancel();
       onReady();
     } else if (!identical(was.data, now.data)) {
+      _timer?.cancel();
       _timer = Timer(debounce, () {
         if (!_disposed) onChanged();
       });

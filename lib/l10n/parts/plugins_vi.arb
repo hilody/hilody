@@ -179,7 +179,7 @@
   "pluginsOfflineTitle": "Không có kết nối mạng",
   "pluginsOfflineBody": "Đang hiện danh sách lưu lần trước. Cài và cập nhật cần mạng.",
   "pluginsLoadReasonNetwork": "lỗi mạng",
-  "pluginsLoadReasonNotFound": "không tìm thấy file",
+  "pluginsLoadReasonNotFound": "không tìm thấy tệp",
   "pluginsLoadReasonTooLarge": "file quá lớn",
   "pluginsLoadReasonInvalid": "không phải danh sách plugin hợp lệ",
   "pluginsLoadReasonBlocked": "địa chỉ bị chặn",
@@ -222,14 +222,11 @@
       }
     }
   },
-  "pluginsRepoCounts": "{plugins} · {skins}",
-  "@pluginsRepoCounts": {
+  "pluginsRepoSkillCount": "{count, plural, other{{count} skill}}",
+  "@pluginsRepoSkillCount": {
     "placeholders": {
-      "plugins": {
-        "type": "String"
-      },
-      "skins": {
-        "type": "String"
+      "count": {
+        "type": "int"
       }
     }
   },
@@ -297,7 +294,7 @@
       }
     }
   },
-  "pluginsRemoveRepoBody": "Plugin đã cài từ repository này vẫn được giữ, nhưng sẽ không còn nhận cập nhật.",
+  "pluginsRemoveRepoBody": "Những gì đã cài từ repository này vẫn được giữ, nhưng sẽ không còn nhận cập nhật.",
   "pluginsRemoveRepoConfirm": "Gỡ",
   "pluginsRemoveRepoFailed": "Không gỡ được {name}",
   "@pluginsRemoveRepoFailed": {
@@ -441,7 +438,7 @@
   "pluginsPkgNothingNetwork": "Kiểm tra kết nối rồi thử lại. Chưa có gì được cài.",
   "pluginsPkgNothing": "Chưa có gì được cài.",
   "pluginsPkgReasonNetwork": "lỗi mạng",
-  "pluginsPkgReasonTimeout": "quá thời gian chờ",
+  "pluginsPkgReasonTimeout": "hết thời gian chờ",
   "pluginsPkgReasonStatus": "máy chủ trả lời {status}",
   "@pluginsPkgReasonStatus": {
     "placeholders": {
@@ -1353,6 +1350,22 @@
       }
     }
   },
+  "pluginsSuggestTitle": "Gợi ý",
+  "pluginsSuggestCaption": "Hilody chỉ giới thiệu, không tự thêm repository nào.",
+  "pluginsSuggestByHilody": "Của Hilody",
+  "pluginsSuggestThirdParty": "Bên thứ ba",
+  "pluginsSuggestPlugins": "plugin",
+  "pluginsSuggestSkins": "skin",
+  "pluginsSuggestSkills": "skill",
+  "pluginsSuggestAdd": "Thêm repository {name}",
+  "@pluginsSuggestAdd": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsNoRepoWithPlugins": "Chưa có repository nào có plugin",
   "pluginsWebClose": "Đóng",
   "pluginsWebReload": "Tải lại",
   "pluginsWebStop": "Dừng tải",

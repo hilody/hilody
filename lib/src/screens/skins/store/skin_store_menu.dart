@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../store_frame/store_menu_rows.dart';
 import '../skin_paths.dart';
 
 /// Opens the ⋮ menu of the skin store: Cài từ tệp .zip… · Repository (N) ·
@@ -28,19 +29,12 @@ Future<void> showSkinStoreMenu(
             enabled: onInstallFromFile != null,
           ),
         ],
-        [
-          KMenuRow(
-            title: l10n.pluginsMenuRepositories(repoCount),
-            icon: KIcons.repository,
-            onTap: () => context.push(SkinPaths.repositories),
-          ),
-          KMenuRow(
-            title: l10n.pluginsMenuRefreshAll,
-            icon: KIcons.refresh,
-            onTap: onRefreshAll,
-            enabled: repoCount > 0,
-          ),
-        ],
+        storeRepositoryRows(
+          l10n,
+          repoCount: repoCount,
+          onRepositories: () => context.push(SkinPaths.repositories),
+          onRefreshAll: onRefreshAll,
+        ),
       ],
     ),
   );

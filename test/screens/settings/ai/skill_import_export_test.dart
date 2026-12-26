@@ -16,13 +16,15 @@ import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../plugins/fixtures/zip_builders.dart';
+import '../../../support/async_settle.dart';
 import '../../../support/fake_document_picker.dart';
 import '../../../support/memory_settings_store.dart';
 import '../support/settings_host.dart';
 import 'ai_settings_host.dart';
 import 'ai_skills_host.dart';
 
-const _importRow = 'Import from a file (.md)…';
+const _importRow = 'Import from a file (.md, .zip)…';
 
 /// A picker whose open dialog gives [bytes] as the file [name].
 FakeDocumentPicker _file(List<int> bytes, {String name = 'a.md'}) {
@@ -65,6 +67,17 @@ Future<SettingsHarness> _open(
 
 Future<void> _tapImport(WidgetTester tester) async {
   await tester.tap(find.text(_importRow));
+  await tester.pumpAndSettle();
+}
+
+/// The zip is read in another isolate, which runs on real time.
+Future<void> _tapImportZip(WidgetTester tester) async {
+  await tester.tap(find.text(_importRow));
+  await pumpUntil(
+    tester,
+    () => find.byType(AlertDialog).evaluate().isNotEmpty,
+    what: 'the dialog',
+  );
   await tester.pumpAndSettle();
 }
 
@@ -204,7 +217,7 @@ void main() {
     expect(find.textContaining('cannot use any tool'), findsNothing);
     expect(find.textContaining('Hidden characters'), findsNothing);
     expect(picker.lastMaxBytes, 64 * 1024);
-    expect(picker.openFilter!.extensions, ['md']);
+    expect(picker.openFilter!.extensions, ['md', 'zip']);
     expect(await db.stored(h), isEmpty);
 
     await _confirm(tester);
@@ -344,7 +357,7 @@ void main() {
 
   testWidgets('not an .md name', (tester) async {
     final picker = _file(utf8.encode(_md()), name: 'a.txt');
-    await _refused(tester, picker, 'not an .md file');
+    await _refused(tester, picker, 'not an .md or .zip file');
     expect(picker.reads, 0);
   });
 
@@ -786,12 +799,57 @@ void main() {
       expect(
         picker.openFilter!.mimeTypes,
         platform == TargetPlatform.android
-            ? ['text/markdown', 'text/x-markdown', 'text/plain']
+            ? [
+                'text/markdown',
+                'text/x-markdown',
+                'text/plain',
+                'application/zip',
+                'application/x-zip-compressed',
+              ]
             : isEmpty,
       );
       await tester.pumpWidget(const SizedBox());
     }
     debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('a zip is shown as its SKILL.md, then stored', (tester) async {
+    final db = SkillDb();
+    final picker = _file(
+      buildZip({'mix/SKILL.md': _md(), 'mix/LICENSE.txt': 'x'}),
+      name: 'Mix.ZIP',
+    );
+    final h = await _open(tester, db, picker);
+    await _tapImportZip(tester);
+
+    expect(picker.lastMaxBytes, 1024 * 1024);
+    expect(find.text('Import the skill “Mix”?'), findsOneWidget);
+    expect(find.textContaining('Mix.ZIP · '), findsOneWidget);
+    expect(find.text('d'), findsOneWidget);
+    expect(find.textContaining('holds 1 other file.'), findsOneWidget);
+    await _confirm(tester);
+    expect((await db.stored(h)).single.name, 'Mix');
+  });
+
+  testWidgets('a zip that is refused says why and stores nothing', (
+    tester,
+  ) async {
+    for (final (bytes, said) in <(List<int>, String)>[
+      (buildZip({'SKILL.md': _md(), 'run.py': 'x'}), 'holds code (run.py)'),
+      (buildZip({'a.txt': 'x'}), 'has no SKILL.md'),
+      (buildZip({'SKILL.md': Uint8List(64 * 1024 + 1)}), 'is too large'),
+      (Uint8List(1024 * 1024 + 1), 'is too large'),
+      (utf8.encode('not a zip'), 'Could not read the zip'),
+    ]) {
+      final db = SkillDb();
+      final h = await _open(tester, db, _file(bytes, name: 'a.zip'));
+      await _tapImportZip(tester);
+      expect(find.textContaining(said), findsOneWidget);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      expect(await db.stored(h), isEmpty);
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('no file dialog on this device: no import row', (tester) async {

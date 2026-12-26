@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/online/ui/cloud/accounts/account_list_page.dart';
+import 'package:hilody/src/online/ui/cloud/cloud_kinds.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -140,4 +141,46 @@ void main() {
       expect(find.text('Đang đọc tag · 4 / 9'), findsOneWidget);
     },
   );
+
+  for (final scans in [true, false]) {
+    testWidgets('an account of a third source, scans $scans', (t) async {
+      final registry = thirdCloudRegistry(scans: scans);
+      final syncedAt = DateTime.now().millisecondsSinceEpoch;
+      await pumpFirstRun(
+        t,
+        android: true,
+        settings: MemorySettingsStore()..write('app.language', 'vi'),
+        child: Scaffold(
+          body: CloudAccountListPage(
+            kind: cloudKindOf(registry, 'fake-cloud')!,
+          ),
+        ),
+        overrides: [
+          extensionRegistryProvider.overrideWithValue(registry),
+          cloudAccountsProvider.overrideWith(
+            (_) => Stream.value([
+              (
+                uid: 't',
+                kind: 'fake-cloud',
+                name: 'Home',
+                root: '',
+                account: 'u',
+                addedAt: 0,
+                lastScanAt: syncedAt,
+              ),
+            ]),
+          ),
+          cloudStatusProvider.overrideWith(
+            (_, _) => Stream.value(const CloudSyncStatus(SyncPhase.idle)),
+          ),
+          cloudSongCountProvider.overrideWith((_, _) => Stream.value(2418)),
+        ],
+      );
+      expect(
+        find.textContaining('2.418 bài'),
+        scans ? findsOneWidget : findsNothing,
+      );
+      expect(find.text('Kết nối được'), scans ? findsNothing : findsOneWidget);
+    });
+  }
 }

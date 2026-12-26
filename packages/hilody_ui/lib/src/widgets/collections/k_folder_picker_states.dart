@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../icons/k_icons.dart';
 import '../../tokens/k_icon_size.dart';
 import '../../tokens/k_space.dart';
+import '../k_error_action.dart';
 import '../k_row_edges.dart';
 import '../k_spinner.dart';
 import 'k_folder_picker_source.dart';
@@ -103,7 +104,7 @@ class KFolderPickerFailed extends StatelessWidget {
               ),
             ),
           ),
-          FilledButton.tonal(onPressed: onRetry, child: Text(texts.retry)),
+          KErrorAction(label: texts.retry, onPressed: onRetry),
         ],
       ),
     );

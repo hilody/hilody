@@ -1,3 +1,4 @@
+// reuse-ok: ui-no-data: calls idProblem to reject a bad route id
 import '../../data/contract/card_reader.dart';
 
 /// The plugin id of an album / artist route, or null when the page cannot be

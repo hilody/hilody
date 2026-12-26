@@ -4,10 +4,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/skills/ai_skill.dart';
 import 'package:hilody/src/ai/state/ai_skill_providers.dart';
 import 'package:hilody/src/ai/state/skill_ops.dart';
+import 'package:hilody/src/ai/state/store_skill_ops.dart';
+import 'package:hilody/src/ai/state/store_skill_providers.dart';
+import 'package:hilody/src/plugins/state/store_filter.dart';
+import 'package:hilody/src/screens/skills/skill_paths.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../skills/skill_page_host.dart';
 import '../support/settings_host.dart';
 import 'ai_settings_host.dart';
 import 'ai_skills_host.dart';
@@ -403,5 +408,64 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+  });
+  group('from the store', () {
+    Future<(SettingsHarness, FakeSkillOps)> open(
+      WidgetTester tester,
+      List<StoreSkillItem> items,
+    ) async {
+      final ops = FakeSkillOps();
+      final h = await openAiSettings(
+        tester,
+        location: SettingsPaths.aiSkills,
+        storeSkills: items,
+        overrides: [
+          ...SkillDb().overrides,
+          storeSkillOpsProvider.overrideWith(() => ops),
+        ],
+      );
+      return (h, ops);
+    }
+
+    String at(SettingsHarness h) =>
+        h.router.routerDelegate.currentConfiguration.last.matchedLocation;
+
+    testWidgets('empty: the note, and the button opens the store', (
+      tester,
+    ) async {
+      final (h, _) = await open(tester, [skillItem()]);
+      expect(find.text('From the store'), findsOneWidget);
+      expect(find.text('No skills installed from the store.'), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, 'Store'));
+      await tester.pumpAndSettle();
+      expect(at(h), SkillPaths.home);
+    });
+
+    testWidgets('an installed skill: its switch writes, a tap opens its page', (
+      tester,
+    ) async {
+      final item = skillItem(installed: skillPack());
+      final (h, ops) = await open(tester, [item]);
+      expect(find.textContaining('New version'), findsNothing);
+      await tester.tap(find.byType(KSwitch));
+      await tester.pumpAndSettle();
+      expect(ops.switched, [false]);
+      await tester.tap(find.text(item.name));
+      await tester.pumpAndSettle();
+      expect(at(h), SkillPaths.page(item.installId));
+    });
+
+    testWidgets('a new version is said before the description', (tester) async {
+      await open(tester, [
+        skillItem(
+          installed: skillPack(),
+          state: StoreItemState.updateAvailable,
+        ),
+      ]);
+      expect(
+        find.text('New version · Chọn nhạc để chạy', findRichText: true),
+        findsOneWidget,
+      );
+    });
   });
 }

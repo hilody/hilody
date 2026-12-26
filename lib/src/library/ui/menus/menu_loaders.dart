@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+// reuse-ok: ui-no-data: appDatabaseProvider, for the menu queries
 import '../../../database/state/database_providers.dart';
 import '../../../foundation/path/posix_path.dart' show normalizeRootPath;
 import '../../../media/domain/library_keys.dart';
@@ -15,9 +16,13 @@ import '../../../media/domain/track_info.dart';
 import '../../../platform/state/file_manager_provider.dart';
 import '../../../playback/state/playback_data_providers.dart';
 import '../../../playback/ui/track_block.dart' show shownWithCopy;
+// reuse-ok: ui-no-data: queries artistAlbums, albumOwners, groupTotals
 import '../../data/browse/detail_queries.dart';
+// reuse-ok: ui-no-data: queries albumSummaries, artistSummaries
 import '../../data/browse/album_artist_queries.dart';
+// reuse-ok: ui-no-data: queries trackLinks, foldersOf
 import '../../data/browse/menu_queries.dart';
+// reuse-ok: ui-no-data: queries songIds: what a menu plays or adds
 import '../../data/browse/song_ids_query.dart';
 import '../../domain/browse/browse_items.dart';
 import '../../domain/browse/list_sort.dart';
