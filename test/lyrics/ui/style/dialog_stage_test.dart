@@ -10,7 +10,6 @@ import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
 import 'package:hilody/src/lyrics/domain/reading/lyrics_reading.dart';
-import 'package:hilody/src/text/domain/romanizer.dart';
 import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
 import 'package:hilody/src/lyrics/ui/style/dialog_art.dart';
 import 'package:hilody/src/lyrics/ui/style/dialog_box.dart';
@@ -20,6 +19,7 @@ import 'package:hilody/src/lyrics/ui/synced_lyrics_list.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/ui/track_cover.dart';
+import 'package:hilody/src/text/domain/romanizer.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
