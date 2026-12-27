@@ -915,6 +915,36 @@ void main() {
       expect(at(10, 17), red);
     });
 
+    testWidgets('a swept bar behind typed words reaches only as far as they '
+        'are typed, and leaves the tail bare', (tester) async {
+      final position = ValueNotifier(_ms(150));
+      final letters = [
+        for (var i = 0; i < 9; i++) _span(i, i + 1, i * 100, i * 100),
+      ];
+      Widget typed() => _host(
+        KTextSweep(
+          spans: letters,
+          position: position,
+          unsung: 0,
+          behind: green,
+          behindSwept: true,
+          behindTail: 5,
+          child: unseen(),
+        ),
+      );
+      await tester.pumpWidget(typed());
+      var at = await _colours(tester);
+      expect(at(30, 10), green);
+      expect(at(50, 10).a, 0);
+
+      // All typed: the words after the first are the tail.
+      position.value = _ms(900);
+      await tester.pump();
+      at = await _colours(tester);
+      expect(at(70, 10), green);
+      expect(at(110, 10).a, 0);
+    });
+
     testWidgets('over typed words a pill reaches only as far as they are '
         'typed', (tester) async {
       final letters = [

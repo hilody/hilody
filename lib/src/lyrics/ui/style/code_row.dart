@@ -721,8 +721,8 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     final marker = _current && _list.activeLine == CodeActiveLine.marker
         ? skin?.line
         : null;
-    // With a marked word the bar goes behind the letters, where the tint of
-    // the word does not reach it.
+    // With a marked word the same marker is a bar behind the letters, where the
+    // tint of the word does not reach it.
     final behind = _list.activeWord == null ? null : marker;
     final inked = behind == null ? marker : null;
     final unmarked = inked == null ? null : Colors.transparent;
@@ -789,7 +789,9 @@ class _CodeRowState extends ConsumerState<CodeRow> {
             text: colors.words,
             accent: accent,
             grounds:
-                widget.drawing.palette(Theme.of(context).colorScheme)?.measured ??
+                widget.drawing
+                    .palette(Theme.of(context).colorScheme)
+                    ?.measured ??
                 [Theme.of(context).colorScheme.surface],
             unsung: hint || _list.upcoming == LyricsOtherLines.dim
                 ? codeHintUnsung
@@ -811,6 +813,9 @@ class _CodeRowState extends ConsumerState<CodeRow> {
           : 0,
       ruby: ruby,
       behind: sentence ? behind : null,
+      // As the marker without a marked word: typed, and under the words alone.
+      behindSwept: true,
+      behindTail: ending.length,
       mark: sentence ? wordMark : null,
       caret: blink == null
           ? null

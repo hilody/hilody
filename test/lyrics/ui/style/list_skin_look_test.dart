@@ -625,6 +625,16 @@ void main() {
     final marked = sweeps.where((s) => s.mark != null).single;
     expect(marked.mark!.fill, yellow);
     expect(marked.behind, _line);
+    // It comes with the typed words and stops where they close.
+    expect(marked.behindSwept, isTrue);
+    final drawn = tester
+        .widgetList<RichText>(find.byType(RichText))
+        .map((text) => text.text.toPlainText())
+        .firstWhere((text) => text.contains('Sing it now'));
+    expect(
+      drawn.substring(0, drawn.length - marked.behindTail),
+      endsWith('Sing it now'),
+    );
   });
 
   double opacity(WidgetTester tester, String text) => tester

@@ -115,6 +115,8 @@ class KTextSweep extends StatefulWidget {
     this.ruby = const [],
     this.caret,
     this.behind,
+    this.behindSwept = false,
+    this.behindTail = 0,
     this.mark,
     required this.child,
   });
@@ -125,9 +127,15 @@ class KTextSweep extends StatefulWidget {
   final List<KRubySpan> ruby;
   final KSweepCaret? caret;
 
-  /// Painted behind the text, one bar as wide as each of its rows; never
-  /// dimmed, and there with or without spans and a [position].
+  /// Painted behind the text, one bar as wide as each of its rows; there with
+  /// or without spans and a [position], and whole unless [behindSwept].
   final Color? behind;
+
+  /// Dims [behind] with the text, so typed words and their bar come together.
+  final bool behindSwept;
+
+  /// How many characters at the end of the text have no [behind].
+  final int behindTail;
 
   /// Drawn only with a [position].
   final KSweepMark? mark;
@@ -174,6 +182,8 @@ class _KTextSweepState extends State<KTextSweep>
     ruby: widget.ruby,
     caret: widget.caret,
     behind: widget.behind,
+    behindSwept: widget.behindSwept,
+    behindTail: widget.behindTail,
     mark: widget.mark,
     dim: _dim,
     pixelRatio: MediaQuery.maybeDevicePixelRatioOf(context) ?? 1,
@@ -189,6 +199,8 @@ class _Sweep extends SingleChildRenderObjectWidget {
     required this.ruby,
     required this.caret,
     required this.behind,
+    required this.behindSwept,
+    required this.behindTail,
     required this.mark,
     required this.dim,
     required this.pixelRatio,
@@ -201,6 +213,8 @@ class _Sweep extends SingleChildRenderObjectWidget {
   final List<KRubySpan> ruby;
   final KSweepCaret? caret;
   final Color? behind;
+  final bool behindSwept;
+  final int behindTail;
   final KSweepMark? mark;
   final Animation<double> dim;
   final double pixelRatio;
@@ -247,6 +261,8 @@ class _RenderSweep extends RenderProxyBox {
   double _pixelRatio = 1;
   KSweepCaret? _caret;
   Color? _behind;
+  bool _behindSwept = false;
+  int _behindTail = 0;
   KSweepMark? _mark;
 
   /// With [_boxes], one per word of the mark.
@@ -275,6 +291,8 @@ class _RenderSweep extends RenderProxyBox {
     _ruby = widget.ruby;
     _unsung = widget.unsung;
     _behind = widget.behind;
+    _behindSwept = widget.behindSwept;
+    _behindTail = widget.behindTail;
     _mark = widget.mark;
     _pixelRatio = widget.pixelRatio;
     if (_caret?.on != widget.caret?.on) {
@@ -390,9 +408,10 @@ class _RenderSweep extends RenderProxyBox {
         offset +
         MatrixUtils.transformPoint(paragraph.getTransformTo(this), Offset.zero);
     final rows = <Rect>[];
+    final plain = paragraph.text.toPlainText(includeSemanticsLabels: false);
     // Word by word, so the space a row breaks at is not under the bar.
     final boxes = RegExp(r'\S+')
-        .allMatches(paragraph.text.toPlainText(includeSemanticsLabels: false))
+        .allMatches(plain.substring(0, math.max(0, plain.length - _behindTail)))
         .expand(
           (word) => paragraph.getBoxesForSelection(
             TextSelection(baseOffset: word.start, extentOffset: word.end),
@@ -418,10 +437,6 @@ class _RenderSweep extends RenderProxyBox {
 
   @override
   void paint(PaintingContext context, Offset offset) {
-    // Under the layer the dimming works on.
-    if (_behind case final colour? when colour.a > 0) {
-      _paintBehind(context.canvas, offset, colour);
-    }
     final live = _position?.value;
     if (live != null) _shown = live;
     final at = _shown;
@@ -432,6 +447,16 @@ class _RenderSweep extends RenderProxyBox {
     if (paragraph != null &&
         (_boxes == null || _align != paragraph.textAlign)) {
       _measure(paragraph);
+    }
+    // Under the layer the dimming of the letters works on.
+    if (_behind case final colour? when colour.a > 0) {
+      final swept = _behindSwept && paragraph != null && !done;
+      if (swept) context.canvas.saveLayer(null, Paint());
+      _paintBehind(context.canvas, offset, colour);
+      if (swept) {
+        _dimUnreached(context.canvas, offset, at, _unsung);
+        context.canvas.restore();
+      }
     }
     if (paragraph == null || done) {
       _painted = null;
