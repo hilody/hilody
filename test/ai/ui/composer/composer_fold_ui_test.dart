@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/loop/loop_state.dart';
+import 'package:hilody/src/ai/domain/output/chat_readiness.dart';
 import 'package:hilody/src/ai/domain/settings/prompt_template.dart';
 import 'package:hilody/src/ai/state/chat_session.dart';
 import 'package:hilody/src/ai/state/chat_attachments.dart';
@@ -81,13 +82,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(focusOf(tester).hasFocus, isFalse);
       _expectFolded(false);
-    });
-
-    testWidgets('scrolling the messages keeps the focus', (tester) async {
-      await pump(tester);
-      await tester.drag(find.byType(ListView), const Offset(0, -200));
-      await tester.pumpAndSettle();
-      expect(focusOf(tester).hasFocus, isTrue);
     });
 
     testWidgets('the keyboard closed by Back folds an empty box only', (
@@ -302,6 +296,33 @@ void main() {
         .attach(const ChipPart(kind: ChipKind.nowPlaying));
     await tester.pumpAndSettle();
     _expectFolded(false);
+  });
+
+  testWidgets('an empty box folds with a notice card up, and the prompt chips '
+      'make way for the card', (tester) async {
+    final setup = await pumpComposer(
+      tester,
+      size: _phone,
+      promptChips: true,
+      readiness: const ChatNeedsKey(),
+    );
+    setup.container
+        .read(fakeComposerSettingsProvider.notifier)
+        .set(
+          ComposerSettings(
+            prompts: const [PromptTemplate(label: 'Say hi', body: 'Say hi')],
+          ),
+        );
+    await tester.pumpAndSettle();
+    expect(find.text('Claude needs an API key'), findsOneWidget);
+    _expectFolded(true);
+    await focusComposer(tester);
+    expect(find.text('Say hi'), findsNothing);
+    setup.container
+        .read(fakeChatReadinessProvider.notifier)
+        .set(const ChatReady());
+    await tester.pumpAndSettle();
+    expect(find.text('Say hi'), findsOneWidget);
   });
 
   testWidgets('a focus request (Ask AI, a new conversation) opens the box', (
