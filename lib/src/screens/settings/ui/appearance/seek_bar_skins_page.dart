@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,6 +19,7 @@ import '../../../../playback/state/seek_skin_random_provider.dart';
 import '../../../../playback/ui/seek_bar_look.dart' show seekColoursOf;
 import '../../settings_routes.dart';
 import '../settings_scaffold.dart';
+import '../style_strip_section.dart';
 import 'seek_bar_colour_section.dart';
 import 'seek_bar_preview_card.dart';
 import 'seek_bar_preview_clock.dart';
@@ -25,18 +27,21 @@ import 'seek_bar_previews.dart';
 import 'seek_bar_skin_actions.dart';
 import 'seek_bar_skin_fallback_picker.dart';
 import 'seek_bar_skin_preview_tile.dart';
-import 'seek_bar_skin_retry.dart';
 import 'seek_bar_skin_sheet.dart';
 import 'seek_bar_style_labels.dart';
 import 'seek_bar_style_sheet.dart';
 
 final _log = Logger('seek_bar_skins_page');
 
-/// Skins-backed Seek bar sub-page of Appearance: live preview, one unified
-/// grid of built-ins followed by all installed skins (no cap), description of
-/// the style in use, ★ fallback row, and the shared Colour section.
+/// Skins-backed Seek bar sub-page of Appearance: live preview, one row of
+/// built-ins followed by all installed skins (no cap) with the style in use
+/// described and tunable under it, ★ fallback row, and the shared Colour
+/// section. With [all], the grid of every style, which goes back once one is
+/// chosen.
 class SeekBarSkinsPage extends ConsumerStatefulWidget {
-  const SeekBarSkinsPage({super.key});
+  const SeekBarSkinsPage({super.key, this.all = false});
+
+  final bool all;
 
   @override
   ConsumerState<SeekBarSkinsPage> createState() => _SeekBarSkinsPageState();
@@ -194,63 +199,117 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
           ).length
         : null;
     final description = _activeDescription(l10n, resolved);
-    final desktop = FormFactor.of(context) == FormFactor.desktop;
+    final skins =
+        installedAsync.value?.list ?? const <InstalledSkinSeekStyle>[];
+    final skinsById =
+        installedAsync.value?.byId ?? const <String, InstalledSkinSeekStyle>{};
+    void openStore() => actions.onOpenStore!(context);
+    final addAction = installedAsync.hasValue && skins.isEmpty
+        ? KPreviewAddAction(
+            label: l10n.skinsAddCardLabel,
+            semanticLabel: l10n.skinsAddCardSemantics,
+            onTap: actions.onOpenStore == null ? null : openStore,
+          )
+        : null;
+    String position(String name, int index, int count) =>
+        l10n.settingsStripPosition(name, index, count);
+    final shown = resolved.shownMain;
+    final selected = switch (shown) {
+      DrawnBuiltin(:final style) => BuiltinSeekStyle(style),
+      DrawnSkin(:final skin) => SkinSeekStyle(skin.installId),
+      null => null,
+    };
+    void choose(SeekStyleChoice? value) {
+      if (value == null) return;
+      _selectChoice(value, l10n, skinsById);
+      if (widget.all) _back();
+    }
+
+    Widget options(
+      Widget Function(List<KPreviewOption<SeekStyleChoice?>>) build,
+    ) => ValueListenableBuilder<bool>(
+      valueListenable: _clock.playingListenable,
+      builder: (context, playing, _) => build(
+        _options(l10n, resolved, randomState, skins, failures, playing),
+      ),
+    );
+
+    if (widget.all) {
+      return SettingsScaffold(
+        title: l10n.settingsSeekBarAllTitle,
+        parentPath: SettingsPaths.seekBar,
+        maxWidth: KLayout.settingsWide,
+        children: [
+          options(
+            (options) => KPreviewCardGroup<SeekStyleChoice?>(
+              tiles: true,
+              chooseOnArrows: false,
+              selected: selected,
+              onChanged: choose,
+              positionLabel: position,
+              addAction: addAction,
+              options: options,
+            ),
+          ),
+        ],
+      );
+    }
+
+    // A skin that is not listed yet has nothing to tune.
+    final tuneHidden =
+        installedAsync.isLoading && selected is! BuiltinSeekStyle;
     return SettingsScaffold(
       title: l10n.settingsAppearanceSeekBar,
       parentPath: SettingsPaths.appearance,
-      maxWidth: KLayout.settingsWide,
       children: [
-        SeekPreviewCard(
-          clock: _clock,
-          onCustomise: _customiseShown,
-          useRandomSkins: true,
-        ),
-        SetupSection(
-          card: false,
-          title: Text(title),
-          hint: l10n.settingsSeekBarStylesHint,
-          hintTooltip: l10n.settingsSectionHintTooltip(title),
-          hintTitle: title,
-          // Mobile keeps the 48 dp TextButton tap target (which already puts
-          // ~14 dp under the heading line); desktop shrinks the TextButton to
-          // match the 32 dp help icon, so KSpace.x1 (~10-12 dp total) matches
-          // the mockup's ~12 px heading-to-grid gap on both shells.
-          headingGap: desktop ? KSpace.x1 : 0,
-          action: TextButton(
-            onPressed: actions.onOpenStore == null
-                ? null
-                : () => actions.onOpenStore!(context),
-            style: TextButton.styleFrom(
-              tapTargetSize: desktop
-                  ? MaterialTapTargetSize.shrinkWrap
-                  : MaterialTapTargetSize.padded,
-            ),
-            child: Text(
-              l10n.skinsStoreButton,
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ),
+        SeekPreviewCard(clock: _clock, useRandomSkins: true),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _grid(
-              l10n,
-              resolved,
-              randomState,
-              installedAsync,
-              failures,
-              actions,
-            ),
-            if (description.isNotEmpty) ...[
-              const KGap(KSpace.x3),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: KSpace.x1),
-                child: Text(
-                  description,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+            StyleStripSection(
+              title: title,
+              hint: l10n.settingsSeekBarStylesHint,
+              onSeeAll: () => context.push(SettingsPaths.seekBarAll),
+              showStore: true,
+              onStore: actions.onOpenStore == null ? null : openStore,
+              child: options(
+                (options) => KPreviewStrip<SeekStyleChoice?>(
+                  label: title,
+                  positionLabel: position,
+                  scrollBackLabel: l10n.settingsStripBack,
+                  scrollForwardLabel: l10n.settingsStripForward,
+                  selected: selected,
+                  onChanged: choose,
+                  loading: installedAsync.isLoading && !installedAsync.hasValue,
+                  addAction: addAction,
+                  options: options,
+                  below: [
+                    StyleDescription(description),
+                    if (!tuneHidden)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: KSpace.x4,
+                          vertical: KSpace.x1,
+                        ),
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: KModalButton(
+                            label: l10n.settingsSeekBarTune,
+                            semanticLabel: l10n.settingsSeekBarTuneFor(
+                              seekBarDrawnTitle(l10n, shown),
+                            ),
+                            emphasis: KModalEmphasis.tonal,
+                            icon: KIcons.customise,
+                            onPressed: resolved.mainPending || shown == null
+                                ? null
+                                : _customiseShown,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
-            ],
+            ),
             const KGap(KSpace.x3),
             SetupCard(
               children: [
@@ -278,6 +337,8 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
     );
   }
 
+  void _back() => SettingsScaffold.back(context, ref, SettingsPaths.seekBar);
+
   String _activeDescription(
     AppLocalizations l10n,
     ResolvedSeekStyles resolved,
@@ -287,23 +348,17 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
     null => '',
   };
 
-  Widget _grid(
+  List<KPreviewOption<SeekStyleChoice?>> _options(
     AppLocalizations l10n,
     ResolvedSeekStyles resolved,
     SeekRandomState randomState,
-    AsyncValue<InstalledSkinSeekStyles> installedAsync,
+    List<InstalledSkinSeekStyle> skins,
     SkinDecodeFailures failures,
-    SeekBarSkinActions actions,
+    bool playing,
   ) {
     final tuning = ref.watch(seekStyleTuningProvider);
     final paint = ref.watch(seekPaintProvider);
     final colors = seekColoursOf(paint, Theme.of(context).colorScheme);
-
-    final installed = installedAsync.value;
-    final skins = installed?.list ?? const <InstalledSkinSeekStyle>[];
-    final skinsById =
-        installed?.byId ?? const <String, InstalledSkinSeekStyle>{};
-    final showAddCard = installedAsync.hasValue && skins.isEmpty;
 
     final randomActive = randomState.active;
     final randomCurrent = randomState.current;
@@ -314,84 +369,58 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
         : null;
     final shown = resolved.shownMain;
     final shownBuiltin = shown is DrawnBuiltin ? shown.style : null;
-    final selectedChoice = switch (shown) {
-      DrawnBuiltin(:final style) => BuiltinSeekStyle(style),
-      DrawnSkin(:final skin) => SkinSeekStyle(skin.installId),
-      null => null,
-    };
     final star = resolved.shownFallback;
+    // In the grid of all styles, the chosen one only leads back.
+    final back = widget.all ? _back : null;
 
-    return ValueListenableBuilder<bool>(
-      valueListenable: _clock.playingListenable,
-      builder: (context, playing, _) => KPreviewCardGroup<SeekStyleChoice?>(
-        selected: selectedChoice,
-        onChanged: (value) {
-          if (value != null) _selectChoice(value, l10n, skinsById);
-        },
-        addAction: showAddCard
-            ? KPreviewAddAction(
-                label: l10n.skinsAddCardLabel,
-                semanticLabel: l10n.skinsAddCardSemantics,
-                onTap: actions.onOpenStore == null
-                    ? null
-                    : () => actions.onOpenStore!(context),
-              )
-            : null,
-        options: [
-          for (final kind in SeekBarStyle.values)
-            KPreviewOption<SeekStyleChoice?>(
-              value: BuiltinSeekStyle(kind),
-              preview: SeekStylePreview(
-                style: kind,
-                wave: waveOptionsOf(tuning, kind),
-                squiggle: squiggleOptionsOf(tuning, kind),
-                strands: strandsOptionsOf(tuning, kind),
-                flat: flatOptionsOf(tuning, kind),
-                paint: paint,
-                colors: colors,
-                playing: playing,
-                animate: kind == shownBuiltin,
-              ),
-              title: seekBarStyleTitle(l10n, kind),
-              status: randomActive && randomCurrent == DrawnBuiltin(kind)
-                  ? l10n.skinsStateShowingOnTrack
-                  : null,
-              fallback: star == DrawnBuiltin(kind),
-              fallbackLabel: l10n.settingsSeekBarFallbackMark,
-              selectedHint: l10n.settingsSeekBarCardSelectedHint(
-                seekBarStyleTitle(l10n, kind),
-              ),
-              // Tapping Bars while it stands in for an unreadable skin (or
-              // while random is on) chooses Bars instead of opening its sheet.
-              onReselect:
-                  !randomActive && resolved.main == BuiltinSeekStyle(kind)
-                  ? () => _customise(kind)
-                  : null,
-              onLongPress: () => _customise(kind),
+    return [
+      for (final kind in SeekBarStyle.values)
+        KPreviewOption<SeekStyleChoice?>(
+          value: BuiltinSeekStyle(kind),
+          preview: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: KSpace.x2),
+            child: SeekStylePreview(
+              style: kind,
+              wave: waveOptionsOf(tuning, kind),
+              squiggle: squiggleOptionsOf(tuning, kind),
+              strands: strandsOptionsOf(tuning, kind),
+              flat: flatOptionsOf(tuning, kind),
+              paint: paint,
+              colors: colors,
+              playing: playing,
+              animate: kind == shownBuiltin,
             ),
-          for (final raw in skins)
-            _skinOption(
-              l10n: l10n,
-              raw: raw,
-              skin: raw.applyingFailures(failures),
-              canRetryDecode:
-                  raw.unreadable == null &&
-                  raw.spec != null &&
-                  failures.isFailed(raw),
-              star: star,
-              randomActive: randomActive,
-              showingOnTrack: randomActive && showingSkinId == raw.installId,
-            ),
-        ],
-      ),
-    );
+          ),
+          title: seekBarStyleTitle(l10n, kind),
+          status: randomActive && randomCurrent == DrawnBuiltin(kind)
+              ? l10n.skinsStateShowingOnTrack
+              : null,
+          fallback: star == DrawnBuiltin(kind),
+          fallbackLabel: l10n.settingsSeekBarFallbackMark,
+          selectedHint: l10n.settingsSeekBarCardSelectedHint(
+            seekBarStyleTitle(l10n, kind),
+          ),
+          // Tapping Bars while it stands in for an unreadable skin (or
+          // while random is on) chooses Bars instead of opening its sheet.
+          onReselect: !randomActive && resolved.main == BuiltinSeekStyle(kind)
+              ? back ?? () => _customise(kind)
+              : null,
+          onLongPress: () => _customise(kind),
+        ),
+      for (final raw in skins)
+        _skinOption(
+          l10n: l10n,
+          skin: raw.applyingFailures(failures),
+          star: star,
+          randomActive: randomActive,
+          showingOnTrack: randomActive && showingSkinId == raw.installId,
+        ),
+    ];
   }
 
   KPreviewOption<SeekStyleChoice?> _skinOption({
     required AppLocalizations l10n,
-    required InstalledSkinSeekStyle raw,
     required InstalledSkinSeekStyle skin,
-    required bool canRetryDecode,
     required DrawnSeekStyle? star,
     required bool randomActive,
     required bool showingOnTrack,
@@ -409,22 +438,24 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
     } else {
       status = null;
     }
+    final VoidCallback? onReselect;
+    if (unreadable) {
+      onReselect = () => _customiseSkin(skin);
+    } else if (randomActive) {
+      onReselect = null;
+    } else {
+      onReselect = widget.all ? _back : () => _customiseSkin(skin);
+    }
     return KPreviewOption<SeekStyleChoice?>(
       value: SkinSeekStyle(id),
-      preview: unreadable
-          ? const SizedBox.shrink()
-          : SkinSeekPreviewTile(skin: skin),
+      preview: SkinSeekPreviewTile(skin: skin),
       title: skin.name,
       status: status,
       unreadable: unreadable,
-      retryLabel: canRetryDecode ? l10n.pluginsRetry : null,
-      onRetry: canRetryDecode ? () => retrySkinDecode(context, raw) : null,
       fallback: starred,
       fallbackLabel: l10n.settingsSeekBarFallbackMark,
       selectedHint: l10n.settingsSeekBarCardSelectedHint(skin.name),
-      onReselect: unreadable || !randomActive
-          ? () => _customiseSkin(skin)
-          : null,
+      onReselect: onReselect,
       onLongPress: unreadable ? null : () => _customiseSkin(skin),
     );
   }

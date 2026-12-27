@@ -7335,7 +7335,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsRootAppearanceDesc.
   ///
   /// In en, this message translates to:
-  /// **'Theme, language, colors, text, seek bar, tabs'**
+  /// **'Theme, language, colors, text, seek bar, lyrics style, tabs'**
   String get settingsRootAppearanceDesc;
 
   /// No description provided for @settingsRootLibrary.
@@ -7377,7 +7377,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsRootLyricsDesc.
   ///
   /// In en, this message translates to:
-  /// **'Display, search and save, sources, translation'**
+  /// **'Transliteration, search and save, sources, translation'**
   String get settingsRootLyricsDesc;
 
   /// No description provided for @settingsRootPlugins.
@@ -7650,18 +7650,6 @@ abstract class AppLocalizations {
   /// **'Display'**
   String get settingsAppearanceDisplayTitle;
 
-  /// No description provided for @settingsAppearanceNowPlayingCover.
-  ///
-  /// In en, this message translates to:
-  /// **'Now Playing cover'**
-  String get settingsAppearanceNowPlayingCover;
-
-  /// No description provided for @settingsCoverSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Cover kind'**
-  String get settingsCoverSection;
-
   /// No description provided for @settingsCoverHint.
   ///
   /// In en, this message translates to:
@@ -7733,6 +7721,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Seek bar'**
   String get settingsAppearanceSeekBar;
+
+  /// No description provided for @settingsNowPlaying.
+  ///
+  /// In en, this message translates to:
+  /// **'Now Playing'**
+  String get settingsNowPlaying;
+
+  /// No description provided for @settingsNowPlayingCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover'**
+  String get settingsNowPlayingCover;
+
+  /// No description provided for @settingsNowPlayingLyrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics'**
+  String get settingsNowPlayingLyrics;
+
+  /// No description provided for @settingsNowPlayingValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover: {cover} · Lyrics: {lyrics}'**
+  String settingsNowPlayingValue(String cover, String lyrics);
+
+  /// No description provided for @settingsStripPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, {index} of {count}'**
+  String settingsStripPosition(String name, int index, int count);
+
+  /// No description provided for @settingsStripBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll left'**
+  String get settingsStripBack;
+
+  /// No description provided for @settingsStripForward.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll right'**
+  String get settingsStripForward;
+
+  /// No description provided for @settingsSeekBarAllTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'All seek bar styles'**
+  String get settingsSeekBarAllTitle;
 
   /// No description provided for @settingsAppearanceWindowFrame.
   ///
@@ -11574,11 +11610,17 @@ abstract class AppLocalizations {
   /// **'Lyrics style'**
   String get lyricsStyleSetting;
 
-  /// No description provided for @lyricsStyleBuiltIn.
+  /// No description provided for @lyricsStyleAll.
   ///
   /// In en, this message translates to:
-  /// **'Built in'**
-  String get lyricsStyleBuiltIn;
+  /// **'All lyrics styles'**
+  String get lyricsStyleAll;
+
+  /// No description provided for @lyricsSettingsRomanizeRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Japanese, Chinese and Korean lyrics'**
+  String get lyricsSettingsRomanizeRow;
 
   /// No description provided for @lyricsStyleList.
   ///
@@ -11717,12 +11759,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Lyrics in Now Playing'**
   String get lyricsPlaceSetting;
-
-  /// No description provided for @lyricsPlaceSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Style'**
-  String get lyricsPlaceSection;
 
   /// No description provided for @lyricsPlaceHint.
   ///

@@ -20,6 +20,8 @@ import '../../../../plugins/state/skins/installed_skin_lyrics_source.dart';
 import '../../../skins/skin_paths.dart';
 import '../../settings_routes.dart';
 import '../settings_scaffold.dart';
+import '../style_strip_section.dart';
+import 'lyrics_display_section.dart';
 import 'lyrics_style_preview.dart';
 
 final _log = Logger('settings.lyrics_style');
@@ -33,9 +35,29 @@ String lyricsStyleName(AppLocalizations l10n, LyricsStyle style) =>
       LyricsStyle.dialog => l10n.lyricsStyleDialog,
     };
 
-/// Settings › Lyrics › Lyrics style: one card per style, applied at once.
+/// The name of the style the lyrics show in: a drawn skin is named, not the
+/// built-in style it draws over.
+String lyricsStyleInUseName(WidgetRef ref, AppLocalizations l10n) {
+  final resolved = ref.watch(resolvedLyricsStyleProvider);
+  final choice = ref.watch(lyricsStyleChoiceProvider);
+  final skin = resolved.skin == null || choice is! SkinLyricsStyle
+      ? null
+      : ref
+            .watch(installedLyricsSkinsSourceProvider)
+            .value
+            ?.where((s) => s.installId == choice.installId)
+            .firstOrNull
+            ?.name;
+  return skin ?? lyricsStyleName(l10n, resolved.style);
+}
+
+/// Settings › Appearance › Lyrics style: the styles in one row, applied at
+/// once, then how any style shows the lyrics. With [all], the grid of every
+/// style, which goes back once one is chosen.
 class LyricsStylePage extends ConsumerWidget {
-  const LyricsStylePage({super.key});
+  const LyricsStylePage({super.key, this.all = false});
+
+  final bool all;
 
   Future<void> _store(Future<void> write) async {
     try {
@@ -69,7 +91,6 @@ class LyricsStylePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     final choice = ref.watch(lyricsStyleChoiceProvider);
     final resolved = ref.watch(resolvedLyricsStyleProvider);
     final selected = resolved.style;
@@ -93,86 +114,96 @@ class LyricsStylePage extends ConsumerWidget {
     void openStore() => unawaited(context.push(SkinPaths.storeFor('lyrics')));
     void openSkin(String id) =>
         unawaited(context.push(SkinPaths.previewInstalled(id, part: 'lyrics')));
+    void back() =>
+        SettingsScaffold.back(context, ref, SettingsPaths.lyricsStyle);
+    void choose(LyricsStyleChoice? next) {
+      if (next == null) return;
+      _choose(
+        context,
+        ref,
+        next,
+        names[next] ??
+            skins.firstWhere((s) => next == SkinLyricsStyle(s.installId)).name,
+      );
+      if (all) back();
+    }
+
+    final options = [
+      for (final style in LyricsStyle.values)
+        KPreviewOption<LyricsStyleChoice?>(
+          value: BuiltinLyricsStyle(style),
+          preview: LyricsStylePreview(style: style),
+          title: lyricsStyleName(l10n, style),
+          onReselect: all ? back : null,
+        ),
+      for (final skin in skins)
+        KPreviewOption<LyricsStyleChoice?>(
+          value: SkinLyricsStyle(skin.installId),
+          preview: _SkinPicture(skin: skin),
+          title: skin.name,
+          status: unreadable(skin)
+              ? (skin == waiting
+                    ? l10n.skinsStateWaiting
+                    : l10n.skinsStateUnreadable)
+              : skin.hasUpdate
+              ? l10n.skinsStateHasUpdate
+              : null,
+          unreadable: unreadable(skin),
+          onReselect: all && !unreadable(skin)
+              ? back
+              : () => openSkin(skin.installId),
+        ),
+    ];
+    final addAction = parts && installed.hasValue && skins.isEmpty
+        ? KPreviewAddAction(
+            label: l10n.skinsAddCardLabel,
+            semanticLabel: l10n.skinsAddCardSemantics,
+            onTap: openStore,
+          )
+        : null;
+    String position(String name, int index, int count) =>
+        l10n.settingsStripPosition(name, index, count);
+
+    if (all) {
+      return SettingsScaffold(
+        title: l10n.lyricsStyleAll,
+        parentPath: SettingsPaths.lyricsStyle,
+        maxWidth: KLayout.settingsWide,
+        children: [
+          KPreviewCardGroup<LyricsStyleChoice?>(
+            tiles: true,
+            chooseOnArrows: false,
+            selected: choice,
+            onChanged: choose,
+            positionLabel: position,
+            addAction: addAction,
+            options: options,
+          ),
+        ],
+      );
+    }
 
     return SettingsScaffold(
       title: l10n.lyricsStyleSetting,
-      parentPath: SettingsPaths.lyrics,
-      maxWidth: KLayout.settingsWide,
+      parentPath: SettingsPaths.appearance,
       children: [
-        SetupSection(
-          title: Text(
-            parts ? l10n.lyricsStyleSetting : l10n.lyricsStyleBuiltIn,
-          ),
-          card: false,
-          action: parts
-              ? TextButton(
-                  onPressed: openStore,
-                  child: Text(
-                    l10n.skinsStoreButton,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                )
-              : null,
-          children: [
-            KPreviewCardGroup<LyricsStyleChoice?>(
-              selected: choice,
-              onChanged: (next) {
-                if (next == null) return;
-                _choose(
-                  context,
-                  ref,
-                  next,
-                  names[next] ??
-                      skins
-                          .firstWhere(
-                            (s) => next == SkinLyricsStyle(s.installId),
-                          )
-                          .name,
-                );
-              },
-              addAction: parts && installed.hasValue && skins.isEmpty
-                  ? KPreviewAddAction(
-                      label: l10n.skinsAddCardLabel,
-                      semanticLabel: l10n.skinsAddCardSemantics,
-                      onTap: openStore,
-                    )
-                  : null,
-              options: [
-                for (final style in LyricsStyle.values)
-                  KPreviewOption(
-                    value: BuiltinLyricsStyle(style),
-                    preview: LyricsStylePreview(style: style),
-                    title: lyricsStyleName(l10n, style),
-                    fullPicture: true,
-                  ),
-                for (final skin in skins)
-                  KPreviewOption(
-                    value: SkinLyricsStyle(skin.installId),
-                    preview: _SkinPicture(skin: skin),
-                    title: skin.name,
-                    status: unreadable(skin)
-                        ? (skin == waiting
-                              ? l10n.skinsStateWaiting
-                              : l10n.skinsStateUnreadable)
-                        : skin.hasUpdate
-                        ? l10n.skinsStateHasUpdate
-                        : null,
-                    unreadable: unreadable(skin),
-                    onReselect: () => openSkin(skin.installId),
-                  ),
-                // Where the skins will be, while they are listed.
-                if (loading)
-                  const KPreviewOption(
-                    value: null,
-                    preview: SizedBox.shrink(),
-                    title: '',
-                    enabled: false,
-                  ),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.only(top: KSpace.x3),
-              child: Text(
+        StyleStripSection(
+          title: l10n.lyricsStyleSetting,
+          onSeeAll: () => context.push(SettingsPaths.lyricsStyleAll),
+          showStore: parts,
+          onStore: openStore,
+          child: KPreviewStrip<LyricsStyleChoice?>(
+            label: l10n.lyricsStyleSetting,
+            positionLabel: position,
+            scrollBackLabel: l10n.settingsStripBack,
+            scrollForwardLabel: l10n.settingsStripForward,
+            selected: choice,
+            onChanged: choose,
+            loading: loading,
+            addAction: addAction,
+            options: options,
+            below: [
+              StyleDescription(
                 waiting != null
                     ? l10n.lyricsStyleUnreadableNote(waiting.name)
                     : switch (selected) {
@@ -182,39 +213,37 @@ class LyricsStylePage extends ConsumerWidget {
                         LyricsStyle.code => l10n.lyricsStyleCodeDesc,
                         LyricsStyle.dialog => l10n.lyricsStyleDialogDesc,
                       },
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+              ),
+              KDependentRows(
+                visible: lyricsStyleLook(selected, const []).hints,
+                child: KSwitchRow(
+                  leading: const Icon(KIcons.lyricsHint),
+                  title: Text(l10n.lyricsStyleHint),
+                  subtitle: Text(l10n.lyricsStyleHintDesc),
+                  switchLabel: l10n.lyricsStyleHint,
+                  value: ref.watch(lyricsHintProvider),
+                  onChanged: (on) => unawaited(
+                    _store(ref.read(lyricsHintProvider.notifier).set(on)),
+                  ),
                 ),
               ),
-            ),
-          ],
+              KDependentRows(
+                visible: selected == LyricsStyle.chat,
+                child: KSwitchRow(
+                  leading: const Icon(KIcons.reply),
+                  title: Text(l10n.lyricsStyleReply),
+                  subtitle: Text(l10n.lyricsStyleReplyDesc),
+                  switchLabel: l10n.lyricsStyleReply,
+                  value: ref.watch(lyricsChatReplyProvider),
+                  onChanged: (on) => unawaited(
+                    _store(ref.read(lyricsChatReplyProvider.notifier).set(on)),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-        if (lyricsStyleLook(selected, const []).hints)
-          SetupCard(
-            children: [
-              KSwitchRow(
-                title: Text(l10n.lyricsStyleHint),
-                subtitle: Text(l10n.lyricsStyleHintDesc),
-                value: ref.watch(lyricsHintProvider),
-                onChanged: (on) => unawaited(
-                  _store(ref.read(lyricsHintProvider.notifier).set(on)),
-                ),
-              ),
-            ],
-          ),
-        if (selected == LyricsStyle.chat)
-          SetupCard(
-            children: [
-              KSwitchRow(
-                title: Text(l10n.lyricsStyleReply),
-                subtitle: Text(l10n.lyricsStyleReplyDesc),
-                value: ref.watch(lyricsChatReplyProvider),
-                onChanged: (on) => unawaited(
-                  _store(ref.read(lyricsChatReplyProvider.notifier).set(on)),
-                ),
-              ),
-            ],
-          ),
+        const LyricsDisplaySection(),
       ],
     );
   }
@@ -247,19 +276,19 @@ class _SkinPicture extends ConsumerWidget {
               path: path,
             )),
           )) {
-            AsyncData(value: final bytes?) => KPreviewImage(
-              bytes: bytes,
-              intrinsicSize: const Size(800, 320),
-              height: 64,
-              borderRadius: KRadius.sm,
-              errorBuilder: (_, _, _) => empty,
+            AsyncData(value: final bytes?) => LayoutBuilder(
+              builder: (context, box) => KPreviewImage(
+                bytes: bytes,
+                intrinsicSize: const Size(800, 320),
+                height: box.maxHeight,
+                borderRadius: BorderRadius.zero,
+                errorBuilder: (_, _, _) => empty,
+              ),
             ),
             AsyncLoading() => const SizedBox.shrink(),
             _ => empty,
           };
-    return ExcludeSemantics(
-      child: SizedBox(height: 134, child: Center(child: picture)),
-    );
+    return picture;
   }
 }
 

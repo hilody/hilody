@@ -3,7 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../lyrics/domain/lyrics_style.dart';
 import '../../../../lyrics/ui/style/route_train.dart' show paintRouteTrain;
 
-/// A still drawing of the lines in [style], in the theme's colours.
+/// A still drawing of the lines in [style], in the theme's colours, framed
+/// for a 5:2 tile.
 class LyricsStylePreview extends StatelessWidget {
   const LyricsStylePreview({super.key, required this.style});
 
@@ -11,24 +12,42 @@ class LyricsStylePreview extends StatelessWidget {
 
   static const Size _size = Size(160, 134);
 
+  /// The part of the drawing a tile shows.
+  Rect get _crop => switch (style) {
+    LyricsStyle.list => const Rect.fromLTWH(0, 13, 160, 64),
+    LyricsStyle.chat => const Rect.fromLTWH(0, 6, 160, 64),
+    LyricsStyle.route => const Rect.fromLTWH(0, 8, 160, 64),
+    LyricsStyle.code => const Rect.fromLTWH(-12, 18, 184, 74),
+    LyricsStyle.dialog => const Rect.fromLTWH(-18, 40, 196, 78),
+  };
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return SizedBox(
-      height: _size.height,
-      width: double.infinity,
-      child: Center(
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: CustomPaint(
-            size: _size,
-            painter: switch (style) {
-              LyricsStyle.list => _ListPainter(scheme),
-              LyricsStyle.chat => _ChatPainter(scheme),
-              LyricsStyle.route => _RoutePainter(scheme),
-              LyricsStyle.code => _CodePainter(scheme),
-              LyricsStyle.dialog => _DialogPainter(scheme),
-            },
+    final crop = _crop;
+    return SizedBox.expand(
+      child: FittedBox(
+        child: SizedBox.fromSize(
+          size: crop.size,
+          child: ClipRect(
+            child: OverflowBox(
+              alignment: Alignment.topLeft,
+              maxWidth: _size.width,
+              maxHeight: _size.height,
+              child: Transform.translate(
+                offset: -crop.topLeft,
+                child: CustomPaint(
+                  size: _size,
+                  painter: switch (style) {
+                    LyricsStyle.list => _ListPainter(scheme),
+                    LyricsStyle.chat => _ChatPainter(scheme),
+                    LyricsStyle.route => _RoutePainter(scheme),
+                    LyricsStyle.code => _CodePainter(scheme),
+                    LyricsStyle.dialog => _DialogPainter(scheme),
+                  },
+                ),
+              ),
+            ),
           ),
         ),
       ),

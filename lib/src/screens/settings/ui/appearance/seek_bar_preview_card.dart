@@ -137,20 +137,15 @@ class _SeekDemoBarState extends ConsumerState<SeekDemoBar> {
 /// The "Xem trước" block of the seek bar page: the bar on the pretend clock
 /// (the chosen style, or the ★ style while the playing track has no waveform),
 /// a small play / pause button and the one line that says how to try seeking;
-/// a footer "Đang dùng: X" with the tonal "Tuỳ chỉnh" button, then a notice per
-/// state under the card.
+/// a footer "Đang dùng: X", then a notice per state under the card.
 class SeekPreviewCard extends ConsumerWidget {
   const SeekPreviewCard({
     super.key,
     required this.clock,
-    required this.onCustomise,
     this.useRandomSkins = false,
   });
 
   final SeekPreviewClock clock;
-
-  /// Opens the sheet of the style in use.
-  final VoidCallback onCustomise;
 
   /// When true (`SeekBarSkinsPage`), follows [seekRandomResolvedStyleProvider]
   /// so random-per-song picks preview live.
@@ -268,8 +263,7 @@ class SeekPreviewCard extends ConsumerWidget {
     ],
   );
 
-  /// "Đang dùng: **X**" and the tonal button; the style name is not repeated
-  /// in the button's label.
+  /// "Đang dùng: **X**".
   Widget _footer(
     BuildContext context,
     AppLocalizations l10n,
@@ -301,14 +295,6 @@ class SeekPreviewCard extends ConsumerWidget {
                       ),
                       style: text,
                     ),
-            ),
-            const KGap(KSpace.x2),
-            KModalButton(
-              label: l10n.settingsSeekBarTune,
-              semanticLabel: l10n.settingsSeekBarTuneFor(name),
-              emphasis: KModalEmphasis.tonal,
-              icon: KIcons.customise,
-              onPressed: pending ? null : onCustomise,
             ),
           ],
         ),

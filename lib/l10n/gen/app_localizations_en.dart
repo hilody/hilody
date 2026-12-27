@@ -5900,7 +5900,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsRootAppearanceDesc =>
-      'Theme, language, colors, text, seek bar, tabs';
+      'Theme, language, colors, text, seek bar, lyrics style, tabs';
 
   @override
   String get settingsRootLibrary => 'Library';
@@ -5924,7 +5924,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsRootLyricsDesc =>
-      'Display, search and save, sources, translation';
+      'Transliteration, search and save, sources, translation';
 
   @override
   String get settingsRootPlugins => 'Plugins';
@@ -6074,12 +6074,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAppearanceDisplayTitle => 'Display';
 
   @override
-  String get settingsAppearanceNowPlayingCover => 'Now Playing cover';
-
-  @override
-  String get settingsCoverSection => 'Cover kind';
-
-  @override
   String get settingsCoverHint =>
       'Only the phone\'s Now Playing changes. The mini player, lists and notifications keep the square cover. A song without art keeps the kind, with the default picture.';
 
@@ -6119,6 +6113,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAppearanceSeekBar => 'Seek bar';
+
+  @override
+  String get settingsNowPlaying => 'Now Playing';
+
+  @override
+  String get settingsNowPlayingCover => 'Cover';
+
+  @override
+  String get settingsNowPlayingLyrics => 'Lyrics';
+
+  @override
+  String settingsNowPlayingValue(String cover, String lyrics) {
+    return 'Cover: $cover · Lyrics: $lyrics';
+  }
+
+  @override
+  String settingsStripPosition(String name, int index, int count) {
+    return '$name, $index of $count';
+  }
+
+  @override
+  String get settingsStripBack => 'Scroll left';
+
+  @override
+  String get settingsStripForward => 'Scroll right';
+
+  @override
+  String get settingsSeekBarAllTitle => 'All seek bar styles';
 
   @override
   String get settingsAppearanceWindowFrame => 'System window frame';
@@ -8813,7 +8835,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsStyleSetting => 'Lyrics style';
 
   @override
-  String get lyricsStyleBuiltIn => 'Built in';
+  String get lyricsStyleAll => 'All lyrics styles';
+
+  @override
+  String get lyricsSettingsRomanizeRow => 'Japanese, Chinese and Korean lyrics';
 
   @override
   String get lyricsStyleList => 'List';
@@ -8895,9 +8920,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lyricsPlaceSetting => 'Lyrics in Now Playing';
-
-  @override
-  String get lyricsPlaceSection => 'Style';
 
   @override
   String get lyricsPlaceHint =>
