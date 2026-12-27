@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:hilody/src/shell/ui/held_theme.dart';
+// What material_ui builds on; only to read and set it here.
+// ignore: depend_on_referenced_packages
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoTheme;
 import 'package:material_ui/material_ui.dart';
 

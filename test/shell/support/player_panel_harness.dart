@@ -1,3 +1,5 @@
+// What material_ui builds on; only to read and set it here.
+// ignore: depend_on_referenced_packages
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoTheme;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
