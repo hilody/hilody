@@ -283,6 +283,105 @@ void main() {
     });
   }
 
+  Future<BrowseRig> pumpPaged(
+    WidgetTester tester,
+    Size size,
+    OnlinePage first,
+  ) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final rig = BrowseRig(
+      overrides: [
+        nowPlayingProvider.overrideWith((ref) => const Stream.empty()),
+      ],
+    )..open();
+    await tester.pump();
+    rig.client.homes.single.answer(homeTabs(['History']));
+    await tester.pump();
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: rig.container,
+        child: MaterialApp(
+          locale: const Locale('vi'),
+          localizationsDelegates: [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: buildHilodyTheme(brightness: Brightness.light),
+          home: const Scaffold(
+            body: TabPage(pageKey: browseKey, index: 0, sourceName: 'Audius'),
+          ),
+        ),
+      ),
+    );
+    rig.client.pages.single.answer(pageOk(first));
+    await tester.pumpAndSettle();
+    return rig;
+  }
+
+  PageSection day(String title, int n) => PageSection(
+    title: title,
+    layout: SectionLayout.list,
+    cards: [for (var i = 0; i < n; i++) track('$title$i')],
+  );
+
+  Future<void> answer(WidgetTester tester, BrowseRig rig, OnlinePage page) {
+    rig.client.pages.last.answer(pageOk(page));
+    return tester.pumpAndSettle();
+  }
+
+  testWidgets('a first page shorter than the window asks for the next by '
+      'itself', (tester) async {
+    final rig = await pumpPaged(
+      tester,
+      const Size(1200, 1000),
+      OnlinePage(sections: [day('today', 5)], next: 'older'),
+    );
+    expect(rig.client.pages, hasLength(2));
+    expect(rig.client.pages.last.next, 'older');
+  });
+
+  testWidgets('a page merged into a full section at the bottom asks again by '
+      'itself', (tester) async {
+    final rig = await pumpPaged(
+      tester,
+      const Size(412, 800),
+      OnlinePage(
+        sections: [for (var d = 0; d < 4; d++) day('d$d', 5)],
+        next: 'p2',
+      ),
+    );
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -3000));
+    await tester.pumpAndSettle();
+    expect(rig.client.pages, hasLength(2));
+    await answer(tester, rig, OnlinePage(sections: [day('d3', 9)], next: 'p3'));
+    expect(rig.client.pages, hasLength(3));
+    expect(rig.client.pages.last.next, 'p3');
+  });
+
+  testWidgets('empty pages stop after three; the button asks again and '
+      'counts from zero', (tester) async {
+    final rig = await pumpPaged(
+      tester,
+      const Size(1200, 1000),
+      OnlinePage(sections: [day('today', 5)], next: 'p2'),
+    );
+    for (var i = 3; i <= 5; i++) {
+      await answer(tester, rig, OnlinePage(sections: const [], next: 'p$i'));
+    }
+    expect(rig.client.pages, hasLength(4));
+    expect(find.text('Đang tải thêm…'), findsNothing);
+    await tester.tap(find.text('Tải tiếp'));
+    await tester.pumpAndSettle();
+    expect(rig.client.pages, hasLength(5));
+    expect(rig.client.pages.last.next, 'p5');
+    expect(find.text('Đang tải thêm…'), findsOneWidget);
+    await answer(tester, rig, const OnlinePage(sections: [], next: 'p6'));
+    expect(rig.client.pages, hasLength(6));
+  });
+
   testWidgets('the end of a paged sections tab asks the script for next, and '
       'the new section joins the play queue', (tester) async {
     tester.view.physicalSize = const Size(412, 800);
