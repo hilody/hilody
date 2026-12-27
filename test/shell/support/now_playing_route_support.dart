@@ -23,6 +23,7 @@ Future<ProviderContainer> pumpRouteApp(
   WidgetTester tester, {
   bool Function()? hasTrack,
   int hideAfter = 0,
+  String? Function()? coverKey,
   List<Override> overrides = const [],
 }) async {
   final c = await pumpBubbleApp(
@@ -48,6 +49,7 @@ Future<ProviderContainer> pumpRouteApp(
             albumKey: routeAlbum,
             status: TrackAvailability.present,
             relPath: 'a.flac',
+            coverKey: coverKey?.call(),
           ),
         ),
       ),
