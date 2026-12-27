@@ -7,8 +7,9 @@ import '../tokens/k_space.dart';
 
 /// Page body: side gutter, centred max width, vertical scroll. The list ends
 /// above the bottom media padding (system bar, a floating dock) plus 32 dp
-/// (mobile) or 48 dp (desktop).
-class KPage extends StatelessWidget {
+/// (mobile) or 48 dp (desktop). Under another page the bottom padding stays as
+/// it was, so a list at its end does not jump when that page removes the dock.
+class KPage extends StatefulWidget {
   const KPage({
     super.key,
     required this.children,
@@ -43,46 +44,57 @@ class KPage extends StatelessWidget {
   final Future<void> Function()? onRefresh;
 
   @override
+  State<KPage> createState() => _KPageState();
+}
+
+class _KPageState extends State<KPage> {
+  /// Bottom media padding while this page was last on top.
+  double? _inset;
+
+  @override
   Widget build(BuildContext context) {
     final desktop = FormFactor.of(context) == FormFactor.desktop;
     final gutter = KLayout.gutterOf(context);
     // Breathing room under the last item, on top of the system inset.
     final tail = desktop ? KSpace.x9 : KSpace.x7;
+    final inset = MediaQuery.paddingOf(context).bottom;
+    final covered = ModalRoute.isCurrentOf(context) == false;
+    final bottom = covered ? _inset ?? inset : _inset = inset;
     final padding = EdgeInsets.only(
       left: gutter,
       right: gutter,
-      bottom: MediaQuery.paddingOf(context).bottom + tail,
+      bottom: bottom + tail,
     );
-    final cacheExtent = buildAll
+    final cacheExtent = widget.buildAll
         ? const ScrollCacheExtent.pixels(double.maxFinite)
         : null;
     final Widget scroll;
-    if (slivers == null) {
+    if (widget.slivers == null) {
       scroll = ListView(
         padding: padding,
         scrollCacheExtent: cacheExtent,
-        children: children,
+        children: widget.children,
       );
     } else {
-      final pullRefresh = !desktop && onRefresh != null;
+      final pullRefresh = !desktop && widget.onRefresh != null;
       final view = CustomScrollView(
         physics: pullRefresh ? const AlwaysScrollableScrollPhysics() : null,
         scrollCacheExtent: cacheExtent,
         slivers: [
           SliverPadding(
             padding: padding,
-            sliver: SliverMainAxisGroup(slivers: slivers!),
+            sliver: SliverMainAxisGroup(slivers: widget.slivers!),
           ),
         ],
       );
       scroll = pullRefresh
-          ? RefreshIndicator(onRefresh: onRefresh!, child: view)
+          ? RefreshIndicator(onRefresh: widget.onRefresh!, child: view)
           : view;
     }
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: maxWidth),
+        constraints: BoxConstraints(maxWidth: widget.maxWidth),
         child: scroll,
       ),
     );

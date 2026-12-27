@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -60,6 +62,50 @@ void main() {
       );
     });
   }
+
+  testWidgets('a covered page keeps its bottom padding, then reads it again', (
+    tester,
+  ) async {
+    final inset = ValueNotifier(120.0);
+    final navigator = GlobalKey<NavigatorState>();
+    addTearDown(inset.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: navigator,
+        builder: (context, child) => ValueListenableBuilder(
+          valueListenable: inset,
+          builder: (context, bottom, _) => MediaQuery(
+            data: MediaQueryData(padding: EdgeInsets.only(bottom: bottom)),
+            child: child!,
+          ),
+        ),
+        home: const KPage(children: [Text('row')]),
+      ),
+    );
+    double bottomPadding() =>
+        (tester
+                    .widget<ListView>(
+                      find.byType(ListView, skipOffstage: false),
+                    )
+                    .padding!
+                as EdgeInsets)
+            .bottom;
+    final shown = bottomPadding();
+
+    unawaited(
+      navigator.currentState!.push<void>(
+        MaterialPageRoute(builder: (_) => const SizedBox()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    inset.value = 40;
+    await tester.pumpAndSettle();
+    expect(bottomPadding(), shown);
+
+    navigator.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(bottomPadding(), shown - 80);
+  });
 
   testWidgets('buildAll keeps far children built, default builds lazily', (
     tester,

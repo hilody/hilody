@@ -140,8 +140,8 @@ class _MobileShellState extends ConsumerState<MobileShell> {
   ) {
     ref.read(mobileSidebarOpenProvider.notifier).close();
     // The highlighted item at its root page only closes the sidebar; with a
-    // detail pushed over it (a push keeps the base location, so the item stays
-    // highlighted) it goes back to the root.
+    // detail over it (pushed or gone to, under the item's path, so the item
+    // stays highlighted) it goes back to the root.
     if (item.id == current && _atItemRoot(item, location)) return;
     final onSelect = item.onSelect;
     if (onSelect != null) {
