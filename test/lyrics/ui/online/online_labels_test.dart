@@ -161,7 +161,7 @@ void main() {
     test('long and short texts per reason (Vietnamese)', () {
       expect(
         failReasonLong(_vi, LookupFailReason.network, 2),
-        'Lỗi mạng khi tìm ở 2 nguồn đang bật',
+        'Lỗi mạng khi tìm ở 2 nguồn',
       );
       expect(
         failReasonLong(_vi, LookupFailReason.needsConfig, 2),

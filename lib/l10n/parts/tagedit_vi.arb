@@ -895,10 +895,6 @@
   "@tagEditLookupOffline": {
     "description": "Song lookup: tagEditLookupOffline"
   },
-  "tagEditLookupAllOff": "Mọi nguồn đang tắt. Mở danh sách nguồn để tìm ở một nguồn.",
-  "@tagEditLookupAllOff": {
-    "description": "Song lookup: tagEditLookupAllOff"
-  },
   "tagEditLookupSourceBusy": "{source} đang bận",
   "@tagEditLookupSourceBusy": {
     "description": "Song lookup: tagEditLookupSourceBusy",

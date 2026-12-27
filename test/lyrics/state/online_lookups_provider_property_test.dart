@@ -9,7 +9,6 @@ import 'package:hilody/src/lyrics/data/online/playing_source_fetch.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_content_hash.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/domain/online/online_text.dart';
-import 'package:hilody/src/lyrics/domain/online/playing_source_row.dart';
 import 'package:hilody/src/lyrics/domain/online/source_item.dart';
 import 'package:hilody/src/lyrics/state/online/lyrics_sources_provider.dart';
 import 'package:hilody/src/lyrics/state/online/online_commands_provider.dart';
@@ -176,7 +175,7 @@ class _World {
   }
 
   Future<void> _act() async {
-    switch (rnd.nextInt(16)) {
+    switch (rnd.nextInt(14)) {
       case 0:
       case 1:
         if (pending.isNotEmpty) {
@@ -246,12 +245,6 @@ class _World {
               .read(onlineLyricsCommandsProvider)
               .keepPlaying(tracks[playing]);
         }
-      default:
-        final on = rnd.nextBool();
-        log.add('row on=$on');
-        await h.container
-            .read(lyricsSourceActionsProvider)
-            .setEnabled(playingSourceId, on);
     }
   }
 

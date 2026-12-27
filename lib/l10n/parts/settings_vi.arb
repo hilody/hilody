@@ -892,13 +892,28 @@
   "@settingsSongSources": {
     "description": "Settings, Library: section of the song info plugins"
   },
-  "settingsSongSourceSwitch": "{name}: dùng khi tìm thông tin bài",
-  "@settingsSongSourceSwitch": {
-    "description": "Spoken label of a song info source switch",
+  "settingsSongSourcesHint": "Khi tìm thông tin bài, Hilody hỏi mọi nguồn đã cài, bạn chọn kết quả đúng. Muốn bỏ một nguồn thì gỡ ở trang plugin của nó.",
+  "settingsSongSourcesEmpty": "Chưa cài plugin nào tìm được thông tin bài.",
+  "settingsSongSourceAdd": "Thêm nguồn thông tin bài",
+  "settingsSourcesCountProblems": "{count} nguồn · {problems} cần xem",
+  "@settingsSourcesCountProblems": {
     "placeholders": {
-      "name": {
-        "type": "String"
+      "count": {
+        "type": "int"
+      },
+      "problems": {
+        "type": "int"
       }
     }
-  }
+  },
+  "settingsSourcesShowAll": "{count, plural, other{Xem tất cả {count} nguồn}}",
+  "@settingsSourcesShowAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSourcesShowLess": "Thu gọn",
+  "settingsSourcesLoading": "Đang đọc plugin đã cài…"
 }

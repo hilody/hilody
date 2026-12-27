@@ -36,8 +36,7 @@ final wordTimesRefreshProvider = Provider<WordTimesRefresh>((ref) {
     backoff: ref.watch(onlineBackoffProvider),
     plugins: () => [
       for (final s in ref.read(lyricsSourcesProvider))
-        if (s.enabled &&
-            s.askable &&
+        if (s.askable &&
             (ref
                     .read(pluginConfigStatusProvider(s.id))
                     .value

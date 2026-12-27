@@ -22,10 +22,9 @@ import 'online_lookup_providers.dart';
 
 final _log = Logger('online_search');
 
-/// The manual search of the picker for one track. Enabled sources are asked
-/// [sourcesAtOnce] at a time; a newer search cancels the older one and its late
-/// answers are dropped. Disabled sources are asked only on request, and
-/// settings stay as they are.
+/// The manual search of the picker for one track. Every installed source is
+/// asked, [sourcesAtOnce] at a time; a newer search cancels the older one and
+/// its late answers are dropped.
 class OnlineSearchNotifier extends Notifier<OnlineSearchState> {
   OnlineSearchNotifier(this.trackId);
 
@@ -48,7 +47,7 @@ class OnlineSearchNotifier extends Notifier<OnlineSearchState> {
 
   bool _current(int generation) => ref.mounted && generation == _generation;
 
-  /// Searches every enabled source for [text]. A blank text does nothing.
+  /// Searches every source for [text]. A blank text does nothing.
   Future<void> search(String text) async {
     final query = text.trim();
     if (query.isEmpty) return;
@@ -61,10 +60,7 @@ class OnlineSearchNotifier extends Notifier<OnlineSearchState> {
     // A search by the user lifts the failure pauses of the sources.
     ref.read(onlineBackoffProvider).clear();
     if (!await _sourcesLoaded(generation)) return;
-    final sources = [
-      for (final s in ref.read(lyricsSourcesProvider))
-        if (s.enabled) s,
-    ];
+    final sources = ref.read(lyricsSourcesProvider);
     state = OnlineSearchState(
       text: query,
       bySource: {for (final s in sources) s.id: SourceSearch.loading},
@@ -84,31 +80,6 @@ class OnlineSearchNotifier extends Notifier<OnlineSearchState> {
 
   /// Runs the current text again.
   Future<void> retry() => search(state.text);
-
-  /// Asks the disabled sources [ids] (all of them when null) that this search
-  /// has not asked yet or that failed, with the current text.
-  Future<void> searchDisabled({Set<String>? ids}) async {
-    final generation = _generation;
-    final query = state.text;
-    if (query.isEmpty || !_current(generation)) return;
-    final todo = [
-      for (final s in ref.read(lyricsSourcesProvider))
-        if (!s.enabled &&
-            (ids == null || ids.contains(s.id)) &&
-            (state.bySource[s.id] == null ||
-                state.bySource[s.id]!.phase == SourceSearchPhase.failed))
-          s,
-    ];
-    if (todo.isEmpty) return;
-    state = state.copyWith(
-      onDemand: {...state.onDemand, for (final s in todo) s.id},
-      bySource: {
-        ...state.bySource,
-        for (final s in todo) s.id: SourceSearch.loading,
-      },
-    );
-    await _run(query, todo, generation, _cancel);
-  }
 
   Future<void> _run(
     String text,

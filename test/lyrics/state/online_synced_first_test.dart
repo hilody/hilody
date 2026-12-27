@@ -259,19 +259,6 @@ void main() {
     },
   );
 
-  test('cached lyrics of a switched-off source show by the same order and '
-      'are never asked; the others are asked over its plain text', () async {
-    await cache(a, plain: plainText);
-    await h.container.read(lyricsSourceActionsProvider).setEnabled(a, false);
-    answerWith(b, syncedText);
-    final seen = record(h.container);
-    h.play(t);
-    await h.advance(const Duration(seconds: 5));
-    expect(seen.last, 'synced:$b');
-    expect(h.runner.callsOf(a), 0);
-    expect(h.runner.callsOf(b, 'search'), 1);
-  });
-
   test('"Giữ bản này" while a source is still asked: the copy shown at the '
       'tap is kept, the run is cancelled, nothing swaps in', () async {
     answerWith(a, plainText);

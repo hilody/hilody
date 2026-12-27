@@ -94,17 +94,6 @@ void main() {
     expect(run(), isNull);
   });
 
-  test('the row off: the result is used all the same', () async {
-    final info = await open();
-    await h.container
-        .read(lyricsSourceActionsProvider)
-        .setEnabled(playingSourceId, false);
-    await h.until(() => info.read()?.state == PlayingRowState.off);
-    h.sourceLyrics.answerLyrics(src, _text);
-    expect(await tap(), PlayingFetchResult.used);
-    expect(await pinOf(), src);
-  });
-
   test('lyrics off for the track: used and the choice dropped', () async {
     await open();
     await setLyricsOff(h.db, track, now: 1);

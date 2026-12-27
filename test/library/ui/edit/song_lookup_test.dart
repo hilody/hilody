@@ -36,6 +36,7 @@ import 'package:hilody/src/plugins/domain/run/run_request.dart';
 import 'package:hilody/src/plugins/state/plugin_run_provider.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 import 'package:hilody/src/plugins/state/store_ops.dart';
+import 'package:hilody/src/lyrics/state/online/source_problem.dart';
 import 'package:hilody/src/screens/settings/ui/library/song_sources_section.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -43,7 +44,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../database/support/test_db.dart';
 import '../../../support/async_settle.dart';
 import '../../../support/fake_remote_covers.dart';
-import '../../../support/memory_settings_store.dart';
 import '../support/library_harness.dart';
 import '../../../support/test_cloud_connections.dart';
 
@@ -287,7 +287,6 @@ Future<_Env> _env(
   TagFields fields = _bare,
   String path = 'shake it off.mp3',
   List<String> installed = const ['itunes', 'mb'],
-  Set<String> off = const {},
   FakeRemoteCovers? covers,
 }) async {
   final runner = _Runner();
@@ -334,17 +333,6 @@ Future<_Env> _env(
       ),
     ],
   );
-  if (off.isNotEmpty) {
-    final watch = h.container.listen(songSourcesProvider, (_, _) {});
-    await settleIo(tester);
-    for (final id in off) {
-      unawaited(
-        h.container.read(songSourceActionsProvider).setEnabled(id, false),
-      );
-      await settleIo(tester);
-    }
-    watch.close();
-  }
   final env = _Env(
     tester,
     h,
@@ -417,14 +405,13 @@ void main() {
   for (final width in [_mobile, _desktop]) {
     final shell = width == _mobile ? 'mobile' : 'desktop';
 
-    testWidgets('$shell: the button asks every source that is on, at once', (
+    testWidgets('$shell: the button asks every installed source, at once', (
       tester,
     ) async {
       final e = await _env(
         tester,
         width: width,
         installed: ['itunes', 'mb', 'bugs'],
-        off: {'bugs'},
         fields: const TagFields(
           title: 'Shake It Off (feat. Someone)',
           artists: ['Taylor Swift', 'Someone'],
@@ -434,7 +421,7 @@ void main() {
       await tester.pump(const Duration(seconds: 10));
       expect(e.runner.requests, isEmpty);
       await e.look();
-      expect(e.runner.asked, ['itunes', 'mb']);
+      expect(e.runner.asked, ['itunes', 'mb', 'bugs']);
       for (final r in e.runner.requests) {
         expect(r.input, {'title': 'Shake It Off', 'artist': 'Taylor Swift'});
       }
@@ -585,13 +572,13 @@ void main() {
       expect(e.field(.album), '1989');
     });
 
-    testWidgets('$shell: one source alone lists and fills from it; a source '
-        'that is off is asked only by its button', (tester) async {
+    testWidgets('$shell: one source alone lists and fills from it', (
+      tester,
+    ) async {
       final e = await _env(
         tester,
         width: width,
         installed: ['itunes', 'mb', 'bugs'],
-        off: {'bugs'},
       );
       await e.open();
       await e.look();
@@ -602,18 +589,15 @@ void main() {
           _candidate(releases: [_release('1989', track: 6)]),
         ]),
       );
-      await e.sources();
-      expect(find.text('Search sources'), findsOneWidget);
-      expect(find.text('1 result'), findsNWidgets(3));
-      expect(find.text('Not searched'), findsOneWidget);
-      await e.tap(find.text('Search'));
-      expect(e.runner.asked, ['itunes', 'mb', 'bugs']);
       await e.answer(
         'bugs',
         _ok([
           _candidate(releases: [_release('Only Bugs')]),
         ]),
       );
+      await e.sources();
+      expect(find.text('Search sources'), findsOneWidget);
+      expect(find.text('1 result'), findsNWidgets(3));
       await e.tap(find.text('MusicBrainz').last);
       expect(find.widgetWithText(KChip, 'MusicBrainz'), findsOneWidget);
       expect(e.row('Only Bugs'), findsNothing);
@@ -626,12 +610,6 @@ void main() {
         find.text('Filled in from MusicBrainz, not saved yet'),
         findsOneWidget,
       );
-      // The setting is as it was.
-      expect(e.h.container.read(songSourcesProvider)!.map((s) => s.enabled), [
-        true,
-        true,
-        false,
-      ]);
     });
 
     testWidgets('$shell: nothing found says so', (tester) async {
@@ -647,37 +625,6 @@ void main() {
         findsOneWidget,
       );
       expect(find.byType(KChip), findsNothing);
-    });
-
-    testWidgets('$shell: nothing found still offers a source that is off', (
-      tester,
-    ) async {
-      final e = await _env(tester, width: width, off: {'mb'});
-      await e.open();
-      await e.look();
-      // Not while the first search runs.
-      expect(find.byType(KChip), findsNothing);
-      await e.answer('itunes', _ok([]));
-      expect(find.textContaining('was not found'), findsOneWidget);
-      await e.sources();
-      await e.tap(find.text('Search'));
-      expect(e.runner.asked, ['itunes', 'mb']);
-    });
-
-    testWidgets('$shell: with every source off a second one can be tried', (
-      tester,
-    ) async {
-      final e = await _env(tester, width: width, off: {'itunes', 'mb'});
-      await e.open();
-      await e.look();
-      await e.sources();
-      await e.tap(find.text('Search').first);
-      await e.answer('itunes', _ok([]));
-      await tester.binding.handlePopRoute();
-      await e.io();
-      await e.sources();
-      await e.tap(find.text('Search'));
-      expect(e.runner.asked, ['itunes', 'mb']);
     });
 
     testWidgets('$shell: a source that timed out is not a lost network', (
@@ -860,20 +807,6 @@ void main() {
         expect(e.runner.asked, ['itunes', 'mb', 'itunes']);
       });
     }
-
-    testWidgets('$shell: with every source off nothing is sent', (
-      tester,
-    ) async {
-      final e = await _env(tester, width: width, off: {'itunes', 'mb'});
-      await e.open();
-      await e.look();
-      await tester.pump(const Duration(seconds: 10));
-      expect(e.runner.requests, isEmpty);
-      expect(find.textContaining('Every source is off.'), findsOneWidget);
-      await e.sources();
-      await e.tap(find.text('Search').first);
-      expect(e.runner.asked, ['itunes']);
-    });
 
     testWidgets('$shell: without a title nothing is sent', (tester) async {
       final e = await _env(tester, width: width);
@@ -1363,15 +1296,13 @@ void main() {
     expect(find.text('Undo'), findsNothing);
   });
 
-  testWidgets('settings: the sources in order, each with its switch', (
+  testWidgets('settings: the installed sources, to look at only', (
     tester,
   ) async {
-    final store = MemorySettingsStore();
     final plugins = StreamController<List<PluginRow>>.broadcast();
     addTearDown(() => unawaited(plugins.close()));
     await pumpLibrary(
       tester,
-      settings: store,
       header: (page) => Overlay.wrap(
         child: const Material(
           child: SingleChildScrollView(child: SongSourcesSection()),
@@ -1380,36 +1311,28 @@ void main() {
       overrides: [
         pluginRowsProvider.overrideWithValue(_Rows()),
         pluginIconProvider.overrideWith((ref, id) async => null),
+        sourceProblemProvider.overrideWith((ref, id) => (null, null)),
         installedPluginsProvider.overrideWith((ref) async* {
-          yield [_plugin('itunes'), _plugin('mb')];
+          yield [_plugin('mb'), _plugin('itunes')];
           yield* plugins.stream;
         }),
       ],
     );
     await settleIo(tester);
     expect(find.text('Song info sources'), findsOneWidget);
+    expect(find.text('2 sources'), findsOneWidget);
+    // By name, not in install order.
     expect(
       tester.getTopLeft(find.text('iTunes')).dy,
       lessThan(tester.getTopLeft(find.text('MusicBrainz')).dy),
     );
-    await tester.tap(find.text('iTunes'));
-    await settleIo(tester);
-    expect(store.read('library.song_sources'), [
-      {'id': 'itunes', 'on': false},
-      {'id': 'mb', 'on': true},
-    ]);
-    tester
-        .widget<ReorderableToggleList<String>>(
-          find.byType(ReorderableToggleList<String>),
-        )
-        .onReorder(0, 1);
-    await settleIo(tester);
-    expect(
-      tester.getTopLeft(find.text('MusicBrainz')).dy,
-      lessThan(tester.getTopLeft(find.text('iTunes')).dy),
-    );
+    expect(find.byType(KSwitch), findsNothing);
     plugins.add([]);
     await settleIo(tester);
-    expect(find.text('Song info sources'), findsNothing);
+    expect(
+      find.text('No installed plugin can find song info.'),
+      findsOneWidget,
+    );
+    expect(find.text('Add a song info source'), findsOneWidget);
   });
 }

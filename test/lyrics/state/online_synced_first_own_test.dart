@@ -106,12 +106,8 @@ void main() {
     expect(from(sub.read()), 'own:synced');
   });
 
-  test('the own source below plain LRCLIB: its synced lyrics swap in, and only '
-      'after playback started', () async {
-    await h.container.read(lyricsSourceActionsProvider).reorder([
-      lrclib,
-      playingSourceId,
-    ]);
+  test('plain LRCLIB, then the own source: its synced lyrics swap in once, and '
+      'only after playback started', () async {
     h.runner.answer(
       lrclib,
       'search',

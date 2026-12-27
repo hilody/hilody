@@ -44,7 +44,6 @@ String lyricStateTitle(AppLocalizations l10n, TrackLyrics lyrics) =>
       LyricsShown(:final lyrics) => lyrics.synced ? '' : l10n.lyricsStatePlain,
       LyricsSearching() => l10n.lyricsSearchingTitle,
       // No source was asked: every installed one is off.
-      LyricsNotFound(asked: 0) => l10n.lyricsStateAllOff,
       LyricsNotFound() => l10n.lyricsStateNotFound,
       LyricsNone(reason: LyricsNoneReason.autoOff) => l10n.lyricsStateNoneLocal,
       LyricsNone() || LyricsUnavailable() => l10n.lyricsStateNone,
@@ -94,8 +93,8 @@ class NowPlayingLyricState {
                 action: l10n.lyricsStatePlainAction,
               ),
       LyricsSearching() => NowPlayingLyricState._(searching: true, text: title),
-      LyricsNotFound(:final asked) => NowPlayingLyricState._(
-        icon: asked == 0 ? KIcons.lyrics : KIcons.search,
+      LyricsNotFound() => NowPlayingLyricState._(
+        icon: KIcons.search,
         text: title,
         action: l10n.lyricsStateFindMore,
         target: LyricTapTarget.choice,

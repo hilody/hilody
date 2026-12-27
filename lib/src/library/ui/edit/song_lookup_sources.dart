@@ -25,8 +25,7 @@ class SongSourceAvatar extends ConsumerWidget {
   );
 }
 
-/// "Nguồn tìm kiếm" over the lookup sheet: which source the list shows, and
-/// the sources that are off, each asked only with its own button.
+/// "Nguồn tìm kiếm" over the lookup sheet: which source the list shows.
 Future<void> showSongSourcesSheet(
   BuildContext context,
   SongLookupModel model,
@@ -69,7 +68,6 @@ class _SongSources extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final quiet = theme.colorScheme.onSurfaceVariant;
     final sources = model.sources.values.toList();
 
     void choose(String? id) {
@@ -89,10 +87,6 @@ class _SongSources extends StatelessWidget {
       onTap: () => choose(id),
     );
 
-    final off = [
-      for (final s in sources)
-        if (!s.enabled) s,
-    ];
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -139,60 +133,7 @@ class _SongSources extends StatelessWidget {
                 selected: model.filter == null,
                 onTap: () => choose(null),
               ),
-              for (final s in sources)
-                if (s.enabled) choice(s.id),
-              if (off.isNotEmpty) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    KSpace.x6,
-                    KSpace.x3,
-                    KSpace.x6,
-                    0,
-                  ),
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      l10n.lyricsPickerSourcesOff,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: quiet,
-                      ),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    KSpace.x6,
-                    0,
-                    KSpace.x6,
-                    KSpace.x2,
-                  ),
-                  child: Text(
-                    l10n.lyricsPickerSourcesOffCaption,
-                    style: theme.textTheme.bodySmall?.copyWith(color: quiet),
-                  ),
-                ),
-                for (final s in off)
-                  // Asked and answered: a choice like the others.
-                  if (model.states[s.id] is SongSourceDone)
-                    choice(s.id)
-                  else
-                    KListRow(
-                      leading: avatar(s.id),
-                      title: Text(s.name),
-                      subtitle: Text(
-                        model.pending(s.id)
-                            ? l10n.tagEditLookupSearching
-                            : l10n.lyricsPickerSourcesNotAsked,
-                      ),
-                      trailing: model.pending(s.id)
-                          ? null
-                          : KModalButton(
-                              label: l10n.lyricsPickerMoreAction,
-                              emphasis: KModalEmphasis.tonal,
-                              onPressed: () => model.round.ask(s.id),
-                            ),
-                    ),
-              ],
+              for (final s in sources) choice(s.id),
             ],
           ),
         ),

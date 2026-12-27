@@ -26,7 +26,6 @@ class PickerMobile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final view = ref.watch(pickerViewProvider(trackId));
-    final controller = ref.read(pickerControllerProvider(trackId).notifier);
     final closePicker = actions.closeForNavigation ?? actions.close;
 
     Future<void> onResult(PickerGroup g, LyricsMatch m) async {
@@ -64,7 +63,6 @@ class PickerMobile extends ConsumerWidget {
         view: view,
         selected: null,
         onResult: onResult,
-        onSearchOff: () => controller.searchDisabled(),
         closePicker: closePicker,
         controller: scrollController,
       ),
@@ -73,7 +71,6 @@ class PickerMobile extends ConsumerWidget {
         view: view,
         selected: null,
         onResult: onResult,
-        onSearchOff: () => controller.searchDisabled(),
         closePicker: closePicker,
       ),
     );

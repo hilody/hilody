@@ -13,7 +13,7 @@ class OpenSources {
     this.resting = const [],
   });
 
-  /// Enabled sources that can be asked for this track, in the user's order.
+  /// Sources that can be asked for this track, in order.
   final List<LyricsSource> eligible;
 
   /// The [eligible] ones whose cache row does not close them yet and that do
@@ -33,7 +33,7 @@ class OpenSources {
 /// both call it with the same kinds of input, so they cannot disagree. What
 /// is on screen ([shown], what `lyricsFromCache` returned) decides:
 ///
-/// - nothing: every enabled source (a lyrics plugin only when the tags are
+/// - nothing: every source (a lyrics plugin only when the tags are
 ///   [searchable]); [resting] is ignored;
 /// - plain lyrics: the same sources minus [resting]: a synced text may still
 ///   come from any of them;

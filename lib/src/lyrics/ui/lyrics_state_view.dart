@@ -28,11 +28,7 @@ String? lyricStateMessage(
     // `asked == 0` means every installed plugin is off: with none installed
     // the resolution answers `LyricsNoSource` first, so `(0, 0)` never
     // reaches here (`online_resolution.dart`: `sources.isEmpty`).
-    LyricsNotFound(:final asked, :final off) => switch ((asked, off)) {
-      (0, _) => l10n.lyricsNotFoundAllOff,
-      (_, 0) => l10n.lyricsNotFoundAsked(asked),
-      _ => '${l10n.lyricsNotFoundAsked(asked)} ${l10n.lyricsNotFoundOff(off)}',
-    },
+    LyricsNotFound(:final asked) => l10n.lyricsNotFoundAsked(asked),
     LyricsNoSource(:final missedAt) =>
       missedAt == null
           ? l10n.lyricsNoSourceMessage

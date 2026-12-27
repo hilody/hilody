@@ -5858,10 +5858,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tagEditLookupOffline => 'No network connection.';
 
   @override
-  String get tagEditLookupAllOff =>
-      'Every source is off. Open the source list to search one of them.';
-
-  @override
   String tagEditLookupSourceBusy(String source) {
     return '$source is busy';
   }
@@ -7579,9 +7575,43 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSongSources => 'Song info sources';
 
   @override
-  String settingsSongSourceSwitch(String name) {
-    return '$name: use when finding song info';
+  String get settingsSongSourcesHint =>
+      'When looking up song info, Hilody asks every installed source and you pick the right result. To remove a source, uninstall it on its plugin page.';
+
+  @override
+  String get settingsSongSourcesEmpty =>
+      'No installed plugin can find song info.';
+
+  @override
+  String get settingsSongSourceAdd => 'Add a song info source';
+
+  @override
+  String settingsSourcesCountProblems(int count, int problems) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sources',
+      one: '1 source',
+    );
+    return '$_temp0 · $problems need attention';
   }
+
+  @override
+  String settingsSourcesShowAll(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Show all $count sources',
+      one: 'Show 1 source',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsSourcesShowLess => 'Show less';
+
+  @override
+  String get settingsSourcesLoading => 'Reading installed plugins…';
 
   @override
   String get sleepTimerHint => 'Tap an item to start right away.';
@@ -8956,9 +8986,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsStateFindMore => 'Search more';
 
   @override
-  String get lyricsStateAllOff => 'Lyrics sources are off';
-
-  @override
   String get lyricsStateNoneLocal => 'No lyrics on this device';
 
   @override
@@ -9084,6 +9111,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsSettingsSources => 'Online sources';
 
   @override
+  String get lyricsSettingsSourcesEmpty => 'No lyrics source installed.';
+
+  @override
   String get lyricsSettingsWhere => 'Where lyrics show';
 
   @override
@@ -9182,7 +9212,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lyricsSettingsAutoFindDesc =>
-      'Searches the enabled lyrics sources when a song has no lyrics on this device.';
+      'Searches your installed lyrics sources when a song has no lyrics on this device. With this off, Hilody no longer sends song titles to them by itself.';
 
   @override
   String get lyricsSettingsLocalFirst => 'Lyrics on this device';
@@ -9278,8 +9308,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count enabled sources',
-      one: '1 enabled source',
+      other: '$count sources',
+      one: '1 source',
     );
     return 'No lyrics on this device yet · searching $_temp0.';
   }
@@ -9296,26 +9326,11 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count enabled sources',
-      one: '1 enabled source',
+      other: '$count sources',
+      one: '1 source',
     );
     return 'Searched $_temp0.';
   }
-
-  @override
-  String lyricsNotFoundOff(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count other sources are off.',
-      one: '1 other source is off.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get lyricsNotFoundAllOff =>
-      'No lyrics on this device · every online lyrics source is off.';
 
   @override
   String get lyricsNoSourceMessage =>
@@ -9340,8 +9355,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count enabled sources',
-      one: '1 enabled source',
+      other: '$count sources',
+      one: '1 source',
     );
     return 'Network error searching $_temp0';
   }
@@ -9415,8 +9430,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count enabled sources',
-      one: '1 enabled source',
+      other: '$count sources',
+      one: '1 source',
     );
     return 'No lyrics on this device · searching $_temp0';
   }
@@ -9426,8 +9441,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count enabled sources',
-      one: '1 enabled source',
+      other: '$count sources',
+      one: '1 source',
     );
     return 'No lyrics found, even in $_temp0';
   }
@@ -9439,10 +9454,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get lyricsStatusNoSource =>
       'No lyrics on this device · no online source yet';
-
-  @override
-  String get lyricsStatusAllOff =>
-      'No lyrics on this device · every online source is off';
 
   @override
   String lyricsStatusFailed(String reason) {
@@ -9469,13 +9480,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String lyricsFindOnlineSub(int on, int off) {
-    return '$on on · $off off';
-  }
-
-  @override
-  String lyricsFindOnlineSubAllOff(int off) {
-    return 'Every source is off ($off) · searches only when you tap';
+  String lyricsFindOnlineSub(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sources',
+      one: '1 source',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -9507,14 +9519,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String lyricsPickerGroup(String name, int count) {
     return '$name · $count';
   }
-
-  @override
-  String lyricsPickerGroupOff(String name, int count) {
-    return '$name · off · $count';
-  }
-
-  @override
-  String get lyricsPickerBadgeOff => 'Source is off';
 
   @override
   String get lyricsPickerDeltaEqual => '±0 s';
@@ -9591,63 +9595,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get lyricsPickerMoreTitle => 'Not the lyrics you wanted?';
-
-  @override
-  String lyricsPickerMoreBody(int count, String names) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          '$count sources are off: $names. Searched only when you tap, settings stay as they are.',
-      one:
-          'One source is off: $names. Searched only when you tap, settings stay as they are.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get lyricsPickerMoreAction => 'Search';
-
-  @override
-  String get lyricsPickerEmptyNone => 'No source is on';
-
-  @override
   String lyricsPickerEmptyNotFound(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Nothing found in $count sources that are on',
-      one: 'Nothing found in the source that is on',
+      other: 'Nothing found in $count sources',
+      one: 'Nothing found in 1 source',
     );
     return '$_temp0';
   }
-
-  @override
-  String lyricsPickerEmptyOff(int count, String names) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count sources are off ($names). Searched only when you tap.',
-      one: 'One source is off ($names). Searched only when you tap.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String lyricsPickerEmptyAction(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Search $count sources that are off',
-      one: 'Search the source that is off',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get lyricsPickerAllAsked =>
-      'Sources that are off were searched too for this song. Source settings are unchanged.';
 
   @override
   String get lyricsPickerPreview => 'Preview';
@@ -9712,27 +9668,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsPickerSourcesNone => 'No results';
 
   @override
-  String get lyricsPickerSourcesOff => 'OFF';
-
-  @override
-  String get lyricsPickerSourcesOffCaption =>
-      'Searched only when you tap Search.';
-
-  @override
-  String lyricsPickerSourcesOffResults(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count results · source is off',
-      one: '1 result · source is off',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get lyricsPickerSourcesNotAsked => 'Not searched';
-
-  @override
   String get lyricsPickerClearSearch => 'Clear the search text';
 
   @override
@@ -9756,16 +9691,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lyricsSettingsAutoFindNone =>
-      'No lyrics source is on · turn one on below';
+      'No lyrics source installed · add one below';
 
   @override
-  String lyricsSettingsSourcesCount(int on, int total) {
-    return '$on / $total sources on';
+  String lyricsSettingsSourcesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sources',
+      one: '1 source',
+    );
+    return '$_temp0';
   }
 
   @override
   String get lyricsSettingsSourcesHint =>
-      'Order of the search when it runs by itself: drag to sort. Lyrics on this device are always used first. Playing source: the lyrics of the plugin that is playing an online song. A source that is off is only used when you tap it in “Lyrics for this song”. A plugin installed from a repository starts on and goes to the end of the list. A plugin installed from a file or a link starts off (searched only when you tap) until you turn it on.';
+      'Hilody asks the sources that find lyrics most often first, then picks the best match. Lyrics on this device are still used first. For online songs, the plugin that plays the song is asked too. To remove a source, uninstall it on its plugin page.';
 
   @override
   String lyricsSettingsSourceRepo(int version) {
@@ -9783,13 +9724,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String lyricsSettingsSourceOff(String line) {
-    return '$line · only searched when you tap';
-  }
-
-  @override
-  String get lyricsSettingsSourceNeedsConfig =>
-      'Needs setup · open the plugin page to fill it in';
+  String get lyricsSettingsSourceNeedsConfig => 'Needs setup';
 
   @override
   String lyricsSettingsSourcePaused(String time) {
@@ -9797,41 +9732,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get lyricsSettingsSourceBroken =>
-      'Broken package · open the plugin page';
-
-  @override
-  String lyricsSettingsSourceSwitch(String name) {
-    return '$name: use for automatic search';
-  }
-
-  @override
-  String get lyricsSettingsSourceDrag => 'Drag to reorder';
-
-  @override
-  String lyricsSettingsSourceOnToast(String name) {
-    return '$name: on for automatic search';
-  }
-
-  @override
-  String lyricsSettingsSourceOffToast(String name) {
-    return '$name: off · only searched when you tap';
-  }
-
-  @override
-  String get lyricsSettingsPlayingSource => 'Playing source';
-
-  @override
-  String get lyricsSettingsPlayingSourceSub => 'Lyrics from the playing plugin';
-
-  @override
-  String get lyricsSettingsPlayingSourceNone =>
-      'No installed source has lyrics';
-
-  @override
-  String lyricsSettingsPlayingSourceOff(String line) {
-    return '$line · only fetched when you tap';
-  }
+  String get lyricsSettingsSourceBroken => 'Broken package';
 
   @override
   String get lyricsInfoGroup => 'Lyrics';
@@ -10516,9 +10417,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsSourceRowRetry => 'Try again';
 
   @override
-  String get lyricsSourceRowOff => 'Off · only fetched when you tap';
-
-  @override
   String get lyricsSourceRowNotAsked => 'Not fetched · tap to fetch';
 
   @override
@@ -10546,11 +10444,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String lyricsCreditSource(String plugin) {
     return 'Lyrics: $plugin';
-  }
-
-  @override
-  String lyricsSettingsPlayingSourceOffToast(String name) {
-    return '$name: off · only fetched when you tap';
   }
 
   @override
