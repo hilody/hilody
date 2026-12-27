@@ -284,8 +284,9 @@ class ListSkinLook extends ListLyricsLook {
   ) {
     final current = parts.phase == LyricPhase.current;
     var floor = theme.extension<LyricsDimFloor>()?.alpha ?? 0;
-    if (palette != null)
+    if (palette != null) {
       floor = math.max(floor, _faintest(palette, palette.text));
+    }
     // Dots are of the colour of the row, at the opacity of its words.
     if (parts.line.isGap && _dots) {
       floor = current ? 1 : math.max(floor, parts.dim.alpha);
