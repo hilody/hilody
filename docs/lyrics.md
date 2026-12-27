@@ -219,7 +219,7 @@ Audio file / .lrc ──► Rust read_embedded_lyrics / lrc_file_read
 | `lyrics.dim` | `light` | `light`, `strong`, `off` (`LyricsDim`) |
 | `lyrics.local_first` | `tag` | `tag`, `lrc` (`LocalFirst`) |
 
-Online keys (`lyrics.auto_search`, `lyrics.online_sources`) live in
+The online key (`lyrics.auto_search`) lives in
 [lyrics-online.md](lyrics-online.md); translation keys live in
 [lyrics-translation.md](lyrics-translation.md).
 
@@ -718,8 +718,8 @@ the previous availability. Errors are reported through `DictStatus`.
     `LyricsStylePage`, 4 live pickers, a link to transliteration settings, on the mobile shell the link to
     `LyricsNowPlayingPage`, and a mobile keep-awake `SoonRow`), `LyricsFindSection` (`lyrics.auto_search`
     switch, `lyrics.local_first` picker, `SoonRow` auto-save),
-    `LyricsSourcesSection` (reorderable toggle list with pinned `playing-source`
-    row + lyrics plugins, and add-source link), `lyricsWhereSection` (`SoonRow`
+    `LyricsSourcesSection` (the installed lyrics plugins to look at, a row opens
+    the plugin page, and add-source link), `lyricsWhereSection` (`SoonRow`
     desktop floating / mobile lock screen), `LyricsTranslationSection` (see
     [lyrics-translation.md](lyrics-translation.md)), `lyricsSpeechSection`
     (`SoonRow` speech-to-lyrics).

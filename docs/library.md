@@ -493,20 +493,20 @@ Finds one song's information through a metadata plugin so it can be filled into
 a tag draft. Looking up never writes: only the edit screen's Save does.
 
 - **Sources:** every installed `metadata` plugin with a `song` script.
-  `library.song_sources` holds the user's order and switches
-  (`songSourcesProvider`); a plugin not saved yet is on and comes last.
-  Settings › Library › "Nguồn thông tin bài"
-  (`screens/settings/ui/library/song_sources_section.dart`), shown only with
-  such a plugin. There is no other setting: installing a source is the consent,
-  and nothing is sent before the user taps "Find info".
+  `songSourcesProvider` lists them in install order; there is no switch or user
+  order. Settings › Library › "Nguồn thông tin bài"
+  (`screens/settings/ui/library/song_sources_section.dart`) shows them to look
+  at, a row opening the plugin page (`screens/settings/ui/plugin_source_section.dart`,
+  shared with Settings › Lyrics). Installing a source is the consent, and
+  nothing is sent before the user taps "Find info".
 - **Screen:** the edit screen of one song shows "Find info" next to the cover
-  when there is a source. `ui/edit/song_lookup_sheet.dart` asks every source
-  that is on at once, with the drafted title and artist
+  when there is a source. `ui/edit/song_lookup_sheet.dart` asks every installed
+  source, with the drafted title and artist
   (`songLookupQuery`); `song_lookup_model.dart` shows the first rows when all
   have answered, or after 5 s once there is one. Later answers move and change
   no shown row: their new rows go below all of them, under "More results".
-  `song_lookup_sources.dart` lists one source alone and asks a switched-off one;
-  with no row to list, its field shows only while a source is switched off.
+  `song_lookup_sources.dart` lists one source alone; its field shows once there
+  is a row.
   A row is the title, the album (two lines at most), then length with its
   difference from the song (`durationDelta`, `ui/duration_delta_label.dart`,
   shared with the lyrics picker), year, track and artists on one line, which
