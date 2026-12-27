@@ -60,10 +60,15 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     mobile layouts omit it and navigate via `MobilePushLayout` / `MobileSidebar`
     (`mobileSidebarOpenProvider`).
   - Bottom-bar tabs (`mobileOrder`): Home, Library, Playlists, Online, Settings.
-    Settings (`/settings`, `footer: true`) is the last shell branch and renders
-    full screen on mobile with `MobileDock == null` (preserving system bottom
-    inset; with a minimised web page the dock holds only its strip) and a back
-    arrow to Home. Search (`sidebar: false`, `mobileTab: false`)
+    Settings (`/settings`, `footer: true`) is the last shell branch. Its root
+    page is a tab like the others (full dock, Settings lit, menu button; no
+    selection panel, AI or Search). Pages below `/settings/…`, pushed from any
+    tab, have no dock; only a plugin's page (`PluginPaths.isPluginPage`) keeps
+    the strip of a minimised web page. The shell reads its own
+    `GoRouterState`, which follows a `push`
+    (`currentConfiguration.uri` does not).
+    Every `topBarActions` entry also shows in the mobile header.
+    Search (`sidebar: false`, `mobileTab: false`)
     opens from the mobile header. When the keyboard opens, `MobileDock` goes
     `Offstage` (state kept, zero padding).
 - **Desktop shell (`desktop_shell.dart`, `desktop_top_bar.dart`, `player_bar.dart`):**
