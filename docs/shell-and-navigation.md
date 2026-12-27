@@ -129,7 +129,10 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     pill, the texts and Next fade in, and there is no card progress line. A
     tucked pill comes out first. The pill is unseen
     (`nowPlayingCoverAwayProvider`) from the panel's first frame to its last,
-    except under a page over the shell. With no pill to measure the panel opens
+    except under a page over the shell. Unseen, it is woken whenever the panel
+    takes it or starts to move (`PanelPill.ready`): it takes the floor there is
+    then and leaves a tuck made over that page, so the panel closes onto where
+    the pill shows next. With no pill to measure the panel opens
     from the bottom edge.
   - `NowPlayingRoute` (`shell/ui/now_playing_route*.dart`) is a
     `KPullPageRoute` around `MobileNowPlaying`; the cover flies from the pill
