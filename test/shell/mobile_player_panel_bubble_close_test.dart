@@ -1,4 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/playback/domain/small_player.dart';
+import 'package:hilody/src/playback/state/small_player_providers.dart';
+import 'package:hilody/src/playback/ui/bubble_preview.dart';
 import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:hilody/src/shell/ui/chat_host_shell.dart';

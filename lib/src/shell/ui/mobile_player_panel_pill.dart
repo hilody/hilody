@@ -55,10 +55,11 @@ class PanelPill {
     if (away == _away) return;
     _away = away;
     _outsideBuild(() => _coverAway.value = _away);
+    ready();
   }
 
   /// Puts the unseen pill where it shows next, out in full: the panel closes
-  /// onto it.
+  /// onto it, and it may have tucked under a page over the panel.
   void ready() => _outsideBuild(() {
     if (_away) _ref.read(bubblePillProvider).wake(animate: false);
   });
