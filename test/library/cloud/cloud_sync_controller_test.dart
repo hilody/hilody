@@ -1474,6 +1474,23 @@ void main() {
     expect(fixture.calls.last, {'b'});
   });
 
+  test('a removal that cuts a walk short starts it again at once', () async {
+    final fixture = await folders();
+    await add(['old']);
+    fixture.calls.clear();
+    final entered = fixture.hold = Completer<void>();
+    await repo.addLibraryFolder(uid, 'a');
+    await entered.future;
+    await repo.removeLibraryFolder(uid, 'old');
+    await pumpEventQueue();
+    await sync.whenIdle(uid);
+    expect(fixture.calls, [
+      {'a'},
+      {'a'},
+    ]);
+    expect(await located(), contains('a/song'));
+  });
+
   test('a failed walk leaves its folder owed', () async {
     final fixture = await folders();
     await add(['old']);

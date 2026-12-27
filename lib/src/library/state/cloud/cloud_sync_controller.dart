@@ -236,7 +236,7 @@ class CloudSyncController implements AccountSync {
     final s = _session(uid);
     s.epoch++;
     s.running?.cancel();
-    return s.queue.run(() async {
+    final edit = s.queue.run(() async {
       try {
         final result = await change();
         await _reconcile(uid, s);
@@ -254,6 +254,24 @@ class CloudSyncController implements AccountSync {
         rethrow;
       }
     });
+    unawaited(_resumeOwed(uid, s, edit));
+    return edit;
+  }
+
+  /// [edit] may have cut a pass short without asking for a new one.
+  Future<void> _resumeOwed(String uid, _Session s, Future<void> edit) async {
+    try {
+      await edit;
+    } catch (_) {
+      // The caller of the edit gets its error.
+    }
+    // Lets that caller ask first: its pass takes everything owed along.
+    await Future<void>.value();
+    if (_disposed || _sessions[uid] != s || s.busy) return;
+    // Wi-Fi wakes a waiting account by itself.
+    if (s.status.phase == SyncPhase.waitingUnmetered) return;
+    if (s.owed.isEmpty && s.pendingFull == null) return;
+    unawaited(_start(uid, background: true));
   }
 
   @override

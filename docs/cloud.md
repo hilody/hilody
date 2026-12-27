@@ -273,8 +273,9 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   (`restartListing`), once per press, so the source walks from the start even if
   the pass fails, waits for Wi-Fi or the app closes. A folder added to the
   Library stays owed a full scan until a pass has walked it, also when an edit
-  of the account cuts that pass short. Metered sync defaults off
-  (`cloud.useMeteredData`; explicit full scan overrides). Each page commits
+  of the account cuts that pass short: a new one starts right after it.
+  Metered sync defaults off (`cloud.useMeteredData`; explicit full scan
+  overrides). Each page commits
   deltas/nodes/checkpoint atomically; partial marker stops restarted traversals
   marking earlier pages missing; unknown cursor restarts full scan; out-of-scope
   rejected; only clean `completeScope` marks missing. Moves reconcile 1-to-1 by
