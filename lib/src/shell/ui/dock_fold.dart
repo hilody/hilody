@@ -140,6 +140,8 @@ class _DockFoldState extends State<DockFold>
   void _onMetrics(ScrollMetricsNotification n) {
     final m = n.metrics;
     if (!_folded || n.depth != 0 || m.axis != Axis.vertical) return;
+    // A tab kept off stage is still laid out: its changes are not this page's.
+    if (!TickerMode.getValuesNotifier(n.context).value.enabled) return;
     if (_noRoom(m)) _fold(false);
   }
 

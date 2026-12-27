@@ -68,10 +68,14 @@ class SelectionPanel extends ConsumerWidget {
     );
     // The thin line keeps the room of the whole row, so the page never moves.
     if (docked) {
-      panel = SizedBox(
-        height: compact ? KSelectionPanel.headerHeight : null,
+      // The floor stays while the panel grows back from the thin line.
+      panel = ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight: KSelectionPanel.headerHeight,
+          maxHeight: compact ? KSelectionPanel.headerHeight : double.infinity,
+        ),
         child: Align(
-          heightFactor: compact ? null : 1,
+          heightFactor: 1,
           alignment: Alignment.bottomCenter,
           child: panel,
         ),

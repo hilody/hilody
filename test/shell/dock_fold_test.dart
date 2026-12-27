@@ -110,13 +110,13 @@ void main() {
     final end = _position(tester).maxScrollExtent;
     _position(tester).jumpTo(end - 120);
     await _scroll(tester, 40);
-    expect(_folded(tester), isFalse, reason: '80 left of the 104 needed');
+    expect(_folded(tester), isFalse, reason: '80 left of the 108 needed');
 
     _position(tester).jumpTo(end - 150);
     await _scroll(tester, 40);
     expect(_folded(tester), isTrue);
     await _scroll(tester, 60);
-    expect(_folded(tester), isFalse, reason: '50 left of the 64 freed');
+    expect(_folded(tester), isFalse, reason: '50 left of the 68 freed');
     await unmountApp(tester);
   });
 
@@ -195,6 +195,54 @@ void main() {
     expect(tester.getRect(find.byType(MiniPlayer)), mini);
     expect(tester.getRect(bottomBar()), bar);
     expect(_position(tester).pixels, 20);
+    await unmountApp(tester);
+  });
+
+  testWidgets('with songs picked, the dock keeps its height on every frame of '
+      'the way back', (tester) async {
+    final c = await _pump(tester);
+    c.read(librarySelectionProvider.notifier).addRange(await addThreeSongs(c));
+    await tester.pumpAndSettle();
+    final page = pageState(tester);
+    final height = tester.getSize(find.byType(MobileDock));
+    await _scroll(tester, 100);
+    expect(_folded(tester), isTrue);
+    expect(tester.getSize(find.byType(MobileDock)), height);
+    final builds = page.builds;
+
+    final finger = await _finger(tester);
+    await _move(tester, finger, 30);
+    expect(_folded(tester), isFalse);
+    while (tester.binding.hasScheduledFrame) {
+      expect(tester.getSize(find.byType(MobileDock)), height);
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(MobileDock)), height);
+    expect(page.builds, builds);
+    await unmountApp(tester);
+  });
+
+  testWidgets('a hidden tab whose rows change leaves the dock folded', (
+    tester,
+  ) async {
+    final c = await _pump(tester);
+    c.read(routerProvider).go('/beta');
+    await tester.pumpAndSettle();
+    final hidden = pageState(tester)..setRows(1);
+    await tester.pumpAndSettle();
+    c.read(routerProvider).go('/');
+    await tester.pumpAndSettle();
+    await _scroll(tester, 100);
+    expect(_folded(tester), isTrue);
+
+    hidden.setRows(60);
+    await tester.pumpAndSettle();
+    expect(_folded(tester), isTrue);
+    hidden.setRows(10);
+    await tester.pumpAndSettle();
+    expect(_folded(tester), isTrue);
     await unmountApp(tester);
   });
 

@@ -58,6 +58,9 @@ class StatefulPageState extends State<StatefulPage> {
   int count = 0;
   int builds = 0;
   final scroll = ScrollController();
+  int rows = 60;
+
+  void setRows(int value) => setState(() => rows = value);
 
   @override
   void dispose() {
@@ -86,7 +89,7 @@ class StatefulPageState extends State<StatefulPage> {
           child: ListView(
             controller: scroll,
             children: [
-              for (var i = 0; i < 60; i++)
+              for (var i = 0; i < rows; i++)
                 SizedBox(height: 56, child: Text('${widget.name} row $i')),
             ],
           ),
