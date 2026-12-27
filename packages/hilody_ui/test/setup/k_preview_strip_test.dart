@@ -74,11 +74,11 @@ Finder _arrow(String name) => find.byWidgetPredicate(
 );
 
 double _offset(WidgetTester tester) =>
-    tester.widget<ListView>(find.byType(ListView)).controller!.offset;
+    tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels;
 
 bool _whole(WidgetTester tester, int i) {
   final card = tester.getRect(_card(i));
-  final row = tester.getRect(find.byType(ListView));
+  final row = tester.getRect(find.byType(Scrollable));
   return card.left >= row.left && card.right <= row.right;
 }
 
@@ -208,7 +208,7 @@ void main() {
     expect(paged, greaterThan(0));
     expect(_arrow('Back'), findsOneWidget);
     await tester.drag(
-      find.byType(ListView),
+      find.byType(Scrollable),
       const Offset(-300, 0),
       kind: PointerDeviceKind.mouse,
     );

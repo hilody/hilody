@@ -31,6 +31,9 @@ const double _edge = 24;
 
 const double _arrowSize = 40;
 
+/// A row with more places than this builds them as they come near.
+const int _lazyFrom = 24;
+
 /// Width of a 5:2 tile in a row [width] wide: always a part of one more tile
 /// shows.
 double previewStripTileWidth(
@@ -56,8 +59,8 @@ double previewStripTileWidth(
 /// A single choice made by how it looks, as one row that scrolls sideways,
 /// in one frame with [below] (what the choice is and its own settings).
 ///
-/// 5:2 tiles by default, built only near the screen; [tall] keeps the full
-/// picture cards of the options. The mark sits under each. The row opens at
+/// 5:2 tiles by default (built only near the screen once there are dozens);
+/// [tall] keeps the full picture cards of the options. The mark sits under each. The row opens at
 /// the chosen one and never reorders. Keyboard: one Tab stop, left / right
 /// choose (an unreadable card only takes focus), Home / End. Screen reader: a
 /// group named [label], each card saying its place ([positionLabel]).
@@ -151,11 +154,7 @@ class _KPreviewStripState<T> extends State<KPreviewStrip<T>> {
   }
 
   double _clamp(double offset) {
-    final count =
-        widget.options.length +
-        (widget.addAction != null ? 1 : 0) +
-        (widget.loading ? 2 : 0);
-    final max = 2 * _side + count * _extent - _gap - _width;
+    final max = 2 * _side + _count * _extent - _gap - _width;
     return offset.clamp(0, math.max(0, max));
   }
 
@@ -305,53 +304,24 @@ class _KPreviewStripState<T> extends State<KPreviewStrip<T>> {
     );
   }
 
-  Widget _tiles(BuildContext context, int stop) {
-    final options = widget.options;
+  /// Every place of the row: the cards, then "Add" or the placeholders.
+  int get _count =>
+      widget.options.length +
+      (widget.addAction != null ? 1 : 0) +
+      (widget.loading ? 2 : 0);
+
+  Widget _place(BuildContext context, int i, int stop) {
     final add = widget.addAction;
-    return SizedBox(
-      height:
-          _tile / seekStyleTileAspect +
-          seekStyleTileBelow(context) +
-          2 * KSpace.x1,
-      child: ListView.builder(
-        controller: _scroll,
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(
-          _side,
-          KSpace.x1,
-          _side - _gap,
-          KSpace.x1,
-        ),
-        itemExtent: _extent,
-        itemCount:
-            options.length + (add != null ? 1 : 0) + (widget.loading ? 2 : 0),
-        itemBuilder: (context, i) {
-          final Widget child;
-          if (i < options.length) {
-            child = _card(i, stop);
-          } else if (widget.loading) {
-            child = _placeholder(context);
-          } else {
-            child = SeekStyleAddTile(
-              label: add!.label,
-              semanticLabel: add.semanticLabel,
-              onTap: add.onTap,
-            );
-          }
-          // The Tab stop stays built while the row is scrolled away from it.
-          return _KeepAlive(
-            keep: i == stop,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(end: _gap),
-              child: child,
-            ),
-          );
-        },
-      ),
+    if (i < widget.options.length) return _card(i, stop);
+    if (widget.loading) return _placeholder(context);
+    return SeekStyleAddTile(
+      label: add!.label,
+      semanticLabel: add.semanticLabel,
+      onTap: add.onTap,
     );
   }
 
-  Widget _cards(int stop) => SingleChildScrollView(
+  Widget _built(BuildContext context, int stop) => SingleChildScrollView(
     controller: _scroll,
     scrollDirection: Axis.horizontal,
     padding: const EdgeInsets.symmetric(horizontal: _side, vertical: KSpace.x1),
@@ -359,9 +329,38 @@ class _KPreviewStripState<T> extends State<KPreviewStrip<T>> {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: _gap,
       children: [
-        for (var i = 0; i < widget.options.length; i++)
-          SizedBox(width: _tile, child: _card(i, stop)),
+        for (var i = 0; i < _count; i++)
+          SizedBox(width: _tile, child: _place(context, i, stop)),
       ],
+    ),
+  );
+
+  /// Dozens of tiles: only those near the screen are built. A tile has one
+  /// fixed height, so the row can be told it.
+  Widget _lazy(BuildContext context, int stop) => SizedBox(
+    height:
+        _tile / seekStyleTileAspect +
+        seekStyleTileBelow(context) +
+        2 * KSpace.x1,
+    child: ListView.builder(
+      controller: _scroll,
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(
+        _side,
+        KSpace.x1,
+        _side - _gap,
+        KSpace.x1,
+      ),
+      itemExtent: _extent,
+      itemCount: _count,
+      // The Tab stop stays built while the row is scrolled away from it.
+      itemBuilder: (context, i) => _KeepAlive(
+        keep: i == stop,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(end: _gap),
+          child: _place(context, i, stop),
+        ),
+      ),
     ),
   );
 
@@ -445,7 +444,9 @@ class _KPreviewStripState<T> extends State<KPreviewStrip<T>> {
                 scrollbars: false,
                 dragDevices: PointerDeviceKind.values.toSet(),
               ),
-              child: widget.tall ? _cards(stop) : _tiles(context, stop),
+              child: !widget.tall && _count > _lazyFrom
+                  ? _lazy(context, stop)
+                  : _built(context, stop),
             ),
           ),
         ),
