@@ -596,6 +596,22 @@ void main() {
       );
     });
 
+    test('the line colour of a skin that marks nothing is under no words', () {
+      final colours = {
+        'background': '#000000',
+        'text': '#ffffff',
+        'line': '#eeeeee',
+      };
+      expect(listed({'colors': colours}).$2, isNotEmpty);
+      final (spec, warnings) = listed({
+        'activeLine': 'none',
+        'colors': colours,
+      });
+      expect(warnings, isEmpty);
+      expect(spec.list!.light!.text, 0xffffff);
+      expect(spec.list!.light!.line, isNull);
+    });
+
     test('dark colours laid flat are not read', () {
       final (read, warned) = code({
         'colors': {'background': '#ffffff'},

@@ -423,6 +423,8 @@ LyricsListColours? _colours(
   }
   if (background.isEmpty) return null;
   var line = fixed('line');
+  // Nothing marks the line then, so no words stand on its colour.
+  if (activeLine == CodeActiveLine.none) line = null;
   var pattern = fixed('pattern');
   final asked = fixed('text');
 
@@ -456,6 +458,7 @@ LyricsListColours? _colours(
   }
   for (final key in const ['line', 'pattern']) {
     if (text != null) break;
+    if ((key == 'line' ? line : pattern) == null) continue;
     if (key == 'line') {
       line = null;
     } else {
