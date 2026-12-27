@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
@@ -104,6 +105,103 @@ void main() {
     await settle(tester);
     expect(find.byType(Image), findsOneWidget);
     expect(tester.getRect(button), before);
+    await done(tester, feed);
+  });
+
+  testWidgets('a video shows its still picture, a photo never asks', (
+    tester,
+  ) async {
+    for (final kind in TgAdMediaKind.values) {
+      final app = FakeSponsoredApp()..telegram.cover = pixel;
+      app.ads([ad(1, media: TgAdMedia(kind, file(app, 1, pixel)))]);
+      final feed = await showAds(tester, app);
+      final video = kind != TgAdMediaKind.photo;
+      expect(app.telegram.count('thumbnail'), video ? 1 : 0, reason: '$kind');
+      expect(app.telegram.parts, video ? isEmpty : isNotEmpty);
+      expect(find.byType(Image), findsOneWidget, reason: '$kind');
+      expect(
+        find.byIcon(KIcons.playCircle),
+        kind == TgAdMediaKind.video ? findsOneWidget : findsNothing,
+      );
+      await done(tester, feed);
+    }
+  });
+
+  testWidgets('a video without a still picture stays empty', (tester) async {
+    for (final (why, cover, fails) in [
+      ('none', null, false),
+      ('an error', pixel, true),
+      ('too big', Uint8List(8 * 1024 * 1024 + 1), false),
+    ]) {
+      final app = FakeSponsoredApp()..telegram.cover = cover;
+      if (fails) {
+        app.telegram.failures['thumbnail'] = [
+          const TelegramFailure(TelegramFailureKind.network),
+        ];
+      }
+      app.ads([
+        ad(1, media: TgAdMedia(TgAdMediaKind.video, file(app, 1, [1, 2, 3]))),
+      ]);
+      final feed = await showAds(tester, app);
+      expect(app.telegram.count('thumbnail'), 1, reason: why);
+      expect(tester.takeException(), isNull, reason: why);
+      expect(find.byType(Image), findsNothing, reason: why);
+      expect(find.byType(SponsoredStill), findsOneWidget, reason: why);
+      await done(tester, feed);
+    }
+  });
+
+  testWidgets('a still picture is asked once and given up with the page', (
+    tester,
+  ) async {
+    final app = FakeSponsoredApp()..telegram.cover = pixel;
+    final video = file(app, 1, [1, 2, 3]);
+    app.ads([ad(1, media: TgAdMedia(TgAdMediaKind.video, video))]);
+    app.telegram.holds['thumbnail'] = Completer<void>().future;
+    // A player keeps the connection of the account open.
+    final player = app.source.open(
+      CloudOpenRequest(
+        http: app.http,
+        accountUid: 'uid1',
+        login: FakeLogin(),
+        loginGeneration: 'g1',
+      ),
+    );
+    await (player as AccountSponsored).sponsored(folder, cancel: CancelToken());
+    final scroll = ScrollController();
+    final feed = await showAds(tester, app, controller: scroll);
+    scroll.jumpTo(900);
+    await settle(tester);
+    expect(find.byType(SponsoredRow), findsNothing);
+    scroll.jumpTo(0);
+    await settle(tester);
+    expect(find.byType(SponsoredRow), findsOneWidget);
+    expect(app.telegram.count('thumbnail'), 1);
+
+    var ended = false;
+    unawaited(feed.still(video).then((_) => ended = true));
+    await settle(tester);
+    expect(ended, isFalse);
+    feed.dispose();
+    await settle(tester);
+
+    expect(ended, isTrue);
+    expect(app.telegram.clients.last.closed, isFalse);
+    await (player as ClosableProvider).close();
+    await done(tester, feed);
+  });
+
+  testWidgets('a broken still picture leaves one play mark', (tester) async {
+    final app = FakeSponsoredApp()
+      ..telegram.cover = Uint8List.fromList([0, 1, 2]);
+    app.ads([
+      ad(1, media: TgAdMedia(TgAdMediaKind.video, file(app, 1, [1, 2, 3]))),
+    ]);
+    final feed = await showAds(tester, app);
+    expect(tester.takeException(), isNull);
+    expect(find.byType(SponsoredStill), findsOneWidget);
+    expect(find.byIcon(KIcons.playCircle), findsOneWidget);
+    expect(find.byIcon(KIcons.image), findsNothing);
     await done(tester, feed);
   });
 

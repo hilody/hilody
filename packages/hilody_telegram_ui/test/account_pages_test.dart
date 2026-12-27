@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_telegram/hilody_telegram.dart';
 import 'package:hilody_telegram_ui/hilody_telegram_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:hilody_telegram_ui/src/code_boxes.dart';
@@ -760,6 +761,7 @@ void main() {
       await scan(tester, app);
 
       expect(flow.step, AccountStep.password);
+      expect(flow.linkSeconds, isNull);
       await tester.enterText(find.byType(TextField), secret);
       await tester.pump();
       await tap(tester, 'Đăng nhập');
@@ -795,6 +797,136 @@ void main() {
       await tap(tester, 'Thử lại');
       expect(flow.link, isNotNull);
       await done(tester);
+    });
+
+    group('counts the seconds', () {
+      late AccountFlow flow;
+
+      /// How far the clock ran while no timer did.
+      var slept = Duration.zero;
+
+      Future<void> send(WidgetTester tester, Duration? left) async {
+        (app.scripted! as ScriptedQr).events.add(
+          SignInQr('tg://login?token=same', left: left),
+        );
+        await tester.pump();
+        await tester.pump();
+      }
+
+      Future<void> open(WidgetTester tester, Duration? left) async {
+        app.scripts = true;
+        slept = Duration.zero;
+        flow = AccountFlow(app, now: () => app.now().add(slept));
+        await showSignIn(tester, flow, size: desktop);
+        await send(tester, left);
+      }
+
+      Future<void> wait(WidgetTester tester, int seconds) async {
+        await tester.pump(Duration(seconds: seconds));
+        await tester.pump();
+      }
+
+      final covered = find.descendant(
+        of: find.byType(SignInQrBox),
+        matching: find.byType(Opacity),
+      );
+
+      testWidgets('down, covers the dead code, starts again', (tester) async {
+        await open(tester, const Duration(seconds: 5));
+        expect(find.text('Mã tự đổi sau 5 giây'), findsOneWidget);
+        await wait(tester, 1);
+        expect(find.text('Mã tự đổi sau 4 giây'), findsOneWidget);
+        expect(covered, findsNothing);
+
+        await wait(tester, 4);
+
+        expect(find.text('Đang đổi mã…'), findsOneWidget);
+        expect(tester.widget<Opacity>(covered).opacity, 0.12);
+        expect(find.byType(KSpinner), findsOneWidget);
+
+        // The same link again is a new code all the same.
+        await send(tester, const Duration(seconds: 5));
+        expect(find.text('Mã tự đổi sau 5 giây'), findsOneWidget);
+        expect(covered, findsNothing);
+        await done(tester);
+      });
+
+      testWidgets('with a ring that shows on white in the dark theme', (
+        tester,
+      ) async {
+        app.scripts = true;
+        slept = Duration.zero;
+        flow = AccountFlow(app, now: app.now);
+        await show(
+          tester,
+          TelegramSignInPage(flow: flow, onDone: (_) {}),
+          size: desktop,
+          brightness: Brightness.dark,
+        );
+        void visible(String when) {
+          final ring = find.descendant(
+            of: find.byType(SignInQrBox),
+            matching: find.byType(CircularProgressIndicator),
+          );
+          final color = Color.alphaBlend(
+            tester.widget<CircularProgressIndicator>(ring).color ??
+                Theme.of(tester.element(ring)).colorScheme.primary,
+            Colors.white,
+          );
+          final contrast = 1.05 / (color.computeLuminance() + 0.05);
+          expect(contrast, greaterThan(3), reason: when);
+          expect(tester.getSize(ring).width, KIconSize.lg, reason: when);
+        }
+
+        visible('getting a code');
+        await send(tester, const Duration(seconds: 1));
+        await wait(tester, 1);
+        visible('changing the code');
+        await done(tester);
+      });
+
+      testWidgets('not at all when Telegram told no time', (tester) async {
+        await open(tester, null);
+        await wait(tester, 60);
+        expect(find.text('Mã tự đổi khi hết hạn'), findsOneWidget);
+        expect(covered, findsNothing);
+        await done(tester);
+      });
+
+      testWidgets('by the clock after the app was hidden', (tester) async {
+        await open(tester, const Duration(seconds: 30));
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        slept = const Duration(seconds: 20);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await wait(tester, 1);
+        expect(find.text('Mã tự đổi sau 9 giây'), findsOneWidget);
+        await done(tester);
+      });
+
+      testWidgets('but not to a screen reader', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await open(tester, const Duration(seconds: 30));
+        String spoken() =>
+            tester.getSemantics(find.textContaining('Mã tự đổi sau')).label;
+        expect(spoken(), 'Mã tự đổi khi hết hạn');
+        await wait(tester, 1);
+        expect(spoken(), 'Mã tự đổi khi hết hạn');
+        semantics.dispose();
+        await done(tester);
+      });
+
+      testWidgets('no longer once the page is left', (tester) async {
+        await open(tester, const Duration(seconds: 30));
+        await tester.pumpWidget(const SizedBox());
+        var told = 0;
+        flow.addListener(() => told++);
+        await wait(tester, 5);
+        expect(told, 0);
+        expect(flow.linkSeconds, isNull);
+        await done(tester);
+      });
     });
 
     testWidgets('left: the sign-in is given up', (tester) async {

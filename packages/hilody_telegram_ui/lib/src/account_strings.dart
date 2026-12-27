@@ -160,6 +160,11 @@ class TelegramStrings extends BotStrings {
   String get qrLoading => _('Đang lấy mã…', 'Getting a code…');
   String get qrRenews =>
       _('Mã tự đổi khi hết hạn', 'The code renews itself when it expires');
+  String qrRenewsIn(int seconds) => _(
+    'Mã tự đổi sau $seconds giây',
+    'The code changes in $seconds ${seconds == 1 ? 'second' : 'seconds'}',
+  );
+  String get qrChanging => _('Đang đổi mã…', 'Changing the code…');
   String get qrScanned => _('Đã quét. Đang đăng nhập…', 'Scanned. Signing in…');
   String get qrFailed => _('Không lấy được mã.', 'Could not get a code.');
   String get qrNone => _('Chưa có mã.', 'No code yet.');
