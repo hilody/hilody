@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override, ProviderListenable;
 import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/platform/state/device_id_provider.dart';
 import 'package:hilody/src/platform/state/document_picker_provider.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
@@ -27,6 +28,7 @@ class StateHarness {
     dir = tempDir();
     container = ProviderContainer(
       overrides: [
+        deviceIdProvider.overrideWithValue('test-device'),
         settingsStoreProvider.overrideWithValue(settings),
         appDatabaseProvider.overrideWithValue(db),
         appPathsProvider.overrideWithValue(TestAppPaths.single(dir)),

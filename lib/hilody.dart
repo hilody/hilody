@@ -755,8 +755,13 @@ Future<void> _launchHilody({
           resolvedSettings = await JsonSettingsStore.open(
             File('${paths.configDir.path}/settings.json'),
           ),
-      loadDeviceId: (paths) =>
-          FileDeviceId(File('${paths.dataDir.path}/device_id')).load(),
+      loadDeviceId: (paths) async {
+        final file = File('${paths.dataDir.path}/device_id');
+        final id = await FileDeviceId(file).load();
+        // Every start: installs made before this have the file in the backup.
+        if (Platform.isIOS) await excludeFromBackup(file);
+        return id;
+      },
       openDatabase: (paths) =>
           AppDatabase.file(File('${paths.dataDir.path}/$databaseFileName')),
       recoverDatabase: Platform.isIOS ? recoverOldDatabase : null,

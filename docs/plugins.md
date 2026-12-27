@@ -504,7 +504,8 @@ where there is a WebView). It opens `cookie_dialog.dart`: every cookie of
   and every parent domain, and a changed cookie is written as a new one.
 - **Read back.** A wrong domain deletes nothing and says nothing, so after Save
   or Clear all the jar is read again and a difference is shown in the box.
-- **Clear all** (also an emptied box, after the same question) removes, on
+- **Clear all** (also an emptied box, after the same question; offered with no
+  cookie too, a site may keep localStorage only) removes, on
   Android, everything the WebView keeps for the registrable domain of `webPage`
   (`youtube.com` for `music.youtube.com`: cookies, storage, caches). On iOS it
   removes the cookies of the host and the localStorage of the registrable
@@ -514,8 +515,12 @@ where there is a WebView). It opens `cookie_dialog.dart`: every cookie of
 ### Signed-in requests
 
 The "Chi tiết" switch (`details_block.dart`) stores, per install id,
-`(installedAt, host of webPage)` in the setting `plugins.webSession`
-(`state/web_session_provider.dart`). The plugin-facing contract is in
+`(installedAt, host of webPage, device id)` in the setting `plugins.webSession`
+(`state/web_session_provider.dart`). It counts only on the device that switched
+it on: a restore or a move to a new phone brings the settings but not the id
+(`dataDir/device_id` is left out of Android backups and transfers by the backup
+rules, and of iOS ones by `excludeFromBackup`), so the switch is off again. So is
+one saved before the id was recorded. The plugin-facing contract is in
 [plugin-host-api.md](plugin-host-api.md#signed-in-requests). Five guards:
 
 1. The user turns it on, for that plugin. Off by default.
@@ -527,7 +532,8 @@ The "Chi tiết" switch (`details_block.dart`) stores, per install id,
 5. The script never sees them: its `cookie` header is replaced, `set-cookie` is
    removed, and each cookie is masked in the run log.
 
-It is turned off by "Clear all" in the Cookie box (plugins of that host), by
+It is turned off by "Clear all" in the Cookie box (every plugin whose host has
+the same last two labels, a stand-in for the registrable domain), by
 clearing website data (every plugin), by an update or repair that declares
 another `webPage` host, and for a plugin whose package folder
 went missing (restore), since the copy brought back may be newer. A permission

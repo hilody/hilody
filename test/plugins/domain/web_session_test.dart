@@ -1,12 +1,16 @@
 import 'dart:convert';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/platform/state/device_id_provider.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/plugins/domain/package/manifest_parser.dart';
 import 'package:hilody/src/plugins/domain/package/plugin_manifest.dart';
 import 'package:hilody/src/plugins/domain/run/web_session.dart';
 import 'package:hilody/src/plugins/state/web_session_provider.dart';
 
+import '../../support/memory_settings_store.dart';
 import 'plugin_test_support.dart';
 
 PluginManifest _manifest([String? webPage]) {
@@ -37,20 +41,48 @@ void main() {
   test('a reinstall loses it', () => expect(host(6, site), isNull));
 
   test('a stored value of the wrong shape allows nothing', () {
-    expect(() => decodeWebSessions('on'), throwsFormatException);
+    expect(() => decodeWebSessions('on', () => 'here'), throwsFormatException);
     expect(
       decodeWebSessions({
         'a': true,
-        'b': {'at': '5', 'host': 'x.com'},
-        'c': {'at': 5},
-      }),
+        'b': {'at': '5', 'host': 'x.com', 'device': 'here'},
+        'c': {'at': 5, 'device': 'here'},
+      }, () => 'here'),
       isEmpty,
     );
-    expect(
-      decodeWebSessions({
-        'p': {'at': 5, 'host': 'music.example.com'},
-      }),
-      grants,
-    );
   });
+
+  test('only this device allows it', () {
+    Object stored(String? device) => {
+      'p': {'at': 5, 'host': 'music.example.com', 'device': ?device},
+    };
+    expect(decodeWebSessions(stored('here'), () => 'here'), grants);
+    // Restored or moved: the settings came, the device id did not.
+    expect(decodeWebSessions(stored('there'), () => 'here'), isEmpty);
+    // Saved by an earlier version.
+    expect(decodeWebSessions(stored(null), () => 'here'), isEmpty);
+  });
+
+  test(
+    'a switch on survives a restart, not a move to another device',
+    () async {
+      final store = MemorySettingsStore();
+      ProviderContainer app(String device) {
+        final container = ProviderContainer(
+          overrides: [
+            settingsStoreProvider.overrideWithValue(store),
+            deviceIdProvider.overrideWithValue(device),
+          ],
+        );
+        addTearDown(container.dispose);
+        return container;
+      }
+
+      await app('old')
+          .read(webSessionProvider.notifier)
+          .allow('p', grants['p']!);
+      expect(app('old').read(webSessionProvider), grants);
+      expect(app('new').read(webSessionProvider), isEmpty);
+    },
+  );
 }
