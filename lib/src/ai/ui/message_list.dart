@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../domain/conversation/ai_message.dart';
+import '../state/chat_view/composer_draft.dart';
 import '../state/chat_view/composer_skill.dart';
 import '../state/chat_messages_provider.dart';
 import '../state/chat_providers.dart';
@@ -252,6 +253,10 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
     const side = EdgeInsets.symmetric(horizontal: KSpace.x4);
     // The height of the notice card over the end of the list.
     final cardHeight = MediaQuery.paddingOf(context).bottom;
+    // On the phone a drag closes the keyboard, unless something is written.
+    final dragCloses =
+        FormFactor.of(context) == FormFactor.mobile &&
+        ref.watch(composerDraftProvider.select((v) => v.text.trim().isEmpty));
     return ChatKnownTracks(
       ids: _known,
       child: Stack(
@@ -266,6 +271,9 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
                 onNotification: _onScroll,
                 child: CustomScrollView(
                   controller: _controller,
+                  keyboardDismissBehavior: dragCloses
+                      ? ScrollViewKeyboardDismissBehavior.onDrag
+                      : ScrollViewKeyboardDismissBehavior.manual,
                   center: _centerKey,
                   slivers: [
                     // Before the centre index 0 is the message next to it.

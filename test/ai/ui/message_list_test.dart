@@ -559,4 +559,26 @@ void main() {
       );
     });
   });
+
+  group('the keyboard on a drag of the messages', () {
+    FocusNode focusOf(WidgetTester tester) =>
+        tester.widget<TextField>(find.byType(TextField)).focusNode!;
+
+    for (final (draft, keeps) in [('', false), ('half a question', true)]) {
+      testWidgets(keeps ? 'a draft keeps it' : 'an empty box closes it', (
+        tester,
+      ) async {
+        final setup = await pumpChatList(tester, size: const Size(400, 800));
+        await setup.setMessages(tester, _long(20));
+        await tester.tap(find.byType(TextField));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), draft);
+        await tester.pumpAndSettle();
+        expect(focusOf(tester).hasFocus, isTrue);
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, 200));
+        await tester.pumpAndSettle();
+        expect(focusOf(tester).hasFocus, keeps);
+      });
+    }
+  });
 }
