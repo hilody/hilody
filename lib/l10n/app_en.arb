@@ -578,6 +578,7 @@
       }
     }
   },
+  "playbackRowInsecure": "Could not make a secure connection to this source",
   "playbackRowRemoved": "Removed from the library",
   "playbackRowNoPermission": "No permission to read music",
   "playbackRowPlay": "Play this track",
@@ -685,6 +686,17 @@
   },
   "playbackNoticeFailedFormat": "Could not play “{title}”: Hilody cannot play {source}'s format yet",
   "@playbackNoticeFailedFormat": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeFailedSecure": "Could not play “{title}”: no secure connection to {source}",
+  "@playbackNoticeFailedSecure": {
     "placeholders": {
       "title": {
         "type": "String"
@@ -8798,6 +8810,7 @@
   "pluginsLogsKindOutputTooLarge": "result too large",
   "pluginsLogsKindInternal": "internal error",
   "pluginsLogsKindNetwork": "network error",
+  "pluginsLogsKindTls": "secure connection failed",
   "pluginsLogsKindUnavailable": "no longer on the source",
   "pluginsLogsKindUnsupported": "not supported",
   "pluginsLogsKindOther": "{kind}",
@@ -12469,6 +12482,15 @@
     }
   },
   "onlineServerDownMessage": "The source's server is not answering. Try again in a few minutes.",
+  "onlineInsecureTitle": "No secure connection to {source}.",
+  "@onlineInsecureTitle": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineInsecureMessage": "The source's server could not be verified. Try again later.",
   "onlineBusyTitle": "{source} is busy.",
   "@onlineBusyTitle": {
     "placeholders": {

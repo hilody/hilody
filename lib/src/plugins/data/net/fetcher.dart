@@ -8,6 +8,7 @@ import '../../domain/net/fetch_failure.dart';
 import '../../domain/net/net_policy.dart';
 import 'capped_body.dart';
 import 'pinned_http.dart';
+import 'tls_roots.dart';
 
 /// At most this many redirects are followed; the next one is refused.
 const maxRedirects = 3;
@@ -43,13 +44,13 @@ class HttpFetcher {
   HttpFetcher({
     this._resolver = systemHostResolver,
     this._dialer = systemSocketDialer,
-    this._context,
+    SecurityContext? context,
     this._connectLimit = connectTimeout,
     this._idleLimit = dictionaryIdleTimeout,
     this._dictionaryLimit = dictionaryTotalTimeout,
     this._totalLimit = totalTimeout,
     this._userAgent = defaultUserAgent,
-  });
+  }) : _context = context ?? pluginTlsContext;
 
   final HostResolver _resolver;
   final SocketDialer _dialer;

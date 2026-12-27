@@ -66,6 +66,8 @@ class RunFault {
 /// failure.
 RunFault fetchFault(FetchFailureInfo fetch) => switch (fetch.kind) {
   FetchFailureKind.network => RunFault(RunFaultKind.network, fetch: fetch),
+  // Not the device's connection: the host's side of it failed.
+  FetchFailureKind.tls => RunFault(RunFaultKind.server, fetch: fetch),
   FetchFailureKind.abandoned => RunFault(RunFaultKind.timeout, fetch: fetch),
   FetchFailureKind.rateLimited => RunFault(
     RunFaultKind.rateLimited,
@@ -137,6 +139,7 @@ RunFault _scriptFault(RunScriptError e) {
   RunFault viaFetch(RunFaultKind own) => switch (fetch?.kind) {
     FetchFailureKind.network => fault(RunFaultKind.network),
     FetchFailureKind.blockedHost => fault(RunFaultKind.blockedHost),
+    FetchFailureKind.tls => fault(RunFaultKind.server),
     FetchFailureKind.notConsented ||
     FetchFailureKind.abandoned ||
     FetchFailureKind.invalidRequest ||

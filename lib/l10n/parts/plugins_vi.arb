@@ -1062,6 +1062,7 @@
   "pluginsLogsKindOutputTooLarge": "kết quả quá lớn",
   "pluginsLogsKindInternal": "lỗi nội bộ",
   "pluginsLogsKindNetwork": "lỗi mạng",
+  "pluginsLogsKindTls": "lỗi kết nối bảo mật",
   "pluginsLogsKindUnavailable": "không còn trên nguồn",
   "pluginsLogsKindUnsupported": "không hỗ trợ",
   "pluginsLogsKindOther": "{kind}",

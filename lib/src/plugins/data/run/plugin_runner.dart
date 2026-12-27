@@ -367,6 +367,7 @@ class PluginRunner {
               result,
               cause: cause,
               rateLimitSeen: context.rateLimitSeen,
+              tlsFailed: context.tlsFailed,
               pluginVersion: prepared.pluginVersion,
               contactedHosts: contactedHosts,
               hostsMore: hostsMore,

@@ -361,6 +361,7 @@ extension _Failure on PlayerController {
       RemoteFailureCause.gone => PlayFailureKind.gone,
       RemoteFailureCause.formatUnsupported => PlayFailureKind.format,
       RemoteFailureCause.linkRefused ||
+      RemoteFailureCause.insecure ||
       RemoteFailureCause.other ||
       null => PlayFailureKind.refused,
     },

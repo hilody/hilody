@@ -54,6 +54,10 @@ class JobContext {
   /// `Retry-After` clamped to 1 s .. 15 min, else 60 s.
   Duration? rateLimitSeen;
 
+  /// Set by the handlers when a fetch failed on the secure connection; the
+  /// script only sees `network`.
+  bool tlsFailed = false;
+
   /// Strings to hide in the run log: values the handler saw that look like
   /// secrets (authorization headers and the like).
   final Set<String> maskValues = {};
