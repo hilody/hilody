@@ -12,6 +12,7 @@ import 'k_floating_pill_motion.dart';
 import 'k_floating_pill_mover.dart';
 import 'k_floating_pill_recognizer.dart';
 
+part 'k_floating_pill_controller.dart';
 part 'k_floating_pill_keys.dart';
 part 'k_floating_pill_state.dart';
 
@@ -38,6 +39,7 @@ class KFloatingPill extends StatefulWidget {
     required this.coverLabel,
     required this.coverHoldLabel,
     required this.tuckedLabel,
+    this.controller,
     this.floor,
     this.hidden = false,
   });
@@ -80,6 +82,9 @@ class KFloatingPill extends StatefulWidget {
 
   /// What a tap on the tucked pill does.
   final String tuckedLabel;
+
+  /// For tucking and waking the pill from outside.
+  final KFloatingPillController? controller;
 
   /// Top of what the pill must stand above.
   final ValueListenable<double?>? floor;

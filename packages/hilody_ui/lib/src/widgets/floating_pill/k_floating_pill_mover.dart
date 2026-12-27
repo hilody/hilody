@@ -88,12 +88,13 @@ class KPillMover {
   void place() => box.value ??= _goal = rest;
 
   /// Goes to the resting place, from wherever the pill is now. A pill in
-  /// flight keeps its speed unless [velocity] is given.
-  void settle({Offset? velocity}) {
+  /// flight keeps its speed unless [velocity] is given; without [animate] it is
+  /// there at once.
+  void settle({Offset? velocity, bool animate = true}) {
     final from = box.value;
     if (held || area == null || from == null) return;
     final to = _goal = rest;
-    if (media.disableAnimations) {
+    if (!animate || media.disableAnimations) {
       _clock.stop();
       box.value = to;
     } else if (_clock.isAnimating) {

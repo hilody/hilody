@@ -21,6 +21,7 @@ class PillSetup {
   KPillSide side = KPillSide.right;
   double? height = heightAt(400);
   ValueListenable<double?>? floor;
+  KFloatingPillController? controller;
   Duration? hideAfter;
   int actions = 2;
   bool hidden = false;
@@ -76,6 +77,7 @@ Future<PillLog> pumpPill(
               side: s.side,
               height: s.height,
               floor: s.floor,
+              controller: s.controller,
               hideAfter: s.hideAfter,
               hiddenOpacity: 0.6,
               hidden: s.hidden,

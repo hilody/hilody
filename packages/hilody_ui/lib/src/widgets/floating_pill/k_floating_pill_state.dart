@@ -21,6 +21,7 @@ class _KFloatingPillState extends State<KFloatingPill>
     super.initState();
     _mover.floor = widget.floor?.value;
     widget.floor?.addListener(_onFloor);
+    widget.controller?._pill = this;
   }
 
   @override
@@ -33,6 +34,12 @@ class _KFloatingPillState extends State<KFloatingPill>
   @override
   void didUpdateWidget(KFloatingPill oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.controller != oldWidget.controller) {
+      if (oldWidget.controller?._pill == this) {
+        oldWidget.controller!._pill = null;
+      }
+      widget.controller?._pill = this;
+    }
     if (widget.side != oldWidget.side) _mover.side = widget.side;
     if (widget.height != oldWidget.height) _mover.height = widget.height;
     if (widget.floor != oldWidget.floor) {
@@ -49,6 +56,7 @@ class _KFloatingPillState extends State<KFloatingPill>
 
   @override
   void dispose() {
+    if (widget.controller?._pill == this) widget.controller!._pill = null;
     widget.floor?.removeListener(_onFloor);
     _idle?.cancel();
     _mover.dispose();
@@ -74,14 +82,28 @@ class _KFloatingPillState extends State<KFloatingPill>
       _restartIdle();
       return;
     }
+    _tuckNow();
+  }
+
+  void _tuckNow() {
     if (!_mover.tucked) setState(() => _mover.tucked = true);
     _mover.settle();
   }
 
-  void _wake() {
+  void _wake({bool animate = true}) {
     if (_mover.tucked) setState(() => _mover.tucked = false);
-    _mover.settle();
+    _mover.settle(animate: animate);
     _restartIdle();
+  }
+
+  void _command({required bool tuck, bool animate = true}) {
+    if (_mover.held) return;
+    if (tuck) {
+      _idle?.cancel();
+      _tuckNow();
+    } else {
+      _wake(animate: animate);
+    }
   }
 
   void _hold() {
