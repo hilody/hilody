@@ -2162,6 +2162,71 @@ void main() {
     );
     expect(openedLocators, ['gone-m4a', 'gone-opus', 'ok-ogg']);
   });
+
+  test('a new range is served while two left connections still wait', () async {
+    final bytes = Uint8List.fromList([
+      ...'fLaC'.codeUnits,
+      for (var i = 4; i < 2500; i++) i % 251,
+    ]);
+    final held = Completer<void>();
+    addTearDown(() {
+      if (!held.isCompleted) held.complete();
+    });
+    providers['webdav:dav-user'] = _FakeCloudProvider((_, start, end, _) async {
+      if (start > 0) await held.future;
+      final to = end != null && end < bytes.length ? end : bytes.length - 1;
+      final slice = bytes.sublist(start, to + 1);
+      return Ok(
+        SourceStreamResponse(
+          status: 206,
+          headers: {
+            'content-range': 'bytes $start-$to/${bytes.length}',
+            'content-length': '${slice.length}',
+          },
+          body: Stream.value(slice),
+          close: () {},
+        ),
+      );
+    });
+    final dav = await addCloudAccount(
+      kind: SourceKind.webdav,
+      name: 'Nextcloud',
+      user: 'dav-user',
+    );
+    final id = TrackId(await addTrack(db, dav.id, locator: 'a.flac'));
+    final uri = ((await resolver.resolve([id]))[id]! as RemoteStream).uri;
+    final abandoned = Completer<void>();
+    addTearDown(abandoned.complete);
+    expect(
+      await cloud.openOptionsFor(uri, abandoned: abandoned.future),
+      isNotNull,
+    );
+
+    for (var n = 1; n <= 2; n++) {
+      final socket = await Socket.connect(uri.host, uri.port);
+      socket.write(
+        'GET ${uri.path} HTTP/1.1\r\n'
+        'Host: ${uri.host}:${uri.port}\r\n'
+        'Range: bytes=2000-\r\n\r\n',
+      );
+      await socket.flush();
+      await until(() => cloud.handler.openBodies == n);
+      socket.destroy();
+    }
+
+    final third = _fetch(uri, range: 'bytes=2000-');
+    // A refusal comes at once; a served range may wait for the upstream.
+    final early = await Future.any<int?>([
+      third.then((r) => r.status),
+      // reuse-ok: test-real-sleep: still-true: no 503 has come after a real wait
+      Future<int?>.delayed(const Duration(milliseconds: 300), () => null),
+    ]);
+    expect(early, isNot(503));
+    held.complete();
+    final answer = await third;
+    expect(answer.status, 206);
+    expect(answer.body, bytes.sublist(2000));
+  });
 }
 
 class _ScriptedMpv implements MpvConsole {
