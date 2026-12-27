@@ -54,6 +54,17 @@ final class DocumentChannel: NSObject, UIDocumentPickerDelegate,
   private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
     let args = call.arguments as? [String: Any] ?? [:]
     switch call.method {
+    case "excludeFromBackup":
+      guard let path = args["path"] as? String else { return result(failure("io")) }
+      var url = URL(fileURLWithPath: path)
+      var values = URLResourceValues()
+      values.isExcludedFromBackup = true
+      do {
+        try url.setResourceValues(values)
+        result(nil)
+      } catch {
+        result(failure("io"))
+      }
     case "pickFolder":
       guard reply == nil else { return result(failure("busy")) }
       reply = result

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
+import 'package:hilody/src/platform/state/device_id_provider.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/plugins/domain/install/held_package.dart';
 import 'package:hilody/src/plugins/domain/install/install_result.dart';
@@ -206,6 +207,7 @@ Future<void> pumpFlowHost(
           ]),
         ),
         storeOpsProvider.overrideWithValue(FakeStoreOps()),
+        deviceIdProvider.overrideWithValue('test-device'),
         settingsStoreProvider.overrideWithValue(
           settings ?? MemorySettingsStore(),
         ),

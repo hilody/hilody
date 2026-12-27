@@ -16,6 +16,7 @@ import 'package:hilody/src/online/state/search/suggest_controller.dart';
 import 'package:hilody/src/online/ui/search/online_search_routes.dart';
 import 'package:hilody/src/online/ui/genre/online_genre_routes.dart';
 import 'package:hilody/src/online/ui/see_all/online_see_all_routes.dart';
+import 'package:hilody/src/platform/state/device_id_provider.dart';
 import 'package:hilody/src/plugins/data/install/plugin_activity.dart';
 import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
 import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
@@ -99,6 +100,7 @@ Future<OnlineHarness> pumpOnline(
     // No automatic retry of a failed read: its timer outlives the test.
     retry: (_, _) => null,
     overrides: <Override>[
+      deviceIdProvider.overrideWithValue('test-device'),
       settingsStoreProvider.overrideWithValue(settingsStore),
       // The sources list and the Free lock the root and the gate read: by
       // default the one fake source, nothing missing, Pro unlocked.

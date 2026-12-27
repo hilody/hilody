@@ -4,36 +4,64 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
 import '../../platform/domain/setting.dart';
+import '../../platform/state/device_id_provider.dart';
 import '../../platform/state/settings_providers.dart';
 import '../domain/run/web_session.dart';
 import 'plugin_store_providers.dart';
 
 final _log = Logger('plugins.webSession');
 
-/// By install id. A value of the wrong shape reads as nothing allowed.
-Map<String, WebSessionGrant> decodeWebSessions(Object? json) {
+/// By install id. A value of the wrong shape reads as nothing allowed, and so
+/// does one switched on elsewhere: settings travel to a new phone or come back
+/// from a backup, the id of [device] does not.
+Map<String, WebSessionGrant> decodeWebSessions(
+  Object? json,
+  String Function() device,
+) {
   if (json is! Map) throw const FormatException('not a map');
   return {
     for (final MapEntry(:key, :value) in json.entries)
-      if (value case {'at': final int at, 'host': final String host}
-          when key is String)
+      if (value
+          case {
+            'at': final int at,
+            'host': final String host,
+            'device': final String on,
+          }
+          when key is String && on == device())
         key: (installedAt: at, host: host),
   };
 }
 
-/// Settings key `plugins.webSession`.
-final Setting<Map<String, WebSessionGrant>> webSessionSetting = Setting(
+/// Settings key `plugins.webSession`. [device] is only asked when there is a
+/// permission to read or write.
+Setting<Map<String, WebSessionGrant>> webSessionSetting(
+  String Function() device,
+) => Setting(
   'plugins.webSession',
   const {},
-  decode: decodeWebSessions,
+  decode: (json) => decodeWebSessions(json, device),
   encode: (grants) => {
     for (final MapEntry(:key, :value) in grants.entries)
-      key: {'at': value.installedAt, 'host': value.host},
+      key: {'at': value.installedAt, 'host': value.host, 'device': device()},
   },
 );
 
+// shortcut: the last two labels, so all of `co.uk` is one site and more is
+// turned off than was cleared; take a public suffix list if that bothers.
+String _siteOf(String host) {
+  final labels = host.split('.');
+  return labels.skip(labels.length > 2 ? labels.length - 2 : 0).join('.');
+}
+
 class WebSessionNotifier extends SettingNotifier<Map<String, WebSessionGrant>> {
-  WebSessionNotifier() : super(webSessionSetting);
+  factory WebSessionNotifier() {
+    late final WebSessionNotifier notifier;
+    return notifier = WebSessionNotifier._(
+      webSessionSetting(() => notifier.ref.read(deviceIdProvider)),
+    );
+  }
+
+  WebSessionNotifier._(super.setting);
 
   /// Plugins that are gone drop out here; an unknown list drops nothing.
   Future<void> allow(String installId, WebSessionGrant grant) {
@@ -51,10 +79,12 @@ class WebSessionNotifier extends SettingNotifier<Map<String, WebSessionGrant>> {
   Future<void> revoke(String installId) =>
       _revokeWhere((id, _) => id == installId);
 
-  /// The cookies of [host] were cleared: the next sign-in may be another
-  /// account.
-  Future<void> revokeHost(String host) =>
-      _revokeWhere((_, grant) => grant.host == host);
+  /// The cookies of [host]'s site were cleared (Android clears the whole
+  /// registrable domain): the next sign-in may be another account.
+  Future<void> revokeSite(String host) {
+    final site = _siteOf(host);
+    return _revokeWhere((_, grant) => _siteOf(grant.host) == site);
+  }
 
   Future<void> revokeAll() => _revokeWhere((_, _) => true);
 

@@ -98,6 +98,14 @@ void main() {
         expect(_clearEnabled(tester, _clearStorage), isFalse);
       });
 
+      testWidgets('a size that cannot be read can still be cleared', (
+        tester,
+      ) async {
+        await _pump(tester, run: RunState(sizesFail: true), size: size);
+        expect(_clearEnabled(tester, _clearStorage), isTrue);
+        expect(_clearEnabled(tester, _clearLyrics), isTrue);
+      });
+
       testWidgets('Clear asks, clears the storage and says so', (tester) async {
         final run = RunState(storageBytes: 38 * 1024);
         await _pump(tester, run: run, size: size);

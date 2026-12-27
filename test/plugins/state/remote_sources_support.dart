@@ -9,6 +9,7 @@ import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/extension/domain/license.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/media/domain/remote_track_info.dart';
+import 'package:hilody/src/platform/state/device_id_provider.dart';
 import 'package:hilody/src/platform/state/document_picker_provider.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
@@ -64,6 +65,7 @@ class SourceWorld {
 
   ProviderContainer _open() => ProviderContainer(
     overrides: [
+      deviceIdProvider.overrideWithValue('test-device'),
       settingsStoreProvider.overrideWithValue(_settings),
       appDatabaseProvider.overrideWithValue(db),
       appPathsProvider.overrideWithValue(TestAppPaths.single(dir)),

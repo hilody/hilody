@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/platform/domain/web_cookies.dart';
+import 'package:hilody/src/platform/state/device_id_provider.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/plugins/domain/net/plugin_fetch_rules.dart';
 import 'package:hilody/src/plugins/data/logs/plugin_log_reader.dart';
@@ -301,7 +302,10 @@ void main() {
   test('a permission taken back is flushed to disk at once', () async {
     final store = _FlushCountingStore();
     final container = ProviderContainer(
-      overrides: [settingsStoreProvider.overrideWithValue(store)],
+      overrides: [
+        settingsStoreProvider.overrideWithValue(store),
+        deviceIdProvider.overrideWithValue('test-device'),
+      ],
     );
     addTearDown(container.dispose);
     final grants = container.read(webSessionProvider.notifier);

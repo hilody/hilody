@@ -7,10 +7,17 @@ import 'translate_spec.dart';
 /// plugin that declares a `script.lyrics` entry). Advisory only for listing:
 /// the host still accepts romanized/ruby output when a plugin omits it.
 class LyricsSpec {
-  const LyricsSpec({this.romanized = false, this.wordTimed = false});
+  const LyricsSpec({
+    this.romanized = false,
+    this.synced = false,
+    this.wordTimed = false,
+  });
 
   /// Whether the plugin advertises romanized or ruby output alongside lyrics.
   final bool romanized;
+
+  /// Whether the plugin can answer with a time for each line.
+  final bool synced;
 
   /// Whether the plugin can answer with a time for each word.
   final bool wordTimed;
@@ -19,10 +26,11 @@ class LyricsSpec {
   bool operator ==(Object other) =>
       other is LyricsSpec &&
       other.romanized == romanized &&
+      other.synced == synced &&
       other.wordTimed == wordTimed;
 
   @override
-  int get hashCode => Object.hash(romanized, wordTimed);
+  int get hashCode => Object.hash(romanized, synced, wordTimed);
 }
 
 /// A checked `plugin.json`. Built by `parseManifest`; it is a read-only view:

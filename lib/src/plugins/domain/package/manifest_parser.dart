@@ -147,6 +147,7 @@ LyricsSpec? _readLyricsSpec(Object? value) {
   if (block == null) invalid('lyrics');
   return LyricsSpec(
     romanized: readBool(block, 'romanized', 'lyrics'),
+    synced: readBool(block, 'synced', 'lyrics'),
     wordTimed: readBool(block, 'wordTimed', 'lyrics'),
   );
 }

@@ -11889,6 +11889,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsAbilityFindLyrics => 'Find lyrics';
 
   @override
+  String get pluginsAbilitySynced => 'Line by line';
+
+  @override
   String get pluginsAbilityWordTimed => 'Word by word (karaoke)';
 
   @override

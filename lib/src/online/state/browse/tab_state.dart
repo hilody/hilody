@@ -88,7 +88,7 @@ final class TabLoaded extends TabState {
 
   final TabContent content;
 
-  /// Token of the next page of a flat list; null = nothing more.
+  /// Token of the next page; null = nothing more.
   final String? next;
   final int pagesLoaded;
   final int rowsLoaded;

@@ -62,6 +62,7 @@ class RunState {
   RunState({
     this.storageBytes = 0,
     this.savedLyrics = SavedLyricsStats.none,
+    this.sizesFail = false,
     this.errorsToday = 0,
     this.entries = const [],
     this.pausedUntil,
@@ -74,6 +75,9 @@ class RunState {
 
   final int storageBytes;
   final SavedLyricsStats savedLyrics;
+
+  /// Reading what is kept fails.
+  final bool sizesFail;
   final int errorsToday;
   final List<RunLogEvent> entries;
   final DateTime? pausedUntil;
@@ -89,8 +93,12 @@ class RunState {
   List<Override> get overrides => [
     pluginDataOpsProvider.overrideWithValue(ops),
     fileManagerProvider.overrideWithValue(files),
-    pluginStorageBytesProvider.overrideWith((ref, id) async => storageBytes),
-    savedLyricsStatsProvider.overrideWith((ref, id) async => savedLyrics),
+    pluginStorageBytesProvider.overrideWith(
+      (ref, id) async => sizesFail ? throw StateError('read') : storageBytes,
+    ),
+    savedLyricsStatsProvider.overrideWith(
+      (ref, id) async => sizesFail ? throw StateError('read') : savedLyrics,
+    ),
     pluginLogSummaryProvider.overrideWith(
       (ref, id) =>
           summaryOf?.call(id) ??
