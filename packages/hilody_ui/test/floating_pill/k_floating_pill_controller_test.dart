@@ -58,6 +58,7 @@ void main() {
     controller.tuck();
     await tester.pumpAndSettle();
     expect(pillRect(tester).left, 228);
+    expect(pillOpacity(tester), 1);
     await gesture.moveBy(const Offset(-100, 0));
     controller.wake(animate: false);
     await tester.pump();
