@@ -9,6 +9,7 @@ import '../../playback/state/playback_providers.dart';
 import '../../playback/state/small_player_providers.dart';
 import '../../playback/ui/bubble_player.dart';
 import '../../screens/first_run/state/first_run_gate.dart';
+import '../../shell/state/card_slot.dart';
 import '../../shell/state/mobile_sidebar_state.dart';
 import '../state/router_provider.dart';
 import '../state/top_routes.dart';
@@ -101,6 +102,7 @@ class _BubbleState extends ConsumerState<_Bubble> {
             floor: scope.floor,
             hidden: hidden || covered,
             onOpen: ref.read(nowPlayingPanelProvider.notifier).open,
+            cardShows: () => ref.read(cardSlotProvider).shows?.call() ?? false,
           ),
         ),
       ),

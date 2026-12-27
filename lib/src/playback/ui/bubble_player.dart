@@ -25,7 +25,11 @@ class BubblePlayer extends ConsumerStatefulWidget {
     required this.onOpen,
     required this.floor,
     required this.hidden,
+    required this.cardShows,
   });
+
+  /// Whether the dock's card would be on screen if it were the style now.
+  final bool Function() cardShows;
 
   /// A tap on the cover.
   final VoidCallback onOpen;
@@ -46,6 +50,21 @@ class _BubblePlayerState extends ConsumerState<BubblePlayer> {
     _stopping = false;
   }
 
+  /// A hold walks through the button sets, then gives the card its turn where
+  /// the card can show.
+  void _hold() {
+    final buttons = ref.read(bubbleButtonsProvider);
+    if (buttons == BubbleButtons.both && widget.cardShows()) {
+      ref.read(smallPlayerProvider.notifier).set(SmallPlayer.card);
+    }
+    ref
+        .read(bubbleButtonsProvider.notifier)
+        .set(
+          BubbleButtons.values[(buttons.index + 1) %
+              BubbleButtons.values.length],
+        );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -64,8 +83,7 @@ class _BubblePlayerState extends ConsumerState<BubblePlayer> {
           .read(bubblePlaceProvider.notifier)
           .set(BubblePlace(BubbleSide.values.byName(side.name), height)),
       onCoverTap: widget.onOpen,
-      // A hold changes the style; nothing does yet.
-      onCoverHold: () {},
+      onCoverHold: _hold,
       semanticLabel: l10n.playbackPlayer,
       coverLabel: l10n.playbackOpenNowPlaying,
       coverHoldLabel: l10n.playbackBubbleChangeStyle,
