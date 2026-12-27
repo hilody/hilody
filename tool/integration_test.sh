@@ -23,8 +23,8 @@
 #          are pushed to /sdcard/Music/hilody-it/ and indexed; a background
 #          loop keeps granting the media permissions of the phone's SDK with
 #          `pm grant` until the test ends (no system dialog). The Nix SDK
-#          package is copied through a temporary pubspec_overrides.yaml (the
-#          script refuses to start if one exists; tool/android_writable_sdk.sh).
+#          package is copied through a temporary pubspec_overrides.yaml; an
+#          existing one is merged and restored (tool/android_writable_sdk.sh).
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
