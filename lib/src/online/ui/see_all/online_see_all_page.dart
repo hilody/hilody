@@ -173,6 +173,8 @@ class _LoadedState extends ConsumerState<_Loaded> {
     final tab = TabLoaded(
       content: TabFlat(section.cards, ranked: section.ranked),
       rowsLoaded: section.cards.length,
+      // Only says that there is more ("200+ bài"); nothing is loaded here.
+      next: mayGrow ? '' : null,
     );
     _queue = browseQueueCards(tab);
     return DetailFrame(

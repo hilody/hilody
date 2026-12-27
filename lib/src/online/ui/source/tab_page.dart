@@ -121,7 +121,12 @@ class _TabPageState extends ConsumerState<TabPage> {
     } else if (tab.pagesLoaded > before.pagesLoaded) {
       _idle = _height(tab) > _height(before) ? 0 : _idle + 1;
     }
-    if (tab.next == null || tab.refreshing || tab.paging is! PagingIdle) return;
+    if (tab.next == null ||
+        tab.refreshing ||
+        tab.refreshFailure != null ||
+        tab.paging is! PagingIdle) {
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final tail = _tail.currentContext;
       if (tail == null) return;
