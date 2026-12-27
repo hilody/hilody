@@ -557,7 +557,7 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
         layers: flightLayers(
           small,
           _pageFlight!,
-          fromOrigin: bubble ? _origin : null,
+          fromOrigin: null,
           ancestor: () => _stackKey.currentContext?.findRenderObject(),
           toAncestor: () => _pageKey.currentContext?.findRenderObject(),
         ),
