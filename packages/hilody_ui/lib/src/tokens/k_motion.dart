@@ -191,6 +191,39 @@ abstract final class KMotion {
   }
 }
 
+/// Gesture thresholds and timings of `KFloatingPill`, in logical px.
+abstract final class KPillFeel {
+  /// Movement after which a touch is a drag, not a tap or a hold.
+  static const double dragSlop = 8;
+
+  /// Pushed this far past its resting margin, the pill tucks into the edge.
+  static const double tuckPush = 24;
+
+  /// Sideways speed (px/s) from which a flick at its own edge tucks it.
+  static const double flickSpeed = 300;
+
+  /// A throw lands where it would be this many seconds later.
+  static const double throwSeconds = 0.12;
+
+  /// Only the last part of a drag gives its release speed.
+  static const Duration velocityWindow = Duration(milliseconds: 100);
+
+  /// A finger that stood this long before lifting throws nothing.
+  static const Duration stillAfter = Duration(milliseconds: 80);
+
+  /// Hold on the cover.
+  static const Duration hold = Duration(milliseconds: 500);
+
+  /// One press of the up or down arrow.
+  static const double keyStep = 32;
+
+  /// Where a pill never placed yet stands, from the top of its range.
+  static const double defaultHeight = 0.72;
+
+  /// Opacity changes: tucking, coming back, hiding.
+  static const Duration fade = Duration(milliseconds: 200);
+}
+
 /// Spring tokens (04 §3.5): snappy = select/press, gentle = sheets/pages,
 /// bouncy = mini player to Now Playing.
 abstract final class KSpring {

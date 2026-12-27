@@ -26,8 +26,9 @@ import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody/src/screens/settings/state/appearance_settings.dart';
 import 'package:hilody/src/screens/settings/state/display_settings.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_preview_card.dart'
-    show SeekDemoBar;
+    show SeekDemoBar, SeekPreviewCard;
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_style_labels.dart';
+import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_tuning.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:path_provider/path_provider.dart'
     show getExternalStorageDirectory;
@@ -38,10 +39,10 @@ import 'support/harness.dart';
 const _p = 'SEEKTUNING-CHECK';
 
 /// Self-check of per-style seek bar tuning (Cài đặt › Giao diện › Thanh tua):
-/// the style cards with the passive ★ and ⚙, the "Dùng ★" row and picker, the
-/// sheet of every built-in style (one ↺ in the header with Hoàn tác, Nét, ★ switch),
-/// the Xem trước footer and notices, and the flat bar's Chấm / Đoạn strokes in
-/// Now Playing (press, hover, mini player unchanged).
+/// the style cards with the passive ★, the "Dùng ★" row and picker, the Tuỳ
+/// chỉnh block of every built-in style (one ↺ in its head with Hoàn tác, Nét),
+/// the Xem trước notices, and the flat bar's Chấm / Đoạn strokes in Now
+/// Playing (press, hover, mini player unchanged).
 ///
 /// Linux runs the desktop shell at 1400x900, then the mobile shell at 412x915
 /// (text 100 % and 200 %); Android runs at the phone's size. Screenshots go to
@@ -57,7 +58,7 @@ const _p = 'SEEKTUNING-CHECK';
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('per-style seek bar tuning: page, sheets, picker, NP', (
+  testWidgets('per-style seek bar tuning: page, options, picker, NP', (
     tester,
   ) async {
     final platform = Platform.isAndroid ? 'android' : 'linux';
@@ -288,14 +289,17 @@ void main() {
 
     // ---- finders --------------------------------------------------------
     final cards = find.byType(KSeekStyleCard);
-    final frame = find.byType(KCustomiseSheetFrame);
+    final frame = find.byType(SeekTuneSection);
+    final head = find.byType(KDisclosureHead);
+    bool isOpen() =>
+        head.evaluate().isNotEmpty && tester.widget<KDisclosureHead>(head).open;
     Finder segRow(String title) => find.ancestor(
       of: find.text(title),
       matching: find.byWidgetPredicate(
         (w) => w.runtimeType.toString().startsWith('KSegmentedRow'),
       ),
     );
-    // The sheet has no per-row reset any more: this must stay empty.
+    // There is no per-row reset: this must stay empty.
     Finder rowReset(String title) =>
         find.descendant(of: segRow(title), matching: find.byIcon(KIcons.reset));
     Finder pick(String row, String label) =>
@@ -313,29 +317,18 @@ void main() {
       await settle();
     }
 
-    Future<void> openSheet(String state) async {
-      await reveal(find.text(l10n().settingsSeekBarTune));
-      await tapC(find.text(l10n().settingsSeekBarTune).first);
-      await app.pumpUntil(
-        () => frame.evaluate().isNotEmpty,
-        what: 'the customise sheet ($state)',
-      );
+    Future<void> openBlock(String state) async {
+      await reveal(head);
+      if (!isOpen()) await tapC(head);
+      await app.pumpUntil(isOpen, what: 'Tuỳ chỉnh to open ($state)');
       await settle();
-      drainErrors('open sheet $state');
+      drainErrors('open block $state');
     }
 
-    Future<void> closeSheet() async {
-      await tapC(
-        find.byWidgetPredicate(
-          (w) =>
-              w is KIconButton &&
-              w.tooltip == l10n().settingsSeekBarCustomiseClose,
-        ),
-      );
-      await app.pumpUntil(
-        () => frame.evaluate().isEmpty,
-        what: 'the customise sheet to close',
-      );
+    Future<void> closeBlock() async {
+      await reveal(head);
+      if (isOpen()) await tapC(head);
+      await app.pumpUntil(() => !isOpen(), what: 'Tuỳ chỉnh to close');
       await settle();
     }
 
@@ -347,7 +340,7 @@ void main() {
 
     String name(SeekBarStyle s) => seekBarStyleTitle(l10n(), s);
 
-    // The one ↺ in the sheet header, found by its tooltip.
+    // The one ↺ in the head, there only while something differs from the origin.
     Finder headerReset(SeekBarStyle style) => find.byWidgetPredicate(
       (w) =>
           w is KIconButton &&
@@ -355,11 +348,11 @@ void main() {
       description: 'header reset',
     );
     bool headerResetOn(SeekBarStyle style) =>
-        tester.widget<KIconButton>(headerReset(style)).onPressed != null;
+        headerReset(style).evaluate().isNotEmpty;
 
     // ---- states ---------------------------------------------------------
 
-    /// Cards: ★ on one card, ⚙ on the chosen one only, one chosen; a tap on
+    /// Cards: ★ on one card, no ⚙, one chosen; a tap on
     /// another card moves only the choice.
     Future<void> cardsState(String prefix, {bool at200 = false}) async {
       await setTuning(SeekStyleTuning.empty);
@@ -403,8 +396,8 @@ void main() {
         '$prefix: ★ cards $stars',
       );
       check(
-        gears.where((g) => g > 0).length == 1 && gears.first == 1,
-        '$prefix: ⚙ marks $gears (only the chosen card)',
+        gears.every((g) => g == 0),
+        '$prefix: ⚙ marks $gears (the row has none)',
       );
       check(
         starIcons.where((g) => g > 0).length == 1,
@@ -446,17 +439,9 @@ void main() {
       await shot('$prefix-cards-squiggle-chosen');
       await setStyle(SeekBarStyle.bars);
       if (!at200) {
-        // Footer of Xem trước.
-        await reveal(find.text(l10n().settingsSeekBarTune));
-        final foot = find.textContaining(
-          l10n().settingsSeekBarInUse,
-          findRichText: true,
-        );
-        check(foot.evaluate().isNotEmpty, '$prefix: no "Đang dùng:" footer');
-        check(
-          find.text(l10n().settingsSeekBarTune).evaluate().isNotEmpty,
-          '$prefix: no Tuỳ chỉnh button in the footer',
-        );
+        // Tuỳ chỉnh is in the preview card.
+        await reveal(head);
+        check(head.evaluate().length == 1, '$prefix: no Tuỳ chỉnh head');
       }
     }
 
@@ -564,9 +549,9 @@ void main() {
       await setFallback(SeekBarFallback.flat);
     }
 
-    /// One sheet: the header ↺ is dim at the origin, lit after an edit, resets
-    /// the whole style with a toast and Hoàn tác; no row has a reset.
-    Future<void> sheetState(
+    /// One style: no ↺ at the origin, one in the head after an edit, which
+    /// resets the whole style with a toast and Hoàn tác; no row has a reset.
+    Future<void> tuneState(
       String prefix,
       SeekBarStyle style,
       List<(String row, String label)> edits,
@@ -574,27 +559,24 @@ void main() {
       await setTuning(SeekStyleTuning.empty);
       await setStyle(style);
       await openPage();
-      await openSheet(style.name);
-      final tag = '$prefix-sheet-${style.name}';
+      await openBlock(style.name);
+      final tag = '$prefix-tune-${style.name}';
       check(
-        find
-            .text(l10n().settingsSeekBarCustomiseTitle(name(style)))
-            .evaluate()
-            .isNotEmpty,
-        '$tag: no title "Tuỳ chỉnh · ${name(style)}"',
+        tester.widget<KDisclosureHead>(head).semanticLabel ==
+            l10n().settingsSeekBarTuneFor(name(style)),
+        '$tag: the head does not name ${name(style)}',
       );
-      check(headerReset(style).evaluate().length == 1, '$tag: no header ↺');
-      check(!headerResetOn(style), '$tag: header ↺ lit at the origin');
+      check(!headerResetOn(style), '$tag: header ↺ at the origin');
       for (final (row, _) in edits) {
         check(rowReset(row).evaluate().isEmpty, '$tag: ↺ on row "$row"');
       }
       await shot('$tag-default');
 
-      // First edit: the header ↺ lights, no row gets one.
+      // First edit: the head gets its ↺, no row does.
       await tapC(pick(edits.first.$1, edits.first.$2));
       await settle();
       check(changed(style).length == 1, '$tag: ${changed(style)} after 1 edit');
-      check(headerResetOn(style), '$tag: header ↺ dim after an edit');
+      check(headerResetOn(style), '$tag: no header ↺ after an edit');
       check(rowReset(edits.first.$1).evaluate().isEmpty, '$tag: a row has a ↺');
       await shot('$tag-changed');
 
@@ -609,10 +591,14 @@ void main() {
       );
       final before = tuning();
       await shot('$tag-all-changed');
+      await reveal(head);
       await tapC(headerReset(style));
       await settle();
       check(changed(style).isEmpty, '$tag: reset left ${changed(style)}');
-      check(!headerResetOn(style), '$tag: header ↺ lit after the reset');
+      check(
+        !headerResetOn(style),
+        '$tag: header ↺ still there after the reset',
+      );
       check(
         find
             .text(l10n().settingsSeekBarResetDone(name(style)))
@@ -624,7 +610,7 @@ void main() {
       if (toast.evaluate().isNotEmpty) {
         debugPrint(
           '$_p toast $tag rect=${tester.getRect(toast.first)} '
-          'sheet=${tester.getRect(frame.first)}',
+          'block=${tester.getRect(frame.first)}',
         );
       }
       await shot('$tag-reset-toast');
@@ -632,72 +618,8 @@ void main() {
       await tapC(find.text(l10n().settingsSeekBarColourUndo));
       await settle();
       check(tuning() == before, '$tag: Hoàn tác did not restore the values');
-      check(headerResetOn(style), '$tag: header ↺ dim after Hoàn tác');
+      check(headerResetOn(style), '$tag: no header ↺ after Hoàn tác');
       drainErrors(tag);
-    }
-
-    /// The ★ switch in the sheets of Lượn and Thanh phẳng.
-    Future<void> starSwitchState(String prefix) async {
-      for (final (style, holderFirst) in [
-        (SeekBarStyle.flat, true),
-        (SeekBarStyle.squiggle, false),
-      ]) {
-        await setFallback(SeekBarFallback.flat);
-        await setStyle(style);
-        await openPage();
-        await openSheet('star-${style.name}');
-        final tag = '$prefix-star-${style.name}';
-        final sw = find.byType(KSwitchRow);
-        await reveal(sw, within: frame);
-        check(
-          sw.evaluate().length == 1,
-          '$tag: ${sw.evaluate().length} switches',
-        );
-        final row = tester.widget<KSwitchRow>(sw);
-        check(row.value == holderFirst, '$tag: switch value ${row.value}');
-        check(
-          (row.onChanged == null) == holderFirst,
-          '$tag: locked=${row.onChanged == null}, want $holderFirst',
-        );
-        await shot('$tag-before');
-        if (!holderFirst) {
-          await tapC(sw);
-          await settle();
-          check(
-            container.read(seekBarFallbackProvider) == SeekBarFallback.squiggle,
-            '$tag: switch did not move ★',
-          );
-          check(
-            container.read(seekStyleChoiceProvider) == BuiltinSeekStyle(style),
-            '$tag: switch changed the chosen style',
-          );
-          check(
-            find
-                .text(l10n().settingsSeekBarFallbackMoved(name(style)))
-                .evaluate()
-                .isNotEmpty,
-            '$tag: no toast for the moved ★',
-          );
-          check(
-            tester.widget<KSwitchRow>(sw).onChanged == null,
-            '$tag: switch not locked once it holds ★',
-          );
-          await shot('$tag-after');
-        }
-        await closeSheet();
-      }
-      // The four wave styles have no ★ switch.
-      for (final style in waveSeekBarStyles) {
-        await setStyle(style);
-        await openPage();
-        await openSheet('noswitch-${style.name}');
-        check(
-          find.byType(KSwitchRow).evaluate().isEmpty,
-          '$prefix: ${style.name} sheet has a ★ switch',
-        );
-        await closeSheet();
-      }
-      await setFallback(SeekBarFallback.flat);
     }
 
     /// Thanh phẳng Nét at thickness thin / mid / thick.
@@ -705,7 +627,7 @@ void main() {
       await setTuning(SeekStyleTuning.empty);
       await setStyle(SeekBarStyle.flat);
       await openPage();
-      await openSheet('stroke');
+      await openBlock('stroke');
       final thick = l10n().settingsSeekBarRowThickness;
       final stroke = l10n().settingsSeekBarRowStroke;
       final l = l10n();
@@ -720,7 +642,7 @@ void main() {
         ('dashes', l.settingsSeekBarOptDashes, FlatStroke.dashes),
       ];
       final bar = find.descendant(
-        of: frame,
+        of: find.byType(SeekPreviewCard),
         matching: find.byType(SeekDemoBar),
       );
       for (final (tName, tLabel, tValue) in thicknesses) {
@@ -742,9 +664,10 @@ void main() {
         }
       }
       drainErrors('$prefix stroke');
+      await reveal(head);
       await tapC(headerReset(SeekBarStyle.flat));
       await settle();
-      await closeSheet();
+      await closeBlock();
     }
 
     /// Now Playing with Thanh phẳng Chấm and Đoạn: mid song, press, hover.
@@ -825,12 +748,11 @@ void main() {
       await cardsState(prefix);
       await noticeState(prefix);
       await pickerState(prefix);
-      await sheetState(prefix, SeekBarStyle.bars, [
+      await tuneState(prefix, SeekBarStyle.bars, [
         (l10n().settingsSeekBarRowDensity, l10n().settingsSeekBarOptDense),
         (l10n().settingsSeekBarRowRest, l10n().settingsSeekBarOptOutline),
       ]);
-      await closeSheet();
-      await starSwitchState(prefix);
+      await closeBlock();
 
       // Mini player: unchanged by a tuning change.
       container.read(routerProvider).go('/library/songs');
@@ -867,18 +789,17 @@ void main() {
       await settle();
     }
 
-    /// 200 % text at phone size: cards, ★ row, picker, flat sheet.
+    /// 200 % text at phone size: cards, ★ row, picker, flat options.
     Future<void> bigTextPhase(String prefix, Size? size) async {
       await setView(size, 2);
       final p = '$prefix-200';
       await cardsState(p, at200: true);
       await pickerState(p);
-      await sheetState(p, SeekBarStyle.flat, [
+      await tuneState(p, SeekBarStyle.flat, [
         (l10n().settingsSeekBarRowThickness, l10n().settingsSeekBarOptThick),
         (l10n().settingsSeekBarRowStroke, l10n().settingsSeekBarOptDots),
       ]);
-      await closeSheet();
-      await starSwitchState(p);
+      await closeBlock();
       await setView(size, 1);
     }
 
@@ -909,7 +830,7 @@ void main() {
         await mobilePhase('android', null);
         await bigTextPhase('android', null);
       } else {
-        // Desktop shell: page, sheets (side sheet), picker, Now Playing panel.
+        // Desktop shell: page, options, picker, Now Playing panel.
         await cardsState('desktop');
         await noticeState('desktop');
         await pickerState('desktop');
@@ -984,10 +905,9 @@ void main() {
             ],
           ),
         ]) {
-          await sheetState('desktop', style, edits);
-          await closeSheet();
+          await tuneState('desktop', style, edits);
+          await closeBlock();
         }
-        await starSwitchState('desktop');
         await strokeState('desktop');
         container.read(routerProvider).go('/library/songs');
         await settle();
