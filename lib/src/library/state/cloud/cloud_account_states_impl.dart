@@ -214,7 +214,7 @@ Future<void> retryCloudAccount(WidgetRef ref, String uid) async {
 Future<Result<T, SourceError>> withCloudAccount<T>(
   WidgetRef ref,
   String uid,
-  _LentWork<T> body,
+  LentWork<T> body,
 ) => _lend(
   ref.read(cloudAccountSessionsProvider),
   ref.read(cloudServicesProvider).connections,
@@ -227,7 +227,7 @@ Future<Result<T, SourceError>> withCloudAccount<T>(
 Future<Result<T, SourceError>> withCloudAccountFrom<T>(
   Ref ref,
   String uid,
-  _LentWork<T> body,
+  LentWork<T> body,
 ) => _lend(
   ref.read(cloudAccountSessionsProvider),
   ref.read(cloudServicesProvider).connections,
@@ -235,7 +235,8 @@ Future<Result<T, SourceError>> withCloudAccountFrom<T>(
   body,
 );
 
-typedef _LentWork<T> = Future<Result<T, SourceError>> Function(
+/// What runs on a borrowed connection.
+typedef LentWork<T> = Future<Result<T, SourceError>> Function(
   StorageProvider provider,
   CancelToken cancel,
 );
@@ -244,7 +245,7 @@ Future<Result<T, SourceError>> _lend<T>(
   CloudAccountSessions sessions,
   CloudConnections connections,
   String uid,
-  _LentWork<T> body,
+  LentWork<T> body,
 ) async {
   await sessions.ready;
   final account = sessions.live(uid);
