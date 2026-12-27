@@ -5900,7 +5900,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsRootAppearanceDesc =>
-      'Theme, language, colors, text, seek bar, tabs';
+      'Theme, language, colors, text, seek bar, lyrics style, tabs';
 
   @override
   String get settingsRootLibrary => 'Library';
@@ -5924,7 +5924,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsRootLyricsDesc =>
-      'Display, search and save, sources, translation';
+      'Transliteration, search and save, sources, translation';
 
   @override
   String get settingsRootPlugins => 'Plugins';
@@ -6074,12 +6074,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAppearanceDisplayTitle => 'Display';
 
   @override
-  String get settingsAppearanceNowPlayingCover => 'Now Playing cover';
-
-  @override
-  String get settingsCoverSection => 'Cover kind';
-
-  @override
   String get settingsCoverHint =>
       'Only the phone\'s Now Playing changes. The mini player, lists and notifications keep the square cover. A song without art keeps the kind, with the default picture.';
 
@@ -6119,6 +6113,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAppearanceSeekBar => 'Seek bar';
+
+  @override
+  String get settingsNowPlaying => 'Now Playing';
+
+  @override
+  String get settingsNowPlayingCover => 'Cover';
+
+  @override
+  String get settingsNowPlayingLyrics => 'Lyrics';
+
+  @override
+  String settingsNowPlayingValue(String cover, String lyrics) {
+    return 'Cover: $cover · Lyrics: $lyrics';
+  }
+
+  @override
+  String settingsStripPosition(String name, int index, int count) {
+    return '$name, $index of $count';
+  }
+
+  @override
+  String get settingsStripBack => 'Scroll left';
+
+  @override
+  String get settingsStripForward => 'Scroll right';
+
+  @override
+  String get settingsSeekBarAllTitle => 'All seek bar styles';
 
   @override
   String get settingsAppearanceWindowFrame => 'System window frame';
@@ -6180,7 +6202,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSeekBarStylesHint =>
-      'Used in Now Playing and the lyrics screen. The mini player and the player bar keep the flat bar.\n\nTap a style to use it at once. Tap the style in use again or long-press any style to customise just that style.';
+      'Used in Now Playing and the lyrics screen. The mini player and the player bar keep the flat bar.\n\nTap a style to use it at once. Long-press a style to use it and open its Customise.';
 
   @override
   String get settingsSeekBarFallbackMark => 'Fallback style';
@@ -6205,15 +6227,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSeekBarFallbackNoWave => 'No waveform needed';
 
   @override
-  String settingsSeekBarCustomiseTitle(String style) {
-    return 'Customise · $style';
-  }
-
-  @override
   String get settingsSeekBarCustomiseClose => 'Close';
-
-  @override
-  String get settingsSeekBarSheetSubline => 'Built-in style';
 
   @override
   String get settingsSeekBarDescBars =>
@@ -6254,22 +6268,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get settingsSeekBarFallbackSwitch => 'Fallback style ★';
-
-  @override
-  String get settingsSeekBarFallbackSwitchOn =>
-      'Used while a track has no waveform. There is always one fallback: turn it on in another style to replace it.';
-
-  @override
-  String get settingsSeekBarFallbackSwitchOff =>
-      'Use this style while a track has no waveform. The style you chose does not change.';
-
-  @override
-  String settingsSeekBarFallbackMoved(String style) {
-    return '★ Fallback style: $style.';
-  }
-
-  @override
   String get settingsSeekBarRowStroke => 'Stroke';
 
   @override
@@ -6280,9 +6278,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSeekBarOptDashes => 'Dashes';
-
-  @override
-  String get settingsSeekBarInUse => 'In use:';
 
   @override
   String get settingsSeekBarTune => 'Customise';
@@ -6299,6 +6294,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String settingsSeekBarNoticeNoWave(String fallback, String style) {
     return 'This track has no waveform yet, so the fallback style ★ $fallback is shown. $style will show on a track with a waveform.';
+  }
+
+  @override
+  String settingsSeekBarNoticeSampleWave(String style) {
+    return 'Drawn over a sample waveform. This track has none yet, so playing it shows ★ $style.';
   }
 
   @override
@@ -7221,10 +7221,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSeekBarColourMineDesc =>
-      'Uses the Color section of the Seek bar page. The options below do not change.';
-
-  @override
-  String get settingsSeekBarLockedOff => 'Off';
+      'Follows the Color section at the bottom of the page.';
 
   @override
   String settingsLibraryExcludedRescanning(String name) {
@@ -8813,7 +8810,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsStyleSetting => 'Lyrics style';
 
   @override
-  String get lyricsStyleBuiltIn => 'Built in';
+  String get lyricsStyleAll => 'All lyrics styles';
+
+  @override
+  String get lyricsSettingsRomanizeRow => 'Japanese, Chinese and Korean lyrics';
 
   @override
   String get lyricsStyleList => 'List';
@@ -8894,18 +8894,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Lyrics hidden until the next song. Reopen in ⋮.';
 
   @override
-  String get lyricsPlaceSetting => 'Lyrics in Now Playing';
-
-  @override
-  String get lyricsPlaceSection => 'Style';
-
-  @override
   String get lyricsPlaceHint =>
       'Only the phone\'s Now Playing changes. The lyrics screen stays as it is.';
 
   @override
   String get lyricsPlaceSmallScreens =>
-      'On small screens, On the cover, Under the cover and Under the title show as Card.';
+      'On small screens, lyrics show as Card.';
 
   @override
   String get lyricsPlaceCard => 'Card';
@@ -17521,39 +17515,32 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get skinsSeekBarColourOwnDesc =>
-      'Keeps the colors the skin sets. Changing the color on the Seek bar page does not affect this style.';
-
-  @override
-  String get skinsSeekBarColourRoleOnly =>
-      'This skin sets no colors of its own, so it follows the Color section of the Seek bar page.';
+      'The Color section at the bottom of the page does not change this skin.';
 
   @override
   String get skinsSeekBarRemove => 'Remove skin';
+
+  @override
+  String skinsSeekBarRemoveNamed(String style) {
+    return 'Remove skin $style';
+  }
+
+  @override
+  String skinsSeekBarUnreadableDialogTitle(String style) {
+    return 'Cannot read “$style”';
+  }
+
+  @override
+  String get skinsSeekBarUnreadableClose => 'Close';
+
+  @override
+  String get skinsSeekBarUnreadableTitle => 'The skin cannot be read.';
 
   @override
   String get skinsSeekBarLockedImage => 'Skin image';
 
   @override
   String get skinsSeekBarLockedLottie => 'Skin Lottie';
-
-  @override
-  String get skinsSeekBarLockedWaveEffect =>
-      'Always off with a skin: the effect belongs to the skin.';
-
-  @override
-  String get skinsSeekBarLockedFlatEffect =>
-      'Always off with a skin: the effect (thumb, particles, glow) belongs to the skin.';
-
-  @override
-  String get skinsSeekBarLockedImageReason =>
-      'The skin uses its own image thumb.';
-
-  @override
-  String get skinsSeekBarLockedLottieReason =>
-      'The skin uses its own Lottie thumb.';
-
-  @override
-  String get skinsSeekBarUnreadableTitle => 'The skin cannot be read.';
 
   @override
   String get skinsSeekBarUnreadableBroken =>
