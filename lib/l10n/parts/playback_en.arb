@@ -82,6 +82,8 @@
     }
   },
   "playbackStopAndClear": "Stop playback",
+  "playbackBubbleShow": "Show the player",
+  "playbackBubbleChangeStyle": "Change style",
   "playbackStoppedAnnouncement": "Playback stopped",
   "playbackNoticeFirstTrack": "This is the first track",
   "playbackNoticeQueueEnd": "End of the queue",
