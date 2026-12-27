@@ -223,10 +223,7 @@ class _Progress extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final position = watchBarPosition(
-      ref,
-      MediaQuery.sizeOf(context).width * MediaQuery.devicePixelRatioOf(context),
-    );
+    final position = watchBarPosition(ref, kWindowPixelWidth(context));
     final length = position?.seekDuration?.inMilliseconds ?? 0;
     return RepaintBoundary(
       child: Padding(

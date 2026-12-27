@@ -208,8 +208,7 @@ class _PlaybackWaveformSeekBarState
         : main.needsWaveform;
     final pos = watchBarPosition(
       ref,
-      // No bar here is wider than the window.
-      follows ? double.infinity : MediaQuery.sizeOf(context).width * dpr,
+      follows ? double.infinity : kWindowPixelWidth(context),
     );
     final position = pos?.position ?? Duration.zero;
     final duration = pos?.seekDuration;
