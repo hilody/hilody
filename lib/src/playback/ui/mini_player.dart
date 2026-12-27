@@ -6,8 +6,10 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
+import '../domain/small_player.dart';
 import '../state/playback_providers.dart';
 import '../state/player_controller.dart';
+import '../state/small_player_providers.dart';
 import 'flight_source.dart';
 import 'mini_card_drag.dart';
 import 'mini_card_layer.dart';
@@ -30,8 +32,9 @@ final ValueNotifier<bool> _alwaysVisible = ValueNotifier(false);
 ///   panel drag is wired.
 /// - Every drag on the card is decided by [MiniCardDragRecognizer]; a drag
 ///   that starts in the seek band is always a seek.
-/// - Long press (500 ms without moving 10 dp): haptic, then [onOpenQueue].
-///   The release after a long press does not count as a tap.
+/// - Long press (500 ms without moving 10 dp): haptic, then on the cover the
+///   small player becomes the floating pill, anywhere else [onOpenQueue]. The
+///   release after a long press does not count as a tap.
 class MiniPlayer extends ConsumerStatefulWidget {
   const MiniPlayer({
     super.key,
@@ -82,6 +85,19 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
 
   GlobalKey<MiniPlayerVerticalState> get _verticalKey =>
       widget.verticalKey ?? _vertical;
+
+  void _toBubble() {
+    ref.read(bubbleButtonsProvider.notifier).set(BubbleButtons.none);
+    ref.read(smallPlayerProvider.notifier).set(SmallPlayer.bubble);
+  }
+
+  void _onLongPress(Offset at) {
+    if (MiniPlayerBody.holdsCover(at, MiniPlayer.height)) {
+      _toBubble();
+    } else {
+      widget.onOpenQueue();
+    }
+  }
 
   void _onLock(MiniDragLock lock) {
     if (lock == MiniDragLock.x) {
@@ -189,6 +205,7 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
         CustomSemanticsAction(label: l10n.playbackOpenNowPlaying):
             widget.onOpen,
         CustomSemanticsAction(label: l10n.playbackNavQueue): widget.onOpenQueue,
+        CustomSemanticsAction(label: l10n.playbackSwitchToBubble): _toBubble,
         CustomSemanticsAction(label: l10n.playbackNext): () =>
             _command((c) => c.next()),
         CustomSemanticsAction(label: l10n.playbackPrevious): () =>
@@ -218,7 +235,7 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
                       cardHeight: MiniPlayer.height,
                       radius: KRadius.floating,
                       onTap: widget.onOpen,
-                      onLongPress: widget.onOpenQueue,
+                      onLongPress: _onLongPress,
                       onLock: _onLock,
                       onUpdate: _onDragUpdate,
                       onEnd: _onDragEnd,

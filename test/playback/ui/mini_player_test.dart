@@ -14,6 +14,8 @@ import 'package:hilody/src/playback/state/track_info_providers.dart';
 import 'package:hilody/src/playback/ui/track_cover.dart';
 import 'package:hilody/src/playback/domain/audio_engine.dart';
 import 'package:hilody/src/playback/domain/play_intent.dart';
+import 'package:hilody/src/playback/domain/small_player.dart';
+import 'package:hilody/src/playback/state/small_player_providers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/ui/flight_source.dart';
 import 'package:hilody/src/playback/ui/mini_player.dart';
@@ -640,6 +642,126 @@ void main() {
     ];
     expect(labels, containsAll(['Open Now Playing', 'Queue']));
     handle.dispose();
+  });
+
+  group('a hold on the cover', () {
+    Future<List<String>> pump(
+      WidgetTester tester, {
+      TextDirection direction = TextDirection.ltr,
+      List<UiHost>? hosts,
+    }) async {
+      final events = <String>[];
+      final host = await pumpWithPlayer(
+        tester,
+        Directionality(textDirection: direction, child: _player(events)),
+      );
+      hosts?.add(host);
+      return events;
+    }
+
+    /// What a hold at [at] does.
+    Future<String> hold(
+      WidgetTester tester,
+      UiHost host,
+      List<String> events,
+      Offset at,
+    ) async {
+      events.clear();
+      await host.run(
+        tester,
+        () => host.container
+            .read(smallPlayerProvider.notifier)
+            .set(SmallPlayer.card),
+      );
+      final finger = await tester.startGesture(at);
+      await tester.pump(const Duration(milliseconds: 600));
+      await finger.up();
+      await tester.pump();
+      final bubble =
+          host.container.read(smallPlayerProvider) == SmallPlayer.bubble;
+      return [...events, if (bubble) 'bubble'].join(' ');
+    }
+
+    for (final direction in TextDirection.values) {
+      testWidgets('switches to the pill, a hold elsewhere opens the queue '
+          '(${direction.name})', (tester) async {
+        final hosts = <UiHost>[];
+        final events = await pump(tester, direction: direction, hosts: hosts);
+        final host = hosts.single;
+        final card = tester.getRect(find.byType(KFloatingBlock));
+        Offset at(double fromStart, [double? y]) => Offset(
+          direction == TextDirection.ltr
+              ? card.left + fromStart
+              : card.right - fromStart,
+          y ?? card.center.dy,
+        );
+        final band = tester.getRect(find.byType(MiniSeekBand)).top;
+        for (final (place, does) in [
+          (at(7), 'queue'),
+          (at(9), 'bubble'),
+          (at(63), 'bubble'),
+          (at(65), 'queue'),
+          (at(36, card.top + 2), 'bubble'),
+          (at(36, band - 1), 'bubble'),
+          (at(36, band + 1), 'queue'),
+          (tester.getCenter(find.text('T0')), 'queue'),
+        ]) {
+          expect(
+            await hold(tester, host, events, place),
+            does,
+            reason: '$place',
+          );
+        }
+      });
+    }
+
+    testWidgets('sets the pill to cover, play and ✕; neither the release nor '
+        'a drag after it does anything more', (tester) async {
+      final hosts = <UiHost>[];
+      final events = await pump(tester, hosts: hosts);
+      final host = hosts.single;
+      await host.run(
+        tester,
+        () => host.container
+            .read(bubbleButtonsProvider.notifier)
+            .set(BubbleButtons.both),
+      );
+      final card = tester.getRect(find.byType(KFloatingBlock));
+      final finger = await tester.startGesture(
+        card.centerLeft + const Offset(36, 0),
+      );
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(host.container.read(smallPlayerProvider), SmallPlayer.bubble);
+      expect(host.container.read(bubbleButtonsProvider), BubbleButtons.none);
+      await finger.moveBy(const Offset(0, 100));
+      await tester.pump();
+      await finger.up();
+      await tester.pumpAndSettle(const Duration(milliseconds: 100));
+      expect(events, isEmpty);
+      expect(host.h.c.queueState.items, hasLength(6));
+    });
+
+    testWidgets('a screen reader action does the same', (tester) async {
+      final handle = tester.ensureSemantics();
+      final hosts = <UiHost>[];
+      await pump(tester, hosts: hosts);
+      final host = hosts.single;
+      final node = tester.getSemantics(
+        find.byWidgetPredicate(
+          (w) => w is Semantics && w.properties.label == 'Player',
+        ),
+      );
+      tester.binding.pipelineOwner.semanticsOwner!.performAction(
+        node.id,
+        SemanticsAction.customAction,
+        CustomSemanticsAction.getIdentifier(
+          const CustomSemanticsAction(label: 'Switch to bubble'),
+        ),
+      );
+      await tester.pump();
+      expect(host.container.read(smallPlayerProvider), SmallPlayer.bubble);
+      handle.dispose();
+    });
   });
 
   group('drags on the card', () {

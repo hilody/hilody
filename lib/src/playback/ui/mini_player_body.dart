@@ -10,6 +10,7 @@ import '../../../l10n/gen/app_localizations.dart';
 import '../domain/play_failure.dart';
 import '../state/track_info_providers.dart';
 import 'flight_source.dart';
+import 'mini_seek_band.dart';
 import 'track_block.dart';
 import 'track_cover.dart';
 
@@ -41,6 +42,16 @@ class MiniPlayerBody extends ConsumerWidget {
   /// the queue flight.
   static const BorderRadius coverRadius = KRadius.md;
 
+  /// Before the cover, from the card's start edge.
+  static const double coverInset = KSpace.x2;
+
+  /// Whether a hold [at] (from the card's start edge and top) is on the cover:
+  /// its width, over the card's whole height above the seek band.
+  static bool holdsCover(Offset at, double cardHeight) =>
+      at.dx >= coverInset &&
+      at.dx <= coverInset + KMediaCard.coverSize &&
+      at.dy < cardHeight - MiniSeekBand.height;
+
   /// Largest text scale at which a title and an artist line still fit
   /// [cardHeight] with [KSpace.x1] of room above and below.
   static double maxTextScale(double cardHeight) =>
@@ -61,7 +72,7 @@ class MiniPlayerBody extends ConsumerWidget {
         ? child
         : FlightPieceHost(source: flight!, piece: piece, child: child);
     return Padding(
-      padding: const EdgeInsets.only(left: KSpace.x2),
+      padding: const EdgeInsetsDirectional.only(start: coverInset),
       child: Row(
         spacing: KSpace.x3,
         children: [
