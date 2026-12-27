@@ -15,7 +15,10 @@ enum KLatinInput {
   code(TextInputType.visiblePassword),
 
   /// A whole number typed as it is, such as a port.
-  digits(TextInputType.number);
+  digits(TextInputType.number),
+
+  /// A phone number with its `+`.
+  phone(TextInputType.phone);
 
   const KLatinInput(this.keyboard);
 

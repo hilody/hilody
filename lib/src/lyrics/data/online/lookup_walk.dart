@@ -47,7 +47,7 @@ class WalkEnded extends WalkResult {
   final LookupOutcome? outcome;
 }
 
-/// One pass over the sources of a lookup: asks them in the user's order,
+/// One pass over the sources of a lookup: asks them in order,
 /// [sourcesAtOnce] at a time, writes what they answer to the cache and returns
 /// its end. It never records an end; `OnlineLookups` does, so that the dirty
 /// check, the record and `running = false` stay one synchronous step.

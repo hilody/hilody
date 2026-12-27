@@ -257,6 +257,11 @@ void main() {
               controller: TextEditingController(),
               latin: KLatinInput.code,
             ),
+            KTextFieldRow(
+              label: 'Number',
+              controller: TextEditingController(),
+              latin: KLatinInput.phone,
+            ),
             KTextFieldRow(label: 'Name', controller: TextEditingController()),
           ],
         ),
@@ -267,14 +272,15 @@ void main() {
         .toList();
     expect(fields[0].keyboardType, TextInputType.url);
     expect(fields[1].keyboardType, TextInputType.visiblePassword);
-    for (final f in fields.take(2)) {
+    expect(fields[2].keyboardType, TextInputType.phone);
+    for (final f in fields.take(3)) {
       expect(f.autocorrect, isFalse);
       expect(f.enableSuggestions, isFalse);
       expect(f.enableIMEPersonalizedLearning, isFalse);
     }
-    expect(fields[2].autocorrect, isTrue);
-    expect(fields[2].enableSuggestions, isTrue);
-    expect(fields[2].enableIMEPersonalizedLearning, isTrue);
+    expect(fields[3].autocorrect, isTrue);
+    expect(fields[3].enableSuggestions, isTrue);
+    expect(fields[3].enableIMEPersonalizedLearning, isTrue);
   });
 
   testWidgets('a multi-line field ignores latin', (tester) async {

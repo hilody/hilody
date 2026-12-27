@@ -11,7 +11,10 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_telegram/hilody_telegram.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'account_app.dart';
 import 'app.dart';
+
+part 'account_flow.dart';
 
 typedef BotIdentity = ({String uid, String name, String username});
 

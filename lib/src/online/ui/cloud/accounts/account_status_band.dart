@@ -23,18 +23,17 @@ class AccountStatusBand extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     final uid = account.uid;
     final phase = status.phase;
-    final scans =
-        cloudKindOf(
-          ref.watch(extensionRegistryProvider),
-          account.kind,
-        )?.traits.scansIntoLibrary ??
-        false;
+    final kind = cloudKindOf(
+      ref.watch(extensionRegistryProvider),
+      account.kind,
+    );
+    final scans = kind?.traits.scansIntoLibrary ?? false;
     if (phase == SyncPhase.needsLogin) {
       return KInlineNotice(
         icon: KIcons.lockClosed,
         tone: KInlineNoticeTone.error,
         title: l.cloudLogin,
-        message: l.cloudLoginHint,
+        message: kind?.entry.needsLoginText?.call(context) ?? l.cloudLoginHint,
       );
     }
     if (phase == SyncPhase.failed) {

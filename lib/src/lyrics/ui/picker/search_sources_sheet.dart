@@ -19,9 +19,8 @@ Future<void> showSearchSourcesSheet(BuildContext context, TrackId trackId) =>
       builder: (_) => SearchSourcesSheet(trackId: trackId),
     );
 
-/// "Tất cả nguồn" and every source with its result count; the sources that
-/// are off follow under their own title and are searched only with [Tìm].
-/// Choosing a row sets the picker's filter and closes the sheet.
+/// "Tất cả nguồn" and every source with its result count. Choosing a row sets
+/// the picker's filter and closes the sheet.
 class SearchSourcesSheet extends ConsumerWidget {
   const SearchSourcesSheet({super.key, required this.trackId});
 
@@ -33,7 +32,6 @@ class SearchSourcesSheet extends ConsumerWidget {
     final view = ref.watch(pickerViewProvider(trackId));
     final sources = ref.watch(lyricsSourcesProvider);
     final controller = ref.read(pickerControllerProvider(trackId).notifier);
-    final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final byId = {for (final g in view.groups) g.source.id: g.part};
     int count(String id) => byId[id]?.matches.length ?? 0;
@@ -44,10 +42,6 @@ class SearchSourcesSheet extends ConsumerWidget {
       Navigator.of(context).pop();
     }
 
-    final off = [
-      for (final s in sources)
-        if (!s.enabled) s,
-    ];
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -90,56 +84,13 @@ class SearchSourcesSheet extends ConsumerWidget {
                   onTap: () => choose(null),
                 ),
                 for (final s in sources)
-                  if (s.enabled)
-                    SourceChoiceRow(
-                      source: s,
-                      part: byId[s.id],
-                      count: count(s.id),
-                      selected: view.filter == s.id,
-                      onTap: () => choose(s.id),
-                    ),
-                if (off.isNotEmpty) ...[
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      KSpace.x6,
-                      KSpace.x3,
-                      KSpace.x6,
-                      0,
-                    ),
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        l10n.lyricsPickerSourcesOff,
-                        style: text.labelMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
+                  SourceChoiceRow(
+                    source: s,
+                    part: byId[s.id],
+                    count: count(s.id),
+                    selected: view.filter == s.id,
+                    onTap: () => choose(s.id),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      KSpace.x6,
-                      0,
-                      KSpace.x6,
-                      KSpace.x2,
-                    ),
-                    child: Text(
-                      l10n.lyricsPickerSourcesOffCaption,
-                      style: text.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                  for (final s in off)
-                    OffSourceRow(
-                      source: s,
-                      part: byId[s.id],
-                      count: count(s.id),
-                      selected: view.filter == s.id,
-                      onChoose: () => choose(s.id),
-                      onSearch: () => controller.searchDisabled(ids: {s.id}),
-                    ),
-                ],
                 const KGap(KSpace.x2),
               ],
             ),

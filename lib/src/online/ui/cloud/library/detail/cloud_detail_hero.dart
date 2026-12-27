@@ -406,6 +406,7 @@ class _CloudDetailShellState<T> extends State<CloudDetailShell<T>> {
         BrowseFailure(:final error)
             when error.kind == SourceErrorKind.authFailed =>
           CloudNeedsLoginView(
+            kind: widget.kind,
             accountName: widget.accountName,
             onSignIn: () => openCloudAccountPage(
               context,

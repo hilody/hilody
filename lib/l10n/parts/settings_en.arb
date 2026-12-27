@@ -886,13 +886,28 @@
   "@settingsSongSources": {
     "description": "Settings, Library: section of the song info plugins"
   },
-  "settingsSongSourceSwitch": "{name}: use when finding song info",
-  "@settingsSongSourceSwitch": {
-    "description": "Spoken label of a song info source switch",
+  "settingsSongSourcesHint": "When looking up song info, Hilody asks every installed source and you pick the right result. To remove a source, uninstall it on its plugin page.",
+  "settingsSongSourcesEmpty": "No installed plugin can find song info.",
+  "settingsSongSourceAdd": "Add a song info source",
+  "settingsSourcesCountProblems": "{count, plural, =1{1 source} other{{count} sources}} · {problems} need attention",
+  "@settingsSourcesCountProblems": {
     "placeholders": {
-      "name": {
-        "type": "String"
+      "count": {
+        "type": "int"
+      },
+      "problems": {
+        "type": "int"
       }
     }
-  }
+  },
+  "settingsSourcesShowAll": "{count, plural, =1{Show 1 source} other{Show all {count} sources}}",
+  "@settingsSourcesShowAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSourcesShowLess": "Show less",
+  "settingsSourcesLoading": "Reading installed plugins…"
 }

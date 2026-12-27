@@ -100,7 +100,7 @@ void main() {
     await _pump(tester, const LyricsSearching(2));
     expect(find.text('Searching for lyrics…'), findsOneWidget);
     expect(
-      find.text('No lyrics on this device yet · searching 2 enabled sources.'),
+      find.text('No lyrics on this device yet · searching 2 sources.'),
       findsOneWidget,
     );
     expect(byLyricsSpinner(), findsOneWidget);
@@ -112,39 +112,19 @@ void main() {
     expect(byLyricsSpinner(), findsOneWidget);
     await expectStill(tester);
     expect(
-      find.text('No lyrics on this device yet · searching 1 enabled source.'),
+      find.text('No lyrics on this device yet · searching 1 source.'),
       findsOneWidget,
     );
   });
 
-  testWidgets('not found: sources asked and off, and the find button', (
+  testWidgets('not found: the sources asked, and the find button', (
     tester,
   ) async {
-    final pressed = await _pump(tester, const LyricsNotFound(asked: 2, off: 2));
+    final pressed = await _pump(tester, const LyricsNotFound(asked: 2));
     expect(find.text('Searched, no lyrics found'), findsOneWidget);
-    expect(
-      find.text('Searched 2 enabled sources. 2 other sources are off.'),
-      findsOneWidget,
-    );
+    expect(find.text('Searched 2 sources.'), findsOneWidget);
     await tester.tap(_button('Find lyrics online…'));
     expect(pressed, ['find']);
-  });
-
-  testWidgets('not found with no source off drops the second sentence', (
-    tester,
-  ) async {
-    await _pump(tester, const LyricsNotFound(asked: 1, off: 0));
-    expect(find.text('Searched 1 enabled source.'), findsOneWidget);
-  });
-
-  testWidgets('not found with every source off says so', (tester) async {
-    await _pump(tester, const LyricsNotFound(asked: 0, off: 3));
-    expect(
-      find.text(
-        'No lyrics on this device · every online lyrics source is off.',
-      ),
-      findsOneWidget,
-    );
   });
 
   testWidgets('no lyrics plugin: "Add an online lyrics source"', (
@@ -201,7 +181,7 @@ void main() {
       expect(find.text('Network error while searching'), findsOneWidget);
       expect(
         find.text(
-          'Network error searching 2 enabled sources · trying again at '
+          'Network error searching 2 sources · trying again at '
           '21:05.',
         ),
         findsOneWidget,
@@ -274,7 +254,7 @@ void main() {
   });
 
   testWidgets('a button without its callback is not drawn', (tester) async {
-    await _pump(tester, const LyricsNotFound(asked: 1, off: 0), wired: false);
+    await _pump(tester, const LyricsNotFound(asked: 1), wired: false);
     expect(find.bySubtype<ButtonStyleButton>(), findsNothing);
     await _pump(tester, const LyricsNoSource(), wired: false);
     expect(find.bySubtype<ButtonStyleButton>(), findsNothing);
@@ -314,8 +294,7 @@ void main() {
     ('No lyrics on this device', const LyricsNone()),
     ('No lyrics', const LyricsNone(reason: LyricsNoneReason.notSearchable)),
     ('No lyrics', const LyricsUnavailable(UnplayableReason.unknownTrack)),
-    ('Searched, no lyrics found', const LyricsNotFound(asked: 1, off: 1)),
-    ('Lyrics sources are off', const LyricsNotFound(asked: 0, off: 1)),
+    ('Searched, no lyrics found', const LyricsNotFound(asked: 1)),
     for (final (title, reason) in [
       ('Network error while searching', LookupFailReason.network),
       ('Lyrics sources didn’t answer', LookupFailReason.noAnswer),
@@ -343,7 +322,7 @@ void main() {
 
   for (final (name, lyrics) in <(String, TrackLyrics)>[
     ('searching', const LyricsSearching(3)),
-    ('not found', const LyricsNotFound(asked: 2, off: 2)),
+    ('not found', const LyricsNotFound(asked: 2)),
     (
       'failed',
       LyricsLookupFailed(

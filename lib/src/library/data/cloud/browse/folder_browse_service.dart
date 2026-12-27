@@ -17,7 +17,13 @@ import 'browse_session_cache.dart';
 const _sqlChunk = 500;
 
 typedef _FolderLevelKey = ({String? folderId, String? pageToken});
-typedef _CachedFolderPage = ({int generation, FolderBrowsePage page});
+typedef _CachedFolderPage = ({
+  int generation,
+  FolderBrowsePage page,
+
+  /// The Library folders when it was read, for a root that lists them.
+  Set<String>? library,
+});
 
 typedef _ScannedTrack = ({
   String title,
@@ -38,6 +44,7 @@ final class FolderBrowseService {
     required this._liveLibraryFolderKeys,
     required this._touch,
     this._songsDirectlyInFolder = false,
+    this._rootIsLibrary = false,
   }) {
     _removeCacheListener = _cache.addRemovalListener(
       cacheKind,
@@ -55,6 +62,11 @@ final class FolderBrowseService {
   final FutureOr<Set<String>> Function(String uid) _liveLibraryFolderKeys;
   final FutureOr<void> Function(String uid) _touch;
   final bool _songsDirectlyInFolder;
+
+  /// The root lists the Library folders. The source may learn of a removal
+  /// later than the app, so a folder outside the Library is left out here, and
+  /// a cached root is read again once the Library has a folder it had not.
+  final bool _rootIsLibrary;
   late final _pages = BrowsePageGenerations<(String, String?)>(
     hasCachedPage: (list) => _cache.hasEntryWhere(
       cacheKind,
@@ -96,6 +108,13 @@ final class FolderBrowseService {
     if (cancel.isCancelled) {
       return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
     }
+    Set<String>? library;
+    if (_rootIsLibrary && folderId == null) {
+      library = await _liveLibraryFolderKeys(uid);
+      if (cancel.isCancelled) {
+        return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+      }
+    }
     final gen = _runner.activeGenerationFor(uid);
     if (gen == null) {
       return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
@@ -128,7 +147,9 @@ final class FolderBrowseService {
         final cached = _cache.get<_CachedFolderPage>(cacheKind, uid, cacheKey);
         if (cached != null &&
             currentGen != null &&
-            cached.generation == currentGen) {
+            cached.generation == currentGen &&
+            (library == null ||
+                (cached.library?.containsAll(library) ?? false))) {
           bool isSuperseded() => _pages[folderGenKey] != currentGen;
           final decorated = await _decorate(
             uid,
@@ -136,6 +157,7 @@ final class FolderBrowseService {
             trailIds,
             cancel: cancel,
             generation: gen,
+            libraryOnly: library != null,
             isSuperseded: isSuperseded,
           );
           if (decorated == null ||
@@ -185,6 +207,7 @@ final class FolderBrowseService {
             trailIds,
             cancel: cancel,
             generation: gen,
+            libraryOnly: library != null,
             isSuperseded: isSuperseded,
           );
           if (decorated == null ||
@@ -204,6 +227,7 @@ final class FolderBrowseService {
           _cache.put<_CachedFolderPage>(cacheKind, uid, cacheKey, (
             generation: startGen,
             page: value,
+            library: library,
           ));
           if (shouldTouch) {
             await _touch(uid);
@@ -436,6 +460,7 @@ final class FolderBrowseService {
     Iterable<String> trailIds, {
     required CancelToken cancel,
     required int generation,
+    bool libraryOnly = false,
     bool Function()? isSuperseded,
   }) async {
     bool aborted() =>
@@ -447,10 +472,9 @@ final class FolderBrowseService {
     if (aborted()) return null;
     final folders = [
       for (final folder in page.folders)
-        BrowsedFolder(
-          folder: folder,
-          cover: coverOf(liveKeys, folder.id, trailIds),
-        ),
+        if (coverOf(liveKeys, folder.id, trailIds) case final cover
+            when !libraryOnly || cover is! NoCover)
+          BrowsedFolder(folder: folder, cover: cover),
     ];
     final scanned = await _readScannedTracks(
       uid,

@@ -376,6 +376,54 @@ class FolderInsert {
   final WidgetBuilder builder;
 }
 
+/// What the app says when deleting an account of a source whose sign-in is a
+/// session at a server.
+class CloudSignOutTexts {
+  const CloudSignOutTexts({
+    required this.failed,
+    this.done,
+    this.lead,
+    this.kept,
+  });
+
+  /// The first paragraph of the delete question. Null = none.
+  final String Function(BuildContext context)? lead;
+
+  /// The last line of the delete question: what stays at the server. Null =
+  /// the common one.
+  final String Function(BuildContext context)? kept;
+
+  /// The sentence after "account deleted" when the session may still be alive:
+  /// how the user ends it.
+  final String Function(BuildContext context) failed;
+
+  /// Replaces "account deleted" when the session has ended. Null = keep it.
+  final String Function(BuildContext context, String name)? done;
+}
+
+/// What removing a folder of a source from the Library says. A null one keeps
+/// the common text.
+class CloudFolderRemoveTexts {
+  const CloudFolderRemoveTexts({
+    required this.hint,
+    required this.detail,
+    this.body,
+    this.confirm,
+  });
+
+  /// Under the menu row: what stays at the server.
+  final String hint;
+
+  /// The second paragraph of the question: what stays at the server.
+  final String detail;
+
+  /// The first paragraph of the question: what leaves the Library.
+  final String? body;
+
+  /// The button that removes; a few words.
+  final String? confirm;
+}
+
 /// A cloud source and how the app shows it.
 class CloudSourceEntry {
   const CloudSourceEntry({
@@ -389,6 +437,19 @@ class CloudSourceEntry {
     this.requiredFeature,
     this.folderInserts,
     this.sharesWithAi = true,
+    this.signOut,
+    this.lapsedText,
+    this.lockedText,
+    this.rescanTexts,
+    this.about,
+    this.folderRow,
+    this.folderRemoveTexts,
+    this.libraryEmptyText,
+    this.needsLoginText,
+    this.libraryAddRows,
+    this.rootTop,
+    this.rootEmpty,
+    this.rootIsLibrary = false,
   });
 
   final CloudSource source;
@@ -413,7 +474,11 @@ class CloudSourceEntry {
   /// when the answer changes. Not asked while searching or while the source is
   /// locked. The rows are no songs: not played, counted or selected. Null =
   /// none.
-  final List<FolderInsert> Function(
+  ///
+  /// An answer of null = this folder never has such rows, so its songs keep
+  /// their fixed extent and a jump far down stays cheap. An empty list = none
+  /// yet. The answer for a folder must not change between the two.
+  final List<FolderInsert>? Function(
     WidgetRef ref, {
     required String uid,
     required String folderId,
@@ -422,4 +487,74 @@ class CloudSourceEntry {
 
   /// False = nothing about this source's songs may reach the AI.
   final bool sharesWithAi;
+
+  /// Null = deleting an account says nothing about signing out. With it, the
+  /// delete question stays open while the server is asked.
+  final CloudSignOutTexts? signOut;
+
+  /// The whole text under the title of the locked page when Pro could not be
+  /// checked again in time and an account is kept: how to go on without a new
+  /// sign-in. Null = the common one.
+  final String Function(BuildContext context)? lapsedText;
+
+  /// The whole text under the title of the locked page while there is no Pro
+  /// (not the lapsed one, see [lapsedText]). Null = the common one.
+  final String Function(BuildContext context, {required bool hasAccount})?
+  lockedText;
+
+  /// `detail` is the line under "rescan everything"; `notice` is said before
+  /// it, which then asks first. Null = the common line, and the rescan starts
+  /// at once.
+  final ({String detail, String notice}) Function(BuildContext context)?
+  rescanTexts;
+
+  /// A section of the About page while the source is registered. Sources that
+  /// give the same one show it once.
+  final ({String title, String text}) Function(BuildContext context)? about;
+
+  /// How a Library folder of an account looks on the account's page, on the
+  /// root page, at the head of its menu and in search results; `name` is the
+  /// stored one. Null = a folder with its path (its child counts on the root
+  /// page).
+  final ({IconData icon, String title, String detail}) Function(
+    BuildContext context,
+    String folderKey,
+    String name,
+  )?
+  folderRow;
+
+  /// The words of removing a folder from the Library. Null = the common ones
+  /// (the files stay at the server).
+  final CloudFolderRemoveTexts Function(BuildContext context, String folderKey)?
+  folderRemoveTexts;
+
+  /// The line under Library on the account page while it has no folder. Null =
+  /// the common one, which names "Add to library" of the ⋮ menu: a source with
+  /// [rootIsLibrary] has no folder to use it on.
+  final String Function(BuildContext context)? libraryEmptyText;
+
+  /// Why the account has to sign in again and how, wherever the app says so at
+  /// length. Null = the common lines about a refused password.
+  final String Function(BuildContext context)? needsLoginText;
+
+  /// Rows that replace "add folder" under the Library folders of an account.
+  /// Called on every build: it watches a provider through [ref] and leaves out
+  /// a row that cannot be used now. Null = "add folder" with the folder picker.
+  final List<Widget> Function(BuildContext context, WidgetRef ref, String uid)?
+  libraryAddRows;
+
+  /// Only for a source of folders: above the folders of the root page of the
+  /// account [uid], while that page has something. It sizes itself, and may be
+  /// empty; rows under the folders are [folderInserts] at the root.
+  final Widget Function(BuildContext context, String uid)? rootTop;
+
+  /// Only for a source of folders: the whole root page of the account [uid]
+  /// while it has nothing, in place of "empty folder" and of [folderInserts].
+  /// It gets the height that is left, so it scrolls by itself.
+  final Widget Function(BuildContext context, String uid)? rootEmpty;
+
+  /// True = the root page lists the account's Library folders: one that left
+  /// the Library is not shown, even while the source still lists it, and the
+  /// page is read again when one is added.
+  final bool rootIsLibrary;
 }

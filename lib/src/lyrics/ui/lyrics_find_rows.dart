@@ -64,12 +64,12 @@ class _FindOnlineRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final counts = ref.watch(onlineSourceCountsProvider);
+    final count = ref.watch(onlineSourceCountProvider);
     final chevron = Icon(
       KIcons.chevronRight,
       color: Theme.of(context).colorScheme.onSurfaceVariant,
     );
-    if (counts.loaded && counts.installed == 0) {
+    if (count == 0) {
       return KListRow(
         leading: const Icon(KIcons.extension),
         title: Text(l10n.lyricsAddSource),
@@ -81,16 +81,11 @@ class _FindOnlineRow extends ConsumerWidget {
         },
       );
     }
-    final subtitle = !counts.loaded
-        ? null
-        : counts.enabled == 0
-        ? l10n.lyricsFindOnlineSubAllOff(counts.disabled)
-        : l10n.lyricsFindOnlineSub(counts.enabled, counts.disabled);
     return KListRow(
       enabled: onFindOnline != null,
       leading: const Icon(KIcons.online),
       title: Text(l10n.lyricsFindOnline),
-      subtitle: subtitle == null ? null : Text(subtitle),
+      subtitle: count == null ? null : Text(l10n.lyricsFindOnlineSub(count)),
       trailing: onFindOnline == null ? const _SoonMark() : chevron,
       onTap: onFindOnline,
     );

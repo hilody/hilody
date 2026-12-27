@@ -131,6 +131,24 @@ void main() {
     expect(await songs(const SongScope.all()), [TrackId(c)]);
   });
 
+  test('a source this build does not have shows no folder or path', () async {
+    // Its stored path is ids; nothing here knows that without the source.
+    final a = await add('100/7/a.mp3');
+    bool hasSource(String kind) => false;
+    final links = (await trackLinks(db, TrackId(a), hasSource: hasSource))!;
+    expect(links.folder, isNull);
+    expect(links.filePath, isNull);
+    expect(
+      await foldersOf(db, const SongScope.all(), hasSource: hasSource),
+      isEmpty,
+    );
+    final editor = await DriftTagEditorStore(
+      db,
+      traitsOf: (_) => null,
+    ).load([TrackId(a)]);
+    expect(editor.songs.single.relPath, isEmpty);
+  });
+
   test('links and texts name the folder and never an id', () async {
     await addRemoteLibraryFolder(db, source, '100', 'News', 1);
     final a = await add('100/1/a.mp3');

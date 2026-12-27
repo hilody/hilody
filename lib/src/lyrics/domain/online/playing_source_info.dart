@@ -17,24 +17,21 @@ enum PlayingRowState {
   /// The source answered "no lyrics" (a fresh miss).
   missed,
 
-  /// The last run failed, or the source has a problem while its row is on.
+  /// The last run failed, or the source has a problem.
   failed,
-
-  /// The row's switch is off.
-  off,
 
   /// Never asked.
   notAsked,
 }
 
 /// The failure of the last run, when it was seen on this very [source] (the
-/// value with the row's switch). A changed source (switched, configured,
+/// value). A changed source (configured,
 /// repaired, paused) no longer has it, whatever event did or did not come.
 PlayingRunFailure? runFailureOf(LyricsSource source, PlayingRun? run) =>
     run?.failure != null && run!.failureOn == source ? run.failure : null;
 
 /// Why the source cannot give lyrics now: the last run's failure, else the
-/// standing problem of the source while its row is on. The one rule of the
+/// standing problem of the source. The one rule of the
 /// row ("failed" + retry), of the tapped fetch (a retry counts as the
 /// automatic result arriving late, unless an earlier tap that meant "use
 /// these lyrics" failed: `PlayingRun.wanted`) and of `ownAskedBefore`
@@ -42,7 +39,6 @@ PlayingRunFailure? runFailureOf(LyricsSource source, PlayingRun? run) =>
 PlayingRunFailure? playingFailure(LyricsSource source, PlayingRun? run) {
   final failure = runFailureOf(source, run);
   if (failure != null) return failure;
-  if (!source.enabled) return null;
   return switch (source.problem) {
     SourceProblem.needsConfig => PlayingRunFailure.needsConfig,
     SourceProblem.broken => PlayingRunFailure.noAnswer,
@@ -108,7 +104,7 @@ class PlayingSourceInfo {
   );
 }
 
-/// The row of [source] (the track's own, with the row's switch applied).
+/// The row of [source] (the track's own).
 /// [cache] are the rows of its item, [pin] the track's kept copy, [shown] what
 /// the track shows now.
 PlayingSourceInfo playingSourceInfo({
@@ -142,8 +138,6 @@ PlayingSourceInfo playingSourceInfo({
       ? PlayingRowState.missed
       : failure != null
       ? PlayingRowState.failed
-      : !source.enabled
-      ? PlayingRowState.off
       : PlayingRowState.notAsked;
   // The copy a tap would give.
   LyricsKind? kind;
