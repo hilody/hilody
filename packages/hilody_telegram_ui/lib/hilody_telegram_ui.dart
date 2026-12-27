@@ -13,4 +13,8 @@ export 'src/chat_page.dart' show BotChatPage;
 export 'src/flows.dart';
 export 'src/sign_in_page.dart';
 export 'src/sign_in_qr.dart';
+export 'src/sponsored_feed.dart';
+export 'src/sponsored_row.dart' show SponsoredRow, SponsoredStill;
+export 'src/sponsored_strings.dart';
+export 'src/sponsored_video_page.dart';
 export 'src/strings.dart';
