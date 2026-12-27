@@ -10933,13 +10933,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get pluginsUpdatesHint =>
-      '“Update all” skips updates with new hosts or permissions: you open those one by one, as when installing.';
-
-  @override
-  String get pluginsUpdatesHintTooltip => 'About updates';
-
-  @override
   String pluginsUpdateAll(int count) {
     return 'Update all ($count)';
   }
@@ -10950,11 +10943,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String pluginsUpdateTooltip(String name) {
     return 'Update $name';
-  }
-
-  @override
-  String pluginsReviewTooltip(String name) {
-    return 'Review the update of $name';
   }
 
   @override
@@ -11074,7 +11062,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsNoRepoStep3 =>
-      'The repository\'s plugins appear here; press Install to see hosts and facts before installing.';
+      'The repository\'s plugins appear here; press Install to read the description before installing.';
 
   @override
   String get pluginsAddRepository => 'Add repository';
@@ -11320,8 +11308,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get pluginsRootAlertLabel =>
-      'A plugin has a problem or an update needs review';
+  String get pluginsRootAlertLabel => 'A plugin has a problem';
 
   @override
   String get pluginsPkgClose => 'Close';
@@ -11330,8 +11317,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsPkgCheckingTitle => 'Checking the package…';
 
   @override
-  String get pluginsPkgChecking =>
-      'Checking file names, allowed sites and scripts';
+  String get pluginsPkgChecking => 'Checking file names and scripts';
 
   @override
   String pluginsPkgInstallTitle(String name) {
@@ -11372,30 +11358,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsPkgFromLink => 'From link';
 
   @override
-  String get pluginsPkgSendTo => 'Sends data to';
-
-  @override
-  String pluginsPkgUserEndpoint(String field) {
-    return 'Address you enter in $field';
-  }
-
-  @override
-  String get pluginsPkgNoHosts => 'No fixed address.';
-
-  @override
-  String get pluginsPkgNewBadge => 'NEW';
-
-  @override
   String get pluginsPkgConsentInstall =>
-      'Installing a plugin means you agree to let it send data to these addresses. Hilody does not ask again when the plugin runs.';
-
-  @override
-  String get pluginsPkgConsentUpdate =>
-      'Updating means you agree to let the plugin send data to the new addresses too. Hilody does not ask again when the plugin runs.';
+      'The plugin chooses where it sends data. Only install plugins you trust.';
 
   @override
   String get pluginsPkgMetadataSends =>
-      'When you search for a song\'s info, its title and artist are sent to the addresses above. Your music files and music list stay on your device.';
+      'When you search for a song\'s info, its title and artist are sent to the plugin\'s service. Your music files and music list stay on your device.';
 
   @override
   String get pluginsPkgFacts => 'Static facts';
@@ -11689,10 +11657,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'The version of the package differs from the list';
 
   @override
-  String get pluginsMismatchHosts =>
-      'The hosts of the package differ from the list';
-
-  @override
   String get pluginsMismatchSha =>
       'The checksum (sha256) of the package differs from the list';
 
@@ -11763,29 +11727,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsUpdateReasonOther => 'something went wrong';
 
   @override
-  String pluginsUpdateNeedsReview(String name) {
-    return 'The new version of $name adds hosts or permissions: tap Review.';
-  }
-
-  @override
   String pluginsUpdateAllUpdated(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
       other: 'Updated $count plugins',
       one: 'Updated 1 plugin',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String pluginsUpdateAllReview(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          '$count versions to review (new hosts or permissions): open each one',
-      one: '1 version to review (new hosts or permissions): open it',
     );
     return '$_temp0';
   }
@@ -11867,18 +11814,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsPageUpdateBusy => 'Working';
 
   @override
-  String pluginsPageReviewBody(String hosts) {
-    return 'The new version also connects to $hosts: look before you update.';
-  }
-
-  @override
-  String get pluginsPageReviewBodyAny =>
-      'The new version adds hosts or permissions: look before you update.';
-
-  @override
-  String get pluginsPageReviewButton => 'See the update';
-
-  @override
   String get pluginsPageRefreshList => 'Refresh the list';
 
   @override
@@ -11922,82 +11857,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsPageDetails => 'Details';
 
   @override
-  String get pluginsPageFrom => 'Installed from';
-
-  @override
-  String pluginsPageFromRepo(String name) {
-    return 'Repo: $name';
-  }
-
-  @override
-  String pluginsPageFromFile(String name) {
-    return 'File: $name';
-  }
-
-  @override
-  String pluginsPageFromLink(String name) {
-    return 'Link: $name';
-  }
-
-  @override
-  String get pluginsPageNoUpdatesFile =>
-      'This plugin was installed from a file, so it gets no updates. Remove it and install the new file.';
-
-  @override
-  String get pluginsPageNoUpdatesLink =>
-      'This plugin was installed from a link, so it gets no updates. Remove it and install the new version.';
-
-  @override
-  String get pluginsPageNotEntered => '(not entered)';
-
-  @override
-  String pluginsPageEndpointLine(String field, String hosts) {
-    return 'Address you enter in $field: $hosts';
-  }
-
-  @override
-  String get pluginsPageInstalledAt => 'Installed';
-
-  @override
-  String pluginsPageInstalledDates(String installed, String updated) {
-    return '$installed · updated $updated';
-  }
-
-  @override
   String get pluginsPageDescription => 'Description';
-
-  @override
-  String get pluginsPageType => 'Type';
-
-  @override
-  String pluginsPageTypeValue(String kind, int api) {
-    return '$kind · plugin API $api';
-  }
-
-  @override
-  String pluginsPageTypeValueAi(String kind, int api) {
-    return '$kind · AI · plugin API $api';
-  }
-
-  @override
-  String get pluginsPageUseLyrics => 'Find lyrics automatically';
-
-  @override
-  String get pluginsPageUseTranslate => 'Default translation service';
-
-  @override
-  String get pluginsPageUseTranslateAt =>
-      'Change in Settings › Lyrics › Translation';
-
-  @override
-  String get pluginsPageUseTranslateHint =>
-      'Songs with no service of their own use the default service.';
-
-  @override
-  String get pluginsPageUseTranslateIs => 'Default';
-
-  @override
-  String get pluginsPageUseTranslateSet => 'Set as default';
 
   @override
   String get pluginsRemoveKeepTranslations =>
@@ -12009,6 +11869,42 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsPageConnection => 'Connection';
+
+  @override
+  String get pluginsPageAbilities => 'What this plugin does';
+
+  @override
+  String get pluginsAbilitySearchMusic => 'Search music';
+
+  @override
+  String get pluginsAbilityDiscover => 'Discover page';
+
+  @override
+  String get pluginsAbilityRadio => 'Radio';
+
+  @override
+  String get pluginsAbilitySourceLyrics => 'Lyrics of songs from this source';
+
+  @override
+  String get pluginsAbilityFindLyrics => 'Find lyrics';
+
+  @override
+  String get pluginsAbilityWordTimed => 'Word by word (karaoke)';
+
+  @override
+  String get pluginsAbilityTranslate => 'Translate lyrics';
+
+  @override
+  String get pluginsAbilityTranslateAi => 'Translate lyrics with AI';
+
+  @override
+  String get pluginsAbilityRomanizeAi => 'Transliterate lyrics with AI';
+
+  @override
+  String get pluginsAbilityMetadata => 'Finds song info to fill in tags';
+
+  @override
+  String get pluginsAbilityAiChat => 'Connects an AI service you can chat with';
 
   @override
   String get pluginsPageData => 'Data';
@@ -12166,21 +12062,19 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String pluginsPageUseLyricsOn(int position, int total) {
-    return 'In use · $position of $total · change in Settings › Lyrics › Sources';
-  }
-
-  @override
-  String get pluginsPageUseLyricsOff =>
-      'Off: searches only when you tap “Find lyrics online…” · change in Settings › Lyrics › Sources';
-
-  @override
   String pluginsDataStorageValue(int used, int quota) {
     return '$used KB / $quota KB';
   }
 
   @override
   String get pluginsDataClear => 'Clear';
+
+  @override
+  String get pluginsDataClearStorageTooltip => 'Clear the plugin’s own storage';
+
+  @override
+  String get pluginsDataClearLyricsTooltip =>
+      'Clear the lyrics saved from this source';
 
   @override
   String get pluginsDataClearStorageTitle => 'Clear the plugin’s own storage?';
@@ -12703,6 +12597,59 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsWebOpenInApp => 'Open in app';
+
+  @override
+  String get pluginsWebSession => 'Use the signed-in account';
+
+  @override
+  String pluginsWebSessionHost(String host) {
+    return 'Uses the cookies of $host';
+  }
+
+  @override
+  String get pluginsCookie => 'Cookie';
+
+  @override
+  String pluginsCookieCount(String host, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cookies',
+      one: '1 cookie',
+    );
+    return '$host · $_temp0';
+  }
+
+  @override
+  String pluginsCookieNone(String host) {
+    return '$host · None yet';
+  }
+
+  @override
+  String get pluginsCookieHint => 'name=value; name=value';
+
+  @override
+  String get pluginsCookieFormat => 'Use name=value, separated by ;';
+
+  @override
+  String get pluginsCookieClearAll => 'Clear all';
+
+  @override
+  String get pluginsCookieSave => 'Save';
+
+  @override
+  String get pluginsCookieClearTitle => 'Clear all cookies?';
+
+  @override
+  String pluginsCookieClearBody(String host) {
+    return 'You may be signed out of $host.';
+  }
+
+  @override
+  String get pluginsCookieFailed => 'Couldn\'t change every cookie';
+
+  @override
+  String get pluginsCookieReadFailed => 'Couldn\'t read the cookies';
 
   @override
   String get fontsBuiltInTitle => 'Built in';
@@ -15143,9 +15090,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Prompt templates, skills and settings stay. Cannot be undone';
 
   @override
-  String get aiSetHistClearButton => 'Delete';
-
-  @override
   String get aiSetHistDialogTitle => 'Delete all conversations?';
 
   @override
@@ -15199,16 +15143,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get aiSetConfirmToast =>
       'Choosing Automatic in the chat will ask again';
-
-  @override
-  String get aiSetPluginUse => 'Use in AI chat';
-
-  @override
-  String get aiSetPluginUseDesc =>
-      'Pick it in the chat input; new chats use the service picked last.';
-
-  @override
-  String get aiSetPluginUseAt => 'Change in Settings › AI chat';
 
   @override
   String get aiSetRemoveKeepChats =>
@@ -16148,6 +16082,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String onlineNeedsConfigMessage(String source) {
     return '$source needs this field before it can load anything.';
+  }
+
+  @override
+  String onlineAuthRefusedMessage(String source) {
+    return '$source did not accept the saved sign-in or key. Open the plugin page to fix it.';
   }
 
   @override

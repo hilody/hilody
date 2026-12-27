@@ -10065,13 +10065,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get pluginsUpdatesHint =>
-      '“Cập nhật tất cả” bỏ qua bản có host hoặc quyền mới: các bản “Cần xem” bạn mở từng bản, như lúc cài.';
-
-  @override
-  String get pluginsUpdatesHintTooltip => 'Giải thích về cập nhật';
-
-  @override
   String pluginsUpdateAll(int count) {
     return 'Cập nhật tất cả ($count)';
   }
@@ -10082,11 +10075,6 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String pluginsUpdateTooltip(String name) {
     return 'Cập nhật $name';
-  }
-
-  @override
-  String pluginsReviewTooltip(String name) {
-    return 'Xem bản cập nhật $name';
   }
 
   @override
@@ -10204,7 +10192,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsNoRepoStep3 =>
-      'Plugin của repository hiện ở đây; bấm Cài để xem host và dữ kiện trước khi cài.';
+      'Plugin của repository hiện ở đây; bấm Cài để xem mô tả trước khi cài.';
 
   @override
   String get pluginsAddRepository => 'Thêm repository';
@@ -10448,7 +10436,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get pluginsRootAlertLabel => 'Có plugin lỗi hoặc bản cập nhật cần xem';
+  String get pluginsRootAlertLabel => 'Có plugin lỗi';
 
   @override
   String get pluginsPkgClose => 'Đóng';
@@ -10457,8 +10445,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsPkgCheckingTitle => 'Đang kiểm gói…';
 
   @override
-  String get pluginsPkgChecking =>
-      'Kiểm tên tệp, trang được phép truy cập và script';
+  String get pluginsPkgChecking => 'Kiểm tên tệp và script';
 
   @override
   String pluginsPkgInstallTitle(String name) {
@@ -10499,30 +10486,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsPkgFromLink => 'Từ đường dẫn';
 
   @override
-  String get pluginsPkgSendTo => 'Gửi dữ liệu tới';
-
-  @override
-  String pluginsPkgUserEndpoint(String field) {
-    return 'Địa chỉ bạn nhập ở ô $field';
-  }
-
-  @override
-  String get pluginsPkgNoHosts => 'Không có địa chỉ cố định.';
-
-  @override
-  String get pluginsPkgNewBadge => 'MỚI';
-
-  @override
   String get pluginsPkgConsentInstall =>
-      'Cài plugin là bạn đồng ý cho nó gửi dữ liệu tới các địa chỉ này. Hilody không hỏi thêm khi plugin chạy.';
-
-  @override
-  String get pluginsPkgConsentUpdate =>
-      'Cập nhật là bạn đồng ý cho plugin gửi dữ liệu tới cả các địa chỉ mới. Hilody không hỏi thêm khi plugin chạy.';
+      'Plugin tự chọn nơi gửi dữ liệu. Chỉ cài plugin bạn tin.';
 
   @override
   String get pluginsPkgMetadataSends =>
-      'Khi bạn bấm tìm thông tin cho một bài, tên bài và nghệ sĩ được gửi tới các địa chỉ trên. Tệp nhạc và danh sách nhạc ở lại trong máy.';
+      'Khi bạn bấm tìm thông tin cho một bài, tên bài và nghệ sĩ được gửi tới dịch vụ của plugin. Tệp nhạc và danh sách nhạc ở lại trong máy.';
 
   @override
   String get pluginsPkgFacts => 'Dữ kiện tĩnh';
@@ -10810,9 +10779,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsMismatchVersion => 'Phiên bản của gói khác với danh sách';
 
   @override
-  String get pluginsMismatchHosts => 'Host của gói khác với danh sách';
-
-  @override
   String get pluginsMismatchSha => 'Mã sha256 của gói khác với danh sách';
 
   @override
@@ -10880,18 +10846,8 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsUpdateReasonOther => 'có lỗi xảy ra';
 
   @override
-  String pluginsUpdateNeedsReview(String name) {
-    return 'Bản mới của $name thêm host hoặc quyền mới: bấm Xem để duyệt.';
-  }
-
-  @override
   String pluginsUpdateAllUpdated(int count) {
     return 'Đã cập nhật $count plugin';
-  }
-
-  @override
-  String pluginsUpdateAllReview(int count) {
-    return '$count bản cần xem (host hoặc quyền mới): mở từng bản';
   }
 
   @override
@@ -10965,18 +10921,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsPageUpdateBusy => 'Đang xử lý';
 
   @override
-  String pluginsPageReviewBody(String hosts) {
-    return 'Bản mới kết nối thêm tới $hosts: xem trước khi cập nhật.';
-  }
-
-  @override
-  String get pluginsPageReviewBodyAny =>
-      'Bản mới thêm host hoặc quyền mới: xem trước khi cập nhật.';
-
-  @override
-  String get pluginsPageReviewButton => 'Xem bản cập nhật';
-
-  @override
   String get pluginsPageRefreshList => 'Làm mới danh sách';
 
   @override
@@ -11020,81 +10964,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsPageDetails => 'Chi tiết';
 
   @override
-  String get pluginsPageFrom => 'Cài từ';
-
-  @override
-  String pluginsPageFromRepo(String name) {
-    return 'Repo: $name';
-  }
-
-  @override
-  String pluginsPageFromFile(String name) {
-    return 'File: $name';
-  }
-
-  @override
-  String pluginsPageFromLink(String name) {
-    return 'Đường dẫn: $name';
-  }
-
-  @override
-  String get pluginsPageNoUpdatesFile =>
-      'Plugin này cài từ file nên không có cập nhật. Hãy gỡ rồi cài file mới.';
-
-  @override
-  String get pluginsPageNoUpdatesLink =>
-      'Plugin này cài từ đường dẫn nên không có cập nhật. Hãy gỡ rồi cài bản mới.';
-
-  @override
-  String get pluginsPageNotEntered => '(chưa nhập)';
-
-  @override
-  String pluginsPageEndpointLine(String field, String hosts) {
-    return 'Địa chỉ bạn nhập ở ô $field: $hosts';
-  }
-
-  @override
-  String get pluginsPageInstalledAt => 'Cài lúc';
-
-  @override
-  String pluginsPageInstalledDates(String installed, String updated) {
-    return '$installed · cập nhật $updated';
-  }
-
-  @override
   String get pluginsPageDescription => 'Mô tả';
-
-  @override
-  String get pluginsPageType => 'Loại';
-
-  @override
-  String pluginsPageTypeValue(String kind, int api) {
-    return '$kind · API plugin $api';
-  }
-
-  @override
-  String pluginsPageTypeValueAi(String kind, int api) {
-    return '$kind · AI · API plugin $api';
-  }
-
-  @override
-  String get pluginsPageUseLyrics => 'Tự tìm lời';
-
-  @override
-  String get pluginsPageUseTranslate => 'Dịch vụ dịch mặc định';
-
-  @override
-  String get pluginsPageUseTranslateAt => 'Đổi ở Cài đặt › Lời bài › Dịch lời';
-
-  @override
-  String get pluginsPageUseTranslateHint =>
-      'Bài chưa chọn dịch vụ riêng dùng dịch vụ mặc định.';
-
-  @override
-  String get pluginsPageUseTranslateIs => 'Mặc định';
-
-  @override
-  String get pluginsPageUseTranslateSet => 'Đặt làm mặc định';
 
   @override
   String get pluginsRemoveKeepTranslations =>
@@ -11105,6 +10975,42 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsPageConnection => 'Kết nối';
+
+  @override
+  String get pluginsPageAbilities => 'Plugin này làm được';
+
+  @override
+  String get pluginsAbilitySearchMusic => 'Tìm nhạc';
+
+  @override
+  String get pluginsAbilityDiscover => 'Trang khám phá';
+
+  @override
+  String get pluginsAbilityRadio => 'Radio';
+
+  @override
+  String get pluginsAbilitySourceLyrics => 'Lời của bài từ nguồn này';
+
+  @override
+  String get pluginsAbilityFindLyrics => 'Tìm lời';
+
+  @override
+  String get pluginsAbilityWordTimed => 'Theo chữ (karaoke)';
+
+  @override
+  String get pluginsAbilityTranslate => 'Dịch lời';
+
+  @override
+  String get pluginsAbilityTranslateAi => 'Dịch lời bằng AI';
+
+  @override
+  String get pluginsAbilityRomanizeAi => 'Phiên âm lời bằng AI';
+
+  @override
+  String get pluginsAbilityMetadata => 'Tìm thông tin bài hát để điền vào tag';
+
+  @override
+  String get pluginsAbilityAiChat => 'Kết nối một dịch vụ AI để trò chuyện';
 
   @override
   String get pluginsPageData => 'Dữ liệu';
@@ -11259,21 +11165,18 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String pluginsPageUseLyricsOn(int position, int total) {
-    return 'Đang dùng · thứ $position / $total · đổi ở Cài đặt › Lời bài › Nguồn lời';
-  }
-
-  @override
-  String get pluginsPageUseLyricsOff =>
-      'Tắt: chỉ tìm khi bạn bấm “Tìm lời trực tuyến…” · đổi ở Cài đặt › Lời bài › Nguồn lời';
-
-  @override
   String pluginsDataStorageValue(int used, int quota) {
     return '$used KB / $quota KB';
   }
 
   @override
   String get pluginsDataClear => 'Xoá';
+
+  @override
+  String get pluginsDataClearStorageTooltip => 'Xoá bộ nhớ riêng của plugin';
+
+  @override
+  String get pluginsDataClearLyricsTooltip => 'Xoá lời đã lưu từ nguồn này';
 
   @override
   String get pluginsDataClearStorageTitle => 'Xoá bộ nhớ riêng của plugin?';
@@ -11753,6 +11656,54 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsWebOpenInApp => 'Mở trong app';
+
+  @override
+  String get pluginsWebSession => 'Dùng tài khoản đã đăng nhập';
+
+  @override
+  String pluginsWebSessionHost(String host) {
+    return 'Sử dụng cookie của $host';
+  }
+
+  @override
+  String get pluginsCookie => 'Cookie';
+
+  @override
+  String pluginsCookieCount(String host, int count) {
+    return '$host · $count cookie';
+  }
+
+  @override
+  String pluginsCookieNone(String host) {
+    return '$host · Chưa có';
+  }
+
+  @override
+  String get pluginsCookieHint => 'tên=giá trị; tên=giá trị';
+
+  @override
+  String get pluginsCookieFormat =>
+      'Cần dạng tên=giá trị, cách nhau bằng dấu ;';
+
+  @override
+  String get pluginsCookieClearAll => 'Xoá hết';
+
+  @override
+  String get pluginsCookieSave => 'Lưu';
+
+  @override
+  String get pluginsCookieClearTitle => 'Xoá hết cookie?';
+
+  @override
+  String pluginsCookieClearBody(String host) {
+    return 'Bạn có thể bị đăng xuất khỏi $host.';
+  }
+
+  @override
+  String get pluginsCookieFailed => 'Không đổi được hết cookie';
+
+  @override
+  String get pluginsCookieReadFailed => 'Không đọc được cookie';
 
   @override
   String get fontsBuiltInTitle => 'Có sẵn';
@@ -13933,9 +13884,6 @@ class AppLocalizationsVi extends AppLocalizations {
       'Prompt mẫu, skill và cài đặt giữ nguyên. Không hoàn tác được';
 
   @override
-  String get aiSetHistClearButton => 'Xoá';
-
-  @override
   String get aiSetHistDialogTitle => 'Xoá tất cả cuộc trò chuyện?';
 
   @override
@@ -13987,16 +13935,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get aiSetConfirmToast => 'Chọn Tự động trong chat sẽ hỏi lại';
-
-  @override
-  String get aiSetPluginUse => 'Dùng trong Trò chuyện AI';
-
-  @override
-  String get aiSetPluginUseDesc =>
-      'Chọn ở ô nhập của chat; cuộc mới dùng dịch vụ chọn gần nhất.';
-
-  @override
-  String get aiSetPluginUseAt => 'Đổi ở Cài đặt › Trò chuyện AI';
 
   @override
   String get aiSetRemoveKeepChats =>
@@ -14891,6 +14829,11 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String onlineNeedsConfigMessage(String source) {
     return '$source cần ô này trước khi tải được nội dung.';
+  }
+
+  @override
+  String onlineAuthRefusedMessage(String source) {
+    return '$source không nhận đăng nhập hoặc khoá đã lưu. Mở trang plugin để sửa.';
   }
 
   @override

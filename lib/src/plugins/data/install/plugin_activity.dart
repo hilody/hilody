@@ -32,8 +32,7 @@ class UpdateAllState {
   /// One outcome per plugin the run looked at, in order.
   final List<UpdateOutcome> outcomes;
 
-  /// The outcomes that are not a write: failures and the ones skipped for
-  /// review.
+  /// The outcomes that are not a write.
   List<UpdateOutcome> get notUpdated => [
     for (final o in outcomes)
       if (o.result is! Installed) o,
@@ -45,7 +44,6 @@ class UpdateAllState {
 class PluginActivitySnapshot {
   const PluginActivitySnapshot({
     this.updating = const {},
-    this.needsReview = const {},
     this.missing = const {},
     this.updateAll = const UpdateAllState(),
   });
@@ -53,23 +51,16 @@ class PluginActivitySnapshot {
   /// Plugins being installed, updated or repaired right now.
   final Set<String> updating;
 
-  /// Plugins whose update waits for the user ("Cần xem") because a download
-  /// turned out to add hosts. Updates the catalog already shows as adding
-  /// hosts are not listed here (they come from the catalog itself).
-  final Set<String> needsReview;
-
   /// Live plugins whose package folder is missing, by what they need.
   final Map<String, RestoreAction> missing;
   final UpdateAllState updateAll;
 
   PluginActivitySnapshot copyWith({
     Set<String>? updating,
-    Set<String>? needsReview,
     Map<String, RestoreAction>? missing,
     UpdateAllState? updateAll,
   }) => PluginActivitySnapshot(
     updating: updating ?? this.updating,
-    needsReview: needsReview ?? this.needsReview,
     missing: missing ?? this.missing,
     updateAll: updateAll ?? this.updateAll,
   );
@@ -80,8 +71,8 @@ class PluginActivitySnapshot {
 ///
 /// [watch] has no value until the startup scan of the package folders has
 /// landed (see [awaitStartupScan]), so nobody reads "no folder is missing"
-/// before anyone looked. What is set meanwhile (updating, review flags,
-/// update-all progress) is kept and arrives with the first value.
+/// before anyone looked. What is set meanwhile (updating, update-all
+/// progress) is kept and arrives with the first value.
 class PluginActivity {
   PluginActivity();
 
@@ -165,24 +156,14 @@ class PluginActivity {
     }
   }
 
-  void flagReview(String installId) => _set(
-    _snapshot.copyWith(needsReview: {..._snapshot.needsReview, installId}),
-  );
-
   /// Forgets everything remembered about [installId] (installed, updated or
   /// removed).
   void clearFor(String installId) {
     _stamp++;
     if (!_startupDone) _newer.add(installId);
-    if (!_snapshot.needsReview.contains(installId) &&
-        !_snapshot.missing.containsKey(installId)) {
-      return;
-    }
+    if (!_snapshot.missing.containsKey(installId)) return;
     _set(
-      _snapshot.copyWith(
-        needsReview: {..._snapshot.needsReview}..remove(installId),
-        missing: {..._snapshot.missing}..remove(installId),
-      ),
+      _snapshot.copyWith(missing: {..._snapshot.missing}..remove(installId)),
     );
   }
 

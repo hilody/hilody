@@ -15,15 +15,12 @@ import 'install_fixtures.dart';
 const repoAddress = 'https://repo1.example.com/plugins.json';
 
 /// An installed row for the page: [origin] `repo` (default), `file` or
-/// `link`; the dates are epoch ms.
+/// `link`.
 PluginRow pageRow({
   String origin = 'repo',
   String name = 'Demo',
   String kind = 'lyrics',
   String? author = 'hilody',
-  List<String> hosts = const ['music.example.com'],
-  int installedAt = 1762041600000,
-  int updatedAt = 1762041600000,
   String? packageDir,
 }) => PluginRow(
   installId: 'id-demo',
@@ -43,13 +40,21 @@ PluginRow pageRow({
     'link' => 'https://files.example.com/dl/demo.zip',
     _ => null,
   },
-  consentedHostsJson: '[${hosts.map((h) => '"$h"').join(',')}]',
-  installedAt: installedAt,
-  updatedAt: updatedAt,
+  consentedHostsJson: '[]',
+  installedAt: 1762041600000,
+  updatedAt: 1762041600000,
 );
 
-PluginManifest pageManifest({String description = 'Demo plugin'}) =>
-    parseOk(withMeta((m) => m['description'] = description));
+PluginManifest pageManifest({
+  String description = 'Demo plugin',
+  List<String> hosts = const ['music.example.com'],
+}) => parseOk(
+  withMeta(
+    (m) => m
+      ..['description'] = description
+      ..['hosts'] = hosts,
+  ),
+);
 
 PluginPageData pageData({
   PluginRow? row,
@@ -57,7 +62,6 @@ PluginPageData pageData({
   Set<PluginAlert> alerts = const {},
   bool updating = false,
   PluginPageUpdate? update,
-  List<PageEndpoint> endpoints = const [],
   List<String> missingConfig = const [],
   RestoreAction? missing,
 }) => PluginPageData(
@@ -65,10 +69,8 @@ PluginPageData pageData({
   manifest: manifest ?? pageManifest(),
   alerts: alerts,
   updating: updating,
-  waitingReview: update?.needsReview ?? false,
   missing: missing,
   update: update,
-  endpoints: endpoints,
   missingConfig: missingConfig,
 );
 

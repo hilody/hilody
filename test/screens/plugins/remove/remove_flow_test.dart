@@ -650,8 +650,6 @@ void main() {
     final vi = await AppLocalizations.delegate.load(const Locale('vi'));
     expect(vi.pluginsRemoveTooltip('Demo'), 'Gỡ Demo');
     expect(vi.pluginsReasonKindChange, contains('Hãy gỡ plugin'));
-    expect(vi.pluginsPageNoUpdatesFile, contains('Hãy gỡ rồi cài file mới'));
-    expect(vi.pluginsPageNoUpdatesLink, contains('Hãy gỡ rồi cài bản mới'));
     expect(vi.pluginsPageBrokenBodyFile, contains('hãy gỡ rồi cài file mới'));
     expect(vi.pluginsReasonOtherOrigin('x'), contains('hãy gỡ plugin đã cài'));
   });

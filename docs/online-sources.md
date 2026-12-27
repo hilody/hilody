@@ -281,7 +281,10 @@ tiles, top result, menus).
 - **Source page, details, genres, paged:** `SourcePageController` listens to
   `pluginConfigStatusProvider` (`PageConfig`): missing required field ->
   `SourcePageNeedsConfig` (runs nothing); settings change while
-  needs-config/auth retries once after 1 s. Saves active tab in `online.lastTabs`
+  needs-config/auth retries once after 1 s. Turning the plugin's signed-in
+  switch on or off rebuilds the page. An `authFailed` / `authRequired` strip
+  says the sign-in or key was refused; its button opens the plugin page at the
+  top when the switch is on, else at the settings. Saves active tab in `online.lastTabs`
   (cap 50); schedules via `BrowseScheduler` (pauses on `onCancel`).
   `onlineDetailProvider(DetailKey)`, `onlineGenreListProvider(BrowseKey)`, and
   `onlinePagedPageProvider(PagedKey)` share `PagedRuns<R>` (generation guard,

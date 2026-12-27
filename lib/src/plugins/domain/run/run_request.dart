@@ -39,6 +39,7 @@ class PluginRunRequest {
     this.stillWanted,
     this.expectedVersion,
     this.expectedInstalledAt,
+    this.webSession = false,
   }) : logInput = logInput ?? _loggedInputScripts.contains(script);
 
   final String installId;
@@ -109,4 +110,9 @@ class PluginRunRequest {
   /// The install it planned for: another one under the same id ends the same
   /// way. Null: any.
   final int? expectedInstalledAt;
+
+  /// The run may ask for the site cookies, if the user allowed this plugin.
+  /// Only the app's own reads for the user set it (their pages, tabs and
+  /// lyrics, automatic lookups included), never an AI run.
+  final bool webSession;
 }

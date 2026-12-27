@@ -14915,18 +14915,6 @@ abstract class AppLocalizations {
   /// **'Not installed ({count})'**
   String pluginsSectionAvailable(int count);
 
-  /// No description provided for @pluginsUpdatesHint.
-  ///
-  /// In en, this message translates to:
-  /// **'“Update all” skips updates with new hosts or permissions: you open those one by one, as when installing.'**
-  String get pluginsUpdatesHint;
-
-  /// No description provided for @pluginsUpdatesHintTooltip.
-  ///
-  /// In en, this message translates to:
-  /// **'About updates'**
-  String get pluginsUpdatesHintTooltip;
-
   /// No description provided for @pluginsUpdateAll.
   ///
   /// In en, this message translates to:
@@ -14944,12 +14932,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Update {name}'**
   String pluginsUpdateTooltip(String name);
-
-  /// No description provided for @pluginsReviewTooltip.
-  ///
-  /// In en, this message translates to:
-  /// **'Review the update of {name}'**
-  String pluginsReviewTooltip(String name);
 
   /// No description provided for @pluginsPageSettingsTitle.
   ///
@@ -15140,7 +15122,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsNoRepoStep3.
   ///
   /// In en, this message translates to:
-  /// **'The repository\'s plugins appear here; press Install to see hosts and facts before installing.'**
+  /// **'The repository\'s plugins appear here; press Install to read the description before installing.'**
   String get pluginsNoRepoStep3;
 
   /// No description provided for @pluginsAddRepository.
@@ -15506,7 +15488,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsRootAlertLabel.
   ///
   /// In en, this message translates to:
-  /// **'A plugin has a problem or an update needs review'**
+  /// **'A plugin has a problem'**
   String get pluginsRootAlertLabel;
 
   /// No description provided for @pluginsPkgClose.
@@ -15524,7 +15506,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsPkgChecking.
   ///
   /// In en, this message translates to:
-  /// **'Checking file names, allowed sites and scripts'**
+  /// **'Checking file names and scripts'**
   String get pluginsPkgChecking;
 
   /// No description provided for @pluginsPkgInstallTitle.
@@ -15575,46 +15557,16 @@ abstract class AppLocalizations {
   /// **'From link'**
   String get pluginsPkgFromLink;
 
-  /// No description provided for @pluginsPkgSendTo.
-  ///
-  /// In en, this message translates to:
-  /// **'Sends data to'**
-  String get pluginsPkgSendTo;
-
-  /// No description provided for @pluginsPkgUserEndpoint.
-  ///
-  /// In en, this message translates to:
-  /// **'Address you enter in {field}'**
-  String pluginsPkgUserEndpoint(String field);
-
-  /// No description provided for @pluginsPkgNoHosts.
-  ///
-  /// In en, this message translates to:
-  /// **'No fixed address.'**
-  String get pluginsPkgNoHosts;
-
-  /// No description provided for @pluginsPkgNewBadge.
-  ///
-  /// In en, this message translates to:
-  /// **'NEW'**
-  String get pluginsPkgNewBadge;
-
   /// No description provided for @pluginsPkgConsentInstall.
   ///
   /// In en, this message translates to:
-  /// **'Installing a plugin means you agree to let it send data to these addresses. Hilody does not ask again when the plugin runs.'**
+  /// **'The plugin chooses where it sends data. Only install plugins you trust.'**
   String get pluginsPkgConsentInstall;
-
-  /// No description provided for @pluginsPkgConsentUpdate.
-  ///
-  /// In en, this message translates to:
-  /// **'Updating means you agree to let the plugin send data to the new addresses too. Hilody does not ask again when the plugin runs.'**
-  String get pluginsPkgConsentUpdate;
 
   /// No description provided for @pluginsPkgMetadataSends.
   ///
   /// In en, this message translates to:
-  /// **'When you search for a song\'s info, its title and artist are sent to the addresses above. Your music files and music list stay on your device.'**
+  /// **'When you search for a song\'s info, its title and artist are sent to the plugin\'s service. Your music files and music list stay on your device.'**
   String get pluginsPkgMetadataSends;
 
   /// No description provided for @pluginsPkgFacts.
@@ -16061,12 +16013,6 @@ abstract class AppLocalizations {
   /// **'The version of the package differs from the list'**
   String get pluginsMismatchVersion;
 
-  /// No description provided for @pluginsMismatchHosts.
-  ///
-  /// In en, this message translates to:
-  /// **'The hosts of the package differ from the list'**
-  String get pluginsMismatchHosts;
-
   /// No description provided for @pluginsMismatchSha.
   ///
   /// In en, this message translates to:
@@ -16187,23 +16133,11 @@ abstract class AppLocalizations {
   /// **'something went wrong'**
   String get pluginsUpdateReasonOther;
 
-  /// No description provided for @pluginsUpdateNeedsReview.
-  ///
-  /// In en, this message translates to:
-  /// **'The new version of {name} adds hosts or permissions: tap Review.'**
-  String pluginsUpdateNeedsReview(String name);
-
   /// No description provided for @pluginsUpdateAllUpdated.
   ///
   /// In en, this message translates to:
   /// **'{count, plural, one{Updated 1 plugin} other{Updated {count} plugins}}'**
   String pluginsUpdateAllUpdated(int count);
-
-  /// No description provided for @pluginsUpdateAllReview.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, one{1 version to review (new hosts or permissions): open it} other{{count} versions to review (new hosts or permissions): open each one}}'**
-  String pluginsUpdateAllReview(int count);
 
   /// No description provided for @pluginsUpdateAllFailed.
   ///
@@ -16313,24 +16247,6 @@ abstract class AppLocalizations {
   /// **'Working'**
   String get pluginsPageUpdateBusy;
 
-  /// No description provided for @pluginsPageReviewBody.
-  ///
-  /// In en, this message translates to:
-  /// **'The new version also connects to {hosts}: look before you update.'**
-  String pluginsPageReviewBody(String hosts);
-
-  /// No description provided for @pluginsPageReviewBodyAny.
-  ///
-  /// In en, this message translates to:
-  /// **'The new version adds hosts or permissions: look before you update.'**
-  String get pluginsPageReviewBodyAny;
-
-  /// No description provided for @pluginsPageReviewButton.
-  ///
-  /// In en, this message translates to:
-  /// **'See the update'**
-  String get pluginsPageReviewButton;
-
   /// No description provided for @pluginsPageRefreshList.
   ///
   /// In en, this message translates to:
@@ -16397,125 +16313,11 @@ abstract class AppLocalizations {
   /// **'Details'**
   String get pluginsPageDetails;
 
-  /// No description provided for @pluginsPageFrom.
-  ///
-  /// In en, this message translates to:
-  /// **'Installed from'**
-  String get pluginsPageFrom;
-
-  /// No description provided for @pluginsPageFromRepo.
-  ///
-  /// In en, this message translates to:
-  /// **'Repo: {name}'**
-  String pluginsPageFromRepo(String name);
-
-  /// No description provided for @pluginsPageFromFile.
-  ///
-  /// In en, this message translates to:
-  /// **'File: {name}'**
-  String pluginsPageFromFile(String name);
-
-  /// No description provided for @pluginsPageFromLink.
-  ///
-  /// In en, this message translates to:
-  /// **'Link: {name}'**
-  String pluginsPageFromLink(String name);
-
-  /// No description provided for @pluginsPageNoUpdatesFile.
-  ///
-  /// In en, this message translates to:
-  /// **'This plugin was installed from a file, so it gets no updates. Remove it and install the new file.'**
-  String get pluginsPageNoUpdatesFile;
-
-  /// No description provided for @pluginsPageNoUpdatesLink.
-  ///
-  /// In en, this message translates to:
-  /// **'This plugin was installed from a link, so it gets no updates. Remove it and install the new version.'**
-  String get pluginsPageNoUpdatesLink;
-
-  /// No description provided for @pluginsPageNotEntered.
-  ///
-  /// In en, this message translates to:
-  /// **'(not entered)'**
-  String get pluginsPageNotEntered;
-
-  /// No description provided for @pluginsPageEndpointLine.
-  ///
-  /// In en, this message translates to:
-  /// **'Address you enter in {field}: {hosts}'**
-  String pluginsPageEndpointLine(String field, String hosts);
-
-  /// No description provided for @pluginsPageInstalledAt.
-  ///
-  /// In en, this message translates to:
-  /// **'Installed'**
-  String get pluginsPageInstalledAt;
-
-  /// No description provided for @pluginsPageInstalledDates.
-  ///
-  /// In en, this message translates to:
-  /// **'{installed} · updated {updated}'**
-  String pluginsPageInstalledDates(String installed, String updated);
-
   /// No description provided for @pluginsPageDescription.
   ///
   /// In en, this message translates to:
   /// **'Description'**
   String get pluginsPageDescription;
-
-  /// No description provided for @pluginsPageType.
-  ///
-  /// In en, this message translates to:
-  /// **'Type'**
-  String get pluginsPageType;
-
-  /// No description provided for @pluginsPageTypeValue.
-  ///
-  /// In en, this message translates to:
-  /// **'{kind} · plugin API {api}'**
-  String pluginsPageTypeValue(String kind, int api);
-
-  /// No description provided for @pluginsPageTypeValueAi.
-  ///
-  /// In en, this message translates to:
-  /// **'{kind} · AI · plugin API {api}'**
-  String pluginsPageTypeValueAi(String kind, int api);
-
-  /// No description provided for @pluginsPageUseLyrics.
-  ///
-  /// In en, this message translates to:
-  /// **'Find lyrics automatically'**
-  String get pluginsPageUseLyrics;
-
-  /// No description provided for @pluginsPageUseTranslate.
-  ///
-  /// In en, this message translates to:
-  /// **'Default translation service'**
-  String get pluginsPageUseTranslate;
-
-  /// No description provided for @pluginsPageUseTranslateAt.
-  ///
-  /// In en, this message translates to:
-  /// **'Change in Settings › Lyrics › Translation'**
-  String get pluginsPageUseTranslateAt;
-
-  /// No description provided for @pluginsPageUseTranslateHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Songs with no service of their own use the default service.'**
-  String get pluginsPageUseTranslateHint;
-
-  /// No description provided for @pluginsPageUseTranslateIs.
-  ///
-  /// In en, this message translates to:
-  /// **'Default'**
-  String get pluginsPageUseTranslateIs;
-
-  /// No description provided for @pluginsPageUseTranslateSet.
-  ///
-  /// In en, this message translates to:
-  /// **'Set as default'**
-  String get pluginsPageUseTranslateSet;
 
   /// No description provided for @pluginsRemoveKeepTranslations.
   ///
@@ -16534,6 +16336,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Connection'**
   String get pluginsPageConnection;
+
+  /// No description provided for @pluginsPageAbilities.
+  ///
+  /// In en, this message translates to:
+  /// **'What this plugin does'**
+  String get pluginsPageAbilities;
+
+  /// No description provided for @pluginsAbilitySearchMusic.
+  ///
+  /// In en, this message translates to:
+  /// **'Search music'**
+  String get pluginsAbilitySearchMusic;
+
+  /// No description provided for @pluginsAbilityDiscover.
+  ///
+  /// In en, this message translates to:
+  /// **'Discover page'**
+  String get pluginsAbilityDiscover;
+
+  /// No description provided for @pluginsAbilityRadio.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio'**
+  String get pluginsAbilityRadio;
+
+  /// No description provided for @pluginsAbilitySourceLyrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics of songs from this source'**
+  String get pluginsAbilitySourceLyrics;
+
+  /// No description provided for @pluginsAbilityFindLyrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Find lyrics'**
+  String get pluginsAbilityFindLyrics;
+
+  /// No description provided for @pluginsAbilityWordTimed.
+  ///
+  /// In en, this message translates to:
+  /// **'Word by word (karaoke)'**
+  String get pluginsAbilityWordTimed;
+
+  /// No description provided for @pluginsAbilityTranslate.
+  ///
+  /// In en, this message translates to:
+  /// **'Translate lyrics'**
+  String get pluginsAbilityTranslate;
+
+  /// No description provided for @pluginsAbilityTranslateAi.
+  ///
+  /// In en, this message translates to:
+  /// **'Translate lyrics with AI'**
+  String get pluginsAbilityTranslateAi;
+
+  /// No description provided for @pluginsAbilityRomanizeAi.
+  ///
+  /// In en, this message translates to:
+  /// **'Transliterate lyrics with AI'**
+  String get pluginsAbilityRomanizeAi;
+
+  /// No description provided for @pluginsAbilityMetadata.
+  ///
+  /// In en, this message translates to:
+  /// **'Finds song info to fill in tags'**
+  String get pluginsAbilityMetadata;
+
+  /// No description provided for @pluginsAbilityAiChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Connects an AI service you can chat with'**
+  String get pluginsAbilityAiChat;
 
   /// No description provided for @pluginsPageData.
   ///
@@ -16793,18 +16667,6 @@ abstract class AppLocalizations {
   /// **'Increase by {step}'**
   String pluginsCfgStepUp(String step);
 
-  /// No description provided for @pluginsPageUseLyricsOn.
-  ///
-  /// In en, this message translates to:
-  /// **'In use · {position} of {total} · change in Settings › Lyrics › Sources'**
-  String pluginsPageUseLyricsOn(int position, int total);
-
-  /// No description provided for @pluginsPageUseLyricsOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Off: searches only when you tap “Find lyrics online…” · change in Settings › Lyrics › Sources'**
-  String get pluginsPageUseLyricsOff;
-
   /// No description provided for @pluginsDataStorageValue.
   ///
   /// In en, this message translates to:
@@ -16816,6 +16678,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Clear'**
   String get pluginsDataClear;
+
+  /// No description provided for @pluginsDataClearStorageTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear the plugin’s own storage'**
+  String get pluginsDataClearStorageTooltip;
+
+  /// No description provided for @pluginsDataClearLyricsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear the lyrics saved from this source'**
+  String get pluginsDataClearLyricsTooltip;
 
   /// No description provided for @pluginsDataClearStorageTitle.
   ///
@@ -17553,6 +17427,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open in app'**
   String get pluginsWebOpenInApp;
+
+  /// No description provided for @pluginsWebSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the signed-in account'**
+  String get pluginsWebSession;
+
+  /// No description provided for @pluginsWebSessionHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses the cookies of {host}'**
+  String pluginsWebSessionHost(String host);
+
+  /// No description provided for @pluginsCookie.
+  ///
+  /// In en, this message translates to:
+  /// **'Cookie'**
+  String get pluginsCookie;
+
+  /// No description provided for @pluginsCookieCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} · {count, plural, =1{1 cookie} other{{count} cookies}}'**
+  String pluginsCookieCount(String host, int count);
+
+  /// No description provided for @pluginsCookieNone.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} · None yet'**
+  String pluginsCookieNone(String host);
+
+  /// No description provided for @pluginsCookieHint.
+  ///
+  /// In en, this message translates to:
+  /// **'name=value; name=value'**
+  String get pluginsCookieHint;
+
+  /// No description provided for @pluginsCookieFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Use name=value, separated by ;'**
+  String get pluginsCookieFormat;
+
+  /// No description provided for @pluginsCookieClearAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all'**
+  String get pluginsCookieClearAll;
+
+  /// No description provided for @pluginsCookieSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get pluginsCookieSave;
+
+  /// No description provided for @pluginsCookieClearTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all cookies?'**
+  String get pluginsCookieClearTitle;
+
+  /// No description provided for @pluginsCookieClearBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You may be signed out of {host}.'**
+  String pluginsCookieClearBody(String host);
+
+  /// No description provided for @pluginsCookieFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t change every cookie'**
+  String get pluginsCookieFailed;
+
+  /// No description provided for @pluginsCookieReadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read the cookies'**
+  String get pluginsCookieReadFailed;
 
   /// Title of the block of fonts shipped with the app.
   ///
@@ -20815,12 +20767,6 @@ abstract class AppLocalizations {
   /// **'Prompt templates, skills and settings stay. Cannot be undone'**
   String get aiSetHistClearDesc;
 
-  /// No description provided for @aiSetHistClearButton.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete'**
-  String get aiSetHistClearButton;
-
   /// No description provided for @aiSetHistDialogTitle.
   ///
   /// In en, this message translates to:
@@ -20904,24 +20850,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Choosing Automatic in the chat will ask again'**
   String get aiSetConfirmToast;
-
-  /// No description provided for @aiSetPluginUse.
-  ///
-  /// In en, this message translates to:
-  /// **'Use in AI chat'**
-  String get aiSetPluginUse;
-
-  /// No description provided for @aiSetPluginUseDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Pick it in the chat input; new chats use the service picked last.'**
-  String get aiSetPluginUseDesc;
-
-  /// No description provided for @aiSetPluginUseAt.
-  ///
-  /// In en, this message translates to:
-  /// **'Change in Settings › AI chat'**
-  String get aiSetPluginUseAt;
 
   /// No description provided for @aiSetRemoveKeepChats.
   ///
@@ -22290,6 +22218,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{source} needs this field before it can load anything.'**
   String onlineNeedsConfigMessage(String source);
+
+  /// No description provided for @onlineAuthRefusedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} did not accept the saved sign-in or key. Open the plugin page to fix it.'**
+  String onlineAuthRefusedMessage(String source);
 
   /// No description provided for @onlineOpenPluginSettings.
   ///

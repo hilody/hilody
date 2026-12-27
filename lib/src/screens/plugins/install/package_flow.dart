@@ -118,8 +118,8 @@ Future<void> installFromRepository(
   subject: PackageSubject(name, kind: kind),
 );
 
-/// [Xem] of an update row: the update screen for the new version.
-Future<void> reviewPluginUpdate(
+/// A tap on an update row: the update screen for the new version.
+Future<void> openPluginUpdate(
   BuildContext context,
   InstallOps ops, {
   required String installId,

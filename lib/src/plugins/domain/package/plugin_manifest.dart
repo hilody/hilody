@@ -100,13 +100,4 @@ class PluginManifest {
 
   /// Every file name `scripts` points at, each once.
   Set<String> get scriptFiles => scripts.values.toSet();
-
-  /// Fields the user types a web address into (`format: url`, as an input or
-  /// a list): the install screen tells the user the plugin will contact it.
-  List<ConfigField> get userEndpointFields => [
-    for (final field in config)
-      if ((field is InputField && field.format == InputFormat.url) ||
-          (field is ListField && field.format == ListFormat.url))
-        field,
-  ];
 }

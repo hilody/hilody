@@ -17,9 +17,8 @@ class RestoreOutcome {
 
 /// Brings back the plugins whose package folder is missing (a restored
 /// backup, a cleared cache). Repository and link plugins are downloaded
-/// again, one after the other, and installed silently when their hosts are
-/// consented (else they wait as "Cần xem"); the Free rule applies. A plugin
-/// that cannot be fetched (offline) stays missing and is retried by the next
+/// again, one after the other, and installed silently; the Free rule
+/// applies. A plugin that cannot be fetched (offline) stays missing and is retried by the next
 /// [restoreMissing]; a file plugin waits for the user to pick the file.
 /// Each write is its own queue job and re-reads the row, so a long download
 /// never blocks other writes.
@@ -29,6 +28,7 @@ class PluginRestorer {
     required this._scan,
     required this._repairer,
     required this._activity,
+    required this._forgetSession,
   });
 
   final Future<List<RestoreCandidate>> _startup;
@@ -37,6 +37,10 @@ class PluginRestorer {
   final Future<List<RestoreCandidate>?> Function() _scan;
   final PluginRepairer _repairer;
   final PluginActivity _activity;
+
+  /// A copy brought back here may be a newer one: the user allows it to use
+  /// the web sign-in again.
+  final Future<void> Function(String installId) _forgetSession;
 
   Future<List<RestoreOutcome>>? _run;
 
@@ -65,15 +69,14 @@ class PluginRestorer {
     for (final candidate in candidates) {
       final id = candidate.installId;
       InstallResult result;
-      if (candidate.action == RestoreAction.pickFile) {
-        result = const InstallRefused(InstallFailure.needsFile);
-      } else {
-        try {
-          result = await _repairer.repair(id, restore: true);
-        } on Object catch (error) {
-          _log.warning('Restore failed: ${error.runtimeType}');
-          result = const InstallRefused(InstallFailure.unexpected);
-        }
+      try {
+        await _forgetSession(id);
+        result = candidate.action == RestoreAction.pickFile
+            ? const InstallRefused(InstallFailure.needsFile)
+            : await _repairer.repair(id);
+      } on Object catch (error) {
+        _log.warning('Restore failed: ${error.runtimeType}');
+        result = const InstallRefused(InstallFailure.unexpected);
       }
       outcomes.add(RestoreOutcome(id, result));
     }

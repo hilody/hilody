@@ -121,6 +121,7 @@ class InstallHarness {
       downloads: downloads,
       catalogs: catalogs,
       runGate: runGate,
+      forgetSession: (id) async => forgotten.add(id),
       streamingUnlocked: () => unlocked,
       streamingRecent: () => recent,
       startupRestore: restore.future,
@@ -130,6 +131,9 @@ class InstallHarness {
   }
 
   bool unlocked;
+
+  /// The plugins whose web sign-in permission was taken back.
+  final forgotten = <String>[];
 
   /// The streaming plugins used last, newest first, read by the gate at every
   /// check.

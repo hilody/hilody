@@ -151,7 +151,7 @@ void main() {
     // Updates: every plugin has a newer entry; a locked one is not offered.
     final updates = w.container.read(updatesProvider).requireValue;
     expect(
-      {for (final u in updates.silent) u.row.installId},
+      {for (final u in updates.updates) u.row.installId},
       {for (final s in slugs) idOf(s)}.difference(want),
       reason: '$reason: updates',
     );

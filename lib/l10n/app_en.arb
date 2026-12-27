@@ -7796,8 +7796,6 @@
       }
     }
   },
-  "pluginsUpdatesHint": "“Update all” skips updates with new hosts or permissions: you open those one by one, as when installing.",
-  "pluginsUpdatesHintTooltip": "About updates",
   "pluginsUpdateAll": "Update all ({count})",
   "@pluginsUpdateAll": {
     "placeholders": {
@@ -7809,14 +7807,6 @@
   "pluginsUpdate": "Update",
   "pluginsUpdateTooltip": "Update {name}",
   "@pluginsUpdateTooltip": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsReviewTooltip": "Review the update of {name}",
-  "@pluginsReviewTooltip": {
     "placeholders": {
       "name": {
         "type": "String"
@@ -7882,7 +7872,7 @@
   "pluginsNoRepoBody": "Hilody has no built-in repository. A repository is a list of plugins (a plugins.json file) published by plugin authors.",
   "pluginsNoRepoStep1": "Find the address of the plugins.json file of a repository you trust, usually in the author's README. It starts with https://.",
   "pluginsNoRepoStep2": "Press Add repository, paste the address, then press Add.",
-  "pluginsNoRepoStep3": "The repository's plugins appear here; press Install to see hosts and facts before installing.",
+  "pluginsNoRepoStep3": "The repository's plugins appear here; press Install to read the description before installing.",
   "pluginsAddRepository": "Add repository",
   "pluginsRepoFailedOne": "Couldn't load {name}: {reason}",
   "@pluginsRepoFailedOne": {
@@ -8040,10 +8030,10 @@
       }
     }
   },
-  "pluginsRootAlertLabel": "A plugin has a problem or an update needs review",
+  "pluginsRootAlertLabel": "A plugin has a problem",
   "pluginsPkgClose": "Close",
   "pluginsPkgCheckingTitle": "Checking the package…",
-  "pluginsPkgChecking": "Checking file names, allowed sites and scripts",
+  "pluginsPkgChecking": "Checking file names and scripts",
   "pluginsPkgInstallTitle": "Install {name}?",
   "@pluginsPkgInstallTitle": {
     "placeholders": {
@@ -8113,20 +8103,8 @@
     }
   },
   "pluginsPkgFromLink": "From link",
-  "pluginsPkgSendTo": "Sends data to",
-  "pluginsPkgUserEndpoint": "Address you enter in {field}",
-  "@pluginsPkgUserEndpoint": {
-    "placeholders": {
-      "field": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsPkgNoHosts": "No fixed address.",
-  "pluginsPkgNewBadge": "NEW",
-  "pluginsPkgConsentInstall": "Installing a plugin means you agree to let it send data to these addresses. Hilody does not ask again when the plugin runs.",
-  "pluginsPkgConsentUpdate": "Updating means you agree to let the plugin send data to the new addresses too. Hilody does not ask again when the plugin runs.",
-  "pluginsPkgMetadataSends": "When you search for a song's info, its title and artist are sent to the addresses above. Your music files and music list stay on your device.",
+  "pluginsPkgConsentInstall": "The plugin chooses where it sends data. Only install plugins you trust.",
+  "pluginsPkgMetadataSends": "When you search for a song's info, its title and artist are sent to the plugin's service. Your music files and music list stay on your device.",
   "pluginsPkgFacts": "Static facts",
   "pluginsPkgFactsUpdate": "Static facts · compared with the installed version",
   "pluginsPkgAskAi": "Ask AI about this plugin",
@@ -8394,7 +8372,6 @@
   "pluginsMismatchDiffs": "Differences",
   "pluginsMismatchKind": "The plugin type of the package differs from the list",
   "pluginsMismatchVersion": "The version of the package differs from the list",
-  "pluginsMismatchHosts": "The hosts of the package differ from the list",
   "pluginsMismatchSha": "The checksum (sha256) of the package differs from the list",
   "pluginsMismatchSize": "The size of the package differs from the list",
   "pluginsMismatchHint": "This usually happens when the repository was just updated and its cache has not caught up. Refresh the list and try again in a few minutes. If it still differs, tell the repository owner.",
@@ -8432,24 +8409,8 @@
   "pluginsUpdateReasonStorage": "it could not be saved on this device",
   "pluginsUpdateReasonPro": "needs Hilody Pro",
   "pluginsUpdateReasonOther": "something went wrong",
-  "pluginsUpdateNeedsReview": "The new version of {name} adds hosts or permissions: tap Review.",
-  "@pluginsUpdateNeedsReview": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "pluginsUpdateAllUpdated": "{count, plural, one{Updated 1 plugin} other{Updated {count} plugins}}",
   "@pluginsUpdateAllUpdated": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsUpdateAllReview": "{count, plural, one{1 version to review (new hosts or permissions): open it} other{{count} versions to review (new hosts or permissions): open each one}}",
-  "@pluginsUpdateAllReview": {
     "placeholders": {
       "count": {
         "type": "int"
@@ -8536,16 +8497,6 @@
     }
   },
   "pluginsPageUpdateBusy": "Working",
-  "pluginsPageReviewBody": "The new version also connects to {hosts}: look before you update.",
-  "@pluginsPageReviewBody": {
-    "placeholders": {
-      "hosts": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsPageReviewBodyAny": "The new version adds hosts or permissions: look before you update.",
-  "pluginsPageReviewButton": "See the update",
   "pluginsPageRefreshList": "Refresh the list",
   "pluginsPageNeedsConfigTitle": "{name} needs to be set up",
   "@pluginsPageNeedsConfigTitle": {
@@ -8585,90 +8536,22 @@
     }
   },
   "pluginsPageDetails": "Details",
-  "pluginsPageFrom": "Installed from",
-  "pluginsPageFromRepo": "Repo: {name}",
-  "@pluginsPageFromRepo": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsPageFromFile": "File: {name}",
-  "@pluginsPageFromFile": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsPageFromLink": "Link: {name}",
-  "@pluginsPageFromLink": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsPageNoUpdatesFile": "This plugin was installed from a file, so it gets no updates. Remove it and install the new file.",
-  "pluginsPageNoUpdatesLink": "This plugin was installed from a link, so it gets no updates. Remove it and install the new version.",
-  "pluginsPageNotEntered": "(not entered)",
-  "pluginsPageEndpointLine": "Address you enter in {field}: {hosts}",
-  "@pluginsPageEndpointLine": {
-    "placeholders": {
-      "field": {
-        "type": "String"
-      },
-      "hosts": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsPageInstalledAt": "Installed",
-  "pluginsPageInstalledDates": "{installed} · updated {updated}",
-  "@pluginsPageInstalledDates": {
-    "placeholders": {
-      "installed": {
-        "type": "String"
-      },
-      "updated": {
-        "type": "String"
-      }
-    }
-  },
   "pluginsPageDescription": "Description",
-  "pluginsPageType": "Type",
-  "pluginsPageTypeValue": "{kind} · plugin API {api}",
-  "@pluginsPageTypeValue": {
-    "placeholders": {
-      "kind": {
-        "type": "String"
-      },
-      "api": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsPageTypeValueAi": "{kind} · AI · plugin API {api}",
-  "@pluginsPageTypeValueAi": {
-    "placeholders": {
-      "kind": {
-        "type": "String"
-      },
-      "api": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsPageUseLyrics": "Find lyrics automatically",
-  "pluginsPageUseTranslate": "Default translation service",
-  "pluginsPageUseTranslateAt": "Change in Settings › Lyrics › Translation",
-  "pluginsPageUseTranslateHint": "Songs with no service of their own use the default service.",
-  "pluginsPageUseTranslateIs": "Default",
-  "pluginsPageUseTranslateSet": "Set as default",
   "pluginsRemoveKeepTranslations": "Saved translations, until you choose “Delete saved translations”",
   "pluginsRemoveKeepSongInfo": "Information filled in and saved to songs",
   "pluginsPageConnection": "Connection",
+  "pluginsPageAbilities": "What this plugin does",
+  "pluginsAbilitySearchMusic": "Search music",
+  "pluginsAbilityDiscover": "Discover page",
+  "pluginsAbilityRadio": "Radio",
+  "pluginsAbilitySourceLyrics": "Lyrics of songs from this source",
+  "pluginsAbilityFindLyrics": "Find lyrics",
+  "pluginsAbilityWordTimed": "Word by word (karaoke)",
+  "pluginsAbilityTranslate": "Translate lyrics",
+  "pluginsAbilityTranslateAi": "Translate lyrics with AI",
+  "pluginsAbilityRomanizeAi": "Transliterate lyrics with AI",
+  "pluginsAbilityMetadata": "Finds song info to fill in tags",
+  "pluginsAbilityAiChat": "Connects an AI service you can chat with",
   "pluginsPageData": "Data",
   "pluginsPageOwnStorage": "Plugin’s own storage",
   "pluginsPageSavedLyrics": "Lyrics saved from this source",
@@ -8775,18 +8658,6 @@
       }
     }
   },
-  "pluginsPageUseLyricsOn": "In use · {position} of {total} · change in Settings › Lyrics › Sources",
-  "@pluginsPageUseLyricsOn": {
-    "placeholders": {
-      "position": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsPageUseLyricsOff": "Off: searches only when you tap “Find lyrics online…” · change in Settings › Lyrics › Sources",
   "pluginsDataStorageValue": "{used} KB / {quota} KB",
   "@pluginsDataStorageValue": {
     "placeholders": {
@@ -8799,6 +8670,8 @@
     }
   },
   "pluginsDataClear": "Clear",
+  "pluginsDataClearStorageTooltip": "Clear the plugin’s own storage",
+  "pluginsDataClearLyricsTooltip": "Clear the lyrics saved from this source",
   "pluginsDataClearStorageTitle": "Clear the plugin’s own storage?",
   "pluginsDataClearStorageBody": "The plugin may need to sign in or be set up again.",
   "pluginsDataStorageCleared": "Own storage cleared",
@@ -9178,6 +9051,50 @@
     }
   },
   "pluginsWebOpenInApp": "Open in app",
+  "pluginsWebSession": "Use the signed-in account",
+  "pluginsWebSessionHost": "Uses the cookies of {host}",
+  "@pluginsWebSessionHost": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsCookie": "Cookie",
+  "pluginsCookieCount": "{host} · {count, plural, =1{1 cookie} other{{count} cookies}}",
+  "@pluginsCookieCount": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pluginsCookieNone": "{host} · None yet",
+  "@pluginsCookieNone": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsCookieHint": "name=value; name=value",
+  "pluginsCookieFormat": "Use name=value, separated by ;",
+  "pluginsCookieClearAll": "Clear all",
+  "pluginsCookieSave": "Save",
+  "pluginsCookieClearTitle": "Clear all cookies?",
+  "pluginsCookieClearBody": "You may be signed out of {host}.",
+  "@pluginsCookieClearBody": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsCookieFailed": "Couldn't change every cookie",
+  "pluginsCookieReadFailed": "Couldn't read the cookies",
   "fontsBuiltInTitle": "Built in",
   "@fontsBuiltInTitle": {
     "description": "Title of the block of fonts shipped with the app."
@@ -11747,7 +11664,6 @@
   "aiSetHistWhere": "Stored on this device",
   "aiSetHistClearTitle": "Delete all conversations",
   "aiSetHistClearDesc": "Prompt templates, skills and settings stay. Cannot be undone",
-  "aiSetHistClearButton": "Delete",
   "aiSetHistDialogTitle": "Delete all conversations?",
   "aiSetHistDialogWhat": "{count, plural, one{{count} AI conversation} other{{count} AI conversations}}",
   "@aiSetHistDialogWhat": {
@@ -11776,9 +11692,6 @@
   "aiSetConfirmDesc": "You turned this box off in the chat: choosing Automatic turns it on at once, without asking. Turn it back on to be asked every time.",
   "aiSetConfirmOn": "Turn on",
   "aiSetConfirmToast": "Choosing Automatic in the chat will ask again",
-  "aiSetPluginUse": "Use in AI chat",
-  "aiSetPluginUseDesc": "Pick it in the chat input; new chats use the service picked last.",
-  "aiSetPluginUseAt": "Change in Settings › AI chat",
   "aiSetRemoveKeepChats": "Chats that used this plugin (readable; pick another plugin to continue)",
   "aiSetEdTitleEdit": "Edit prompt",
   "aiSetEdTitleNew": "New prompt",
@@ -12596,6 +12509,14 @@
   },
   "onlineNeedsConfigMessage": "{source} needs this field before it can load anything.",
   "@onlineNeedsConfigMessage": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineAuthRefusedMessage": "{source} did not accept the saved sign-in or key. Open the plugin page to fix it.",
+  "@onlineAuthRefusedMessage": {
     "placeholders": {
       "source": {
         "type": "String"

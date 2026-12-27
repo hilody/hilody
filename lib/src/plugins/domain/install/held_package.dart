@@ -57,14 +57,12 @@ class InstallSnapshot {
   const InstallSnapshot({
     required this.installId,
     required this.version,
-    required this.consentedHosts,
     required this.packageSha256,
     required this.source,
   });
 
   final String installId;
   final int version;
-  final List<String> consentedHosts;
 
   /// Hash of the installed zip; null for a row that stored none.
   final String? packageSha256;
@@ -72,8 +70,7 @@ class InstallSnapshot {
   /// The install source of the installed plugin; null for a damaged row.
   final HeldSource? source;
 
-  /// Whether [other] describes the same installed state (hosts compare as
-  /// sets).
+  /// Whether [other] describes the same installed state.
   bool sameAs(InstallSnapshot? other) =>
       other != null &&
       other.installId == installId &&
@@ -81,9 +78,7 @@ class InstallSnapshot {
           ? other.source == null
           : source!.sameSource(other.source)) &&
       other.version == version &&
-      other.packageSha256 == packageSha256 &&
-      other.consentedHosts.toSet().length == consentedHosts.toSet().length &&
-      other.consentedHosts.toSet().containsAll(consentedHosts);
+      other.packageSha256 == packageSha256;
 }
 
 /// A reason a prepared package cannot be installed. The package is still held
@@ -135,8 +130,8 @@ final class InstallReview extends PackageReview {
   const InstallReview();
 }
 
-/// A live plugin has this id: [diff] says what changes (new hosts mean the
-/// "Cần xem" screen, an older or equal version is refused at install).
+/// A live plugin has this id: [diff] says what changes (an older or equal
+/// version is refused at install).
 final class UpdateReview extends PackageReview {
   const UpdateReview(this.diff);
 

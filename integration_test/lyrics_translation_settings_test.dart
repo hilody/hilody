@@ -34,7 +34,6 @@ import '../test/lyrics/ui/lyrics_ui_host.dart';
 import '../test/lyrics/ui/translation/translation_ui_host.dart';
 import '../test/screens/plugins/support/install_fixtures.dart';
 import '../test/screens/plugins/support/page_fixtures.dart';
-import '../test/screens/plugins/support/plugin_fixtures.dart';
 import '../test/screens/settings/support/settings_host.dart';
 
 /// Lyrics translation settings (Cài đặt › Lời bài › Dịch lời), the plugin
@@ -403,28 +402,6 @@ void main() {
   });
 
   group('plugin page and remove dialog', () {
-    testWidgets('the page row: Set as default, then Default', (tester) async {
-      await pumpPlugins(
-        tester,
-        StoreFixture(),
-        location: pagePath,
-        size: _desktop,
-        overrides: pageOverrides(
-          AsyncData(pageData(row: pageRow(kind: 'translate'))),
-        ),
-      );
-      expect(find.text('Default translation service'), findsOneWidget);
-      expect(find.text('Set as default'), findsOneWidget);
-      expect(find.text('Default'), findsNothing);
-      await _shot(tester, 'prc-plugin-page-set');
-
-      await tester.tap(find.text('Set as default'));
-      await tester.pumpAndSettle();
-      expect(find.text('Default'), findsOneWidget);
-      expect(find.text('Set as default'), findsNothing);
-      await _shot(tester, 'prc-plugin-page-default');
-    });
-
     testWidgets('the remove dialog of a translate plugin says what is kept', (
       tester,
     ) async {

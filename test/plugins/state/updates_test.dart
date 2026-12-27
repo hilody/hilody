@@ -3,14 +3,20 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/plugins/data/repos/catalog_codec.dart';
 import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
+import 'package:hilody/src/plugins/domain/install/held_package.dart';
 import 'package:hilody/src/plugins/domain/install/install_id.dart';
+import 'package:hilody/src/plugins/domain/install/prepare_result.dart';
 import 'package:hilody/src/plugins/domain/net/address_rules.dart';
+import 'package:hilody/src/plugins/state/install_ops.dart';
 import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 import 'package:hilody/src/plugins/state/updates_provider.dart';
 
+import '../data/install_test_support.dart' show InstallHarness;
+import '../data/services_test_support.dart' show served;
 import '../data/store_test_support.dart';
 import '../domain/plugin_test_support.dart';
 import '../fixtures/catalog_support.dart';
@@ -23,7 +29,10 @@ void main() {
   setUp(() => h = StateHarness());
   tearDown(() => h.dispose());
 
-  Future<void> setUpRepo(List<Map<String, Object?>> entries) async {
+  Future<void> setUpRepo(
+    List<Map<String, Object?>> entries, {
+    String url = _url,
+  }) async {
     final catalog = okCatalog(
       catalogJson([
         for (final e in entries)
@@ -32,12 +41,12 @@ void main() {
             ...e,
           }),
       ]),
-      url: Uri.parse(_url),
+      url: Uri.parse(url),
     );
     await h.container
         .read(pluginRepoRowsProvider)
         .add(
-          url: _url,
+          url: url,
           name: 'Kho',
           catalogJson: encodeCatalog(catalog),
           addressKind: AddressKind.public,
@@ -45,21 +54,21 @@ void main() {
         );
   }
 
-  Future<void> install(String slug) async {
+  Future<void> install(String slug, {String url = _url}) async {
     await h.started();
     await h.container
         .read(pluginRowsProvider)
         .installOrRevive(
-          repoInstallId(_url, slug),
+          repoInstallId(url, slug),
           draftOf(packageOf(), 'v3-1'),
-          PluginSource.repo(_url, slug),
+          PluginSource.repo(url, slug),
         );
   }
 
   Future<PluginUpdates> updates() async =>
       (await h.settled(updatesProvider)).requireValue;
 
-  test('counts silent updates and the ones that need review', () async {
+  test('one list: new hosts count too, a refused kind does not', () async {
     await setUpRepo([
       {'slug': 'a', 'version': 4},
       {
@@ -76,27 +85,43 @@ void main() {
 
     final u = await updates();
 
-    expect([for (final x in u.silent) x.entry.slug], ['a']);
-    expect([for (final x in u.needsReview) x.entry.slug], ['b']);
+    expect([for (final x in u.updates) x.entry.slug], ['a', 'b']);
     expect(u.count, 2);
-    expect(u.updateAllCount, 1);
   });
 
-  test('a plugin flagged after a download moves to review', () async {
+  // The row of an update opens the update screen with this package.
+  test('prepareUpdate holds the new version of that plugin', () async {
+    await h.dispose();
+    final asked = <Uri>[];
+    h = StateHarness(
+      fetch: (url) async {
+        asked.add(url);
+        return served(InstallHarness.zipOf(version: 4));
+      },
+    );
+    // An address, not a name: the download checks the repository's own host,
+    // and a name would be looked up for real.
+    const url = 'https://1.1.1.1/plugins.json';
+    const path = 'https://cdn.example.com/b/plugin.zip';
     await setUpRepo([
-      {'slug': 'a', 'version': 4},
-    ]);
-    await install('a');
-    expect((await updates()).updateAllCount, 1);
+      {'slug': 'a'},
+      {'slug': 'b', 'version': 4, 'path': path},
+    ], url: url);
+    await install('a', url: url);
+    await install('b', url: url);
+    expect((await updates()).count, 1);
+    final ops = h.container.read(installOpsProvider);
 
-    h.container
-        .read(pluginActionsProvider)
-        .activity
-        .flagReview(repoInstallId(_url, 'a'));
+    final result = await ops.prepareUpdate(repoInstallId(url, 'b')).result;
 
-    final u = await updates();
-    expect(u.updateAllCount, 0);
-    expect(u.needsReview.length, 1);
+    final held = (result as Ok<HeldPackage, PrepareFailure>).value;
+    expect(asked, [Uri.parse(path)]);
+    expect(held.installId, repoInstallId(url, 'b'));
+    expect(held.package.manifest.version, 4);
+    expect(held.review, isA<UpdateReview>());
+
+    final none = await ops.prepareUpdate(repoInstallId(url, 'a')).result;
+    expect((none as Err<HeldPackage, PrepareFailure>).error, isA<EntryGone>());
   });
 
   test('a streaming plugin without a slot is no update', () async {
@@ -126,7 +151,7 @@ void main() {
 
     final u = await updates();
 
-    expect([for (final x in u.silent) x.entry.slug], ['a', 'b']);
+    expect([for (final x in u.updates) x.entry.slug], ['a', 'b']);
     expect(u.count, 2);
   });
 
@@ -164,7 +189,7 @@ void main() {
       final u = await updates();
 
       expect([
-        for (final x in u.silent) x.entry.slug,
+        for (final x in u.updates) x.entry.slug,
       ], unorderedEquals(['b', 'c']));
       expect(u.count, 2);
     },
