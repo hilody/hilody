@@ -73,10 +73,7 @@ typedef _Content = ({
 class ChatNoticeCard extends ConsumerWidget {
   const ChatNoticeCard({super.key});
 
-  /// Under this width of text the button goes below it.
-  static const double _minText = 120;
   static const double _iconSize = 32;
-  static const double _closeSize = 36;
   static const double _buttonPad = 14;
 
   @override
@@ -131,51 +128,10 @@ class ChatNoticeCard extends ConsumerWidget {
       content.message,
       style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurface),
     );
-    final scaler = MediaQuery.textScalerOf(context);
-
-    final card = LayoutBuilder(
-      builder: (context, constraints) {
-        var stacked = false;
-        if (action != null) {
-          final painter = TextPainter(
-            text: TextSpan(
-              text: action.label,
-              style: theme.textTheme.labelLarge,
-            ),
-            textDirection: Directionality.of(context),
-            textScaler: scaler,
-          )..layout();
-          final taken =
-              _iconSize +
-              KSpace.x3 * 2 +
-              painter.width +
-              _buttonPad * 2 +
-              (close == null ? 0 : KSpace.x1 + _closeSize);
-          painter.dispose();
-          stacked =
-              constraints.maxWidth - taken < scaler.scale(14) / 14 * _minText;
-        }
-        final end = Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: KSpace.x1,
-          children: [?button, ?close],
-        );
-        final line = Row(
-          spacing: KSpace.x3,
-          children: [
-            icon,
-            Expanded(child: text),
-            if (!stacked && (button != null || close != null)) end,
-          ],
-        );
-        if (!stacked) return line;
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          spacing: KSpace.x2,
-          children: [line, end],
-        );
-      },
+    final card = KMinTextRow(
+      leading: icon,
+      text: text,
+      actions: [?button, ?close],
     );
 
     // A tap on the card is not one outside the field: the keyboard stays.
@@ -356,6 +312,15 @@ class ChatNoticeCard extends ConsumerWidget {
               ),
               aiTools(),
             );
+          // The blank is in the skill's own text, not in the field.
+          case VariableIssue(issue: FillLeftoverInput(), skillName: _?):
+            return refused(KIcons.variable, l10n.aiChatNoticeSkillNeedsFix, (
+              label: l10n.aiChatActionOpenSettings,
+              name: l10n.aiChatActionOpenSkillSettings,
+              onPressed: () => ref
+                  .read(chatHostProvider)
+                  .openSettings(aiSettingsSkillsLocation),
+            ));
           case VariableIssue(issue: FillLeftoverInput()):
             return refused(
               KIcons.variable,

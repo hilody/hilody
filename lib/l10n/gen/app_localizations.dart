@@ -20059,6 +20059,18 @@ abstract class AppLocalizations {
   /// Chat notice card.
   ///
   /// In en, this message translates to:
+  /// **'This skill needs a fix'**
+  String get aiChatNoticeSkillNeedsFix;
+
+  /// Chat notice card.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the skill settings'**
+  String get aiChatActionOpenSkillSettings;
+
+  /// Chat notice card.
+  ///
+  /// In en, this message translates to:
   /// **'Open the AI tool settings'**
   String get aiChatActionOpenToolSettings;
 

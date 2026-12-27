@@ -132,7 +132,23 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
     return false;
   }
 
+  /// On the phone a drag closes the keyboard, unless something is written.
+  /// Not `keyboardDismissBehavior`: switching it rebuilds the scrollable at 0.
+  void _closeKeyboard() {
+    if (FormFactor.of(context) != FormFactor.mobile ||
+        ref.read(composerDraftProvider).text.trim().isNotEmpty) {
+      return;
+    }
+    final scope = FocusScope.of(context);
+    if (!scope.hasPrimaryFocus && scope.hasFocus) {
+      FocusManager.instance.primaryFocus?.unfocus();
+    }
+  }
+
   bool _onScroll(ScrollNotification n) {
+    if (n is ScrollUpdateNotification && n.dragDetails != null) {
+      _closeKeyboard();
+    }
     if (n.depth != 0) return false;
     final m = n.metrics;
     if (n is ScrollStartNotification && n.dragDetails != null) {
@@ -253,10 +269,6 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
     const side = EdgeInsets.symmetric(horizontal: KSpace.x4);
     // The height of the notice card over the end of the list.
     final cardHeight = MediaQuery.paddingOf(context).bottom;
-    // On the phone a drag closes the keyboard, unless something is written.
-    final dragCloses =
-        FormFactor.of(context) == FormFactor.mobile &&
-        ref.watch(composerDraftProvider.select((v) => v.text.trim().isEmpty));
     return ChatKnownTracks(
       ids: _known,
       child: Stack(
@@ -271,9 +283,6 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
                 onNotification: _onScroll,
                 child: CustomScrollView(
                   controller: _controller,
-                  keyboardDismissBehavior: dragCloses
-                      ? ScrollViewKeyboardDismissBehavior.onDrag
-                      : ScrollViewKeyboardDismissBehavior.manual,
                   center: _centerKey,
                   slivers: [
                     // Before the centre index 0 is the message next to it.

@@ -300,12 +300,19 @@ List<ChatItem> chatItemsOf(
   return items;
 }
 
-/// Whether an assistant row follows [from] before the next user message.
+/// Whether a newer answer follows [from] before the next user message: a
+/// failed or empty retry is not one.
 bool _answeredAgain(List<AiMessage> messages, int from) {
   for (var j = from + 1; j < messages.length; j++) {
     final role = messages[j].role;
     if (role == AiMessageRole.user) return false;
-    if (role == AiMessageRole.assistant) return true;
+    final m = messages[j];
+    if (role == AiMessageRole.assistant &&
+        (m.state == AiMessageState.streaming ||
+            m.state == AiMessageState.complete ||
+            displayText(m).trim().isNotEmpty)) {
+      return true;
+    }
   }
   return false;
 }

@@ -12,9 +12,11 @@ import 'package:hilody/src/ai/domain/variables/template_analysis.dart';
 import 'package:hilody/src/ai/domain/variables/variable_catalog.dart';
 import 'package:hilody/src/ai/domain/variables/variable_filler.dart';
 import 'package:hilody/src/ai/state/chat_attachments.dart';
+import 'package:hilody/src/ai/state/chat_send.dart';
 import 'package:hilody/src/ai/state/chat_session.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_draft.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_inputs.dart';
+import 'package:hilody/src/ai/state/chat_view/composer_view.dart';
 import 'package:hilody/src/ai/ui/composer/chat_notice_card.dart';
 import 'package:hilody/src/ai/ui/composer/composer.dart';
 import 'package:hilody/src/ai/ui/composer/composer_text_controller.dart';
@@ -635,11 +637,42 @@ void main() {
         expect(find.text(text), findsOneWidget);
         expect(byIconButton('Dismiss'), findsNothing);
         expect(find.semantics.byLabel(name), findsOneWidget);
+        // Announced when it appears.
+        expect(
+          find.semantics.byPredicate((n) => n.flagsCollection.isLiveRegion),
+          findsOneWidget,
+        );
         expect(
           tester.getRect(card).bottom,
           lessThanOrEqualTo(tester.getRect(find.byType(Composer)).top),
         );
         handle.dispose();
+      });
+    }
+
+    for (final (String? skill, String text) in [
+      ('Meaning', 'This skill needs a fix'),
+      (null, 'Type something in {{input}}'),
+    ]) {
+      testWidgets('a leftover blank: $text', (tester) async {
+        final setup = await pumpComposer(tester);
+        setup.container
+            .read(composerSendNoticeProvider.notifier)
+            .set(
+              NoticeMissingData([
+                VariableIssue(const FillLeftoverInput(), skillName: skill),
+              ]),
+            );
+        await tester.pumpAndSettle();
+        expect(find.text(text), findsOneWidget);
+        expect(byIconButton('Dismiss'), findsOneWidget);
+        final open = find.widgetWithText(FilledButton, 'Settings');
+        if (skill == null) {
+          expect(open, findsNothing);
+          return;
+        }
+        await tester.tap(open);
+        expect(setup.host.calls, ['openSettings /settings/ai/skills']);
       });
     }
 

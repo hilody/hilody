@@ -13397,6 +13397,12 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get aiChatNoticeSkillNeedsFix => 'Skill này cần sửa';
+
+  @override
+  String get aiChatActionOpenSkillSettings => 'Mở cài đặt skill';
+
+  @override
   String get aiChatActionOpenToolSettings => 'Mở cài đặt công cụ AI';
 
   @override

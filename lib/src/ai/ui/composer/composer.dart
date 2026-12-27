@@ -25,7 +25,6 @@ import 'composer_text_controller.dart';
 import 'context_chips.dart';
 import 'fold_size.dart';
 import 'model_picker.dart';
-import 'plugin_picker.dart';
 import 'prompt_chips.dart';
 import 'send_button.dart';
 import 'skill_chip.dart';

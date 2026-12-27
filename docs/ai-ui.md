@@ -171,8 +171,9 @@ so swaps are seamless:
   - **Leaving the field (phone shell):** a tap or click outside the box (not a
     drag, and on the lift so the tap still lands), or, with the field empty, a
     keyboard that closes (Android's Back; read from the `View`) or a successful
-    send, or a drag of the messages (`keyboardDismissBehavior`; with text in
-    the field the drag keeps the keyboard). The box and the notice card are
+    send, or a drag of the messages (the list's own scroll listener, not
+    `keyboardDismissBehavior`, whose switch rebuilds the scrollable at 0; with
+    text in the field the drag keeps the keyboard). The box and the notice card are
     `TextFieldTapRegion`s, so their buttons are inside.
   - **Caret handle (`caret_handle.dart`, Android):** Flutter hides the caret's
     handle by opacity only, and it hangs over Send when the text ends above it;

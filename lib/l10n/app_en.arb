@@ -11203,6 +11203,14 @@
       }
     }
   },
+  "aiChatNoticeSkillNeedsFix": "This skill needs a fix",
+  "@aiChatNoticeSkillNeedsFix": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionOpenSkillSettings": "Open the skill settings",
+  "@aiChatActionOpenSkillSettings": {
+    "description": "Chat notice card."
+  },
   "aiChatActionOpenToolSettings": "Open the AI tool settings",
   "@aiChatActionOpenToolSettings": {
     "description": "Chat notice card."

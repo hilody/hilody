@@ -25,7 +25,13 @@ class KInlineNoticeRow
     required this.forceStacked,
     this.action,
     this.trailing,
+    this.minTextWidth,
   });
+
+  /// When set, the action is stacked only if the text beside it would be
+  /// narrower than this, the parts are centred on the line and a stacked
+  /// action has a gap above it (`KMinTextRow`).
+  final double? minTextWidth;
 
   final Widget icon;
   final Widget text;
@@ -49,8 +55,11 @@ class KInlineNoticeRow
 
   @override
   SlottedContainerRenderObjectMixin<KInlineNoticeSlot, RenderBox>
-  createRenderObject(BuildContext context) =>
-      RenderKInlineNoticeRow(Directionality.of(context), forceStacked);
+  createRenderObject(BuildContext context) => RenderKInlineNoticeRow(
+    Directionality.of(context),
+    forceStacked,
+    minTextWidth,
+  );
 
   @override
   void updateRenderObject(
@@ -59,13 +68,18 @@ class KInlineNoticeRow
   ) {
     renderObject
       ..textDirection = Directionality.of(context)
-      ..forceStacked = forceStacked;
+      ..forceStacked = forceStacked
+      ..minTextWidth = minTextWidth;
   }
 }
 
 class RenderKInlineNoticeRow extends RenderBox
     with SlottedContainerRenderObjectMixin<KInlineNoticeSlot, RenderBox> {
-  RenderKInlineNoticeRow(this._textDirection, this._forceStacked);
+  RenderKInlineNoticeRow(
+    this._textDirection,
+    this._forceStacked,
+    this._minTextWidth,
+  );
 
   static const double _gap = KSpace.x3;
 
@@ -80,6 +94,13 @@ class RenderKInlineNoticeRow extends RenderBox
   set forceStacked(bool value) {
     if (_forceStacked == value) return;
     _forceStacked = value;
+    markNeedsLayout();
+  }
+
+  double? _minTextWidth;
+  set minTextWidth(double? value) {
+    if (_minTextWidth == value) return;
+    _minTextWidth = value;
     markNeedsLayout();
   }
 
@@ -110,16 +131,22 @@ class RenderKInlineNoticeRow extends RenderBox
     final actionBox = _action;
     final action = actionBox == null
         ? null
-        : measure(actionBox, const BoxConstraints());
+        : measure(
+            actionBox,
+            // A centred row's actions may wrap when stacked.
+            _minTextWidth == null
+                ? const BoxConstraints()
+                : BoxConstraints(maxWidth: width),
+          );
     final afterIcon = width - icon.width - _gap;
     final trailingW = trailing == null ? 0.0 : trailing.width;
 
     var stacked = false;
     if (action != null) {
-      final oneLine = _text.getMaxIntrinsicWidth(double.infinity);
+      final min = _minTextWidth;
+      final needed = min ?? _text.getMaxIntrinsicWidth(double.infinity);
       stacked =
-          _forceStacked ||
-          oneLine + _gap + action.width > afterIcon - trailingW;
+          _forceStacked || needed + _gap + action.width > afterIcon - trailingW;
     }
     final textMax = stacked || action == null
         ? afterIcon - trailingW
@@ -134,7 +161,7 @@ class RenderKInlineNoticeRow extends RenderBox
     if (action == null) {
       height = top;
     } else if (stacked) {
-      height = top + action.height;
+      height = top + _stackGap + action.height;
     } else {
       height = top > action.height ? top : action.height;
     }
@@ -147,6 +174,8 @@ class RenderKInlineNoticeRow extends RenderBox
       trailing: trailing,
     );
   }
+
+  double get _stackGap => _minTextWidth == null ? 0 : KSpace.x2;
 
   @override
   void performLayout() {
@@ -163,8 +192,17 @@ class RenderKInlineNoticeRow extends RenderBox
       (child.parentData! as BoxParentData).offset = Offset(x, y);
     }
 
-    place(_icon, 0, 0);
-    place(_text, plan.icon.width + _gap, 0);
+    final line = [
+      plan.icon.height,
+      plan.text.height,
+      plan.trailing?.height ?? 0.0,
+      if (!plan.stacked) plan.action?.height ?? 0.0,
+    ].reduce((a, b) => a > b ? a : b);
+    double y(RenderBox child) =>
+        _minTextWidth == null ? 0 : (line - child.size.height) / 2;
+
+    place(_icon, 0, y(_icon));
+    place(_text, plan.icon.width + _gap, y(_text));
     final trailing = _trailing;
     if (trailing != null) {
       place(trailing, width - trailing.size.width, 0);
@@ -177,9 +215,9 @@ class RenderKInlineNoticeRow extends RenderBox
           plan.text.height,
           plan.trailing?.height ?? 0.0,
         ].reduce((a, b) => a > b ? a : b);
-        place(action, width - action.size.width, top);
+        place(action, width - action.size.width, top + _stackGap);
       } else {
-        place(action, width - action.size.width, 0);
+        place(action, width - action.size.width, y(action));
       }
     }
   }

@@ -10848,6 +10848,14 @@
       }
     }
   },
+  "aiChatNoticeSkillNeedsFix": "Skill này cần sửa",
+  "@aiChatNoticeSkillNeedsFix": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionOpenSkillSettings": "Mở cài đặt skill",
+  "@aiChatActionOpenSkillSettings": {
+    "description": "Chat notice card."
+  },
   "aiChatActionOpenToolSettings": "Mở cài đặt công cụ AI",
   "@aiChatActionOpenToolSettings": {
     "description": "Chat notice card."

@@ -582,6 +582,36 @@ void main() {
         expect(focusOf(tester).hasFocus, keeps);
       });
     }
+
+    for (final up in [0.0, 1000.0]) {
+      testWidgets('typing and clearing keeps the place, $up above the end', (
+        tester,
+      ) async {
+        final setup = await pumpChatList(tester, size: const Size(400, 800));
+        await setup.setMessages(tester, _long(20));
+        await tester.tap(find.byType(TextField));
+        await tester.pumpAndSettle();
+        final p = _position(tester);
+        p.jumpTo(p.maxScrollExtent - up);
+        await tester.pumpAndSettle();
+        final pixels = p.pixels;
+        for (final text in ['a', '']) {
+          await tester.enterText(find.byType(TextField), text);
+          await tester.pumpAndSettle();
+          expect(_position(tester).pixels, pixels, reason: 'after "$text"');
+        }
+      });
+    }
+
+    testWidgets('a new bottom inset does not rebuild the list', (tester) async {
+      final setup = await pumpChatList(tester, size: const Size(400, 800));
+      await setup.setMessages(tester, _long(20));
+      final list = tester.widget(find.byType(CustomScrollView));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pump();
+      expect(tester.widget(find.byType(CustomScrollView)), same(list));
+    });
   });
 
   group('try again after a stop', () {
@@ -650,6 +680,19 @@ void main() {
         drawn([_user(1, 'a'), stopped(2), _user(3, 'b'), _answer(4, 'x')]),
         [2, 4],
       );
+      // A retry that failed, or was stopped before any text, replaces nothing.
+      for (final state in [AiMessageState.error, AiMessageState.stopped]) {
+        expect(
+          drawn([_user(1, 'hi'), stopped(2), _answer(3, '', state: state)]),
+          contains(2),
+        );
+      }
+      for (final retry in [
+        _answer(3, '', state: AiMessageState.streaming),
+        _answer(3, 'half', state: AiMessageState.stopped),
+      ]) {
+        expect(drawn([_user(1, 'hi'), stopped(2), retry]), [3]);
+      }
     });
   });
 }

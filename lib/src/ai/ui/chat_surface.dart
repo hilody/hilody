@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../state/chat_messages_provider.dart';
 import '../state/chat_providers.dart';
@@ -91,6 +92,7 @@ class _ChatSurfaceState extends ConsumerState<ChatSurface> {
     // The no-plugin guide has no composer (nothing to send through).
     final guide =
         messages != null && !hasMessages && plugins != null && plugins.isEmpty;
+    final composer = !historyOpen && id != null && !guide;
     // The lists of the composer float in this overlay: inside the chat, never
     // over the rest of the app.
     return Overlay.wrap(
@@ -98,39 +100,13 @@ class _ChatSurfaceState extends ConsumerState<ChatSurface> {
         children: [
           const ChatSuggestionsSync(),
           Expanded(
-            child: CustomMultiChildLayout(
-              delegate: _ComposerAtBottom(),
-              children: [
-                LayoutId(
-                  id: _Slot.body,
-                  child: historyOpen
-                      ? const ChatHistoryPage()
-                      // The list and the greeting keep their end clear of
-                      // the card: its height is their bottom padding.
-                      : LayoutBuilder(
-                          builder: (context, constraints) {
-                            final data = MediaQuery.of(context);
-                            return MediaQuery(
-                              data: data.copyWith(
-                                padding: data.padding.copyWith(
-                                  bottom:
-                                      (constraints as _BodyConstraints).card,
-                                ),
-                              ),
-                              child: _body(),
-                            );
-                          },
-                        ),
-                ),
-                if (!historyOpen && id != null && !guide) ...[
-                  LayoutId(
-                    id: _Slot.composer,
-                    child: Composer(showPromptChips: hasMessages),
-                  ),
-                  // Last: it is painted over the body.
-                  LayoutId(id: _Slot.card, child: const ChatNoticeCard()),
-                ],
-              ],
+            child: KFloatingOverBody(
+              // The list and the greeting keep their end clear of the card:
+              // its height is their bottom padding.
+              insetBody: !historyOpen,
+              body: historyOpen ? const ChatHistoryPage() : _body(),
+              bottom: composer ? Composer(showPromptChips: hasMessages) : null,
+              floating: composer ? const ChatNoticeCard() : null,
             ),
           ),
         ],
@@ -162,62 +138,4 @@ class _ChatSurfaceState extends ConsumerState<ChatSurface> {
     if (plugins != null && plugins.isEmpty) return const ChatNoPluginGuide();
     return const ChatEmptyGreeting(chips: PromptChips(large: true));
   }
-}
-
-enum _Slot { body, composer, card }
-
-/// The body's constraints, carrying the height of the card over its end.
-class _BodyConstraints extends BoxConstraints {
-  const _BodyConstraints({
-    required this.card,
-    required super.maxWidth,
-    required double height,
-  }) : super(minHeight: height, maxHeight: height);
-
-  final double card;
-
-  @override
-  bool operator ==(Object other) =>
-      other is _BodyConstraints && other.card == card && super == other;
-
-  @override
-  int get hashCode => Object.hash(super.hashCode, card);
-}
-
-/// The composer takes the height it needs, at most all of it (so that it can
-/// shrink in a short window), and the body takes the rest. A `Column` gives a
-/// child that does not flex no bound at all. The card takes no height from the
-/// body: it lies over its end, right above the composer.
-class _ComposerAtBottom extends MultiChildLayoutDelegate {
-  @override
-  void performLayout(Size size) {
-    var rest = size.height;
-    if (hasChild(_Slot.composer)) {
-      final composer = layoutChild(_Slot.composer, BoxConstraints.loose(size));
-      rest -= composer.height;
-      positionChild(
-        _Slot.composer,
-        Offset((size.width - composer.width) / 2, rest),
-      );
-    }
-    var card = Size.zero;
-    if (hasChild(_Slot.card)) {
-      card = layoutChild(
-        _Slot.card,
-        BoxConstraints(maxWidth: size.width, maxHeight: rest),
-      );
-      positionChild(
-        _Slot.card,
-        Offset((size.width - card.width) / 2, rest - card.height),
-      );
-    }
-    layoutChild(
-      _Slot.body,
-      _BodyConstraints(card: card.height, maxWidth: size.width, height: rest),
-    );
-    positionChild(_Slot.body, Offset.zero);
-  }
-
-  @override
-  bool shouldRelayout(_ComposerAtBottom oldDelegate) => false;
 }

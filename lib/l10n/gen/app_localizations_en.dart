@@ -14601,6 +14601,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get aiChatNoticeSkillNeedsFix => 'This skill needs a fix';
+
+  @override
+  String get aiChatActionOpenSkillSettings => 'Open the skill settings';
+
+  @override
   String get aiChatActionOpenToolSettings => 'Open the AI tool settings';
 
   @override
