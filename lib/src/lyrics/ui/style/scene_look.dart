@@ -78,6 +78,9 @@ class SceneLyricsLook extends LyricsStyleLook {
   double _width = double.infinity;
 
   @override
+  LyricsAlign aligned(LyricsAlign set) => lyricsSkinAlign(skin.align, set);
+
+  @override
   double listPadding(double side, {required bool centered}) {
     _left = side;
     return super.listPadding(side, centered: centered);

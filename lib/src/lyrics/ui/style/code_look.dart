@@ -50,6 +50,9 @@ class CodeLyricsLook extends LyricsStyleLook {
   @override
   bool get alignsLeft => true;
 
+  @override
+  LyricsAlign aligned(LyricsAlign set) => LyricsAlign.start;
+
   // With the lines to come in sight, what is not typed is in sight too.
   @override
   bool get hints => drawing.list.upcoming == LyricsOtherLines.hide;

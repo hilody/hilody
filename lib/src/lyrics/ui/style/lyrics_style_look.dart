@@ -25,6 +25,14 @@ import 'lyric_rows.dart';
 import 'route_look.dart';
 import 'scene_look.dart';
 
+/// The alignment a skin asks for, else the [set] one.
+LyricsAlign lyricsSkinAlign(LyricsSkinAlign? skin, LyricsAlign set) =>
+    switch (skin) {
+      null => set,
+      LyricsSkinAlign.start => LyricsAlign.start,
+      LyricsSkinAlign.center => LyricsAlign.center,
+    };
+
 /// The style of a place that offers no choice: the lyrics on the cover, the
 /// card of a song without synced lyrics.
 const LyricsStyle plainLyricsStyle = LyricsStyle.list;
@@ -46,7 +54,7 @@ LyricsStyleLook lyricsStyleLook(
       lines,
       skin: skin,
     ),
-    LyricsSpec() => const ListLyricsLook(),
+    LyricsSpec(:final align) => ListLyricsLook(align: align),
   },
   LyricsStyle.chat => ChatLyricsLook(lines, skin: skin),
   LyricsStyle.route => RouteLyricsLook(lines, skin: skin),
@@ -359,6 +367,10 @@ abstract class LyricsStyleLook {
 
   /// The sung line is typed, and the setting `lyrics.hint` applies.
   bool get hints => false;
+
+  /// The alignment of the rows, of the [set] one. Not asked low on the Now
+  /// Playing deck, where every line starts at the left.
+  LyricsAlign aligned(LyricsAlign set) => set;
 
   /// The deck shows the sung line as plain words over the whole page.
   bool get deckWords => false;
