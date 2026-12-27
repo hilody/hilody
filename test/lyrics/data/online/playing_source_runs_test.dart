@@ -13,7 +13,13 @@ final _source = LyricsSource(
   enabled: true,
 );
 
-final _other = _source.withEnabled(false);
+const _other = LyricsSource(
+  id: 'own',
+  name: 'Own',
+  version: 2,
+  origin: LyricsSourceOrigin.repo,
+  enabled: true,
+);
 
 void main() {
   late PlayingSourceRuns runs;
@@ -131,7 +137,14 @@ void main() {
       expect(runs.wasPassedOver(own), isFalse);
       runs.passOver(own);
       expect(runs.wasPassedOver(own), isTrue);
-      expect(runs.wasPassedOver(own.withEnabled(false)), isFalse);
+      expect(
+        runs.wasPassedOver(
+          _other.withItem(
+            const SourceItem(installId: 'own', account: null, itemId: 'i1'),
+          ),
+        ),
+        isFalse,
+      );
       expect(
         runs.wasPassedOver(
           _source.withItem(

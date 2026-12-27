@@ -400,7 +400,7 @@ void main() {
       await _open(
         tester,
         textScale: scale,
-        state: const LyricsNotFound(asked: 1, off: 0),
+        state: const LyricsNotFound(asked: 1),
       );
       final sentence = tester.getRect(_inDeck('Searched, no lyrics found'));
       final action = tester.getRect(_inDeck('Search more'));

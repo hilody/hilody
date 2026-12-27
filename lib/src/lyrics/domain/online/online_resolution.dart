@@ -40,7 +40,7 @@ class LyricsResolution {
   /// back.
   final DateTime? wakeAt;
 
-  /// Open sources to ask, in the user's order: not closed by a cache row, not
+  /// Open sources to ask, in order: not closed by a cache row, not
   /// paused, not in backoff, not needing configuration. Non-empty when a
   /// lookup has to start: [state] is [LyricsSearching], or cached lyrics are
   /// on screen and a source that can still improve them is to ask (plain
@@ -152,7 +152,7 @@ TrackLyrics? _fromPick(OnlinePick? pick, List<LyricsSource> sources) {
 /// a miss: its source is open again, so a lookup can reach the next candidate
 /// (the gate already skips the refused result).
 ///
-/// [sources] are the user's list for this track: the lyrics plugins in order,
+/// [sources] is the list for this track: the lyrics plugins in order,
 /// the track's own source (with its item) in the place of its row. [backoff]
 /// is the in-memory failure backoff by source id. [started] is whether
 /// playback of the track has started; until then its own source is held back
@@ -231,9 +231,6 @@ LyricsResolution resolveTrackLyrics({
     for (final s in sources)
       if (s.item == null) s,
   ];
-  // The counts of the text: the lyrics plugins when there are any.
-  final counted = plugins.isNotEmpty ? plugins : sources;
-  final off = counted.where((s) => !s.enabled).length;
   final askedOf = o.eligible.any((s) => s.item == null)
       ? o.eligible.where((s) => s.item == null).length
       : o.eligible.length;
@@ -245,18 +242,16 @@ LyricsResolution resolveTrackLyrics({
       );
     }
     if (plugins.isEmpty) return const LyricsResolution(LyricsNoSource());
-    if (!autoSearchable) {
-      return const LyricsResolution(
-        LyricsNone(reason: LyricsNoneReason.notSearchable),
-      );
-    }
-    return LyricsResolution(LyricsNotFound(asked: 0, off: off));
+    // An installed plugin is only left out for tags that cannot be searched.
+    return const LyricsResolution(
+      LyricsNone(reason: LyricsNoneReason.notSearchable),
+    );
   }
   if (o.open.isEmpty) {
     if (plugins.isEmpty) {
       return LyricsResolution(_noSourceOf(sources, cache, now));
     }
-    return LyricsResolution(LyricsNotFound(asked: askedOf, off: off));
+    return LyricsResolution(LyricsNotFound(asked: askedOf));
   }
   final outcome = _liveOutcome(lookup, now);
   if (outcome != null && outcome.overLyrics) {
@@ -271,7 +266,7 @@ LyricsResolution resolveTrackLyrics({
   }
   if (outcome != null) {
     return _notFoundAware(
-      stateOfOutcome(outcome, asked: askedOf, off: off),
+      stateOfOutcome(outcome, asked: askedOf),
       o.open,
       wakeAt: outcome.wakeAt,
     );
@@ -283,7 +278,7 @@ LyricsResolution resolveTrackLyrics({
         o.open.every((s) => s.item != null);
     if (ownAskedBefore && onlyOwnOpen) {
       return _notFoundAware(
-        LyricsNotFound(asked: askedOf, off: off),
+        LyricsNotFound(asked: askedOf),
         o.open,
         sourcesToAsk: ask,
       );
@@ -300,7 +295,7 @@ LyricsResolution resolveTrackLyrics({
     now: now,
   );
   return _notFoundAware(
-    stateOfOutcome(end, asked: askedOf, off: off),
+    stateOfOutcome(end, asked: askedOf),
     o.open,
     wakeAt: end.wakeAt,
   );

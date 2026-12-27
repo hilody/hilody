@@ -314,7 +314,7 @@ void main() {
         cache: [_missed('a')],
         backoff: {'own': SourceBackoff(until: _later, network: true)},
       );
-      expect(r.state, const LyricsNotFound(asked: 1, off: 0));
+      expect(r.state, const LyricsNotFound(asked: 1));
       expect(r.wakeAt, _later);
       expect(r.needsLookup, isFalse);
     });
@@ -367,9 +367,9 @@ void main() {
         lookup: end,
         cache: [_missed('a')],
       );
-      expect(live.state, const LyricsNotFound(asked: 1, off: 0));
+      expect(live.state, const LyricsNotFound(asked: 1));
       final noPlugin = _resolve([_plugin('a')], lookup: end);
-      expect(noPlugin.state, const LyricsNotFound(asked: 1, off: 0));
+      expect(noPlugin.state, const LyricsNotFound(asked: 1));
       expect(noPlugin.wakeAt, _later);
       final over = _resolve([_plugin('a')], lookup: end, now: _later);
       expect(over.sourcesToAsk, ['a']);
@@ -406,7 +406,7 @@ void main() {
         cache: [_missed('a')],
         started: false,
       );
-      expect(missed.state, const LyricsNotFound(asked: 1, off: 0));
+      expect(missed.state, const LyricsNotFound(asked: 1));
       expect(missed.wakeAt, isNull, reason: 'a held source gives no wake');
     });
 
@@ -461,7 +461,7 @@ void main() {
         [_plugin('a'), _plugin('b')],
         cache: [_missed('a'), _missed('b')],
       );
-      expect(all.state, const LyricsNotFound(asked: 2, off: 0));
+      expect(all.state, const LyricsNotFound(asked: 2));
     },
   );
 }

@@ -6,7 +6,6 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/track_id.dart';
 import '../../domain/online/lyrics_match.dart';
 import 'picker_actions.dart';
-import 'picker_controller.dart';
 import 'picker_view.dart';
 import 'picker_header.dart';
 import 'picker_preview_page.dart';
@@ -26,7 +25,6 @@ class PickerMobile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final view = ref.watch(pickerViewProvider(trackId));
-    final controller = ref.read(pickerControllerProvider(trackId).notifier);
     final closePicker = actions.closeForNavigation ?? actions.close;
 
     Future<void> onResult(PickerGroup g, LyricsMatch m) async {
@@ -64,7 +62,6 @@ class PickerMobile extends ConsumerWidget {
         view: view,
         selected: null,
         onResult: onResult,
-        onSearchOff: () => controller.searchDisabled(),
         closePicker: closePicker,
         controller: scrollController,
       ),
@@ -73,7 +70,6 @@ class PickerMobile extends ConsumerWidget {
         view: view,
         selected: null,
         onResult: onResult,
-        onSearchOff: () => controller.searchDisabled(),
         closePicker: closePicker,
       ),
     );

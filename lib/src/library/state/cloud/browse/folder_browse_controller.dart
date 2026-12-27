@@ -169,6 +169,14 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
     return _loadLevel(uid: uid, trail: state.trail, refresh: true);
   }
 
+  /// Reads the current level again, from the session cache while that is valid.
+  Future<void> reload() {
+    if (_disposed) return Future.value();
+    final uid = state.accountUid;
+    if (uid == null) return Future.value();
+    return _loadLevel(uid: uid, trail: state.trail, refresh: false);
+  }
+
   /// Loads the next page of the current level and appends folders and files.
   Future<void> loadMore() async {
     if (_disposed) return;
@@ -308,7 +316,7 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
     final nextSeenFiles = <String>{};
     final immutableTrail = List<FolderTrailEntry>.unmodifiable(trail);
     final sameLevelRefresh =
-        refresh &&
+        !initial &&
         state.accountUid == uid &&
         listEquals(state.trail, immutableTrail);
     final prevFolders = sameLevelRefresh
@@ -317,7 +325,7 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
     final prevFiles = sameLevelRefresh ? state.files : const <BrowsedFile>[];
     final prevNextToken = sameLevelRefresh ? state.nextPageToken : null;
 
-    if (!initial && (refresh || !listEquals(state.trail, immutableTrail))) {
+    if (!initial) {
       state = FolderBrowseState(
         accountUid: uid,
         trail: immutableTrail,

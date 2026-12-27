@@ -12,7 +12,8 @@ bool rootModalOpen(BuildContext context) =>
     Navigator.maybeOf(context, rootNavigator: true)?.canPop() ?? false;
 
 /// Back and Esc for the open selection panel: they collapse it, once nothing
-/// is on top of it. They never clear the selection (only the panel's ✕ does).
+/// is on top of it. They never clear the selection (the panel's ✕ and a swipe
+/// down on its one row do).
 ///
 /// - Back: a `BackButtonListener`. The root back dispatcher asks listeners
 ///   before the router pops a sheet or dialog, so the listener answers only

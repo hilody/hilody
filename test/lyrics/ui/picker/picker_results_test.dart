@@ -22,13 +22,12 @@ SearchScript _script() => SearchScript()
     'netease': results([candidate('netease', 'c', title: 'NetEase song')]),
   };
 
-List<Override> _sources({bool lrclibOn = true, bool neteaseOn = true}) =>
-    onlineUiOverrides(
-      sources: [
-        lyricsSource('lrclib', name: 'LRCLIB', enabled: lrclibOn),
-        lyricsSource('netease', name: 'NetEase', enabled: neteaseOn),
-      ],
-    );
+List<Override> _sources() => onlineUiOverrides(
+  sources: [
+    lyricsSource('lrclib', name: 'LRCLIB'),
+    lyricsSource('netease', name: 'NetEase'),
+  ],
+);
 
 Color? _colorOf(WidgetTester tester, String text) =>
     tester.widget<Text>(find.text(text)).style?.color;
@@ -181,7 +180,7 @@ void main() {
         await settle(tester);
         expect(find.text('Searching for lyrics…'), findsOneWidget);
         expect(find.textContaining('Nothing found'), findsNothing);
-        expect(find.textContaining('No source is on'), findsNothing);
+        expect(find.textContaining('No lyrics source'), findsNothing);
       });
 
       testWidgets('one result per source and twenty in one', (tester) async {
@@ -256,85 +255,8 @@ void main() {
           size: size,
         );
         await settle(tester);
-        expect(
-          find.text('Nothing found in the source that is on'),
-          findsOneWidget,
-        );
+        expect(find.text('Nothing found in 1 source'), findsOneWidget);
         expect(find.textContaining('Search'), findsNothing);
-      });
-
-      testWidgets('every source off: asking them is a tap, and they are '
-          'marked as off', (tester) async {
-        final script = SearchScript()
-          ..enabled = []
-          ..disabledAnswers['lrclib'] = results([candidate('lrclib', 'a')])
-          ..disabledAnswers['netease'] = results([candidate('netease', 'c')]);
-        await openPicker(
-          tester,
-          script: script,
-          overrides: _sources(lrclibOn: false, neteaseOn: false),
-          size: size,
-        );
-        await settle(tester);
-        expect(find.text('No source is on'), findsOneWidget);
-        expect(
-          find.text(
-            '2 sources are off (LRCLIB, NetEase). Searched only when '
-            'you tap.',
-          ),
-          findsOneWidget,
-        );
-        expect(script.askedOff, isEmpty);
-        await tester.tap(find.text('Search 2 sources that are off'));
-        await tester.pump();
-        expect(script.askedOff, [
-          {'lrclib', 'netease'},
-        ]);
-        expect(find.text('LRCLIB · off · 1'), findsOneWidget);
-        expect(find.text('Source is off'), findsNWidgets(2));
-      });
-
-      testWidgets('a source that is off is asked only on request, from the '
-          'card at the end', (tester) async {
-        final script = SearchScript()
-          ..answers['*'] = {
-            'lrclib': results([candidate('lrclib', 'a')]),
-          }
-          ..disabledAnswers['netease'] = results([
-            candidate('netease', 'c', title: 'Off song'),
-          ]);
-        await openPicker(
-          tester,
-          script: script,
-          overrides: _sources(neteaseOn: false),
-          size: size,
-        );
-        await settle(tester);
-        expect(find.text('Not the lyrics you wanted?'), findsOneWidget);
-        expect(
-          find.text(
-            'One source is off: NetEase. Searched only when you tap, '
-            'settings stay as they are.',
-          ),
-          findsOneWidget,
-        );
-        expect(find.text('Source is off'), findsNothing);
-        expect(script.askedOff, isEmpty);
-        await tester.tap(find.widgetWithText(KModalButton, 'Search'));
-        await tester.pump();
-        expect(script.askedOff, [
-          {'netease'},
-        ]);
-        expect(find.text('Off song'), findsOneWidget);
-        expect(find.text('Source is off'), findsOneWidget);
-        expect(find.text('Not the lyrics you wanted?'), findsNothing);
-        expect(
-          find.text(
-            'Sources that are off were searched too for this song. '
-            'Source settings are unchanged.',
-          ),
-          findsOneWidget,
-        );
       });
 
       testWidgets('one source failed: its line shows, the others still list', (

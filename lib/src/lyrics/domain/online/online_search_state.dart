@@ -44,18 +44,15 @@ class OnlineSearchState {
   const OnlineSearchState({
     this.text = '',
     this.bySource = const {},
-    this.onDemand = const {},
     this.bodyFetches = const {},
   });
 
   /// The text last searched.
   final String text;
 
-  /// Source id to its part, in the user's order.
+  /// Source id to its part, in the order asked.
   final Map<String, SourceSearch> bySource;
 
-  /// Disabled sources asked on request in this search.
-  final Set<String> onDemand;
   final Map<ResultRef, BodyFetch> bodyFetches;
 
   bool get searching =>
@@ -64,12 +61,10 @@ class OnlineSearchState {
   OnlineSearchState copyWith({
     String? text,
     Map<String, SourceSearch>? bySource,
-    Set<String>? onDemand,
     Map<ResultRef, BodyFetch>? bodyFetches,
   }) => OnlineSearchState(
     text: text ?? this.text,
     bySource: bySource ?? this.bySource,
-    onDemand: onDemand ?? this.onDemand,
     bodyFetches: bodyFetches ?? this.bodyFetches,
   );
 }

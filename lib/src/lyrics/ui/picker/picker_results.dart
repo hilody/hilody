@@ -10,15 +10,14 @@ import 'picker_result_row.dart';
 import 'picker_source_notes.dart';
 
 /// The results of the picker grouped by source: a group title, then the
-/// results, or the source's loading / failure line. After them the card that
-/// offers the sources that are off; with nothing to list, the empty state.
+/// results, or the source's loading / failure line; with nothing to list, the
+/// empty state.
 class PickerResults extends StatelessWidget {
   const PickerResults({
     super.key,
     required this.view,
     required this.selected,
     required this.onResult,
-    required this.onSearchOff,
     required this.closePicker,
     this.controller,
   });
@@ -29,8 +28,6 @@ class PickerResults extends StatelessWidget {
   final ResultRef? selected;
   final void Function(PickerGroup group, LyricsMatch match) onResult;
 
-  /// Asks the sources that are off, now.
-  final VoidCallback onSearchOff;
   final bool Function() closePicker;
 
   /// Optional controller so enclosing layouts (like [KSheetPinnedLayout]) can
@@ -48,7 +45,6 @@ class PickerResults extends StatelessWidget {
   static _PickerBody _resolveBody(
     BuildContext context, {
     required PickerView view,
-    required VoidCallback onSearchOff,
   }) {
     final l10n = AppLocalizations.of(context);
     if (view.waiting) {
@@ -61,15 +57,9 @@ class PickerResults extends StatelessWidget {
     }
     final visible = view.visible;
     if (!visible.any(_hasContent)) {
-      return _StaticBody(
-        PickerEmpty(
-          enabledCount: view.enabledCount,
-          pending: view.filter == null ? view.pending : const [],
-          onSearchOff: view.filter == null ? onSearchOff : null,
-        ),
-      );
+      return _StaticBody(PickerEmpty(sourceCount: view.sourceCount));
     }
-    return _EntriesBody(_entriesOf(view, visible));
+    return _EntriesBody(_entriesOf(visible));
   }
 
   /// Sliver equivalent of [PickerResults] for enclosing scroll views (such as
@@ -81,10 +71,9 @@ class PickerResults extends StatelessWidget {
     required PickerView view,
     required ResultRef? selected,
     required void Function(PickerGroup group, LyricsMatch match) onResult,
-    required VoidCallback onSearchOff,
     required bool Function() closePicker,
   }) {
-    switch (_resolveBody(context, view: view, onSearchOff: onSearchOff)) {
+    switch (_resolveBody(context, view: view)) {
       case _StaticBody(:final child):
         return [SliverToBoxAdapter(child: child)];
       case _EntriesBody(:final entries):
@@ -101,7 +90,6 @@ class PickerResults extends StatelessWidget {
                 selected: selected,
                 selectable: selectable,
                 onResult: onResult,
-                onSearchOff: onSearchOff,
                 closePicker: closePicker,
               ),
             ),
@@ -112,7 +100,7 @@ class PickerResults extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    switch (_resolveBody(context, view: view, onSearchOff: onSearchOff)) {
+    switch (_resolveBody(context, view: view)) {
       case _StaticBody(:final child):
         return child;
       case _EntriesBody(:final entries):
@@ -128,17 +116,13 @@ class PickerResults extends StatelessWidget {
             selected: selected,
             selectable: selectable,
             onResult: onResult,
-            onSearchOff: onSearchOff,
             closePicker: closePicker,
           ),
         );
     }
   }
 
-  static List<_PickerEntry> _entriesOf(
-    PickerView view,
-    List<PickerGroup> visible,
-  ) {
+  static List<_PickerEntry> _entriesOf(List<PickerGroup> visible) {
     final entries = <_PickerEntry>[];
     for (final g in visible) {
       switch (g.part.phase) {
@@ -157,12 +141,6 @@ class PickerResults extends StatelessWidget {
           }
       }
     }
-    final all = view.filter == null;
-    if (all && view.pending.isNotEmpty) {
-      entries.add(const _MoreCardEntry());
-    } else if (all && view.askedOff && !view.searching) {
-      entries.add(const _AllAskedEntry());
-    }
     return entries;
   }
 
@@ -173,7 +151,6 @@ class PickerResults extends StatelessWidget {
     required ResultRef? selected,
     required bool selectable,
     required void Function(PickerGroup group, LyricsMatch match) onResult,
-    required VoidCallback onSearchOff,
     required bool Function() closePicker,
   }) {
     final l10n = AppLocalizations.of(context);
@@ -197,15 +174,10 @@ class PickerResults extends StatelessWidget {
             KSpace.x1,
           ),
           child: Text(
-            group.off
-                ? l10n.lyricsPickerGroupOff(
-                    group.source.name,
-                    group.part.matches.length,
-                  )
-                : l10n.lyricsPickerGroup(
-                    group.source.name,
-                    group.part.matches.length,
-                  ),
+            l10n.lyricsPickerGroup(
+              group.source.name,
+              group.part.matches.length,
+            ),
             style: Theme.of(context).textTheme.titleSmall?.copyWith(
               color: Theme.of(context).colorScheme.primary,
               fontWeight: FontWeight.w700,
@@ -219,27 +191,9 @@ class PickerResults extends StatelessWidget {
         ),
         candidate: match.candidate,
         sourceName: group.source.name,
-        sourceOff: group.off,
         songDuration: view.songDuration,
         selected: selectable && selected == match.candidate.ref,
         onTap: () => onResult(group, match),
-      ),
-      _MoreCardEntry() => PickerMoreCard(
-        pending: view.pending,
-        onSearch: onSearchOff,
-      ),
-      _AllAskedEntry() => Padding(
-        padding: const EdgeInsets.fromLTRB(
-          KSpace.x4,
-          KSpace.x3,
-          KSpace.x4,
-          KSpace.x2,
-        ),
-        child: Text(
-          l10n.lyricsPickerAllAsked,
-          style: Theme.of(context).textTheme.bodySmall
-              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-        ),
       ),
     };
   }
@@ -282,12 +236,4 @@ final class _MatchEntry extends _PickerEntry {
   const _MatchEntry(this.group, this.match);
   final PickerGroup group;
   final LyricsMatch match;
-}
-
-final class _MoreCardEntry extends _PickerEntry {
-  const _MoreCardEntry();
-}
-
-final class _AllAskedEntry extends _PickerEntry {
-  const _AllAskedEntry();
 }

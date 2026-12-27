@@ -895,10 +895,6 @@
   "@tagEditLookupOffline": {
     "description": "Song lookup: tagEditLookupOffline"
   },
-  "tagEditLookupAllOff": "Every source is off. Open the source list to search one of them.",
-  "@tagEditLookupAllOff": {
-    "description": "Song lookup: tagEditLookupAllOff"
-  },
   "tagEditLookupSourceBusy": "{source} is busy",
   "@tagEditLookupSourceBusy": {
     "description": "Song lookup: tagEditLookupSourceBusy",

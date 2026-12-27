@@ -147,7 +147,7 @@ void main() {
           'Couldn’t find lyrics',
         ),
         ('paused', LyricsLookupPaused(DateTime(2030)), 'Lyrics sources paused'),
-        ('not found', const LyricsNotFound(asked: 1, off: 0), 'No lyrics'),
+        ('not found', const LyricsNotFound(asked: 1), 'No lyrics'),
       ]) {
         testWidgets('$name: dimmed to 38 % and named', (tester) async {
           await _pump(tester, lyrics, desktop: desktop);

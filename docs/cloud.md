@@ -129,6 +129,25 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   names a source, and `fake_cloud_journey_test.dart` runs two fake ones.
   `sharesWithAi: false` keeps every song of a source from the AI
   ([ai.md](ai.md#sources-kept-from-the-ai)).
+  A source changes the pages only through optional fields of its
+  `CloudSourceEntry`; without one the page is as before:
+
+  | Field | Where |
+  |---|---|
+  | `lockedText`, `lapsedText` | the text of the locked page without Pro, and after a lapsed check |
+  | `rescanTexts` | the line under "rescan everything", and what is said before it, which then asks first |
+  | `folderRow` | icon, name and line 2 of a folder in `CloudLibrarySection`, on the root page, at the head of its ⋮ menu (the parent path moves to line 3) and in search results (instead of the parent path). On those rows line 3 counts the files as songs, and says "in the Library" only when not `rootIsLibrary` |
+  | `folderRemoveTexts` | `CloudFolderRemoveTexts`: the line under "remove from library" (`hint`), the question's line about the server (`detail`) and, optionally, its first line (`body`) and button (`confirm`) |
+  | `libraryEmptyText` | the line under Library on the account page while it has no folder; the common one names ⋮ "Add to library", which a `rootIsLibrary` source cannot offer |
+  | `needsLoginText` | the sentence of an account that has to sign in again, on the whole-page view and the account page's notice |
+  | `libraryAddRows` | replaces "add folder" in `CloudLibrarySection` |
+  | `rootTop`, `rootEmpty` | above the folders of an account's root page, and the whole page while it has none; rows under the folders are `folderInserts` |
+  | `rootIsLibrary` | the root page lists the Library folders: a removed one leaves it at once, whatever the source still lists, and an added one has it read again |
+  | `about` | a section of Settings › About, one per distinct section |
+
+  A source's own account page may take `CloudLibrarySection` and
+  `RescanActions`, and `FolderLocation(sourceUid: accountUid, key: folderKey)`
+  is the Library › Folders page of one of its folders.
   The state of an account on a song row (`cloudAccountStatesAppOverride`,
   `cloudAvailabilityOf`) is decided in this order: removed, `unusable` (no
   source for the kind, or its Pro feature is locked), gone, then the sync
@@ -376,6 +395,13 @@ For a source with `CloudSourceTraits.loginInKeyring`; Subsonic and WebDAV keep
   `remove` runs wins: the account stays and `remove` throws a `StateError`. A
   login it has asked the server to end no longer counts as signed in (memory
   only).
+- **Telling the user (`CloudSourceEntry.signOut`, optional):** with it the
+  delete question stays open and busy while `remove` runs, and the message
+  afterwards says how to end the session (`failed`) when `remove` answered
+  false, or `done` when it ended. The question closes after 10 seconds even
+  when `remove` still runs; the message comes when it ends. `lead` and `kept`
+  are the source's own first and last lines of the question. Without `signOut`
+  the question closes at once.
 - **Before anything is typed**, a sign-in page asks
   `cloudKeyringCheckProvider`: it writes an empty entry under a new name and
   deletes it (`CloudLoginVault.works`). False means the sign-in could not be
@@ -710,9 +736,11 @@ Code: `hilody-cloud/packages/hilody_source_api/lib/src/cloud/browse/`,
     selected elsewhere in the app. Buttons in a row take keyboard focus like any other. A builder
     or a `folderInserts` call that throws is left out and only the error type
     is logged; an error further down a row's own widgets is not caught.
-  - A source without `folderInserts` keeps the fixed-height list. With it the
-    heights vary, so a jump far down a long folder lays out the songs on the
-    way.
+  - A source without `folderInserts`, or a folder for which it answers null
+    (never any rows), keeps the fixed-height list. An empty list means none
+    yet: the heights may vary, so a row that comes later leaves the songs in
+    view where they are, and a jump far down a long folder lays out the songs
+    on the way. The answer for a folder must not change between the two.
 - **Locked source (`CloudLockGate`, `page/cloud_lock_gate.dart`):** while
   `cloudSourceBlockProvider` answers `locked`, the root page and the album,
   artist, top songs and playlist pages show `CloudLockedView` with no search
@@ -720,6 +748,13 @@ Code: `hilody-cloud/packages/hilody_source_api/lib/src/cloud/browse/`,
   returns to the same folder, tab and scroll; a page opened locked is not
   built and asks the server nothing. A load the lock cut off runs again on
   unlock (`retryAfterUnlock`); a failure from before the lock stays.
+  The text says why: no account kept = Pro was never there; an account kept =
+  this device has no Pro now (signed out or revoked);
+  `cloudSourceLapsedProvider` = Pro could not be checked again in time, where
+  `CloudSourceEntry.lapsedText` may replace the common text.
+- **A source this build does not have:** its stored paths may be its own ids,
+  so song, album and artist menus link into no folder of it, offer no path to
+  copy, and the tag editor shows none.
 - **Detail pages (`library/detail/`):** `CloudDetailAccountGate` binds routes to
   `:uid` (switches viewed account if active; gone view if removed);
   `CloudDetailShell` checks `accountUidOf` to drop stale data. `DetailFrame`

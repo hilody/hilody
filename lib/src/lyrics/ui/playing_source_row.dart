@@ -130,13 +130,10 @@ class PlayingSourceRow extends ConsumerWidget {
           playingFailureText(l10n, info.failure ?? PlayingRunFailure.noAnswer),
         ),
       ),
-      PlayingRowState.off => Text(l10n.lyricsSourceRowOff),
       PlayingRowState.notAsked => Text(l10n.lyricsSourceRowNotAsked),
     };
     final fetches =
-        state == PlayingRowState.failed ||
-        state == PlayingRowState.off ||
-        state == PlayingRowState.notAsked;
+        state == PlayingRowState.failed || state == PlayingRowState.notAsked;
     return SelectionRow(
       leading: PluginAvatar(
         providerId: info.providerId,

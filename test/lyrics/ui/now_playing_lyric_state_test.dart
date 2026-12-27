@@ -64,19 +64,11 @@ final List<_Row> _rows = [
   ),
   (
     name: 'not found',
-    lyrics: const LyricsNotFound(asked: 2, off: 1),
+    lyrics: const LyricsNotFound(asked: 2),
     icon: KIcons.search,
     target: LyricTapTarget.choice,
     vi: ('Đã tìm, không thấy lời', 'Tìm thêm'),
     en: ('Searched, no lyrics found', 'Search more'),
-  ),
-  (
-    name: 'every source off',
-    lyrics: const LyricsNotFound(asked: 0, off: 2),
-    icon: KIcons.lyrics,
-    target: LyricTapTarget.choice,
-    vi: ('Nguồn lời đang tắt', 'Tìm thêm'),
-    en: ('Lyrics sources are off', 'Search more'),
   ),
   (
     name: 'automatic search off',

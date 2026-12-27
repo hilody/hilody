@@ -53,6 +53,9 @@ OnlineFailure _fromFault(RunFault fault, OnlineScriptRole role) =>
       RunFaultKind.blockedHost => const OnlineFailure(
         OnlineFailureKind.blockedHost,
       ),
+      RunFaultKind.server when fault.insecure => const OnlineFailure(
+        OnlineFailureKind.insecure,
+      ),
       RunFaultKind.server ||
       RunFaultKind.notConsented ||
       RunFaultKind.invalidRequest => const OnlineFailure(

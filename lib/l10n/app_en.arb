@@ -487,6 +487,9 @@
     }
   },
   "playbackStopAndClear": "Stop playback",
+  "playbackBubbleShow": "Show the player",
+  "playbackBubbleChangeStyle": "Change style",
+  "playbackSwitchToBubble": "Switch to bubble",
   "playbackStoppedAnnouncement": "Playback stopped",
   "playbackNoticeFirstTrack": "This is the first track",
   "playbackNoticeQueueEnd": "End of the queue",
@@ -578,6 +581,7 @@
       }
     }
   },
+  "playbackRowInsecure": "Could not make a secure connection to this source",
   "playbackRowRemoved": "Removed from the library",
   "playbackRowNoPermission": "No permission to read music",
   "playbackRowPlay": "Play this track",
@@ -685,6 +689,17 @@
   },
   "playbackNoticeFailedFormat": "Could not play “{title}”: Hilody cannot play {source}'s format yet",
   "@playbackNoticeFailedFormat": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeFailedSecure": "Could not play “{title}”: no secure connection to {source}",
+  "@playbackNoticeFailedSecure": {
     "placeholders": {
       "title": {
         "type": "String"
@@ -1364,6 +1379,15 @@
     "placeholders": {
       "hours": {
         "type": "int"
+      }
+    }
+  },
+  "librarySelectionCleared": "{count, plural, =1{Deselected 1 song} other{Deselected {count} songs}}",
+  "@librarySelectionCleared": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -4389,10 +4413,6 @@
   "@tagEditLookupOffline": {
     "description": "Song lookup: tagEditLookupOffline"
   },
-  "tagEditLookupAllOff": "Every source is off. Open the source list to search one of them.",
-  "@tagEditLookupAllOff": {
-    "description": "Song lookup: tagEditLookupAllOff"
-  },
   "tagEditLookupSourceBusy": "{source} is busy",
   "@tagEditLookupSourceBusy": {
     "description": "Song lookup: tagEditLookupSourceBusy",
@@ -5343,15 +5363,30 @@
   "@settingsSongSources": {
     "description": "Settings, Library: section of the song info plugins"
   },
-  "settingsSongSourceSwitch": "{name}: use when finding song info",
-  "@settingsSongSourceSwitch": {
-    "description": "Spoken label of a song info source switch",
+  "settingsSongSourcesHint": "When looking up song info, Hilody asks every installed source and you pick the right result. To remove a source, uninstall it on its plugin page.",
+  "settingsSongSourcesEmpty": "No installed plugin can find song info.",
+  "settingsSongSourceAdd": "Add a song info source",
+  "settingsSourcesCountProblems": "{count, plural, =1{1 source} other{{count} sources}} · {problems} need attention",
+  "@settingsSourcesCountProblems": {
     "placeholders": {
-      "name": {
-        "type": "String"
+      "count": {
+        "type": "int"
+      },
+      "problems": {
+        "type": "int"
       }
     }
   },
+  "settingsSourcesShowAll": "{count, plural, =1{Show 1 source} other{Show all {count} sources}}",
+  "@settingsSourcesShowAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSourcesShowLess": "Show less",
+  "settingsSourcesLoading": "Reading installed plugins…",
   "sleepTimerHint": "Tap an item to start right away.",
   "sleepTimerCancel": "Cancel",
   "sleepTimerSectionDuration": "After a while",
@@ -6371,7 +6406,6 @@
   "lyricsStatePlainAction": "Show all",
   "lyricsStateNotFound": "Searched, no lyrics found",
   "lyricsStateFindMore": "Search more",
-  "lyricsStateAllOff": "Lyrics sources are off",
   "lyricsStateNoneLocal": "No lyrics on this device",
   "lyricsStateSearchOnline": "Search online",
   "lyricsStateNone": "No lyrics",
@@ -6429,6 +6463,7 @@
   "lyricsSettingsDisplay": "Display",
   "lyricsSettingsFind": "Find and save",
   "lyricsSettingsSources": "Online sources",
+  "lyricsSettingsSourcesEmpty": "No lyrics source installed.",
   "lyricsSettingsWhere": "Where lyrics show",
   "lyricsSettingsTranslation": "Translation",
   "lyricsSettingsSpeech": "Create lyrics from audio",
@@ -6460,7 +6495,7 @@
   "lyricsSettingsKeepAwake": "Keep the screen on",
   "lyricsSettingsKeepAwakeDesc": "The screen stays on while the lyrics screen is open.",
   "lyricsSettingsAutoFind": "Find lyrics for songs without any",
-  "lyricsSettingsAutoFindDesc": "Searches the enabled lyrics sources when a song has no lyrics on this device.",
+  "lyricsSettingsAutoFindDesc": "Searches your installed lyrics sources when a song has no lyrics on this device. With this off, Hilody no longer sends song titles to them by itself.",
   "lyricsSettingsLocalFirst": "Lyrics on this device",
   "lyricsSettingsLocalFirstCaption": "Synced lyrics always win over plain ones.",
   "lyricsSettingsLocalTag": "Lyrics in the music file first",
@@ -6501,7 +6536,7 @@
   },
   "lyricsSettingsAddSpeech": "Add a speech-to-text plugin",
   "lyricsSearchingTitle": "Searching for lyrics…",
-  "lyricsSearchingMessage": "No lyrics on this device yet · searching {count, plural, =1{1 enabled source} other{{count} enabled sources}}.",
+  "lyricsSearchingMessage": "No lyrics on this device yet · searching {count, plural, =1{1 source} other{{count} sources}}.",
   "@lyricsSearchingMessage": {
     "placeholders": {
       "count": {
@@ -6511,7 +6546,7 @@
   },
   "lyricsNoneAutoOffMessage": "No lyrics in the file or in an .lrc file next to the song. Automatic search is off.",
   "lyricsFindManually": "Search manually…",
-  "lyricsNotFoundAsked": "Searched {count, plural, =1{1 enabled source} other{{count} enabled sources}}.",
+  "lyricsNotFoundAsked": "Searched {count, plural, =1{1 source} other{{count} sources}}.",
   "@lyricsNotFoundAsked": {
     "placeholders": {
       "count": {
@@ -6519,21 +6554,12 @@
       }
     }
   },
-  "lyricsNotFoundOff": "{count, plural, =1{1 other source is off.} other{{count} other sources are off.}}",
-  "@lyricsNotFoundOff": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "lyricsNotFoundAllOff": "No lyrics on this device · every online lyrics source is off.",
   "lyricsNoSourceMessage": "No lyrics on this device and no online lyrics source yet.",
   "lyricsAddSource": "Add an online lyrics source",
   "lyricsInstrumentalTitle": "Instrumental",
   "lyricsInstrumentalMessage": "The lyrics source says this song is instrumental.",
   "lyricsInstrumentalFindOnline": "Not instrumental? Find lyrics online…",
-  "lyricsFailNetwork": "Network error searching {count, plural, =1{1 enabled source} other{{count} enabled sources}}",
+  "lyricsFailNetwork": "Network error searching {count, plural, =1{1 source} other{{count} sources}}",
   "@lyricsFailNetwork": {
     "placeholders": {
       "count": {
@@ -6600,7 +6626,7 @@
   "lyricsOnlineKept": "kept",
   "lyricsOnlineRemoved": "plugin removed",
   "lyricsOnlineInstrumental": "Instrumental",
-  "lyricsStatusSearching": "No lyrics on this device · searching {count, plural, =1{1 enabled source} other{{count} enabled sources}}",
+  "lyricsStatusSearching": "No lyrics on this device · searching {count, plural, =1{1 source} other{{count} sources}}",
   "@lyricsStatusSearching": {
     "placeholders": {
       "count": {
@@ -6608,7 +6634,7 @@
       }
     }
   },
-  "lyricsStatusNotFound": "No lyrics found, even in {count, plural, =1{1 enabled source} other{{count} enabled sources}}",
+  "lyricsStatusNotFound": "No lyrics found, even in {count, plural, =1{1 source} other{{count} sources}}",
   "@lyricsStatusNotFound": {
     "placeholders": {
       "count": {
@@ -6618,7 +6644,6 @@
   },
   "lyricsStatusAutoOff": "No lyrics on this device · automatic search is off",
   "lyricsStatusNoSource": "No lyrics on this device · no online source yet",
-  "lyricsStatusAllOff": "No lyrics on this device · every online source is off",
   "lyricsStatusFailed": "Couldn’t find lyrics · {reason}",
   "@lyricsStatusFailed": {
     "placeholders": {
@@ -6649,21 +6674,10 @@
       }
     }
   },
-  "lyricsFindOnlineSub": "{on} on · {off} off",
+  "lyricsFindOnlineSub": "{count, plural, =1{1 source} other{{count} sources}}",
   "@lyricsFindOnlineSub": {
     "placeholders": {
-      "on": {
-        "type": "int"
-      },
-      "off": {
-        "type": "int"
-      }
-    }
-  },
-  "lyricsFindOnlineSubAllOff": "Every source is off ({off}) · searches only when you tap",
-  "@lyricsFindOnlineSubAllOff": {
-    "placeholders": {
-      "off": {
+      "count": {
         "type": "int"
       }
     }
@@ -6687,18 +6701,6 @@
       }
     }
   },
-  "lyricsPickerGroupOff": "{name} · off · {count}",
-  "@lyricsPickerGroupOff": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "lyricsPickerBadgeOff": "Source is off",
   "lyricsPickerDeltaEqual": "±0 s",
   "lyricsPickerDeltaEqualTip": "Same length as the song",
   "lyricsPickerDeltaLonger": "+{seconds} s",
@@ -6809,21 +6811,7 @@
       }
     }
   },
-  "lyricsPickerMoreTitle": "Not the lyrics you wanted?",
-  "lyricsPickerMoreBody": "{count, plural, =1{One source is off: {names}. Searched only when you tap, settings stay as they are.} other{{count} sources are off: {names}. Searched only when you tap, settings stay as they are.}}",
-  "@lyricsPickerMoreBody": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "names": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsPickerMoreAction": "Search",
-  "lyricsPickerEmptyNone": "No source is on",
-  "lyricsPickerEmptyNotFound": "{count, plural, =1{Nothing found in the source that is on} other{Nothing found in {count} sources that are on}}",
+  "lyricsPickerEmptyNotFound": "{count, plural, =1{Nothing found in 1 source} other{Nothing found in {count} sources}}",
   "@lyricsPickerEmptyNotFound": {
     "placeholders": {
       "count": {
@@ -6831,26 +6819,6 @@
       }
     }
   },
-  "lyricsPickerEmptyOff": "{count, plural, =1{One source is off ({names}). Searched only when you tap.} other{{count} sources are off ({names}). Searched only when you tap.}}",
-  "@lyricsPickerEmptyOff": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "names": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsPickerEmptyAction": "{count, plural, =1{Search the source that is off} other{Search {count} sources that are off}}",
-  "@lyricsPickerEmptyAction": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "lyricsPickerAllAsked": "Sources that are off were searched too for this song. Source settings are unchanged.",
   "lyricsPickerPreview": "Preview",
   "lyricsPickerPreviewFrom": "Preview · {name}",
   "@lyricsPickerPreviewFrom": {
@@ -6882,17 +6850,6 @@
     }
   },
   "lyricsPickerSourcesNone": "No results",
-  "lyricsPickerSourcesOff": "OFF",
-  "lyricsPickerSourcesOffCaption": "Searched only when you tap Search.",
-  "lyricsPickerSourcesOffResults": "{count, plural, =1{1 result · source is off} other{{count} results · source is off}}",
-  "@lyricsPickerSourcesOffResults": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "lyricsPickerSourcesNotAsked": "Not searched",
   "lyricsPickerClearSearch": "Clear the search text",
   "lyricsKeepFailed": "Couldn't save the lyrics. Try again.",
   "lyricsToastKept": "Kept the {plugin} copy for this song",
@@ -6913,19 +6870,16 @@
       }
     }
   },
-  "lyricsSettingsAutoFindNone": "No lyrics source is on · turn one on below",
-  "lyricsSettingsSourcesCount": "{on} / {total} sources on",
+  "lyricsSettingsAutoFindNone": "No lyrics source installed · add one below",
+  "lyricsSettingsSourcesCount": "{count, plural, =1{1 source} other{{count} sources}}",
   "@lyricsSettingsSourcesCount": {
     "placeholders": {
-      "on": {
-        "type": "int"
-      },
-      "total": {
+      "count": {
         "type": "int"
       }
     }
   },
-  "lyricsSettingsSourcesHint": "Order of the search when it runs by itself: drag to sort. Lyrics on this device are always used first. Playing source: the lyrics of the plugin that is playing an online song. A source that is off is only used when you tap it in “Lyrics for this song”. A plugin installed from a repository starts on and goes to the end of the list. A plugin installed from a file or a link starts off (searched only when you tap) until you turn it on.",
+  "lyricsSettingsSourcesHint": "Hilody asks the sources that find lyrics most often first, then picks the best match. Lyrics on this device are still used first. For online songs, the plugin that plays the song is asked too. To remove a source, uninstall it on its plugin page.",
   "lyricsSettingsSourceRepo": "Plugin · v{version}",
   "@lyricsSettingsSourceRepo": {
     "placeholders": {
@@ -6950,15 +6904,7 @@
       }
     }
   },
-  "lyricsSettingsSourceOff": "{line} · only searched when you tap",
-  "@lyricsSettingsSourceOff": {
-    "placeholders": {
-      "line": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsSettingsSourceNeedsConfig": "Needs setup · open the plugin page to fill it in",
+  "lyricsSettingsSourceNeedsConfig": "Needs setup",
   "lyricsSettingsSourcePaused": "Paused until {time}",
   "@lyricsSettingsSourcePaused": {
     "placeholders": {
@@ -6967,43 +6913,7 @@
       }
     }
   },
-  "lyricsSettingsSourceBroken": "Broken package · open the plugin page",
-  "lyricsSettingsSourceSwitch": "{name}: use for automatic search",
-  "@lyricsSettingsSourceSwitch": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsSettingsSourceDrag": "Drag to reorder",
-  "lyricsSettingsSourceOnToast": "{name}: on for automatic search",
-  "@lyricsSettingsSourceOnToast": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsSettingsSourceOffToast": "{name}: off · only searched when you tap",
-  "@lyricsSettingsSourceOffToast": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsSettingsPlayingSource": "Playing source",
-  "lyricsSettingsPlayingSourceSub": "Lyrics from the playing plugin",
-  "lyricsSettingsPlayingSourceNone": "No installed source has lyrics",
-  "lyricsSettingsPlayingSourceOff": "{line} · only fetched when you tap",
-  "@lyricsSettingsPlayingSourceOff": {
-    "placeholders": {
-      "line": {
-        "type": "String"
-      }
-    }
-  },
+  "lyricsSettingsSourceBroken": "Broken package",
   "lyricsInfoGroup": "Lyrics",
   "lyricsInfoSourceRow": "Lyrics source",
   "lyricsInfoSourceTag": "In the file's tags",
@@ -7509,7 +7419,6 @@
     }
   },
   "lyricsSourceRowRetry": "Try again",
-  "lyricsSourceRowOff": "Off · only fetched when you tap",
   "lyricsSourceRowNotAsked": "Not fetched · tap to fetch",
   "lyricsFailShortRateLimited": "the server reports too many requests",
   "lyricsToastFetched": "Got lyrics from {plugin}",
@@ -7541,14 +7450,6 @@
   "@lyricsCreditSource": {
     "placeholders": {
       "plugin": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsSettingsPlayingSourceOffToast": "{name}: off · only fetched when you tap",
-  "@lyricsSettingsPlayingSourceOffToast": {
-    "placeholders": {
-      "name": {
         "type": "String"
       }
     }
@@ -8811,6 +8712,7 @@
   "pluginsLogsKindOutputTooLarge": "result too large",
   "pluginsLogsKindInternal": "internal error",
   "pluginsLogsKindNetwork": "network error",
+  "pluginsLogsKindTls": "secure connection failed",
   "pluginsLogsKindUnavailable": "no longer on the source",
   "pluginsLogsKindUnsupported": "not supported",
   "pluginsLogsKindOther": "{kind}",
@@ -12337,6 +12239,15 @@
     }
   },
   "onlineServerDownMessage": "The source's server is not answering. Try again in a few minutes.",
+  "onlineInsecureTitle": "No secure connection to {source}.",
+  "@onlineInsecureTitle": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineInsecureMessage": "The source's server could not be verified. Try again later.",
   "onlineBusyTitle": "{source} is busy.",
   "@onlineBusyTitle": {
     "placeholders": {
@@ -13294,8 +13205,26 @@
       }
     }
   },
-  "cloudLockedMessage": "Sign in to Hilody under Settings › Account to go on. Your {name} accounts and the songs in your Library stay.",
+  "cloudLockedMessage": "Sign in to Hilody under Settings › Account to go on. Downloaded songs stay on this device but cannot play yet. Your {name} accounts and the songs in your Library stay.",
   "@cloudLockedMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudLockedOutTitle": "{name} needs Hilody Pro. This device has no Pro now.",
+  "@cloudLockedOutTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudLockedLapsedTitle": "Hilody has not been able to check Pro again for 30 days.",
+  "cloudLockedLapsedNoAccount": "Connect to the internet and open Hilody again to go on.",
+  "cloudLockedLapsedMessage": "Connect to the internet and open Hilody again to go on, without signing in to {name} again. Downloaded songs still play. Your {name} accounts and the songs in your Library stay.",
+  "@cloudLockedLapsedMessage": {
     "placeholders": {
       "name": {
         "type": "String"
