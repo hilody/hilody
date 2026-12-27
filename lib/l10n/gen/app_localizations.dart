@@ -3040,6 +3040,12 @@ abstract class AppLocalizations {
   /// **'{hours} h'**
   String libraryDurationHours(int hours);
 
+  /// No description provided for @librarySelectionCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Deselected 1 song} other{Deselected {count} songs}}'**
+  String librarySelectionCleared(int count);
+
   /// No description provided for @librarySelectionGone.
   ///
   /// In en, this message translates to:
