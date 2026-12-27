@@ -296,14 +296,17 @@ class _RenderSweep extends RenderProxyBox {
     final origin =
         offset +
         MatrixUtils.transformPoint(paragraph.getTransformTo(this), Offset.zero);
-    final length = paragraph.text
-        .toPlainText(includeSemanticsLabels: false)
-        .length;
     final rows = <Rect>[];
-    for (final box in paragraph.getBoxesForSelection(
-      TextSelection(baseOffset: 0, extentOffset: length),
-      boxHeightStyle: ui.BoxHeightStyle.max,
-    )) {
+    // Word by word, so the space a row breaks at is not under the bar.
+    final boxes = RegExp(r'\S+')
+        .allMatches(paragraph.text.toPlainText(includeSemanticsLabels: false))
+        .expand(
+          (word) => paragraph.getBoxesForSelection(
+            TextSelection(baseOffset: word.start, extentOffset: word.end),
+            boxHeightStyle: ui.BoxHeightStyle.max,
+          ),
+        );
+    for (final box in boxes) {
       final rect = box.toRect();
       final row = rows.indexWhere(
         (r) => rect.center.dy > r.top && rect.center.dy < r.bottom,

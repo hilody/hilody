@@ -627,11 +627,13 @@ void main() {
   testWidgets('the bar behind the text is as wide as each row, never dimmed, '
       'and there with and without spans and a position', (tester) async {
     final position = ValueNotifier(_ms(0));
-    for (final (spans, at) in [
-      (const <KSweepSpan>[], null),
+    for (final (spans, at, text) in [
+      (const <KSweepSpan>[], null, 'aaaa\nbb'),
       // Nothing sung yet, and long past the last span.
-      ([_span(0, 4, 100, 1000)], position),
-      ([_span(0, 4, 0, 0)], position),
+      ([_span(0, 4, 100, 1000)], position, 'aaaa\nbb'),
+      ([_span(0, 4, 0, 0)], position, 'aaaa\nbb'),
+      // A row that wraps by itself ends in a space.
+      (const <KSweepSpan>[], null, 'aaaa bb'),
     ]) {
       await tester.pumpWidget(
         _host(
@@ -642,7 +644,7 @@ void main() {
             behind: const Color(0xFFFF0000),
             // Its letters paint nothing: only the bar is read.
             child: Text(
-              'aaaa\nbb',
+              text,
               style: _style.copyWith(color: const Color(0x00000000)),
             ),
           ),
