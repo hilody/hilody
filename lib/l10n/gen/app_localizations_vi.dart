@@ -8028,7 +8028,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsDialogLog => 'Nhật ký';
 
   @override
-  String get lyricsDialogBack => 'Về câu đang hát';
+  String get lyricsDialogBack => 'Quay lại';
 
   @override
   String get lyricsDialogNext => 'Câu sau';

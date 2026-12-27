@@ -171,7 +171,7 @@ void main() {
   final box = find.byKey(dialogBoxKey);
   final button = find.byKey(dialogLogButtonKey);
   bool isOpen(WidgetTester tester) =>
-      find.text('Back to the sung line').evaluate().isNotEmpty;
+      find.text('Back').evaluate().isNotEmpty;
 
   Finder inBox(String text) => find.descendant(
     of: find.byType(DialogBox),

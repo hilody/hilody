@@ -8854,7 +8854,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsDialogLog => 'Log';
 
   @override
-  String get lyricsDialogBack => 'Back to the sung line';
+  String get lyricsDialogBack => 'Back';
 
   @override
   String get lyricsDialogNext => 'Next';

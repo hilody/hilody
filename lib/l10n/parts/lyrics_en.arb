@@ -47,7 +47,7 @@
   "lyricsStyleDialog": "Game dialog",
   "lyricsStyleDialogDesc": "Lyrics show in a dialog box, as in a game.",
   "lyricsDialogLog": "Log",
-  "lyricsDialogBack": "Back to the sung line",
+  "lyricsDialogBack": "Back",
   "lyricsDialogNext": "Next",
   "lyricsDialogEnd": "End of song",
   "lyricsDialogReplay": "sing it again",
