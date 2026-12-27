@@ -3,12 +3,32 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/extension/domain/license.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
+import 'package:hilody/src/extension/state/registry_entries.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody/src/screens/settings/state/app_edition.dart';
+import 'package:hilody_source_api/hilody_source_api.dart' show CloudSource;
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/settings_host.dart';
+
+class _Source extends Fake implements CloudSource {
+  _Source(this.kind);
+
+  @override
+  final String kind;
+}
+
+CloudSourceEntry _entry(String kind, {String? said}) => CloudSourceEntry(
+  source: _Source(kind),
+  name: (_) => 'Name of $kind',
+  shortName: (_) => kind,
+  icon: KIcons.placeholder,
+  hint: (_) => '',
+  emptyText: (_) => '',
+  accountPage: (_, {uid, prefill, setupPath}) => const SizedBox.shrink(),
+  aboutText: said == null ? null : (_) => said,
+);
 
 class _License implements LicenseService {
   final changesController = StreamController<void>.broadcast();
@@ -85,4 +105,29 @@ void main() {
     final row = find.widgetWithText(SetupRowFrame, 'Open source licenses');
     expect(tester.getSize(row).height, greaterThanOrEqualTo(56));
   });
+  for (final size in const [Size(360, 800), Size(1300, 800)]) {
+    testWidgets('a sentence two sources share shows once, at $size', (
+      tester,
+    ) async {
+      final registry = ExtensionRegistry()
+        ..addCloudSource(_entry('fake-cloud', said: 'Uses the Example API.'))
+        ..addCloudSource(_entry('fake-folder', said: 'Uses the Example API.'))
+        ..addCloudSource(_entry('quiet'));
+      await pumpSettings(
+        tester,
+        location: SettingsPaths.about,
+        registry: registry,
+        size: size,
+        textScale: 2,
+      );
+      await tester.scrollUntilVisible(
+        find.text('Uses the Example API.'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Uses the Example API.'), findsOneWidget);
+      expect(find.textContaining('quiet'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

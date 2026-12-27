@@ -3,6 +3,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../extension/state/extension_providers.dart';
 import '../../../../platform/state/platform_providers.dart';
 import '../../settings_routes.dart';
 import '../../state/app_edition.dart';
@@ -20,6 +21,11 @@ class AboutSettingsPage extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final edition = ref.watch(appEditionProvider);
     final native = ref.watch(nativeVersionsProvider);
+    // By sentence, so sources that share one show it once.
+    final said = {
+      for (final s in ref.watch(extensionRegistryProvider).cloudSources)
+        if (s.aboutText case final about?) about(context): s.name(context),
+    };
     return SettingsScaffold(
       title: l10n.settingsAbout,
       parentPath: SettingsPaths.root,
@@ -58,6 +64,11 @@ class AboutSettingsPage extends ConsumerWidget {
           title: Text(l10n.settingsNativeVersions),
           children: [SetupNote(child: Text(native))],
         ),
+        for (final MapEntry(key: text, value: name) in said.entries)
+          SetupSection(
+            title: Text(name),
+            children: [SetupNote(child: Text(text))],
+          ),
       ],
     );
   }
