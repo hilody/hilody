@@ -17,7 +17,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../test/ai/ui/cards/card_harness.dart'
     show failedRow, songsOf, toolRow, userRow, writeCall;
-import '../test/ai/ui/composer/composer_harness.dart' show chatPlugin;
+import '../test/ai/ui/composer/composer_harness.dart'
+    show chatPlugin, focusComposer;
 import '../test/ai/ui/support/chat_list_harness.dart' show fakeTrack;
 import '../test/ai/ui/support/chat_ui_support.dart';
 import '../test/support/icon_button_finders.dart';
@@ -166,6 +167,8 @@ void main() {
       shell,
     ) async {
       final c = await openChat(tester, shell);
+      // The phone's idle box is one line: open it first.
+      await focusComposer(tester);
       expect(find.text('Hỏi gì về nhạc của bạn?'), findsOneWidget);
       // The six built-in prompts; the fifth is Dịch lời.
       for (final name in const [
@@ -231,6 +234,8 @@ void main() {
       expect(find.text('Đã dừng'), findsOneWidget);
       // A plain Stop draws no error card, so no retry button either.
       expect(find.text('Thử lại'), findsNothing);
+      // The phone's idle box is one line: open it first.
+      await focusComposer(tester);
       expect(byEnabledState('Gửi', enabled: true), findsOneWidget);
       handle.dispose();
       await c.shot('06-stopped');
@@ -444,6 +449,8 @@ void main() {
     ) async {
       final handle = tester.ensureSemantics();
       final c = await openChat(tester, shell);
+      // The phone's idle box is one line: open it first.
+      await focusComposer(tester);
       final attachments = c.container.read(chatAttachmentsProvider.notifier);
       attachments
         ..setSuggestions(const [
@@ -486,6 +493,8 @@ void main() {
           chatPlugin(id: 'p2', name: 'Gemini', readiness: const ChatNeedsKey()),
         ],
       );
+      // The phone's idle box is one line: open it first.
+      await focusComposer(tester);
       await tester.tap(
         find.byWidgetPredicate(
           (w) =>

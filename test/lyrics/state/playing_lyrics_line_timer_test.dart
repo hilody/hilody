@@ -24,6 +24,15 @@ class _Shown extends Notifier<Lyrics> {
 
 final _shown = NotifierProvider<_Shown, Lyrics>(_Shown.new);
 
+class _Searching extends Notifier<bool> {
+  @override
+  bool build() => true;
+
+  void end() => state = false;
+}
+
+final _searching = NotifierProvider<_Searching, bool>(_Searching.new);
+
 void main() {
   late LyricPlayback playback;
   late ProviderContainer container;
@@ -40,8 +49,13 @@ void main() {
       overrides: [
         ...playback.overrides,
         playingLyricsProvider.overrideWith(
-          (ref) =>
-              PlayingLyrics(entryId: 1, lyrics: LyricsShown(ref.watch(_shown))),
+          (ref) => PlayingLyrics(
+            entryId: 1,
+            lyrics: LyricsShown(
+              ref.watch(_shown),
+              searching: ref.watch(_searching),
+            ),
+          ),
         ),
       ],
     );
@@ -112,6 +126,15 @@ void main() {
     await pass(tester, 210);
     expect(line.read(), 1);
     await report(tester, 1960);
+    expect(line.read(), 1);
+  });
+
+  testWidgets('the end of a search keeps the line', (tester) async {
+    await open(tester, 1800);
+    await pass(tester, 210);
+    expect(line.read(), 1);
+    container.read(_searching.notifier).end();
+    await pass(tester, 1);
     expect(line.read(), 1);
   });
 

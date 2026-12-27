@@ -17,7 +17,9 @@ final _log = Logger('online.run');
 const onStartTimeout = Duration(seconds: 5);
 
 /// Optional per-call controls for AI source runs on `StreamingRunClient` and
-/// `OnlineBrowseClient`. Passing `null` keeps the default Online-tab behaviour.
+/// `OnlineBrowseClient`. `null` is a run of the user: the default Online-tab
+/// behaviour, with the plugin's signed-in session. An AI call must pass
+/// options, so the parameter is required.
 class AiRunOptions {
   const AiRunOptions({
     this.yieldsToPriority = false,

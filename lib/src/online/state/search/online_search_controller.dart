@@ -8,6 +8,7 @@ import '../../data/run/streaming_run_client.dart';
 import '../../domain/contract/contract_limits.dart';
 import '../../domain/contract/online_page.dart';
 import '../../domain/failure/online_failure.dart';
+import '../online_browse_providers.dart';
 import '../online_data_providers.dart';
 import '../browse/tab_results.dart' show isConfigFailure;
 import 'online_search_state.dart';
@@ -44,6 +45,8 @@ class OnlineSearchController extends Notifier<OnlineSearchView> {
       key.query.trim().isNotEmpty && key.query.runes.length <= maxQueryRunes,
       'the route validates the query',
     );
+    // The results kept for 5 minutes go too.
+    watchWebSession(ref, key.installId);
     _client = ref.read(streamingRunClientProvider);
     ref.onDispose(() {
       _life.dispose();
@@ -51,6 +54,7 @@ class OnlineSearchController extends Notifier<OnlineSearchView> {
     });
     ref.onCancel(_onCancel);
     ref.onResume(_onResume);
+    _pluginRetries = 0;
     _run(null, SearchLoad.first, _applyFirst);
     return const SearchLoading();
   }
@@ -130,6 +134,7 @@ class OnlineSearchController extends Notifier<OnlineSearchView> {
         next: next,
         filter: filter,
         cancel: cancel,
+        aiOptions: null,
       );
     } on Object catch (e, st) {
       // The type only: the message of an argument error may hold the query.

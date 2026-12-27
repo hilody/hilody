@@ -131,6 +131,7 @@ class PendingTrackSnapshot {
     this.lrc,
     this.stored,
     this.readRules,
+    this.standIn,
     this.clearCoverKey = false,
     this.omitDetailsWhenUnedited = false,
     this.preserveLrcOnDetails = false,
@@ -173,6 +174,9 @@ class PendingTrackSnapshot {
   final LrcMatch? lrc;
   final StoredTrackRow? stored;
   final LibraryReadRules? readRules;
+
+  /// Names to use where [read] has none. Ignored for a track the user edited.
+  final TagFields? standIn;
   final bool clearCoverKey;
   final bool omitDetailsWhenUnedited;
   final bool preserveLrcOnDetails;
@@ -263,6 +267,40 @@ Future<void> _writeDetails(AppDatabase db, int trackId, DetailsPatch patch) =>
             : Value(patch.lrcRevision),
       ),
     );
+
+/// [standIn] without the fields the user edited: an edit, a blank one too,
+/// is never filled in behind it.
+TagFields? _uneditedStandIn(TagFields? standIn, TrackEdits edits) =>
+    standIn == null
+    ? null
+    : TagFields(
+        title: edits.contains(TrackEditField.title) ? null : standIn.title,
+        artists: edits.contains(TrackEditField.artist)
+            ? const []
+            : standIn.artists,
+        durationMs: standIn.durationMs,
+      );
+
+/// [read] with [known] where it has no title or artist, so that the names an
+/// edited row stands on stay its original: taking the edit back, a second edit
+/// or a new file name builds the row from them.
+TagRead _keepingNames(TagRead read, TagFields? known) {
+  final fields = read.fields;
+  if (fields == null || read.error != null || known == null) return read;
+  return TagRead(
+    path: read.path,
+    fields: applyTrackEdits(
+      fields,
+      TrackEdits({
+        if (cleanTagText(fields.title) == null && known.title != null)
+          TrackEditField.title: known.title,
+        if (fields.artists.every((a) => cleanTagText(a) == null) &&
+            known.artists.isNotEmpty)
+          TrackEditField.artist: known.artists.join('; '),
+      }),
+    ),
+  );
+}
 
 /// Writes [items] (at most [writeBatchRows]) in one transaction through the
 /// frozen helpers. The source is checked live first, in the same
@@ -381,10 +419,18 @@ Future<WriteOutcome> writeBatch(
             resolvedSnapshots.add(null);
             continue;
           }
+          final standIn = storedEdit is UsableTrackEdit
+              ? _uneditedStandIn(input.standIn, storedEdit.edits)
+              : input.standIn;
           final merged = await mergeTrackEditInTx(
             db,
             storedEdit: storedEdit,
-            read: input.read,
+            read: storedEdit is UsableTrackEdit && input.standIn != null
+                ? _keepingNames(
+                    input.read,
+                    storedEdit.source?.toTagFields() ?? standIn,
+                  )
+                : input.read,
             now: input.now,
           );
           final forceDetails =
@@ -407,6 +453,7 @@ Future<WriteOutcome> writeBatch(
             stored: input.stored,
             readRules: input.readRules,
             overrideFields: merged.overrideFields,
+            standIn: standIn,
             preserveLrcOnDetails: input.preserveLrcOnDetails,
             forceWriteDetails: forceDetails,
             editedDescription:

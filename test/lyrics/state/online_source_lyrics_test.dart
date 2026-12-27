@@ -44,7 +44,10 @@ void main() {
     h.runner.answer(
       lrclib,
       'search',
-      searchAnswer([searchItem(id: 'x', lyrics: _lrclibText)]),
+      // Of another length: the source is still asked for a better one.
+      searchAnswer([
+        searchItem(id: 'x', lyrics: _lrclibText, durationMs: 202000),
+      ]),
     );
   });
   tearDown(() => h.dispose());
@@ -74,7 +77,9 @@ void main() {
       );
 
   group('the source in the order', () {
-    test('first and on by default: asked first, LRCLIB never', () async {
+    test('first and on by default: its lyrics end the search, LRCLIB is '
+        'cancelled', () async {
+      h.runner.blockUntilCancelled(lrclib, 'search');
       h.sourceLyrics.answerLyrics(src, _srcText);
       h.play(track);
       final sub = watch(track);
@@ -83,7 +88,8 @@ void main() {
       expect(shown.online!.providerId, src);
       expect(shown.online!.fromPlaying, isTrue);
       expect(shown.online!.providerName, 'Tube');
-      expect(h.runner.callsOf(lrclib), 0);
+      await h.until(() => h.runner.cancelled.isNotEmpty);
+      expect(h.runner.cancelled.single.installId, lrclib);
       expect(h.sourceLyrics.calls.single.itemId, 'vid1');
     });
 
@@ -336,6 +342,23 @@ void main() {
       },
     );
 
+    test(
+      'lyrics of another length stay searching until the source is asked',
+      () async {
+        h.sourceLyrics.answerLyrics(src, _srcText);
+        h.play(track, playing: false);
+        final sub = watch(track);
+        await h.until(() => from(sub.read()) == lrclib);
+        for (var i = 0; i < 10; i++) {
+          await pumpEventQueue();
+        }
+        expect((sub.read() as LyricsShown).searching, isTrue);
+        h.play(track);
+        await h.until(() => from(sub.read()) == src);
+        expect((sub.read() as LyricsShown).searching, isFalse);
+      },
+    );
+
     test('play then pause: the source is still allowed', () async {
       h.sourceLyrics.answerLyrics(src, _srcText);
       h.play(track, playing: false);
@@ -367,7 +390,11 @@ void main() {
         final sub = watch(track);
         await h.until(() => h.runner.callsOf(lrclib) == 1);
         h.play(track);
-        gate.complete(searchAnswer([searchItem(id: 'x', lyrics: _lrclibText)]));
+        gate.complete(
+          searchAnswer([
+            searchItem(id: 'x', lyrics: _lrclibText, durationMs: 202000),
+          ]),
+        );
         await h.until(() => from(sub.read()) == src);
         expect(h.sourceLyrics.callsOf(src), 1);
       },

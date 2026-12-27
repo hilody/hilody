@@ -102,6 +102,7 @@ class FakeBrowse implements OnlineBrowseClient {
     DeclaredScripts scripts,
     ScriptCall call, {
     required RunCancel cancel,
+    AiRunOptions? aiOptions,
   }) {
     final c = FakeCall<PageRead>(
       'lazy',

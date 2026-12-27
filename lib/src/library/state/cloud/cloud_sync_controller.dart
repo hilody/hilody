@@ -267,7 +267,7 @@ class CloudSyncController implements AccountSync {
 
   Future<void> trigger(String uid) => _start(uid);
   Future<void> fullRescan(String uid, {bool allowMetered = false}) =>
-      _start(uid, full: true, allowMetered: allowMetered);
+      _start(uid, full: true, allowMetered: allowMetered, restart: true);
   Future<void> pauseEnrich(String uid) async {
     final account = await accounts.live(uid);
     if (_disposed) return;
@@ -319,6 +319,7 @@ class CloudSyncController implements AccountSync {
     bool allowMetered = false,
     bool background = false,
     bool enrichOnly = false,
+    bool restart = false,
     Set<String>? keys,
   }) {
     final s = _session(uid);
@@ -344,6 +345,8 @@ class CloudSyncController implements AccountSync {
           _requireScans(account);
           connections().usable(kind);
         }
+        // Once per press, and before anything can put the pass off.
+        if (restart) await restartListing(db, account.source.id);
         if (s.retryAt?.isAfter(_now()) == true) {
           if (full) s.pendingFull = true;
           return;

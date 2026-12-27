@@ -7,10 +7,13 @@ import 'package:hilody/src/online/data/run/streaming_run_client.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/domain/contract/online_page.dart';
 import 'package:hilody/src/online/state/online_data_providers.dart';
+import 'package:hilody/src/platform/state/device_id_provider.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 import 'package:logging/logging.dart';
 
 import '../../lyrics/support/fake_plugin_runner.dart';
+import '../../support/memory_settings_store.dart';
 
 const install = 'inst';
 
@@ -67,6 +70,9 @@ ProviderContainer containerOver(
       streamingRunClientProvider.overrideWithValue(
         client ?? clientOver(runner),
       ),
+      // The search follows the web sign-in, which is a setting.
+      settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+      deviceIdProvider.overrideWithValue('test-device'),
       ...overrides,
     ],
   );
