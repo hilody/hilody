@@ -83,6 +83,26 @@ Future<Result<void, SourceError>> _ask(WidgetRef ref, String uid) =>
       (provider, cancel) async => const Ok(null),
     );
 
+/// What the source keeps outside its pages: the flow of a sign-in.
+class _Flow extends Notifier<void> {
+  @override
+  void build() {}
+
+  Future<Object?> run(String uid) async {
+    final bool keyring = await ref.read(cloudKeyringCheckProvider)();
+    final SecureScreen screen = ref.read(secureScreenProvider);
+    final LinkOpener links = ref.read(linkOpenerProvider);
+    final release = screen.hold();
+    final result = await withCloudAccountFrom<void>(
+      ref,
+      uid,
+      (provider, cancel) async => const Ok(null),
+    );
+    release();
+    return (keyring, links, result);
+  }
+}
+
 /// What a source of folders puts between the songs.
 List<FolderInsert> _inserts(
   WidgetRef ref, {
@@ -111,13 +131,18 @@ void main() {
     expect(exports, [
       "export 'src/library/data/cloud/cloud_account_repository.dart' show AccountPrefill, AccountResult, Added, AlreadyAdded, CloudAccountRepository, DifferentRoot, DuplicateOf, Edited, NeedsFolderDecision, NeedsPassword;",
       "export 'src/library/data/cloud/cloud_accounts_query.dart' show CloudAccountView;",
-      "export 'src/library/state/cloud/cloud_account_states_impl.dart' show checkingRepository, cloudStatusProvider, withCloudAccount;",
+      "export 'src/library/state/cloud/cloud_account_states_impl.dart' show checkingRepository, cloudStatusProvider, withCloudAccount, withCloudAccountFrom;",
       "export 'src/library/state/cloud/cloud_accounts_providers.dart' show cloudAccountRepositoryProvider, cloudAccountsProvider;",
       "export 'src/library/state/cloud/cloud_sync_controller.dart' show CloudSyncStatus, SyncPhase;",
       "export 'src/online/ui/cloud/accounts/account_list_page.dart' show CloudAccountPage;",
       "export 'src/online/ui/cloud/accounts/account_status_band.dart' show AccountStatusBand;",
       "export 'src/online/ui/cloud/accounts/delete_account_dialog.dart' show deleteAccount;",
       "export 'src/online/ui/cloud/cloud_routes.dart' show openCloudAccountPage;",
+      "export 'src/library/state/cloud/cloud_login_vault_provider.dart' show cloudKeyringCheckProvider;",
+      "export 'src/platform/domain/link_opener.dart' show LinkOpener;",
+      "export 'src/platform/domain/secure_screen.dart' show SecureScreen;",
+      "export 'src/platform/state/link_opener_provider.dart' show linkOpenerProvider;",
+      "export 'src/platform/state/secure_screen_provider.dart' show secureScreenProvider;",
     ]);
   });
 
@@ -126,6 +151,6 @@ void main() {
     expect(page.prefill?.kind, 'fake-cloud');
     expect(cloudAccountsProvider, isNotNull);
     expect(cloudAccountRepositoryProvider, isNotNull);
-    expect(<Function>[_state, _ask, _inserts], isNotEmpty);
+    expect(<Function>[_state, _ask, _inserts, _Flow.new], isNotEmpty);
   });
 }
