@@ -34,6 +34,7 @@ class AbilitiesBlock extends StatelessWidget {
     final kind = manifest.kind;
     final glyph = PluginIcon.glyphOf(kind);
     final lyrics = [
+      if (manifest.lyrics?.synced ?? false) l10n.pluginsAbilitySynced,
       if (manifest.lyrics?.wordTimed ?? false) l10n.pluginsAbilityWordTimed,
       if (manifest.lyrics?.romanized ?? false) l10n.lyricsSettingsRomanize,
     ];

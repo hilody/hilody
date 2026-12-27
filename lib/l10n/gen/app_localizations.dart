@@ -16373,6 +16373,12 @@ abstract class AppLocalizations {
   /// **'Find lyrics'**
   String get pluginsAbilityFindLyrics;
 
+  /// No description provided for @pluginsAbilitySynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Line by line'**
+  String get pluginsAbilitySynced;
+
   /// No description provided for @pluginsAbilityWordTimed.
   ///
   /// In en, this message translates to:

@@ -103,6 +103,20 @@ void main() {
       ),
       ['Lyrics: Find lyrics · Word by word (karaoke) · Transliteration'],
     ),
+    'lyrics by line, word and transliterated': (
+      _manifest(
+        PluginKind.lyrics,
+        lyrics: const LyricsSpec(
+          synced: true,
+          wordTimed: true,
+          romanized: true,
+        ),
+      ),
+      [
+        'Lyrics: Find lyrics · Line by line · Word by word (karaoke) · '
+            'Transliteration',
+      ],
+    ),
     'translate': (
       _manifest(PluginKind.translate),
       ['Translation: Translate lyrics'],
