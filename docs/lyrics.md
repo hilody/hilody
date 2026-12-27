@@ -540,6 +540,9 @@ the previous availability. Errors are reported through `DictStatus`.
     looks once more 400 ms after the last tick, when rows that roll have
     stopped. The clock runs on to the next line (`clockRange`, `introRange`,
     and `deckSpan` on the deck).
+    It also looks again when any row is built, which may move or replace the
+    words it stands on while the song is paused, and it waits on its word while
+    the next is not yet rolled into sight (`KRollRows.shows`).
   - **Scrolling scene** (`scene_look.dart`, `scene_layer.dart`): a `list` skin
     with a `scene` is the list without its fills, over two tiled pictures 168 dp
     wide along the right edge. `rest` (tinted) lies below the lit edge and
