@@ -282,6 +282,7 @@ abstract final class KIcons {
   static const IconData lyricsStyle = FluentIcons.style_guide_24_regular;
   static const IconData pluginStore = FluentIcons.building_shop_24_regular;
   static const IconData windowFrame = FluentIcons.window_24_regular;
+  static const IconData smallPlayer = FluentIcons.window_play_20_regular;
   static const IconData gapless = FluentIcons.arrow_right_24_regular;
   static const IconData fadeIn = FluentIcons.speaker_2_24_regular;
   static const IconData fadeOut = FluentIcons.speaker_1_24_regular;
