@@ -134,6 +134,21 @@ class CodeFlow extends _Flow {
   Timer? _wait;
   int _leaves = 0;
 
+  /// Whether the keyring can be written, asked before a code is; null while
+  /// asked.
+  bool? keyring;
+
+  Future<void> checkKeyring() async {
+    keyring = null;
+    _changed();
+    try {
+      keyring = await app.keyringWorks();
+    } on Object {
+      keyring = false;
+    }
+    _changed();
+  }
+
   bool get waiting => retryAt?.isAfter(now()) ?? false;
 
   /// The user typed: the old complaint is about another text.
@@ -410,7 +425,16 @@ class ChannelFlow extends _Flow {
   SourceError? error;
   DateTime? retryAt;
 
+  /// What the group's read came to; null with [ChannelPhase.topics] while it
+  /// runs, and after it failed.
   ChannelTopics? found;
+
+  /// The group being read, or not read to its end, and how far the read is.
+  String group = '';
+  ({int messages, int songs}) read = (messages: 0, songs: 0);
+
+  /// Which of the two buttons waits for the name of the bot (true: groups).
+  bool? asking;
 
   /// Folder keys of topics already in the Library.
   Set<String> had = {};
@@ -418,6 +442,7 @@ class ChannelFlow extends _Flow {
   bool adding = false;
 
   CancelToken? _cancel;
+  CancelToken? _ask;
   Timer? _wait;
 
   bool get waiting => retryAt?.isAfter(now()) ?? false;
@@ -436,9 +461,13 @@ class ChannelFlow extends _Flow {
   /// One step back; false when this is the first.
   bool back() {
     if (phase == ChannelPhase.putBot) return false;
-    phase = phase == ChannelPhase.topics
-        ? ChannelPhase.link
-        : ChannelPhase.putBot;
+    if (checking && phase == ChannelPhase.topics) {
+      _giveUpRead();
+    } else {
+      phase = phase == ChannelPhase.topics
+          ? ChannelPhase.link
+          : ChannelPhase.putBot;
+    }
     _changed();
     return true;
   }
@@ -447,7 +476,14 @@ class ChannelFlow extends _Flow {
   /// step waits for the user.
   Future<void> putBot({required bool group}) => _once(() async {
     error = null;
-    final name = username ??= await _askUsername();
+    var name = username;
+    if (name == null) {
+      asking = group;
+      _changed();
+      name = username = await _askUsername();
+      asking = null;
+      _changed();
+    }
     // Without it there is no link: the error stays on this step.
     if (_disposed || name == null) return;
     await app.openLink(
@@ -459,24 +495,14 @@ class ChannelFlow extends _Flow {
     openLinkStep();
   });
 
-  // shortcut: the username comes with a link for the owner, which is given up at
-  // once; ask the source directly when it has a method for it.
   Future<String?> _askUsername() async {
-    final cancel = _cancel = CancelToken();
-    final result = await _onAccount<String>(app, uid, cancel, (
-      links,
-      stop,
-    ) async {
-      switch (await links.linkOwner(cancel: stop)) {
-        case Err(:final error):
-          return Err(error);
-        case Ok(:final value):
-          final name = value.url.pathSegments.first;
-          stop.cancel();
-          await value.owner;
-          return Ok(name);
-      }
-    });
+    final cancel = _ask = CancelToken();
+    final result = await _onAccount<String>(
+      app,
+      uid,
+      cancel,
+      (links, stop) => links.username(cancel: stop),
+    );
     // The page has gone: Telegram must not open by itself.
     if (cancel.isCancelled) return null;
     if (result case Err(error: final failed)) _fail(failed);
@@ -498,6 +524,8 @@ class ChannelFlow extends _Flow {
     duplicate = null;
     error = null;
     retryAt = null;
+    found = null;
+    read = (messages: 0, songs: 0);
     _wait?.cancel();
     _changed();
     final cancel = _cancel = CancelToken();
@@ -505,16 +533,30 @@ class ChannelFlow extends _Flow {
       app,
       uid,
       cancel,
-      (links, stop) => links.addChannel(text.text, cancel: stop),
+      (links, stop) => links.addChannel(
+        text.text,
+        onRead: (name, messages, songs) {
+          if (cancel.isCancelled || _disposed) return;
+          group = name;
+          read = (messages: messages, songs: songs);
+          phase = ChannelPhase.topics;
+          _changed();
+        },
+        cancel: stop,
+      ),
     );
     if (cancel.isCancelled || _disposed) {
-      checking = false;
-      _changed();
+      // Unless a later check is running by now.
+      if (_cancel == cancel) {
+        checking = false;
+        _changed();
+      }
       return;
     }
     try {
       switch (result) {
         case Err(error: final failed):
+          phase = ChannelPhase.link;
           _fail(failed);
         case Ok(value: ChannelRefused(:final reason)):
           refusal = reason;
@@ -537,8 +579,13 @@ class ChannelFlow extends _Flow {
           found = topics;
           picked = {?topics.selected}..removeAll(there);
           phase = ChannelPhase.topics;
+        case Ok(value: ChannelUnread(:final name, error: final failed)):
+          group = name;
+          phase = ChannelPhase.topics;
+          _fail(failed);
       }
     } on Object {
+      if (phase == ChannelPhase.topics) phase = ChannelPhase.link;
       app.say((s) => s.addFailed);
     }
     checking = false;
@@ -615,15 +662,37 @@ class ChannelFlow extends _Flow {
 
   void _finish(String? folderKey) {
     if (_disposed) return;
+    _toStart();
+    onAdded?.call(folderKey);
+  }
+
+  void _toStart() {
     text.clear();
     phase = ChannelPhase.putBot;
     linkReached = false;
     found = null;
-    onAdded?.call(folderKey);
+  }
+
+  /// A read is not finished behind the user's back.
+  void _giveUpRead() {
+    if (!checking || phase != ChannelPhase.topics) return;
+    _cancel?.cancel();
+    checking = false;
+    phase = ChannelPhase.link;
   }
 
   /// What waits is given up; the step and the pasted link stay.
-  void leave() => _cancel?.cancel();
+  void leave() {
+    _ask?.cancel();
+    _giveUpRead();
+    _cancel?.cancel();
+  }
+
+  /// The user gave the whole thing up: opened again, it starts over.
+  void reset() {
+    leave();
+    _toStart();
+  }
 
   @override
   void dispose() {
@@ -642,7 +711,7 @@ class BotAddFlow extends _Flow {
     : newName = 'hilody_${100000 + (random ?? Random()).nextInt(900000)}_bot' {
     code = CodeFlow(app, onSignedIn: _connectedTo, now: now)
       ..addListener(_changed);
-    unawaited(checkKeyring());
+    unawaited(code.checkKeyring());
   }
 
   final TelegramBotApp app;
@@ -660,24 +729,10 @@ class BotAddFlow extends _Flow {
 
   BotIdentity? bot;
 
-  /// Null while asked.
-  bool? keyring;
-
   /// The account this flow added, the only one it may replace.
   String? _made;
 
   bool get connected => bot != null;
-
-  Future<void> checkKeyring() async {
-    keyring = null;
-    _changed();
-    try {
-      keyring = await app.keyringWorks();
-    } on Object {
-      keyring = false;
-    }
-    _changed();
-  }
 
   void open(BotStep to) {
     step = to;

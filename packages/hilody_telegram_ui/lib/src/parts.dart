@@ -212,22 +212,28 @@ class OutButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.kind = OutButtonKind.filled,
+    this.busy = false,
   });
 
+  final bool busy;
   final String label;
   final VoidCallback? onPressed;
   final OutButtonKind kind;
 
   @override
   Widget build(BuildContext context) {
-    final child = Wrap(
-      spacing: KSpace.x2,
-      alignment: WrapAlignment.center,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        Text(label, textAlign: TextAlign.center),
-        const Icon(KIcons.openInNew, size: KIconSize.sm),
-      ],
+    final child = KBusyLabel(
+      busy: busy,
+      label: BotStrings.of(context).checking,
+      child: Wrap(
+        spacing: KSpace.x2,
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(label, textAlign: TextAlign.center),
+          const Icon(KIcons.openInNew, size: KIconSize.sm),
+        ],
+      ),
     );
     return switch (kind) {
       OutButtonKind.filled => FilledButton(onPressed: onPressed, child: child),
@@ -402,7 +408,11 @@ class PasteBlock extends StatefulWidget {
     this.main,
     this.more,
     this.above,
+    this.card = false,
   });
+
+  /// The field sits in a card and the buttons at its foot.
+  final bool card;
 
   /// Builds the field with these handlers.
   final Widget Function(
@@ -552,16 +562,31 @@ class _PasteBlockState extends State<PasteBlock> with WidgetsBindingObserver {
           key: _field,
           child: ListenableBuilder(
             listenable: widget.controller,
-            builder: (context, _) =>
-                widget.field(_changed, (_) => widget.onSubmit()),
+            builder: (context, _) {
+              final field = widget.field(_changed, (_) => widget.onSubmit());
+              return widget.card
+                  ? SetupCard(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.all(KSpace.x4),
+                          child: field,
+                        ),
+                      ],
+                    )
+                  : field;
+            },
           ),
         ),
         KeyedSubtree(
           key: _button,
           child: ListenableBuilder(
             listenable: widget.controller,
-            builder: (context, _) =>
-                ButtonGroup([widget.main ?? _main(context), ?widget.more]),
+            builder: (context, _) {
+              final main = widget.main ?? _main(context);
+              return widget.card
+                  ? Foot(main: main, other: widget.more)
+                  : ButtonGroup([main, ?widget.more]);
+            },
           ),
         ),
       ],
@@ -571,7 +596,15 @@ class _PasteBlockState extends State<PasteBlock> with WidgetsBindingObserver {
 
 /// The token field and its button, and no screenshots while they show.
 class CodeBlock extends StatefulWidget {
-  const CodeBlock({super.key, required this.flow, this.more, this.above});
+  const CodeBlock({
+    super.key,
+    required this.flow,
+    this.more,
+    this.above,
+    this.card = false,
+  });
+
+  final bool card;
 
   final CodeFlow flow;
   final Widget? more;
@@ -634,6 +667,42 @@ class _CodeBlockState extends State<CodeBlock> {
       retry: problem == CodeProblem.offline || problem == CodeProblem.unknown,
       enabled: problem != CodeProblem.tooOld && !flow.waiting,
       more: widget.more,
+      card: widget.card,
+    );
+  }
+}
+
+/// A code is only asked for where its session can be kept: with the keyring
+/// shut, the strip says so and [child] is out of reach.
+class KeyringGate extends StatelessWidget {
+  const KeyringGate({super.key, required this.flow, required this.child});
+
+  final CodeFlow flow;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = BotStrings.of(context);
+    final bad = flow.keyring == false;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (bad)
+          ErrorBand(
+            icon: KIcons.lockClosed,
+            title: s.keyringTitle,
+            message: s.keyringBody,
+            actionLabel: s.retry,
+            onAction: flow.checkKeyring,
+          ),
+        IgnorePointer(
+          ignoring: flow.keyring != true,
+          child: ExcludeFocus(
+            excluding: flow.keyring != true,
+            child: Opacity(opacity: bad ? 0.38 : 1, child: child),
+          ),
+        ),
+      ],
     );
   }
 }

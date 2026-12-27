@@ -35,6 +35,64 @@ class _Waiting extends StatelessWidget {
   );
 }
 
+/// Like an empty state, with the ✓ on a filled circle: something went well.
+class _Linked extends StatelessWidget {
+  const _Linked({
+    required this.title,
+    required this.message,
+    required this.action,
+  });
+
+  static const _circle = KIconSize.lg * 2;
+
+  final String title;
+  final String message;
+  final Widget action;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.all(KSpace.x6),
+      child: Column(
+        spacing: KSpace.x3,
+        children: [
+          Container(
+            width: _circle,
+            height: _circle,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: scheme.primary,
+            ),
+            child: Icon(
+              KIcons.check,
+              size: KIconSize.lg,
+              color: scheme.onPrimary,
+            ),
+          ),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              title,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleMedium,
+            ),
+          ),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyLarge?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          action,
+        ],
+      ),
+    );
+  }
+}
+
 bool _asked(ChatFlow flow) => flow.state != ChatState.idle;
 
 Widget _openButton(BotStrings s, ChatFlow flow, {bool tonal = false}) =>
@@ -119,14 +177,12 @@ class _BotChatPageState extends State<BotChatPage> {
         subtitle: widget.handle,
         children: flow.state == ChatState.done
             ? [
-                KEmpty(
-                  icon: KIcons.check,
+                _Linked(
                   title: s.chatDone,
                   message: s.chatDoneBody(
                     widget.handle,
                     flow.app.source.ownerFolderName(),
                   ),
-                  announce: true,
                   action: FilledButton(
                     onPressed: widget.onDone,
                     child: Text(s.done),

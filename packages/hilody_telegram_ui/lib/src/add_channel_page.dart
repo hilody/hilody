@@ -1,3 +1,4 @@
+import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_telegram/hilody_telegram.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -41,6 +42,15 @@ class _AddChannelPageState extends State<AddChannelPage> {
 
   void _added(String? folderKey) => widget.onAdded(folderKey);
 
+  /// [Huỷ] on the topics: the page is left for good.
+  bool _givenUp = false;
+
+  void _giveUp() {
+    _givenUp = true;
+    // `pop`, not `maybePop`: Back on this page is one step back.
+    Navigator.of(context).pop();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -50,8 +60,9 @@ class _AddChannelPageState extends State<AddChannelPage> {
   @override
   void dispose() {
     // A page opened again before this one has gone took it over.
-    if (widget.flow.onAdded == _added) widget.flow.onAdded = null;
-    widget.flow.leave();
+    final mine = widget.flow.onAdded == _added;
+    if (mine) widget.flow.onAdded = null;
+    _givenUp && mine ? widget.flow.reset() : widget.flow.leave();
     super.dispose();
   }
 
@@ -84,12 +95,18 @@ class _AddChannelPageState extends State<AddChannelPage> {
                   ButtonGroup([
                     OutButton(
                       label: s.putInChannel,
-                      onPressed: () => flow.putBot(group: false),
+                      busy: flow.asking == false,
+                      onPressed: flow.asking != null
+                          ? null
+                          : () => flow.putBot(group: false),
                     ),
                     OutButton(
                       label: s.putInGroup,
                       kind: OutButtonKind.tonal,
-                      onPressed: () => flow.putBot(group: true),
+                      busy: flow.asking == true,
+                      onPressed: flow.asking != null
+                          ? null
+                          : () => flow.putBot(group: true),
                     ),
                     TextButton(
                       onPressed: flow.openLinkStep,
@@ -194,46 +211,46 @@ class _AddChannelPageState extends State<AddChannelPage> {
   }
 
   Widget _topics(BuildContext context, BotStrings s, ChannelFlow flow) {
-    final found = flow.found!;
+    final found = flow.found;
+    final topics = found?.topics ?? const <ChannelAdded>[];
     final free = flow.free;
     final n = flow.picked.length;
-    // The group's name stands before each topic's.
-    String short(String name) {
-      final cut = name.lastIndexOf(' – ');
-      return cut < 0 ? name : name.substring(cut + 3);
-    }
-
-    final group = found.topics.isEmpty
-        ? widget.accountName
-        : found.topics.first.name.substring(
-            0,
-            found.topics.first.name.length -
-                short(found.topics.first.name).length -
-                3,
-          );
+    final count = Text(s.picked(n));
+    // Beside a note the labels are squeezed at big text: there the count is
+    // one more thing in the row.
+    final big = isBigText(MediaQuery.textScalerOf(context));
     return BotPage(
       title: s.pickTopics,
-      subtitle: group,
+      subtitle: found?.group ?? flow.group,
       canPop: false,
       onBlockedPop: flow.back,
-      footer: found.topics.isEmpty
+      footer: found != null && topics.isEmpty
           ? null
-          // The count is one more thing in the row, not a note: beside a note
-          // the labels would be squeezed on a phone.
           : PickerFooter(
+              note: big ? null : count,
               buttons: [
-                Text(s.picked(n)),
-                TextButton(onPressed: flow.back, child: Text(s.cancel)),
+                if (big) count,
+                TextButton(onPressed: _giveUp, child: Text(s.cancel)),
                 FilledButton(
-                  onPressed: n == 0 || flow.adding ? null : flow.addPicked,
+                  onPressed: n == 0 || found == null || flow.adding
+                      ? null
+                      : flow.addPicked,
                   child: KBusyLabel(
                     busy: flow.adding,
-                    child: Text(s.addTopics(n)),
+                    child: Text(s.addTopics(found == null ? 0 : n)),
                   ),
                 ),
               ],
             ),
-      children: found.topics.isEmpty
+      children: found == null
+          ? flow.checking
+                ? [
+                    Text(s.topicsIntro),
+                    const KGap(KSpace.x3),
+                    _reading(s, flow),
+                  ]
+                : _unread(s, flow)
+          : topics.isEmpty
           ? [
               KEmpty(
                 icon: KIcons.musicOff,
@@ -260,16 +277,12 @@ class _AddChannelPageState extends State<AddChannelPage> {
                         multi: true,
                         onTap: flow.pickAll,
                       ),
-                    for (final topic in found.topics)
+                    for (final topic in topics)
                       SelectionRow(
                         key: ValueKey(topic.folderKey),
                         leading: const Icon(KIcons.topic),
-                        title: Text(short(topic.name)),
-                        subtitle: flow.had.contains(topic.folderKey)
-                            ? Text(s.inLibrary)
-                            : topic.folderKey == found.selected
-                            ? Text(s.linkedTopic)
-                            : null,
+                        title: Text(topic.topic ?? topic.name),
+                        subtitle: _about(s, flow, found, topic),
                         selected:
                             flow.had.contains(topic.folderKey) ||
                             flow.picked.contains(topic.folderKey),
@@ -282,6 +295,60 @@ class _AddChannelPageState extends State<AddChannelPage> {
               ),
             ],
     );
+  }
+
+  /// The second line of a topic. No number when it is not known.
+  Widget? _about(
+    BotStrings s,
+    ChannelFlow flow,
+    ChannelTopics found,
+    ChannelAdded topic,
+  ) {
+    if (flow.had.contains(topic.folderKey)) return Text(s.inLibrary);
+    final about = [
+      if (topic.songs case final songs?) s.songCount(songs),
+      if (topic.folderKey == found.selected) s.linkedTopic,
+    ];
+    return about.isEmpty ? null : Text(about.join(' · '));
+  }
+
+  Widget _reading(BotStrings s, ChannelFlow flow) => Semantics(
+    liveRegion: true,
+    child: Row(
+      spacing: KSpace.x3,
+      children: [
+        const KSpinner(),
+        Expanded(
+          child: Text(s.readingGroup(flow.read.messages, flow.read.songs)),
+        ),
+      ],
+    ),
+  );
+
+  /// The group was not read to its end; trying again reads it from the start.
+  List<Widget> _unread(BotStrings s, ChannelFlow flow) {
+    final error = flow.error;
+    final offline = switch (error?.kind) {
+      SourceErrorKind.unreachable ||
+      SourceErrorKind.offline ||
+      SourceErrorKind.timeout => true,
+      _ => false,
+    };
+    return [
+      // Another reason than the network says what it is.
+      if (error != null && !offline)
+        ErrorBand.source(s, error, retryAt: flow.retryAt, now: flow.now),
+      KEmpty(
+        icon: KIcons.serverUnreachable,
+        title: s.unread,
+        message: offline ? s.unreadBody : null,
+        announce: true,
+        action: FilledButton.tonal(
+          onPressed: flow.waiting ? null : flow.submit,
+          child: Text(s.retry),
+        ),
+      ),
+    ];
   }
 }
 

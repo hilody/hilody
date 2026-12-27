@@ -2,6 +2,7 @@
 /// overflow. With `BOT_SHOTS` set to a folder, a picture of each is written.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -74,6 +75,52 @@ Widget _channelPage(ChannelFlow flow) => AddChannelPage(
   onAdded: (_) {},
   onOpenFolder: (_) {},
   onSendToBot: () {},
+);
+
+Future<Widget> _group(FakeApp app) async {
+  app.telegram.join(channel, 'Nhóm mẫu', forum: true, supergroup: true);
+  var message = 1;
+  for (final (topic, name, songs) in [
+    (2, 'Acoustic', 3),
+    (3, 'Chủ đề có tên rất dài, người lập nhóm viết cả một câu', 1),
+  ]) {
+    app.telegram.topics[(channel, topic)] = name;
+    for (var i = 0; i < songs; i++) {
+      app.telegram.post(
+        TgFile(
+          chat: channel,
+          message: ++message,
+          documentId: message,
+          size: 1,
+          mimeType: 'audio/mpeg',
+          name: 'a.mp3',
+          topic: topic,
+        ),
+        [1],
+      );
+    }
+  }
+  return _channelPage(ChannelFlow(app, await app.signedIn())..openLinkStep());
+}
+
+Future<void> _pasteGroup(WidgetTester tester, FakeApp app) async {
+  clipboard(tester, 'https://t.me/c/7/5');
+  await tap(tester, 'Dán link');
+}
+
+Future<Widget> _again(FakeApp app) async => SignInAgainPage(
+  flow: CodeFlow(
+    app,
+    again: (
+      bot: (
+        uid: await app.signedIn(),
+        name: 'Nhạc của An',
+        username: 'fake_bot',
+      ),
+      account: '$botId',
+    ),
+  ),
+  onDone: () {},
 );
 
 final _states = <String, (_State, _Drive?)>{
@@ -160,37 +207,31 @@ final _states = <String, (_State, _Drive?)>{
       await tap(tester, 'Dán link');
     },
   ),
-  'topics': (
+  'topics': (_group, _pasteGroup),
+  'topics-reading': (
     (app) async {
-      app.telegram.join(channel, 'Nhóm mẫu', forum: true, supergroup: true);
-      var message = 1;
-      for (final (topic, name) in [
-        (2, 'Acoustic'),
-        (3, 'Chủ đề có tên rất dài, người lập nhóm viết cả một câu'),
-      ]) {
-        app.telegram
-          ..topics[(channel, topic)] = name
-          ..post(
-            TgFile(
-              chat: channel,
-              message: ++message,
-              documentId: message,
-              size: 1,
-              mimeType: 'audio/mpeg',
-              name: 'a.mp3',
-              topic: topic,
-            ),
-            [1],
-          );
-      }
-      return _channelPage(
-        ChannelFlow(app, await app.signedIn())..openLinkStep(),
-      );
+      app.telegram.holds['topicTitles'] = Completer<void>().future;
+      return _group(app);
     },
-    (tester, app) async {
-      clipboard(tester, 'https://t.me/c/7/3/3');
-      await tap(tester, 'Dán link');
+    _pasteGroup,
+  ),
+  'topics-unread': (
+    (app) async {
+      app.telegram.failures['topicTitles'] = [
+        const TelegramFailure(TelegramFailureKind.network),
+      ];
+      return _group(app);
     },
+    _pasteGroup,
+  ),
+  're': ((app) async => _again(app), null),
+  're-keyring': (
+    (app) async {
+      final page = await _again(app);
+      app.keyring = false;
+      return page;
+    },
+    null,
   ),
 };
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -59,7 +61,6 @@ class _AddBotPageState extends State<AddBotPage> {
       final s = BotStrings.of(context);
       final flow = widget.flow;
       final theme = Theme.of(context);
-      final keyringBad = flow.keyring == false;
       return BotPage(
         title: s.addAccount,
         subtitle: s.bot,
@@ -86,25 +87,11 @@ class _AddBotPageState extends State<AddBotPage> {
               ),
             ),
           const KGap(KSpace.x2),
-          if (keyringBad)
-            ErrorBand(
-              icon: KIcons.lockClosed,
-              title: s.keyringTitle,
-              message: s.keyringBody,
-              actionLabel: s.retry,
-              onAction: flow.checkKeyring,
-            ),
           KeyedSubtree(
             key: _top,
-            child: IgnorePointer(
-              ignoring: flow.keyring != true,
-              child: ExcludeFocus(
-                excluding: flow.keyring != true,
-                child: Opacity(
-                  opacity: keyringBad ? 0.38 : 1,
-                  child: StepLine(_steps(context, s, flow)),
-                ),
-              ),
+            child: KeyringGate(
+              flow: flow.code,
+              child: StepLine(_steps(context, s, flow)),
             ),
           ),
           if (flow.bot case final bot?) ...[
@@ -274,6 +261,8 @@ class _SignInAgainPageState extends State<SignInAgainPage> {
     // Left before the last sign-in ended: this is a new one.
     widget.flow.signedInAgain = false;
     widget.flow.addListener(_changed);
+    // Not during this build: an older page may still listen.
+    unawaited(Future.microtask(widget.flow.checkKeyring));
   }
 
   void _changed() {
@@ -302,17 +291,23 @@ class _SignInAgainPageState extends State<SignInAgainPage> {
         children: [
           Marked(s.reloginIntro),
           const KGap(KSpace.x4),
-          ?codeBand(
-            context,
-            flow,
-            expected: (name: bot.name, handle: '@${bot.username}'),
-          ),
-          CodeBlock(
+          // A shut keyring is the one thing to say.
+          if (flow.keyring != false)
+            ?codeBand(
+              context,
+              flow,
+              expected: (name: bot.name, handle: '@${bot.username}'),
+            ),
+          KeyringGate(
             flow: flow,
-            more: OutButton(
-              label: s.openBotFather,
-              kind: OutButtonKind.text,
-              onPressed: () => flow.app.openLink(botUrl('BotFather')),
+            child: CodeBlock(
+              flow: flow,
+              card: true,
+              more: OutButton(
+                label: s.openBotFather,
+                kind: OutButtonKind.text,
+                onPressed: () => flow.app.openLink(botUrl('BotFather')),
+              ),
             ),
           ),
           SourceFoot(app: flow.app),

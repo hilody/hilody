@@ -306,6 +306,16 @@ class BotStrings {
 
   // Topics of a group.
   String get pickTopics => _('Chọn chủ đề', 'Pick topics');
+  String readingGroup(int messages, int songs) => _(
+    'Đang đọc nhóm · $messages tin, $songs bài',
+    'Reading the group · $messages ${messages == 1 ? 'message' : 'messages'}, '
+        '$songs ${songs == 1 ? 'song' : 'songs'}',
+  );
+  String get unread =>
+      _('Chưa đọc xong nhóm này.', 'This group was not read to its end.');
+  String get unreadBody =>
+      _('Kiểm tra mạng rồi thử lại.', 'Check the network and try again.');
+  String songCount(int n) => _('$n bài', n == 1 ? '1 song' : '$n songs');
   String get topicsIntro => _(
     'Mỗi chủ đề bạn chọn thành một mục riêng, như một kênh. Chủ đề không có nhạc thì không hiện.',
     'Each topic you pick becomes its own entry, like a channel. Topics without music are not listed.',
