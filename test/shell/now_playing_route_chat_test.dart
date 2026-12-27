@@ -1,14 +1,9 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/hilody.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/ui/chat_page_mobile.dart';
-import 'package:hilody/src/playback/domain/playback_views.dart';
-import 'package:hilody/src/playback/domain/queue_state.dart';
-import 'package:hilody/src/playback/state/queue_view_provider.dart';
 import 'package:hilody/src/playback/ui/queue/queue_row.dart';
 import 'package:hilody/src/screens/now_playing/ui/queue_panel.dart';
 import 'package:hilody/src/shell/ui/chat_host_shell.dart';
