@@ -196,10 +196,28 @@ the single pure priority ladder:
   call `openSources` (`open_sources.dart`) so UI state and background jobs never
   disagree.
 - **Which sources:** every installed lyrics plugin, from a repository, a file
-  or a link, in install order (`lyricsSourcesProvider`). There is no per-source
-  switch or user order: installing is using, uninstalling is how to stop it.
+  or a link (`lyricsSourcesProvider`). There is no per-source switch or user
+  order: installing is using, uninstalling is how to stop it.
   `LyricsSource.enabled` is false only for the track's own plugin after it was
   removed.
+- **In what order (`source_order.dart`):** the playing source; then one plugin
+  with no row in `online_lyrics` (the first installed); then those with rows,
+  highest `(synced + 1) / (answers + 2)` first; then the other plugins with no
+  row. Ties keep the install order. The automatic walk, manual search, the
+  picker and the word-times pass all use it; song info lookup keeps the install
+  order, and the settings list sorts by name.
+  - The counts are one `GROUP BY` over the newest 2000 rows, by first write
+    (`OnlineCacheStore.historyByProvider`): counting a large cache would hold
+    the only database connection. A plugin with no row among them counts as
+    one with no row. Read once for each set of installed
+    lyrics plugin ids. Saving or deleting lyrics, a pause or a configuration
+    change do not reorder, so they never restart a lookup.
+  - `lyricsSourcesLoadedProvider` waits for the first read only; after an
+    install or uninstall the old order stands until the new count is in. When a
+    read fails the install order stands.
+  - While synced lyrics of another or unknown length show, a plugin that has
+    answered and never with synced lyrics plus a length
+    (`LyricsSource.neverTimed`) is not asked.
 - **Playing-source placeholder (`playing_source_row.dart`):** `playingSourceId`
   (`'playing-source'`) holds the first place of the list for the track's own
   streaming plugin. `sourcesForTrack` substitutes the track's live `SourceItem`

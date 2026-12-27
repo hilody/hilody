@@ -26,6 +26,7 @@ class LyricsSource {
     this.problem,
     this.pausedUntil,
     this.item,
+    this.neverTimed = false,
   });
 
   final String id;
@@ -49,6 +50,10 @@ class LyricsSource {
   /// item its lyrics script is asked for. Null for lyrics plugins.
   final SourceItem? item;
 
+  /// It answered before and never with synced lyrics that had a length, so it
+  /// cannot better synced lyrics of another or unknown length.
+  final bool neverTimed;
+
   bool get askable => problem == null;
 
   /// This source as it would be with no pause on it.
@@ -60,6 +65,20 @@ class LyricsSource {
     enabled: enabled,
     problem: problem == SourceProblem.paused ? null : problem,
     item: item,
+    neverTimed: neverTimed,
+  );
+
+  /// This source marked [neverTimed].
+  LyricsSource asNeverTimed() => LyricsSource(
+    id: id,
+    name: name,
+    version: version,
+    origin: origin,
+    enabled: enabled,
+    problem: problem,
+    pausedUntil: pausedUntil,
+    item: item,
+    neverTimed: true,
   );
 
   /// This source for [item]: the playing source of that track.
@@ -72,6 +91,7 @@ class LyricsSource {
     problem: problem,
     pausedUntil: pausedUntil,
     item: item,
+    neverTimed: neverTimed,
   );
 
   @override
@@ -84,7 +104,8 @@ class LyricsSource {
       other.enabled == enabled &&
       other.problem == problem &&
       other.pausedUntil == pausedUntil &&
-      other.item == item;
+      other.item == item &&
+      other.neverTimed == neverTimed;
 
   @override
   int get hashCode => Object.hash(
@@ -96,6 +117,7 @@ class LyricsSource {
     problem,
     pausedUntil,
     item,
+    neverTimed,
   );
 
   @override
