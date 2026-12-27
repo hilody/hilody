@@ -247,6 +247,7 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
       // in release (only the type is), kept for debug logs.
       _log.fine('send failed, detail: $e', e, s);
       notice.set(const NoticeSendFailed());
+      _makeRoomForNotice();
       return;
     }
     // Clear only what was sent: typing meanwhile stays.
@@ -264,7 +265,20 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
       if (selected != null) {
         widget.controller.value = selected;
         widget.focusNode.requestFocus();
+        return;
       }
+    }
+    _makeRoomForNotice();
+  }
+
+  /// The one-line form over a keyboard leaves the notice card no height:
+  /// close the keyboard, or a refused send would look like nothing happened.
+  void _makeRoomForNotice() {
+    if (mounted &&
+        widget.cramped &&
+        _keyboard > 0 &&
+        ref.read(composerViewProvider).notice != null) {
+      widget.focusNode.unfocus();
     }
   }
 

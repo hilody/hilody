@@ -142,6 +142,9 @@ Future<ChatUnderTest> openChat(
       ...common,
     ],
   );
+  // The device's own keyboard is in real pixels, far too tall for the fake
+  // window.
+  tester.view.viewInsets = FakeViewPadding.zero;
   if (shell == ChatShell.phone) {
     await tester.tap(byIconButton('Trò chuyện AI'));
   } else {

@@ -917,6 +917,37 @@ void main() {
       }
     }
 
+    testWidgets('a refused send in a very low window closes the keyboard, so '
+        'its card shows', (tester) async {
+      final setup = await pumpChatList(tester, size: const Size(800, 360));
+      setup.container
+          .read(fakeChatBindingProvider.notifier)
+          .set(installId: 'p1', model: 'm1');
+      setup.container
+          .read(fakeChatReadinessProvider.notifier)
+          .set(const ChatReady());
+      await tester.enterText(find.byType(TextField), 'hello');
+      tester.view.viewInsets = const FakeViewPadding(bottom: 290);
+      await tester.pumpAndSettle();
+      final focus = tester.widget<TextField>(find.byType(TextField)).focusNode!;
+
+      // Busy: refused without a card, the keyboard stays.
+      setup.session.sendResult = const SendBusy();
+      await tester.tap(find.byTooltip('Send').hitTestable());
+      await tester.pump();
+      expect(focus.hasFocus, isTrue);
+
+      setup.session.sendResult = const SendOversize([AiVariable.queue]);
+      await tester.tap(find.byTooltip('Send').hitTestable());
+      await tester.pump();
+      expect(focus.hasFocus, isFalse);
+      // The keyboard goes with the focus.
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
+      expect(byIconButton('Dismiss').hitTestable(), findsOneWidget);
+      expect(find.text('hello'), findsOneWidget);
+    });
+
     testWidgets('a suggested chip attaches on tap and its × removes it', (
       tester,
     ) async {
