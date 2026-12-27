@@ -1,0 +1,109 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../playback/domain/small_player.dart';
+import '../../playback/state/now_playing_panel.dart';
+import '../../playback/state/playback_providers.dart';
+import '../../playback/state/small_player_providers.dart';
+import '../../playback/ui/bubble_player.dart';
+import '../../screens/first_run/state/first_run_gate.dart';
+import '../../shell/state/mobile_sidebar_state.dart';
+import '../state/router_provider.dart';
+import '../state/top_routes.dart';
+import 'bubble_visibility.dart';
+
+/// Lays the floating small player over every page, above the root navigator.
+/// [child] (the router) keeps its place in the tree whatever the pill does.
+class BubbleLayer extends StatelessWidget {
+  const BubbleLayer({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => KFloatingFloorScope(
+    child: Stack(fit: StackFit.expand, children: [child, const _Bubble()]),
+  );
+}
+
+class _Bubble extends ConsumerStatefulWidget {
+  const _Bubble();
+
+  @override
+  ConsumerState<_Bubble> createState() => _BubbleState();
+}
+
+class _BubbleState extends ConsumerState<_Bubble> {
+  late final TopRoutes _tops;
+  GoRouter? _router;
+  bool _underRoute = false;
+  bool _scheduled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _tops = ref.read(topRoutesProvider)..addListener(_check);
+    ref.listenManual(routerProvider, (_, router) {
+      _router?.routerDelegate.removeListener(_check);
+      _router = router..routerDelegate.addListener(_check);
+    }, fireImmediately: true);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Also when the size changes ([FormFactor.of] in build): a turned phone
+    // makes a pull page a box without telling a navigator.
+    _check();
+  }
+
+  /// After the frame: the tickers of a tab are switched only then, and a
+  /// navigator may report while the tree builds.
+  void _check() {
+    if (_scheduled) return;
+    _scheduled = true;
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        _scheduled = false;
+        if (!mounted) return;
+        final under = bubbleUnderRoute(_tops);
+        if (under != _underRoute) setState(() => _underRoute = under);
+      })
+      ..ensureVisualUpdate();
+  }
+
+  @override
+  void dispose() {
+    _tops.removeListener(_check);
+    _router?.routerDelegate.removeListener(_check);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shown =
+        FormFactor.of(context) == FormFactor.mobile &&
+        ref.watch(smallPlayerProvider) == SmallPlayer.bubble &&
+        ref.watch(hasCurrentTrackProvider);
+    if (!shown) return const SizedBox.shrink();
+    final hidden =
+        ref.watch(mobileSidebarOpenProvider) ||
+        ref.watch(firstRunRequiredProvider) ||
+        _underRoute;
+    final scope = KFloatingFloorScope.of(context);
+    // Its own overlay, for the tooltips: there is none above the router.
+    return FocusTraversalGroup(
+      child: Overlay.wrap(
+        child: ValueListenableBuilder(
+          valueListenable: scope.covered,
+          builder: (context, covered, _) => BubblePlayer(
+            floor: scope.floor,
+            hidden: hidden || covered,
+            onOpen: ref.read(nowPlayingPanelProvider.notifier).open,
+          ),
+        ),
+      ),
+    );
+  }
+}

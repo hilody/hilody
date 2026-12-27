@@ -82,6 +82,8 @@
     }
   },
   "playbackStopAndClear": "Dừng phát",
+  "playbackBubbleShow": "Hiện trình phát",
+  "playbackBubbleChangeStyle": "Đổi kiểu",
   "playbackStoppedAnnouncement": "Đã dừng phát",
   "playbackNoticeFirstTrack": "Đây là bài đầu",
   "playbackNoticeQueueEnd": "Hết hàng đợi",

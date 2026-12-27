@@ -9,6 +9,8 @@ import '../layout/form_factor.dart';
 import '../tokens/k_layout.dart';
 import '../tokens/k_motion.dart';
 import '../tokens/k_space.dart';
+import 'floating_pill/k_floating_cover.dart';
+import 'floating_pill/k_floating_floor.dart';
 import 'k_dock_fold.dart';
 import 'k_esc_claim.dart';
 import 'k_fab_menu_parts.dart';
@@ -309,14 +311,18 @@ class _KFabMenuState extends State<KFabMenu>
                         ),
                 ),
                 if (!widget.hidden || _open)
-                  Focus(
-                    focusNode: _fabFocus,
-                    child: FabMenuButton(
-                      icon: widget.icon,
-                      open: _open,
-                      tooltip: _open ? widget.closeTooltip : widget.openTooltip,
-                      onPressed: () =>
-                          _open ? _controller.close() : _controller.open(),
+                  KFloatingFloor(
+                    child: Focus(
+                      focusNode: _fabFocus,
+                      child: FabMenuButton(
+                        icon: widget.icon,
+                        open: _open,
+                        tooltip: _open
+                            ? widget.closeTooltip
+                            : widget.openTooltip,
+                        onPressed: () =>
+                            _open ? _controller.close() : _controller.open(),
+                      ),
                     ),
                   ),
               ],
@@ -325,12 +331,13 @@ class _KFabMenuState extends State<KFabMenu>
         ),
       ],
     );
+    final covering = KFloatingCover(active: _open, child: stack);
     // Without a Router above (a plain Navigator app, a test host) there is no
     // back dispatcher to join; the Esc handler and the scrim still work.
-    if (Router.maybeOf(context) == null) return stack;
+    if (Router.maybeOf(context) == null) return covering;
     return BackButtonListener(
       onBackButtonPressed: () async => _dismiss(),
-      child: stack,
+      child: covering,
     );
   }
 
