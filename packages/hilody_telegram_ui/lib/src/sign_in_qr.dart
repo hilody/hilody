@@ -3,7 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:qr/qr.dart';
 
 /// [link] as a QR code: dark on white in every theme, or a camera cannot read
-/// it. Without a link the white box shows [over]. The link is in no label.
+/// it. Without a link the white box shows [over]; with one, [over] covers it.
+/// The link is in no label.
 class SignInQrBox extends StatelessWidget {
   const SignInQrBox({
     super.key,
@@ -32,21 +33,33 @@ class SignInQrBox extends StatelessWidget {
           borderRadius: KRadius.md,
         ),
         child: switch (link) {
-          final link? => CustomPaint(painter: QrPainter(link)),
-          // On white in a dark theme too.
-          null => Center(
-            child: IconTheme.merge(
-              data: const IconThemeData(
-                color: Colors.black54,
-                size: KIconSize.lg,
-              ),
-              child: over ?? const SizedBox(),
-            ),
+          final link? when over == null => CustomPaint(
+            painter: QrPainter(link),
           ),
+          // A dead code stays only as a faint shape.
+          final link? => Stack(
+            fit: StackFit.expand,
+            children: [
+              Opacity(
+                opacity: 0.12,
+                child: CustomPaint(painter: QrPainter(link)),
+              ),
+              _over(),
+            ],
+          ),
+          null => _over(),
         },
       ),
     );
   }
+
+  // On white in a dark theme too.
+  Widget _over() => Center(
+    child: IconTheme.merge(
+      data: const IconThemeData(color: Colors.black54, size: KIconSize.lg),
+      child: over ?? const SizedBox(),
+    ),
+  );
 }
 
 class QrPainter extends CustomPainter {
