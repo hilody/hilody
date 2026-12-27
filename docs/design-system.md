@@ -289,6 +289,7 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | The turntable of the phone player page | `NowPlayingScrollPage(turntable: NowPlayingTurntableParts(...))` over `nowPlayingTurntable` and `TurntableGeometry`; `KTurntableSlab`, `KTonearm` (the seek control) |
 | Frozen seek bar preview snapshot | `KSeekFrozenTime` |
 | Empty, notice, error, loading, toast | `KEmpty`, `KEmptyPage`, `KInlineNotice`, `KErrorAction`, `KHintCard`, `KStreamingDots`, `KSkeletonLine`, `showAppSnackBar` (`persistent` stays with a ✕; `showAppSnackBarOn` also takes a second action, the two then on their own row under the message; Esc closes it on desktop; only the first tap counts and a message too tall for the window scrolls), `showCountdownSnackBar` |
+| A small pill that floats over every page: a round cover and 48 dp buttons, dragged to either edge, tucked half past it when left alone | `KFloatingPill` (laid over the area of its scope; the caller remembers `side` and `height`); a page says how low it may stand by wrapping its bottom block in `KFloatingFloor` (snack bars of `showAppSnackBar*` / `showCountdownSnackBar` already do), under one `KFloatingFloorScope`; a menu that is not a route calls `KFloatingFloorScope.of(context).cover()` |
 | One line cut at its start (a host: the end names the site) | `KTailText` |
 | One line of a name and a detail: the name is cut first | `KKeptDetailLine` |
 | Work in progress: a ring, a bar | `KSpinner` (never a raw `CircularProgressIndicator`), `KProgressBar` (`thickness`); both stand still with animations off |
