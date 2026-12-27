@@ -388,13 +388,13 @@
   },
   "aiSetSkillsAlert": "Có skill cần sửa",
   "aiSetSkillsSection": "Skill của bạn",
-  "aiSetSkillsSectionHint": "Gói hướng dẫn dùng lại: gõ “/” trong ô nhập chat, hoặc bấm nút skill, để chọn. Khác prompt mẫu: prompt là chữ gửi đi như tin của bạn; skill là lời dặn cho AI kèm công cụ nó được dùng. Công tắc: hiện skill trong danh sách “/” (nút skill vẫn liệt kê mọi skill).",
+  "aiSetSkillsSectionHint": "Gói hướng dẫn dùng lại: gõ “/” ở đầu ô nhập chat để chọn. Khác prompt mẫu: prompt là chữ gửi đi như tin của bạn; skill là lời dặn cho AI kèm công cụ nó được dùng. Công tắc: bật hoặc tắt skill; skill đang tắt không có trong danh sách “/”.",
   "aiSetSkillsEmpty": "Chưa có skill nào.",
   "aiSetSkillsLoading": "Đang đọc skill…",
   "aiSetSkillsError": "Không đọc được skill",
   "aiSetSkillsRetry": "Thử lại",
   "aiSetSkillAdd": "Tạo skill",
-  "aiSetSkillSwitch": "Hiện “{name}” trong “/”",
+  "aiSetSkillSwitch": "Bật skill “{name}”",
   "@aiSetSkillSwitch": {
     "placeholders": {
       "name": {
@@ -821,7 +821,7 @@
   "aiSetStoreLoadFile": "Không lấy được đúng tệp của skill từ repository này. Thử lại sau, hoặc báo cho người đăng.",
   "aiSetStoreLoadUnusable": "Hilody không dùng được skill này. Có thể skill cần bản Hilody mới hơn, hoặc tệp bị lỗi.",
   "aiSetStoreLoadStorage": "Có lỗi trên máy này nên chưa đọc được skill.",
-  "aiSetStoreSlash": "Hiện trong “/” của chat",
+  "aiSetStoreSlash": "Dùng trong chat",
   "aiSetStoreRemove": "Gỡ skill",
   "aiSetStoreCopy": "Tạo bản để sửa",
   "aiSetStoreRemoveTitle": "Gỡ “{name}”?",

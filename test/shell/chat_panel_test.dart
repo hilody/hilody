@@ -319,6 +319,32 @@ void main() {
       expect(_kind(host), RightPanelKind.chat);
     });
 
+    testWidgets('Esc closes the chat options one layer at a time and keeps '
+        'the panel', (tester) async {
+      final host = await pumpDesktopShell(tester, withChat: true);
+      await tester.tap(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Tooltip &&
+              (w.message ?? '').startsWith('Options for this chat:'),
+        ),
+      );
+      await _settle(tester, host);
+      await tester.tap(find.text('AI service'));
+      await _settle(tester, host);
+      expect(find.text('Add an AI service…'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await _settle(tester, host);
+      expect(find.text('Add an AI service…'), findsNothing);
+      expect(find.text('Options for this chat'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await _settle(tester, host);
+      expect(find.text('Options for this chat'), findsNothing);
+      expect(_kind(host), RightPanelKind.chat);
+    });
+
     testWidgets('Esc cancels a rename before anything else', (tester) async {
       final host = await pumpDesktopShell(tester, withChat: true);
       host.container.read(chatViewProvider.notifier).startRename('x');

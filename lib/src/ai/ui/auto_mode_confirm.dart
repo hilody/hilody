@@ -11,7 +11,7 @@ final _log = Logger('ai.auto_mode_confirm');
 /// What the "Bật Tự động?" box is about: it only changes the title, the toast
 /// and where the user turns the question back on.
 enum AutoModeScope {
-  /// One conversation (the chat's permission picker).
+  /// One conversation (the chat's options panel).
   conversation,
 
   /// The permission every new conversation starts with (Settings).
@@ -25,9 +25,9 @@ enum AutoModeScope {
 ///
 /// The box has a "Hiện lại lần sau" check, ticked at first; confirming with it
 /// unticked writes `ai.auto_ask` false. A toast then names the new state
-/// (and, when unticked, where the question comes back). Meant as the
-/// `confirm:` of a permission picker: the box opens over the picker, which
-/// stays open.
+/// (and, when unticked, where the question comes back). Meant for a
+/// permission choice: the box opens over the picker or panel, which stays
+/// open.
 Future<bool> confirmAutoMode(
   BuildContext context,
   WidgetRef ref, {

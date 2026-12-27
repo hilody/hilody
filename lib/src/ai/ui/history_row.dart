@@ -69,7 +69,7 @@ class HistoryRow extends ConsumerWidget {
         leading: ChatPluginIcon(
           installId: conversation.installId,
           removed: pluginRemoved,
-          size: 32,
+          size: KIconSize.lg,
         ),
         title: renaming
             ? ChatRenameField(
