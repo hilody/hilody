@@ -115,6 +115,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(focusOf(tester).hasFocus, isFalse);
       _expectFolded(true);
+      // The turn that send started is stopped from the one line.
+      setup.session.setTurn(TurnState.streaming);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Stop'));
+      await tester.pump();
+      expect(setup.session.calls, contains('stop'));
     });
 
     testWidgets('a sent prompt chip folds the box', (tester) async {
@@ -264,6 +270,19 @@ void main() {
         .attach(const ChipPart(kind: ChipKind.nowPlaying));
     await tester.pumpAndSettle();
     _expectFolded(false);
+  });
+
+  testWidgets('a focus request (Ask AI, a new conversation) opens the box', (
+    tester,
+  ) async {
+    final setup = await pumpComposer(tester, size: _phone);
+    setup.container.read(composerFocusRequestProvider.notifier).request();
+    await tester.pumpAndSettle();
+    _expectFolded(false);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
+      isTrue,
+    );
   });
 
   testWidgets('the desktop shell never folds', (tester) async {
