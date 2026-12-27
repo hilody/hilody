@@ -17,7 +17,7 @@ import 'package:hilody/src/playback/ui/sleep_timer/sleep_timer_modal.dart';
 import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody/src/screens/settings/state/display_settings.dart';
-import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_style_sheet.dart';
+import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_tuning.dart';
 import 'package:hilody_ui/hilody_ui.dart' show KSeekStyleCard, KSegmented;
 import 'package:material_ui/material_ui.dart' show Scaffold;
 import 'package:path_provider/path_provider.dart'
@@ -26,7 +26,7 @@ import 'package:path_provider/path_provider.dart'
 import 'support/harness.dart';
 
 /// Self-check of how [KSegmented] stacks at text scale 100 % and 200 %:
-/// the sleep timer's custom view and the seek bar customise sheet.
+/// the sleep timer's custom view and the seek bar's Tuỳ chỉnh block.
 /// Android (touch shell): stacked at 200 %. Linux 1400x900 (desktop): one row
 /// at both scales. Text scale is set through the app setting and restored.
 /// Screenshots go to `$SHOT_DIR` (Android: files dir `seg-shots`) as
@@ -179,7 +179,7 @@ void main() {
     Object? primaryError;
     try {
       // Ensure a built-in style is selected so tapping the selected card opens
-      // SeekBarStyleSheet (not a skin sheet).
+      // the options of a built-in style.
       await container.read(seekRandomStateProvider.notifier).setEnabled(false);
       await container
           .read(seekStyleChoiceProvider.notifier)
@@ -221,7 +221,7 @@ void main() {
             what: 'seek bar settings page',
           );
           await settle();
-          // A second tap on the chosen card opens its customise sheet.
+          // A second tap on the chosen card opens its options.
           final button = find.byWidgetPredicate(
             (w) => w is KSeekStyleCard && w.selected,
           );
@@ -234,16 +234,26 @@ void main() {
             await settle();
           }
           await tester.tap(button.first);
-          final sheet = find.byType(SeekBarStyleSheet);
+          final block = find.byType(SeekTuneSection);
           await app.pumpUntil(
-            () => sheet.evaluate().isNotEmpty,
-            what: 'seek bar customise sheet',
+            () => find
+                .descendant(
+                  of: block,
+                  matching: find.byWidgetPredicate((w) => w is KSegmented),
+                )
+                .evaluate()
+                .isNotEmpty,
+            what: 'the seek bar options',
           );
           await settle();
-          final stacked = measure('seekbar-$tag', sheet);
+          final stacked = measure('seekbar-$tag', block);
           await shot('seekbar-$tag');
           verify('seekbar-$tag', stacked, is200: is200);
-          await closeFrom(sheet);
+          // Leave it closed: the next scale taps the card again.
+          await tester.ensureVisible(find.byType(KDisclosureHead));
+          await settle();
+          await tester.tap(find.byType(KDisclosureHead));
+          await settle();
         });
       }
     } on Object catch (e) {

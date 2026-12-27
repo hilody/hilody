@@ -12,7 +12,8 @@ import 'package:hilody/src/playback/state/seek_bar_style_provider.dart';
 import 'package:hilody/src/playback/state/seek_skin_random_provider.dart';
 import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
-import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_skin_sheet.dart';
+import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_preview_card.dart';
+import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_tuning.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_skins_page.dart';
 import 'package:hilody_ui/hilody_ui.dart'
     show KFlatStyledSeekBar, KSeekStyleCard, SetupValueRow;
@@ -24,19 +25,19 @@ import 'support/skin_selfcheck_support.dart';
 const _p = 'SKINSETTINGS-CHECK';
 
 /// Self-check of `SeekBarSkinsPage` (`/settings/appearance/seek-bar`) and
-/// `SeekBarSkinSheet`:
+/// its Tuỳ chỉnh block:
 /// 1. Installs two pushed skins (`neon.zip`, `cat.zip`) from `skinzips/`
 ///    (`cat.zip` uses a `flat` track so it is eligible as a ★ fallback).
 /// 2. Opens `SeekBarSkinsPage`, verifies both skin cards appear in the unified
 ///    grid alongside the 7 built-in styles.
-/// 3. Taps the Neon card to select it, taps again to open `SeekBarSkinSheet`,
-///    switches colour source (`plugin` -> `mine`), verifies tuning persists in
-///    `seekStyleTuningProvider`, and closes cleanly.
+/// 3. Taps the Neon card to select it, taps again to open Tuỳ chỉnh, switches
+///    colour source (`plugin` -> `mine`) and verifies tuning persists in
+///    `seekStyleTuningProvider`.
 /// 4. Opens the ★ fallback picker UI (`showSeekBarSkinFallbackPicker`) from the
 ///    fallback row, selects `cat`, verifies `seekFallbackChoiceProvider` updates
 ///    and the `cat` card shows ★ without changing the chosen main style (`neon`).
-/// Between 3 and 4 it installs the scene skin (`scene.zip`), opens its sheet
-/// and verifies the pictures are drawn and nothing can be tuned.
+/// Between 3 and 4 it installs the scene skin (`scene.zip`), long presses it
+/// and verifies the pictures are drawn in the preview and nothing can be tuned.
 ///
 /// Fixture zips come from `test/plugins/fixtures/skins/zips/`. Run commands
 /// from `hilody-community/`.
@@ -62,7 +63,7 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets(
-    'seek bar settings page shows installed skins, tunes skin sheet, and sets ★ fallback via picker',
+    'seek bar settings page shows installed skins, tunes a skin, and sets ★ fallback via picker',
     (tester) async {
       final platform = Platform.isAndroid ? 'android' : 'linux';
       if (!Platform.isAndroid) {
@@ -184,7 +185,7 @@ void main() {
         );
         await shot('page-grid');
 
-        // First tap selects Neon; second tap opens SeekBarSkinSheet.
+        // First tap selects Neon; second tap opens Tuỳ chỉnh.
         // ensureVisible left the card below the screen on the phone (text
         // scale 150): drag the page until the target's centre hit-tests.
         Future<void> reveal(Finder target) async {
@@ -214,18 +215,22 @@ void main() {
         await settle();
 
         await tester.tap(neonCard.first);
-        final sheet = find.byType(SeekBarSkinSheet);
+        final block = find.byType(SeekTuneSection);
+        bool blockOpen() => find
+            .byType(KDisclosureHead)
+            .evaluate()
+            .any((e) => (e.widget as KDisclosureHead).open);
         await app.pumpUntil(
-          () => sheet.evaluate().isNotEmpty,
-          what: 'SeekBarSkinSheet opened on second tap',
+          blockOpen,
+          what: 'Tuỳ chỉnh opened on the second tap',
         );
         await settle();
-        await shot('skin-sheet');
+        await shot('skin-options');
 
-        // Switch colour source from own colours -> mine via the sheet.
-        final l10n = AppLocalizations.of(tester.element(sheet));
+        // Switch colour source from own colours -> mine.
+        final l10n = AppLocalizations.of(tester.element(block));
         final mineLabel = find.descendant(
-          of: sheet,
+          of: block,
           matching: find.text(l10n.settingsSeekBarColourMine),
         );
         expect(
@@ -233,7 +238,7 @@ void main() {
           findsOneWidget,
           reason: 'Neon has own colours so Colour source control must appear',
         );
-        await tester.ensureVisible(mineLabel);
+        await reveal(mineLabel);
         await tester.tap(mineLabel);
         await app.pumpUntil(
           () =>
@@ -245,15 +250,7 @@ void main() {
         );
         debugPrint('$_p tuned skin:$neonId colour=mine');
 
-        // Close sheet.
-        await Navigator.of(sheet.evaluate().first).maybePop();
-        await app.pumpUntil(
-          () => sheet.evaluate().isEmpty,
-          what: 'SeekBarSkinSheet closed',
-        );
-        await settle();
-
-        // A scene skin: long press opens its sheet without choosing it.
+        // A scene skin: long press uses it and shows that nothing can be tuned.
         final sceneId = await installSkinZipOrFail(
           container,
           sceneSkinZip(zipDir),
@@ -285,41 +282,39 @@ void main() {
         );
         await reveal(sceneCard);
         await tester.longPress(sceneCard);
-        await app.pumpUntil(
-          () => sheet.evaluate().isNotEmpty,
-          what: 'scene skin sheet opened',
-        );
+        final preview = find.byType(SeekPreviewCard);
         await app.pumpUntil(
           () => find
-              .descendant(of: sheet, matching: find.byType(KFlatStyledSeekBar))
+              .descendant(
+                of: preview,
+                matching: find.byType(KFlatStyledSeekBar),
+              )
               .evaluate()
               .any(
                 (e) =>
                     (e.widget as KFlatStyledSeekBar).skin?.skin.scene != null,
               ),
-          what: 'scene pictures in the sheet preview',
+          what: 'scene pictures in the preview',
         );
         await settle();
         expect(
           find.descendant(
-            of: sheet,
+            of: block,
             matching: find.text(l10n.skinsSeekBarSceneNoTuning),
           ),
           findsOneWidget,
         );
         expect(
           find.descendant(
-            of: sheet,
+            of: block,
             matching: find.text(l10n.settingsSeekBarColourMine),
           ),
           findsNothing,
         );
-        await shot('scene-sheet');
-        await Navigator.of(sheet.evaluate().first).maybePop();
-        await app.pumpUntil(
-          () => sheet.evaluate().isEmpty,
-          what: 'scene skin sheet closed',
-        );
+        await shot('scene');
+        await container
+            .read(seekStyleChoiceProvider.notifier)
+            .set(SkinSeekStyle(neonId));
         await settle();
 
         // Pick ★ fallback = cat through the real fallback picker UI and verify
