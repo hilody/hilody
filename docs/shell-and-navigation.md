@@ -79,8 +79,10 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     Nothing folds without a bar, with the keyboard or a screen reader on, or
     under the web page (`KMorphSheet.isUpOf`). The blocks move by transform, so
     the dock keeps its height and pages their padding. `KDockFold` (`hilody_ui`)
-    tells the dock, the selection line and `KFabMenu`; SnackBars stay where
-    they are.
+    tells the dock, the selection line and `KFabMenu`. SnackBars go down and
+    up with it, one gap above what still shows: `DockSlot` gives the Scaffold
+    only that height (so their taps move too) and `DockBodyPadding` gives the
+    page the whole dock's padding back.
 - **Desktop shell (`desktop_shell.dart`, `desktop_top_bar.dart`, `player_bar.dart`):**
   - Layout: `DesktopHistoryInput` wraps `DesktopTopBar`, main
     `Row[Expanded(Stack[Offstage(leftRegion), DesktopNowPlayingOverlay]), RightPanelHost]`,

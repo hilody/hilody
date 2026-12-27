@@ -1,4 +1,7 @@
-import 'package:flutter/rendering.dart' show ScrollDirection;
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/rendering.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -177,6 +180,105 @@ class DockFoldScrolls extends StatelessWidget {
         },
         child: child,
       ),
+    );
+  }
+}
+
+/// What the folding dock would take whole, and how much of that [DockSlot] has
+/// cut off: written in layout, read by [DockBodyPadding] in the same frame.
+class DockRoom {
+  double whole = 0;
+  double cut = 0;
+}
+
+/// The dock as the Scaffold sees it: only as tall as what still shows of it,
+/// so that a SnackBar sits on that and moves with the fold, taps and all. The
+/// dock itself keeps its layout.
+class DockSlot extends SingleChildRenderObjectWidget {
+  const DockSlot({super.key, required this.room, required super.child});
+
+  final DockRoom room;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderDockSlot(room, KDockFold.maybeOf(context)!);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _RenderDockSlot).dock = KDockFold.maybeOf(context)!;
+}
+
+class _RenderDockSlot extends RenderShiftedBox {
+  _RenderDockSlot(this._room, KDockFold dock)
+    : _progress = dock.progress,
+      _distance = dock.distance,
+      super(null);
+
+  final DockRoom _room;
+  final ValueListenable<double> _progress;
+  double _distance;
+
+  set dock(KDockFold dock) {
+    if (_distance == dock.distance) return;
+    _distance = dock.distance;
+    markNeedsLayout();
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _progress.addListener(markNeedsLayout);
+  }
+
+  @override
+  void detach() {
+    _progress.removeListener(markNeedsLayout);
+    // A dock that left cuts nothing, also while the fold is still running.
+    _room.cut = 0;
+    super.detach();
+  }
+
+  @override
+  void performLayout() {
+    final child = this.child!..layout(constraints, parentUsesSize: true);
+    final whole = child.size.height;
+    final cut = math.min(whole, _progress.value * _distance);
+    _room
+      ..whole = whole
+      ..cut = cut;
+    size = Size(child.size.width, whole - cut);
+    (child.parentData! as BoxParentData).offset = Offset(0, -cut);
+  }
+}
+
+/// Gives the Scaffold's body the bottom padding of the whole dock back while
+/// [DockSlot] has cut it: the page does not see the fold.
+class DockBodyPadding extends StatelessWidget {
+  const DockBodyPadding({
+    super.key,
+    required this.room,
+    required this.systemBottom,
+    required this.child,
+  });
+
+  final DockRoom room;
+
+  /// The bottom padding above the Scaffold.
+  final double systemBottom;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    return MediaQuery(
+      data: room.cut > 0
+          ? media.copyWith(
+              padding: media.padding.copyWith(
+                bottom: math.max(systemBottom, room.whole),
+              ),
+            )
+          : media,
+      child: child,
     );
   }
 }
