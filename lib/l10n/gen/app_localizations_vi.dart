@@ -773,6 +773,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playbackBubbleChangeStyle => 'Đổi kiểu';
 
   @override
+  String get playbackSwitchToBubble => 'Đổi sang bong bóng';
+
+  @override
   String get playbackStoppedAnnouncement => 'Đã dừng phát';
 
   @override

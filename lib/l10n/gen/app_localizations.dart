@@ -1322,6 +1322,12 @@ abstract class AppLocalizations {
   /// **'Change style'**
   String get playbackBubbleChangeStyle;
 
+  /// No description provided for @playbackSwitchToBubble.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to bubble'**
+  String get playbackSwitchToBubble;
+
   /// No description provided for @playbackStoppedAnnouncement.
   ///
   /// In en, this message translates to:

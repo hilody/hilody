@@ -88,7 +88,11 @@ void main() {
     tester,
   ) async {
     var playing = true;
-    final c = await pumpBubbleApp(tester, hasTrack: () => playing);
+    final c = await pumpBubbleApp(
+      tester,
+      hideAfter: 3,
+      hasTrack: () => playing,
+    );
     final finger = await tester.startGesture(pillBox(tester).center);
     await finger.moveBy(const Offset(-60, -60));
     await tester.pump();
@@ -97,7 +101,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(bubblePlayer, findsNothing);
     await finger.up();
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 4));
     expect(tester.takeException(), isNull);
     playing = true;
     c.invalidate(hasCurrentTrackProvider);

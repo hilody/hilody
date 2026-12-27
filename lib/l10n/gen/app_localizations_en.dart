@@ -842,6 +842,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackBubbleChangeStyle => 'Change style';
 
   @override
+  String get playbackSwitchToBubble => 'Switch to bubble';
+
+  @override
   String get playbackStoppedAnnouncement => 'Playback stopped';
 
   @override

@@ -22,6 +22,7 @@ import '../../playback/ui/mini_player_vertical.dart';
 import '../../screens/plugins/plugin_paths.dart';
 import '../../screens/plugins/web/web_page_host.dart';
 import '../../screens/search/state/search_focus.dart';
+import '../state/card_slot.dart';
 import '../state/mobile_sidebar_state.dart';
 import 'back_swipe_gate.dart';
 import 'chat_host_shell.dart';
@@ -107,8 +108,18 @@ class _MobileShellState extends ConsumerState<MobileShell>
   /// Location each branch last showed.
   final Map<int, String> _branchLocations = {};
 
+  late final CardSlot _cardSlot;
+
+  /// The card's place is on screen: not below Settings, the keyboard down and
+  /// no page over the shell.
+  bool _cardWouldShow() =>
+      !_onChild &&
+      MediaQuery.viewInsetsOf(context).bottom == 0 &&
+      (ModalRoute.of(context)?.isCurrent ?? true);
+
   @override
   void dispose() {
+    if (_cardSlot.shows == _cardWouldShow) _cardSlot.shows = null;
     _arrival.dispose();
     _arrive.dispose();
     _pageSnapshot.dispose();
@@ -118,6 +129,7 @@ class _MobileShellState extends ConsumerState<MobileShell>
   @override
   void initState() {
     super.initState();
+    _cardSlot = ref.read(cardSlotProvider)..shows = _cardWouldShow;
     if (ref.read(nowPlayingPanelProvider).open &&
         ref.read(mobileSidebarOpenProvider)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
