@@ -13,6 +13,9 @@ import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
 import 'package:hilody/src/lyrics/state/resolved_lyrics_style_provider.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_body.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_credit_line.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_gap_mark.dart';
+import 'package:hilody/src/lyrics/ui/style/chat_row.dart';
+import 'package:hilody/src/lyrics/ui/style/lyrics_gap_dots.dart';
 import 'package:hilody/src/lyrics/ui/style/code_ground.dart';
 import 'package:hilody/src/lyrics/ui/style/list_look.dart';
 import 'package:hilody/src/lyrics/ui/style/lyrics_style_look.dart';
@@ -515,6 +518,45 @@ void main() {
     await tester.pumpAndSettle();
     expect(opacity(tester, 'Line 3'), 0);
     handle.dispose();
+  });
+
+  testWidgets('dots count down a stretch without words on a row of one '
+      'height, empty at the end of the song', (tester) async {
+    final lyrics = Lyrics(
+      lines: [
+        LyricLine(Duration.zero, 'Before'),
+        LyricLine(const Duration(seconds: 4), ''),
+        LyricLine(const Duration(seconds: 20), 'After'),
+        LyricLine(const Duration(seconds: 24), ''),
+      ],
+      synced: true,
+      origin: LyricsOrigin.tag,
+    );
+    final heights = <double>{};
+    for (final line in [0, 1, 2, 3]) {
+      await _screen(
+        tester,
+        _skin(const LyricsList(gap: LyricsGap.dots)),
+        lyrics: lyrics,
+        line: line,
+        textScale: 2,
+      );
+      heights
+        ..add(tester.getSize(find.byType(LyricsGapDots).at(0)).height)
+        ..add(tester.getSize(find.byType(LyricsGapDots).at(1)).height);
+      expect(find.byType(LyricsGapMark), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(LyricsGapDots).at(1),
+          matching: find.byType(ChatGapContent),
+        ),
+        findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    }
+    expect(heights, hasLength(1));
+    expect(heights.single, greaterThan(24));
   });
 }
 

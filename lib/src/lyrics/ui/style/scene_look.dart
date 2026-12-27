@@ -18,9 +18,9 @@ import '../../state/lyrics_scene_provider.dart';
 import '../lyric_clock.dart';
 import '../lyric_sweep.dart' show lyricSweepRange;
 import '../lyrics_text_styles.dart' show LyricsDimFloor;
-import 'chat_row.dart' show ChatGapContent;
 import 'list_look.dart' show lyricsLineInset;
 import 'lyric_rows.dart';
+import 'lyrics_gap_dots.dart';
 import 'lyrics_skin_paint.dart';
 import 'lyrics_row_geometry.dart';
 import 'lyrics_style_look.dart';
@@ -198,7 +198,10 @@ class SceneLyricsLook extends LyricsStyleLook {
                       ),
                       child: Builder(
                         builder: parts.line.isGap
-                            ? (context) => _stretch(context, parts)
+                            ? (_) => LyricsGapDots(
+                                parts: parts,
+                                end: _rows[parts.index].gapEnd,
+                              )
                             : parts.words,
                       ),
                     );
@@ -208,22 +211,6 @@ class SceneLyricsLook extends LyricsStyleLook {
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  /// A wordless stretch counts down; one too short for that stays empty.
-  Widget _stretch(BuildContext context, LyricsRowParts parts) {
-    final end = _rows[parts.index].gapEnd;
-    return Semantics(
-      label: AppLocalizations.of(context).lyricsGapLabel,
-      child: Align(
-        alignment: parts.align == LyricsAlign.center
-            ? Alignment.center
-            : Alignment.centerLeft,
-        child: end == null
-            ? const SizedBox(height: KSpace.x6)
-            : ChatGapContent(end: end, line: parts.line, phase: parts.phase),
       ),
     );
   }

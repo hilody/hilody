@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,6 +15,7 @@ import '../lyrics_text_styles.dart' show LyricsDimFloor;
 import 'code_ground.dart';
 import 'code_skin.dart';
 import 'list_look.dart';
+import 'lyrics_gap_dots.dart';
 import 'lyrics_skin_paint.dart';
 import 'lyric_rows.dart';
 import 'lyrics_style_look.dart';
@@ -79,9 +81,14 @@ class ListSkinLook extends ListLyricsLook {
   bool get _hidesSung => drawing.list.past == LyricsOtherLines.hide;
   bool get _hidesNext => drawing.list.upcoming == LyricsOtherLines.hide;
 
-  // A row has to know it is sung to go out of sight.
+  bool get _hides => _hidesSung || _hidesNext;
+  bool get _dots => drawing.list.gap == LyricsGap.dots;
+
+  late final List<LyricRow> _rows = lyricRows(lines);
+
+  // A row has to know it is sung to go out of sight, and its dots to fill.
   @override
-  bool get marksPast => _hidesSung || _hidesNext;
+  bool get marksPast => _hides || _dots;
 
   @override
   void attach({
@@ -130,11 +137,18 @@ class ListSkinLook extends ListLyricsLook {
       ),
     };
 
-    Widget words = Builder(builder: parts.words);
+    final dots = _dots && parts.line.isGap;
+    Widget words = Builder(
+      builder: dots
+          ? (_) => LyricsGapDots(parts: parts, end: _rows[parts.index].gapEnd)
+          : parts.words,
+    );
     if (_mark == CodeActiveLine.marker) {
       words = LyricsWordPaint(behind: current ? fill : clear, child: words);
     }
-    if (palette != null) words = _onGround(theme, palette, current, words);
+    if (palette != null || dots) {
+      words = _floored(theme, palette, parts, words);
+    }
     Widget rowWith(Widget words, {bool hides = false, bool shown = true}) =>
         markedRow(
           context,
@@ -158,7 +172,7 @@ class ListSkinLook extends ListLyricsLook {
           shown: shown,
         );
 
-    if (!marksPast) return rowWith(words);
+    if (!_hides) return rowWith(words);
     final hidden = switch (parts.phase) {
       LyricPhase.past => _hidesSung,
       LyricPhase.upcoming => _hidesNext,
@@ -192,27 +206,35 @@ class ListSkinLook extends ListLyricsLook {
   }
 
   /// [words] with their faint ones, and the rows added to them, held to what
-  /// reads on the ground.
-  Widget _onGround(
+  /// reads on a ground of the skin's own; the dots take their ink from the
+  /// same floor.
+  Widget _floored(
     ThemeData theme,
-    CodePalette palette,
-    bool current,
+    CodePalette? palette,
+    LyricsRowParts parts,
     Widget words,
   ) {
-    double faintest(Color colour) =>
-        skinOpacity(colour, palette.measured, from: 0, least: codeSideContrast);
-    final floor = theme.extension<LyricsDimFloor>()?.alpha ?? 0;
-    final comment = current
-        ? palette.comment
+    final current = parts.phase == LyricPhase.current;
+    double faintest(Color colour) => skinOpacity(
+      colour,
+      palette!.measured,
+      from: 0,
+      least: codeSideContrast,
+    );
+    var floor = theme.extension<LyricsDimFloor>()?.alpha ?? 0;
+    if (palette != null) floor = math.max(floor, faintest(palette.text));
+    // Dots are of the colour of the row, at the opacity of its words.
+    if (parts.line.isGap && _dots) {
+      floor = current ? 1 : math.max(floor, parts.dim.alpha);
+    }
+    final comment = palette == null || current
+        ? palette?.comment
         : palette.comment.withValues(alpha: faintest(palette.comment));
     return Theme(
       data: theme.copyWith(
         extensions: [
           ...theme.extensions.values,
-          LyricsDimFloor(
-            math.max(floor, faintest(palette.text)),
-            colour: comment,
-          ),
+          LyricsDimFloor(floor, colour: comment),
         ],
       ),
       child: words,
@@ -223,7 +245,9 @@ class ListSkinLook extends ListLyricsLook {
   Widget backdrop(Widget view) => _SkinGround(look: this, child: view);
 
   @override
-  Widget stillPicture(Widget lines) => backdrop(lines);
+  // The seconds of its dots are read through a scope.
+  Widget stillPicture(Widget lines) =>
+      _dots ? ProviderScope(child: backdrop(lines)) : backdrop(lines);
 
   @override
   Widget frame(LyricsStage stage, Widget Function(double height) list) =>

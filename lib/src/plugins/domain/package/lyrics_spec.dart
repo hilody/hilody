@@ -42,6 +42,10 @@ typedef LyricsScene = ({
   SkinColor? restTint,
 });
 
+/// What a `list` skin draws over a stretch without words: the notes of the
+/// list, or three dots filling with the seconds left.
+enum LyricsGap { notes, dots }
+
 /// How a `list` skin marks the line being sung.
 enum CodeActiveLine { fill, band, marker, fade, none }
 
@@ -109,6 +113,7 @@ class LyricsList {
     this.texture,
     this.pictures = const [],
     this.glow = 0,
+    this.gap = LyricsGap.notes,
   }) : upcoming =
            upcoming ??
            (identical(reveal, LyricsReveal.type)
@@ -132,8 +137,11 @@ class LyricsList {
   final CodeTexture? texture;
   final List<String> pictures;
 
-  /// How far the words of a line typed to its end glow; 0 is not at all.
+  /// How far the words of a line sung to its end glow; 0 is not at all.
   final double glow;
+
+  /// Typed words keep the eight cells of their own.
+  final LyricsGap gap;
 }
 
 /// The `lyrics` block of `skin.json`. A null colour is the app's own; only a

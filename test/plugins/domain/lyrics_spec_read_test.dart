@@ -612,6 +612,16 @@ void main() {
       expect(spec.list!.light!.line, isNull);
     });
 
+    test('dots over a stretch without words do not go with typed words', () {
+      expect(listed({'gap': 'dots'}).$1.list!.gap, LyricsGap.dots);
+      final (spec, warnings) = listed({'reveal': 'type', 'gap': 'dots'});
+      expect(spec.list!.gap, LyricsGap.notes);
+      expect(
+        [for (final w in warnings) (w.path, w.problem)],
+        [('lyrics.gap', SkinWarningProblem.wrongCombination)],
+      );
+    });
+
     test('dark colours laid flat are not read', () {
       final (read, warned) = code({
         'colors': {'background': '#ffffff'},
