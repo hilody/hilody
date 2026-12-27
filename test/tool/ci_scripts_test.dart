@@ -133,7 +133,9 @@ fi''');
     test('a folder it did not make is left alone', () {
       final other = File(phone('Music/hilody-it/mine.mp3'))
         ..createSync(recursive: true);
-      expect(run().exitCode, isNot(0));
+      final r = run();
+      expect(r.exitCode, isNot(0));
+      expect(r.stderr, contains('shell rm -rf /sdcard/Music/hilody-it'));
       expect(other.existsSync(), isTrue);
     });
 

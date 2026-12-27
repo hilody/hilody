@@ -116,7 +116,7 @@ case "$PLATFORM" in
 
     # Only a folder a run of this script made (it holds the marker) is replaced.
     if "${ADB[@]}" shell "[ -d $DIR ] && [ ! -e $DIR/.hilody-it ]"; then
-      echo "integration_test: $DIR on $SERIAL was not made by this script; remove it first" >&2
+      echo "integration_test: $DIR on $SERIAL was not made by this script; if it is a fixture folder of an older run, remove it once: adb -s $SERIAL shell rm -rf $DIR" >&2
       exit 1
     fi
     created=1
