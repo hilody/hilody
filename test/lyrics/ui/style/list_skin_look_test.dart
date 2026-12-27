@@ -1191,13 +1191,7 @@ void main() {
       (3, 15990),
       (3, 16500),
     ]) {
-      await _playing(
-        tester,
-        _bouncing,
-        lyrics: _stretches,
-        line: line,
-        ms: ms,
-      );
+      await _playing(tester, _bouncing, lyrics: _stretches, line: line, ms: ms);
       expect(await _painted(tester, _accent), isNull, reason: '$ms');
       await tester.pumpWidget(const SizedBox());
     }
@@ -1208,10 +1202,8 @@ void main() {
     const green = Color(0xFF00FF00);
     final image = (await tester.runAsync(() {
       final recorder = ui.PictureRecorder();
-      Canvas(recorder).drawRect(
-        const Rect.fromLTWH(0, 0, 48, 48),
-        Paint()..color = green,
-      );
+      Canvas(recorder)
+          .drawRect(const Rect.fromLTWH(0, 0, 48, 48), Paint()..color = green);
       return recorder.endRecording().toImage(48, 48);
     }))!;
     addTearDown(image.dispose);
@@ -1252,6 +1244,33 @@ void main() {
       }
       await tester.pumpWidget(const SizedBox());
     }
+  });
+
+  testWidgets('the ball goes from right to left over right to left words', (
+    tester,
+  ) async {
+    final lyrics = Lyrics(
+      lines: [
+        for (final line in _bounce().lines)
+          LyricLine(line.time, 'אב גד הו', words: line.words),
+      ],
+      synced: true,
+      origin: LyricsOrigin.tag,
+    );
+    final playback = await _playing(tester, _bouncing, lyrics: lyrics);
+    var before = double.infinity;
+    for (final (ms, word) in [(4000, 0), (4600, 1), (5200, 2)]) {
+      await _seek(tester, playback, ms);
+      final ball = (await _painted(tester, _accent))!;
+      expect(
+        ball.center.dx,
+        closeTo(_wordRect(tester, 1, word).center.dx, 2),
+        reason: '$ms',
+      );
+      expect(ball.center.dx, lessThan(before), reason: '$ms');
+      before = ball.center.dx;
+    }
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('a ball at rest is not drawn again', (tester) async {

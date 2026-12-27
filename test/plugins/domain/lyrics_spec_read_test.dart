@@ -244,6 +244,13 @@ void main() {
     expect(warned, isEmpty);
   });
 
+  test('a scene draws no bouncing words and no ball', () {
+    final (spec, warned) = _read(_scene({'reveal': 'bounce', 'ball': 'dot'}));
+    expect(spec!.scene, isNotNull);
+    expect(spec.list, isNull);
+    expect(warned, unorderedEquals(['lyrics.reveal', 'lyrics.ball']));
+  });
+
   test('tileHeight keeps 240 to 480 and clamps outside it', () {
     for (final (raw, kept, warns) in [
       (240, 240.0, false),
