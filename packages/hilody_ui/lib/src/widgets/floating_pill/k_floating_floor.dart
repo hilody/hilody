@@ -45,7 +45,9 @@ class _KFloatingFloorState extends State<KFloatingFloor>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _scope = KFloatingFloorScope.maybeOf(context);
+    final scope = KFloatingFloorScope.maybeOf(context);
+    if (scope != _scope) _scope?._report(this, null);
+    _scope = scope;
     // Each of these may move the child or stop it counting.
     MediaQuery.maybeOf(context);
     _ticking = TickerMode.valuesOf(context).enabled;

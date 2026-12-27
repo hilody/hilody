@@ -365,6 +365,45 @@ void main() {
     await check();
   });
 
+  testWidgets('a floor moved to another scope leaves the first', (
+    tester,
+  ) async {
+    final key = GlobalKey();
+    final scopes = <KFloatingFloorController>[];
+    Widget app({required bool inFirst}) {
+      final floor = KFloatingFloor(
+        key: key,
+        child: const SizedBox(height: 10, width: 10),
+      );
+      Widget scope(int index) => Expanded(
+        child: KFloatingFloorScope(
+          child: Builder(
+            builder: (context) {
+              scopes.add(KFloatingFloorScope.of(context));
+              return (index == 0) == inFirst
+                  ? Center(child: floor)
+                  : const SizedBox();
+            },
+          ),
+        ),
+      );
+      return Directionality(
+        textDirection: TextDirection.ltr,
+        child: Column(children: [scope(0), scope(1)]),
+      );
+    }
+
+    await tester.pumpWidget(app(inFirst: true));
+    await tester.pumpAndSettle();
+    final first = scopes[0];
+    final second = scopes[1];
+    expect(first.floor.value, isNotNull);
+    await tester.pumpWidget(app(inFirst: false));
+    await tester.pumpAndSettle();
+    expect(first.floor.value, isNull);
+    expect(second.floor.value, isNotNull);
+  });
+
   testWidgets('without a scope a floor is only its child', (tester) async {
     await tester.pumpWidget(
       const Center(child: KFloatingFloor(child: SizedBox(height: 10))),
