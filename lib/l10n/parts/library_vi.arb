@@ -250,6 +250,15 @@
       }
     }
   },
+  "librarySelectionCleared": "{count, plural, other{Đã bỏ chọn {count} bài}}",
+  "@librarySelectionCleared": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "librarySelectionGone": "Các bài đã chọn không còn trong thư viện",
   "libraryDurationHoursMinutes": "{hours} giờ {minutes} phút",
   "@libraryDurationHoursMinutes": {
