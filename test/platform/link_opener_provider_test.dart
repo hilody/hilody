@@ -23,9 +23,18 @@ void main() {
     }
   });
 
+  test('the external opener follows the same systems', () async {
+    expect(externalLinkOpenerFor('linux'), isA<LinuxLinkOpener>());
+    expect(externalLinkOpenerFor('android'), isA<ChannelLinkOpener>());
+    expect(externalLinkOpenerFor('ios'), isA<ChannelLinkOpener>());
+    final other = externalLinkOpenerFor('windows');
+    expect(await other.openExternal(Uri.parse('https://a.example')), isFalse);
+  });
+
   test('the provider follows the running system', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     expect(container.read(linkOpenerProvider), isA<LinuxLinkOpener>());
+    expect(container.read(externalLinkOpenerProvider), isA<LinuxLinkOpener>());
   }, skip: !Platform.isLinux);
 }

@@ -11,6 +11,7 @@ import '../../state/search/online_play.dart'
 import '../../state/search/play_queue_cards.dart';
 import '../states/failure_style.dart';
 import '../states/first_page_states.dart';
+import '../states/near_end_listener.dart';
 import 'config_watch.dart';
 import 'online_leave.dart';
 import 'play_feedback.dart';
@@ -86,16 +87,6 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
     );
   }
 
-  /// Within one viewport of the end: load the next page. The controller
-  /// ignores the call while a page is loading and stops paging itself when
-  /// pages stop adding rows.
-  bool _onMetrics(ScrollMetrics m) {
-    if (m.axis == Axis.vertical && m.extentAfter < m.viewportDimension) {
-      ref.read(_provider.notifier).loadMore();
-    }
-    return false;
-  }
-
   void _retry() => ref.read(_provider.notifier).retry();
 
   bool _isGone(OnlineSearchView view) {
@@ -133,48 +124,46 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
       installId: widget.searchKey.installId,
       identity: (widget.searchKey, widget.chip),
       onFixed: () => ref.read(_provider.notifier).onConfigChanged(),
-      child: NotificationListener<ScrollNotification>(
-        onNotification: (n) => _onMetrics(n.metrics),
-        child: NotificationListener<ScrollMetricsNotification>(
-          onNotification: (n) => _onMetrics(n.metrics),
-          child: CustomScrollView(
-            controller: _scroll,
-            slivers: [
-              if (heading)
-                resultsHeadingSliver(context, widget.searchKey.query),
-              if (heading && filters.isNotEmpty && widget.onChip != null)
-                SliverToBoxAdapter(
-                  child: ResultsChips(
-                    filters: filters,
-                    chip: widget.chip,
-                    sourceName: widget.sourceName,
-                    onChip: widget.onChip!,
-                  ),
+      // Ignored while a page loads or failed; pages that stop adding rows end
+      // the paging.
+      child: NearEndListener(
+        onNearEnd: () => ref.read(_provider.notifier).loadMore(),
+        child: CustomScrollView(
+          controller: _scroll,
+          slivers: [
+            if (heading) resultsHeadingSliver(context, widget.searchKey.query),
+            if (heading && filters.isNotEmpty && widget.onChip != null)
+              SliverToBoxAdapter(
+                child: ResultsChips(
+                  filters: filters,
+                  chip: widget.chip,
+                  sourceName: widget.sourceName,
+                  onChip: widget.onChip!,
                 ),
-              ...firstPageSlivers(
+              ),
+            ...firstPageSlivers(
+              context,
+              view,
+              searchKey: widget.searchKey,
+              sourceName: widget.sourceName,
+              onRetry: _retry,
+              chipChosen: widget.chip != null,
+            ),
+            if (results != null) ...[
+              ...resultsSlivers(
                 context,
-                view,
+                results,
                 searchKey: widget.searchKey,
                 sourceName: widget.sourceName,
+                chipInputs: chipInputs,
+                chipTitles: chipTitles,
+                onChip: widget.onChip,
+                onPlay: _play,
                 onRetry: _retry,
-                chipChosen: widget.chip != null,
               ),
-              if (results != null) ...[
-                ...resultsSlivers(
-                  context,
-                  results,
-                  searchKey: widget.searchKey,
-                  sourceName: widget.sourceName,
-                  chipInputs: chipInputs,
-                  chipTitles: chipTitles,
-                  onChip: widget.onChip,
-                  onPlay: _play,
-                  onRetry: _retry,
-                ),
-                const SelectionInsetSliver(),
-              ],
+              const SelectionInsetSliver(),
             ],
-          ),
+          ],
         ),
       ),
     );

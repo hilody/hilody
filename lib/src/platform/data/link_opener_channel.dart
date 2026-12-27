@@ -7,20 +7,28 @@ import '../domain/link_opener.dart';
 /// `LinkChannel.swift`: `UIApplication.open` and `UIActivityViewController`)
 /// checks the link again; any failure answers false. The link is never logged
 /// (platform exception texts can hold it).
-class ChannelLinkOpener implements LinkOpener {
+class ChannelLinkOpener implements LinkOpener, ExternalLinkOpener {
   ChannelLinkOpener({MethodChannel? channel})
     : _channel = channel ?? const MethodChannel('hilody/links');
 
   final MethodChannel _channel;
 
   @override
-  Future<bool> open(Uri link) => _send('open', link);
+  Future<bool> open(Uri link) => _send('open', link, isOpenableLink);
 
   @override
-  Future<bool> share(Uri link) => _send('share', link);
+  Future<bool> share(Uri link) => _send('share', link, isOpenableLink);
 
-  Future<bool> _send(String method, Uri link) async {
-    if (!isOpenableLink(link)) return false;
+  @override
+  Future<bool> openExternal(Uri link) =>
+      _send('openExternal', link, isExternalLink);
+
+  Future<bool> _send(
+    String method,
+    Uri link,
+    bool Function(Uri) allowed,
+  ) async {
+    if (!allowed(link)) return false;
     try {
       final done = await _channel.invokeMethod<bool>(method, {
         'url': link.toString(),

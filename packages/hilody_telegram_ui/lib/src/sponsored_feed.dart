@@ -195,6 +195,22 @@ class SponsoredFeed extends ChangeNotifier {
     return null;
   }
 
+  /// The still picture of a video, read once; null when there is none.
+  Future<Uint8List?> still(TgFile file) =>
+      _pictures[file.documentId] ??= _readStill(file);
+
+  Future<Uint8List?> _readStill(TgFile file) async {
+    final provider = _provider;
+    if (provider == null) return null;
+    try {
+      final read = await provider.sponsoredThumbnail(file, cancel: _cancel);
+      if (read case Ok(:final value?) when value.length <= _maxPicture) {
+        return value;
+      }
+    } catch (_) {}
+    return null;
+  }
+
   /// The video of [file] for the app's player.
   SponsoredVideo video(
     TgFile file, {

@@ -67,6 +67,18 @@ class AccountFlow extends _Flow {
   /// The link of the QR code. Whoever scans it is signed in.
   String? link;
 
+  /// When the next code is due; null when Telegram told no time.
+  DateTime? _linkUntil;
+
+  /// Whole seconds [link] still has, from the clock, so that time spent with
+  /// the app hidden counts. Zero: it is dead.
+  int? get linkSeconds {
+    final until = _linkUntil;
+    if (until == null) return null;
+    final left = until.difference(now()).inMilliseconds;
+    return left > 0 ? (left / 1000).ceil() : 0;
+  }
+
   /// Waiting for a scan, with or without a link yet.
   bool scanning = false;
 
@@ -80,7 +92,7 @@ class AccountFlow extends _Flow {
   /// waits for a scan.
   TelegramSignIn? _typed, _scan;
   StreamSubscription<SignInStep>? _events;
-  Timer? _wait, _tick;
+  Timer? _wait, _tick, _count;
 
   /// The page that shows the flow. One that slides out while the next one is
   /// here must not give up what the next one does.
@@ -334,7 +346,7 @@ class AccountFlow extends _Flow {
     busy = true;
     saving = true;
     _quiet();
-    link = null;
+    _showLink(null);
     code.clear();
     password.clear();
     _changed();
@@ -452,10 +464,10 @@ class AccountFlow extends _Flow {
       return;
     }
     if (attempt != _scan) return;
-    if (answer case SignInQr(:final link)) {
-      this.link = link;
+    if (answer case SignInQr(:final link, :final left)) {
+      _showLink(link, left);
     } else {
-      link = null;
+      _showLink(null);
       scanning = false;
       if (answer is SignInPassword) {
         // This attempt goes on; a code asked for earlier is given up.
@@ -474,12 +486,24 @@ class AccountFlow extends _Flow {
     _changed();
   }
 
+  /// Also counts anew for a link equal to the last one.
+  void _showLink(String? link, [Duration? left]) {
+    _count?.cancel();
+    this.link = link;
+    _linkUntil = left == null ? null : now().add(left);
+    if (left == null) return;
+    _count = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (linkSeconds == 0) timer.cancel();
+      _changed();
+    });
+  }
+
   void _stopScan() {
     if (_scan case final attempt?) unawaited(_giveUp(attempt));
     _scan = null;
     unawaited(_events?.cancel());
     _events = null;
-    link = null;
+    _showLink(null);
     scanning = false;
   }
 

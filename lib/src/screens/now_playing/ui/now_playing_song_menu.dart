@@ -6,6 +6,7 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../foundation/ui/leave_root_pages.dart';
 import '../../../library/domain/ask_ai_target.dart';
 import '../../../library/state/track_search_provider.dart';
 import '../../../library/ui/menus/ask_ai_entry.dart';
@@ -140,10 +141,7 @@ Future<void> _open(
   var navigated = false;
   final VoidCallback? beforeNavigate = closeNowPlaying == null
       ? null
-      : () {
-          navigated = true;
-          closeNowPlaying();
-        };
+      : beforeBoth(() => navigated = true, closeNowPlaying);
   // Desktop has its own button in the header.
   final askAi = keyHints ? null : container.read(askAiEntryProvider);
   var aiBlocked = false;
