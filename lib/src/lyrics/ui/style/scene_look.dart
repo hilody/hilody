@@ -21,6 +21,7 @@ import '../lyrics_text_styles.dart' show LyricsDimFloor;
 import 'chat_row.dart' show ChatGapContent;
 import 'list_look.dart' show lyricsLineInset;
 import 'lyric_rows.dart';
+import 'lyrics_skin_paint.dart';
 import 'lyrics_row_geometry.dart';
 import 'lyrics_style_look.dart';
 import 'route_train.dart' show routeShare;
@@ -181,6 +182,9 @@ class SceneLyricsLook extends LyricsStyleLook {
                   ],
                 ),
                 child: KGroundAccent(
+                  // It colours the words of the sung line.
+                  seed: lyricsSkinPrimary(skin, theme.colorScheme),
+                  least: 4.5,
                   veils: sceneVeils,
                   builder: (context, accent) {
                     final inner = Theme.of(context);
