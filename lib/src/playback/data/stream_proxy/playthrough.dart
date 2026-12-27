@@ -239,6 +239,16 @@ class Playthrough {
 
   int get openBodies => _bodies.length;
 
+  /// Ends the oldest bodies until one more fits in [limit]: a client that left
+  /// is not noticed before the next byte is written to it.
+  void makeRoomForBody(int limit) {
+    while (_bodies.length >= limit) {
+      final oldest = _bodies.first;
+      _bodies.remove(oldest);
+      oldest();
+    }
+  }
+
   /// Stops the shared work without ending the playthrough.
   void cancelWork() {
     token.cancel();

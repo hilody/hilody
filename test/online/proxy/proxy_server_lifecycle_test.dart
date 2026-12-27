@@ -126,19 +126,32 @@ void main() {
       await openedUrl(rig);
     });
 
-    test('a third GET on one URL is 503, the others are unharmed', () async {
+    test('a third GET on one URL ends the oldest body only', () async {
       final u = rig.url();
-      rig.w.fixture.stallAfter = 100;
-      final one = rig.get(u);
+      final held = rig.w.fixture.holdHead = Completer<void>();
+      rig.w.fixture.holdFromIndex = rig.w.fixture.requests.length;
+      // Null = the connection broke before even the head went out.
+      final one = rig
+          .get(u)
+          .then<RigAnswer?>((a) => a, onError: (Object _) => null);
+      await until(() => rig.handler.openBodies == 1);
       final two = rig.get(u);
       await until(() => rig.handler.openBodies == 2);
-      final three = await rig.get(u);
-      expectRefusal(three, 503);
-      // HEAD needs no body.
+      // HEAD needs no body and ends none.
       expect((await rig.get(u, method: 'HEAD')).status, 200);
-      rig.w.fixture.stallAfter = null;
-      rig.w.playthroughs.close();
-      await Future.wait([one, two]);
+      expect(rig.handler.openBodies, 2);
+      final three = rig.get(u);
+      final first = await one;
+      expect(first == null || first.cut, isTrue);
+      expect(rig.handler.openBodies, 2);
+      held.complete();
+      for (final answer in [await two, await three]) {
+        expect(answer.status, 200);
+        expect(answer.cut, isFalse);
+        expect(answer.body, body);
+      }
+      expect(rig.w.failureOf(u), isNull);
+      expect(rig.w.cuts, isEmpty);
     });
 
     test('more than six bodies on the server are 503', () async {

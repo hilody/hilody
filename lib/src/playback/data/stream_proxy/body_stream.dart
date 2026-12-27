@@ -185,11 +185,12 @@ abstract class BodyStream with BodyPace {
     }
   }
 
-  /// The playthrough ended (drop, lock, last call gone, close). The cut hook
+  /// The playthrough ended (drop, lock, last call gone, close), or a newer
+  /// body took this one's place. Only for an ended playthrough the cut hook
   /// gets what was recorded for the URL; nothing is added.
   void _aborted() {
     if (_stopped) return;
-    final failure = hub.memory.of(p.url);
+    final failure = p.ended ? hub.memory.of(p.url) : null;
     if (failure != null) _announce(failure);
     stop();
     endShort();
