@@ -177,6 +177,34 @@ void main() {
     await unmountApp(tester);
   });
 
+  testWidgets('a list left in another tab stays at its end while a page below '
+      'Settings is open', (tester) async {
+    final (_, router) = await _pump(tester);
+    router.go('/online/cloud/unsupported');
+    await tester.pumpAndSettle();
+    final list = find.byType(ListView);
+    await tester.drag(list, const Offset(0, -5000));
+    await tester.pumpAndSettle();
+    ScrollPosition position() => tester
+        .state<ScrollableState>(
+          find.descendant(of: list, matching: find.byType(Scrollable)).first,
+        )
+        .position;
+    final end = position().pixels;
+
+    router.go('/settings');
+    await tester.pumpAndSettle();
+    router.push('/settings/about');
+    await tester.pumpAndSettle();
+    router.pop();
+    await tester.pumpAndSettle();
+    router.go('/online/cloud/unsupported');
+    await tester.pumpAndSettle();
+
+    expect(position().pixels, end);
+    await unmountApp(tester);
+  });
+
   testWidgets('a plugin page pushed from Online has no dock until it is left', (
     tester,
   ) async {

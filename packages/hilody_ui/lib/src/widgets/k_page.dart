@@ -7,8 +7,9 @@ import '../tokens/k_space.dart';
 
 /// Page body: side gutter, centred max width, vertical scroll. The list ends
 /// above the bottom media padding (system bar, a floating dock) plus 32 dp
-/// (mobile) or 48 dp (desktop). Under another page the bottom padding stays as
-/// it was, so a list at its end does not jump when that page removes the dock.
+/// (mobile) or 48 dp (desktop). Under another page, or in a hidden tab, the
+/// bottom padding stays as it was, so a list at its end does not jump when the
+/// page over it removes the dock.
 class KPage extends StatefulWidget {
   const KPage({
     super.key,
@@ -58,7 +59,10 @@ class _KPageState extends State<KPage> {
     // Breathing room under the last item, on top of the system inset.
     final tail = desktop ? KSpace.x9 : KSpace.x7;
     final inset = MediaQuery.paddingOf(context).bottom;
-    final covered = ModalRoute.isCurrentOf(context) == false;
+    // A hidden tab's page is still the top of its own navigator.
+    final covered =
+        ModalRoute.isCurrentOf(context) == false ||
+        !TickerMode.valuesOf(context).enabled;
     final bottom = covered ? _inset ?? inset : _inset = inset;
     final padding = EdgeInsets.only(
       left: gutter,
