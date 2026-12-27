@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
 import '../layout/form_factor.dart';
 import '../tokens/k_shape.dart';
+import '../tokens/k_space.dart';
 import 'k_segmented_parts.dart';
 
 /// One segment of a [KSegmented].
@@ -12,6 +15,7 @@ class KSegment<T> {
     required this.label,
     this.enabled = true,
     this.leading,
+    this.leadingWidth = 0,
     this.icon,
     this.selectedIcon,
   }) : assert(
@@ -34,6 +38,10 @@ class KSegment<T> {
   /// A small picture before the label (for example the colour dots of a
   /// plugin's own colours). Decoration only: the label is the spoken name.
   final Widget? leading;
+
+  /// How wide [leading] is, so a `compact` control gives the segment room for
+  /// it (the widget itself cannot be measured before layout).
+  final double leadingWidth;
 
   /// False dims the segment (M3 disabled opacity); it cannot be tapped, takes
   /// no focus and the arrow keys step over it. Semantics report it disabled.
@@ -68,6 +76,7 @@ class KSegmented<T> extends StatefulWidget {
     this.semanticLabel,
     this.comfortable = false,
     this.trackColor,
+    this.compact = false,
   });
 
   final List<KSegment<T>> segments;
@@ -84,6 +93,25 @@ class KSegmented<T> extends StatefulWidget {
   /// The track behind the segments; default `surfaceContainerHigh`. Set it
   /// where the surface around the control has that colour (a desktop panel).
   final Color? trackColor;
+
+  /// A control that shares a line with its name: each segment is as wide as
+  /// its label needs plus an equal share of what is left, the track is 40 dp on
+  /// the touch shells (the tap area stays 48) and 36 on desktop. Not with
+  /// icons.
+  final bool compact;
+
+  /// The width [segments] need in one `compact` row, track included.
+  static double compactWidthOf(
+    BuildContext context,
+    List<KSegment<Object?>> segments,
+  ) =>
+      kSegmentedWidths(context, [
+        for (final s in segments) (s.label, _leadingRoom(s)),
+      ]).fold(0.0, (a, b) => a + b) +
+      2 * kSegmentedTrackPad;
+
+  static double _leadingRoom(KSegment<Object?> s) =>
+      s.leading == null ? 0 : s.leadingWidth + KSpace.x1 + 2;
 
   @override
   State<KSegmented<T>> createState() => _KSegmentedState<T>();
@@ -153,7 +181,13 @@ class _KSegmentedState<T> extends State<KSegmented<T>> {
     }
   }
 
-  Widget _segmentAt(int i, double minHeight, bool stacked, bool rtl) {
+  Widget _segmentAt(
+    int i,
+    double minHeight,
+    bool stacked,
+    bool rtl, {
+    double facePad = 0,
+  }) {
     final keys = stacked
         ? const {
             SingleActivator(LogicalKeyboardKey.arrowUp): _MoveFocus(-1),
@@ -190,7 +224,66 @@ class _KSegmentedState<T> extends State<KSegmented<T>> {
               : null,
           minHeight: minHeight,
           radius: stacked ? KRadius.md : KRadius.full,
+          facePad: facePad,
         ),
+      ),
+    );
+  }
+
+  /// One row whose segments are sized by their labels. On the touch shells
+  /// the painted track is inset in a 48 dp tall tap area.
+  Widget _compact(BuildContext context, double width, bool mobile, bool rtl) {
+    final needed = kSegmentedWidths(context, [
+      for (final s in widget.segments) (s.label, KSegmented._leadingRoom(s)),
+    ]);
+    final spare = width.isFinite
+        ? (width - 2 * kSegmentedTrackPad - needed.fold(0.0, (a, b) => a + b)) /
+              needed.length
+        : 0.0;
+    final inset = mobile ? KSpace.x1 : 0.0;
+    return Semantics(
+      container: true,
+      label: widget.semanticLabel,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            top: inset,
+            bottom: inset,
+            child: DecoratedBox(
+              decoration: ShapeDecoration(
+                color:
+                    widget.trackColor ??
+                    Theme.of(context).colorScheme.surfaceContainerHigh,
+                shape: KShape.of(KRadius.full),
+              ),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: kSegmentedTrackPad,
+              vertical: mobile ? 0 : kSegmentedTrackPad,
+            ),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < needed.length; i++)
+                    Expanded(
+                      flex: math.max(1, ((needed[i] + spare) * 100).round()),
+                      child: _segmentAt(
+                        i,
+                        // The face: the track less its padding.
+                        (mobile ? 40 : 36) - 2 * kSegmentedTrackPad,
+                        false,
+                        rtl,
+                        facePad: mobile ? inset + kSegmentedTrackPad : 0,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -210,10 +303,16 @@ class _KSegmentedState<T> extends State<KSegmented<T>> {
             !_iconOnly &&
             (MediaQuery.textScalerOf(context).scale(100) >= 200 ||
                 (constraints.hasBoundedWidth &&
-                    !kSegmentedLabelsFit(context, [
-                      for (final s in widget.segments) s.label,
-                    ], constraints.maxWidth)));
+                    !(widget.compact
+                        ? KSegmented.compactWidthOf(context, widget.segments) <=
+                              constraints.maxWidth
+                        : kSegmentedLabelsFit(context, [
+                            for (final s in widget.segments) s.label,
+                          ], constraints.maxWidth))));
         final count = widget.segments.length;
+        if (widget.compact && !stacked) {
+          return _compact(context, constraints.maxWidth, mobile, rtl);
+        }
         return Semantics(
           container: true,
           label: widget.semanticLabel,

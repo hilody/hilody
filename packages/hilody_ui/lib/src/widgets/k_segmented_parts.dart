@@ -11,6 +11,35 @@ const double kSegmentedTrackPad = KSpace.x1 / 2;
 /// M3 disabled content opacity.
 const double _kDisabledOpacity = 0.38;
 
+/// The width each segment needs for one line: its label, the room of what
+/// stands before it and the segment's own padding.
+List<double> kSegmentedWidths(
+  BuildContext context,
+  List<(String, double)> labels,
+) {
+  final base = Theme.of(context).textTheme.labelLarge;
+  final scaler = MediaQuery.textScalerOf(context);
+  final dir = Directionality.of(context);
+  return [
+    for (final (label, lead) in labels)
+      () {
+        final painter = TextPainter(
+          text: TextSpan(
+            text: label,
+            // The chosen weight is the widest one.
+            style: base?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          textDirection: dir,
+          textScaler: scaler,
+          maxLines: 1,
+        )..layout();
+        final needed = painter.width.ceilToDouble() + lead + 2 * KSpace.x2;
+        painter.dispose();
+        return needed;
+      }(),
+  ];
+}
+
 /// Whether every label fits on one line in an equal share of [width].
 /// Internal to `KSegmented`; not exported.
 bool kSegmentedLabelsFit(
@@ -53,6 +82,7 @@ class KSegmentedPart extends StatelessWidget {
     required this.onTap,
     required this.minHeight,
     required this.radius,
+    this.facePad = 0,
   });
 
   final String label;
@@ -71,6 +101,9 @@ class KSegmentedPart extends StatelessWidget {
   final VoidCallback? onTap;
   final double minHeight;
   final BorderRadius radius;
+
+  /// Tappable room above and below the painted face.
+  final double facePad;
 
   /// The label (wraps up to 3 lines at large text scales, never ellipsizes),
   /// with the [leading] picture before it when there is one.
@@ -98,6 +131,13 @@ class KSegmentedPart extends StatelessWidget {
     );
   }
 
+  Widget _padded(Widget face) => facePad == 0
+      ? face
+      : Padding(
+          padding: EdgeInsets.symmetric(vertical: facePad),
+          child: face,
+        );
+
   /// The icon, filled while chosen.
   Widget _iconFace(Color fg) => Icon(selected ? selectedIcon : icon, color: fg);
 
@@ -115,27 +155,29 @@ class KSegmentedPart extends StatelessWidget {
       selected: selected,
       inMutuallyExclusiveGroup: true,
       focusNode: focusNode,
-      builder: (context, overlay, _) => AnimatedContainer(
-        duration: duration,
-        curve: KMotion.emphasized,
-        decoration: ShapeDecoration(
-          color: Color.alphaBlend(
-            scheme.onSurface.withValues(alpha: overlay),
-            selected ? scheme.secondaryContainer : const Color(0x00000000),
+      builder: (context, overlay, _) => _padded(
+        AnimatedContainer(
+          duration: duration,
+          curve: KMotion.emphasized,
+          decoration: ShapeDecoration(
+            color: Color.alphaBlend(
+              scheme.onSurface.withValues(alpha: overlay),
+              selected ? scheme.secondaryContainer : const Color(0x00000000),
+            ),
+            shape: KShape.of(radius),
           ),
-          shape: KShape.of(radius),
-        ),
-        padding: const EdgeInsets.symmetric(
-          horizontal: KSpace.x2,
-          vertical: KSpace.x1 / 2,
-        ),
-        // heightFactor 1: no stretching to the track's room; the minimum
-        // height centres the label.
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: minHeight - KSpace.x1),
-          child: Center(
-            heightFactor: 1,
-            child: icon == null ? _labelRow(context, fg) : _iconFace(fg),
+          padding: const EdgeInsets.symmetric(
+            horizontal: KSpace.x2,
+            vertical: KSpace.x1 / 2,
+          ),
+          // heightFactor 1: no stretching to the track's room; the minimum
+          // height centres the label.
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: minHeight - KSpace.x1),
+            child: Center(
+              heightFactor: 1,
+              child: icon == null ? _labelRow(context, fg) : _iconFace(fg),
+            ),
           ),
         ),
       ),
