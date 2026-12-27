@@ -8,7 +8,7 @@
 #                               then pubspec.lock must be unchanged
 #   tool/check app-tests [I/N] [-- <flutter test args>]
 #                               gen-l10n, then the app tests (test/**/*_test.dart); with I/N only shard I of N
-#   tool/check ui-tests         packages/hilody_ui tests
+#   tool/check ui-tests         tests of packages/hilody_ui and packages/hilody_telegram_ui
 #
 # Shard contract (owner: plans/261203-2200-ci-test-sharding; CI relies on it):
 #   1. CI selects app tests only through `tool/check app-tests I/N`. I is 1-based (1..N).
@@ -110,6 +110,7 @@ run_app_tests() {
 
 ui_tests() {
   (cd packages/hilody_ui && flutter test)
+  (cd packages/hilody_telegram_ui && flutter test)
 }
 
 case "${1:-}" in

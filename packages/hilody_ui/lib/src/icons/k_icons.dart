@@ -168,6 +168,9 @@ abstract final class KIcons {
   static const IconData edit = FluentIcons.edit_24_regular;
   static const IconData info = FluentIcons.info_24_regular;
   static const IconData copy = FluentIcons.copy_24_regular;
+  static const IconData paste = FluentIcons.clipboard_paste_24_regular;
+  static const IconData bot = FluentIcons.bot_24_regular;
+  static const IconData topic = FluentIcons.number_symbol_square_24_regular;
   static const IconData album = FluentIcons.album_24_regular;
   static const IconData check = FluentIcons.checkmark_24_regular;
 
