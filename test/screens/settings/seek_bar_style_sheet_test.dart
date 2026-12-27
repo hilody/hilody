@@ -41,14 +41,16 @@ Future<SettingsHarness> _open(
   );
   // Bars is chosen on first run; a first tap chooses another card, a second
   // tap on the chosen card opens its sheet.
-  if (card != 'Bars') {
-    await tester.ensureVisible(find.text(card));
-    await tester.tap(find.text(card));
+  final style = find.byWidgetPredicate(
+    (w) => w is KSeekStyleCard && w.title == card,
+    description: 'the card $card',
+  );
+  for (var tap = card == 'Bars' ? 1 : 0; tap < 2; tap++) {
+    await tester.ensureVisible(style);
+    await tester.pumpAndSettle();
+    await tester.tap(style);
     await tester.pumpAndSettle();
   }
-  await tester.ensureVisible(find.text(card));
-  await tester.tap(find.text(card));
-  await tester.pumpAndSettle();
   return h;
 }
 

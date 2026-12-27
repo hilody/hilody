@@ -12,19 +12,22 @@ const _desktop = Size(1400, 3000);
 
 Future<SettingsHarness> _open(
   WidgetTester tester, {
+  String location = SettingsPaths.lyrics,
   Size size = _mobile,
   double textScale = 1,
-}) => pumpSettings(
-  tester,
-  location: SettingsPaths.lyrics,
-  size: size,
-  textScale: textScale,
-);
+}) =>
+    pumpSettings(tester, location: location, size: size, textScale: textScale);
 
 Finder _row(String title) =>
     find.ancestor(of: find.text(title), matching: find.byType(SetupValueRow));
 
 void main() {
+  /// The rows every lyrics style shares are on the lyrics style page.
+  Future<SettingsHarness> openStyle(
+    WidgetTester tester, {
+    Size size = _mobile,
+  }) => _open(tester, location: SettingsPaths.lyricsStyle, size: size);
+
   /// Each live row: its title, caption (null when none), option to choose,
   /// the stored key and the stored name of that option.
   final live = <(String, String?, String, String, String)>[
@@ -63,7 +66,9 @@ void main() {
 
   for (final (title, caption, option, key, stored) in live) {
     testWidgets('$title opens its picker and writes $key', (tester) async {
-      final h = await _open(tester);
+      final h = key == 'lyrics.local_first'
+          ? await _open(tester)
+          : await openStyle(tester);
       await tester.tap(find.text(title));
       await tester.pumpAndSettle();
       if (caption != null) expect(find.text(caption), findsOneWidget);
@@ -81,7 +86,7 @@ void main() {
   testWidgets('dismissing a picker without choosing keeps the stored value', (
     tester,
   ) async {
-    final h = await _open(tester, size: _desktop);
+    final h = await openStyle(tester, size: _desktop);
     final before = h.store.read('lyrics.font_scale');
     await tester.tap(find.text('Lyrics text size'));
     await tester.pumpAndSettle();
@@ -94,7 +99,7 @@ void main() {
   });
 
   testWidgets('a default option says so', (tester) async {
-    await _open(tester);
+    await openStyle(tester);
     await tester.tap(find.text('Lyrics alignment'));
     await tester.pumpAndSettle();
     expect(find.text('Default'), findsOneWidget);
@@ -102,23 +107,27 @@ void main() {
 
   testWidgets('soon rows are inert and marked coming soon', (tester) async {
     final h = await _open(tester);
-    const soon = [
-      'Keep the screen on',
+    Future<void> inert(List<String> titles) async {
+      for (final title in titles) {
+        final row = tester.widget<SetupValueRow>(_row(title));
+        expect(row.comingSoon, isTrue, reason: title);
+        expect(row.onTap, isNull, reason: title);
+      }
+      expect(find.text('Coming soon'), findsNWidgets(titles.length));
+      await tester.tap(find.text(titles.first));
+      await tester.pumpAndSettle();
+      expect(find.byType(SelectionRow), findsNothing);
+    }
+
+    await inert([
       'Save found lyrics as .lrc',
       'Lyrics on the lock screen and notification',
       'Translate ahead',
       'Add a speech-to-text plugin',
-    ];
-    for (final title in soon) {
-      final row = tester.widget<SetupValueRow>(_row(title));
-      expect(row.comingSoon, isTrue, reason: title);
-      expect(row.onTap, isNull, reason: title);
-    }
-    expect(find.text('Coming soon'), findsNWidgets(soon.length));
-    await tester.tap(find.text('Keep the screen on'));
+    ]);
+    h.router.go(SettingsPaths.lyricsStyle);
     await tester.pumpAndSettle();
-    expect(find.byType(SelectionRow), findsNothing);
-    expect(h.store.read('lyrics.font_scale'), isNull);
+    await inert(['Keep the screen on']);
   });
 
   testWidgets('the auto search and sources rows are live, not coming soon', (
@@ -135,8 +144,7 @@ void main() {
   testWidgets('mobile shows keep-screen-on and lock screen, not floating', (
     tester,
   ) async {
-    await _open(tester);
-    expect(find.text('Keep the screen on'), findsOneWidget);
+    final h = await _open(tester);
     expect(
       find.text('Lyrics on the lock screen and notification'),
       findsOneWidget,
@@ -144,19 +152,25 @@ void main() {
     expect(find.text('Floating lyrics'), findsNothing);
     // Only "Translate ahead" carries the Pro badge.
     expect(find.byType(ProBadge), findsOneWidget);
+    h.router.go(SettingsPaths.lyricsStyle);
+    await tester.pumpAndSettle();
+    expect(find.text('Keep the screen on'), findsOneWidget);
   });
 
   testWidgets('desktop shows floating lyrics with Pro, not the mobile rows', (
     tester,
   ) async {
-    await _open(tester, size: _desktop);
+    final h = await _open(tester, size: _desktop);
     expect(find.text('Floating lyrics'), findsOneWidget);
     expect(find.byType(ProBadge), findsNWidgets(2));
-    expect(find.text('Keep the screen on'), findsNothing);
     expect(
       find.text('Lyrics on the lock screen and notification'),
       findsNothing,
     );
+    h.router.go(SettingsPaths.lyricsStyle);
+    await tester.pumpAndSettle();
+    expect(find.text('Lyrics text size'), findsOneWidget);
+    expect(find.text('Keep the screen on'), findsNothing);
   });
 
   testWidgets('the speech section has its hint', (tester) async {
@@ -177,7 +191,7 @@ void main() {
   ) async {
     await _open(tester, size: _desktop);
     var focused = false;
-    for (var i = 0; i < 12 && !focused; i++) {
+    for (var i = 0; i < 20 && !focused; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
       final ctx = FocusManager.instance.primaryFocus?.context;
@@ -186,7 +200,7 @@ void main() {
           find
               .descendant(
                 of: find.byWidget(ctx.widget),
-                matching: find.text('Lyrics text size'),
+                matching: find.text('Lyrics on this device'),
               )
               .evaluate()
               .isNotEmpty;
@@ -194,7 +208,7 @@ void main() {
         focused = find
             .ancestor(
               of: find.byWidget(ctx.widget),
-              matching: _row('Lyrics text size'),
+              matching: _row('Lyrics on this device'),
             )
             .evaluate()
             .isNotEmpty;
@@ -203,7 +217,7 @@ void main() {
     expect(focused, isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
-    expect(find.byType(SelectionRow), findsNWidgets(3));
+    expect(find.byType(SelectionRow), findsNWidgets(2));
   });
 
   testWidgets('back arrow leads to the root', (tester) async {
