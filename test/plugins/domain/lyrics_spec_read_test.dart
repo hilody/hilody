@@ -564,6 +564,60 @@ void main() {
       }
     });
 
+    test('the ball of bouncing words is a dot or a picture', () {
+      for (final (block, image, path)
+          in <(Map<String, Object?>, String?, String?)>[
+            ({'reveal': 'bounce'}, null, null),
+            ({'reveal': 'bounce', 'ball': 'dot'}, null, null),
+            (
+              {
+                'reveal': 'bounce',
+                'ball': {'image': 'assets/a.png'},
+              },
+              'assets/a.png',
+              null,
+            ),
+            ({'reveal': 'bounce', 'ball': 'star'}, null, 'lyrics.ball'),
+            ({'ball': 'dot'}, null, 'lyrics.ball'),
+            (
+              {
+                'ball': {'image': 'assets/a.png'},
+              },
+              null,
+              'lyrics.ball',
+            ),
+          ]) {
+        final (spec, warnings) = listed(block);
+        expect(spec.list!.ballImage, image, reason: '$block');
+        expect(
+          [for (final w in warnings) w.path],
+          path == null ? isEmpty : [path],
+          reason: '$block',
+        );
+      }
+      expect(listed({'reveal': 'bounce'}).$1.list!.reveal, LyricsReveal.bounce);
+      expect(
+        listed({'ball': 'dot'}).$2.single.problem,
+        SkinWarningProblem.wrongCombination,
+      );
+    });
+
+    test('the primary of a bouncing skin also reads on the line colour', () {
+      Map<String, Object?> block(String reveal) => {
+        'reveal': reveal,
+        'colors': {
+          'background': '#000000',
+          'text': '#ffffff',
+          'line': '#505050',
+          'primary': '#888888',
+        },
+      };
+      expect(listed(block('sweep')).$2, isEmpty);
+      final (spec, warnings) = listed(block('bounce'));
+      expect([for (final w in warnings) w.path], ['lyrics.colors.primary']);
+      expect(spec.list!.light!.primary, isNull);
+    });
+
     test('typed words start at the left', () {
       final (spec, warnings) = listed({'reveal': 'type', 'align': 'center'});
       expect(spec.align, LyricsSkinAlign.start);

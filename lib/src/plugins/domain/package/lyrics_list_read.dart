@@ -34,6 +34,7 @@ const List<String> lyricsListKeys = [
   'glow',
   'gap',
   'activeWord',
+  'ball',
 ];
 
 /// Keys that say something only about typed words.
@@ -70,6 +71,15 @@ const List<String> lyricsGroundColourKeys = [
     LyricsReveal.sweep,
   );
   final typed = reveal == LyricsReveal.type;
+  final bounces = reveal == LyricsReveal.bounce;
+  String? ballImage;
+  if (raw.containsKey('ball')) {
+    if (bounces) {
+      ballImage = _ball(raw['ball'], f);
+    } else {
+      warnCombination(f, 'lyrics.ball');
+    }
+  }
   final past = f.pick(
     raw,
     'past',
@@ -109,6 +119,7 @@ const List<String> lyricsGroundColourKeys = [
     typed,
     activeLine,
     texture,
+    bounces,
   );
   final activeWord = _activeWord(raw, f);
   if (activeWord != null) {
@@ -144,6 +155,7 @@ const List<String> lyricsGroundColourKeys = [
       texture: texture,
       gap: gap,
       activeWord: activeWord,
+      ballImage: ballImage,
       pictures: _pictures(keys, f),
       glow: f.number(
         raw,
@@ -206,10 +218,7 @@ void _checkWord(
     words: theme?.text ?? _black,
     grounds: theme == null
         ? const []
-        : [
-            ...codeGroundSteps(theme.background),
-            ?theme.line,
-          ],
+        : [...codeGroundSteps(theme.background), ?theme.line],
     unsung: 1,
   );
   void warn(String key) => warnLyrics(
@@ -410,6 +419,14 @@ List<String> _pictures(JsonObject raw, SeekbarFields f) {
   return List.unmodifiable(paths.take(codePictureCap));
 }
 
+/// The picture of `ball`; null is the dot.
+String? _ball(Object? value, SeekbarFields f) {
+  if (value == 'dot') return null;
+  final path = lyricsImagePath(asObject(value)?['image']);
+  if (path == null) warnLyrics(f, 'lyrics.ball');
+  return path;
+}
+
 /// Both themes, and `primary` of each, which may stand without a ground.
 (LyricsListColours?, LyricsListColours?, SkinColor?, SkinColor?) _themes(
   JsonObject raw,
@@ -417,6 +434,7 @@ List<String> _pictures(JsonObject raw, SeekbarFields f) {
   bool typed,
   CodeActiveLine activeLine,
   CodeTexture? texture,
+  bool bounces,
 ) {
   var (:colors, :darkColors) = lyricsColourMaps(raw, f);
   JsonObject kept(JsonObject map, String path) {
@@ -435,7 +453,7 @@ List<String> _pictures(JsonObject raw, SeekbarFields f) {
   bool needsGround(JsonObject map) =>
       lyricsGroundColourKeys.any(map.containsKey);
   LyricsListColours? read(JsonObject map, String path) =>
-      _colours(map, path, f, activeLine, texture);
+      _colours(map, path, f, activeLine, texture, bounces);
 
   final grounded = colors.containsKey('background');
   final light = grounded ? read(colors, 'lyrics.colors') : null;
@@ -481,6 +499,7 @@ LyricsListColours? _colours(
   SeekbarFields f,
   CodeActiveLine activeLine,
   CodeTexture? texture,
+  bool bounces,
 ) {
   int? hex(Object? value) => value is String && seekbarHexColor.hasMatch(value)
       ? int.parse(value.substring(1), radix: 16)
@@ -595,8 +614,8 @@ LyricsListColours? _colours(
     code: side('code'),
     comment: side('comment', least: codeTextContrast),
     // A caret and a bar, not letters: the ground alone, a rule or a dot
-    // passing behind them.
-    primary: side('primary', on: bare()),
+    // passing behind them. A bouncing ball also crosses the sung line's colour.
+    primary: side('primary', on: [...bare(), if (bounces) ?line]),
     line: line,
     pattern: pattern,
   );

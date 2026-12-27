@@ -183,6 +183,11 @@ class CodeDrawing {
       if (list.activeLine != CodeActiveLine.marker) ?line,
     ];
     // The readers cannot know what a theme role is.
+    // A bouncing ball also crosses the sung line's colour.
+    final under = [
+      for (final g in bare) rgb(g),
+      if (list.reveal == LyricsReveal.bounce) ?line,
+    ];
     Color side(SkinColor? colour, double least, [List<Color>? on]) {
       final found = lyricsSkinColour(colour, scheme);
       return found != null &&
@@ -206,7 +211,7 @@ class CodeDrawing {
       call: side(colours.function, 3),
       code: side(colours.code, 3),
       comment: side(colours.comment, 4.5),
-      accent: side(colours.primary, 3, [for (final g in bare) rgb(g)]),
+      accent: side(colours.primary, 3, under),
       line: line,
       pattern: colours.pattern == null ? null : rgb(colours.pattern!),
       faintest: faintest,

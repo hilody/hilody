@@ -9,9 +9,9 @@ enum LyricsSkinKind { chat, route, list, dialog }
 /// `lyrics.align` of a `list` or `route` skin.
 enum LyricsSkinAlign { start, center }
 
-/// How a `list` skin brings the words of a line: filled as they are sung, or
-/// typed, which draws them as code.
-enum LyricsReveal { sweep, type }
+/// How a `list` skin brings the words of a line: filled as they are sung, lit
+/// whole as a ball touches them, or typed, which draws them as code.
+enum LyricsReveal { sweep, bounce, type }
 
 /// How a `list` skin shows the lines that are not the sung one.
 enum LyricsOtherLines { dim, hide }
@@ -126,6 +126,7 @@ class LyricsList {
     this.glow = 0,
     this.gap = LyricsGap.notes,
     this.activeWord,
+    this.ballImage,
   }) : upcoming =
            upcoming ??
            (identical(reveal, LyricsReveal.type)
@@ -157,6 +158,9 @@ class LyricsList {
 
   /// Null: the word being sung looks as the sung ones.
   final LyricsActiveWord? activeWord;
+
+  /// The picture of the ball of a bouncing skin; null draws a dot.
+  final String? ballImage;
 }
 
 /// The `lyrics` block of `skin.json`. A null colour is the app's own; only a

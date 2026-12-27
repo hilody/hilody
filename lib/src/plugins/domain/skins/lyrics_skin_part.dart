@@ -35,6 +35,7 @@ class LyricsSkinPart extends SkinPart {
     if (spec.scene case final scene?) ...[scene.rest, scene.played],
     ?spec.list?.caretImage,
     ...?spec.list?.pictures,
+    ?spec.list?.ballImage,
     ...?spec.dialog?.images,
   };
 
