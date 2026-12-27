@@ -131,13 +131,10 @@ LookupOutcome _outcomeOf(TrackLyrics state, DateTime? wake) => switch (state) {
 };
 
 /// The state a recorded or computed end shows.
-TrackLyrics stateOfOutcome(
-  LookupOutcome outcome, {
-  required int asked,
-  required int off,
-}) => switch (outcome) {
-  LookupNotFound() => LyricsNotFound(asked: asked, off: off),
-  LookupPaused(:final until) => LyricsLookupPaused(until),
-  LookupFailed(:final reason, :final asked, :final retryAt) =>
-    LyricsLookupFailed(reason: reason, asked: asked, retryAt: retryAt),
-};
+TrackLyrics stateOfOutcome(LookupOutcome outcome, {required int asked}) =>
+    switch (outcome) {
+      LookupNotFound() => LyricsNotFound(asked: asked),
+      LookupPaused(:final until) => LyricsLookupPaused(until),
+      LookupFailed(:final reason, :final asked, :final retryAt) =>
+        LyricsLookupFailed(reason: reason, asked: asked, retryAt: retryAt),
+    };

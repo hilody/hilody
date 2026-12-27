@@ -58,7 +58,7 @@ void main() {
         cache: [_missed('a')],
         askedBefore: true,
       );
-      expect(r.state, const LyricsNotFound(asked: 1, off: 0));
+      expect(r.state, const LyricsNotFound(asked: 1));
       expect(r.sourcesToAsk, ['own']);
       expect(r.needsLookup, isTrue);
     });

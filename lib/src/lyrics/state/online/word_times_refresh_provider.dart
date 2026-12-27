@@ -18,6 +18,7 @@ import '../../domain/online/online_lyrics_ref.dart';
 import '../../domain/online/online_resolution.dart';
 import '../../domain/online/online_rows.dart';
 import '../lyrics_choice_commands.dart';
+import '../lyrics_settings.dart';
 import 'lyrics_sources_provider.dart';
 import 'online_lookup_providers.dart';
 
@@ -36,8 +37,7 @@ final wordTimesRefreshProvider = Provider<WordTimesRefresh>((ref) {
     backoff: ref.watch(onlineBackoffProvider),
     plugins: () => [
       for (final s in ref.read(lyricsSourcesProvider))
-        if (s.enabled &&
-            s.askable &&
+        if (s.askable &&
             (ref
                     .read(pluginConfigStatusProvider(s.id))
                     .value
@@ -65,6 +65,12 @@ final wordTimesRefreshProvider = Provider<WordTimesRefresh>((ref) {
     },
   );
   ref.onDispose(refresh.dispose);
+  // Off means no title is sent from now on. On the container: the pass runs
+  // with no view open, and a paused listener would miss the change.
+  final auto = ref.container.listen(lyricsAutoSearchProvider, (_, on) {
+    if (!on) refresh.forget();
+  });
+  ref.onDispose(auto.close);
   // "Xoá lời đã lưu" or a reject. The service's own writes are inserts.
   final db = ref.watch(appDatabaseProvider);
   final deletes = db

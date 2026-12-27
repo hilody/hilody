@@ -15,8 +15,7 @@ enum SourceProblem {
   paused,
 }
 
-/// One lyrics plugin as the lyrics module sees it: the user's order, switch
-/// and the plugin's state. [id] is the plugin install id and also the icon id.
+/// One lyrics plugin as the lyrics module sees it: the plugin and its state. [id] is the plugin install id and also the icon id.
 class LyricsSource {
   const LyricsSource({
     required this.id,
@@ -34,8 +33,8 @@ class LyricsSource {
   final int version;
   final LyricsSourceOrigin origin;
 
-  /// The user's switch for automatic lookups (a manual search may still ask a
-  /// disabled source on request).
+  /// False only for the track's own plugin after it was removed: it is never
+  /// asked. An installed plugin is always used.
   final bool enabled;
 
   /// Most severe first: broken, needs config, paused. Null when it can be
@@ -51,18 +50,6 @@ class LyricsSource {
   final SourceItem? item;
 
   bool get askable => problem == null;
-
-  /// This source with another switch.
-  LyricsSource withEnabled(bool enabled) => LyricsSource(
-    id: id,
-    name: name,
-    version: version,
-    origin: origin,
-    enabled: enabled,
-    problem: problem,
-    pausedUntil: pausedUntil,
-    item: item,
-  );
 
   /// This source as it would be with no pause on it.
   LyricsSource withoutPause() => LyricsSource(

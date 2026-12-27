@@ -66,12 +66,8 @@ void main() {
     container.listen(songSourcesProvider, (_, _) {});
   });
 
-  SongSourceActions actions() => container.read(songSourceActionsProvider);
-
-  List<String>? shown() => container
-      .read(songSourcesProvider)
-      ?.map((s) => '${s.id}${s.enabled ? '' : '-'}')
-      .toList();
+  List<String>? shown() =>
+      container.read(songSourcesProvider)?.map((s) => s.id).toList();
 
   Future<void> install(List<PluginRow> list) async {
     rows.add(list);
@@ -79,8 +75,9 @@ void main() {
   }
 
   test(
-    'all on in install order, from a file too; no song script, no row',
+    'every one in install order, from a file too; no song script, no row',
     () async {
+      expect(shown(), isNull);
       await install([
         _plugin('a'),
         _plugin('b', origin: 'file'),
@@ -91,63 +88,18 @@ void main() {
     },
   );
 
-  test('the order and switches are saved', () async {
-    await install([_plugin('a'), _plugin('b'), _plugin('c')]);
-    await actions().setEnabled('b', false);
-    await actions().reorder(['c', 'b', 'a']);
-    expect(shown(), ['c', 'b-', 'a']);
-    expect(store.read('library.song_sources'), [
-      {'id': 'c', 'on': true},
-      {'id': 'b', 'on': false},
-      {'id': 'a', 'on': true},
-    ]);
-    // Seen before one was removed and one installed.
-    await install([_plugin('a'), _plugin('b'), _plugin('d')]);
-    await actions().reorder(['a', 'c', 'b']);
-    expect(shown(), ['a', 'b-', 'd']);
-  });
-
-  test('a reorder keeps a source the screen did not list', () async {
-    await install([_plugin('a'), _plugin('b'), _plugin('c')]);
-    await actions().setEnabled('c', false);
-    await actions().reorder(['b', 'a']);
-    expect(shown(), ['b', 'a', 'c-']);
-  });
-
-  test('a switch that does not change writes nothing', () async {
-    await install([_plugin('a')]);
-    await actions().setEnabled('a', true);
-    expect(store.read('library.song_sources'), isNull);
-  });
-
-  test('a repeated id is saved once', () async {
-    await install([_plugin('a'), _plugin('b')]);
-    await actions().reorder(['b', 'b', 'a']);
-    expect(store.read('library.song_sources'), [
+  test('an old saved order and switch change nothing', () async {
+    await store.write('library.song_sources', [
       {'id': 'b', 'on': true},
-      {'id': 'a', 'on': true},
+      {'id': 'a', 'on': false},
     ]);
+    await install([_plugin('a'), _plugin('b')]);
+    expect(shown(), ['a', 'b']);
   });
 
-  test('a removed plugin drops out and comes back at the end, on', () async {
+  test('a removed plugin drops out', () async {
     await install([_plugin('a'), _plugin('b')]);
-    await actions().setEnabled('a', false);
     await install([_plugin('b')]);
     expect(shown(), ['b']);
-    await actions().setEnabled('b', false);
-    await install([_plugin('b'), _plugin('a')]);
-    expect(shown(), ['b-', 'a']);
-  });
-
-  test('nothing is written before the plugins are known', () async {
-    await store.write('library.song_sources', [
-      {'id': 'a', 'on': false},
-    ]);
-    expect(shown(), isNull);
-    await actions().setEnabled('a', true);
-    await actions().reorder(['b']);
-    expect(store.read('library.song_sources'), [
-      {'id': 'a', 'on': false},
-    ]);
   });
 }

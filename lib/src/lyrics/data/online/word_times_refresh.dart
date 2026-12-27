@@ -59,7 +59,7 @@ class WordTimesRefresh {
   final OnlineCacheStore _cache;
   final OnlineBackoff _backoff;
 
-  /// The install ids that can be asked for word times now, in the user's order.
+  /// The install ids that can be asked for word times now, in install order.
   final List<String> Function() _plugins;
   final bool Function() _offline;
   final ArtistSplitRules Function() _artistRules;
@@ -94,8 +94,9 @@ class WordTimesRefresh {
     _taken = false;
   }
 
-  /// The user deleted saved lyrics or refused the shown ones: what this entry
-  /// asked for or holds must not bring them back. The entry is not asked again.
+  /// The user deleted saved lyrics, refused the shown ones or turned the
+  /// automatic search off: what this entry asked for or holds is dropped. The
+  /// entry is not asked again.
   void forget() {
     _stop();
     _held = null;

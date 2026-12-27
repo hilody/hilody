@@ -65,7 +65,7 @@ void main() {
     expect(_source(_item('1')), isNot(_source(null)));
   });
 
-  test('a switch change keeps the item', () {
-    expect(_source(_item('1')).withEnabled(false).item, _item('1'));
+  test('dropping the pause keeps the item', () {
+    expect(_source(_item('1')).withoutPause().item, _item('1'));
   });
 }
