@@ -33,14 +33,25 @@ class CloudLockedView extends ConsumerWidget {
         if (a.kind == kind.name) a,
     ].length;
     final name = kind.shortTitle(context);
+    final lapsed = ref.watch(cloudSourceLapsedProvider(kind.name));
     return KEmpty(
       announce: true,
       aboveDock: true,
       icon: KIcons.lockClosed,
-      title: l10n.cloudLockedTitle(name),
-      message: accounts == 0
-          ? l10n.cloudLockedNoAccount(name)
-          : l10n.cloudLockedMessage(name),
+      // An account kept here means Pro was on once, so it says Pro is gone.
+      title: lapsed
+          ? l10n.cloudLockedLapsedTitle
+          : accounts == 0
+          ? l10n.cloudLockedTitle(name)
+          : l10n.cloudLockedOutTitle(name),
+      message: switch ((lapsed, accounts > 0)) {
+        (true, true) =>
+          kind.entry.lapsedText?.call(context) ??
+              l10n.cloudLockedLapsedMessage(name),
+        (true, false) => l10n.cloudLockedLapsedNoAccount,
+        (false, true) => l10n.cloudLockedMessage(name),
+        (false, false) => l10n.cloudLockedNoAccount(name),
+      },
       actions: [
         if (accounts > 0)
           FilledButton.tonal(

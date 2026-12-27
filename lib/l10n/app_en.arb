@@ -13297,8 +13297,26 @@
       }
     }
   },
-  "cloudLockedMessage": "Sign in to Hilody under Settings › Account to go on. Your {name} accounts and the songs in your Library stay.",
+  "cloudLockedMessage": "Sign in to Hilody under Settings › Account to go on. Downloaded songs stay on this device but cannot play yet. Your {name} accounts and the songs in your Library stay.",
   "@cloudLockedMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudLockedOutTitle": "{name} needs Hilody Pro. This device has no Pro now.",
+  "@cloudLockedOutTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudLockedLapsedTitle": "Hilody has not been able to check Pro again for 30 days.",
+  "cloudLockedLapsedNoAccount": "Connect to the internet and open Hilody again to go on.",
+  "cloudLockedLapsedMessage": "Connect to the internet and open Hilody again to go on, without signing in to {name} again. Downloaded songs still play. Your {name} accounts and the songs in your Library stay.",
+  "@cloudLockedLapsedMessage": {
     "placeholders": {
       "name": {
         "type": "String"

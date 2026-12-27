@@ -16116,7 +16116,25 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String cloudLockedMessage(String name) {
-    return 'Đăng nhập Hilody ở Cài đặt › Tài khoản để dùng tiếp. Tài khoản $name và bài trong Thư viện giữ nguyên.';
+    return 'Đăng nhập Hilody ở Cài đặt › Tài khoản để dùng tiếp. Bài đã giữ còn nguyên trên máy, nhưng chưa nghe được. Tài khoản $name và bài trong Thư viện giữ nguyên.';
+  }
+
+  @override
+  String cloudLockedOutTitle(String name) {
+    return '$name cần Hilody Pro. Máy này đang không có Pro.';
+  }
+
+  @override
+  String get cloudLockedLapsedTitle =>
+      'Hilody chưa kiểm tra lại được Pro trong 30 ngày qua.';
+
+  @override
+  String get cloudLockedLapsedNoAccount =>
+      'Nối mạng rồi mở lại Hilody để dùng tiếp.';
+
+  @override
+  String cloudLockedLapsedMessage(String name) {
+    return 'Nối mạng rồi mở lại Hilody để dùng tiếp, không phải đăng nhập lại $name. Bài đã giữ trên máy vẫn nghe được. Tài khoản $name và bài trong Thư viện giữ nguyên.';
   }
 
   @override

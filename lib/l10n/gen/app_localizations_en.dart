@@ -17414,7 +17414,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String cloudLockedMessage(String name) {
-    return 'Sign in to Hilody under Settings › Account to go on. Your $name accounts and the songs in your Library stay.';
+    return 'Sign in to Hilody under Settings › Account to go on. Downloaded songs stay on this device but cannot play yet. Your $name accounts and the songs in your Library stay.';
+  }
+
+  @override
+  String cloudLockedOutTitle(String name) {
+    return '$name needs Hilody Pro. This device has no Pro now.';
+  }
+
+  @override
+  String get cloudLockedLapsedTitle =>
+      'Hilody has not been able to check Pro again for 30 days.';
+
+  @override
+  String get cloudLockedLapsedNoAccount =>
+      'Connect to the internet and open Hilody again to go on.';
+
+  @override
+  String cloudLockedLapsedMessage(String name) {
+    return 'Connect to the internet and open Hilody again to go on, without signing in to $name again. Downloaded songs still play. Your $name accounts and the songs in your Library stay.';
   }
 
   @override
