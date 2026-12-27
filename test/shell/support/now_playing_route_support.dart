@@ -4,12 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/hilody.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
-import 'package:hilody/src/media/domain/library_keys.dart';
-import 'package:hilody/src/media/domain/track_id.dart';
-import 'package:hilody/src/media/domain/track_info.dart';
-import 'package:hilody/src/playback/domain/now_playing.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
-import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -108,7 +103,7 @@ Future<void> goToFromMenu(WidgetTester tester, String name) async {
 
 /// A page that asks before it drops what was typed, as the tag editor does.
 class EditPage extends StatefulWidget {
-  const EditPage();
+  const EditPage({super.key});
 
   @override
   State<EditPage> createState() => _EditPageState();
