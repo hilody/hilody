@@ -365,7 +365,7 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
         (installedAsync.isLoading && selected is! BuiltinSeekStyle);
     final scene = shown is DrawnSkin && shown.skin.isScene;
     final onRemove = actions.onRemoveSkin;
-    return SettingsScaffold.slivers(
+    final page = SettingsScaffold.slivers(
       title: l10n.settingsAppearanceSeekBar,
       parentPath: SettingsPaths.appearance,
       slivers: [
@@ -451,6 +451,20 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
           ),
         ),
       ],
+    );
+    // The default traversal reveals an item as if the held preview were not
+    // there, leaving it below the window and skipping the ones after it.
+    return FocusTraversalGroup(
+      policy: ReadingOrderTraversalPolicy(
+        requestFocusCallback:
+            (node, {alignmentPolicy, alignment, duration, curve}) {
+              node.requestFocus();
+              unawaited(
+                Scrollable.ensureVisible(node.context!, alignment: 0.5),
+              );
+            },
+      ),
+      child: page,
     );
   }
 

@@ -622,6 +622,76 @@ void main() {
     }
   }
 
+  for (final size in [
+    const Size(400, 640),
+    const Size(800, 393),
+    const Size(1400, 420),
+  ]) {
+    testWidgets('Tab goes through every option, both ways, none hidden, at '
+        '$size', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _opened(tester, SeekBarStyle.flat, size: size);
+      String label() {
+        final found = find.semantics
+            .byPredicate(
+              (n) =>
+                  n.getSemanticsData().flagsCollection.isFocused ==
+                  Tristate.isTrue,
+              describeMatch: (_) => 'focused node',
+            )
+            .evaluate();
+        return found.isEmpty
+            ? ''
+            : found.first.getSemanticsData().label.split('\n').first;
+      }
+
+      bool inBlock() {
+        final context = FocusManager.instance.primaryFocus?.context;
+        return context != null &&
+            context.findAncestorWidgetOfExactType<SeekTuneSection>() != null;
+      }
+
+      // Walks from the focused item until the focus leaves the block.
+      Future<List<String>> walk({required bool back}) async {
+        final seen = <String>[];
+        while (inBlock() && seen.length < 40) {
+          final rect = FocusManager.instance.primaryFocus!.rect;
+          final held = tester.getRect(find.byType(SeekDemoBar)).bottom;
+          expect(rect.top, greaterThanOrEqualTo(held), reason: label());
+          expect(rect.bottom, lessThanOrEqualTo(size.height), reason: label());
+          seen.add(label());
+          if (back) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          if (back) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+          await tester.pumpAndSettle();
+        }
+        return seen;
+      }
+
+      for (var i = 0; i < 40 && !inBlock(); i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+      }
+      final forward = await walk(back: false);
+      // Head, then 3 + 2 + 3 + 4 choices.
+      expect(forward.first, 'Customise Flat bar');
+      expect(forward, containsAll(['Thin', 'None', 'Comet']));
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(await walk(back: true), forward.reversed.toList());
+      final options = tester
+          .widgetList<KSegmentedRow<Object?>>(
+            find.byWidgetPredicate((w) => w is KSegmentedRow),
+          )
+          .where((r) => r.inline != null)
+          .fold(0, (sum, r) => sum + r.segments.length);
+      expect(forward.length, options + 1);
+      semantics.dispose();
+    });
+  }
+
   testWidgets('keyboard: the head, then reset, then the rows', (tester) async {
     final semantics = tester.ensureSemantics();
     await _opened(tester, SeekBarStyle.squiggle, size: const Size(1400, 1500));
