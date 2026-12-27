@@ -40,8 +40,9 @@ abstract interface class TelegramSponsoredApp {
 /// (a tap on it is the page's, and opens the link) and, with [sound], pauses the
 /// music while it plays and resumes it when disposed, only if it paused it; a
 /// silent one leaves the music alone. It stops while the app is in the
-/// background and frees everything when disposed. When it cannot play it calls
-/// [failed]: the page then shows the still picture and keeps the link button.
+/// background and frees everything when disposed. Until its first frame it draws
+/// nothing: the still picture lies under it. When it cannot play it calls
+/// [failed]: the page then takes it off and keeps the link button.
 final class SponsoredVideo {
   const SponsoredVideo({
     required this.file,

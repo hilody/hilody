@@ -117,6 +117,14 @@ class _SponsoredVideoPageState extends State<SponsoredVideoPage> {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
+                        // Under the player: seen while it loads, and
+                        // instead of it when it cannot play.
+                        if (media != null)
+                          SponsoredPicture(
+                            feed: widget.feed,
+                            file: media.file,
+                            video: true,
+                          ),
                         if (media != null && !_failed)
                           widget.feed.app.videoPlayer(
                             context,
@@ -127,9 +135,7 @@ class _SponsoredVideoPageState extends State<SponsoredVideoPage> {
                                 if (mounted) setState(() => _failed = true);
                               },
                             ),
-                          )
-                        else
-                          const SponsoredStill(),
+                          ),
                         // Over the player: a tap is the link's.
                         Semantics(
                           button: true,

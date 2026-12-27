@@ -698,13 +698,23 @@ void main() {
     testWidgets('that cannot play keeps the still and the link', (
       tester,
     ) async {
-      final app = video(TgAdMediaKind.silentVideo, fails: true);
+      final app = video(TgAdMediaKind.silentVideo, fails: true)
+        ..telegram.cover = pixel;
       final feed = await showAds(tester, app);
       await tapAt(tester, find.byIcon(KIcons.openFull));
       expect(find.text('PLAYER'), findsNothing);
-      expect(find.byType(SponsoredStill), findsOneWidget);
+      expect(find.byType(Image), findsOneWidget);
       await tapAt(tester, button.last);
       expect(app.opened, hasLength(1));
+      await done(tester, feed);
+    });
+
+    testWidgets('has its still under the player', (tester) async {
+      final app = video(TgAdMediaKind.video)..telegram.cover = pixel;
+      final feed = await showAds(tester, app);
+      await tapAt(tester, find.byIcon(KIcons.openFull));
+      expect(find.text('PLAYER'), findsOneWidget);
+      expect(find.byType(Image), findsOneWidget);
       await done(tester, feed);
     });
 
