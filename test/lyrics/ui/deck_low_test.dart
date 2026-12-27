@@ -17,6 +17,7 @@ import 'package:hilody/src/lyrics/ui/deck_plain.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/ui/deck_words.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
+import 'package:hilody/src/lyrics/ui/style/bounce_ball.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_lyric_state.dart';
 import 'package:hilody/src/lyrics/ui/style/chat_row.dart';
 import 'package:hilody/src/lyrics/ui/style/code_ground.dart';
@@ -376,6 +377,28 @@ void main() {
     expect(ball.bottom, lessThan(word.center.dy));
     expect(tester.getSize(find.byType(KTextSweep).first).height, 36);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the room over a bouncing line counts that over the ground of '
+      'the skin', (tester) async {
+    final bare = ResolvedLyricsStyle(
+      LyricsStyle.list,
+      skin: const LyricsSpec(
+        kind: LyricsSkinKind.list,
+        list: LyricsList(reveal: LyricsReveal.bounce),
+      ),
+    );
+    for (final (resolved, room) in [(_bouncing, 1.0), (bare, 9.0)]) {
+      await _page(tester, resolved: resolved, lyrics: _words('aa bb cc'));
+      // The ground of the skin already stands clear over the words, which
+      // start a pixel into their row.
+      expect(
+        tester.getTopLeft(find.byType(KTextSweep).first).dy -
+            tester.getTopLeft(find.byType(BounceBall)).dy,
+        room,
+      );
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('the ball of the deck fades out as the next line comes, the '

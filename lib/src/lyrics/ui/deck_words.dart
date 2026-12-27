@@ -39,7 +39,7 @@ const double _nextSize = 19;
 const double _nextRow = 28;
 
 /// A row of sung words a ball bounces over is this tall against their size,
-/// with this much room over the first one.
+/// and the first one has this much room over it, that of a ground counted.
 const double _ballRow = 36 / 23;
 const double _ballRoom = KSpace.x2;
 
@@ -361,6 +361,12 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
     final unsung = look.unsung(lyricUnsungOnCover, theme.colorScheme);
     final ink = look.deckInk(theme.colorScheme);
     final glow = look.wordsGlow(theme.colorScheme);
+    final over = !ball
+        ? 0.0
+        : math.max(
+            0.0,
+            _ballRoom - look.wordsTop(theme.colorScheme, widget.low),
+          );
     Widget lined(Color accent, List<Shadow>? shadows, KSweepMark? mark) =>
         TranslatedLineText(
           original: sung.text,
@@ -395,7 +401,7 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
                   mark: mark,
                 ),
           roll: LineRoll(
-            limit: widget.room - (ball ? _ballRoom : 0),
+            limit: widget.room - over,
             position: position,
             range: range,
             // The next row is where the ball lands: it is in sight under the
@@ -457,7 +463,7 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
           clock: still || replaced ? null : position,
           accent: accent,
           child: Padding(
-            padding: const EdgeInsets.only(top: _ballRoom),
+            padding: EdgeInsets.only(top: over),
             child: lined_,
           ),
         );
