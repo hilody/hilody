@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../tokens/k_motion.dart';
+import 'floating_pill/k_floating_cover.dart';
 
 /// Floats [list] (a `KSuggestionList`) above [child], the box the user types
 /// in: as wide as it, 6 above its top edge, and never taller than the room
@@ -116,10 +117,13 @@ class _KSuggestionAnchorState extends State<KSuggestionAnchor>
   }
 
   @override
-  Widget build(BuildContext context) => OverlayPortal.overlayChildLayoutBuilder(
-    controller: _portal,
-    overlayChildBuilder: _buildList,
-    child: widget.child,
+  Widget build(BuildContext context) => KFloatingCover(
+    active: widget.list != null,
+    child: OverlayPortal.overlayChildLayoutBuilder(
+      controller: _portal,
+      overlayChildBuilder: _buildList,
+      child: widget.child,
+    ),
   );
 
   Widget _buildList(BuildContext context, OverlayChildLayoutInfo info) {

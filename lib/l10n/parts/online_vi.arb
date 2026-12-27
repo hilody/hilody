@@ -31,6 +31,15 @@
     }
   },
   "onlineServerDownMessage": "Máy chủ của nguồn không trả lời. Thử lại sau ít phút.",
+  "onlineInsecureTitle": "Không tạo được kết nối bảo mật tới {source}.",
+  "@onlineInsecureTitle": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineInsecureMessage": "Không xác minh được máy chủ của nguồn. Thử lại sau.",
   "onlineBusyTitle": "{source} đang bận.",
   "@onlineBusyTitle": {
     "placeholders": {

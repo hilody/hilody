@@ -80,6 +80,11 @@ void main() {
           OnlineFailureKind.server: (RemoteFailureKind.busy, null, null),
           OnlineFailureKind.internal: (RemoteFailureKind.busy, null, null),
           OnlineFailureKind.network: (RemoteFailureKind.offline, null, null),
+          OnlineFailureKind.insecure: (
+            RemoteFailureKind.track,
+            RemoteFailureCause.insecure,
+            codeTls,
+          ),
         };
 
     for (final kind in OnlineFailureKind.values) {

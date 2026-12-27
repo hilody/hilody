@@ -1854,12 +1854,13 @@ void main() {
           (
             'the seek bar moves',
             100,
-            (host) async => tick(host, 300),
+            // A whole second: the bar skips moves under a pixel.
+            (host) async => tick(host, 1100),
             () => find
                 .byWidgetPredicate(
                   (w) =>
                       w is KWaveformSeekBar &&
-                      w.position == const Duration(milliseconds: 300),
+                      w.position == const Duration(milliseconds: 1100),
                 )
                 .evaluate()
                 .isNotEmpty,

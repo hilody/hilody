@@ -11,6 +11,9 @@ enum OnlineFailureStyle {
   /// The app gave the source other work first: nothing is wrong with it.
   busy,
 
+  /// The source's certificate or TLS setup was refused.
+  insecure,
+
   /// 429 or a pause.
   rateLimited,
 
@@ -32,6 +35,7 @@ OnlineFailureStyle failureStyleOf(OnlineFailureKind kind) => switch (kind) {
   OnlineFailureKind.unsupported ||
   OnlineFailureKind.pluginChanged => OnlineFailureStyle.serverDown,
   OnlineFailureKind.busy => OnlineFailureStyle.busy,
+  OnlineFailureKind.insecure => OnlineFailureStyle.insecure,
   OnlineFailureKind.rateLimited ||
   OnlineFailureKind.paused => OnlineFailureStyle.rateLimited,
   OnlineFailureKind.needsConfig ||

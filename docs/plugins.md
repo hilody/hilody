@@ -146,6 +146,16 @@ Code: `lib/src/plugins/domain/{catalog,net}/` and `lib/src/plugins/data/{net,rep
   Connect 10 s, total 20 s; timeout/cancel completes result first, then
   `close(force: true)`. Stops at first byte past cap. No `FetchFailure` carries
   an address or body.
+- **Extra roots (`net/tls_roots.dart`).** Android only: the plugin clients
+  (`PluginHttpClient`, hence script fetches, the stream proxy and covers, and
+  `HttpFetcher`) trust the system roots plus DigiCert TLS RSA4096 Root G5 and
+  ECC P384 Root G5, which Android 13 and older lack. Chain, host name and date
+  are still checked.
+- **TLS failures.** `PluginHttpFailure.tls` is a refused certificate, host name
+  or protocol (a connection dropped mid-handshake stays `network`). Scripts see
+  `network`; the run remembers it, so the run log says `tls`, online pages say
+  the connection is not secure, and a refused stream host skips that track
+  instead of pausing as offline.
 - **`RepoAddressGuard` (`repos/repo_address_guard.dart`).** Stored-repo
   package/icon fetches use `effectiveAddressKind(stored, fresh)`: `public` wins
   (stored `local` resolving `public` upgrades), refresh never downgrades

@@ -448,7 +448,7 @@ class _TagFieldState extends State<TagField> {
       child: field,
     );
     if (widget.suggestions == null) return marked;
-    return Focus(
+    final suggesting = Focus(
       canRequestFocus: false,
       skipTraversal: true,
       onKeyEvent: _onKey,
@@ -463,6 +463,8 @@ class _TagFieldState extends State<TagField> {
             )
           : marked,
     );
+    // The list lies over the form: the floating player makes way for it.
+    return KFloatingCover(active: _matches.isNotEmpty, child: suggesting);
   }
 }
 

@@ -250,6 +250,15 @@
       }
     }
   },
+  "librarySelectionCleared": "{count, plural, =1{Deselected 1 song} other{Deselected {count} songs}}",
+  "@librarySelectionCleared": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "librarySelectionGone": "The selected songs are no longer in the library",
   "libraryDurationHoursMinutes": "{hours} h {minutes} min",
   "@libraryDurationHoursMinutes": {

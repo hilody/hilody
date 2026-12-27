@@ -129,6 +129,23 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   names a source, and `fake_cloud_journey_test.dart` runs two fake ones.
   `sharesWithAi: false` keeps every song of a source from the AI
   ([ai.md](ai.md#sources-kept-from-the-ai)).
+  A source changes the pages only through optional fields of its
+  `CloudSourceEntry`; without one the page is as before:
+
+  | Field | Where |
+  |---|---|
+  | `lockedText`, `lapsedText` | the text of the locked page without Pro, and after a lapsed check |
+  | `rescanTexts` | the line under "rescan everything", and what is said before it, which then asks first |
+  | `folderRow` | icon, title and second line of a folder in `CloudLibrarySection` |
+  | `folderRemoveTexts` | replace the lines about the server under "remove from library" and in its question |
+  | `libraryAddRows` | replaces "add folder" in `CloudLibrarySection` |
+  | `rootTop`, `rootEmpty` | above the folders of an account's root page, and the whole page while it has none; rows under the folders are `folderInserts` |
+  | `rootIsLibrary` | the root page lists the Library folders: a removed one leaves it at once, whatever the source still lists, and an added one has it read again |
+  | `about` | a section of Settings › About, one per distinct section |
+
+  A source's own account page may take `CloudLibrarySection` and
+  `RescanActions`, and `FolderLocation(sourceUid: accountUid, key: folderKey)`
+  is the Library › Folders page of one of its folders.
   The state of an account on a song row (`cloudAccountStatesAppOverride`,
   `cloudAvailabilityOf`) is decided in this order: removed, `unusable` (no
   source for the kind, or its Pro feature is locked), gone, then the sync
@@ -236,7 +253,10 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   `startSchedule` checks accounts that scan at startup and every 5 min (`every`) while
   `cloudSyncProvider` lives, calling `resumeWaiting()` on `unmetered`. Missing/expired
   checkpoints (`cloud.fullRescanInterval`, default `'1d'`) force full traversal;
-  reliable unchanged tree etag skips between full scans. Metered sync defaults off
+  reliable unchanged tree etag skips between full scans. A rescan the user asks
+  for (`fullRescan`) first drops the scan nodes and folder checkpoints
+  (`restartListing`), once per press, so the source walks from the start even if
+  the pass fails, waits for Wi-Fi or the app closes. Metered sync defaults off
   (`cloud.useMeteredData`; explicit full scan overrides). Each page commits
   deltas/nodes/checkpoint atomically; partial marker stops restarted traversals
   marking earlier pages missing; unknown cursor restarts full scan; out-of-scope
@@ -244,6 +264,14 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   file ID or `(size, etag)` (drop both checkpoints if unproven); renames at
   constant revision rebuild `name_key` and filename-derived title fields while
   keeping tagged titles, and audio revision changes clear stale `cover_key`.
+  A listing may name a song (`RemoteEntry.title`, `artist`, `duration`; a source
+  that leaves them null keeps file names). The names stand in while no read has
+  reached the row (`tags_version` 0, no codec or album): they are written with a
+  new or replaced file and again only when they or the file name change. A tag
+  read replaces them; a blank tag or an unreadable file keeps them
+  (`standIn` of `PendingTrackSnapshot`). A listing never rewrites a read row or
+  one with `track_edits`, and a read does not fill a field the user edited; the
+  names it kept are stored as the original of that edit.
   Tag enrichment runs scan-priority range reads (4 workers, 2 metered) with
   user `LibraryReadRules` and records `cloudTagsVersion` (`5` in
   `cloud_versions.dart`, separate from local `tagsPassVersion` so local tag
@@ -365,8 +393,25 @@ For a source with `CloudSourceTraits.loginInKeyring`; Subsonic and WebDAV keep
   `remove` runs wins: the account stays and `remove` throws a `StateError`. A
   login it has asked the server to end no longer counts as signed in (memory
   only).
+- **Telling the user (`CloudSourceEntry.signOut`, optional):** with it the
+  delete question stays open and busy while `remove` runs, and the message
+  afterwards says how to end the session (`failed`) when `remove` answered
+  false, or `done` when it ended. The question closes after 10 seconds even
+  when `remove` still runs; the message comes when it ends. `lead` and `kept`
+  are the source's own first and last lines of the question. Without `signOut`
+  the question closes at once.
+- **Before anything is typed**, a sign-in page asks
+  `cloudKeyringCheckProvider`: it writes an empty entry under a new name and
+  deletes it (`CloudLoginVault.works`). False means the sign-in could not be
+  kept. An entry it cannot delete stays on the waiting list for the next start.
 - **A page of the source** borrows the account's connection with
   `withCloudAccount`, and shows `AccountStatusBand` with `cloudStatusProvider`.
+  A flow that outlives its page (a notifier) uses `withCloudAccountFrom` with its
+  `Ref`.
+- **A page that shows a secret** holds `secureScreenProvider` while the secret is
+  on screen (`SecureScreen.hold`, release in `dispose`): Android blocks
+  screenshots and recording until the last hold is released, other systems do
+  nothing. Links open through `linkOpenerProvider`.
 
 ## Playback, play touch, and lyrics
 
@@ -699,6 +744,13 @@ Code: `hilody-cloud/packages/hilody_source_api/lib/src/cloud/browse/`,
   returns to the same folder, tab and scroll; a page opened locked is not
   built and asks the server nothing. A load the lock cut off runs again on
   unlock (`retryAfterUnlock`); a failure from before the lock stays.
+  The text says why: no account kept = Pro was never there; an account kept =
+  this device has no Pro now (signed out or revoked);
+  `cloudSourceLapsedProvider` = Pro could not be checked again in time, where
+  `CloudSourceEntry.lapsedText` may replace the common text.
+- **A source this build does not have:** its stored paths may be its own ids,
+  so song, album and artist menus link into no folder of it, offer no path to
+  copy, and the tag editor shows none.
 - **Detail pages (`library/detail/`):** `CloudDetailAccountGate` binds routes to
   `:uid` (switches viewed account if active; gone view if removed);
   `CloudDetailShell` checks `accountUidOf` to drop stale data. `DetailFrame`

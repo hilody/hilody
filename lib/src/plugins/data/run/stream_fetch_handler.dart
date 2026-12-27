@@ -134,6 +134,7 @@ class StreamFetchHandler {
     );
     switch (answer) {
       case Err(:final error):
+        if (error == PluginHttpFailure.tls) context.tlsFailed = true;
         table.end(entry);
         return EngineStreamReply.empty(_outcomeOf(error));
       case Ok(:final value):
@@ -208,6 +209,7 @@ class StreamFetchHandler {
         PluginHttpFailure.tooLarge => EngineFetchOutcome.invalidResponse,
         PluginHttpFailure.cancelled => EngineFetchOutcome.abandoned,
         PluginHttpFailure.network ||
+        PluginHttpFailure.tls ||
         PluginHttpFailure.unreachable ||
         PluginHttpFailure.timeout ||
         PluginHttpFailure.connectTimeout => EngineFetchOutcome.network,
