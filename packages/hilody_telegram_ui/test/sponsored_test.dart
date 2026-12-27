@@ -718,6 +718,37 @@ void main() {
       await done(tester, feed);
     });
 
+    testWidgets('has the name and the button on one line on the desktop', (
+      tester,
+    ) async {
+      for (final size in [phone, desktop]) {
+        for (final scale in [1.0, 2.0]) {
+          final app = FakeSponsoredApp();
+          app.ads([
+            ad(
+              1,
+              title: 'Nhà tài trợ mẫu có cái tên rất dài ' * 3,
+              media: TgAdMedia(
+                TgAdMediaKind.silentVideo,
+                file(app, 1, [1, 2, 3]),
+              ),
+            ),
+          ]);
+          final feed = await showAds(tester, app, size: size, text: scale);
+          await tapAt(tester, find.byIcon(KIcons.openFull));
+          expect(tester.takeException(), isNull, reason: '$size $scale');
+          final name = tester.getRect(find.textContaining('cái tên rất dài'));
+          final link = tester.getRect(button);
+          expect(
+            link.left >= name.right,
+            size == desktop,
+            reason: '$size $scale',
+          );
+          await done(tester, feed);
+        }
+      }
+    });
+
     testWidgets('gives the player the bytes, and closes on Back', (
       tester,
     ) async {
