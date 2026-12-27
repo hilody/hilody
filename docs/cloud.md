@@ -727,9 +727,14 @@ Code: `hilody-cloud/packages/hilody_source_api/lib/src/cloud/browse/`,
     given. Position 0 never waits: in a folder without songs (so far) it
     stands under the folders or under the empty line.
   - **Size:** the list's width (no padding on mobile, the card gutter on
-    desktop) and at most 800 dp of height, so the row sizes and pads
-    itself. A row
-    that changes height above the view moves the songs by that much.
+    desktop) and as high as the row makes itself, so the row sizes and pads
+    itself. A row that fills any height (an `Align`, a `Column`) gets that of
+    its content; one whose content has none either (its build failed, or it
+    holds a list or a `LayoutBuilder`) is cut to 800 dp (`FiniteRow`,
+    `folder/folder_insert_layout.dart`). A row that comes, goes or changes
+    height above the song in view leaves that song where it is
+    (`SteadySliverList`); at the start of the list it shows and moves the
+    songs down.
   - **`key`:** unique in the folder and stable, or the row's state is lost.
   - **What the app does not do:** rows are not played, queued, counted,
     selected or reached by the fast scroller. They stay while songs are
