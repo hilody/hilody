@@ -57,6 +57,9 @@ class RunFault {
 
   /// The first failing host `fetch` of the run, when there was one.
   final FetchFailureInfo? fetch;
+
+  /// The host's secure connection was refused.
+  bool get insecure => fetch?.kind == FetchFailureKind.tls;
 }
 
 /// The fault a failed host `fetch` stands for on its own.
