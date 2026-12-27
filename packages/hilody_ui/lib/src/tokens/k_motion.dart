@@ -7,6 +7,10 @@ abstract final class KMotion {
   static const Duration normal = Duration(milliseconds: 250);
   static const Duration slow = Duration(milliseconds: 400);
 
+  /// The mobile dock rising back into place after a page without it.
+  static const Duration dockArrive = Duration(milliseconds: 350);
+  static const Curve dockArriveCurve = Curves.easeOutCubic;
+
   /// A detail / sub-page (`KDetailPage`) coming in and going out.
   static const Duration pageIn = Duration(milliseconds: 280);
   static const Duration pageOut = Duration(milliseconds: 240);

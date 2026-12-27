@@ -267,6 +267,7 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | Collection sort / filter / detail / menu | `KListSortFilterBar`, `KFilterField`, `showKSortDialog`, `showKSortPopover`, `KDetailHero`, `KDetailLayout`, `showKLayeredMenu` |
 | One page per tab, swiped on mobile, under a tab bar | `KTabPager` (the caller holds `selectedIndex`; `position` drives the underline) |
 | Multi-select action bar | `KSelectionPanel` |
+| A floating control above the mobile dock (it drops when the dock folds) | `KDockFollow` around it |
 | Fast scrolling on long lists | `KFastScroller` (thumb, group bubble, jump sheet, desktop type-ahead) |
 | Dialogs, confirmations, sheets, side sheets | `showKDialog`, `confirmAction`, `KDestructiveButton`, `showKSheet`, `showKAnchoredPanel`, `showKSideSheet` / `showKAdaptiveSheet`, `KBusyModalScope`, `KModalCloseOnce` |
 | Pull-down full-screen pages (Now Playing, chat) | `KPullPage`, `KPullArea`, `KPullController`, `KBackSwipeHost`. `KPullArea` is for a handle the scroll view does not drive: a block pinned outside it, or a mouse drag (a scrolling page swallows those) |
