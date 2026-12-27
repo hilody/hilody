@@ -13,10 +13,25 @@ abstract interface class LinkOpener {
   Future<bool> share(Uri link);
 }
 
+/// Opens a link the user was asked about first, under the wider rule
+/// [isExternalLink]. Apart from [LinkOpener] so that only the callers that
+/// ask get the wider rule.
+abstract interface class ExternalLinkOpener {
+  /// Like [LinkOpener.open], for links that pass [isExternalLink].
+  Future<bool> openExternal(Uri link);
+}
+
 /// The one rule every [LinkOpener] applies before it calls the system:
 /// scheme `https`, a host, no user info.
-bool isOpenableLink(Uri link) =>
-    link.isScheme('https') &&
+bool isOpenableLink(Uri link) => link.isScheme('https') && _hasPlainHost(link);
+
+/// The rule of [ExternalLinkOpener]: `https` or `http` with a host and no user
+/// info, or any `tg:` link.
+bool isExternalLink(Uri link) =>
+    link.isScheme('tg') ||
+    ((link.isScheme('https') || link.isScheme('http')) && _hasPlainHost(link));
+
+bool _hasPlainHost(Uri link) =>
     link.host.isNotEmpty &&
     link.userInfo.isEmpty &&
     !link.authority.contains('@');
