@@ -8,6 +8,7 @@ import 'package:hilody/src/playback/state/small_player_providers.dart';
 import 'package:hilody/src/playback/ui/mini_player.dart';
 import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/queue_strip.dart';
 import 'package:hilody/src/shell/ui/chat_host_shell.dart';
 import 'package:hilody/src/shell/ui/mobile_player_panel_layers.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -40,6 +41,15 @@ void main() {
     expect(value, inExclusiveRange(0.05, 0.9));
     // Widening with the way already made, not a thin column.
     expect(panelRect(tester)!.left, closeTo(pill.left * (1 - value), 1));
+    // The title and Next, which the pill lacks, are not drawn beside it.
+    expect(
+      find.descendant(
+        of: find.byType(PanelFlightClip),
+        matching: find.byType(StripText),
+      ),
+      findsWidgets,
+    );
+    expect(flightRect(tester), panelRect(tester));
     await oneCover(tester, 40, 'opening');
     expect(panelRect(tester), const Rect.fromLTWH(0, 0, 400, 800));
 
@@ -70,6 +80,7 @@ void main() {
     c.read(nowPlayingPanelProvider.notifier).openQueue();
     await tester.pump(const Duration(milliseconds: 16));
     expect(covers(), {'flight'});
+    expect(flightRect(tester), panelRect(tester));
     await oneCover(tester, 80, 'opening the queue');
     expect(panelState(tester).value, 2);
 

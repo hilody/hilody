@@ -754,7 +754,15 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
                 if (isUp && !isSettled && _pageFlight != null)
                   Positioned.fill(
                     child: ExcludeSemantics(
-                      child: IgnorePointer(child: _movingFlight()),
+                      child: IgnorePointer(
+                        child: _pill.chosen
+                            ? PanelFlightClip(
+                                animation: _animation,
+                                geometry: _geometry,
+                                child: _movingFlight(),
+                              )
+                            : _movingFlight(),
+                      ),
                     ),
                   ),
                 // While the page's top is under the bar, and not under the

@@ -53,8 +53,13 @@ Future<void> oneCover(WidgetTester tester, int frames, String when) async {
 }
 
 /// The panel as it is cut now; null while it is down.
-Rect? panelRect(WidgetTester tester) {
-  final layer = find.byType(PanelSurfaceLayer);
+Rect? panelRect(WidgetTester tester) => _cutOf(tester, PanelSurfaceLayer);
+
+/// What of the flying pieces can be seen: nothing is drawn outside it.
+Rect? flightRect(WidgetTester tester) => _cutOf(tester, PanelFlightClip);
+
+Rect? _cutOf(WidgetTester tester, Type cutter) {
+  final layer = find.byType(cutter);
   if (layer.evaluate().isEmpty) return null;
   final clip = find
       .descendant(of: layer, matching: find.byType(ClipRRect))
