@@ -182,10 +182,13 @@ void main() {
     final inset = _inset(tester);
     final rise = (800 - mini.top) / 2;
     double opacity() => tester
-        .widget<Opacity>(
-          find.ancestor(of: bottomBar(), matching: find.byType(Opacity)).first,
+        .widget<FadeTransition>(
+          find
+              .ancestor(of: bottomBar(), matching: find.byType(FadeTransition))
+              .first,
         )
-        .opacity;
+        .opacity
+        .value;
 
     await _leaveAndReturn(tester, c);
     expect(
