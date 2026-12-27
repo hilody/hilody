@@ -127,7 +127,7 @@ void main() {
       final handle = tester.ensureSemantics();
       final c = await openChat(tester, shell, plugins: const [], bind: false);
       expect(find.text('Chọn một dịch vụ AI'), findsOneWidget);
-      expect(find.text('Mở kho plugin AI'), findsOneWidget);
+      expect(find.text('Mở kho'), findsOneWidget);
       expect(find.textContaining('MCP'), findsNothing);
       expect(byEnabledState('Gửi', enabled: true), findsNothing);
       expect(byEnabledState('Gửi', enabled: false), findsNothing);

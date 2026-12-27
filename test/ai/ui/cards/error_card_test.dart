@@ -90,7 +90,7 @@ List<_Row> _rows() => [
     body:
         'API key sai hoặc đã bị thu hồi. '
         'Sửa trong cài đặt của plugin rồi thử lại.',
-    button: 'Mở cài đặt plugin',
+    button: 'Mở cài đặt',
   ),
   (
     name: 'quota',
@@ -108,7 +108,7 @@ List<_Row> _rows() => [
     body:
         'Plugin báo còn thiếu cài đặt. '
         'Mở cài đặt của plugin để điền rồi thử lại.',
-    button: 'Mở cài đặt plugin',
+    button: 'Mở cài đặt',
   ),
   (
     name: 'model not found',
@@ -126,7 +126,7 @@ List<_Row> _rows() => [
     body:
         'claude-sonnet-4-5 không nhận thêm được. '
         'Mở cuộc mới để tiếp tục; cuộc này vẫn đọc được.',
-    button: 'Cuộc trò chuyện mới',
+    button: 'Cuộc mới',
   ),
   (
     name: 'too large to send',
@@ -136,7 +136,7 @@ List<_Row> _rows() => [
     body:
         'Hilody đã rút gọn các lượt cũ mà vẫn quá giới hạn gửi. '
         'Mở cuộc mới, hoặc gửi một tin ngắn hơn.',
-    button: 'Cuộc trò chuyện mới',
+    button: 'Cuộc mới',
   ),
   (
     name: 'blocked by the model',
@@ -392,17 +392,17 @@ void main() {
       expect(find.text('Thử lại'), findsOneWidget);
     });
 
-    testWidgets('Mở cài đặt plugin opens the plugin page', (tester) async {
+    testWidgets('Mở cài đặt opens the plugin page', (tester) async {
       final row = _stored('key', kind: 'auth');
       final setup = await pumpCard(tester, row, messages: [userRow(1), row]);
-      await tester.tap(find.text('Mở cài đặt plugin'));
+      await tester.tap(find.text('Mở cài đặt'));
       await settle(tester);
       expect(setup.host.calls, [
         'openSettings /settings/plugins/p/plugin-1?section=config',
       ]);
     });
 
-    testWidgets('Mở cài đặt plugin without a plugin opens AI chat settings', (
+    testWidgets('Mở cài đặt without a plugin opens AI chat settings', (
       tester,
     ) async {
       final row = AiMessage(
@@ -415,7 +415,7 @@ void main() {
         createdAt: _t0,
       );
       final setup = await pumpCard(tester, row, messages: [userRow(1), row]);
-      await tester.tap(find.text('Mở cài đặt plugin'));
+      await tester.tap(find.text('Mở cài đặt'));
       await settle(tester);
       expect(setup.host.calls, ['openSettings /settings/ai']);
     });
@@ -442,10 +442,10 @@ void main() {
       expect(setup.container.read(modelPickerRequestProvider), isTrue);
     });
 
-    testWidgets('Cuộc trò chuyện mới opens a new conversation', (tester) async {
+    testWidgets('Cuộc mới opens a new conversation', (tester) async {
       final row = _stored('context_length', kind: 'invalidResponse');
       final setup = await pumpCard(tester, row, messages: [userRow(1), row]);
-      await tester.tap(find.text('Cuộc trò chuyện mới'));
+      await tester.tap(find.text('Cuộc mới'));
       await settle(tester);
       expect(setup.session.calls, contains('new'));
     });
@@ -527,8 +527,8 @@ void main() {
         );
         expect(find.text('Cuộc này quá dài để gửi'), findsOneWidget);
         expect(find.text('Thử lại'), findsNothing);
-        expect(find.text('Cuộc trò chuyện mới'), findsOneWidget);
-        await tester.tap(find.text('Cuộc trò chuyện mới'));
+        expect(find.text('Cuộc mới'), findsOneWidget);
+        await tester.tap(find.text('Cuộc mới'));
         await settle(tester);
         expect(setup.session.calls.where((c) => c == 'new'), hasLength(1));
 
@@ -540,8 +540,8 @@ void main() {
         ]);
         await settle(tester);
         expect(find.text('Thử lại'), findsNothing);
-        expect(find.text('Cuộc trò chuyện mới'), findsOneWidget);
-        await tester.tap(find.text('Cuộc trò chuyện mới'));
+        expect(find.text('Cuộc mới'), findsOneWidget);
+        await tester.tap(find.text('Cuộc mới'));
         await settle(tester);
         expect(setup.session.calls.where((c) => c == 'new'), hasLength(2));
 
@@ -553,7 +553,7 @@ void main() {
           chatMessage(6, state: AiMessageState.complete),
         ]);
         await settle(tester);
-        expect(find.text('Cuộc trò chuyện mới'), findsNothing);
+        expect(find.text('Cuộc mới'), findsNothing);
         expectNoButtons();
 
         // Superseded by a new user row: action disappears.
@@ -564,7 +564,7 @@ void main() {
           userRow(6),
         ]);
         await settle(tester);
-        expect(find.text('Cuộc trò chuyện mới'), findsNothing);
+        expect(find.text('Cuộc mới'), findsNothing);
         expectNoButtons();
       },
     );
@@ -693,7 +693,7 @@ void main() {
     ) async {
       final row = _stored('key', kind: 'auth');
       await pumpCard(tester, row, messages: [userRow(1), row, userRow(3)]);
-      expect(find.text('Mở cài đặt plugin'), findsNothing);
+      expect(find.text('Mở cài đặt'), findsNothing);
     });
 
     testWidgets('a retried round makes the earlier card read-only', (
