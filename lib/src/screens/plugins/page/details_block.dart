@@ -65,7 +65,8 @@ class DetailsBlock extends ConsumerWidget {
               ),
             ),
           ),
-        if (webPage != null)
+        // An AI run never gets the session, so there is nothing to switch.
+        if (webPage != null && !(data.manifest?.kind.isAi ?? false))
           KSwitchRow(
             leading: const Icon(KIcons.webSession),
             title: Text(l10n.pluginsWebSession),

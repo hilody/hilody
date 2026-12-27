@@ -30,6 +30,8 @@ class SendButton extends StatelessWidget {
     if (action == ComposerAction.stop) {
       final label = toolsRunning ? l10n.aiChatStopTools : l10n.aiChatStop;
       return Semantics(
+        // Its own node, so it does not take in the folded box around it.
+        container: true,
         button: true,
         enabled: true,
         label: label,
@@ -50,6 +52,7 @@ class SendButton extends StatelessWidget {
       );
     }
     return Semantics(
+      container: true,
       button: true,
       enabled: canSend,
       label: l10n.aiChatSend,

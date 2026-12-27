@@ -22,7 +22,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../test/ai/ui/support/chat_ui_support.dart';
 import '../test/support/app_harness.dart';
-import '../test/ai/ui/composer/composer_harness.dart' show chatPlugin;
+import '../test/ai/ui/composer/composer_harness.dart'
+    show chatPlugin, focusComposer;
 import '../test/support/icon_button_finders.dart';
 import '../test/support/nav_fixture.dart';
 import 'support/ai_chat_harness.dart';
@@ -329,6 +330,8 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.byType(ChatPageMobile), findsOneWidget);
+        // Suggestions show once the one-line box is opened.
+        await focusComposer(tester);
         expect(find.textContaining('Album: Blue'), findsOneWidget);
         await chatShot(tester, '25-detail-chat-album-phone');
       },
@@ -366,6 +369,8 @@ void main() {
       // chat back, as a user who opens it with a selection does.
       c.container.read(rightPanelProvider.notifier).show(RightPanelKind.chat);
       await c.pump();
+      // Suggestions show once the one-line box is opened.
+      await focusComposer(tester);
       expect(find.textContaining('1340 bài'), findsOneWidget);
       await c.shot('29-selection-chip');
     });

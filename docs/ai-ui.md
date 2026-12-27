@@ -18,7 +18,9 @@ view-state lifecycle, markdown answer rendering, composer/pickers, action cards,
   - **Mobile (`FormFactor.mobile`, width < `KBreakpoints.desktop`):** inside
     `ChatPageMobile` on the root navigator at `/chat` (`KPullPage`, registered
     by `AiExtension`). `openChatPage` pushes `/chat` at most once (a second Ask
-    never stacks a second page).
+    never stacks a second page). Pages, sheets and dialogs over the chat are
+    popped first (the queue sheet, which go_router does not list), stopping if
+    one refuses or the chat page leaves the stack.
 - **`ChatHost` seam (`lib/src/ai/ui/chat_host.dart`, `lib/src/shell/ui/chat_host_shell.dart`):**
   `ai/ui/` never imports `shell/` or `router/`. `lib/hilody.dart` overrides
   `chatHostProvider` with `ChatHostShell`:
@@ -144,6 +146,23 @@ so swaps are seamless:
     size notes (the field's too) also go with another model or plugin. The
     listeners write after the frame: a paused one fires while the returning
     chat builds. A skill's missing variable does not mark the field.
+  - **Folding (`composer_fold.dart`, phone shell only):** `composerFolded`
+    makes the box one line (the field and Send / Stop) when the field has no
+    focus and no text, there is no attached chip or skill, no note other than
+    "no tools", and no sheet or picker opened from the box. Notes, chips, the
+    button row and the small prompt chips are gone while folded; a suggestion
+    does not keep it open. The field keeps one place in the tree (keys on what
+    comes and goes), so both forms are the same `TextField` state. Only a
+    change of form animates (`FoldSize` inside the background and around the
+    prompt chips, `KMotion.press`, bottom edge still, off with animations
+    disabled).
+  - **Leaving the field (phone shell):** a tap or click outside the box (not a
+    drag, and on the lift so the tap still lands), or, with the field empty, a
+    keyboard that closes (Android's Back; read from the `View`) or a successful
+    send. The box is one `TextFieldTapRegion`, so its own buttons are inside.
+  - **Caret handle (`caret_handle.dart`, Android):** Flutter hides the caret's
+    handle by opacity only, and it hangs over Send when the text ends above it;
+    a hidden one lets the taps through.
   - **Short windows:** `ChatSurface` bounds the composer by the chat's height
     and what is above the field scrolls. The field itself does not shrink:
     six lines at 200 % in a chat under about 370 high still push the buttons

@@ -12,6 +12,7 @@ import 'package:hilody/src/online/state/paged/paged_page_controller.dart';
 import 'package:hilody/src/online/state/paged/paged_page_state.dart';
 import 'package:hilody/src/online/state/online_browse_providers.dart';
 import 'package:hilody/src/online/state/paged/paged_key.dart';
+import 'package:hilody/src/platform/state/device_id_provider.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 
@@ -50,6 +51,7 @@ class GenreRig<T> {
       overrides: [
         onlineBrowseClientProvider.overrideWithValue(client),
         settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+        deviceIdProvider.overrideWithValue('test-device'),
         installedPluginsProvider.overrideWith((ref) => const Stream.empty()),
         onlineSourceScriptsProvider(sourceId)
             .overrideWith((ref) => ref.watch(testScripts)),

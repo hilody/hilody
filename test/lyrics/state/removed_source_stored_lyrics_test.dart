@@ -152,17 +152,16 @@ void main() {
       track = await h.addRemoteSong(src, 'vid1');
     }
 
-    test('lrclib above the row: lrclib before and after the removal', () async {
-      expect(await shownBy(removed: false, lrclibFirst: true), lrclib);
-      await freshHarness();
-      expect(await shownBy(removed: true, lrclibFirst: true), lrclib);
-    });
-
-    test('the row above lrclib: the source before and after', () async {
-      expect(await shownBy(removed: false, lrclibFirst: false), src);
-      await freshHarness();
-      expect(await shownBy(removed: true, lrclibFirst: false), src);
-    });
+    // The source's own lyrics are of this recording; LRCLIB's here have no
+    // length, so the order does not matter.
+    for (final lrclibFirst in [true, false]) {
+      test('the source before and after the removal, lrclib '
+          '${lrclibFirst ? 'above' : 'below'} the row', () async {
+        expect(await shownBy(removed: false, lrclibFirst: lrclibFirst), src);
+        await freshHarness();
+        expect(await shownBy(removed: true, lrclibFirst: lrclibFirst), src);
+      });
+    }
   });
 
   test('a saved instrumental result of a removed own source shows', () async {

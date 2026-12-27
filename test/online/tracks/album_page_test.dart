@@ -53,7 +53,12 @@ void main() {
       InstallRunQueue(),
       () async => {},
     );
-    final result = await client.album(scripts, 'mix', cancel: RunCancel());
+    final result = await client.album(
+      scripts,
+      'mix',
+      cancel: RunCancel(),
+      aiOptions: null,
+    );
     return (result as OnlineOk<DetailRead>).value.detail.tracks.single;
   }
 
@@ -156,7 +161,12 @@ void main() {
         () async => {},
       );
       final load = script == 'playlist' ? client.playlist : client.artist;
-      final result = await load(scripts, 'mix', cancel: RunCancel());
+      final result = await load(
+        scripts,
+        'mix',
+        cancel: RunCancel(),
+        aiOptions: null,
+      );
       expect(
         (result as OnlineOk<DetailRead>).value.detail.tracks.single.album,
         isNull,
@@ -179,7 +189,7 @@ void main() {
       },
     );
     final result = await client
-        .album(scripts, 'mix', cancel: RunCancel())
+        .album(scripts, 'mix', cancel: RunCancel(), aiOptions: null)
         .timeout(const Duration(seconds: 2));
     expect(started, isTrue);
     expect(result, isA<OnlineOk<DetailRead>>());
@@ -197,7 +207,12 @@ void main() {
         throw StateError('write failed');
       },
     );
-    final result = await client.album(scripts, 'mix', cancel: RunCancel());
+    final result = await client.album(
+      scripts,
+      'mix',
+      cancel: RunCancel(),
+      aiOptions: null,
+    );
     expect(started, isTrue);
     expect(result, isA<OnlineOk<DetailRead>>());
   });
@@ -231,6 +246,7 @@ void main() {
           DeclaredScripts(id, {'album': 'album.js'}),
           'record',
           cancel: RunCancel(),
+          aiOptions: null,
         );
         await refreshed;
       }
@@ -284,7 +300,7 @@ void main() {
       runner,
       refreshAlbums: (install, cards) =>
           refreshed = writer.refreshAlbums(install, cards),
-    ).search(id, 'Song');
+    ).search(id, 'Song', aiOptions: null);
     await refreshed;
     expect((await db.select(db.tracks).getSingle()).album, 'New');
     expect(
