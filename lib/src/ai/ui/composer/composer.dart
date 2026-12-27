@@ -345,24 +345,24 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
                           children: [
                             // In a short window what is above the field and the
                             // field itself scroll; the buttons stay.
-                            if (!folded) Flexible(child: _above(view, skill)),
                             Flexible(
                               key: const ValueKey('composer field'),
-                              // The larger share: the chips are one short row.
-                              flex: 3,
-                              child: Row(
-                                children: [
-                                  Expanded(child: field),
-                                  if (folded)
-                                    SendButton(
-                                      action: view.action,
-                                      // Folded: there is nothing to send.
-                                      canSend: false,
-                                      toolsRunning: view.toolsRunning,
-                                      onSend: _send,
-                                      onStop: _stop,
-                                    ),
-                                ],
+                              child: KYieldingHead(
+                                head: folded ? null : _above(view, skill),
+                                child: Row(
+                                  children: [
+                                    Expanded(child: field),
+                                    if (folded)
+                                      SendButton(
+                                        action: view.action,
+                                        // Folded: there is nothing to send.
+                                        canSend: false,
+                                        toolsRunning: view.toolsRunning,
+                                        onSend: _send,
+                                        onStop: _stop,
+                                      ),
+                                  ],
+                                ),
                               ),
                             ),
                             if (!folded) ...[

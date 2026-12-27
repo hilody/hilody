@@ -20,6 +20,7 @@ import 'package:hilody/src/ai/state/chat_view/composer_view.dart';
 import 'package:hilody/src/ai/ui/composer/chat_notice_card.dart';
 import 'package:hilody/src/ai/ui/composer/composer.dart';
 import 'package:hilody/src/ai/ui/composer/composer_text_controller.dart';
+import 'package:hilody/src/ai/ui/composer/context_chips.dart';
 import 'package:hilody/src/foundation/app_logger.dart';
 import 'package:hilody_ui/hilody_ui.dart' show KChip, KRadius;
 import 'package:logging/logging.dart';
@@ -509,6 +510,21 @@ void main() {
       expect(card, findsNothing);
     });
 
+    testWidgets('the same refusal again during the slide shows its card', (
+      tester,
+    ) async {
+      final setup = await refused(tester);
+      final left = tester.getTopLeft(card).dx;
+      await tester.drag(card, const Offset(-150, 0));
+      await tester.pump(const Duration(milliseconds: 40));
+      setup.container
+          .read(composerSendNoticeProvider.notifier)
+          // ignore: prefer_const_constructors, a const would be the same note.
+          .set(NoticeOversize([AiVariable.queue]));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(card).dx, left);
+    });
+
     testWidgets('a short swipe leaves the card', (tester) async {
       await refused(tester);
       await tester.timedDrag(
@@ -780,6 +796,35 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.byTooltip('Send').hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('a short chat shows every chip row above a one-line field', (
+      tester,
+    ) async {
+      final setup = await pumpChatList(tester, size: const Size(360, 460));
+      final attachments = setup.container.read(
+        chatAttachmentsProvider.notifier,
+      );
+      for (final name in ['One', 'Two', 'Three', 'Four']) {
+        attachments.attach(
+          ChipPart(
+            kind: ChipKind.playlist,
+            ref: name,
+            label: 'A rather long playlist name $name',
+          ),
+        );
+      }
+      await tester.pumpAndSettle();
+      final chips = tester.state<ScrollableState>(
+        find
+            .ancestor(
+              of: find.byType(ContextChips),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(chips.position.viewportDimension, greaterThan(100));
+      expect(chips.position.maxScrollExtent, 0);
     });
 
     testWidgets('a suggested chip attaches on tap and its × removes it', (

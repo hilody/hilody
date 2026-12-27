@@ -204,7 +204,7 @@ class ChatNoticeCard extends ConsumerWidget {
   }
 
   /// Lets the card slide out, then closes it. A newer reason that came
-  /// meanwhile is left alone.
+  /// meanwhile stays, and the card springs back to show it.
   Future<bool> _swipedAway(
     BuildContext context,
     WidgetRef ref,
@@ -213,10 +213,10 @@ class ChatNoticeCard extends ConsumerWidget {
     if (!MediaQuery.disableAnimationsOf(context)) {
       await Future<void>.delayed(KMotion.fast);
     }
-    if (context.mounted &&
-        identical(ref.read(composerViewProvider).notice, notice)) {
-      ref.read(composerSendNoticeProvider.notifier).clear();
-    }
+    if (!context.mounted) return true;
+    final showing = ref.read(composerViewProvider).notice;
+    if (!identical(showing, notice)) return showing == null;
+    ref.read(composerSendNoticeProvider.notifier).clear();
     return true;
   }
 

@@ -180,7 +180,8 @@ so swaps are seamless:
     handle by opacity only, and it hangs over Send when the text ends above it;
     a hidden one lets the taps through.
   - **Short windows:** `ChatSurface` bounds the composer by the chat's height;
-    what is above the field and the field itself scroll, the buttons stay.
+    what is above the field and the field itself scroll, the buttons stay. The
+    chips get all the height the field leaves (`KYieldingHead`).
   - **Scroll on send:** a user message newer than the last row shown takes the
     message list to the end, following again (an older page adds nothing
     after that row).

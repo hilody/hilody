@@ -353,12 +353,12 @@ void main() {
         ),
         (
           'source is locked or unavailable; call list_sources',
-          'Nguồn chưa sẵn sàng',
+          'Chưa dùng được nguồn này',
           "This source can't be used now",
         ),
         (
           'source list not ready, try again',
-          'Nguồn chưa sẵn sàng',
+          'Chưa dùng được nguồn này',
           "This source can't be used now",
         ),
       ];

@@ -792,7 +792,14 @@ void main() {
       ),
       registry: thirdCloudRegistry(scans: true),
     );
-    expect(find.text('Không mở được kho khoá của máy'), findsOneWidget);
+    // The library section below says it too, when the list has built it.
+    expect(
+      find.descendant(
+        of: find.byType(KInlineNotice),
+        matching: find.text('Không mở được kho khoá của máy'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Thử lại'), findsOneWidget);
 
     await tap(t, 'Đăng nhập lại');
