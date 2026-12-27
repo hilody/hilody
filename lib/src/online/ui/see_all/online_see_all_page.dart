@@ -28,7 +28,8 @@ import '../states/paged_play.dart';
 import 'section_gone.dart';
 
 /// The Xem tất cả page of one section: every card the section loaded, drawn
-/// like a flat tab (play bar "N bài", rows or a card grid, "Hết danh sách").
+/// like a flat tab (play bar "N bài", rows or a card grid, "Hết danh sách"
+/// unless its tab may still add to it).
 /// It never loads anything: the cards come from the owner page's state.
 class OnlineSeeAllPage extends StatelessWidget {
   const OnlineSeeAllPage({
@@ -160,6 +161,12 @@ class _LoadedState extends ConsumerState<_Loaded> {
     if (section != null && (_title ??= section.title) != section.title) {
       section = null;
     }
+    final mayGrow = switch (widget.seeAll) {
+      TabSeeAll(:final tab, section: final at) => ref.watch(
+        sourcePageProvider(key).select((s) => tabSectionMayGrow(s, tab, at)),
+      ),
+      _ => false,
+    };
     // Keeps the playing mark alive for cards that no row listens for.
     ref.watch(playedIdsProvider(listKey));
     if (section == null) return const SectionGone();
@@ -195,6 +202,7 @@ class _LoadedState extends ConsumerState<_Loaded> {
               mounted: () => mounted,
             ),
             onRetry: () {},
+            footerShown: !mayGrow,
           ),
           const SelectionInsetSliver(),
         ],
