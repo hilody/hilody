@@ -7,45 +7,6 @@ const panelMiniProgressLineKey = ValueKey('panel-mini-progress-line');
 const panelPageBehindScaleKey = ValueKey('panel-page-behind-scale');
 const panelBottomBarSlideKey = ValueKey('panel-bottom-bar-slide');
 
-/// The covered shell layer behind the mobile player panel. Keeps the exact
-/// same widgets in the tree across every panel state so pages keep their state,
-/// while disabling heroes while the panel is up and taking the layer offstage
-/// (no paint, tickers, focus or semantics) once settled open.
-class PanelCoveredLayer extends StatelessWidget {
-  const PanelCoveredLayer({
-    super.key,
-    required this.up,
-    required this.covered,
-    this.showsAround = false,
-    required this.child,
-  });
-
-  final bool up;
-  final bool covered;
-
-  /// What covers this layer is narrower than the window: keep it painted
-  /// (still without focus, semantics and tickers).
-  final bool showsAround;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return HeroMode(
-      enabled: !up,
-      child: Offstage(
-        offstage: covered && !showsAround,
-        child: TickerMode(
-          enabled: !covered,
-          child: ExcludeFocus(
-            excluding: covered,
-            child: ExcludeSemantics(excluding: covered, child: child),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// The clipped, translated Now Playing surface and its solid ground veil.
 /// [child] is laid out once at full size and wrapped in a [RepaintBoundary] so
 /// moving the panel never rebuilds, lays out or repaints the page.

@@ -20,6 +20,7 @@ ChatPluginInfo chatPlugin({
   ChatReadiness readiness = const ChatReady(),
   bool keyed = true,
   bool tools = true,
+  String defaultModel = 'm1',
 }) {
   final caps = ChatCapabilities(tools: tools, vision: true, context: 200000);
   return ChatPluginInfo(
@@ -37,9 +38,24 @@ ChatPluginInfo chatPlugin({
         isCustom: true,
       ),
     ],
-    defaultModel: 'm1',
+    defaultModel: defaultModel,
     readiness: readiness,
   );
+}
+
+/// The one button that opens "Options for this chat".
+final optionsButton = find.byWidgetPredicate(
+  (w) => w is Tooltip && (w.message ?? '').startsWith('Options for this chat:'),
+  description: 'the chat options button',
+);
+
+/// Opens the options panel, then the row [then] names (a picker on top).
+Future<void> openOptions(WidgetTester tester, [String? then]) async {
+  await tester.tap(optionsButton);
+  await tester.pumpAndSettle();
+  if (then == null) return;
+  await tester.tap(find.text(then));
+  await tester.pumpAndSettle();
 }
 
 class ComposerSetup {

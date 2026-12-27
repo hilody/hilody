@@ -132,15 +132,13 @@ void main() {
         await _type(chat, '/xyz');
         expect(find.text('Không có skill khớp “/xyz”.'), findsOneWidget);
         await shot('04-slash-no-match');
-        await _type(chat, '');
-
+        await _type(chat, '/dj');
         await tester.tap(
-          byAnyIconButton('Chọn skill (hoặc gõ / trong ô nhập)'),
+          find.descendant(
+            of: find.byType(KSuggestionList<AiSkill>),
+            matching: find.text(_dj.name),
+          ),
         );
-        await tester.pumpAndSettle();
-        expect(find.text('Không dùng skill'), findsOneWidget);
-        await shot('05-picker');
-        await tester.tap(find.text(_dj.name));
         await tester.pumpAndSettle();
         expect(_chip(_dj.name), findsOneWidget);
         await shot('06-chip');

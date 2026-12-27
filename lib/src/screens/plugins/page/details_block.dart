@@ -10,7 +10,7 @@ import '../../../plugins/domain/run/web_session.dart';
 import '../../../plugins/state/plugin_page_provider.dart';
 import '../../../plugins/state/web_session_provider.dart';
 import '../../settings/ui/soon_row.dart';
-import '../web/web_page_screen.dart';
+import '../web/web_page_host.dart';
 
 /// "Chi tiết": the plugin's description behind the ⓘ of the title, the rows of
 /// features that are not built yet, then the row that opens its site.
@@ -56,22 +56,13 @@ class DetailsBlock extends ConsumerWidget {
                   fontFamilyFallback: KFont.monoFallback,
                 ),
               ),
-              onTap: () {
-                final container = ProviderScope.containerOf(
+              onTap: () => unawaited(
+                openPluginWebPage(
                   context,
-                  listen: false,
-                );
-                unawaited(
-                  openPluginWebPage(
-                    context,
-                    installId: data.row.installId,
-                    url: webPage,
-                    // The page may have signed in or out.
-                  ).then(
-                    (_) => container.invalidate(siteCookiesProvider(webPage)),
-                  ),
-                );
-              },
+                  installId: data.row.installId,
+                  url: webPage,
+                ),
+              ),
             ),
           ),
         if (webPage != null)

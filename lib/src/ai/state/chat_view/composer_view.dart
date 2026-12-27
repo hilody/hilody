@@ -238,7 +238,7 @@ class ComposerView {
   final bool permissionPickerEnabled;
   final bool promptChipsEnabled;
 
-  /// The skill button and the "/" list.
+  /// The "/" list of skills.
   final bool skillPickerEnabled;
 
   /// No model is chosen: the model button reads "Chọn model".

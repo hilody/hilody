@@ -11546,9 +11546,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsWebBack => 'Quay lại';
 
   @override
-  String get pluginsWebHome => 'Trang chủ · Sắp có';
-
-  @override
   String get pluginsWebFailedTitle => 'Không mở được trang';
 
   @override
@@ -11611,7 +11608,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsWebLinkCopied => 'Đã chép link';
 
   @override
-  String get pluginsWebShare => 'Chia sẻ link…';
+  String get pluginsWebShare => 'Chia sẻ link';
 
   @override
   String get pluginsWebClear => 'Xoá dữ liệu trang web';
@@ -11704,6 +11701,36 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsCookieReadFailed => 'Không đọc được cookie';
+
+  @override
+  String get pluginsWebForward => 'Đi tới';
+
+  @override
+  String pluginsWebShowBars(String host) {
+    return 'Hiện thanh công cụ, $host';
+  }
+
+  @override
+  String get pluginsWebShareFailed => 'Không mở được bảng chia sẻ';
+
+  @override
+  String get pluginsWebMinimise => 'Thu nhỏ';
+
+  @override
+  String get pluginsWebTapReload => 'Chạm để tải lại';
+
+  @override
+  String get pluginsWebCloseStrip => 'Đóng trang web';
+
+  @override
+  String pluginsWebStripLabelNameOnly(String title) {
+    return 'Trang web $title';
+  }
+
+  @override
+  String pluginsWebStripLabel(String title, String host) {
+    return 'Trang web $title, $host';
+  }
 
   @override
   String get fontsBuiltInTitle => 'Có sẵn';
@@ -12076,17 +12103,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Dừng (việc đang chạy làm xong, việc sau không chạy)';
 
   @override
-  String aiChatPluginTooltip(String plugin) {
-    return 'Dịch vụ AI: $plugin';
-  }
-
-  @override
   String get aiChatPluginGone => 'Plugin đã gỡ · chọn plugin khác';
-
-  @override
-  String aiChatPermissionTooltip(String mode, String description) {
-    return 'Quyền: $mode · $description';
-  }
 
   @override
   String aiChatPermissionLabel(String mode) {
@@ -12113,15 +12130,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get aiChatPermissionAutoHint => 'Thực hiện thay đổi mà không cần hỏi';
 
   @override
-  String get aiChatPermissionPickerCaption => 'Chỉ cho cuộc trò chuyện này.';
-
-  @override
   String get aiChatModelNeeded => 'Chọn model';
-
-  @override
-  String aiChatModelLabel(String model) {
-    return 'Model: $model';
-  }
 
   @override
   String get aiChatModelCustom => 'Tuỳ chỉnh';
@@ -12138,6 +12147,15 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get aiChatOptionsTitle => 'Tuỳ chọn cho cuộc này';
+
+  @override
+  String get aiChatOptionsModel => 'Model';
+
+  @override
+  String get aiChatOptionsPickService => 'Chọn dịch vụ AI';
+
+  @override
   String get aiChatPluginPickerTitle => 'Dịch vụ AI';
 
   @override
@@ -12147,9 +12165,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get aiChatModelPickerCaption => 'Áp dụng từ tin nhắn tiếp theo.';
-
-  @override
-  String get aiChatPermissionPickerTitle => 'Quyền trong cuộc này';
 
   @override
   String get aiChatPluginPickerCaption =>
@@ -12276,7 +12291,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String aiChatActionSendShortQueue(int count) {
-    return 'Gửi bản rút gọn: $count bài quanh bài đang phát';
+    return 'Chỉ gửi $count bài';
   }
 
   @override
@@ -13339,28 +13354,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Vì AI vừa đọc kết quả từ nguồn online.';
 
   @override
-  String get aiChatSkillButton => 'Skill cho tin nhắn';
-
-  @override
-  String aiChatSkillButtonActive(String name) {
-    return 'Skill: $name (hoặc gõ / trong ô nhập)';
-  }
-
-  @override
-  String get aiChatSkillPickerCaption =>
-      'Gửi kèm tin này và các tin sau, tới khi bạn bỏ skill.';
-
-  @override
-  String get aiChatSkillNone => 'Không dùng skill';
-
-  @override
   String get aiChatSkillManage => 'Quản lý skill';
 
   @override
   String get aiChatSkillStore => 'Tìm trong cửa hàng';
-
-  @override
-  String get aiChatSkillManageMore => 'Quản lý skill…';
 
   @override
   String get aiChatSkillBroken => 'Biến lỗi · sửa trong Cài đặt';
@@ -13475,9 +13472,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String aiChatSkillNoticeUnavailable(String skill, String variable) {
     return 'Skill $skill cần $variable nhưng AI không đọc được bài đang phát. Chưa gửi gì; chữ vẫn ở đây.';
   }
-
-  @override
-  String get aiChatSkillButtonTooltip => 'Chọn skill (hoặc gõ / trong ô nhập)';
 
   @override
   String aiChatNoticeChipNotForAi(String chip) {
@@ -14116,7 +14110,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get aiSetSkillsSectionHint =>
-      'Gói hướng dẫn dùng lại: gõ “/” trong ô nhập chat, hoặc bấm nút skill, để chọn. Khác prompt mẫu: prompt là chữ gửi đi như tin của bạn; skill là lời dặn cho AI kèm công cụ nó được dùng. Công tắc: hiện skill trong danh sách “/” (nút skill vẫn liệt kê mọi skill).';
+      'Gói hướng dẫn dùng lại: gõ “/” ở đầu ô nhập chat để chọn. Khác prompt mẫu: prompt là chữ gửi đi như tin của bạn; skill là lời dặn cho AI kèm công cụ nó được dùng. Công tắc: bật hoặc tắt skill; skill đang tắt không có trong danh sách “/”.';
 
   @override
   String get aiSetSkillsEmpty => 'Chưa có skill nào.';
@@ -14135,7 +14129,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String aiSetSkillSwitch(String name) {
-    return 'Hiện “$name” trong “/”';
+    return 'Bật skill “$name”';
   }
 
   @override
@@ -14604,7 +14598,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Có lỗi trên máy này nên chưa đọc được skill.';
 
   @override
-  String get aiSetStoreSlash => 'Hiện trong “/” của chat';
+  String get aiSetStoreSlash => 'Dùng trong chat';
 
   @override
   String get aiSetStoreRemove => 'Gỡ skill';

@@ -329,7 +329,7 @@ mixed library; a tool with required arguments has to declare them there.
   fine without it, or parts over `partsJsonBytes`, gives `SendSkillTooLarge`
   and stores nothing.
 - **What shows is what is sent (`composer_skill.dart`):** `activeSkill` is the
-  one rule for the chip and the send. After a failed read the chip is empty, so
+  one rule for the chip and the send; a skill switched off is none. After a failed read the chip is empty, so
   the next send only reads again, shows the skill and fails ("could not send");
   the one after it goes.
 - **Untrusted-data fence (`data_fence.dart`):** Track tags, lyrics, playlist

@@ -19,6 +19,7 @@ import '../support/nav_fixture.dart';
 const _sel = Key('selection');
 const _mini = Key('mini');
 const _bar = Key('bar');
+const _strip = Key('strip');
 
 /// Sets the window size and the system insets (the view's padding).
 void _view(
@@ -174,6 +175,88 @@ void main() {
       expect(800 - _rect(tester, _mini).bottom, 8);
     });
   });
+
+  testWidgets('selection, web page strip, mini player, bar: 8 between', (
+    tester,
+  ) async {
+    _view(tester);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          extendBody: true,
+          body: const SizedBox.expand(),
+          bottomNavigationBar: MobileDock(
+            miniPlayerHeight: 72,
+            selection: const SizedBox(key: _sel, height: 56),
+            strip: const SizedBox(key: _strip),
+            miniPlayer: const SizedBox(key: _mini),
+            bottomBar: const SizedBox(key: _bar, height: 56),
+          ),
+        ),
+      ),
+    );
+    final blocks = [_sel, _strip, _mini, _bar];
+    for (var i = 1; i < blocks.length; i++) {
+      expect(
+        _rect(tester, blocks[i]).top - _rect(tester, blocks[i - 1]).bottom,
+        8,
+        reason: 'block $i',
+      );
+    }
+    expect(_rect(tester, _strip).height, 48);
+    expect(
+      _rect(tester, _sel).top,
+      tester.getRect(find.byType(MobileDock)).top,
+    );
+  });
+
+  for (final size in [const Size(360, 640), const Size(800, 360)]) {
+    testWidgets('$size, selection expanded, strip, text 200 %: the strip is '
+        'not cut', (tester) async {
+      _view(tester, size: size, top: 24);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildHilodyTheme(brightness: Brightness.light),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(2)),
+            child: child!,
+          ),
+          home: Scaffold(
+            extendBody: true,
+            body: const SizedBox.expand(),
+            bottomNavigationBar: MobileDock(
+              topInset: 24,
+              miniPlayerHeight: 72,
+              selection: KSelectionPanel(
+                expanded: true,
+                bodyHeight: 460,
+                header: const SizedBox(height: 56, key: _sel),
+                body: ListView(children: const [SizedBox(height: 900)]),
+              ),
+              strip: const SizedBox(key: _strip),
+              miniPlayer: const SizedBox(key: _mini),
+              bottomBar: size.width < 600
+                  ? const SizedBox(key: _bar, height: 56)
+                  : null,
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      final dock = tester.getRect(find.byType(MobileDock));
+      // Room kept above: status bar + header (56) + two-line SnackBar. 360
+      // high, the blocks that are never cut (200) reach 3 dp into it.
+      expect(
+        dock.top,
+        greaterThanOrEqualTo(size.height == 360 ? 160 : 24 + 56 + 83),
+      );
+      expect(dock.bottom, size.height);
+      expect(_rect(tester, _strip).height, 48);
+      expect(_rect(tester, _strip).top, greaterThanOrEqualTo(dock.top));
+      expect(_rect(tester, _mini).top - _rect(tester, _strip).bottom, 8);
+    });
+  }
 
   group('system insets', () {
     testWidgets('left 47 and right 48 plus 16 at the sides', (tester) async {

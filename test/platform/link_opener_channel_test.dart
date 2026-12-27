@@ -36,6 +36,17 @@ void main() {
     expect(await opener.open(link), isFalse);
   });
 
+  test('sends share with the link and returns the answer', () async {
+    answer((_) async => true);
+    expect(await opener.share(link), isTrue);
+    expect(calls.single.method, 'share');
+    expect(calls.single.arguments, {'url': link.toString()});
+    answer((_) async => false);
+    expect(await opener.share(link), isFalse);
+    answer((_) async => throw PlatformException(code: 'x', message: '$link'));
+    expect(await opener.share(link), isFalse);
+  });
+
   test('a refused link never reaches the channel', () async {
     answer((_) async => true);
     for (final bad in [
@@ -46,6 +57,7 @@ void main() {
       'https:///x',
     ]) {
       expect(await opener.open(Uri.parse(bad)), isFalse, reason: bad);
+      expect(await opener.share(Uri.parse(bad)), isFalse, reason: bad);
     }
     expect(calls, isEmpty);
   });

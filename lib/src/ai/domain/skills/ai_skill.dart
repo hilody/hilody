@@ -56,6 +56,8 @@ class AiSkill {
   /// The stored tool list could not be read; [tools] is then empty.
   final bool toolsDamaged;
 
+  /// The skill is switched on: listed by "/" and able to go with a message.
+  /// The name is the stored column's.
   final bool showInSlash;
   final int createdAt;
   final int updatedAt;

@@ -110,6 +110,7 @@ class SelectionRow extends StatelessWidget {
        disabledReason = null,
        opensMore = false,
        running = false,
+       detailAtEnd = false,
        mediaTitle = null,
        mediaLine2 = null,
        mediaTag = null,
@@ -139,6 +140,7 @@ class SelectionRow extends StatelessWidget {
     this.disabledReason,
     this.opensMore = false,
     this.running = false,
+    this.detailAtEnd = false,
   }) : action = true,
        selected = false,
        multi = false,
@@ -184,6 +186,7 @@ class SelectionRow extends StatelessWidget {
        disabledReason = null,
        opensMore = false,
        running = false,
+       detailAtEnd = false,
        trailingAction = null,
        actions = const [],
        proLabel = null,
@@ -280,6 +283,11 @@ class SelectionRow extends StatelessWidget {
   /// what is already running.
   final bool running;
 
+  /// An action row that shows a value ("Model · gpt-5 ›"): [subtitle] sits at
+  /// the end of the title's line on both shells and wraps there, and the row
+  /// is at least 48 tall.
+  final bool detailAtEnd;
+
   static const double _checkSlot = 24;
 
   Widget _withBelow(Widget row, EdgeInsets padding) {
@@ -369,6 +377,7 @@ class SelectionRow extends StatelessWidget {
         dense: dense,
         opensMore: opensMore,
         running: running,
+        detailAtEnd: detailAtEnd,
         autofocus: autofocus,
         hint: hint,
         onTap: onTap,

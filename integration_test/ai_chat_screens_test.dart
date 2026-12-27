@@ -486,7 +486,16 @@ void main() {
           chatPlugin(id: 'p2', name: 'Gemini', readiness: const ChatNeedsKey()),
         ],
       );
-      await tester.tap(byIconButton('Dịch vụ AI: Claude'));
+      await tester.tap(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Tooltip &&
+              (w.message ?? '').startsWith('Tuỳ chọn cho cuộc này:'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await c.shot('15-options');
+      await tester.tap(find.text('Dịch vụ AI'));
       await tester.pumpAndSettle();
       expect(
         find.text('Áp dụng từ tin nhắn tiếp theo. Lịch sử giữ nguyên.'),
@@ -499,7 +508,7 @@ void main() {
       await tester.tap(find.text('Claude').last);
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('m1'));
+      await tester.tap(find.text('Model'));
       await tester.pumpAndSettle();
       expect(find.text('Model 1'), findsOneWidget);
       expect(find.text('Model 2'), findsOneWidget);
