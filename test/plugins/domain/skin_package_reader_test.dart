@@ -604,10 +604,12 @@ void main() {
 
   group('lyrics part', () {
     const scene = {
-      'kind': 'scene',
-      'rest': 'assets/rest.png',
-      'played': 'assets/played.png',
-      'tileHeight': 360,
+      'kind': 'list',
+      'scene': {
+        'rest': 'assets/rest.png',
+        'played': 'assets/played.png',
+        'tileHeight': 360,
+      },
     };
 
     Uint8List zip({bool seekbar = true, Uint8List? played}) {
@@ -657,7 +659,8 @@ void main() {
       Uint8List code(Uint8List picture) {
         final json = _skinJson({
           'lyrics': {
-            'kind': 'code',
+            'kind': 'list',
+            'reveal': 'type',
             'caret': {'image': 'assets/caret.png'},
             'pictures': ['assets/cat.png'],
           },
