@@ -2,10 +2,9 @@ name: Build
 
 # Builds the release app for testing on a device, without using a developer's machine.
 # A push to a fixed branch picks the platform; the pushed commit is what gets built:
-#   ci-build/android      APK, arm64-v8a only
+#   ci-build/android      APK, arm64-v8a only; or, when the commit message says so, the debug
+#                         APK of one integration test (see "Read the test to compile")
 #   ci-build/android-all  APK, every release ABI
-#   ci-build/android-debug  debug APK of one integration test, arm64-v8a only; the commit
-#                         message names the test (see "Read the test to compile")
 #   ci-build/linux        Linux bundle, built on plain Ubuntu (no /nix/store paths)
 #   ci-build/ios          unsigned IPA (ios.yml)
 # The branches are reused by force push, so their caches are found again by the next build.
@@ -17,7 +16,6 @@ on:
     branches:
       - ci-build/android
       - ci-build/android-all
-      - ci-build/android-debug
       - ci-build/linux
       - ci-build/ios
 
@@ -36,13 +34,13 @@ jobs:
 
   android:
     name: Android
-    if: startsWith(github.ref_name, 'ci-build/android')
+    if: github.ref_name == 'ci-build/android' || github.ref_name == 'ci-build/android-all'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
       RS_TARGET_DIR: build/rust_lib_hilody/build
-      # android, android-all or android-debug
-      PLATFORM: ${{ github.ref_name == 'ci-build/android-all' && 'android-all' || github.ref_name == 'ci-build/android-debug' && 'android-debug' || 'android' }}
+      # The debug build shares the branch of the release build, and so its SDK and Gradle caches.
+      PLATFORM: "${{ github.ref_name == 'ci-build/android-all' && 'android-all' || startsWith(github.event.head_commit.message, 'ci: debug APK of an integration test') && 'android-debug' || 'android' }}"
       # The debug certificate of the installed test builds: another one cannot update them.
       EXPECTED_CERT_SHA256: 7c9eb77e46e48d07de46710518e213af239f18eb5ecd2223fa19996acf552fc3
     steps:
@@ -54,7 +52,9 @@ jobs:
         with:
           sqlite3-cache: 'false'
 
-      # A push carries no inputs, so the test comes as lines of the commit message:
+      # A push carries no inputs, so the test comes in the commit message:
+      #   ci: debug APK of an integration test
+      #
       #   Integration-Test: app_smoke_test.dart
       #   Dart-Define: LIVE=1            (any number of them)
       # Both are checked strictly, because they become arguments of a command.
