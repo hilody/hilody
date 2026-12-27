@@ -376,6 +376,10 @@ For a source with `CloudSourceTraits.loginInKeyring`; Subsonic and WebDAV keep
   `remove` runs wins: the account stays and `remove` throws a `StateError`. A
   login it has asked the server to end no longer counts as signed in (memory
   only).
+- **Telling the user (`CloudSourceEntry.signOut`, optional):** with it the
+  delete question stays open and busy while `remove` runs, and the message
+  afterwards says how to end the session (`failed`) when `remove` answered
+  false, or `done` when it ended. Without it the question closes at once.
 - **A page of the source** borrows the account's connection with
   `withCloudAccount`, and shows `AccountStatusBand` with `cloudStatusProvider`.
 
@@ -710,6 +714,12 @@ Code: `hilody-cloud/packages/hilody_source_api/lib/src/cloud/browse/`,
   returns to the same folder, tab and scroll; a page opened locked is not
   built and asks the server nothing. A load the lock cut off runs again on
   unlock (`retryAfterUnlock`); a failure from before the lock stays.
+  The text says why: no account kept = Pro was never there; an account kept =
+  this device has no Pro now (signed out or revoked);
+  `cloudSourceLapsedProvider` = Pro could not be checked again in time.
+- **A source this build does not have:** its stored paths may be its own ids,
+  so song, album and artist menus link into no folder of it, offer no path to
+  copy, and the tag editor shows none.
 - **Detail pages (`library/detail/`):** `CloudDetailAccountGate` binds routes to
   `:uid` (switches viewed account if active; gone view if removed);
   `CloudDetailShell` checks `accountUidOf` to drop stale data. `DetailFrame`
