@@ -41,6 +41,8 @@ class ChatEmptyGreeting extends StatelessWidget {
         ],
       ),
       below: chips,
+      // The notice card lies over the end.
+      bottomInset: MediaQuery.paddingOf(context).bottom,
     );
   }
 }
@@ -159,7 +161,7 @@ class ChatNoPluginGuide extends ConsumerWidget {
 /// is at least as tall as the viewport (a sliver layout builder, not a
 /// width-based layout switch).
 class _EmptyFrame extends StatelessWidget {
-  const _EmptyFrame({required this.header, this.below});
+  const _EmptyFrame({required this.header, this.below, this.bottomInset = 0});
 
   /// Between the header and [below] (mockup `_chat.css`: 16 top margin, no
   /// grid gap).
@@ -167,6 +169,7 @@ class _EmptyFrame extends StatelessWidget {
 
   final Widget header;
   final Widget? below;
+  final double bottomInset;
 
   @override
   Widget build(BuildContext context) {
@@ -181,11 +184,11 @@ class _EmptyFrame extends StatelessWidget {
               // Same side padding as the composer under it; the bottom
               // padding is the composer's, the top one keeps the header off
               // the panel edge.
-              padding: const EdgeInsets.fromLTRB(
+              padding: EdgeInsets.fromLTRB(
                 KSpace.x3,
                 KSpace.x6,
                 KSpace.x3,
-                KSpace.x2,
+                KSpace.x2 + bottomInset,
               ),
               children: [header, ?below],
             ),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
@@ -8,8 +10,11 @@ import '../../media/domain/track_id.dart';
 import '../../library/state/browse/song_list_providers.dart'
     show TrackRowLoader, trackRowLoaderProvider;
 import '../domain/conversation/ai_message.dart';
+import '../domain/conversation/parts.dart';
+import '../domain/loop/driver_results.dart';
 import '../domain/loop/loop_state.dart';
 import '../state/chat_session.dart';
+import '../state/chat_view/card_view.dart';
 import '../state/chat_view/message_view.dart';
 import '../state/live_text_provider.dart';
 import 'assistant_blocks.dart';
@@ -20,8 +25,8 @@ import 'track_row.dart';
 final _log = Logger('ai.assistant_message');
 
 /// An answer of the assistant: text on the page (no bubble), then either the
-/// three dots (while it streams) or "Đã dừng" and the footer (time · model,
-/// copy).
+/// three dots (while it streams) or "Đã dừng" (with [Thử lại] on the newest
+/// turn) and the footer (time · model, copy).
 ///
 /// Only a message that is streaming watches [liveTextProvider]; a finished one
 /// is built from its stored text, so a delta rebuilds one message and nothing
@@ -53,7 +58,8 @@ class AssistantMessage extends ConsumerWidget {
         children: [
           AssistantBlocks(text: text, streaming: streaming),
           if (running) const _Dots(),
-          if (message.state == AiMessageState.stopped) const _Stopped(),
+          if (message.state == AiMessageState.stopped)
+            _Stopped(message: message),
           if (!streaming)
             _Footer(message: message, text: text, skillName: item.skillName),
         ],
@@ -77,24 +83,70 @@ class _Dots extends StatelessWidget {
   );
 }
 
-class _Stopped extends StatelessWidget {
-  const _Stopped();
+/// "Đã dừng", with [Thử lại] while the answer is the newest turn row, no
+/// error card under it offers that already and nothing runs.
+class _Stopped extends ConsumerStatefulWidget {
+  const _Stopped({required this.message});
+
+  final AiMessage message;
+
+  @override
+  ConsumerState<_Stopped> createState() => _StoppedState();
+}
+
+class _StoppedState extends ConsumerState<_Stopped> {
+  /// A retry is on its way: a second tap must not start another.
+  bool _retrying = false;
+
+  Future<void> _retry() async {
+    if (_retrying) return;
+    setState(() => _retrying = true);
+    try {
+      final result = await ref.read(chatSessionProvider.notifier).retry();
+      if (result is DriverStarted) await result.done;
+    } on Object catch (e, s) {
+      _log.warning('retry failed: ${e.runtimeType}', e, s);
+    } finally {
+      if (mounted) setState(() => _retrying = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.onSurfaceVariant;
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.onSurfaceVariant;
+    final style = theme.textTheme.bodySmall?.copyWith(color: color);
+    final message = widget.message;
+    final retry =
+        !message.parts.any((p) => p is ErrorPart) &&
+        ref.watch(
+              chatTurnEdgesProvider(message.conversationId)
+                  .select((e) => e.newestSeq),
+            ) ==
+            message.seq &&
+        ref.watch(chatSessionProvider.select((s) => s.turnState)) ==
+            TurnState.idle;
     return Padding(
       padding: const EdgeInsets.only(top: KSpace.x1),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Icon(KIcons.cancel, size: KIconSize.xs, color: color),
           const SizedBox(width: KSpace.x1),
-          Text(
-            AppLocalizations.of(context).aiChatStopped,
-            style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(color: color),
-          ),
+          Text(l10n.aiChatStopped, style: style),
+          if (retry) ...[
+            ExcludeSemantics(child: Text(' · ', style: style)),
+            TextButton(
+              onPressed: _retrying ? null : () => unawaited(_retry()),
+              style: TextButton.styleFrom(
+                minimumSize: const Size(0, 32),
+                padding: const EdgeInsets.symmetric(horizontal: KSpace.x2),
+                textStyle: theme.textTheme.labelLarge,
+              ),
+              child: Text(l10n.aiChatMessagesRetry),
+            ),
+          ],
         ],
       ),
     );
