@@ -1,11 +1,14 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_source_api/hilody_source_api.dart' show SourceError;
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../foundation/format/duration_clock.dart';
 import '../../../../library/ui/browse/library_list_scaffold.dart';
+import '../../states/online_clock.dart';
 import '../cloud_kinds.dart';
 
 /// Empty state shown when the user has no accounts configured for [kind].
@@ -124,24 +127,40 @@ class CloudUnreachableView extends StatelessWidget {
   }
 }
 
+/// A list that the source limits, for a source with its own busy words.
+typedef CloudListBusy = ({SourceError error, VoidCallback onRetry});
+
 /// Non-error inline notice shown above content or where content would be when
-/// the viewed server is busy. Never shows an action button.
+/// the viewed server is busy. No action button, except for a [list] of a source
+/// with `busyTexts`: it is locked while the pause counts down.
 class CloudServerBusyNotice extends StatelessWidget {
   const CloudServerBusyNotice({
     super.key,
     required this.kind,
     required this.accountName,
+    this.list,
   });
 
   final CloudKind kind;
   final String accountName;
 
+  /// Null = the common words, also where a source has its own for its lists.
+  final CloudListBusy? list;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final gutter = libraryGutter(context);
+    final padding = EdgeInsets.fromLTRB(gutter, 0, gutter, KSpace.x2);
+    final texts = kind.entry.busyTexts;
+    if (list case final list? when texts != null) {
+      return Padding(
+        padding: padding,
+        child: _CountdownNotice(words: texts(context), list: list),
+      );
+    }
     return Padding(
-      padding: EdgeInsets.fromLTRB(gutter, 0, gutter, KSpace.x2),
+      padding: padding,
       child: KInlineNotice(
         icon: KIcons.duration,
         title: l10n.cloudServerBusyTitle(accountName),
@@ -149,6 +168,54 @@ class CloudServerBusyNotice extends StatelessWidget {
             ? l10n.cloudServerBusyLibraryMessage
             : l10n.cloudServerBusyFolderMessage,
       ),
+    );
+  }
+}
+
+class _CountdownNotice extends ConsumerStatefulWidget {
+  const _CountdownNotice({required this.words, required this.list});
+
+  final ({String title, String message}) words;
+  final CloudListBusy list;
+
+  @override
+  ConsumerState<_CountdownNotice> createState() => _CountdownNoticeState();
+}
+
+class _CountdownNoticeState extends ConsumerState<_CountdownNotice> {
+  DateTime? _until;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  @override
+  void didUpdateWidget(_CountdownNotice old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.list.error, widget.list.error)) _start();
+  }
+
+  void _start() {
+    final pause = widget.list.error.retryAfter;
+    _until = pause == null ? null : ref.read(onlineClockProvider)().add(pause);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return KInlineNotice(
+      icon: KIcons.duration,
+      title: widget.words.title,
+      message: widget.words.message,
+      actionLabel: l10n.onlineRetry,
+      onAction: widget.list.onRetry,
+      retryAt: _until,
+      retryLabelOf: (left) =>
+          l10n.onlineRetryIn(formatClock(left, roundUp: true)),
+      readyAnnouncement: l10n.onlineRetryReady,
+      retryNow: ref.read(onlineClockProvider),
     );
   }
 }
@@ -165,12 +232,14 @@ class CloudServerBusyView extends StatelessWidget {
     required this.accountName,
     required this.onRefresh,
     this.showNotice = true,
+    this.list,
   });
 
   final CloudKind kind;
   final String accountName;
   final Future<void> Function() onRefresh;
   final bool showNotice;
+  final CloudListBusy? list;
 
   @override
   Widget build(BuildContext context) {
@@ -184,6 +253,7 @@ class CloudServerBusyView extends StatelessWidget {
               child: CloudServerBusyNotice(
                 kind: kind,
                 accountName: accountName,
+                list: list,
               ),
             ),
           const SliverFillRemaining(
@@ -197,12 +267,12 @@ class CloudServerBusyView extends StatelessWidget {
 }
 
 /// Schedules at most one automatic [onReload] after [retryAfter] (capped at
-/// [maxDelay], matching the host limiter's maximum pause) when a surface is
-/// busy with no content yet.
+/// [maxDelay], matching the host limiter's maximum pause, unless [capped] is
+/// false) while a surface is busy.
 ///
 /// Stays mounted across the reload's loading phase so a second busy answer
-/// does not loop. Resets when content loads or [scopeKey] changes, and cancels
-/// its timer on dispose.
+/// does not loop. Resets when [hasContent] (the load succeeded) or [scopeKey]
+/// changes, and cancels its timer on dispose.
 class CloudBusyAutoReloader extends StatefulWidget {
   const CloudBusyAutoReloader({
     super.key,
@@ -212,6 +282,7 @@ class CloudBusyAutoReloader extends StatefulWidget {
     required this.scopeKey,
     required this.onReload,
     required this.child,
+    this.capped = true,
   });
 
   /// Matches `HostLimiter.maxBackoff`.
@@ -227,6 +298,9 @@ class CloudBusyAutoReloader extends StatefulWidget {
   final Object? scopeKey;
   final VoidCallback onReload;
   final Widget child;
+
+  /// False = a longer pause is waited out in full.
+  final bool capped;
 
   @override
   State<CloudBusyAutoReloader> createState() => _CloudBusyAutoReloaderState();
@@ -262,7 +336,7 @@ class _CloudBusyAutoReloaderState extends State<CloudBusyAutoReloader> {
     }
     if (_reloaded || _timer != null) return;
     final raw = widget.retryAfter ?? CloudBusyAutoReloader.defaultDelay;
-    final delay = raw > CloudBusyAutoReloader.maxDelay
+    final delay = widget.capped && raw > CloudBusyAutoReloader.maxDelay
         ? CloudBusyAutoReloader.maxDelay
         : (raw < Duration.zero ? Duration.zero : raw);
     _timer = Timer(delay, () {

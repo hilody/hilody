@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hilody_source_api/hilody_source_api.dart' show SourceErrorKind;
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,6 +10,7 @@ import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../extension/state/extension_providers.dart';
 import '../../../../library/state/cloud/browse/cloud_browse_providers.dart';
 import '../../../../library/state/cloud/browse/cloud_search_controller.dart';
+import '../../../../library/state/cloud/browse/folder_browse_controller.dart';
 import '../../../../library/state/cloud/cloud_account_states_impl.dart';
 import '../../../../library/ui/browse/page_layer_scope.dart';
 import '../../../../library/ui/browse/library_list_scaffold.dart';
@@ -18,6 +20,7 @@ import '../account_sheet.dart';
 import '../cloud_kinds.dart';
 import '../cloud_routes.dart';
 import '../folder/folder_cloud_body.dart';
+import '../folder/folder_search_results.dart' show folderSearchBusy;
 import '../library/library_cloud_body.dart';
 import 'cloud_lock_gate.dart';
 import 'cloud_page_header.dart';
@@ -297,11 +300,29 @@ class _CloudPageState extends ConsumerState<CloudPage> {
         busyNoticeShown: syncBusy,
       ),
     };
-    if (!syncBusy) return content;
+    // A source with its own words for a limited list shows that strip instead
+    // of this one about the scan. Locked, nothing reads the list.
+    final listSpeaks =
+        syncBusy &&
+        kind.traits.browseView == CloudBrowseView.folder &&
+        kind.entry.busyTexts != null &&
+        !watchCloudLocked(ref, kind.name) &&
+        (_query.trim().isEmpty
+            ? ref.watch(
+                folderBrowseControllerProvider(
+                  kind.name,
+                ).select((s) => s.error?.kind == SourceErrorKind.rateLimited),
+              )
+            : ref.watch(
+                _searchProvider.select((s) => folderSearchBusy(s) != null),
+              ));
+    // Always a column: the strip coming and going must not rebuild the body,
+    // which would drop its countdown and reload again.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        CloudServerBusyNotice(kind: kind, accountName: viewed.name),
+        if (syncBusy && !listSpeaks)
+          CloudServerBusyNotice(kind: kind, accountName: viewed.name),
         Expanded(child: content),
       ],
     );

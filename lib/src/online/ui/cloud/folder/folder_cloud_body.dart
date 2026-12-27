@@ -155,6 +155,12 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
 
   void _loadMore() => unawaited(_controller.loadMore());
 
+  /// What a limited list does once its pause is over, and on the button.
+  void _readOn() {
+    final state = ref.read(folderBrowseControllerProvider(widget.kind.name));
+    state.hasMore ? _loadMore() : unawaited(_refresh());
+  }
+
   void _onBrowseStateChanged(FolderBrowseState? prev, FolderBrowseState next) {
     if (!next.loading && next.accountUid == widget.account.uid) {
       _hasLoadedOnce = true;
@@ -254,6 +260,9 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
         !state.hasMore &&
         !state.loading &&
         state.error?.kind == SourceErrorKind.rateLimited;
+    final ownBusy = kind.entry.busyTexts != null;
+    final listBusy =
+        ownBusy && state.error?.kind == SourceErrorKind.rateLimited;
 
     // Hidden under the locked view, this page must leave Back alone.
     final canStepUp =
@@ -266,11 +275,16 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
         }
       },
       child: CloudBusyAutoReloader(
-        busy: emptyBusy,
-        hasContent: !empty,
+        busy: emptyBusy || listBusy,
+        // With its own words the strip also stands over kept rows, so only a
+        // load that succeeded ends the episode.
+        hasContent: ownBusy
+            ? state.error == null && !state.loading && !state.loadingMore
+            : !empty,
         retryAfter: state.error?.retryAfter,
+        capped: !ownBusy,
         scopeKey: (account.uid, state.currentFolderId),
-        onReload: () => unawaited(_refresh()),
+        onReload: ownBusy ? _readOn : () => unawaited(_refresh()),
         child: RefreshKeys(
           onRefresh: () => unawaited(_refresh()),
           child: isInitialRootLoad
@@ -343,6 +357,9 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
     final empty = state.folders.isEmpty && state.files.isEmpty;
     final isBusy = state.error?.kind == SourceErrorKind.rateLimited;
     final isRefreshBusy = isBusy && !state.loadMoreFailed;
+    final CloudListBusy? listBusy = isBusy && kind.entry.busyTexts != null
+        ? (error: state.error!, onRetry: _readOn)
+        : null;
 
     if (empty && !state.hasMore && !state.loading) {
       if (state.offline) {
@@ -356,7 +373,7 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
         );
       }
       if (isBusy) {
-        if (widget.busyNoticeShown) {
+        if (widget.busyNoticeShown && listBusy == null) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -372,10 +389,20 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
             ],
           );
         }
-        return CloudServerBusyView(
+        final view = CloudServerBusyView(
           kind: kind,
           accountName: account.name,
           onRefresh: _refresh,
+          list: listBusy,
+        );
+        // The page left its own strip out: keep the header it would sit over.
+        if (!widget.busyNoticeShown) return view;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _header(context, state),
+            Expanded(child: view),
+          ],
         );
       }
       if (state.error != null &&
@@ -490,8 +517,12 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (isRefreshBusy && !widget.busyNoticeShown)
-          CloudServerBusyNotice(kind: kind, accountName: account.name),
+        if (listBusy != null || isRefreshBusy && !widget.busyNoticeShown)
+          CloudServerBusyNotice(
+            kind: kind,
+            accountName: account.name,
+            list: listBusy,
+          ),
         header,
         Expanded(child: _entriesList(context, state, liveKeys)),
       ],
@@ -591,9 +622,10 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
         'cloud:folder:${account.uid}:${state.currentFolderId ?? ''}';
 
     final l10n = AppLocalizations.of(context);
-    final isRefreshBusy =
+    // The strip above speaks for the whole list, so the footer stays quiet.
+    final quiet =
         state.error?.kind == SourceErrorKind.rateLimited &&
-        !state.loadMoreFailed;
+        (!state.loadMoreFailed || kind.entry.busyTexts != null);
     if (folders.isEmpty) {
       _folderTarget.itemCount = 0;
     }
@@ -750,9 +782,9 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
               SliverToBoxAdapter(
                 child: CloudPagingFooter(
                   loadingMore: state.loadingMore,
-                  hasMore: state.hasMore && !isRefreshBusy,
+                  hasMore: state.hasMore && !quiet,
                   offline: state.offline,
-                  error: isRefreshBusy ? null : state.error,
+                  error: quiet ? null : state.error,
                   onRetry: _loadMore,
                   stalled: state.stalled,
                   empty: folders.isEmpty && files.isEmpty,

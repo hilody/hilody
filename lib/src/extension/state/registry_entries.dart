@@ -454,6 +454,7 @@ class CloudSourceEntry {
     this.folderEmptyText,
     this.folderErrorText,
     this.accountDetail,
+    this.busyTexts,
   });
 
   final CloudSource source;
@@ -581,4 +582,12 @@ class CloudSourceEntry {
   /// The line under an account's name in the list of accounts, in place of its
   /// address. Null = the address; an answer of null = no line.
   final String? Function(BuildContext context, String uid)? accountDetail;
+
+  /// Only for a source of folders: the words of the strip while the source
+  /// limits its lists (a folder or a search). With them the strip also shows
+  /// when reading the next page is limited, counts down [SourceError.retryAfter]
+  /// and then reads on once by itself. A limited scan keeps the common words.
+  /// Null = the common strip.
+  final ({String title, String message}) Function(BuildContext context)?
+  busyTexts;
 }
