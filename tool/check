@@ -40,7 +40,7 @@ static_checks() {
   dart run tool/check_architecture.dart
   (cd tool/architecture_lint && dart test)
   # Last: the commands above resolve. A local override leaves a path of this machine in the lock.
-  git diff --exit-code -- pubspec.lock || {
+  git --no-pager diff --exit-code -- pubspec.lock || {
     echo "pubspec.lock differs: remove pubspec_overrides.yaml, run flutter pub get, commit the lock" >&2
     exit 1
   }
