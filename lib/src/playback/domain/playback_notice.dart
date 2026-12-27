@@ -29,6 +29,9 @@ enum RemoteFailureCause {
   /// The track no longer exists on the source.
   gone,
 
+  /// The secure connection to the stream's host could not be made.
+  insecure,
+
   /// Any other failure of one track.
   other,
 }

@@ -67,6 +67,36 @@ void main() {
       );
 
   group('which runs are written', () {
+    test('a refused secure connection is logged as tls, not network', () async {
+      final engine = FakePluginEngine((req, fetch) async {
+        await fetch(
+          EngineFetchRequest(
+            installId: req.installId,
+            method: 'GET',
+            url: 'https://music.example.com/api',
+            headers: const [],
+            body: Uint8List(0),
+            deadlineMs: 1000,
+            maxSends: 1,
+          ),
+        );
+        return const EngineResult(
+          status: EngineStatus.scriptError,
+          errorKind: EngineErrorKind.network,
+          fetchFailure: FetchFailureInfo(kind: FetchFailureKind.network),
+        );
+      });
+      final handler = RecordingFetchHandler((req, ctx) async {
+        ctx.tlsFailed = true;
+        return EngineFetchResponse.failure(EngineFetchOutcome.network);
+      });
+      await start(engine: engine, handler: handler);
+
+      await r.runner.run(runRequest());
+
+      expect((await events()).single.kind, 'tls');
+    });
+
     test('a script error: kind, redacted message, console, requests', () async {
       final engine = FakePluginEngine((req, fetch) async {
         await fetch(

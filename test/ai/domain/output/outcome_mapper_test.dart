@@ -277,6 +277,18 @@ void main() {
       expect(v.host, 'api.example.com');
     });
 
+    test('a refused certificate is the network card, not the plugin', () {
+      final v = map(
+        const RunScriptError(
+          RunErrorKind.network,
+          'ai:server',
+          fetchFailure: FetchFailureInfo(kind: FetchFailureKind.tls),
+        ),
+      );
+      expectCard(v, ChatCardKind.network, ChatCardAction.retry);
+      expect(v.host, 'api.example.com');
+    });
+
     test('a fetch the host abandoned is the timeout card', () {
       final v = fetch(const FetchFailureInfo(kind: FetchFailureKind.abandoned));
       expect(v.card, ChatCardKind.timeout);
