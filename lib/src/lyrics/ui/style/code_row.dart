@@ -180,7 +180,7 @@ class CodeRow extends ConsumerStatefulWidget {
     this.onCaret,
     this.pressable = true,
     this.awake = true,
-    this.drawing = const CodeDrawing(),
+    required this.drawing,
   });
 
   /// What a skin changes.

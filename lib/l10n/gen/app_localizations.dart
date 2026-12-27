@@ -11658,18 +11658,6 @@ abstract class AppLocalizations {
   /// **'Each line is a station. The train reaches the next one as the next line starts.'**
   String get lyricsStyleRouteDesc;
 
-  /// No description provided for @lyricsStyleCode.
-  ///
-  /// In en, this message translates to:
-  /// **'Code'**
-  String get lyricsStyleCode;
-
-  /// No description provided for @lyricsStyleCodeDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Each line is a line of code, typed as it is sung.'**
-  String get lyricsStyleCodeDesc;
-
   /// No description provided for @lyricsStyleDialog.
   ///
   /// In en, this message translates to:

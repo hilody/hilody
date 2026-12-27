@@ -6176,8 +6176,6 @@
   "lyricsStyleChatDesc": "Mỗi câu một bong bóng, đổi phía theo từng khổ.",
   "lyricsStyleRoute": "Tuyến tàu",
   "lyricsStyleRouteDesc": "Mỗi câu một ga. Tàu tới ga sau đúng lúc câu sau bắt đầu.",
-  "lyricsStyleCode": "Viết code",
-  "lyricsStyleCodeDesc": "Mỗi câu một dòng mã, chữ gõ ra theo tiếng hát.",
   "lyricsStyleDialog": "Hộp thoại game",
   "lyricsStyleDialogDesc": "Lời hiện trong khung thoại, như đang chơi game.",
   "lyricsDialogLog": "Nhật ký",

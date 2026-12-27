@@ -32,7 +32,6 @@ String lyricsStyleName(AppLocalizations l10n, LyricsStyle style) =>
       LyricsStyle.list => l10n.lyricsStyleList,
       LyricsStyle.chat => l10n.lyricsStyleChat,
       LyricsStyle.route => l10n.lyricsStyleRoute,
-      LyricsStyle.code => l10n.lyricsStyleCode,
       LyricsStyle.dialog => l10n.lyricsStyleDialog,
     };
 
@@ -218,7 +217,6 @@ class LyricsStylePage extends ConsumerWidget {
                         LyricsStyle.list => l10n.lyricsStyleListDesc,
                         LyricsStyle.chat => l10n.lyricsStyleChatDesc,
                         LyricsStyle.route => l10n.lyricsStyleRouteDesc,
-                        LyricsStyle.code => l10n.lyricsStyleCodeDesc,
                         LyricsStyle.dialog => l10n.lyricsStyleDialogDesc,
                       },
               ),

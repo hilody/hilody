@@ -26,7 +26,10 @@ LyricsListColours _colours(
 
 void main() {
   test('without colours of its own a skin paints none', () {
-    expect(const CodeDrawing().palette(const ColorScheme.dark()), isNull);
+    expect(
+      const CodeDrawing(list: LyricsList()).palette(const ColorScheme.dark()),
+      isNull,
+    );
   });
 
   test('a dark app takes the dark colours and the accent of the skin', () {

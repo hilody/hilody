@@ -472,6 +472,28 @@ void main() {
     expect(find.text(ofStyle), findsOneWidget);
   });
 
+  testWidgets('a stored code style shows the list and is not written over', (
+    tester,
+  ) async {
+    final store = MemorySettingsStore();
+    await store.write('lyrics.style', 'code');
+    final h = await pumpSettings(
+      tester,
+      location: SettingsPaths.lyricsStyle,
+      overrides: _noSkins,
+      scaffold: true,
+      store: store,
+    );
+    expect(
+      h.container.read(lyricsStyleChoiceProvider),
+      const BuiltinLyricsStyle(LyricsStyle.list),
+    );
+    expect(_selected(tester, 'List'), isTrue);
+    expect(_card('Code'), findsNothing);
+    expect(store.read('lyrics.style'), 'code');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('the arrow keys choose a card', (tester) async {
     final h = await pumpSettings(
       tester,
