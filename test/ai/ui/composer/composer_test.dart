@@ -835,9 +835,9 @@ void main() {
       (800.0, 60.0),
       (800.0, 70.0),
       (1280.0, 70.0),
-    ])
-      for (final scale in [1.0, 2.0])
-        for (final messages in [false, true])
+    ]) {
+      for (final scale in [1.0, 2.0]) {
+        for (final messages in [false, true]) {
           testWidgets(
             'a very low window keeps one live line: $width × $height, '
             'text ×$scale, ${messages ? 'with' : 'no'} messages',
@@ -913,6 +913,9 @@ void main() {
               ]);
             },
           );
+        }
+      }
+    }
 
     testWidgets('a suggested chip attaches on tap and its × removes it', (
       tester,
