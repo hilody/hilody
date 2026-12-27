@@ -362,6 +362,17 @@ abstract final class KIcons {
   /// Cloud account switcher (person + gear).
   static const IconData personSettings = FluentIcons.person_settings_20_regular;
 
+  // Kinds of chats and messages.
+  static const IconData channel = FluentIcons.megaphone_24_regular;
+
+  /// A group of people who talk (not [artistsMany]).
+  static const IconData group = FluentIcons.people_community_24_regular;
+  static const IconData inbox = FluentIcons.mail_inbox_24_regular;
+  static const IconData video = FluentIcons.video_24_regular;
+
+  /// Report something as abusive.
+  static const IconData report = FluentIcons.flag_24_regular;
+
   // Accounts.
   static const IconData account = FluentIcons.person_circle_24_regular;
   static const IconData computer = FluentIcons.laptop_24_regular;
