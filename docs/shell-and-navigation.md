@@ -101,9 +101,9 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   - `bubble_visibility.dart` hides it under a `PopupRoute`, the lyrics screen
     and a `KPullPageRoute` shown as a box; `TopRoutes`
     (`GoRouter(observers:)`) tells what each navigator has on top. Also hidden
-    while Now Playing is open or on screen, the sidebar is open, on the first
-    run, and under a `KFloatingCover` (an open menu or suggestion list, a large
-    web page).
+    while the sidebar is open, on the first run, and under a `KFloatingCover`
+    (Now Playing until another page lies over it, an open menu or suggestion
+    list, a large web page).
 - **Desktop shell (`desktop_shell.dart`, `desktop_top_bar.dart`, `player_bar.dart`):**
   - Layout: `DesktopHistoryInput` wraps `DesktopTopBar`, main
     `Row[Expanded(Stack[Offstage(leftRegion), DesktopNowPlayingOverlay]), RightPanelHost]`,

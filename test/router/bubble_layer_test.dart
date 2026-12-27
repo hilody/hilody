@@ -3,6 +3,7 @@ import 'package:hilody/src/ai/ui/chat_host.dart';
 import 'package:hilody/src/shell/ui/chat_host_shell.dart';
 import 'package:hilody/src/playback/domain/small_player.dart';
 import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/small_player_providers.dart';
 import 'package:hilody/src/playback/ui/mini_player.dart';
 import 'package:hilody/src/router/state/router_provider.dart';
@@ -80,6 +81,47 @@ void main() {
     expect(pillHidden(tester), isTrue);
     await check(() async => router.pop());
     expect(pillHidden(tester), isFalse);
+    await unmountApp(tester);
+  });
+
+  testWidgets('no song, no pill, even when the song ends under a drag', (
+    tester,
+  ) async {
+    var playing = true;
+    final c = await pumpBubbleApp(tester, hasTrack: () => playing);
+    final finger = await tester.startGesture(pillBox(tester).center);
+    await finger.moveBy(const Offset(-60, -60));
+    await tester.pump();
+    playing = false;
+    c.invalidate(hasCurrentTrackProvider);
+    await tester.pumpAndSettle();
+    expect(bubblePlayer, findsNothing);
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    playing = true;
+    c.invalidate(hasCurrentTrackProvider);
+    await tester.pumpAndSettle();
+    expect(bubblePlayer, findsOneWidget);
+    await unmountApp(tester);
+  });
+
+  testWidgets('it shows in a chat opened from Now Playing and hides again '
+      'on the way back', (tester) async {
+    final c = await pumpBubbleApp(
+      tester,
+      overrides: [chatHostProvider.overrideWithValue(RecordingChatHost())],
+    );
+    final router = c.read(routerProvider);
+    c.read(nowPlayingPanelProvider.notifier).open();
+    await tester.pumpAndSettle();
+    expect(pillHidden(tester), isTrue);
+    openChatPage(router);
+    await tester.pumpAndSettle();
+    expect(pillHidden(tester), isFalse);
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(pillHidden(tester), isTrue);
     await unmountApp(tester);
   });
 

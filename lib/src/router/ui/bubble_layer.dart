@@ -53,8 +53,8 @@ class _BubbleState extends ConsumerState<_Bubble> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // A turned phone makes a pull page a box without telling a navigator.
-    MediaQuery.sizeOf(context);
+    // Also when the size changes ([FormFactor.of] in build): a turned phone
+    // makes a pull page a box without telling a navigator.
     _check();
   }
 
@@ -88,7 +88,6 @@ class _BubbleState extends ConsumerState<_Bubble> {
         ref.watch(hasCurrentTrackProvider);
     if (!shown) return const SizedBox.shrink();
     final hidden =
-        ref.watch(nowPlayingPanelProvider.select((s) => s.open)) ||
         ref.watch(mobileSidebarOpenProvider) ||
         ref.watch(firstRunRequiredProvider) ||
         _underRoute;

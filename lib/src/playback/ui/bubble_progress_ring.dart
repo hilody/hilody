@@ -21,6 +21,9 @@ class BubbleProgressRing extends ConsumerStatefulWidget {
 }
 
 class _BubbleProgressRingState extends ConsumerState<BubbleProgressRing> {
+  /// Half a dp of the ring; a smaller move is not worth a frame.
+  static const double _step = 0.5 / (math.pi * BubbleProgressRing.diameter);
+
   final _share = ValueNotifier<double>(0);
 
   @override
@@ -29,9 +32,12 @@ class _BubbleProgressRingState extends ConsumerState<BubbleProgressRing> {
     ref.listenManual(playbackPositionProvider, (_, next) {
       final now = next.value;
       final total = now?.seekDuration?.inMilliseconds ?? 0;
-      _share.value = total > 0
+      final share = total > 0
           ? (now!.position.inMilliseconds / total).clamp(0.0, 1.0)
-          : 0;
+          : 0.0;
+      if (share == 0 || (share - _share.value).abs() >= _step) {
+        _share.value = share;
+      }
     }, fireImmediately: true);
   }
 

@@ -7,8 +7,6 @@ import 'package:hilody/src/playback/ui/mini_player.dart';
 import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody/src/shell/ui/chat_host_shell.dart';
 import 'package:hilody/src/shell/ui/mobile_dock.dart';
-import 'package:hilody_ui/hilody_ui.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../ai/ui/support/chat_ui_support.dart';
 import '../library/ui/support/ui_harness.dart' show unmountApp;
@@ -27,7 +25,7 @@ void main() {
     expect(find.byType(MiniPlayer), findsNothing);
     double dockTop() => tester.getTopLeft(bottomBar()).dy;
     final whole = pillBox(tester).bottom;
-    expect(whole, lessThanOrEqualTo(dockTop() - _gap));
+    expect(whole, dockTop() - _gap);
 
     await tester.dragFrom(const Offset(200, 300), const Offset(0, -80));
     await tester.pumpAndSettle();

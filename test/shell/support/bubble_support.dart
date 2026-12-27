@@ -20,6 +20,7 @@ Future<ProviderContainer> pumpBubbleApp(
   MemorySettingsStore? settings,
   List<Override> overrides = const [],
   Override? firstRunRequired,
+  bool Function()? hasTrack,
 }) async {
   final store = settings ?? MemorySettingsStore();
   await store.write('appearance.small_player', 'bubble');
@@ -35,7 +36,7 @@ Future<ProviderContainer> pumpBubbleApp(
     settings: store,
     firstRunRequired: firstRunRequired,
     overrides: [
-      hasCurrentTrackProvider.overrideWith((ref) => true),
+      hasCurrentTrackProvider.overrideWith((ref) => hasTrack?.call() ?? true),
       ...overrides,
     ],
   );

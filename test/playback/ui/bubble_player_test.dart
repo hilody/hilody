@@ -157,6 +157,15 @@ void main() {
       expect(_share(tester), second / 60);
     }
     debugOnRebuildDirtyWidget = null;
+    positions.add(
+      const PlaybackPosition(
+        entryId: 1,
+        position: Duration(milliseconds: 30100),
+        duration: Duration(seconds: 60),
+      ),
+    );
+    await tester.pump();
+    expect(_share(tester), 0.5, reason: 'too small a move to see');
     expect(rebuilt, isNot(contains(BubblePlayer)));
     expect(rebuilt, isNot(contains(KFloatingPill)));
     expect(rebuilt, isNot(contains(BubbleProgressRing)));

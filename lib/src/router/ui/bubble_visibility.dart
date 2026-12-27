@@ -16,6 +16,8 @@ bool routeHidesBubble(Route<dynamic> route) => switch (route) {
 
 /// Whether a navigator in sight has such a route on top. A navigator whose
 /// tickers are off (another tab, a page under an opaque one) is not in sight.
+/// Open popups on the root navigator: under a page pushed over a tab, a popup
+/// of that tab would keep the pill hidden.
 bool bubbleUnderRoute(TopRoutes routes) => routes.entries.any(
   (e) =>
       TickerMode.getValuesNotifier(e.key.context).value.enabled &&

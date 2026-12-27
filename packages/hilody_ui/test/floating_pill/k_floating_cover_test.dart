@@ -49,8 +49,21 @@ void main() {
     navigator.currentState!.pop();
     await tester.pumpAndSettle();
     expect(scope.covered.value, isTrue);
+    // A see-through route leaves the tickers of the page below running.
+    navigator.currentState!.push(
+      PageRouteBuilder<void>(
+        opaque: false,
+        pageBuilder: (_, _, _) => const SizedBox(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(scope.covered.value, isFalse, reason: 'not the top route');
+    navigator.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(scope.covered.value, isTrue);
     await tester.pumpWidget(KFloatingFloorScope(child: const SizedBox()));
     await tester.pumpAndSettle();
+    expect(scope.covered.value, isFalse, reason: 'taken out of the tree');
   });
 
   testWidgets('an open menu and an open suggestion list cover', (tester) async {
