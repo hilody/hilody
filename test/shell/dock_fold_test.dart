@@ -1,0 +1,297 @@
+import 'package:flutter/rendering.dart' show RenderViewport;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/ui/mini_player.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/shell/ui/mobile_dock.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../library/ui/support/ui_harness.dart' show unmountApp;
+import '../support/app_harness.dart';
+import '../support/bottom_bar_finders.dart';
+import 'support/wide_dock_support.dart';
+
+/// The bar and the gap under it.
+const double _drop = KLayout.bottomBar + 8;
+
+KDockFold _dock(WidgetTester tester) => tester
+    .element(find.byType(MobileDock))
+    .getInheritedWidgetOfExactType<KDockFold>()!;
+
+bool _folded(WidgetTester tester) => _dock(tester).folded;
+
+ScrollPosition _position(WidgetTester tester) =>
+    pageState(tester).scroll.position;
+
+/// A finger on the page. The list is alone there, so every `moveBy` scrolls
+/// by all of it.
+Future<TestGesture> _finger(WidgetTester tester) =>
+    tester.startGesture(const Offset(200, 300));
+
+Future<void> _move(WidgetTester tester, TestGesture finger, double dy) async {
+  await finger.moveBy(Offset(0, dy));
+  await tester.pump();
+}
+
+/// One scroll of [dy] by the user; positive goes down the page.
+Future<void> _scroll(WidgetTester tester, double dy) async {
+  final gesture = await _finger(tester);
+  await gesture.moveBy(Offset(0, -dy));
+  await gesture.up();
+  await tester.pumpAndSettle();
+}
+
+Future<ProviderContainer> _pump(
+  WidgetTester tester, {
+  double width = 400,
+}) async {
+  setView(tester, Size(width, 800));
+  return pumpStatefulShell(tester, width: width, height: 800);
+}
+
+void _features(WidgetTester tester, FakeAccessibilityFeatures features) {
+  tester.platformDispatcher.accessibilityFeaturesTestValue = features;
+  addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+}
+
+void main() {
+  testWidgets('folds past 24 down, returns past 16 up, a turn counts anew', (
+    tester,
+  ) async {
+    await _pump(tester);
+    final finger = await _finger(tester);
+    await _move(tester, finger, -24);
+    expect(_folded(tester), isFalse);
+    await _move(tester, finger, -1);
+    expect(_folded(tester), isTrue);
+    await _move(tester, finger, 16);
+    expect(_folded(tester), isTrue);
+    await _move(tester, finger, 1);
+    expect(_folded(tester), isFalse);
+    await _move(tester, finger, -20);
+    await _move(tester, finger, 1);
+    await _move(tester, finger, -20);
+    expect(_folded(tester), isFalse);
+    await finger.up();
+    await tester.pumpAndSettle();
+    await unmountApp(tester);
+  });
+
+  testWidgets('only the user folds it: the app\'s own scrolls do not', (
+    tester,
+  ) async {
+    await _pump(tester);
+    _position(tester).jumpTo(300);
+    await tester.pumpAndSettle();
+    expect(_folded(tester), isFalse);
+    _position(tester).animateTo(
+      600,
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.linear,
+    );
+    await tester.pumpAndSettle();
+    expect(_folded(tester), isFalse);
+    await unmountApp(tester);
+  });
+
+  testWidgets('whole near the top and near the end; no fold without room to '
+      'spare', (tester) async {
+    await _pump(tester);
+    await _scroll(tester, 40);
+    expect(_folded(tester), isTrue);
+    _position(tester).jumpTo(12);
+    await _scroll(tester, -5);
+    expect(_folded(tester), isFalse, reason: 'top');
+
+    final end = _position(tester).maxScrollExtent;
+    _position(tester).jumpTo(end - 120);
+    await _scroll(tester, 40);
+    expect(_folded(tester), isFalse, reason: '80 left of the 104 needed');
+
+    _position(tester).jumpTo(end - 150);
+    await _scroll(tester, 40);
+    expect(_folded(tester), isTrue);
+    await _scroll(tester, 60);
+    expect(_folded(tester), isFalse, reason: '50 left of the 64 freed');
+    await unmountApp(tester);
+  });
+
+  testWidgets('a page left with nothing to scroll gets the whole dock back', (
+    tester,
+  ) async {
+    await _pump(tester);
+    await _scroll(tester, 40);
+    expect(_folded(tester), isTrue);
+    tester.view.physicalSize = const Size(400, 4000);
+    await tester.pumpAndSettle();
+    expect(_folded(tester), isFalse);
+    await unmountApp(tester);
+  });
+
+  testWidgets('another tab brings it back, and the count starts over', (
+    tester,
+  ) async {
+    final c = await _pump(tester);
+    await _scroll(tester, 40);
+    expect(_folded(tester), isTrue);
+    c.read(routerProvider).go('/beta');
+    await tester.pumpAndSettle();
+    expect(_folded(tester), isFalse);
+    c.read(routerProvider).go('/');
+    await tester.pumpAndSettle();
+    await _scroll(tester, 5);
+    expect(_folded(tester), isFalse);
+    await unmountApp(tester);
+  });
+
+  testWidgets('a pushed page and the way back both find it whole', (
+    tester,
+  ) async {
+    final c = await pumpHilodyApp(
+      tester,
+      width: 400,
+      height: 640,
+      overrides: [hasCurrentTrackProvider.overrideWith((ref) => true)],
+    );
+    final router = c.read(routerProvider);
+    router.go('/settings');
+    await tester.pumpAndSettle();
+    await tester.dragFrom(const Offset(200, 300), const Offset(0, -80));
+    await tester.pumpAndSettle();
+    expect(_folded(tester), isTrue);
+
+    router.push('/settings/about');
+    await tester.pumpAndSettle();
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(_folded(tester), isFalse);
+    expect(bottomBar().hitTestable(), findsOneWidget);
+    await unmountApp(tester);
+  });
+
+  testWidgets('nothing moves in the page: same padding, same offset, no '
+      'rebuild, same dock height', (tester) async {
+    await _pump(tester);
+    final page = pageState(tester);
+    final inset = page.bottomInset;
+    final height = tester.getSize(find.byType(MobileDock));
+    final builds = page.builds;
+    final mini = tester.getRect(find.byType(MiniPlayer));
+    final bar = tester.getRect(bottomBar());
+
+    await _scroll(tester, 40);
+    expect(tester.getRect(find.byType(MiniPlayer)), mini.shift(_down));
+    expect(tester.getRect(bottomBar()), bar.shift(_down));
+    expect(_position(tester).pixels, 40);
+    expect(page.bottomInset, inset);
+    expect(page.builds, builds);
+    expect(tester.getSize(find.byType(MobileDock)), height);
+
+    await _scroll(tester, -20);
+    expect(tester.getRect(find.byType(MiniPlayer)), mini);
+    expect(tester.getRect(bottomBar()), bar);
+    expect(_position(tester).pixels, 20);
+    await unmountApp(tester);
+  });
+
+  testWidgets('the bar that left takes no focus or screen reader, and the '
+      'room above the mini player takes the page\'s touches', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _pump(tester);
+    bool focusable() => FocusManager.instance.rootScope.descendants.any(
+      (n) =>
+          n.canRequestFocus &&
+          n.context != null &&
+          find
+              .descendant(
+                of: bottomBar(),
+                matching: find.byElementPredicate((e) => e == n.context),
+              )
+              .evaluate()
+              .isNotEmpty,
+    );
+    bool onPage(Offset at) =>
+        tester.hitTestOnBinding(at).path.any((e) => e.target is RenderViewport);
+    final spot =
+        tester.getRect(find.byType(MiniPlayer)).topCenter + const Offset(0, 10);
+    expect(focusable(), isTrue);
+    expect(find.semantics.byLabel(RegExp('Beta')), findsOne);
+    expect(onPage(spot), isFalse);
+
+    await _scroll(tester, 40);
+    expect(focusable(), isFalse);
+    expect(find.semantics.byLabel(RegExp('Beta')), findsNothing);
+    expect(onPage(spot), isTrue);
+    semantics.dispose();
+    await unmountApp(tester);
+  });
+
+  testWidgets('the bar takes no tap while it is leaving', (tester) async {
+    final c = await _pump(tester);
+    final beta = tester.getCenter(bottomBarButton('Beta'));
+    final finger = await _finger(tester);
+    await _move(tester, finger, -40);
+    await tester.tapAt(beta);
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(
+      c.read(routerProvider).routerDelegate.currentConfiguration.uri.path,
+      '/',
+    );
+    await unmountApp(tester);
+  });
+
+  testWidgets('wide: no bar, nothing folds', (tester) async {
+    await _pump(tester, width: 700);
+    final mini = tester.getRect(find.byType(MiniPlayer));
+    await _scroll(tester, 80);
+    expect(_folded(tester), isFalse);
+    expect(tester.getRect(find.byType(MiniPlayer)), mini);
+    await unmountApp(tester);
+  });
+
+  testWidgets('with a screen reader on, nothing folds', (tester) async {
+    _features(
+      tester,
+      const FakeAccessibilityFeatures(accessibleNavigation: true),
+    );
+    await _pump(tester);
+    await _scroll(tester, 80);
+    expect(_folded(tester), isFalse);
+    await unmountApp(tester);
+  });
+
+  testWidgets('reduced motion: folded at once', (tester) async {
+    _features(tester, const FakeAccessibilityFeatures(disableAnimations: true));
+    await _pump(tester);
+    final bar = tester.getRect(bottomBar());
+    final finger = await _finger(tester);
+    await finger.moveBy(const Offset(0, -40));
+    await tester.pump();
+    expect(tester.getRect(bottomBar()), bar.shift(_down));
+    await finger.up();
+    await tester.pumpAndSettle();
+    await unmountApp(tester);
+  });
+
+  testWidgets('Now Playing opens and closes over a folded dock', (
+    tester,
+  ) async {
+    final c = await _pump(tester);
+    await _scroll(tester, 40);
+    final mini = tester.getRect(find.byType(MiniPlayer));
+    await tester.tap(find.byType(MiniPlayer));
+    await tester.pumpAndSettle();
+    expect(c.read(nowPlayingPanelProvider).open, isTrue);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(_folded(tester), isTrue);
+    expect(tester.getRect(find.byType(MiniPlayer)), mini);
+    await unmountApp(tester);
+  });
+}
+
+const _down = Offset(0, _drop);

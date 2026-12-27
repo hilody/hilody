@@ -535,6 +535,35 @@ void main() {
     expect(_page, findsOneWidget);
   });
 
+  _test('a folded dock hides the strip, and is whole again before the page '
+      'shrinks into it', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final read = find.semantics.byLabel(RegExp('music\\.example\\.com'));
+    final rig = await _Rig.pump(tester);
+    await rig.open();
+    await rig.minimise();
+    tester.view.physicalSize = const Size(400, 600);
+    rig.tabs.router.go('/settings');
+    await _settle(tester);
+    final strip = tester.getRect(_strip);
+    expect(read, findsOne);
+
+    await tester.dragFrom(const Offset(200, 250), const Offset(0, -80));
+    await _settle(tester);
+    expect(tester.getRect(_strip).top, greaterThan(strip.top));
+    expect(read, findsNothing);
+    await tester.tapAt(tester.getCenter(_strip));
+    await _settle(tester);
+    expect(_page, findsNothing, reason: 'a hidden strip takes no tap');
+
+    unawaited(rig.host.open(sourceId, Uri.parse(_album)));
+    await _settle(tester);
+    expect(_page, findsOneWidget);
+    await rig.minimise();
+    expect(tester.getRect(_strip), strip);
+    semantics.dispose();
+  });
+
   _test('each strip pulls up its own page', (tester) async {
     final rig = await _Rig.pump(tester, song: true);
     await rig.open();

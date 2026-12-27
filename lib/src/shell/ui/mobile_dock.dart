@@ -20,6 +20,11 @@ import 'dock_geometry.dart';
 /// outer margin. A null block is not shown and adds no gap. The gaps are not
 /// hit targets: a touch there reaches the page below.
 ///
+/// Under a [KDockFold] it folds: the strip and the bar slide down and fade, the
+/// mini player drops to the bar's place and the selection follows. Only
+/// transforms, so the dock keeps its height and the page its padding; the room
+/// the blocks leave lets touches through.
+///
 /// It goes in the Scaffold's `bottomNavigationBar` (with `extendBody`), which
 /// pads the page and places SnackBars above it. While [hidden] (the keyboard
 /// is open) it is kept but takes no room.
@@ -69,6 +74,8 @@ class MobileDock extends StatelessWidget {
     final hasStrip = strip != null;
     final hasSelection = selection != null && selectionShown;
     final hasBlock = hasStrip || hasMini || hasBar;
+    final fold = KDockFold.maybeOf(context);
+    final miniDrop = hasBar ? KLayout.bottomBar + dockGap : 0.0;
     final rowHeight =
         (hasStrip ? dockStripHeight : 0) +
         (hasMini ? miniPlayerHeight : 0) +
@@ -115,23 +122,32 @@ class MobileDock extends StatelessWidget {
                       if (selection != null)
                         Flexible(
                           key: const ValueKey('dock-selection'),
-                          child: selection!,
+                          child: KDockFollow(child: selection!),
                         ),
                       if (hasSelection && hasBlock)
                         const SizedBox(height: dockGap),
                       if (hasStrip)
-                        SizedBox(
+                        _Folding(
                           key: const ValueKey('dock-strip'),
-                          height: dockStripHeight,
-                          child: strip,
+                          fold: fold,
+                          drop: miniDrop + KSpace.x6,
+                          leaves: true,
+                          child: SizedBox(
+                            height: dockStripHeight,
+                            child: strip,
+                          ),
                         ),
                       if (hasStrip && (hasMini || hasBar))
                         const SizedBox(height: dockGap),
                       if (hasMini)
-                        SizedBox(
+                        _Folding(
                           key: const ValueKey('dock-mini'),
-                          height: miniPlayerHeight,
-                          child: miniPlayer,
+                          fold: fold,
+                          drop: miniDrop,
+                          child: SizedBox(
+                            height: miniPlayerHeight,
+                            child: miniPlayer,
+                          ),
                         ),
                       if (hasMini && hasBar)
                         const SizedBox(
@@ -139,8 +155,11 @@ class MobileDock extends StatelessWidget {
                           height: dockGap,
                         ),
                       if (hasBar)
-                        KeyedSubtree(
+                        _Folding(
                           key: const ValueKey('dock-bar'),
+                          fold: fold,
+                          drop: KLayout.bottomBar + bottomGap,
+                          leaves: true,
                           child: bottomBar!,
                         ),
                     ],
@@ -151,6 +170,43 @@ class MobileDock extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// A block of a folding dock, moved [drop] down when folded. One that [leaves]
+/// also fades out and takes no touch, focus or screen reader.
+class _Folding extends StatelessWidget {
+  const _Folding({
+    super.key,
+    required this.fold,
+    required this.drop,
+    this.leaves = false,
+    required this.child,
+  });
+
+  final KDockFold? fold;
+  final double drop;
+  final bool leaves;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final fold = this.fold;
+    if (fold == null) return child;
+    final moving = ValueListenableBuilder(
+      valueListenable: fold.progress,
+      child: child,
+      builder: (context, t, child) => Transform.translate(
+        offset: Offset(0, t * drop),
+        child: leaves ? Opacity(opacity: 1 - t, child: child) : child,
+      ),
+    );
+    if (!leaves) return moving;
+    // Gone at opacity 0 for a screen reader too, and nothing folds with one.
+    return IgnorePointer(
+      ignoring: fold.folded,
+      child: ExcludeFocus(excluding: fold.folded, child: moving),
     );
   }
 }

@@ -56,6 +56,7 @@ class StatefulPage extends StatefulWidget {
 
 class StatefulPageState extends State<StatefulPage> {
   int count = 0;
+  int builds = 0;
   final scroll = ScrollController();
 
   @override
@@ -68,7 +69,12 @@ class StatefulPageState extends State<StatefulPage> {
   double get bottomInset => MediaQuery.paddingOf(context).bottom;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) {
+    builds++;
+    return _page(context);
+  }
+
+  Widget _page(BuildContext context) => Scaffold(
     body: Column(
       children: [
         PageHeader(title: widget.name),
