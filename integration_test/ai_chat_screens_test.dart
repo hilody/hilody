@@ -143,8 +143,8 @@ void main() {
         readiness: const ChatNeedsKey(),
         model: null,
       );
-      expect(find.textContaining('cần API key trước khi gửi'), findsOneWidget);
-      expect(find.text('Mở cài đặt plugin'), findsOneWidget);
+      expect(find.textContaining('cần API key'), findsOneWidget);
+      expect(find.text('Nhập key'), findsOneWidget);
       expect(byEnabledState('Gửi', enabled: false), findsOneWidget);
       await c.shot('02-needs-key');
       handle.dispose();
@@ -157,7 +157,7 @@ void main() {
         readiness: const ChatNeedsModel(),
         model: null,
       );
-      expect(find.textContaining('chưa có model'), findsOneWidget);
+      expect(find.text('Chưa chọn model'), findsOneWidget);
       expect(find.text('Chọn model'), findsWidgets);
       await c.shot('03-needs-model');
     });
@@ -472,13 +472,10 @@ void main() {
             ),
           );
       await c.pump();
-      expect(
-        find.textContaining('đang tắt nên thẻ này không gửi được'),
-        findsOneWidget,
-      );
+      expect(find.text('“Bài đang phát” đang tắt'), findsOneWidget);
       expect(byEnabledState('Gửi', enabled: false), findsOneWidget);
       await c.shot('14-chips-struck');
-      await tester.tap(find.text('Bỏ thẻ'));
+      await tester.tap(byAnyIconButton('Bỏ thẻ Bài đang phát'));
       await c.pump();
       expect(byEnabledState('Gửi', enabled: true), findsOneWidget);
       handle.dispose();
@@ -536,10 +533,7 @@ void main() {
           .read(composerSendNoticeProvider.notifier)
           .set(const NoticeSendFailed());
       await c.pump();
-      expect(
-        find.text('Chưa lưu được tin nhắn. Chữ vẫn ở đây; thử gửi lại.'),
-        findsOneWidget,
-      );
+      expect(find.text('Chưa lưu được tin nhắn'), findsOneWidget);
       expect(c.container.read(composerDraftProvider).text, 'Dịch lời bài này');
       await c.shot('17-composer-notice');
       await tester.tap(byIconButton('Đóng thông báo'));

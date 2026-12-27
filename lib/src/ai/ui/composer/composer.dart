@@ -18,9 +18,9 @@ import '../../state/chat_view/composer_skill.dart';
 import '../../state/chat_view/composer_view.dart';
 import '../../state/chat_view/prompt_apply.dart';
 import '../composer_draft_binding.dart';
+import 'chat_notice_card.dart';
 import 'composer_buttons.dart';
 import 'composer_field.dart';
-import 'composer_notice.dart';
 import 'composer_text_controller.dart';
 import 'context_chips.dart';
 import 'fold_size.dart';
@@ -32,9 +32,9 @@ import 'skill_chip.dart';
 
 final _log = Logger('ai.composer');
 
-/// The message box under the conversation: a note, the context chips, the
-/// field and the button row. With [showPromptChips] (the chat has messages)
-/// the saved prompts scroll above it as small chips.
+/// The message box under the conversation: the context chips, the field and
+/// the button row. With [showPromptChips] (the chat has messages) the saved
+/// prompts scroll above it as small chips, unless the notice card is up.
 ///
 /// On the phone shell an idle, empty box folds to one line: the field and
 /// Send / Stop (see [composerFolded]).
@@ -117,6 +117,12 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
     ref.listenManual(modelPickerRequestProvider, (_, pending) {
       if (pending) _takeModelRequest();
     }, fireImmediately: true);
+    // The notice card sits outside the box and asks for a send.
+    ref.listenManual(composerSendRequestProvider, (_, pending) {
+      if (pending == null) return;
+      final short = ref.read(composerSendRequestProvider.notifier).take();
+      if (short != null) unawaited(_send(shortVersion: short));
+    });
   }
 
   @override
@@ -258,7 +264,6 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
         chatAttachmentsProvider.select((a) => a.attached.isNotEmpty),
       ),
       hasSkill: skill != null,
-      notice: notice,
       panelOpen: _panelOpen,
     );
     if (_wasFolded != null &&
@@ -285,7 +290,8 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (widget.showPromptChips)
+            // The notice card takes their place.
+            if (widget.showPromptChips && notice == null)
               FoldSize(
                 folded: folded,
                 animation: _fold,
@@ -380,26 +386,12 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
     );
   }
 
-  /// The note and the chips above the field.
+  /// The chips above the field.
   Widget _above(ComposerView view, AiSkill? skill) {
-    final notice = view.notice;
     return SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (notice != null) ...[
-            ComposerNoticeView(
-              notice: notice,
-              model: view.model,
-              onPickPlugin: () =>
-                  _holdOpen(() => showPluginPicker(context, ref)),
-              // Taken by the request listener above.
-              onPickModel: () =>
-                  ref.read(modelPickerRequestProvider.notifier).request(),
-              onSendShort: () => _send(shortVersion: true),
-            ),
-            const SizedBox(height: KSpace.x2),
-          ],
           if (view.fieldEditable) ...[
             ContextChips(
               struck: view.struckChips,
@@ -407,7 +399,7 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
                   ? null
                   : SkillChip(
                       skill: skill,
-                      struck: notice?.skill?.skillId == skill.id,
+                      struck: view.notice?.skill?.skillId == skill.id,
                     ),
             ),
             const SizedBox(height: KSpace.x2),

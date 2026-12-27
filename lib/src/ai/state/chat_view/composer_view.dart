@@ -20,7 +20,7 @@ import 'composer_skill.dart';
 /// What the send button is for right now.
 enum ComposerAction { send, stop }
 
-/// The one note shown above the composer (the mockup shows one at a time).
+/// The one notice card above the composer (the mockup shows one at a time).
 sealed class ComposerNotice {
   const ComposerNotice();
 
@@ -104,13 +104,6 @@ final class NoticeSkillTooLarge extends ComposerNotice {
 /// The message could not be stored; the text stays.
 final class NoticeSendFailed extends ComposerNotice {
   const NoticeSendFailed();
-}
-
-/// A gentle note: the model gets no tools (never blocks).
-final class NoticeNoTools extends ComposerNotice {
-  const NoticeNoTools(this.model);
-
-  final String model;
 }
 
 /// The plugin and model the open chat sends to; null while it is read.
@@ -271,14 +264,10 @@ ComposerView deriveComposerView({
       readiness is ChatPluginRemoved || readiness is ChatPluginReinstalled;
   final canSend =
       !locked && !skillLoading && readiness is ChatReady && struckChips.isEmpty;
-  final tools = plugin != null && model != null
-      ? plugin.spec.capabilitiesOf(model).tools
-      : true;
   final notice =
       _readinessNotice(readiness, plugin, removedPluginName) ??
       (struckChips.isEmpty ? null : NoticeStruckChip(struckChips.first)) ??
-      sendNotice ??
-      (readiness is ChatReady && !tools ? NoticeNoTools(model) : null);
+      sendNotice;
   return ComposerView(
     action: locked ? ComposerAction.stop : ComposerAction.send,
     canSend: canSend,

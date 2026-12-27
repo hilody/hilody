@@ -1,15 +1,17 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/loop/loop_state.dart';
+import 'package:hilody/src/ai/state/chat_view/composer_view.dart';
 import 'package:hilody/src/ai/state/chat_view/message_view.dart';
 import 'package:hilody/src/ai/ui/chat_jump_button.dart';
+import 'package:hilody/src/ai/ui/composer/chat_notice_card.dart';
 import 'package:hilody/src/ai/ui/message_time.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../support/icon_button_finders.dart';
 import 'support/chat_list_harness.dart';
@@ -493,6 +495,68 @@ void main() {
       );
       expect(displayText(streaming), '');
       expect(displayText(chatMessage(3)), '');
+    });
+  });
+
+  group('the notice card', () {
+    Rect card(WidgetTester tester) => tester.getRect(
+      find
+          .descendant(
+            of: find.byType(ChatNoticeCard),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+
+    Future<void> show(WidgetTester tester, ListSetup setup) async {
+      setup.container
+          .read(composerSendNoticeProvider.notifier)
+          .set(const NoticeSendFailed());
+      await tester.pumpAndSettle();
+    }
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('at the end the last message stays above it, text $scale', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final setup = await pumpChatList(tester, size: const Size(400, 800));
+        await setup.setMessages(tester, [
+          ..._long(20),
+          _user(900, 'the very last question'),
+        ]);
+        await show(tester, setup);
+        final p = _position(tester);
+        expect(p.pixels, p.maxScrollExtent);
+        expect(
+          tester.getRect(find.text('the very last question')).bottom,
+          lessThanOrEqualTo(card(tester).top),
+        );
+      });
+    }
+
+    testWidgets('a reader scrolled up is not moved, and the jump button sits '
+        'above the card', (tester) async {
+      final setup = await pumpChatList(tester, size: const Size(400, 800));
+      await setup.setMessages(tester, _long(20));
+      final p = _position(tester);
+      p.jumpTo(p.maxScrollExtent - p.viewportDimension - 100);
+      await tester.pumpAndSettle();
+      final pixels = p.pixels;
+      await show(tester, setup);
+      expect(p.pixels, pixels);
+      expect(
+        tester
+            .getRect(
+              find.descendant(
+                of: find.byType(ChatJumpButton),
+                matching: find.byIcon(KIcons.arrowDown),
+              ),
+            )
+            .bottom,
+        lessThanOrEqualTo(card(tester).top),
+      );
     });
   });
 }

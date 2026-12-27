@@ -9,6 +9,7 @@ import '../state/chat_session.dart';
 import '../state/chat_view/chat_view_state.dart';
 import '../state/chat_view/composer_view.dart';
 import 'chat_suggestions_sync.dart';
+import 'composer/chat_notice_card.dart';
 import 'composer/composer.dart';
 import 'composer/prompt_chips.dart';
 import 'empty_states.dart';
@@ -18,7 +19,8 @@ import 'message_list.dart';
 
 /// The chat below its header, the same on the desktop panel and the phone
 /// page: the body (history, the no-plugin guide, the empty greeting or the
-/// message list) over the composer (none in the history and the guide).
+/// message list) over the composer (none in the history and the guide). The
+/// notice card floats over the body, right above the composer.
 ///
 /// It keeps no state of its own that must outlive it: the draft, the history
 /// flag and the rename state live in keep-alive providers
@@ -101,13 +103,33 @@ class _ChatSurfaceState extends ConsumerState<ChatSurface> {
               children: [
                 LayoutId(
                   id: _Slot.body,
-                  child: historyOpen ? const ChatHistoryPage() : _body(),
+                  child: historyOpen
+                      ? const ChatHistoryPage()
+                      // The list and the greeting keep their end clear of
+                      // the card: its height is their bottom padding.
+                      : LayoutBuilder(
+                          builder: (context, constraints) {
+                            final data = MediaQuery.of(context);
+                            return MediaQuery(
+                              data: data.copyWith(
+                                padding: data.padding.copyWith(
+                                  bottom:
+                                      (constraints as _BodyConstraints).card,
+                                ),
+                              ),
+                              child: _body(),
+                            );
+                          },
+                        ),
                 ),
-                if (!historyOpen && id != null && !guide)
+                if (!historyOpen && id != null && !guide) ...[
                   LayoutId(
                     id: _Slot.composer,
                     child: Composer(showPromptChips: hasMessages),
                   ),
+                  // Last: it is painted over the body.
+                  LayoutId(id: _Slot.card, child: const ChatNoticeCard()),
+                ],
               ],
             ),
           ),
@@ -142,11 +164,30 @@ class _ChatSurfaceState extends ConsumerState<ChatSurface> {
   }
 }
 
-enum _Slot { body, composer }
+enum _Slot { body, composer, card }
+
+/// The body's constraints, carrying the height of the card over its end.
+class _BodyConstraints extends BoxConstraints {
+  const _BodyConstraints({
+    required this.card,
+    required super.maxWidth,
+    required double height,
+  }) : super(minHeight: height, maxHeight: height);
+
+  final double card;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _BodyConstraints && other.card == card && super == other;
+
+  @override
+  int get hashCode => Object.hash(super.hashCode, card);
+}
 
 /// The composer takes the height it needs, at most all of it (so that it can
 /// shrink in a short window), and the body takes the rest. A `Column` gives a
-/// child that does not flex no bound at all.
+/// child that does not flex no bound at all. The card takes no height from the
+/// body: it lies over its end, right above the composer.
 class _ComposerAtBottom extends MultiChildLayoutDelegate {
   @override
   void performLayout(Size size) {
@@ -159,11 +200,22 @@ class _ComposerAtBottom extends MultiChildLayoutDelegate {
         Offset((size.width - composer.width) / 2, rest),
       );
     }
-    final body = layoutChild(
+    var card = Size.zero;
+    if (hasChild(_Slot.card)) {
+      card = layoutChild(
+        _Slot.card,
+        BoxConstraints(maxWidth: size.width, maxHeight: rest),
+      );
+      positionChild(
+        _Slot.card,
+        Offset((size.width - card.width) / 2, rest - card.height),
+      );
+    }
+    layoutChild(
       _Slot.body,
-      BoxConstraints(maxWidth: size.width, minHeight: rest, maxHeight: rest),
+      _BodyConstraints(card: card.height, maxWidth: size.width, height: rest),
     );
-    positionChild(_Slot.body, Offset((size.width - body.width) / 2, 0));
+    positionChild(_Slot.body, Offset.zero);
   }
 
   @override

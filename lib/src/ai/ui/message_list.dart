@@ -250,44 +250,51 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
     final older = items.sublist(0, centre);
     final newer = items.sublist(centre);
     const side = EdgeInsets.symmetric(horizontal: KSpace.x4);
+    // The height of the notice card over the end of the list.
+    final cardHeight = MediaQuery.paddingOf(context).bottom;
     return ChatKnownTracks(
       ids: _known,
       child: Stack(
         children: [
-          NotificationListener<ScrollMetricsNotification>(
-            onNotification: _onMetrics,
-            child: NotificationListener<ScrollNotification>(
-              onNotification: _onScroll,
-              child: CustomScrollView(
-                controller: _controller,
-                center: _centerKey,
-                slivers: [
-                  // Before the centre index 0 is the message next to it.
-                  SliverPadding(
-                    padding: side.copyWith(top: KSpace.x3),
-                    sliver: SliverList(
-                      delegate: SliverChildBuilderDelegate(
-                        (context, i) => _row(older[older.length - 1 - i]),
-                        childCount: older.length,
+          // The rows' own lists must not pad for the card.
+          MediaQuery.removePadding(
+            context: context,
+            removeBottom: true,
+            child: NotificationListener<ScrollMetricsNotification>(
+              onNotification: _onMetrics,
+              child: NotificationListener<ScrollNotification>(
+                onNotification: _onScroll,
+                child: CustomScrollView(
+                  controller: _controller,
+                  center: _centerKey,
+                  slivers: [
+                    // Before the centre index 0 is the message next to it.
+                    SliverPadding(
+                      padding: side.copyWith(top: KSpace.x3),
+                      sliver: SliverList(
+                        delegate: SliverChildBuilderDelegate(
+                          (context, i) => _row(older[older.length - 1 - i]),
+                          childCount: older.length,
+                        ),
                       ),
                     ),
-                  ),
-                  SliverPadding(
-                    key: _centerKey,
-                    padding: side.copyWith(bottom: KSpace.x3),
-                    sliver: SliverList(
-                      delegate: SliverChildBuilderDelegate(
-                        (context, i) => _row(newer[i]),
-                        childCount: newer.length,
+                    SliverPadding(
+                      key: _centerKey,
+                      padding: side.copyWith(bottom: KSpace.x3 + cardHeight),
+                      sliver: SliverList(
+                        delegate: SliverChildBuilderDelegate(
+                          (context, i) => _row(newer[i]),
+                          childCount: newer.length,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
           PositionedDirectional(
-            bottom: KSpace.x3,
+            bottom: KSpace.x3 + cardHeight,
             start: 0,
             end: 0,
             child: Center(
