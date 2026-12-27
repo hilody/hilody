@@ -17,6 +17,7 @@ import '../../playback/state/now_playing_panel.dart';
 import '../../playback/state/playback_providers.dart';
 import '../../playback/ui/mini_player.dart';
 import '../../playback/ui/mini_player_vertical.dart';
+import '../../screens/plugins/plugin_paths.dart';
 import '../../screens/plugins/web/web_page_host.dart';
 import '../../screens/search/state/search_focus.dart';
 import '../state/mobile_sidebar_state.dart';
@@ -247,10 +248,14 @@ class _MobileShellState extends ConsumerState<MobileShell> {
       for (final i in sidebarItems)
         if (i.sidebar) i,
     ];
-    final current = selectedNavId(listed, location);
     final settings = sidebarItems.where((i) => i.footer).firstOrNull;
-    // Settings is a full-screen branch: no dock, no tab-style header actions.
+    // Settings' root is a tab like the others, the pages below it (pushed from
+    // any tab; [location] follows a push) have no dock. Neither has tab-style
+    // header actions.
     final inSettings = settings != null && settings.containsLocation(location);
+    final settingsRoot = inSettings && location == settings.path;
+    final settingsChild = inSettings && !settingsRoot;
+    final current = selectedNavId(listed, location);
     final homeBranch = items.indexWhere((i) => i.path == '/');
     // Branch index of each tab; items that are not tabs have no bar entry.
     // Bar order follows `mobileOrder`; ties keep branch order (stable sort).
@@ -262,29 +267,33 @@ class _MobileShellState extends ConsumerState<MobileShell> {
           final byOrder = items[a].mobileOrder.compareTo(items[b].mobileOrder);
           return byOrder != 0 ? byOrder : a.compareTo(b);
         });
-    // The footer item (Settings) is a button but is never highlighted: it
-    // opens a full-screen branch that has no bar.
+    // The footer item (Settings) is highlighted only at its root page.
     final currentItem = navigationShell.currentIndex < items.length
         ? items[navigationShell.currentIndex]
         : null;
-    final selected = currentItem != null && currentItem.footer
+    final selected = settingsRoot
+        ? tabs.indexWhere((i) => items[i].footer)
+        : currentItem != null && currentItem.footer
         ? -1
         : tabs.indexOf(navigationShell.currentIndex);
     final searchBranch = items.indexWhere((i) => i.id == searchNavId);
     final sidebarOpen = ref.watch(mobileSidebarOpenProvider);
     // Dock blocks. A song (one condition for the dock and the card) shows the
-    // mini player; Settings has no dock at all.
-    final showMini = hasTrack && !inSettings;
+    // mini player.
+    final showMini = hasTrack && !settingsChild;
     final showSelection = ref.watch(hasSelectionProvider) && !inSettings;
     // From 600 wide (after the side insets) there is no bar: the mini player
     // takes the row and every destination is in the sidebar. Read from the
     // media here, before layout, so an empty dock is no dock.
     final media = MediaQuery.of(context);
     final showBar =
-        !inSettings &&
+        !settingsChild &&
         tabs.isNotEmpty &&
         dockHasBar(media.size.width, media.padding.left, media.padding.right);
-    final hasStrip = KMorphSheet.hasStripOf(context);
+    final webPage = KMorphSheet.hasStripOf(context);
+    // A plugin's page opens web pages, so it keeps the strip to shrink into.
+    final hasStrip =
+        webPage && (!settingsChild || PluginPaths.isPluginPage(location));
     final dockIsEmpty = !(showSelection || showMini || showBar || hasStrip);
     // An expanded selection panel answers Back by collapsing (its own
     // listener); the shell claims Back too so predictive back reaches it.
@@ -301,7 +310,7 @@ class _MobileShellState extends ConsumerState<MobileShell> {
     // never runs twice.
     return PopScope(
       // A minimised web page is closed before Back at Home leaves the app.
-      canPop: !(shellTakesBack || sidebarOpen || panelExpanded || hasStrip),
+      canPop: !(shellTakesBack || sidebarOpen || panelExpanded || webPage),
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         if (sidebarOpen) {
@@ -317,17 +326,7 @@ class _MobileShellState extends ConsumerState<MobileShell> {
       child: StableBackListener(
         onBack: () => _onBack(context, ref),
         child: PageHeaderScope(
-          // Settings root: a back to Home replaces the menu button, which is
-          // also what keeps the sidebar closed there.
-          leading: inSettings
-              ? KIconButton(
-                  icon: KIcons.back,
-                  tooltip: l10n.tooltipBack,
-                  onPressed: () => homeBranch < 0
-                      ? _leaveThen(context, () => context.go('/'))
-                      : _goBranch(context, homeBranch, initialLocation: true),
-                )
-              : const _MenuButton(),
+          leading: const _MenuButton(),
           trailing: [
             if (!inSettings)
               KIconButton(
@@ -437,7 +436,7 @@ class _MobileShellState extends ConsumerState<MobileShell> {
                       );
                     },
                   ),
-                  // Null in Settings, and wide with no song, selection or bar: an
+                  // Null below Settings, and wide with no song, selection or bar: an
                   // empty dock would take the system inset away from the page.
                   bottomNavigationBar: dockIsEmpty
                       ? null

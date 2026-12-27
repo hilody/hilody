@@ -10,6 +10,10 @@ abstract final class PluginPaths {
   /// The page of the installed plugin [installId].
   static String plugin(String installId) => pluginPageLocation(installId);
 
+  /// Whether [path] (no query) is the page of an installed plugin itself.
+  static bool isPluginPage(String path) =>
+      RegExp('^$store/p/[^/]+\$').hasMatch(path);
+
   /// The run log of the installed plugin [installId].
   static String pluginLogs(String installId) => '${plugin(installId)}/logs';
 
