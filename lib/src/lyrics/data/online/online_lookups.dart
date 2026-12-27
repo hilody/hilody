@@ -51,8 +51,8 @@ bool _always(TrackId _) => true;
 ///
 /// One lookup per job key (`LookupTarget.jobKey`: the tag cache key, plus the
 /// item key of a track's own source): watchers of the same key join it.
-/// Sources are asked in install order, a few at a time, the rule asked anew
-/// at every step: a plain result stays while the sources left are asked for a
+/// Sources are asked in list order, a few at a time, the rule asked anew at
+/// every step: a plain result stays while the sources left are asked for a
 /// synced one, a synced one of this recording ends the search. When the sources
 /// left could not give one, the end is recorded in [outcomes] (never cached)
 /// with its wake time and the end of any rest. The caller that

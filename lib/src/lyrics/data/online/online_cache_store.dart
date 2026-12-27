@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import '../../../database/app_database.dart';
 import '../../../database/tables.dart';
 import '../../domain/online/online_resolution.dart' show notFoundTtl;
+import '../../domain/online/source_order.dart';
 import '../lyrics_parse_jobs.dart';
 import 'store_result.dart';
 
@@ -213,6 +214,29 @@ class OnlineCacheStore {
         r.read<String>('provider_id'): (
           rows: r.read<int>('n'),
           bytes: r.read<int>('bytes'),
+        ),
+    };
+  }
+
+  /// How each source answered so far, over every row. `synced_text` is only
+  /// written for text that parses as synced. Scans the whole table: read it
+  /// once, not on every change.
+  Future<Map<String, SourceHistory>> historyByProvider() async {
+    final rows = await _db
+        .customSelect(
+          'SELECT provider_id, COUNT(*) AS answered, '
+          'COUNT(synced_text) AS synced, '
+          'COUNT(CASE WHEN synced_text IS NOT NULL THEN remote_duration_ms END) '
+          'AS timed FROM online_lyrics GROUP BY provider_id',
+          readsFrom: {_db.onlineLyrics},
+        )
+        .get();
+    return {
+      for (final r in rows)
+        r.read<String>('provider_id'): (
+          answered: r.read<int>('answered'),
+          synced: r.read<int>('synced'),
+          timed: r.read<int>('timed'),
         ),
     };
   }

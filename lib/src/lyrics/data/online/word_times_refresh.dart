@@ -59,7 +59,8 @@ class WordTimesRefresh {
   final OnlineCacheStore _cache;
   final OnlineBackoff _backoff;
 
-  /// The install ids that can be asked for word times now, in install order.
+  /// The install ids that can be asked for word times now, in the order they
+  /// are asked for lyrics.
   final List<String> Function() _plugins;
   final bool Function() _offline;
   final ArtistSplitRules Function() _artistRules;
