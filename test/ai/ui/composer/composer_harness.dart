@@ -83,6 +83,7 @@ Future<ComposerSetup> pumpComposer(
   ChatReadiness readiness = const ChatReady(),
   List<ChatPluginInfo>? plugins,
   bool promptChips = false,
+  Widget? above,
   List<Override> overrides = const [],
 }) async {
   tester.view.devicePixelRatio = 1;
@@ -112,7 +113,10 @@ Future<ComposerSetup> pumpComposer(
         home: Scaffold(
           body: Column(
             mainAxisAlignment: MainAxisAlignment.end,
-            children: [Composer(showPromptChips: promptChips)],
+            children: [
+              if (above != null) Expanded(child: above),
+              Composer(showPromptChips: promptChips),
+            ],
           ),
         ),
       ),
@@ -121,6 +125,12 @@ Future<ComposerSetup> pumpComposer(
   await tester.pump();
   await tester.pump();
   return ComposerSetup(tester, container, session, host);
+}
+
+/// Taps the field: on the phone shell the box opens to its whole form.
+Future<void> focusComposer(WidgetTester tester) async {
+  await tester.tap(find.byType(TextField));
+  await tester.pumpAndSettle();
 }
 
 /// Types [text] into the field (the field takes focus).
