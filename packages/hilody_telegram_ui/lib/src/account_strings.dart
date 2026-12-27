@@ -160,6 +160,11 @@ class TelegramStrings extends BotStrings {
   String get qrLoading => _('Đang lấy mã…', 'Getting a code…');
   String get qrRenews =>
       _('Mã tự đổi khi hết hạn', 'The code renews itself when it expires');
+  String qrRenewsIn(int seconds) => _(
+    'Mã tự đổi sau $seconds giây',
+    'The code changes in $seconds ${seconds == 1 ? 'second' : 'seconds'}',
+  );
+  String get qrChanging => _('Đang đổi mã…', 'Changing the code…');
   String get qrScanned => _('Đã quét. Đang đăng nhập…', 'Scanned. Signing in…');
   String get qrFailed => _('Không lấy được mã.', 'Could not get a code.');
   String get qrNone => _('Chưa có mã.', 'No code yet.');
@@ -231,6 +236,45 @@ class TelegramStrings extends BotStrings {
   String get signedIn => _('Đã đăng nhập Telegram', 'Signed in to Telegram');
   String accountThere(String name) =>
       _('Tài khoản này đã có: $name', 'This account is already added: $name');
+
+  // Choosing what goes into the Library.
+  String get addToLibrary => _('Thêm vào Thư viện', 'Add to Library');
+  String get chooseIntro => _(
+    'Hilody quét mọi bài trong kênh, nhóm bạn chọn. Kênh rất lớn thì lần quét đầu có thể lâu.',
+    'Hilody scans every song in the channels and groups you pick. The first scan of a very large channel can take long.',
+  );
+  String get searchChats => _('Tìm kênh, nhóm', 'Search channels and groups');
+  String get searchLoadedOnly =>
+      _('Chỉ tìm trong phần đã tải.', 'Only what is loaded is searched.');
+  String get noChatMatches =>
+      _('Không có kênh nào khớp.', 'No channel matches.');
+  String get noChats => _(
+    'Tài khoản này chưa tham gia kênh hay nhóm nào. Tham gia trong app Telegram thì chúng hiện ở đây.',
+    'This account has not joined any channel or group. Join one in the Telegram app and it shows here.',
+  );
+  String get loadingChats => _('Đang tải…', 'Loading…');
+  String get chatsFailed => _(
+    'Không tải được danh sách trò chuyện.',
+    'Could not load the list of chats.',
+  );
+  String get moreFailed => _('Không tải thêm được.', 'Could not load more.');
+  String get loadMore => _('Tải thêm', 'Load more');
+  String get limitedTitle => _(
+    'Telegram tạm giới hạn tài khoản này',
+    'Telegram is limiting this account',
+  );
+  String get limitedBody => _(
+    'Danh sách dừng ở phần đã tải. Hilody tự tải tiếp khi hết giờ chờ.',
+    'The list stops at what is loaded. Hilody goes on by itself when the wait is over.',
+  );
+  String get skip => _('Bỏ qua', 'Skip');
+  String addItems(int n) => n == 0
+      ? _('Thêm', 'Add')
+      : _('Thêm $n mục', n == 1 ? 'Add 1 item' : 'Add $n items');
+  String addedSome(int n, int total) => _(
+    'Mới thêm $n trên $total mục. Thử lại phần còn lại.',
+    'Added $n of $total. Try the rest again.',
+  );
 
   // For the account page of the app.
   String get needSignInBody => _(

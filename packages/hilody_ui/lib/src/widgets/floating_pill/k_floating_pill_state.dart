@@ -215,6 +215,7 @@ class _KFloatingPillState extends State<KFloatingPill>
           box: _mover.box,
           reach: reach,
           hidden: widget.hidden,
+          instant: widget.instant,
           opacity: tucked && !_mover.dragging ? widget.hiddenOpacity : 1,
           child: input,
         );

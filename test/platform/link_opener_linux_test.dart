@@ -62,6 +62,37 @@ void main() {
     });
   });
 
+  test('isExternalLink adds http and tg, nothing else', () {
+    for (final ok in [
+      'https://audius.co/x',
+      'http://audius.co/x',
+      'HTTP://Audius.co/x',
+      'tg://resolve?domain=example',
+      'tg:resolve?domain=example',
+      'TG://join?invite=abc',
+    ]) {
+      expect(isExternalLink(Uri.parse(ok)), isTrue, reason: ok);
+    }
+    for (final bad in [
+      'file:///etc/passwd',
+      'intent://scan/#Intent;scheme=zxing;end',
+      'javascript:alert(1)',
+      'content://media/1',
+      'data:text/html,x',
+      'mailto:a@audius.co',
+      'ftp://audius.co/x',
+      'http:///x',
+      'http:x',
+      '//audius.co/x',
+      'audius.co/x',
+      'http://user@audius.co/x',
+      'https://user:pw@audius.co/x',
+      '',
+    ]) {
+      expect(isExternalLink(Uri.parse(bad)), isFalse, reason: bad);
+    }
+  });
+
   group('startLinkProcess (real, harmless commands only)', () {
     Future<int> exit(String exe, List<String> args) async =>
         (await startLinkProcess(exe, args)).exitCode;
@@ -100,6 +131,7 @@ void main() {
       final o = opener((_, _) async => fail('must not start'));
       for (final bad in [
         'http://audius.co/x',
+        'tg://resolve?domain=example',
         'file:///etc/passwd',
         'intent://x#Intent;end',
         'https://u:p@audius.co/x',
@@ -107,6 +139,30 @@ void main() {
         expect(await o.open(Uri.parse(bad)), isFalse, reason: bad);
       }
       expect(calls, isEmpty);
+    });
+
+    test('openExternal hands http and tg over as one argument', () async {
+      final o = opener((_, _) async => _FakeProcess(() => Future.value(0)));
+      for (final ok in [
+        'http://audius.co/x?a=1&b=2',
+        'tg://resolve?domain=example&post=1',
+      ]) {
+        calls.clear();
+        expect(await o.openExternal(Uri.parse(ok)), isTrue, reason: ok);
+        expect(calls.single.$2, ['open', ok]);
+      }
+    });
+
+    test('openExternal refuses a bad link without starting', () async {
+      final o = opener((_, _) async => fail('must not start'));
+      expect(await o.openExternal(Uri.parse('file:///etc/passwd')), isFalse);
+      expect(calls, isEmpty);
+    });
+
+    test('openExternal is false when nothing opens it', () async {
+      final o = opener((_, _) async => _FakeProcess(() => Future.value(3)));
+      expect(await o.openExternal(Uri.parse('tg://resolve')), isFalse);
+      expect(calls, hasLength(2));
     });
 
     test('gio open first, link as the last plain argument', () async {

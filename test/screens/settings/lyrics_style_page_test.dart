@@ -345,6 +345,8 @@ void main() {
     );
     await tester.scrollUntilVisible(find.text('Lyrics style'), 100);
     expect(find.text('List'), findsOneWidget);
+    await tester.ensureVisible(find.text('Lyrics style'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Lyrics style'));
     await tester.pumpAndSettle();
     expect(find.byType(LyricsStylePage), findsOneWidget);

@@ -369,10 +369,10 @@ class FolderInsert {
   /// Keeps the row's state across rebuilds; unique within the folder.
   final Key key;
 
-  /// Gets the list's width and at most 800 dp of height, so it has to size
-  /// itself. A builder that throws leaves this row out; an error further down
-  /// its tree does not. A row that watches something does it in a `Consumer` of
-  /// its own.
+  /// Gets the list's width and is as high as its content. One that fills any
+  /// height and holds a list or a `LayoutBuilder` gets 800 dp. A builder that
+  /// throws leaves this row out; an error further down its tree does not. A row
+  /// that watches something does it in a `Consumer` of its own.
   final WidgetBuilder builder;
 }
 

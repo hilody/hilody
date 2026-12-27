@@ -8,6 +8,7 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
+import '../../foundation/ui/leave_root_pages.dart';
 import '../../media/domain/track_id.dart';
 import '../../playback/state/now_playing_panel.dart';
 import '../state/lyrics_choice_commands.dart';
@@ -118,6 +119,9 @@ class LyricTap {
 /// Settings › Lyrics at the online sources; leaves Now Playing.
 void openLyricsSourcesSettings(BuildContext context, WidgetRef ref) {
   final router = GoRouter.of(context);
-  ref.read(nowPlayingPanelProvider.notifier).close();
-  router.go(lyricsSourcesSettingsLocation);
+  final panel = ref.read(nowPlayingPanelProvider.notifier);
+  fromShell(router, () {
+    panel.close();
+    router.go(lyricsSourcesSettingsLocation);
+  });
 }
