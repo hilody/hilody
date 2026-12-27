@@ -45,14 +45,13 @@ Future<List<Color>> windowPixels(
   return colors!;
 }
 
-/// Overrides under which every song has a plain [color] cover on disk.
-Future<List<Override>> plainCoverOverrides(
+/// Writes a plain [color] cover under [cache] in every size; returns its key.
+Future<String> writePlainCover(
   WidgetTester tester,
+  Directory cache,
   Color color,
 ) async {
   const key = 'ab/0123456789abcdef0123456789abcdef';
-  final cache = Directory.systemTemp.createTempSync('bleed_cover');
-  addTearDown(() => cache.deleteSync(recursive: true));
   await tester.runAsync(() async {
     final recorder = ui.PictureRecorder();
     Canvas(recorder).drawColor(color, BlendMode.src);
@@ -65,6 +64,17 @@ Future<List<Override>> plainCoverOverrides(
         ..writeAsBytesSync(png.buffer.asUint8List());
     }
   });
+  return key;
+}
+
+/// Overrides under which every song has a plain [color] cover on disk.
+Future<List<Override>> plainCoverOverrides(
+  WidgetTester tester,
+  Color color,
+) async {
+  final cache = Directory.systemTemp.createTempSync('bleed_cover');
+  addTearDown(() => cache.deleteSync(recursive: true));
+  final key = await writePlainCover(tester, cache, color);
   return [
     appPathsProvider.overrideWithValue(TestAppPaths.single(cache)),
     trackInfoProvider.overrideWith(

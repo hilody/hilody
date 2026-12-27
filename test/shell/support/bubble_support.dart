@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/playback/domain/now_playing.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/ui/bubble_player.dart';
 import 'package:hilody/src/playback/ui/track_cover.dart';
@@ -22,6 +23,7 @@ Future<ProviderContainer> pumpBubbleApp(
   List<Override> overrides = const [],
   Override? firstRunRequired,
   bool Function()? hasTrack,
+  NowPlaying nowPlaying = NowPlaying.none,
 }) async {
   final store = settings ?? MemorySettingsStore();
   await store.write('appearance.small_player', 'bubble');
@@ -36,6 +38,7 @@ Future<ProviderContainer> pumpBubbleApp(
     height: height,
     settings: store,
     firstRunRequired: firstRunRequired,
+    nowPlaying: nowPlaying,
     overrides: [
       hasCurrentTrackProvider.overrideWith((ref) => hasTrack?.call() ?? true),
       ...overrides,

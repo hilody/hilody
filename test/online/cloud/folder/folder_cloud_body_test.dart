@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' show SemanticsAction;
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_search_controller.dart';
 import 'package:hilody/src/library/state/cloud/browse/folder_browse_controller.dart';
@@ -1413,5 +1414,147 @@ void main() {
     await tester.drag(list, const Offset(0, -100));
     await tester.pumpAndSettle();
     expect(calls, 41);
+  });
+
+  group('short pages in a tall window', () {
+    CloudFolder dir(int i) => CloudFolder(id: 'dir-$i', name: 'Folder $i');
+    FolderBrowsePage page(int i, {int last = 4}) => FolderBrowsePage(
+      folders: [dir(i)],
+      files: const [],
+      nextPageToken: i < last ? 'p${i + 1}' : null,
+    );
+    int number(String? token) =>
+        token == null ? 1 : int.parse(token.substring(1));
+
+    testWidgets('pages are read one after another to the last', (tester) async {
+      final tokens = <String?>[];
+      final browse = FakeFolderBrowse(
+        onLevel: (folderId, pageToken, cancel) async {
+          tokens.add(pageToken);
+          final i = number(pageToken);
+          // The third page brings nothing and still has a next one.
+          return Ok(
+            i == 3
+                ? const FolderBrowsePage(
+                    folders: [],
+                    files: [],
+                    nextPageToken: 'p4',
+                  )
+                : page(i),
+          );
+        },
+      );
+      await pumpFolderCloudPage(tester, adapters: {'dav-1': browse});
+
+      expect(tokens, [null, 'p2', 'p3', 'p4']);
+      expect(find.text('Folder 4'), findsOneWidget);
+      expect(find.text('Đang tải thêm…'), findsNothing);
+    });
+
+    for (final kind in [
+      SourceErrorKind.unreachable,
+      SourceErrorKind.rateLimited,
+    ]) {
+      testWidgets('a ${kind.name} page stops until the user retries', (
+        tester,
+      ) async {
+        var fail = true;
+        final tokens = <String?>[];
+        final browse = FakeFolderBrowse(
+          onLevel: (folderId, pageToken, cancel) async {
+            tokens.add(pageToken);
+            if (pageToken == 'p3' && fail) return Err(SourceError(kind));
+            return Ok(page(number(pageToken)));
+          },
+        );
+        await pumpFolderCloudPage(tester, adapters: {'dav-1': browse});
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+
+        expect(tokens, [null, 'p2', 'p3']);
+        expect(find.text('Thử lại'), findsOneWidget);
+
+        fail = false;
+        await tester.tap(find.text('Thử lại'));
+        await tester.pumpAndSettle();
+        expect(tokens, [null, 'p2', 'p3', 'p3', 'p4']);
+      });
+    }
+
+    testWidgets('a page in flight is asked once through resizes', (
+      tester,
+    ) async {
+      final second = Completer<void>();
+      final tokens = <String?>[];
+      final browse = FakeFolderBrowse(
+        onLevel: (folderId, pageToken, cancel) async {
+          tokens.add(pageToken);
+          if (pageToken == 'p2') await second.future;
+          return Ok(page(number(pageToken)));
+        },
+      );
+      await pumpFolderCloudPage(
+        tester,
+        adapters: {'dav-1': browse},
+        settle: false,
+      );
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      for (final height in [600.0, 1200.0]) {
+        tester.view.physicalSize = Size(412, height);
+        await tester.pump();
+        await tester.pump();
+      }
+      expect(tokens, [null, 'p2']);
+
+      second.complete();
+      await tester.pumpAndSettle();
+      expect(tokens, [null, 'p2', 'p3', 'p4']);
+    });
+
+    testWidgets('leaving the page stops the reading', (tester) async {
+      final third = Completer<void>();
+      final tokens = <String?>[];
+      final browse = FakeFolderBrowse(
+        onLevel: (folderId, pageToken, cancel) async {
+          tokens.add(pageToken);
+          if (pageToken == 'p3') await third.future;
+          return Ok(page(number(pageToken)));
+        },
+      );
+      await pumpFolderCloudPage(
+        tester,
+        adapters: {'dav-1': browse},
+        settle: false,
+      );
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(tokens, [null, 'p2', 'p3']);
+
+      await tester.pumpWidget(const SizedBox());
+      third.complete();
+      await tester.pumpAndSettle();
+      expect(tokens, [null, 'p2', 'p3']);
+    });
+
+    testWidgets('a refresh that brings the same pages reads on again', (
+      tester,
+    ) async {
+      final tokens = <String?>[];
+      final browse = FakeFolderBrowse(
+        onLevel: (folderId, pageToken, cancel) async {
+          tokens.add(pageToken);
+          return Ok(page(number(pageToken), last: 2));
+        },
+      );
+      await pumpFolderCloudPage(tester, adapters: {'dav-1': browse});
+      await tester.sendKeyEvent(LogicalKeyboardKey.f5);
+      await tester.pumpAndSettle();
+
+      expect(tokens, [null, 'p2', null, 'p2']);
+      expect(find.text('Folder 2'), findsOneWidget);
+    });
   });
 }

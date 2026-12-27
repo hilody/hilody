@@ -51,6 +51,7 @@ void main() {
     answer((_) async => true);
     for (final bad in [
       'http://audius.co/x',
+      'tg://resolve?domain=example',
       'file:///etc/passwd',
       'intent://x#Intent;end',
       'https://user@audius.co/x',
@@ -58,6 +59,30 @@ void main() {
     ]) {
       expect(await opener.open(Uri.parse(bad)), isFalse, reason: bad);
       expect(await opener.share(Uri.parse(bad)), isFalse, reason: bad);
+    }
+    expect(calls, isEmpty);
+  });
+
+  test('openExternal sends its own method, http and tg included', () async {
+    answer((_) async => true);
+    for (final ok in [
+      'http://audius.co/x',
+      'tg://resolve?domain=example',
+      '$link',
+    ]) {
+      calls.clear();
+      expect(await opener.openExternal(Uri.parse(ok)), isTrue, reason: ok);
+      expect(calls.single.method, 'openExternal');
+      expect(calls.single.arguments, {'url': ok});
+    }
+    answer((_) async => false);
+    expect(await opener.openExternal(link), isFalse);
+  });
+
+  test('openExternal keeps a refused link off the channel', () async {
+    answer((_) async => true);
+    for (final bad in ['intent://x#Intent;end', 'http://user@audius.co/x']) {
+      expect(await opener.openExternal(Uri.parse(bad)), isFalse, reason: bad);
     }
     expect(calls, isEmpty);
   });

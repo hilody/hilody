@@ -255,7 +255,7 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | Single or multi choice row / picker | `SelectionRow`, `SelectionRow.media`, `KCheckMark`, `showSelectionPicker`, `showMultiSelectionPicker` |
 | A row that opens a further choice and shows the current value at its end | `SelectionRow.action(detailAtEnd: true, opensMore: true)` (value in `subtitle`; at least 48 tall on both shells) |
 | A panel of rows of your own (sheet on the phone, anchored panel on desktop) | `showPickerFrame` |
-| 2-4 always-visible mutually exclusive values | `KSegmented` (`compact: true` when it shares a line with its name), `KSegmentedOutlined`; one named option of a tuning block: `KSegmentedRow`, a block of them: `KSegmentedRows` |
+| 2-4 always-visible mutually exclusive values | `KSegmented` (`compact: true` when it shares a line with its name; `KSegment.icons` draws a choice as its set of buttons), `KSegmentedOutlined`; one named option of a tuning block: `KSegmentedRow`, a block of them: `KSegmentedRows` |
 | Wrapping filter chips | `KChip`, `KChipLine`, `KChipEditor` |
 | Context or skill chip of a chat message | `KContextChip` (`tone: context` or `skill`) |
 | Suggestions while typing, above a field | `KSuggestionList` inside `KSuggestionAnchor` |
