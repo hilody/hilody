@@ -53,8 +53,8 @@ class NavItem {
 
   /// Sidebars: listed after the theme control and the sleep timer row, at the
   /// end of the scrolling list, instead of among the main items.
-  /// Mobile: with [mobileTab] it is a bottom-bar button that is never
-  /// highlighted and always opens its root page, like Settings.
+  /// Mobile: with [mobileTab] it is a bottom-bar button that is highlighted only
+  /// at its root page and always opens that page, like Settings.
   final bool footer;
 
   /// Opens above the shell as a full page with its own back (the sidebar still
@@ -284,7 +284,8 @@ class KeepRow {
   final Future<void> Function(BuildContext context) run;
 }
 
-/// Widget in the right side of the desktop top bar.
+/// Button in the right side of the desktop top bar and in the mobile page header
+/// (outside Settings).
 class TopBarAction {
   const TopBarAction({
     required this.id,

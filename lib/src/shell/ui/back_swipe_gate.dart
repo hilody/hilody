@@ -14,8 +14,8 @@ bool selectionAllowsSwipeBack(WidgetRef ref) =>
 /// Not when the selection panel takes Back, nor when Back at the router's top
 /// page returns to the chat (a pushed page keeps the base location, so the
 /// top path is read from the router's configuration). The panel takes Back
-/// only while the shell mounts it ([panelMounted]: not in Settings, where the
-/// selection can stay expanded in state with no panel on screen).
+/// only while the shell mounts it ([panelMounted]: not on Settings pages, where
+/// the selection can stay expanded in state with no panel on screen).
 bool mobileAllowsSwipeBack(
   WidgetRef ref,
   GoRouter router, {
