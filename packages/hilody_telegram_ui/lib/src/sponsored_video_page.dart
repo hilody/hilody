@@ -80,6 +80,16 @@ class _SponsoredVideoPageState extends State<SponsoredVideoPage> {
         displayColor: Colors.white,
       ),
     );
+    final title = Text(post.title, style: theme.textTheme.titleMedium);
+    final button = ListenableBuilder(
+      listenable: widget.feed,
+      builder: (context, _) => FilledButton(
+        onPressed: widget.entry.busy ? null : () => _open(media: false),
+        child: widget.entry.busy
+            ? KSpinner(label: post.buttonText)
+            : SponsoredButtonText(post),
+      ),
+    );
     return Theme(
       data: theme,
       child: Scaffold(
@@ -117,6 +127,14 @@ class _SponsoredVideoPageState extends State<SponsoredVideoPage> {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
+                        // Under the player: seen while it loads, and
+                        // instead of it when it cannot play.
+                        if (media != null)
+                          SponsoredPicture(
+                            feed: widget.feed,
+                            file: media.file,
+                            video: true,
+                          ),
                         if (media != null && !_failed)
                           widget.feed.app.videoPlayer(
                             context,
@@ -127,9 +145,7 @@ class _SponsoredVideoPageState extends State<SponsoredVideoPage> {
                                 if (mounted) setState(() => _failed = true);
                               },
                             ),
-                          )
-                        else
-                          const SponsoredStill(),
+                          ),
                         // Over the player: a tap is the link's.
                         Semantics(
                           button: true,
@@ -145,25 +161,24 @@ class _SponsoredVideoPageState extends State<SponsoredVideoPage> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.all(KSpace.x4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: KSpace.x3,
-                  children: [
-                    Text(post.title, style: theme.textTheme.titleMedium),
-                    ListenableBuilder(
-                      listenable: widget.feed,
-                      builder: (context, _) => FilledButton(
-                        onPressed: widget.entry.busy
-                            ? null
-                            : () => _open(media: false),
-                        child: widget.entry.busy
-                            ? KSpinner(label: post.buttonText)
-                            : SponsoredButtonText(post),
-                      ),
-                    ),
-                  ],
+                padding: EdgeInsets.symmetric(
+                  horizontal: s.desktop ? KSpace.x6 : KSpace.x4,
+                  vertical: KSpace.x4,
                 ),
+                child: s.desktop
+                    ? Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        spacing: KSpace.x3,
+                        children: [
+                          Flexible(child: title),
+                          Flexible(child: button),
+                        ],
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: KSpace.x3,
+                        children: [title, button],
+                      ),
               ),
             ],
           ),

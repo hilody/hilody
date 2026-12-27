@@ -36,6 +36,7 @@ class TrackCover extends ConsumerStatefulWidget {
     this.decodePixels,
     this.filterQuality = FilterQuality.medium,
     this.blurSigma,
+    this.thumbWhileLoading = false,
   });
 
   final TrackArt art;
@@ -53,6 +54,11 @@ class TrackCover extends ConsumerStatefulWidget {
   /// Draws the cover blurred this much, as a ground for text; a song without
   /// one is a plain colour.
   final double? blurSigma;
+
+  /// Until the picture is there, draws the thumb as the small players hold it
+  /// in memory (decoded for a card), for a cover that takes over from one of
+  /// them.
+  final bool thumbWhileLoading;
 
   @override
   ConsumerState<TrackCover> createState() => _TrackCoverState();
@@ -101,7 +107,25 @@ class _TrackCoverState extends ConsumerState<TrackCover> {
   Widget build(BuildContext context) {
     var file = _missing ? null : _file;
     final remote = widget.art.remote;
+    final thumb = widget.thumbWhileLoading;
+    File? preview;
+    if (thumb && file != null) {
+      preview = File(
+        p.join(
+          ref.read(appPathsProvider).cacheDir.path,
+          coverRelativePath(widget.art.coverKey!, CoverSize.thumb),
+        ),
+      );
+    }
     if (_file == null && remote != null) {
+      if (thumb) {
+        final small = ref.watch(
+          remoteCoverProvider((ref: remote, urgent: false)),
+        );
+        if (small.value case RemoteCoverFiles(:final thumbPath)) {
+          preview = File(thumbPath);
+        }
+      }
       final result = ref.watch(
         remoteCoverProvider((
           ref: remote,
@@ -137,6 +161,8 @@ class _TrackCoverState extends ConsumerState<TrackCover> {
       decodeSize: widget.decodeSize,
       decodePixels: widget.decodePixels,
       filterQuality: widget.filterQuality,
+      preview: preview == null ? null : FileImage(preview),
+      previewSize: KMediaCard.coverSize,
     );
   }
 }

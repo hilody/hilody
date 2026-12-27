@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../foundation/ui/leave_root_pages.dart';
 import '../../../playback/state/now_playing_panel.dart';
 import '../lyrics_settings_link.dart';
 
@@ -10,6 +11,9 @@ import '../lyrics_settings_link.dart';
 /// a modal that called this is gone once it pops.
 void openLyricsPluginStore(BuildContext context, WidgetRef ref) {
   final router = GoRouter.of(context);
-  ref.read(nowPlayingPanelProvider.notifier).close();
-  router.go(lyricsPluginStoreLocation);
+  final panel = ref.read(nowPlayingPanelProvider.notifier);
+  fromShell(router, () {
+    panel.close();
+    router.go(lyricsPluginStoreLocation);
+  });
 }

@@ -115,6 +115,19 @@ Future<int?> _pickReason(BuildContext context, TgReportChoose step) =>
       ),
     );
 
+/// The colour Telegram asks for, by the theme; the palette when it gave only a
+/// number.
+Color _border(TgSponsored post, ColorScheme scheme) {
+  final rgb = scheme.brightness == Brightness.dark
+      ? post.accentDark
+      : post.accent;
+  if (rgb != null) return Color(0xFF000000 | rgb);
+  final color = post.color;
+  return color != null && color >= 0 && color < _accents.length
+      ? _accents[color]
+      : scheme.outline;
+}
+
 class SponsoredRow extends StatefulWidget {
   const SponsoredRow({super.key, required this.feed, required this.entry});
 
@@ -299,8 +312,8 @@ class _SponsoredRowState extends State<SponsoredRow>
     final chosen = await showSelectionPicker<bool>(
       context,
       anchor: _more,
-      title: Text(post.title),
-      header: Text(label),
+      // Its own context: the theme may change while the menu is open.
+      title: Builder(builder: (context) => _menuHead(context, label)),
       selected: null,
       options: [
         if (post.sponsorInfo != null || post.additionalInfo != null)
@@ -312,7 +325,7 @@ class _SponsoredRowState extends State<SponsoredRow>
         if (post.canReport)
           SelectionOption(
             value: true,
-            leading: const Icon(KIcons.warning),
+            leading: const Icon(KIcons.report),
             enabled: !entry.reported,
             title: Text(entry.reported ? s.reportDoneRow : s.report),
           ),
@@ -328,6 +341,51 @@ class _SponsoredRowState extends State<SponsoredRow>
         message: [?post.sponsorInfo, ?post.additionalInfo].join('\n\n'),
       );
     }
+  }
+
+  /// The message the menu is about: its small picture, or the first letter of
+  /// its title.
+  Widget _menuHead(BuildContext context, String label) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final letter = ExcludeSemantics(
+      child: Text(
+        post.title.characters.take(1).toString().toUpperCase(),
+        // The disc does not grow with the text.
+        textScaler: TextScaler.noScaling,
+        style: theme.textTheme.titleMedium?.copyWith(color: muted),
+      ),
+    );
+    return Row(
+      spacing: KSpace.x3,
+      children: [
+        if (post.photo case final photo?)
+          SponsoredPicture(
+            feed: feed,
+            file: photo,
+            size: const Size.square(_photo),
+            round: true,
+            fallback: letter,
+          )
+        else
+          SizedBox.square(
+            dimension: _photo,
+            child: SponsoredStill(round: true, child: letter),
+          ),
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(post.title),
+              Text(
+                label,
+                style: theme.textTheme.bodySmall?.copyWith(color: muted),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   /// The steps and their words are Telegram's.
@@ -376,7 +434,6 @@ class _SponsoredRowState extends State<SponsoredRow>
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final label = post.recommended ? s.recommended : s.sponsored;
-    final color = post.color;
     final menu =
         post.sponsorInfo != null ||
         post.additionalInfo != null ||
@@ -406,11 +463,7 @@ class _SponsoredRowState extends State<SponsoredRow>
             ),
             decoration: BoxDecoration(
               borderRadius: KRadius.md,
-              border: Border.all(
-                color: color != null && color >= 0 && color < _accents.length
-                    ? _accents[color]
-                    : scheme.outline,
-              ),
+              border: Border.all(color: _border(post, scheme)),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -454,7 +507,7 @@ class _SponsoredRowState extends State<SponsoredRow>
                           spacing: KSpace.x3,
                           children: [
                             if (photo != null)
-                              _Picture(
+                              SponsoredPicture(
                                 feed: feed,
                                 file: photo,
                                 size: const Size.square(_photo),
@@ -524,8 +577,8 @@ class _SponsoredRowState extends State<SponsoredRow>
                     : () => _open((media: true, fullscreen: false, link: null)),
                 child: ExcludeSemantics(
                   child: photo
-                      ? _Picture(feed: feed, file: media.file)
-                      : _Picture(
+                      ? SponsoredPicture(feed: feed, file: media.file)
+                      : SponsoredPicture(
                           feed: feed,
                           file: media.file,
                           video: true,
@@ -695,19 +748,25 @@ class SponsoredStill extends StatelessWidget {
   }
 }
 
-class _Picture extends StatelessWidget {
-  const _Picture({
+/// A picture of a message, or the still of its video.
+class SponsoredPicture extends StatelessWidget {
+  const SponsoredPicture({
+    super.key,
     required this.feed,
     required this.file,
     this.size,
     this.round = false,
     this.video = false,
     this.mark,
+    this.fallback,
   });
 
   /// [file] is a video: its still picture is read, with [mark] on it.
   final bool video;
   final Widget? mark;
+
+  /// Shown while there is nothing to show.
+  final Widget? fallback;
 
   final SponsoredFeed feed;
   final TgFile file;
@@ -716,7 +775,13 @@ class _Picture extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final empty = SponsoredStill(round: round, child: mark);
+    final empty = SponsoredStill(
+      round: round,
+      child:
+          mark ??
+          fallback ??
+          (video ? const Icon(KIcons.video, size: KIconSize.md) : null),
+    );
     final picture = FutureBuilder<Uint8List?>(
       future: video ? feed.still(file) : feed.picture(file),
       builder: (context, read) {
