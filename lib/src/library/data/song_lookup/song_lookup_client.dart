@@ -338,6 +338,7 @@ class SongLookupClient {
           // Not the update that lands while the run waits for its slot.
           expectedVersion: row.version,
           expectedInstalledAt: row.installedAt,
+          webSession: true,
         ),
         cancel: lookup.cancel,
       );

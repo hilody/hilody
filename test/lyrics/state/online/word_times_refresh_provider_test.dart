@@ -95,6 +95,34 @@ void main() {
     expect(h.runner.callsOf(s.old), 0);
   });
 
+  for (final (seconds, taken) in [(202, true), (200, false)]) {
+    test('word times with no reading ${taken ? 'replace' : 'do not replace'} '
+        'a reading of a $seconds s result', () async {
+      final s = await setUpSong();
+      final cache = h.container.read(onlineCacheStoreProvider);
+      await cache.putFound(
+        keyOf(),
+        s.old,
+        remoteId: '1',
+        syncedText: _line,
+        romanizedText: '[00:01.00]konnichiwa',
+        romanizedLanguage: 'ja-Latn',
+        remoteDurationMs: seconds * 1000,
+        now: h.clock.subtract(const Duration(days: 1)).millisecondsSinceEpoch,
+        run: <R>(f) async => await f(),
+      );
+      // Already answered the automatic lookup: only the quiet pass asks it.
+      await cache.putNotFound(keyOf(), s.w, now: now());
+      final close = view(s.t);
+      h.play(s.t);
+      await h.advance(const Duration(seconds: 15));
+      close();
+      await h.advance(const Duration(seconds: 1));
+      expect(h.runner.callsOf(s.w, 'search'), 1);
+      expect(await written(s.w), taken);
+    });
+  }
+
   group('the song is not asked about', () {
     test('when its lyrics were saved in this play', () async {
       final s = await setUpSong();

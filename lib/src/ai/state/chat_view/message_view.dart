@@ -267,8 +267,15 @@ List<ChatItem> chatItemsOf(
             (m.state == AiMessageState.stopped &&
                 m.parts.any((p) => p is ErrorPart));
         final hasText = displayText(m).trim().isNotEmpty;
+        // A plain stopped answer a newer one of its turn has replaced ("Thử
+        // lại"): not drawn, still stored.
+        final replaced =
+            m.state == AiMessageState.stopped &&
+            !failed &&
+            _answeredAgain(messages, i, hasText: hasText);
         // A round that only called tools has no text to draw.
-        if (live || m.state == AiMessageState.stopped || hasText) {
+        if (!replaced &&
+            (live || m.state == AiMessageState.stopped || hasText)) {
           items.add(ChatAssistantItem(m, skillName: skillName));
         }
         if (failed) items.add(ChatCardItem(m));
@@ -291,6 +298,26 @@ List<ChatItem> chatItemsOf(
     items.add(ChatTurnNoticeItem(messages.last, kind: notice));
   }
   return items;
+}
+
+/// Whether a newer answer replaces the stopped one at [from], looking up to the
+/// next user message. Cut text goes only for new text or a round still on its
+/// way: a retry that called a tool and then failed brought none. A stop before
+/// any text ([hasText] false) goes for whatever came after it.
+bool _answeredAgain(
+  List<AiMessage> messages,
+  int from, {
+  required bool hasText,
+}) {
+  AiMessage? last;
+  for (final m in messages.skip(from + 1)) {
+    if (m.role == AiMessageRole.user) break;
+    if (m.role != AiMessageRole.assistant) continue;
+    if (!hasText || displayText(m).trim().isNotEmpty) return true;
+    last = m;
+  }
+  return last?.state == AiMessageState.streaming ||
+      last?.state == AiMessageState.complete;
 }
 
 String? _nextModel(List<AiMessage> messages, int from) {

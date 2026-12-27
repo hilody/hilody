@@ -1808,6 +1808,101 @@ void main() {
       expect(runner.calls, hasLength(1));
     });
 
+    test('the AI\'s runs never carry the web sign-in', () async {
+      final port = makePort();
+      final detail = RunOk(
+        jsonEncode({
+          'title': 'D',
+          'artists': <Object?>[],
+          'items': <Object?>[],
+        }),
+      );
+      runner
+        ..answer(
+          idA,
+          'search',
+          RunOk(
+            jsonEncode({
+              'items': [
+                {'id': 'trk_1', 'title': 'Song'},
+                for (final kind in ['album', 'playlist', 'artist'])
+                  {'kind': kind, 'id': '${kind}_1', 'title': kind},
+              ],
+            }),
+          ),
+        )
+        ..answer(
+          idA,
+          'home',
+          RunOk(
+            jsonEncode([
+              {'title': 'Mine', 'input': 'mine', 'script': 'tab'},
+            ]),
+          ),
+        )
+        ..answer(idA, 'tab', RunOk(jsonEncode({'items': <Object?>[]})))
+        ..answer(idA, 'album', detail)
+        ..answer(idA, 'playlist', detail)
+        ..answer(idA, 'artist', detail)
+        ..answer(
+          idA,
+          'genre',
+          RunOk(
+            jsonEncode([
+              {'title': 'Pop', 'input': 'pop'},
+            ]),
+          ),
+        )
+        ..answer(idA, 'related', RunOk(jsonEncode({'items': <Object?>[]})));
+
+      final found = await const SearchSourceTool().run({
+        'query': 'q',
+      }, fakeEnv().copyWith(sources: port, now: () => now));
+      final refs = SourceRefs.fromParts([found.sent!.toPart('c1')]);
+      final handles = found.sent!.handles;
+      var sources = refs;
+      Future<ToolOutcome> browse(Map<String, Object?> args) async {
+        final out = await const BrowseSourceTool().run(
+          args,
+          fakeEnv(sourceRefs: sources).copyWith(sources: port, now: () => now),
+        );
+        expect(out.isError, isFalse, reason: out.text);
+        return out;
+      }
+
+      await browse({'page': 'home'});
+      for (final kind in ['album', 'playlist', 'artist']) {
+        final ref = handles.entries.firstWhere((e) => e.value.kind == kind).key;
+        await browse({'page': kind, 'ref': ref});
+      }
+      final genres = await browse({'page': 'genres'});
+      sources = SourceRefs.fromParts([genres.sent!.toPart('c2')]);
+      // The same script answers the list and one genre.
+      runner.answer(idA, 'genre', RunOk(jsonEncode({'items': <Object?>[]})));
+      await browse({'page': 'genre', 'ref': genres.sent!.handles.keys.first});
+      // The only song of the search.
+      final song = RegExp(r'(\d+)\|Song').firstMatch(found.text)!.group(1)!;
+      await browse({'page': 'related', 'trackId': int.parse(song)});
+
+      expect(
+        [for (final c in runner.calls) (c.script, c.webSession)],
+        [
+          for (final s in [
+            'search',
+            'home',
+            'tab',
+            'album',
+            'playlist',
+            'artist',
+            'genre',
+            'genre',
+            'related',
+          ])
+            (s, false),
+        ],
+      );
+    });
+
     test('cancel during writer preparation read rolls back with zero rows and no error report', () async {
       final heldConfig = _HeldConfigStore(db, pluginRows);
       final heldWriter = OnlineTrackWriter(

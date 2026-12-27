@@ -33,7 +33,7 @@ class HomeLoads extends BrowseRuns {
       homeTab,
       BrowseLane.first,
       generation,
-      (cancel) => client.home(scripts, cancel: cancel),
+      (cancel) => client.home(scripts, cancel: cancel, aiOptions: null),
       _applyHome,
     );
   }
@@ -99,7 +99,7 @@ class HomeLoads extends BrowseRuns {
       i,
       BrowseLane.first,
       generation,
-      (cancel) => client.page(scripts, call, cancel: cancel),
+      (cancel) => client.page(scripts, call, cancel: cancel, aiOptions: null),
       (r) => _applyFirst(i, r),
     );
   }

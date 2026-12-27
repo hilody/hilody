@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/plugins/domain/install/install_result.dart';
 import 'package:hilody/src/platform/domain/web_cookies.dart';
 import 'package:hilody/src/platform/state/device_id_provider.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
@@ -31,6 +32,8 @@ import '../../support/async_settle.dart';
 import '../../support/fake_web_cookie_store.dart';
 import '../../support/memory_settings_store.dart';
 import '../data/install_test_support.dart';
+import '../domain/chat_test_support.dart' show chatManifest;
+import '../fixtures/zip_builders.dart';
 import '../domain/plugin_test_support.dart';
 import '../net/net_test_support.dart';
 import '../state/state_test_support.dart';
@@ -401,6 +404,42 @@ void main() {
       expect(flag(), isEmpty);
       expect(outcomes, [EngineFetchOutcome.notConsented]);
     });
+  });
+
+  test('an AI plugin gets no session, whatever the caller asks', () async {
+    for (final (manifest, script) in [
+      (aiManifest(), 'translate'),
+      (chatManifest(), 'chat'),
+    ]) {
+      final h = InstallHarness();
+      addTearDown(h.dispose);
+      final asked = <List<String>>[];
+      final r = RunnerHarness(
+        h,
+        engine: FakePluginEngine((request, fetch) async {
+          asked.add([for (final e in request.config) e.$1]);
+          return const EngineResult(status: EngineStatus.ok, outputJson: '[]');
+        }),
+        sessionHostOf: (_, _) => _host,
+      );
+      addTearDown(r.dispose);
+      final held = await h.prepareFile(
+        validZip(manifest: manifest, extra: {'src/$script.js': 'x'}),
+      );
+      final installed = await h.actions.installer.install(held.token);
+      final id = (installed as Installed).installId;
+      if (script == 'chat') await h.config.setValue(id, 'apiKeys', 'k');
+
+      await r.runner.run(
+        PluginRunRequest(
+          installId: id,
+          script: script,
+          timeout: const Duration(seconds: 30),
+          webSession: true,
+        ),
+      );
+      expect(asked.single, isNot(contains('webSession')), reason: script);
+    }
   });
 
   test('pluginRunnerProvider joins the jar, the grant and the run', () async {
