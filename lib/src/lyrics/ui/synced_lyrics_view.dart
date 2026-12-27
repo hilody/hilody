@@ -575,11 +575,14 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
           _line(i, id, layout, reading, readingSize, lyricsLocale),
       creditBuilder:
           widget.deck == null && hasCreditItem(lyrics, layout, reading: reading)
-          ? (_) => lyricsCreditItem(
-              lyrics,
-              translatedTrack: layout == null ? null : id,
-              readingSource: reading?.source,
-              centered: widget.align == LyricsAlign.center,
+          ? (_) => Padding(
+              padding: EdgeInsets.symmetric(horizontal: _look.creditInset),
+              child: lyricsCreditItem(
+                lyrics,
+                translatedTrack: layout == null ? null : id,
+                readingSource: reading?.source,
+                centered: widget.align == LyricsAlign.center,
+              ),
             )
           : null,
     );

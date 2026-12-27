@@ -1,9 +1,13 @@
+import 'dart:math' as math;
+
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../plugins/domain/package/lyrics_spec.dart';
 import '../../../plugins/domain/package/lyrics_list_read.dart'
     show codeSideContrast, codeTextContrast;
 import '../../domain/lyrics.dart';
+import '../../domain/lyrics_display_prefs.dart';
 import '../deck_ground.dart' show deckGroundCorners;
 import '../lyrics_text_styles.dart' show LyricsDimFloor;
 import 'code_ground.dart';
@@ -12,6 +16,12 @@ import 'list_look.dart';
 import 'lyrics_skin_paint.dart';
 import 'lyric_rows.dart';
 import 'lyrics_style_look.dart';
+import 'lyrics_word_paint.dart';
+
+const double _barWidth = 3;
+
+/// Of the words' colour behind the sung line, when the skin names no colour.
+const double _fillAlpha = 0.08;
 
 /// The plain list with what a `list` skin declares; what it says nothing of
 /// stays as the list draws it.
@@ -39,27 +49,114 @@ class ListSkinLook extends ListLyricsLook {
     );
   }
 
-  /// The words of a line, a sung one and the others, as faint as they may be.
+  CodeActiveLine get _mark => drawing.list.activeLine;
+
+  /// A bar across the whole list, not a rounded fill within its margins.
+  bool get _wide =>
+      _mark == CodeActiveLine.band || _mark == CodeActiveLine.fade;
+
+  /// The space beside the words of a wide row, as the area last asked for it.
+  double _side = lyricsLineInset;
+
+  @override
+  double listPadding(double side, {required bool centered}) {
+    if (!_wide) return super.listPadding(side, centered: centered);
+    _side = math.max(side, lyricsLineInset);
+    return 0;
+  }
+
+  @override
+  double get creditInset => _wide ? _side : 0;
+
   @override
   Widget row(BuildContext context, LyricsRowParts parts) {
     final theme = Theme.of(context);
     final palette = drawing.palette(theme.colorScheme);
-    if (palette == null) return super.row(context, parts);
+    final current = parts.phase == LyricPhase.current;
+    final fill =
+        palette?.line ??
+        theme.colorScheme.onSurface.withValues(alpha: _fillAlpha);
+    final accent = palette?.accent ?? theme.colorScheme.primary;
+    final clear = fill.withValues(alpha: 0);
+    final centered = parts.align == LyricsAlign.center;
+    // Centred words have no left edge for a bar to run along.
+    final barred = _wide && !centered;
+    final decoration = switch (_mark) {
+      CodeActiveLine.fill => BoxDecoration(
+        borderRadius: KRadius.md,
+        color: current ? fill : clear,
+      ),
+      CodeActiveLine.marker || CodeActiveLine.none => const BoxDecoration(),
+      CodeActiveLine.band || CodeActiveLine.fade => BoxDecoration(
+        color: _mark == CodeActiveLine.band ? (current ? fill : clear) : null,
+        gradient: _mark == CodeActiveLine.fade
+            ? LinearGradient(
+                colors: [if (centered) clear, current ? fill : clear, clear],
+              )
+            : null,
+        // On every row, so the words stay where they are.
+        border: barred
+            ? Border(
+                left: BorderSide(
+                  color: current ? accent : accent.withValues(alpha: 0),
+                  width: _barWidth,
+                ),
+              )
+            : null,
+      ),
+    };
+
+    Widget words = Builder(builder: parts.words);
+    if (_mark == CodeActiveLine.marker) {
+      words = LyricsWordPaint(behind: current ? fill : clear, child: words);
+    }
+    if (palette != null) words = _onGround(theme, palette, current, words);
+    return markedRow(
+      context,
+      parts,
+      radius: _wide ? null : KRadius.md,
+      decoration: decoration,
+      padding: _wide
+          ? EdgeInsets.fromLTRB(
+              // The bar adds its own width.
+              barred ? _side - _barWidth : _side,
+              KSpace.x2,
+              _side,
+              KSpace.x2,
+            )
+          : const EdgeInsets.symmetric(
+              horizontal: lyricsLineInset,
+              vertical: KSpace.x2,
+            ),
+      words: words,
+    );
+  }
+
+  /// [words] with their faint ones, and the rows added to them, held to what
+  /// reads on the ground.
+  Widget _onGround(
+    ThemeData theme,
+    CodePalette palette,
+    bool current,
+    Widget words,
+  ) {
     double faintest(Color colour) =>
         skinOpacity(colour, palette.measured, from: 0, least: codeSideContrast);
     final floor = theme.extension<LyricsDimFloor>()?.alpha ?? 0;
-    final words = faintest(palette.text);
-    final comment = parts.phase == LyricPhase.current
+    final comment = current
         ? palette.comment
         : palette.comment.withValues(alpha: faintest(palette.comment));
     return Theme(
       data: theme.copyWith(
         extensions: [
           ...theme.extensions.values,
-          LyricsDimFloor(words > floor ? words : floor, colour: comment),
+          LyricsDimFloor(
+            math.max(floor, faintest(palette.text)),
+            colour: comment,
+          ),
         ],
       ),
-      child: Builder(builder: (context) => super.row(context, parts)),
+      child: words,
     );
   }
 

@@ -395,6 +395,10 @@ abstract class LyricsStyleLook {
   double listPadding(double side, {required bool centered}) =>
       (side - lyricsLineInset).clamp(0.0, double.infinity);
 
+  /// Space the credit under the lines keeps at each side, where the list
+  /// leaves none.
+  double get creditInset => 0;
+
   /// Space the list leaves at its right when that is not [listPadding].
   double? listEnd(TextScaler scaler) => null;
 

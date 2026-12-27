@@ -623,4 +623,38 @@ void main() {
     }
     handle.dispose();
   });
+
+  testWidgets('the bar behind the text is as wide as each row, never dimmed, '
+      'and there with and without spans and a position', (tester) async {
+    final position = ValueNotifier(_ms(0));
+    for (final (spans, at) in [
+      (const <KSweepSpan>[], null),
+      // Nothing sung yet, and long past the last span.
+      ([_span(0, 4, 100, 1000)], position),
+      ([_span(0, 4, 0, 0)], position),
+    ]) {
+      await tester.pumpWidget(
+        _host(
+          KTextSweep(
+            spans: spans,
+            position: at,
+            unsung: 0.5,
+            behind: const Color(0xFFFF0000),
+            // Its letters paint nothing: only the bar is read.
+            child: Text(
+              'aaaa\nbb',
+              style: _style.copyWith(color: const Color(0x00000000)),
+            ),
+          ),
+          width: 100,
+        ),
+      );
+      final pixels = await _pixels(tester);
+      expect(pixels(2, 10), _lit, reason: '$spans');
+      expect(pixels(78, 10), _lit, reason: '$spans');
+      expect(pixels(90, 10), 0, reason: '$spans');
+      expect(pixels(38, 30), _lit, reason: '$spans');
+      expect(pixels(60, 30), 0, reason: '$spans');
+    }
+  });
 }

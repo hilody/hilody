@@ -11,6 +11,7 @@ import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
 import 'package:hilody/src/lyrics/state/resolved_lyrics_style_provider.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_body.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_credit_line.dart';
 import 'package:hilody/src/lyrics/ui/style/code_ground.dart';
 import 'package:hilody/src/lyrics/ui/style/list_look.dart';
 import 'package:hilody/src/lyrics/ui/style/lyrics_style_look.dart';
@@ -349,6 +350,113 @@ void main() {
       ),
       findsNothing,
     );
+  });
+
+  /// The decoration of the row of line [index].
+  BoxDecoration fill(WidgetTester tester, int index) =>
+      tester
+              .widget<DecoratedBox>(
+                find
+                    .descendant(
+                      of: find.byKey(lyricsLineFillKey).at(index),
+                      matching: find.byType(DecoratedBox),
+                    )
+                    .first,
+              )
+              .decoration
+          as BoxDecoration;
+
+  testWidgets('each mark of the sung line draws its own fill and bar', (
+    tester,
+  ) async {
+    for (final mark in CodeActiveLine.values) {
+      await _screen(
+        tester,
+        _skin(LyricsList(light: _night, activeLine: mark)),
+        still: true,
+      );
+      final box = fill(tester, 1);
+      final bar = (box.border as Border?)?.left.color;
+      switch (mark) {
+        case CodeActiveLine.fill:
+          expect(box.color, _line);
+          expect(box.borderRadius, isNotNull);
+          expect(bar, isNull);
+        case CodeActiveLine.band:
+          expect(box.color, _line);
+          expect(box.borderRadius, isNull);
+          expect(bar, _accent);
+          expect(fill(tester, 0).color!.a, 0);
+        case CodeActiveLine.fade:
+          expect((box.gradient! as LinearGradient).colors.first, _line);
+          expect((box.gradient! as LinearGradient).colors.last.a, 0);
+          expect(bar, _accent);
+        case CodeActiveLine.marker || CodeActiveLine.none:
+          expect(box, const BoxDecoration());
+      }
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('a bar across the list stays off centred words, and the credit '
+      'off the edge', (tester) async {
+    final online = Lyrics(
+      lines: syncedLyrics(3).lines,
+      synced: true,
+      origin: LyricsOrigin.tag,
+    );
+    for (final mark in [CodeActiveLine.band, CodeActiveLine.fade]) {
+      await _screen(
+        tester,
+        LyricsSpec(
+          kind: LyricsSkinKind.list,
+          align: LyricsSkinAlign.center,
+          list: LyricsList(light: _night, activeLine: mark),
+        ),
+        lyrics: online,
+        still: true,
+        translation: 'Đi đi',
+      );
+      final box = fill(tester, 1);
+      expect(box.border, isNull);
+      if (mark == CodeActiveLine.fade) {
+        final colours = (box.gradient! as LinearGradient).colors;
+        expect(colours.first.a, 0);
+        expect(colours[1], _line);
+        expect(colours.last.a, 0);
+      }
+      expect(tester.getRect(find.byKey(lyricsLineFillKey).at(1)).left, 0);
+      expect(
+        tester.getRect(find.byType(LyricsCreditLine)).left,
+        greaterThanOrEqualTo(lyricsLineInset),
+      );
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('a marker lies behind the sung words, whole and row by row, '
+      'with word times and without', (tester) async {
+    for (final lyrics in [_timed, syncedLyrics(3)]) {
+      final playback = LyricPlayback();
+      await _screen(
+        tester,
+        _skin(
+          const LyricsList(light: _night, activeLine: CodeActiveLine.marker),
+        ),
+        lyrics: lyrics,
+        playback: playback,
+      );
+      // Past the end of the last word.
+      playback.report(30000);
+      await tester.pump(const Duration(milliseconds: 500));
+      final sweeps = tester.widgetList<KTextSweep>(find.byType(KTextSweep));
+      expect([for (final s in sweeps) s.behind?.a], [0, 1, 0]);
+      expect(
+        tester.renderObject(find.byType(KTextSweep).at(1)),
+        paints..rect(color: _line),
+      );
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 }
 

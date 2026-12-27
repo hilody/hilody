@@ -16,6 +16,7 @@ import 'lyrics_text_styles.dart';
 import 'style/code_font.dart' show lyricsFace, lyricsFaceScale;
 import 'style/lyric_rows.dart';
 import 'style/lyrics_style_look.dart';
+import 'style/lyrics_word_paint.dart';
 import 'reading/reading_text_styles.dart';
 import 'translation/line_translation.dart';
 import 'translation/translated_line_text.dart';
@@ -235,6 +236,8 @@ class _LyricsLineState extends State<LyricsLine> {
             unsung: widget.unsung,
             sung: Theme.of(context).colorScheme.onSurface,
           );
+    final paint = LyricsWordPaint.maybeOf(context);
+    final behind = paint?.behind;
     if (translation == null && reading == null && deck == null) {
       final plain = Text(
         text,
@@ -243,18 +246,18 @@ class _LyricsLineState extends State<LyricsLine> {
         textDirection: direction,
         textAlign: align,
       );
-      return sweep == null
-          ? plain
-          : sweptText(
-              plain,
-              spans: lyricSweepSpans(sweep.words),
-              position: sweep.position,
-              unsung: sweep.unsung,
-            );
+      return sweptText(
+        plain,
+        spans: sweep == null ? const [] : lyricSweepSpans(sweep.words),
+        position: sweep?.position,
+        unsung: widget.unsung,
+        behind: behind,
+      );
     }
     return TranslatedLineText(
       original: text,
       sweep: sweep,
+      behind: behind,
       addedSung: Theme.of(added).colorScheme.onSurface,
       originalDirection: direction,
       originalAlign: align,
