@@ -229,6 +229,24 @@ void main() {
     expect(find.textContaining('Show all'), findsNothing);
   });
 
+  testWidgets('a broken song info plugin is listed and says so', (
+    tester,
+  ) async {
+    // Its manifest does not parse, so "Tìm thông tin" does not ask it.
+    await pumpPlugins(
+      tester,
+      StoreFixture(
+        live: [liveRow('m-1', name: 'Info', kind: 'metadata')],
+      ),
+      location: SettingsPaths.library,
+      size: _mobile,
+      overrides: _state(const {'m-1': (SourceProblem.broken, null)}),
+    );
+    expect(find.text('Info'), findsOneWidget);
+    expect(find.text('Broken package'), findsOneWidget);
+    expect(find.textContaining('No installed plugin'), findsNothing);
+  });
+
   testWidgets('long names at 200 % text do not overflow', (tester) async {
     await _open(
       tester,
