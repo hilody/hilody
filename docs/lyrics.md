@@ -535,10 +535,9 @@ the previous availability. Errors are reported through `DictStatus`.
     it (`ballLine`: the sung line, else the next timed one it falls onto) and
     asks the rows built where their words stand (`KTextSweep.placeOf`). The
     words are swept as spans of no length, so they are painted only on a touch.
-    While the clock runs, the ball in the air is drawn on every frame between
-    its ticks (`LyricClock.now`); at rest or paused it asks for no frame, and
-    looks once more 400 ms after the last tick, when rows that roll have
-    stopped. The clock runs on to the next line (`clockRange`, `introRange`,
+    The ball is drawn at the pace of the clock (33 ms) and has no ticker of its
+    own; at rest or paused it asks for no frame, and looks once more 400 ms
+    after the last tick, when rows that roll have stopped. The clock runs on to the next line (`clockRange`, `introRange`,
     and `deckSpan` on the deck).
     It also looks again when any row is built, which may move or replace the
     words it stands on while the song is paused, and it waits on its word while

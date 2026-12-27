@@ -4,12 +4,10 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/rendering.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/lyric_hops.dart';
-import '../lyric_clock.dart';
 
 /// The side of a picture that stands for the ball, in em.
 const double _pictureSize = .46;
@@ -25,9 +23,8 @@ const Key bounceBallKey = ValueKey('bounce-ball');
 /// opaque marker of their own. The tree is the same with and without a ball, so
 /// the words keep their state.
 ///
-/// While the clock runs and the ball moves it is drawn on every frame, between
-/// the clock's own ticks; a ball at rest asks for none.
-class BounceBall extends StatefulWidget {
+/// It is drawn at the pace of [clock]; a ball at rest asks for no frame.
+class BounceBall extends StatelessWidget {
   const BounceBall({
     super.key,
     required this.hops,
@@ -71,25 +68,19 @@ class BounceBall extends StatefulWidget {
   final Widget child;
 
   @override
-  State<BounceBall> createState() => _BounceBallState();
-}
-
-class _BounceBallState extends State<BounceBall> with TickerProviderStateMixin {
-  @override
   Widget build(BuildContext context) {
-    final BounceBall(:hops, :clock, :row, :over, :child) = widget;
+    final row = this.row;
     Widget ball(int active) => _Ball(
       key: bounceBallKey,
       hops: hops,
       active: active,
-      built: widget.built,
+      built: built,
       clock: clock!,
-      color: widget.color,
-      pill: widget.pill,
-      skip: widget.skip,
-      rows: widget.rows,
-      picture: widget.picture,
-      vsync: this,
+      color: color,
+      pill: pill,
+      skip: skip,
+      rows: rows,
+      picture: picture,
     );
     final layer = Positioned.fill(
       child: RepaintBoundary(
@@ -128,10 +119,8 @@ class _Ball extends LeafRenderObjectWidget {
     required this.skip,
     required this.rows,
     required this.picture,
-    required this.vsync,
   });
 
-  final TickerProvider vsync;
   final LyricHops hops;
   final int active;
   final Map<int, BuildContext> built;
@@ -144,7 +133,7 @@ class _Ball extends LeafRenderObjectWidget {
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderBall(vsync)..update(this);
+      _RenderBall()..update(this);
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) =>
@@ -152,11 +141,6 @@ class _Ball extends LeafRenderObjectWidget {
 }
 
 class _RenderBall extends RenderBox {
-  _RenderBall(TickerProvider vsync) {
-    _ticker = vsync.createTicker((_) => _moved());
-  }
-
-  late final Ticker _ticker;
   late LyricHops _hops;
   late Map<int, BuildContext> _built;
   ValueListenable<Duration>? _clock;
@@ -193,15 +177,8 @@ class _RenderBall extends RenderBox {
     markNeedsPaint();
   }
 
-  Duration get _now => switch (_clock!) {
-    final LyricClock clock => clock.now,
-    final other => other.value,
-  };
-
-  BallMotion? get _motion => _hops.motion(_now, active: _active);
-
   BallSpot? _spot() {
-    var motion = hasSize ? _motion : null;
+    var motion = hasSize ? _hops.motion(_clock!.value, active: _active) : null;
     if (motion == null) return null;
     // It waits on its word while the next is not yet rolled into sight.
     if (motion.to case final to? when !_inSight(to)) {
@@ -232,7 +209,7 @@ class _RenderBall extends RenderBox {
   void _rowBuilt() {
     markNeedsPaint();
     _settle?.cancel();
-    _settle = _ticker.isActive ? null : Timer(_settleAfter, _check);
+    _settle = Timer(_settleAfter, _check);
   }
 
   /// Repaints only if the ball would differ.
@@ -240,26 +217,12 @@ class _RenderBall extends RenderBox {
     if (_spot() != _painted) markNeedsPaint();
   }
 
-  /// Runs the ticker only while the ball is on the move.
   void _moved() {
-    final motion = _motion;
-    final moving =
-        motion != null &&
-        LyricHops.moves(motion) &&
-        switch (_clock!) {
-          final LyricClock clock => clock.running,
-          _ => false,
-        };
-    if (!moving) {
-      _ticker.stop();
-    } else if (!_ticker.isActive) {
-      _ticker.start();
-    }
     _check();
     // A pause or a seek may leave no further tick while the words under the
     // ball still roll.
     _settle?.cancel();
-    _settle = _ticker.isActive ? null : Timer(_settleAfter, _check);
+    _settle = Timer(_settleAfter, _check);
   }
 
   @override
@@ -273,15 +236,8 @@ class _RenderBall extends RenderBox {
   void detach() {
     _clock?.removeListener(_moved);
     _rows?.removeListener(_rowBuilt);
-    _ticker.stop();
     _settle?.cancel();
     super.detach();
-  }
-
-  @override
-  void dispose() {
-    _ticker.dispose();
-    super.dispose();
   }
 
   @override

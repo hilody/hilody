@@ -1320,8 +1320,8 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('a ball in the air is drawn on every frame, and stops with the '
-      'song', (tester) async {
+  testWidgets('a ball in the air is drawn at the pace of the clock, and stops '
+      'with the song', (tester) async {
     // In the air from 4100 to 4600.
     final playback = await _playing(tester, _marked, ms: 4200);
     await _play(tester, playback, 4200, 4300);
@@ -1329,16 +1329,20 @@ void main() {
       find.ancestor(of: _ball, matching: find.byType(RepaintBoundary)).first,
     );
     final drawn = <Layer?>{_picture(boundary)};
-    // Two ticks of the clock, eight frames.
+    // Eight frames, over which the clock ticks twice.
     for (var i = 0; i < 8; i++) {
       await tester.pump(const Duration(milliseconds: 8));
       drawn.add(_picture(boundary));
     }
-    expect(drawn.length, greaterThanOrEqualTo(7));
+    expect(drawn.length, inInclusiveRange(2, 3));
     playback.playing.value = false;
+    // Past the one look after the last tick.
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 16));
-    expect(tester.binding.transientCallbackCount, 0);
+    await tester.pump(const Duration(milliseconds: 500));
+    final stopped = _picture(boundary);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(_picture(boundary), same(stopped));
+    expect(tester.binding.hasScheduledFrame, isFalse);
     await tester.pumpWidget(const SizedBox());
   });
 

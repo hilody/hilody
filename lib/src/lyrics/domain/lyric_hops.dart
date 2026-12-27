@@ -217,14 +217,6 @@ class LyricHops {
     }
     return on(c, sx: sx, sy: sy, bob: bob, fade: fade);
   }
-
-  /// Whether [motion] changes from one moment to the next.
-  static bool moves(BallMotion motion) =>
-      motion.to != null ||
-      motion.drop != null ||
-      motion.bob != 0 ||
-      motion.sx != 1 ||
-      motion.fade != 1;
 }
 
 /// Where the ball of [motion] is, [place] answering for the words it names;

@@ -130,8 +130,7 @@ void main() {
       _line(0, [0, 900]),
     ]);
     expect(hops.motion(_ms(200)), hops.motion(_ms(380)));
-    expect(LyricHops.moves(hops.motion(_ms(200))!), isFalse);
-    expect(LyricHops.moves(hops.motion(_ms(600))!), isTrue);
+    expect(hops.motion(_ms(600)), isNot(hops.motion(_ms(200))));
   });
 
   test('a line without words takes the ball away at once, and the next word '
