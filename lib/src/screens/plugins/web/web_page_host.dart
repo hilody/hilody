@@ -509,6 +509,8 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
       _log.warning('website data not cleared: ${e.runtimeType}');
       cleared = false;
     }
+    // Also when the page was closed or minimised meanwhile.
+    if (mounted) ref.invalidate(siteCookiesProvider);
     showAppSnackBarOn(
       messenger,
       cleared ? l10n.pluginsWebCleared : l10n.pluginsWebClearFailed,

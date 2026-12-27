@@ -88,6 +88,25 @@ Future<void> _type(WidgetTester tester, String text) async {
 bool _enabled(WidgetTester tester, Type type, String label) =>
     tester.widget<ButtonStyleButton>(find.widgetWithText(type, label)).enabled;
 
+/// Opens the plugin's web page and lets it load.
+Future<FakeWebView> _openPage(
+  WidgetTester tester,
+  FakeWebViewPlatform web,
+) async {
+  // Not pumpAndSettle before the page has loaded: its bar keeps moving.
+  await tester.tap(find.text('Open in app'));
+  for (var frame = 0; frame < 12; frame++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+  final view = web.views.single..create();
+  final url = WebUri('https://$_host');
+  view.params.onLoadStart!(view.controller, url);
+  view.params.onPageCommitVisible!(view.controller, url);
+  view.params.onLoadStop!(view.controller, url);
+  await tester.pumpAndSettle();
+  return view;
+}
+
 void main() {
   testWidgets('the row counts the cookies and never shows a value', (
     tester,
@@ -194,17 +213,7 @@ void main() {
     final store = await _pump(tester, cookies: const []);
     expect(find.text('$_host · None yet'), findsOneWidget);
 
-    // Not pumpAndSettle before the page has loaded: its bar keeps moving.
-    await tester.tap(find.text('Open in app'));
-    for (var frame = 0; frame < 12; frame++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    final view = web.views.single..create();
-    final url = WebUri('https://$_host');
-    view.params.onLoadStart!(view.controller, url);
-    view.params.onPageCommitVisible!(view.controller, url);
-    view.params.onLoadStop!(view.controller, url);
-    await tester.pumpAndSettle();
+    final view = await _openPage(tester, web);
     store.cookies.add(const WebCookie('SID', _secret, path: '/'));
     await tester.tap(byIconButton('Options'));
     await tester.pumpAndSettle();
@@ -212,12 +221,25 @@ void main() {
     expect(view.disposed, isFalse);
     expect(find.text('$_host · 1 cookie'), findsOneWidget);
 
+    bool? closedFirst;
+    store.onClearSite = () => closedFirst = view.disposed;
     await _open(tester);
     await _tap(tester, 'Clear all');
     await _tap(tester, 'Clear');
-    expect(view.disposed, isTrue);
+    expect(closedFirst, isTrue);
     expect(store.cookies, isEmpty);
     expect(find.text('$_host · None yet'), findsOneWidget);
+  });
+
+  testWidgets('a sign-in is counted once the page is closed', (tester) async {
+    final web = FakeWebViewPlatform.install();
+    final store = await _pump(tester, cookies: const []);
+    await _openPage(tester, web);
+    store.cookies.add(const WebCookie('SID', _secret, path: '/'));
+    await tester.tap(byIconButton('Close'));
+    await tester.pumpAndSettle();
+    expect(web.views.single.disposed, isTrue);
+    expect(find.text('$_host · 1 cookie'), findsOneWidget);
   });
 
   testWidgets('with no cookie the box has nothing to save or clear', (
