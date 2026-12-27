@@ -1084,6 +1084,45 @@ void main() {
       });
     }
 
+    for (final (error, title) in [
+      (const SourceError(SourceErrorKind.unreachable), 'Chưa lưu được'),
+      (
+        const SourceError(
+          SourceErrorKind.unreachable,
+          loginStoreUnavailable: true,
+        ),
+        'Không mở được kho khoá',
+      ),
+    ]) {
+      testWidgets('not kept, sign out not sure: $title', (tester) async {
+        app
+          ..addError = error
+          ..leaves = true;
+        final flow = flowOf();
+        await showSignIn(tester, flow);
+        await toCode(tester);
+        await typeCode(tester);
+
+        expect(find.textContaining(title), findsOneWidget);
+        expect(find.textContaining('còn một phiên'), findsOneWidget);
+        expect(find.textContaining('đăng xuất'), findsNothing);
+        await done(tester);
+      });
+    }
+
+    testWidgets('the account is there, sign out not sure', (tester) async {
+      app
+        ..existing = true
+        ..leaves = true;
+      final flow = flowOf();
+      await showSignIn(tester, flow);
+      await toCode(tester);
+      await typeCode(tester);
+
+      expect(app.said.single, contains('còn một phiên'));
+      await done(tester);
+    });
+
     testWidgets('neither kept nor ended: says where to end it', (tester) async {
       final flow = flowOf();
       await showSignIn(tester, flow);
@@ -1114,6 +1153,29 @@ void main() {
       expect(closed, 1);
       await done(tester);
     });
+
+    for (final leaves in [false, true]) {
+      testWidgets('the app refuses the session, left: $leaves', (tester) async {
+        app
+          ..same = false
+          ..leaves = leaves;
+        final flow = flowOf(again: true);
+        await showSignIn(tester, flow);
+        await toCode(tester);
+        await typeCode(tester);
+
+        expect(find.textContaining('tài khoản Telegram khác'), findsOneWidget);
+        expect(
+          find.textContaining('đã đăng xuất'),
+          leaves ? findsNothing : findsOneWidget,
+        );
+        expect(
+          find.textContaining('còn một phiên'),
+          leaves ? findsOneWidget : findsNothing,
+        );
+        await done(tester);
+      });
+    }
 
     testWidgets('another account is refused', (tester) async {
       app.telegram.user = const TgUser(id: 2, name: 'Somebody');

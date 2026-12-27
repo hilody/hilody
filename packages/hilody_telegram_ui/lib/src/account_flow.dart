@@ -54,6 +54,9 @@ class AccountFlow extends _Flow {
   bool saving = false;
   AccountProblem? problem;
 
+  /// The session of the sign-in that [problem] is about may still be alive.
+  bool sessionRemains = false;
+
   /// When a rate limit ends; null when Telegram told no time.
   DateTime? retryAt;
 
@@ -240,6 +243,7 @@ class AccountFlow extends _Flow {
 
   void _quiet() {
     problem = null;
+    sessionRemains = false;
     retryAt = null;
     _wait?.cancel();
   }
@@ -361,9 +365,12 @@ class AccountFlow extends _Flow {
         }
       } else {
         final added = saved = await app.addAccount(login.auth, user.name);
+        final left = sessionMayRemain[login.auth] ?? false;
         app.say(
           added.existing
-              ? (s) => s.accountThere(added.name)
+              ? (s) => left
+                    ? '${s.accountThere(added.name)}. ${s.sessionLeft}'
+                    : s.accountThere(added.name)
               : (s) => s.signedIn,
         );
       }
@@ -374,14 +381,20 @@ class AccountFlow extends _Flow {
     } on Object {
       failed = AccountProblem.notSaved;
     }
-    if (failed != null && _page == null) app.say((s) => s.notSavedTitle);
+    final left = sessionMayRemain[login.auth] ?? false;
+    if (failed != null && _page == null) {
+      app.say(
+        (s) => left ? '${s.notSavedTitle}. ${s.sessionLeft}' : s.notSavedTitle,
+      );
+    }
     if (_disposed) return;
     saving = false;
     busy = false;
     if (failed != null) {
-      // The session is gone: the next try needs a new code.
+      // This attempt is over: the next try needs a new code.
       _toFirst();
       problem = failed;
+      sessionRemains = left;
     }
     _changed();
   }

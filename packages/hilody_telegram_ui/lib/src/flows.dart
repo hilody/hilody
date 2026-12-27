@@ -9,6 +9,7 @@ import 'dart:math';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_telegram/hilody_telegram.dart';
+import 'package:hilody_ui/hilody_ui.dart' show sessionMayRemain;
 import 'package:material_ui/material_ui.dart';
 
 import 'account_app.dart';
@@ -220,6 +221,7 @@ class CodeFlow extends _Flow {
       if (again case final again?) {
         if (!await app.signInAgain(again.bot.uid, login.auth)) {
           problem = CodeProblem.otherBot;
+          _tellLeft(login);
           return;
         }
         _clear();
@@ -230,8 +232,13 @@ class CodeFlow extends _Flow {
       }
       final saved = await app.addAccount(login.auth, user.name);
       _clear();
+      final left = sessionMayRemain[login.auth] ?? false;
       app.say(
-        saved.existing ? (s) => s.already(saved.name) : (s) => s.connected,
+        saved.existing
+            ? (s) => left
+                  ? '${s.already(saved.name)}. ${s.sessionLeft}'
+                  : s.already(saved.name)
+            : (s) => s.connected,
       );
       await onSignedIn?.call((
         uid: saved.uid,
@@ -250,6 +257,12 @@ class CodeFlow extends _Flow {
     } on Object {
       problem = CodeProblem.unknown;
     }
+    // Only a sign-in that was not kept gets here with it.
+    _tellLeft(login);
+  }
+
+  void _tellLeft(TelegramLogin login) {
+    if (sessionMayRemain[login.auth] ?? false) app.say((s) => s.sessionLeft);
   }
 
   void _clear() {
