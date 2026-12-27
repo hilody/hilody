@@ -105,6 +105,17 @@ void main() {
     final accented = place(0)!;
     expect(accented.high, isTrue);
     expect(accented.top, closeTo(accented.baseline - .93 * 20, .01));
+
+    // A combining mark with a time of its own stands with its letter.
+    await tester.pumpWidget(
+      _host(
+        _sweep(const Text('xa\u0301 b', style: _style), [
+          _span(0, 1, 0, 0),
+          _span(2, 3, 0, 0),
+        ], null),
+      ),
+    );
+    expect(place(1)!.box, place(0)!.box);
   });
 
   testWidgets('the caret stands after the last span reached', (tester) async {

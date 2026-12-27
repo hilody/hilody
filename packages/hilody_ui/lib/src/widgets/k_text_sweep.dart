@@ -906,7 +906,13 @@ class _RenderSweep extends RenderProxyBox {
     final paragraph = hasSize ? _paragraphIn(child) : null;
     if (paragraph == null || !paragraph.hasSize) return null;
     if (_boxes == null || _align != paragraph.textAlign) _measure(paragraph);
-    final boxes = span < _boxes!.length ? _boxes![span] : const <_SweepBox>[];
+    if (span >= _boxes!.length) return null;
+    // A time of marks alone has no box of its own: the letter before it has.
+    var at = span;
+    while (at > 0 && _boxes![at].isEmpty) {
+      at--;
+    }
+    final boxes = _boxes![at];
     if (boxes.isEmpty) return null;
     final plain = paragraph.text.toPlainText(includeSemanticsLabels: false);
     if (_ascent == 0) _measureLetters(paragraph, plain);
