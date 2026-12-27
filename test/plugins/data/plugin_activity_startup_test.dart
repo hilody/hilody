@@ -9,6 +9,9 @@ import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
 import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
 import 'package:hilody/src/plugins/state/plugin_services_provider.dart';
 
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/plugins/state/web_session_provider.dart';
+
 import '../state/remote_sources_support.dart';
 import '../data/store_test_support.dart' show testInstallId;
 
@@ -69,7 +72,6 @@ void main() {
         final (activity, events) = watched(scan.future);
         final running = Completer<void>();
         unawaited(activity.track('u', () => running.future));
-        activity.flagReview('r');
         activity.setUpdateAll(const UpdateAllState(running: true, total: 3));
         await pumpEventQueue();
         expect(events, isEmpty, reason: 'nobody saw "nothing is missing"');
@@ -80,7 +82,6 @@ void main() {
         expect(events, hasLength(1));
         expect(events.single.missing.keys, [a]);
         expect(events.single.updating, {'u'});
-        expect(events.single.needsReview, {'r'});
         expect(events.single.updateAll.total, 3);
 
         var late = 0;
@@ -286,10 +287,43 @@ void main() {
         scan: () async => null,
         repairer: w.container.read(pluginActionsProvider).repairer,
         activity: activity,
+        forgetSession: (_) async {},
       );
 
       expect(await restorer.restoreMissing(), isEmpty);
       expect(activity.snapshot.missing.keys, [a]);
+    });
+
+    test('a restored plugin loses the web sign-in', () async {
+      final activity = PluginActivity();
+      addTearDown(activity.dispose);
+      final missing = [await candidate(a)];
+      final forgotten = <String>[];
+      final restorer = PluginRestorer(
+        startup: Future.value(const []),
+        scan: () async => missing,
+        repairer: w.container.read(pluginActionsProvider).repairer,
+        activity: activity,
+        forgetSession: (id) async => forgotten.add(id),
+      );
+
+      await restorer.restoreMissing();
+      expect(forgotten, [a]);
+    });
+
+    test('the app forgets the stored permission on a restore', () async {
+      await w.install(a);
+      final row = (await w.container.read(pluginRowsProvider).byId(a))!;
+      await w.container.read(webSessionProvider.notifier).allow(a, (
+        installedAt: row.installedAt,
+        host: 'music.example.com',
+      ));
+      await w.loseFolder(a);
+      await w.restart();
+
+      await w.container.read(pluginActionsProvider).restorer.restoreMissing();
+
+      expect(w.container.read(webSessionProvider), isEmpty);
     });
 
     test(

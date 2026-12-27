@@ -8,7 +8,6 @@ import '../../../../extension/state/extension_providers.dart';
 import '../../../../extension/state/registry_entries.dart';
 import '../../../../platform/state/media_permissions_provider.dart';
 import '../../../../plugins/state/alerts_provider.dart';
-import '../../../../plugins/state/updates_provider.dart';
 import '../../../plugins/common/restore_trigger.dart';
 import '../../../plugins/plugin_paths.dart';
 import '../../settings_routes.dart';
@@ -38,8 +37,7 @@ class SettingsRootPage extends ConsumerWidget {
     watchPluginRestore(ref);
     // A loading or failing database shows no dot: only a known problem does.
     final pluginNeedsAttention =
-        (ref.watch(pluginAlertsProvider).value?.any ?? false) ||
-        (ref.watch(updatesProvider).value?.needsReview.isNotEmpty ?? false);
+        ref.watch(pluginAlertsProvider).value?.any == true;
     return SettingsScaffold(
       title: l10n.navSettings,
       children: [

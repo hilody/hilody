@@ -43,7 +43,7 @@ class OnlineBrowseClient {
   Future<OnlineResult<HomeRead>> home(
     DeclaredScripts scripts, {
     required RunCancel cancel,
-    AiRunOptions? aiOptions,
+    required AiRunOptions? aiOptions,
   }) => _run<HomeRead>(
     scripts,
     'home',
@@ -61,7 +61,7 @@ class OnlineBrowseClient {
     ScriptCall call, {
     String? next,
     required RunCancel cancel,
-    AiRunOptions? aiOptions,
+    required AiRunOptions? aiOptions,
   }) => _pageOf(
     scripts,
     _own(scripts, call),
@@ -77,6 +77,7 @@ class OnlineBrowseClient {
     DeclaredScripts scripts,
     ScriptCall call, {
     required RunCancel cancel,
+    required AiRunOptions? aiOptions,
   }) => _pageOf(
     scripts,
     _own(scripts, call),
@@ -84,12 +85,13 @@ class OnlineBrowseClient {
     true,
     null,
     cancel,
+    aiOptions: aiOptions,
   );
 
   Future<OnlineResult<GenreListRead>> genres(
     DeclaredScripts scripts, {
     required RunCancel cancel,
-    AiRunOptions? aiOptions,
+    required AiRunOptions? aiOptions,
   }) => _run<GenreListRead>(
     scripts,
     'genre',
@@ -107,7 +109,7 @@ class OnlineBrowseClient {
     String? next,
     String? albumTitle,
     required RunCancel cancel,
-    AiRunOptions? aiOptions,
+    required AiRunOptions? aiOptions,
   }) => _detail(
     scripts,
     'album',
@@ -123,7 +125,7 @@ class OnlineBrowseClient {
     String id, {
     String? next,
     required RunCancel cancel,
-    AiRunOptions? aiOptions,
+    required AiRunOptions? aiOptions,
   }) => _detail(scripts, 'playlist', id, next, cancel, aiOptions: aiOptions);
 
   Future<OnlineResult<DetailRead>> artist(
@@ -131,7 +133,7 @@ class OnlineBrowseClient {
     String id, {
     String? next,
     required RunCancel cancel,
-    AiRunOptions? aiOptions,
+    required AiRunOptions? aiOptions,
   }) => _detail(scripts, 'artist', id, next, cancel, aiOptions: aiOptions);
 
   /// Tracks related to [trackId].
@@ -140,7 +142,7 @@ class OnlineBrowseClient {
     String trackId, {
     String? next,
     required RunCancel cancel,
-    AiRunOptions? aiOptions,
+    required AiRunOptions? aiOptions,
   }) => _pageOf(
     scripts,
     'related',
@@ -156,6 +158,7 @@ class OnlineBrowseClient {
     DeclaredScripts scripts,
     CheckedLink link, {
     required RunCancel cancel,
+    required AiRunOptions? aiOptions,
   }) {
     if (link.installId != scripts.installId) {
       throw ArgumentError('link belongs to another install');
@@ -166,6 +169,7 @@ class OnlineBrowseClient {
       {'url': link.normalized},
       (json) => readResolveIn(_isolate, json),
       cancel,
+      aiOptions: aiOptions,
     );
   }
 
@@ -184,7 +188,7 @@ class OnlineBrowseClient {
     bool lazyAnswer,
     String? next,
     RunCancel cancel, {
-    AiRunOptions? aiOptions,
+    required AiRunOptions? aiOptions,
   }) => _run<PageRead>(
     scripts,
     script,
@@ -203,7 +207,7 @@ class OnlineBrowseClient {
     String? next,
     RunCancel cancel, {
     String? albumTitle,
-    AiRunOptions? aiOptions,
+    required AiRunOptions? aiOptions,
   }) => _run<DetailRead>(
     scripts,
     script,

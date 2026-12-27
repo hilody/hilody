@@ -1,5 +1,6 @@
 import '../../library/domain/browse/song_scope.dart';
 import '../../library/domain/playlists/playlist_store.dart';
+import '../../library/domain/search/ai_source_filter.dart';
 import '../../library/domain/search/track_lookup.dart';
 import '../../media/domain/library_keys.dart';
 import '../domain/conversation/parts.dart';
@@ -19,7 +20,10 @@ class ChipScopeAdapter implements ChipScopePort {
     required this.scopeIds,
     required this.lookup,
     required this.playlists,
+    this.aiFilter = const NoAiSourceFilter(),
   });
+
+  final AiSourceFilter aiFilter;
 
   /// Ordered ids of the visible tracks of a scope.
   final Future<List<int>> Function(SongScope scope) scopeIds;
@@ -39,8 +43,17 @@ class ChipScopeAdapter implements ChipScopePort {
   ) async {
     final scope = _scopeOf(kind, ref);
     if (scope == null) return null;
-    final ids = await scopeIds(scope);
+    var ids = await scopeIds(scope);
     if (ids.isEmpty) return (rows: const <TrackRow>[], total: 0);
+    // Before the cut, so that songs kept from the AI take no place in it.
+    final blocked = await aiFilter.blockedOf(ids);
+    if (blocked.isNotEmpty) {
+      ids = [
+        for (final id in ids)
+          if (!blocked.contains(id)) id,
+      ];
+      if (ids.isEmpty) throw const ChipNotForAi();
+    }
     final page = ids.take(chipMaxRows).toList();
     final r = await lookup.visibleOf(page);
     final byId = {for (final t in r.visible) t.id.value: t};

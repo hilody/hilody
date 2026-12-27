@@ -19,11 +19,17 @@ abstract interface class ChipScopePort {
 
   /// The visible tracks of an album, artist, genre or language chip, in the
   /// library's order, with the count of all of them; null when it is gone.
-  /// [ref] is the chip's key (`''` for "no language").
+  /// [ref] is the chip's key (`''` for "no language"). Throws [ChipNotForAi]
+  /// when every track of it is kept from the AI.
   Future<({List<TrackRow> rows, int total})?> scopeTracks(
     ChipKind kind,
     String ref,
   );
+}
+
+/// Every song of a chip is of a source kept from the AI.
+class ChipNotForAi implements Exception {
+  const ChipNotForAi();
 }
 
 sealed class ChipResolution {
@@ -47,10 +53,18 @@ class ChipBlocked extends ChipResolution {
 
 /// What the chip points at is gone or empty ([reason]: short English).
 class ChipMissing extends ChipResolution {
-  const ChipMissing(this.reason);
+  const ChipMissing(this.reason, {this.notForAi = false});
 
   final String reason;
+
+  /// The songs are there, but their source keeps them from the AI.
+  final bool notForAi;
 }
+
+const _notForAi = ChipMissing(
+  'its source does not allow its data to reach the AI',
+  notForAi: true,
+);
 
 /// Most rows one chip sends.
 const int chipMaxRows = 200;
@@ -99,6 +113,10 @@ class ChipResolver {
   );
 
   Future<ChipResolution> _nowPlaying(ChipRef chip) async {
+    final id = (await env.playback.nowPlaying()).trackId;
+    if (id != null && (await env.aiFilter.blockedOf([id])).isNotEmpty) {
+      return _notForAi;
+    }
     final read = await readNowPlaying(env);
     if (read is! VariableFound) {
       return ChipMissing((read as VariableMissing).reason);
@@ -110,7 +128,10 @@ class ChipResolver {
     final ids = [for (final t in chip.tracks) t.trackId];
     final r = await env.library.details(ids);
     if (r.found.isEmpty) {
-      return const ChipMissing('the songs are not available');
+      final blocked = await env.aiFilter.blockedOf(ids);
+      return ids.isNotEmpty && blocked.length == ids.toSet().length
+          ? _notForAi
+          : const ChipMissing('the songs are not available');
     }
     final rows = [
       for (final d in r.found.take(chipMaxRows))
@@ -124,10 +145,11 @@ class ChipResolver {
           d.language,
         ]),
     ];
-    final total = math.max(
-      r.found.length,
-      chip.kind == ChipKind.songs ? songsChipTotal(chip.label) ?? 0 : 0,
-    );
+    final cut = chip.kind == ChipKind.songs ? songsChipTotal(chip.label) : null;
+    // A cut selection was counted with songs the AI must not know of, and
+    // which of the ones left out are such songs cannot be told here.
+    final uncounted = cut != null && await env.aiFilter.anyBlocked();
+    final total = math.max(r.found.length, uncounted ? 0 : cut ?? 0);
     return _done(
       chip,
       DataSource.track,
@@ -141,6 +163,7 @@ class ChipResolver {
           'listed: ${rows.length}',
           'note: only the first ${rows.length} selected songs are listed',
         ],
+        if (uncounted) 'note: not every selected song is listed',
         ...rows,
       ].join('\n'),
     );
@@ -149,7 +172,12 @@ class ChipResolver {
   Future<ChipResolution> _scope(ChipRef chip) async {
     final ref = chip.ref;
     if (ref == null) return const ChipMissing('the chip has no key');
-    final r = await scopes.scopeTracks(chip.kind, ref);
+    final ({List<TrackRow> rows, int total})? r;
+    try {
+      r = await scopes.scopeTracks(chip.kind, ref);
+    } on ChipNotForAi {
+      return _notForAi;
+    }
     if (r == null || r.rows.isEmpty) {
       return const ChipMissing('no songs are available for it');
     }
@@ -170,6 +198,10 @@ class ChipResolver {
     final entries = await env.playlists.entries(id);
     if (entries == null) {
       return const ChipMissing('the playlist is not available');
+    }
+    if (entries.entries.isEmpty &&
+        (await env.aiFilter.blockedPlaylistCounts()).containsKey(uid)) {
+      return _notForAi;
     }
     return _done(
       chip,

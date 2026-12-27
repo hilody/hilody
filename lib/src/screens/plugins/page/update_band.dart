@@ -9,16 +9,14 @@ import '../../../plugins/domain/install/install_result.dart';
 import '../../../plugins/state/install_ops.dart';
 import '../../../plugins/state/plugin_page_provider.dart';
 import '../../../plugins/state/store_ops.dart';
-import '../install/package_flow.dart';
 import '../updates/refresh_offers.dart';
 import '../updates/update_actions.dart';
 import '../updates/update_failures.dart';
 
 /// "Có bản mới bản N" and its one button: [Cập nhật] updates in place (a
-/// spinner while this plugin is being updated from anywhere), [Xem bản cập
-/// nhật] opens the update screen when the new version adds hosts, and after
-/// an update that found the package different from the list the button
-/// becomes [Làm mới danh sách] (it refreshes the repository, nothing else).
+/// spinner while this plugin is being updated from anywhere), and after an
+/// update that found the package different from the list the button becomes
+/// [Làm mới danh sách] (it refreshes the repository, nothing else).
 /// Nothing for a plugin with no newer version, one installed from a file or
 /// link, or whose repository was removed.
 class UpdateBand extends ConsumerStatefulWidget {
@@ -42,22 +40,12 @@ class _UpdateBandState extends ConsumerState<UpdateBand> {
     final offerRefresh = ref
         .watch(refreshOffersProvider)
         .contains(widget.data.row.installId);
-    final hosts = update.newHosts;
-    final String? message;
     final String label;
     final VoidCallback action;
-    if (update.needsReview) {
-      message = hosts.isEmpty
-          ? l10n.pluginsPageReviewBodyAny
-          : l10n.pluginsPageReviewBody(hosts.join(', '));
-      label = l10n.pluginsPageReviewButton;
-      action = _review;
-    } else if (offerRefresh) {
-      message = null;
+    if (offerRefresh) {
       label = l10n.pluginsPageRefreshList;
       action = () => unawaited(_refresh(update.repoId));
     } else {
-      message = null;
       label = l10n.pluginsUpdate;
       action = () => unawaited(_update());
     }
@@ -65,7 +53,7 @@ class _UpdateBandState extends ConsumerState<UpdateBand> {
       icon: KIcons.download,
       tone: KInlineNoticeTone.primaryFilled,
       title: l10n.pluginsPageUpdateTitle(update.version),
-      message: message ?? '',
+      message: '',
       actionLabel: label,
       onAction: action,
       actionBusy: busy,
@@ -73,16 +61,6 @@ class _UpdateBandState extends ConsumerState<UpdateBand> {
       actionBusyLabel: l10n.pluginsPageUpdateBusy,
     );
   }
-
-  void _review() => unawaited(
-    reviewPluginUpdate(
-      context,
-      ref.read(installOpsProvider),
-      installId: widget.data.row.installId,
-      name: widget.data.row.name,
-      kind: widget.data.kind,
-    ),
-  );
 
   Future<void> _update() async {
     final offers = ref.read(refreshOffersProvider.notifier);

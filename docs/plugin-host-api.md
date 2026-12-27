@@ -136,10 +136,38 @@ label (unknown -> `RangeError`), else `content-type` charset, else UTF-8
 Failed calls throw a named `Error` (fixed message, never containing URL,
 headers, body, or `localConfig`): `NetworkError` (connection/TLS/timeout),
 `BlockedHostError` (user info, another scheme, or `http` to a public address),
-`NotConsentedError` (not raised by the current app), `AbortError` (cancelled; ends `Cancelled` even if caught),
+`NotConsentedError` (see [Signed-in requests](#signed-in-requests)), `AbortError` (cancelled; ends `Cancelled` even if caught),
 `InvalidRequestError` (rejected request / GET body / bad header / body > 1 MiB / headers or queries over their limit),
 `InvalidResponseError` (e.g. body > 4 MiB), `RateLimitedError` (optional
 `retryAfterSec`), `TooManyRequestsError` (10-send cap exhausted; nothing sent).
+
+#### Signed-in requests
+
+A plugin with `metadata.webPage` gets the switch "Use the signed-in account" on
+its page (Android and iOS, off by default; not `ai-translate` or `ai-chat`,
+which never get the session). Signing in happens on the site, in "Open in app".
+No manifest field is involved.
+
+- `localConfig.getItem('webSession') === true` when the user allowed it for this
+  run; otherwise `null` (also on Linux and older apps). Every script the user
+  runs (their playback and automatic lookups included) can be allowed: never a
+  run the AI makes, and never an `ai-translate` or `ai-chat` plugin. A setting
+  of the plugin with that key never reaches the script.
+- Ask for the session only on a request that really needs it, and never keep
+  private content in `localStorage` or a cache: a later run the AI makes has no
+  session but reads them back.
+- Add the header `X-Hilody-Session: 1` to one `fetch` to send the site's
+  cookies with it. The header itself is never sent. A cookie no HTTP header can
+  carry (non-ASCII, control characters) is left out. The user may switch the
+  permission off during a run: the next such `fetch` throws `NotConsentedError`.
+- Only a one-shot `GET` over `https`, port 443, to exactly the host of
+  `webPage`; anything else (streamed bodies included) throws
+  `InvalidRequestError`, and a run that is not allowed gets `NotConsentedError`.
+- Of the script's headers only `user-agent`, `accept` and `accept-language` are
+  kept. The script cannot read the cookies, and `set-cookie` is removed from the
+  answer.
+- Not signed in: the request goes without cookies. The plugin recognises the
+  signed-out answer and returns `Response.error(…, {kind: 'auth'})`.
 
 **Sticky failure and faults.** First failing `fetch` is recorded even if caught
 (invalid options throwing `TypeError` fail before recording). A bare script
@@ -161,6 +189,8 @@ cancel.
 A saved value takes precedence over the manifest default; missing or invalid
 effective values return `null` (an invalid saved value does not fall back to the
 default). Returns the typed JSON value, read-only, as a fresh copy per call.
+`webSession` is the app's key: see
+[Signed-in requests](#signed-in-requests).
 Never include secrets or input in logs, errors, or URL paths; the app masks
 selected values on a best-effort basis only (selects/toggles excluded, short
 strings survive, hidden-input masking starts at 8 UTF-16 units).
@@ -267,7 +297,7 @@ ignored and preserved in raw stored `plugin.json`.
 | `metadata.regexp` | Optional Dart `RegExp`, <= 500 code points (`streaming` `resolve`) |
 | `metadata.webPage` | Optional `https` URL of the plugin's site, <= 2000 chars, no userinfo (no `@` before the path), no written port (`:443` included); the host is a public DNS name (no IP or local name). Older app versions also require a plain entry of `metadata.hosts`. Only meant to be opened in a WebView: the app never fetches it itself. A bad value refuses an install or update; in an already stored manifest it is ignored |
 | `script` | Required object (<= 50 entries), key `^[A-Za-z0-9_.-]{1,64}$` -> file `^[A-Za-z0-9_.-]{1,100}\.js$` under `src/`. Required keys: `lyrics` (`search`, `lyrics`), `translate`/`ai-translate` (`translate`), `streaming` (`search`, `stream`), `metadata` (`song`), `ai-chat` (`chat`) |
-| `lyrics` | Optional object `{romanized?: bool, wordTimed?: bool}` allowed on `lyrics` plugins and `streaming` plugins declaring `script.lyrics` (non-null refused on other kinds or `streaming` without `script.lyrics`). `romanized` is advisory for listing only; the host still accepts romanized/ruby output when omitted. `wordTimed`: the plugin can answer with word times (Enhanced LRC); only plugins with it are asked again for the word times of a song whose saved lyrics have line times only |
+| `lyrics` | Optional object `{romanized?: bool, synced?: bool, wordTimed?: bool}` allowed on `lyrics` plugins and `streaming` plugins declaring `script.lyrics` (non-null refused on other kinds or `streaming` without `script.lyrics`). `romanized` is advisory for listing only; the host still accepts romanized/ruby output when omitted. `synced`: the plugin can answer with a time for each line (listing only, not inferred from `wordTimed`). `wordTimed`: the plugin can answer with word times (Enhanced LRC); only plugins with it are asked again for the word times of a song whose saved lyrics have line times only |
 | `translate` | Required on `translate`/`ai-translate`; ignored on others |
 | `romanize` | Optional on `ai-translate`; non-null refused on all others. Needs `script.romanize` ([Romanize scripts](#romanize-scripts)) |
 | `chat` | Required on `ai-chat`; non-null refused on all others |
@@ -525,7 +555,7 @@ are refused, as are file names shared by two keys. Call shape: `{script, input?}
 paged calls).
 
 - **`home`.** Input `{}`. App accepts either a page object (`{sections?, items?, next?}`) or an array of 1-20 tabs `{title (1-50), script, input?}`.
-- **Page scripts** (tabs, `more`, `genre` page). Input `{input, next?}`. Output `{sections?, items?, next?}` (filters ignored; same `sections`/`items`/`next` type rules as `search`). Sections may be **lazy** (no `items`, carry `{script, input?}`) and may set `more: {script, input?}`. Flat pages (`items`, no `sections`) may set `rank: true` (ignored with sections). Lazy section answers (`{input}`, no `next`) drop nested lazy sections and `more`.
+- **Page scripts** (tabs, `more`, `genre` page). Input `{input, next?}`. A source page tab loads the next page on scroll, both for a flat list and for `sections` (not a `home` that answers with one page): later sections are added at the end; the first one carries on the last section when both are non-lazy `list` sections and it has the same title or none. A `sections` tab keeps paging after a page with no card but a `next`; a page that only repeats cards ends it (50 pages / 1000 cards at most). Output `{sections?, items?, next?}` (filters ignored; same `sections`/`items`/`next` type rules as `search`). Sections may be **lazy** (no `items`, carry `{script, input?}`) and may set `more: {script, input?}`. Flat pages (`items`, no `sections`) may set `rank: true` (ignored with sections). Lazy section answers (`{input}`, no `next`) drop nested lazy sections and `more`.
 - **`genre`.** Two shapes on the same script:
   - List (`{}`): array of 1-200 `{title (1-100), input (1 B..8 KiB), group? (cut at 100)}` in at most 30 groups. `color` and `script` are ignored by the app (tile colour is derived from title; every entry opens `genre`). Entries without `input` are dropped; 0 valid entries is invalid.
   - Page (`{input, next?}`): returns a page for that genre.

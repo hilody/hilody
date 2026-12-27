@@ -515,9 +515,18 @@ class _DialogStageState extends ConsumerState<DialogStage> {
   Widget _logButton(AppLocalizations l10n, bool open) {
     const style = ButtonStyle(
       minimumSize: WidgetStatePropertyAll(_buttonSize),
+      padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 11)),
       // The sizes above on a desktop too.
       visualDensity: VisualDensity.standard,
       tapTargetSize: MaterialTapTargetSize.padded,
+    );
+    final child = Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: KSpace.x2,
+      children: [
+        Icon(open ? KIcons.back : Icons.notes, size: 18),
+        Text(open ? l10n.lyricsDialogBack : l10n.lyricsDialogLog),
+      ],
     );
     if (open) {
       return FilledButton(
@@ -525,26 +534,15 @@ class _DialogStageState extends ConsumerState<DialogStage> {
         focusNode: _button,
         style: style,
         onPressed: _stage.backToLine,
-        child: Text(l10n.lyricsDialogBack),
+        child: child,
       );
     }
     return FilledButton.tonal(
       key: dialogLogButtonKey,
       focusNode: _button,
-      style: style.copyWith(
-        padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: 11),
-        ),
-      ),
+      style: style,
       onPressed: _stage.takeOver,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: KSpace.x2,
-        children: [
-          const Icon(Icons.notes, size: 18),
-          Text(l10n.lyricsDialogLog),
-        ],
-      ),
+      child: child,
     );
   }
 

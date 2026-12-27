@@ -15,6 +15,61 @@ KCheckMark _mark(WidgetTester tester) =>
     tester.widget<KCheckMark>(find.byType(KCheckMark));
 
 void main() {
+  testWidgets('detailAtEnd: the value ends the title\'s line, and wraps at '
+      '200 % on 320 without overflow', (tester) async {
+    Widget row(String value) => SelectionRow.action(
+      title: const Text('Dịch vụ AI'),
+      subtitle: Text(value),
+      detailAtEnd: true,
+      opensMore: true,
+      onTap: () {},
+    );
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(host(row('Gemini')));
+    final title = tester.getRect(find.text('Dịch vụ AI'));
+    final value = tester.getRect(find.text('Gemini'));
+    expect(value.left, greaterThan(title.right));
+    expect(value.center.dy, closeTo(title.center.dy, 4));
+    expect(
+      tester.getSize(find.byType(SelectionRow)).height,
+      greaterThanOrEqualTo(48),
+    );
+
+    const long = 'gemini-2.5-flash-preview-rat-dai-khong-cach';
+    useWindow(tester, const Size(320, 800));
+    await tester.pumpWidget(host(row(long), textScale: 2.0));
+    expect(tester.takeException(), isNull);
+    final wrapped = tester.getRect(find.text(long));
+    expect(wrapped.right, lessThanOrEqualTo(320));
+    expect(wrapped.height, greaterThan(value.height * 2.5));
+  });
+
+  for (final (edges, size) in [
+    (KRowEdges.fullBleed, const Size(400, 800)),
+    (KRowEdges.inset, const Size(1400, 900)),
+  ]) {
+    testWidgets('detailAtEnd: the title starts at 24 in a $edges host', (
+      tester,
+    ) async {
+      useWindow(tester, size);
+      await tester.pumpWidget(
+        host(
+          KRowEdgesScope(
+            edges: edges,
+            child: SelectionRow.action(
+              title: const Text('Model'),
+              subtitle: const Text('gemini'),
+              detailAtEnd: true,
+              onTap: () {},
+            ),
+          ),
+        ),
+      );
+      final row = tester.getRect(find.byType(SelectionRow));
+      expect(tester.getRect(find.text('Model')).left - row.left, 24);
+    });
+  }
+
   tintFadeTests();
   actionRowTests();
   for (final (name, brightness, scale) in hostVariants) {

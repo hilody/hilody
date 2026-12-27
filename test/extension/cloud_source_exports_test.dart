@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/hilody.dart';
-import 'package:hilody_source_api/hilody_source_api.dart' show SourceError;
+import 'package:hilody_source_api/hilody_source_api.dart'
+    show Ok, Result, SourceError;
 
 /// What an extension writes for the accounts of its own source.
 class _AccountPage extends ConsumerWidget {
@@ -62,13 +65,67 @@ class _AccountPage extends ConsumerWidget {
   }
 }
 
+/// What the page of a source that signs in itself adds: the state of the
+/// account (the keyring notice and its two buttons) and a borrowed connection.
+Widget _state(WidgetRef ref, CloudAccountView account) {
+  final CloudSyncStatus? status = ref
+      .watch(cloudStatusProvider(account.uid))
+      .value;
+  return status == null || status.phase == SyncPhase.idle
+      ? const SizedBox.shrink()
+      : AccountStatusBand(account: account, status: status);
+}
+
+Future<Result<void, SourceError>> _ask(WidgetRef ref, String uid) =>
+    withCloudAccount<void>(
+      ref,
+      uid,
+      (provider, cancel) async => const Ok(null),
+    );
+
+/// What a source of folders puts between the songs.
+List<FolderInsert> _inserts(
+  WidgetRef ref, {
+  required String uid,
+  required String folderId,
+}) => const [
+  FolderInsert(beforeSong: 0, key: ValueKey('note'), builder: _note),
+];
+
+Widget _note(BuildContext context) => const SizedBox.shrink();
+
 /// The page needs the app's translations to be pumped, which this group does
 /// not export: what is checked here is that it compiles from the package alone.
 void main() {
+  test('the account page export group is complete', () {
+    final group = File('lib/hilody.dart')
+        .readAsLinesSync()
+        .skipWhile((l) => !l.startsWith('// What the account page'))
+        .takeWhile((l) => l.isNotEmpty)
+        .where((l) => !l.startsWith('//'))
+        .join(' ');
+    final exports = [
+      for (final m in RegExp(r'export\s[^;]*;').allMatches(group))
+        m[0]!.replaceAll(RegExp(r'\s+'), ' '),
+    ];
+    expect(exports, [
+      "export 'src/library/data/cloud/cloud_account_repository.dart' show AccountPrefill, AccountResult, Added, AlreadyAdded, CloudAccountRepository, DifferentRoot, DuplicateOf, Edited, NeedsFolderDecision, NeedsPassword;",
+      "export 'src/library/data/cloud/cloud_accounts_query.dart' show CloudAccountView;",
+      "export 'src/library/state/cloud/cloud_account_states_impl.dart' show checkingRepository, cloudStatusProvider, withCloudAccount;",
+      "export 'src/library/state/cloud/cloud_accounts_providers.dart' show cloudAccountRepositoryProvider, cloudAccountsProvider;",
+      "export 'src/library/state/cloud/cloud_sync_controller.dart' show CloudSyncStatus, SyncPhase;",
+      "export 'src/online/ui/cloud/accounts/account_list_page.dart' show CloudAccountPage;",
+      "export 'src/online/ui/cloud/accounts/account_status_band.dart' show AccountStatusBand;",
+      "export 'src/online/ui/cloud/accounts/delete_account_dialog.dart' show deleteAccount;",
+      "export 'src/online/ui/cloud/cloud_routes.dart' show openCloudAccountPage;",
+    ]);
+  });
+
   test('an extension builds its account page from the package', () {
     const page = _AccountPage(prefill: AccountPrefill('fake-cloud', '', null));
     expect(page.prefill?.kind, 'fake-cloud');
     expect(cloudAccountsProvider, isNotNull);
     expect(cloudAccountRepositoryProvider, isNotNull);
+    expect(<Function>[_state, _ask, _inserts], isNotEmpty);
   });
 }

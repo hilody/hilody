@@ -2283,8 +2283,9 @@ class PluginRow extends i0.DataClass implements i0.Insertable<i1.PluginRow> {
   /// File name (`file`) or link (`link`); null for a repository install.
   final String? originLabel;
 
-  /// JSON array of the hosts the user agreed to at install / update. A later
-  /// package needing a host outside this set needs a new review.
+  /// JSON array of the manifest's hosts at install / update. Kept for older
+  /// app versions, which ask before an update adds one; this app does not
+  /// read it.
   final String consentedHostsJson;
   final int installedAt;
 

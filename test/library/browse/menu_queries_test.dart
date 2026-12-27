@@ -59,7 +59,7 @@ void main() {
       expect(l.albumArtists, isEmpty);
       expect(l.folder!.folderKey, 'Lossless/Hi-Res');
       expect(l.folder!.name, 'Hi-Res');
-      expect(l.folder!.songCount, 2);
+      expect(l.folder!.songCount, 0);
       expect(l.folder!.sourceId, src);
     });
 

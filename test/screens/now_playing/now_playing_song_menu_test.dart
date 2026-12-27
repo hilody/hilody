@@ -1,3 +1,7 @@
+import 'package:hilody/src/library/state/track_search_provider.dart';
+
+import '../../support/blocks_all_ai_source_filter.dart';
+
 import 'dart:async';
 import 'dart:ui' show Tristate;
 
@@ -454,6 +458,25 @@ void main() {
       expect(find.text('Art One · Alb'), findsNothing);
     },
   );
+
+  testWidgets('Ask AI is dimmed with its reason on a song kept from the AI', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      extra: [
+        askAiEntryProvider.overrideWithValue(_Ask()),
+        aiSourceFilterProvider.overrideWithValue(
+          const BlocksAllAiSourceFilter(),
+        ),
+      ],
+    );
+    final handle = tester.ensureSemantics();
+    expect(_enabled(tester, 'Ask AI'), isFalse);
+    expect(_spoken(tester, 'Ask AI'), contains('does not allow'));
+    handle.dispose();
+    await _finish(tester);
+  });
 
   testWidgets('sleep timer is live; translate is live, effects are Pro', (
     tester,

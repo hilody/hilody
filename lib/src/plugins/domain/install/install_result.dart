@@ -50,10 +50,6 @@ enum InstallFailure {
   /// the repository list can fix it.
   catalogMismatch,
 
-  /// A silent path (update all, restore, repair) found new hosts: the user
-  /// has to review the update.
-  needsReview,
-
   /// The plugin is not installed (any more).
   pluginGone,
 
@@ -108,14 +104,6 @@ final class InstallPrepareFailed extends InstallResult {
   const InstallPrepareFailed(this.failure);
 
   final PrepareFailure failure;
-}
-
-/// The package is still held under [held].token: it adds hosts the user did
-/// not agree to, so the "Cần xem" screen decides.
-final class InstallNeedsReview extends InstallResult {
-  const InstallNeedsReview(this.held);
-
-  final HeldPackage held;
 }
 
 /// The refusal for a package with [review] problems: another origin, a

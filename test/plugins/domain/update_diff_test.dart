@@ -9,17 +9,14 @@ import '../fixtures/zip_builders.dart';
 import 'plugin_test_support.dart';
 
 UpdateDiff _diff({
-  List<String> consented = const ['music.example.com'],
   int installedVersion = 3,
   PluginKind installedKind = PluginKind.lyrics,
   int version = 4,
   PluginKind? kind = PluginKind.lyrics,
-  List<String> hosts = const ['music.example.com'],
 }) => diffUpdate(
-  consentedHosts: consented,
   installedVersion: installedVersion,
   installedKind: installedKind,
-  candidate: UpdateCandidate(version: version, kind: kind, hosts: hosts),
+  candidate: UpdateCandidate(version: version, kind: kind),
 );
 
 PluginPackage _package(Map<String, Object?> manifest) =>
@@ -48,62 +45,15 @@ CatalogEntry _entry({
 
 void main() {
   group('diffUpdate', () {
-    test('a newer version with the same hosts needs no review', () {
+    test('a newer version of the same kind', () {
       final d = _diff();
       expect(d.versionOrder, VersionOrder.newer);
-      expect(d.newHosts, isEmpty);
-      expect(d.needsReview, isFalse);
       expect(d.kindChange, KindChange.none);
     });
 
     test('same and older versions', () {
       expect(_diff(version: 3).versionOrder, VersionOrder.same);
       expect(_diff(version: 2).versionOrder, VersionOrder.older);
-    });
-
-    test('a new host needs review and is listed in candidate order', () {
-      final d = _diff(
-        hosts: ['z.example.com', 'music.example.com', 'a.example.com'],
-      );
-      expect(d.newHosts, ['z.example.com', 'a.example.com']);
-      expect(d.needsReview, isTrue);
-    });
-
-    test('fewer hosts than consented needs no review', () {
-      final d = _diff(
-        consented: ['a.example.com', 'b.example.com'],
-        hosts: ['a.example.com'],
-      );
-      expect(d.needsReview, isFalse);
-    });
-
-    test('a plain name under a consented wildcard is not new', () {
-      final d = _diff(
-        consented: ['*.googlevideo.com'],
-        hosts: [
-          'rr1.googlevideo.com',
-          'a.b.googlevideo.com',
-          'googlevideo.com',
-        ],
-      );
-      expect(d.newHosts, ['a.b.googlevideo.com', 'googlevideo.com']);
-    });
-
-    test('a wildcard is covered only by the same wildcard', () {
-      expect(
-        _diff(
-          consented: ['rr1.googlevideo.com'],
-          hosts: ['*.googlevideo.com'],
-        ).needsReview,
-        isTrue,
-      );
-      expect(
-        _diff(
-          consented: ['*.googlevideo.com'],
-          hosts: ['*.googlevideo.com'],
-        ).needsReview,
-        isFalse,
-      );
     });
 
     test('kind change: same, translate family allowed, others refused', () {
@@ -144,8 +94,10 @@ void main() {
         KindChange.refused,
       );
       expect(
-        _diff(installedKind: PluginKind.aiChat, kind: PluginKind.aiChat)
-            .kindChange,
+        _diff(
+          installedKind: PluginKind.aiChat,
+          kind: PluginKind.aiChat,
+        ).kindChange,
         KindChange.none,
       );
       expect(
@@ -163,7 +115,6 @@ void main() {
         _entry(version: 5, hosts: ['new.example.com']),
       );
       final fromEntry = diffUpdate(
-        consentedHosts: ['music.example.com'],
         installedVersion: 3,
         installedKind: PluginKind.lyrics,
         candidate: entry,
@@ -175,14 +126,12 @@ void main() {
         }),
       );
       final fromPackage = diffUpdate(
-        consentedHosts: ['music.example.com'],
         installedVersion: 3,
         installedKind: PluginKind.lyrics,
         candidate: UpdateCandidate.fromPackage(package),
       );
-      expect(fromPackage.newHosts, fromEntry.newHosts);
       expect(fromPackage.versionOrder, fromEntry.versionOrder);
-      expect(fromPackage.needsReview, isTrue);
+      expect(fromPackage.kindChange, fromEntry.kindChange);
     });
   });
 
@@ -193,7 +142,7 @@ void main() {
       expect(catalogMatches(_entry(), package), isEmpty);
     });
 
-    test('kind, version and hosts differences', () {
+    test('kind and version differences; other hosts are no difference', () {
       final package = _package(validManifest());
       expect(catalogMatches(_entry(kind: PluginKind.translate), package), [
         CatalogMismatch.kind,
@@ -204,27 +153,8 @@ void main() {
       expect(catalogMatches(_entry(version: 4), package), [
         CatalogMismatch.version,
       ]);
-      expect(catalogMatches(_entry(hosts: ['other.example.com']), package), [
-        CatalogMismatch.hosts,
-      ]);
       expect(
-        catalogMatches(
-          _entry(hosts: ['music.example.com', 'extra.example.com']),
-          package,
-        ),
-        [CatalogMismatch.hosts],
-      );
-    });
-
-    test('hosts compare as sets', () {
-      final package = _package(
-        withMeta((m) => m['hosts'] = ['b.example.com', 'a.example.com']),
-      );
-      expect(
-        catalogMatches(
-          _entry(hosts: ['a.example.com', 'b.example.com']),
-          package,
-        ),
+        catalogMatches(_entry(hosts: ['other.example.com']), package),
         isEmpty,
       );
     });
@@ -252,15 +182,8 @@ void main() {
     test('several differences are all listed', () {
       final package = _package(validManifest());
       expect(
-        catalogMatches(
-          _entry(
-            kind: PluginKind.streaming,
-            version: 9,
-            hosts: ['x.example.com'],
-          ),
-          package,
-        ),
-        [CatalogMismatch.kind, CatalogMismatch.version, CatalogMismatch.hosts],
+        catalogMatches(_entry(kind: PluginKind.streaming, version: 9), package),
+        [CatalogMismatch.kind, CatalogMismatch.version],
       );
     });
   });

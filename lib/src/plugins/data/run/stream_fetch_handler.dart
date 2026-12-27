@@ -109,6 +109,10 @@ class StreamFetchHandler {
       case RefusedFetch(:final outcome):
         table.end(entry);
         return EngineStreamReply.empty(outcome);
+      // Cookies go on one-shot requests only.
+      case AllowedFetch(session: true):
+        table.end(entry);
+        return EngineStreamReply.empty(EngineFetchOutcome.invalidRequest);
       case AllowedFetch():
         break;
     }

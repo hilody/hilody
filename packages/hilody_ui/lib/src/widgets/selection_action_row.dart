@@ -36,6 +36,7 @@ class SelectionActionRow extends StatefulWidget {
     required this.dense,
     required this.opensMore,
     required this.running,
+    required this.detailAtEnd,
     required this.autofocus,
     required this.hint,
     required this.onTap,
@@ -49,6 +50,7 @@ class SelectionActionRow extends StatefulWidget {
   final bool dense;
   final bool opensMore;
   final bool running;
+  final bool detailAtEnd;
   final bool autofocus;
   final String? hint;
   final VoidCallback? onTap;
@@ -88,13 +90,14 @@ class _SelectionActionRowState extends State<SelectionActionRow> {
           : (widget.dense ? null : FontWeight.w500),
       color: active ? onCard : KRowColors.disabledTitle(scheme, brightness),
     );
-    final detailStyle = (widget.dense ? text.bodyMedium : text.bodySmall)
-        ?.copyWith(
-          color: active
-              ? onCard ?? scheme.onSurfaceVariant
-              : KRowColors.disabledSubtitle(scheme, brightness),
-          fontFeatures: const [FontFeature.tabularFigures()],
-        );
+    final detailStyle =
+        (widget.dense || widget.detailAtEnd ? text.bodyMedium : text.bodySmall)
+            ?.copyWith(
+              color: active
+                  ? onCard ?? scheme.onSurfaceVariant
+                  : KRowColors.disabledSubtitle(scheme, brightness),
+              fontFeatures: const [FontFeature.tabularFigures()],
+            );
     final Widget? detail = reason != null ? Text(reason) : widget.subtitle;
     final titleWidget = DefaultTextStyle.merge(
       style: titleStyle,
@@ -104,11 +107,13 @@ class _SelectionActionRowState extends State<SelectionActionRow> {
         ? null
         : DefaultTextStyle.merge(
             style: detailStyle,
-            textAlign: compact ? TextAlign.end : null,
+            textAlign: compact || widget.detailAtEnd ? TextAlign.end : null,
             child: detail,
           );
     final minHeight = compact
-        ? (widget.running ? 48.0 : KLayout.dropdownRowHeight)
+        ? (widget.running || widget.detailAtEnd
+              ? KLayout.minTarget
+              : KLayout.dropdownRowHeight)
         : 56.0;
     return MergeSemantics(
       child: Semantics(
@@ -165,7 +170,13 @@ class _SelectionActionRowState extends State<SelectionActionRow> {
                         constraints: BoxConstraints(minHeight: minHeight),
                         child: Padding(
                           padding: EdgeInsets.symmetric(
-                            horizontal: compact ? KSpace.x3 : KSpace.x4,
+                            // A value row starts where the panel's title
+                            // does (24), with or without the outer gutter.
+                            horizontal: widget.detailAtEnd
+                                ? (bleed || widget.dense
+                                      ? KSpace.x6
+                                      : KSpace.x2)
+                                : (compact ? KSpace.x3 : KSpace.x4),
                             vertical: compact ? KSpace.x2 : KSpace.x1 + 2,
                           ),
                           child: ActionRowContent(
@@ -186,6 +197,7 @@ class _SelectionActionRowState extends State<SelectionActionRow> {
                                 : titleWidget,
                             detail: widget.dense ? null : detailWidget,
                             desktop: compact,
+                            detailAtEnd: widget.detailAtEnd,
                             running: widget.running,
                             opensMore: widget.opensMore,
                             color: !active

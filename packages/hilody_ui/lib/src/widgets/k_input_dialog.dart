@@ -18,12 +18,16 @@ class KInputDialog extends StatefulWidget {
     required this.actions,
     this.scrollable = false,
     this.busy = false,
+    this.actionsAlignment,
   });
 
   final Widget title;
   final Widget content;
   final List<Widget> actions;
   final bool scrollable;
+
+  /// How the card lays out [actions]; null = the theme's.
+  final MainAxisAlignment? actionsAlignment;
 
   /// The dialog is saving and cannot close: its close button is off.
   final bool busy;
@@ -65,6 +69,7 @@ class _KInputDialogState extends State<KInputDialog> {
             titleTextStyle: pickerTitleStyle(Theme.of(context).textTheme),
             content: edit,
             actions: widget.actions,
+            actionsAlignment: widget.actionsAlignment,
             scrollable: widget.scrollable,
           );
         }

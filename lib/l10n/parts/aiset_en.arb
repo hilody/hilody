@@ -254,7 +254,6 @@
   "aiSetHistWhere": "Stored on this device",
   "aiSetHistClearTitle": "Delete all conversations",
   "aiSetHistClearDesc": "Prompt templates, skills and settings stay. Cannot be undone",
-  "aiSetHistClearButton": "Delete",
   "aiSetHistDialogTitle": "Delete all conversations?",
   "aiSetHistDialogWhat": "{count, plural, one{{count} AI conversation} other{{count} AI conversations}}",
   "@aiSetHistDialogWhat": {
@@ -283,9 +282,6 @@
   "aiSetConfirmDesc": "You turned this box off in the chat: choosing Automatic turns it on at once, without asking. Turn it back on to be asked every time.",
   "aiSetConfirmOn": "Turn on",
   "aiSetConfirmToast": "Choosing Automatic in the chat will ask again",
-  "aiSetPluginUse": "Use in AI chat",
-  "aiSetPluginUseDesc": "Pick it in the chat input; new chats use the service picked last.",
-  "aiSetPluginUseAt": "Change in Settings › AI chat",
   "aiSetRemoveKeepChats": "Chats that used this plugin (readable; pick another plugin to continue)",
   "aiSetEdTitleEdit": "Edit prompt",
   "aiSetEdTitleNew": "New prompt",
@@ -444,13 +440,13 @@
   },
   "aiSetSkillsAlert": "A skill needs fixing",
   "aiSetSkillsSection": "Your skills",
-  "aiSetSkillsSectionHint": "Instructions you reuse: type “/” in the chat input, or use the skill button, to pick one. Unlike a prompt template, which is sent as your own message, a skill tells the AI what to do and which tools it may use. The switch shows the skill in the “/” list (the skill button still lists every skill).",
+  "aiSetSkillsSectionHint": "Instructions you reuse: type “/” at the start of the chat input to pick one. Unlike a prompt template, which is sent as your own message, a skill tells the AI what to do and which tools it may use. The switch turns a skill on or off; a skill that is off is not in the “/” list.",
   "aiSetSkillsEmpty": "No skills yet.",
   "aiSetSkillsLoading": "Reading skills…",
   "aiSetSkillsError": "Could not read the skills",
   "aiSetSkillsRetry": "Try again",
   "aiSetSkillAdd": "New skill",
-  "aiSetSkillSwitch": "Show “{name}” in “/”",
+  "aiSetSkillSwitch": "Turn on skill “{name}”",
   "@aiSetSkillSwitch": {
     "placeholders": {
       "name": {
@@ -877,7 +873,7 @@
   "aiSetStoreLoadFile": "Couldn’t get the right skill file from this repository. Try again later, or tell the publisher.",
   "aiSetStoreLoadUnusable": "Hilody can’t use this skill. It may need a newer Hilody, or the file is broken.",
   "aiSetStoreLoadStorage": "Something went wrong on this device, so the skill couldn’t be read.",
-  "aiSetStoreSlash": "Show in the chat’s “/”",
+  "aiSetStoreSlash": "Use in chat",
   "aiSetStoreRemove": "Remove skill",
   "aiSetStoreCopy": "Make a copy to edit",
   "aiSetStoreRemoveTitle": "Remove “{name}”?",

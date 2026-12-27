@@ -3,10 +3,12 @@ import 'package:drift/drift.dart' show Variable;
 import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../../database/database.dart' hide TrackEdits;
+import '../../../database/remote_library_folders.dart';
 import '../../../media/domain/library_keys.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../media/domain/track_info.dart';
 import '../../../playback/data/track_info_rows.dart';
+import '../../domain/cloud/song_folder.dart';
 import '../../domain/tags/tag_editor.dart';
 import '../../domain/tags/track_edit_op.dart';
 import '../../domain/tags/track_edits.dart';
@@ -73,6 +75,22 @@ class DriftTagEditorStore implements TagEditorStore {
       for (final m in await db.select(db.sourceMounts).get())
         m.sourceId: m.root,
     };
+    // The path such a source stores holds its ids: the screen gets the text.
+    final paths = <int, String>{};
+    final names = <(int, String), String?>{};
+    for (final id in editable) {
+      final t = stored[id]!.track;
+      final kind = sources[t.sourceId]!.kind;
+      if (t.relPath.isEmpty ||
+          !(traitsOf(kind)?.songsDirectlyInFolder ?? false)) {
+        continue;
+      }
+      final key = (t.sourceId, firstPartOf(t.relPath));
+      if (!names.containsKey(key)) {
+        names[key] = await libraryFolderName(db, key.$1, key.$2);
+      }
+      paths[id] = songPathText(t.relPath, names[key]);
+    }
     return TagEditorData(
       skipped: skipped,
       songs: [
@@ -84,6 +102,7 @@ class DriftTagEditorStore implements TagEditorStore {
               edits[stored[id]!.track.uid] as UsableTrackEdit?,
               info,
               mounts[stored[id]!.track.sourceId],
+              paths[id],
             ),
       ],
     );
@@ -114,6 +133,7 @@ class DriftTagEditorStore implements TagEditorStore {
     UsableTrackEdit? edit,
     TrackInfo info,
     String? root,
+    String? path,
   ) {
     final t = tags.track;
     final detected = t.languageDetected == 1;
@@ -128,7 +148,7 @@ class DriftTagEditorStore implements TagEditorStore {
           : (kind == SourceKind.local ? .file : .cloud),
       sourceKind: kind,
       sourceName: source.name,
-      relPath: t.relPath,
+      relPath: path ?? t.relPath,
       filePath: kind == SourceKind.local
           ? trackFilePath(root, t.relPath)
           : null,

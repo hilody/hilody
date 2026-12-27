@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart'
     show ScaffoldMessenger, ScaffoldMessengerState;
 
 import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../extension/domain/cloud_source_block.dart';
 import '../../../../extension/state/extension_providers.dart';
 import '../../../../library/domain/cloud/browse/browse_result.dart';
 import '../../../../library/domain/membership/saved_items.dart' show SavedRef;
@@ -190,7 +191,16 @@ Future<void> openCloudSongMenu(
           _log.warning('cloud local copy check failed: ${e.runtimeType}');
         }
       }
-      final block = cloudTrackBlock(l10n, shownWithCopy(account, hasCopy));
+      final block = cloudTrackBlock(
+        l10n,
+        shownWithCopy(
+          account,
+          hasCopy,
+          lapsed:
+              sourceBlock == CloudSourceBlock.locked &&
+              container.read(cloudSourceLapsedProvider(kind.name)),
+        ),
+      );
       final keep = await keepRows;
       final artistName = cloudSongArtist(song);
       final albumId = tags?.albumId?.trim();

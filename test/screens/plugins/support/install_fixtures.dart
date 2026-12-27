@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
+import 'package:hilody/src/platform/state/device_id_provider.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/plugins/domain/install/held_package.dart';
 import 'package:hilody/src/plugins/domain/install/install_result.dart';
@@ -48,12 +49,9 @@ HeldPackage heldOf({
 );
 
 UpdateReview updateReview({
-  List<String> newHosts = const [],
   VersionOrder order = VersionOrder.newer,
   KindChange kind = KindChange.none,
-}) => UpdateReview(
-  UpdateDiff(newHosts: newHosts, versionOrder: order, kindChange: kind),
-);
+}) => UpdateReview(UpdateDiff(versionOrder: order, kindChange: kind));
 
 /// Records what the screens ask of the install services and answers from
 /// fields a test sets.
@@ -209,6 +207,7 @@ Future<void> pumpFlowHost(
           ]),
         ),
         storeOpsProvider.overrideWithValue(FakeStoreOps()),
+        deviceIdProvider.overrideWithValue('test-device'),
         settingsStoreProvider.overrideWithValue(
           settings ?? MemorySettingsStore(),
         ),

@@ -11,7 +11,6 @@ import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody/src/playback/ui/mini_player.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:hilody/src/shell/ui/app_shell.dart';
-import 'package:hilody/src/shell/ui/mobile_player_panel_layers.dart';
 import 'package:hilody/src/shell/ui/mobile_shell.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -63,7 +62,7 @@ Future<UiHost> _pumpToastHost(WidgetTester tester) async {
 
 HeroMode _coveredHeroMode(WidgetTester tester) => tester.widget<HeroMode>(
   find.descendant(
-    of: find.byType(PanelCoveredLayer).first,
+    of: find.byType(KCoveredLayer).first,
     matching: find.byType(HeroMode),
   ),
 );

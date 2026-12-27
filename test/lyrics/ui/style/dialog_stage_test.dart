@@ -170,8 +170,7 @@ void main() {
 
   final box = find.byKey(dialogBoxKey);
   final button = find.byKey(dialogLogButtonKey);
-  bool isOpen(WidgetTester tester) =>
-      find.text('Back to the sung line').evaluate().isNotEmpty;
+  bool isOpen(WidgetTester tester) => find.text('Back').evaluate().isNotEmpty;
 
   Finder inBox(String text) => find.descendant(
     of: find.byType(DialogBox),
@@ -385,7 +384,7 @@ void main() {
   });
 
   testWidgets('the log button is 97 by 40, 10 down, and the way back stands '
-      'out without an icon', (tester) async {
+      'out with its arrow', (tester) async {
     await open(tester);
     final shape = find.descendant(of: button, matching: find.byType(Material));
     expect(tester.getSize(shape), const Size(97, 40));
@@ -400,9 +399,10 @@ void main() {
     expect(tester.widget<Material>(shape).color, scheme.primary);
     expect(tester.widget<Material>(shape).textStyle!.color, scheme.onPrimary);
     expect(
-      find.descendant(of: button, matching: find.byType(Icon)),
-      findsNothing,
+      find.descendant(of: button, matching: find.byIcon(KIcons.back)),
+      findsOneWidget,
     );
+    expect(tester.getSize(shape).height, 40);
   });
 
   testWidgets('a row of the log seeks to its line and closes it', (

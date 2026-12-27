@@ -33,6 +33,8 @@ class LazyCallbacks {
 ///
 /// [page] is the album, playlist or artist page the sections belong to (null:
 /// none). [onSeeAll] opens the page behind the `›` of a section by its index.
+/// [onLoadMore], given when a tab of sections stopped paging by itself, puts
+/// a button at its end.
 /// [title] names the page in the refresh band's text. The scroll view and its
 /// storage key stay with the caller.
 List<Widget> tabBodySlivers(
@@ -50,19 +52,33 @@ List<Widget> tabBodySlivers(
   required VoidCallback onRetry,
   SectionOpen? onSeeAll,
   LazyCallbacks? lazy,
+  VoidCallback? onLoadMore,
 }) {
   final refresh = tab.refreshFailure;
   final body = switch (tab.content) {
-    TabSections(:final sections) => _sectionSlivers(
-      context,
-      tab,
-      sections,
-      listKey: listKey,
-      page: page,
-      onPlay: onPlay,
-      onSeeAll: onSeeAll,
-      lazy: lazy,
-    ),
+    TabSections(:final sections) => [
+      ..._sectionSlivers(
+        context,
+        tab,
+        sections,
+        listKey: listKey,
+        page: page,
+        onPlay: onPlay,
+        onSeeAll: onSeeAll,
+        lazy: lazy,
+      ),
+      // Only a tab that pages says so at its end.
+      if (tab.seenNext.isNotEmpty)
+        SliverToBoxAdapter(
+          child: FlatTabFooter(
+            tab: tab,
+            installId: installId,
+            sourceName: sourceName,
+            onRetry: onRetry,
+            onLoadMore: onLoadMore,
+          ),
+        ),
+    ],
     TabFlat flat =>
       flat.cards.isEmpty && tab.next == null
           ? const <Widget>[]

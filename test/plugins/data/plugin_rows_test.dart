@@ -49,7 +49,7 @@ void main() {
       expect(row.version, 3);
       expect(row.author, 'someone');
       expect(row.packageDir, 'v3-1000');
-      expect(row.consentedHosts, ['music.example.com']);
+      expect(jsonDecode(row.consentedHostsJson), ['music.example.com']);
       expect(row.source?.origin, PluginOrigin.repo);
       expect(row.installedAt, 1000);
       expect(await db.select(db.pluginData).get(), hasLength(1));
@@ -153,7 +153,7 @@ void main() {
       expect(outcome, PluginInstallWrite.revived);
       expect(row.isLive, isTrue);
       expect(row.removedAt, isNull);
-      expect(row.consentedHosts, ['other.example.com']);
+      expect(jsonDecode(row.consentedHostsJson), ['other.example.com']);
       expect(row.origin, 'link');
       expect(row.repoUrl, isNull);
       expect(row.originLabel, 'https://x.example.com/p.zip');
@@ -217,7 +217,10 @@ void main() {
       ))!.now;
       expect(row.version, 4);
       expect(row.packageDir, 'v4-5000');
-      expect(row.consentedHosts, ['music.example.com', 'new.example.com']);
+      expect(jsonDecode(row.consentedHostsJson), [
+        'music.example.com',
+        'new.example.com',
+      ]);
       expect(row.updatedAt, 5000);
       expect(row.installedAt, first.installedAt);
       expect(row.origin, 'repo');

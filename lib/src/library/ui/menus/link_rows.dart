@@ -15,7 +15,8 @@ String folderLocation(FolderRef folder) =>
 
 /// `Music › Lossless`: the path of a folder as one line, the music folder's
 /// own name for the root.
-String folderLine(FolderRef folder) => folder.folderKey.isEmpty
+String folderLine(FolderRef folder) =>
+    folder.folderKey.isEmpty || folder.wholeName
     ? folder.name
     : folder.folderKey.replaceAll('/', ' › ');
 

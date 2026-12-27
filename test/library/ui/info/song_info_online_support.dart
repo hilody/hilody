@@ -58,6 +58,7 @@ class _Entry implements OnlineSongEntry {
 /// Opens links by hand: records them, answers when the test says.
 class FakeLinkOpener implements LinkOpener {
   final opened = <Uri>[];
+  final shared = <Uri>[];
   Completer<bool> answer = Completer<bool>()..complete(true);
 
   /// The next [open] waits until the test completes [answer].
@@ -67,6 +68,12 @@ class FakeLinkOpener implements LinkOpener {
   Future<bool> open(Uri link) {
     opened.add(link);
     return answer.future;
+  }
+
+  @override
+  Future<bool> share(Uri link) async {
+    shared.add(link);
+    return true;
   }
 }
 

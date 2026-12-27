@@ -47,7 +47,7 @@
   "lyricsStyleDialog": "Game dialog",
   "lyricsStyleDialogDesc": "Lyrics show in a dialog box, as in a game.",
   "lyricsDialogLog": "Log",
-  "lyricsDialogBack": "Back to the sung line",
+  "lyricsDialogBack": "Back",
   "lyricsDialogNext": "Next",
   "lyricsDialogEnd": "End of song",
   "lyricsDialogReplay": "sing it again",
@@ -1443,5 +1443,7 @@
     }
   },
   "lyricsStyleUnreadableNote": "{skin} cannot be read, so lyrics show as a list. They go back to {skin} once it can be read.",
-  "@lyricsStyleUnreadableNote": {"description": "Under the lyrics style grid when the chosen skin cannot be read.", "placeholders": {"skin": {"type": "String"}}}
+  "@lyricsStyleUnreadableNote": {"description": "Under the lyrics style grid when the chosen skin cannot be read.", "placeholders": {"skin": {"type": "String"}}},
+  "lyricsTranslateNotForAiTitle": "Cannot translate with AI",
+  "lyricsReadingNotForAiTitle": "Cannot add pronunciation with AI"
 }

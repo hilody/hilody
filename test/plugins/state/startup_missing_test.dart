@@ -136,7 +136,7 @@ void main() {
       reason: 'store: a locked plugin offers no update',
     );
     expect(
-      {for (final u in updates.read().requireValue.silent) u.row.installId},
+      {for (final u in updates.read().requireValue.updates) u.row.installId},
       {
         for (final id in ids)
           if (!gateLocked.contains(id)) id,

@@ -30,7 +30,7 @@ Future<void> playFolder(
 }) => playScope(
   ref,
   context,
-  folderPlayScope(folder.sourceId, key, flat: flat),
+  folderPlayScope(folder.sourceId, key, flat: flat && folder.directOnly(key)),
   BrowseList.songs,
   folderPlayContext(folder.sourceUid, key, name),
 );

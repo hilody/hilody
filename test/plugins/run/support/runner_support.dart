@@ -6,6 +6,7 @@ import 'package:hilody/src/plugins/data/run/plugin_pauses.dart';
 import 'package:hilody/src/plugins/data/run/plugin_runner.dart';
 import 'package:hilody/src/plugins/data/run/run_admission.dart';
 import 'package:hilody/src/plugins/data/run/run_log_recorder.dart';
+import 'package:hilody/src/plugins/data/run/run_setup.dart';
 import 'package:hilody/src/plugins/data/run/stream_fetch_handler.dart';
 import 'package:hilody/src/plugins/data/run/stream_table.dart';
 import 'package:hilody/src/plugins/data/store/plugin_config_store.dart';
@@ -71,6 +72,7 @@ class RunnerHarness {
     Duration streamWait = const Duration(seconds: 10),
     Duration urgentWait = const Duration(seconds: 5),
     Duration settle = const Duration(milliseconds: 50),
+    SessionHostOf? sessionHostOf,
   }) : engine = engine ?? FakePluginEngine(),
        handler = handler ?? RecordingFetchHandler(),
        pauses = PluginPauses(),
@@ -105,6 +107,7 @@ class RunnerHarness {
       settle: settle,
       spacing: spacing,
       grace: grace,
+      sessionHostOf: sessionHostOf,
     );
   }
 

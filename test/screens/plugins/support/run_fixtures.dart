@@ -1,8 +1,8 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:hilody/src/foundation/result.dart';
-import 'package:hilody/src/lyrics/domain/online/lyrics_source.dart';
 import 'package:hilody/src/lyrics/state/online/lyrics_sources_provider.dart';
 import 'package:hilody/src/lyrics/state/online/streaming_lyrics_sources_provider.dart';
 import 'package:hilody/src/platform/domain/file_manager.dart';
@@ -19,14 +19,19 @@ class FakeDataOps implements PluginDataOps {
   final lyricsCleared = <String>[];
   bool fail = false;
 
+  /// Holds every delete back until it is completed.
+  Completer<void>? gate;
+
   @override
   Future<void> clearStorage(String installId) async {
+    await gate?.future;
     if (fail) throw StateError('disk');
     storageCleared.add(installId);
   }
 
   @override
   Future<void> clearSavedLyrics(String providerId) async {
+    await gate?.future;
     if (fail) throw StateError('disk');
     lyricsCleared.add(providerId);
   }
@@ -57,12 +62,12 @@ class RunState {
   RunState({
     this.storageBytes = 0,
     this.savedLyrics = SavedLyricsStats.none,
+    this.sizesFail = false,
     this.errorsToday = 0,
     this.entries = const [],
     this.pausedUntil,
     this.pauses,
     this.summaryOf,
-    this.sources = const [],
     FakeDataOps? ops,
     FakeFileManager? files,
   }) : ops = ops ?? FakeDataOps(),
@@ -70,6 +75,9 @@ class RunState {
 
   final int storageBytes;
   final SavedLyricsStats savedLyrics;
+
+  /// Reading what is kept fails.
+  final bool sizesFail;
   final int errorsToday;
   final List<RunLogEvent> entries;
   final DateTime? pausedUntil;
@@ -79,15 +87,18 @@ class RunState {
 
   /// Replaces the fixed log summary (to count reads).
   final Future<PluginLogSummary> Function(String installId)? summaryOf;
-  final List<LyricsSource> sources;
   final FakeDataOps ops;
   final FakeFileManager files;
 
   List<Override> get overrides => [
     pluginDataOpsProvider.overrideWithValue(ops),
     fileManagerProvider.overrideWithValue(files),
-    pluginStorageBytesProvider.overrideWith((ref, id) async => storageBytes),
-    savedLyricsStatsProvider.overrideWith((ref, id) async => savedLyrics),
+    pluginStorageBytesProvider.overrideWith(
+      (ref, id) async => sizesFail ? throw StateError('read') : storageBytes,
+    ),
+    savedLyricsStatsProvider.overrideWith(
+      (ref, id) async => sizesFail ? throw StateError('read') : savedLyrics,
+    ),
     pluginLogSummaryProvider.overrideWith(
       (ref, id) =>
           summaryOf?.call(id) ??
@@ -106,18 +117,10 @@ class RunState {
       pluginPausesProvider.overrideWithValue(pauses!)
     else
       pluginPauseProvider.overrideWith((ref, id) => pausedUntil),
-    lyricsSourcesProvider.overrideWithValue(sources),
+    lyricsSourcesProvider.overrideWithValue(const []),
     streamingLyricsSourcesProvider.overrideWithValue(const {}),
   ];
 }
-
-LyricsSource lyricsSource(String id, {bool enabled = true}) => LyricsSource(
-  id: id,
-  name: id,
-  version: 1,
-  origin: LyricsSourceOrigin.repo,
-  enabled: enabled,
-);
 
 /// An entry of the log, [ago] before now.
 RunLogEvent logEvent({

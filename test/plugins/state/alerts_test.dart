@@ -227,20 +227,18 @@ void main() {
   test('the page of a plugin: row, manifest, alerts, state', () async {
     h = StateHarness();
     final id = await install('a');
-    h.container.read(pluginActionsProvider).activity.flagReview(id);
 
     final page = (await h.settled(pluginPageProvider(id))).requireValue!;
 
     expect(page.row.installId, id);
     expect(page.manifest?.kind, PluginKind.lyrics);
-    expect(page.waitingReview, isTrue);
     expect(page.updating, isFalse);
     expect(page.missing, isNull);
     expect((await h.settled(pluginPageProvider('plugin-none'))).value, isNull);
   });
 
   test(
-    'the page names the missing setting and what an address field holds',
+    'the page names the missing setting and clears it once set',
     () async {
       h = StateHarness();
       final id = await install(
@@ -258,8 +256,6 @@ void main() {
 
       var page = (await h.settled(pluginPageProvider(id))).requireValue!;
       expect(page.missingConfig, ['Token']);
-      expect(page.endpoints.single.label, 'Server');
-      expect(page.endpoints.single.hosts, isEmpty);
       expect(page.update, isNull);
 
       final writes = h.container.read(pluginActionsProvider).configWrites;
@@ -267,7 +263,6 @@ void main() {
       await writes.setValue(id, 'server', 'https://lyrics.home.lan:8443/api');
       page = (await h.settled(pluginPageProvider(id))).requireValue!;
       expect(page.missingConfig, isEmpty);
-      expect(page.endpoints.single.hosts, ['lyrics.home.lan']);
     },
   );
 

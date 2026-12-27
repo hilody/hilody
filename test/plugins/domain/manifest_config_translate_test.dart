@@ -83,18 +83,6 @@ void main() {
       expect(problem, isA<UnknownConfigFormat>());
       expect(problem.detail, 'config.cookie.format');
     });
-
-    test('user endpoint fields are the url inputs and url lists', () {
-      final m = parseOk(
-        withConfig({
-          'server': {'title': 'Server', 'mode': 'input', 'format': 'url'},
-          'mirrors': {'title': 'Mirrors', 'mode': 'list', 'format': 'url'},
-          'name': {'title': 'Name', 'mode': 'input'},
-          'tags': {'title': 'Tags', 'mode': 'list'},
-        }),
-      );
-      expect(m.userEndpointFields.map((f) => f.key), ['server', 'mirrors']);
-    });
   });
 
   group('translate plugins', () {

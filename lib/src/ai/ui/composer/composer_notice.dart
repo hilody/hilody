@@ -299,6 +299,7 @@ class ComposerNoticeView extends ConsumerWidget {
       onAction: onSendShort,
       second: l10n.aiChatActionCancel,
       onSecond: dismiss,
+      prominent: true,
     );
   }
 
@@ -363,9 +364,11 @@ class ComposerNoticeView extends ConsumerWidget {
         );
       case VariableIssue(issue: FillLeftoverInput()):
         return warn(l10n.aiChatNoticeLeftoverInput(tag(AiVariable.input)));
-      case ChipUnavailable(:final chip):
+      case ChipUnavailable(:final chip, :final notForAi):
         return warn(
-          l10n.aiChatNoticeChipUnavailable(chipLabel(l10n, chip)),
+          notForAi
+              ? l10n.aiChatNoticeChipNotForAi(chipLabel(l10n, chip))
+              : l10n.aiChatNoticeChipUnavailable(chipLabel(l10n, chip)),
           action: l10n.aiChatActionDropChip,
           onAction: () =>
               ref.read(chatAttachmentsProvider.notifier).detach(chip),
@@ -394,6 +397,7 @@ KInlineNotice _warn(
   bool dismissible = false,
   IconData icon = KIcons.warning,
   String? emphasis,
+  bool prominent = false,
 }) => KInlineNotice(
   icon: icon,
   tone: KInlineNoticeTone.warning,
@@ -401,6 +405,7 @@ KInlineNotice _warn(
   emphasis: emphasis,
   actionLabel: action,
   onAction: onAction,
+  prominentAction: prominent,
   secondaryActionLabel: second,
   onSecondaryAction: onSecond,
   onDismiss: dismissible ? dismiss : null,

@@ -56,6 +56,14 @@
       }
     }
   },
+  "onlineAuthRefusedMessage": "{source} did not accept the saved sign-in or key. Open the plugin page to fix it.",
+  "@onlineAuthRefusedMessage": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "onlineOpenPluginSettings": "Open plugin settings",
   "onlineRateLimitedTitle": "Paused for {length}: the server reported too many requests (429)",
   "@onlineRateLimitedTitle": {

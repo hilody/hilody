@@ -55,6 +55,7 @@ class PluginRunner {
     required this._admission,
     RunAdmission? streamAdmission,
     this._streamHandler,
+    this._sessionHostOf,
     this._streamTables = StreamTable.new,
     this.spacing = pluginSpacing,
     this.grace = outerDeadlineGrace,
@@ -81,6 +82,9 @@ class PluginRunner {
   /// Null: a streaming request ends `RunFailed(internal)`.
   final StreamFetchHandler? _streamHandler;
   final StreamTableFactory _streamTables;
+
+  /// Null: no run gets cookies.
+  final SessionHostOf? _sessionHostOf;
   final Duration spacing;
   final Duration grace;
 
@@ -177,6 +181,7 @@ class PluginRunner {
       files: _files,
       config: _config,
       storage: _storage,
+      sessionHostOf: _sessionHostOf,
     );
     // Switched while setup ran: what was read may be of the old version, so
     // whatever it says (a refusal included) is dropped and the run starts over.
@@ -277,6 +282,9 @@ class PluginRunner {
       job: job,
       cancel: jobCancel,
       manifestHosts: prepared.manifestHosts,
+      sessionHost: prepared.sessionHost,
+      // A run without a session never asks.
+      sessionAllowed: prepared.sessionAllowed ?? () => false,
     );
 
     var cause = RunCancelCause.none;

@@ -7,6 +7,7 @@ import 'package:hilody/src/extension/domain/license.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/extension/state/registry_entries.dart';
+import 'package:hilody/src/library/state/track_search_provider.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,7 +29,11 @@ class _License implements LicenseService {
   Stream<void> get changes => controller.stream;
 }
 
-CloudSourceEntry _entry(String kind, {ProFeature? feature}) => CloudSourceEntry(
+CloudSourceEntry _entry(
+  String kind, {
+  ProFeature? feature,
+  bool sharesWithAi = true,
+}) => CloudSourceEntry(
   source: _Source(kind),
   name: (_) => kind,
   shortName: (_) => kind,
@@ -37,9 +42,19 @@ CloudSourceEntry _entry(String kind, {ProFeature? feature}) => CloudSourceEntry(
   emptyText: (_) => kind,
   accountPage: (_, {uid, prefill, setupPath}) => const SizedBox(),
   requiredFeature: feature,
+  sharesWithAi: sharesWithAi,
 );
 
 void main() {
+  test('AI may read local, plugin and sharing cloud sources only', () {
+    expect(_entry('a').sharesWithAi, isTrue);
+    expect(aiSourceKinds([_entry('a'), _entry('b', sharesWithAi: false)]), {
+      'local',
+      'plugin',
+      'a',
+    });
+  });
+
   test('sources keep registration order', () {
     final registry = ExtensionRegistry()
       ..addCloudSource(_entry('b'))

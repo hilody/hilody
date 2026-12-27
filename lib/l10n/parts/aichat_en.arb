@@ -301,30 +301,9 @@
   "@aiChatStopTools": {
     "description": "Tooltip of the stop button while a tool runs."
   },
-  "aiChatPluginTooltip": "AI service: {plugin}",
-  "@aiChatPluginTooltip": {
-    "description": "Tooltip and label of the plugin button.",
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
-  },
   "aiChatPluginGone": "Plugin removed · choose another",
   "@aiChatPluginGone": {
     "description": "Tooltip of the plugin button when the chat's plugin was uninstalled."
-  },
-  "aiChatPermissionTooltip": "Permission: {mode} · {description}",
-  "@aiChatPermissionTooltip": {
-    "description": "Tooltip of the icon-only permission button.",
-    "placeholders": {
-      "mode": {
-        "type": "String"
-      },
-      "description": {
-        "type": "String"
-      }
-    }
   },
   "aiChatPermissionLabel": "Permission: {mode}",
   "@aiChatPermissionLabel": {
@@ -359,22 +338,9 @@
   "@aiChatPermissionAutoHint": {
     "description": "Description of the automatic permission."
   },
-  "aiChatPermissionPickerCaption": "For this conversation only.",
-  "@aiChatPermissionPickerCaption": {
-    "description": "Caption under the permission picker."
-  },
   "aiChatModelNeeded": "Choose a model",
   "@aiChatModelNeeded": {
     "description": "Text of the model button while no model is chosen."
-  },
-  "aiChatModelLabel": "Model: {model}",
-  "@aiChatModelLabel": {
-    "description": "Screen-reader label of the model button.",
-    "placeholders": {
-      "model": {
-        "type": "String"
-      }
-    }
   },
   "aiChatModelCustom": "Custom",
   "@aiChatModelCustom": {
@@ -395,6 +361,9 @@
       "cap": {"type": "String"}
     }
   },
+  "aiChatOptionsTitle": "Options for this chat",
+  "aiChatOptionsModel": "Model",
+  "aiChatOptionsPickService": "Choose an AI service",
   "aiChatPluginPickerTitle": "AI service",
   "@aiChatPluginPickerTitle": {
     "description": "Title of the plugin picker in the composer."
@@ -411,10 +380,6 @@
   "aiChatModelPickerCaption": "Applies from the next message.",
   "@aiChatModelPickerCaption": {
     "description": "Caption under the model picker title."
-  },
-  "aiChatPermissionPickerTitle": "Permission in this chat",
-  "@aiChatPermissionPickerTitle": {
-    "description": "Title of the permission picker in the composer."
   },
   "aiChatPluginPickerCaption": "Applies from the next message. History stays as it is.",
   "@aiChatPluginPickerCaption": {
@@ -625,7 +590,7 @@
       }
     }
   },
-  "aiChatActionSendShortQueue": "Send the short version: {count} songs around the playing one",
+  "aiChatActionSendShortQueue": "Send only {count} songs",
   "@aiChatActionSendShortQueue": {
     "description": "Button of a note: sends the queue shortened to {count} songs around the playing one.",
     "placeholders": {
@@ -1781,20 +1746,10 @@
     }
   },
   "aiChatCardAutoAfterSource": "Because the AI just read results from an online source.",
-  "aiChatSkillButton": "Skill for the message",
-  "@aiChatSkillButton": {},
-  "aiChatSkillButtonActive": "Skill: {name} (or type / in the message box)",
-  "@aiChatSkillButtonActive": {"placeholders": {"name": {"type": "String"}}},
-  "aiChatSkillPickerCaption": "Sent with this message and the next ones, until you take the skill off.",
-  "@aiChatSkillPickerCaption": {},
-  "aiChatSkillNone": "No skill",
-  "@aiChatSkillNone": {},
   "aiChatSkillManage": "Manage skills",
   "@aiChatSkillManage": {},
   "aiChatSkillStore": "Find in the store",
   "@aiChatSkillStore": {},
-  "aiChatSkillManageMore": "Manage skills…",
-  "@aiChatSkillManageMore": {},
   "aiChatSkillBroken": "Bad variable · fix it in Settings",
   "@aiChatSkillBroken": {},
   "aiChatSkillListLabel": "Choose a skill",
@@ -1841,6 +1796,12 @@
   "@aiChatNoticeMissingUnavailable": {"placeholders": {"variable": {"type": "String"}}},
   "aiChatSkillNoticeUnavailable": "Skill {skill} needs {variable} but the assistant cannot read the playing song. Nothing was sent; your text is still here.",
   "@aiChatSkillNoticeUnavailable": {"placeholders": {"skill": {"type": "String"}, "variable": {"type": "String"}}},
-  "aiChatSkillButtonTooltip": "Choose a skill (or type / in the message box)",
-  "@aiChatSkillButtonTooltip": {}
+  "aiChatNoticeChipNotForAi": "The music source of the chip “{chip}” does not allow its data to be used with AI. Nothing was sent.",
+  "@aiChatNoticeChipNotForAi": {
+    "placeholders": {
+      "chip": {
+        "type": "String"
+      }
+    }
+  }
 }

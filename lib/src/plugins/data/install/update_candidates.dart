@@ -19,12 +19,9 @@ class PluginUpdate {
   final PluginRepoRow repo;
   final CatalogEntry entry;
 
-  /// What the entry says it changes (hosts, kind). The zip is authoritative
+  /// What the entry says it changes (version, kind). The zip is authoritative
   /// once downloaded.
   final UpdateDiff diff;
-
-  /// The entry lists hosts the user has not agreed to: "Cần xem".
-  bool get needsReview => diff.needsReview;
 
   /// The entry is another kind of plugin: the update would be refused.
   bool get kindRefused => diff.kindChange == KindChange.refused;
@@ -58,7 +55,6 @@ class PluginUpdate {
       repo: repo,
       entry: entry,
       diff: diffUpdate(
-        consentedHosts: row.consentedHosts,
         installedVersion: row.version,
         installedKind: kind,
         candidate: UpdateCandidate.fromEntry(entry),

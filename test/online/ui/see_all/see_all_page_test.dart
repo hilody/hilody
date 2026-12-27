@@ -9,6 +9,7 @@ import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/domain/contract/online_page.dart';
 import 'package:hilody/src/online/state/browse/browse_key.dart';
 import 'package:hilody/src/online/state/browse/source_page_controller.dart';
+import 'package:hilody/src/online/state/browse/tab_state.dart';
 import 'package:hilody/src/online/state/search/online_play.dart';
 import 'package:hilody/src/online/state/see_all/see_all_ref.dart';
 import 'package:hilody/src/online/ui/rows/online_card_tile.dart';
@@ -106,6 +107,22 @@ void main() {
     expect(find.text('7 bài'), findsOneWidget);
     expect(find.byType(OnlineCardRow), findsNWidgets(7));
     expect(find.text('Hết danh sách'), findsOneWidget);
+  });
+
+  testWidgets('the last section of a tab with a next page has no end line', (
+    tester,
+  ) async {
+    final o = await _open(tester, sections: [listSection('Hot', 7)]);
+    o.page.emit(
+      TabLoaded(
+        content: TabSections([listSection('Hot', 7)]),
+        rowsLoaded: 7,
+        next: 'older',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(OnlineCardRow), findsNWidgets(7));
+    expect(find.text('Hết danh sách'), findsNothing);
   });
 
   testWidgets('a section of cards only is a grid, no play bar', (tester) async {
