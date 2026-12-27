@@ -9,6 +9,7 @@ import '../../../media/domain/track_info.dart';
 import '../menus/menu_action_runner.dart';
 import '../menus/menu_model.dart';
 import '../menus/menu_origin.dart';
+import '../menus/navigate_after.dart';
 import '../menus/open_menu.dart';
 import 'song_info_actions.dart';
 import 'song_info_hero.dart';
@@ -139,10 +140,7 @@ Future<void> showSongInfo(
               favoriteRow: favoriteRow,
               headerCloses: true,
               reread: true,
-              beforeNavigate: () {
-                closeInfo();
-                beforeNavigate?.call();
-              },
+              beforeNavigate: beforeBoth(closeInfo, beforeNavigate),
             ),
           ),
         ),

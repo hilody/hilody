@@ -3,12 +3,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../library/ui/menus/navigate_after.dart';
 import '../../../../playback/state/now_playing_panel.dart';
 import '../queue_host.dart';
 import '../queue_panel.dart';
 
 /// Keep the conversation on its route while browsing the queue.
-Future<void> showChatQueueSheet(BuildContext context) => showKSheet<void>(
+/// [beforeNavigate] replaces leaving the chat before a "Go to", for a host
+/// with other pages to leave.
+Future<void> showChatQueueSheet(
+  BuildContext context, {
+  LeavePages? beforeNavigate,
+}) => showKSheet<void>(
   context,
   fixedHeight: true,
   maxHeightFraction: 1,
@@ -23,18 +29,25 @@ Future<void> showChatQueueSheet(BuildContext context) => showKSheet<void>(
       if (route.isCurrent) route.navigator?.pop();
     }
 
+    Future<bool> leave() {
+      close();
+      return beforeNavigate!();
+    }
+
     return QueuePanel(
       host: QueueHost.sheet,
       onClose: close,
       onEmptied: close,
-      beforeNavigate: () {
-        close();
-        panel.close();
-        // A shell destination must be pushed from the shell, below chat.
-        if (router != null && router.canPop()) {
-          router.pop();
-        }
-      },
+      beforeNavigate: beforeNavigate != null
+          ? leave
+          : () {
+              close();
+              panel.close();
+              // A shell destination must be pushed from the shell, below chat.
+              if (router != null && router.canPop()) {
+                router.pop();
+              }
+            },
     );
   },
 );

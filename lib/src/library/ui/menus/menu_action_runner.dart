@@ -17,6 +17,7 @@ import '../membership/favorite_flows.dart';
 import '../router_top_location.dart';
 import '../add_to_playlist/add_to_playlist.dart';
 import '../browse/play_actions.dart';
+import 'navigate_after.dart';
 import 'menu_model.dart';
 
 final _log = Logger('library.menu');
@@ -60,25 +61,36 @@ class MenuActionRunner {
 
   AppLocalizations get _l10n => AppLocalizations.of(_context);
 
+  void _go(BuildContext context, String location, String? extra) {
+    // The page is already open (an artist's own page lists that artist in
+    // "Go to artist"): the menu has closed, nothing more to do.
+    if (routerTopLocation(context) == Uri.parse(location)) return;
+    // A push: Back returns to the page the menu was opened from. Not awaited,
+    // the future completes when that page is popped.
+    try {
+      unawaited(openLibraryPage<void>(context, location, extra: extra));
+    } on Object catch (e) {
+      // The error type only: a location (and some error texts) hold a
+      // plugin's ids or names, which stay out of logs.
+      _log.warning('opening a page failed: ${e.runtimeType}');
+      if (context.mounted) {
+        showAppSnackBar(
+          context,
+          AppLocalizations.of(context).libraryMenuLoadFailed,
+        );
+      }
+    }
+  }
+
   Future<void> run(MenuAction action) async {
     switch (action) {
       case GoAction(:final location, :final extra):
-        beforeNavigate?.call();
-        // The page is already open (an artist's own page lists that artist
-        // in "Go to artist"): the menu has closed, nothing more to do.
-        if (routerTopLocation(_context) == Uri.parse(location)) return;
-        // A push: Back returns to the page the menu was opened from. Not
-        // awaited, the future completes when that page is popped.
-        try {
-          unawaited(openLibraryPage<void>(_context, location, extra: extra));
-        } on Object catch (e) {
-          // The error type only: a location (and some error texts) hold a
-          // plugin's ids or names, which stay out of logs.
-          _log.warning('opening a page failed: ${e.runtimeType}');
-          if (_context.mounted) {
-            showAppSnackBar(_context, _l10n.libraryMenuLoadFailed);
-          }
-        }
+        // Leaving pages may take the menu's own page with it: then the page
+        // opens from the root navigator.
+        final context = beforeNavigate is LeavePages
+            ? Navigator.of(_context, rootNavigator: true).context
+            : _context;
+        navigateAfter(beforeNavigate, () => _go(context, location, extra));
       case FavoriteAction(:final ids, :final on):
         await _track(
           on
