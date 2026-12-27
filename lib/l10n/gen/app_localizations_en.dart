@@ -16992,6 +16992,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get cloudSessionLeft =>
+      'A session may be left. Check the service’s list of devices.';
+
+  @override
   String get cloudPick => 'Choose a music folder';
 
   @override
