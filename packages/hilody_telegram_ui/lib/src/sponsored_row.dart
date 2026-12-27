@@ -525,8 +525,11 @@ class _SponsoredRowState extends State<SponsoredRow>
                 child: ExcludeSemantics(
                   child: photo
                       ? _Picture(feed: feed, file: media.file)
-                      : SponsoredStill(
-                          child: sound
+                      : _Picture(
+                          feed: feed,
+                          file: media.file,
+                          video: true,
+                          mark: sound
                               ? const Icon(KIcons.playCircle, size: _photo)
                               : null,
                         ),
@@ -698,7 +701,13 @@ class _Picture extends StatelessWidget {
     required this.file,
     this.size,
     this.round = false,
+    this.video = false,
+    this.mark,
   });
+
+  /// [file] is a video: its still picture is read, with [mark] on it.
+  final bool video;
+  final Widget? mark;
 
   final SponsoredFeed feed;
   final TgFile file;
@@ -707,20 +716,44 @@ class _Picture extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final empty = SponsoredStill(round: round);
+    final empty = SponsoredStill(round: round, child: mark);
     final picture = FutureBuilder<Uint8List?>(
-      future: feed.picture(file),
+      future: video ? feed.still(file) : feed.picture(file),
       builder: (context, read) {
         final bytes = read.data;
         if (bytes == null) return empty;
+        final image = Image.memory(
+          bytes,
+          fit: BoxFit.cover,
+          excludeFromSemantics: true,
+          // [mark] is drawn over it already.
+          errorBuilder: (_, _, _) =>
+              mark == null ? empty : const SponsoredStill(child: SizedBox()),
+        );
         return ClipRRect(
           borderRadius: round ? BorderRadius.circular(_photo) : KRadius.sm,
-          child: Image.memory(
-            bytes,
-            fit: BoxFit.cover,
-            excludeFromSemantics: true,
-            errorBuilder: (_, _, _) => empty,
-          ),
+          child: switch (mark) {
+            null => image,
+            // White on a dark disc: the picture under it may be any colour.
+            final mark => Stack(
+              fit: StackFit.expand,
+              children: [
+                image,
+                Center(
+                  child: DecoratedBox(
+                    decoration: const BoxDecoration(
+                      color: Colors.black54,
+                      shape: BoxShape.circle,
+                    ),
+                    child: IconTheme.merge(
+                      data: const IconThemeData(color: Colors.white),
+                      child: mark,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          },
         );
       },
     );

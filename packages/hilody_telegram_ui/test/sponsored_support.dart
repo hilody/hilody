@@ -63,7 +63,7 @@ TgSponsored ad(
   sponsorInfo: info,
 );
 
-class _Login implements StoredLogin {
+class FakeLogin implements StoredLogin {
   @override
   Future<Map<String, Object?>?> read() async => {'key': 'fake-account'};
 
@@ -115,7 +115,7 @@ class FakeSponsoredApp implements TelegramSponsoredApp {
       CloudOpenRequest(
         http: http,
         accountUid: uid,
-        login: _Login(),
+        login: FakeLogin(),
         loginGeneration: 'g1',
       ),
     );

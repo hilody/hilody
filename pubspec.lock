@@ -594,8 +594,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/hilody_source_api"
-      ref: "7b5c37b478ae0921cac1429858372a8ab5834df7"
-      resolved-ref: "7b5c37b478ae0921cac1429858372a8ab5834df7"
+      ref: "399a202797a201b607c070b47554a76a19abfc87"
+      resolved-ref: "399a202797a201b607c070b47554a76a19abfc87"
       url: "https://github.com/hilody/hilody-cloud.git"
     source: git
     version: "0.0.0"
@@ -603,8 +603,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/hilody_subsonic"
-      ref: "7b5c37b478ae0921cac1429858372a8ab5834df7"
-      resolved-ref: "7b5c37b478ae0921cac1429858372a8ab5834df7"
+      ref: "399a202797a201b607c070b47554a76a19abfc87"
+      resolved-ref: "399a202797a201b607c070b47554a76a19abfc87"
       url: "https://github.com/hilody/hilody-cloud.git"
     source: git
     version: "0.0.0"
@@ -612,8 +612,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/hilody_telegram"
-      ref: "7b5c37b478ae0921cac1429858372a8ab5834df7"
-      resolved-ref: "7b5c37b478ae0921cac1429858372a8ab5834df7"
+      ref: "399a202797a201b607c070b47554a76a19abfc87"
+      resolved-ref: "399a202797a201b607c070b47554a76a19abfc87"
       url: "https://github.com/hilody/hilody-cloud.git"
     source: git
     version: "0.0.0"
@@ -621,8 +621,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/hilody_webdav"
-      ref: "7b5c37b478ae0921cac1429858372a8ab5834df7"
-      resolved-ref: "7b5c37b478ae0921cac1429858372a8ab5834df7"
+      ref: "399a202797a201b607c070b47554a76a19abfc87"
+      resolved-ref: "399a202797a201b607c070b47554a76a19abfc87"
       url: "https://github.com/hilody/hilody-cloud.git"
     source: git
     version: "0.0.0"
