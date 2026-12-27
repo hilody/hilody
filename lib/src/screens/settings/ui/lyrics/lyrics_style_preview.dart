@@ -27,32 +27,39 @@ class LyricsStylePreview extends StatelessWidget {
     final crop = _crop;
     return SizedBox.expand(
       child: FittedBox(
-        child: SizedBox.fromSize(
-          size: crop.size,
-          child: ClipRect(
-            child: OverflowBox(
-              alignment: Alignment.topLeft,
-              maxWidth: _size.width,
-              maxHeight: _size.height,
-              child: Transform.translate(
-                offset: -crop.topLeft,
-                child: CustomPaint(
-                  size: _size,
-                  painter: switch (style) {
-                    LyricsStyle.list => _ListPainter(scheme),
-                    LyricsStyle.chat => _ChatPainter(scheme),
-                    LyricsStyle.route => _RoutePainter(scheme),
-                    LyricsStyle.code => _CodePainter(scheme),
-                    LyricsStyle.dialog => _DialogPainter(scheme),
-                  },
-                ),
-              ),
-            ),
+        child: ClipRect(
+          child: CustomPaint(
+            size: crop.size,
+            painter: _Cropped(switch (style) {
+              LyricsStyle.list => _ListPainter(scheme),
+              LyricsStyle.chat => _ChatPainter(scheme),
+              LyricsStyle.route => _RoutePainter(scheme),
+              LyricsStyle.code => _CodePainter(scheme),
+              LyricsStyle.dialog => _DialogPainter(scheme),
+            }, crop.topLeft),
           ),
         ),
       ),
     );
   }
+}
+
+/// [drawing] (on its 160 x 134 sheet) with [origin] at the corner.
+class _Cropped extends CustomPainter {
+  const _Cropped(this.drawing, this.origin);
+
+  final CustomPainter drawing;
+  final Offset origin;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.translate(-origin.dx, -origin.dy);
+    drawing.paint(canvas, LyricsStylePreview._size);
+  }
+
+  @override
+  bool shouldRepaint(_Cropped old) =>
+      old.origin != origin || drawing.shouldRepaint(old.drawing);
 }
 
 void _box(Canvas canvas, Rect rect, double radius, Color color) =>
