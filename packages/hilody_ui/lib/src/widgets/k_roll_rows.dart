@@ -158,6 +158,20 @@ class KRollRows extends StatefulWidget {
 
   final List<Widget> children;
 
+  /// Whether [at], in the coordinates of [box], stands in the rows in sight of
+  /// the [KRollRows] over it; true without one.
+  static bool shows(RenderBox box, Offset at) {
+    for (RenderObject? child = box; child != null; child = child.parent) {
+      final rows = child.parent;
+      if (rows is! _RenderRollRows) continue;
+      final data = child.parentData! as _RollData;
+      if (data.kind == null || data.shown >= data.rows) return true;
+      final y = rows.globalToLocal(box.localToGlobal(at)).dy - data.offset.dy;
+      return y >= 0 && y <= data.shown * data.row;
+    }
+    return true;
+  }
+
   @override
   State<KRollRows> createState() => _KRollRowsState();
 }

@@ -909,6 +909,7 @@ void main() {
   testWidgets('a bouncing row with readings above its words has room for the '
       'ball over them', (tester) async {
     final heights = <double>[];
+    double? size;
     for (final list in [const LyricsList(), _bouncing]) {
       await _screen(
         tester,
@@ -931,6 +932,7 @@ void main() {
         ],
       );
       final words = find.byType(KTextSweep).at(1);
+      size = DefaultTextStyle.of(tester.element(words)).style.fontSize;
       // The words' own rows grow too, so only what stands over them counts.
       heights.add(
         tester.getTopLeft(words).dy -
@@ -938,8 +940,7 @@ void main() {
       );
       await tester.pumpWidget(const SizedBox());
     }
-    final size = tester.binding.platformDispatcher.textScaleFactor;
-    expect(heights[1] - heights[0], greaterThan(size));
+    expect(heights[1] - heights[0], closeTo(size! * .39, .5));
   });
 
   testWidgets('a bouncing word lights whole on its touch, and nothing is drawn '
@@ -1048,12 +1049,15 @@ void main() {
   testWidgets('no ball flies to or from a line a translation stands in the '
       'place of', (tester) async {
     // Each time only one of the two lines has a translation of its own.
-    for (final (translated, ms, starts) in [
-      (2, 7990, const [0, 600, 1200]),
-      (1, 8250, const [500, 900, 1300]),
+    // Late: the translation comes to a ball already drawn, the song paused.
+    for (final (translated, ms, starts, late) in [
+      (2, 7990, const [0, 600, 1200], false),
+      (1, 8250, const [500, 900, 1300], false),
+      (2, 7990, const [0, 600, 1200], true),
+      (1, 8250, const [500, 900, 1300], true),
     ]) {
       final playback = LyricPlayback();
-      playback.playing.value = true;
+      playback.playing.value = !late;
       final lines = [
         for (final (i, line) in _bounce(starts: starts).lines.indexed)
           LyricLine(
@@ -1069,13 +1073,32 @@ void main() {
         line: translated == 2 ? 1 : 2,
         playback: playback,
       );
-      host.container
-          .read(viewBox.notifier)
-          .set(readyView({'dd ee ff': 'Đi đi'}));
+      Future<void> translate() async {
+        host.container
+            .read(viewBox.notifier)
+            .set(readyView({'dd ee ff': 'Đi đi'}));
+        await tester.pumpAndSettle();
+      }
+
       await turnTranslationOn(host.container, replace: true);
-      await tester.pumpAndSettle();
+      if (!late) await translate();
       await _seek(tester, playback, ms);
-      expect(await _painted(tester, _accent), isNull, reason: '$ms');
+      if (late) {
+        // What the ball's own layer holds: a row that grows may cover a ball
+        // left where it was.
+        final boundary = tester.renderObject(
+          find
+              .ancestor(of: _ball, matching: find.byType(RepaintBoundary))
+              .first,
+        );
+        // Past the last look the ball takes after a tick.
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(_picture(boundary), isNotNull, reason: '$ms');
+        await translate();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(_picture(boundary), isNull, reason: '$ms');
+      }
+      expect(await _painted(tester, _accent), isNull, reason: '$ms, $late');
       await tester.pumpWidget(const SizedBox());
     }
   });

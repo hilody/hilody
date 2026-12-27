@@ -37,6 +37,7 @@ class BounceBall extends StatefulWidget {
     this.pill = false,
     this.over = false,
     this.skip = const {},
+    this.rows,
     this.picture,
     this.row,
     required this.child,
@@ -57,6 +58,9 @@ class BounceBall extends StatefulWidget {
 
   /// Lines the ball cannot stand on: their words are not the ones timed.
   final Set<int> skip;
+
+  /// Tells of rows built again, whose words may stand elsewhere.
+  final Listenable? rows;
 
   /// Drawn in place of the dot.
   final ui.Image? picture;
@@ -83,6 +87,7 @@ class _BounceBallState extends State<BounceBall> with TickerProviderStateMixin {
       color: widget.color,
       pill: widget.pill,
       skip: widget.skip,
+      rows: widget.rows,
       picture: widget.picture,
       vsync: this,
     );
@@ -121,6 +126,7 @@ class _Ball extends LeafRenderObjectWidget {
     required this.color,
     required this.pill,
     required this.skip,
+    required this.rows,
     required this.picture,
     required this.vsync,
   });
@@ -133,6 +139,7 @@ class _Ball extends LeafRenderObjectWidget {
   final Color color;
   final bool pill;
   final Set<int> skip;
+  final Listenable? rows;
   final ui.Image? picture;
 
   @override
@@ -158,6 +165,7 @@ class _RenderBall extends RenderBox {
   late Set<int> _skip;
   late int _active;
   ui.Image? _picture;
+  Listenable? _rows;
 
   /// Where the ball was last drawn; null when it was not.
   BallSpot? _painted;
@@ -177,6 +185,11 @@ class _RenderBall extends RenderBox {
       _clock = widget.clock;
       if (attached) _clock?.addListener(_moved);
     }
+    if (_rows != widget.rows) {
+      if (attached) _rows?.removeListener(_rowBuilt);
+      _rows = widget.rows;
+      if (attached) _rows?.addListener(_rowBuilt);
+    }
     markNeedsPaint();
   }
 
@@ -188,8 +201,38 @@ class _RenderBall extends RenderBox {
   BallMotion? get _motion => _hops.motion(_now, active: _active);
 
   BallSpot? _spot() {
-    final motion = hasSize ? _motion : null;
-    return motion == null ? null : ballSpot(motion, _place);
+    var motion = hasSize ? _motion : null;
+    if (motion == null) return null;
+    // It waits on its word while the next is not yet rolled into sight.
+    if (motion.to case final to? when !_inSight(to)) {
+      motion = (
+        from: motion.from,
+        to: null,
+        u: 0,
+        sx: 1,
+        sy: 1,
+        bob: 0,
+        drop: null,
+        fade: motion.fade,
+      );
+    }
+    return ballSpot(motion, _place);
+  }
+
+  bool _inSight(LyricTouch touch) {
+    final place = _wordOf(touch);
+    return place == null ||
+        KRollRows.shows(
+          place.sweep,
+          Offset(place.box.center.dx, (place.top + place.baseline) / 2),
+        );
+  }
+
+  /// The row built has not been laid out yet.
+  void _rowBuilt() {
+    markNeedsPaint();
+    _settle?.cancel();
+    _settle = _ticker.isActive ? null : Timer(_settleAfter, _check);
   }
 
   /// Repaints only if the ball would differ.
@@ -223,11 +266,13 @@ class _RenderBall extends RenderBox {
   void attach(PipelineOwner owner) {
     super.attach(owner);
     _clock?.addListener(_moved);
+    _rows?.addListener(_rowBuilt);
   }
 
   @override
   void detach() {
     _clock?.removeListener(_moved);
+    _rows?.removeListener(_rowBuilt);
     _ticker.stop();
     _settle?.cancel();
     super.detach();
@@ -282,12 +327,16 @@ class _RenderBall extends RenderBox {
     );
   }
 
-  /// The place of a word, in the coordinates of this layer.
-  BallPlace? _place(LyricTouch touch) {
+  KSweepPlace? _wordOf(LyricTouch touch) {
     if (_skip.contains(touch.line)) return null;
     final row = _built[touch.line]?.findRenderObject();
     if (row == null || !row.attached) return null;
-    final place = KTextSweep.placeOf(row, touch.word, pill: _pill);
+    return KTextSweep.placeOf(row, touch.word, pill: _pill);
+  }
+
+  /// The place of a word, in the coordinates of this layer.
+  BallPlace? _place(LyricTouch touch) {
+    final place = _wordOf(touch);
     if (place == null) return null;
     Offset here(double x, double y) =>
         globalToLocal(place.sweep.localToGlobal(Offset(x, y)));

@@ -103,6 +103,10 @@ class ListSkinLook extends ListLyricsLook {
   /// Lines whose large words are a translation, which has no times.
   final Set<int> _replaced = {};
 
+  /// Counts the rows built: one may move or lose the words the ball stands on
+  /// while another row holds the ball, and no tick of a paused clock.
+  final ValueNotifier<int> _rowsBuilt = ValueNotifier(0);
+
   // The ball flies on to the first word of the next line, after the last word
   // of this one.
   @override
@@ -387,6 +391,7 @@ class ListSkinLook extends ListLyricsLook {
     final replaced =
         parts.translation?.replace == true && parts.translation?.text != null;
     replaced ? _replaced.add(parts.index) : _replaced.remove(parts.index);
+    if (_bounces) _rowsBuilt.value++;
     // A still picture is never attached, and shows the ball all the same.
     final still = _browsing == null;
     final picture = _bounces ? _picture(context) : null;
@@ -404,6 +409,7 @@ class ListSkinLook extends ListLyricsLook {
             pill: _pill,
             over: _mark == CodeActiveLine.marker,
             skip: _replaced,
+            rows: _rowsBuilt,
             picture: picture,
             child: words,
           );
