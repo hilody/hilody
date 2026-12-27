@@ -73,6 +73,26 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('a floor moves the pill again after a hold on the cover', (
+    tester,
+  ) async {
+    final floor = ValueNotifier<double?>(null);
+    final log = await pumpPill(
+      tester,
+      PillSetup()
+        ..height = heightAt(700)
+        ..floor = floor,
+    );
+    final gesture = await tester.startGesture(pillSpot(tester));
+    await tester.pump(const Duration(milliseconds: 600));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(log.events, ['hold']);
+    floor.value = 600;
+    await tester.pumpAndSettle();
+    expect(pillRect(tester).top, near(536));
+  });
+
   testWidgets('tucks at the edge of the safe area, on either side', (
     tester,
   ) async {

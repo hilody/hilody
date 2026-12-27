@@ -4,7 +4,7 @@ part of 'k_floating_pill.dart';
 ///
 /// Both commands do nothing while no pill holds the controller, and while a
 /// finger is on the pill. A hidden pill, or one not laid out yet, takes them
-/// and shows the result when it is next drawn.
+/// and shows the result when it is next drawn. Not to be called during a build.
 class KFloatingPillController {
   _KFloatingPillState? _pill;
 
