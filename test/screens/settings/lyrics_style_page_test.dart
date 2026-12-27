@@ -22,6 +22,12 @@ import '../../support/memory_settings_store.dart';
 import '../skins/support/skin_store_fixtures.dart';
 import 'support/settings_host.dart';
 
+/// The line between the words about a style and its own switch.
+final _ownLine = find.descendant(
+  of: find.byType(KPreviewStrip<LyricsStyleChoice?>),
+  matching: find.byType(Divider),
+);
+
 Future<Uint8List> _pngOf(int width, int height) async {
   final recorder = ui.PictureRecorder();
   ui.Canvas(recorder).drawColor(const Color(0xFF00AA00), BlendMode.src);
@@ -381,8 +387,15 @@ void main() {
     );
     const row = 'Translation as a reply';
     expect(find.text(row), findsNothing);
+    // No switch of the style, no line over it.
+    expect(_ownLine, findsNothing);
     await _tap(tester, 'Two-sided chat');
     await tester.ensureVisible(find.text(row));
+    expect(_ownLine, findsOneWidget);
+    expect(
+      tester.getBottomLeft(_ownLine).dy,
+      lessThanOrEqualTo(tester.getTopLeft(find.text(row)).dy),
+    );
     await tester.tap(find.text(row));
     await tester.pumpAndSettle();
     expect(h.container.read(lyricsChatReplyProvider), isTrue);

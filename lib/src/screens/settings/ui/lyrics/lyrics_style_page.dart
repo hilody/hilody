@@ -224,27 +224,33 @@ class LyricsStylePage extends ConsumerWidget {
               ),
               KDependentRows(
                 visible: lyricsStyleLook(selected, const []).hints,
-                child: KSwitchRow(
-                  leading: const Icon(KIcons.lyricsHint),
-                  title: Text(l10n.lyricsStyleHint),
-                  subtitle: Text(l10n.lyricsStyleHintDesc),
-                  switchLabel: l10n.lyricsStyleHint,
-                  value: ref.watch(lyricsHintProvider),
-                  onChanged: (on) => unawaited(
-                    _store(ref.read(lyricsHintProvider.notifier).set(on)),
+                child: _ownSwitch(
+                  KSwitchRow(
+                    leading: const Icon(KIcons.lyricsHint),
+                    title: Text(l10n.lyricsStyleHint),
+                    subtitle: Text(l10n.lyricsStyleHintDesc),
+                    switchLabel: l10n.lyricsStyleHint,
+                    value: ref.watch(lyricsHintProvider),
+                    onChanged: (on) => unawaited(
+                      _store(ref.read(lyricsHintProvider.notifier).set(on)),
+                    ),
                   ),
                 ),
               ),
               KDependentRows(
                 visible: selected == LyricsStyle.chat,
-                child: KSwitchRow(
-                  leading: const Icon(KIcons.reply),
-                  title: Text(l10n.lyricsStyleReply),
-                  subtitle: Text(l10n.lyricsStyleReplyDesc),
-                  switchLabel: l10n.lyricsStyleReply,
-                  value: ref.watch(lyricsChatReplyProvider),
-                  onChanged: (on) => unawaited(
-                    _store(ref.read(lyricsChatReplyProvider.notifier).set(on)),
+                child: _ownSwitch(
+                  KSwitchRow(
+                    leading: const Icon(KIcons.reply),
+                    title: Text(l10n.lyricsStyleReply),
+                    subtitle: Text(l10n.lyricsStyleReplyDesc),
+                    switchLabel: l10n.lyricsStyleReply,
+                    value: ref.watch(lyricsChatReplyProvider),
+                    onChanged: (on) => unawaited(
+                      _store(
+                        ref.read(lyricsChatReplyProvider.notifier).set(on),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -256,6 +262,16 @@ class LyricsStylePage extends ConsumerWidget {
     );
   }
 }
+
+/// A switch of the style in use, under a line that parts it from the words
+/// about the style.
+Widget _ownSwitch(Widget row) => Column(
+  mainAxisSize: MainAxisSize.min,
+  children: [
+    const Divider(indent: KSpace.x4, endIndent: KSpace.x4),
+    row,
+  ],
+);
 
 /// The still preview picture a lyrics skin carries.
 class _SkinPicture extends ConsumerWidget {
