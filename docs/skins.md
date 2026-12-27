@@ -174,16 +174,24 @@ ignored.
 | Key | Value | Default |
 |---|---|---|
 | `reveal` | `sweep` (words filled as they are sung) \| `type` (a line is typed as code) | `sweep` |
-| `past`, `upcoming` | `dim` \| `hide`; a hidden line keeps its place and shows while the user scrolls. Drawn by typed lines only so far | `dim`; `upcoming` is `hide` with `type` |
-| `activeLine` | `fill` \| `band` \| `marker` \| `fade` \| `none`; drawn by typed lines only so far | `fill` |
+| `past`, `upcoming` | `dim` \| `hide`; a hidden line keeps its place, stays readable to a screen reader and shows while the user scrolls. On the deck a hidden side has no lines at all; nothing is hidden in lyrics without times | `dim`; `upcoming` is `hide` with `type` |
+| `activeLine` | how the sung line is marked, on the lyrics screen only: `fill` (rounded, `colors.line`) \| `band` (across the list with a bar in the accent) \| `marker` (behind each row of the words) \| `fade` (a fill fading from the left, with the bar) \| `none`. Centred words get no bar, and `fade` fades to both sides | `fill` |
 | `colors.primary` | theme role or `#rrggbb`: the accent (caret, bar, the sung words of a scene). May stand alone, the ground then follows the cover | the app's |
-| `colors.background` | `#rrggbb`, or 1 to 3 of them, top to bottom; needed by every colour below and by nothing else. Drawn by typed lines only so far | the app's colours |
+| `colors.background` | `#rrggbb`, or 1 to 3 of them, top to bottom; needed by every colour below and by nothing else | the app's colours |
 | `colors.text` | `#rrggbb` | black or white |
 | `colors.comment` | theme role or `#rrggbb` | the words' |
 | `colors.line`, `pattern` | `#rrggbb`; fill of the sung line, colour of the texture | none |
 | `dark.colors` | keys of `colors` laid over it in the dark theme | one set for both |
 | `texture` | `halo` \| `scanlines` \| `dots`; `ruled` \| `guides` need `type` | none |
-| `glow` | number 0 to 8 (clamped): the words of a typed line glow once typed to their end | 0 |
+| `glow` | number 0 to 8 (clamped): the words of the sung line glow once sung (typed) to their end | 0 |
+| `gap` | `notes` \| `dots` (three dots filling, with the seconds left; empty under 3 seconds and at the end of the song). Not with `type`, which keeps its own cells | `notes` |
+
+On a ground of its own a list skin keeps its words readable: the sung line,
+what of it is not sung yet, the translation and the reading read at least
+4.5 : 1, the other lines 3 : 1, at any dim level. The translation and the
+reading are in `colors.comment` and are not swept. On the deck the sung line is
+of `colors.text`; with `colors.primary` alone it is of that colour, moved
+towards the app's text until it reads.
 
 Only with `"reveal": "type"`:
 

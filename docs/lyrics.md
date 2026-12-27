@@ -516,7 +516,13 @@ the previous availability. Errors are reported through `DictStatus`.
     themselves.
   - **A `list` skin** is drawn by one of three looks (`lyricsStyleLook`): a
     `scene` by the scrolling scene, `reveal: "type"` by the code rows, any other
-    by the list. A skin's `align` goes over the setting
+    by `ListSkinLook` (`list_skin_look.dart`), the list with what the skin
+    declares: the ground and colours a typed skin is read for (`CodeDrawing`,
+    `CodeGround`), the mark of the sung line, hidden lines, dots over a stretch
+    without words and a glow. `{ "kind": "list" }` alone paints what the list
+    paints. What a style paints with the words of a line goes down in
+    `LyricsWordPaint`; its floors and the colour of the added rows go down in
+    `LyricsDimFloor`. A skin's `align` goes over the setting
     (`LyricsStyleLook.aligned`), except low on the deck.
   - **Scrolling scene** (`scene_look.dart`, `scene_layer.dart`): a `list` skin
     with a `scene` is the list without its fills, over two tiled pictures 168 dp
