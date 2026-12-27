@@ -76,6 +76,28 @@ void main() {
     expect(find.text('Mini player'), findsNothing);
   });
 
+  testWidgets('the two cards draw a docked card and a floating pill', (
+    tester,
+  ) async {
+    await _pump(tester);
+    final primary = Theme.of(tester.element(find.byType(KSlider).first))
+        .colorScheme
+        .primary;
+    final blocks = find.descendant(
+      of: find.byType(ColoredBox),
+      matching: find.byWidgetPredicate(
+        (w) =>
+            w is DecoratedBox &&
+            w.decoration is BoxDecoration &&
+            (w.decoration as BoxDecoration).color == primary,
+      ),
+    );
+    expect(blocks, findsNWidgets(2));
+    // Card first: across the whole picture, the pill 64 wide.
+    expect(tester.getSize(blocks.at(0)).width, greaterThan(100));
+    expect(tester.getSize(blocks.at(1)).width, 64);
+  });
+
   testWidgets('Card hides the bubble block, Bubble brings it back', (
     tester,
   ) async {

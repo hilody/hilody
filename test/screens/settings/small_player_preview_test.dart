@@ -66,6 +66,23 @@ void main() {
     expect(_seen(tester), closeTo(0.2, 0.001), reason: 'stored now');
   });
 
+  testWidgets('leaving the page mid-drag gives the pill its stored fade back', (
+    tester,
+  ) async {
+    final c = await pumpBubbleApp(tester, height: 1200, hideAfter: 0, place: 0);
+    c.read(routerProvider).go(SettingsPaths.smallPlayer);
+    await tester.pumpAndSettle();
+    final gesture = await tester.startGesture(tester.getCenter(_slider(1)));
+    await gesture.moveBy(const Offset(30, 0));
+    await gesture.moveBy(const Offset(400, 0));
+    await tester.pumpAndSettle();
+    expect(_seen(tester), closeTo(0.2, 0.001));
+    c.read(routerProvider).go(SettingsPaths.appearance);
+    await tester.pumpAndSettle();
+    expect(_seen(tester), closeTo(0.6, 0.001));
+    await gesture.up();
+  });
+
   testWidgets('a new delay brings a tucked pill back and counts it anew', (
     tester,
   ) async {
