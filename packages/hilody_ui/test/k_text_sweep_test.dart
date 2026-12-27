@@ -945,6 +945,35 @@ void main() {
       expect(at(110, 10).a, 0);
     });
 
+    testWidgets('a swept bar behind typed words with readings leaves the '
+        'readings bare', (tester) async {
+      await tester.pumpWidget(
+        _host(
+          KTextSweep(
+            spans: [_span(0, 2, 0, 0)],
+            position: ValueNotifier(_ms(900)),
+            unsung: 0,
+            behind: green,
+            behindSwept: true,
+            ruby: const [KRubySpan(start: 0, end: 2, text: 'ab')],
+            child: KRubyText(
+              'XY',
+              spans: const [KRubySpan(start: 0, end: 2, text: 'ab')],
+              style: _style.copyWith(color: clear),
+              rubyColor: clear,
+            ),
+          ),
+        ),
+      );
+      final origin = tester.getTopLeft(find.byKey(_boundary));
+      final reading = tester.getRect(find.text('ab')).shift(-origin);
+      final base = tester.getRect(find.text('XY')).shift(-origin);
+      final at = await _colours(tester);
+      final x = base.center.dx.round();
+      expect(at(x, reading.center.dy.round()).a, 0);
+      expect(at(x, base.center.dy.round()), green);
+    });
+
     testWidgets('over typed words a pill reaches only as far as they are '
         'typed', (tester) async {
       final letters = [
