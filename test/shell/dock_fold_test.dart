@@ -360,6 +360,26 @@ void main() {
     await unmountApp(tester);
   });
 
+  testWidgets('brought back while a fling runs, the dock stays until the next '
+      'drag', (tester) async {
+    final c = await _pump(tester);
+    c.read(librarySelectionProvider.notifier).addRange(await addThreeSongs(c));
+    await tester.pumpAndSettle();
+    await tester.fling(find.byType(ListView), const Offset(0, -100), 1500);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(_folded(tester), isTrue);
+
+    await tester.tap(find.text('3 songs'));
+    final at = _position(tester).pixels;
+    await tester.pumpAndSettle();
+    expect(_position(tester).pixels, greaterThan(at + 24));
+    expect(_folded(tester), isFalse);
+
+    await _scroll(tester, 60);
+    expect(_folded(tester), isTrue);
+    await unmountApp(tester);
+  });
+
   testWidgets('Now Playing opens and closes over a folded dock', (
     tester,
   ) async {

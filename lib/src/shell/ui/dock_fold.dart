@@ -57,7 +57,8 @@ class _DockFoldState extends State<DockFold>
   final _scrolls = Expando<_Scroll>();
   var _folded = false;
 
-  /// Counts the returns of the whole dock: every run starts over after one.
+  /// Counts the returns of the whole dock: every run starts over after one, and
+  /// what is left of a fling under way does not count.
   var _page = 0;
 
   @override
@@ -111,6 +112,12 @@ class _DockFoldState extends State<DockFold>
     // padding, leave the direction idle.
     if (n is UserScrollNotification) {
       scroll.byUser = n.direction != ScrollDirection.idle;
+    }
+    // A new drag (or a turn of the wheel) counts again after a return.
+    if (n is UserScrollNotification && scroll.byUser ||
+        n is ScrollStartNotification && n.dragDetails != null) {
+      if (scroll.page != _page) scroll.run = 0;
+      scroll.page = _page;
       return;
     }
     if (n is! ScrollUpdateNotification || !scroll.byUser) return;
@@ -119,11 +126,9 @@ class _DockFoldState extends State<DockFold>
     final at = inRange(m.pixels);
     // A bounce past an end does not count.
     final moved = at - inRange(m.pixels - (n.scrollDelta ?? 0));
-    if (moved == 0) return;
-    if (scroll.page != _page || scroll.run.sign != moved.sign) scroll.run = 0;
-    scroll
-      ..page = _page
-      ..run += moved;
+    if (moved == 0 || scroll.page != _page) return;
+    if (scroll.run.sign != moved.sign) scroll.run = 0;
+    scroll.run += moved;
     if (scroll.run < -_unfoldAfter || _noRoom(m)) {
       _fold(false);
     } else if (scroll.run > _foldAfter &&
