@@ -1,0 +1,196 @@
+part of 'k_floating_pill.dart';
+
+/// Timers, taps and keys; [KPillMover] does the geometry.
+class _KFloatingPillState extends State<KFloatingPill>
+    with SingleTickerProviderStateMixin {
+  late final _mover = KPillMover(
+    vsync: this,
+    side: widget.side,
+    y: widget.height,
+  );
+  bool _focused = false;
+  int _fingers = 0;
+  Timer? _idle;
+  KPillRecognizer? _recognizer;
+
+  bool get _keyboardInUse =>
+      FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+
+  @override
+  void initState() {
+    super.initState();
+    _mover.floor = widget.floor?.value;
+    widget.floor?.addListener(_onFloor);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _mover.media = MediaQuery.of(context);
+    if (_idle == null) _restartIdle();
+  }
+
+  @override
+  void didUpdateWidget(KFloatingPill oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.side != oldWidget.side) _mover.side = widget.side;
+    if (widget.height != oldWidget.height) _mover.y = widget.height;
+    if (widget.floor != oldWidget.floor) {
+      oldWidget.floor?.removeListener(_onFloor);
+      widget.floor?.addListener(_onFloor);
+    }
+    if (!widget.hidden) _mover.floor = widget.floor?.value;
+    if (widget.hidden && !oldWidget.hidden) _recognizer?.cancel();
+    if (widget.hidden != oldWidget.hidden ||
+        widget.hideAfter != oldWidget.hideAfter) {
+      _restartIdle();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.floor?.removeListener(_onFloor);
+    _idle?.cancel();
+    _mover.dispose();
+    super.dispose();
+  }
+
+  void _onFloor() {
+    if (widget.hidden) return;
+    _mover.floor = widget.floor!.value;
+    _mover.retarget();
+  }
+
+  void _restartIdle() {
+    _idle?.cancel();
+    final after = widget.hideAfter;
+    _idle = after == null || widget.hidden ? null : Timer(after, _tuck);
+  }
+
+  void _tuck() {
+    if (_fingers > 0 ||
+        _focused && _keyboardInUse ||
+        _mover.media.accessibleNavigation) {
+      _restartIdle();
+      return;
+    }
+    if (!_mover.tucked) setState(() => _mover.tucked = true);
+    _mover.settle();
+  }
+
+  void _wake() {
+    if (_mover.tucked) setState(() => _mover.tucked = false);
+    _mover.settle();
+    _restartIdle();
+  }
+
+  void _hold() {
+    HapticFeedback.selectionClick();
+    _mover.settle();
+    widget.onCoverHold();
+  }
+
+  void _drag(Offset total) {
+    final first = !_mover.dragging;
+    _mover.drag(total);
+    if (first) setState(() {});
+  }
+
+  void _dragEnd(Offset velocity) {
+    setState(() => _mover.release(velocity));
+    widget.onPlaced(_mover.side, _mover.y!);
+    _mover.settle(velocity: _mover.tucked ? Offset.zero : velocity);
+  }
+
+  void _tap(Offset position) {
+    if (_mover.tucked) {
+      _wake();
+      return;
+    }
+    _mover.settle();
+    // The buttons answer for themselves.
+    if (_onCover(position)) widget.onCoverTap();
+  }
+
+  static bool _onCover(Offset local) =>
+      local.dx < KPillGeometry.cover + 2 * KPillGeometry.end;
+
+  void _cancelled() {
+    if (_mover.dragging) setState(() => _mover.dragging = false);
+    _mover.settle();
+  }
+
+  void _setUp(KPillRecognizer recognizer) {
+    _recognizer = recognizer
+      ..leavesDrag = _inSystemEdge
+      ..holdable = ((event) => !_mover.tucked && _onCover(event.localPosition))
+      ..onDown = _mover.catchAt
+      ..onDrag = _drag
+      ..onDragEnd = _dragEnd
+      ..onTap = _tap
+      ..onHold = _hold
+      ..onCancel = _cancelled;
+  }
+
+  void _fingerDown() {
+    _fingers++;
+    _idle?.cancel();
+  }
+
+  void _fingerUp() {
+    _fingers--;
+    if (_fingers == 0) _restartIdle();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tucked = _mover.tucked;
+    const extra = KPillGeometry.tuckedReach;
+    final reach = EdgeInsets.only(
+      left: tucked && _mover.side == KPillSide.right ? extra : 0,
+      right: tucked && _mover.side == KPillSide.left ? extra : 0,
+    );
+    // Built here, not per move: a drag only moves and resizes the box.
+    final input = KPillInput(
+      semanticLabel: widget.semanticLabel,
+      reach: reach,
+      onFocusChange: _focusChange,
+      onKeyEvent: _key,
+      onFingerDown: _fingerDown,
+      onFingerUp: _fingerUp,
+      setUp: _setUp,
+      child: RepaintBoundary(
+        child: KPillFace(
+          cover: widget.cover,
+          actions: widget.actions,
+          tucked: tucked,
+          coverLabel: tucked ? widget.tuckedLabel : widget.coverLabel,
+          coverHoldLabel: widget.coverHoldLabel,
+          onCoverTap: tucked ? _wake : widget.onCoverTap,
+          onCoverHold: widget.onCoverHold,
+        ),
+      ),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        _mover
+          ..area = constraints.biggest
+          ..actions = widget.actions.length;
+        if (_mover.box.value == null) {
+          _mover.place();
+        } else {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _mover.retarget();
+          });
+        }
+        return KPillPlace(
+          box: _mover.box,
+          reach: reach,
+          hidden: widget.hidden,
+          opacity: tucked && !_mover.dragging ? widget.hiddenOpacity : 1,
+          child: input,
+        );
+      },
+    );
+  }
+}

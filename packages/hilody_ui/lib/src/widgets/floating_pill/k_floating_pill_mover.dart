@@ -1,0 +1,140 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../tokens/k_motion.dart';
+import 'k_floating_pill_motion.dart';
+
+typedef PillBox = ({double x, double y, double width});
+
+/// Where the pill stands and how it gets there. The owner fills in the area,
+/// the insets and the floor, then calls [settle] or [retarget].
+class KPillMover {
+  KPillMover({required TickerProvider vsync, required this.side, this.y})
+    : _clock = AnimationController.unbounded(vsync: vsync) {
+    _clock.addListener(() {
+      final spring = _spring;
+      if (spring != null) box.value = spring.at(_clock.value);
+    });
+  }
+
+  /// The drawn pill; null until first laid out.
+  final box = ValueNotifier<PillBox?>(null);
+  final AnimationController _clock;
+  PillSpring? _spring;
+  PillBox? _goal;
+  late PillBox _start;
+
+  /// The remembered edge and top, and whether it is tucked.
+  KPillSide side;
+  double? y;
+  bool tucked = false;
+  bool dragging = false;
+
+  int actions = 0;
+  Size? area;
+  late MediaQueryData media;
+  double? floor;
+
+  ({double top, double bottom}) get range => pillRange(
+    areaHeight: area!.height,
+    padding: media.viewPadding,
+    keyboard: media.viewInsets.bottom,
+    floor: floor,
+  );
+
+  PillBox get rest {
+    final (:top, :bottom) = range;
+    final width = tucked
+        ? KPillGeometry.tuckedWidth
+        : KPillGeometry.width(actions);
+    return (
+      x: pillRestX(
+        side: side,
+        tucked: tucked,
+        width: width,
+        areaWidth: area!.width,
+        padding: media.viewPadding,
+      ),
+      y: pillClampY(
+        y ?? top + (bottom - top) * KPillFeel.defaultHeight,
+        top,
+        bottom,
+      ),
+      width: width,
+    );
+  }
+
+  /// The first layout puts it in place; there is nothing to move from.
+  void place() => box.value ??= _goal = rest;
+
+  /// Goes to the resting place, from wherever the pill is now.
+  void settle({Offset velocity = Offset.zero}) {
+    final from = box.value;
+    if (area == null || from == null) return;
+    final to = _goal = rest;
+    if (media.disableAnimations) {
+      _clock.stop();
+      box.value = to;
+    } else if (from != to || _clock.isAnimating) {
+      final spring = _spring = PillSpring(
+        from: from,
+        to: to,
+        vx: velocity.dx,
+        vy: velocity.dy,
+      );
+      _clock.animateWith(spring);
+    }
+  }
+
+  /// Moves only when the resting place changed, so a flight keeps its speed.
+  void retarget() {
+    if (dragging || area == null || rest == _goal) return;
+    settle();
+  }
+
+  /// A finger landed: stop where it is.
+  void catchAt() {
+    _clock.stop();
+    _goal = null;
+    _start = box.value!;
+  }
+
+  void drag(Offset total) {
+    dragging = true;
+    final (:top, :bottom) = range;
+    const half = KPillGeometry.tuckedWidth / 2;
+    final width = _start.width;
+    box.value = (
+      x: (_start.x + total.dx).clamp(half - width, area!.width - half),
+      y: pillClampY(_start.y + total.dy, top, bottom),
+      width: width,
+    );
+  }
+
+  /// Takes the new side, height and tuck of a released drag; [settle] next.
+  void release(Offset velocity) {
+    final (:top, :bottom) = range;
+    final now = box.value!;
+    final to = pillRelease(
+      side: side,
+      start: _start.x,
+      x: now.x,
+      y: now.y,
+      width: now.width,
+      vx: velocity.dx,
+      vy: velocity.dy,
+      areaWidth: area!.width,
+      padding: media.viewPadding,
+      top: top,
+      bottom: bottom,
+    );
+    dragging = false;
+    side = to.side;
+    y = to.y;
+    tucked = to.tucked;
+  }
+
+  void dispose() {
+    _clock.dispose();
+    box.dispose();
+  }
+}
