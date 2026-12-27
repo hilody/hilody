@@ -4,6 +4,8 @@ name: Build
 # A push to a fixed branch picks the platform; the pushed commit is what gets built:
 #   ci-build/android      APK, arm64-v8a only
 #   ci-build/android-all  APK, every release ABI
+#   ci-build/android-debug  debug APK of one integration test, arm64-v8a only; the commit
+#                         message names the test (see "Read the test to compile")
 #   ci-build/linux        Linux bundle, built on plain Ubuntu (no /nix/store paths)
 #   ci-build/ios          unsigned IPA (ios.yml)
 # The branches are reused by force push, so their caches are found again by the next build.
@@ -15,6 +17,7 @@ on:
     branches:
       - ci-build/android
       - ci-build/android-all
+      - ci-build/android-debug
       - ci-build/linux
       - ci-build/ios
 
@@ -33,12 +36,13 @@ jobs:
 
   android:
     name: Android
-    if: github.ref_name == 'ci-build/android' || github.ref_name == 'ci-build/android-all'
+    if: startsWith(github.ref_name, 'ci-build/android')
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
       RS_TARGET_DIR: build/rust_lib_hilody/build
-      PLATFORM: ${{ github.ref_name == 'ci-build/android-all' && 'android-all' || 'android' }}
+      # android, android-all or android-debug
+      PLATFORM: ${{ github.ref_name == 'ci-build/android-all' && 'android-all' || github.ref_name == 'ci-build/android-debug' && 'android-debug' || 'android' }}
       # The debug certificate of the installed test builds: another one cannot update them.
       EXPECTED_CERT_SHA256: 7c9eb77e46e48d07de46710518e213af239f18eb5ecd2223fa19996acf552fc3
     steps:
@@ -49,6 +53,31 @@ jobs:
       - uses: ./.github/actions/flutter-setup
         with:
           sqlite3-cache: 'false'
+
+      # A push carries no inputs, so the test comes as lines of the commit message:
+      #   Integration-Test: app_smoke_test.dart
+      #   Dart-Define: LIVE=1            (any number of them)
+      # Both are checked strictly, because they become arguments of a command.
+      - name: Read the test to compile
+        if: env.PLATFORM == 'android-debug'
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          test_file=$(sed -n 's/^Integration-Test: //p' <<< "$MESSAGE")
+          if ! [[ "$test_file" =~ ^[a-z0-9_]+_test\.dart$ ]] || [ ! -f "integration_test/$test_file" ]; then
+            echo "::error::the commit message names no test of integration_test/"
+            exit 1
+          fi
+          args="-t integration_test/$test_file"
+          while IFS= read -r define; do
+            if ! [[ "$define" =~ ^[A-Z0-9_]+=[A-Za-z0-9_,.-]*$ ]]; then
+              echo "::error::not a plain NAME=value Dart define"
+              exit 1
+            fi
+            args+=" --dart-define=$define"
+          done < <(sed -n 's/^Dart-Define: //p' <<< "$MESSAGE")
+          echo "$args"
+          echo "TEST_ARGS=$args" >> "$GITHUB_ENV"
 
       # Java 17 is the image's, the NDK is the one `flutter.ndkVersion` resolves to.
       - name: Set up Java and the NDK
@@ -87,16 +116,16 @@ jobs:
 
       # android-all has no Rust cache: it is rarely built, and three ABIs are not worth
       # their share of the 10 GB the PR checks use too.
-      - if: env.PLATFORM == 'android'
+      - if: env.PLATFORM != 'android-all'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: rust -> ../${{ env.RS_TARGET_DIR }}
-          shared-key: app-android-ndk${{ steps.ndk.outputs.version }}
+          shared-key: app-${{ env.PLATFORM }}-ndk${{ steps.ndk.outputs.version }}
           cache-bin: false
 
       # Downloads only, no build outputs. Without it every build fetches all of them again,
       # and Maven Central answers shared runners with 429 (Too Many Requests) at times.
-      - if: env.PLATFORM == 'android'
+      - if: env.PLATFORM != 'android-all'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
@@ -135,12 +164,15 @@ jobs:
           if [ "$PLATFORM" = android ]; then
             tool/build_apk.sh --release --target-platform android-arm64 --split-per-abi \
               --android-project-arg force-version-code-ignoring-abi=true
-            apk=$out/app-arm64-v8a-release.apk
+            cp "$out/app-arm64-v8a-release.apk" "$RUNNER_TEMP/artifact/app-release.apk"
+          elif [ "$PLATFORM" = android-debug ]; then
+            # shellcheck disable=SC2086 # several arguments, checked above to hold no space or glob
+            tool/build_apk.sh --debug --target-platform android-arm64 $TEST_ARGS
+            cp "$out/app-debug.apk" "$RUNNER_TEMP/artifact/"
           else
             tool/build_apk.sh --release
-            apk=$out/app-release.apk
+            cp "$out/app-release.apk" "$RUNNER_TEMP/artifact/"
           fi
-          cp "$apk" "$RUNNER_TEMP/artifact/app-release.apk"
 
       # A cache that restores nothing does not fail the job; this shows it. Warm: a few
       # (the workspace's own crates). Cold: all of them.
@@ -154,7 +186,7 @@ jobs:
       - name: Check the signing certificate
         run: |
           apksigner=$(printf '%s\n' "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          certs=$("$apksigner" verify --print-certs "$RUNNER_TEMP/artifact/app-release.apk")
+          certs=$("$apksigner" verify --print-certs "$RUNNER_TEMP"/artifact/app-*.apk)
           actual=$(grep -oP 'certificate SHA-256 digest: \K[0-9a-f]+' <<< "$certs" | sort -u)
           if [ "$actual" != "$EXPECTED_CERT_SHA256" ]; then
             echo "::error::APK signed with certificate '$actual', expected $EXPECTED_CERT_SHA256"
