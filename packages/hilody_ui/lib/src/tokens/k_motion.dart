@@ -7,6 +7,9 @@ abstract final class KMotion {
   static const Duration normal = Duration(milliseconds: 250);
   static const Duration slow = Duration(milliseconds: 400);
 
+  /// The small player flying between the dock's card and the floating pill.
+  static const Duration playerSwap = Duration(milliseconds: 380);
+
   /// The mobile dock rising back into place after a page without it.
   static const Duration dockArrive = Duration(milliseconds: 350);
   static const Curve dockArriveCurve = Curves.easeOutCubic;

@@ -400,7 +400,9 @@ trio). Readers always use stored columns and never recompute keys. Changing
 - **Multi-select (`selection_providers.dart`):** immutable `SelectionState` in
   `librarySelectionProvider`; tiles watch only `isSelectedProvider(id)`.
   `selectionSummaryProvider` runs through `throttledQuery`. The expanded panel
-  uses a `TrackWindow` alive only while expanded.
+  uses a `TrackWindow` alive only while expanded. On the mobile dock and in the
+  Queue sheet a swipe down on the button row closes an open list, or deselects
+  everything when the panel is one row (with Undo, dropped on a new pick).
 - **Menus and cross-module seams (`lib/src/library/ui/menus/`):** menus load a
   snapshot once on open (`menu_queries.dart`, `menu_loaders.dart`).
   `openSongMenu` (`open_menu.dart`) is shared by library lists, Now Playing

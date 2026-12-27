@@ -9,7 +9,9 @@ import '../../playback/state/playback_providers.dart';
 import '../../playback/state/small_player_providers.dart';
 import '../../playback/ui/bubble_player.dart';
 import '../../screens/first_run/state/first_run_gate.dart';
+import '../../shell/state/card_slot.dart';
 import '../../shell/state/mobile_sidebar_state.dart';
+import '../../shell/ui/small_player_swap.dart';
 import '../state/router_provider.dart';
 import '../state/top_routes.dart';
 import 'bubble_visibility.dart';
@@ -82,6 +84,23 @@ class _BubbleState extends ConsumerState<_Bubble> {
 
   @override
   Widget build(BuildContext context) {
+    final scope = KFloatingFloorScope.of(context);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        _pill(context, scope),
+        SmallPlayerSwapFlight(
+          pages: Listenable.merge([
+            _tops,
+            _router?.routerDelegate,
+            scope.covered,
+          ]),
+        ),
+      ],
+    );
+  }
+
+  Widget _pill(BuildContext context, KFloatingFloorController scope) {
     final shown =
         FormFactor.of(context) == FormFactor.mobile &&
         ref.watch(smallPlayerProvider) == SmallPlayer.bubble &&
@@ -91,7 +110,6 @@ class _BubbleState extends ConsumerState<_Bubble> {
         ref.watch(mobileSidebarOpenProvider) ||
         ref.watch(firstRunRequiredProvider) ||
         _underRoute;
-    final scope = KFloatingFloorScope.of(context);
     // Its own overlay, for the tooltips: there is none above the router.
     return FocusTraversalGroup(
       child: Overlay.wrap(
@@ -101,6 +119,7 @@ class _BubbleState extends ConsumerState<_Bubble> {
             floor: scope.floor,
             hidden: hidden || covered,
             onOpen: ref.read(nowPlayingPanelProvider.notifier).open,
+            cardShows: () => ref.read(cardSlotProvider).shows?.call() ?? false,
           ),
         ),
       ),

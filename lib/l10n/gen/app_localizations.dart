@@ -1322,6 +1322,12 @@ abstract class AppLocalizations {
   /// **'Change style'**
   String get playbackBubbleChangeStyle;
 
+  /// No description provided for @playbackSwitchToBubble.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to bubble'**
+  String get playbackSwitchToBubble;
+
   /// No description provided for @playbackStoppedAnnouncement.
   ///
   /// In en, this message translates to:
@@ -1544,6 +1550,12 @@ abstract class AppLocalizations {
   /// **'{source} hasn’t answered'**
   String playbackRowSourceNoAnswer(String source);
 
+  /// No description provided for @playbackRowInsecure.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not make a secure connection to this source'**
+  String get playbackRowInsecure;
+
   /// No description provided for @playbackRowRemoved.
   ///
   /// In en, this message translates to:
@@ -1741,6 +1753,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not play “{title}”: Hilody cannot play {source}\'s format yet'**
   String playbackNoticeFailedFormat(String title, String source);
+
+  /// No description provided for @playbackNoticeFailedSecure.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not play “{title}”: no secure connection to {source}'**
+  String playbackNoticeFailedSecure(String title, String source);
 
   /// No description provided for @playbackNoticeFailedGone.
   ///
@@ -3051,6 +3069,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{hours} h'**
   String libraryDurationHours(int hours);
+
+  /// No description provided for @librarySelectionCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Deselected 1 song} other{Deselected {count} songs}}'**
+  String librarySelectionCleared(int count);
 
   /// No description provided for @librarySelectionGone.
   ///
@@ -16955,6 +16979,12 @@ abstract class AppLocalizations {
   /// **'network error'**
   String get pluginsLogsKindNetwork;
 
+  /// No description provided for @pluginsLogsKindTls.
+  ///
+  /// In en, this message translates to:
+  /// **'secure connection failed'**
+  String get pluginsLogsKindTls;
+
   /// No description provided for @pluginsLogsKindUnavailable.
   ///
   /// In en, this message translates to:
@@ -22173,6 +22203,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The source\'s server is not answering. Try again in a few minutes.'**
   String get onlineServerDownMessage;
+
+  /// No description provided for @onlineInsecureTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No secure connection to {source}.'**
+  String onlineInsecureTitle(String source);
+
+  /// No description provided for @onlineInsecureMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The source\'s server could not be verified. Try again later.'**
+  String get onlineInsecureMessage;
 
   /// No description provided for @onlineBusyTitle.
   ///

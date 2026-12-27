@@ -10,6 +10,9 @@ const codeRedirectBlocked = 'redirect-blocked';
 const codeRedirectAddress = 'redirect-address';
 const codeTimeout = 'timeout';
 
+/// The secure connection to the host was refused.
+const codeTls = 'tls';
+
 /// Offline, and the network cannot be reached at all (no route, or the name
 /// lookup failed): what `startLost` reports.
 const codeUnreachable = 'unreachable';
