@@ -140,7 +140,7 @@ void main() {
       installId: 'skin-00000000000000000000000000000001',
       name: 'Scene',
       spec: const LyricsSpec(
-        kind: LyricsSkinKind.scene,
+        kind: LyricsSkinKind.list,
         scene: (
           rest: 'assets/r.png',
           played: 'assets/p.png',

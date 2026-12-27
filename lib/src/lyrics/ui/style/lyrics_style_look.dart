@@ -38,11 +38,16 @@ LyricsStyleLook lyricsStyleLook(
   List<LyricLine> lines, {
   LyricsSpec? skin,
 }) => switch (style) {
-  // A scrolling scene is the list with its own rows and pictures.
-  LyricsStyle.list =>
-    skin?.scene == null
-        ? const ListLyricsLook()
-        : SceneLyricsLook(lines, skin!),
+  // A `list` skin is drawn by one of three looks.
+  LyricsStyle.list => switch (skin) {
+    null => const ListLyricsLook(),
+    LyricsSpec(scene: _?) => SceneLyricsLook(lines, skin),
+    LyricsSpec(list: LyricsList(reveal: LyricsReveal.type)) => CodeLyricsLook(
+      lines,
+      skin: skin,
+    ),
+    LyricsSpec() => const ListLyricsLook(),
+  },
   LyricsStyle.chat => ChatLyricsLook(lines, skin: skin),
   LyricsStyle.route => RouteLyricsLook(lines, skin: skin),
   LyricsStyle.code => CodeLyricsLook(lines, skin: skin),
@@ -354,6 +359,9 @@ abstract class LyricsStyleLook {
 
   /// The sung line is typed, and the setting `lyrics.hint` applies.
   bool get hints => false;
+
+  /// The deck shows the sung line as plain words over the whole page.
+  bool get deckWords => false;
 
   /// The alignment changes the shape of the rows, not only of their text.
   bool get shapedByAlign => false;

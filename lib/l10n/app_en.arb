@@ -14039,6 +14039,15 @@
       }
     }
   },
+  "skinsWarnWrongCombination": "{path}: does not work with the other keys of this skin, left out",
+  "@skinsWarnWrongCombination": {
+    "description": "Localized skin.json warning for a key that needs another key, or does not go with one.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
   "skinsWarnLowContrast": "{path}: hard to read, {fallback}",
   "@skinsWarnLowContrast": {
     "description": "Localized skin.json warning for a colour that does not read on its ground.",

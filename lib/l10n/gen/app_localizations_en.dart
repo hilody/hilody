@@ -17893,6 +17893,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String skinsWarnWrongCombination(String path) {
+    return '$path: does not work with the other keys of this skin, left out';
+  }
+
+  @override
   String skinsWarnLowContrast(String path, String fallback) {
     return '$path: hard to read, $fallback';
   }

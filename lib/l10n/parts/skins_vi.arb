@@ -363,6 +363,14 @@
       }
     }
   },
+  "skinsWarnWrongCombination": "{path}: không dùng được với các khoá khác của skin này, bỏ phần này",
+  "@skinsWarnWrongCombination": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
   "skinsWarnLowContrast": "{path}: chữ khó đọc, {fallback}",
   "@skinsWarnLowContrast": {
     "placeholders": {

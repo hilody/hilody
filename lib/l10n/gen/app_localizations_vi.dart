@@ -16572,6 +16572,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String skinsWarnWrongCombination(String path) {
+    return '$path: không dùng được với các khoá khác của skin này, bỏ phần này';
+  }
+
+  @override
   String skinsWarnLowContrast(String path, String fallback) {
     return '$path: chữ khó đọc, $fallback';
   }

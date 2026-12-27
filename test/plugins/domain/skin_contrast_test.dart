@@ -12,8 +12,8 @@ import 'package:material_ui/material_ui.dart';
 (LyricsList, List<String>) _read(Map<String, Object?> block) {
   final warnings = <SkinWarning>[];
   final spec = readLyricsSpec(
-    {'kind': 'code', ...block},
-    kinds: {LyricsSkinKind.code},
+    {'kind': 'list', 'reveal': 'type', ...block},
+    kinds: {LyricsSkinKind.list},
     onWarning: warnings.add,
   )!;
   return (spec.list!, [for (final w in warnings) w.path]);
@@ -103,7 +103,7 @@ void main() {
         'function': '#6a6a6a',
         'comment': '#6a6a6a',
         'code': '#222222',
-        'primary': 'primary',
+        'artist': 'primary',
       },
     });
     expect(code.light!.function, isA<SkinRgbColor>());
@@ -120,12 +120,14 @@ void main() {
         'text': '#000000',
         'function': '#0a5fc0',
       },
-      'dark': {'background': '#101010'},
+      'dark': {
+        'colors': {'background': '#101010'},
+      },
     });
     expect(code.light!.text, 0x000000);
     expect(code.dark!.text, 0xffffff);
     expect(code.dark!.function, isNotNull);
-    expect(warned, ['lyrics.dark.text']);
+    expect(warned, ['lyrics.dark.colors.text']);
   });
 
   test('whatever the colours, the words read', () {

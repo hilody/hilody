@@ -27,6 +27,7 @@ import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
 import 'package:hilody/src/plugins/state/skins/installed_skin_lyrics_source.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/deck_lyrics_page.dart';
 import 'package:hilody/src/text/domain/line_reading.dart';
+import 'package:hilody/src/lyrics/ui/style/code_skin.dart';
 import 'package:hilody/src/text/domain/ruby_span.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -41,15 +42,19 @@ const _paper = 0x1A0C2E;
 
 /// A code skin with a ground of its own.
 final _code = ResolvedLyricsStyle(
-  LyricsStyle.code,
+  LyricsStyle.list,
   skin: LyricsSpec(
-    kind: LyricsSkinKind.code,
+    kind: LyricsSkinKind.list,
     list: LyricsList(
+      reveal: LyricsReveal.type,
+      statement: codeDefaultStatement,
+      comment: codeDefaultComment,
+      numbers: true,
+      activeLine: CodeActiveLine.band,
       light: (
         background: [_paper],
         text: 0xFFFFFF,
         artist: null,
-        secondary: null,
         function: null,
         code: null,
         comment: null,
@@ -159,7 +164,7 @@ const _chat = ResolvedLyricsStyle(LyricsStyle.chat);
 const _scene = ResolvedLyricsStyle(
   LyricsStyle.list,
   skin: LyricsSpec(
-    kind: LyricsSkinKind.scene,
+    kind: LyricsSkinKind.list,
     scene: (
       rest: 'assets/r.png',
       played: 'assets/p.png',

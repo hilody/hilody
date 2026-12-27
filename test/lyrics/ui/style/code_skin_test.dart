@@ -16,7 +16,6 @@ LyricsListColours _colours(
   background: [background],
   text: text,
   artist: null,
-  secondary: null,
   function: function,
   code: null,
   comment: null,

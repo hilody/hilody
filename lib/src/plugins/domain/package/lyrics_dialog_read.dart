@@ -25,12 +25,13 @@ List<int> dialogGrounds(int background) => [
 /// The keys of a `dialog` skin. Every one is optional; a wrong one gives the
 /// built-in's value with a warning.
 LyricsDialog readLyricsDialog(JsonObject raw, SeekbarFields f) {
-  final dark = _object(raw, 'dark', 'lyrics.dark', f) ?? const {};
+  final dark = lyricsObject(raw, 'dark', 'lyrics.dark', f) ?? const {};
   final colors =
-      _object(raw, 'colors', 'lyrics.colors', f) ?? const <String, Object?>{};
+      lyricsObject(raw, 'colors', 'lyrics.colors', f) ??
+      const <String, Object?>{};
   final darkColors =
-      _object(dark, 'colors', 'lyrics.dark.colors', f) ?? const {};
-  // A code skin lays its dark colours flat; here they are under `colors`.
+      lyricsObject(dark, 'colors', 'lyrics.dark.colors', f) ?? const {};
+  // The colours of the dark theme are under `colors`.
   if (dark.containsKey('background')) warnLyrics(f, 'lyrics.dark.background');
   if (dark.containsKey('frame') && !raw.containsKey('frame')) {
     warnLyrics(f, 'lyrics.dark.frame');
@@ -52,20 +53,6 @@ LyricsDialog readLyricsDialog(JsonObject raw, SeekbarFields f) {
       DialogCorners.round,
     ),
   );
-}
-
-JsonObject? _object(JsonObject raw, String key, String path, SeekbarFields f) {
-  if (!raw.containsKey(key)) return null;
-  final value = asObject(raw[key]);
-  if (value == null) {
-    warnLyrics(
-      f,
-      path,
-      problem: SkinWarningProblem.wrongType,
-      expectedType: SkinExpectedType.object,
-    );
-  }
-  return value;
 }
 
 /// The picture named at `raw.image`; null with a warning when it has none.
@@ -147,11 +134,11 @@ LyricsDialogColours? _colours(JsonObject map, String path, SeekbarFields f) {
 }
 
 DialogFrame? _frame(JsonObject raw, JsonObject dark, SeekbarFields f) {
-  final frame = _object(raw, 'frame', 'lyrics.frame', f);
+  final frame = lyricsObject(raw, 'frame', 'lyrics.frame', f);
   if (frame == null) return null;
   final image = _image(frame, 'lyrics.frame', f);
   if (image == null) return null;
-  final darkFrame = _object(dark, 'frame', 'lyrics.dark.frame', f);
+  final darkFrame = lyricsObject(dark, 'frame', 'lyrics.dark.frame', f);
   final slice = f.number(
     frame,
     'slice',
@@ -178,7 +165,7 @@ DialogFrame? _frame(JsonObject raw, JsonObject dark, SeekbarFields f) {
 }
 
 DialogMarkSpec? _mark(JsonObject raw, SeekbarFields f) {
-  final mark = _object(raw, 'mark', 'lyrics.mark', f);
+  final mark = lyricsObject(raw, 'mark', 'lyrics.mark', f);
   if (mark == null) return null;
   final image = _image(mark, 'lyrics.mark', f);
   if (image == null) return null;
@@ -197,7 +184,7 @@ DialogMarkSpec? _mark(JsonObject raw, SeekbarFields f) {
 
 DialogPortraitSpec _portrait(JsonObject raw, SeekbarFields f) {
   const path = 'lyrics.portrait';
-  final portrait = _object(raw, 'portrait', path, f);
+  final portrait = lyricsObject(raw, 'portrait', path, f);
   if (portrait == null) return dialogDefaultPortrait;
   // The app chooses whose picture it is.
   if (portrait.containsKey('image')) warnLyrics(f, '$path.image');

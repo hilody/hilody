@@ -50,8 +50,9 @@ class CodeLyricsLook extends LyricsStyleLook {
   @override
   bool get alignsLeft => true;
 
+  // With the lines to come in sight, what is not typed is in sight too.
   @override
-  bool get hints => true;
+  bool get hints => drawing.list.upcoming == LyricsOtherLines.hide;
 
   @override
   double listPadding(double side, {required bool centered}) => 0;
@@ -212,7 +213,8 @@ class CodeLyricsLook extends LyricsStyleLook {
   double get deckLineSize => 23;
 
   @override
-  double deckTop(bool low) => drawing.skin != null ? 12 : super.deckTop(low);
+  double deckTop(bool low) =>
+      drawing.list.light != null ? 12 : super.deckTop(low);
 
   // The padding under a row.
   @override

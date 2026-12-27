@@ -37,7 +37,7 @@ import '../translation/translation_ui_host.dart';
 const _id = 'skin-00000000000000000000000000000001';
 
 const _spec = LyricsSpec(
-  kind: LyricsSkinKind.scene,
+  kind: LyricsSkinKind.list,
   scene: (
     rest: 'assets/r.png',
     played: 'assets/p.png',

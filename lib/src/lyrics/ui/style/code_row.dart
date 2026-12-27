@@ -35,6 +35,7 @@ import 'code_gap.dart';
 import 'code_ground.dart';
 import 'code_skin.dart';
 import 'lyric_rows.dart';
+import 'lyrics_skin_paint.dart';
 import 'lyrics_style_look.dart';
 
 export 'code_font.dart' show codeFontFamily;
@@ -257,8 +258,13 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     final blink = _blinkNow(context);
     final changes = Listenable.merge([_parts.active, ?browsing]);
     bool browsed() => (browsing?.value ?? KLocateSide.none) != KLocateSide.none;
-    // A line nobody has sung yet is laid out whole and not shown.
-    final upcoming = _parts.phase == LyricPhase.upcoming;
+    // A line nobody has sung yet, or a sung one the skin hides, is laid out
+    // whole and not shown.
+    final upcoming =
+        _parts.phase == LyricPhase.upcoming &&
+        _list.upcoming == LyricsOtherLines.hide;
+    final gone =
+        _parts.phase == LyricPhase.past && _list.past == LyricsOtherLines.hide;
 
     Widget faded(Widget statement) {
       if (!widget.pressable) {
@@ -269,7 +275,9 @@ class _CodeRowState extends ConsumerState<CodeRow> {
         child: statement,
         builder: (context, child) {
           var opacity = _opacity(browsed());
-          if ((_hovered || _pressed) && !upcoming && opacity < _browsed) {
+          if ((_hovered || _pressed) &&
+              !(upcoming || gone) &&
+              opacity < _browsed) {
             opacity = _browsed;
           }
           return AnimatedOpacity(
@@ -297,7 +305,12 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     );
 
     // Built once here: a line change only turns the opacity of its words.
+    final colorScheme = Theme.of(context).colorScheme;
     Widget content = KGroundAccent(
+      // A skin without a ground of its own still colours the caret and bar.
+      seed: widget.drawing.palette(colorScheme) == null
+          ? lyricsSkinPrimary(widget.drawing.skin, colorScheme)
+          : null,
       builder: (context, ground) {
         final scheme = Theme.of(context).colorScheme;
         final skin = widget.drawing.palette(scheme);
@@ -346,7 +359,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
               // A line nobody can see takes no tap; a screen reader's still
               // does.
               builder: (context, child) => InkWell(
-                onTap: !upcoming || browsed() ? _parts.onTap : null,
+                onTap: !(upcoming || gone) || browsed() ? _parts.onTap : null,
                 excludeFromSemantics: true,
                 hoverColor: onSurface.withValues(alpha: .08),
                 highlightColor: onSurface.withValues(alpha: .16),
@@ -380,11 +393,17 @@ class _CodeRowState extends ConsumerState<CodeRow> {
   double _opacity(bool browsed) {
     final distance = _parts.active.value - _parts.index;
     if (distance == 0) return 1;
-    if (distance < 0) return browsed ? _browsed : 0;
+    if (!browsed) {
+      final hidden = distance < 0 ? _list.upcoming : _list.past;
+      if (hidden == LyricsOtherLines.hide) return 0;
+    } else if (distance < 0) {
+      return _browsed;
+    }
     final set = switch (_parts.dim) {
       LyricsDim.off => 1.0,
       LyricsDim.strong => codeFaintest,
-      LyricsDim.light => _fadeLight[distance.clamp(0, _fadeLight.length - 1)],
+      LyricsDim.light =>
+        _fadeLight[distance.abs().clamp(0, _fadeLight.length - 1)],
     };
     // A skin's colours may not take as much fading as the theme's.
     final floor = widget.drawing
@@ -411,7 +430,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     final base = theme.textTheme.bodyLarge!;
     final app = base.fontFamily;
     final style = TextStyle(
-      fontFamily: _face.family,
+      fontFamily: _face.family ?? app,
       fontFamilyFallback: [?app],
       letterSpacing: 0,
       fontWeight: FontWeight.w400,
@@ -545,7 +564,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
         child: row,
       );
     }
-    if (active == CodeActiveLine.pill) {
+    if (active == CodeActiveLine.fill) {
       return Stack(
         children: [
           Positioned.fill(
@@ -570,11 +589,11 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     }
     return DecoratedBox(
       key: codeRowKey,
-      decoration: !_current
+      decoration: !_current || active == CodeActiveLine.none
           ? const BoxDecoration()
           : switch (active) {
               CodeActiveLine.marker => BoxDecoration(border: bar),
-              CodeActiveLine.none => BoxDecoration(
+              CodeActiveLine.fade => BoxDecoration(
                 gradient: fill == null
                     ? null
                     : LinearGradient(colors: [fill, fill.withValues(alpha: 0)]),
@@ -764,7 +783,9 @@ class _CodeRowState extends ConsumerState<CodeRow> {
       key: ValueKey(_current),
       spans: spans,
       position: _current ? _parts.clock : null,
-      unsung: hint ? codeHintUnsung : 0,
+      unsung: hint || _list.upcoming == LyricsOtherLines.dim
+          ? codeHintUnsung
+          : 0,
       ruby: ruby,
       caret: blink == null
           ? null

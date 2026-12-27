@@ -12,7 +12,7 @@ import 'lyrics_skin_paint.dart' show lyricsSkinColour;
 /// How a face sets code: the size of the words against the line size, their
 /// weight, and the height of their rows against their own size.
 typedef CodeFace = ({
-  String family,
+  String? family,
   double scale,
   FontWeight weight,
   double rowHeight,
@@ -25,12 +25,16 @@ const CodeFace _jetBrains = (
   rowHeight: 1.45,
 );
 
-/// The face of a skin's font; the code font without one. Faces with one weight
+/// The face of a skin's font; a null family is the app's. Faces with one weight
 /// are not emboldened.
 CodeFace codeFace(LyricsSkinFont font) => switch (font) {
-  LyricsSkinFont.sans ||
-  LyricsSkinFont.mono ||
-  LyricsSkinFont.jetbrainsMono => _jetBrains,
+  LyricsSkinFont.sans => (
+    family: null,
+    scale: 0.84,
+    weight: FontWeight.w700,
+    rowHeight: 1.38,
+  ),
+  LyricsSkinFont.mono || LyricsSkinFont.jetbrainsMono => _jetBrains,
   LyricsSkinFont.serif => (
     family: 'serif',
     scale: 0.8,
@@ -86,19 +90,38 @@ typedef CodePalette = ({
   double faintest,
 });
 
-/// Everything a `code` skin changes in how the lines are drawn. The built-in
-/// style is the one that changes nothing.
+/// The statement and comment of the built-in style.
+const CodeStatement codeDefaultStatement = (
+  head: '{artist}.{fn}(',
+  open: '"',
+  close: '"',
+  tail: ');',
+);
+const CodeComment codeDefaultComment = (before: '// ', after: '');
+
+/// The built-in style, said as a skin would.
+// shortcut: stands only while the built-in code style does.
+const LyricsList codeBuiltinList = LyricsList(
+  reveal: LyricsReveal.type,
+  statement: codeDefaultStatement,
+  comment: codeDefaultComment,
+  numbers: true,
+  activeLine: CodeActiveLine.band,
+);
+
+/// Everything a skin changes in how the typed lines are drawn. The built-in
+/// style is the one without a skin.
 class CodeDrawing {
   const CodeDrawing({
     this.skin,
-    this.list = const LyricsList(),
+    this.list = codeBuiltinList,
     this.face = _jetBrains,
   });
 
   factory CodeDrawing.of(LyricsSpec? skin) => CodeDrawing(
     skin: skin,
-    list: skin?.list ?? const LyricsList(),
-    face: codeFace(skin?.font ?? LyricsSkinFont.sans),
+    list: skin?.list ?? codeBuiltinList,
+    face: skin == null ? _jetBrains : codeFace(skin.font),
   );
 
   /// The installed spec, by which its files are found.

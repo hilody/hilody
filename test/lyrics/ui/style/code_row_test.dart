@@ -22,6 +22,7 @@ import 'package:hilody/src/lyrics/ui/style/code_art.dart';
 import 'package:hilody/src/lyrics/ui/style/code_caret.dart';
 import 'package:hilody/src/lyrics/ui/style/code_colors.dart';
 import 'package:hilody/src/lyrics/ui/style/code_ground.dart';
+import 'package:hilody/src/lyrics/ui/style/code_skin.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
 import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
@@ -167,7 +168,11 @@ void main() {
     translation: translation,
     art: art,
     still: still,
-    skin: LyricsSpec(kind: LyricsSkinKind.code, list: code),
+    skin: LyricsSpec(
+      kind: LyricsSkinKind.list,
+      font: LyricsSkinFont.jetbrainsMono,
+      list: code,
+    ),
   );
 
   Finder row(int index) => find.byType(CodeRow).at(index);
@@ -873,10 +878,10 @@ void main() {
   testWidgets('a skin brings its templates, face and colours', (tester) async {
     await pump(
       tester,
-      skin: const LyricsSpec(
-        kind: LyricsSkinKind.code,
+      skin: LyricsSpec(
+        kind: LyricsSkinKind.list,
         font: LyricsSkinFont.vt323,
-        list: LyricsList(
+        list: _typed(
           light: _dark,
           statement: (head: r'$ {fn} ', open: '"', close: '"', tail: ';'),
           comment: (before: '# ', after: ''),
@@ -925,9 +930,10 @@ void main() {
       tester,
       lines: const [LyricLine(Duration.zero, '漢字')],
       reading: const LineReading(ruby: [RubySpan(start: 0, end: 2, text: 'か')]),
-      skin: const LyricsSpec(
-        kind: LyricsSkinKind.code,
-        list: LyricsList(light: _dark, activeLine: CodeActiveLine.marker),
+      skin: LyricsSpec(
+        kind: LyricsSkinKind.list,
+        font: LyricsSkinFont.jetbrainsMono,
+        list: _typed(light: _dark, activeLine: CodeActiveLine.marker),
       ),
     );
     final words = find.byType(KRubyText);
@@ -947,12 +953,11 @@ void main() {
     active.value = 0;
     await skinned(
       tester,
-      const LyricsList(
+      _typed(
         light: (
           background: [0x000000],
           text: 0xFFFFFF,
           artist: null,
-          secondary: null,
           function: null,
           // 3.3 to 1 on the ground, 2.6 to 1 on a dot.
           code: SkinRgbColor(0x606060),
@@ -978,9 +983,10 @@ void main() {
   ) async {
     await pump(
       tester,
-      skin: const LyricsSpec(
-        kind: LyricsSkinKind.code,
-        list: LyricsList(light: _dark, texture: CodeTexture.scanlines),
+      skin: LyricsSpec(
+        kind: LyricsSkinKind.list,
+        font: LyricsSkinFont.jetbrainsMono,
+        list: _typed(light: _dark, texture: CodeTexture.scanlines),
       ),
     );
     final before = CodeGroundPainter.paints;
@@ -1001,9 +1007,10 @@ void main() {
       () => createTestImage(width: 8, height: 8),
     );
     final lines = [for (var i = 0; i < 12; i++) LyricLine(_s(i), 'la $i')];
-    const skin = LyricsSpec(
-      kind: LyricsSkinKind.code,
-      list: LyricsList(pictures: ['assets/a.png']),
+    final skin = LyricsSpec(
+      kind: LyricsSkinKind.list,
+      font: LyricsSkinFont.jetbrainsMono,
+      list: _typed(pictures: ['assets/a.png']),
     );
     List<double> tall() => [
       for (var i = 0; i < 12; i++) tester.getSize(row(i)).height,
@@ -1030,9 +1037,10 @@ void main() {
   ) async {
     await pump(
       tester,
-      skin: const LyricsSpec(
-        kind: LyricsSkinKind.code,
-        list: LyricsList(glow: 4),
+      skin: LyricsSpec(
+        kind: LyricsSkinKind.list,
+        font: LyricsSkinFont.jetbrainsMono,
+        list: _typed(glow: 4),
       ),
     );
     List<Shadow>? glow() {
@@ -1068,9 +1076,10 @@ void main() {
   ) async {
     final look = CodeLyricsLook(
       _lines,
-      skin: const LyricsSpec(
-        kind: LyricsSkinKind.code,
-        list: LyricsList(light: _dark),
+      skin: LyricsSpec(
+        kind: LyricsSkinKind.list,
+        font: LyricsSkinFont.jetbrainsMono,
+        list: _typed(light: _dark),
       ),
     );
     await tester.pumpWidget(
@@ -1102,7 +1111,7 @@ void main() {
     final image = await tester.runAsync(
       () => createTestImage(width: 8, height: 8),
     );
-    const code = LyricsList(
+    final code = _typed(
       statement: (head: '', open: '"', close: '"', tail: ''),
       pictures: ['assets/a.png'],
     );
@@ -1150,9 +1159,10 @@ void main() {
       tester,
       lines: [LyricLine(Duration.zero, pictured(3))],
       reading: const LineReading(ruby: [RubySpan(start: 0, end: 1, text: 'k')]),
-      skin: const LyricsSpec(
-        kind: LyricsSkinKind.code,
-        list: LyricsList(pictures: ['assets/a.png']),
+      skin: LyricsSpec(
+        kind: LyricsSkinKind.list,
+        font: LyricsSkinFont.jetbrainsMono,
+        list: _typed(pictures: ['assets/a.png']),
       ),
       art: {'assets/a.png': image!},
     );
@@ -1182,9 +1192,10 @@ void main() {
         tester,
         textScale: scale,
         lines: [LyricLine(Duration.zero, text)],
-        skin: const LyricsSpec(
-          kind: LyricsSkinKind.code,
-          list: LyricsList(
+        skin: LyricsSpec(
+          kind: LyricsSkinKind.list,
+          font: LyricsSkinFont.jetbrainsMono,
+          list: _typed(
             statement: (head: '', open: '"', close: '"', tail: ');'),
             pictures: ['assets/a.png'],
           ),
@@ -1202,7 +1213,7 @@ void main() {
     active.value = 0;
     await skinned(
       tester,
-      const LyricsList(light: _dark, texture: CodeTexture.ruled),
+      _typed(light: _dark, texture: CodeTexture.ruled),
       translation: 'Đi đi',
     );
     // 25 sp, 0.8 of it, rows 1.45 tall.
@@ -1225,13 +1236,10 @@ void main() {
     tester,
   ) async {
     Offset words() => tester.getTopLeft(within(1, KTextSweep).first);
-    await skinned(tester, const LyricsList(light: _dark));
+    await skinned(tester, _typed(light: _dark));
     final bare = words();
     await tester.pumpWidget(const SizedBox());
-    await skinned(
-      tester,
-      const LyricsList(light: _dark, texture: CodeTexture.guides),
-    );
+    await skinned(tester, _typed(light: _dark, texture: CodeTexture.guides));
     expect(words(), bare);
     final guide = tester.widget<CustomPaint>(
       find.descendant(
@@ -1249,12 +1257,11 @@ void main() {
     active.value = 1;
     await skinned(
       tester,
-      const LyricsList(
+      _typed(
         light: (
           background: [0x101010],
           text: 0xF0F0F0,
           artist: null,
-          secondary: null,
           function: null,
           code: SkinRgbColor(0x909090),
           comment: null,
@@ -1292,13 +1299,12 @@ void main() {
     active.value = 2;
     await skinned(
       tester,
-      const LyricsList(
+      _typed(
         light: (
           background: [0x000000],
           // 4.6 to 1: at 58 % it would read 2 to 1.
           text: 0x767676,
           artist: null,
-          secondary: null,
           function: null,
           code: null,
           comment: null,
@@ -1317,9 +1323,7 @@ void main() {
     clock.value = _s(9);
     await skinned(
       tester,
-      const LyricsList(
-        statement: (head: r'$ {fn} ', open: '"', close: '"', tail: ''),
-      ),
+      _typed(statement: (head: r'$ {fn} ', open: '"', close: '"', tail: '')),
       still: true,
       lines: [
         LyricLine(
@@ -1347,7 +1351,7 @@ void main() {
     active.value = 0;
     await skinned(
       tester,
-      const LyricsList(light: _dark, activeLine: CodeActiveLine.pill),
+      _typed(light: _dark, activeLine: CodeActiveLine.fill),
     );
     final pill =
         tester
@@ -1421,11 +1425,38 @@ void main() {
   });
 }
 
+/// A typed skin that says what the built-in style does.
+LyricsList _typed({
+  LyricsListColours? light,
+  CodeStatement statement = codeDefaultStatement,
+  CodeComment comment = codeDefaultComment,
+  List<String> functions = const [],
+  bool numbers = true,
+  CodeActiveLine activeLine = CodeActiveLine.band,
+  CodeTexture? texture,
+  List<String> pictures = const [],
+  double glow = 0,
+  LyricsOtherLines past = LyricsOtherLines.dim,
+  LyricsOtherLines? upcoming,
+}) => LyricsList(
+  reveal: LyricsReveal.type,
+  light: light,
+  statement: statement,
+  comment: comment,
+  functions: functions,
+  numbers: numbers,
+  activeLine: activeLine,
+  texture: texture,
+  pictures: pictures,
+  glow: glow,
+  past: past,
+  upcoming: upcoming,
+);
+
 const LyricsListColours _dark = (
   background: [0x101010],
   text: 0xF0F0F0,
   artist: null,
-  secondary: null,
   function: null,
   code: null,
   comment: null,

@@ -24,6 +24,9 @@ const Key lyricsLineFillKey = ValueKey('lyrics-line-fill');
 class ListLyricsLook extends LyricsStyleLook {
   const ListLyricsLook();
 
+  @override
+  bool get deckWords => true;
+
   /// The pressable area, the fill behind the current line and its slight
   /// growth.
   @override
