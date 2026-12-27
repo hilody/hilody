@@ -94,6 +94,17 @@ typedef CodeComment = ({String before, String after});
 const CodeStatement codeNoStatement = (head: '', open: '', close: '', tail: '');
 const CodeComment codeNoComment = (before: '', after: '');
 
+/// How the word being sung is told apart besides its colour.
+enum LyricsWordMark { none, pill, underline }
+
+/// The `activeWord` of a list skin. A null [color] leaves the letters as they
+/// are, or on a pill as what reads on it; a null [markColor] is the accent.
+typedef LyricsActiveWord = ({
+  SkinColor? color,
+  LyricsWordMark mark,
+  SkinColor? markColor,
+});
+
 /// What a `list` skin without a scene says. [light] null: the app's colours;
 /// [dark] null: [light] in both themes. Empty [functions] are the app's.
 class LyricsList {
@@ -114,6 +125,7 @@ class LyricsList {
     this.pictures = const [],
     this.glow = 0,
     this.gap = LyricsGap.notes,
+    this.activeWord,
   }) : upcoming =
            upcoming ??
            (identical(reveal, LyricsReveal.type)
@@ -142,6 +154,9 @@ class LyricsList {
 
   /// Typed words keep the eight cells of their own.
   final LyricsGap gap;
+
+  /// Null: the word being sung looks as the sung ones.
+  final LyricsActiveWord? activeWord;
 }
 
 /// The `lyrics` block of `skin.json`. A null colour is the app's own; only a
