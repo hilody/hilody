@@ -426,7 +426,7 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
         child: glow == null
             ? texts(accent, null)
             : WhenPassed(
-                clock: still ? null : position,
+                clock: still && !look.deckClocksStill ? null : position,
                 end: lyricSweepRange(sung.words)?.to ?? Duration.zero,
                 builder: (passed) => texts(accent, passed ? [glow] : null),
               ),

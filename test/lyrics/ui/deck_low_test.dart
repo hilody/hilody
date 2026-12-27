@@ -1354,6 +1354,37 @@ void main() {
       }
     });
 
+    testWidgets('with animations off a glow still waits for the end of the '
+        'line', (tester) async {
+      final playback = LyricPlayback();
+      await _page(
+        tester,
+        resolved: listed(
+          const LyricsList(
+            glow: 4,
+            activeWord: (
+              color: null,
+              mark: LyricsWordMark.pill,
+              markColor: null,
+            ),
+          ),
+        ),
+        lyrics: timed,
+        height: 220,
+        playback: playback,
+        still: true,
+      );
+      List<Shadow>? shadows() => tester
+          .widget<TranslatedLineText>(find.byType(TranslatedLineText))
+          .shadows;
+      playback.report(4100);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(shadows(), isNull);
+      playback.report(7500);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(shadows(), hasLength(1));
+    });
+
     testWidgets('what it hides leaves only the sung line', (tester) async {
       await _page(
         tester,
