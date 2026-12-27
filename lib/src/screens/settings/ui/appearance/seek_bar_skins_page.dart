@@ -397,9 +397,12 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
               : null,
           fallback: star == DrawnBuiltin(kind),
           fallbackLabel: l10n.settingsSeekBarFallbackMark,
-          selectedHint: l10n.settingsSeekBarCardSelectedHint(
-            seekBarStyleTitle(l10n, kind),
-          ),
+          // In the grid a tap on it goes back: it does not customise.
+          selectedHint: widget.all
+              ? null
+              : l10n.settingsSeekBarCardSelectedHint(
+                  seekBarStyleTitle(l10n, kind),
+                ),
           // Tapping Bars while it stands in for an unreadable skin (or
           // while random is on) chooses Bars instead of opening its sheet.
           onReselect: !randomActive && resolved.main == BuiltinSeekStyle(kind)
@@ -458,7 +461,9 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
       unreadable: unreadable,
       fallback: starred,
       fallbackLabel: l10n.settingsSeekBarFallbackMark,
-      selectedHint: l10n.settingsSeekBarCardSelectedHint(skin.name),
+      selectedHint: widget.all
+          ? null
+          : l10n.settingsSeekBarCardSelectedHint(skin.name),
       onReselect: onReselect,
       onLongPress: unreadable ? null : () => _customiseSkin(skin),
     );

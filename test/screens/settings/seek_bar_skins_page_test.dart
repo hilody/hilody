@@ -2781,6 +2781,29 @@ void main() {
       });
     }
 
+    testWidgets('see all: no card says a tap customises it', (tester) async {
+      await pumpSettings(
+        tester,
+        location: SettingsPaths.seekBarAll,
+        reduceMotion: true,
+        scaffold: true,
+        overrides: [
+          _FakeInstalledSkins(
+            AsyncData(
+              InstalledSkinSeekStyles([
+                _skin(1, name: 'Wide', readAsset: (_) async => widePng),
+              ]),
+            ),
+          ).asOverride,
+        ],
+      );
+      final cards = tester.widgetList<KSeekStyleCard>(
+        find.byType(KSeekStyleCard),
+      );
+      expect(cards, isNotEmpty);
+      expect(cards.map((c) => c.selectedHint).nonNulls, isEmpty);
+    });
+
     testWidgets('see all: a style is used, the row comes back with it, Undo '
         'restores', (tester) async {
       final h = await pumpSettings(
