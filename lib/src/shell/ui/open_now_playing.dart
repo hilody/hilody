@@ -1,0 +1,35 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../playback/state/now_playing_panel.dart';
+import 'leave_root_pages.dart';
+import 'now_playing_route.dart';
+
+NowPlayingRoute? _route;
+
+/// Shows Now Playing from wherever the user is: the shell's panel when the
+/// shell is on top, back down to whichever Now Playing is already open, and a
+/// page of its own over anything else. Never two of them.
+void openNowPlaying(WidgetRef ref, GoRouter router) {
+  final navigator = router.routerDelegate.navigatorKey.currentState;
+  if (navigator == null) return;
+  final own = _route;
+  if (own != null && own.isActive) {
+    unawaited(popRootUntil(navigator, (top) => top == own));
+    return;
+  }
+  final config = router.routerDelegate.currentConfiguration;
+  final overShell = config.matches.first is ShellRouteMatch;
+  final panel = ref.read(nowPlayingPanelProvider);
+  if (overShell && (topRouteOf(navigator)?.isFirst ?? false)) {
+    ref.read(nowPlayingPanelProvider.notifier).open();
+  } else if (panel.open) {
+    unawaited(popRootUntil(navigator, (top) => top.isFirst));
+  } else {
+    final route = _route = NowPlayingRoute(router);
+    unawaited(navigator.push(route));
+  }
+}

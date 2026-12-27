@@ -4,13 +4,13 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../playback/domain/small_player.dart';
-import '../../playback/state/now_playing_panel.dart';
 import '../../playback/state/playback_providers.dart';
 import '../../playback/state/small_player_providers.dart';
 import '../../playback/ui/bubble_player.dart';
 import '../../screens/first_run/state/first_run_gate.dart';
 import '../../shell/state/card_slot.dart';
 import '../../shell/state/mobile_sidebar_state.dart';
+import '../../shell/ui/open_now_playing.dart';
 import '../../shell/ui/small_player_swap.dart';
 import '../state/router_provider.dart';
 import '../state/top_routes.dart';
@@ -118,7 +118,7 @@ class _BubbleState extends ConsumerState<_Bubble> {
           builder: (context, covered, _) => BubblePlayer(
             floor: scope.floor,
             hidden: hidden || covered,
-            onOpen: ref.read(nowPlayingPanelProvider.notifier).open,
+            onOpen: () => openNowPlaying(ref, ref.read(routerProvider)),
             cardShows: () => ref.read(cardSlotProvider).shows?.call() ?? false,
           ),
         ),
