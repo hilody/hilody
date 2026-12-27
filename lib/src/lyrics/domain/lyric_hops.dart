@@ -15,7 +15,11 @@ const _fast = 120, _skim = .06; // words closer than this: no hop, no squash
 const _bobWait = 800, _bobEvery = 600, _bobHeight = .1;
 const _squash = 110, _squashY = .24, _squashX = .2;
 const _drop = 500, _dropHeight = .42;
+
+/// How long before its first word the ball starts to fall onto it.
+const ballFall = Duration(milliseconds: _drop);
 const _footGap = .05; // between the ball and the letters
+const _fade = 120; // where one line stands alone: in and out
 
 /// Past this many pixels two baselines are on different rows.
 const _rowSlack = 4;
@@ -49,6 +53,7 @@ typedef BallMotion = ({
   double sy,
   double bob,
   double? drop,
+  double fade,
 });
 
 /// Where to stand on a word: the middle of its letters at [x], their baseline
@@ -86,7 +91,7 @@ int? ballLine(List<LyricLine> lines, int active) {
 
 /// The touches of a song, in its order.
 class LyricHops {
-  LyricHops(List<LyricLine> lines) {
+  LyricHops(this.lines) : _alone = false, _end = null {
     var alone = true;
     for (var i = 0; i < lines.length; i++) {
       final words = lines[i].words;
@@ -102,10 +107,33 @@ class LyricHops {
     }
   }
 
-  final List<LyricTouch> touches = [];
+  /// The ball of a place that shows line [line] alone: nothing to fall from,
+  /// it comes in on the first word and is gone as the next line comes.
+  LyricHops.alone(this.lines, int line)
+    : _alone = true,
+      _end = line + 1 < lines.length ? lines[line + 1].time : null {
+    for (final (k, word) in lines[line].words.indexed) {
+      touches.add(LyricTouch(word.start, line, k, drop: false));
+    }
+  }
 
-  /// What the ball does at [at]; null without one. Equal motions draw alike.
-  BallMotion? motion(Duration at) {
+  final List<LyricLine> lines;
+  final List<LyricTouch> touches = [];
+  final bool _alone;
+  final Duration? _end;
+
+  /// What the ball does at [at] while line [active] is the current one (-1:
+  /// none, or not asked); null without a ball. Equal motions draw alike.
+  BallMotion? motion(Duration at, {int active = -1}) {
+    final motion = _at(at);
+    // A line without word times takes the ball away at once: the clock may
+    // stand just short of it, and only the fall onto the next one is left.
+    return active >= 0 && lines[active].words.isEmpty && motion?.drop == null
+        ? null
+        : motion;
+  }
+
+  BallMotion? _at(Duration at) {
     var low = 0, high = touches.length;
     while (low < high) {
       final mid = (low + high) >> 1;
@@ -121,13 +149,36 @@ class LyricHops {
       double sy = 1,
       double bob = 0,
       double? drop,
-    }) => (from: from, to: to, u: u, sx: sx, sy: sy, bob: bob, drop: drop);
+      double fade = 1,
+    }) => (
+      from: from,
+      to: to,
+      u: u,
+      sx: sx,
+      sy: sy,
+      bob: bob,
+      drop: drop,
+      fade: fade,
+    );
 
-    if (n != null && (n.drop || c == null) && n.time - at <= _ms(_drop)) {
+    if (!_alone &&
+        n != null &&
+        (n.drop || c == null) &&
+        n.time - at <= _ms(_drop)) {
       return on(n, drop: 1 - _millis(n.time - at) / _drop);
     }
-    if (c == null || (c.out != null && at >= c.out!)) return null;
+    final end = _end;
+    if (c == null ||
+        (c.out != null && at >= c.out!) ||
+        (end != null && at >= end)) {
+      return null;
+    }
     final since = _millis(at - c.time);
+    var fade = 1.0;
+    if (_alone) {
+      if (identical(c, touches.first)) fade = math.min(1, since / _fade);
+      if (end != null) fade = math.min(fade, _millis(end - at) / _fade);
+    }
     final gap = n == null ? double.infinity : _millis(n.time - c.time);
     final next = n != null && !n.drop ? n : null;
     final hop = next == null ? 0.0 : math.min(gap, _maxHop);
@@ -148,11 +199,13 @@ class LyricHops {
         u: u,
         sx: 1 + (sx - 1) * round,
         sy: 1 + (sy - 1) * round,
+        fade: fade,
       );
     }
+    final out = c.out ?? (end == null ? null : end - _ms(_fade));
     final wait = math.min(
       leaves,
-      c.out == null ? double.infinity : _millis(c.out! - c.time),
+      out == null ? double.infinity : _millis(out - c.time),
     );
     var bob = 0.0;
     // None on the last word of a song: the clock stops with it, and the ball
@@ -162,7 +215,7 @@ class LyricHops {
       final every = wait / math.max(1, (wait / _bobEvery).round());
       bob = _bobHeight * _arc((since % every) / every);
     }
-    return on(c, sx: sx, sy: sy, bob: bob);
+    return on(c, sx: sx, sy: sy, bob: bob, fade: fade);
   }
 
   /// Whether [motion] changes from one moment to the next.
@@ -170,7 +223,8 @@ class LyricHops {
       motion.to != null ||
       motion.drop != null ||
       motion.bob != 0 ||
-      motion.sx != 1;
+      motion.sx != 1 ||
+      motion.fade != 1;
 }
 
 /// Where the ball of [motion] is, [place] answering for the words it names;
@@ -183,8 +237,14 @@ BallSpot? ballSpot(
   if (from == null) return null;
   final em = from.em;
   double foot(BallPlace p) => p.top - _footGap * p.em;
-  BallSpot spot(double x, double y, {double opacity = 1}) =>
-      (x: x, y: y, em: em, sx: motion.sx, sy: motion.sy, opacity: opacity);
+  BallSpot spot(double x, double y, {double opacity = 1}) => (
+    x: x,
+    y: y,
+    em: em,
+    sx: motion.sx,
+    sy: motion.sy,
+    opacity: opacity * motion.fade,
+  );
 
   if (motion.drop case final u?) {
     return spot(

@@ -155,7 +155,7 @@ class CodeDrawing {
   final CodeFace face;
 
   /// The paths of the pictures it brings.
-  List<String> get art => [?list.caretImage, ...list.pictures];
+  List<String> get art => [?list.caretImage, ...list.pictures, ?list.ballImage];
 
   List<String> get functions =>
       list.functions.isEmpty ? codeFunctions : list.functions;

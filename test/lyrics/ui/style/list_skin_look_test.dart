@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -18,12 +21,16 @@ import 'package:hilody/src/lyrics/ui/style/chat_row.dart';
 import 'package:hilody/src/lyrics/ui/style/lyrics_gap_dots.dart';
 import 'package:hilody/src/lyrics/ui/style/code_ground.dart';
 import 'package:hilody/src/lyrics/ui/style/list_look.dart';
+import 'package:hilody/src/lyrics/ui/style/scene_layer.dart';
 import 'package:hilody/src/lyrics/ui/style/lyrics_style_look.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_list.dart';
+import 'package:hilody/src/playback/data/seek_skin_loader.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
+import 'package:hilody/src/playback/state/seek_skin_providers.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
 import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
 import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
+import 'package:hilody/src/plugins/state/skins/installed_skin_lyrics_source.dart';
 import 'package:hilody/src/text/domain/line_reading.dart';
 import 'package:hilody/src/text/domain/reading_segment.dart';
 import 'package:hilody/src/text/domain/ruby_span.dart';
@@ -68,6 +75,7 @@ Future<LyricsUiHost> _screen(
   String? translation,
   List<Override> extra = const [],
   Color? ground,
+  Widget Function(Widget view)? around,
 }) async {
   final shown = lyrics ?? syncedLyrics(5);
   final host = LyricsUiHost(
@@ -85,10 +93,11 @@ Future<LyricsUiHost> _screen(
       ...extra,
     ],
   );
+  const body = LyricsBody(surface: KLyricsSurface.screen);
   await host.pump(
     tester,
     ground == null
-        ? const LyricsBody(surface: KLyricsSurface.screen)
+        ? around?.call(body) ?? body
         : CoverTintBackground(
             palette: [ground, ground],
             child: const LyricsBody(surface: KLyricsSurface.screen),
@@ -1081,6 +1090,121 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('a ball falls onto the first word of the song, and of the line '
+      'after a stretch without words or word times', (tester) async {
+    // The line that is current 250 ms before each, and the row fallen onto.
+    for (final (line, ms, row) in [
+      (-1, 1750, 0),
+      (1, 11750, 2),
+      (3, 19750, 4),
+    ]) {
+      final playback = await _playing(
+        tester,
+        // A line not sung yet is out of sight: the ball is not.
+        const LyricsList(
+          reveal: LyricsReveal.bounce,
+          light: _night,
+          upcoming: LyricsOtherLines.hide,
+        ),
+        lyrics: _stretches,
+        line: line,
+        ms: ms - 200,
+      );
+      // Between two reports the clock runs by itself.
+      await _play(tester, playback, ms - 200, ms - 100);
+      final high = (await _painted(tester, _accent))!;
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 33));
+      }
+      expect(
+        (await _painted(tester, _accent))!.center.dy,
+        greaterThan(high.center.dy),
+        reason: '$ms',
+      );
+      await _seek(tester, playback, ms);
+      final ball = (await _painted(tester, _accent))!;
+      final sweeps = find.byType(KTextSweep);
+      // The timed rows come in order; the row without word times has none.
+      final word = _wordRect(tester, const {0: 0, 2: 1, 4: 2}[row]!, 0);
+      expect(sweeps, findsNWidgets(3));
+      expect(ball.center.dx, closeTo(word.center.dx, 2), reason: '$ms');
+      expect(ball.bottom, lessThan(word.top), reason: '$ms');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('the ball is gone as soon as a line without word times is the '
+      'current one', (tester) async {
+    for (final (line, ms) in [
+      // The clock may stand just short of the line.
+      (1, 5990),
+      (1, 7000),
+      (3, 15990),
+      (3, 16500),
+    ]) {
+      await _playing(
+        tester,
+        _bouncing,
+        lyrics: _stretches,
+        line: line,
+        ms: ms,
+      );
+      expect(await _painted(tester, _accent), isNull, reason: '$ms');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('a picture stands for the ball, the dot where it does not '
+      'decode', (tester) async {
+    const green = Color(0xFF00FF00);
+    final image = (await tester.runAsync(() {
+      final recorder = ui.PictureRecorder();
+      Canvas(recorder).drawRect(
+        const Rect.fromLTWH(0, 0, 48, 48),
+        Paint()..color = green,
+      );
+      return recorder.endRecording().toImage(48, 48);
+    }))!;
+    addTearDown(image.dispose);
+    for (final broken in [false, true]) {
+      final playback = LyricPlayback();
+      await _screen(
+        tester,
+        _skin(
+          const LyricsList(
+            reveal: LyricsReveal.bounce,
+            light: _night,
+            ballImage: 'assets/ball.png',
+          ),
+        ),
+        lyrics: _bounce(),
+        playback: playback,
+        extra: [seekSkinLoaderProvider.overrideWithValue(_Loader(image))],
+        around: (view) => LyricsSceneScope(
+          files: LyricsSceneFiles(
+            'ball',
+            (_) async => broken ? null : Uint8List(1),
+          ),
+          child: view,
+        ),
+      );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await _seek(tester, playback, 4600);
+      final picture = await _painted(tester, green);
+      final dot = await _painted(tester, _accent);
+      expect(picture == null, broken, reason: '$broken');
+      expect(dot == null, !broken, reason: '$broken');
+      if (picture != null) {
+        final word = _wordRect(tester, 1, 1);
+        expect(picture.center.dx, closeTo(word.center.dx, 2));
+        expect(picture.bottom, lessThan(word.top + 2));
+      }
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('a ball at rest is not drawn again', (tester) async {
     // 1200 ms apart: it waits from the squash of one touch until 700 ms.
     final playback = await _playing(
@@ -1154,6 +1278,37 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 }
+
+/// Two words a line: after an intro, a stretch without words and a line
+/// without word times, each followed by a timed line.
+final _stretches = Lyrics(
+  lines: [
+    for (final (time, text) in const [
+      (2000, 'aa bb'),
+      (6000, ''),
+      (12000, 'cc dd'),
+      (16000, 'only the line'),
+      (20000, 'ee ff'),
+    ])
+      LyricLine(
+        Duration(milliseconds: time),
+        text,
+        words: text.length != 5
+            ? const []
+            : [
+                for (var k = 0; k < 2; k++)
+                  LyricWord(
+                    Duration(milliseconds: time + k * 600),
+                    Duration(milliseconds: time + k * 600 + 300),
+                    k * 3,
+                    k * 3 + 2,
+                  ),
+              ],
+      ),
+  ],
+  synced: true,
+  origin: LyricsOrigin.tag,
+);
 
 /// A marker is opaque, so the ball is drawn over the words: seen in flight.
 const LyricsList _marked = LyricsList(
@@ -1281,6 +1436,22 @@ Rect _wordRect(WidgetTester tester, int line, int word) {
       .first
       .toRect();
   return MatrixUtils.transformRect(paragraph.getTransformTo(null), box);
+}
+
+class _Loader extends SeekSkinLoader {
+  const _Loader(this.image);
+
+  final ui.Image image;
+
+  @override
+  Future<SkinImageResult> decode(
+    String name,
+    Uint8List bytes, {
+    required double boxWidth,
+    required double boxHeight,
+    required double dpr,
+    int frames = 1,
+  }) async => SkinImageDecoded(image.clone());
 }
 
 /// Lines timed word by word.

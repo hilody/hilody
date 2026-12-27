@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
@@ -6,6 +10,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/lyric_hops.dart';
 import '../lyric_clock.dart';
+
+/// The side of a picture that stands for the ball, in em.
+const double _pictureSize = .46;
+
+/// Rows may still be moving when the clock last speaks.
+const Duration _settleAfter = Duration(milliseconds: 400);
 
 /// Marks the layer the ball is drawn on (tests find it).
 const Key bounceBallKey = ValueKey('bounce-ball');
@@ -27,6 +37,8 @@ class BounceBall extends StatefulWidget {
     this.pill = false,
     this.over = false,
     this.skip = const {},
+    this.picture,
+    this.row,
     required this.child,
   });
 
@@ -45,6 +57,13 @@ class BounceBall extends StatefulWidget {
 
   /// Lines the ball cannot stand on: their words are not the ones timed.
   final Set<int> skip;
+
+  /// Drawn in place of the dot.
+  final ui.Image? picture;
+
+  /// Line [line] of a list whose current line is [active]: the ball is drawn
+  /// here only while this row holds it. Null: always here.
+  final ({int line, ValueListenable<int> active})? row;
   final Widget child;
 
   @override
@@ -54,29 +73,33 @@ class BounceBall extends StatefulWidget {
 class _BounceBallState extends State<BounceBall> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
-    final BounceBall(
-      :hops,
-      :built,
-      :clock,
-      :color,
-      :pill,
-      :over,
-      :skip,
-      :child,
-    ) = widget;
+    final BounceBall(:hops, :clock, :row, :over, :child) = widget;
+    Widget ball(int active) => _Ball(
+      key: bounceBallKey,
+      hops: hops,
+      active: active,
+      built: widget.built,
+      clock: clock!,
+      color: widget.color,
+      pill: widget.pill,
+      skip: widget.skip,
+      picture: widget.picture,
+      vsync: this,
+    );
     final layer = Positioned.fill(
       child: RepaintBoundary(
         child: clock == null
             ? const SizedBox()
-            : _Ball(
-                key: bounceBallKey,
-                hops: hops,
-                built: built,
-                clock: clock,
-                color: color,
-                pill: pill,
-                skip: skip,
-                vsync: this,
+            : row == null
+            ? ball(-1)
+            // The rows beside the current line are not built again when the
+            // ball comes to one of them.
+            : ValueListenableBuilder(
+                valueListenable: row.active,
+                builder: (_, active, _) =>
+                    ballLine(hops.lines, active) == row.line
+                    ? ball(active)
+                    : const SizedBox(),
               ),
       ),
     );
@@ -92,21 +115,25 @@ class _Ball extends LeafRenderObjectWidget {
   const _Ball({
     super.key,
     required this.hops,
+    required this.active,
     required this.built,
     required this.clock,
     required this.color,
     required this.pill,
     required this.skip,
+    required this.picture,
     required this.vsync,
   });
 
   final TickerProvider vsync;
   final LyricHops hops;
+  final int active;
   final Map<int, BuildContext> built;
   final ValueListenable<Duration> clock;
   final Color color;
   final bool pill;
   final Set<int> skip;
+  final ui.Image? picture;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
@@ -129,9 +156,12 @@ class _RenderBall extends RenderBox {
   late Color _color;
   late bool _pill;
   late Set<int> _skip;
+  late int _active;
+  ui.Image? _picture;
 
-  /// The motion as last drawn; null when nothing was.
-  BallMotion? _painted;
+  /// Where the ball was last drawn; null when it was not.
+  BallSpot? _painted;
+  Timer? _settle;
 
   /// A row that is built again may have moved its words.
   void update(_Ball widget) {
@@ -140,6 +170,8 @@ class _RenderBall extends RenderBox {
     _color = widget.color;
     _pill = widget.pill;
     _skip = widget.skip;
+    _active = widget.active;
+    _picture = widget.picture;
     if (_clock != widget.clock) {
       if (attached) _clock?.removeListener(_moved);
       _clock = widget.clock;
@@ -153,10 +185,21 @@ class _RenderBall extends RenderBox {
     final other => other.value,
   };
 
-  /// Repaints only if the ball would differ, and runs the ticker only while
-  /// it is on the move.
+  BallMotion? get _motion => _hops.motion(_now, active: _active);
+
+  BallSpot? _spot() {
+    final motion = hasSize ? _motion : null;
+    return motion == null ? null : ballSpot(motion, _place);
+  }
+
+  /// Repaints only if the ball would differ.
+  void _check() {
+    if (_spot() != _painted) markNeedsPaint();
+  }
+
+  /// Runs the ticker only while the ball is on the move.
   void _moved() {
-    final motion = _hops.motion(_now);
+    final motion = _motion;
     final moving =
         motion != null &&
         LyricHops.moves(motion) &&
@@ -169,7 +212,11 @@ class _RenderBall extends RenderBox {
     } else if (!_ticker.isActive) {
       _ticker.start();
     }
-    if (motion != _painted) markNeedsPaint();
+    _check();
+    // A pause or a seek may leave no further tick while the words under the
+    // ball still roll.
+    _settle?.cancel();
+    _settle = _ticker.isActive ? null : Timer(_settleAfter, _check);
   }
 
   @override
@@ -182,6 +229,7 @@ class _RenderBall extends RenderBox {
   void detach() {
     _clock?.removeListener(_moved);
     _ticker.stop();
+    _settle?.cancel();
     super.detach();
   }
 
@@ -199,21 +247,38 @@ class _RenderBall extends RenderBox {
 
   @override
   void paint(PaintingContext context, Offset offset) {
-    final motion = _hops.motion(_now);
-    final spot = motion == null ? null : ballSpot(motion, _place);
     // Without a place yet, the next tick asks again.
-    _painted = spot == null ? null : motion;
+    final spot = _painted = _spot();
     if (spot == null) return;
-    final width = ballSize * spot.em * spot.sx;
-    final height = ballSize * spot.em * spot.sy;
-    context.canvas.drawOval(
-      Rect.fromLTWH(
-        spot.x - width / 2,
-        spot.y - height,
-        width,
-        height,
-      ).shift(offset),
-      Paint()..color = _color.withValues(alpha: _color.a * spot.opacity),
+    final picture = _picture;
+    final side = (picture == null ? ballSize : _pictureSize) * spot.em;
+    final longest = picture == null
+        ? 1
+        : math.max(picture.width, picture.height);
+    final width =
+        side * spot.sx * (picture == null ? 1 : picture.width / longest);
+    final height =
+        side * spot.sy * (picture == null ? 1 : picture.height / longest);
+    final box = Rect.fromLTWH(
+      spot.x - width / 2,
+      spot.y - height,
+      width,
+      height,
+    ).shift(offset);
+    if (picture == null) {
+      context.canvas.drawOval(
+        box,
+        Paint()..color = _color.withValues(alpha: _color.a * spot.opacity),
+      );
+      return;
+    }
+    context.canvas.drawImageRect(
+      picture,
+      Offset.zero & Size(picture.width.toDouble(), picture.height.toDouble()),
+      box,
+      Paint()
+        ..color = Color.fromRGBO(0, 0, 0, spot.opacity)
+        ..filterQuality = FilterQuality.medium,
     );
   }
 

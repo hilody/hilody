@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +16,7 @@ import '../deck_ground.dart' show deckGroundCorners;
 import '../lyric_clock.dart' show LyricRange;
 import '../lyrics_text_styles.dart' show LyricsDimFloor;
 import 'bounce_ball.dart';
+import 'code_art.dart';
 import 'code_ground.dart';
 import 'code_skin.dart';
 import 'list_look.dart';
@@ -105,7 +107,8 @@ class ListSkinLook extends ListLyricsLook {
   // of this one.
   @override
   LyricRange? clockRange(int index, LyricRange? words) {
-    if (!_bounces || words == null) return words;
+    if (!_bounces) return words;
+    if (words == null) return _fallRange(index);
     final from = lines[index].time;
     final next = index + 1 < lines.length ? lines[index + 1].time : null;
     return (
@@ -113,6 +116,22 @@ class ListSkinLook extends ListLyricsLook {
       to: next != null && next > words.to ? next : words.to,
     );
   }
+
+  @override
+  LyricRange? get introRange => _bounces ? _fallRange(-1) : null;
+
+  /// The fall onto the first word the ball comes to after line [active].
+  LyricRange? _fallRange(int active) {
+    final next = ballLine(lines, active);
+    if (next == null) return null;
+    final first = lines[next].words.first.start;
+    return (from: first - ballFall, to: first);
+  }
+
+  bool get _pill => drawing.list.activeWord?.mark == LyricsWordMark.pill;
+
+  ui.Image? _picture(BuildContext context) =>
+      CodeArtScope.of(context, drawing.list.ballImage);
 
   @override
   Widget? under(LyricsOverParts parts) {
@@ -336,23 +355,24 @@ class ListSkinLook extends ListLyricsLook {
     final replaced =
         parts.translation?.replace == true && parts.translation?.text != null;
     replaced ? _replaced.add(parts.index) : _replaced.remove(parts.index);
+    // A still picture is never attached, and shows the ball all the same.
+    final still = _browsing == null;
+    final picture = _bounces ? _picture(context) : null;
     final bouncing =
-        _bounces &&
-        parts.phase == LyricPhase.current &&
-        parts.line.words.isNotEmpty &&
-        !replaced &&
-        !MediaQuery.disableAnimationsOf(context);
+        !replaced && (still || !MediaQuery.disableAnimationsOf(context));
     // Outside what fades a hidden line, so the ball shows on it.
     Widget balled(Widget words) => !_bounces
         ? words
         : BounceBall(
             hops: _hops,
-            built: _built,
+            built: still ? {parts.index: context} : _built,
+            row: (line: parts.index, active: parts.active),
             clock: bouncing ? parts.clock : null,
             color: accent,
-            pill: drawing.list.activeWord?.mark == LyricsWordMark.pill,
+            pill: _pill,
             over: _mark == CodeActiveLine.marker,
             skip: _replaced,
+            picture: picture,
             child: words,
           );
 
@@ -426,12 +446,19 @@ class ListSkinLook extends ListLyricsLook {
   }
 
   @override
-  Widget backdrop(Widget view) => _SkinGround(look: this, child: view);
+  Widget backdrop(Widget view) => _art(_SkinGround(look: this, child: view));
+
+  /// [ground] with the pictures the skin brings.
+  Widget _art(Widget ground) =>
+      drawing.art.isEmpty ? ground : CodeArt.of(drawing, child: ground);
 
   @override
   // The seconds of its dots are read through a scope.
-  Widget stillPicture(Widget lines) =>
-      _dots ? ProviderScope(child: backdrop(lines)) : backdrop(lines);
+  Widget stillPicture(Widget lines) {
+    // Its pictures are handed to it, not decoded here.
+    final ground = _SkinGround(look: this, child: lines);
+    return _dots ? ProviderScope(child: ground) : ground;
+  }
 
   @override
   Widget frame(LyricsStage stage, Widget Function(double height) list) =>
@@ -448,7 +475,7 @@ class ListSkinLook extends ListLyricsLook {
 
   @override
   Widget deckGround(Widget page) =>
-      _SkinGround(look: this, corners: deckGroundCorners, child: page);
+      _art(_SkinGround(look: this, corners: deckGroundCorners, child: page));
 }
 
 /// [child] on the ground of the skin, the accent of the theme turned into the
