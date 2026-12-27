@@ -151,6 +151,60 @@ void main() {
     }
   });
 
+  testWidgets('a still picture is asked once and given up with the page', (
+    tester,
+  ) async {
+    final app = FakeSponsoredApp()..telegram.cover = pixel;
+    final video = file(app, 1, [1, 2, 3]);
+    app.ads([ad(1, media: TgAdMedia(TgAdMediaKind.video, video))]);
+    app.telegram.holds['thumbnail'] = Completer<void>().future;
+    // A player keeps the connection of the account open.
+    final player = app.source.open(
+      CloudOpenRequest(
+        http: app.http,
+        accountUid: 'uid1',
+        login: FakeLogin(),
+        loginGeneration: 'g1',
+      ),
+    );
+    await (player as AccountSponsored).sponsored(folder, cancel: CancelToken());
+    final scroll = ScrollController();
+    final feed = await showAds(tester, app, controller: scroll);
+    scroll.jumpTo(900);
+    await settle(tester);
+    expect(find.byType(SponsoredRow), findsNothing);
+    scroll.jumpTo(0);
+    await settle(tester);
+    expect(find.byType(SponsoredRow), findsOneWidget);
+    expect(app.telegram.count('thumbnail'), 1);
+
+    var ended = false;
+    unawaited(feed.still(video).then((_) => ended = true));
+    await settle(tester);
+    expect(ended, isFalse);
+    feed.dispose();
+    await settle(tester);
+
+    expect(ended, isTrue);
+    expect(app.telegram.clients.last.closed, isFalse);
+    await (player as ClosableProvider).close();
+    await done(tester, feed);
+  });
+
+  testWidgets('a broken still picture leaves one play mark', (tester) async {
+    final app = FakeSponsoredApp()
+      ..telegram.cover = Uint8List.fromList([0, 1, 2]);
+    app.ads([
+      ad(1, media: TgAdMedia(TgAdMediaKind.video, file(app, 1, [1, 2, 3]))),
+    ]);
+    final feed = await showAds(tester, app);
+    expect(tester.takeException(), isNull);
+    expect(find.byType(SponsoredStill), findsOneWidget);
+    expect(find.byIcon(KIcons.playCircle), findsOneWidget);
+    expect(find.byIcon(KIcons.image), findsNothing);
+    await done(tester, feed);
+  });
+
   testWidgets('a broken picture stays a still of the same size', (
     tester,
   ) async {

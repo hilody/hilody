@@ -726,7 +726,9 @@ class _Picture extends StatelessWidget {
           bytes,
           fit: BoxFit.cover,
           excludeFromSemantics: true,
-          errorBuilder: (_, _, _) => empty,
+          // [mark] is drawn over it already.
+          errorBuilder: (_, _, _) =>
+              mark == null ? empty : const SponsoredStill(child: SizedBox()),
         );
         return ClipRRect(
           borderRadius: round ? BorderRadius.circular(_photo) : KRadius.sm,

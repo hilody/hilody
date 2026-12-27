@@ -761,6 +761,7 @@ void main() {
       await scan(tester, app);
 
       expect(flow.step, AccountStep.password);
+      expect(flow.linkSeconds, isNull);
       await tester.enterText(find.byType(TextField), secret);
       await tester.pump();
       await tap(tester, 'Đăng nhập');
@@ -847,6 +848,40 @@ void main() {
         await send(tester, const Duration(seconds: 5));
         expect(find.text('Mã tự đổi sau 5 giây'), findsOneWidget);
         expect(covered, findsNothing);
+        await done(tester);
+      });
+
+      testWidgets('with a ring that shows on white in the dark theme', (
+        tester,
+      ) async {
+        app.scripts = true;
+        slept = Duration.zero;
+        flow = AccountFlow(app, now: app.now);
+        await show(
+          tester,
+          TelegramSignInPage(flow: flow, onDone: (_) {}),
+          size: desktop,
+          brightness: Brightness.dark,
+        );
+        void visible(String when) {
+          final ring = find.descendant(
+            of: find.byType(SignInQrBox),
+            matching: find.byType(CircularProgressIndicator),
+          );
+          final color = Color.alphaBlend(
+            tester.widget<CircularProgressIndicator>(ring).color ??
+                Theme.of(tester.element(ring)).colorScheme.primary,
+            Colors.white,
+          );
+          final contrast = 1.05 / (color.computeLuminance() + 0.05);
+          expect(contrast, greaterThan(3), reason: when);
+          expect(tester.getSize(ring).width, KIconSize.lg, reason: when);
+        }
+
+        visible('getting a code');
+        await send(tester, const Duration(seconds: 1));
+        await wait(tester, 1);
+        visible('changing the code');
         await done(tester);
       });
 
