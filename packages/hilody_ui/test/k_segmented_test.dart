@@ -671,15 +671,20 @@ void _iconSegmentTests() {
       expect(find.byIcon(Icons.light_mode), findsOneWidget);
     });
 
-    testWidgets('a set of icons is drawn whole, in order', (tester) async {
+    testWidgets('a set of icons is drawn whole, left to right also in RTL', (
+      tester,
+    ) async {
       const all = [Icons.skip_previous, Icons.pause, Icons.close];
       await tester.pumpWidget(
         host(
-          _icons(
-            segments: const [
-              KSegment(value: 'light', label: 'Một', icons: all),
-              KSegment(value: 'dark', label: 'Hai', icons: [Icons.add]),
-            ],
+          Directionality(
+            textDirection: TextDirection.rtl,
+            child: _icons(
+              segments: const [
+                KSegment(value: 'light', label: 'Một', icons: all),
+                KSegment(value: 'dark', label: 'Hai', icons: [Icons.add]),
+              ],
+            ),
           ),
         ),
       );

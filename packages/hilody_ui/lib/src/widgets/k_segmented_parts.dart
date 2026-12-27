@@ -151,6 +151,8 @@ class KSegmentedPart extends StatelessWidget {
       fit: BoxFit.scaleDown,
       child: Row(
         mainAxisSize: MainAxisSize.min,
+        // Buttons keep their order in right-to-left, like transport controls.
+        textDirection: TextDirection.ltr,
         children: [for (final i in all) Icon(i, color: fg, size: KIconSize.sm)],
       ),
     ),
