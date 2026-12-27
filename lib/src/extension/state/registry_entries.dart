@@ -376,6 +376,31 @@ class FolderInsert {
   final WidgetBuilder builder;
 }
 
+/// What the app says when deleting an account of a source whose sign-in is a
+/// session at a server.
+class CloudSignOutTexts {
+  const CloudSignOutTexts({
+    required this.failed,
+    this.done,
+    this.lead,
+    this.kept,
+  });
+
+  /// The first paragraph of the delete question. Null = none.
+  final String Function(BuildContext context)? lead;
+
+  /// The last line of the delete question: what stays at the server. Null =
+  /// the common one.
+  final String Function(BuildContext context)? kept;
+
+  /// The sentence after "account deleted" when the session may still be alive:
+  /// how the user ends it.
+  final String Function(BuildContext context) failed;
+
+  /// Replaces "account deleted" when the session has ended. Null = keep it.
+  final String Function(BuildContext context, String name)? done;
+}
+
 /// A cloud source and how the app shows it.
 class CloudSourceEntry {
   const CloudSourceEntry({
@@ -389,6 +414,8 @@ class CloudSourceEntry {
     this.requiredFeature,
     this.folderInserts,
     this.sharesWithAi = true,
+    this.signOut,
+    this.lapsedText,
   });
 
   final CloudSource source;
@@ -422,4 +449,13 @@ class CloudSourceEntry {
 
   /// False = nothing about this source's songs may reach the AI.
   final bool sharesWithAi;
+
+  /// Null = deleting an account says nothing about signing out. With it, the
+  /// delete question stays open while the server is asked.
+  final CloudSignOutTexts? signOut;
+
+  /// The whole text under the title of the locked page when Pro could not be
+  /// checked again in time and an account is kept: how to go on without a new
+  /// sign-in. Null = the common one.
+  final String Function(BuildContext context)? lapsedText;
 }

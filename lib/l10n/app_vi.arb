@@ -12892,8 +12892,26 @@
       }
     }
   },
-  "cloudLockedMessage": "Đăng nhập Hilody ở Cài đặt › Tài khoản để dùng tiếp. Tài khoản {name} và bài trong Thư viện giữ nguyên.",
+  "cloudLockedMessage": "Đăng nhập Hilody ở Cài đặt › Tài khoản để dùng tiếp. Bài đã giữ còn nguyên trên máy, nhưng chưa nghe được. Tài khoản {name} và bài trong Thư viện giữ nguyên.",
   "@cloudLockedMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudLockedOutTitle": "{name} cần Hilody Pro. Máy này đang không có Pro.",
+  "@cloudLockedOutTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudLockedLapsedTitle": "Hilody chưa kiểm tra lại được Pro trong 30 ngày qua.",
+  "cloudLockedLapsedNoAccount": "Nối mạng rồi mở lại Hilody để dùng tiếp.",
+  "cloudLockedLapsedMessage": "Nối mạng rồi mở lại Hilody để dùng tiếp, không phải đăng nhập lại {name}. Bài đã giữ trên máy vẫn nghe được. Tài khoản {name} và bài trong Thư viện giữ nguyên.",
+  "@cloudLockedLapsedMessage": {
     "placeholders": {
       "name": {
         "type": "String"
