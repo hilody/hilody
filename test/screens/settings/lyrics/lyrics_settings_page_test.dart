@@ -1,11 +1,18 @@
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/plugins/state/skins/installed_skin_lyrics_source.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/icon_button_finders.dart';
 import '../support/settings_host.dart';
+
+class _NoSkins extends InstalledLyricsSkinsSourceNotifier {
+  @override
+  AsyncValue<List<InstalledLyricsSkinRecord>> build() => const AsyncData([]);
+}
 
 const _mobile = Size(400, 3000);
 const _desktop = Size(1400, 3000);
@@ -15,8 +22,14 @@ Future<SettingsHarness> _open(
   String location = SettingsPaths.lyrics,
   Size size = _mobile,
   double textScale = 1,
-}) =>
-    pumpSettings(tester, location: location, size: size, textScale: textScale);
+}) => pumpSettings(
+  tester,
+  location: location,
+  size: size,
+  textScale: textScale,
+  // The style page lists the lyrics skins, which needs a database.
+  overrides: [installedLyricsSkinsSourceProvider.overrideWith(_NoSkins.new)],
+);
 
 Finder _row(String title) =>
     find.ancestor(of: find.text(title), matching: find.byType(SetupValueRow));
