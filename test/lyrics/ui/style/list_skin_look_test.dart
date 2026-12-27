@@ -1147,7 +1147,7 @@ Future<void> _play(
 
 /// The picture [boundary] last drew: another one once it draws again.
 Layer? _picture(RenderObject boundary) =>
-    (boundary.debugLayer! as ContainerLayer).firstChild;
+    boundary.debugLayer!.firstChild;
 
 /// The box of the pixels of exactly [colour], in the view.
 Future<Rect?> _painted(WidgetTester tester, Color colour) async {
