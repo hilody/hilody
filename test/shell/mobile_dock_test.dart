@@ -511,17 +511,17 @@ void main() {
     });
 
     for (final inset in [24.0, 48.0]) {
-      testWidgets('a Settings page keeps the system inset $inset', (
+      testWidgets('a page below Settings keeps the system inset $inset', (
         tester,
       ) async {
         _view(tester, bottom: inset);
         final c = await pumpHilodyApp(tester, width: 400, height: 800);
-        c.read(routerProvider).go('/settings');
+        c.read(routerProvider).go('/settings/about');
         await tester.pumpAndSettle();
         expect(bottomBar(), findsNothing);
         expect(find.byType(MobileDock), findsNothing);
         final pad = MediaQuery.paddingOf(
-          tester.element(find.text('Appearance')),
+          tester.element(find.byType(PageHeader)),
         ).bottom;
         expect(pad, inset);
       });

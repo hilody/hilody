@@ -110,6 +110,8 @@ void main() {
     testWidgets('the list floats over the chat, as wide as the message box, '
         'and a tap on a row chooses it on $name', (tester) async {
       await _pump(tester, size: size);
+      // The phone's idle box is one line: open it first.
+      await focusComposer(tester);
       final before = tester.getRect(find.byType(TextField));
       final greeting = tester.getRect(find.byType(ChatEmptyGreeting));
       await _open(tester);
@@ -208,7 +210,9 @@ void main() {
   testWidgets('a press begun over a closed list leaves the next one open', (
     tester,
   ) async {
-    await _pump(tester, size: _phone);
+    // Desktop: on the phone shell lifting that finger is a tap outside, which
+    // takes the focus, and the list with it.
+    await _pump(tester);
     await _open(tester);
     final held = await tester.startGesture(const Offset(200, 80));
     await tester.enterText(find.byType(TextField), 'abc');

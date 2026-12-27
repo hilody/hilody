@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 
 import '../../../plugins/data/store/plugin_row_types.dart';
 import '../../../database/tables.dart' show PluginRow;
@@ -6,9 +9,11 @@ import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/state/plugin_store_providers.dart';
 import '../../domain/online/lyrics_source.dart';
 import '../../domain/online/playing_source_row.dart';
-import '../../domain/online/source_prefs.dart';
-import '../lyrics_settings.dart';
+import '../../domain/online/source_order.dart';
+import 'online_lookup_providers.dart' show onlineCacheStoreProvider;
 import 'source_problem.dart';
+
+final _log = Logger('lyrics_sources');
 
 /// The origin of a plugin row as the lyrics module knows it; null for one
 /// this build does not know.
@@ -22,15 +27,48 @@ LyricsSourceOrigin? lyricsOriginOf(String wire) =>
 
 bool _isLyrics(PluginRow row) => row.kind == PluginKind.lyrics.wire;
 
-/// Whether the plugin list and the configuration status of every lyrics
-/// plugin have a value. Until then the source list is empty or a plugin looks
-/// askable, which is not "no plugin" or "ready": callers show loading and
-/// ask nobody. A failing plugin stream stays "not loaded" (the lyrics stay in
-/// the loading state); a failing status of one plugin counts as loaded and
-/// that plugin is shown as broken.
+/// The install ids of the lyrics plugins as one value: it changes with the set
+/// only, not with a write to a plugin row. Null while the plugins load.
+final _lyricsIdsProvider = Provider<String?>((ref) {
+  final rows = ref.watch(installedPluginsProvider).value;
+  if (rows == null) return null;
+  return ([
+    for (final row in rows)
+      if (_isLyrics(row)) row.installId,
+  ]..sort()).join(' ');
+});
+
+/// How the sources answered so far, read once for each set of plugins: lyrics
+/// saved meanwhile must not reorder the sources under a running lookup. Empty
+/// when the read fails, which leaves the install order.
+final _historyProvider = FutureProvider<Map<String, SourceHistory>>((ref) {
+  final ids = ref.watch(_lyricsIdsProvider);
+  if (ids == null) return Completer<Map<String, SourceHistory>>().future;
+  if (ids.isEmpty) return const {};
+  return _readHistory(ref);
+});
+
+Future<Map<String, SourceHistory>> _readHistory(Ref ref) async {
+  try {
+    return await ref.read(onlineCacheStoreProvider).historyByProvider();
+  } on Object catch (e) {
+    _log.warning('source history failed: ${e.runtimeType}');
+    return const {};
+  }
+}
+
+/// Whether the plugin list, the order of the sources and the configuration
+/// status of every lyrics plugin have a value. Until then the source list is
+/// empty or a plugin looks askable, which is not "no plugin" or "ready":
+/// callers show loading and ask nobody. A failing plugin stream stays "not
+/// loaded" (the lyrics stay in the loading state); a failing status of one
+/// plugin counts as loaded and that plugin is shown as broken.
 final lyricsSourcesLoadedProvider = Provider<bool>((ref) {
   final rows = ref.watch(installedPluginsProvider).value;
   if (rows == null) return false;
+  // The first read only: a later one keeps the old order until it is done, so
+  // lyrics on screen do not go back to loading.
+  if (!ref.watch(_historyProvider).hasValue) return false;
   for (final row in rows) {
     if (!_isLyrics(row)) continue;
     if (ref.watch(pluginConfigStatusProvider(row.installId)).isLoading) {
@@ -40,14 +78,13 @@ final lyricsSourcesLoadedProvider = Provider<bool>((ref) {
   return true;
 });
 
-/// The live lyrics plugins in the user's order, each with its switch and
-/// problem. Empty until [lyricsSourcesLoadedProvider]. A plugin that was never
-/// ordered follows the saved ones in install order and starts on only when it
-/// came from a repository; a removed plugin drops out.
+/// The live lyrics plugins in the order they are asked ([orderSources]), each
+/// with its problem. Callers wait for [lyricsSourcesLoadedProvider] before they
+/// use it. Installed is used, wherever it came from; a removed plugin drops
+/// out.
 final lyricsSourcesProvider = Provider<List<LyricsSource>>((ref) {
   final rows = ref.watch(installedPluginsProvider).value;
   if (rows == null) return const [];
-  final saved = ref.watch(lyricsOnlineSourcesProvider);
   final installed = <LyricsSource>[];
   for (final row in rows) {
     if (!_isLyrics(row)) continue;
@@ -60,85 +97,17 @@ final lyricsSourcesProvider = Provider<List<LyricsSource>>((ref) {
         name: row.name,
         version: row.version,
         origin: origin,
-        enabled: defaultSourceEnabled(origin),
+        enabled: true,
         problem: problem,
         pausedUntil: pausedUntil,
       ),
     );
   }
-  return applySourcePrefs(saved, installed);
+  return orderSources(installed, ref.watch(_historyProvider).value ?? const {});
 });
 
-/// The whole source list the user orders: the row "Nguồn đang phát" and the
-/// lyrics plugins, in the saved order. With no saved entry the row is first
-/// and on. The plugins arrive already ordered, so applying the saved list
-/// again keeps their order and switches.
-final lyricsSourceListProvider = Provider<List<LyricsSource>>((ref) {
-  final saved = ref.watch(lyricsOnlineSourcesProvider);
-  return applySourcePrefs(withPlayingRow(saved), [
-    playingSourceRow,
-    ...ref.watch(lyricsSourcesProvider),
-  ]);
-});
-
-/// What the user can do to the source list: switch one source and move one.
-/// Each writes the whole list as it will be (`[{id, on}]`, the row included),
-/// so a source that was never saved gets its place and switch fixed from then
-/// on. Nothing is written until the plugin list is known: before that the
-/// list is just the row, and a write would wipe the saved order.
-class LyricsSourceActions {
-  LyricsSourceActions(this._ref);
-
-  final Ref _ref;
-
-  bool get _loaded => _ref.read(lyricsSourcesLoadedProvider);
-
-  /// Returns whether the switch changed (false for an unknown id, the same
-  /// value or a list not loaded yet: nothing is written).
-  Future<bool> setEnabled(String id, bool on) async {
-    if (!_loaded) return false;
-    final prefs = prefsOf(_ref.read(lyricsSourceListProvider));
-    final at = prefs.indexWhere((p) => p.id == id);
-    if (at < 0 || prefs[at].on == on) return false;
-    prefs[at] = SourcePref(id, on: on);
-    await _ref.read(lyricsOnlineSourcesProvider.notifier).set(prefs);
-    return true;
-  }
-
-  /// Applies the order the user saw ([orderedIds], from the list on screen)
-  /// to the list as it is now: ids that are gone drop out, sources that
-  /// appeared since go after the others in their current order. When
-  /// [orderedIds] lacks the row "Nguồn đang phát" (a list of plugins only)
-  /// the row keeps its present index. Nothing is written when the order does
-  /// not change.
-  Future<void> reorder(List<String> orderedIds) async {
-    if (!_loaded) return;
-    final fresh = prefsOf(_ref.read(lyricsSourceListProvider));
-    final byId = {for (final p in fresh) p.id: p};
-    final keepRow = !orderedIds.contains(playingSourceId);
-    final next = <SourcePref>[
-      for (final id in orderedIds.toSet())
-        if (byId.containsKey(id)) byId[id]!,
-    ];
-    final placed = {for (final p in next) p.id};
-    next.addAll(fresh.where((p) => !placed.contains(p.id)));
-    if (keepRow) {
-      final row = next.indexWhere((p) => p.id == playingSourceId);
-      final at = fresh.indexWhere((p) => p.id == playingSourceId);
-      if (row >= 0 && at >= 0) {
-        final pref = next.removeAt(row);
-        next.insert(at.clamp(0, next.length), pref);
-      }
-    }
-    if (next.length == fresh.length &&
-        [for (final p in next) p.id].join('\u0000') ==
-            [for (final p in fresh) p.id].join('\u0000')) {
-      return;
-    }
-    await _ref.read(lyricsOnlineSourcesProvider.notifier).set(next);
-  }
-}
-
-final lyricsSourceActionsProvider = Provider<LyricsSourceActions>(
-  LyricsSourceActions.new,
+/// The sources a lookup asks, in order: the row of the playing source, then
+/// the lyrics plugins.
+final lyricsSourceListProvider = Provider<List<LyricsSource>>(
+  (ref) => [playingSourceRow, ...ref.watch(lyricsSourcesProvider)],
 );

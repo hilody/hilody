@@ -9,11 +9,13 @@ import '../support/nav_fixture.dart';
 import '../support/icon_button_finders.dart';
 import '../support/bottom_bar_finders.dart';
 
-/// A tab whose child page has a header with a back button, and an `ai`
+/// A tab whose child page has a header with a back button, and an optional
 /// top-bar action.
 class _Pages implements HilodyExtension {
-  const _Pages({this.ai = false});
-  final bool ai;
+  const _Pages({this.action});
+
+  /// Id of a top-bar action to register.
+  final String? action;
   @override
   String get id => 'header-pages';
   @override
@@ -44,23 +46,23 @@ class _Pages implements HilodyExtension {
           ],
         ),
       );
-    if (ai) {
+    if (action case final id?) {
       r.addTopBarAction(
         TopBarAction(
-          id: 'ai',
+          id: id,
           order: 1,
-          builder: (_) => const Text('ai action'),
+          builder: (_) => Text('$id action'),
         ),
       );
     }
   }
 }
 
-Future<void> _pump(WidgetTester tester, {bool ai = false}) => pumpHilodyApp(
+Future<void> _pump(WidgetTester tester, {String? action}) => pumpHilodyApp(
   tester,
   extensions: [
     const NavFixture(),
-    _Pages(ai: ai),
+    _Pages(action: action),
   ],
   width: 400,
 );
@@ -109,9 +111,16 @@ void main() {
   testWidgets('a registered ai action does not hide the AI button', (
     tester,
   ) async {
-    await _pump(tester, ai: true);
+    await _pump(tester, action: 'ai');
     expect(find.text('ai action'), findsOneWidget);
     expect(find.byIcon(KIcons.ai), findsOneWidget);
+  });
+
+  testWidgets('every registered top-bar action is in the header', (
+    tester,
+  ) async {
+    await _pump(tester, action: 'other');
+    expect(find.text('other action'), findsOneWidget);
   });
 
   testWidgets('Search in the header opens Search and leaves the header', (

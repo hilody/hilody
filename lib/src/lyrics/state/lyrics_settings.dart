@@ -4,7 +4,6 @@ import '../domain/local_lyrics_pick.dart';
 import '../domain/lyrics_display_prefs.dart';
 import '../domain/lyrics_style.dart';
 import '../domain/lyrics_style_choice.dart';
-import '../domain/online/source_prefs.dart';
 
 /// A setting stored as the name of an enum member; an unknown stored name
 /// falls back to [fallback] (logged by the notifier).
@@ -86,8 +85,8 @@ final Setting<LyricsNowPlayingPlace> lyricsNowPlayingPlaceSetting =
       LyricsNowPlayingPlace.under,
     );
 
-/// Look lyrics up online for a track that has none (the sources are the
-/// plugins switched on in [lyricsOnlineSourcesSetting]).
+/// Look lyrics up online for a track that has none, at every installed source.
+/// The only way to stop the app sending song titles by itself.
 final Setting<bool> lyricsAutoSearchSetting = Setting<bool>(
   'lyrics.auto_search',
   true,
@@ -97,16 +96,6 @@ final Setting<bool> lyricsAutoSearchSetting = Setting<bool>(
   },
   encode: (v) => v,
 );
-
-/// The user's order and switches of the lyrics plugins, device-local. Plugins
-/// not listed follow in install order (see `applySourcePrefs`).
-final Setting<List<SourcePref>> lyricsOnlineSourcesSetting =
-    Setting<List<SourcePref>>(
-      'lyrics.online_sources',
-      const [],
-      decode: decodeSourcePrefs,
-      encode: (prefs) => [for (final p in prefs) p.toJson()],
-    );
 
 final lyricsFontScaleProvider = settingNotifierProvider(lyricsFontScaleSetting);
 final lyricsAlignProvider = settingNotifierProvider(lyricsAlignSetting);
@@ -127,7 +116,4 @@ final lyricsLocalFirstProvider = settingNotifierProvider(
 );
 final lyricsAutoSearchProvider = settingNotifierProvider(
   lyricsAutoSearchSetting,
-);
-final lyricsOnlineSourcesProvider = settingNotifierProvider(
-  lyricsOnlineSourcesSetting,
 );

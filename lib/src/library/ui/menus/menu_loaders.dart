@@ -177,6 +177,7 @@ Future<MenuSpec> songMenuSpec(
     db,
     info.id,
     songsDirectly: _songsDirectly(container),
+    hasSource: _hasSource(container),
   );
   if (links == null) throw ItemGoneException('track ${info.id}');
   final favorites = await _first(
@@ -312,6 +313,7 @@ Future<MenuSpec> albumMenuSpec(
         db,
         scope,
         songsDirectly: _songsDirectly(container),
+        hasSource: _hasSource(container),
       ),
       kinds: await container.read(libraryMembershipProvider).kindsOf(scope),
     ),
@@ -322,6 +324,17 @@ Future<MenuSpec> albumMenuSpec(
 
 bool Function(String kind) _songsDirectly(ProviderContainer container) =>
     container.read(songsDirectlyKindsProvider).contains;
+
+bool Function(String kind) _hasSource(ProviderContainer container) {
+  try {
+    final registry = container.read(extensionRegistryProvider);
+    return (kind) => registry.cloudSource(kind) != null;
+  } on Object catch (e) {
+    // Tests without a registry end up here, so not a warning.
+    _log.fine('source registry failed: ${e.runtimeType}');
+    return (_) => true;
+  }
+}
 
 Future<MenuSpec> artistMenuSpec(
   ProviderContainer container,
@@ -378,6 +391,7 @@ Future<MenuSpec> artistMenuSpec(
         db,
         scope,
         songsDirectly: _songsDirectly(container),
+        hasSource: _hasSource(container),
       ),
       kinds: await container.read(libraryMembershipProvider).kindsOf(scope),
     ),
@@ -449,6 +463,7 @@ Future<MenuSpec> _groupMenuSpec(
         db,
         scope,
         songsDirectly: _songsDirectly(container),
+        hasSource: _hasSource(container),
       ),
       durationMs: totals.durationMs,
     ),

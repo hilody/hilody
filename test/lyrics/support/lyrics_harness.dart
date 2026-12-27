@@ -255,8 +255,8 @@ class LyricsHarness {
     nowPlaying.add(entry);
   }
 
-  /// Installs a lyrics plugin [name] and returns its install id. Repository
-  /// installs start on (see `defaultSourceEnabled`).
+  /// Installs a lyrics plugin [name] and returns its install id; [fromRepo]
+  /// false installs it from a file.
   Future<String> installLyrics(
     String name, {
     Map<String, Object?>? config,

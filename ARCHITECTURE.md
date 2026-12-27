@@ -67,6 +67,11 @@ Outside the DAG:
 - `hilody_subsonic`, `hilody_webdav`: the Subsonic and WebDAV
   sources over `hilody_source_api`; the app registers their `SubsonicSource` and
   `WebDavSource`, `testing.dart` is for tests.
+- `packages/hilody_telegram_ui`: the pages of the Telegram bot source (adding a
+  bot, linking its chat, adding channels, signing in again). The app does not
+  depend on it; a build that registers the source does, and passes what needs the
+  app through `TelegramBotApp`. It imports `hilody_ui`, `hilody_source_api` and
+  `hilody_telegram` only.
 - `packages/hilody_extensions`: build-specific extension list (`bundledExtensions`);
   empty in the public repository.
 

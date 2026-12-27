@@ -1251,7 +1251,10 @@ void main() {
 
       locked.value = true;
       await tester.pumpAndSettle();
-      expect(find.text('WebDAV cần Hilody Pro.'), findsOneWidget);
+      expect(
+        find.text('WebDAV cần Hilody Pro. Máy này đang không có Pro.'),
+        findsOneWidget,
+      );
       expect(find.text('Quản lý tài khoản (1)'), findsOneWidget);
       expect(find.text('Halo'), findsNothing);
       expect(find.byType(TextField), findsNothing);
@@ -1289,7 +1292,10 @@ void main() {
       adapters: {'dav-1': browse},
       extraOverrides: [cloudLockOverride(locked)],
     );
-    expect(find.text('WebDAV cần Hilody Pro.'), findsOneWidget);
+    expect(
+      find.text('WebDAV cần Hilody Pro. Máy này đang không có Pro.'),
+      findsOneWidget,
+    );
     expect(calls, 0);
 
     locked.value = false;

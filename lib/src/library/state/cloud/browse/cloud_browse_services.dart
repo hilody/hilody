@@ -131,6 +131,7 @@ final folderBrowseServiceProvider =
         songsDirectlyInFolder: ref
             .watch(songsDirectlyKindsProvider)
             .contains(kind),
+        rootIsLibrary: ref.watch(rootIsLibraryKindsProvider).contains(kind),
       );
       ref.onDispose(service.dispose);
       return service;

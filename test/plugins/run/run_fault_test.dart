@@ -17,6 +17,7 @@ void main() {
     test('each kind has its own fault', () {
       final rows = <FetchFailureKind, String>{
         FetchFailureKind.network: 'network',
+        FetchFailureKind.tls: 'server',
         FetchFailureKind.abandoned: 'timeout',
         FetchFailureKind.blockedHost: 'blockedHost',
         FetchFailureKind.notConsented: 'notConsented',

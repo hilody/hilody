@@ -1,5 +1,4 @@
 import '../lyrics.dart';
-import '../../../library/domain/duration_delta.dart';
 import '../lyrics_status.dart';
 import '../reading/lyrics_reading.dart';
 import 'lookup_outcome.dart';
@@ -29,6 +28,7 @@ class LyricsResolution {
     this.sourcesToAsk = const [],
     this.wakeAt,
     this.ownPassedOver = false,
+    this.held = false,
   });
 
   final TrackLyrics state;
@@ -40,11 +40,11 @@ class LyricsResolution {
   /// back.
   final DateTime? wakeAt;
 
-  /// Open sources to ask, in the user's order: not closed by a cache row, not
+  /// Open sources to ask, in order: not closed by a cache row, not
   /// paused, not in backoff, not needing configuration. Non-empty when a
   /// lookup has to start: [state] is [LyricsSearching], or cached lyrics are
-  /// on screen and a source that can still improve them is to ask (any source
-  /// over plain lyrics, the track's own source above synced ones).
+  /// on screen and a source that can still improve them is to ask (plain
+  /// lyrics, or timed ones of another or unknown length).
   final List<String> sourcesToAsk;
 
   bool get needsLookup => sourcesToAsk.isNotEmpty;
@@ -55,6 +55,10 @@ class LyricsResolution {
   /// `ownAskedBefore` the next time, so the screen does not go back to
   /// "searching" when the source is asked.
   final bool ownPassedOver;
+
+  /// Over cached lyrics: the track's own source can still give better ones and
+  /// waits for playback to start ([OpenSources.held]).
+  final bool held;
 
   /// Plugin-provided reading attached to the resolved online lyrics, if any.
   LyricsReading? get pluginReading => switch (state) {
@@ -114,13 +118,11 @@ TrackLyrics? _fromPick(OnlinePick? pick, List<LyricsSource> sources) {
 /// 4. [local] lyrics.
 /// 4b. [sourcesLoaded] false: [LyricsLoading] (the plugin list or a plugin's
 ///    configuration is not known yet; nothing is asked).
-/// 5. a cached result of a known source (synced text, else any text, else
-///    the instrumental flag; sources in order within each; a duration further
-///    than [maxDurationDelta] from [trackDuration] ignored). It is shown
-///    whatever is still to ask and the state is never [LyricsSearching]:
-///    [openSources] says which sources are still asked, over plain lyrics all
-///    of them (except those that [resting] holds back), over synced or
-///    instrumental ones the track's own source when it is above them.
+/// 5. a cached result of a known source ([lyricsFromCache]: the best rank,
+///    then the one saved first). It is shown whatever is still to ask and the
+///    state is never [LyricsSearching]: [openSources] says which sources are
+///    still asked: none over synced or instrumental results of this recording,
+///    else all of them (except those that [resting] holds back).
 /// 6. no source at all: [LyricsNoSource]; [autoOn] false: [LyricsNone] (auto
 ///    off).
 /// 7. nothing eligible ([openSources]): the own source held back until
@@ -150,7 +152,7 @@ TrackLyrics? _fromPick(OnlinePick? pick, List<LyricsSource> sources) {
 /// a miss: its source is open again, so a lookup can reach the next candidate
 /// (the gate already skips the refused result).
 ///
-/// [sources] are the user's list for this track: the lyrics plugins in order,
+/// [sources] is the list for this track: the lyrics plugins in order,
 /// the track's own source (with its item) in the place of its row. [backoff]
 /// is the in-memory failure backoff by source id. [started] is whether
 /// playback of the track has started; until then its own source is held back
@@ -205,6 +207,7 @@ LyricsResolution resolveTrackLyrics({
       sources: sources,
       cache: cache,
       autoSearchable: autoSearchable,
+      trackDuration: trackDuration,
       now: now,
       started: started,
       backoff: backoff,
@@ -228,9 +231,6 @@ LyricsResolution resolveTrackLyrics({
     for (final s in sources)
       if (s.item == null) s,
   ];
-  // The counts of the text: the lyrics plugins when there are any.
-  final counted = plugins.isNotEmpty ? plugins : sources;
-  final off = counted.where((s) => !s.enabled).length;
   final askedOf = o.eligible.any((s) => s.item == null)
       ? o.eligible.where((s) => s.item == null).length
       : o.eligible.length;
@@ -242,18 +242,16 @@ LyricsResolution resolveTrackLyrics({
       );
     }
     if (plugins.isEmpty) return const LyricsResolution(LyricsNoSource());
-    if (!autoSearchable) {
-      return const LyricsResolution(
-        LyricsNone(reason: LyricsNoneReason.notSearchable),
-      );
-    }
-    return LyricsResolution(LyricsNotFound(asked: 0, off: off));
+    // An installed plugin is only left out for tags that cannot be searched.
+    return const LyricsResolution(
+      LyricsNone(reason: LyricsNoneReason.notSearchable),
+    );
   }
   if (o.open.isEmpty) {
     if (plugins.isEmpty) {
       return LyricsResolution(_noSourceOf(sources, cache, now));
     }
-    return LyricsResolution(LyricsNotFound(asked: askedOf, off: off));
+    return LyricsResolution(LyricsNotFound(asked: askedOf));
   }
   final outcome = _liveOutcome(lookup, now);
   if (outcome != null && outcome.overLyrics) {
@@ -268,7 +266,7 @@ LyricsResolution resolveTrackLyrics({
   }
   if (outcome != null) {
     return _notFoundAware(
-      stateOfOutcome(outcome, asked: askedOf, off: off),
+      stateOfOutcome(outcome, asked: askedOf),
       o.open,
       wakeAt: outcome.wakeAt,
     );
@@ -280,7 +278,7 @@ LyricsResolution resolveTrackLyrics({
         o.open.every((s) => s.item != null);
     if (ownAskedBefore && onlyOwnOpen) {
       return _notFoundAware(
-        LyricsNotFound(asked: askedOf, off: off),
+        LyricsNotFound(asked: askedOf),
         o.open,
         sourcesToAsk: ask,
       );
@@ -297,7 +295,7 @@ LyricsResolution resolveTrackLyrics({
     now: now,
   );
   return _notFoundAware(
-    stateOfOutcome(end, asked: askedOf, off: off),
+    stateOfOutcome(end, asked: askedOf),
     o.open,
     wakeAt: end.wakeAt,
   );
@@ -311,6 +309,7 @@ LyricsResolution _cachedResolution(
   required List<LyricsSource> sources,
   required List<OnlineCacheEntry> cache,
   required bool autoSearchable,
+  required Duration? trackDuration,
   required DateTime now,
   required bool started,
   required Map<String, SourceBackoff> backoff,
@@ -326,17 +325,24 @@ LyricsResolution _cachedResolution(
     rejected: rejected,
     searchable: autoSearchable,
     shown: cached,
+    trackDuration: trackDuration,
     resting: resting,
     started: started,
   );
-  if (o.open.isEmpty) return LyricsResolution(cached);
+  if (o.open.isEmpty) return LyricsResolution(cached, held: o.held);
   final outcome = _liveOutcome(lookup, now);
   if (outcome != null) {
-    return LyricsResolution(cached, wakeAt: outcome.wakeAt);
+    return LyricsResolution(cached, wakeAt: outcome.wakeAt, held: o.held);
   }
   final ask = _askable(o.open, backoff, now);
-  if (ask.isNotEmpty) return LyricsResolution(cached, sourcesToAsk: ask);
-  return LyricsResolution(cached, wakeAt: earliestWake(o.open, backoff, now));
+  if (ask.isNotEmpty) {
+    return LyricsResolution(cached, sourcesToAsk: ask, held: o.held);
+  }
+  return LyricsResolution(
+    cached,
+    wakeAt: earliestWake(o.open, backoff, now),
+    held: o.held,
+  );
 }
 
 /// Open sources that can be asked now, in order.

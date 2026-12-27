@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../state/chat_messages_provider.dart';
 import '../state/chat_providers.dart';
@@ -9,6 +10,7 @@ import '../state/chat_session.dart';
 import '../state/chat_view/chat_view_state.dart';
 import '../state/chat_view/composer_view.dart';
 import 'chat_suggestions_sync.dart';
+import 'composer/chat_notice_card.dart';
 import 'composer/composer.dart';
 import 'composer/prompt_chips.dart';
 import 'empty_states.dart';
@@ -18,7 +20,8 @@ import 'message_list.dart';
 
 /// The chat below its header, the same on the desktop panel and the phone
 /// page: the body (history, the no-plugin guide, the empty greeting or the
-/// message list) over the composer (none in the history and the guide).
+/// message list) over the composer (none in the history and the guide). The
+/// notice card floats over the body, right above the composer.
 ///
 /// It keeps no state of its own that must outlive it: the draft, the history
 /// flag and the rename state live in keep-alive providers
@@ -89,6 +92,7 @@ class _ChatSurfaceState extends ConsumerState<ChatSurface> {
     // The no-plugin guide has no composer (nothing to send through).
     final guide =
         messages != null && !hasMessages && plugins != null && plugins.isEmpty;
+    final composer = !historyOpen && id != null && !guide;
     // The lists of the composer float in this overlay: inside the chat, never
     // over the rest of the app.
     return Overlay.wrap(
@@ -96,19 +100,20 @@ class _ChatSurfaceState extends ConsumerState<ChatSurface> {
         children: [
           const ChatSuggestionsSync(),
           Expanded(
-            child: CustomMultiChildLayout(
-              delegate: _ComposerAtBottom(),
-              children: [
-                LayoutId(
-                  id: _Slot.body,
-                  child: historyOpen ? const ChatHistoryPage() : _body(),
-                ),
-                if (!historyOpen && id != null && !guide)
-                  LayoutId(
-                    id: _Slot.composer,
-                    child: Composer(showPromptChips: hasMessages),
-                  ),
-              ],
+            child: KFloatingOverBody(
+              // The list and the greeting keep their end clear of the card:
+              // its height is their bottom padding.
+              insetBody: !historyOpen,
+              body: historyOpen ? const ChatHistoryPage() : _body(),
+              // Both are floors: the floating player stands above them.
+              bottom: composer
+                  ? KFloatingFloor(
+                      child: Composer(showPromptChips: hasMessages),
+                    )
+                  : null,
+              floating: composer
+                  ? const KFloatingFloor(child: ChatNoticeCard())
+                  : null,
             ),
           ),
         ],
@@ -140,32 +145,4 @@ class _ChatSurfaceState extends ConsumerState<ChatSurface> {
     if (plugins != null && plugins.isEmpty) return const ChatNoPluginGuide();
     return const ChatEmptyGreeting(chips: PromptChips(large: true));
   }
-}
-
-enum _Slot { body, composer }
-
-/// The composer takes the height it needs, at most all of it (so that it can
-/// shrink in a short window), and the body takes the rest. A `Column` gives a
-/// child that does not flex no bound at all.
-class _ComposerAtBottom extends MultiChildLayoutDelegate {
-  @override
-  void performLayout(Size size) {
-    var rest = size.height;
-    if (hasChild(_Slot.composer)) {
-      final composer = layoutChild(_Slot.composer, BoxConstraints.loose(size));
-      rest -= composer.height;
-      positionChild(
-        _Slot.composer,
-        Offset((size.width - composer.width) / 2, rest),
-      );
-    }
-    final body = layoutChild(
-      _Slot.body,
-      BoxConstraints(maxWidth: size.width, minHeight: rest, maxHeight: rest),
-    );
-    positionChild(_Slot.body, Offset((size.width - body.width) / 2, 0));
-  }
-
-  @override
-  bool shouldRelayout(_ComposerAtBottom oldDelegate) => false;
 }

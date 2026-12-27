@@ -10,8 +10,7 @@ import '../online/plugin_avatar.dart';
 import 'picker_result_detail.dart';
 
 /// One search result of the picker: the source's picture, the title with its
-/// kind label ("Karaoke" / "Đồng bộ" / "Thường", and "Nguồn đang tắt" for a
-/// source asked on request) and the detail line "4:12 −2 s · artist · album" (the length
+/// kind label ("Karaoke" / "Đồng bộ" / "Thường") and the detail line "4:12 −2 s · artist · album" (the length
 /// first, so a long artist or album never cuts the difference).
 ///
 /// On the desktop list it is a single-choice row ([selected] shows the tint);
@@ -22,7 +21,6 @@ class PickerResultRow extends StatelessWidget {
     super.key,
     required this.candidate,
     required this.sourceName,
-    required this.sourceOff,
     required this.songDuration,
     required this.selected,
     required this.onTap,
@@ -30,9 +28,6 @@ class PickerResultRow extends StatelessWidget {
 
   final LyricsCandidate candidate;
   final String sourceName;
-
-  /// The source is switched off and was asked on request.
-  final bool sourceOff;
   final Duration? songDuration;
   final bool selected;
   final VoidCallback onTap;
@@ -44,11 +39,7 @@ class PickerResultRow extends StatelessWidget {
       name: sourceName,
       size: KIconSize.md,
     );
-    final title = _Title(
-      title: candidate.title,
-      body: candidate.body,
-      off: sourceOff,
-    );
+    final title = _Title(title: candidate.title, body: candidate.body);
     final detail = PickerResultDetail(
       candidate: candidate,
       songDuration: songDuration,
@@ -78,14 +69,13 @@ class PickerResultRow extends StatelessWidget {
 }
 
 class _Title extends StatelessWidget {
-  const _Title({required this.title, required this.body, required this.off});
+  const _Title({required this.title, required this.body});
 
   final String title;
 
   /// Null when the search did not answer with the lyrics: a result of a
   /// two-step source shows no kind until they are fetched.
   final LyricsBody? body;
-  final bool off;
 
   @override
   Widget build(BuildContext context) {
@@ -104,11 +94,6 @@ class _Title extends StatelessWidget {
               LyricsKind.plain => KTagTone.muted,
             },
             label: Text(onlineBodyKindLabel(l10n, body)),
-          ),
-        if (off)
-          KChip.tag(
-            tone: KTagTone.problem,
-            label: Text(l10n.lyricsPickerBadgeOff),
           ),
       ],
     );

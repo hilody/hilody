@@ -767,6 +767,15 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playbackStopAndClear => 'Dừng phát';
 
   @override
+  String get playbackBubbleShow => 'Hiện trình phát';
+
+  @override
+  String get playbackBubbleChangeStyle => 'Đổi kiểu';
+
+  @override
+  String get playbackSwitchToBubble => 'Đổi sang bong bóng';
+
+  @override
   String get playbackStoppedAnnouncement => 'Đã dừng phát';
 
   @override
@@ -902,6 +911,10 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get playbackRowInsecure =>
+      'Không tạo được kết nối bảo mật tới nguồn này';
+
+  @override
   String get playbackRowRemoved => 'Đã loại khỏi thư viện';
 
   @override
@@ -1035,6 +1048,11 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String playbackNoticeFailedFormat(String title, String source) {
     return 'Không phát được “$title”: Hilody chưa phát được định dạng của $source';
+  }
+
+  @override
+  String playbackNoticeFailedSecure(String title, String source) {
+    return 'Không phát được “$title”: không tạo được kết nối bảo mật tới $source';
   }
 
   @override
@@ -1908,6 +1926,20 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String libraryDurationHours(int hours) {
     return '$hours giờ';
+  }
+
+  @override
+  String librarySelectionCleared(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Đã bỏ chọn $countString bài',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -5212,10 +5244,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get tagEditLookupOffline => 'Không có kết nối mạng.';
 
   @override
-  String get tagEditLookupAllOff =>
-      'Mọi nguồn đang tắt. Mở danh sách nguồn để tìm ở một nguồn.';
-
-  @override
   String tagEditLookupSourceBusy(String source) {
     return '$source đang bận';
   }
@@ -5254,7 +5282,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsRootAppearanceDesc =>
-      'Chủ đề, ngôn ngữ, màu, chữ, thanh tua, tab';
+      'Chủ đề, ngôn ngữ, màu, chữ, thanh tua, kiểu lời, tab';
 
   @override
   String get settingsRootLibrary => 'Thư viện';
@@ -5277,7 +5305,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsRootLyricsDesc =>
-      'Hiển thị lời, tìm và lưu lời, nguồn lời, dịch';
+      'Phiên âm, tìm và lưu lời, nguồn lời, dịch';
 
   @override
   String get settingsRootPlugins => 'Plugin';
@@ -5423,12 +5451,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsAppearanceDisplayTitle => 'Hiển thị';
 
   @override
-  String get settingsAppearanceNowPlayingCover => 'Bìa Now Playing';
-
-  @override
-  String get settingsCoverSection => 'Kiểu bìa';
-
-  @override
   String get settingsCoverHint =>
       'Chỉ đổi màn Đang phát trên điện thoại. Mini player, danh sách và thông báo giữ bìa vuông. Bài không có ảnh bìa vẫn giữ kiểu, với ảnh mặc định.';
 
@@ -5464,6 +5486,34 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsAppearanceSeekBar => 'Thanh tua';
+
+  @override
+  String get settingsNowPlaying => 'Now Playing';
+
+  @override
+  String get settingsNowPlayingCover => 'Bìa';
+
+  @override
+  String get settingsNowPlayingLyrics => 'Lời';
+
+  @override
+  String settingsNowPlayingValue(String cover, String lyrics) {
+    return 'Bìa: $cover · Lời: $lyrics';
+  }
+
+  @override
+  String settingsStripPosition(String name, int index, int count) {
+    return '$name, $index trên $count';
+  }
+
+  @override
+  String get settingsStripBack => 'Cuộn sang trái';
+
+  @override
+  String get settingsStripForward => 'Cuộn sang phải';
+
+  @override
+  String get settingsSeekBarAllTitle => 'Tất cả kiểu thanh tua';
 
   @override
   String get settingsAppearanceWindowFrame => 'Khung cửa sổ của hệ thống';
@@ -5523,7 +5573,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsSeekBarStylesHint =>
-      'Dùng ở Now Playing và màn lời. Mini player và thanh phát nhạc giữ thanh phẳng.\n\nChạm để dùng ngay. Chạm lần nữa kiểu đang dùng hoặc chạm giữ bất kỳ kiểu nào để tuỳ chỉnh riêng kiểu đó.';
+      'Dùng ở Now Playing và màn lời. Mini player và thanh phát nhạc giữ thanh phẳng.\n\nChạm để dùng ngay. Chạm giữ một kiểu để dùng và mở Tuỳ chỉnh của kiểu đó.';
 
   @override
   String get settingsSeekBarFallbackMark => 'Kiểu dự phòng';
@@ -5548,15 +5598,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsSeekBarFallbackNoWave => 'Không cần dạng sóng';
 
   @override
-  String settingsSeekBarCustomiseTitle(String style) {
-    return 'Tuỳ chỉnh · $style';
-  }
-
-  @override
   String get settingsSeekBarCustomiseClose => 'Đóng';
-
-  @override
-  String get settingsSeekBarSheetSubline => 'Kiểu có sẵn';
 
   @override
   String get settingsSeekBarDescBars => 'Vạch đứng vẽ từ dạng sóng của bài.';
@@ -5595,22 +5637,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get settingsSeekBarFallbackSwitch => 'Kiểu dự phòng ★';
-
-  @override
-  String get settingsSeekBarFallbackSwitchOn =>
-      'Đang dùng khi bài chưa có dạng sóng. Luôn cần một kiểu dự phòng: bật ở kiểu khác để thay.';
-
-  @override
-  String get settingsSeekBarFallbackSwitchOff =>
-      'Dùng kiểu này khi bài chưa có dạng sóng. Không đổi kiểu đang chọn.';
-
-  @override
-  String settingsSeekBarFallbackMoved(String style) {
-    return '★ Kiểu dự phòng: $style.';
-  }
-
-  @override
   String get settingsSeekBarRowStroke => 'Nét';
 
   @override
@@ -5621,9 +5647,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsSeekBarOptDashes => 'Đoạn';
-
-  @override
-  String get settingsSeekBarInUse => 'Đang dùng:';
 
   @override
   String get settingsSeekBarTune => 'Tuỳ chỉnh';
@@ -5640,6 +5663,11 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String settingsSeekBarNoticeNoWave(String fallback, String style) {
     return 'Bài này chưa có dạng sóng nên đang hiện kiểu dự phòng ★ $fallback. $style sẽ hiện ở bài có dạng sóng.';
+  }
+
+  @override
+  String settingsSeekBarNoticeSampleWave(String style) {
+    return 'Đang xem bằng dạng sóng mẫu. Bài này chưa có dạng sóng nên khi phát sẽ hiện ★ $style.';
   }
 
   @override
@@ -6503,11 +6531,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsSeekBarColourMine => 'Màu của tôi';
 
   @override
-  String get settingsSeekBarColourMineDesc =>
-      'Dùng phần Màu ở trang Thanh tua. Thông số bên dưới không đổi.';
-
-  @override
-  String get settingsSeekBarLockedOff => 'Tắt';
+  String get settingsSeekBarColourMineDesc => 'Theo mục Màu ở cuối trang.';
 
   @override
   String settingsLibraryExcludedRescanning(String name) {
@@ -6832,9 +6856,36 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsSongSources => 'Nguồn thông tin bài';
 
   @override
-  String settingsSongSourceSwitch(String name) {
-    return '$name: dùng khi tìm thông tin bài';
+  String get settingsSongSourcesHint =>
+      'Khi tìm thông tin bài, Hilody hỏi mọi nguồn đã cài, bạn chọn kết quả đúng. Muốn bỏ một nguồn thì gỡ ở trang plugin của nó.';
+
+  @override
+  String get settingsSongSourcesEmpty =>
+      'Chưa cài plugin nào tìm được thông tin bài.';
+
+  @override
+  String get settingsSongSourceAdd => 'Thêm nguồn thông tin bài';
+
+  @override
+  String settingsSourcesCountProblems(int count, int problems) {
+    return '$count nguồn · $problems cần xem';
   }
+
+  @override
+  String settingsSourcesShowAll(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Xem tất cả $count nguồn',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsSourcesShowLess => 'Thu gọn';
+
+  @override
+  String get settingsSourcesLoading => 'Đang đọc plugin đã cài…';
 
   @override
   String get sleepTimerHint => 'Chạm một mục là bắt đầu ngay.';
@@ -7987,7 +8038,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsStyleSetting => 'Kiểu lời';
 
   @override
-  String get lyricsStyleBuiltIn => 'Có sẵn';
+  String get lyricsStyleAll => 'Tất cả kiểu lời';
+
+  @override
+  String get lyricsSettingsRomanizeRow => 'Lời tiếng Nhật, Trung, Hàn';
 
   @override
   String get lyricsStyleList => 'Danh sách';
@@ -8066,18 +8120,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsHiddenNotice => 'Đã ẩn lời tới bài sau. Mở lại ở ⋮.';
 
   @override
-  String get lyricsPlaceSetting => 'Lời ở Đang phát';
-
-  @override
-  String get lyricsPlaceSection => 'Kiểu';
-
-  @override
   String get lyricsPlaceHint =>
       'Chỉ đổi màn Đang phát trên điện thoại. Màn lời bài hát không đổi.';
 
   @override
   String get lyricsPlaceSmallScreens =>
-      'Trên máy màn nhỏ, Trên bìa, Dưới bìa và Dưới tên tự hiện thành Thẻ.';
+      'Trên máy màn nhỏ, lời tự hiện thành Thẻ.';
 
   @override
   String get lyricsPlaceCard => 'Thẻ';
@@ -8126,9 +8174,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get lyricsStateFindMore => 'Tìm thêm';
-
-  @override
-  String get lyricsStateAllOff => 'Nguồn lời đang tắt';
 
   @override
   String get lyricsStateNoneLocal => 'Chưa có lời trong máy';
@@ -8255,6 +8300,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsSettingsSources => 'Nguồn lời trực tuyến';
 
   @override
+  String get lyricsSettingsSourcesEmpty => 'Chưa cài nguồn lời nào.';
+
+  @override
   String get lyricsSettingsWhere => 'Nơi hiện lời';
 
   @override
@@ -8352,7 +8400,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get lyricsSettingsAutoFindDesc =>
-      'Tìm ở các nguồn lời đang bật khi bài không có lời trong máy.';
+      'Tìm ở các nguồn lời đã cài khi bài không có lời trong máy. Tắt mục này thì Hilody không tự gửi tên bài đến nguồn lời nữa.';
 
   @override
   String get lyricsSettingsLocalFirst => 'Lời trong máy';
@@ -8447,8 +8495,7 @@ class AppLocalizationsVi extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          'Bài này chưa có lời trong máy · đang tìm ở $count nguồn đang bật.',
+      other: 'Bài này chưa có lời trong máy · đang tìm ở $count nguồn.',
     );
     return '$_temp0';
   }
@@ -8465,24 +8512,10 @@ class AppLocalizationsVi extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Đã tìm ở $count nguồn đang bật.',
+      other: 'Đã tìm ở $count nguồn.',
     );
     return '$_temp0';
   }
-
-  @override
-  String lyricsNotFoundOff(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count nguồn khác đang tắt.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get lyricsNotFoundAllOff =>
-      'Không có lời trong máy · mọi nguồn lời trực tuyến đang tắt.';
 
   @override
   String get lyricsNoSourceMessage =>
@@ -8506,7 +8539,7 @@ class AppLocalizationsVi extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Lỗi mạng khi tìm ở $count nguồn đang bật',
+      other: 'Lỗi mạng khi tìm ở $count nguồn',
     );
     return '$_temp0';
   }
@@ -8580,7 +8613,7 @@ class AppLocalizationsVi extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Không có lời trên máy · đang tìm ở $count nguồn đang bật',
+      other: 'Không có lời trên máy · đang tìm ở $count nguồn',
     );
     return '$_temp0';
   }
@@ -8590,7 +8623,7 @@ class AppLocalizationsVi extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Không tìm thấy lời, kể cả ở $count nguồn đang bật',
+      other: 'Không tìm thấy lời, kể cả ở $count nguồn',
     );
     return '$_temp0';
   }
@@ -8601,10 +8634,6 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get lyricsStatusNoSource =>
       'Không có lời trên máy · chưa có nguồn trực tuyến';
-
-  @override
-  String get lyricsStatusAllOff =>
-      'Không có lời trên máy · mọi nguồn trực tuyến đang tắt';
 
   @override
   String lyricsStatusFailed(String reason) {
@@ -8631,13 +8660,13 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String lyricsFindOnlineSub(int on, int off) {
-    return '$on nguồn đang bật · $off đang tắt';
-  }
-
-  @override
-  String lyricsFindOnlineSubAllOff(int off) {
-    return 'Mọi nguồn đang tắt ($off) · chỉ tìm khi bạn bấm';
+  String lyricsFindOnlineSub(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count nguồn',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -8668,14 +8697,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String lyricsPickerGroup(String name, int count) {
     return '$name · $count';
   }
-
-  @override
-  String lyricsPickerGroupOff(String name, int count) {
-    return '$name · đang tắt · $count';
-  }
-
-  @override
-  String get lyricsPickerBadgeOff => 'Nguồn đang tắt';
 
   @override
   String get lyricsPickerDeltaEqual => '±0 s';
@@ -8752,58 +8773,14 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get lyricsPickerMoreTitle => 'Chưa thấy lời ưng ý?';
-
-  @override
-  String lyricsPickerMoreBody(int count, String names) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'Còn $count nguồn đang tắt: $names. Chỉ tìm khi bạn bấm, cài đặt không đổi.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get lyricsPickerMoreAction => 'Tìm';
-
-  @override
-  String get lyricsPickerEmptyNone => 'Chưa có nguồn nào đang bật';
-
-  @override
   String lyricsPickerEmptyNotFound(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Không tìm thấy trong $count nguồn đang bật',
+      other: 'Không tìm thấy trong $count nguồn',
     );
     return '$_temp0';
   }
-
-  @override
-  String lyricsPickerEmptyOff(int count, String names) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Còn $count nguồn đang tắt ($names). Chỉ tìm khi bạn bấm.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String lyricsPickerEmptyAction(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Tìm trong $count nguồn đang tắt',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get lyricsPickerAllAsked =>
-      'Đã tìm cả nguồn đang tắt cho bài này. Cài đặt nguồn không đổi.';
 
   @override
   String get lyricsPickerPreview => 'Xem trước';
@@ -8866,25 +8843,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsPickerSourcesNone => 'Không có kết quả';
 
   @override
-  String get lyricsPickerSourcesOff => 'ĐANG TẮT';
-
-  @override
-  String get lyricsPickerSourcesOffCaption => 'Chỉ được tìm khi bạn bấm Tìm.';
-
-  @override
-  String lyricsPickerSourcesOffResults(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count kết quả · nguồn đang tắt',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get lyricsPickerSourcesNotAsked => 'Chưa tìm';
-
-  @override
   String get lyricsPickerClearSearch => 'Xoá chữ trong ô tìm';
 
   @override
@@ -8908,16 +8866,21 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get lyricsSettingsAutoFindNone =>
-      'Chưa có nguồn lời nào đang bật · bật một nguồn ở dưới';
+      'Chưa cài nguồn lời nào · thêm ở dưới';
 
   @override
-  String lyricsSettingsSourcesCount(int on, int total) {
-    return '$on / $total nguồn đang bật';
+  String lyricsSettingsSourcesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count nguồn',
+    );
+    return '$_temp0';
   }
 
   @override
   String get lyricsSettingsSourcesHint =>
-      'Thứ tự tìm khi tự tìm, kéo để sắp xếp. Lời trong máy luôn được dùng trước. Nguồn đang phát: lời của chính plugin đang phát bài trực tuyến. Nguồn tắt chỉ được dùng khi bạn bấm trong “Lời cho bài này”. Plugin cài từ kho: bật, thêm cuối danh sách. Plugin cài từ tệp / đường dẫn: tắt (chỉ tìm khi bạn bấm) tới khi bạn bật.';
+      'Hilody hỏi trước các nguồn hay tìm được lời, rồi chọn bản khớp nhất. Lời trong máy vẫn được dùng trước. Bài trực tuyến: plugin đang phát bài cũng được hỏi. Muốn bỏ một nguồn thì gỡ ở trang plugin của nó.';
 
   @override
   String lyricsSettingsSourceRepo(int version) {
@@ -8935,13 +8898,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String lyricsSettingsSourceOff(String line) {
-    return '$line · chỉ tìm khi bạn bấm';
-  }
-
-  @override
-  String get lyricsSettingsSourceNeedsConfig =>
-      'Cần cấu hình · mở trang plugin để nhập';
+  String get lyricsSettingsSourceNeedsConfig => 'Cần cấu hình';
 
   @override
   String lyricsSettingsSourcePaused(String time) {
@@ -8949,40 +8906,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get lyricsSettingsSourceBroken => 'Gói hỏng · mở trang plugin';
-
-  @override
-  String lyricsSettingsSourceSwitch(String name) {
-    return '$name: dùng khi tự tìm lời';
-  }
-
-  @override
-  String get lyricsSettingsSourceDrag => 'Kéo để sắp xếp';
-
-  @override
-  String lyricsSettingsSourceOnToast(String name) {
-    return '$name: bật cho tự tìm';
-  }
-
-  @override
-  String lyricsSettingsSourceOffToast(String name) {
-    return '$name: tắt · chỉ tìm khi bạn bấm';
-  }
-
-  @override
-  String get lyricsSettingsPlayingSource => 'Nguồn đang phát';
-
-  @override
-  String get lyricsSettingsPlayingSourceSub => 'Lời của plugin đang phát';
-
-  @override
-  String get lyricsSettingsPlayingSourceNone =>
-      'Chưa có nguồn nào đã cài cho lời';
-
-  @override
-  String lyricsSettingsPlayingSourceOff(String line) {
-    return '$line · chỉ lấy khi bạn bấm';
-  }
+  String get lyricsSettingsSourceBroken => 'Gói hỏng';
 
   @override
   String get lyricsInfoGroup => 'Lời bài hát';
@@ -9659,9 +9583,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsSourceRowRetry => 'Thử lại';
 
   @override
-  String get lyricsSourceRowOff => 'Đang tắt · chỉ lấy khi bạn bấm';
-
-  @override
   String get lyricsSourceRowNotAsked => 'Chưa lấy · bấm để lấy';
 
   @override
@@ -9688,11 +9609,6 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String lyricsCreditSource(String plugin) {
     return 'Lời: $plugin';
-  }
-
-  @override
-  String lyricsSettingsPlayingSourceOffToast(String name) {
-    return '$name: tắt · chỉ lấy khi bạn bấm';
   }
 
   @override
@@ -11334,6 +11250,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsLogsKindNetwork => 'lỗi mạng';
 
   @override
+  String get pluginsLogsKindTls => 'lỗi kết nối bảo mật';
+
+  @override
   String get pluginsLogsKindUnavailable => 'không còn trên nguồn';
 
   @override
@@ -12207,90 +12126,56 @@ class AppLocalizationsVi extends AppLocalizations {
   String get aiChatActionFindLyrics => 'Tìm lời bài này';
 
   @override
-  String get aiChatActionCancel => 'Huỷ';
-
-  @override
   String get aiChatActionSendShort => 'Gửi bản rút gọn';
 
   @override
-  String get aiChatActionDropChip => 'Bỏ thẻ';
-
-  @override
-  String get aiChatActionAiSettings => 'Cài đặt AI';
-
-  @override
   String aiChatNoticeNeedsKey(String plugin) {
-    return '$plugin cần API key trước khi gửi.';
+    return '$plugin cần API key';
   }
 
   @override
-  String aiChatNoticeNeedsModel(String plugin) {
-    return '$plugin chưa có model. Chọn model trước khi gửi.';
+  String get aiChatNoticeNeedsModel => 'Chưa chọn model';
+
+  @override
+  String aiChatNoticeNeedsConfig(String fields) {
+    return 'Cần điền $fields';
   }
 
   @override
-  String aiChatNoticeNeedsConfig(String plugin, String fields) {
-    return '$plugin cần cài đặt: $fields.';
-  }
+  String get aiChatNoticeRemoved => 'Plugin của cuộc này đã gỡ';
 
   @override
-  String get aiChatNoticeRemoved =>
-      'Plugin của cuộc này đã gỡ. Chọn plugin khác để tiếp tục.';
+  String get aiChatNoticeReinstalled => 'Plugin của cuộc này đã cài lại';
 
   @override
-  String aiChatNoticeRemovedNamed(String plugin) {
-    return 'Plugin “$plugin” đã gỡ. Chọn plugin khác để tiếp tục.';
-  }
+  String get aiChatNoticeMissingLyrics => 'Bài đang phát không có lời';
 
   @override
-  String aiChatNoticeReinstalled(String plugin) {
-    return 'Plugin “$plugin” đã được gỡ rồi cài lại. Chọn plugin để tiếp tục cuộc này.';
-  }
+  String get aiChatNoticeMissingPlaying => 'Chưa phát bài nào';
 
   @override
-  String aiChatNoticeStruckChip(String group) {
-    return 'Công cụ “$group” đang tắt nên thẻ này không gửi được.';
-  }
+  String get aiChatNoticeMissingQueue => 'Hàng đợi đang trống';
 
   @override
-  String aiChatNoticeMissingLyrics(String variable) {
-    return 'Bài đang phát không có lời nên chưa điền được $variable. Chưa gửi gì; chữ vẫn ở đây.';
-  }
-
-  @override
-  String aiChatNoticeMissingPlaying(String variable) {
-    return 'Không có bài đang phát nên chưa điền được $variable. Chưa gửi gì; chữ vẫn ở đây.';
-  }
-
-  @override
-  String aiChatNoticeMissingQueue(String variable) {
-    return 'Hàng đợi trống nên chưa điền được $variable. Chưa gửi gì; chữ vẫn ở đây.';
-  }
-
-  @override
-  String aiChatNoticeGroupOff(String group, String variable) {
-    return 'Công cụ “$group” đang tắt nên chưa điền được $variable. Chưa gửi gì.';
+  String aiChatNoticeGroupOff(String group) {
+    return '“$group” đang tắt';
   }
 
   @override
   String aiChatNoticeLeftoverInput(String variable) {
-    return 'Còn $variable trong tin: gõ nội dung vào chỗ đó rồi gửi. Chưa gửi gì.';
+    return 'Gõ nội dung vào $variable';
   }
 
   @override
   String aiChatNoticeChipUnavailable(String chip) {
-    return 'Không lấy được dữ liệu của thẻ “$chip”. Chưa gửi gì.';
+    return 'Không lấy được dữ liệu của $chip';
   }
 
   @override
-  String aiChatNoticeOversize(String variables, String model) {
-    return '$variables quá lớn để gửi tới $model.';
-  }
+  String get aiChatNoticeOversize => 'Nội dung quá dài để gửi';
 
   @override
-  String aiChatNoticeOversizeQueue(String variable, int count, String model) {
-    return '$variable có $count bài, quá giới hạn gửi của $model.';
-  }
+  String get aiChatNoticeOversizeQueue => 'Hàng đợi quá dài để gửi';
 
   @override
   String aiChatActionSendShortQueue(int count) {
@@ -12298,13 +12183,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get aiChatNoticeSendFailed =>
-      'Chưa lưu được tin nhắn. Chữ vẫn ở đây; thử gửi lại.';
-
-  @override
-  String aiChatNoticeNoTools(String model) {
-    return '$model không dùng công cụ: AI chỉ thấy biến và thẻ bạn gắn, không tự đọc thư viện.';
-  }
+  String get aiChatNoticeSendFailed => 'Chưa lưu được tin nhắn';
 
   @override
   String get aiChatChipNowPlaying => 'Bài đang phát';
@@ -13396,90 +13275,74 @@ class AppLocalizationsVi extends AppLocalizations {
   String get aiChatSkillStruckHint => 'Skill này chưa gửi được';
 
   @override
-  String get aiChatSkillDrop => 'Bỏ skill';
-
-  @override
   String aiChatSkillUsed(String name) {
     return 'Skill đã dùng: $name';
   }
 
   @override
-  String aiChatSkillNoticeLyrics(String skill, String variable) {
-    return 'Skill $skill cần $variable nhưng bài đang phát không có lời. Chưa gửi gì; chữ vẫn ở đây.';
-  }
-
-  @override
-  String aiChatSkillNoticePlaying(String skill, String variable) {
-    return 'Skill $skill cần $variable nhưng không có bài đang phát. Chưa gửi gì; chữ vẫn ở đây.';
-  }
-
-  @override
-  String aiChatSkillNoticeQueue(String skill, String variable) {
-    return 'Skill $skill cần $variable nhưng hàng đợi trống. Chưa gửi gì; chữ vẫn ở đây.';
-  }
-
-  @override
-  String aiChatSkillNoticeGroupOff(
-    String skill,
-    String variable,
-    String group,
-  ) {
-    return 'Skill $skill cần $variable nhưng công cụ “$group” đang tắt. Chưa gửi gì; chữ vẫn ở đây.';
-  }
-
-  @override
-  String aiChatSkillNoticeInput(String skill, String variable) {
-    return '$variable không điền được trong skill $skill. Sửa skill trong Cài đặt. Chưa gửi gì; chữ vẫn ở đây.';
-  }
-
-  @override
-  String aiChatSkillNoticeOversize(
-    String variables,
-    String skill,
-    String model,
-  ) {
-    return '$variables của skill $skill quá lớn để gửi tới $model.';
-  }
-
-  @override
-  String aiChatSkillNoticeOversizeQueue(
-    String variable,
-    String skill,
-    int count,
-    String model,
-  ) {
-    return '$variable của skill $skill có $count bài, quá giới hạn gửi của $model.';
-  }
-
-  @override
-  String aiChatSkillNoticeTooLarge(String skill, String model) {
-    return 'Skill $skill cùng tin này quá lớn so với giới hạn gửi của $model. Chưa gửi gì; chữ vẫn ở đây.';
-  }
-
-  @override
   String aiChatNoticeMissingValue(String variable) {
-    return 'Bài đang phát không có giá trị cho $variable nên chưa điền được. Chưa gửi gì; chữ vẫn ở đây.';
+    return 'Bài đang phát thiếu $variable';
   }
 
   @override
-  String aiChatSkillNoticeValue(String skill, String variable) {
-    return 'Skill $skill cần $variable nhưng bài đang phát không có giá trị này. Chưa gửi gì; chữ vẫn ở đây.';
+  String get aiChatNoticeMissingUnavailable =>
+      'AI không đọc được bài đang phát';
+
+  @override
+  String get aiChatNoticeChipNotForAi => 'Nguồn này không cho AI dùng dữ liệu';
+
+  @override
+  String get aiChatNoticeSkillTooLarge => 'Skill quá dài để gửi';
+
+  @override
+  String get aiChatActionEnterKey => 'Nhập key';
+
+  @override
+  String aiChatActionEnterKeyFor(String plugin) {
+    return 'Nhập API key của $plugin';
   }
 
   @override
-  String aiChatNoticeMissingUnavailable(String variable) {
-    return 'AI không đọc được bài đang phát nên chưa điền được $variable. Chưa gửi gì; chữ vẫn ở đây.';
+  String aiChatActionPickModelFor(String plugin) {
+    return 'Chọn model cho $plugin';
   }
 
   @override
-  String aiChatSkillNoticeUnavailable(String skill, String variable) {
-    return 'Skill $skill cần $variable nhưng AI không đọc được bài đang phát. Chưa gửi gì; chữ vẫn ở đây.';
+  String get aiChatActionOpenSettings => 'Mở cài đặt';
+
+  @override
+  String aiChatActionOpenSettingsOf(String plugin) {
+    return 'Mở cài đặt plugin $plugin';
   }
 
   @override
-  String aiChatNoticeChipNotForAi(String chip) {
-    return 'Nguồn nhạc của thẻ “$chip” không cho dùng dữ liệu với AI. Chưa gửi gì.';
+  String get aiChatNoticeSkillNeedsFix => 'Skill này cần sửa';
+
+  @override
+  String get aiChatActionOpenSkillSettings => 'Mở cài đặt skill';
+
+  @override
+  String get aiChatActionOpenToolSettings => 'Mở cài đặt công cụ AI';
+
+  @override
+  String get aiChatActionPickOtherPlugin => 'Chọn plugin khác';
+
+  @override
+  String get aiChatActionFindLyricsShort => 'Tìm lời';
+
+  @override
+  String aiChatActionSendCount(int count) {
+    return 'Gửi $count bài';
   }
+
+  @override
+  String get aiChatActionSendTrimmed => 'Gửi rút gọn';
+
+  @override
+  String get aiChatActionResend => 'Gửi lại';
+
+  @override
+  String get aiChatActionResendMessage => 'Gửi lại tin nhắn';
 
   @override
   String get aiSetServicesTitle => 'Dịch vụ AI';
@@ -14808,6 +14671,15 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get onlineServerDownMessage =>
       'Máy chủ của nguồn không trả lời. Thử lại sau ít phút.';
+
+  @override
+  String onlineInsecureTitle(String source) {
+    return 'Không tạo được kết nối bảo mật tới $source.';
+  }
+
+  @override
+  String get onlineInsecureMessage =>
+      'Không xác minh được máy chủ của nguồn. Thử lại sau.';
 
   @override
   String onlineBusyTitle(String source) {
@@ -16173,7 +16045,25 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String cloudLockedMessage(String name) {
-    return 'Đăng nhập Hilody ở Cài đặt › Tài khoản để dùng tiếp. Tài khoản $name và bài trong Thư viện giữ nguyên.';
+    return 'Đăng nhập Hilody ở Cài đặt › Tài khoản để dùng tiếp. Bài đã giữ còn nguyên trên máy, nhưng chưa nghe được. Tài khoản $name và bài trong Thư viện giữ nguyên.';
+  }
+
+  @override
+  String cloudLockedOutTitle(String name) {
+    return '$name cần Hilody Pro. Máy này đang không có Pro.';
+  }
+
+  @override
+  String get cloudLockedLapsedTitle =>
+      'Hilody chưa kiểm tra lại được Pro trong 30 ngày qua.';
+
+  @override
+  String get cloudLockedLapsedNoAccount =>
+      'Nối mạng rồi mở lại Hilody để dùng tiếp.';
+
+  @override
+  String cloudLockedLapsedMessage(String name) {
+    return 'Nối mạng rồi mở lại Hilody để dùng tiếp, không phải đăng nhập lại $name. Bài đã giữ trên máy vẫn nghe được. Tài khoản $name và bài trong Thư viện giữ nguyên.';
   }
 
   @override
@@ -16280,38 +16170,32 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get skinsSeekBarColourOwnDesc =>
-      'Giữ màu skin đặt. Đổi màu ở trang Thanh tua không ảnh hưởng kiểu này.';
-
-  @override
-  String get skinsSeekBarColourRoleOnly =>
-      'Skin này không đặt màu riêng nên theo phần Màu ở trang Thanh tua.';
+      'Mục Màu ở cuối trang không đổi skin này.';
 
   @override
   String get skinsSeekBarRemove => 'Gỡ skin';
+
+  @override
+  String skinsSeekBarRemoveNamed(String style) {
+    return 'Gỡ skin $style';
+  }
+
+  @override
+  String skinsSeekBarUnreadableDialogTitle(String style) {
+    return 'Không đọc được “$style”';
+  }
+
+  @override
+  String get skinsSeekBarUnreadableClose => 'Đóng';
+
+  @override
+  String get skinsSeekBarUnreadableTitle => 'Không đọc được skin.';
 
   @override
   String get skinsSeekBarLockedImage => 'Ảnh của skin';
 
   @override
   String get skinsSeekBarLockedLottie => 'Lottie của skin';
-
-  @override
-  String get skinsSeekBarLockedWaveEffect =>
-      'Luôn tắt với skin: hiệu ứng là của skin.';
-
-  @override
-  String get skinsSeekBarLockedFlatEffect =>
-      'Luôn tắt với skin: hiệu ứng (con trỏ, hạt, toả sáng) là của skin.';
-
-  @override
-  String get skinsSeekBarLockedImageReason => 'Skin dùng con trỏ ảnh riêng.';
-
-  @override
-  String get skinsSeekBarLockedLottieReason =>
-      'Skin dùng con trỏ Lottie riêng.';
-
-  @override
-  String get skinsSeekBarUnreadableTitle => 'Không đọc được skin.';
 
   @override
   String get skinsSeekBarUnreadableBroken =>

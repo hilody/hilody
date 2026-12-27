@@ -21,6 +21,12 @@ class FakeSourceLyrics implements SourceLyricsPort {
   /// item): one run per item is the rule.
   int maxInFlightPerItem = 0;
 
+  /// Whether a run goes on after its cancel, as one stuck in the runtime.
+  bool ignoresCancel = false;
+
+  /// The token of every call, in the order of [calls].
+  final tokens = <CancelToken?>[];
+
   /// Calls whose token fired while they waited.
   int cancelled = 0;
   final _handlers = <String, FutureOr<RunOutcome> Function(String itemId)>{};
@@ -60,6 +66,7 @@ class FakeSourceLyrics implements SourceLyricsPort {
     CancelToken? cancel,
   }) async {
     calls.add((installId: installId, itemId: itemId, account: account));
+    tokens.add(cancel);
     final flightKey = '$installId|$itemId';
     final inFlight = (_inFlight[flightKey] ?? 0) + 1;
     _inFlight[flightKey] = inFlight;
@@ -80,7 +87,7 @@ class FakeSourceLyrics implements SourceLyricsPort {
     final handler = _handlers[installId];
     if (handler == null) return lyricsAnswer();
     final done = Completer<RunOutcome>();
-    final stop = cancel?.listen(() {
+    final stop = (ignoresCancel ? null : cancel)?.listen(() {
       if (!done.isCompleted) {
         cancelled++;
         done.complete(const RunCancelled(RunCancelReason.caller));

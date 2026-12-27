@@ -202,7 +202,7 @@ void main() {
     'none': const LyricsNone(),
     'not playing': const LyricsNone(reason: LyricsNoneReason.notPlaying),
     'searching': const LyricsSearching(2),
-    'not found': const LyricsNotFound(asked: 2, off: 0),
+    'not found': const LyricsNotFound(asked: 2),
     'no source': const LyricsNoSource(),
     'failed': const LyricsLookupFailed(
       reason: LookupFailReason.network,

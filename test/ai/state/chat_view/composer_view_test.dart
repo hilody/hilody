@@ -161,9 +161,9 @@ void main() {
       expect(v.notice, isA<NoticeSendFailed>());
     });
 
-    test('a model without tools only gets the gentle note and still sends', () {
+    test('a model without tools has no card and still sends', () {
       final v = _derive(TurnState.idle, tools: false);
-      expect(v.notice, isA<NoticeNoTools>());
+      expect(v.notice, isNull);
       expect(v.canSend, isTrue);
     });
   });

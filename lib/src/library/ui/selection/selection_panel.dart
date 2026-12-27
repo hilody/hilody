@@ -11,6 +11,9 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../database/state/database_providers.dart';
 import '../../../media/domain/play_context.dart';
 import '../../../media/domain/track_id.dart';
+import '../../../playback/ui/mini_card_drag.dart';
+import '../../../playback/ui/mini_player_vertical.dart';
+import '../../../playback/ui/spring_to_rest.dart';
 import '../../state/browse/selection_providers.dart';
 import '../../state/browse/song_list_providers.dart';
 import '../../state/browse/track_window.dart';
@@ -54,22 +57,206 @@ class SelectionPanel extends ConsumerWidget {
       librarySelectionProvider.select((s) => s.ids.length),
     );
     final extent = KMediaCard.extentOf(MediaQuery.textScalerOf(context));
-    return SelectionBackScope(
-      aboveNowPlaying: aboveNowPlaying,
-      child: KSelectionPanel(
-        semanticLabel: l10n.libraryPanelLabel,
-        docked: docked,
-        expanded: expanded,
-        bodyHeight: count * extent,
-        header: const _PanelHeader(),
-        body: expanded ? const _SelectedList() : null,
+    // Scrolling down folds the mobile dock: this becomes one thin line.
+    final dock = docked ? KDockFold.maybeOf(context) : null;
+    final compact = dock?.folded ?? false;
+    Widget frame(Widget header) => KSelectionPanel(
+      semanticLabel: l10n.libraryPanelLabel,
+      docked: docked,
+      compact: compact,
+      expanded: expanded,
+      bodyHeight: count * extent,
+      header: header,
+      body: expanded ? const _SelectedList() : null,
+    );
+    final header = _PanelHeader(onUnfold: compact ? dock!.unfold : null);
+    // The mobile bars (dock, queue sheet) also go with a swipe down.
+    var panel = docked || aboveNowPlaying
+        ? _SwipeDown(header: header, builder: frame)
+        : frame(header);
+    // The thin line keeps the room of the whole row, so the page never moves.
+    if (docked) {
+      // The floor stays while the panel grows back from the thin line.
+      panel = ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight: KSelectionPanel.headerHeight,
+          maxHeight: compact ? KSelectionPanel.headerHeight : double.infinity,
+        ),
+        child: Align(
+          heightFactor: 1,
+          alignment: Alignment.bottomCenter,
+          child: panel,
+        ),
+      );
+    }
+    return SelectionBackScope(aboveNowPlaying: aboveNowPlaying, child: panel);
+  }
+}
+
+/// A drag down that starts on the button row moves the panel with the finger,
+/// with the numbers of the mini player's swipe to stop. Past them, an open
+/// list closes; a single row leaves and nothing is selected any more, with
+/// Undo. Up and sideways do nothing, but are still taken from the sheet below.
+class _SwipeDown extends ConsumerStatefulWidget {
+  const _SwipeDown({required this.header, required this.builder});
+
+  final Widget header;
+
+  /// The panel around [header] once it takes the drag.
+  final Widget Function(Widget header) builder;
+
+  @override
+  ConsumerState<_SwipeDown> createState() => _SwipeDownState();
+}
+
+class _SwipeDownState extends ConsumerState<_SwipeDown>
+    with SingleTickerProviderStateMixin {
+  late final _y = AnimationController.unbounded(vsync: this);
+  bool _leaving = false;
+
+  /// Whether the list was open when the drag turned downwards: it decides the
+  /// fade and what the release does, also if the list closes meanwhile.
+  bool _open = false;
+
+  @override
+  void dispose() {
+    _y.dispose();
+    super.dispose();
+  }
+
+  void _back() => unawaited(animateSpringTo(context, _y, 0, KSpring.snappy));
+
+  /// As on the mini player, the first 10 dp decide the direction.
+  MiniDragLock? _lock;
+
+  void _end(Offset total, Offset velocity) {
+    if (_lock != MiniDragLock.down) return;
+    if (total.dy <= miniDropDistance && velocity.dy <= miniDropFling) {
+      return _back();
+    }
+    if (_open) {
+      _back();
+      ref.read(librarySelectionProvider.notifier).setExpanded(false);
+    } else {
+      unawaited(_clear());
+    }
+  }
+
+  /// Clears once the row is out of sight, so the dock keeps its height until
+  /// then. The spring aims past that point: its slow end is never waited for.
+  Future<void> _clear() async {
+    final ids = ref.read(librarySelectionProvider).ids;
+    if (!MediaQuery.disableAnimationsOf(context)) {
+      setState(() => _leaving = true);
+      final gone = Completer<void>();
+      void check() {
+        if (_y.value >= miniFadeDistance && !gone.isCompleted) gone.complete();
+      }
+
+      _y.addListener(check);
+      unawaited(
+        animateSpringTo(context, _y, miniFadeDistance * 2, KSpring.snappy),
+      );
+      check();
+      await gone.future;
+      if (!mounted) return;
+      _y
+        ..removeListener(check)
+        ..stop();
+    }
+    // Another song was picked while the row was leaving: it stays.
+    if (!identical(ref.read(librarySelectionProvider).ids, ids)) {
+      setState(() => _leaving = false);
+      return _back();
+    }
+    final container = ProviderScope.containerOf(context, listen: false);
+    final selection = ref.read(librarySelectionProvider.notifier);
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    selection.clear();
+    final replaced = Completer<void>();
+    ProviderSubscription<bool>? picked;
+    final bar = showAppSnackBarOn(
+      messenger,
+      l10n.librarySelectionCleared(ids.length),
+      actionLabel: l10n.libraryMenuUndo,
+      until: replaced.future,
+      onAction: () {
+        // A pick made in the same frame as the tap is not replaced.
+        if (container.read(hasSelectionProvider)) return;
+        picked?.close();
+        selection.selectAll(ids);
+      },
+    );
+    if (bar == null) return;
+    // A new pick ends the offer, on screen or still waiting for its turn.
+    picked = container.listen(hasSelectionProvider, (_, has) {
+      if (!has) return;
+      picked?.close();
+      replaced.complete();
+    });
+    unawaited(bar.closed.then((_) => picked?.close()));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final panel = widget.builder(
+      RawGestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        gestures: {
+          MiniCardDragRecognizer:
+              GestureRecognizerFactoryWithHandlers<MiniCardDragRecognizer>(
+                () => MiniCardDragRecognizer(
+                  debugOwner: this,
+                  declines: (_) => false,
+                ),
+                (recognizer) => recognizer
+                  ..onLock = (lock) {
+                    // A row on its way out takes no new gesture.
+                    _lock = _leaving ? null : lock;
+                    if (_lock != MiniDragLock.down) return;
+                    _open = ref.read(librarySelectionProvider).expanded;
+                    _y.stop();
+                  }
+                  ..onUpdate = (total) {
+                    if (_lock != MiniDragLock.down ||
+                        MediaQuery.disableAnimationsOf(context)) {
+                      return;
+                    }
+                    _y.value = math.max(0, total.dy);
+                  }
+                  ..onEnd = _end
+                  ..onCancel = () {
+                    if (_lock == MiniDragLock.down) _back();
+                  },
+              ),
+        },
+        child: widget.header,
+      ),
+    );
+    return AnimatedBuilder(
+      animation: _y,
+      child: IgnorePointer(ignoring: _leaving, child: panel),
+      builder: (context, child) => Transform.translate(
+        offset: Offset(0, _y.value),
+        child: Opacity(
+          opacity: _open
+              ? 1
+              : (1 - _y.value / miniFadeDistance).clamp(0.0, 1.0),
+          child: child,
+        ),
       ),
     );
   }
 }
 
 class _PanelHeader extends ConsumerWidget {
-  const _PanelHeader();
+  const _PanelHeader({this.onUnfold});
+
+  /// Set on the thin line of a folded dock: only clear, the count, play and
+  /// the menu are left, and a tap on the count calls it.
+  final VoidCallback? onUnfold;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -89,8 +276,11 @@ class _PanelHeader extends ConsumerWidget {
     );
     // While it is read the screen itself still says why nothing opens.
     final editable = ref.watch(selectionEditableProvider).value ?? true;
+    final thin = onUnfold != null;
     return SizedBox(
-      height: KSelectionPanel.headerHeight,
+      height: thin
+          ? KSelectionPanel.compactHeight
+          : KSelectionPanel.headerHeight,
       child: Row(
         children: [
           _Button(
@@ -99,33 +289,37 @@ class _PanelHeader extends ConsumerWidget {
             onPressed: selection.clear,
           ),
           Expanded(
-            // The head is a fixed 56 dp (the buttons need it), so its two
-            // text lines stop growing at 140 %: 36 dp of text x 1.4 fits.
-            child: MediaQuery.withClampedTextScaling(
-              maxScaleFactor: 1.4,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Shrinks before it is cut: large text on a narrow phone.
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      l10n.librarySongCount(count),
-                      maxLines: 1,
-                      style: textTheme.titleSmall,
-                    ),
-                  ),
-                  if (expanded && duration != null)
-                    Text(
-                      formatTotalDuration(l10n, duration),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onUnfold,
+              // The head is a fixed 56 dp (the buttons need it), so its two
+              // text lines stop growing at 140 %: 36 dp of text x 1.4 fits.
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.4,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Shrinks before it is cut: large text on a narrow phone.
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        l10n.librarySongCount(count),
+                        maxLines: 1,
+                        style: textTheme.titleSmall,
                       ),
                     ),
-                ],
+                    if (expanded && duration != null)
+                      Text(
+                        formatTotalDuration(l10n, duration),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -134,36 +328,40 @@ class _PanelHeader extends ConsumerWidget {
             tooltip: l10n.libraryPanelPlayAll,
             onPressed: () => _playAll(ref, context, l10n),
           ),
-          _Button(
-            icon: KIcons.edit,
-            tooltip: editable
-                ? l10n.libraryPanelEdit
-                : '${l10n.libraryPanelEdit} · ${l10n.tagEditNothing}',
-            // In the order picked; the selection stays.
-            onPressed: editable
-                ? () => unawaited(
-                    openTagEditor(
-                      context,
-                      trackIds: ref.read(librarySelectionProvider).ids,
-                    ),
-                  )
-                : null,
-          ),
-          _Button(
-            icon: KIcons.playlistAdd,
-            tooltip: l10n.libraryPanelAddToPlaylist,
-            onPressed: () => unawaited(
-              showAddToPlaylist(
-                context,
-                AddToPlaylistRequest(
-                  tracks: ref.read(librarySelectionProvider).ids,
-                  sourceLabel: '',
-                  fromSelection: true,
+          if (!thin) ...[
+            _Button(
+              icon: KIcons.edit,
+              tooltip: editable
+                  ? l10n.libraryPanelEdit
+                  : '${l10n.libraryPanelEdit} · ${l10n.tagEditNothing}',
+              // In the order picked; the selection stays.
+              onPressed: editable
+                  ? () => unawaited(
+                      openTagEditor(
+                        context,
+                        trackIds: ref.read(librarySelectionProvider).ids,
+                      ),
+                    )
+                  : null,
+            ),
+            _Button(
+              icon: KIcons.playlistAdd,
+              tooltip: l10n.libraryPanelAddToPlaylist,
+              onPressed: () => unawaited(
+                showAddToPlaylist(
+                  context,
+                  AddToPlaylistRequest(
+                    tracks: ref.read(librarySelectionProvider).ids,
+                    sourceLabel: '',
+                    fromSelection: true,
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
           ViaKeyboardTracker(
+            // Its place changes as the line grows under a finger.
+            key: const ValueKey('more'),
             builder: (context, viaKeyboard) => _Button(
               // reuse-ok: more-button: the selection bar's own button shape
               icon: KIcons.moreVert,
@@ -172,22 +370,24 @@ class _PanelHeader extends ConsumerWidget {
                   openSelectionMenu(context, viaKeyboard: viaKeyboard()),
             ),
           ),
-          _Button(
-            icon: KIcons.selectAll,
-            tooltip: l10n.libraryPanelSelectAll,
-            onPressed: canSelectAll
-                ? () => selection.addRange(
-                    ref.read(activeTrackListProvider) ?? const [],
-                  )
-                : null,
-          ),
-          _Button(
-            icon: expanded ? KIcons.collapse : KIcons.expand,
-            tooltip: expanded
-                ? l10n.libraryPanelCollapse
-                : l10n.libraryPanelExpand,
-            onPressed: () => selection.setExpanded(!expanded),
-          ),
+          if (!thin) ...[
+            _Button(
+              icon: KIcons.selectAll,
+              tooltip: l10n.libraryPanelSelectAll,
+              onPressed: canSelectAll
+                  ? () => selection.addRange(
+                      ref.read(activeTrackListProvider) ?? const [],
+                    )
+                  : null,
+            ),
+            _Button(
+              icon: expanded ? KIcons.collapse : KIcons.expand,
+              tooltip: expanded
+                  ? l10n.libraryPanelCollapse
+                  : l10n.libraryPanelExpand,
+              onPressed: () => selection.setExpanded(!expanded),
+            ),
+          ],
         ],
       ),
     );
