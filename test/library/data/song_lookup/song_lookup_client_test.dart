@@ -169,6 +169,7 @@ void main() {
     expect(r.timeout, const Duration(seconds: 30));
     expect([r.logInput, r.persistStorage, r.logText], [false, false, false]);
     expect([r.expectedVersion, r.expectedInstalledAt], [3, 7]);
+    expect(r.webSession, isTrue);
     s.runner.answer(_found);
   });
 

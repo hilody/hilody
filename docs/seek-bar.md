@@ -276,12 +276,17 @@ mutating settings, and clear on first write.
   while `isWaitingForSoundProvider` is true.
 - **Settings UI (`seek_bar_skins_page.dart`, `/settings/appearance/seek-bar`):**
   `SeekPreviewCard` runs on an isolated `SeekPreviewClock` (never reads
-  `PlayerController`), followed by the unified grid of all 7 built-in cards and
-  all installed skin cards (static preview images, no cap) + random-per-song
-  switch + Cửa hàng skin entry (`/settings/skins`), description of the active
-  style, ★ fallback row (`showSeekBarSkinFallbackPicker`),
+  `PlayerController`), followed by one `KPreviewStrip` of all 7 built-in
+  styles and all installed skins (static preview images, no cap) with "see all"
+  and Cửa hàng (`/settings/skins`) on its heading; in the same frame the
+  description of the active style and its "Tuỳ chỉnh" button. Then the
+  random-per-song switches, the ★ fallback row
+  (`showSeekBarSkinFallbackPicker`),
   `SeekBarColourSection`, and customise sheets (`showSeekBarStyleSheet`,
-  `showSeekBarSkinSheet`) with reset + undo and skin removal.
+  `showSeekBarSkinSheet`) with reset + undo and skin removal; the sheet of an
+  unreadable skin offers Try again after a failed decode.
+  `/settings/appearance/seek-bar/all` is the grid of every style; a choice
+  there applies and goes back.
 
 ## Settings keys
 

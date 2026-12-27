@@ -204,10 +204,7 @@ void main() {
           host.h.tracks.first.value,
         );
         if (fromChat) {
-          // The queue sheet stays in front of the existing conversation.
-          expect(find.byType(QueueRow).first.hitTestable(), findsOneWidget);
-          await t.binding.handlePopRoute();
-          await _frames(t);
+          // The queue sheet closed over the existing conversation.
           expect(find.byType(QueuePanel), findsNothing);
           expect(t.element(_chat), same(original));
         }

@@ -53,7 +53,13 @@ class TabLoads extends LazyLoads {
       i,
       BrowseLane.next,
       gen(i),
-      (cancel) => client.page(scripts, call, next: token, cancel: cancel),
+      (cancel) => client.page(
+        scripts,
+        call,
+        next: token,
+        cancel: cancel,
+        aiOptions: null,
+      ),
       (r) => _applyNext(i, r),
     );
   }
@@ -120,7 +126,7 @@ class TabLoads extends LazyLoads {
         homeTab,
         BrowseLane.first,
         generation,
-        (cancel) => client.home(scripts, cancel: cancel),
+        (cancel) => client.home(scripts, cancel: cancel, aiOptions: null),
         _applyHomeRefresh,
         settled: () => completeRefresh(i),
       );
@@ -129,7 +135,7 @@ class TabLoads extends LazyLoads {
         i,
         BrowseLane.first,
         generation,
-        (cancel) => client.page(scripts, call, cancel: cancel),
+        (cancel) => client.page(scripts, call, cancel: cancel, aiOptions: null),
         (r) => _applyRefresh(i, r),
         settled: () => completeRefresh(i),
       );

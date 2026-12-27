@@ -17,7 +17,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../test/ai/ui/cards/card_harness.dart'
     show failedRow, songsOf, toolRow, userRow, writeCall;
-import '../test/ai/ui/composer/composer_harness.dart' show chatPlugin;
+import '../test/ai/ui/composer/composer_harness.dart'
+    show chatPlugin, focusComposer;
 import '../test/ai/ui/support/chat_list_harness.dart' show fakeTrack;
 import '../test/ai/ui/support/chat_ui_support.dart';
 import '../test/support/icon_button_finders.dart';
@@ -142,8 +143,8 @@ void main() {
         readiness: const ChatNeedsKey(),
         model: null,
       );
-      expect(find.textContaining('cần API key trước khi gửi'), findsOneWidget);
-      expect(find.text('Mở cài đặt plugin'), findsOneWidget);
+      expect(find.textContaining('cần API key'), findsOneWidget);
+      expect(find.text('Nhập key'), findsOneWidget);
       expect(byEnabledState('Gửi', enabled: false), findsOneWidget);
       await c.shot('02-needs-key');
       handle.dispose();
@@ -156,7 +157,7 @@ void main() {
         readiness: const ChatNeedsModel(),
         model: null,
       );
-      expect(find.textContaining('chưa có model'), findsOneWidget);
+      expect(find.text('Chưa chọn model'), findsOneWidget);
       expect(find.text('Chọn model'), findsWidgets);
       await c.shot('03-needs-model');
     });
@@ -166,6 +167,8 @@ void main() {
       shell,
     ) async {
       final c = await openChat(tester, shell);
+      // The phone's idle box is one line: open it first.
+      await focusComposer(tester);
       expect(find.text('Hỏi gì về nhạc của bạn?'), findsOneWidget);
       // The six built-in prompts; the fifth is Dịch lời.
       for (final name in const [
@@ -231,6 +234,8 @@ void main() {
       expect(find.text('Đã dừng'), findsOneWidget);
       // A plain Stop draws no error card, so no retry button either.
       expect(find.text('Thử lại'), findsNothing);
+      // The phone's idle box is one line: open it first.
+      await focusComposer(tester);
       expect(byEnabledState('Gửi', enabled: true), findsOneWidget);
       handle.dispose();
       await c.shot('06-stopped');
@@ -444,6 +449,8 @@ void main() {
     ) async {
       final handle = tester.ensureSemantics();
       final c = await openChat(tester, shell);
+      // The phone's idle box is one line: open it first.
+      await focusComposer(tester);
       final attachments = c.container.read(chatAttachmentsProvider.notifier);
       attachments
         ..setSuggestions(const [
@@ -465,13 +472,10 @@ void main() {
             ),
           );
       await c.pump();
-      expect(
-        find.textContaining('đang tắt nên thẻ này không gửi được'),
-        findsOneWidget,
-      );
+      expect(find.text('“Bài đang phát” đang tắt'), findsOneWidget);
       expect(byEnabledState('Gửi', enabled: false), findsOneWidget);
       await c.shot('14-chips-struck');
-      await tester.tap(find.text('Bỏ thẻ'));
+      await tester.tap(byAnyIconButton('Bỏ thẻ Bài đang phát'));
       await c.pump();
       expect(byEnabledState('Gửi', enabled: true), findsOneWidget);
       handle.dispose();
@@ -486,6 +490,8 @@ void main() {
           chatPlugin(id: 'p2', name: 'Gemini', readiness: const ChatNeedsKey()),
         ],
       );
+      // The phone's idle box is one line: open it first.
+      await focusComposer(tester);
       await tester.tap(
         find.byWidgetPredicate(
           (w) =>
@@ -527,10 +533,7 @@ void main() {
           .read(composerSendNoticeProvider.notifier)
           .set(const NoticeSendFailed());
       await c.pump();
-      expect(
-        find.text('Chưa lưu được tin nhắn. Chữ vẫn ở đây; thử gửi lại.'),
-        findsOneWidget,
-      );
+      expect(find.text('Chưa lưu được tin nhắn'), findsOneWidget);
       expect(c.container.read(composerDraftProvider).text, 'Dịch lời bài này');
       await c.shot('17-composer-notice');
       await tester.tap(byIconButton('Đóng thông báo'));

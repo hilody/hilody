@@ -20,6 +20,11 @@ import 'dock_geometry.dart';
 /// outer margin. A null block is not shown and adds no gap. The gaps are not
 /// hit targets: a touch there reaches the page below.
 ///
+/// Under a [KDockFold] it folds: the strip and the bar slide down and fade, the
+/// mini player drops to the bar's place and the selection follows. Only
+/// transforms, so the dock keeps its height and the page its padding; the room
+/// the blocks leave lets touches through.
+///
 /// It goes in the Scaffold's `bottomNavigationBar` (with `extendBody`), which
 /// pads the page and places SnackBars above it. While [hidden] (the keyboard
 /// is open) it is kept but takes no room.
@@ -40,6 +45,8 @@ class MobileDock extends StatelessWidget {
     this.hidden = false,
     this.topInset = 0,
     this.miniPlayerHeight = 0,
+    this.arrival = kAlwaysCompleteAnimation,
+    this.stripStays = false,
   });
 
   /// The selection slot. It stays mounted while empty (its Back listener
@@ -59,6 +66,11 @@ class MobileDock extends StatelessWidget {
   /// Height of [miniPlayer] when shown.
   final double miniPlayerHeight;
 
+  /// 0 to 1 while the dock comes back: every block rises into its place and
+  /// fades in, but a strip that [stripStays].
+  final Animation<double> arrival;
+  final bool stripStays;
+
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
@@ -69,12 +81,31 @@ class MobileDock extends StatelessWidget {
     final hasStrip = strip != null;
     final hasSelection = selection != null && selectionShown;
     final hasBlock = hasStrip || hasMini || hasBar;
+    final fold = KDockFold.maybeOf(context);
+    final miniDrop = hasBar ? KLayout.bottomBar + dockGap : 0.0;
     final rowHeight =
         (hasStrip ? dockStripHeight : 0) +
         (hasMini ? miniPlayerHeight : 0) +
         (hasBar ? KLayout.bottomBar : 0) +
         (hasStrip && (hasMini || hasBar) ? dockGap : 0) +
         (hasMini && hasBar ? dockGap : 0);
+    // Half of the way from the top of what arrives to the screen edge.
+    final rise =
+        (rowHeight +
+            bottomGap -
+            (hasStrip && stripStays ? dockStripHeight + dockGap : 0)) /
+        2;
+    // The rise goes outside every fold transform and the fade inside: a box
+    // between two transforms would miss the taps on what they moved.
+    Widget rising(Widget child, {bool stays = false}) => _Rising(
+      arrival: stays ? kAlwaysCompleteAnimation : arrival,
+      rise: rise,
+      child: child,
+    );
+    Widget fading(Widget child, {bool stays = false}) => FadeTransition(
+      opacity: stays ? kAlwaysCompleteAnimation : arrival,
+      child: child,
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
         // Fixed blocks, their gaps and the panel header: what the cap never
@@ -115,23 +146,41 @@ class MobileDock extends StatelessWidget {
                       if (selection != null)
                         Flexible(
                           key: const ValueKey('dock-selection'),
-                          child: selection!,
+                          child: rising(KDockFollow(child: fading(selection!))),
                         ),
                       if (hasSelection && hasBlock)
                         const SizedBox(height: dockGap),
                       if (hasStrip)
-                        SizedBox(
+                        KeyedSubtree(
                           key: const ValueKey('dock-strip'),
-                          height: dockStripHeight,
-                          child: strip,
+                          child: rising(
+                            _Folding(
+                              fold: fold,
+                              drop: miniDrop + KSpace.x6,
+                              leaves: true,
+                              child: SizedBox(
+                                height: dockStripHeight,
+                                child: fading(strip!, stays: stripStays),
+                              ),
+                            ),
+                            stays: stripStays,
+                          ),
                         ),
                       if (hasStrip && (hasMini || hasBar))
                         const SizedBox(height: dockGap),
                       if (hasMini)
-                        SizedBox(
+                        KeyedSubtree(
                           key: const ValueKey('dock-mini'),
-                          height: miniPlayerHeight,
-                          child: miniPlayer,
+                          child: rising(
+                            _Folding(
+                              fold: fold,
+                              drop: miniDrop,
+                              child: SizedBox(
+                                height: miniPlayerHeight,
+                                child: fading(miniPlayer!),
+                              ),
+                            ),
+                          ),
                         ),
                       if (hasMini && hasBar)
                         const SizedBox(
@@ -141,7 +190,14 @@ class MobileDock extends StatelessWidget {
                       if (hasBar)
                         KeyedSubtree(
                           key: const ValueKey('dock-bar'),
-                          child: bottomBar!,
+                          child: rising(
+                            _Folding(
+                              fold: fold,
+                              drop: KLayout.bottomBar + bottomGap,
+                              leaves: true,
+                              child: fading(bottomBar!),
+                            ),
+                          ),
                         ),
                     ],
                   ),
@@ -151,6 +207,65 @@ class MobileDock extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// A block of a returning dock: [rise] below its place at 0.
+class _Rising extends StatelessWidget {
+  const _Rising({
+    required this.arrival,
+    required this.rise,
+    required this.child,
+  });
+
+  final Animation<double> arrival;
+  final double rise;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: arrival,
+    child: child,
+    builder: (context, child) => Transform.translate(
+      offset: Offset(0, (1 - arrival.value) * rise),
+      child: child,
+    ),
+  );
+}
+
+/// A block of a folding dock, moved [drop] down when folded. One that [leaves]
+/// also fades out and takes no touch, focus or screen reader.
+class _Folding extends StatelessWidget {
+  const _Folding({
+    required this.fold,
+    required this.drop,
+    this.leaves = false,
+    required this.child,
+  });
+
+  final KDockFold? fold;
+  final double drop;
+  final bool leaves;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final fold = this.fold;
+    if (fold == null) return child;
+    final moving = ValueListenableBuilder(
+      valueListenable: fold.progress,
+      child: child,
+      builder: (context, t, child) => Transform.translate(
+        offset: Offset(0, t * drop),
+        child: leaves ? Opacity(opacity: 1 - t, child: child) : child,
+      ),
+    );
+    if (!leaves) return moving;
+    // Gone at opacity 0 for a screen reader too, and nothing folds with one.
+    return IgnorePointer(
+      ignoring: fold.folded,
+      child: ExcludeFocus(excluding: fold.folded, child: moving),
     );
   }
 }

@@ -7335,7 +7335,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsRootAppearanceDesc.
   ///
   /// In en, this message translates to:
-  /// **'Theme, language, colors, text, seek bar, tabs'**
+  /// **'Theme, language, colors, text, seek bar, lyrics style, tabs'**
   String get settingsRootAppearanceDesc;
 
   /// No description provided for @settingsRootLibrary.
@@ -7377,7 +7377,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsRootLyricsDesc.
   ///
   /// In en, this message translates to:
-  /// **'Display, search and save, sources, translation'**
+  /// **'Transliteration, search and save, sources, translation'**
   String get settingsRootLyricsDesc;
 
   /// No description provided for @settingsRootPlugins.
@@ -7650,18 +7650,6 @@ abstract class AppLocalizations {
   /// **'Display'**
   String get settingsAppearanceDisplayTitle;
 
-  /// No description provided for @settingsAppearanceNowPlayingCover.
-  ///
-  /// In en, this message translates to:
-  /// **'Now Playing cover'**
-  String get settingsAppearanceNowPlayingCover;
-
-  /// No description provided for @settingsCoverSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Cover kind'**
-  String get settingsCoverSection;
-
   /// No description provided for @settingsCoverHint.
   ///
   /// In en, this message translates to:
@@ -7733,6 +7721,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Seek bar'**
   String get settingsAppearanceSeekBar;
+
+  /// No description provided for @settingsNowPlaying.
+  ///
+  /// In en, this message translates to:
+  /// **'Now Playing'**
+  String get settingsNowPlaying;
+
+  /// No description provided for @settingsNowPlayingCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover'**
+  String get settingsNowPlayingCover;
+
+  /// No description provided for @settingsNowPlayingLyrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics'**
+  String get settingsNowPlayingLyrics;
+
+  /// No description provided for @settingsNowPlayingValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover: {cover} · Lyrics: {lyrics}'**
+  String settingsNowPlayingValue(String cover, String lyrics);
+
+  /// No description provided for @settingsStripPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, {index} of {count}'**
+  String settingsStripPosition(String name, int index, int count);
+
+  /// No description provided for @settingsStripBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll left'**
+  String get settingsStripBack;
+
+  /// No description provided for @settingsStripForward.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll right'**
+  String get settingsStripForward;
+
+  /// No description provided for @settingsSeekBarAllTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'All seek bar styles'**
+  String get settingsSeekBarAllTitle;
 
   /// No description provided for @settingsAppearanceWindowFrame.
   ///
@@ -11574,11 +11610,17 @@ abstract class AppLocalizations {
   /// **'Lyrics style'**
   String get lyricsStyleSetting;
 
-  /// No description provided for @lyricsStyleBuiltIn.
+  /// No description provided for @lyricsStyleAll.
   ///
   /// In en, this message translates to:
-  /// **'Built in'**
-  String get lyricsStyleBuiltIn;
+  /// **'All lyrics styles'**
+  String get lyricsStyleAll;
+
+  /// No description provided for @lyricsSettingsRomanizeRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Japanese, Chinese and Korean lyrics'**
+  String get lyricsSettingsRomanizeRow;
 
   /// No description provided for @lyricsStyleList.
   ///
@@ -11712,18 +11754,6 @@ abstract class AppLocalizations {
   /// **'Lyrics hidden until the next song. Reopen in ⋮.'**
   String get lyricsHiddenNotice;
 
-  /// No description provided for @lyricsPlaceSetting.
-  ///
-  /// In en, this message translates to:
-  /// **'Lyrics in Now Playing'**
-  String get lyricsPlaceSetting;
-
-  /// No description provided for @lyricsPlaceSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Style'**
-  String get lyricsPlaceSection;
-
   /// No description provided for @lyricsPlaceHint.
   ///
   /// In en, this message translates to:
@@ -11733,7 +11763,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsPlaceSmallScreens.
   ///
   /// In en, this message translates to:
-  /// **'On small screens, On the cover, Under the cover and Under the title show as Card.'**
+  /// **'On small screens, lyrics show as Card.'**
   String get lyricsPlaceSmallScreens;
 
   /// No description provided for @lyricsPlaceCard.
@@ -18298,119 +18328,89 @@ abstract class AppLocalizations {
   /// **'Find lyrics for this song'**
   String get aiChatActionFindLyrics;
 
-  /// Button of a note: drops the pending send.
-  ///
-  /// In en, this message translates to:
-  /// **'Cancel'**
-  String get aiChatActionCancel;
-
   /// Button of a note: sends the shortened values.
   ///
   /// In en, this message translates to:
   /// **'Send the short version'**
   String get aiChatActionSendShort;
 
-  /// Button of a note: removes the attached chip.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove chip'**
-  String get aiChatActionDropChip;
-
-  /// Button of a note: opens the AI settings page.
-  ///
-  /// In en, this message translates to:
-  /// **'AI settings'**
-  String get aiChatActionAiSettings;
-
   /// Note when the chat's plugin has no API key.
   ///
   /// In en, this message translates to:
-  /// **'{plugin} needs an API key before it can send.'**
+  /// **'{plugin} needs an API key'**
   String aiChatNoticeNeedsKey(String plugin);
 
   /// Note when no model is chosen.
   ///
   /// In en, this message translates to:
-  /// **'{plugin} has no model. Choose a model before sending.'**
-  String aiChatNoticeNeedsModel(String plugin);
+  /// **'No model chosen'**
+  String get aiChatNoticeNeedsModel;
 
   /// Note when required settings of the plugin are empty; {fields} are their names.
   ///
   /// In en, this message translates to:
-  /// **'{plugin} needs setup: {fields}.'**
-  String aiChatNoticeNeedsConfig(String plugin, String fields);
+  /// **'Fill in {fields}'**
+  String aiChatNoticeNeedsConfig(String fields);
 
   /// Note when the chat's plugin was uninstalled.
   ///
   /// In en, this message translates to:
-  /// **'This chat\'s plugin was removed. Choose another plugin to continue.'**
+  /// **'This chat\'s plugin was removed'**
   String get aiChatNoticeRemoved;
-
-  /// Note when the chat's plugin was uninstalled and its name is known.
-  ///
-  /// In en, this message translates to:
-  /// **'Plugin “{plugin}” was removed. Choose another plugin to continue.'**
-  String aiChatNoticeRemovedNamed(String plugin);
 
   /// Note when the chat's plugin was removed and installed again.
   ///
   /// In en, this message translates to:
-  /// **'Plugin “{plugin}” was removed and installed again. Choose a plugin to continue this chat.'**
-  String aiChatNoticeReinstalled(String plugin);
-
-  /// Note when an attached chip needs a tool group that is off.
-  ///
-  /// In en, this message translates to:
-  /// **'The “{group}” tool is off, so this chip cannot be sent.'**
-  String aiChatNoticeStruckChip(String group);
+  /// **'This chat\'s plugin was installed again'**
+  String get aiChatNoticeReinstalled;
 
   /// Note when a variable needs lyrics the song does not have.
   ///
   /// In en, this message translates to:
-  /// **'The playing song has no lyrics, so {variable} cannot be filled. Nothing was sent; your text is still here.'**
-  String aiChatNoticeMissingLyrics(String variable);
+  /// **'The playing song has no lyrics'**
+  String get aiChatNoticeMissingLyrics;
 
   /// Note when a variable needs a playing song and none plays.
   ///
   /// In en, this message translates to:
-  /// **'Nothing is playing, so {variable} cannot be filled. Nothing was sent; your text is still here.'**
-  String aiChatNoticeMissingPlaying(String variable);
+  /// **'Nothing is playing'**
+  String get aiChatNoticeMissingPlaying;
 
   /// Note when the queue variable has no queue.
   ///
   /// In en, this message translates to:
-  /// **'The queue is empty, so {variable} cannot be filled. Nothing was sent; your text is still here.'**
-  String aiChatNoticeMissingQueue(String variable);
+  /// **'The queue is empty'**
+  String get aiChatNoticeMissingQueue;
 
   /// Note when a variable's tool group is off.
   ///
   /// In en, this message translates to:
-  /// **'The “{group}” tool is off, so {variable} cannot be filled. Nothing was sent.'**
-  String aiChatNoticeGroupOff(String group, String variable);
+  /// **'“{group}” is off'**
+  String aiChatNoticeGroupOff(String group);
 
   /// Note when the input blank of a prompt was left in the message.
   ///
   /// In en, this message translates to:
-  /// **'{variable} is still in the message: type your text in its place, then send. Nothing was sent.'**
+  /// **'Type something in {variable}'**
   String aiChatNoticeLeftoverInput(String variable);
 
   /// Note when an attached chip has no data now.
   ///
   /// In en, this message translates to:
-  /// **'Could not read the data of the chip “{chip}”. Nothing was sent.'**
+  /// **'Could not get the data of {chip}'**
   String aiChatNoticeChipUnavailable(String chip);
 
   /// Note when a filled value is over the model's limit.
   ///
   /// In en, this message translates to:
-  /// **'{variables} is too large to send to {model}.'**
-  String aiChatNoticeOversize(String variables, String model);
+  /// **'The content is too long to send'**
+  String get aiChatNoticeOversize;
 
   /// Note when the queue is over the model's limit; {count} is the number of songs in it.
   ///
   /// In en, this message translates to:
-  /// **'{variable} has {count} songs, over the limit {model} accepts.'**
-  String aiChatNoticeOversizeQueue(String variable, int count, String model);
+  /// **'The queue is too long to send'**
+  String get aiChatNoticeOversizeQueue;
 
   /// Button of a note: sends the queue shortened to {count} songs around the playing one.
   ///
@@ -18421,14 +18421,8 @@ abstract class AppLocalizations {
   /// Note when storing the message failed.
   ///
   /// In en, this message translates to:
-  /// **'The message could not be saved. Your text is still here; try again.'**
+  /// **'The message was not saved'**
   String get aiChatNoticeSendFailed;
-
-  /// Gentle note when the model gets no tools.
-  ///
-  /// In en, this message translates to:
-  /// **'{model} does not use tools: the AI only sees variables and chips you attach, it does not read the library itself.'**
-  String aiChatNoticeNoTools(String model);
 
   /// Context chip: the playing song.
   ///
@@ -20032,104 +20026,119 @@ abstract class AppLocalizations {
   /// **'This skill cannot be sent yet'**
   String get aiChatSkillStruckHint;
 
-  /// No description provided for @aiChatSkillDrop.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove skill'**
-  String get aiChatSkillDrop;
-
   /// No description provided for @aiChatSkillUsed.
   ///
   /// In en, this message translates to:
   /// **'Skill used: {name}'**
   String aiChatSkillUsed(String name);
 
-  /// No description provided for @aiChatSkillNoticeLyrics.
-  ///
-  /// In en, this message translates to:
-  /// **'Skill {skill} needs {variable} but the playing song has no lyrics. Nothing was sent; your text is still here.'**
-  String aiChatSkillNoticeLyrics(String skill, String variable);
-
-  /// No description provided for @aiChatSkillNoticePlaying.
-  ///
-  /// In en, this message translates to:
-  /// **'Skill {skill} needs {variable} but nothing is playing. Nothing was sent; your text is still here.'**
-  String aiChatSkillNoticePlaying(String skill, String variable);
-
-  /// No description provided for @aiChatSkillNoticeQueue.
-  ///
-  /// In en, this message translates to:
-  /// **'Skill {skill} needs {variable} but the queue is empty. Nothing was sent; your text is still here.'**
-  String aiChatSkillNoticeQueue(String skill, String variable);
-
-  /// No description provided for @aiChatSkillNoticeGroupOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Skill {skill} needs {variable} but the “{group}” tool is off. Nothing was sent; your text is still here.'**
-  String aiChatSkillNoticeGroupOff(String skill, String variable, String group);
-
-  /// No description provided for @aiChatSkillNoticeInput.
-  ///
-  /// In en, this message translates to:
-  /// **'{variable} cannot be filled in skill {skill}. Fix the skill in Settings. Nothing was sent; your text is still here.'**
-  String aiChatSkillNoticeInput(String skill, String variable);
-
-  /// No description provided for @aiChatSkillNoticeOversize.
-  ///
-  /// In en, this message translates to:
-  /// **'{variables} of skill {skill} is too large to send to {model}.'**
-  String aiChatSkillNoticeOversize(
-    String variables,
-    String skill,
-    String model,
-  );
-
-  /// No description provided for @aiChatSkillNoticeOversizeQueue.
-  ///
-  /// In en, this message translates to:
-  /// **'{variable} of skill {skill} has {count} songs, over the limit {model} accepts.'**
-  String aiChatSkillNoticeOversizeQueue(
-    String variable,
-    String skill,
-    int count,
-    String model,
-  );
-
-  /// No description provided for @aiChatSkillNoticeTooLarge.
-  ///
-  /// In en, this message translates to:
-  /// **'Skill {skill} with this message is over the limit {model} accepts. Nothing was sent; your text is still here.'**
-  String aiChatSkillNoticeTooLarge(String skill, String model);
-
   /// No description provided for @aiChatNoticeMissingValue.
   ///
   /// In en, this message translates to:
-  /// **'The playing song has no value for {variable}, so it could not be filled. Nothing was sent; your text is still here.'**
+  /// **'The playing song has no {variable}'**
   String aiChatNoticeMissingValue(String variable);
-
-  /// No description provided for @aiChatSkillNoticeValue.
-  ///
-  /// In en, this message translates to:
-  /// **'Skill {skill} needs {variable} but the playing song has no such value. Nothing was sent; your text is still here.'**
-  String aiChatSkillNoticeValue(String skill, String variable);
 
   /// No description provided for @aiChatNoticeMissingUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'The assistant cannot read the playing song, so {variable} cannot be filled. Nothing was sent; your text is still here.'**
-  String aiChatNoticeMissingUnavailable(String variable);
-
-  /// No description provided for @aiChatSkillNoticeUnavailable.
-  ///
-  /// In en, this message translates to:
-  /// **'Skill {skill} needs {variable} but the assistant cannot read the playing song. Nothing was sent; your text is still here.'**
-  String aiChatSkillNoticeUnavailable(String skill, String variable);
+  /// **'The AI cannot read the playing song'**
+  String get aiChatNoticeMissingUnavailable;
 
   /// No description provided for @aiChatNoticeChipNotForAi.
   ///
   /// In en, this message translates to:
-  /// **'The music source of the chip “{chip}” does not allow its data to be used with AI. Nothing was sent.'**
-  String aiChatNoticeChipNotForAi(String chip);
+  /// **'This source does not let the AI use its data'**
+  String get aiChatNoticeChipNotForAi;
+
+  /// Chat notice card.
+  ///
+  /// In en, this message translates to:
+  /// **'The skill is too long to send'**
+  String get aiChatNoticeSkillTooLarge;
+
+  /// Chat notice card.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter key'**
+  String get aiChatActionEnterKey;
+
+  /// Chat notice card.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the API key of {plugin}'**
+  String aiChatActionEnterKeyFor(String plugin);
+
+  /// Chat notice card.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a model for {plugin}'**
+  String aiChatActionPickModelFor(String plugin);
+
+  /// Chat notice card.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get aiChatActionOpenSettings;
+
+  /// Chat notice card.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the settings of {plugin}'**
+  String aiChatActionOpenSettingsOf(String plugin);
+
+  /// Chat notice card.
+  ///
+  /// In en, this message translates to:
+  /// **'This skill needs a fix'**
+  String get aiChatNoticeSkillNeedsFix;
+
+  /// Chat notice card.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the skill settings'**
+  String get aiChatActionOpenSkillSettings;
+
+  /// Chat notice card.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the AI tool settings'**
+  String get aiChatActionOpenToolSettings;
+
+  /// Chat notice card.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another plugin'**
+  String get aiChatActionPickOtherPlugin;
+
+  /// Chat notice card.
+  ///
+  /// In en, this message translates to:
+  /// **'Find lyrics'**
+  String get aiChatActionFindLyricsShort;
+
+  /// Chat notice card.
+  ///
+  /// In en, this message translates to:
+  /// **'Send {count} songs'**
+  String aiChatActionSendCount(int count);
+
+  /// Chat notice card.
+  ///
+  /// In en, this message translates to:
+  /// **'Send short'**
+  String get aiChatActionSendTrimmed;
+
+  /// Chat notice card.
+  ///
+  /// In en, this message translates to:
+  /// **'Send again'**
+  String get aiChatActionResend;
+
+  /// Chat notice card.
+  ///
+  /// In en, this message translates to:
+  /// **'Send the message again'**
+  String get aiChatActionResendMessage;
 
   /// No description provided for @aiSetServicesTitle.
   ///

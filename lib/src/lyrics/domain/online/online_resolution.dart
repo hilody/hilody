@@ -1,5 +1,4 @@
 import '../lyrics.dart';
-import '../../../library/domain/duration_delta.dart';
 import '../lyrics_status.dart';
 import '../reading/lyrics_reading.dart';
 import 'lookup_outcome.dart';
@@ -29,6 +28,7 @@ class LyricsResolution {
     this.sourcesToAsk = const [],
     this.wakeAt,
     this.ownPassedOver = false,
+    this.held = false,
   });
 
   final TrackLyrics state;
@@ -43,8 +43,8 @@ class LyricsResolution {
   /// Open sources to ask, in the user's order: not closed by a cache row, not
   /// paused, not in backoff, not needing configuration. Non-empty when a
   /// lookup has to start: [state] is [LyricsSearching], or cached lyrics are
-  /// on screen and a source that can still improve them is to ask (any source
-  /// over plain lyrics, the track's own source above synced ones).
+  /// on screen and a source that can still improve them is to ask (plain
+  /// lyrics, or timed ones of another or unknown length).
   final List<String> sourcesToAsk;
 
   bool get needsLookup => sourcesToAsk.isNotEmpty;
@@ -55,6 +55,10 @@ class LyricsResolution {
   /// `ownAskedBefore` the next time, so the screen does not go back to
   /// "searching" when the source is asked.
   final bool ownPassedOver;
+
+  /// Over cached lyrics: the track's own source can still give better ones and
+  /// waits for playback to start ([OpenSources.held]).
+  final bool held;
 
   /// Plugin-provided reading attached to the resolved online lyrics, if any.
   LyricsReading? get pluginReading => switch (state) {
@@ -114,13 +118,11 @@ TrackLyrics? _fromPick(OnlinePick? pick, List<LyricsSource> sources) {
 /// 4. [local] lyrics.
 /// 4b. [sourcesLoaded] false: [LyricsLoading] (the plugin list or a plugin's
 ///    configuration is not known yet; nothing is asked).
-/// 5. a cached result of a known source (synced text, else any text, else
-///    the instrumental flag; sources in order within each; a duration further
-///    than [maxDurationDelta] from [trackDuration] ignored). It is shown
-///    whatever is still to ask and the state is never [LyricsSearching]:
-///    [openSources] says which sources are still asked, over plain lyrics all
-///    of them (except those that [resting] holds back), over synced or
-///    instrumental ones the track's own source when it is above them.
+/// 5. a cached result of a known source ([lyricsFromCache]: the best rank,
+///    then the one saved first). It is shown whatever is still to ask and the
+///    state is never [LyricsSearching]: [openSources] says which sources are
+///    still asked: none over synced or instrumental results of this recording,
+///    else all of them (except those that [resting] holds back).
 /// 6. no source at all: [LyricsNoSource]; [autoOn] false: [LyricsNone] (auto
 ///    off).
 /// 7. nothing eligible ([openSources]): the own source held back until
@@ -205,6 +207,7 @@ LyricsResolution resolveTrackLyrics({
       sources: sources,
       cache: cache,
       autoSearchable: autoSearchable,
+      trackDuration: trackDuration,
       now: now,
       started: started,
       backoff: backoff,
@@ -311,6 +314,7 @@ LyricsResolution _cachedResolution(
   required List<LyricsSource> sources,
   required List<OnlineCacheEntry> cache,
   required bool autoSearchable,
+  required Duration? trackDuration,
   required DateTime now,
   required bool started,
   required Map<String, SourceBackoff> backoff,
@@ -326,17 +330,24 @@ LyricsResolution _cachedResolution(
     rejected: rejected,
     searchable: autoSearchable,
     shown: cached,
+    trackDuration: trackDuration,
     resting: resting,
     started: started,
   );
-  if (o.open.isEmpty) return LyricsResolution(cached);
+  if (o.open.isEmpty) return LyricsResolution(cached, held: o.held);
   final outcome = _liveOutcome(lookup, now);
   if (outcome != null) {
-    return LyricsResolution(cached, wakeAt: outcome.wakeAt);
+    return LyricsResolution(cached, wakeAt: outcome.wakeAt, held: o.held);
   }
   final ask = _askable(o.open, backoff, now);
-  if (ask.isNotEmpty) return LyricsResolution(cached, sourcesToAsk: ask);
-  return LyricsResolution(cached, wakeAt: earliestWake(o.open, backoff, now));
+  if (ask.isNotEmpty) {
+    return LyricsResolution(cached, sourcesToAsk: ask, held: o.held);
+  }
+  return LyricsResolution(
+    cached,
+    wakeAt: earliestWake(o.open, backoff, now),
+    held: o.held,
+  );
 }
 
 /// Open sources that can be asked now, in order.

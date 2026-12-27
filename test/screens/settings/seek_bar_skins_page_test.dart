@@ -32,7 +32,7 @@ import 'package:hilody/src/screens/skins/store/skin_store_page.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart'
-    show Brightness, FilledButton, Icon, SnackBar, TextButton;
+    show AspectRatio, Brightness, FilledButton, Icon, Image, SnackBar;
 
 import '../../playback/support/fake_skin_codec.dart';
 import '../../plugins/fixtures/image_bytes.dart';
@@ -138,7 +138,8 @@ InstalledSkinSeekStyle _skin(
 Finder _selectedCard(String label) => find.byWidgetPredicate(
   (w) =>
       w is Semantics &&
-      w.properties.label == label &&
+      // "{name}, {place} of {count}"
+      (w.properties.label?.startsWith('$label, ') ?? false) &&
       w.properties.selected == true,
   description: 'selected "$label"',
 );
@@ -147,6 +148,27 @@ Finder _cardByTitle(String title) => find.byWidgetPredicate(
   (w) => w is KSeekStyleCard && w.title == title,
   description: 'card "$title"',
 );
+
+Future<void> _tapCard(WidgetTester tester, String title) async {
+  await tester.ensureVisible(_cardByTitle(title));
+  await tester.pump();
+  await tester.tap(_cardByTitle(title));
+}
+
+Future<void> _longPressCard(WidgetTester tester, String title) async {
+  await tester.ensureVisible(_cardByTitle(title));
+  await tester.pump();
+  await tester.longPress(_cardByTitle(title));
+}
+
+/// The store button of the row's heading.
+final _store = find.byWidgetPredicate(
+  (w) => w is KIconButton && w.tooltip == 'Store',
+  description: 'the Store button',
+);
+
+/// The retry action in the sheet of an unreadable skin.
+final _retry = find.text('Try again');
 
 void main() {
   late Uint8List png;
@@ -158,7 +180,7 @@ void main() {
   setUpAll(() async {
     png = await _validPng();
     widePng = await _pngOf(800, 320);
-    extraWidePng = await _pngOf(1600, 200);
+    extraWidePng = await _pngOf(2000, 250);
     tallPng = await _pngOf(800, 1200);
     smallPng = await _pngOf(120, 48);
   });
@@ -167,7 +189,7 @@ void main() {
 
   group('unified grid and layout', () {
     testWidgets(
-      'one grid with all 7 built-ins + more than 6 skins, no cap, Store text button, no header store icon',
+      'one grid with all 7 built-ins + more than 6 skins, no cap, Store button on the heading',
       (tester) async {
         final skins = [
           for (var i = 1; i <= 8; i++)
@@ -194,23 +216,16 @@ void main() {
           ],
         );
 
-        // Single grid: one KPreviewCardGroup holding 7 built-ins + 8 skins = 15 cards.
-        expect(
-          find.byType(KPreviewCardGroup<SeekStyleChoice?>),
-          findsOneWidget,
-        );
+        // One row holding 7 built-ins + 8 skins = 15 cards.
+        expect(find.byType(KPreviewStrip<SeekStyleChoice?>), findsOneWidget);
         expect(find.byType(KSeekStyleCard), findsNWidgets(15));
         expect(find.text('Built-in'), findsNothing);
         expect(find.text('From plugins'), findsNothing);
         expect(find.textContaining('All styles from plugins'), findsNothing);
 
-        // No header store icon; "Store" text button sits right of heading.
-        expect(
-          byIconButton('Find seek bar styles in the Plugin store'),
-          findsNothing,
-        );
-        expect(find.widgetWithText(TextButton, 'Store'), findsOneWidget);
-        await tester.tap(find.widgetWithText(TextButton, 'Store'));
+        // The Store icon button sits on the heading.
+        expect(_store, findsOneWidget);
+        await tester.tap(_store);
         await tester.pump();
         expect(storeOpened, 1);
 
@@ -277,6 +292,7 @@ void main() {
         expect(addSize.height, greaterThanOrEqualTo(48));
 
         await tester.ensureVisible(find.text('Add'));
+        await tester.pump();
         await tester.tap(find.text('Add'));
         await tester.pump();
         expect(storeOpened, 1);
@@ -301,10 +317,10 @@ void main() {
       return count;
     }
 
-    testWidgets('mobile uses 2-column grid', (tester) async {
+    testWidgets('all styles: mobile uses 2 columns', (tester) async {
       await pumpSettings(
         tester,
-        location: SettingsPaths.seekBar,
+        location: SettingsPaths.seekBarAll,
         size: const Size(400, 1400),
         reduceMotion: true,
         scaffold: true,
@@ -321,10 +337,12 @@ void main() {
       expect(firstRowCount(tester), 2);
     });
 
-    testWidgets('desktop uses 3-column grid inside 760 width', (tester) async {
+    testWidgets('all styles: desktop uses 3 columns inside 760 width', (
+      tester,
+    ) async {
       await pumpSettings(
         tester,
-        location: SettingsPaths.seekBar,
+        location: SettingsPaths.seekBarAll,
         size: const Size(1400, 1000),
         reduceMotion: true,
         scaffold: true,
@@ -345,10 +363,12 @@ void main() {
       );
     });
 
-    testWidgets('200% text scale stacks cards in 1 column', (tester) async {
+    testWidgets('all styles: 200% text scale stacks cards in 1 column', (
+      tester,
+    ) async {
       await pumpSettings(
         tester,
-        location: SettingsPaths.seekBar,
+        location: SettingsPaths.seekBarAll,
         size: const Size(400, 1600),
         textScale: 2,
         reduceMotion: true,
@@ -457,12 +477,18 @@ void main() {
         expect(card('FailDecode').unreadable, isTrue);
 
         // Semantics expose name + state + selected.
-        expect(tester.getSemantics(_cardByTitle('Bars')).label, 'Bars');
+        expect(
+          tester.getSemantics(_cardByTitle('Bars')).label,
+          'Bars, 1 of 12',
+        );
         expect(
           tester.getSemantics(_cardByTitle('Bars')).hint,
           contains('Bars, in use. Tap to customise'),
         );
-        expect(tester.getSemantics(_cardByTitle('Vinyl')).label, 'Vinyl');
+        expect(
+          tester.getSemantics(_cardByTitle('Vinyl')).label,
+          startsWith('Vinyl, '),
+        );
         expect(
           tester.getSemantics(_cardByTitle('Vinyl')).hint,
           contains('Update available'),
@@ -516,8 +542,7 @@ void main() {
         expect(find.text('Needs at least 2 installed skins.'), findsOneWidget);
 
         // Tap Neon -> writes skin:<id>, shows SnackBar, updates description.
-        await tester.ensureVisible(_cardByTitle('Neon'));
-        await tester.tap(_cardByTitle('Neon'));
+        await _tapCard(tester, 'Neon');
         await tester.pumpAndSettle();
 
         expect(h.store.read('playback.seek_bar_style'), 'skin:${_skinId(1)}');
@@ -567,8 +592,7 @@ void main() {
         );
 
         // Long-press unselected Neon -> opens sheet without switching stored choice.
-        await tester.ensureVisible(_cardByTitle('Neon'));
-        await tester.longPress(_cardByTitle('Neon'));
+        await _longPressCard(tester, 'Neon');
         await tester.pumpAndSettle();
         expect(find.text('Customise · Neon'), findsOneWidget);
         expect(find.text('Skin · based on Bars · hilody'), findsOneWidget);
@@ -583,10 +607,10 @@ void main() {
         expect(removedId, _skinId(1));
 
         // Tap Neon once to select, then tap again to open customise sheet.
-        await tester.tap(_cardByTitle('Neon'));
+        await _tapCard(tester, 'Neon');
         await tester.pumpAndSettle();
         expect(find.text('Customise · Neon'), findsNothing);
-        await tester.tap(_cardByTitle('Neon'));
+        await _tapCard(tester, 'Neon');
         await tester.pumpAndSettle();
         expect(find.text('Customise · Neon'), findsOneWidget);
       },
@@ -625,8 +649,7 @@ void main() {
         expect(_selectedCard('Bars'), findsOneWidget);
 
         // Tap unreadable Cracked -> opens unreadable sheet, does not select it.
-        await tester.ensureVisible(_cardByTitle('Cracked'));
-        await tester.tap(_cardByTitle('Cracked'));
+        await _tapCard(tester, 'Cracked');
         await tester.pumpAndSettle();
         expect(find.text('Customise · Cracked'), findsOneWidget);
         expect(find.text('The skin cannot be read.'), findsOneWidget);
@@ -637,8 +660,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Tap Bars -> writes 'bars' (does not open Bars sheet), with Undo restoring Cracked.
-        await tester.ensureVisible(_cardByTitle('Bars'));
-        await tester.tap(_cardByTitle('Bars'));
+        await _tapCard(tester, 'Bars');
         await tester.pumpAndSettle();
         expect(find.text('Customise · Bars'), findsNothing);
         expect(store.read('playback.seek_bar_style'), 'bars');
@@ -830,7 +852,7 @@ void main() {
 
         // Card with missing preview is still usable (not decode-failed, selectable).
         expect(h.container.read(skinDecodeFailuresProvider).isEmpty, isTrue);
-        await tester.tap(_cardByTitle('NoPreview'));
+        await _tapCard(tester, 'NoPreview');
         await tester.pumpAndSettle();
         expect(h.store.read('playback.seek_bar_style'), 'skin:${_skinId(2)}');
         expect(find.byType(SkinSeekPreviewTile), findsNWidgets(4));
@@ -936,7 +958,7 @@ void main() {
           expect(wide.decoded.width, lessThan(800));
           expect(wide.decoded.height, lessThan(320));
 
-          // Extra-wide 8:1 (1600x200): height-constrained cover, downscaled.
+          // Extra-wide 8:1 (2000x250): height-constrained cover, downscaled.
           final extraWide = await inspect('ExtraWide');
           expect(
             extraWide.decoded.width,
@@ -950,8 +972,8 @@ void main() {
             extraWide.decoded.height,
             lessThanOrEqualTo((extraWide.box.height * dpr).ceil() + 1),
           );
-          expect(extraWide.decoded.width, lessThan(1600));
-          expect(extraWide.decoded.height, lessThan(200));
+          expect(extraWide.decoded.width, lessThan(2000));
+          expect(extraWide.decoded.height, lessThan(250));
 
           // Tall (800x1200): covers box on both sides, downscaled.
           final tall = await inspect('Tall');
@@ -1003,9 +1025,8 @@ void main() {
           ],
         );
 
-        await tester.ensureVisible(_cardByTitle('Snail'));
         await tester.pumpAndSettle();
-        await tester.longPress(_cardByTitle('Snail'));
+        await _longPressCard(tester, 'Snail');
         await tester.pumpAndSettle();
 
         expect(find.text('Customise · Snail'), findsOneWidget);
@@ -1058,10 +1079,7 @@ void main() {
             ),
           ],
         );
-        expect(
-          tester.getSize(find.widgetWithText(TextButton, 'Store')).height,
-          greaterThanOrEqualTo(48),
-        );
+        expect(tester.getSize(_store), const Size(48, 48));
         expect(
           tester.getSize(_cardByTitle('Bars')).height,
           greaterThanOrEqualTo(48),
@@ -1118,58 +1136,35 @@ void main() {
       },
     );
 
-    Future<void> expectBoldStoreAndHeadingGap(
-      WidgetTester tester,
-      Size size,
-    ) async {
-      await pumpSettings(
-        tester,
-        location: SettingsPaths.seekBar,
-        size: size,
-        reduceMotion: true,
-        scaffold: true,
-        overrides: [
-          _FakeInstalledSkins(AsyncData(InstalledSkinSeekStyles.empty))
-              .asOverride,
-          seekBarSkinActionsProvider.overrideWithValue(
-            SeekBarSkinActions(onOpenStore: (_) {}),
+    for (final (shell, size, target) in [
+      ('mobile', const Size(400, 1200), 48.0),
+      ('desktop', const Size(1400, 1000), 36.0),
+    ]) {
+      testWidgets('$shell: the two heading buttons are $target dp, over the '
+          'row', (tester) async {
+        await pumpSettings(
+          tester,
+          location: SettingsPaths.seekBar,
+          size: size,
+          reduceMotion: true,
+          scaffold: true,
+          overrides: [
+            _FakeInstalledSkins(AsyncData(InstalledSkinSeekStyles.empty))
+                .asOverride,
+            seekBarSkinActionsProvider.overrideWithValue(
+              SeekBarSkinActions(onOpenStore: (_) {}),
+            ),
+          ],
+        );
+        expect(tester.getSize(_store), Size(target, target));
+        expect(
+          tester.getBottomLeft(_store).dy,
+          lessThanOrEqualTo(
+            tester.getTopLeft(find.byType(KPreviewStrip<SeekStyleChoice?>)).dy,
           ),
-        ],
-      );
-
-      final storeTextFinder = find.descendant(
-        of: find.widgetWithText(TextButton, 'Store'),
-        matching: find.text('Store'),
-      );
-      final storeText = tester.widget<Text>(storeTextFinder);
-      final effectiveStyle = DefaultTextStyle.of(
-        tester.element(storeTextFinder),
-      ).style.merge(storeText.style);
-      expect(effectiveStyle.fontWeight, FontWeight.w700);
-
-      final headingBottom = tester
-          .getBottomLeft(find.text('Seek bar style'))
-          .dy;
-      final gridTop = tester
-          .getTopLeft(find.byType(KPreviewCardGroup<SeekStyleChoice?>))
-          .dy;
-      final gap = gridTop - headingBottom;
-      expect(
-        gap,
-        inInclusiveRange(KSpace.x2, KSpace.x4),
-        reason: 'heading-to-grid gap ($gap dp) should stay near 12 dp',
-      );
+        );
+      });
     }
-
-    testWidgets(
-      'mobile Store button is bold (w700) and heading-to-grid gap matches mockup (~12 dp)',
-      (tester) => expectBoldStoreAndHeadingGap(tester, const Size(400, 1200)),
-    );
-
-    testWidgets(
-      'desktop Store button is bold (w700) and heading-to-grid gap matches mockup (~12 dp)',
-      (tester) => expectBoldStoreAndHeadingGap(tester, const Size(1400, 1000)),
-    );
   });
 
   group('random skin per track switch and second line', () {
@@ -1330,8 +1325,7 @@ void main() {
 
         // Tap a built-in card (Line) while random is on -> chooses Line, turns
         // random off, SnackBar says so, Undo restores BOTH style and switch.
-        await tester.ensureVisible(_cardByTitle('Line'));
-        await tester.tap(_cardByTitle('Line'));
+        await _tapCard(tester, 'Line');
         await tester.pumpAndSettle();
 
         expect(switchRow().value, isFalse);
@@ -1356,8 +1350,7 @@ void main() {
 
         // Tap the currently shown random skin card (Alpha) itself while random
         // is on -> locks to Alpha and turns random off (does NOT open sheet).
-        await tester.ensureVisible(_cardByTitle('Alpha'));
-        await tester.tap(_cardByTitle('Alpha'));
+        await _tapCard(tester, 'Alpha');
         await tester.pumpAndSettle();
 
         expect(find.text('Customise · Alpha'), findsNothing);
@@ -1423,8 +1416,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Đang hiện ở bài này'), findsOneWidget);
 
-        await tester.ensureVisible(_cardByTitle('Chấm'));
-        await tester.tap(_cardByTitle('Chấm'));
+        await _tapCard(tester, 'Chấm');
         await tester.pumpAndSettle();
         expect(
           find.text('Đang dùng Chấm. Đã tắt đổi ngẫu nhiên.'),
@@ -1464,8 +1456,7 @@ void main() {
         expect(store.read('playback.seek_skin_random'), isTrue);
 
         // Tap Line -> plain SnackBar ("Using Line."), clears stored flag.
-        await tester.ensureVisible(_cardByTitle('Line'));
-        await tester.tap(_cardByTitle('Line'));
+        await _tapCard(tester, 'Line');
         await tester.pumpAndSettle();
         expect(find.text('Using Line.'), findsOneWidget);
         expect(find.text('Using Line. Random skin turned off.'), findsNothing);
@@ -1665,8 +1656,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Tap a card (Line) with throwing store.
-        await tester.ensureVisible(_cardByTitle('Line'));
-        await tester.tap(_cardByTitle('Line'));
+        await _tapCard(tester, 'Line');
         await tester.pumpAndSettle();
 
         // Tap Undo with throwing store.
@@ -2103,7 +2093,7 @@ void main() {
         await tester.tap(byIconButton('Back'));
         await tester.pumpAndSettle();
         expect(find.byType(SeekBarSkinsPage), findsOneWidget);
-        await tester.tap(find.widgetWithText(TextButton, 'Store'));
+        await tester.tap(_store);
         await tester.pumpAndSettle();
         expect(find.byType(SkinStorePage), findsOneWidget);
       },
@@ -2127,8 +2117,7 @@ void main() {
           scaffold: true,
           overrides: withSkin.overrides(),
         );
-        await tester.ensureVisible(_cardByTitle('Neon'));
-        await tester.longPress(_cardByTitle('Neon'));
+        await _longPressCard(tester, 'Neon');
         await tester.pumpAndSettle();
         await tester.tap(byIconButton('Remove skin'));
         await tester.pumpAndSettle();
@@ -2211,28 +2200,23 @@ void main() {
           tester.widget<KSeekStyleCard>(_cardByTitle('Flaky')).unreadable,
           isTrue,
         );
-        expect(
-          find.descendant(
-            of: _cardByTitle('Flaky'),
-            matching: find.widgetWithText(TextButton, 'Try again'),
-          ),
-          findsOneWidget,
+        // Package-missing: its sheet does NOT offer decode Retry.
+        await _tapCard(tester, 'MissingPkg');
+        await tester.pumpAndSettle();
+        expect(_retry, findsNothing);
+        await tester.tap(
+          byIconButton('Close').evaluate().isEmpty
+              ? find.byType(ModalBarrier).last
+              : byIconButton('Close'),
         );
-        // Package-missing card does NOT offer decode Retry.
-        expect(
-          find.descendant(
-            of: _cardByTitle('MissingPkg'),
-            matching: find.widgetWithText(TextButton, 'Try again'),
-          ),
-          findsNothing,
-        );
+        await tester.pumpAndSettle();
 
         // Tapping Retry while still broken re-reads and returns to unreadable.
         final readsBefore = assetReads;
-        final retryBtn = find.descendant(
-          of: _cardByTitle('Flaky'),
-          matching: find.widgetWithText(TextButton, 'Try again'),
-        );
+        await _tapCard(tester, 'Flaky');
+        await tester.pumpAndSettle();
+        final retryBtn = _retry;
+        expect(retryBtn, findsOneWidget);
         await tester.ensureVisible(retryBtn);
         await tester.tap(retryBtn);
         await pumpUntil(
@@ -2355,10 +2339,9 @@ void main() {
           isTrue,
         );
 
-        final retryA = find.descendant(
-          of: _cardByTitle('FlakyA'),
-          matching: find.widgetWithText(TextButton, 'Try again'),
-        );
+        await _tapCard(tester, 'FlakyA');
+        await tester.pumpAndSettle();
+        final retryA = _retry;
         await tester.ensureVisible(retryA);
         await tester.tap(retryA);
         await pumpUntil(
@@ -2370,7 +2353,9 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(readsA, 1);
+        // Once by the retry, once by the open sheet drawing the skin it can
+        // read again: the retry lets its decode go when it is done.
+        expect(readsA, 2);
         expect(readsB, 0);
         expect(
           h.container.read(skinDecodeFailuresProvider).isFailed(flakyA),
@@ -2444,10 +2429,9 @@ void main() {
         h.container.read(skinDecodeFailuresProvider.notifier).markFailed(skin);
         await tester.pumpAndSettle();
 
-        final retryBtn = find.descendant(
-          of: _cardByTitle('Crasher'),
-          matching: find.widgetWithText(TextButton, 'Try again'),
-        );
+        final retryBtn = _retry;
+        await _tapCard(tester, 'Crasher');
+        await tester.pumpAndSettle();
         await tester.ensureVisible(retryBtn);
         await tester.tap(retryBtn);
         await pumpUntil(
@@ -2532,10 +2516,9 @@ void main() {
         h.container.read(skinDecodeFailuresProvider.notifier).markFailed(skin);
         await tester.pumpAndSettle();
 
-        final retryBtn = find.descendant(
-          of: _cardByTitle('Crasher'),
-          matching: find.widgetWithText(TextButton, 'Try again'),
-        );
+        final retryBtn = _retry;
+        await _tapCard(tester, 'Crasher');
+        await tester.pumpAndSettle();
         await tester.ensureVisible(retryBtn);
         await tester.tap(retryBtn);
         await tester.pump();
@@ -2618,10 +2601,9 @@ void main() {
 
         // Trigger first retry via button, then start a second same-stamp retry
         // before the first completes.
-        final retryBtn = find.descendant(
-          of: _cardByTitle('Overlap'),
-          matching: find.widgetWithText(TextButton, 'Try again'),
-        );
+        await _tapCard(tester, 'Overlap');
+        await tester.pumpAndSettle();
+        final retryBtn = _retry;
         await tester.ensureVisible(retryBtn);
         await tester.tap(retryBtn);
         await tester.pump();
@@ -2671,9 +2653,8 @@ void main() {
         );
         final order = [...names.entries.skip(1), names.entries.first];
         for (final MapEntry(key: stored, value: label) in order) {
-          await tester.ensureVisible(_cardByTitle(label));
           await tester.pumpAndSettle();
-          await tester.tap(_cardByTitle(label));
+          await _tapCard(tester, label);
           await tester.pumpAndSettle();
           expect(h.store.read('playback.seek_bar_style'), stored);
           expect(_selectedCard(label), findsOneWidget);
@@ -2754,5 +2735,124 @@ void main() {
         expect(drawn(tester), SeekBarStyle.squiggle);
       },
     );
+  });
+
+  group('see all and the tune button', () {
+    for (final (where, location) in [
+      ('row', SettingsPaths.seekBar),
+      ('see all', SettingsPaths.seekBarAll),
+    ]) {
+      testWidgets('$where: the picture of a skin fills its 5:2 card', (
+        tester,
+      ) async {
+        await pumpSettings(
+          tester,
+          location: location,
+          size: const Size(1440, 1400),
+          reduceMotion: true,
+          scaffold: true,
+          overrides: [
+            _FakeInstalledSkins(
+              AsyncData(
+                InstalledSkinSeekStyles([
+                  _skin(1, name: 'Wide', readAsset: (_) async => widePng),
+                ]),
+              ),
+            ).asOverride,
+          ],
+        );
+        await tester.ensureVisible(_cardByTitle('Wide'));
+        await tester.pump();
+        final card = tester.getSize(
+          find.descendant(
+            of: _cardByTitle('Wide'),
+            matching: find.byType(AspectRatio),
+          ),
+        );
+        final image = find.descendant(
+          of: _cardByTitle('Wide'),
+          matching: find.byType(Image),
+        );
+        await pumpUntil(
+          tester,
+          () => image.evaluate().isNotEmpty,
+          what: 'the preview',
+        );
+        expect(tester.getSize(image), card);
+      });
+    }
+
+    testWidgets('see all: no card says a tap customises it', (tester) async {
+      await pumpSettings(
+        tester,
+        location: SettingsPaths.seekBarAll,
+        reduceMotion: true,
+        scaffold: true,
+        overrides: [
+          _FakeInstalledSkins(
+            AsyncData(
+              InstalledSkinSeekStyles([
+                _skin(1, name: 'Wide', readAsset: (_) async => widePng),
+              ]),
+            ),
+          ).asOverride,
+        ],
+      );
+      final cards = tester.widgetList<KSeekStyleCard>(
+        find.byType(KSeekStyleCard),
+      );
+      expect(cards, isNotEmpty);
+      expect(cards.map((c) => c.selectedHint).nonNulls, isEmpty);
+    });
+
+    testWidgets('see all: a style is used, the row comes back with it, Undo '
+        'restores', (tester) async {
+      final h = await pumpSettings(
+        tester,
+        location: SettingsPaths.seekBar,
+        reduceMotion: true,
+        scaffold: true,
+        overrides: [
+          _FakeInstalledSkins(AsyncData(InstalledSkinSeekStyles.empty))
+              .asOverride,
+        ],
+      );
+      await tester.tap(
+        find.byWidgetPredicate(
+          (w) => w is KIconButton && w.tooltip == 'See all',
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('All seek bar styles'), findsOneWidget);
+      await _tapCard(tester, 'Flat bar');
+      await tester.pumpAndSettle();
+      expect(find.text('All seek bar styles'), findsNothing);
+      expect(h.store.read('playback.seek_bar_style'), 'flat');
+      expect(
+        tester.getRect(_cardByTitle('Flat bar')).right,
+        lessThanOrEqualTo(400),
+      );
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(h.store.read('playback.seek_bar_style'), isNot('flat'));
+    });
+
+    testWidgets('the tune button under the row opens the sheet of the style in '
+        'use', (tester) async {
+      await pumpSettings(
+        tester,
+        location: SettingsPaths.seekBar,
+        size: const Size(400, 1400),
+        reduceMotion: true,
+        scaffold: true,
+        overrides: [
+          _FakeInstalledSkins(AsyncData(InstalledSkinSeekStyles.empty))
+              .asOverride,
+        ],
+      );
+      await tester.tap(find.text('Customise'));
+      await tester.pumpAndSettle();
+      expect(find.text('Customise · Bars'), findsOneWidget);
+    });
   });
 }

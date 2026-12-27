@@ -56,7 +56,11 @@ class StatefulPage extends StatefulWidget {
 
 class StatefulPageState extends State<StatefulPage> {
   int count = 0;
+  int builds = 0;
   final scroll = ScrollController();
+  int rows = 60;
+
+  void setRows(int value) => setState(() => rows = value);
 
   @override
   void dispose() {
@@ -68,7 +72,12 @@ class StatefulPageState extends State<StatefulPage> {
   double get bottomInset => MediaQuery.paddingOf(context).bottom;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) {
+    builds++;
+    return _page(context);
+  }
+
+  Widget _page(BuildContext context) => Scaffold(
     body: Column(
       children: [
         PageHeader(title: widget.name),
@@ -80,7 +89,7 @@ class StatefulPageState extends State<StatefulPage> {
           child: ListView(
             controller: scroll,
             children: [
-              for (var i = 0; i < 60; i++)
+              for (var i = 0; i < rows; i++)
                 SizedBox(height: 56, child: Text('${widget.name} row $i')),
             ],
           ),
@@ -114,6 +123,13 @@ class StatefulNav implements HilodyExtension {
         GoRoute(
           path: '/',
           builder: (_, _) => const StatefulPage(name: 'A'),
+          // A pushed page that keeps the dock.
+          routes: [
+            GoRoute(
+              path: 'child',
+              builder: (_, _) => const StatefulPage(name: 'C'),
+            ),
+          ],
         ),
       )
       ..addRoute(

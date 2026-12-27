@@ -41,14 +41,16 @@ Future<SettingsHarness> _open(
   );
   // Bars is chosen on first run; a first tap chooses another card, a second
   // tap on the chosen card opens its sheet.
-  if (card != 'Bars') {
-    await tester.ensureVisible(find.text(card));
-    await tester.tap(find.text(card));
+  final style = find.byWidgetPredicate(
+    (w) => w is KSeekStyleCard && w.title == card,
+    description: 'the card $card',
+  );
+  for (var tap = card == 'Bars' ? 1 : 0; tap < 2; tap++) {
+    await tester.ensureVisible(style);
+    await tester.pumpAndSettle();
+    await tester.tap(style);
     await tester.pumpAndSettle();
   }
-  await tester.ensureVisible(find.text(card));
-  await tester.tap(find.text(card));
-  await tester.pumpAndSettle();
   return h;
 }
 
@@ -432,9 +434,9 @@ void main() {
   });
 
   group('phone-size window: the body scrolls to the footer and the switch', () {
-    // Opened from the footer button of Xem trước, which is on screen at the
-    // top of the page whatever the height.
-    Future<SettingsHarness> openFromFooter(
+    // Opened from the Customise button under the row of styles, which large
+    // text puts below the fold.
+    Future<SettingsHarness> openFromRow(
       WidgetTester tester,
       SeekBarStyle style,
       double textScale,
@@ -450,6 +452,13 @@ void main() {
         textScale: textScale,
         store: store,
       );
+      await tester.scrollUntilVisible(
+        find.text('Customise'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(find.text('Customise'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Customise'));
       await tester.pumpAndSettle();
       return h;
@@ -469,7 +478,7 @@ void main() {
       testWidgets('flat bar at ${scale * 100} % text: the header reset works', (
         tester,
       ) async {
-        final h = await openFromFooter(tester, SeekBarStyle.flat, scale);
+        final h = await openFromRow(tester, SeekBarStyle.flat, scale);
         await reach(tester, inSheet(find.text('Dots')));
         await tester.tap(inSheet(find.text('Dots')));
         await tester.pumpAndSettle();
@@ -489,7 +498,7 @@ void main() {
       testWidgets('squiggle at ${scale * 100} % text: the star switch works', (
         tester,
       ) async {
-        final h = await openFromFooter(tester, SeekBarStyle.squiggle, scale);
+        final h = await openFromRow(tester, SeekBarStyle.squiggle, scale);
         await reach(tester, find.text('Fallback style ★'));
         await tester.tap(find.text('Fallback style ★'));
         await tester.pumpAndSettle();

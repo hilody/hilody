@@ -257,9 +257,9 @@ optional `PluginPauses` update. `PluginRunner.run` never throws.
   for `ai-chat`, `autocomplete` and `song`), `urgent` (priority admission, 5 s wait),
   `forPlayback` (default `false`; may use the reserved slot, 5 s wait),
   `pausesOnRateLimit` (default `true`; `false` for streaming `lyrics` runs),
-  and `webSession` (default `false`; `true` for the user's own `home` / `tab`
-  in `browse_run.dart` and for `lyrics` plugins in `lyrics_run_client.dart`,
-  never for an AI run).
+  and `webSession` (default `false`; `true` for every run the user starts,
+  never for a run the AI makes; `run_setup.dart` refuses it for `ai-translate`
+  and `ai-chat`).
 - **`RunGate` (`run_gate.dart`).** Shared leases per `installId` for runs;
   exclusive lease around install/update/repair/remove cancels active runs'
   `changed` token (`RunCancelled(pluginChanged)`), waits up to 2 s, and reopens
