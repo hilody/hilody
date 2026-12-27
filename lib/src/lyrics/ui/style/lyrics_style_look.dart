@@ -21,6 +21,7 @@ import 'chat_look.dart';
 import 'code_look.dart';
 import 'dialog_look.dart';
 import 'list_look.dart';
+import 'list_skin_look.dart';
 import 'lyric_rows.dart';
 import 'route_look.dart';
 import 'scene_look.dart';
@@ -54,7 +55,7 @@ LyricsStyleLook lyricsStyleLook(
       lines,
       skin: skin,
     ),
-    LyricsSpec(:final align) => ListLyricsLook(align: align),
+    _ => ListSkinLook(lines, skin),
   },
   LyricsStyle.chat => ChatLyricsLook(lines, skin: skin),
   LyricsStyle.route => RouteLyricsLook(lines, skin: skin),

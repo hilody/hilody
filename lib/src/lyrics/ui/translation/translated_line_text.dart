@@ -8,6 +8,7 @@ import '../../domain/reading/reading_prefs.dart';
 import '../../domain/reading/reading_sweep.dart';
 import '../lyric_clock.dart' show LyricRange;
 import '../lyric_sweep.dart';
+import '../lyrics_text_styles.dart' show LyricsDimFloor;
 import '../reading/reading_text_styles.dart';
 import 'line_translation.dart';
 import 'translation_placeholder.dart';
@@ -288,7 +289,10 @@ class TranslatedLineText extends StatelessWidget {
       return _originalRow(shownOriginal, rubySpans);
     }
 
-    final readingWords = readingText == null
+    // A colour of the skin's own reads whole only.
+    final ownColour =
+        Theme.of(context).extension<LyricsDimFloor>()?.colour != null;
+    final readingWords = readingText == null || ownColour
         ? const <LyricWord>[]
         : readingSweep(_words(shownOriginal), reading!.segments);
 
