@@ -4,6 +4,8 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../lyrics/state/lyrics_settings.dart';
+import '../../../../lyrics/ui/lyrics_place_names.dart';
 import '../../../../fonts/state/font_selector.dart';
 import '../../../../playback/state/seek_skin_random_provider.dart';
 import '../../../first_run/ui/library_tabs_section.dart';
@@ -15,6 +17,7 @@ import '../settings_scaffold.dart';
 import '../soon_row.dart';
 import 'app_color_row.dart';
 import 'fonts/font_labels.dart';
+import '../lyrics/lyrics_style_page.dart' show lyricsStyleInUseName;
 import 'now_playing_cover_labels.dart';
 import 'seek_bar_style_labels.dart' show seekBarDrawnTitle;
 import 'theme_language_rows.dart';
@@ -132,15 +135,30 @@ class _AppearanceSettingsPageState
               value: Text(seekBarDrawnTitle(l10n, seekStyle)),
               onTap: () => context.push(SettingsPaths.seekBar),
             ),
+            SetupValueRow(
+              icon: KIcons.lyricsStyle,
+              title: Text(l10n.lyricsStyleSetting),
+              value: Text(lyricsStyleInUseName(ref, l10n)),
+              onTap: () => context.push(SettingsPaths.lyricsStyle),
+            ),
             // The phone page only: the desktop one has its own cover.
             if (!desktop)
               SetupValueRow(
                 icon: KIcons.image,
-                title: Text(l10n.settingsAppearanceNowPlayingCover),
+                title: Text(l10n.settingsNowPlaying),
                 value: Text(
-                  nowPlayingCoverName(l10n, ref.watch(nowPlayingCoverProvider)),
+                  l10n.settingsNowPlayingValue(
+                    nowPlayingCoverName(
+                      l10n,
+                      ref.watch(nowPlayingCoverProvider),
+                    ),
+                    lyricsPlaceName(
+                      l10n,
+                      ref.watch(lyricsNowPlayingPlaceProvider),
+                    ),
+                  ),
                 ),
-                onTap: () => context.push(SettingsPaths.nowPlayingCover),
+                onTap: () => context.push(SettingsPaths.nowPlaying),
               ),
             if (desktop)
               SoonRow(

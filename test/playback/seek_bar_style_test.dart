@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
@@ -569,4 +570,49 @@ void main() {
       expect(needsWaveform(SeekBarStyle.strands, drift, strandsMusic), isTrue);
     },
   );
+
+  testWidgets('a look that follows the music gets every report, another one '
+      'only a moved head', (tester) async {
+    for (final (motion, moved) in [
+      (SquiggleMotion.music, true),
+      (SquiggleMotion.drift, false),
+    ]) {
+      final reports = StreamController<PlaybackPosition>.broadcast();
+      addTearDown(reports.close);
+      await tester.pumpWidget(const SizedBox());
+      await pumpWithPlayer(
+        tester,
+        const Align(child: PlaybackWaveformSeekBar()),
+        play: false,
+        overrides: [
+          playbackPositionProvider.overrideWith((ref) => reports.stream),
+          _CountingWaveform().override,
+          _startsAt(
+            seekStyleChoiceProvider,
+            seekStyleChoiceSetting,
+            BuiltinSeekStyle(SeekBarStyle.squiggle),
+          ),
+          _tuned('squiggle', SquiggleSeekOptions(motion: motion).toJson()),
+        ],
+      );
+      await settleIo(tester);
+      // 20 ms is far under a pixel of the 400 wide window on four minutes.
+      for (final ms in [10000, 10020]) {
+        reports.add(
+          PlaybackPosition(
+            entryId: 1,
+            position: Duration(milliseconds: ms),
+            duration: const Duration(minutes: 4),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+      }
+      expect(
+        squiggleBar(tester).position,
+        Duration(milliseconds: moved ? 10020 : 10000),
+        reason: motion.name,
+      );
+    }
+  });
 }

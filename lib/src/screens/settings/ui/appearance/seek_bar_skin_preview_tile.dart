@@ -21,7 +21,9 @@ class SkinSeekPreviewTile extends ConsumerWidget {
   });
 
   final InstalledSkinSeekStyle skin;
-  final double height;
+
+  /// Null fills the box the tile is given (a 5:2 card).
+  final double? height;
   final double iconSize;
   final BorderRadius borderRadius;
 
@@ -34,7 +36,7 @@ class SkinSeekPreviewTile extends ConsumerWidget {
     return ExcludeSemantics(
       child: SizedBox(
         width: double.infinity,
-        height: height,
+        height: height ?? double.infinity,
         child: asyncPreview.when(
           loading: () => const SizedBox.expand(),
           error: (_, _) => _emptyTile(context),
