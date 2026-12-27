@@ -57,7 +57,12 @@ class _Session {
   CancelToken? running;
   int queuedStarts = 0;
   bool blocked = false, paused = false;
-  bool pendingFull = false;
+
+  /// Folders asked for a full scan and not yet walked to the end.
+  final owed = <String>{};
+
+  /// The unfinished "scan everything", a new object for each request.
+  Object? pendingFull;
   int epoch = 0;
   int retryAttempt = 0;
   DateTime? retryAt;
@@ -325,6 +330,14 @@ class CloudSyncController implements AccountSync {
     final s = _session(uid);
     final epoch = s.epoch;
     bool stopped() => _disposed || s.blocked || epoch != s.epoch;
+    // Noted now: an edit of the account may drop this pass before it runs.
+    if (full) {
+      if (keys == null) {
+        s.pendingFull = Object();
+      } else {
+        s.owed.addAll(keys);
+      }
+    }
     s.queuedStarts++;
     return s.queue.run(() async {
       final cancel = CancelToken();
@@ -347,16 +360,14 @@ class CloudSyncController implements AccountSync {
         }
         // Once per press, and before anything can put the pass off.
         if (restart) await restartListing(db, account.source.id);
-        if (s.retryAt?.isAfter(_now()) == true) {
-          if (full) s.pendingFull = true;
-          return;
-        }
+        if (s.retryAt?.isAfter(_now()) == true) return;
         s.running = cancel;
         final src = account.source;
         final roots = LibraryFolders(
           (await liveRemoteLibraryFolders(db, src.id)).map((r) => r.folderKey),
         );
         if (stopped()) return;
+        s.owed.retainAll(roots.keys);
         if (roots.keys.isEmpty && (await _counts(src.id)).pending == 0) {
           _set(uid, const CloudSyncStatus(SyncPhase.noLibraryFolders));
           return;
@@ -368,7 +379,6 @@ class CloudSyncController implements AccountSync {
           // Wi-Fi may have arrived before this session was marked waiting.
           net = network();
           if (!net.allowed(allowMetered: allowMetered)) {
-            if (full) s.pendingFull = true;
             _set(
               uid,
               CloudSyncStatus(SyncPhase.waitingUnmetered, pending: pending),
@@ -388,6 +398,9 @@ class CloudSyncController implements AccountSync {
             _now(),
             interval(),
           );
+          // What earlier passes left unfinished replaces this pass's [keys].
+          final everything = s.pendingFull;
+          final owed = {...s.owed};
           await ListingRunner(
             db,
             provider as RemoteScanProvider,
@@ -396,8 +409,12 @@ class CloudSyncController implements AccountSync {
           ).run(
             uid,
             cancel,
-            full: full || due || s.pendingFull,
-            keys: s.pendingFull ? null : keys,
+            full: full || due || everything != null || owed.isNotEmpty,
+            keys: everything != null
+                ? null
+                : owed.isNotEmpty
+                ? owed
+                : keys,
             progress: (listed, written) {
               if (stopped() || cancel.isCancelled) return;
               _set(
@@ -410,7 +427,10 @@ class CloudSyncController implements AccountSync {
               );
             },
           );
-          if (!stopped()) s.pendingFull = false;
+          if (!stopped()) {
+            if (identical(s.pendingFull, everything)) s.pendingFull = null;
+            s.owed.removeAll(everything != null ? roots.keys : owed);
+          }
         }
         if (stopped()) return;
         final before = await _counts(src.id);
