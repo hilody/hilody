@@ -5,6 +5,7 @@ library;
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/gestures.dart' show HitTestResult;
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_telegram/hilody_telegram.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -128,12 +129,12 @@ class _SponsoredRowState extends State<SponsoredRow>
     with WidgetsBindingObserver {
   final _text = GlobalKey();
   final _more = GlobalKey();
-  ScrollPosition? _position;
-  bool _scheduled = false;
   bool _viewed = false;
 
-  /// What of a text taller than the view was already on screen.
+  /// What of a text taller than the view was already on screen, laid out as
+  /// [_seenSize].
   final _seen = <(double, double)>[];
+  Size? _seenSize;
 
   SponsoredEntry get entry => widget.entry;
   SponsoredFeed get feed => widget.feed;
@@ -143,51 +144,33 @@ class _SponsoredRowState extends State<SponsoredRow>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _look();
   }
 
+  /// Coming back may draw no frame of its own.
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final position = Scrollable.maybeOf(context)?.position;
-    if (position != _position) {
-      _position?.removeListener(_look);
-      _position = position?..addListener(_look);
-    }
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!_viewed) WidgetsBinding.instance.ensureVisualUpdate();
   }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) => _look();
-
-  @override
-  void didChangeMetrics() => _look();
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _position?.removeListener(_look);
     super.dispose();
   }
 
-  /// Looks once the frame is laid out.
-  void _look() {
-    if (_viewed || _scheduled || !mounted) return;
-    _scheduled = true;
-    WidgetsBinding.instance
-      ..addPostFrameCallback((_) {
-        _scheduled = false;
-        if (mounted) _check();
-      })
-      ..ensureVisualUpdate();
-  }
+  /// Looks after every frame until the view counts: a page that slid in, a
+  /// sheet that closed or a row above that shrank tells this row nothing. It
+  /// asks for no frame itself.
+  void _look() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted) return;
+    _check();
+    if (!_viewed) _look();
+  });
 
   void _check() {
     final state = WidgetsBinding.instance.lifecycleState;
-    if (_viewed ||
-        state != null && state != AppLifecycleState.resumed ||
-        !TickerMode.valuesOf(context).enabled ||
-        ModalRoute.of(context)?.isCurrent == false) {
-      return;
-    }
+    if (state != null && state != AppLifecycleState.resumed) return;
     final box = _text.currentContext?.findRenderObject();
     if (box is! RenderBox || !box.attached || !box.hasSize) return;
     final rect = MatrixUtils.transformRect(
@@ -202,11 +185,29 @@ class _SponsoredRowState extends State<SponsoredRow>
     }
     if (rect.height <= view.height) {
       if (rect.top < view.top - 1 || rect.bottom > view.bottom + 1) return;
-    } else if (!_coveredBy(rect, view)) {
-      return;
     }
+    if (!_onTop(rect.intersect(view))) return;
+    if (rect.height > view.height && !_coveredBy(box.size, rect, view)) return;
     _viewed = true;
     unawaited(entry.card.viewed());
+  }
+
+  /// Whether nothing lies over [shown]. The route of the row cannot tell: the
+  /// page may be in a navigator below the one of the dialogs, and the player
+  /// slides over it without a route.
+  bool _onTop(Rect shown) {
+    // The list, not the row: a list that moves lets no pointer through.
+    final target = (Scrollable.maybeOf(context)?.context ?? context)
+        .findRenderObject();
+    return [shown.top + 1, shown.center.dy, shown.bottom - 1].every((y) {
+      final hit = HitTestResult();
+      WidgetsBinding.instance.hitTestInView(
+        hit,
+        Offset(shown.center.dx, y),
+        View.of(context).viewId,
+      );
+      return hit.path.any((entry) => entry.target == target);
+    });
   }
 
   /// The part of the screen the list shows and nothing covers: what a floating
@@ -242,7 +243,10 @@ class _SponsoredRowState extends State<SponsoredRow>
 
   /// Telegram counts a view once the entire text was shown. A text taller than
   /// the screen never is at once, so it counts when every part of it has been.
-  bool _coveredBy(Rect rect, Rect view) {
+  bool _coveredBy(Size size, Rect rect, Rect view) {
+    // Turned, or with larger letters, other words are at those heights.
+    if (size != _seenSize) _seen.clear();
+    _seenSize = size;
     final from = (view.top - rect.top).clamp(0.0, rect.height);
     final to = (view.bottom - rect.top).clamp(0.0, rect.height);
     if (to <= from) return false;
@@ -368,11 +372,6 @@ class _SponsoredRowState extends State<SponsoredRow>
 
   @override
   Widget build(BuildContext context) {
-    // Both are read so that a route or padding change looks again.
-    ModalRoute.of(context);
-    MediaQuery.paddingOf(context);
-    TickerMode.valuesOf(context);
-    _look();
     final s = SponsoredStrings.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -487,7 +486,7 @@ class _SponsoredRowState extends State<SponsoredRow>
                     onPressed: entry.busy ? null : () => _open(_plain),
                     child: entry.busy
                         ? KSpinner(label: post.buttonText)
-                        : _ButtonText(post),
+                        : SponsoredButtonText(post),
                   ),
                 ),
               ],
@@ -582,8 +581,8 @@ class _SponsoredRowState extends State<SponsoredRow>
 }
 
 /// The words of the button, with the mark of the browser when it leads there.
-class _ButtonText extends StatelessWidget {
-  const _ButtonText(this.post);
+class SponsoredButtonText extends StatelessWidget {
+  const SponsoredButtonText(this.post, {super.key});
   final TgSponsored post;
 
   @override

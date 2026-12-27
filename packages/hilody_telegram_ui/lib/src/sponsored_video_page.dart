@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:hilody_telegram/hilody_telegram.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -29,6 +31,11 @@ class _SponsoredVideoPageState extends State<SponsoredVideoPage> {
   void initState() {
     super.initState();
     widget.feed.addListener(_changed);
+    unawaited(
+      widget.feed.closed.then((_) {
+        if (mounted) _leave();
+      }),
+    );
   }
 
   @override
@@ -39,10 +46,14 @@ class _SponsoredVideoPageState extends State<SponsoredVideoPage> {
 
   /// The message went with its connection: nothing here would be reported.
   void _changed() {
-    if (widget.feed.entries.contains(widget.entry)) return;
+    if (!widget.feed.entries.contains(widget.entry)) _leave();
+  }
+
+  void _leave() {
     final route = ModalRoute.of(context);
-    if (route != null && route.isActive)
+    if (route != null && route.isActive) {
       Navigator.of(context).removeRoute(route);
+    }
   }
 
   void _open({required bool media}) => openSponsoredClick(
@@ -148,10 +159,7 @@ class _SponsoredVideoPageState extends State<SponsoredVideoPage> {
                             : () => _open(media: false),
                         child: widget.entry.busy
                             ? KSpinner(label: post.buttonText)
-                            : Text(
-                                post.buttonText,
-                                textAlign: TextAlign.center,
-                              ),
+                            : SponsoredButtonText(post),
                       ),
                     ),
                   ],

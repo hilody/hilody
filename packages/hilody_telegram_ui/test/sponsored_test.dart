@@ -222,6 +222,113 @@ void main() {
     );
   });
 
+  group('a view in the shell of the app', () {
+    /// The page has a navigator of its own, under the one of the dialogs.
+    Future<(SponsoredFeed, GlobalKey<NavigatorState>)> nested(
+      WidgetTester tester,
+      FakeSponsoredApp app,
+      Widget Function(Widget list) first,
+    ) async {
+      final feed = SponsoredFeed(app, 'uid1', folder);
+      final pages = GlobalKey<NavigatorState>();
+      await show(
+        tester,
+        Navigator(
+          key: pages,
+          onGenerateRoute: (_) => MaterialPageRoute<void>(
+            builder: (_) => first(ChannelList(feed: feed)),
+          ),
+        ),
+      );
+      return (feed, pages);
+    }
+
+    testWidgets('does not count under a dialog, and does once it closed', (
+      tester,
+    ) async {
+      final app = FakeSponsoredApp()..ads([ad(1)]);
+      final hold = Completer<void>();
+      app.telegram.holds['sponsored'] = hold.future;
+      final (feed, pages) = await nested(tester, app, (list) => list);
+      unawaited(showNotice(pages.currentContext!, title: 'over'));
+      await settle(tester);
+      hold.complete();
+      await settle(tester);
+      expect(find.byType(SponsoredRow), findsOneWidget);
+      expect(app.viewed, isEmpty);
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(app.viewed, hasLength(1));
+      await done(tester, feed);
+    });
+
+    testWidgets('does not count behind a player that hides the page', (
+      tester,
+    ) async {
+      final app = FakeSponsoredApp()..ads([ad(1)]);
+      final hidden = ValueNotifier(true);
+      final (feed, _) = await nested(
+        tester,
+        app,
+        (list) => ValueListenableBuilder(
+          valueListenable: hidden,
+          child: list,
+          builder: (_, off, child) => Offstage(offstage: off, child: child),
+        ),
+      );
+      await settle(tester);
+      expect(app.viewed, isEmpty);
+      hidden.value = false;
+      await settle(tester);
+      expect(app.viewed, hasLength(1));
+      await done(tester, feed);
+    });
+
+    testWidgets('counts on a page that slid in, without a scroll', (
+      tester,
+    ) async {
+      final app = FakeSponsoredApp()..ads([ad(1)]);
+      final (feed, pages) = await nested(tester, app, (_) => const SizedBox());
+      await settle(tester);
+      unawaited(
+        pages.currentState!.push(
+          PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => ChannelList(feed: feed),
+            transitionsBuilder: (_, animation, _, child) => SlideTransition(
+              position: animation.drive(
+                Tween(begin: const Offset(1, 0), end: Offset.zero),
+              ),
+              child: child,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      final left = tester.getRect(find.byType(SponsoredRow)).left;
+      expect(left, allOf(greaterThan(0), lessThan(200)));
+      expect(app.viewed, isEmpty);
+      await settle(tester);
+      expect(app.viewed, hasLength(1));
+      await done(tester, feed);
+    });
+
+    testWidgets('of a tall text starts again when the screen turns', (
+      tester,
+    ) async {
+      final app = FakeSponsoredApp();
+      app.ads([ad(1, message: 'Chữ ví dụ rất dài. ' * 120)]);
+      final feed = await showAds(tester, app, size: smallPhone);
+      expect(app.viewed, isEmpty);
+      tester.view.physicalSize =
+          const Size(800, 360) * tester.view.devicePixelRatio;
+      await settle(tester);
+      expect(tester.getRect(button).top, greaterThan(360));
+      expect(app.viewed, isEmpty);
+      await done(tester, feed);
+    });
+  });
+
   group('a click', () {
     testWidgets('asks first, reports once however often tapped', (
       tester,
@@ -282,6 +389,27 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(app.opened, isEmpty);
       await done(tester, feed);
+    });
+
+    testWidgets('shows the link without letters that turn it around', (
+      tester,
+    ) async {
+      for (final url in [
+        'https://example.com/\u202Egro.elpmaxe',
+        'https://moc.elpmaxe\u202E.example/',
+        'https://example.com/${'a' * 5000}',
+      ]) {
+        final app = FakeSponsoredApp()..ads([ad(1, url: url)]);
+        final feed = await showAds(tester, app);
+        await tapAt(tester, button);
+        final uri = Uri.parse(url);
+        expect(find.textContaining('$uri'), findsOneWidget);
+        expect(find.textContaining('\u202E'), findsNothing);
+        await tester.tap(find.text('Mở'));
+        await settle(tester);
+        expect(app.opened, [uri]);
+        await done(tester, feed);
+      }
     });
 
     testWidgets('that cannot be opened says so', (tester) async {
@@ -448,6 +576,34 @@ void main() {
       expect(find.text('PLAYER'), findsNothing);
       await done(tester, feed);
     });
+  });
+
+  testWidgets('a video goes with the page under it', (tester) async {
+    final app = FakeSponsoredApp();
+    app.ads([
+      ad(1, media: TgAdMedia(TgAdMediaKind.video, file(app, 1, [1, 2, 3]))),
+    ]);
+    final feed = await showAds(tester, app);
+    await tapAt(tester, find.byIcon(KIcons.openFull));
+    expect(find.byIcon(KIcons.openInNew), findsOneWidget);
+    feed.dispose();
+    await settle(tester);
+    expect(find.text('PLAYER'), findsNothing);
+    await done(tester, feed);
+  });
+
+  testWidgets('a video goes with the account it came from', (tester) async {
+    final app = FakeSponsoredApp();
+    app.ads([
+      ad(1, media: TgAdMedia(TgAdMediaKind.video, file(app, 1, [1, 2, 3]))),
+    ]);
+    final feed = await showAds(tester, app);
+    await tapAt(tester, find.byIcon(KIcons.openFull));
+    expect(find.text('PLAYER'), findsOneWidget);
+    app.dropped.cancel();
+    await settle(tester);
+    expect(find.text('PLAYER'), findsNothing);
+    await done(tester, feed);
   });
 
   group('the menu', () {

@@ -10,7 +10,6 @@ import 'package:hilody_source_api/net.dart';
 import 'package:hilody_telegram/hilody_telegram.dart';
 import 'package:hilody_telegram/testing.dart';
 import 'package:hilody_telegram_ui/hilody_telegram_ui.dart';
-import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'shot_support.dart';

@@ -91,7 +91,11 @@ class SponsoredFeed extends ChangeNotifier {
   AccountSponsored? _provider;
   bool disposed = false;
   final _cancel = CancelToken();
+  final _closed = Completer<void>();
   final _pictures = <int, Future<Uint8List?>>{};
+
+  /// Completes after [dispose], for what is shown above the page of the feed.
+  Future<void> get closed => _closed.future;
 
   Future<void> _run() async {
     while (!disposed) {
@@ -218,6 +222,7 @@ class SponsoredFeed extends ChangeNotifier {
   void dispose() {
     disposed = true;
     _cancel.cancel();
+    _closed.complete();
     super.dispose();
   }
 }
