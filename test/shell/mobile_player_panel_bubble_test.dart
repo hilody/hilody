@@ -62,6 +62,27 @@ void main() {
     await unmountApp(tester);
   });
 
+  testWidgets('the queue opens straight from the pill and closes back into it, '
+      'with one cover on every frame', (tester) async {
+    final c = await pumpRouteApp(tester);
+    final pill = tester.getRect(pillBlock);
+
+    c.read(nowPlayingPanelProvider.notifier).openQueue();
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(covers(), {'flight'});
+    await oneCover(tester, 50, 'opening the queue');
+    expect(panelState(tester).value, 2);
+
+    // Down to Now Playing, then into the pill.
+    await tester.binding.handlePopRoute();
+    await oneCover(tester, 50, 'closing the queue');
+    expect(panelState(tester).value, 1);
+    expect(await closeWithBack(tester), nearRect(pill));
+    expect(covers(), {'pill'});
+    expect(tester.getRect(pillBlock), pill);
+    await unmountApp(tester);
+  });
+
   testWidgets(
     'from a pill at the top, on the left, a slow pull of 120 closes',
     (tester) async {
