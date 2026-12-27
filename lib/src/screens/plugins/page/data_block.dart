@@ -76,7 +76,8 @@ class DataBlock extends ConsumerWidget {
                   pluginStorageQuotaKb,
                 ),
           clearTooltip: l10n.pluginsDataClearStorageTooltip,
-          canClear: (bytes ?? 0) > 0,
+          // A failed read says nothing about what is there.
+          canClear: storage.hasError || (bytes ?? 0) > 0,
           onClear: (deleting) => _clear(
             context,
             ref,
@@ -101,7 +102,7 @@ class DataBlock extends ConsumerWidget {
                 ? l10n.pluginsDataSavedLyricsMisses(saved.misses)
                 : l10n.pluginsDataSavedLyricsNone,
             clearTooltip: l10n.pluginsDataClearLyricsTooltip,
-            canClear: saved?.hasAny ?? false,
+            canClear: lyrics!.hasError || (saved?.hasAny ?? false),
             onClear: (deleting) => _clear(
               context,
               ref,
