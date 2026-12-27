@@ -836,6 +836,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackStopAndClear => 'Stop playback';
 
   @override
+  String get playbackBubbleShow => 'Show the player';
+
+  @override
+  String get playbackBubbleChangeStyle => 'Change style';
+
+  @override
+  String get playbackSwitchToBubble => 'Switch to bubble';
+
+  @override
   String get playbackStoppedAnnouncement => 'Playback stopped';
 
   @override
@@ -975,6 +984,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String playbackRowSourceNoAnswer(String source) {
     return '$source hasn’t answered';
   }
+
+  @override
+  String get playbackRowInsecure =>
+      'Could not make a secure connection to this source';
 
   @override
   String get playbackRowRemoved => 'Removed from the library';
@@ -1122,6 +1135,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String playbackNoticeFailedFormat(String title, String source) {
     return 'Could not play “$title”: Hilody cannot play $source\'s format yet';
+  }
+
+  @override
+  String playbackNoticeFailedSecure(String title, String source) {
+    return 'Could not play “$title”: no secure connection to $source';
   }
 
   @override
@@ -2008,6 +2026,21 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String libraryDurationHours(int hours) {
     return '$hours h';
+  }
+
+  @override
+  String librarySelectionCleared(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Deselected $countString songs',
+      one: 'Deselected 1 song',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -5896,7 +5929,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsRootAppearanceDesc =>
-      'Theme, language, colors, text, seek bar, tabs';
+      'Theme, language, colors, text, seek bar, lyrics style, tabs';
 
   @override
   String get settingsRootLibrary => 'Library';
@@ -5920,7 +5953,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsRootLyricsDesc =>
-      'Display, search and save, sources, translation';
+      'Transliteration, search and save, sources, translation';
 
   @override
   String get settingsRootPlugins => 'Plugins';
@@ -6070,12 +6103,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAppearanceDisplayTitle => 'Display';
 
   @override
-  String get settingsAppearanceNowPlayingCover => 'Now Playing cover';
-
-  @override
-  String get settingsCoverSection => 'Cover kind';
-
-  @override
   String get settingsCoverHint =>
       'Only the phone\'s Now Playing changes. The mini player, lists and notifications keep the square cover. A song without art keeps the kind, with the default picture.';
 
@@ -6115,6 +6142,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAppearanceSeekBar => 'Seek bar';
+
+  @override
+  String get settingsNowPlaying => 'Now Playing';
+
+  @override
+  String get settingsNowPlayingCover => 'Cover';
+
+  @override
+  String get settingsNowPlayingLyrics => 'Lyrics';
+
+  @override
+  String settingsNowPlayingValue(String cover, String lyrics) {
+    return 'Cover: $cover · Lyrics: $lyrics';
+  }
+
+  @override
+  String settingsStripPosition(String name, int index, int count) {
+    return '$name, $index of $count';
+  }
+
+  @override
+  String get settingsStripBack => 'Scroll left';
+
+  @override
+  String get settingsStripForward => 'Scroll right';
+
+  @override
+  String get settingsSeekBarAllTitle => 'All seek bar styles';
 
   @override
   String get settingsAppearanceWindowFrame => 'System window frame';
@@ -6176,7 +6231,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSeekBarStylesHint =>
-      'Used in Now Playing and the lyrics screen. The mini player and the player bar keep the flat bar.\n\nTap a style to use it at once. Tap the style in use again or long-press any style to customise just that style.';
+      'Used in Now Playing and the lyrics screen. The mini player and the player bar keep the flat bar.\n\nTap a style to use it at once. Long-press a style to use it and open its Customise.';
 
   @override
   String get settingsSeekBarFallbackMark => 'Fallback style';
@@ -6201,15 +6256,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSeekBarFallbackNoWave => 'No waveform needed';
 
   @override
-  String settingsSeekBarCustomiseTitle(String style) {
-    return 'Customise · $style';
-  }
-
-  @override
   String get settingsSeekBarCustomiseClose => 'Close';
-
-  @override
-  String get settingsSeekBarSheetSubline => 'Built-in style';
 
   @override
   String get settingsSeekBarDescBars =>
@@ -6250,22 +6297,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get settingsSeekBarFallbackSwitch => 'Fallback style ★';
-
-  @override
-  String get settingsSeekBarFallbackSwitchOn =>
-      'Used while a track has no waveform. There is always one fallback: turn it on in another style to replace it.';
-
-  @override
-  String get settingsSeekBarFallbackSwitchOff =>
-      'Use this style while a track has no waveform. The style you chose does not change.';
-
-  @override
-  String settingsSeekBarFallbackMoved(String style) {
-    return '★ Fallback style: $style.';
-  }
-
-  @override
   String get settingsSeekBarRowStroke => 'Stroke';
 
   @override
@@ -6276,9 +6307,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSeekBarOptDashes => 'Dashes';
-
-  @override
-  String get settingsSeekBarInUse => 'In use:';
 
   @override
   String get settingsSeekBarTune => 'Customise';
@@ -6295,6 +6323,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String settingsSeekBarNoticeNoWave(String fallback, String style) {
     return 'This track has no waveform yet, so the fallback style ★ $fallback is shown. $style will show on a track with a waveform.';
+  }
+
+  @override
+  String settingsSeekBarNoticeSampleWave(String style) {
+    return 'Drawn over a sample waveform. This track has none yet, so playing it shows ★ $style.';
   }
 
   @override
@@ -7217,10 +7250,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSeekBarColourMineDesc =>
-      'Uses the Color section of the Seek bar page. The options below do not change.';
-
-  @override
-  String get settingsSeekBarLockedOff => 'Off';
+      'Follows the Color section at the bottom of the page.';
 
   @override
   String settingsLibraryExcludedRescanning(String name) {
@@ -8843,7 +8873,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsStyleSetting => 'Lyrics style';
 
   @override
-  String get lyricsStyleBuiltIn => 'Built in';
+  String get lyricsStyleAll => 'All lyrics styles';
+
+  @override
+  String get lyricsSettingsRomanizeRow => 'Japanese, Chinese and Korean lyrics';
 
   @override
   String get lyricsStyleList => 'List';
@@ -8924,18 +8957,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Lyrics hidden until the next song. Reopen in ⋮.';
 
   @override
-  String get lyricsPlaceSetting => 'Lyrics in Now Playing';
-
-  @override
-  String get lyricsPlaceSection => 'Style';
-
-  @override
   String get lyricsPlaceHint =>
       'Only the phone\'s Now Playing changes. The lyrics screen stays as it is.';
 
   @override
   String get lyricsPlaceSmallScreens =>
-      'On small screens, On the cover, Under the cover and Under the title show as Card.';
+      'On small screens, lyrics show as Card.';
 
   @override
   String get lyricsPlaceCard => 'Card';
@@ -12150,6 +12177,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsLogsKindNetwork => 'network error';
 
   @override
+  String get pluginsLogsKindTls => 'secure connection failed';
+
+  @override
   String get pluginsLogsKindUnavailable => 'no longer on the source';
 
   @override
@@ -13079,90 +13109,57 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiChatActionFindLyrics => 'Find lyrics for this song';
 
   @override
-  String get aiChatActionCancel => 'Cancel';
-
-  @override
   String get aiChatActionSendShort => 'Send the short version';
 
   @override
-  String get aiChatActionDropChip => 'Remove chip';
-
-  @override
-  String get aiChatActionAiSettings => 'AI settings';
-
-  @override
   String aiChatNoticeNeedsKey(String plugin) {
-    return '$plugin needs an API key before it can send.';
+    return '$plugin needs an API key';
   }
 
   @override
-  String aiChatNoticeNeedsModel(String plugin) {
-    return '$plugin has no model. Choose a model before sending.';
+  String get aiChatNoticeNeedsModel => 'No model chosen';
+
+  @override
+  String aiChatNoticeNeedsConfig(String fields) {
+    return 'Fill in $fields';
   }
 
   @override
-  String aiChatNoticeNeedsConfig(String plugin, String fields) {
-    return '$plugin needs setup: $fields.';
-  }
+  String get aiChatNoticeRemoved => 'This chat\'s plugin was removed';
 
   @override
-  String get aiChatNoticeRemoved =>
-      'This chat\'s plugin was removed. Choose another plugin to continue.';
+  String get aiChatNoticeReinstalled =>
+      'This chat\'s plugin was installed again';
 
   @override
-  String aiChatNoticeRemovedNamed(String plugin) {
-    return 'Plugin “$plugin” was removed. Choose another plugin to continue.';
-  }
+  String get aiChatNoticeMissingLyrics => 'The playing song has no lyrics';
 
   @override
-  String aiChatNoticeReinstalled(String plugin) {
-    return 'Plugin “$plugin” was removed and installed again. Choose a plugin to continue this chat.';
-  }
+  String get aiChatNoticeMissingPlaying => 'Nothing is playing';
 
   @override
-  String aiChatNoticeStruckChip(String group) {
-    return 'The “$group” tool is off, so this chip cannot be sent.';
-  }
+  String get aiChatNoticeMissingQueue => 'The queue is empty';
 
   @override
-  String aiChatNoticeMissingLyrics(String variable) {
-    return 'The playing song has no lyrics, so $variable cannot be filled. Nothing was sent; your text is still here.';
-  }
-
-  @override
-  String aiChatNoticeMissingPlaying(String variable) {
-    return 'Nothing is playing, so $variable cannot be filled. Nothing was sent; your text is still here.';
-  }
-
-  @override
-  String aiChatNoticeMissingQueue(String variable) {
-    return 'The queue is empty, so $variable cannot be filled. Nothing was sent; your text is still here.';
-  }
-
-  @override
-  String aiChatNoticeGroupOff(String group, String variable) {
-    return 'The “$group” tool is off, so $variable cannot be filled. Nothing was sent.';
+  String aiChatNoticeGroupOff(String group) {
+    return '“$group” is off';
   }
 
   @override
   String aiChatNoticeLeftoverInput(String variable) {
-    return '$variable is still in the message: type your text in its place, then send. Nothing was sent.';
+    return 'Type something in $variable';
   }
 
   @override
   String aiChatNoticeChipUnavailable(String chip) {
-    return 'Could not read the data of the chip “$chip”. Nothing was sent.';
+    return 'Could not get the data of $chip';
   }
 
   @override
-  String aiChatNoticeOversize(String variables, String model) {
-    return '$variables is too large to send to $model.';
-  }
+  String get aiChatNoticeOversize => 'The content is too long to send';
 
   @override
-  String aiChatNoticeOversizeQueue(String variable, int count, String model) {
-    return '$variable has $count songs, over the limit $model accepts.';
-  }
+  String get aiChatNoticeOversizeQueue => 'The queue is too long to send';
 
   @override
   String aiChatActionSendShortQueue(int count) {
@@ -13170,13 +13167,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get aiChatNoticeSendFailed =>
-      'The message could not be saved. Your text is still here; try again.';
-
-  @override
-  String aiChatNoticeNoTools(String model) {
-    return '$model does not use tools: the AI only sees variables and chips you attach, it does not read the library itself.';
-  }
+  String get aiChatNoticeSendFailed => 'The message was not saved';
 
   @override
   String get aiChatChipNowPlaying => 'Now playing';
@@ -14491,90 +14482,75 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiChatSkillStruckHint => 'This skill cannot be sent yet';
 
   @override
-  String get aiChatSkillDrop => 'Remove skill';
-
-  @override
   String aiChatSkillUsed(String name) {
     return 'Skill used: $name';
   }
 
   @override
-  String aiChatSkillNoticeLyrics(String skill, String variable) {
-    return 'Skill $skill needs $variable but the playing song has no lyrics. Nothing was sent; your text is still here.';
-  }
-
-  @override
-  String aiChatSkillNoticePlaying(String skill, String variable) {
-    return 'Skill $skill needs $variable but nothing is playing. Nothing was sent; your text is still here.';
-  }
-
-  @override
-  String aiChatSkillNoticeQueue(String skill, String variable) {
-    return 'Skill $skill needs $variable but the queue is empty. Nothing was sent; your text is still here.';
-  }
-
-  @override
-  String aiChatSkillNoticeGroupOff(
-    String skill,
-    String variable,
-    String group,
-  ) {
-    return 'Skill $skill needs $variable but the “$group” tool is off. Nothing was sent; your text is still here.';
-  }
-
-  @override
-  String aiChatSkillNoticeInput(String skill, String variable) {
-    return '$variable cannot be filled in skill $skill. Fix the skill in Settings. Nothing was sent; your text is still here.';
-  }
-
-  @override
-  String aiChatSkillNoticeOversize(
-    String variables,
-    String skill,
-    String model,
-  ) {
-    return '$variables of skill $skill is too large to send to $model.';
-  }
-
-  @override
-  String aiChatSkillNoticeOversizeQueue(
-    String variable,
-    String skill,
-    int count,
-    String model,
-  ) {
-    return '$variable of skill $skill has $count songs, over the limit $model accepts.';
-  }
-
-  @override
-  String aiChatSkillNoticeTooLarge(String skill, String model) {
-    return 'Skill $skill with this message is over the limit $model accepts. Nothing was sent; your text is still here.';
-  }
-
-  @override
   String aiChatNoticeMissingValue(String variable) {
-    return 'The playing song has no value for $variable, so it could not be filled. Nothing was sent; your text is still here.';
+    return 'The playing song has no $variable';
   }
 
   @override
-  String aiChatSkillNoticeValue(String skill, String variable) {
-    return 'Skill $skill needs $variable but the playing song has no such value. Nothing was sent; your text is still here.';
+  String get aiChatNoticeMissingUnavailable =>
+      'The AI cannot read the playing song';
+
+  @override
+  String get aiChatNoticeChipNotForAi =>
+      'This source does not let the AI use its data';
+
+  @override
+  String get aiChatNoticeSkillTooLarge => 'The skill is too long to send';
+
+  @override
+  String get aiChatActionEnterKey => 'Enter key';
+
+  @override
+  String aiChatActionEnterKeyFor(String plugin) {
+    return 'Enter the API key of $plugin';
   }
 
   @override
-  String aiChatNoticeMissingUnavailable(String variable) {
-    return 'The assistant cannot read the playing song, so $variable cannot be filled. Nothing was sent; your text is still here.';
+  String aiChatActionPickModelFor(String plugin) {
+    return 'Choose a model for $plugin';
   }
 
   @override
-  String aiChatSkillNoticeUnavailable(String skill, String variable) {
-    return 'Skill $skill needs $variable but the assistant cannot read the playing song. Nothing was sent; your text is still here.';
+  String get aiChatActionOpenSettings => 'Settings';
+
+  @override
+  String aiChatActionOpenSettingsOf(String plugin) {
+    return 'Open the settings of $plugin';
   }
 
   @override
-  String aiChatNoticeChipNotForAi(String chip) {
-    return 'The music source of the chip “$chip” does not allow its data to be used with AI. Nothing was sent.';
+  String get aiChatNoticeSkillNeedsFix => 'This skill needs a fix';
+
+  @override
+  String get aiChatActionOpenSkillSettings => 'Open the skill settings';
+
+  @override
+  String get aiChatActionOpenToolSettings => 'Open the AI tool settings';
+
+  @override
+  String get aiChatActionPickOtherPlugin => 'Choose another plugin';
+
+  @override
+  String get aiChatActionFindLyricsShort => 'Find lyrics';
+
+  @override
+  String aiChatActionSendCount(int count) {
+    return 'Send $count songs';
   }
+
+  @override
+  String get aiChatActionSendTrimmed => 'Send short';
+
+  @override
+  String get aiChatActionResend => 'Send again';
+
+  @override
+  String get aiChatActionResendMessage => 'Send the message again';
 
   @override
   String get aiSetServicesTitle => 'AI services';
@@ -15953,6 +15929,15 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get onlineServerDownMessage =>
       'The source\'s server is not answering. Try again in a few minutes.';
+
+  @override
+  String onlineInsecureTitle(String source) {
+    return 'No secure connection to $source.';
+  }
+
+  @override
+  String get onlineInsecureMessage =>
+      'The source\'s server could not be verified. Try again later.';
 
   @override
   String onlineBusyTitle(String source) {
@@ -17361,7 +17346,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String cloudLockedMessage(String name) {
-    return 'Sign in to Hilody under Settings › Account to go on. Your $name accounts and the songs in your Library stay.';
+    return 'Sign in to Hilody under Settings › Account to go on. Downloaded songs stay on this device but cannot play yet. Your $name accounts and the songs in your Library stay.';
+  }
+
+  @override
+  String cloudLockedOutTitle(String name) {
+    return '$name needs Hilody Pro. This device has no Pro now.';
+  }
+
+  @override
+  String get cloudLockedLapsedTitle =>
+      'Hilody has not been able to check Pro again for 30 days.';
+
+  @override
+  String get cloudLockedLapsedNoAccount =>
+      'Connect to the internet and open Hilody again to go on.';
+
+  @override
+  String cloudLockedLapsedMessage(String name) {
+    return 'Connect to the internet and open Hilody again to go on, without signing in to $name again. Downloaded songs still play. Your $name accounts and the songs in your Library stay.';
   }
 
   @override
@@ -17468,39 +17471,32 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get skinsSeekBarColourOwnDesc =>
-      'Keeps the colors the skin sets. Changing the color on the Seek bar page does not affect this style.';
-
-  @override
-  String get skinsSeekBarColourRoleOnly =>
-      'This skin sets no colors of its own, so it follows the Color section of the Seek bar page.';
+      'The Color section at the bottom of the page does not change this skin.';
 
   @override
   String get skinsSeekBarRemove => 'Remove skin';
+
+  @override
+  String skinsSeekBarRemoveNamed(String style) {
+    return 'Remove skin $style';
+  }
+
+  @override
+  String skinsSeekBarUnreadableDialogTitle(String style) {
+    return 'Cannot read “$style”';
+  }
+
+  @override
+  String get skinsSeekBarUnreadableClose => 'Close';
+
+  @override
+  String get skinsSeekBarUnreadableTitle => 'The skin cannot be read.';
 
   @override
   String get skinsSeekBarLockedImage => 'Skin image';
 
   @override
   String get skinsSeekBarLockedLottie => 'Skin Lottie';
-
-  @override
-  String get skinsSeekBarLockedWaveEffect =>
-      'Always off with a skin: the effect belongs to the skin.';
-
-  @override
-  String get skinsSeekBarLockedFlatEffect =>
-      'Always off with a skin: the effect (thumb, particles, glow) belongs to the skin.';
-
-  @override
-  String get skinsSeekBarLockedImageReason =>
-      'The skin uses its own image thumb.';
-
-  @override
-  String get skinsSeekBarLockedLottieReason =>
-      'The skin uses its own Lottie thumb.';
-
-  @override
-  String get skinsSeekBarUnreadableTitle => 'The skin cannot be read.';
 
   @override
   String get skinsSeekBarUnreadableBroken =>

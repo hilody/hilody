@@ -168,6 +168,9 @@ abstract final class KIcons {
   static const IconData edit = FluentIcons.edit_24_regular;
   static const IconData info = FluentIcons.info_24_regular;
   static const IconData copy = FluentIcons.copy_24_regular;
+  static const IconData paste = FluentIcons.clipboard_paste_24_regular;
+  static const IconData bot = FluentIcons.bot_24_regular;
+  static const IconData topic = FluentIcons.number_symbol_square_24_regular;
   static const IconData album = FluentIcons.album_24_regular;
   static const IconData check = FluentIcons.checkmark_24_regular;
 
@@ -189,6 +192,12 @@ abstract final class KIcons {
   static const IconData localCopy = FluentIcons.arrow_circle_down_24_regular;
   static const IconData upload = FluentIcons.arrow_upload_24_regular;
   static const IconData eye = FluentIcons.eye_24_regular;
+
+  /// "Gợi ý trước": the lines not sung yet show faintly.
+  static const IconData lyricsHint = FluentIcons.eye_lines_24_regular;
+
+  /// A translation shown as a reply.
+  static const IconData reply = FluentIcons.arrow_reply_24_regular;
   static const IconData remove = FluentIcons.subtract_24_regular;
   static const IconData arrowForward = FluentIcons.arrow_right_24_regular;
   static const IconData permission = FluentIcons.shield_keyhole_24_regular;

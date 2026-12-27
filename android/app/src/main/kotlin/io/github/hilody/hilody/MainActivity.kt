@@ -35,6 +35,7 @@ class MainActivity : AudioServiceActivity() {
         WebViewChannel.register(flutterEngine)
         DocumentChannel.attach(flutterEngine, this, restored)
         BackgroundTaskChannel.attach(flutterEngine, this)
+        SecureScreenChannel.attach(flutterEngine, this)
         // A re-created activity carries the intent already handled.
         if (!restored) BackgroundTaskChannel.onIntent(intent)
     }

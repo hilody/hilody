@@ -26,6 +26,7 @@ Future<TrackLinks?> trackLinks(
   AppDatabase db,
   TrackId id, {
   bool Function(String kind)? songsDirectly,
+  bool Function(String kind)? hasSource,
 }) async {
   final row = await db
       .customSelect(
@@ -82,7 +83,9 @@ Future<TrackLinks?> trackLinks(
   ];
   final titleKey = row.readNullable<String>('album_title_key');
   final sourceId = row.read<int>('source_id');
-  final path = row.read<String>('rel_path');
+  final path = _pathHidden(hasSource, row.read<String>('source_kind'))
+      ? ''
+      : row.read<String>('rel_path');
   final directly = _songsDirectly(
     songsDirectly,
     row.read<String>('source_kind'),
@@ -123,6 +126,13 @@ Future<TrackLinks?> trackLinks(
   );
 }
 
+/// A cloud source this build does not have: what it stores as a path may be
+/// its own ids, so nothing shows it or links into it.
+bool _pathHidden(bool Function(String kind)? hasSource, String kind) =>
+    kind != SourceKind.local &&
+    kind != SourceKind.plugin &&
+    hasSource?.call(kind) == false;
+
 /// The exact statement [foldersOf] runs; public for the plan test.
 ({String sql, List<Variable> vars}) foldersOfQuery(SongScope scope) {
   // Only path-based files have a folder. The status term keeps `tracks_status` for
@@ -150,6 +160,7 @@ Future<List<FolderRef>> foldersOf(
   AppDatabase db,
   SongScope scope, {
   bool Function(String kind)? songsDirectly,
+  bool Function(String kind)? hasSource,
 }) async {
   final q = foldersOfQuery(scope);
   final rows = await db
@@ -164,6 +175,7 @@ Future<List<FolderRef>> foldersOf(
   final folders =
       <(int, String), ({String uid, String name, bool directly, int songs})>{};
   for (final r in rows) {
+    if (_pathHidden(hasSource, r.read<String>('source_kind'))) continue;
     final directly = _songsDirectly(
       songsDirectly,
       r.read<String>('source_kind'),

@@ -79,12 +79,10 @@ class LyricsCopyButtons extends ConsumerWidget {
       spacing: KSpace.x2,
       runSpacing: KSpace.x1,
       children: [
-        TextButton(
-          style: TextButton.styleFrom(
+        OutlinedButton(
+          style: OutlinedButton.styleFrom(
             foregroundColor: scheme.onSecondaryContainer,
-            // The row lays this out for exactly this inner padding, at every
-            // text scale.
-            padding: const EdgeInsets.symmetric(horizontal: KSpace.x3),
+            side: BorderSide(color: scheme.outline),
           ),
           onPressed: () => _write(
             context,

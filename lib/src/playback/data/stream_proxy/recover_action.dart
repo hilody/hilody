@@ -10,7 +10,8 @@ enum RecoverAction { retry, forbidden, sizeChanged, cut }
 RecoverAction classifySetback(Setback s) {
   final f = s.failure;
   final code = f.code ?? '';
-  if (s.transient || f.kind == RemoteFailureKind.offline) {
+  // A refused handshake mid-body: the stream URL may lead to another host.
+  if (s.transient || f.kind == RemoteFailureKind.offline || code == codeTls) {
     return RecoverAction.retry;
   }
   if (f.kind == RemoteFailureKind.busy &&

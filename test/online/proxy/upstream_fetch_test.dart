@@ -14,15 +14,13 @@ void main() {
   final rig = FollowRig()..install();
   final (follow, codeOf) = (rig.follow, rig.codeOf);
   group('openFollowing', () {
-    test(
-      'trusts only the test certificate: another name fails as network',
-      () async {
-        final result = await follow('https://nocert.example.test/a');
-        final failure = (result as Err<UpstreamOpen, RemoteFailure?>).error;
-        expect(failure?.kind, RemoteFailureKind.offline);
-        expect(rig.h.fixture.requests, isEmpty);
-      },
-    );
+    test('trusts only the test certificate: another name fails as tls, not offline', () async {
+      final result = await follow('https://nocert.example.test/a');
+      final failure = (result as Err<UpstreamOpen, RemoteFailure?>).error;
+      expect(failure?.kind, RemoteFailureKind.track);
+      expect(failure?.code, 'tls');
+      expect(rig.h.fixture.requests, isEmpty);
+    });
 
     test('opens without a redirect and sends a closed range', () async {
       final result = await follow('https://stream.example.test/a');

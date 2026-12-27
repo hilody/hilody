@@ -1,4 +1,9 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/playback/domain/playback_views.dart';
+import 'package:hilody/src/playback/state/playback_position_provider.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
@@ -50,6 +55,7 @@ Future<UiHost> _open(
   TrackLyrics? lyrics,
   double left = 0,
   double right = 0,
+  List<Override> overrides = const [],
 }) async {
   final padding = FakeViewPadding(
     top: _bar,
@@ -72,6 +78,7 @@ Future<UiHost> _open(
       playingLyricsLineProvider.overrideWithValue(5),
       trackLyricsProvider.overrideWith((ref, id) => shown),
       trackTranslationProvider.overrideWith2((id) => _IdleTranslation(id)),
+      ...overrides,
     ],
   );
   await openNowPlaying(tester);
@@ -100,6 +107,36 @@ int _fullLines(WidgetTester tester) {
 }
 
 void main() {
+  testWidgets('the progress line stands under a pixel and follows a seek', (
+    tester,
+  ) async {
+    final reports = StreamController<PlaybackPosition>.broadcast();
+    addTearDown(reports.close);
+    await _open(
+      tester,
+      overrides: [
+        playbackPositionProvider.overrideWith((ref) => reports.stream),
+      ],
+    );
+    Future<double> report(int ms) async {
+      reports.add(
+        PlaybackPosition(
+          entryId: 1,
+          position: Duration(milliseconds: ms),
+          duration: const Duration(minutes: 4),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      return tester.widget<KProgressLine>(_within(KProgressLine)).value;
+    }
+
+    final at = await report(10000);
+    expect(at, closeTo(10 / 240, 1e-9));
+    expect(await report(10020), at);
+    expect(await report(60000), closeTo(0.25, 1e-9));
+  });
+
   for (final size in [_wide, _small]) {
     for (final scale in [1.0, 2.0]) {
       testWidgets('$size ×$scale: one-line header, buttons beside, no footer', (

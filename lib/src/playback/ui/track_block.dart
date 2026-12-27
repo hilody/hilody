@@ -15,6 +15,7 @@ import '../../plugins/domain/install/free_rule.dart';
 import '../../plugins/state/remote_sources_provider.dart';
 
 import '../domain/play_failure.dart';
+import '../domain/playback_notice.dart' show RemoteFailureCause;
 import '../state/cloud_account_resolver.dart';
 import '../state/play_failure_providers.dart';
 import '../state/playback_data_providers.dart';
@@ -101,6 +102,8 @@ TrackBlock failureBlock(AppLocalizations l, PlayFailure failure) {
     PlayFailureKind.fileUnreadable => l.playbackRowFileUnreadable,
     PlayFailureKind.gone when named => l.cloudGone(name),
     PlayFailureKind.busy when named => l.playbackRowSourceNoAnswer(name),
+    PlayFailureKind.refused when failure.cause == RemoteFailureCause.insecure =>
+      l.playbackRowInsecure,
     PlayFailureKind.offline =>
       named ? '${l.cloudNetwork} · $name' : l.cloudNetwork,
     PlayFailureKind.removedFromLibrary => l.playbackRowRemoved,
@@ -124,6 +127,7 @@ TrackBlock failureBlock(AppLocalizations l, PlayFailure failure) {
     // The error colour only where the user has to act.
     broken:
         failure.kind != PlayFailureKind.busy &&
+        failure.cause != RemoteFailureCause.insecure &&
         failure.kind != PlayFailureKind.offline &&
         failure.kind != PlayFailureKind.sourceLocked &&
         failure.kind != PlayFailureKind.accountLocked &&

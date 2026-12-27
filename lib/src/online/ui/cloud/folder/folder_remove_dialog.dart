@@ -12,13 +12,14 @@ Future<bool> confirmRemoveCloudFolder(
   BuildContext context, {
   required String folderName,
   required String accountName,
+  String? detail,
 }) {
   final l10n = AppLocalizations.of(context);
   return confirmAction(
     context,
     title: l10n.cloudFolderRemoveTitle(folderName),
     message: l10n.cloudFolderRemoveBody,
-    details: Text(l10n.cloudFolderRemoveDetail(accountName)),
+    details: Text(detail ?? l10n.cloudFolderRemoveDetail(accountName)),
     destructive: true,
     cancelLabel: l10n.scanSetupSheetCancel,
     confirmLabel: l10n.cloudFolderRemoveConfirm,

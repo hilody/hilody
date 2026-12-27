@@ -6,6 +6,12 @@ import '../../domain/scan/scan_diff.dart';
 import '../../domain/scan/tag_read.dart';
 import '../scan/track_row_builder.dart';
 
+/// Whether no read of the file has reached this row, so the names a listing
+/// gave may still stand or change. A rename can put a read row back to version
+/// 0; its codec or album tells it apart.
+bool isUnreadCloudRow(int tagsVersion, String? codec, String? album) =>
+    tagsVersion == 0 && codec == null && album == null;
+
 /// Builds raw [TagFields] from normalized source song fields.
 TagFields serverTagFields({
   String? title,

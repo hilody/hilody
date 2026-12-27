@@ -126,6 +126,21 @@ void main() {
     expect(await h.c.failures.first, isEmpty);
   });
 
+  test('a refused handshake mark goes when the queue moves on', () async {
+    final port = FakeRemotePlayback();
+    final h = await _make(port, remote: 2);
+    port.failures[h.remoteUri(0)] = _failure(
+      RemoteFailureKind.track,
+      cause: RemoteFailureCause.insecure,
+    );
+    h.engine.failEveryRemoteLoad = true;
+    await h.play();
+    await _settle(h);
+    await h.c.next();
+    await _settle(h);
+    expect((await h.c.failures.first)[h.tracks[0]], isNull);
+  });
+
   group('rate limit', () {
     test('lifts only by the clock; busy and retry load once each', () async {
       final port = FakeRemotePlayback();
