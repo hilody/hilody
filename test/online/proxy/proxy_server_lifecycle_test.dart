@@ -154,6 +154,34 @@ void main() {
       expect(rig.w.cuts, isEmpty);
     });
 
+    test('ending the oldest body does not report an earlier failure', () async {
+      final u = rig.url();
+      final key = rig.w.key(u);
+      rig.w.memory.record(
+        key,
+        RemoteFailure(
+          RemoteFailureKind.busy,
+          installId: rig.w.installId,
+          sourceName: 'Source',
+        ),
+        seq: rig.w.playthroughs.lookup(key)!.seq,
+      );
+      final held = rig.w.fixture.holdHead = Completer<void>();
+      rig.w.fixture.holdFromIndex = rig.w.fixture.requests.length;
+      final one = rig
+          .get(u)
+          .then<RigAnswer?>((a) => a, onError: (Object _) => null);
+      await until(() => rig.handler.openBodies == 1);
+      final two = rig.get(u);
+      await until(() => rig.handler.openBodies == 2);
+      final three = rig.get(u);
+      await one;
+      expect(rig.w.cuts, isEmpty);
+      expect(rig.w.failureOf(u)?.kind, RemoteFailureKind.busy);
+      held.complete();
+      await Future.wait([two, three]);
+    });
+
     test('more than six bodies on the server are 503, recorded busy', () async {
       final urls = [
         for (final i in ['a', 'b', 'c', 'd']) await openedUrl(rig, item: i),

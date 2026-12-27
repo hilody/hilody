@@ -76,7 +76,8 @@ signed-URL refresh, and HLS flattening while libmpv stays pinned to
   default; cache keys never contain upstream URLs).
 - **Body lifecycle (`body_stream.dart`, `body_pace.dart`):** `BodyStream` owns
   stream pause/resume/cancel, a never-listened guard (`chunkHeadDeadline = 15 s`),
-  paced emission, and cut recording. Every cut records into `FailureMemory`
+  paced emission, and cut recording. Every cut (a body that gave up its place
+  to a newer one is not a cut) records into `FailureMemory`
   **before** closing the socket short so the engine's `failureOf` sees it
   immediately.
   - **Cut-clear rule:** a cut record is cleared only when the playthrough is not
