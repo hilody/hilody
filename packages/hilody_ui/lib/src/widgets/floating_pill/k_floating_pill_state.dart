@@ -103,6 +103,7 @@ class _KFloatingPillState extends State<KFloatingPill>
   }
 
   void _tap(Offset position) {
+    _mover.letGo();
     if (_mover.tucked) {
       _wake();
       return;
@@ -116,6 +117,7 @@ class _KFloatingPillState extends State<KFloatingPill>
       local.dx < KPillGeometry.cover + 2 * KPillGeometry.end;
 
   void _cancelled() {
+    _mover.letGo();
     if (_mover.dragging) setState(() => _mover.dragging = false);
     _mover.settle();
   }
@@ -128,7 +130,10 @@ class _KFloatingPillState extends State<KFloatingPill>
       ..onDrag = _drag
       ..onDragEnd = _dragEnd
       ..onTap = _tap
-      ..onHold = _hold
+      ..onHold = () {
+        _mover.letGo();
+        _hold();
+      }
       ..onCancel = _cancelled;
   }
 

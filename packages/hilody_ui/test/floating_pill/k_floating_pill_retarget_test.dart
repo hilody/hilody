@@ -50,4 +50,24 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     }
   });
+
+  testWidgets('a floor that changes under a resting finger does not pull the '
+      'pill away', (tester) async {
+    final floor = ValueNotifier<double?>(null);
+    final setup = PillSetup()
+      ..height = heightAt(700)
+      ..floor = floor;
+    final log = await pumpPill(tester, setup);
+    final gesture = await tester.startGesture(pillSpot(tester));
+    floor.value = 600;
+    await pumpPill(tester, setup, log);
+    await tester.pump(_frame);
+    for (var i = 0; i < 5; i++) {
+      await gesture.moveBy(const Offset(-20, -40));
+      await tester.pump(_frame);
+    }
+    expect(pillRect(tester).topLeft, const Offset(128, 500));
+    await gesture.up();
+    await tester.pumpAndSettle();
+  });
 }

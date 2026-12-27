@@ -29,6 +29,10 @@ class KPillMover {
   bool tucked = false;
   bool dragging = false;
 
+  /// A finger is on it, from [catchAt] until [letGo] or [release]: only the
+  /// drag moves it.
+  bool held = false;
+
   int actions = 0;
   Size? area;
   late MediaQueryData media;
@@ -70,7 +74,7 @@ class KPillMover {
   /// flight keeps its speed unless [velocity] is given.
   void settle({Offset? velocity}) {
     final from = box.value;
-    if (area == null || from == null) return;
+    if (held || area == null || from == null) return;
     final to = _goal = rest;
     if (media.disableAnimations) {
       _clock.stop();
@@ -92,7 +96,7 @@ class KPillMover {
 
   /// Moves only when the resting place changed by something one can see.
   void retarget() {
-    if (dragging || area == null) return;
+    if (held || area == null) return;
     final to = rest;
     final goal = _goal;
     if (goal != null &&
@@ -106,10 +110,14 @@ class KPillMover {
 
   /// A finger landed: stop where it is.
   void catchAt() {
+    held = true;
     _clock.stop();
     _goal = null;
     _start = box.value!;
   }
+
+  /// The finger left without a drag; [settle] next.
+  void letGo() => held = false;
 
   void drag(Offset total) {
     dragging = true;
@@ -141,6 +149,7 @@ class KPillMover {
       bottom: bottom,
     );
     dragging = false;
+    held = false;
     side = to.side;
     y = to.y;
     tucked = to.tucked;
