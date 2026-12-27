@@ -3,14 +3,14 @@
   "settingsNativeVersions": "Native libraries",
   "settingsSaveFailed": "Couldn't save settings. Changes last until the app closes.",
   "settingsRootAppearance": "Appearance",
-  "settingsRootAppearanceDesc": "Theme, language, colors, text, seek bar, tabs",
+  "settingsRootAppearanceDesc": "Theme, language, colors, text, seek bar, lyrics style, tabs",
   "settingsRootLibrary": "Library",
   "settingsRootLibraryDesc": "Music folders, scan, artist split",
   "settingsRootLibraryMissingPermission": " · music permission missing",
   "settingsRootPlayback": "Playback",
   "settingsRootPlaybackDesc": "Gapless, sound, ReplayGain, listening history",
   "settingsRootLyrics": "Lyrics",
-  "settingsRootLyricsDesc": "Display, search and save, sources, translation",
+  "settingsRootLyricsDesc": "Transliteration, search and save, sources, translation",
   "settingsRootPlugins": "Plugins",
   "settingsRootPluginsDesc": "Installed plugins, plugin store, updates",
   "settingsRootAi": "AI chat",
@@ -56,8 +56,6 @@
   "settingsAppearanceFont": "Font",
   "settingsAppearanceTextSize": "Text size",
   "settingsAppearanceDisplayTitle": "Display",
-  "settingsAppearanceNowPlayingCover": "Now Playing cover",
-  "settingsCoverSection": "Cover kind",
   "settingsCoverHint": "Only the phone's Now Playing changes. The mini player, lists and notifications keep the square cover. A song without art keeps the kind, with the default picture.",
   "settingsCoverSquare": "Square",
   "settingsCoverSquareDesc": "Rounded picture in the middle",
@@ -70,6 +68,16 @@
   "settingsCoverTurntable": "Turntable",
   "settingsCoverTurntableDesc": "Large record on top, the tonearm seeks",
   "settingsAppearanceSeekBar": "Seek bar",
+  "settingsNowPlaying": "Now Playing",
+  "settingsNowPlayingCover": "Cover",
+  "settingsNowPlayingLyrics": "Lyrics",
+  "settingsNowPlayingValue": "Cover: {cover} · Lyrics: {lyrics}",
+  "@settingsNowPlayingValue": {"placeholders": {"cover": {"type": "String"}, "lyrics": {"type": "String"}}},
+  "settingsStripPosition": "{name}, {index} of {count}",
+  "@settingsStripPosition": {"placeholders": {"name": {"type": "String"}, "index": {"type": "int"}, "count": {"type": "int"}}},
+  "settingsStripBack": "Scroll left",
+  "settingsStripForward": "Scroll right",
+  "settingsSeekBarAllTitle": "All seek bar styles",
   "settingsAppearanceWindowFrame": "System window frame",
   "settingsSeekBarStyleBars": "Bars",
   "settingsSeekBarStyleDots": "Dots",
@@ -87,7 +95,7 @@
   "settingsSeekBarFlatCaption": "Every track, no waveform needed",
   "settingsSeekBarPreviewHint": "Tap or drag to try seeking · drag up to cancel",
   "settingsSeekBarStylesTitle": "Seek bar style",
-  "settingsSeekBarStylesHint": "Used in Now Playing and the lyrics screen. The mini player and the player bar keep the flat bar.\n\nTap a style to use it at once. Tap the style in use again or long-press any style to customise just that style.",
+  "settingsSeekBarStylesHint": "Used in Now Playing and the lyrics screen. The mini player and the player bar keep the flat bar.\n\nTap a style to use it at once. Long-press a style to use it and open its Customise.",
   "settingsSeekBarFallbackMark": "Fallback style",
   "settingsSeekBarCardSelectedHint": "{style}, in use. Tap to customise",
   "@settingsSeekBarCardSelectedHint": {
@@ -108,16 +116,7 @@
   },
   "settingsSeekBarFallbackPickerTitle": "Fallback style ★",
   "settingsSeekBarFallbackNoWave": "No waveform needed",
-  "settingsSeekBarCustomiseTitle": "Customise · {style}",
-  "@settingsSeekBarCustomiseTitle": {
-    "placeholders": {
-      "style": {
-        "type": "String"
-      }
-    }
-  },
   "settingsSeekBarCustomiseClose": "Close",
-  "settingsSeekBarSheetSubline": "Built-in style",
   "settingsSeekBarDescBars": "Vertical bars drawn from the track's waveform.",
   "settingsSeekBarDescDots": "Columns of dots drawn from the track's waveform.",
   "settingsSeekBarDescLine": "A soft outline drawn from the track's waveform.",
@@ -141,22 +140,10 @@
       }
     }
   },
-  "settingsSeekBarFallbackSwitch": "Fallback style ★",
-  "settingsSeekBarFallbackSwitchOn": "Used while a track has no waveform. There is always one fallback: turn it on in another style to replace it.",
-  "settingsSeekBarFallbackSwitchOff": "Use this style while a track has no waveform. The style you chose does not change.",
-  "settingsSeekBarFallbackMoved": "★ Fallback style: {style}.",
-  "@settingsSeekBarFallbackMoved": {
-    "placeholders": {
-      "style": {
-        "type": "String"
-      }
-    }
-  },
   "settingsSeekBarRowStroke": "Stroke",
   "settingsSeekBarOptSolid": "Solid",
   "settingsSeekBarOptDots": "Dots",
   "settingsSeekBarOptDashes": "Dashes",
-  "settingsSeekBarInUse": "In use:",
   "settingsSeekBarTune": "Customise",
   "settingsSeekBarTuneFor": "Customise {style}",
   "@settingsSeekBarTuneFor": {
@@ -173,6 +160,14 @@
       "fallback": {
         "type": "String"
       },
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarNoticeSampleWave": "Drawn over a sample waveform. This track has none yet, so playing it shows ★ {style}.",
+  "@settingsSeekBarNoticeSampleWave": {
+    "placeholders": {
       "style": {
         "type": "String"
       }
@@ -689,8 +684,7 @@
   },
   "settingsSeekBarSheetColourRow": "Color",
   "settingsSeekBarColourMine": "My color",
-  "settingsSeekBarColourMineDesc": "Uses the Color section of the Seek bar page. The options below do not change.",
-  "settingsSeekBarLockedOff": "Off",
+  "settingsSeekBarColourMineDesc": "Follows the Color section at the bottom of the page.",
   "settingsLibraryExcludedRescanning": "Excluded “{name}” · rescanning",
   "@settingsLibraryExcludedRescanning": {
     "placeholders": {

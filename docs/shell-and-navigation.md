@@ -60,12 +60,36 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     mobile layouts omit it and navigate via `MobilePushLayout` / `MobileSidebar`
     (`mobileSidebarOpenProvider`).
   - Bottom-bar tabs (`mobileOrder`): Home, Library, Playlists, Online, Settings.
-    Settings (`/settings`, `footer: true`) is the last shell branch and renders
-    full screen on mobile with `MobileDock == null` (preserving system bottom
-    inset; with a minimised web page the dock holds only its strip) and a back
-    arrow to Home. Search (`sidebar: false`, `mobileTab: false`)
+    Settings (`/settings`, `footer: true`) is the last shell branch. Its root
+    page is a tab like the others (full dock, Settings lit, menu button; no
+    selection panel, AI or Search). Pages below `/settings/…`, pushed from any
+    tab, have no dock; only a plugin's page (`PluginPaths.isPluginPage`) keeps
+    the strip of a minimised web page. The shell reads its own
+    `GoRouterState`, which follows a `push`
+    (`currentConfiguration.uri` does not).
+    Every `topBarActions` entry also shows in the mobile header.
+    Search (`sidebar: false`, `mobileTab: false`)
     opens from the mobile header. When the keyboard opens, `MobileDock` goes
     `Offstage` (state kept, zero padding).
+  - Scrolling down folds the dock (`dock_fold.dart`, `DockFold` around the
+    shell's Scaffold): past 24 down the bar and the web strip slide away, the
+    mini player drops into the bar's place and the selection becomes a 44 dp
+    line (clear, count, play, menu); past 16 up, near the top or the end, a new
+    page or a new strip brings it back. Only the user's vertical scrolls count.
+    A finger down on the dock while the list still coasts stops it
+    (`DockFoldTouches`) and brings the whole dock back until the next drag; the
+    touch still does its own work.
+    Nothing folds without a bar, with the keyboard or a screen reader on, or
+    under the web page (`KMorphSheet.isUpOf`). The blocks move by transform, so
+    the dock keeps its height and pages their padding. `KDockFold` (`hilody_ui`)
+    tells the dock, the selection line and `KFabMenu`. SnackBars go down and
+    up with it, one gap above what still shows: `DockSlot` gives the Scaffold
+    only that height (so their taps move too) and `DockBodyPadding` gives the
+    page the whole dock's padding back.
+  - Coming back from a page without the dock (a Settings sub-page, a plugin's
+    page), its blocks rise from halfway to the screen edge and fade in
+    (`KMotion.dockArrive`, 350 ms); a strip that was already there stays. Only
+    transform and opacity; at once with animations off.
 - **Desktop shell (`desktop_shell.dart`, `desktop_top_bar.dart`, `player_bar.dart`):**
   - Layout: `DesktopHistoryInput` wraps `DesktopTopBar`, main
     `Row[Expanded(Stack[Offstage(leftRegion), DesktopNowPlayingOverlay]), RightPanelHost]`,
@@ -366,7 +390,7 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   `MenuItemId.translate` (enabled via `translateMenuAvailableProvider`; `T` on
   desktop) + Pro-badged `MenuItemId.visualEffects` after lyrics; on the phone
   also "Hide lyrics" / "Show lyrics" (no Hide with nothing playing) and
-  "Lyrics in Now Playing…", which opens `LyricsNowPlayingPage` over Now Playing; go-to rows
+  "Lyrics in Now Playing…", which opens `NowPlayingSettingsPage` at its lyrics row over Now Playing; go-to rows
   close Now Playing via `beforeNavigate`. It always opens: without the song's
   data within a second it holds only the rows that need none, and a player
   collapsed during the wait gets no menu.
@@ -438,8 +462,9 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   `AppColorRow` (colour source picker), pure
   black (hidden in Light), motion toggle, fonts (`/settings/appearance/fonts`,
   `docs/fonts.md`), text scale (`textScaleSteps`), seek bar
-  (`/settings/appearance/seek-bar`, [seek-bar.md](seek-bar.md)), on the phone
-  the Now Playing cover kind (`/settings/appearance/now-playing-cover`), desktop
+  (`/settings/appearance/seek-bar`, [seek-bar.md](seek-bar.md)), lyrics style
+  (`/settings/appearance/lyrics-style`), on the phone Now Playing
+  (`/settings/appearance/now-playing`, [lyrics.md](lyrics.md)), desktop
   window-frame placeholder, and `LibraryTabsSection`.
 - **About (`about_settings_page.dart`):** edition header, `hilodyLicenseId`,
   open-source licenses, and `nativeVersionsProvider`.

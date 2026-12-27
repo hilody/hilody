@@ -21,6 +21,7 @@ import '../edits/track_edits_store.dart';
 import '../scan/scan_writer.dart';
 import '../scan/track_row_builder.dart';
 import 'cloud_accounts_query.dart';
+import 'cloud_row_builder.dart';
 import 'scan_state_reader_impl.dart';
 
 final _log = Logger('library.cloud.listing_runner');
@@ -32,8 +33,57 @@ typedef _Stored = ({
   String status,
   String key,
   String locator,
+  String title,
+  String? artist,
+  int? durationMs,
+  bool unread,
 });
+
+TagFields? _listed(RemoteEntry e) => listedFields(
+  title: e.title,
+  artist: e.artist,
+  durationMs: e.duration?.inMilliseconds,
+);
+
+/// Whether the listing now names an unread row differently. A source that
+/// names nothing never does.
+bool _renamed(_Stored old, RemoteEntry e) {
+  final listed = _listed(e);
+  return listed != null &&
+      old.unread &&
+      (old.title != (listed.title ?? fileStemOf(e.locator)) ||
+          old.artist != listed.artists.firstOrNull ||
+          old.durationMs != listed.durationMs);
+}
+
 typedef ListingProgress = void Function(int listed, int written);
+
+/// Forgets how far the scan of the account got, so that the next pass walks
+/// every library folder from the start, also after a failed pass or a restart.
+Future<void> restartListing(AppDatabase db, int sourceId) =>
+    db.transaction(() async {
+      for (final folder in await liveRemoteLibraryFolders(db, sourceId)) {
+        await clearRemoteScanNodes(db, sourceId, folder.folderKey);
+      }
+      final mounts = db.update(db.sourceMounts)
+        ..where((m) => m.sourceId.equals(sourceId));
+      final mount = await (db.select(
+        db.sourceMounts,
+      )..where((m) => m.sourceId.equals(sourceId))).getSingle();
+      if (mount.scanCursor case final stored?) {
+        try {
+          if (jsonDecode(stored) case final Map<String, dynamic> data) {
+            // An unchanged folder with a checkpoint is skipped unread.
+            if (data.containsKey('folders')) data['folders'] = {};
+            await mounts.write(
+              SourceMountsCompanion(scanCursor: Value(jsonEncode(data))),
+            );
+          }
+        } on FormatException {
+          // Already read as no checkpoint at all.
+        }
+      }
+    });
 
 class ListingRunner {
   ListingRunner(
@@ -194,7 +244,8 @@ class ListingRunner {
       final scope = libraryFolderTracks(id, key);
       final rows = await db
           .customSelect(
-            'SELECT id,uid,locator,revision,status FROM tracks WHERE ${scope.sql}$filter',
+            'SELECT id,uid,locator,revision,status,title,artist,duration_ms,'
+            'tags_version,codec,album FROM tracks WHERE ${scope.sql}$filter',
             variables: [for (final arg in scope.args) Variable(arg)],
           )
           .get();
@@ -206,6 +257,14 @@ class ListingRunner {
           revision: r.readNullable<String>('revision'),
           status: r.read<String>('status'),
           key: key,
+          title: r.read<String>('title'),
+          artist: r.readNullable<String>('artist'),
+          durationMs: r.readNullable<int>('duration_ms'),
+          unread: isUnreadCloudRow(
+            r.read<int>('tags_version'),
+            r.readNullable<String>('codec'),
+            r.readNullable<String>('album'),
+          ),
         );
         previous[old.locator] = old;
         final excluded = _policyExcluded(old.key, old.locator);
@@ -262,7 +321,8 @@ class ListingRunner {
           deferred.add(entry);
           signals[path] = signal;
         } else if (revisionDiff(old?.revision, old?.status, revision) !=
-            RevisionDiff.unchanged) {
+                RevisionDiff.unchanged ||
+            (old != null && _renamed(old, entry))) {
           ready.add(entry);
         }
       }
@@ -451,14 +511,24 @@ class ListingRunner {
       for (final e in entries)
         if (previous[e.locator] case final old?)
           if (old.revision == remoteRevision(e) &&
-              fileStemOf(old.locator) != fileStemOf(e.locator))
+              (fileStemOf(old.locator) != fileStemOf(e.locator) ||
+                  _renamed(old, e)))
             old.uid,
     ]);
     for (final e in entries) {
       final path = e.locator;
       final old = previous[path];
       final revision = remoteRevision(e);
-      if (old != null && old.revision == revision) {
+      // The same file under other names: its row is built again, unless the
+      // user edited it.
+      final rename =
+          old != null &&
+          old.revision == revision &&
+          old.unread &&
+          _listed(e) != null &&
+          edits[old.uid] == null &&
+          (_renamed(old, e) || fileStemOf(old.locator) != fileStemOf(path));
+      if (old != null && old.revision == revision && !rename) {
         // Restore visibility without erasing tags from the same revision.
         if (old.status != 'present') {
           await db.customUpdate(
@@ -504,7 +574,8 @@ class ListingRunner {
                     revision: old.revision,
                   ),
             readRules: rules,
-            clearCoverKey: true,
+            standIn: _listed(e),
+            clearCoverKey: !rename,
             omitDetailsWhenUnedited: true,
             preserveLrcOnDetails: true,
           ),

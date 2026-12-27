@@ -51,22 +51,28 @@ OnlineCacheEntry _foundText(String id, {required bool synced}) =>
       text: OnlineText([LyricLine(Duration.zero, 'w-$id')], synced: synced),
     );
 
-OnlineLyricsRef _ref(String id) => OnlineLyricsRef(
-  providerId: id,
-  providerName: id,
-  remoteId: 'r-$id',
-  how: OnlineHow.auto,
-);
+const _length = Duration(seconds: 200);
+
+OnlineLyricsRef _ref(String id, {int? durationMs, bool fromPlaying = false}) =>
+    OnlineLyricsRef(
+      providerId: id,
+      providerName: id,
+      remoteId: 'r-$id',
+      remoteDurationMs: durationMs,
+      how: OnlineHow.auto,
+      fromPlaying: fromPlaying,
+    );
 
 /// What `lyricsFromCache` returns for a result of [id].
-TrackLyrics _synced(String id) => LyricsShown(
-  Lyrics(
-    lines: const [LyricLine(Duration.zero, 'w')],
-    synced: true,
-    origin: LyricsOrigin.online,
-    online: _ref(id),
-  ),
-);
+TrackLyrics _synced(String id, {int? durationMs, bool fromPlaying = false}) =>
+    LyricsShown(
+      Lyrics(
+        lines: const [LyricLine(Duration.zero, 'w')],
+        synced: true,
+        origin: LyricsOrigin.online,
+        online: _ref(id, durationMs: durationMs, fromPlaying: fromPlaying),
+      ),
+    );
 
 TrackLyrics _plain(String id) => LyricsShown(
   Lyrics(
@@ -77,7 +83,8 @@ TrackLyrics _plain(String id) => LyricsShown(
   ),
 );
 
-TrackLyrics _instrumental(String id) => LyricsInstrumental(_ref(id));
+TrackLyrics _instrumental(String id, {int? durationMs}) =>
+    LyricsInstrumental(_ref(id, durationMs: durationMs));
 
 OpenSources _open(
   List<LyricsSource> sources, {
@@ -94,6 +101,7 @@ OpenSources _open(
   rejected: rejected,
   searchable: searchable,
   shown: shown,
+  trackDuration: _length,
   resting: resting,
   started: started,
 );
@@ -119,51 +127,58 @@ void main() {
     });
   });
 
-  group('synced lyrics on screen', () {
+  group('synced or instrumental of this recording on screen', () {
     final sources = [_own(), _plugin('a'), _plugin('b')];
 
-    test('only the own source, and only above the result', () {
-      expect(_ids(_open(sources, shown: _synced('a')).open), ['own']);
-      expect(_ids(_open(sources, shown: _synced('b')).open), ['own']);
-      expect(_open([_plugin('a'), _own()], shown: _synced('a')).open, isEmpty);
-      expect(
-        _open([_plugin('a'), _own()], shown: _synced('own')).open,
-        isEmpty,
-      );
-      expect(
-        _ids(
-          _open([_plugin('a'), _own(), _plugin('b')], shown: _synced('b')).open,
-        ),
-        ['own'],
-      );
+    test('nothing is asked, wherever the sources stand', () {
+      for (final shown in [
+        _synced('b', durationMs: 200000),
+        _synced('b', durationMs: 200999),
+        _instrumental('b', durationMs: 200000),
+        _synced('own', fromPlaying: true),
+      ]) {
+        final o = _open(sources, shown: shown, resting: {'a'});
+        expect(o.open, isEmpty);
+        expect(o.eligible, isEmpty);
+        expect(o.resting, isEmpty);
+      }
+    });
+  });
+
+  group('synced or instrumental of another or unknown length on screen', () {
+    final sources = [_own(), _plugin('a'), _plugin('b')];
+
+    test('every source is asked, as over plain lyrics', () {
+      for (final shown in [
+        _synced('a'),
+        _synced('a', durationMs: 201000),
+        _instrumental('a'),
+      ]) {
+        expect(_ids(_open(sources, shown: shown).open), ['own', 'a', 'b']);
+      }
     });
 
-    test('plugins above the result are not asked', () {
-      expect(
-        _open([_plugin('a'), _plugin('b')], shown: _synced('b')).open,
-        isEmpty,
-      );
-    });
+    test(
+      'a miss closes its source for good; over plain lyrics it does not',
+      () {
+        final old = [
+          _miss('own', age: const Duration(days: 15)),
+          _miss('a', age: const Duration(days: 15)),
+        ];
+        expect(_ids(_open(sources, cache: old, shown: _synced('b')).open), [
+          'b',
+        ]);
+        expect(_ids(_open(sources, cache: old, shown: _plain('b')).open), [
+          'own',
+          'a',
+          'b',
+        ]);
+      },
+    );
 
-    test('a source that is off stays off', () {
-      expect(
-        _open([_own(on: false), _plugin('a')], shown: _synced('a')).open,
-        isEmpty,
-      );
-    });
-
-    test('the instrumental flag is final like synced lyrics', () {
-      expect(_ids(_open(sources, shown: _instrumental('a')).open), ['own']);
-      expect(
-        _open([_plugin('a'), _plugin('b')], shown: _instrumental('b')).open,
-        isEmpty,
-      );
-    });
-
-    test('a resting own source is left out and listed as resting', () {
+    test('a resting source is left out and listed as resting', () {
       final o = _open(sources, shown: _synced('a'), resting: {'own'});
-      expect(o.open, isEmpty);
-      expect(o.eligible, isEmpty);
+      expect(_ids(o.open), ['a', 'b']);
       expect(_ids(o.resting), ['own']);
     });
   });

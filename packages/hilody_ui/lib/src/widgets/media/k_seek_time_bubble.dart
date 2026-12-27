@@ -47,6 +47,20 @@ class KSeekTimeBubble extends StatefulWidget {
   /// The bar.
   final Widget child;
 
+  /// How far the bubble reaches above its bar at the text size of [context]:
+  /// the room a host leaves where nothing may be painted over its own edge.
+  static double reachOf(BuildContext context) =>
+      _heightOf(context) + seekBubbleGap;
+
+  // The same maths as the text line (scaled font size x height): a nonlinear
+  // scaler grows small text more than large text, so scaling the line height
+  // itself would leave the box too short.
+  static double _heightOf(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(_KSeekTimeBubbleState._fontSize) *
+          (_KSeekTimeBubbleState._lineHeight /
+              _KSeekTimeBubbleState._fontSize) +
+      2 * _KSeekTimeBubbleState._padV;
+
   @override
   State<KSeekTimeBubble> createState() => _KSeekTimeBubbleState();
 }
@@ -95,7 +109,6 @@ class _KSeekTimeBubbleState extends State<KSeekTimeBubble> {
                   .round(),
             ),
           );
-    final scaler = MediaQuery.textScalerOf(context);
     final inset = widget.horizontalInset;
     final x = widget.centreX ?? inset + fraction * (state.width - 2 * inset);
     final style = Theme.of(context).textTheme.labelMedium?.copyWith(
@@ -119,11 +132,7 @@ class _KSeekTimeBubbleState extends State<KSeekTimeBubble> {
         child: IgnorePointer(
           child: SizedBox(
             width: state.width,
-            // The same maths as the text line (scaled font size x height):
-            // a nonlinear scaler grows small text more than large text, so
-            // scaling the line height itself would leave the box too short.
-            height:
-                scaler.scale(_fontSize) * (_lineHeight / _fontSize) + 2 * _padV,
+            height: KSeekTimeBubble._heightOf(context),
             child: CustomSingleChildLayout(
               delegate: _BubbleLayout(x),
               child: Semantics(

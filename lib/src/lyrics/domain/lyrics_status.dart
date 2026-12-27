@@ -32,16 +32,22 @@ class LyricsLoading extends TrackLyrics {
 
 /// Lyrics to show.
 class LyricsShown extends TrackLyrics {
-  const LyricsShown(this.lyrics);
+  const LyricsShown(this.lyrics, {this.searching = false});
 
   final Lyrics lyrics;
 
-  @override
-  bool operator ==(Object other) =>
-      other is LyricsShown && other.lyrics == lyrics;
+  /// A better online result is still being looked for, so [lyrics] may give
+  /// way: nothing paid starts by itself for them.
+  final bool searching;
 
   @override
-  int get hashCode => lyrics.hashCode;
+  bool operator ==(Object other) =>
+      other is LyricsShown &&
+      other.lyrics == lyrics &&
+      other.searching == searching;
+
+  @override
+  int get hashCode => Object.hash(lyrics, searching);
 }
 
 /// Why a track with no lyrics is not being looked up.

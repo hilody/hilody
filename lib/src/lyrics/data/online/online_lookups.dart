@@ -51,9 +51,9 @@ bool _always(TrackId _) => true;
 ///
 /// One lookup per job key (`LookupTarget.jobKey`: the tag cache key, plus the
 /// item key of a track's own source): watchers of the same key join it.
-/// Sources are asked one at a time in the user's order, the rule asked anew
-/// before every question: a plain result stays while the sources left are
-/// asked for a synced one, a synced one ends the search. When the sources
+/// Sources are asked in the user's order, a few at a time, the rule asked anew
+/// at every step: a plain result stays while the sources left are asked for a
+/// synced one, a synced one of this recording ends the search. When the sources
 /// left could not give one, the end is recorded in [outcomes] (never cached)
 /// with its wake time and the end of any rest. The caller that
 /// shows the end owns the wake-up: it watches again at that time (the lookup
@@ -213,7 +213,10 @@ class OnlineLookups {
   /// of [startIfIdle].
   void _recheckJob(String key, LookupJob job) {
     _outcomes.remove(key);
-    if (job.running) job.dirty = true;
+    if (!job.running) return;
+    job.dirty = true;
+    // A source may be free to ask now (playback began, a pause ended).
+    job.wake?.call();
   }
 
   /// The rule the resolution relies on: when it asks for a source, a job for

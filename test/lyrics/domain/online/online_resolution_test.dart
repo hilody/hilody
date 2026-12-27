@@ -160,7 +160,7 @@ void main() {
     test(
       'a found row shows as automatic online lyrics under the live name',
       () {
-        final r = _resolve(cache: [_found('b')]);
+        final r = _resolve(cache: [_found('b', durationMs: 200000)]);
         final ref = _ref(r.state);
         expect(
           (ref.how, ref.providerId, ref.providerName, ref.remoteId),

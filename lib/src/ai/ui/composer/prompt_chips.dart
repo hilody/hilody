@@ -16,9 +16,16 @@ import 'prompt_text.dart';
 /// has messages. They lock with the pickers (the lock table). A prompt whose
 /// variable has no data now is dimmed with its reason.
 class PromptChips extends ConsumerWidget {
-  const PromptChips({super.key, required this.large});
+  const PromptChips({super.key, required this.large, this.onSent});
 
   final bool large;
+
+  /// Called when a tap on a prompt sent it.
+  final VoidCallback? onSent;
+
+  Future<void> _use(WidgetRef ref, String body) async {
+    if (await usePrompt(ref, body)) onSent?.call();
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -47,7 +54,7 @@ class PromptChips extends ConsumerWidget {
           label: prompt.label,
           reason: why,
           enabled: enabled && lack == null,
-          onTap: () => usePrompt(ref, prompt.body),
+          onTap: () => _use(ref, prompt.body),
         );
       }
       return KChip(
@@ -55,7 +62,7 @@ class PromptChips extends ConsumerWidget {
         outlined: true,
         enabled: enabled && lack == null,
         semanticLabel: why == null ? null : '${prompt.label}. $why',
-        onTap: () => usePrompt(ref, prompt.body),
+        onTap: () => _use(ref, prompt.body),
       );
     }
 
@@ -75,8 +82,9 @@ class PromptChips extends ConsumerWidget {
 
 /// Tap on a prompt chip: sends it when the field is empty and it has no
 /// blank, else fills the field (see [applyPrompt]). A send that does not go
-/// through leaves the prompt in the field, so nothing is lost.
-Future<void> usePrompt(WidgetRef ref, String body) async {
+/// through leaves the prompt in the field, so nothing is lost. True when it
+/// was sent.
+Future<bool> usePrompt(WidgetRef ref, String body) async {
   final draft = ref.read(composerDraftProvider.notifier);
   final focus = ref.read(composerFocusRequestProvider.notifier);
   final session = ref.read(chatSessionProvider.notifier);
@@ -85,6 +93,7 @@ Future<void> usePrompt(WidgetRef ref, String body) async {
     case PromptFill(:final value):
       draft.set(value);
       focus.request();
+      return false;
     case PromptSendNow(:final text):
       final sentTo = notice.target;
       final result = await session.send(text);
@@ -100,5 +109,6 @@ Future<void> usePrompt(WidgetRef ref, String body) async {
         focus.request();
       }
       recordSendResult(notice, result, sentTo: sentTo);
+      return result is SendSent;
   }
 }

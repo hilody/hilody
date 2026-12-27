@@ -9,6 +9,7 @@ import '../layout/form_factor.dart';
 import '../tokens/k_layout.dart';
 import '../tokens/k_motion.dart';
 import '../tokens/k_space.dart';
+import 'k_dock_fold.dart';
 import 'k_esc_claim.dart';
 import 'k_fab_menu_parts.dart';
 
@@ -293,28 +294,33 @@ class _KFabMenuState extends State<KFabMenu>
         PositionedDirectional(
           end: margin,
           bottom: bottom,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              AnimatedBuilder(
-                animation: _anim,
-                builder: (context, _) => _anim.isDismissed && !_open
-                    ? const SizedBox.shrink()
-                    : Focus(focusNode: _pillsFocus, child: _pills(pillHeight)),
-              ),
-              if (!widget.hidden || _open)
-                Focus(
-                  focusNode: _fabFocus,
-                  child: FabMenuButton(
-                    icon: widget.icon,
-                    open: _open,
-                    tooltip: _open ? widget.closeTooltip : widget.openTooltip,
-                    onPressed: () =>
-                        _open ? _controller.close() : _controller.open(),
-                  ),
+          child: KDockFollow(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                AnimatedBuilder(
+                  animation: _anim,
+                  builder: (context, _) => _anim.isDismissed && !_open
+                      ? const SizedBox.shrink()
+                      : Focus(
+                          focusNode: _pillsFocus,
+                          child: _pills(pillHeight),
+                        ),
                 ),
-            ],
+                if (!widget.hidden || _open)
+                  Focus(
+                    focusNode: _fabFocus,
+                    child: FabMenuButton(
+                      icon: widget.icon,
+                      open: _open,
+                      tooltip: _open ? widget.closeTooltip : widget.openTooltip,
+                      onPressed: () =>
+                          _open ? _controller.close() : _controller.open(),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ],

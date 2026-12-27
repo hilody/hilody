@@ -23,9 +23,15 @@ class LyricsBox extends Notifier<Map<TrackId, TrackLyrics>> {
   @override
   Map<TrackId, TrackLyrics> build() => const {};
 
-  void show(TrackId id, List<String> lines, {bool synced = false}) => state = {
+  void show(
+    TrackId id,
+    List<String> lines, {
+    bool synced = false,
+    bool searching = false,
+  }) => state = {
     ...state,
     id: LyricsShown(
+      searching: searching,
       Lyrics(
         lines: [
           for (var i = 0; i < lines.length; i++)
@@ -127,8 +133,14 @@ class TranslationHarness {
   /// A track tagged `Song` by `Artist`.
   Future<TrackId> song(String locator) => h.addSongRow(locator);
 
-  void show(TrackId id, List<String> lines, {bool synced = false}) =>
-      c.read(lyricsBoxProvider.notifier).show(id, lines, synced: synced);
+  void show(
+    TrackId id,
+    List<String> lines, {
+    bool synced = false,
+    bool searching = false,
+  }) => c
+      .read(lyricsBoxProvider.notifier)
+      .show(id, lines, synced: synced, searching: searching);
 
   void chooseService(String? installId) =>
       c.read(serviceBoxProvider.notifier).set(AsyncData(installId));

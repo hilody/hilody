@@ -32,7 +32,7 @@ import '../../../playback/state/sleep_timer_provider.dart';
 import '../../../playback/state/track_info_providers.dart';
 import '../../../playback/ui/sleep_timer/sleep_timer_modal.dart';
 import '../../../playback/ui/sleep_timer/sleep_timer_texts.dart';
-import '../../settings/ui/lyrics/lyrics_now_playing_page.dart';
+import '../../settings/ui/appearance/now_playing_settings_page.dart';
 import 'desktop/now_playing_chrome.dart';
 
 final _log = Logger('NowPlayingSongMenu');
@@ -313,14 +313,18 @@ void _hideLyrics(BuildContext context, ProviderContainer container) {
   );
 }
 
-/// The lyrics style page over Now Playing: Back returns to the player.
+/// The Now Playing settings at the lyrics row, over the player: Back returns
+/// to it.
 void _openLyricsPlace(BuildContext context) {
   unawaited(
     showKFullPage<void>(
       context,
       // The page draws no ground of its own: in Settings the shell does.
       builder: (_) => const Scaffold(
-        body: SafeArea(bottom: false, child: LyricsNowPlayingPage()),
+        body: SafeArea(
+          bottom: false,
+          child: NowPlayingSettingsPage(atLyrics: true),
+        ),
       ),
     ),
   );

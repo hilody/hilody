@@ -149,18 +149,18 @@ void main() {
   });
 
   group('mobile', () {
-    testWidgets('no bottom bar, menu or tab actions under Settings', (
+    testWidgets('the root is a tab; pages below it have no bar', (
       tester,
     ) async {
       final c = await pumpHilodyApp(tester, width: mobileW, height: mobileH);
       expect(bottomBar(), findsOneWidget);
       await openSettings(tester);
       expect(_location(c), '/settings');
-      expect(bottomBar(), findsNothing);
-      expect(byIconButton('Menu'), findsNothing);
-      expect(byAnyIconButton('AI chat · Coming soon'), findsNothing);
+      expect(bottomBar(), findsOneWidget);
+      expect(byIconButton('Menu'), findsOneWidget);
+      expect(byIconButton('AI chat'), findsNothing);
       expect(byIconButton('Search'), findsNothing);
-      expect(byIconButton('Back'), findsOneWidget);
+      expect(byIconButton('Back'), findsNothing);
 
       // A sub-page pushes inside the branch with its own back.
       await _go(tester, c, '/settings/about');
@@ -168,7 +168,9 @@ void main() {
       expect(byIconButton('Back'), findsOneWidget);
     });
 
-    testWidgets('no mini player under Settings, one on Home', (tester) async {
+    testWidgets('a mini player on the Settings root, none below it', (
+      tester,
+    ) async {
       final c = await pumpHilodyApp(
         tester,
         width: mobileW,
@@ -177,7 +179,7 @@ void main() {
       );
       expect(find.byType(MiniPlayer), findsOneWidget);
       await _go(tester, c, '/settings');
-      expect(find.byType(MiniPlayer), findsNothing);
+      expect(find.byType(MiniPlayer), findsOneWidget);
       await _go(tester, c, '/settings/about');
       expect(find.byType(MiniPlayer), findsNothing);
       await _go(tester, c, '/');
@@ -227,19 +229,10 @@ void main() {
         await openSettings(tester);
         expect(calls.last, isTrue);
 
-        await tester.tap(byIconButton('Back'));
-        await tester.pumpAndSettle();
+        expect(await _back(tester), isTrue);
         expect(calls.last, isFalse);
       },
     );
-
-    testWidgets('the root back arrow goes Home', (tester) async {
-      final c = await pumpHilodyApp(tester, width: mobileW, height: mobileH);
-      await openSettings(tester);
-      await tester.tap(byIconButton('Back'));
-      await tester.pumpAndSettle();
-      expect(_location(c), '/');
-    });
   });
 
   testWidgets('resizing across the breakpoint keeps the Settings location', (
@@ -287,7 +280,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(c.read(nowPlayingPanelProvider).open, isFalse);
         expect(_location(c), '/settings');
-        expect(bottomBar(), findsNothing);
+        expect(bottomBar(), findsOneWidget);
       },
     );
   });

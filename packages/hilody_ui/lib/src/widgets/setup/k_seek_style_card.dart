@@ -2,14 +2,29 @@ import 'package:material_ui/material_ui.dart';
 
 import '../k_icon_button_scope.dart';
 import '../../tokens/k_shape.dart';
+import '../../tokens/k_space.dart';
 import '../k_focus_ring.dart';
 import 'k_seek_style_card_body.dart';
+import 'k_seek_style_card_strip.dart';
 
 export 'k_seek_style_card_parts.dart'
     show seekStyleOptionsSize, seekStyleStarSize;
 
 /// Distance of the keyboard ring from the card edge, on top of its 2 px.
 const double _ringOffset = 2;
+
+/// Where a [KSeekStyleCard] puts its mark and name.
+enum KSeekStyleCardLook {
+  /// The framed card of a grid: the tick badge in its corner.
+  card,
+
+  /// A 5:2 framed picture with the name and the mark under it (a row of
+  /// choices, and the grid of all of them).
+  tile,
+
+  /// The full picture card with the mark under it instead of in its corner.
+  markBelow,
+}
 
 /// One choice card: a [preview] picture (in a lighter well in the seek style
 /// look), a [title] and a one-line [caption].
@@ -57,8 +72,8 @@ class KSeekStyleCard extends StatefulWidget {
     this.fallbackLabel,
     this.selectedHint,
     this.unreadable = false,
-    this.retryLabel,
-    this.onRetry,
+    this.look = KSeekStyleCardLook.card,
+    this.semanticLabel,
   }) : assert(
          !fallback || fallbackLabel != null,
          'a ★ needs the words a screen reader says for it',
@@ -79,11 +94,12 @@ class KSeekStyleCard extends StatefulWidget {
        assert(
          customisable || onLongPress == null,
          'only customisable cards open customisation on long press',
-       ),
-       assert(
-         onRetry == null || (unreadable && retryLabel != null),
-         'retry action belongs to an unreadable card and needs a label',
        );
+
+  final KSeekStyleCardLook look;
+
+  /// Spoken instead of [title] (a row says the position too).
+  final String? semanticLabel;
 
   final Widget preview;
   final String title;
@@ -131,11 +147,6 @@ class KSeekStyleCard extends StatefulWidget {
   /// the `error` colour. The card stays a button; the caller decides what a
   /// tap does.
   final bool unreadable;
-
-  /// Optional retry action shown on an unreadable card (e.g. a skin that
-  /// timed out decoding during the session).
-  final String? retryLabel;
-  final VoidCallback? onRetry;
 
   @override
   State<KSeekStyleCard> createState() => _KSeekStyleCardState();
@@ -189,7 +200,7 @@ class _KSeekStyleCardState extends State<KSeekStyleCard> {
       inMutuallyExclusiveGroup: true,
       focusable: enabled,
       focused: _node.hasPrimaryFocus,
-      label: widget.title,
+      label: widget.semanticLabel ?? widget.title,
       hint: [
         if (selected && widget.selectedHint != null) widget.selectedHint!,
         if (widget.fallback) widget.fallbackLabel!,
@@ -198,103 +209,142 @@ class _KSeekStyleCardState extends State<KSeekStyleCard> {
       ].join('. '),
       onTap: enabled ? widget.onTap : null,
       onLongPress: enabled ? widget.onLongPress : null,
-      // The ring is a sibling, not a wrapper: it appears and disappears with
-      // focus without rebuilding the card body.
-      child: Stack(
-        fit: StackFit.passthrough,
-        clipBehavior: Clip.none,
-        children: [
-          MouseRegion(
-            cursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
-            onEnter: enabled ? (_) => setState(() => _hovered = true) : null,
-            onExit: (_) => setState(() => _hovered = false),
-            child: KIconButtonScope(
-              child: Actions(
-                actions: {
-                  ActivateIntent: CallbackAction<ActivateIntent>(
-                    onInvoke: (_) {
-                      widget.onTap();
-                      return null;
-                    },
-                  ),
-                },
-                // One traversal unit per card: Tab walks card to card.
-                child: FocusTraversalGroup(
-                  child: Focus(
-                    focusNode: _node,
-                    canRequestFocus: enabled,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTapDown: enabled
-                          ? (_) => setState(() => _pressed = true)
-                          : null,
-                      onTapUp: (_) => setState(() => _pressed = false),
-                      onTapCancel: () => setState(() => _pressed = false),
-                      onTap: enabled ? widget.onTap : null,
-                      onLongPress: !enabled || widget.onLongPress == null
-                          ? null
-                          : () {
-                              setState(() => _pressed = false);
-                              Feedback.forLongPress(context);
-                              widget.onLongPress!();
-                            },
-                      child: DecoratedBox(
-                        decoration: ShapeDecoration(
-                          color: Color.alphaBlend(
-                            scheme.onSurface.withValues(alpha: overlay),
-                            // A full picture card sits in a sheet of
-                            // `surfaceContainerLow`: it needs its own edge.
-                            widget.customisable && !widget.fullPicture
-                                ? scheme.surfaceContainerLow
-                                : scheme.surface,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: KRadius.lg,
-                            side: BorderSide(
-                              color: selected
-                                  ? scheme.primary
-                                  : widget.unreadable
-                                  ? scheme.error.withValues(alpha: 0.55)
-                                  : widget.customisable && !widget.fullPicture
-                                  ? const Color(0x00000000)
-                                  : scheme.outlineVariant,
-                              width: selected || widget.customisable ? 2 : 1,
-                            ),
-                          ),
-                        ),
-                        child: SeekStyleCardBody(
-                          preview: widget.preview,
-                          title: widget.title,
-                          status: widget.status,
-                          caption: widget.caption,
-                          customisable: widget.customisable,
-                          fullPicture: widget.fullPicture,
-                          enabled: enabled,
-                          selected: selected,
-                          fallback: widget.fallback,
-                          unreadable: widget.unreadable,
-                          retryLabel: widget.retryLabel,
-                          onRetry: widget.onRetry,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+      child: switch (widget.look) {
+        KSeekStyleCardLook.card => _ringed(
+          _pressable(_framed(scheme, selected, enabled, overlay)),
+        ),
+        KSeekStyleCardLook.markBelow => _pressable(
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _ringed(_framed(scheme, selected, enabled, overlay)),
+              const SizedBox(height: KSpace.x2),
+              SeekStyleMarkLine(selected: selected),
+            ],
+          ),
+        ),
+        KSeekStyleCardLook.tile => _pressable(
+          SeekStyleTile(
+            preview: widget.preview,
+            title: widget.title,
+            status: widget.status,
+            selected: selected,
+            fallback: widget.fallback,
+            unreadable: widget.unreadable,
+            overlay: overlay,
+            ring: _ringed,
+          ),
+        ),
+      },
+    );
+  }
+
+  // The ring is a sibling, not a wrapper: it appears and disappears with
+  // focus without rebuilding the card body.
+  Widget _ringed(Widget child) => Stack(
+    fit: StackFit.passthrough,
+    clipBehavior: Clip.none,
+    children: [
+      child,
+      Positioned.fill(
+        child: IgnorePointer(
+          child: KFocusRing(
+            focused: _node.hasPrimaryFocus,
+            radius: KRadius.lg,
+            inset: 2 + _ringOffset,
+            child: const SizedBox.expand(),
+          ),
+        ),
+      ),
+    ],
+  );
+
+  Widget _pressable(Widget child) {
+    final enabled = widget.enabled;
+    return MouseRegion(
+      cursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
+      onEnter: enabled ? (_) => setState(() => _hovered = true) : null,
+      onExit: (_) => setState(() => _hovered = false),
+      child: KIconButtonScope(
+        child: Actions(
+          actions: {
+            ActivateIntent: CallbackAction<ActivateIntent>(
+              onInvoke: (_) {
+                widget.onTap();
+                return null;
+              },
+            ),
+          },
+          // One traversal unit per card: Tab walks card to card.
+          child: FocusTraversalGroup(
+            child: Focus(
+              focusNode: _node,
+              canRequestFocus: enabled,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapDown: enabled
+                    ? (_) => setState(() => _pressed = true)
+                    : null,
+                onTapUp: (_) => setState(() => _pressed = false),
+                onTapCancel: () => setState(() => _pressed = false),
+                onTap: enabled ? widget.onTap : null,
+                onLongPress: !enabled || widget.onLongPress == null
+                    ? null
+                    : () {
+                        setState(() => _pressed = false);
+                        Feedback.forLongPress(context);
+                        widget.onLongPress!();
+                      },
+                child: child,
               ),
             ),
           ),
-          Positioned.fill(
-            child: IgnorePointer(
-              child: KFocusRing(
-                focused: _node.hasPrimaryFocus,
-                radius: KRadius.lg,
-                inset: 2 + _ringOffset,
-                child: const SizedBox.expand(),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
+
+  Widget _framed(
+    ColorScheme scheme,
+    bool selected,
+    bool enabled,
+    double overlay,
+  ) => DecoratedBox(
+    decoration: ShapeDecoration(
+      color: Color.alphaBlend(
+        scheme.onSurface.withValues(alpha: overlay),
+        // A full picture card sits in a sheet of
+        // `surfaceContainerLow`: it needs its own edge.
+        widget.customisable && !widget.fullPicture
+            ? scheme.surfaceContainerLow
+            : scheme.surface,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: KRadius.lg,
+        side: BorderSide(
+          color: selected
+              ? scheme.primary
+              : widget.unreadable
+              ? scheme.error.withValues(alpha: 0.55)
+              : widget.customisable && !widget.fullPicture
+              ? const Color(0x00000000)
+              : scheme.outlineVariant,
+          width: selected || widget.customisable ? 2 : 1,
+        ),
+      ),
+    ),
+    child: SeekStyleCardBody(
+      preview: widget.preview,
+      title: widget.title,
+      status: widget.status,
+      caption: widget.caption,
+      customisable: widget.customisable,
+      fullPicture: widget.fullPicture,
+      markBelow: widget.look == KSeekStyleCardLook.markBelow,
+      enabled: enabled,
+      selected: selected,
+      fallback: widget.fallback,
+      unreadable: widget.unreadable,
+    ),
+  );
 }
