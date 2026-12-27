@@ -347,8 +347,8 @@ TrackLyrics resolveLyricsState(Ref ref, TrackId id, {required bool lookup}) {
     ref.read(lyricsClockProvider)(),
   );
   // Stored view only: a removed own plugin still names the lyrics it cached
-  // (never asked: disabled), in the row's place in the list. Now Playing and the modal keep
-  // today's rule, a removed plugin is not a source.
+  // (never asked: disabled), in the row's place in the list. Now Playing and
+  // the modal keep today's rule, a removed plugin is not a source.
   final removedOwn = lookup || own != null
       ? null
       : ref.watch(removedPlayingSourceProvider(id));

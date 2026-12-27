@@ -53,12 +53,11 @@ Future<Map<String, SourceHistory>> _readHistory(Ref ref) async {
 }
 
 /// Whether the plugin list, the order of the sources and the configuration
-/// status of every lyrics
-/// plugin have a value. Until then the source list is empty or a plugin looks
-/// askable, which is not "no plugin" or "ready": callers show loading and
-/// ask nobody. A failing plugin stream stays "not loaded" (the lyrics stay in
-/// the loading state); a failing status of one plugin counts as loaded and
-/// that plugin is shown as broken.
+/// status of every lyrics plugin have a value. Until then the source list is
+/// empty or a plugin looks askable, which is not "no plugin" or "ready":
+/// callers show loading and ask nobody. A failing plugin stream stays "not
+/// loaded" (the lyrics stay in the loading state); a failing status of one
+/// plugin counts as loaded and that plugin is shown as broken.
 final lyricsSourcesLoadedProvider = Provider<bool>((ref) {
   final rows = ref.watch(installedPluginsProvider).value;
   if (rows == null) return false;
@@ -73,9 +72,8 @@ final lyricsSourcesLoadedProvider = Provider<bool>((ref) {
 });
 
 /// The live lyrics plugins in the order they are asked ([orderSources]), each
-/// with its problem. Empty
-/// until [lyricsSourcesLoadedProvider]. Installed is used, wherever it came
-/// from; a removed plugin drops out.
+/// with its problem. Empty until [lyricsSourcesLoadedProvider]. Installed is
+/// used, wherever it came from; a removed plugin drops out.
 final lyricsSourcesProvider = Provider<List<LyricsSource>>((ref) {
   final rows = ref.watch(installedPluginsProvider).value;
   if (rows == null) return const [];
