@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -580,5 +582,74 @@ void main() {
         expect(focusOf(tester).hasFocus, keeps);
       });
     }
+  });
+
+  group('try again after a stop', () {
+    AiMessage stopped(int id) =>
+        _answer(id, 'cut answer $id', state: AiMessageState.stopped);
+    final button = find.widgetWithText(TextButton, 'Try again');
+
+    testWidgets('only on the newest turn row, and one tap is one retry', (
+      tester,
+    ) async {
+      final setup = await pumpChatList(tester);
+      await setup.setMessages(tester, [_user(1, 'hi'), stopped(2)]);
+      expect(button, findsOneWidget);
+      final gate = setup.session.retryGate = Completer<void>();
+      await tester.tap(button);
+      await tester.pump();
+      await tester.tap(button);
+      await tester.pump();
+      expect(setup.session.calls.where((c) => c == 'retry'), hasLength(1));
+      gate.complete();
+      await tester.pump();
+
+      await setup.setMessages(tester, [
+        _user(1, 'hi'),
+        stopped(2),
+        _user(3, 'next'),
+      ]);
+      expect(find.text('Stopped'), findsOneWidget);
+      expect(button, findsNothing);
+    });
+
+    testWidgets('not while a turn runs', (tester) async {
+      final setup = await pumpChatList(tester);
+      await setup.setMessages(tester, [_user(1, 'hi'), stopped(2)]);
+      setup.session.setTurn(TurnState.streaming);
+      await tester.pump();
+      expect(button, findsNothing);
+    });
+
+    testWidgets('not above an error card that offers it', (tester) async {
+      final setup = await pumpChatList(tester);
+      await setup.setMessages(tester, [
+        _user(1, 'hi'),
+        chatMessage(
+          2,
+          parts: const [
+            TextPart('partial'),
+            ErrorPart(code: 'cutOffByClose', kind: 'closed'),
+          ],
+          state: AiMessageState.stopped,
+        ),
+      ]);
+      expect(find.text('Stopped'), findsOneWidget);
+      // The card's own button is the only one.
+      expect(button, findsNothing);
+    });
+
+    test('a newer answer of the same turn replaces the cut one', () {
+      List<int> drawn(List<AiMessage> rows) => [
+        for (final i in chatItemsOf(rows))
+          if (i is ChatAssistantItem) i.message.id,
+      ];
+      expect(drawn([_user(1, 'hi'), stopped(2), _answer(3, 'again')]), [3]);
+      expect(drawn([_user(1, 'hi'), stopped(2), _user(3, 'other')]), [2]);
+      expect(
+        drawn([_user(1, 'a'), stopped(2), _user(3, 'b'), _answer(4, 'x')]),
+        [2, 4],
+      );
+    });
   });
 }

@@ -267,8 +267,15 @@ List<ChatItem> chatItemsOf(
             (m.state == AiMessageState.stopped &&
                 m.parts.any((p) => p is ErrorPart));
         final hasText = displayText(m).trim().isNotEmpty;
+        // A plain stopped answer a newer one of its turn has replaced ("Thử
+        // lại"): not drawn, still stored.
+        final replaced =
+            m.state == AiMessageState.stopped &&
+            !failed &&
+            _answeredAgain(messages, i);
         // A round that only called tools has no text to draw.
-        if (live || m.state == AiMessageState.stopped || hasText) {
+        if (!replaced &&
+            (live || m.state == AiMessageState.stopped || hasText)) {
           items.add(ChatAssistantItem(m, skillName: skillName));
         }
         if (failed) items.add(ChatCardItem(m));
@@ -291,6 +298,16 @@ List<ChatItem> chatItemsOf(
     items.add(ChatTurnNoticeItem(messages.last, kind: notice));
   }
   return items;
+}
+
+/// Whether an assistant row follows [from] before the next user message.
+bool _answeredAgain(List<AiMessage> messages, int from) {
+  for (var j = from + 1; j < messages.length; j++) {
+    final role = messages[j].role;
+    if (role == AiMessageRole.user) return false;
+    if (role == AiMessageRole.assistant) return true;
+  }
+  return false;
 }
 
 String? _nextModel(List<AiMessage> messages, int from) {
