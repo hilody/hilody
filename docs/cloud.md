@@ -253,7 +253,8 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   new or replaced file and again only when they or the file name change. A tag
   read replaces them; a blank tag or an unreadable file keeps them
   (`standIn` of `PendingTrackSnapshot`). A listing never rewrites a read row or
-  one with `track_edits`, and a read does not fill a field the user edited.
+  one with `track_edits`, and a read does not fill a field the user edited; the
+  names it kept are stored as the original of that edit.
   Tag enrichment runs scan-priority range reads (4 workers, 2 metered) with
   user `LibraryReadRules` and records `cloudTagsVersion` (`5` in
   `cloud_versions.dart`, separate from local `tagsPassVersion` so local tag

@@ -5,7 +5,6 @@ import '../../../media/domain/library_keys.dart';
 import '../../../storage/domain/local_folder_listing.dart';
 import '../../domain/scan/artist_split.dart';
 import '../../domain/scan/lrc_match.dart';
-import '../../domain/scan/native_failure.dart';
 import '../../domain/scan/read_rules.dart';
 import '../../domain/scan/release_type.dart';
 import '../../domain/scan/scan_diff.dart';
@@ -306,6 +305,3 @@ String? _sortOrNull(String? tag) {
   final t = _blank(tag);
   return t == null ? null : sortForm(t);
 }
-
-/// Whether [failure] makes the read a "not listed" case rather than a row.
-bool isNotListed(NativeFailure? failure) => failure?.isNotFound ?? false;

@@ -5,13 +5,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart' hide TrackEdits;
 import 'package:hilody/src/library/data/cloud/enrich_runner.dart';
 import 'package:hilody/src/library/data/cloud/listing_runner.dart';
+import 'package:hilody/src/library/data/edits/track_edits_service.dart';
 import 'package:hilody/src/library/data/edits/track_edits_store.dart';
+import 'package:hilody/src/library/data/edits/track_rebuilder.dart';
 import 'package:hilody/src/library/domain/cloud/network_rules.dart';
+import 'package:hilody/src/library/domain/scan/album_grouping.dart';
 import 'package:hilody/src/library/domain/scan/native_failure.dart';
+import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
+import 'package:hilody/src/library/domain/tags/track_edit_op.dart';
 import 'package:hilody/src/library/domain/tags/track_edits.dart';
 import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../support/test_cloud_connections.dart';
@@ -203,6 +209,90 @@ void main() {
     expect(track.title, 'Yesterday');
     expect(track.artist, isNull);
     expect(await artists(), isEmpty);
+  });
+
+  group('an edit made before a blank read stands on the listed names', () {
+    Future<void> save({
+      Map<TrackEditField, String?> set = const {},
+      Set<TrackEditField> unlock = const {},
+    }) async {
+      await TrackEditsService(
+        db: f.db,
+        rebuilderOf: (_) => TagTrackRebuilder(() => LibraryReadRules.defaults),
+        grouping: () => AlbumGrouping.defaults,
+        runLibraryPasses: (_) async {},
+        traitsOf: testTraitsOf,
+        now: () => 9,
+      ).save([
+        TrackEditOp(TrackId((await row()).id), set: set, unlock: unlock),
+      ]);
+    }
+
+    Future<void> expectListed() async {
+      final track = await row();
+      expect((track.title, track.artist), ('Yesterday', 'The Beatles'));
+      expect(await artists(), ['The Beatles']);
+    }
+
+    test('when it is taken back', () async {
+      await list(entry());
+      await save(set: {TrackEditField.title: 'Mine'});
+      await read(const TagFields(codec: 'MP3'));
+      expect((await row()).title, 'Mine');
+      await save(unlock: {TrackEditField.title});
+      await expectListed();
+    });
+
+    test('when another field is edited', () async {
+      await list(entry());
+      await save(set: {TrackEditField.genre: 'Rock'});
+      await read(const TagFields(codec: 'MP3'));
+      await save(set: {TrackEditField.comment: 'mine'});
+      await expectListed();
+    });
+
+    test('when the file is renamed', () async {
+      await list(entry());
+      await save(set: {TrackEditField.genre: 'Rock'});
+      await read(const TagFields(codec: 'MP3'));
+      await list(entry(path: 'a/02.mp3'));
+      await expectListed();
+    });
+
+    test('but never on the old file name', () async {
+      RemoteEntry plain(String path) =>
+          entry(path: path, title: null, artist: null, seconds: null);
+      await list(plain('a/01.mp3'));
+      await save(set: {TrackEditField.genre: 'Rock'});
+      await read(const TagFields(codec: 'MP3'));
+      await list(plain('a/02.mp3'));
+      expect((await row()).title, '02');
+    });
+  });
+
+  test('a second read of blank tags keeps the listed names', () async {
+    await list(entry());
+    await read(const TagFields(codec: 'MP3'));
+    // As after a newer version of the tag pass.
+    await f.db.customUpdate(
+      'UPDATE tracks SET tags_version=tags_version-1',
+      updates: {f.db.tracks},
+    );
+    await read(const TagFields(codec: 'MP3'));
+    final track = await row();
+    expect(
+      (track.title, track.artist, track.durationMs),
+      ('Yesterday', 'The Beatles', 125000),
+    );
+  });
+
+  test('a listed artist outlives the read after a file rename', () async {
+    await list(entry(title: null));
+    await read(const TagFields(codec: 'MP3'));
+    await list(entry(path: 'a/02.mp3', title: null));
+    await read(const TagFields(codec: 'MP3'));
+    final track = await row();
+    expect((track.title, track.artist), ('02', 'The Beatles'));
   });
 
   group('a full rescan', () {

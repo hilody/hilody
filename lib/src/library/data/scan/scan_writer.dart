@@ -281,6 +281,27 @@ TagFields? _uneditedStandIn(TagFields? standIn, TrackEdits edits) =>
         durationMs: standIn.durationMs,
       );
 
+/// [read] with [known] where it has no title or artist, so that the names an
+/// edited row stands on stay its original: taking the edit back, a second edit
+/// or a new file name builds the row from them.
+TagRead _keepingNames(TagRead read, TagFields? known) {
+  final fields = read.fields;
+  if (fields == null || read.error != null || known == null) return read;
+  return TagRead(
+    path: read.path,
+    fields: applyTrackEdits(
+      fields,
+      TrackEdits({
+        if (cleanTagText(fields.title) == null && known.title != null)
+          TrackEditField.title: known.title,
+        if (fields.artists.every((a) => cleanTagText(a) == null) &&
+            known.artists.isNotEmpty)
+          TrackEditField.artist: known.artists.join('; '),
+      }),
+    ),
+  );
+}
+
 /// Writes [items] (at most [writeBatchRows]) in one transaction through the
 /// frozen helpers. The source is checked live first, in the same
 /// transaction, so rows of a source removed meanwhile are never inserted.
@@ -398,10 +419,18 @@ Future<WriteOutcome> writeBatch(
             resolvedSnapshots.add(null);
             continue;
           }
+          final standIn = storedEdit is UsableTrackEdit
+              ? _uneditedStandIn(input.standIn, storedEdit.edits)
+              : input.standIn;
           final merged = await mergeTrackEditInTx(
             db,
             storedEdit: storedEdit,
-            read: input.read,
+            read: storedEdit is UsableTrackEdit && input.standIn != null
+                ? _keepingNames(
+                    input.read,
+                    storedEdit.source?.toTagFields() ?? standIn,
+                  )
+                : input.read,
             now: input.now,
           );
           final forceDetails =
@@ -424,9 +453,7 @@ Future<WriteOutcome> writeBatch(
             stored: input.stored,
             readRules: input.readRules,
             overrideFields: merged.overrideFields,
-            standIn: storedEdit is UsableTrackEdit
-                ? _uneditedStandIn(input.standIn, storedEdit.edits)
-                : input.standIn,
+            standIn: standIn,
             preserveLrcOnDetails: input.preserveLrcOnDetails,
             forceWriteDetails: forceDetails,
             editedDescription:
