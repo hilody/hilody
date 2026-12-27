@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
 
+import '../../../data/cloud/browse/folder_browse_service.dart';
 import '../../../domain/cloud/browse/browse_result.dart';
 import 'cloud_browse_lookup.dart';
 import 'cloud_browse_services.dart';
@@ -558,6 +559,25 @@ final folderBrowseControllerProvider = NotifierProvider.autoDispose
     .family<FolderBrowseController, FolderBrowseState, String>(
       FolderBrowseController.new,
     );
+
+/// For a source that has put root folders of account [uid] back: the cached
+/// root is dropped, and a browser showing that root reads it again. Not to be
+/// called while a provider builds.
+void refreshCloudRoot(Ref ref, String kind, String uid) {
+  ref
+      .read(browseSessionCacheProvider)
+      .invalidateWhere(
+        FolderBrowseService.cacheKind,
+        uid,
+        FolderBrowseService.isRootPage,
+      );
+  final browser = folderBrowseControllerProvider(kind);
+  // Reading it would create it, and ask the server with nobody looking.
+  if (!ref.exists(browser)) return;
+  final state = ref.read(browser);
+  if (state.accountUid != uid || state.trail.isNotEmpty) return;
+  unawaited(ref.read(browser.notifier).refresh());
+}
 
 SourceError _safeError(Object error) =>
     error is SourceError ? error : const SourceError(SourceErrorKind.protocol);
