@@ -116,6 +116,15 @@ void main() {
     expect(at(hops, 1600)!.x, 50);
   });
 
+  test('the ball does not bob on the last word of the song', () {
+    final hops = LyricHops([
+      _line(0, [0]),
+    ]);
+    for (var t = 0; t < 3000; t += 50) {
+      expect(hops.motion(_ms(t))!.bob, 0);
+    }
+  });
+
   test('a ball at rest has one motion until it leaves', () {
     final hops = LyricHops([
       _line(0, [0, 900]),

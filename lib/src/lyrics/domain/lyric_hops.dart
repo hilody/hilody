@@ -155,11 +155,11 @@ class LyricHops {
       c.out == null ? double.infinity : _millis(c.out! - c.time),
     );
     var bob = 0.0;
-    if (wait > _bobWait) {
+    // None on the last word of a song: the clock stops with it, and the ball
+    // would be left in the air.
+    if (wait > _bobWait && wait.isFinite) {
       // A whole number of bobs, so the last one ends as the ball leaves.
-      final every = wait.isFinite
-          ? wait / math.max(1, (wait / _bobEvery).round())
-          : _bobEvery;
+      final every = wait / math.max(1, (wait / _bobEvery).round());
       bob = _bobHeight * _arc((since % every) / every);
     }
     return on(c, sx: sx, sy: sy, bob: bob);
