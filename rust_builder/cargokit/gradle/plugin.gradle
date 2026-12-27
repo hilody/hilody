@@ -144,8 +144,9 @@ class CargoKitPlugin implements Plugin<Project> {
                 platforms = plugin.getTargetPlatforms().collect()
             }
 
-            // Same thing addFlutterDependencies does in flutter.gradle
-            if (buildType == "debug") {
+            // Hilody: Flutter names the platforms it wants (-Ptarget-platform). Adding x86 and x64 to
+            // those made every debug APK for a phone compile the Rust code twice more.
+            if (buildType == "debug" && !project.hasProperty("target-platform")) {
                 platforms.add("android-x86")
                 platforms.add("android-x64")
             }

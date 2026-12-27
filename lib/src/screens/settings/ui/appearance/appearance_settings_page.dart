@@ -8,6 +8,7 @@ import '../../../../lyrics/state/lyrics_settings.dart';
 import '../../../../lyrics/ui/lyrics_place_names.dart';
 import '../../../../fonts/state/font_selector.dart';
 import '../../../../playback/state/seek_skin_random_provider.dart';
+import '../../../../playback/state/small_player_providers.dart';
 import '../../../first_run/ui/library_tabs_section.dart';
 import '../../../first_run/ui/setup_mode.dart';
 import '../../settings_routes.dart';
@@ -20,6 +21,7 @@ import 'fonts/font_labels.dart';
 import '../lyrics/lyrics_style_page.dart' show lyricsStyleInUseName;
 import 'now_playing_cover_labels.dart';
 import 'seek_bar_style_labels.dart' show seekBarDrawnTitle;
+import 'small_player_page.dart' show smallPlayerName;
 import 'theme_language_rows.dart';
 
 /// Text size step shown as "Default".
@@ -135,6 +137,16 @@ class _AppearanceSettingsPageState
               value: Text(seekBarDrawnTitle(l10n, seekStyle)),
               onTap: () => context.push(SettingsPaths.seekBar),
             ),
+            // The desktop has its player bar.
+            if (!desktop)
+              SetupValueRow(
+                icon: KIcons.smallPlayer,
+                title: Text(l10n.settingsSmallPlayer),
+                value: Text(
+                  smallPlayerName(l10n, ref.watch(smallPlayerProvider)),
+                ),
+                onTap: () => context.push(SettingsPaths.smallPlayer),
+              ),
             SetupValueRow(
               icon: KIcons.lyricsStyle,
               title: Text(l10n.lyricsStyleSetting),

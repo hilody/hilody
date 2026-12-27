@@ -90,8 +90,8 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     page), its blocks rise from halfway to the screen edge and fade in
     (`KMotion.dockArrive`, 350 ms); a strip that was already there stays. Only
     transform and opacity; at once with animations off.
-- **Floating small player** (`appearance.small_player` = `bubble`; phone only,
-  no settings row yet): the dock has no card, and `router/ui/bubble_layer.dart`
+- **Floating small player** (`appearance.small_player` = `bubble`; phone only):
+  the dock has no card, and `router/ui/bubble_layer.dart`
   lays `BubblePlayer` over the root navigator from `MaterialApp.builder`, under
   one `KFloatingFloorScope`. The router keeps its place in the tree whatever the
   pill does.
@@ -116,6 +116,12 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     go to where the other form really is. A song ending, another page or cover,
     a turned phone, Now Playing or the sidebar drop the flight. With animations
     off, or a style set anywhere else, it changes at once.
+  - Settings › Appearance › Mini player (`small_player_page.dart`, the row
+    shows on the phone only) chooses the style and, for the bubble, the
+    buttons, the tuck delay and the fade. Its sliders write when let go. While
+    the fade one moves, `bubbleFadeTryProvider` overrides the stored fade and
+    `bubblePillProvider` (the pill's `KFloatingPillController`) tucks the real
+    pill; the delay one wakes it (`playback/ui/bubble_preview.dart`).
 - **Desktop shell (`desktop_shell.dart`, `desktop_top_bar.dart`, `player_bar.dart`):**
   - Layout: `DesktopHistoryInput` wraps `DesktopTopBar`, main
     `Row[Expanded(Stack[Offstage(leftRegion), DesktopNowPlayingOverlay]), RightPanelHost]`,
@@ -490,7 +496,8 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   black (hidden in Light), motion toggle, fonts (`/settings/appearance/fonts`,
   `docs/fonts.md`), text scale (`textScaleSteps`), seek bar
   (`/settings/appearance/seek-bar`, [seek-bar.md](seek-bar.md)), lyrics style
-  (`/settings/appearance/lyrics-style`), on the phone Now Playing
+  (`/settings/appearance/lyrics-style`), on the phone the mini player
+  (`/settings/appearance/small-player`) and Now Playing
   (`/settings/appearance/now-playing`, [lyrics.md](lyrics.md)), desktop
   window-frame placeholder, and `LibraryTabsSection`.
 - **About (`about_settings_page.dart`):** edition header, `hilodyLicenseId`,
