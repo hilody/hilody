@@ -870,6 +870,34 @@ void main() {
       expect(at(20, 18), blue);
     });
 
+    testWidgets('a pill reaches as little past a cluster with a reading as '
+        'past a Chinese letter', (tester) async {
+      const ruby = [KRubySpan(start: 0, end: 1, text: 'x')];
+      final word = [_span(0, 1, 0, 1000)];
+      await tester.pumpWidget(
+        _host(
+          KTextSweep(
+            spans: word,
+            position: ValueNotifier(_ms(500)),
+            unsung: 1,
+            ruby: ruby,
+            mark: KSweepMark(words: word, fill: blue, unsung: 1),
+            child: KRubyText(
+              '下 a',
+              spans: ruby,
+              style: _style.copyWith(color: clear),
+              rubyColor: clear,
+            ),
+          ),
+        ),
+      );
+      final at = await _colours(tester);
+      final bottom = tester.getSize(find.byType(KTextSweep)).height.toInt();
+      expect(at(19, bottom - 5), blue);
+      // 0.04 em past the letter, not 0.11.
+      expect(at(21, bottom - 5).a, 0);
+    });
+
     testWidgets('over typed words a pill reaches only as far as they are '
         'typed', (tester) async {
       final letters = [

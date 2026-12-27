@@ -66,8 +66,9 @@ const _tallLetters =
     r'\uF900-\uFAFF\p{M}\p{Extended_Pictographic}]';
 final _tall = RegExp(_tallLetters, unicode: true);
 
-/// Chinese and Japanese, whose letters fill their boxes.
-final _cjk = RegExp(r'[\u3040-\u9FFF\uF900-\uFAFF]');
+/// Chinese and Japanese, whose letters fill their boxes. A ruby cluster, which
+/// only they have, is a placeholder in the paragraph.
+final _cjk = RegExp(r'[\u3040-\u9FFF\uF900-\uFAFF\uFFFC]');
 
 /// A grapheme drawn as a picture of its own colours.
 const _pictographs = r'[\p{Extended_Pictographic}\p{Regional_Indicator}]';
