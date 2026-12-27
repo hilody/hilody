@@ -376,6 +376,14 @@ abstract class LyricsStyleLook {
   /// The deck shows the sung line as plain words over the whole page.
   bool get deckWords => false;
 
+  /// Over those words: the colour of the sung line, instead of the accent; the
+  /// colour of the style's own the accent is made from; and whether the lines
+  /// already sung, or those to come, are left out.
+  Color? deckInk(ColorScheme scheme) => null;
+  Color? deckSeed(ColorScheme scheme) => null;
+  bool get deckHidesSung => false;
+  bool get deckHidesNext => false;
+
   /// The alignment changes the shape of the rows, not only of their text.
   bool get shapedByAlign => false;
 

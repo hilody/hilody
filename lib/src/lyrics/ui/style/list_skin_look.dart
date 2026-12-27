@@ -63,6 +63,21 @@ class ListSkinLook extends ListLyricsLook {
   bool get _wide =>
       _mark == CodeActiveLine.band || _mark == CodeActiveLine.fade;
 
+  // On the skin's ground the sung line is of the colour of its words; over the
+  // app's, of the skin's primary held to what reads.
+  @override
+  Color? deckInk(ColorScheme scheme) => drawing.palette(scheme)?.text;
+
+  @override
+  Color? deckSeed(ColorScheme scheme) =>
+      drawing.palette(scheme) == null ? lyricsSkinPrimary(skin, scheme) : null;
+
+  @override
+  bool get deckHidesSung => _hidesSung;
+
+  @override
+  bool get deckHidesNext => _hidesNext;
+
   @override
   Shadow? wordsGlow(ColorScheme scheme) => drawing.list.glow <= 0
       ? null
