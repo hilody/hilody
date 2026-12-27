@@ -453,6 +453,7 @@ class CloudSourceEntry {
     this.rootIsLibrary = false,
     this.folderEmptyText,
     this.folderErrorText,
+    this.accountDetail,
   });
 
   final CloudSource source;
@@ -576,4 +577,8 @@ class CloudSourceEntry {
     required SourceError error,
   })?
   folderErrorText;
+
+  /// The line under an account's name in the list of accounts, in place of its
+  /// address. Null = the address; an answer of null = no line.
+  final String? Function(BuildContext context, String uid)? accountDetail;
 }

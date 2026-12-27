@@ -78,13 +78,18 @@ class CloudAccountRow extends ConsumerWidget {
     final error =
         status.phase == SyncPhase.failed ||
         status.phase == SyncPhase.needsLogin;
+    final ownDetail = kind.entry.accountDetail;
+    final detail = ownDetail == null
+        ? account.root
+        : ownDetail(context, account.uid);
     return SetupRowFrame(
       leading: Icon(kind.icon),
       title: Text(account.name),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (onTap != null) Text(account.root ?? ''),
+          if (onTap != null && detail != null && detail.isNotEmpty)
+            Text(detail),
           Text(
             cloudStatusText(
               AppLocalizations.of(context),

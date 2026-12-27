@@ -4,7 +4,11 @@ import 'dart:ui' show SemanticsAction;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/online/ui/cloud/cloud_kinds.dart';
+import 'package:hilody/src/online/ui/cloud/accounts/account_row.dart';
 import 'package:hilody/src/extension/state/registry_entries.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_search_controller.dart';
 import 'package:hilody/src/library/state/cloud/browse/folder_browse_controller.dart';
@@ -1627,6 +1631,63 @@ void main() {
         });
       }
     }
+
+    testWidgets('the account row shows its own line, the address, or none', (
+      tester,
+    ) async {
+      for (final (kind, uid, root, shown) in [
+        (_worded(), 'dav-1', 'http://a.example', '@a_bot'),
+        (_worded(), 'dav-2', 'http://a.example', null),
+        (webdavKind, 'dav-1', 'http://a.example', 'http://a.example'),
+        (webdavKind, 'dav-1', '', null),
+      ]) {
+        await tester.pumpWidget(
+          ProviderScope(
+            key: UniqueKey(),
+            overrides: [
+              extensionRegistryProvider.overrideWithValue(
+                ExtensionRegistry()..addCloudSource(kind.entry),
+              ),
+              cloudStatusProvider(uid).overrideWithValue(
+                const AsyncData(CloudSyncStatus(SyncPhase.idle)),
+              ),
+              cloudSongCountProvider(uid).overrideWithValue(const AsyncData(0)),
+            ],
+            child: MaterialApp(
+              theme: buildHilodyTheme(brightness: Brightness.light),
+              locale: const Locale('vi'),
+              localizationsDelegates: [
+                AppLocalizations.delegate,
+                ...GlobalMaterialLocalizations.delegates,
+              ],
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: CloudAccountRow(
+                  account: (
+                    uid: uid,
+                    kind: 'webdav',
+                    name: 'Nextcloud',
+                    root: root,
+                    account: null,
+                    addedAt: 0,
+                    lastScanAt: null,
+                  ),
+                  onTap: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final subtitle = find.descendant(
+          of: find.byType(CloudAccountRow),
+          matching: find.byType(Text),
+        );
+        // The name, the status, and the line when there is one.
+        expect(subtitle, findsNWidgets(shown == null ? 2 : 3));
+        if (shown != null) expect(find.text(shown), findsOneWidget);
+      }
+    });
   });
 }
 
@@ -1646,6 +1707,7 @@ CloudKind _worded() {
           error.kind == SourceErrorKind.notFound
           ? null
           : (title: 'Cannot read $folderId', message: 'For $uid.'),
+      accountDetail: (_, uid) => uid == 'dav-1' ? '@a_bot' : null,
     ),
   );
 }
