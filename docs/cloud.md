@@ -144,6 +144,16 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   | `rootTop`, `rootEmpty` | above the folders of an account's root page, and the whole page while it has none; rows under the folders are `folderInserts` |
   | `rootIsLibrary` | the root page lists the Library folders: a removed one leaves it at once, whatever the source still lists, and an added one has it read again |
   | `about` | a section of Settings › About, one per distinct section |
+  | `folderEmptyText` | title and sentence of an empty folder below the root; `folderInserts` rows still follow |
+  | `folderErrorText` | title and sentence of the error page of a folder below the root (retry stays); null = the common ones |
+  | `busyTexts` | a source of folders only: the strip while its list or search is limited (below) |
+  | `accountDetail` | the line under an account's name in the account list, in place of the address; null or empty = no line |
+
+  With `busyTexts` the strip also shows when a next page is limited (the footer
+  then says nothing), its retry is locked while `SourceError.retryAfter` counts
+  down, and the page reads on once by itself, however long the pause is. A
+  second limited answer is not retried by itself. A limited scan keeps the
+  common strip; when both are limited only the list's shows.
 
   A source's own account page may take `CloudLibrarySection` and
   `RescanActions`, and `FolderLocation(sourceUid: accountUid, key: folderKey)`
@@ -692,10 +702,12 @@ Code: `hilody-cloud/packages/hilody_source_api/lib/src/cloud/browse/`,
   `showCloudAccountSheet` (`showSelectionPicker`, <= 3 recent via
   `recentCloudSheetAccounts`, viewed first, error line, `SelectionPickerAction.link`),
   whole-body states (`CloudEmptyAccountsView`, `CloudOfflineView`,
-  `CloudNeedsLoginView`, `CloudUnreachableView`, buttonless
+  `CloudNeedsLoginView`, `CloudUnreachableView` (with "sign in again" when the
+  keyring cannot give the saved sign-in), buttonless (except with `busyTexts`)
   `CloudServerBusyNotice`, pull-to-refreshable `CloudServerBusyView`, and
-  one-shot `CloudBusyAutoReloader` capped at 5 min). Failed busy refreshes keep
-  existing items under a buttonless busy notice; empty busy surfaces stay
+  one-shot `CloudBusyAutoReloader` capped at 5 min (not with `busyTexts`)).
+  Failed busy refreshes keep
+  existing items under a busy notice; empty busy surfaces stay
   pull-to-refreshable / F5-refreshable and auto-reload once after `Retry-After`.
 - **Library body (`library/`):** `LibraryCloudBody` switches `LibraryCloudTabs`
   (4 `KSecondaryTabBar` tabs keyed by `account.uid`, `KTabPager`,
