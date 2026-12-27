@@ -26,6 +26,7 @@ import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
 import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
 import 'package:hilody/src/text/domain/line_reading.dart';
 import 'package:hilody/src/text/domain/reading_segment.dart';
+import 'package:hilody/src/text/domain/ruby_span.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -844,6 +845,42 @@ void main() {
       expect(_style(tester, 'aabbcc').height, 1.3);
       await tester.pumpWidget(const SizedBox());
     }
+  });
+
+  testWidgets('a bouncing row with readings above its words has room for the '
+      'ball over them', (tester) async {
+    final heights = <double>[];
+    for (final list in [const LyricsList(), _bouncing]) {
+      await _screen(
+        tester,
+        _skin(list),
+        lyrics: _bounce(),
+        extra: [
+          lyricsReadingProvider.overrideWith(
+            (ref, key) => AsyncData(
+              LyricsReading(
+                source: InlineReadingSource(),
+                language: 'ja',
+                byText: const {
+                  'aa bb cc': LineReading(
+                    ruby: [RubySpan(start: 0, end: 2, text: 'x')],
+                  ),
+                },
+              ),
+            ),
+          ),
+        ],
+      );
+      final words = find.byType(KTextSweep).at(1);
+      // The words' own rows grow too, so only what stands over them counts.
+      heights.add(
+        tester.getTopLeft(words).dy -
+            tester.getTopLeft(find.byKey(lyricsLineFillKey).at(1)).dy,
+      );
+      await tester.pumpWidget(const SizedBox());
+    }
+    final size = tester.binding.platformDispatcher.textScaleFactor;
+    expect(heights[1] - heights[0], greaterThan(size));
   });
 
   testWidgets('a bouncing word lights whole on its touch, and nothing is drawn '

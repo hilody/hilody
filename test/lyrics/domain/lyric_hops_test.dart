@@ -73,6 +73,28 @@ void main() {
     expect((_rest - low) / 20, closeTo(.06, .005));
   });
 
+  test('a ball hops lower over letters with marks, and falls faster on its '
+      'way to a row below', () {
+    final hops = LyricHops([
+      _line(0, [0, 900]),
+      _line(1000, [1900]),
+    ]);
+    BallSpot at(int ms, {bool high = false}) => ballSpot(
+      hops.motion(_ms(ms))!,
+      (t) {
+        final p = _place(t);
+        return (x: p.x, baseline: p.baseline, top: p.top, em: p.em, high: high);
+      },
+    )!;
+    double rise({required bool high}) =>
+        [for (var t = 400; t < 900; t += 5) (_rest - at(t, high: high).y) / 20]
+            .reduce((a, b) => a > b ? a : b);
+    expect(rise(high: true), closeTo(rise(high: false) * .6, .001));
+    // Half way down to the next row: a quarter of the fall, and the hop.
+    final half = at(1650);
+    expect(half.y, closeTo(_rest + 40 * .25 - (.12 + .2 + .1) * 20, .01));
+  });
+
   test('the ball is squashed on a touch and round again in the air', () {
     final hops = LyricHops([
       _line(0, [0, 150]),

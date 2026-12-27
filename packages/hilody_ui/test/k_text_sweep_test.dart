@@ -106,6 +106,24 @@ void main() {
     expect(accented.high, isTrue);
     expect(accented.top, closeTo(accented.baseline - .93 * 20, .01));
 
+    // Readings stand above the letters: the ball goes on them.
+    await tester.pumpWidget(
+      _host(
+        _sweep(
+          const KRubyText(
+            'aabb',
+            spans: [KRubySpan(start: 0, end: 2, text: 'x')],
+            style: _style,
+          ),
+          [_span(0, 4, 0, 0)],
+          null,
+          ruby: const [KRubySpan(start: 0, end: 2, text: 'x')],
+        ),
+      ),
+    );
+    final read = place(0)!;
+    expect(read.top, read.box.top);
+
     // A combining mark with a time of its own stands with its letter.
     await tester.pumpWidget(
       _host(
