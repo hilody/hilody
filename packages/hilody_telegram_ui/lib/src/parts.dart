@@ -9,7 +9,6 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'app.dart';
 import 'flows.dart';
 import 'strings.dart';
 

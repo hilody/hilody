@@ -49,7 +49,7 @@ class _TelegramSignInPageState extends State<TelegramSignInPage> {
     // Not during this build: an older page may still listen.
     unawaited(
       Future.microtask(() {
-        if (mounted) widget.flow.start(desktop: desktop);
+        if (mounted) widget.flow.start(this, desktop: desktop);
       }),
     );
   }
@@ -64,7 +64,7 @@ class _TelegramSignInPageState extends State<TelegramSignInPage> {
   @override
   void dispose() {
     widget.flow.removeListener(_changed);
-    widget.flow.leave();
+    widget.flow.leave(this);
     super.dispose();
   }
 
@@ -298,7 +298,7 @@ class _TelegramSignInPageState extends State<TelegramSignInPage> {
         KTextFieldRow(
           label: s.phoneField,
           controller: flow.phone,
-          latin: KLatinInput.code,
+          latin: KLatinInput.phone,
           helper: s.phoneHelp,
           error: switch (problem) {
             AccountProblem.phoneInvalid => s.phoneInvalid,
@@ -420,7 +420,11 @@ class _TelegramSignInPageState extends State<TelegramSignInPage> {
             ),
             if (sent.canResend)
               TextButton(
-                onPressed: flow.busy || flow.stuck || (left != null && !expired)
+                onPressed:
+                    flow.busy ||
+                        flow.stuck ||
+                        flow.waiting ||
+                        (left != null && !expired)
                     ? null
                     : flow.resendCode,
                 child: Text(

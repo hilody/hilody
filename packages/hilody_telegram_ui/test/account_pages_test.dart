@@ -1,12 +1,9 @@
 import 'dart:async';
 
-import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_telegram/hilody_telegram.dart';
 import 'package:hilody_telegram_ui/hilody_telegram_ui.dart';
-import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:hilody_telegram_ui/src/code_boxes.dart';
@@ -268,6 +265,67 @@ void main() {
       await done(tester);
     });
 
+    testWidgets('a rate limit outlives the QR step and the page', (
+      tester,
+    ) async {
+      app.telegram.failures['sendCode'] = [
+        const TelegramFailure(TelegramFailureKind.rateLimited, seconds: 892),
+      ];
+      final flow = flowOf();
+      await showSignIn(tester, flow);
+      await toCode(tester);
+
+      await tap(tester, 'Dùng mã QR');
+      expect(flow.link, isNotNull, reason: 'the other way is not limited');
+      await tap(tester, 'Dùng số điện thoại');
+      expect(find.textContaining('Thử lại sau 14:'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await showSignIn(tester, flow);
+      expect(find.textContaining('Thử lại sau 14:'), findsOneWidget);
+      await toCode(tester);
+      expect(app.telegram.count('sendCode'), 1);
+
+      await tester.pump(const Duration(seconds: 900));
+      await settle(tester);
+      expect(find.textContaining('tạm giới hạn'), findsNothing);
+      await tap(tester, 'Gửi mã');
+      expect(app.telegram.count('sendCode'), 2);
+      await done(tester);
+    });
+
+    testWidgets('the number has the keyboard of a phone', (tester) async {
+      await showSignIn(tester, flowOf());
+      expect(field(tester).keyboardType, TextInputType.phone);
+      await done(tester);
+    });
+
+    testWidgets('a page that slides out leaves the next one alone', (
+      tester,
+    ) async {
+      final flow = flowOf();
+      Widget pages({required bool old}) => Stack(
+        children: [
+          if (old)
+            TelegramSignInPage(
+              key: const ValueKey('old'),
+              flow: flow,
+              onDone: (_) {},
+            ),
+          TelegramSignInPage(
+            key: const ValueKey('new'),
+            flow: flow,
+            onDone: (_) {},
+          ),
+        ],
+      );
+      await show(tester, pages(old: true));
+      await show(tester, pages(old: false));
+
+      await toCode(tester);
+      expect(flow.step, AccountStep.code);
+      await done(tester);
+    });
+
     for (final (kind, title) in [
       (TelegramFailureKind.network, 'Không kết nối được Telegram'),
       (TelegramFailureKind.appOutdated, 'Cần bản Hilody mới hơn'),
@@ -397,12 +455,83 @@ void main() {
       await done(tester);
     });
 
-    testWidgets('a wrong code stays to be corrected', (tester) async {
+    testWidgets('a wrong code is typed anew, never sent twice', (tester) async {
       final flow = await atCode(tester);
       await typeCode(tester, '11111');
 
       expect(find.textContaining('Mã không đúng'), findsOneWidget);
-      expect(flow.code.text, '11111');
+      expect(flow.code.text, isEmpty);
+      await tap(tester, 'Xác nhận');
+      expect(app.telegram.count('submitCode'), 1);
+      await typeCode(tester);
+      expect(app.added, hasLength(1));
+      await done(tester);
+    });
+
+    testWidgets('a wrong word stays to be corrected', (tester) async {
+      final flow = await atCode(
+        tester,
+        sent: const SignInCode(via: CodeVia.sms, kind: CodeKind.word),
+      );
+      await tester.enterText(find.byType(TextField), 'wrong');
+      await tester.pump();
+      await tap(tester, 'Xác nhận');
+
+      expect(find.textContaining('Mã không đúng'), findsOneWidget);
+      expect(flow.code.text, 'wrong');
+      await done(tester);
+    });
+
+    testWidgets('a tap on the boxes goes on after the last digit', (
+      tester,
+    ) async {
+      final flow = await atCode(tester);
+      await tester.enterText(find.byType(TextField), '2222');
+      await tester.pump();
+      await tester.tapAt(
+        tester.getTopLeft(find.byType(TextField)) + const Offset(2, 8),
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(flow.code.selection, const TextSelection.collapsed(offset: 4));
+      await done(tester);
+    });
+
+    testWidgets('a screen reader hears what the boxes are', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await atCode(tester);
+      expect(find.bySemanticsLabel(RegExp('Mã 5 số')), findsOneWidget);
+      semantics.dispose();
+      await done(tester);
+    });
+
+    testWidgets('limited while asking for another code: no dead button', (
+      tester,
+    ) async {
+      await atCode(
+        tester,
+        sent: const SignInCode(
+          via: CodeVia.sms,
+          kind: CodeKind.digits,
+          length: 5,
+          canResend: true,
+        ),
+      );
+      app.telegram.failures['resendCode'] = [
+        const TelegramFailure(TelegramFailureKind.rateLimited, seconds: 60),
+      ];
+      await tap(tester, 'Gửi lại mã');
+
+      expect(
+        tester
+            .widget<TextButton>(find.widgetWithText(TextButton, 'Gửi lại mã'))
+            .onPressed,
+        isNull,
+      );
+      await tester.pump(const Duration(seconds: 61));
+      await settle(tester);
+      await tap(tester, 'Gửi lại mã');
+      expect(app.telegram.count('resendCode'), 2);
       await done(tester);
     });
 
@@ -698,7 +827,76 @@ void main() {
     });
   });
 
+  group('two ways at once', () {
+    testWidgets('back to the QR code gives the number on its way up', (
+      tester,
+    ) async {
+      final flow = flowOf();
+      await showSignIn(tester, flow, size: desktop);
+      await tap(tester, 'Dùng số điện thoại');
+      final hold = Completer<void>();
+      app.telegram.holds['sendCode'] = hold.future;
+      await toCode(tester);
+      expect(flow.busy, isTrue);
+      final given = app.telegram.count('cancelSignIn');
+
+      await back(tester);
+      hold.complete();
+      await settle(tester);
+
+      expect(flow.step, AccountStep.qr);
+      expect(flow.busy, isFalse);
+      expect(flow.link, isNotNull);
+      expect(app.telegram.count('cancelSignIn'), given + 1);
+      await done(tester);
+    });
+
+    testWidgets('opened again while a session is kept: no second QR code', (
+      tester,
+    ) async {
+      final hold = Completer<void>();
+      app.adding = hold.future;
+      final flow = flowOf();
+      await showSignIn(tester, flow, size: desktop);
+      await scan(tester, app);
+      expect(flow.saving, isTrue);
+
+      await tester.pumpWidget(const SizedBox());
+      var closed = 0;
+      await showSignIn(tester, flow, size: desktop, onDone: (_) => closed++);
+      expect(app.telegram.count('qr'), 1);
+      hold.complete();
+      await settle(tester);
+
+      expect(app.added, hasLength(1));
+      expect(closed, 1);
+      await done(tester);
+    });
+  });
+
   group('kept or not', () {
+    testWidgets('not kept after the app dropped the flow: still told', (
+      tester,
+    ) async {
+      final hold = Completer<void>();
+      app
+        ..adding = hold.future
+        ..addError = const SourceError(SourceErrorKind.unreachable);
+      final flow = flowOf();
+      await showSignIn(tester, flow);
+      await toCode(tester);
+      await typeCode(tester);
+
+      await tester.pumpWidget(const SizedBox());
+      flow.dispose();
+      hold.complete();
+      await settle(tester);
+
+      expect(app.said, ['Chưa lưu được đăng nhập']);
+      expect(tester.takeException(), isNull);
+      await done(tester);
+    });
+
     testWidgets('a shut keyring: nothing can be typed', (tester) async {
       app.keyring = false;
       final flow = flowOf();

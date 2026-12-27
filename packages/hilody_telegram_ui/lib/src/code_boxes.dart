@@ -98,6 +98,10 @@ class CodeBoxes extends StatelessWidget {
                     focusedBorder: InputBorder.none,
                     disabledBorder: InputBorder.none,
                   ),
+                  // The cursor is not seen: it stays after the last digit.
+                  onTap: () => controller.selection = TextSelection.collapsed(
+                    offset: controller.text.length,
+                  ),
                   onChanged: onChanged,
                   onSubmitted: (_) => onSubmitted(),
                 ),

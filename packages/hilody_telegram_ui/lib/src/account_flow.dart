@@ -81,7 +81,14 @@ class AccountFlow extends _Flow {
   TelegramSignIn? _typed, _scan;
   StreamSubscription<SignInStep>? _events;
   Timer? _wait, _tick;
-  bool _shown = false;
+
+  /// The page that shows the flow. One that slides out while the next one is
+  /// here must not give up what the next one does.
+  Object? _page;
+
+  /// When the rate limit of a step ends. Going to another step or page and back
+  /// does not end it, and asking sooner makes Telegram wait longer.
+  final _limits = <AccountStep, DateTime>{};
 
   /// Goes up when what runs is given up.
   int _run = 0;
@@ -101,29 +108,33 @@ class AccountFlow extends _Flow {
         _ => false,
       };
 
-  /// The page shows: a desktop starts with the QR code.
-  void start({required bool desktop}) {
-    if (_shown) return;
-    _shown = true;
+  /// [page] shows: a desktop starts with the QR code.
+  void start(Object page, {required bool desktop}) {
+    if (_page == page) return;
+    if (_page != null) leave();
+    _page = page;
     this.desktop = desktop;
     saved = null;
     step = _first;
+    _limited();
     unawaited(checkKeyring());
   }
 
   Future<void> checkKeyring() async {
     keyring = null;
     _changed();
-    final run = _run;
+    final page = _page;
     bool works;
     try {
       works = await app.keyringWorks();
     } on Object {
       works = false;
     }
-    if (run != _run) return;
+    if (page != _page) return;
     keyring = works;
-    if (works && step == AccountStep.qr && !scanning) _startScan();
+    if (works && step == AccountStep.qr && !scanning && !saving && !waiting) {
+      _startScan();
+    }
     _changed();
   }
 
@@ -221,6 +232,19 @@ class AccountFlow extends _Flow {
     _wait?.cancel();
   }
 
+  /// Shows again the limit the step is still under.
+  void _limited() {
+    final until = _limits[step];
+    if (until == null || !until.isAfter(now())) return;
+    problem = AccountProblem.flood;
+    retryAt = until;
+    _wait?.cancel();
+    _wait = _at(until, now, () {
+      problem = null;
+      retryAt = null;
+    });
+  }
+
   void _on(SignInStep answer) {
     switch (answer) {
       case SignInCode():
@@ -290,16 +314,19 @@ class AccountFlow extends _Flow {
       _ => AccountProblem.unknown,
     };
     if (problem == AccountProblem.passwordAgain) password.clear();
+    // Boxes show no cursor to correct a digit at: the code is typed anew.
+    if (sent?.kind == CodeKind.digits &&
+        (problem == AccountProblem.codeWrong ||
+            problem == AccountProblem.codeExpired)) {
+      code.clear();
+    }
     if (problem == AccountProblem.codeExpired) {
       _tick?.cancel();
       resendAt = null;
     }
     if (problem == AccountProblem.flood && failure.seconds > 0) {
-      final until = retryAt = now().add(Duration(seconds: failure.seconds));
-      _wait = _at(until, now, () {
-        problem = null;
-        retryAt = null;
-      });
+      _limits[step] = now().add(Duration(seconds: failure.seconds));
+      _limited();
     }
   }
 
@@ -335,6 +362,7 @@ class AccountFlow extends _Flow {
     } on Object {
       failed = AccountProblem.notSaved;
     }
+    if (failed != null && _page == null) app.say((s) => s.notSavedTitle);
     if (_disposed) return;
     saving = false;
     busy = false;
@@ -342,7 +370,6 @@ class AccountFlow extends _Flow {
       // The session is gone: the next try needs a new code.
       _toFirst();
       problem = failed;
-      if (!_shown) app.say((s) => s.notSavedTitle);
     }
     _changed();
   }
@@ -367,6 +394,7 @@ class AccountFlow extends _Flow {
   void usePhone() {
     if (saving) return;
     _toPhone();
+    _limited();
     _changed();
   }
 
@@ -376,7 +404,8 @@ class AccountFlow extends _Flow {
     from = step == AccountStep.pay || step == AccountStep.email ? null : step;
     step = AccountStep.qr;
     _quiet();
-    if (keyring == true) _startScan();
+    _limited();
+    if (keyring == true && !waiting) _startScan();
     _changed();
   }
 
@@ -396,13 +425,15 @@ class AccountFlow extends _Flow {
         _quiet();
         step = from!;
         from = null;
+        _limited();
         _changed();
       case AccountStep.phone:
+        // A number on its way would open the code step over the QR code.
+        _toPhone();
         useQr();
         from = null;
       default:
-        _toPhone();
-        _changed();
+        usePhone();
     }
   }
 
@@ -459,6 +490,9 @@ class AccountFlow extends _Flow {
     resendAt = null;
     sent = null;
     hint = null;
+    _limits
+      ..remove(AccountStep.code)
+      ..remove(AccountStep.password);
     code.clear();
     password.clear();
   }
@@ -470,10 +504,12 @@ class AccountFlow extends _Flow {
   Future<void> openLink(Uri url) => _once(() => app.openLink(url));
 
   /// Nothing typed or shown stays. Does not wait for Telegram, and tells no
-  /// listener: the page is going. A session being kept is still kept.
-  void leave() {
+  /// listener: the page is going. A session being kept is still kept. Nothing
+  /// happens when another page than [page] shows.
+  void leave([Object? page]) {
+    if (page != null && page != _page) return;
     _run++;
-    _shown = false;
+    _page = null;
     _stopScan();
     _dropTyped();
     _quiet();
