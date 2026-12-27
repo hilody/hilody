@@ -383,8 +383,18 @@ For a source with `CloudSourceTraits.loginInKeyring`; Subsonic and WebDAV keep
   when `remove` still runs; the message comes when it ends. `lead` and `kept`
   are the source's own first and last lines of the question. Without `signOut`
   the question closes at once.
+- **Before anything is typed**, a sign-in page asks
+  `cloudKeyringCheckProvider`: it writes an empty entry under a new name and
+  deletes it (`CloudLoginVault.works`). False means the sign-in could not be
+  kept. An entry it cannot delete stays on the waiting list for the next start.
 - **A page of the source** borrows the account's connection with
   `withCloudAccount`, and shows `AccountStatusBand` with `cloudStatusProvider`.
+  A flow that outlives its page (a notifier) uses `withCloudAccountFrom` with its
+  `Ref`.
+- **A page that shows a secret** holds `secureScreenProvider` while the secret is
+  on screen (`SecureScreen.hold`, release in `dispose`): Android blocks
+  screenshots and recording until the last hold is released, other systems do
+  nothing. Links open through `linkOpenerProvider`.
 
 ## Playback, play touch, and lyrics
 
