@@ -71,6 +71,9 @@ class _CloudLibrarySectionState extends ConsumerState<CloudLibrarySection> {
         context,
         folderName: label,
         accountName: accountName,
+        detail: widget.kind.entry.folderRemoveTexts
+            ?.call(context, folder.folderKey)
+            .detail,
       );
       if (!confirmed || !mounted || widget.account.uid != uid) return;
       await repo.removeLibraryFolder(uid, folder.folderKey);
@@ -120,16 +123,21 @@ class _CloudLibrarySectionState extends ConsumerState<CloudLibrarySection> {
     final segments = widget.kind.traits.songsDirectlyInFolder
         ? [raw]
         : raw.split('/').where((s) => s.isNotEmpty).toList();
-    final title = whole || segments.isEmpty
-        ? l.cloudWholeAccount
-        : segments.last;
-    final path = whole || segments.isEmpty
-        ? '${widget.account.name} › /'
-        : [widget.account.name, ...segments].join(' › ');
+    final own = whole
+        ? null
+        : widget.kind.entry.folderRow?.call(context, folder.folderKey, raw);
+    final title =
+        own?.title ??
+        (whole || segments.isEmpty ? l.cloudWholeAccount : segments.last);
+    final path =
+        own?.detail ??
+        (whole || segments.isEmpty
+            ? '${widget.account.name} › /'
+            : [widget.account.name, ...segments].join(' › '));
     final removeName = whole || segments.isEmpty ? widget.account.name : title;
     return SetupPathRow(
       key: ValueKey(folder.folderKey),
-      icon: whole ? KIcons.cloud : KIcons.folders,
+      icon: own?.icon ?? (whole ? KIcons.cloud : KIcons.folders),
       title: Text(title),
       path: Text(path),
       removeTooltip: l.cloudFolderRemoveTooltip(title),
@@ -191,11 +199,14 @@ class _CloudLibrarySectionState extends ConsumerState<CloudLibrarySection> {
                 ]
               : [for (final folder in list) _row(l, folder)],
         ),
-        SetupAddRow(
-          icon: KIcons.folderAdd,
-          label: Text(l.scanSetupAddFolder),
-          onTap: widget.busy || _removing ? null : _add,
-        ),
+        ...widget.kind.entry.libraryAddRows?.call(context, ref, uid) ??
+            [
+              SetupAddRow(
+                icon: KIcons.folderAdd,
+                label: Text(l.scanSetupAddFolder),
+                onTap: widget.busy || _removing ? null : _add,
+              ),
+            ],
       ],
     );
   }

@@ -416,6 +416,15 @@ class CloudSourceEntry {
     this.sharesWithAi = true,
     this.signOut,
     this.lapsedText,
+    this.lockedText,
+    this.rescanTexts,
+    this.about,
+    this.folderRow,
+    this.folderRemoveTexts,
+    this.libraryAddRows,
+    this.rootTop,
+    this.rootEmpty,
+    this.rootIsLibrary = false,
   });
 
   final CloudSource source;
@@ -458,4 +467,58 @@ class CloudSourceEntry {
   /// checked again in time and an account is kept: how to go on without a new
   /// sign-in. Null = the common one.
   final String Function(BuildContext context)? lapsedText;
+
+  /// The whole text under the title of the locked page while there is no Pro
+  /// (not the lapsed one, see [lapsedText]). Null = the common one.
+  final String Function(BuildContext context, {required bool hasAccount})?
+  lockedText;
+
+  /// `detail` is the line under "rescan everything"; `notice` is said before
+  /// it, which then asks first. Null = the common line, and the rescan starts
+  /// at once.
+  final ({String detail, String notice}) Function(BuildContext context)?
+  rescanTexts;
+
+  /// A section of the About page while the source is registered. Sources that
+  /// give the same one show it once.
+  final ({String title, String text}) Function(BuildContext context)? about;
+
+  /// How a Library folder of an account looks on the account's page; `name` is
+  /// the stored one. Null = a folder with its path.
+  final ({IconData icon, String title, String detail}) Function(
+    BuildContext context,
+    String folderKey,
+    String name,
+  )?
+  folderRow;
+
+  /// What removing a folder from the Library leaves at the server: `hint` under
+  /// the menu row, `detail` in the question. Null = the common ones (the files
+  /// stay there).
+  final ({String hint, String detail}) Function(
+    BuildContext context,
+    String folderKey,
+  )?
+  folderRemoveTexts;
+
+  /// Rows that replace "add folder" under the Library folders of an account.
+  /// Called on every build: it watches a provider through [ref] and leaves out
+  /// a row that cannot be used now. Null = "add folder" with the folder picker.
+  final List<Widget> Function(BuildContext context, WidgetRef ref, String uid)?
+  libraryAddRows;
+
+  /// Only for a source of folders: above the folders of the root page of the
+  /// account [uid], while that page has something. It sizes itself, and may be
+  /// empty; rows under the folders are [folderInserts] at the root.
+  final Widget Function(BuildContext context, String uid)? rootTop;
+
+  /// Only for a source of folders: the whole root page of the account [uid]
+  /// while it has nothing, in place of "empty folder" and of [folderInserts].
+  /// It gets the height that is left, so it scrolls by itself.
+  final Widget Function(BuildContext context, String uid)? rootEmpty;
+
+  /// True = the root page lists the account's Library folders: one that left
+  /// the Library is not shown, even while the source still lists it, and the
+  /// page is read again when one is added.
+  final bool rootIsLibrary;
 }

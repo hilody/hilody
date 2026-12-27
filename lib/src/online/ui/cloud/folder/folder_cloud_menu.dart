@@ -67,6 +67,7 @@ Future<void> openCloudFolderMenu(
       subtitle: headerPath,
       note: folderCountText(l10n, folder),
     );
+    final removeTexts = kind.entry.folderRemoveTexts?.call(root, folder.id);
     final row = switch (cover) {
       NoCover() => MenuItemSpec(
         MenuItemId.library,
@@ -87,7 +88,7 @@ Future<void> openCloudFolderMenu(
         MenuItemId.library,
         icon: KIcons.removeFromLibrary,
         title: l10n.cloudFolderMenuRemove,
-        subtitle: l10n.cloudFolderMenuRemoveDesc,
+        subtitle: removeTexts?.hint ?? l10n.cloudFolderMenuRemoveDesc,
         action: MenuAction.run(
           (ctx) => _removeFolder(
             container,
@@ -95,6 +96,7 @@ Future<void> openCloudFolderMenu(
             accountUid: accountUid,
             accountName: accountName,
             folder: folder,
+            detail: removeTexts?.detail,
           ),
         ),
       ),
@@ -272,6 +274,7 @@ Future<void> _removeFolder(
   required String accountUid,
   required String accountName,
   required CloudFolder folder,
+  String? detail,
 }) async {
   final l10n = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.maybeOf(context);
@@ -279,6 +282,7 @@ Future<void> _removeFolder(
     context,
     folderName: folder.name,
     accountName: accountName,
+    detail: detail,
   );
   if (!confirmed) return;
   try {

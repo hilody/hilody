@@ -49,8 +49,12 @@ class CloudLockedView extends ConsumerWidget {
           kind.entry.lapsedText?.call(context) ??
               l10n.cloudLockedLapsedMessage(name),
         (true, false) => l10n.cloudLockedLapsedNoAccount,
-        (false, true) => l10n.cloudLockedMessage(name),
-        (false, false) => l10n.cloudLockedNoAccount(name),
+        (false, true) =>
+          kind.entry.lockedText?.call(context, hasAccount: true) ??
+              l10n.cloudLockedMessage(name),
+        (false, false) =>
+          kind.entry.lockedText?.call(context, hasAccount: false) ??
+              l10n.cloudLockedNoAccount(name),
       },
       actions: [
         if (accounts > 0)
