@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/loop/loop_state.dart';
@@ -121,6 +123,24 @@ void main() {
       await tester.tap(find.byTooltip('Stop'));
       await tester.pump();
       expect(setup.session.calls, contains('stop'));
+    });
+
+    testWidgets('typing on while a message is sent keeps the focus', (
+      tester,
+    ) async {
+      final setup = await pumpComposer(tester, size: _phone);
+      setup.session.sendGate = Completer<void>();
+      await focusComposer(tester);
+      await typeInComposer(tester, 'hello');
+      await tester.tap(find.byTooltip('Send'));
+      await tester.pump();
+      await typeInComposer(tester, 'and one more');
+      setup.session.sendGate!.complete();
+      await tester.pumpAndSettle();
+      expect(setup.sends, ['send hello']);
+      expect(setup.controller.text, 'and one more');
+      expect(focusOf(tester).hasFocus, isTrue);
+      _expectFolded(false);
     });
 
     testWidgets('a sent prompt chip folds the box', (tester) async {

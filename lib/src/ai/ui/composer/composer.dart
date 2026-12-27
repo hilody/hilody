@@ -130,16 +130,15 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
     final keyboard = View.of(context).viewInsets.bottom;
     final closed = _keyboard > 0 && keyboard == 0;
     _keyboard = keyboard;
-    if (closed &&
-        widget.controller.text.trim().isEmpty &&
-        widget.focusNode.hasFocus) {
-      _leaveField();
-    }
+    if (closed) _leaveField();
   }
 
-  /// The phone shell's "done with the box": the desktop keeps its focus.
+  /// The phone shell's "done with the box": the desktop keeps its focus, and
+  /// so does a field with text (typed on while the message was being sent).
   void _leaveField() {
-    if (mounted && FormFactor.of(context) == FormFactor.mobile) {
+    if (mounted &&
+        FormFactor.of(context) == FormFactor.mobile &&
+        widget.controller.text.trim().isEmpty) {
       widget.focusNode.unfocus();
     }
   }

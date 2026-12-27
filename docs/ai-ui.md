@@ -156,8 +156,8 @@ so swaps are seamless:
     change of form animates (`FoldSize`, `KMotion.press`, bottom edge still,
     off with animations disabled).
   - **Leaving the field (phone shell):** a touch tap outside the box (not a
-    drag, and on the lift so the tap still lands), a keyboard that closes while
-    the field is empty (Android's Back; read from the `View`), or a successful
+    drag, and on the lift so the tap still lands), or, with the field empty, a
+    keyboard that closes (Android's Back; read from the `View`) or a successful
     send. The box is one `TextFieldTapRegion`, so its own buttons are inside.
   - **Short windows:** `ChatSurface` bounds the composer by the chat's height
     and what is above the field scrolls. The field itself does not shrink:
