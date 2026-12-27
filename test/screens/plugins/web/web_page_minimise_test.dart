@@ -22,6 +22,7 @@ import 'package:hilody/src/playback/ui/mini_player.dart';
 import 'package:hilody/src/plugins/data/run/run_cancel.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
+import 'package:hilody/src/screens/plugins/plugin_paths.dart';
 import 'package:hilody/src/screens/plugins/web/web_page_host.dart';
 import 'package:hilody/src/screens/plugins/web/web_page_strip.dart';
 import 'package:hilody/src/shell/state/right_panel.dart';
@@ -494,7 +495,10 @@ void main() {
       await _settle(tester);
 
       final strip = tester.getRect(find.byType(KMorphStrip));
-      expect(strip.bottom, 800 - (inset < 8 ? 8 : inset));
+      // The root is a tab: the strip sits one gap above the bottom bar.
+      final bar = tester.getRect(find.byType(KBottomBar));
+      expect(bar.bottom, 800 - (inset < 8 ? 8 : inset));
+      expect(strip.bottom, bar.top - 8);
       expect(strip.height, 48);
       final list = find.byType(Scrollable).first;
       final position = tester.state<ScrollableState>(list).position;
@@ -508,6 +512,30 @@ void main() {
       expect(lowest, lessThanOrEqualTo(strip.top));
     });
   }
+
+  _test('below Settings only a plugin page keeps the strip, the web page '
+      'living on', (tester) async {
+    final rig = await _Rig.pump(tester);
+    await rig.open();
+    await rig.minimise();
+    final router = rig.tabs.router;
+
+    for (final (path, shown) in [
+      (PluginPaths.plugin(sourceId), true),
+      (PluginPaths.pluginLogs(sourceId), false),
+      (PluginPaths.store, false),
+      ('/settings', true),
+    ]) {
+      router.go('/settings');
+      await _settle(tester);
+      if (path != '/settings') unawaited(router.push<void>(path));
+      await _settle(tester);
+      expect(_strip, shown ? findsOneWidget : findsNothing, reason: path);
+      expect(rig.view.disposed, isFalse, reason: path);
+    }
+    await rig.expand();
+    expect(_page, findsOneWidget);
+  });
 
   _test('each strip pulls up its own page', (tester) async {
     final rig = await _Rig.pump(tester, song: true);
