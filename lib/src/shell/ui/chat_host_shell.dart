@@ -45,7 +45,11 @@ void openChatPage(GoRouter router) {
 
 Future<void> _popToChat(GoRouter router) async {
   final navigator = router.routerDelegate.navigatorKey.currentState;
+  // A route closed on the way may take the chat with it: stop then, or
+  // everything under it would be popped too.
   while (navigator != null &&
+      navigator.mounted &&
+      chatPageInStack(router) &&
       (!chatPageOnTop(router) || _sheetOnTop(navigator))) {
     if (!await navigator.maybePop()) return;
   }

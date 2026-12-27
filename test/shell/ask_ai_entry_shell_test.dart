@@ -154,6 +154,42 @@ void main() {
     expect(_composerFocused(tester), isTrue);
   });
 
+  testWidgets('popping back to the chat stops once the chat is gone', (
+    tester,
+  ) async {
+    final container = await _pumpApp(tester, width: 400);
+    await _ask(tester, container, const AskAiTarget.nowPlaying());
+    final router = container.read(routerProvider);
+    // A sheet over the chat whose close leaves the chat and opens a page.
+    unawaited(
+      showKSheet<void>(
+        tester.element(find.byType(ChatSurface)),
+        builder: (context) => PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (didPop) return;
+            Navigator.of(context).pop();
+            router.pop();
+            unawaited(
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const Text('opened on the way'),
+                ),
+              ),
+            );
+          },
+          child: const SizedBox(height: 200, child: Text('the queue')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await _ask(tester, container, _song, from: find.text('the queue'));
+
+    expect(find.byType(ChatPageMobile), findsNothing);
+    expect(find.text('opened on the way'), findsOneWidget);
+  });
+
   testWidgets('asking twice for the same thing attaches one chip', (
     tester,
   ) async {
