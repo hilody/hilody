@@ -2353,8 +2353,9 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // The sheet, readable again, may draw the skin too.
-        expect(readsA, greaterThan(0));
+        // Once by the retry, once by the open sheet drawing the skin it can
+        // read again: the retry lets its decode go when it is done.
+        expect(readsA, 2);
         expect(readsB, 0);
         expect(
           h.container.read(skinDecodeFailuresProvider).isFailed(flakyA),
