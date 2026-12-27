@@ -5492,6 +5492,52 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsAppearanceSeekBar => 'Thanh tua';
 
   @override
+  String get settingsSmallPlayer => 'Trình phát nhỏ';
+
+  @override
+  String get settingsSmallPlayerKind => 'Kiểu';
+
+  @override
+  String get settingsSmallPlayerCard => 'Thẻ';
+
+  @override
+  String get settingsSmallPlayerBubble => 'Bong bóng';
+
+  @override
+  String get settingsSmallPlayerGestures => 'Thao tác';
+
+  @override
+  String get settingsSmallPlayerHint =>
+      'Giữ bìa: đổi số nút, rồi đổi sang thẻ. Giữ bìa của thẻ để về bong bóng.\nChạm bìa: mở Đang phát.\nKéo: đặt ở đâu cũng được, thả ra thì về cạnh gần nhất.\nĐẩy vào cạnh: ẩn ngay. Chạm để hiện lại.\n✕: dừng phát và xoá hàng đợi.';
+
+  @override
+  String get settingsSmallPlayerButtons => 'Nút';
+
+  @override
+  String get settingsSmallPlayerButtonsNone => 'Phát, đóng';
+
+  @override
+  String get settingsSmallPlayerButtonsNext => 'Phát, bài tiếp, đóng';
+
+  @override
+  String get settingsSmallPlayerButtonsBoth =>
+      'Bài trước, phát, bài tiếp, đóng';
+
+  @override
+  String get settingsSmallPlayerHideAfter => 'Tự nép sau';
+
+  @override
+  String settingsSmallPlayerSeconds(int count) {
+    return '$count giây';
+  }
+
+  @override
+  String get settingsSmallPlayerNever => 'Không';
+
+  @override
+  String get settingsSmallPlayerFade => 'Độ mờ khi nép';
+
+  @override
   String get settingsNowPlaying => 'Now Playing';
 
   @override

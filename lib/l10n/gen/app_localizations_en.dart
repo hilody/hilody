@@ -6148,6 +6148,51 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAppearanceSeekBar => 'Seek bar';
 
   @override
+  String get settingsSmallPlayer => 'Mini player';
+
+  @override
+  String get settingsSmallPlayerKind => 'Style';
+
+  @override
+  String get settingsSmallPlayerCard => 'Card';
+
+  @override
+  String get settingsSmallPlayerBubble => 'Bubble';
+
+  @override
+  String get settingsSmallPlayerGestures => 'Gestures';
+
+  @override
+  String get settingsSmallPlayerHint =>
+      'Hold the cover: change the number of buttons, then switch to the card. Hold the card\'s cover to go back to the bubble.\nTap the cover: open Now Playing.\nDrag: put it anywhere; let go and it goes to the nearest edge.\nPush into the edge: hides at once. Tap to bring it back.\n✕: stop playing and clear the queue.';
+
+  @override
+  String get settingsSmallPlayerButtons => 'Buttons';
+
+  @override
+  String get settingsSmallPlayerButtonsNone => 'Play, close';
+
+  @override
+  String get settingsSmallPlayerButtonsNext => 'Play, next, close';
+
+  @override
+  String get settingsSmallPlayerButtonsBoth => 'Previous, play, next, close';
+
+  @override
+  String get settingsSmallPlayerHideAfter => 'Tuck away after';
+
+  @override
+  String settingsSmallPlayerSeconds(int count) {
+    return '$count seconds';
+  }
+
+  @override
+  String get settingsSmallPlayerNever => 'Never';
+
+  @override
+  String get settingsSmallPlayerFade => 'Fade when tucked';
+
+  @override
   String get settingsNowPlaying => 'Now Playing';
 
   @override

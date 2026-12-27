@@ -21,6 +21,7 @@ import 'ui/appearance/appearance_settings_page.dart';
 import 'ui/appearance/fonts/fonts_settings_page.dart';
 import 'ui/appearance/now_playing_settings_page.dart';
 import 'ui/appearance/seek_bar_skins_page.dart';
+import 'ui/appearance/small_player_page.dart';
 import 'ui/library/album_grouping_page.dart';
 import 'ui/library/artist_split_page.dart';
 import 'ui/library/genre_split_page.dart';
@@ -43,6 +44,7 @@ abstract final class SettingsPaths {
   static const fonts = '/settings/appearance/fonts';
   static const seekBar = '/settings/appearance/seek-bar';
   static const seekBarAll = '$seekBar/all';
+  static const smallPlayer = '$appearance/small-player';
   static const lyricsStyle = '$appearance/lyrics-style';
   static const lyricsStyleAll = '$lyricsStyle/all';
   static const nowPlaying = '$appearance/now-playing';
@@ -96,6 +98,10 @@ GoRoute buildSettingsRoute() => GoRoute(
               atLyrics: s.uri.queryParameters['section'] == 'lyrics',
             ),
           ),
+        ),
+        GoRoute(
+          path: 'small-player',
+          pageBuilder: (_, s) => _page(s, const SmallPlayerPage()),
         ),
         GoRoute(
           path: 'now-playing-cover',
