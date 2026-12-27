@@ -18,6 +18,7 @@ import '../../screens/now_playing/ui/mobile/lyrics_screen_route.dart';
 import '../../screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import '../../screens/now_playing/ui/mobile/queue_stage.dart';
 import '../../screens/now_playing/ui/mobile/shared_flight.dart';
+import 'held_theme.dart';
 import 'mobile_player_panel_layers.dart';
 
 /// Hosts Now Playing inside [MobileShell] as a single panel (value 0 = mini
@@ -523,6 +524,20 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
   void _collapse() => goTo(0);
   void _closeQueue() => goTo(1);
 
+  /// Nothing of the page shows: the queue covers the whole window, or the
+  /// lyrics screen rests over it.
+  bool _pageHidden() {
+    final lyrics = _lyricsRoute;
+    if (lyrics != null &&
+        lyrics.isCurrent &&
+        (lyrics.animation?.isCompleted ?? false)) {
+      return true;
+    }
+    return _stage == 2 &&
+        _settled.value &&
+        _geometry().window.width <= KLayout.sheet;
+  }
+
   Widget _buildPage() => RepaintBoundary(
     key: _pageKey,
     child: KPullScope(
@@ -643,7 +658,11 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
                 KCoveredLayer(
                   up: isUp,
                   covered: _behindCovered,
-                  child: widget.child,
+                  child: HeldTheme(
+                    covered: () => _behindCovered,
+                    after: 1,
+                    child: widget.child,
+                  ),
                 ),
                 if (isUp && _pageScroll != null && _pageFlight != null)
                   PanelSurfaceLayer(
@@ -684,7 +703,11 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
                                     showsAround:
                                         _geometry().window.width >
                                         KLayout.sheet,
-                                    child: _page ??= _buildPage(),
+                                    child: HeldTheme(
+                                      covered: _pageHidden,
+                                      after: 2,
+                                      child: _page ??= _buildPage(),
+                                    ),
                                   ),
                                   if (_queueMounted) _queueStage(),
                                 ],

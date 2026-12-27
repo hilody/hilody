@@ -223,6 +223,14 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   the info page, "Next up" the queue, and where the lyrics are in the card a
   "Lyrics" page is added and shown first), pinned at the bottom, or the last
   scrolled block on a window under 480 high.
+- **A theme change under the panel** (`HeldTheme`, `held_theme.dart`): a cover
+  change re-themes the whole app. A screen nothing of which shows (the tabs
+  under Now Playing; the page under the lyrics screen or a phone's queue) keeps
+  every inherited theme in that frame and takes the new ones one and two frames
+  later, so no frame rebuilds all screens. One that is about to show follows at
+  once. Nothing above `HeldTheme` in the mobile shell may read the theme to
+  build its child: that rebuilds the held screen anyway. Desktop has no such
+  screen.
 
   The room left is shared by the gap over the cover, the cover and the deck's
   row (`nowPlayingLayout`): the cover gives up to 40 so the row grows to what

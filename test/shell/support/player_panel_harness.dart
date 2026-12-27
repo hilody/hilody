@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoTheme;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -55,10 +56,15 @@ Future<UiHost> pumpPlayerPanel(
           final inner = mobileShell;
           mobileShell = ValueListenableBuilder<Brightness>(
             valueListenable: brightness,
-            builder: (_, b, child) => Theme(
-              data: buildHilodyTheme(brightness: b),
-              child: child!,
-            ),
+            // As the app's own theme does, both the Material and the Cupertino
+            // one: a `Theme` alone keeps the Cupertino theme above it.
+            builder: (_, b, child) {
+              final theme = buildHilodyTheme(brightness: b);
+              return CupertinoTheme(
+                data: MaterialBasedCupertinoThemeData(materialTheme: theme),
+                child: Theme(data: theme, child: child!),
+              );
+            },
             child: inner,
           );
         }
