@@ -487,6 +487,9 @@
     }
   },
   "playbackStopAndClear": "Stop playback",
+  "playbackBubbleShow": "Show the player",
+  "playbackBubbleChangeStyle": "Change style",
+  "playbackSwitchToBubble": "Switch to bubble",
   "playbackStoppedAnnouncement": "Playback stopped",
   "playbackNoticeFirstTrack": "This is the first track",
   "playbackNoticeQueueEnd": "End of the queue",
@@ -578,6 +581,7 @@
       }
     }
   },
+  "playbackRowInsecure": "Could not make a secure connection to this source",
   "playbackRowRemoved": "Removed from the library",
   "playbackRowNoPermission": "No permission to read music",
   "playbackRowPlay": "Play this track",
@@ -685,6 +689,17 @@
   },
   "playbackNoticeFailedFormat": "Could not play “{title}”: Hilody cannot play {source}'s format yet",
   "@playbackNoticeFailedFormat": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeFailedSecure": "Could not play “{title}”: no secure connection to {source}",
+  "@playbackNoticeFailedSecure": {
     "placeholders": {
       "title": {
         "type": "String"
@@ -1364,6 +1379,15 @@
     "placeholders": {
       "hours": {
         "type": "int"
+      }
+    }
+  },
+  "librarySelectionCleared": "{count, plural, =1{Deselected 1 song} other{Deselected {count} songs}}",
+  "@librarySelectionCleared": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -4389,10 +4413,6 @@
   "@tagEditLookupOffline": {
     "description": "Song lookup: tagEditLookupOffline"
   },
-  "tagEditLookupAllOff": "Every source is off. Open the source list to search one of them.",
-  "@tagEditLookupAllOff": {
-    "description": "Song lookup: tagEditLookupAllOff"
-  },
   "tagEditLookupSourceBusy": "{source} is busy",
   "@tagEditLookupSourceBusy": {
     "description": "Song lookup: tagEditLookupSourceBusy",
@@ -4439,14 +4459,14 @@
   "settingsNativeVersions": "Native libraries",
   "settingsSaveFailed": "Couldn't save settings. Changes last until the app closes.",
   "settingsRootAppearance": "Appearance",
-  "settingsRootAppearanceDesc": "Theme, language, colors, text, seek bar, tabs",
+  "settingsRootAppearanceDesc": "Theme, language, colors, text, seek bar, lyrics style, tabs",
   "settingsRootLibrary": "Library",
   "settingsRootLibraryDesc": "Music folders, scan, artist split",
   "settingsRootLibraryMissingPermission": " · music permission missing",
   "settingsRootPlayback": "Playback",
   "settingsRootPlaybackDesc": "Gapless, sound, ReplayGain, listening history",
   "settingsRootLyrics": "Lyrics",
-  "settingsRootLyricsDesc": "Display, search and save, sources, translation",
+  "settingsRootLyricsDesc": "Transliteration, search and save, sources, translation",
   "settingsRootPlugins": "Plugins",
   "settingsRootPluginsDesc": "Installed plugins, plugin store, updates",
   "settingsRootAi": "AI chat",
@@ -4492,8 +4512,6 @@
   "settingsAppearanceFont": "Font",
   "settingsAppearanceTextSize": "Text size",
   "settingsAppearanceDisplayTitle": "Display",
-  "settingsAppearanceNowPlayingCover": "Now Playing cover",
-  "settingsCoverSection": "Cover kind",
   "settingsCoverHint": "Only the phone's Now Playing changes. The mini player, lists and notifications keep the square cover. A song without art keeps the kind, with the default picture.",
   "settingsCoverSquare": "Square",
   "settingsCoverSquareDesc": "Rounded picture in the middle",
@@ -4506,6 +4524,37 @@
   "settingsCoverTurntable": "Turntable",
   "settingsCoverTurntableDesc": "Large record on top, the tonearm seeks",
   "settingsAppearanceSeekBar": "Seek bar",
+  "settingsNowPlaying": "Now Playing",
+  "settingsNowPlayingCover": "Cover",
+  "settingsNowPlayingLyrics": "Lyrics",
+  "settingsNowPlayingValue": "Cover: {cover} · Lyrics: {lyrics}",
+  "@settingsNowPlayingValue": {
+    "placeholders": {
+      "cover": {
+        "type": "String"
+      },
+      "lyrics": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsStripPosition": "{name}, {index} of {count}",
+  "@settingsStripPosition": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsStripBack": "Scroll left",
+  "settingsStripForward": "Scroll right",
+  "settingsSeekBarAllTitle": "All seek bar styles",
   "settingsAppearanceWindowFrame": "System window frame",
   "settingsSeekBarStyleBars": "Bars",
   "settingsSeekBarStyleDots": "Dots",
@@ -4523,7 +4572,7 @@
   "settingsSeekBarFlatCaption": "Every track, no waveform needed",
   "settingsSeekBarPreviewHint": "Tap or drag to try seeking · drag up to cancel",
   "settingsSeekBarStylesTitle": "Seek bar style",
-  "settingsSeekBarStylesHint": "Used in Now Playing and the lyrics screen. The mini player and the player bar keep the flat bar.\n\nTap a style to use it at once. Tap the style in use again or long-press any style to customise just that style.",
+  "settingsSeekBarStylesHint": "Used in Now Playing and the lyrics screen. The mini player and the player bar keep the flat bar.\n\nTap a style to use it at once. Long-press a style to use it and open its Customise.",
   "settingsSeekBarFallbackMark": "Fallback style",
   "settingsSeekBarCardSelectedHint": "{style}, in use. Tap to customise",
   "@settingsSeekBarCardSelectedHint": {
@@ -4544,16 +4593,7 @@
   },
   "settingsSeekBarFallbackPickerTitle": "Fallback style ★",
   "settingsSeekBarFallbackNoWave": "No waveform needed",
-  "settingsSeekBarCustomiseTitle": "Customise · {style}",
-  "@settingsSeekBarCustomiseTitle": {
-    "placeholders": {
-      "style": {
-        "type": "String"
-      }
-    }
-  },
   "settingsSeekBarCustomiseClose": "Close",
-  "settingsSeekBarSheetSubline": "Built-in style",
   "settingsSeekBarDescBars": "Vertical bars drawn from the track's waveform.",
   "settingsSeekBarDescDots": "Columns of dots drawn from the track's waveform.",
   "settingsSeekBarDescLine": "A soft outline drawn from the track's waveform.",
@@ -4577,22 +4617,10 @@
       }
     }
   },
-  "settingsSeekBarFallbackSwitch": "Fallback style ★",
-  "settingsSeekBarFallbackSwitchOn": "Used while a track has no waveform. There is always one fallback: turn it on in another style to replace it.",
-  "settingsSeekBarFallbackSwitchOff": "Use this style while a track has no waveform. The style you chose does not change.",
-  "settingsSeekBarFallbackMoved": "★ Fallback style: {style}.",
-  "@settingsSeekBarFallbackMoved": {
-    "placeholders": {
-      "style": {
-        "type": "String"
-      }
-    }
-  },
   "settingsSeekBarRowStroke": "Stroke",
   "settingsSeekBarOptSolid": "Solid",
   "settingsSeekBarOptDots": "Dots",
   "settingsSeekBarOptDashes": "Dashes",
-  "settingsSeekBarInUse": "In use:",
   "settingsSeekBarTune": "Customise",
   "settingsSeekBarTuneFor": "Customise {style}",
   "@settingsSeekBarTuneFor": {
@@ -4609,6 +4637,14 @@
       "fallback": {
         "type": "String"
       },
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarNoticeSampleWave": "Drawn over a sample waveform. This track has none yet, so playing it shows ★ {style}.",
+  "@settingsSeekBarNoticeSampleWave": {
+    "placeholders": {
       "style": {
         "type": "String"
       }
@@ -5125,8 +5161,7 @@
   },
   "settingsSeekBarSheetColourRow": "Color",
   "settingsSeekBarColourMine": "My color",
-  "settingsSeekBarColourMineDesc": "Uses the Color section of the Seek bar page. The options below do not change.",
-  "settingsSeekBarLockedOff": "Off",
+  "settingsSeekBarColourMineDesc": "Follows the Color section at the bottom of the page.",
   "settingsLibraryExcludedRescanning": "Excluded “{name}” · rescanning",
   "@settingsLibraryExcludedRescanning": {
     "placeholders": {
@@ -5328,15 +5363,30 @@
   "@settingsSongSources": {
     "description": "Settings, Library: section of the song info plugins"
   },
-  "settingsSongSourceSwitch": "{name}: use when finding song info",
-  "@settingsSongSourceSwitch": {
-    "description": "Spoken label of a song info source switch",
+  "settingsSongSourcesHint": "When looking up song info, Hilody asks every installed source and you pick the right result. To remove a source, uninstall it on its plugin page.",
+  "settingsSongSourcesEmpty": "No installed plugin can find song info.",
+  "settingsSongSourceAdd": "Add a song info source",
+  "settingsSourcesCountProblems": "{count, plural, =1{1 source} other{{count} sources}} · {problems} need attention",
+  "@settingsSourcesCountProblems": {
     "placeholders": {
-      "name": {
-        "type": "String"
+      "count": {
+        "type": "int"
+      },
+      "problems": {
+        "type": "int"
       }
     }
   },
+  "settingsSourcesShowAll": "{count, plural, =1{Show 1 source} other{Show all {count} sources}}",
+  "@settingsSourcesShowAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSourcesShowLess": "Show less",
+  "settingsSourcesLoading": "Reading installed plugins…",
   "sleepTimerHint": "Tap an item to start right away.",
   "sleepTimerCancel": "Cancel",
   "sleepTimerSectionDuration": "After a while",
@@ -6290,7 +6340,8 @@
   "lyricsOpenScreen": "Open lyrics screen",
   "lyricsPlaceRow": "Lyrics in Now Playing…",
   "lyricsStyleSetting": "Lyrics style",
-  "lyricsStyleBuiltIn": "Built in",
+  "lyricsStyleAll": "All lyrics styles",
+  "lyricsSettingsRomanizeRow": "Japanese, Chinese and Korean lyrics",
   "lyricsStyleList": "List",
   "lyricsStyleListDesc": "The lines stack as a list and the line being sung lights up.",
   "lyricsStyleChat": "Two-sided chat",
@@ -6330,10 +6381,8 @@
     }
   },
   "lyricsHiddenNotice": "Lyrics hidden until the next song. Reopen in ⋮.",
-  "lyricsPlaceSetting": "Lyrics in Now Playing",
-  "lyricsPlaceSection": "Style",
   "lyricsPlaceHint": "Only the phone's Now Playing changes. The lyrics screen stays as it is.",
-  "lyricsPlaceSmallScreens": "On small screens, On the cover, Under the cover and Under the title show as Card.",
+  "lyricsPlaceSmallScreens": "On small screens, lyrics show as Card.",
   "lyricsPlaceCard": "Card",
   "lyricsPlaceCover": "On the cover",
   "lyricsPlaceUnder": "Under the cover",
@@ -6359,7 +6408,6 @@
   "lyricsStatePlainAction": "Show all",
   "lyricsStateNotFound": "Searched, no lyrics found",
   "lyricsStateFindMore": "Search more",
-  "lyricsStateAllOff": "Lyrics sources are off",
   "lyricsStateNoneLocal": "No lyrics on this device",
   "lyricsStateSearchOnline": "Search online",
   "lyricsStateNone": "No lyrics",
@@ -6417,6 +6465,7 @@
   "lyricsSettingsDisplay": "Display",
   "lyricsSettingsFind": "Find and save",
   "lyricsSettingsSources": "Online sources",
+  "lyricsSettingsSourcesEmpty": "No lyrics source installed.",
   "lyricsSettingsWhere": "Where lyrics show",
   "lyricsSettingsTranslation": "Translation",
   "lyricsSettingsSpeech": "Create lyrics from audio",
@@ -6447,7 +6496,7 @@
   "lyricsSettingsKeepAwake": "Keep the screen on",
   "lyricsSettingsKeepAwakeDesc": "The screen stays on while the lyrics screen is open.",
   "lyricsSettingsAutoFind": "Find lyrics for songs without any",
-  "lyricsSettingsAutoFindDesc": "Searches the enabled lyrics sources when a song has no lyrics on this device.",
+  "lyricsSettingsAutoFindDesc": "Searches your installed lyrics sources when a song has no lyrics on this device. With this off, Hilody no longer sends song titles to them by itself.",
   "lyricsSettingsLocalFirst": "Lyrics on this device",
   "lyricsSettingsLocalFirstCaption": "Synced lyrics always win over plain ones.",
   "lyricsSettingsLocalTag": "Lyrics in the music file first",
@@ -6488,7 +6537,7 @@
   },
   "lyricsSettingsAddSpeech": "Add a speech-to-text plugin",
   "lyricsSearchingTitle": "Searching for lyrics…",
-  "lyricsSearchingMessage": "No lyrics on this device yet · searching {count, plural, =1{1 enabled source} other{{count} enabled sources}}.",
+  "lyricsSearchingMessage": "No lyrics on this device yet · searching {count, plural, =1{1 source} other{{count} sources}}.",
   "@lyricsSearchingMessage": {
     "placeholders": {
       "count": {
@@ -6498,7 +6547,7 @@
   },
   "lyricsNoneAutoOffMessage": "No lyrics in the file or in an .lrc file next to the song. Automatic search is off.",
   "lyricsFindManually": "Search manually…",
-  "lyricsNotFoundAsked": "Searched {count, plural, =1{1 enabled source} other{{count} enabled sources}}.",
+  "lyricsNotFoundAsked": "Searched {count, plural, =1{1 source} other{{count} sources}}.",
   "@lyricsNotFoundAsked": {
     "placeholders": {
       "count": {
@@ -6506,21 +6555,12 @@
       }
     }
   },
-  "lyricsNotFoundOff": "{count, plural, =1{1 other source is off.} other{{count} other sources are off.}}",
-  "@lyricsNotFoundOff": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "lyricsNotFoundAllOff": "No lyrics on this device · every online lyrics source is off.",
   "lyricsNoSourceMessage": "No lyrics on this device and no online lyrics source yet.",
   "lyricsAddSource": "Add an online lyrics source",
   "lyricsInstrumentalTitle": "Instrumental",
   "lyricsInstrumentalMessage": "The lyrics source says this song is instrumental.",
   "lyricsInstrumentalFindOnline": "Not instrumental? Find lyrics online…",
-  "lyricsFailNetwork": "Network error searching {count, plural, =1{1 enabled source} other{{count} enabled sources}}",
+  "lyricsFailNetwork": "Network error searching {count, plural, =1{1 source} other{{count} sources}}",
   "@lyricsFailNetwork": {
     "placeholders": {
       "count": {
@@ -6587,7 +6627,7 @@
   "lyricsOnlineKept": "kept",
   "lyricsOnlineRemoved": "plugin removed",
   "lyricsOnlineInstrumental": "Instrumental",
-  "lyricsStatusSearching": "No lyrics on this device · searching {count, plural, =1{1 enabled source} other{{count} enabled sources}}",
+  "lyricsStatusSearching": "No lyrics on this device · searching {count, plural, =1{1 source} other{{count} sources}}",
   "@lyricsStatusSearching": {
     "placeholders": {
       "count": {
@@ -6595,7 +6635,7 @@
       }
     }
   },
-  "lyricsStatusNotFound": "No lyrics found, even in {count, plural, =1{1 enabled source} other{{count} enabled sources}}",
+  "lyricsStatusNotFound": "No lyrics found, even in {count, plural, =1{1 source} other{{count} sources}}",
   "@lyricsStatusNotFound": {
     "placeholders": {
       "count": {
@@ -6605,7 +6645,6 @@
   },
   "lyricsStatusAutoOff": "No lyrics on this device · automatic search is off",
   "lyricsStatusNoSource": "No lyrics on this device · no online source yet",
-  "lyricsStatusAllOff": "No lyrics on this device · every online source is off",
   "lyricsStatusFailed": "Couldn’t find lyrics · {reason}",
   "@lyricsStatusFailed": {
     "placeholders": {
@@ -6636,21 +6675,10 @@
       }
     }
   },
-  "lyricsFindOnlineSub": "{on} on · {off} off",
+  "lyricsFindOnlineSub": "{count, plural, =1{1 source} other{{count} sources}}",
   "@lyricsFindOnlineSub": {
     "placeholders": {
-      "on": {
-        "type": "int"
-      },
-      "off": {
-        "type": "int"
-      }
-    }
-  },
-  "lyricsFindOnlineSubAllOff": "Every source is off ({off}) · searches only when you tap",
-  "@lyricsFindOnlineSubAllOff": {
-    "placeholders": {
-      "off": {
+      "count": {
         "type": "int"
       }
     }
@@ -6674,18 +6702,6 @@
       }
     }
   },
-  "lyricsPickerGroupOff": "{name} · off · {count}",
-  "@lyricsPickerGroupOff": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "lyricsPickerBadgeOff": "Source is off",
   "lyricsPickerDeltaEqual": "±0 s",
   "lyricsPickerDeltaEqualTip": "Same length as the song",
   "lyricsPickerDeltaLonger": "+{seconds} s",
@@ -6796,21 +6812,7 @@
       }
     }
   },
-  "lyricsPickerMoreTitle": "Not the lyrics you wanted?",
-  "lyricsPickerMoreBody": "{count, plural, =1{One source is off: {names}. Searched only when you tap, settings stay as they are.} other{{count} sources are off: {names}. Searched only when you tap, settings stay as they are.}}",
-  "@lyricsPickerMoreBody": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "names": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsPickerMoreAction": "Search",
-  "lyricsPickerEmptyNone": "No source is on",
-  "lyricsPickerEmptyNotFound": "{count, plural, =1{Nothing found in the source that is on} other{Nothing found in {count} sources that are on}}",
+  "lyricsPickerEmptyNotFound": "{count, plural, =1{Nothing found in 1 source} other{Nothing found in {count} sources}}",
   "@lyricsPickerEmptyNotFound": {
     "placeholders": {
       "count": {
@@ -6818,26 +6820,6 @@
       }
     }
   },
-  "lyricsPickerEmptyOff": "{count, plural, =1{One source is off ({names}). Searched only when you tap.} other{{count} sources are off ({names}). Searched only when you tap.}}",
-  "@lyricsPickerEmptyOff": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "names": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsPickerEmptyAction": "{count, plural, =1{Search the source that is off} other{Search {count} sources that are off}}",
-  "@lyricsPickerEmptyAction": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "lyricsPickerAllAsked": "Sources that are off were searched too for this song. Source settings are unchanged.",
   "lyricsPickerPreview": "Preview",
   "lyricsPickerPreviewFrom": "Preview · {name}",
   "@lyricsPickerPreviewFrom": {
@@ -6869,17 +6851,6 @@
     }
   },
   "lyricsPickerSourcesNone": "No results",
-  "lyricsPickerSourcesOff": "OFF",
-  "lyricsPickerSourcesOffCaption": "Searched only when you tap Search.",
-  "lyricsPickerSourcesOffResults": "{count, plural, =1{1 result · source is off} other{{count} results · source is off}}",
-  "@lyricsPickerSourcesOffResults": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "lyricsPickerSourcesNotAsked": "Not searched",
   "lyricsPickerClearSearch": "Clear the search text",
   "lyricsKeepFailed": "Couldn't save the lyrics. Try again.",
   "lyricsToastKept": "Kept the {plugin} copy for this song",
@@ -6900,19 +6871,16 @@
       }
     }
   },
-  "lyricsSettingsAutoFindNone": "No lyrics source is on · turn one on below",
-  "lyricsSettingsSourcesCount": "{on} / {total} sources on",
+  "lyricsSettingsAutoFindNone": "No lyrics source installed · add one below",
+  "lyricsSettingsSourcesCount": "{count, plural, =1{1 source} other{{count} sources}}",
   "@lyricsSettingsSourcesCount": {
     "placeholders": {
-      "on": {
-        "type": "int"
-      },
-      "total": {
+      "count": {
         "type": "int"
       }
     }
   },
-  "lyricsSettingsSourcesHint": "Order of the search when it runs by itself: drag to sort. Lyrics on this device are always used first. Playing source: the lyrics of the plugin that is playing an online song. A source that is off is only used when you tap it in “Lyrics for this song”. A plugin installed from a repository starts on and goes to the end of the list. A plugin installed from a file or a link starts off (searched only when you tap) until you turn it on.",
+  "lyricsSettingsSourcesHint": "Hilody asks the sources that find lyrics most often first, then picks the best match. Lyrics on this device are still used first. For online songs, the plugin that plays the song is asked too. To remove a source, uninstall it on its plugin page.",
   "lyricsSettingsSourceRepo": "Plugin · v{version}",
   "@lyricsSettingsSourceRepo": {
     "placeholders": {
@@ -6937,15 +6905,7 @@
       }
     }
   },
-  "lyricsSettingsSourceOff": "{line} · only searched when you tap",
-  "@lyricsSettingsSourceOff": {
-    "placeholders": {
-      "line": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsSettingsSourceNeedsConfig": "Needs setup · open the plugin page to fill it in",
+  "lyricsSettingsSourceNeedsConfig": "Needs setup",
   "lyricsSettingsSourcePaused": "Paused until {time}",
   "@lyricsSettingsSourcePaused": {
     "placeholders": {
@@ -6954,43 +6914,7 @@
       }
     }
   },
-  "lyricsSettingsSourceBroken": "Broken package · open the plugin page",
-  "lyricsSettingsSourceSwitch": "{name}: use for automatic search",
-  "@lyricsSettingsSourceSwitch": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsSettingsSourceDrag": "Drag to reorder",
-  "lyricsSettingsSourceOnToast": "{name}: on for automatic search",
-  "@lyricsSettingsSourceOnToast": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsSettingsSourceOffToast": "{name}: off · only searched when you tap",
-  "@lyricsSettingsSourceOffToast": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsSettingsPlayingSource": "Playing source",
-  "lyricsSettingsPlayingSourceSub": "Lyrics from the playing plugin",
-  "lyricsSettingsPlayingSourceNone": "No installed source has lyrics",
-  "lyricsSettingsPlayingSourceOff": "{line} · only fetched when you tap",
-  "@lyricsSettingsPlayingSourceOff": {
-    "placeholders": {
-      "line": {
-        "type": "String"
-      }
-    }
-  },
+  "lyricsSettingsSourceBroken": "Broken package",
   "lyricsInfoGroup": "Lyrics",
   "lyricsInfoSourceRow": "Lyrics source",
   "lyricsInfoSourceTag": "In the file's tags",
@@ -7496,7 +7420,6 @@
     }
   },
   "lyricsSourceRowRetry": "Try again",
-  "lyricsSourceRowOff": "Off · only fetched when you tap",
   "lyricsSourceRowNotAsked": "Not fetched · tap to fetch",
   "lyricsFailShortRateLimited": "the server reports too many requests",
   "lyricsToastFetched": "Got lyrics from {plugin}",
@@ -7528,14 +7451,6 @@
   "@lyricsCreditSource": {
     "placeholders": {
       "plugin": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsSettingsPlayingSourceOffToast": "{name}: off · only fetched when you tap",
-  "@lyricsSettingsPlayingSourceOffToast": {
-    "placeholders": {
-      "name": {
         "type": "String"
       }
     }
@@ -8798,6 +8713,7 @@
   "pluginsLogsKindOutputTooLarge": "result too large",
   "pluginsLogsKindInternal": "internal error",
   "pluginsLogsKindNetwork": "network error",
+  "pluginsLogsKindTls": "secure connection failed",
   "pluginsLogsKindUnavailable": "no longer on the source",
   "pluginsLogsKindUnsupported": "not supported",
   "pluginsLogsKindOther": "{kind}",
@@ -9748,23 +9664,11 @@
   "@aiChatActionFindLyrics": {
     "description": "Button of a note: opens the lyrics search for the playing song."
   },
-  "aiChatActionCancel": "Cancel",
-  "@aiChatActionCancel": {
-    "description": "Button of a note: drops the pending send."
-  },
   "aiChatActionSendShort": "Send the short version",
   "@aiChatActionSendShort": {
     "description": "Button of a note: sends the shortened values."
   },
-  "aiChatActionDropChip": "Remove chip",
-  "@aiChatActionDropChip": {
-    "description": "Button of a note: removes the attached chip."
-  },
-  "aiChatActionAiSettings": "AI settings",
-  "@aiChatActionAiSettings": {
-    "description": "Button of a note: opens the AI settings page."
-  },
-  "aiChatNoticeNeedsKey": "{plugin} needs an API key before it can send.",
+  "aiChatNoticeNeedsKey": "{plugin} needs an API key",
   "@aiChatNoticeNeedsKey": {
     "description": "Note when the chat's plugin has no API key.",
     "placeholders": {
@@ -9773,98 +9677,49 @@
       }
     }
   },
-  "aiChatNoticeNeedsModel": "{plugin} has no model. Choose a model before sending.",
+  "aiChatNoticeNeedsModel": "No model chosen",
   "@aiChatNoticeNeedsModel": {
-    "description": "Note when no model is chosen.",
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
+    "description": "Note when no model is chosen."
   },
-  "aiChatNoticeNeedsConfig": "{plugin} needs setup: {fields}.",
+  "aiChatNoticeNeedsConfig": "Fill in {fields}",
   "@aiChatNoticeNeedsConfig": {
     "description": "Note when required settings of the plugin are empty; {fields} are their names.",
     "placeholders": {
-      "plugin": {
-        "type": "String"
-      },
       "fields": {
         "type": "String"
       }
     }
   },
-  "aiChatNoticeRemoved": "This chat's plugin was removed. Choose another plugin to continue.",
+  "aiChatNoticeRemoved": "This chat's plugin was removed",
   "@aiChatNoticeRemoved": {
     "description": "Note when the chat's plugin was uninstalled."
   },
-  "aiChatNoticeRemovedNamed": "Plugin “{plugin}” was removed. Choose another plugin to continue.",
-  "@aiChatNoticeRemovedNamed": {
-    "description": "Note when the chat's plugin was uninstalled and its name is known.",
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatNoticeReinstalled": "Plugin “{plugin}” was removed and installed again. Choose a plugin to continue this chat.",
+  "aiChatNoticeReinstalled": "This chat's plugin was installed again",
   "@aiChatNoticeReinstalled": {
-    "description": "Note when the chat's plugin was removed and installed again.",
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
+    "description": "Note when the chat's plugin was removed and installed again."
   },
-  "aiChatNoticeStruckChip": "The “{group}” tool is off, so this chip cannot be sent.",
-  "@aiChatNoticeStruckChip": {
-    "description": "Note when an attached chip needs a tool group that is off.",
-    "placeholders": {
-      "group": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatNoticeMissingLyrics": "The playing song has no lyrics, so {variable} cannot be filled. Nothing was sent; your text is still here.",
+  "aiChatNoticeMissingLyrics": "The playing song has no lyrics",
   "@aiChatNoticeMissingLyrics": {
-    "description": "Note when a variable needs lyrics the song does not have.",
-    "placeholders": {
-      "variable": {
-        "type": "String"
-      }
-    }
+    "description": "Note when a variable needs lyrics the song does not have."
   },
-  "aiChatNoticeMissingPlaying": "Nothing is playing, so {variable} cannot be filled. Nothing was sent; your text is still here.",
+  "aiChatNoticeMissingPlaying": "Nothing is playing",
   "@aiChatNoticeMissingPlaying": {
-    "description": "Note when a variable needs a playing song and none plays.",
-    "placeholders": {
-      "variable": {
-        "type": "String"
-      }
-    }
+    "description": "Note when a variable needs a playing song and none plays."
   },
-  "aiChatNoticeMissingQueue": "The queue is empty, so {variable} cannot be filled. Nothing was sent; your text is still here.",
+  "aiChatNoticeMissingQueue": "The queue is empty",
   "@aiChatNoticeMissingQueue": {
-    "description": "Note when the queue variable has no queue.",
-    "placeholders": {
-      "variable": {
-        "type": "String"
-      }
-    }
+    "description": "Note when the queue variable has no queue."
   },
-  "aiChatNoticeGroupOff": "The “{group}” tool is off, so {variable} cannot be filled. Nothing was sent.",
+  "aiChatNoticeGroupOff": "“{group}” is off",
   "@aiChatNoticeGroupOff": {
     "description": "Note when a variable's tool group is off.",
     "placeholders": {
       "group": {
         "type": "String"
-      },
-      "variable": {
-        "type": "String"
       }
     }
   },
-  "aiChatNoticeLeftoverInput": "{variable} is still in the message: type your text in its place, then send. Nothing was sent.",
+  "aiChatNoticeLeftoverInput": "Type something in {variable}",
   "@aiChatNoticeLeftoverInput": {
     "description": "Note when the input blank of a prompt was left in the message.",
     "placeholders": {
@@ -9873,7 +9728,7 @@
       }
     }
   },
-  "aiChatNoticeChipUnavailable": "Could not read the data of the chip “{chip}”. Nothing was sent.",
+  "aiChatNoticeChipUnavailable": "Could not get the data of {chip}",
   "@aiChatNoticeChipUnavailable": {
     "description": "Note when an attached chip has no data now.",
     "placeholders": {
@@ -9882,32 +9737,13 @@
       }
     }
   },
-  "aiChatNoticeOversize": "{variables} is too large to send to {model}.",
+  "aiChatNoticeOversize": "The content is too long to send",
   "@aiChatNoticeOversize": {
-    "description": "Note when a filled value is over the model's limit.",
-    "placeholders": {
-      "variables": {
-        "type": "String"
-      },
-      "model": {
-        "type": "String"
-      }
-    }
+    "description": "Note when a filled value is over the model's limit."
   },
-  "aiChatNoticeOversizeQueue": "{variable} has {count} songs, over the limit {model} accepts.",
+  "aiChatNoticeOversizeQueue": "The queue is too long to send",
   "@aiChatNoticeOversizeQueue": {
-    "description": "Note when the queue is over the model's limit; {count} is the number of songs in it.",
-    "placeholders": {
-      "variable": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      },
-      "model": {
-        "type": "String"
-      }
-    }
+    "description": "Note when the queue is over the model's limit; {count} is the number of songs in it."
   },
   "aiChatActionSendShortQueue": "Send only {count} songs",
   "@aiChatActionSendShortQueue": {
@@ -9918,18 +9754,9 @@
       }
     }
   },
-  "aiChatNoticeSendFailed": "The message could not be saved. Your text is still here; try again.",
+  "aiChatNoticeSendFailed": "The message was not saved",
   "@aiChatNoticeSendFailed": {
     "description": "Note when storing the message failed."
-  },
-  "aiChatNoticeNoTools": "{model} does not use tools: the AI only sees variables and chips you attach, it does not read the library itself.",
-  "@aiChatNoticeNoTools": {
-    "description": "Gentle note when the model gets no tools.",
-    "placeholders": {
-      "model": {
-        "type": "String"
-      }
-    }
   },
   "aiChatChipNowPlaying": "Now playing",
   "@aiChatChipNowPlaying": {
@@ -11233,8 +11060,6 @@
   },
   "aiChatSkillStruckHint": "This skill cannot be sent yet",
   "@aiChatSkillStruckHint": {},
-  "aiChatSkillDrop": "Remove skill",
-  "@aiChatSkillDrop": {},
   "aiChatSkillUsed": "Skill used: {name}",
   "@aiChatSkillUsed": {
     "placeholders": {
@@ -11243,107 +11068,7 @@
       }
     }
   },
-  "aiChatSkillNoticeLyrics": "Skill {skill} needs {variable} but the playing song has no lyrics. Nothing was sent; your text is still here.",
-  "@aiChatSkillNoticeLyrics": {
-    "placeholders": {
-      "skill": {
-        "type": "String"
-      },
-      "variable": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatSkillNoticePlaying": "Skill {skill} needs {variable} but nothing is playing. Nothing was sent; your text is still here.",
-  "@aiChatSkillNoticePlaying": {
-    "placeholders": {
-      "skill": {
-        "type": "String"
-      },
-      "variable": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatSkillNoticeQueue": "Skill {skill} needs {variable} but the queue is empty. Nothing was sent; your text is still here.",
-  "@aiChatSkillNoticeQueue": {
-    "placeholders": {
-      "skill": {
-        "type": "String"
-      },
-      "variable": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatSkillNoticeGroupOff": "Skill {skill} needs {variable} but the “{group}” tool is off. Nothing was sent; your text is still here.",
-  "@aiChatSkillNoticeGroupOff": {
-    "placeholders": {
-      "skill": {
-        "type": "String"
-      },
-      "variable": {
-        "type": "String"
-      },
-      "group": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatSkillNoticeInput": "{variable} cannot be filled in skill {skill}. Fix the skill in Settings. Nothing was sent; your text is still here.",
-  "@aiChatSkillNoticeInput": {
-    "placeholders": {
-      "skill": {
-        "type": "String"
-      },
-      "variable": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatSkillNoticeOversize": "{variables} of skill {skill} is too large to send to {model}.",
-  "@aiChatSkillNoticeOversize": {
-    "placeholders": {
-      "variables": {
-        "type": "String"
-      },
-      "skill": {
-        "type": "String"
-      },
-      "model": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatSkillNoticeOversizeQueue": "{variable} of skill {skill} has {count} songs, over the limit {model} accepts.",
-  "@aiChatSkillNoticeOversizeQueue": {
-    "placeholders": {
-      "variable": {
-        "type": "String"
-      },
-      "skill": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      },
-      "model": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatSkillNoticeTooLarge": "Skill {skill} with this message is over the limit {model} accepts. Nothing was sent; your text is still here.",
-  "@aiChatSkillNoticeTooLarge": {
-    "placeholders": {
-      "skill": {
-        "type": "String"
-      },
-      "model": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatNoticeMissingValue": "The playing song has no value for {variable}, so it could not be filled. Nothing was sent; your text is still here.",
+  "aiChatNoticeMissingValue": "The playing song has no {variable}",
   "@aiChatNoticeMissingValue": {
     "placeholders": {
       "variable": {
@@ -11351,43 +11076,89 @@
       }
     }
   },
-  "aiChatSkillNoticeValue": "Skill {skill} needs {variable} but the playing song has no such value. Nothing was sent; your text is still here.",
-  "@aiChatSkillNoticeValue": {
+  "aiChatNoticeMissingUnavailable": "The AI cannot read the playing song",
+  "@aiChatNoticeMissingUnavailable": {},
+  "aiChatNoticeChipNotForAi": "This source does not let the AI use its data",
+  "@aiChatNoticeChipNotForAi": {},
+  "aiChatNoticeSkillTooLarge": "The skill is too long to send",
+  "@aiChatNoticeSkillTooLarge": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionEnterKey": "Enter key",
+  "@aiChatActionEnterKey": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionEnterKeyFor": "Enter the API key of {plugin}",
+  "@aiChatActionEnterKeyFor": {
+    "description": "Chat notice card.",
     "placeholders": {
-      "skill": {
-        "type": "String"
-      },
-      "variable": {
+      "plugin": {
         "type": "String"
       }
     }
   },
-  "aiChatNoticeMissingUnavailable": "The assistant cannot read the playing song, so {variable} cannot be filled. Nothing was sent; your text is still here.",
-  "@aiChatNoticeMissingUnavailable": {
+  "aiChatActionPickModelFor": "Choose a model for {plugin}",
+  "@aiChatActionPickModelFor": {
+    "description": "Chat notice card.",
     "placeholders": {
-      "variable": {
+      "plugin": {
         "type": "String"
       }
     }
   },
-  "aiChatSkillNoticeUnavailable": "Skill {skill} needs {variable} but the assistant cannot read the playing song. Nothing was sent; your text is still here.",
-  "@aiChatSkillNoticeUnavailable": {
+  "aiChatActionOpenSettings": "Settings",
+  "@aiChatActionOpenSettings": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionOpenSettingsOf": "Open the settings of {plugin}",
+  "@aiChatActionOpenSettingsOf": {
+    "description": "Chat notice card.",
     "placeholders": {
-      "skill": {
-        "type": "String"
-      },
-      "variable": {
+      "plugin": {
         "type": "String"
       }
     }
   },
-  "aiChatNoticeChipNotForAi": "The music source of the chip “{chip}” does not allow its data to be used with AI. Nothing was sent.",
-  "@aiChatNoticeChipNotForAi": {
+  "aiChatNoticeSkillNeedsFix": "This skill needs a fix",
+  "@aiChatNoticeSkillNeedsFix": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionOpenSkillSettings": "Open the skill settings",
+  "@aiChatActionOpenSkillSettings": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionOpenToolSettings": "Open the AI tool settings",
+  "@aiChatActionOpenToolSettings": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionPickOtherPlugin": "Choose another plugin",
+  "@aiChatActionPickOtherPlugin": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionFindLyricsShort": "Find lyrics",
+  "@aiChatActionFindLyricsShort": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionSendCount": "Send {count} songs",
+  "@aiChatActionSendCount": {
+    "description": "Chat notice card.",
     "placeholders": {
-      "chip": {
-        "type": "String"
+      "count": {
+        "type": "int"
       }
     }
+  },
+  "aiChatActionSendTrimmed": "Send short",
+  "@aiChatActionSendTrimmed": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionResend": "Send again",
+  "@aiChatActionResend": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionResendMessage": "Send the message again",
+  "@aiChatActionResendMessage": {
+    "description": "Chat notice card."
   },
   "aiSetServicesTitle": "AI services",
   "aiSetServicesHint": "Tap a service to open its plugin settings (API key, default model). New chats use the service you picked last in the chat.",
@@ -12469,6 +12240,15 @@
     }
   },
   "onlineServerDownMessage": "The source's server is not answering. Try again in a few minutes.",
+  "onlineInsecureTitle": "No secure connection to {source}.",
+  "@onlineInsecureTitle": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineInsecureMessage": "The source's server could not be verified. Try again later.",
   "onlineBusyTitle": "{source} is busy.",
   "@onlineBusyTitle": {
     "placeholders": {
@@ -13426,8 +13206,26 @@
       }
     }
   },
-  "cloudLockedMessage": "Sign in to Hilody under Settings › Account to go on. Your {name} accounts and the songs in your Library stay.",
+  "cloudLockedMessage": "Sign in to Hilody under Settings › Account to go on. Downloaded songs stay on this device but cannot play yet. Your {name} accounts and the songs in your Library stay.",
   "@cloudLockedMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudLockedOutTitle": "{name} needs Hilody Pro. This device has no Pro now.",
+  "@cloudLockedOutTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudLockedLapsedTitle": "Hilody has not been able to check Pro again for 30 days.",
+  "cloudLockedLapsedNoAccount": "Connect to the internet and open Hilody again to go on.",
+  "cloudLockedLapsedMessage": "Connect to the internet and open Hilody again to go on, without signing in to {name} again. Downloaded songs still play. Your {name} accounts and the songs in your Library stay.",
+  "@cloudLockedLapsedMessage": {
     "placeholders": {
       "name": {
         "type": "String"
@@ -13576,18 +13374,32 @@
   "@skinsSeekBarColourOwn": {
     "description": "Segmented option keeping the colours declared by the skin."
   },
-  "skinsSeekBarColourOwnDesc": "Keeps the colors the skin sets. Changing the color on the Seek bar page does not affect this style.",
+  "skinsSeekBarColourOwnDesc": "The Color section at the bottom of the page does not change this skin.",
   "@skinsSeekBarColourOwnDesc": {
     "description": "Description under the Colour row when the skin keeps its own colours."
-  },
-  "skinsSeekBarColourRoleOnly": "This skin sets no colors of its own, so it follows the Color section of the Seek bar page.",
-  "@skinsSeekBarColourRoleOnly": {
-    "description": "Note in a skin's customise sheet when the skin uses only theme colour roles."
   },
   "skinsSeekBarRemove": "Remove skin",
   "@skinsSeekBarRemove": {
     "description": "Tooltip and accessible label of the delete icon button in a skin's customise sheet."
   },
+  "skinsSeekBarRemoveNamed": "Remove skin {style}",
+  "@skinsSeekBarRemoveNamed": {
+    "placeholders": {
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsSeekBarUnreadableDialogTitle": "Cannot read “{style}”",
+  "@skinsSeekBarUnreadableDialogTitle": {
+    "placeholders": {
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsSeekBarUnreadableClose": "Close",
+  "skinsSeekBarUnreadableTitle": "The skin cannot be read.",
   "skinsSeekBarLockedImage": "Skin image",
   "@skinsSeekBarLockedImage": {
     "description": "Value chip shown on the locked Thumb row when a skin provides an image thumb."
@@ -13595,26 +13407,6 @@
   "skinsSeekBarLockedLottie": "Skin Lottie",
   "@skinsSeekBarLockedLottie": {
     "description": "Value chip shown on the locked Thumb row when a skin provides a Lottie thumb."
-  },
-  "skinsSeekBarLockedWaveEffect": "Always off with a skin: the effect belongs to the skin.",
-  "@skinsSeekBarLockedWaveEffect": {
-    "description": "Reason shown under the locked Seek feedback row of a wave-based skin."
-  },
-  "skinsSeekBarLockedFlatEffect": "Always off with a skin: the effect (thumb, particles, glow) belongs to the skin.",
-  "@skinsSeekBarLockedFlatEffect": {
-    "description": "Reason shown under the locked Effect while playing row of a flat-based skin."
-  },
-  "skinsSeekBarLockedImageReason": "The skin uses its own image thumb.",
-  "@skinsSeekBarLockedImageReason": {
-    "description": "Reason shown under the locked Thumb row when a skin provides an image thumb."
-  },
-  "skinsSeekBarLockedLottieReason": "The skin uses its own Lottie thumb.",
-  "@skinsSeekBarLockedLottieReason": {
-    "description": "Reason shown under the locked Thumb row when a skin provides a Lottie thumb."
-  },
-  "skinsSeekBarUnreadableTitle": "The skin cannot be read.",
-  "@skinsSeekBarUnreadableTitle": {
-    "description": "Notice title in an unreadable skin's sheet."
   },
   "skinsSeekBarUnreadableBroken": "skin.json or its assets cannot be read.",
   "@skinsSeekBarUnreadableBroken": {

@@ -12,7 +12,7 @@ import 'playback_time_label.dart';
 import 'seek_settling.dart';
 
 /// The turntable's arm bound to the player, as the seek bar it replaces. A
-/// position tick rebuilds this alone.
+/// moved head rebuilds this alone.
 class PlaybackTonearm extends ConsumerStatefulWidget {
   const PlaybackTonearm({
     super.key,
@@ -39,7 +39,7 @@ class _PlaybackTonearmState extends ConsumerState<PlaybackTonearm>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     ref.listen(playbackPositionProvider, (_, next) => landed(next.value));
-    final pos = ref.watch(playbackPositionProvider).value;
+    final pos = watchBarPosition(ref, kWindowPixelWidth(context));
     final duration = pos?.seekDuration;
     final entryId = pos?.entryId;
     final scrubbed = ref.watch(

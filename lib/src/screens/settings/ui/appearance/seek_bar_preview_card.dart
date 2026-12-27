@@ -9,11 +9,14 @@ import '../../../../playback/domain/seek_bar_style.dart';
 import '../../../../playback/domain/seek_style_draw.dart';
 import '../../../../playback/domain/seek_style_resolver.dart';
 import '../../../../playback/state/installed_seek_styles_provider.dart';
+import '../../../../playback/state/installed_skin_seek_styles_provider.dart';
 import '../../../../playback/state/seek_bar_style_provider.dart';
 import '../../../../playback/state/seek_skin_random_provider.dart';
+import '../../../../playback/state/seek_style_draw_provider.dart';
 import 'seek_bar_preview_clock.dart';
 import 'seek_bar_draw_views.dart';
 import 'seek_bar_preview_draw.dart';
+import 'seek_bar_skin_retry.dart';
 import 'seek_bar_style_labels.dart' show seekBarDrawnTitle;
 import '../../../../foundation/format/duration_clock.dart';
 
@@ -21,7 +24,7 @@ import '../../../../foundation/format/duration_clock.dart';
 /// [clock], with the elapsed and total time under it. Touch, drag, drag up to
 /// cancel and the keys seek the pretend clock; nothing reaches the player.
 /// While a finger holds the bar the elapsed time follows it and the clock
-/// waits. Used by the preview block and by the customise sheet.
+/// waits. Used by the preview block.
 class SeekDemoBar extends ConsumerStatefulWidget {
   const SeekDemoBar({
     super.key,
@@ -32,7 +35,7 @@ class SeekDemoBar extends ConsumerStatefulWidget {
   }) : draw = null;
 
   /// A bar of an already resolved style (a plugin, or a built-in with its
-  /// options): the sheet of a plugin and the Xem trước block use it.
+  /// options): the Xem trước block uses it.
   const SeekDemoBar.draw({
     super.key,
     required this.clock,
@@ -134,27 +137,31 @@ class _SeekDemoBarState extends ConsumerState<SeekDemoBar> {
   }
 }
 
-/// The "Xem trước" block of the seek bar page: the bar on the pretend clock
-/// (the chosen style, or the ★ style while the playing track has no waveform),
-/// a small play / pause button and the one line that says how to try seeking;
-/// a footer "Đang dùng: X" with the tonal "Tuỳ chỉnh" button, then a notice per
-/// state under the card.
+/// The "Xem trước" card of the seek bar page, a sliver: the bar on the pretend
+/// clock (the chosen style, or the ★ style while the playing track has no
+/// waveform), which stays on screen while the rest of the card scrolls under
+/// it; then a small play / pause button with the line that says how to try
+/// seeking, a notice per state, and [tune] (the Tuỳ chỉnh block).
 class SeekPreviewCard extends ConsumerWidget {
   const SeekPreviewCard({
     super.key,
     required this.clock,
-    required this.onCustomise,
     this.useRandomSkins = false,
+    this.tuning = false,
+    this.tune,
   });
 
   final SeekPreviewClock clock;
 
-  /// Opens the sheet of the style in use.
-  final VoidCallback onCustomise;
-
   /// When true (`SeekBarSkinsPage`), follows [seekRandomResolvedStyleProvider]
   /// so random-per-song picks preview live.
   final bool useRandomSkins;
+
+  /// Tuỳ chỉnh is open: the chosen style is drawn over the sample even while
+  /// the playing track has no waveform, or its options would change nothing.
+  final bool tuning;
+
+  final Widget? tune;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -165,79 +172,154 @@ class SeekPreviewCard extends ConsumerWidget {
           ? seekRandomResolvedStyleProvider
           : resolvedSeekStyleProvider,
     );
-    final draw = ref.watch(
+    var draw = ref.watch(
       useRandomSkins ? seekSkinsPreviewDrawProvider : seekPreviewDrawProvider,
     );
     // Pending (a stored plugin while the plugins load): no name, no notice.
     final pending = resolved.mainPending || draw.draw == null;
-    final name = seekBarDrawnTitle(l10n, resolved.shownMain);
-    final unreadableSkin = resolved.unreadableSkinMain;
-    final notices = <(IconData, String, String?)>[
-      if (!pending && unreadableSkin != null)
-        (
-          KIcons.errorCircle,
-          l10n.skinsSeekBarNoticeUnreadable(unreadableSkin.name),
-          unreadableSkin.name,
+    final sample = !pending && tuning && draw.fallbackShown;
+    final star = sample ? seekBarDrawnTitle(l10n, draw.draw!.drawn) : '';
+    if (sample) {
+      draw = SeekPreviewDraw(
+        draw: ref.watch(
+          useRandomSkins ? seekRandomMainDrawProvider : seekMainDrawProvider,
         ),
-      if (MediaQuery.disableAnimationsOf(context))
-        (KIcons.info, l10n.settingsSeekBarNoticeReduceMotion, null),
-      if (!pending && draw.fallbackShown)
-        (
-          KIcons.info,
-          l10n.settingsSeekBarNoticeNoWave(
-            seekBarDrawnTitle(l10n, draw.draw!.drawn),
-            name,
-          ),
-          null,
-        ),
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Material(
-          color: scheme.surfaceContainerLow,
-          shape: KShape.of(KRadius.lg),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              KSpace.x3,
-              KSpace.x3,
-              KSpace.x3,
-              KSpace.x2,
+      );
+    }
+    final unreadable = pending ? null : resolved.unreadableSkinMain;
+    final raw = unreadable == null
+        ? null
+        : ref.watch(
+            installedSkinSeekStylesProvider.select(
+              (a) => a.value?.byId[unreadable.installId],
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (draw.draw case final drawn?)
-                  SeekDemoBar.draw(
-                    clock: clock,
-                    draw: drawn,
-                    levels: draw.levels,
-                    skinBleed: seekSkinBleedCard,
-                  )
-                else
-                  const SizedBox(height: seekBandHeight),
-                const KGap(6),
-                _playRow(context, l10n, scheme),
-                const KGap(KSpace.x2),
-                _footer(context, l10n, scheme, name, pending),
-              ],
-            ),
+          );
+    final retry =
+        raw != null &&
+            canRetrySkinDecode(raw, ref.watch(skinDecodeFailuresProvider))
+        ? () => retrySkinDecode(context, raw)
+        : null;
+    final color = scheme.surfaceContainerLow;
+    // Built here, not in the layout builder, so scrolling does not rebuild it.
+    final bar = draw.draw == null
+        ? const SizedBox(height: seekBandHeight, width: double.infinity)
+        : SeekDemoBar.draw(
+            clock: clock,
+            draw: draw.draw!,
+            levels: draw.levels,
+            skinBleed: seekSkinBleedCard,
+          );
+    // The time bubble floats above the bar and the list cuts it at its top
+    // edge, where the bar is held while the card scrolls.
+    final headRoom = KSeekTimeBubble.reachOf(context);
+    return DecoratedSliver(
+      decoration: BoxDecoration(color: color, borderRadius: KRadius.lg),
+      sliver: SliverMainAxisGroup(
+        slivers: [
+          SliverLayoutBuilder(
+            builder: (context, constraints) {
+              // Stuck at the top: square, with a line where the rest passes.
+              final stuck = constraints.scrollOffset > 0;
+              return PinnedHeaderSliver(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: color,
+                    borderRadius: stuck
+                        ? null
+                        : BorderRadius.vertical(top: KRadius.lg.topLeft),
+                    border: stuck
+                        ? Border(
+                            bottom: BorderSide(color: scheme.outlineVariant),
+                          )
+                        : null,
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      KSpace.x3,
+                      headRoom,
+                      KSpace.x3,
+                      0,
+                    ),
+                    child: bar,
+                  ),
+                ),
+              );
+            },
           ),
-        ),
-        for (final (icon, message, emphasis) in notices) ...[
-          const KGap(KSpace.x2),
-          KInlineNotice(
-            icon: icon,
-            message: message,
-            emphasis: emphasis,
-            tone: icon == KIcons.errorCircle
-                ? KInlineNoticeTone.error
-                : KInlineNoticeTone.normal,
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: KSpace.x1),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: KSpace.x3),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const KGap(6),
+                        _playRow(context, l10n, scheme),
+                        if (unreadable != null)
+                          _notice(
+                            KIcons.errorCircle,
+                            l10n.skinsSeekBarNoticeUnreadable(unreadable.name),
+                            tone: KInlineNoticeTone.error,
+                            emphasis: unreadable.name,
+                            actionLabel: retry == null
+                                ? null
+                                : l10n.pluginsRetry,
+                            onAction: retry,
+                          ),
+                        if (MediaQuery.disableAnimationsOf(context))
+                          _notice(
+                            KIcons.info,
+                            l10n.settingsSeekBarNoticeReduceMotion,
+                          ),
+                        if (sample)
+                          _notice(
+                            KIcons.info,
+                            l10n.settingsSeekBarNoticeSampleWave(star),
+                          )
+                        else if (!pending && draw.fallbackShown)
+                          _notice(
+                            KIcons.info,
+                            l10n.settingsSeekBarNoticeNoWave(
+                              seekBarDrawnTitle(l10n, draw.draw!.drawn),
+                              seekBarDrawnTitle(l10n, resolved.shownMain),
+                            ),
+                          ),
+                        const KGap(KSpace.x2),
+                      ],
+                    ),
+                  ),
+                  ?tune,
+                ],
+              ),
+            ),
           ),
         ],
-      ],
+      ),
     );
   }
+
+  Widget _notice(
+    IconData icon,
+    String message, {
+    KInlineNoticeTone tone = KInlineNoticeTone.normal,
+    String? emphasis,
+    String? actionLabel,
+    VoidCallback? onAction,
+  }) => Padding(
+    padding: const EdgeInsets.only(top: KSpace.x2),
+    child: KInlineNotice(
+      icon: icon,
+      message: message,
+      emphasis: emphasis,
+      tone: tone,
+      actionLabel: actionLabel,
+      onAction: onAction,
+    ),
+  );
 
   Widget _playRow(
     BuildContext context,
@@ -267,52 +349,4 @@ class SeekPreviewCard extends ConsumerWidget {
       ),
     ],
   );
-
-  /// "Đang dùng: **X**" and the tonal button; the style name is not repeated
-  /// in the button's label.
-  Widget _footer(
-    BuildContext context,
-    AppLocalizations l10n,
-    ColorScheme scheme,
-    String name,
-    bool pending,
-  ) {
-    final text = Theme.of(context).textTheme.bodyMedium;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: scheme.outlineVariant)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.only(top: KSpace.x2),
-        child: Row(
-          children: [
-            Expanded(
-              child: pending
-                  ? const SizedBox.shrink()
-                  : Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(text: '${l10n.settingsSeekBarInUse} '),
-                          TextSpan(
-                            text: name,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                        ],
-                      ),
-                      style: text,
-                    ),
-            ),
-            const KGap(KSpace.x2),
-            KModalButton(
-              label: l10n.settingsSeekBarTune,
-              semanticLabel: l10n.settingsSeekBarTuneFor(name),
-              emphasis: KModalEmphasis.tonal,
-              icon: KIcons.customise,
-              onPressed: pending ? null : onCustomise,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }

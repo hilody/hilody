@@ -422,6 +422,9 @@
     }
   },
   "playbackStopAndClear": "Dừng phát",
+  "playbackBubbleShow": "Hiện trình phát",
+  "playbackBubbleChangeStyle": "Đổi kiểu",
+  "playbackSwitchToBubble": "Đổi sang bong bóng",
   "playbackStoppedAnnouncement": "Đã dừng phát",
   "playbackNoticeFirstTrack": "Đây là bài đầu",
   "playbackNoticeQueueEnd": "Hết hàng đợi",
@@ -506,6 +509,7 @@
   "playbackRowFileMissing": "Không tìm thấy tệp",
   "playbackRowFileUnreadable": "Chưa đọc được tệp",
   "playbackRowSourceNoAnswer": "{source} chưa trả lời",
+  "playbackRowInsecure": "Không tạo được kết nối bảo mật tới nguồn này",
   "playbackRowRemoved": "Đã loại khỏi thư viện",
   "playbackRowNoPermission": "Thiếu quyền đọc nhạc",
   "playbackRowPlay": "Phát bài này",
@@ -613,6 +617,17 @@
   },
   "playbackNoticeFailedFormat": "Không phát được “{title}”: Hilody chưa phát được định dạng của {source}",
   "@playbackNoticeFailedFormat": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeFailedSecure": "Không phát được “{title}”: không tạo được kết nối bảo mật tới {source}",
+  "@playbackNoticeFailedSecure": {
     "placeholders": {
       "title": {
         "type": "String"
@@ -1292,6 +1307,15 @@
     "placeholders": {
       "hours": {
         "type": "int"
+      }
+    }
+  },
+  "librarySelectionCleared": "{count, plural, other{Đã bỏ chọn {count} bài}}",
+  "@librarySelectionCleared": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -4304,10 +4328,6 @@
   "@tagEditLookupOffline": {
     "description": "Song lookup: tagEditLookupOffline"
   },
-  "tagEditLookupAllOff": "Mọi nguồn đang tắt. Mở danh sách nguồn để tìm ở một nguồn.",
-  "@tagEditLookupAllOff": {
-    "description": "Song lookup: tagEditLookupAllOff"
-  },
   "tagEditLookupSourceBusy": "{source} đang bận",
   "@tagEditLookupSourceBusy": {
     "description": "Song lookup: tagEditLookupSourceBusy",
@@ -4354,14 +4374,14 @@
   "settingsNativeVersions": "Thư viện native",
   "settingsSaveFailed": "Không lưu được cài đặt. Thay đổi chỉ giữ tới khi đóng app.",
   "settingsRootAppearance": "Giao diện",
-  "settingsRootAppearanceDesc": "Chủ đề, ngôn ngữ, màu, chữ, thanh tua, tab",
+  "settingsRootAppearanceDesc": "Chủ đề, ngôn ngữ, màu, chữ, thanh tua, kiểu lời, tab",
   "settingsRootLibrary": "Thư viện",
   "settingsRootLibraryDesc": "Thư mục nhạc, quét, tách nghệ sĩ",
   "settingsRootLibraryMissingPermission": " · thiếu quyền nhạc",
   "settingsRootPlayback": "Phát nhạc",
   "settingsRootPlaybackDesc": "Liền mạch, âm thanh, ReplayGain, lịch sử nghe",
   "settingsRootLyrics": "Lời bài",
-  "settingsRootLyricsDesc": "Hiển thị lời, tìm và lưu lời, nguồn lời, dịch",
+  "settingsRootLyricsDesc": "Phiên âm, tìm và lưu lời, nguồn lời, dịch",
   "settingsRootPlugins": "Plugin",
   "settingsRootPluginsDesc": "Plugin đã cài, kho plugin, cập nhật",
   "settingsRootAi": "Trò chuyện AI",
@@ -4407,8 +4427,6 @@
   "settingsAppearanceFont": "Phông chữ",
   "settingsAppearanceTextSize": "Cỡ chữ",
   "settingsAppearanceDisplayTitle": "Hiển thị",
-  "settingsAppearanceNowPlayingCover": "Bìa Now Playing",
-  "settingsCoverSection": "Kiểu bìa",
   "settingsCoverHint": "Chỉ đổi màn Đang phát trên điện thoại. Mini player, danh sách và thông báo giữ bìa vuông. Bài không có ảnh bìa vẫn giữ kiểu, với ảnh mặc định.",
   "settingsCoverSquare": "Vuông",
   "settingsCoverSquareDesc": "Ảnh bo góc ở giữa",
@@ -4421,6 +4439,14 @@
   "settingsCoverTurntable": "Mâm đĩa",
   "settingsCoverTurntableDesc": "Đĩa lớn phía trên, cần đĩa để tua",
   "settingsAppearanceSeekBar": "Thanh tua",
+  "settingsNowPlaying": "Now Playing",
+  "settingsNowPlayingCover": "Bìa",
+  "settingsNowPlayingLyrics": "Lời",
+  "settingsNowPlayingValue": "Bìa: {cover} · Lời: {lyrics}",
+  "settingsStripPosition": "{name}, {index} trên {count}",
+  "settingsStripBack": "Cuộn sang trái",
+  "settingsStripForward": "Cuộn sang phải",
+  "settingsSeekBarAllTitle": "Tất cả kiểu thanh tua",
   "settingsAppearanceWindowFrame": "Khung cửa sổ của hệ thống",
   "settingsSeekBarStyleBars": "Vạch",
   "settingsSeekBarStyleDots": "Chấm",
@@ -4438,7 +4464,7 @@
   "settingsSeekBarFlatCaption": "Mọi bài, không cần dạng sóng",
   "settingsSeekBarPreviewHint": "Chạm hoặc kéo để thử tua · kéo lên để huỷ",
   "settingsSeekBarStylesTitle": "Kiểu thanh tua",
-  "settingsSeekBarStylesHint": "Dùng ở Now Playing và màn lời. Mini player và thanh phát nhạc giữ thanh phẳng.\n\nChạm để dùng ngay. Chạm lần nữa kiểu đang dùng hoặc chạm giữ bất kỳ kiểu nào để tuỳ chỉnh riêng kiểu đó.",
+  "settingsSeekBarStylesHint": "Dùng ở Now Playing và màn lời. Mini player và thanh phát nhạc giữ thanh phẳng.\n\nChạm để dùng ngay. Chạm giữ một kiểu để dùng và mở Tuỳ chỉnh của kiểu đó.",
   "settingsSeekBarFallbackMark": "Kiểu dự phòng",
   "settingsSeekBarCardSelectedHint": "{style}, đang dùng. Chạm để tuỳ chỉnh",
   "@settingsSeekBarCardSelectedHint": {
@@ -4459,16 +4485,7 @@
   },
   "settingsSeekBarFallbackPickerTitle": "Kiểu dự phòng ★",
   "settingsSeekBarFallbackNoWave": "Không cần dạng sóng",
-  "settingsSeekBarCustomiseTitle": "Tuỳ chỉnh · {style}",
-  "@settingsSeekBarCustomiseTitle": {
-    "placeholders": {
-      "style": {
-        "type": "String"
-      }
-    }
-  },
   "settingsSeekBarCustomiseClose": "Đóng",
-  "settingsSeekBarSheetSubline": "Kiểu có sẵn",
   "settingsSeekBarDescBars": "Vạch đứng vẽ từ dạng sóng của bài.",
   "settingsSeekBarDescDots": "Cột chấm vẽ từ dạng sóng của bài.",
   "settingsSeekBarDescLine": "Đường bao mềm vẽ từ dạng sóng của bài.",
@@ -4492,22 +4509,10 @@
       }
     }
   },
-  "settingsSeekBarFallbackSwitch": "Kiểu dự phòng ★",
-  "settingsSeekBarFallbackSwitchOn": "Đang dùng khi bài chưa có dạng sóng. Luôn cần một kiểu dự phòng: bật ở kiểu khác để thay.",
-  "settingsSeekBarFallbackSwitchOff": "Dùng kiểu này khi bài chưa có dạng sóng. Không đổi kiểu đang chọn.",
-  "settingsSeekBarFallbackMoved": "★ Kiểu dự phòng: {style}.",
-  "@settingsSeekBarFallbackMoved": {
-    "placeholders": {
-      "style": {
-        "type": "String"
-      }
-    }
-  },
   "settingsSeekBarRowStroke": "Nét",
   "settingsSeekBarOptSolid": "Liền",
   "settingsSeekBarOptDots": "Chấm",
   "settingsSeekBarOptDashes": "Đoạn",
-  "settingsSeekBarInUse": "Đang dùng:",
   "settingsSeekBarTune": "Tuỳ chỉnh",
   "settingsSeekBarTuneFor": "Tuỳ chỉnh {style}",
   "@settingsSeekBarTuneFor": {
@@ -4529,6 +4534,7 @@
       }
     }
   },
+  "settingsSeekBarNoticeSampleWave": "Đang xem bằng dạng sóng mẫu. Bài này chưa có dạng sóng nên khi phát sẽ hiện ★ {style}.",
   "settingsSeekBarColourTitle": "Màu",
   "settingsSeekBarColourHint": "Dùng chung cho mọi kiểu, trừ skin đang giữ màu riêng.",
   "settingsSeekBarColourReset": "Đặt lại màu: Màu app · Một màu",
@@ -5040,8 +5046,7 @@
   },
   "settingsSeekBarSheetColourRow": "Màu",
   "settingsSeekBarColourMine": "Màu của tôi",
-  "settingsSeekBarColourMineDesc": "Dùng phần Màu ở trang Thanh tua. Thông số bên dưới không đổi.",
-  "settingsSeekBarLockedOff": "Tắt",
+  "settingsSeekBarColourMineDesc": "Theo mục Màu ở cuối trang.",
   "settingsLibraryExcludedRescanning": "Đã loại trừ “{name}” · đang quét lại",
   "@settingsLibraryExcludedRescanning": {
     "placeholders": {
@@ -5243,15 +5248,30 @@
   "@settingsSongSources": {
     "description": "Settings, Library: section of the song info plugins"
   },
-  "settingsSongSourceSwitch": "{name}: dùng khi tìm thông tin bài",
-  "@settingsSongSourceSwitch": {
-    "description": "Spoken label of a song info source switch",
+  "settingsSongSourcesHint": "Khi tìm thông tin bài, Hilody hỏi mọi nguồn đã cài, bạn chọn kết quả đúng. Muốn bỏ một nguồn thì gỡ ở trang plugin của nó.",
+  "settingsSongSourcesEmpty": "Chưa cài plugin nào tìm được thông tin bài.",
+  "settingsSongSourceAdd": "Thêm nguồn thông tin bài",
+  "settingsSourcesCountProblems": "{count} nguồn · {problems} cần xem",
+  "@settingsSourcesCountProblems": {
     "placeholders": {
-      "name": {
-        "type": "String"
+      "count": {
+        "type": "int"
+      },
+      "problems": {
+        "type": "int"
       }
     }
   },
+  "settingsSourcesShowAll": "{count, plural, other{Xem tất cả {count} nguồn}}",
+  "@settingsSourcesShowAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSourcesShowLess": "Thu gọn",
+  "settingsSourcesLoading": "Đang đọc plugin đã cài…",
   "sleepTimerHint": "Chạm một mục là bắt đầu ngay.",
   "sleepTimerCancel": "Huỷ",
   "sleepTimerSectionDuration": "Sau một khoảng",
@@ -6162,7 +6182,8 @@
   "lyricsOpenScreen": "Mở màn lời",
   "lyricsPlaceRow": "Lời ở Đang phát…",
   "lyricsStyleSetting": "Kiểu lời",
-  "lyricsStyleBuiltIn": "Có sẵn",
+  "lyricsStyleAll": "Tất cả kiểu lời",
+  "lyricsSettingsRomanizeRow": "Lời tiếng Nhật, Trung, Hàn",
   "lyricsStyleList": "Danh sách",
   "lyricsStyleListDesc": "Các câu xếp thành danh sách, câu đang hát sáng lên.",
   "lyricsStyleChat": "Chat hai phía",
@@ -6195,10 +6216,8 @@
   "lyricsStyleReplyDesc": "Không áp dụng khi bản dịch đang ở kiểu Thay dòng.",
   "lyricsStyleUsing": "Đang dùng {name}.",
   "lyricsHiddenNotice": "Đã ẩn lời tới bài sau. Mở lại ở ⋮.",
-  "lyricsPlaceSetting": "Lời ở Đang phát",
-  "lyricsPlaceSection": "Kiểu",
   "lyricsPlaceHint": "Chỉ đổi màn Đang phát trên điện thoại. Màn lời bài hát không đổi.",
-  "lyricsPlaceSmallScreens": "Trên máy màn nhỏ, Trên bìa, Dưới bìa và Dưới tên tự hiện thành Thẻ.",
+  "lyricsPlaceSmallScreens": "Trên máy màn nhỏ, lời tự hiện thành Thẻ.",
   "lyricsPlaceCard": "Thẻ",
   "lyricsPlaceCover": "Trên bìa",
   "lyricsPlaceUnder": "Dưới bìa",
@@ -6224,7 +6243,6 @@
   "lyricsStatePlainAction": "Xem cả lời",
   "lyricsStateNotFound": "Đã tìm, không thấy lời",
   "lyricsStateFindMore": "Tìm thêm",
-  "lyricsStateAllOff": "Nguồn lời đang tắt",
   "lyricsStateNoneLocal": "Chưa có lời trong máy",
   "lyricsStateSearchOnline": "Tìm trực tuyến",
   "lyricsStateNone": "Không có lời",
@@ -6282,6 +6300,7 @@
   "lyricsSettingsDisplay": "Hiển thị lời",
   "lyricsSettingsFind": "Tìm và lưu lời",
   "lyricsSettingsSources": "Nguồn lời trực tuyến",
+  "lyricsSettingsSourcesEmpty": "Chưa cài nguồn lời nào.",
   "lyricsSettingsWhere": "Nơi hiện lời",
   "lyricsSettingsTranslation": "Dịch lời",
   "lyricsSettingsSpeech": "Tạo lời từ âm thanh",
@@ -6312,7 +6331,7 @@
   "lyricsSettingsKeepAwake": "Giữ màn hình sáng",
   "lyricsSettingsKeepAwakeDesc": "Màn hình không tắt khi đang mở màn lời.",
   "lyricsSettingsAutoFind": "Tự tìm lời khi bài không có lời",
-  "lyricsSettingsAutoFindDesc": "Tìm ở các nguồn lời đang bật khi bài không có lời trong máy.",
+  "lyricsSettingsAutoFindDesc": "Tìm ở các nguồn lời đã cài khi bài không có lời trong máy. Tắt mục này thì Hilody không tự gửi tên bài đến nguồn lời nữa.",
   "lyricsSettingsLocalFirst": "Lời trong máy",
   "lyricsSettingsLocalFirstCaption": "Lời đồng bộ luôn được chọn trước lời thường.",
   "lyricsSettingsLocalTag": "Lời trong tệp nhạc trước",
@@ -6353,7 +6372,7 @@
   },
   "lyricsSettingsAddSpeech": "Thêm plugin chuyển giọng nói",
   "lyricsSearchingTitle": "Đang tìm lời…",
-  "lyricsSearchingMessage": "{count, plural, other{Bài này chưa có lời trong máy · đang tìm ở {count} nguồn đang bật.}}",
+  "lyricsSearchingMessage": "{count, plural, other{Bài này chưa có lời trong máy · đang tìm ở {count} nguồn.}}",
   "@lyricsSearchingMessage": {
     "placeholders": {
       "count": {
@@ -6363,7 +6382,7 @@
   },
   "lyricsNoneAutoOffMessage": "Không có lời trong tệp hay tệp .lrc cạnh bài. Tự tìm đang tắt.",
   "lyricsFindManually": "Tìm thủ công…",
-  "lyricsNotFoundAsked": "{count, plural, other{Đã tìm ở {count} nguồn đang bật.}}",
+  "lyricsNotFoundAsked": "{count, plural, other{Đã tìm ở {count} nguồn.}}",
   "@lyricsNotFoundAsked": {
     "placeholders": {
       "count": {
@@ -6371,21 +6390,12 @@
       }
     }
   },
-  "lyricsNotFoundOff": "{count, plural, other{{count} nguồn khác đang tắt.}}",
-  "@lyricsNotFoundOff": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "lyricsNotFoundAllOff": "Không có lời trong máy · mọi nguồn lời trực tuyến đang tắt.",
   "lyricsNoSourceMessage": "Bài này không có lời trong máy và chưa có nguồn lời trực tuyến.",
   "lyricsAddSource": "Thêm nguồn lời trực tuyến",
   "lyricsInstrumentalTitle": "Nhạc không lời",
   "lyricsInstrumentalMessage": "Nguồn lời ghi bài này là nhạc không lời.",
   "lyricsInstrumentalFindOnline": "Không phải? Tìm lời trực tuyến…",
-  "lyricsFailNetwork": "{count, plural, other{Lỗi mạng khi tìm ở {count} nguồn đang bật}}",
+  "lyricsFailNetwork": "{count, plural, other{Lỗi mạng khi tìm ở {count} nguồn}}",
   "@lyricsFailNetwork": {
     "placeholders": {
       "count": {
@@ -6452,7 +6462,7 @@
   "lyricsOnlineKept": "đã giữ",
   "lyricsOnlineRemoved": "plugin đã gỡ",
   "lyricsOnlineInstrumental": "Nhạc không lời",
-  "lyricsStatusSearching": "{count, plural, other{Không có lời trên máy · đang tìm ở {count} nguồn đang bật}}",
+  "lyricsStatusSearching": "{count, plural, other{Không có lời trên máy · đang tìm ở {count} nguồn}}",
   "@lyricsStatusSearching": {
     "placeholders": {
       "count": {
@@ -6460,7 +6470,7 @@
       }
     }
   },
-  "lyricsStatusNotFound": "{count, plural, other{Không tìm thấy lời, kể cả ở {count} nguồn đang bật}}",
+  "lyricsStatusNotFound": "{count, plural, other{Không tìm thấy lời, kể cả ở {count} nguồn}}",
   "@lyricsStatusNotFound": {
     "placeholders": {
       "count": {
@@ -6470,7 +6480,6 @@
   },
   "lyricsStatusAutoOff": "Không có lời trên máy · tự tìm đang tắt",
   "lyricsStatusNoSource": "Không có lời trên máy · chưa có nguồn trực tuyến",
-  "lyricsStatusAllOff": "Không có lời trên máy · mọi nguồn trực tuyến đang tắt",
   "lyricsStatusFailed": "Chưa tìm được lời · {reason}",
   "@lyricsStatusFailed": {
     "placeholders": {
@@ -6501,21 +6510,10 @@
       }
     }
   },
-  "lyricsFindOnlineSub": "{on} nguồn đang bật · {off} đang tắt",
+  "lyricsFindOnlineSub": "{count, plural, other{{count} nguồn}}",
   "@lyricsFindOnlineSub": {
     "placeholders": {
-      "on": {
-        "type": "int"
-      },
-      "off": {
-        "type": "int"
-      }
-    }
-  },
-  "lyricsFindOnlineSubAllOff": "Mọi nguồn đang tắt ({off}) · chỉ tìm khi bạn bấm",
-  "@lyricsFindOnlineSubAllOff": {
-    "placeholders": {
-      "off": {
+      "count": {
         "type": "int"
       }
     }
@@ -6539,18 +6537,6 @@
       }
     }
   },
-  "lyricsPickerGroupOff": "{name} · đang tắt · {count}",
-  "@lyricsPickerGroupOff": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "lyricsPickerBadgeOff": "Nguồn đang tắt",
   "lyricsPickerDeltaEqual": "±0 s",
   "lyricsPickerDeltaEqualTip": "Bằng thời lượng bài",
   "lyricsPickerDeltaLonger": "+{seconds} s",
@@ -6661,21 +6647,7 @@
       }
     }
   },
-  "lyricsPickerMoreTitle": "Chưa thấy lời ưng ý?",
-  "lyricsPickerMoreBody": "{count, plural, other{Còn {count} nguồn đang tắt: {names}. Chỉ tìm khi bạn bấm, cài đặt không đổi.}}",
-  "@lyricsPickerMoreBody": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "names": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsPickerMoreAction": "Tìm",
-  "lyricsPickerEmptyNone": "Chưa có nguồn nào đang bật",
-  "lyricsPickerEmptyNotFound": "{count, plural, other{Không tìm thấy trong {count} nguồn đang bật}}",
+  "lyricsPickerEmptyNotFound": "{count, plural, other{Không tìm thấy trong {count} nguồn}}",
   "@lyricsPickerEmptyNotFound": {
     "placeholders": {
       "count": {
@@ -6683,26 +6655,6 @@
       }
     }
   },
-  "lyricsPickerEmptyOff": "{count, plural, other{Còn {count} nguồn đang tắt ({names}). Chỉ tìm khi bạn bấm.}}",
-  "@lyricsPickerEmptyOff": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "names": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsPickerEmptyAction": "{count, plural, other{Tìm trong {count} nguồn đang tắt}}",
-  "@lyricsPickerEmptyAction": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "lyricsPickerAllAsked": "Đã tìm cả nguồn đang tắt cho bài này. Cài đặt nguồn không đổi.",
   "lyricsPickerPreview": "Xem trước",
   "lyricsPickerPreviewFrom": "Xem trước · {name}",
   "@lyricsPickerPreviewFrom": {
@@ -6734,17 +6686,6 @@
     }
   },
   "lyricsPickerSourcesNone": "Không có kết quả",
-  "lyricsPickerSourcesOff": "ĐANG TẮT",
-  "lyricsPickerSourcesOffCaption": "Chỉ được tìm khi bạn bấm Tìm.",
-  "lyricsPickerSourcesOffResults": "{count, plural, other{{count} kết quả · nguồn đang tắt}}",
-  "@lyricsPickerSourcesOffResults": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "lyricsPickerSourcesNotAsked": "Chưa tìm",
   "lyricsPickerClearSearch": "Xoá chữ trong ô tìm",
   "lyricsKeepFailed": "Không lưu được lời. Thử lại sau.",
   "lyricsToastKept": "Đã giữ bản {plugin} cho bài này",
@@ -6765,19 +6706,16 @@
       }
     }
   },
-  "lyricsSettingsAutoFindNone": "Chưa có nguồn lời nào đang bật · bật một nguồn ở dưới",
-  "lyricsSettingsSourcesCount": "{on} / {total} nguồn đang bật",
+  "lyricsSettingsAutoFindNone": "Chưa cài nguồn lời nào · thêm ở dưới",
+  "lyricsSettingsSourcesCount": "{count, plural, other{{count} nguồn}}",
   "@lyricsSettingsSourcesCount": {
     "placeholders": {
-      "on": {
-        "type": "int"
-      },
-      "total": {
+      "count": {
         "type": "int"
       }
     }
   },
-  "lyricsSettingsSourcesHint": "Thứ tự tìm khi tự tìm, kéo để sắp xếp. Lời trong máy luôn được dùng trước. Nguồn đang phát: lời của chính plugin đang phát bài trực tuyến. Nguồn tắt chỉ được dùng khi bạn bấm trong “Lời cho bài này”. Plugin cài từ kho: bật, thêm cuối danh sách. Plugin cài từ tệp / đường dẫn: tắt (chỉ tìm khi bạn bấm) tới khi bạn bật.",
+  "lyricsSettingsSourcesHint": "Hilody hỏi trước các nguồn hay tìm được lời, rồi chọn bản khớp nhất. Lời trong máy vẫn được dùng trước. Bài trực tuyến: plugin đang phát bài cũng được hỏi. Muốn bỏ một nguồn thì gỡ ở trang plugin của nó.",
   "lyricsSettingsSourceRepo": "Plugin · bản {version}",
   "@lyricsSettingsSourceRepo": {
     "placeholders": {
@@ -6802,15 +6740,7 @@
       }
     }
   },
-  "lyricsSettingsSourceOff": "{line} · chỉ tìm khi bạn bấm",
-  "@lyricsSettingsSourceOff": {
-    "placeholders": {
-      "line": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsSettingsSourceNeedsConfig": "Cần cấu hình · mở trang plugin để nhập",
+  "lyricsSettingsSourceNeedsConfig": "Cần cấu hình",
   "lyricsSettingsSourcePaused": "Tạm dừng tới {time}",
   "@lyricsSettingsSourcePaused": {
     "placeholders": {
@@ -6819,43 +6749,7 @@
       }
     }
   },
-  "lyricsSettingsSourceBroken": "Gói hỏng · mở trang plugin",
-  "lyricsSettingsSourceSwitch": "{name}: dùng khi tự tìm lời",
-  "@lyricsSettingsSourceSwitch": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsSettingsSourceDrag": "Kéo để sắp xếp",
-  "lyricsSettingsSourceOnToast": "{name}: bật cho tự tìm",
-  "@lyricsSettingsSourceOnToast": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsSettingsSourceOffToast": "{name}: tắt · chỉ tìm khi bạn bấm",
-  "@lyricsSettingsSourceOffToast": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsSettingsPlayingSource": "Nguồn đang phát",
-  "lyricsSettingsPlayingSourceSub": "Lời của plugin đang phát",
-  "lyricsSettingsPlayingSourceNone": "Chưa có nguồn nào đã cài cho lời",
-  "lyricsSettingsPlayingSourceOff": "{line} · chỉ lấy khi bạn bấm",
-  "@lyricsSettingsPlayingSourceOff": {
-    "placeholders": {
-      "line": {
-        "type": "String"
-      }
-    }
-  },
+  "lyricsSettingsSourceBroken": "Gói hỏng",
   "lyricsInfoGroup": "Lời bài hát",
   "lyricsInfoSourceRow": "Nguồn lời",
   "lyricsInfoSourceTag": "Trong tag của tệp",
@@ -7347,7 +7241,6 @@
     }
   },
   "lyricsSourceRowRetry": "Thử lại",
-  "lyricsSourceRowOff": "Đang tắt · chỉ lấy khi bạn bấm",
   "lyricsSourceRowNotAsked": "Chưa lấy · bấm để lấy",
   "lyricsFailShortRateLimited": "máy chủ báo quá nhiều yêu cầu",
   "lyricsToastFetched": "Đã lấy lời từ {plugin}",
@@ -7379,14 +7272,6 @@
   "@lyricsCreditSource": {
     "placeholders": {
       "plugin": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsSettingsPlayingSourceOffToast": "{name}: tắt · chỉ lấy khi bạn bấm",
-  "@lyricsSettingsPlayingSourceOffToast": {
-    "placeholders": {
-      "name": {
         "type": "String"
       }
     }
@@ -8552,6 +8437,7 @@
   "pluginsLogsKindOutputTooLarge": "kết quả quá lớn",
   "pluginsLogsKindInternal": "lỗi nội bộ",
   "pluginsLogsKindNetwork": "lỗi mạng",
+  "pluginsLogsKindTls": "lỗi kết nối bảo mật",
   "pluginsLogsKindUnavailable": "không còn trên nguồn",
   "pluginsLogsKindUnsupported": "không hỗ trợ",
   "pluginsLogsKindOther": "{kind}",
@@ -9400,23 +9286,11 @@
   "@aiChatActionFindLyrics": {
     "description": "Button of a note: opens the lyrics search for the playing song."
   },
-  "aiChatActionCancel": "Huỷ",
-  "@aiChatActionCancel": {
-    "description": "Button of a note: drops the pending send."
-  },
   "aiChatActionSendShort": "Gửi bản rút gọn",
   "@aiChatActionSendShort": {
     "description": "Button of a note: sends the shortened values."
   },
-  "aiChatActionDropChip": "Bỏ thẻ",
-  "@aiChatActionDropChip": {
-    "description": "Button of a note: removes the attached chip."
-  },
-  "aiChatActionAiSettings": "Cài đặt AI",
-  "@aiChatActionAiSettings": {
-    "description": "Button of a note: opens the AI settings page."
-  },
-  "aiChatNoticeNeedsKey": "{plugin} cần API key trước khi gửi.",
+  "aiChatNoticeNeedsKey": "{plugin} cần API key",
   "@aiChatNoticeNeedsKey": {
     "description": "Note when the chat's plugin has no API key.",
     "placeholders": {
@@ -9425,98 +9299,49 @@
       }
     }
   },
-  "aiChatNoticeNeedsModel": "{plugin} chưa có model. Chọn model trước khi gửi.",
+  "aiChatNoticeNeedsModel": "Chưa chọn model",
   "@aiChatNoticeNeedsModel": {
-    "description": "Note when no model is chosen.",
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
+    "description": "Note when no model is chosen."
   },
-  "aiChatNoticeNeedsConfig": "{plugin} cần cài đặt: {fields}.",
+  "aiChatNoticeNeedsConfig": "Cần điền {fields}",
   "@aiChatNoticeNeedsConfig": {
     "description": "Note when required settings of the plugin are empty; {fields} are their names.",
     "placeholders": {
-      "plugin": {
-        "type": "String"
-      },
       "fields": {
         "type": "String"
       }
     }
   },
-  "aiChatNoticeRemoved": "Plugin của cuộc này đã gỡ. Chọn plugin khác để tiếp tục.",
+  "aiChatNoticeRemoved": "Plugin của cuộc này đã gỡ",
   "@aiChatNoticeRemoved": {
     "description": "Note when the chat's plugin was uninstalled."
   },
-  "aiChatNoticeRemovedNamed": "Plugin “{plugin}” đã gỡ. Chọn plugin khác để tiếp tục.",
-  "@aiChatNoticeRemovedNamed": {
-    "description": "Note when the chat's plugin was uninstalled and its name is known.",
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatNoticeReinstalled": "Plugin “{plugin}” đã được gỡ rồi cài lại. Chọn plugin để tiếp tục cuộc này.",
+  "aiChatNoticeReinstalled": "Plugin của cuộc này đã cài lại",
   "@aiChatNoticeReinstalled": {
-    "description": "Note when the chat's plugin was removed and installed again.",
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
+    "description": "Note when the chat's plugin was removed and installed again."
   },
-  "aiChatNoticeStruckChip": "Công cụ “{group}” đang tắt nên thẻ này không gửi được.",
-  "@aiChatNoticeStruckChip": {
-    "description": "Note when an attached chip needs a tool group that is off.",
-    "placeholders": {
-      "group": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatNoticeMissingLyrics": "Bài đang phát không có lời nên chưa điền được {variable}. Chưa gửi gì; chữ vẫn ở đây.",
+  "aiChatNoticeMissingLyrics": "Bài đang phát không có lời",
   "@aiChatNoticeMissingLyrics": {
-    "description": "Note when a variable needs lyrics the song does not have.",
-    "placeholders": {
-      "variable": {
-        "type": "String"
-      }
-    }
+    "description": "Note when a variable needs lyrics the song does not have."
   },
-  "aiChatNoticeMissingPlaying": "Không có bài đang phát nên chưa điền được {variable}. Chưa gửi gì; chữ vẫn ở đây.",
+  "aiChatNoticeMissingPlaying": "Chưa phát bài nào",
   "@aiChatNoticeMissingPlaying": {
-    "description": "Note when a variable needs a playing song and none plays.",
-    "placeholders": {
-      "variable": {
-        "type": "String"
-      }
-    }
+    "description": "Note when a variable needs a playing song and none plays."
   },
-  "aiChatNoticeMissingQueue": "Hàng đợi trống nên chưa điền được {variable}. Chưa gửi gì; chữ vẫn ở đây.",
+  "aiChatNoticeMissingQueue": "Hàng đợi đang trống",
   "@aiChatNoticeMissingQueue": {
-    "description": "Note when the queue variable has no queue.",
-    "placeholders": {
-      "variable": {
-        "type": "String"
-      }
-    }
+    "description": "Note when the queue variable has no queue."
   },
-  "aiChatNoticeGroupOff": "Công cụ “{group}” đang tắt nên chưa điền được {variable}. Chưa gửi gì.",
+  "aiChatNoticeGroupOff": "“{group}” đang tắt",
   "@aiChatNoticeGroupOff": {
     "description": "Note when a variable's tool group is off.",
     "placeholders": {
       "group": {
         "type": "String"
-      },
-      "variable": {
-        "type": "String"
       }
     }
   },
-  "aiChatNoticeLeftoverInput": "Còn {variable} trong tin: gõ nội dung vào chỗ đó rồi gửi. Chưa gửi gì.",
+  "aiChatNoticeLeftoverInput": "Gõ nội dung vào {variable}",
   "@aiChatNoticeLeftoverInput": {
     "description": "Note when the input blank of a prompt was left in the message.",
     "placeholders": {
@@ -9525,7 +9350,7 @@
       }
     }
   },
-  "aiChatNoticeChipUnavailable": "Không lấy được dữ liệu của thẻ “{chip}”. Chưa gửi gì.",
+  "aiChatNoticeChipUnavailable": "Không lấy được dữ liệu của {chip}",
   "@aiChatNoticeChipUnavailable": {
     "description": "Note when an attached chip has no data now.",
     "placeholders": {
@@ -9534,32 +9359,13 @@
       }
     }
   },
-  "aiChatNoticeOversize": "{variables} quá lớn để gửi tới {model}.",
+  "aiChatNoticeOversize": "Nội dung quá dài để gửi",
   "@aiChatNoticeOversize": {
-    "description": "Note when a filled value is over the model's limit.",
-    "placeholders": {
-      "variables": {
-        "type": "String"
-      },
-      "model": {
-        "type": "String"
-      }
-    }
+    "description": "Note when a filled value is over the model's limit."
   },
-  "aiChatNoticeOversizeQueue": "{variable} có {count} bài, quá giới hạn gửi của {model}.",
+  "aiChatNoticeOversizeQueue": "Hàng đợi quá dài để gửi",
   "@aiChatNoticeOversizeQueue": {
-    "description": "Note when the queue is over the model's limit; {count} is the number of songs in it.",
-    "placeholders": {
-      "variable": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      },
-      "model": {
-        "type": "String"
-      }
-    }
+    "description": "Note when the queue is over the model's limit; {count} is the number of songs in it."
   },
   "aiChatActionSendShortQueue": "Chỉ gửi {count} bài",
   "@aiChatActionSendShortQueue": {
@@ -9570,18 +9376,9 @@
       }
     }
   },
-  "aiChatNoticeSendFailed": "Chưa lưu được tin nhắn. Chữ vẫn ở đây; thử gửi lại.",
+  "aiChatNoticeSendFailed": "Chưa lưu được tin nhắn",
   "@aiChatNoticeSendFailed": {
     "description": "Note when storing the message failed."
-  },
-  "aiChatNoticeNoTools": "{model} không dùng công cụ: AI chỉ thấy biến và thẻ bạn gắn, không tự đọc thư viện.",
-  "@aiChatNoticeNoTools": {
-    "description": "Gentle note when the model gets no tools.",
-    "placeholders": {
-      "model": {
-        "type": "String"
-      }
-    }
   },
   "aiChatChipNowPlaying": "Bài đang phát",
   "@aiChatChipNowPlaying": {
@@ -10878,7 +10675,6 @@
     }
   },
   "aiChatSkillStruckHint": "Skill này chưa gửi được",
-  "aiChatSkillDrop": "Bỏ skill",
   "aiChatSkillUsed": "Skill đã dùng: {name}",
   "@aiChatSkillUsed": {
     "placeholders": {
@@ -10887,107 +10683,7 @@
       }
     }
   },
-  "aiChatSkillNoticeLyrics": "Skill {skill} cần {variable} nhưng bài đang phát không có lời. Chưa gửi gì; chữ vẫn ở đây.",
-  "@aiChatSkillNoticeLyrics": {
-    "placeholders": {
-      "skill": {
-        "type": "String"
-      },
-      "variable": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatSkillNoticePlaying": "Skill {skill} cần {variable} nhưng không có bài đang phát. Chưa gửi gì; chữ vẫn ở đây.",
-  "@aiChatSkillNoticePlaying": {
-    "placeholders": {
-      "skill": {
-        "type": "String"
-      },
-      "variable": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatSkillNoticeQueue": "Skill {skill} cần {variable} nhưng hàng đợi trống. Chưa gửi gì; chữ vẫn ở đây.",
-  "@aiChatSkillNoticeQueue": {
-    "placeholders": {
-      "skill": {
-        "type": "String"
-      },
-      "variable": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatSkillNoticeGroupOff": "Skill {skill} cần {variable} nhưng công cụ “{group}” đang tắt. Chưa gửi gì; chữ vẫn ở đây.",
-  "@aiChatSkillNoticeGroupOff": {
-    "placeholders": {
-      "skill": {
-        "type": "String"
-      },
-      "variable": {
-        "type": "String"
-      },
-      "group": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatSkillNoticeInput": "{variable} không điền được trong skill {skill}. Sửa skill trong Cài đặt. Chưa gửi gì; chữ vẫn ở đây.",
-  "@aiChatSkillNoticeInput": {
-    "placeholders": {
-      "skill": {
-        "type": "String"
-      },
-      "variable": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatSkillNoticeOversize": "{variables} của skill {skill} quá lớn để gửi tới {model}.",
-  "@aiChatSkillNoticeOversize": {
-    "placeholders": {
-      "variables": {
-        "type": "String"
-      },
-      "skill": {
-        "type": "String"
-      },
-      "model": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatSkillNoticeOversizeQueue": "{variable} của skill {skill} có {count} bài, quá giới hạn gửi của {model}.",
-  "@aiChatSkillNoticeOversizeQueue": {
-    "placeholders": {
-      "variable": {
-        "type": "String"
-      },
-      "skill": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      },
-      "model": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatSkillNoticeTooLarge": "Skill {skill} cùng tin này quá lớn so với giới hạn gửi của {model}. Chưa gửi gì; chữ vẫn ở đây.",
-  "@aiChatSkillNoticeTooLarge": {
-    "placeholders": {
-      "skill": {
-        "type": "String"
-      },
-      "model": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatNoticeMissingValue": "Bài đang phát không có giá trị cho {variable} nên chưa điền được. Chưa gửi gì; chữ vẫn ở đây.",
+  "aiChatNoticeMissingValue": "Bài đang phát thiếu {variable}",
   "@aiChatNoticeMissingValue": {
     "placeholders": {
       "variable": {
@@ -10995,43 +10691,89 @@
       }
     }
   },
-  "aiChatSkillNoticeValue": "Skill {skill} cần {variable} nhưng bài đang phát không có giá trị này. Chưa gửi gì; chữ vẫn ở đây.",
-  "@aiChatSkillNoticeValue": {
+  "aiChatNoticeMissingUnavailable": "AI không đọc được bài đang phát",
+  "@aiChatNoticeMissingUnavailable": {},
+  "aiChatNoticeChipNotForAi": "Nguồn này không cho AI dùng dữ liệu",
+  "@aiChatNoticeChipNotForAi": {},
+  "aiChatNoticeSkillTooLarge": "Skill quá dài để gửi",
+  "@aiChatNoticeSkillTooLarge": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionEnterKey": "Nhập key",
+  "@aiChatActionEnterKey": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionEnterKeyFor": "Nhập API key của {plugin}",
+  "@aiChatActionEnterKeyFor": {
+    "description": "Chat notice card.",
     "placeholders": {
-      "skill": {
-        "type": "String"
-      },
-      "variable": {
+      "plugin": {
         "type": "String"
       }
     }
   },
-  "aiChatNoticeMissingUnavailable": "AI không đọc được bài đang phát nên chưa điền được {variable}. Chưa gửi gì; chữ vẫn ở đây.",
-  "@aiChatNoticeMissingUnavailable": {
+  "aiChatActionPickModelFor": "Chọn model cho {plugin}",
+  "@aiChatActionPickModelFor": {
+    "description": "Chat notice card.",
     "placeholders": {
-      "variable": {
+      "plugin": {
         "type": "String"
       }
     }
   },
-  "aiChatSkillNoticeUnavailable": "Skill {skill} cần {variable} nhưng AI không đọc được bài đang phát. Chưa gửi gì; chữ vẫn ở đây.",
-  "@aiChatSkillNoticeUnavailable": {
+  "aiChatActionOpenSettings": "Mở cài đặt",
+  "@aiChatActionOpenSettings": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionOpenSettingsOf": "Mở cài đặt plugin {plugin}",
+  "@aiChatActionOpenSettingsOf": {
+    "description": "Chat notice card.",
     "placeholders": {
-      "skill": {
-        "type": "String"
-      },
-      "variable": {
+      "plugin": {
         "type": "String"
       }
     }
   },
-  "aiChatNoticeChipNotForAi": "Nguồn nhạc của thẻ “{chip}” không cho dùng dữ liệu với AI. Chưa gửi gì.",
-  "@aiChatNoticeChipNotForAi": {
+  "aiChatNoticeSkillNeedsFix": "Skill này cần sửa",
+  "@aiChatNoticeSkillNeedsFix": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionOpenSkillSettings": "Mở cài đặt skill",
+  "@aiChatActionOpenSkillSettings": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionOpenToolSettings": "Mở cài đặt công cụ AI",
+  "@aiChatActionOpenToolSettings": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionPickOtherPlugin": "Chọn plugin khác",
+  "@aiChatActionPickOtherPlugin": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionFindLyricsShort": "Tìm lời",
+  "@aiChatActionFindLyricsShort": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionSendCount": "Gửi {count} bài",
+  "@aiChatActionSendCount": {
+    "description": "Chat notice card.",
     "placeholders": {
-      "chip": {
-        "type": "String"
+      "count": {
+        "type": "int"
       }
     }
+  },
+  "aiChatActionSendTrimmed": "Gửi rút gọn",
+  "@aiChatActionSendTrimmed": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionResend": "Gửi lại",
+  "@aiChatActionResend": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionResendMessage": "Gửi lại tin nhắn",
+  "@aiChatActionResendMessage": {
+    "description": "Chat notice card."
   },
   "aiSetServicesTitle": "Dịch vụ AI",
   "aiSetServicesHint": "Bấm một dịch vụ để mở cài đặt của plugin (API key, model mặc định). Cuộc mới dùng dịch vụ bạn chọn gần nhất trong chat.",
@@ -12061,6 +11803,15 @@
     }
   },
   "onlineServerDownMessage": "Máy chủ của nguồn không trả lời. Thử lại sau ít phút.",
+  "onlineInsecureTitle": "Không tạo được kết nối bảo mật tới {source}.",
+  "@onlineInsecureTitle": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineInsecureMessage": "Không xác minh được máy chủ của nguồn. Thử lại sau.",
   "onlineBusyTitle": "{source} đang bận.",
   "@onlineBusyTitle": {
     "placeholders": {
@@ -13018,8 +12769,26 @@
       }
     }
   },
-  "cloudLockedMessage": "Đăng nhập Hilody ở Cài đặt › Tài khoản để dùng tiếp. Tài khoản {name} và bài trong Thư viện giữ nguyên.",
+  "cloudLockedMessage": "Đăng nhập Hilody ở Cài đặt › Tài khoản để dùng tiếp. Bài đã giữ còn nguyên trên máy, nhưng chưa nghe được. Tài khoản {name} và bài trong Thư viện giữ nguyên.",
   "@cloudLockedMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudLockedOutTitle": "{name} cần Hilody Pro. Máy này đang không có Pro.",
+  "@cloudLockedOutTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudLockedLapsedTitle": "Hilody chưa kiểm tra lại được Pro trong 30 ngày qua.",
+  "cloudLockedLapsedNoAccount": "Nối mạng rồi mở lại Hilody để dùng tiếp.",
+  "cloudLockedLapsedMessage": "Nối mạng rồi mở lại Hilody để dùng tiếp, không phải đăng nhập lại {name}. Bài đã giữ trên máy vẫn nghe được. Tài khoản {name} và bài trong Thư viện giữ nguyên.",
+  "@cloudLockedLapsedMessage": {
     "placeholders": {
       "name": {
         "type": "String"
@@ -13112,16 +12881,14 @@
     }
   },
   "skinsSeekBarColourOwn": "Của skin",
-  "skinsSeekBarColourOwnDesc": "Giữ màu skin đặt. Đổi màu ở trang Thanh tua không ảnh hưởng kiểu này.",
-  "skinsSeekBarColourRoleOnly": "Skin này không đặt màu riêng nên theo phần Màu ở trang Thanh tua.",
+  "skinsSeekBarColourOwnDesc": "Mục Màu ở cuối trang không đổi skin này.",
   "skinsSeekBarRemove": "Gỡ skin",
+  "skinsSeekBarRemoveNamed": "Gỡ skin {style}",
+  "skinsSeekBarUnreadableDialogTitle": "Không đọc được “{style}”",
+  "skinsSeekBarUnreadableClose": "Đóng",
+  "skinsSeekBarUnreadableTitle": "Không đọc được skin.",
   "skinsSeekBarLockedImage": "Ảnh của skin",
   "skinsSeekBarLockedLottie": "Lottie của skin",
-  "skinsSeekBarLockedWaveEffect": "Luôn tắt với skin: hiệu ứng là của skin.",
-  "skinsSeekBarLockedFlatEffect": "Luôn tắt với skin: hiệu ứng (con trỏ, hạt, toả sáng) là của skin.",
-  "skinsSeekBarLockedImageReason": "Skin dùng con trỏ ảnh riêng.",
-  "skinsSeekBarLockedLottieReason": "Skin dùng con trỏ Lottie riêng.",
-  "skinsSeekBarUnreadableTitle": "Không đọc được skin.",
   "skinsSeekBarUnreadableBroken": "skin.json hoặc ảnh của skin không đọc được.",
   "skinsSeekBarUnreadablePackageMissing": "Gói của skin không còn trên máy. Cài lại từ Cửa hàng skin.",
   "skinsSeekBarUnreadableReinstall": "Gói của skin không còn trên máy. Chọn lại tệp gói để cài.",

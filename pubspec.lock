@@ -594,8 +594,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/hilody_source_api"
-      ref: "3d969225733e823992758f8e7718148049a56505"
-      resolved-ref: "3d969225733e823992758f8e7718148049a56505"
+      ref: "7b5c37b478ae0921cac1429858372a8ab5834df7"
+      resolved-ref: "7b5c37b478ae0921cac1429858372a8ab5834df7"
       url: "https://github.com/hilody/hilody-cloud.git"
     source: git
     version: "0.0.0"
@@ -603,8 +603,17 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/hilody_subsonic"
-      ref: "3d969225733e823992758f8e7718148049a56505"
-      resolved-ref: "3d969225733e823992758f8e7718148049a56505"
+      ref: "7b5c37b478ae0921cac1429858372a8ab5834df7"
+      resolved-ref: "7b5c37b478ae0921cac1429858372a8ab5834df7"
+      url: "https://github.com/hilody/hilody-cloud.git"
+    source: git
+    version: "0.0.0"
+  hilody_telegram:
+    dependency: transitive
+    description:
+      path: "packages/hilody_telegram"
+      ref: "7b5c37b478ae0921cac1429858372a8ab5834df7"
+      resolved-ref: "7b5c37b478ae0921cac1429858372a8ab5834df7"
       url: "https://github.com/hilody/hilody-cloud.git"
     source: git
     version: "0.0.0"
@@ -612,8 +621,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/hilody_webdav"
-      ref: "3d969225733e823992758f8e7718148049a56505"
-      resolved-ref: "3d969225733e823992758f8e7718148049a56505"
+      ref: "7b5c37b478ae0921cac1429858372a8ab5834df7"
+      resolved-ref: "7b5c37b478ae0921cac1429858372a8ab5834df7"
       url: "https://github.com/hilody/hilody-cloud.git"
     source: git
     version: "0.0.0"
@@ -1134,6 +1143,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.7.0"
+  qr:
+    dependency: transitive
+    description:
+      name: qr
+      sha256: f9461594b257c2ec882159fb8100db28408f6aacdba5b21f109708bce2e482b6
+      url: "https://pub.dev"
+    source: hosted
+    version: "4.0.1"
   quiver:
     dependency: transitive
     description:

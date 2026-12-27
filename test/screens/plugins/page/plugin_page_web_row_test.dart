@@ -7,6 +7,7 @@ import 'package:hilody/src/screens/plugins/web/web_page_host.dart';
 import 'package:hilody_ui/hilody_ui.dart' show KFont, KSwitch;
 
 import '../../../support/fake_web_view.dart';
+import '../../../plugins/domain/chat_test_support.dart' show chatManifest;
 import '../../../plugins/domain/plugin_test_support.dart';
 import '../support/page_fixtures.dart';
 import '../support/plugin_fixtures.dart';
@@ -17,6 +18,7 @@ Future<void> _pump(
   WidgetTester tester, {
   required bool supported,
   String? webPage = _url,
+  Map<String, Object?>? json,
 }) async {
   await pumpPlugins(
     tester,
@@ -32,9 +34,10 @@ Future<void> _pump(
         AsyncData(
           pageData(
             manifest: parseOk(
-              withMeta((m) {
-                if (webPage != null) m['webPage'] = webPage;
-              }),
+              json ??
+                  withMeta((m) {
+                    if (webPage != null) m['webPage'] = webPage;
+                  }),
             ),
           ),
         ),
@@ -106,4 +109,16 @@ void main() {
     await _pump(tester, supported: false);
     expect(find.text('Use the signed-in account'), findsNothing);
   });
+
+  for (final (type, json) in [
+    ('ai-translate', aiManifest()),
+    ('ai-chat', chatManifest()),
+  ]) {
+    testWidgets('$type: open in app, but no sign-in switch', (tester) async {
+      (json['metadata']! as Map<String, Object?>)['webPage'] = _url;
+      await _pump(tester, supported: true, json: json);
+      expect(find.text('Open in app'), findsOneWidget);
+      expect(find.text('Use the signed-in account'), findsNothing);
+    });
+  }
 }

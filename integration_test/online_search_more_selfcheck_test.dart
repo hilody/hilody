@@ -243,6 +243,7 @@ class _Browse implements OnlineBrowseClient {
     DeclaredScripts scripts,
     CheckedLink link, {
     required RunCancel cancel,
+    AiRunOptions? aiOptions,
   }) async => OnlineOk(
     link.normalized.contains('playlist')
         ? const OnlineCard(

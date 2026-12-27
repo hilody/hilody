@@ -283,9 +283,13 @@ void main() {
           _expectInBlock(tester, 'Online lyrics', 'Wrong song');
           _expectInBlock(tester, 'Online lyrics', 'Keep this copy');
           expect(
-            tester.getTopLeft(find.text('Wrong song')).dx,
+            tester.getTopLeft(_button('Wrong song')).dx,
             tester.getTopLeft(find.text('Online lyrics')).dx,
           );
+          final style = tester
+              .widget<OutlinedButton>(_button('Wrong song'))
+              .style!;
+          expect(style.side!.resolve({})!.width, greaterThan(0));
         });
 
         testWidgets('kept copy shown: said so, only "wrong song"', (
@@ -525,34 +529,14 @@ void main() {
               sources: [
                 lyricsSource('a'),
                 lyricsSource('b'),
-                lyricsSource('c', enabled: false),
-                lyricsSource('d', enabled: false),
+                lyricsSource('c'),
+                lyricsSource('d'),
               ],
             ),
             size: size,
           );
           expect(find.text('Find lyrics online…'), findsOneWidget);
-          expect(find.text('2 on · 2 off'), findsOneWidget);
-        });
-
-        testWidgets('every source off says it searches only on request', (
-          tester,
-        ) async {
-          await openModal(
-            tester,
-            const LyricsNotFound(asked: 0, off: 2),
-            overrides: onlineUiOverrides(
-              sources: [
-                lyricsSource('a', enabled: false),
-                lyricsSource('b', enabled: false),
-              ],
-            ),
-            size: size,
-          );
-          expect(
-            find.text('Every source is off (2) · searches only when you tap'),
-            findsOneWidget,
-          );
+          expect(find.text('4 sources'), findsOneWidget);
         });
 
         testWidgets('no lyrics plugin: "Add an online lyrics source" opens '
@@ -739,7 +723,7 @@ final _statusCases = [
   const LyricsStatusCase(
     'searching',
     LyricsSearching(2),
-    'No lyrics on this device · searching 2 enabled sources',
+    'No lyrics on this device · searching 2 sources',
   ),
   LyricsStatusCase(
     'failed (network) with a retry time',
@@ -763,13 +747,8 @@ final _statusCases = [
   ),
   const LyricsStatusCase(
     'not found',
-    LyricsNotFound(asked: 2, off: 2),
-    'No lyrics found, even in 2 enabled sources',
-  ),
-  const LyricsStatusCase(
-    'not found, every source off',
-    LyricsNotFound(asked: 0, off: 2),
-    'No lyrics on this device · every online source is off',
+    LyricsNotFound(asked: 2),
+    'No lyrics found, even in 2 sources',
   ),
   const LyricsStatusCase(
     'no source',

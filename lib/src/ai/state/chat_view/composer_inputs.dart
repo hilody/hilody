@@ -131,9 +131,21 @@ final modelPickerRequestProvider = NotifierProvider<ModelPickerRequest, bool>(
   ModelPickerRequest.new,
 );
 
-/// How many songs the queue holds, for the oversize note; null before the
-/// player exists or the queue is read.
-final chatQueueLengthProvider = Provider<int?>((ref) {
-  if (!ref.watch(playerCreatedProvider)) return null;
-  return ref.watch(queueViewProvider.select((q) => q.value?.items.length));
-});
+/// The notice card asks the composer to send what it holds (again, or the
+/// short version); the composer owns the field.
+class ComposerSendRequest extends Notifier<bool?> {
+  @override
+  bool? build() => null;
+
+  void request({required bool shortVersion}) => state = shortVersion;
+
+  /// Takes the request: whether the short version was asked for, else null.
+  bool? take() {
+    final short = state;
+    state = null;
+    return short;
+  }
+}
+
+final composerSendRequestProvider =
+    NotifierProvider<ComposerSendRequest, bool?>(ComposerSendRequest.new);

@@ -650,6 +650,93 @@ void main() {
     expect(find.text('Thử lại'), findsOneWidget);
   });
 
+  for (final width in [412.0, 1280.0]) {
+    for (final (name, kept, lapsed, title, message) in [
+      (
+        'never had Pro',
+        false,
+        false,
+        'WebDAV cần Hilody Pro.',
+        'Có Pro thì bạn nghe được',
+      ),
+      (
+        'signed out',
+        true,
+        false,
+        'Subsonic cần Hilody Pro. Máy này đang không có Pro.',
+        'Đăng nhập Hilody ở Cài đặt',
+      ),
+      (
+        'not checked for too long',
+        true,
+        true,
+        'Hilody chưa kiểm tra lại được Pro trong 30 ngày qua.',
+        'không phải đăng nhập lại Subsonic. Bài đã giữ',
+      ),
+    ]) {
+      testWidgets('the locked page says why: $name, width $width', (
+        tester,
+      ) async {
+        final locked = ValueNotifier(true);
+        addTearDown(locked.dispose);
+        await _pumpRoot(
+          tester,
+          width: width,
+          store: {'online.cloudKind': kept ? 'subsonic' : 'webdav'},
+          accounts: [if (kept) _account('a', 'subsonic', 'Home')],
+          overrides: [
+            cloudLockOverride(locked),
+            cloudSourceLapsedProvider.overrideWith((ref, kind) => lapsed),
+          ],
+        );
+        expect(find.text(title), findsOneWidget);
+        expect(find.textContaining(message), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
+  for (final kept in [true, false]) {
+    testWidgets('a lapsed source, account kept $kept, asks for no sign-in', (
+      tester,
+    ) async {
+      final locked = ValueNotifier(true);
+      addTearDown(locked.dispose);
+      final base = testCloudRegistry.cloudSource('subsonic')!;
+      await _pumpRoot(
+        tester,
+        accounts: [if (kept) _account('a', 'subsonic', 'Home')],
+        registry: ExtensionRegistry()
+          ..addCloudSource(
+            CloudSourceEntry(
+              source: base.source,
+              name: base.name,
+              shortName: base.shortName,
+              icon: base.icon,
+              hint: base.hint,
+              emptyText: base.emptyText,
+              accountPage: base.accountPage,
+              lapsedText: (_) => 'Không phải dán lại mã.',
+            ),
+          ),
+        overrides: [
+          cloudLockOverride(locked),
+          cloudSourceLapsedProvider.overrideWith((ref, kind) => true),
+        ],
+      );
+      expect(find.textContaining('chưa kiểm tra lại được Pro'), findsOneWidget);
+      expect(
+        find.text(
+          kept
+              ? 'Không phải dán lại mã.'
+              : 'Nối mạng rồi mở lại Hilody để dùng tiếp.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('ăng nhập'), findsNothing);
+    });
+  }
+
   testWidgets('a locked source without an account offers nothing to add', (
     tester,
   ) async {

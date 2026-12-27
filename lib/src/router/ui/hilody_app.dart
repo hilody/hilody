@@ -21,6 +21,7 @@ import '../../screens/settings/state/display_settings.dart';
 import '../state/app_flush.dart';
 import '../../screens/first_run/ui/setup_handoff_guard.dart';
 import 'app_theme_provider.dart';
+import 'bubble_layer.dart';
 import 'modal_focus_policy.dart';
 import '../state/router_provider.dart';
 
@@ -198,7 +199,9 @@ class _HilodyAppState extends ConsumerState<HilodyApp>
                         _handlesBack = notification.canHandlePop;
                         return false;
                       },
-                      child: child ?? const SizedBox.shrink(),
+                      child: BubbleLayer(
+                        child: child ?? const SizedBox.shrink(),
+                      ),
                     ),
                   ),
                 ),

@@ -27,6 +27,7 @@ class KSelectionPanel extends StatelessWidget {
     this.bodyHeight = maxBodyHeight,
     this.semanticLabel,
     this.docked = false,
+    this.compact = false,
   });
 
   final Widget header;
@@ -39,11 +40,17 @@ class KSelectionPanel extends StatelessWidget {
   /// bottom bar. Full width like any mobile panel.
   final bool docked;
 
+  /// The thin line of a folded dock: round ends. Only with [docked].
+  final bool compact;
+
   static const double desktopWidth = 440;
   static const double maxBodyHeight = 460;
 
   /// Height of the controls row the caller puts in [header].
   static const double headerHeight = 56;
+
+  /// Height of the controls row when [compact].
+  static const double compactHeight = 44;
 
   /// Under this width (a 320 dp phone) the controls row takes the whole panel:
   /// the caller's text needs the side padding more.
@@ -101,7 +108,7 @@ class KSelectionPanel extends StatelessWidget {
               );
         final panel = docked
             ? KFloatingBlock(
-                borderRadius: KRadius.sm,
+                borderRadius: compact ? KRadius.floating : KRadius.sm,
                 clipBehavior: Clip.antiAlias,
                 child: content,
               )

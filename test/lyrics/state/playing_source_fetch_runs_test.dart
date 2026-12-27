@@ -7,10 +7,8 @@ import 'package:hilody/src/lyrics/data/online/pin_store.dart';
 import 'package:hilody/src/lyrics/data/online/playing_source_fetch.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/domain/online/playing_source_info.dart';
-import 'package:hilody/src/lyrics/domain/online/playing_source_row.dart';
 import 'package:hilody/src/lyrics/domain/online/source_item.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
-import 'package:hilody/src/lyrics/state/online/lyrics_sources_provider.dart';
 import 'package:hilody/src/lyrics/state/online/online_commands_provider.dart';
 import 'package:hilody/src/lyrics/state/online/online_lookup_providers.dart';
 import 'package:hilody/src/lyrics/state/online/playing_source_fetch_provider.dart';
@@ -85,20 +83,13 @@ void main() {
       expect(gates, hasLength(1));
     });
 
-    test('LRCLIB above the source: a tapped miss is not asked again', () async {
+    test('a miss tapped before playback is not asked again', () async {
       await setUpWith(LyricsHarness());
+      h.play(track, playing: false);
       await open();
-      await h.container.read(lyricsSourceActionsProvider).reorder([
-        lrclib,
-        playingSourceId,
-      ]);
-      final g = Completer<RunOutcome>();
-      h.runner.on(lrclib, 'search', (_, _) => g.future);
       h.sourceLyrics.answerNone(src);
-      h.play(track);
-      await h.advance(const Duration(seconds: 2));
       expect(await tap(), PlayingFetchResult.missed);
-      g.complete(searchAnswer([]));
+      h.play(track);
       await h.advance(const Duration(seconds: 3));
       expect(h.sourceLyrics.callsOf(src), 1);
     });
@@ -150,25 +141,7 @@ void main() {
   });
 
   group('a failure belongs to the source it was seen on', () {
-    test(
-      'the row switched off later: plain off, the next tap is used',
-      () async {
-        await setUpWith(LyricsHarness());
-        await h.container.read(lyricsAutoSearchProvider.notifier).set(false);
-        final info = await open();
-        h.sourceLyrics.answer(src, const RunFailed(RunFailReason.timeout));
-        expect(await tap(), PlayingFetchResult.failed);
-        await h.container
-            .read(lyricsSourceActionsProvider)
-            .setEnabled(playingSourceId, false);
-        await h.advance(const Duration(seconds: 5));
-        expect(info.read()!.state, PlayingRowState.off);
-        h.sourceLyrics.answerLyrics(src, _text);
-        expect(await tap(), PlayingFetchResult.used);
-      },
-    );
-
-    test('a standing problem with the row on: cached only', () async {
+    test('a standing problem: cached only', () async {
       await setUpWith(
         LyricsHarness(
           extra: [

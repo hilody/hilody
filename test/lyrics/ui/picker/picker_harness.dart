@@ -110,20 +110,6 @@ class FakeSearch extends OnlineSearchNotifier {
   }
 
   @override
-  Future<void> searchDisabled({Set<String>? ids}) async {
-    script.askedOff.add(ids ?? {...script.disabledAnswers.keys});
-    final todo = ids ?? script.disabledAnswers.keys.toSet();
-    state = state.copyWith(
-      onDemand: {...state.onDemand, ...todo},
-      bySource: {
-        ...state.bySource,
-        for (final id in todo)
-          id: script.disabledAnswers[id] ?? SourceSearch.loading,
-      },
-    );
-  }
-
-  @override
   Future<LyricsBody?> fetchLyrics(LyricsCandidate c) async {
     script.fetched.add(c.remoteId);
     final own = c.body;
@@ -176,7 +162,7 @@ class FakeSearch extends OnlineSearchNotifier {
 
 /// What the fake search answers and what was asked of it.
 class SearchScript {
-  /// The ids of the sources that are on, in order.
+  /// The ids of the sources, in order.
   List<String> enabled = ['lrclib'];
 
   /// Text to per-source answers; `'*'` answers any other text.
@@ -185,15 +171,11 @@ class SearchScript {
   /// A text whose answer waits for its completer.
   final Map<String, Completer<void>> gates = {};
 
-  /// The answers of sources that are off, by id.
-  final Map<String, SourceSearch> disabledAnswers = {};
-
   /// A result whose lyrics are fetched: the body it gets (none: a failure).
   final Map<String, LyricsBody> bodies = {};
   final Map<String, Completer<void>> fetchGates = {};
 
   final searches = <String>[];
-  final askedOff = <Set<String>>[];
   final fetched = <String>[];
 }
 

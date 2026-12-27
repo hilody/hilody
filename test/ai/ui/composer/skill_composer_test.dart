@@ -18,7 +18,7 @@ import 'package:hilody/src/ai/state/chat_view/composer_inputs.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_skill.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_view.dart';
 import 'package:hilody/src/ai/ui/ai_settings_link.dart';
-import 'package:hilody/src/ai/ui/composer/composer_notice.dart';
+import 'package:hilody/src/ai/ui/composer/chat_notice_card.dart';
 import 'package:hilody/src/ai/ui/composer/skill_slash.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/domain/now_playing.dart';
@@ -623,7 +623,7 @@ void main() {
       ),
     ], skill: owner(s));
 
-    final notice = find.textContaining('but the playing song has no lyrics');
+    final notice = find.text('The playing song has no lyrics');
 
     Future<ComposerSetup> refused(WidgetTester t, {SendResult? result}) async {
       final s = await _pump(t);
@@ -638,22 +638,17 @@ void main() {
     KContextChip chip(WidgetTester t) =>
         t.widget<KContextChip>(_chip(_run.name));
 
-    testWidgets('names it, offers [Bỏ skill], strikes the chip and lets '
-        'Send try again', (t) async {
+    testWidgets('the field words, a struck chip that names the skill, and '
+        'Send may try again', (t) async {
       final s = await refused(t);
-      expect(
-        find.text(
-          'Skill ${_run.name} needs {{lyrics}} but the playing song has no '
-          'lyrics. Nothing was sent; your text is still here.',
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('Find lyrics for this song'), findsOneWidget);
-      expect(byAnyIconButton(l10n.aiChatNoticeDismiss), findsNothing);
+      expect(notice, findsOneWidget);
+      expect(find.text('Find lyrics'), findsOneWidget);
+      expect(byAnyIconButton(l10n.aiChatNoticeDismiss), findsOneWidget);
       expect(chip(t).state, KContextChipState.struck);
       expect(s.container.read(composerViewProvider).canSend, isTrue);
 
-      await t.tap(find.text('Remove skill'));
+      // The skill goes by the × of its own chip; the card with it.
+      chip(t).onRemove!();
       await t.pump();
       await t.pump();
       expect(_choice(s), SkillChoice.none);
@@ -662,8 +657,8 @@ void main() {
     });
 
     for (final (variable, reason, words) in [
-      (AiVariable.lyrics, nothingPlaying, 'but nothing is playing'),
-      (AiVariable.album, 'the song has no album', 'has no such value'),
+      (AiVariable.lyrics, nothingPlaying, 'Nothing is playing'),
+      (AiVariable.album, 'the song has no album', 'has no {{album}}'),
       (AiVariable.artist, playingSongUnavailable, 'cannot read the playing'),
     ]) {
       testWidgets('says why {{${variable.name}}} is missing', (t) async {
@@ -674,7 +669,7 @@ void main() {
           ], skill: owner(_run)),
         );
         expect(find.textContaining(words), findsOneWidget);
-        expect(find.text('Find lyrics for this song'), findsNothing);
+        expect(find.text('Find lyrics'), findsNothing);
       });
 
       testWidgets('says why the field lacks {{${variable.name}}}', (t) async {
@@ -686,36 +681,13 @@ void main() {
         );
         expect(
           find.text(switch (reason) {
-            nothingPlaying => l10n.aiChatNoticeMissingPlaying('{{lyrics}}'),
-            playingSongUnavailable => l10n.aiChatNoticeMissingUnavailable(
-              '{{artist}}',
-            ),
+            nothingPlaying => l10n.aiChatNoticeMissingPlaying,
+            playingSongUnavailable => l10n.aiChatNoticeMissingUnavailable,
             _ => l10n.aiChatNoticeMissingValue('{{album}}'),
           }),
           findsOneWidget,
         );
-        expect(find.text('Find lyrics for this song'), findsNothing);
-      });
-    }
-
-    for (final (what, result) in [
-      ('a missing value', missingLyrics(_run)),
-      ('a skill too large', SendSkillTooLarge(owner(_run))),
-      (
-        'a long value',
-        SendOversize(
-          const [AiVariable.queue],
-          skillName: _run.name,
-          skill: owner(_run),
-        ),
-      ),
-    ]) {
-      testWidgets('the name is bold in the note about $what', (t) async {
-        await refused(t, result: result);
-        expect(
-          t.widget<KInlineNotice>(find.byType(KInlineNotice)).emphasis,
-          _run.name,
-        );
+        expect(find.text('Find lyrics'), findsNothing);
       });
     }
 
@@ -735,29 +707,7 @@ void main() {
       );
     });
 
-    for (final (what, result) in [
-      (
-        'a long queue',
-        SendOversize(
-          const [AiVariable.queue],
-          skillName: _run.name,
-          skill: owner(_run),
-        ),
-      ),
-      ('a skill too large', SendSkillTooLarge(owner(_run))),
-    ]) {
-      testWidgets('[Bỏ skill] works on the note about $what', (t) async {
-        final s = await refused(t, result: result);
-        await t.tap(find.text('Remove skill'));
-        await t.pump();
-        await t.pump();
-        await t.pump();
-        expect(_choice(s), SkillChoice.none);
-        expect(find.byType(KInlineNotice), findsNothing);
-      });
-    }
-
-    testWidgets('its second button finds the lyrics', (t) async {
+    testWidgets('its button finds the lyrics', (t) async {
       var asked = 0;
       final s = await pumpComposer(
         t,
@@ -769,11 +719,11 @@ void main() {
       await _type(t, 'hỏi');
       await pressEnter(t);
       await t.pump();
-      await t.tap(find.text('Find lyrics for this song'));
+      await t.tap(find.text('Find lyrics'));
       expect(asked, 1);
     });
 
-    testWidgets('its second button opens the AI tools', (t) async {
+    testWidgets('its button opens the AI tools', (t) async {
       final s = await refused(
         t,
         result: SendMissingData([
@@ -783,7 +733,7 @@ void main() {
           ),
         ], skill: owner(_run)),
       );
-      await t.tap(find.text(l10n.aiChatActionAiSettings));
+      await t.tap(find.text(l10n.aiChatActionOpenSettings));
       expect(s.host.calls, ['openSettings $aiSettingsToolsLocation']);
     });
 
@@ -797,10 +747,7 @@ void main() {
           ),
         ], skill: owner(_run)),
       );
-      expect(
-        find.text(l10n.aiChatSkillNoticeQueue(_run.name, '{{queue}}')),
-        findsOneWidget,
-      );
+      expect(find.text(l10n.aiChatNoticeMissingQueue), findsOneWidget);
     });
 
     testWidgets('a note of the field stays when the song changes', (t) async {
@@ -927,26 +874,19 @@ void main() {
           skill: owner(_run),
         ),
       );
-      expect(
-        find.textContaining('{{queue}} of skill ${_run.name}'),
-        findsOneWidget,
-      );
-      expect(find.text(l10n.aiChatActionCancel), findsNothing);
+      expect(find.text(l10n.aiChatNoticeOversizeQueue), findsOneWidget);
+      expect(chip(t).state, KContextChipState.struck);
       s.session.sendResult = null;
-      await t.tap(find.text('Send only 50 songs'));
+      await t.tap(find.text('Send 50 songs'));
       await t.pump();
       expect(s.sends.last, 'send short hỏi');
     });
 
-    testWidgets('a skill too large for the model offers only [Bỏ skill]', (
-      t,
-    ) async {
+    testWidgets('a skill too large for the model offers only the ×', (t) async {
       await refused(t, result: SendSkillTooLarge(owner(_run)));
-      expect(
-        find.textContaining('Skill ${_run.name} with this message is over'),
-        findsOneWidget,
-      );
-      expect(find.text('Remove skill'), findsOneWidget);
+      expect(find.text(l10n.aiChatNoticeSkillTooLarge), findsOneWidget);
+      expect(find.byType(FilledButton), findsNothing);
+      expect(byAnyIconButton(l10n.aiChatNoticeDismiss), findsOneWidget);
       expect(chip(t).state, KContextChipState.struck);
     });
 

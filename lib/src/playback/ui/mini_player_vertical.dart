@@ -2,18 +2,14 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/physics.dart' show SpringSimulation;
-import 'package:flutter/semantics.dart' show SemanticsService;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
-import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../l10n/gen/app_localizations.dart';
 import '../state/playback_providers.dart';
 import 'mini_card_drag.dart';
 import 'spring_to_rest.dart';
-
-final _log = Logger('MiniPlayerVertical');
+import 'stop_and_clear.dart';
 
 /// A swipe down past this (dp), or a fling faster than [miniDropFling]
 /// (px per ms), drops the card and stops playback.
@@ -121,37 +117,21 @@ class MiniPlayerVerticalState extends ConsumerState<MiniPlayerVertical>
     animateSpringTo(context, _y, 0, KSpring.snappy);
   }
 
-  /// Stops playback and clears the queue and the saved session at once. With
-  /// [animate] the card also drops out of sight (a semantics action does not
-  /// need that); the drop is only visual. The controller and the announcement
-  /// are taken before any await, so the stop does not depend on the card
-  /// staying in the tree.
+  /// Drops the card and stops playback (see [stopAndClear]). With [animate]
+  /// the card falls out of sight (a semantics action does not need that); the
+  /// drop is only visual, and a failed stop brings the card back.
   Future<void> stopPlayback({bool animate = true}) async {
     if (_dropping) return;
-    final controller = ref.read(playerControllerProvider);
-    final message = AppLocalizations.of(context).playbackStoppedAnnouncement;
-    final view = View.of(context);
-    final direction = Directionality.of(context);
+    final stopped = stopAndClear(context, ref.read(playerControllerProvider));
     _droppedEntry = ref.read(nowPlayingProvider).value?.entryId;
     _dipping = false;
     setState(() => _dropping = true);
     if (animate) {
       unawaited(animateSpringTo(context, _y, widget.travel, KSpring.snappy));
     }
-    try {
-      await controller.clearQueue();
-    } on Object catch (e, s) {
-      _log.warning('could not stop playback', e, s);
-      if (mounted) {
-        setState(() => _dropping = false);
-        _back();
-      }
-      return;
-    }
-    try {
-      await SemanticsService.sendAnnouncement(view, message, direction);
-    } on Object catch (e, s) {
-      _log.fine('could not announce the stop', e, s);
+    if (!await stopped && mounted) {
+      setState(() => _dropping = false);
+      _back();
     }
   }
 

@@ -32,7 +32,7 @@ void main() {
       LyricsSummary.instrumental,
     );
     for (final state in <TrackLyrics>[
-      const LyricsNotFound(asked: 1, off: 0),
+      const LyricsNotFound(asked: 1),
       const LyricsNoSource(),
       const LyricsLookupFailed(reason: LookupFailReason.network, asked: 1),
       LyricsLookupPaused(DateTime.utc(2026)),

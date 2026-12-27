@@ -14,12 +14,12 @@ const _item = SourceItem(installId: 'own', account: null, itemId: 'i1');
 const _synced = OnlineText([LyricLine(Duration.zero, 'x')], synced: true);
 const _plain = OnlineText([LyricLine(Duration.zero, 'x')], synced: false);
 
-LyricsSource _source({bool on = true, SourceProblem? problem}) => LyricsSource(
+LyricsSource _source({int version = 1, SourceProblem? problem}) => LyricsSource(
   id: 'own',
   name: 'Own',
-  version: 1,
+  version: version,
   origin: LyricsSourceOrigin.repo,
-  enabled: on,
+  enabled: true,
   problem: problem,
   item: _item,
 );
@@ -147,27 +147,7 @@ void main() {
     }
   });
 
-  test('a problem with the row off is plain off', () {
-    final i = _info(
-      source: _source(on: false, problem: SourceProblem.needsConfig),
-    );
-    expect(i.state, PlayingRowState.off);
-    expect(i.failure, isNull);
-  });
-
-  test('a failure beats off', () {
-    final i = _info(
-      source: _source(on: false),
-      run: PlayingRun(
-        failure: PlayingRunFailure.network,
-        failureOn: _source(on: false),
-      ),
-    );
-    expect(i.state, PlayingRowState.failed);
-  });
-
-  test('off, then not asked', () {
-    expect(_info(source: _source(on: false)).state, PlayingRowState.off);
+  test('with nothing known of it, the source is not asked yet', () {
     expect(_info().state, PlayingRowState.notAsked);
   });
 
@@ -242,10 +222,6 @@ void main() {
       ),
       PlayingRunFailure.network,
     );
-    expect(
-      playingFailure(_source(on: false, problem: SourceProblem.paused), null),
-      isNull,
-    );
   });
 
   test('a failure seen on another source value does not count', () {
@@ -254,10 +230,10 @@ void main() {
       failureOn: _source(),
     );
     expect(runFailureOf(_source(), run), PlayingRunFailure.network);
-    expect(runFailureOf(_source(on: false), run), isNull);
+    expect(runFailureOf(_source(version: 2), run), isNull);
     expect(
-      _info(source: _source(on: false), run: run).state,
-      PlayingRowState.off,
+      _info(source: _source(version: 2), run: run).state,
+      PlayingRowState.notAsked,
     );
   });
 

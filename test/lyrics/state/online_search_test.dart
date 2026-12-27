@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/online/online_search_state.dart';
-import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/state/online/online_lookup_providers.dart';
 import 'package:hilody/src/lyrics/state/online/online_search_provider.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 import 'package:hilody/src/plugins/domain/sources/sources_at_once.dart';
 
@@ -113,24 +113,6 @@ void main() {
     expect(sub.read().bySource[ids[4]]!.phase, SourceSearchPhase.empty);
   });
 
-  test('switched-off sources wait in the same queue', () async {
-    await start();
-    final (ids, runs) = await held(3);
-    final off = await h.installLyrics('off', fromRepo: false);
-    h.runner.answer(off, 'search', searchAnswer([]));
-    listen();
-    final done = notifier().search('x');
-    await h.until(() => h.runner.calls.length == 3);
-    final more = notifier().searchDisabled();
-    await settle();
-    expect(asked(), ids);
-    for (final run in runs) {
-      run.complete(searchAnswer([]));
-    }
-    await Future.wait([done, more]);
-    expect(asked(), [...ids, off]);
-  });
-
   test('a new search starts while the cancelled runs still hold on; the queued '
       'ones never run', () async {
     await start();
@@ -229,29 +211,23 @@ void main() {
     },
   );
 
-  test('disabled sources are asked only on request; settings stay', () async {
+  test('a source installed from a file is asked, whatever an old setting '
+      'switched off', () async {
     await start();
-    final on = await h.installLyrics('on');
-    final off = await h.installLyrics('off', fromRepo: false);
-    h.runner.answer(on, 'search', searchAnswer([]));
-    h.runner.answer(
-      off,
-      'search',
-      searchAnswer([searchItem(lyrics: inlineLyrics)]),
+    final repo = await h.installLyrics('repo');
+    final file = await h.installLyrics('file', fromRepo: false);
+    await h.container.read(settingsStoreProvider).write(
+      'lyrics.online_sources',
+      [
+        {'id': file, 'on': false},
+      ],
     );
+    h.runner.answer(repo, 'search', searchAnswer([]));
+    h.runner.answer(file, 'search', searchAnswer([]));
     final sub = listen();
     await notifier().search('x');
-    expect(h.runner.callsOf(off), 0);
-    expect(sub.read().bySource.keys, [on]);
-    await notifier().searchDisabled();
-    expect(h.runner.callsOf(off), 1);
-    expect(sub.read().onDemand, {off});
-    expect(sub.read().bySource[off]!.phase, SourceSearchPhase.results);
-    expect(h.container.read(lyricsOnlineSourcesProvider), isEmpty);
-    // A new search drops the on-demand sources of the old one.
-    await notifier().search('y');
-    expect(sub.read().onDemand, isEmpty);
-    expect(sub.read().bySource.keys, [on]);
+    expect(h.runner.callsOf(file), 1);
+    expect(sub.read().bySource.keys, [repo, file]);
   });
 
   test('a result without lyrics is fetched; one with its own is not', () async {

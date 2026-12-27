@@ -12,18 +12,12 @@ import 'k_inline_notice_retry.dart';
 /// Colour intent of a [KInlineNotice]. [normal] and [error] only change the
 /// icon colour; [errorFilled], [primaryFilled] and [secondaryFilled] tint the
 /// whole strip (`errorContainer` / `primaryContainer` / `secondaryContainer`) for a page-level banner.
-/// [warning] is a tertiary strip that blocks something (an alert for screen
-/// readers); [quiet] has no background and is a gentle note that blocks
-/// nothing. Both use the compact 13 / 18 text and always put their buttons
-/// under the text.
 enum KInlineNoticeTone {
   normal,
   error,
   errorFilled,
   primaryFilled,
   secondaryFilled,
-  warning,
-  quiet,
 }
 
 /// A round icon button at the end of a [KInlineNotice] line (copy, for
@@ -46,9 +40,8 @@ class KInlineNoticeIconAction {
 /// With one action and no ×, the strip of a plain tone keeps its action at the
 /// end of the first line only when the message on one line plus the action fit
 /// there; otherwise (message would wrap, a title, 150 % text or more) the
-/// action sits on its own row under the text, at the end edge. With a second action,
-/// a × or a [KInlineNoticeTone.warning] / [KInlineNoticeTone.quiet] tone, the
-/// buttons sit in a row under the text (the first is the main one, they wrap
+/// action sits on its own row under the text, at the end edge. With a second action
+/// or a ×, the buttons sit in a row under the text (the first is the main one, they wrap
 /// when narrow) and the × is at the top right. The caller removes the strip
 /// when the state it describes changes, and animates that itself.
 class KInlineNotice extends StatelessWidget {
@@ -159,26 +152,17 @@ class KInlineNotice extends StatelessWidget {
   /// row measures whether message and action fit one line.
   static const double _stackScale = 1.5;
 
-  bool get _compact =>
-      tone == KInlineNoticeTone.warning || tone == KInlineNoticeTone.quiet;
-
   bool get _filled =>
       tone == KInlineNoticeTone.errorFilled ||
       tone == KInlineNoticeTone.primaryFilled ||
-      tone == KInlineNoticeTone.secondaryFilled ||
-      tone == KInlineNoticeTone.warning;
+      tone == KInlineNoticeTone.secondaryFilled;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final base = Theme.of(context).textTheme;
-    final textTheme = switch (tone) {
-      KInlineNoticeTone.warning || KInlineNoticeTone.quiet => base.bodySmall,
-      _ => base.bodyMedium,
-    };
+    final textTheme = Theme.of(context).textTheme.bodyMedium;
     final hasAction = actionLabel != null;
-    final underText =
-        _compact || secondaryActionLabel != null || onDismiss != null;
+    final underText = secondaryActionLabel != null || onDismiss != null;
     final stacked =
         hasAction &&
         !underText &&
@@ -197,33 +181,25 @@ class KInlineNotice extends StatelessWidget {
       KInlineNoticeTone.errorFilled => scheme.errorContainer,
       KInlineNoticeTone.primaryFilled => scheme.primaryContainer,
       KInlineNoticeTone.secondaryFilled => scheme.secondaryContainer,
-      KInlineNoticeTone.warning => scheme.tertiaryContainer,
-      KInlineNoticeTone.quiet => null,
       _ => scheme.surfaceContainerHigh,
     };
     final foreground = switch (tone) {
       KInlineNoticeTone.errorFilled => scheme.onErrorContainer,
       KInlineNoticeTone.primaryFilled => scheme.onPrimaryContainer,
       KInlineNoticeTone.secondaryFilled => scheme.onSecondaryContainer,
-      KInlineNoticeTone.warning => scheme.onTertiaryContainer,
-      KInlineNoticeTone.quiet => scheme.onSurfaceVariant,
       _ => scheme.onSurface,
     };
-    final iconColor = filled || tone == KInlineNoticeTone.quiet
+    final iconColor = filled
         ? foreground
         : tone == KInlineNoticeTone.error
         ? scheme.error
         : scheme.primary;
-    final iconSize = _compact
-        ? (tone == KInlineNoticeTone.quiet ? KIconSize.xs : 18.0)
-        : KIconSize.md;
-
     final iconWidget = Padding(
-      padding: EdgeInsets.only(top: _compact ? KSpace.x1 : KSpace.x2),
-      child: Icon(icon, size: iconSize, color: iconColor),
+      padding: const EdgeInsets.only(top: KSpace.x2),
+      child: Icon(icon, size: KIconSize.md, color: iconColor),
     );
     final text = Padding(
-      padding: EdgeInsets.symmetric(vertical: _compact ? 0 : KSpace.x3),
+      padding: const EdgeInsets.symmetric(vertical: KSpace.x3),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -316,34 +292,23 @@ class KInlineNotice extends StatelessWidget {
       trailing: trailing,
       underText: underText,
       stacked: stacked,
-      compact: _compact,
     );
 
-    final EdgeInsetsGeometry padding = _compact
-        ? (tone == KInlineNoticeTone.quiet
-              ? const EdgeInsets.symmetric(
-                  horizontal: KSpace.x2,
-                  vertical: KSpace.x1,
-                )
-              : const EdgeInsets.all(KSpace.x3))
-        : EdgeInsetsDirectional.fromSTEB(
-            KSpace.x4,
-            KSpace.x1,
-            hasAction || onDismiss != null || iconAction != null
-                ? KSpace.x2
-                : KSpace.x4,
-            KSpace.x1,
-          );
+    final padding = EdgeInsetsDirectional.fromSTEB(
+      KSpace.x4,
+      KSpace.x1,
+      hasAction || onDismiss != null || iconAction != null
+          ? KSpace.x2
+          : KSpace.x4,
+      KSpace.x1,
+    );
     return Semantics(
       container: true,
-      // A quiet note is read in order but never interrupts.
-      liveRegion: tone != KInlineNoticeTone.quiet,
+      liveRegion: true,
       child: DecoratedBox(
         decoration: BoxDecoration(color: background, borderRadius: KRadius.md),
         child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minHeight: _compact ? 0 : KSpace.x9 + KSpace.x1,
-          ),
+          constraints: const BoxConstraints(minHeight: KSpace.x9 + KSpace.x1),
           child: Padding(padding: padding, child: content),
         ),
       ),

@@ -160,7 +160,7 @@ void main() {
     test(
       'a found row shows as automatic online lyrics under the live name',
       () {
-        final r = _resolve(cache: [_found('b')]);
+        final r = _resolve(cache: [_found('b', durationMs: 200000)]);
         final ref = _ref(r.state);
         expect(
           (ref.how, ref.providerId, ref.providerName, ref.remoteId),
@@ -210,7 +210,7 @@ void main() {
           sources: [_source('a')],
           cache: [_found('a', durationMs: 203001)],
         );
-        expect(far.state, const LyricsNotFound(asked: 1, off: 0));
+        expect(far.state, const LyricsNotFound(asked: 1));
         expect(far.needsLookup, isFalse);
         expect(
           _resolve(cache: [_found('a')], trackDuration: null).state,
@@ -236,21 +236,21 @@ void main() {
       final r = _resolve(
         cache: [_found('a', text: null), _found('b', text: null)],
       );
-      expect(r.state, const LyricsNotFound(asked: 2, off: 0));
+      expect(r.state, const LyricsNotFound(asked: 2));
     });
   });
 
   group('not found, no source, auto off', () {
-    test('every enabled source has a fresh miss: not found', () {
+    test('every source has a fresh miss: not found', () {
       final r = _resolve(
         cache: [_missed('a'), _missed('b')],
         sources: [_source('a'), _source('b'), _source('c', enabled: false)],
       );
-      expect(r.state, const LyricsNotFound(asked: 2, off: 1));
+      expect(r.state, const LyricsNotFound(asked: 2));
       expect(r.needsLookup, isFalse);
     });
 
-    test('a miss of a disabled source does not hide the others', () {
+    test('a miss of a removed source does not hide the others', () {
       final r = _resolve(
         cache: [_missed('c')],
         sources: [_source('a'), _source('c', enabled: false)],
@@ -272,13 +272,6 @@ void main() {
         sources: [_source('a')],
       );
       expect(fresh.state, isA<LyricsNotFound>());
-    });
-
-    test('no source enabled: not found with nothing asked', () {
-      final r = _resolve(
-        sources: [_source('a', enabled: false), _source('b', enabled: false)],
-      );
-      expect(r.state, const LyricsNotFound(asked: 0, off: 2));
     });
 
     test('no lyrics plugin installed', () {
@@ -636,10 +629,7 @@ void main() {
   test('the new states compare by value', () {
     expect(const LyricsSearching(2), const LyricsSearching(2));
     expect(const LyricsSearching(2), isNot(const LyricsSearching(3)));
-    expect(
-      const LyricsNotFound(asked: 1, off: 2),
-      const LyricsNotFound(asked: 1, off: 2),
-    );
+    expect(const LyricsNotFound(asked: 1), const LyricsNotFound(asked: 1));
     expect(const LyricsNoSource(), const LyricsNoSource());
     expect(LyricsLookupPaused(_now), LyricsLookupPaused(_now));
     expect(

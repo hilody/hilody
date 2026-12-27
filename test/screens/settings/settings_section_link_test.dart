@@ -2,12 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/lyrics/domain/online/lyrics_source.dart';
-import 'package:hilody/src/lyrics/domain/online/source_prefs.dart';
-import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/state/online/lyrics_sources_provider.dart';
 import 'package:hilody/src/playback/ui/playback_settings_link.dart';
 import 'package:hilody/src/plugins/state/alerts_provider.dart';
 import 'package:hilody/src/plugins/state/plugin_page_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart'
+    show pluginConfigStatusProvider;
 import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody/src/screens/settings/ui/settings_scaffold.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -299,22 +299,27 @@ void main() {
       enabled: true,
     );
 
+    final rows = [
+      for (var i = 1; i <= 5; i++) liveRow('id-$i', name: 'Source $i'),
+    ];
+
     Future<SettingsHarness> open(
       WidgetTester tester, {
       required bool loaded,
       required String location,
     }) => pumpPlugins(
       tester,
-      StoreFixture(),
+      StoreFixture(live: rows),
       location: location,
       size: _short,
       overrides: [
         lyricsSourcesLoadedProvider.overrideWithValue(loaded),
-        lyricsSourcesProvider.overrideWith(
-          (ref) => applySourcePrefs(ref.watch(lyricsOnlineSourcesProvider), [
-            for (var i = 1; i <= 6; i++) src(i),
-          ]),
+        pluginConfigStatusProvider.overrideWith(
+          (ref, id) => const AsyncData(null),
         ),
+        lyricsSourcesProvider.overrideWithValue([
+          for (var i = 1; i <= 5; i++) src(i),
+        ]),
       ],
     );
 
@@ -340,16 +345,17 @@ void main() {
     ) async {
       await pumpPlugins(
         tester,
-        StoreFixture(),
+        StoreFixture(live: rows),
         location: '${SettingsPaths.lyrics}?section=translation',
         size: _short,
         overrides: [
           lyricsSourcesLoadedProvider.overrideWith((ref) => ref.watch(_loaded)),
-          lyricsSourcesProvider.overrideWith(
-            (ref) => applySourcePrefs(ref.watch(lyricsOnlineSourcesProvider), [
-              for (var i = 1; i <= 6; i++) src(i),
-            ]),
+          pluginConfigStatusProvider.overrideWith(
+            (ref, id) => const AsyncData(null),
           ),
+          lyricsSourcesProvider.overrideWithValue([
+            for (var i = 1; i <= 5; i++) src(i),
+          ]),
         ],
       );
       await tester.pump();

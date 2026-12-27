@@ -20,11 +20,19 @@ RunOutcome mapEngineResult(
   EngineResult result, {
   RunCancelCause cause = RunCancelCause.none,
   Duration? rateLimitSeen,
+  bool tlsFailed = false,
   String pluginVersion = '',
   List<String> contactedHosts = const [],
   bool hostsMore = false,
 }) {
-  final failure = result.fetchFailure;
+  var failure = result.fetchFailure;
+  // The runtime knows only `network` for a failed secure connection.
+  if (tlsFailed && failure?.kind == FetchFailureKind.network) {
+    failure = FetchFailureInfo(
+      kind: FetchFailureKind.tls,
+      message: failure!.message,
+    );
+  }
   return switch (result.status) {
     EngineStatus.ok => RunOk(
       result.outputJson,

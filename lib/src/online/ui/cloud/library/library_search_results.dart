@@ -57,6 +57,7 @@ class LibrarySearchResults extends ConsumerWidget {
       CloudSearchFailure(:final error)
           when error.kind == SourceErrorKind.authFailed =>
         CloudNeedsLoginView(
+          kind: kind,
           accountName: account.name,
           onSignIn: () => openCloudAccountPage(context, kind.name, account.uid),
         ),

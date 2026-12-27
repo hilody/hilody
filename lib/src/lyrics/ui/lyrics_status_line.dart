@@ -39,7 +39,7 @@ class LyricsStatusLine extends StatelessWidget {
         KIcons.clock,
       ),
       LyricsNotFound(:final asked) => (
-        asked == 0 ? l10n.lyricsStatusAllOff : l10n.lyricsStatusNotFound(asked),
+        l10n.lyricsStatusNotFound(asked),
         KIcons.lyrics,
       ),
       LyricsNoSource(:final missedAt) => (
