@@ -216,6 +216,18 @@ class _AddChannelPageState extends State<AddChannelPage> {
     final free = flow.free;
     final n = flow.picked.length;
     final count = Text(s.picked(n));
+    final buttons = [
+      TextButton(onPressed: _giveUp, child: Text(s.cancel)),
+      FilledButton(
+        onPressed: n == 0 || found == null || flow.adding
+            ? null
+            : flow.addPicked,
+        child: KBusyLabel(
+          busy: flow.adding,
+          child: Text(s.addTopics(found == null ? 0 : n)),
+        ),
+      ),
+    ];
     // Beside a note the labels are squeezed at big text: there the count is
     // one more thing in the row.
     final big = isBigText(MediaQuery.textScalerOf(context));
@@ -226,21 +238,19 @@ class _AddChannelPageState extends State<AddChannelPage> {
       onBlockedPop: flow.back,
       footer: found != null && topics.isEmpty
           ? null
+          // Beside a note the footer gives each button an equal share, which
+          // breaks the longer label: the two go in as one.
           : PickerFooter(
               note: big ? null : count,
-              buttons: [
-                if (big) count,
-                TextButton(onPressed: _giveUp, child: Text(s.cancel)),
-                FilledButton(
-                  onPressed: n == 0 || found == null || flow.adding
-                      ? null
-                      : flow.addPicked,
-                  child: KBusyLabel(
-                    busy: flow.adding,
-                    child: Text(s.addTopics(found == null ? 0 : n)),
-                  ),
-                ),
-              ],
+              buttons: big
+                  ? [count, ...buttons]
+                  : [
+                      Wrap(
+                        alignment: WrapAlignment.end,
+                        spacing: KSpace.x2,
+                        children: buttons,
+                      ),
+                    ],
             ),
       children: found == null
           ? flow.checking

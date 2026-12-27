@@ -38,7 +38,7 @@ class FakeApp implements TelegramBotApp {
   @override
   late final source = TelegramBotSource(
     telegram.client,
-    ownerFolderName: () => 'Sent to the bot',
+    ownerFolderName: () => 'Bài gửi cho bot',
   );
 
   final logins = <String, _Login>{};

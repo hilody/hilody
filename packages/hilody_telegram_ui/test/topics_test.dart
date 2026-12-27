@@ -5,7 +5,6 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_telegram/hilody_telegram.dart';
 import 'package:hilody_telegram_ui/hilody_telegram_ui.dart';
@@ -236,6 +235,13 @@ void main() {
           tester.getRect(find.text('Đã chọn 1')).left -
               tester.getRect(find.byType(PickerFooter)).left,
           lessThanOrEqualTo(KSpace.x6),
+        );
+        // The longer button is not held to half of the room.
+        expect(
+          tester
+              .getSize(find.widgetWithText(FilledButton, 'Thêm 1 chủ đề'))
+              .width,
+          greaterThan(180),
         );
         await finish(tester, app);
       });

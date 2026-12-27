@@ -293,7 +293,7 @@ void main() {
 
       expect(flow.chat!.state, ChatState.done);
       expect(flow.step, BotStep.channel);
-      expect(app.folders.values, ['Sent to the bot']);
+      expect(app.folders.values, ['Bài gửi cho bot']);
       await finish(tester, app);
     });
 
