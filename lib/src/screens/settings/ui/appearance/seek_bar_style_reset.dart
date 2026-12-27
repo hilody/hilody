@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../playback/state/seek_bar_style_provider.dart';
 
-/// The ↺ of a customise sheet header: puts the whole style [tuningId] back at
+/// The ↺ of the Tuỳ chỉnh head: puts the whole style [tuningId] back at
 /// its origin (every key, a skin's colour included), with no question, then
 /// says so in a SnackBar with "Hoàn tác" that puts the exact previous values
 /// back. [name] is the style or skin title; [skin] picks the wording ("gốc
@@ -21,12 +21,12 @@ void resetSeekStyle(
   bool skin = false,
 }) {
   final l10n = AppLocalizations.of(context);
-  // The snack bar outlives the sheet: undo reads through the container.
+  // The snack bar outlives the page: undo reads through the container.
   final container = ProviderScope.containerOf(context);
   final notifier = container.read(seekStyleTuningProvider.notifier);
   final previous = container.read(seekStyleTuningProvider).entryOf(tuningId);
   notifier.update((t) => t.withoutStyle(tuningId));
-  KSheetToastHost.show(
+  showAppSnackBar(
     context,
     skin
         ? l10n.skinsSeekBarResetDone(name)
