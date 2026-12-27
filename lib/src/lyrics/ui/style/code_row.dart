@@ -770,15 +770,20 @@ class _CodeRowState extends ConsumerState<CodeRow> {
         ruby.isNotEmpty ||
         statement.close.length + statement.tail.length > 4;
     final ending = own ? statement.close : '${statement.close}$close';
-    final spans = lyricTypedSpans('$text$ending', words, ruby: ruby);
+    // With animations off nothing is typed; a marked word still follows the
+    // voice, so the clock runs over words that are all there.
+    final calm = MediaQuery.disableAnimationsOf(context);
+    final spans = lyricTypedSpans(
+      '$text$ending',
+      calm ? const [] : words,
+      ruby: ruby,
+    );
     final hint = !still && ref.watch(lyricsHintProvider);
     // The row that closes a statement of its own row is typed when the last
     // word ends, and the caret goes there with it.
     final end = spans.isEmpty ? Duration.zero : spans.last.end;
-    final timed =
-        words.isNotEmpty &&
-        _parts.clock != null &&
-        !MediaQuery.disableAnimationsOf(context);
+    final clocked = words.isNotEmpty && _parts.clock != null;
+    final timed = clocked && !calm;
     final caretImage = CodeArtScope.of(context, _list.caretImage);
     // What the sung line paints under its words.
     final under = switch (_list.activeLine) {
@@ -787,8 +792,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
       _ => skin == null ? accent.withValues(alpha: codeBandAlpha) : skin.line,
     };
     final scheme = Theme.of(context).colorScheme;
-    // Code typed out whole, with animations off, has no word being sung.
-    KSweepMark? wordMark(List<Color> grounds) => !timed || !_current
+    KSweepMark? wordMark(List<Color> grounds) => !clocked || !_current
         ? null
         : lyricsWordMark(
             _list.activeWord,
@@ -833,7 +837,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
               shape: _list.caret,
               image: caretImage,
               fontSize: MediaQuery.textScalerOf(context).scale(lyric.fontSize!),
-              clock: _parts.clock,
+              clock: calm ? null : _parts.clock,
               end: own && close.isNotEmpty ? end : null,
               closing: closing,
               moved: (sweep, cell) {
