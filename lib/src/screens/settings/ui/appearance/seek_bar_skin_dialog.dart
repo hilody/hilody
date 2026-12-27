@@ -64,8 +64,8 @@ class _UnreadableSkinDialog extends ConsumerWidget {
         l10n.skinsSeekBarUnreadableReinstall,
       _ => l10n.skinsSeekBarUnreadableBroken,
     };
-    return AlertDialog(
-      title: Text(l10n.skinsSeekBarUnreadableDialogTitle(skin.name)),
+    return KFormDialog(
+      title: l10n.skinsSeekBarUnreadableDialogTitle(skin.name),
       content: Text(
         '$reason\n\n'
         '${held ? l10n.skinsSeekBarUnreadableHeld(skin.name) : l10n.skinsSeekBarUnreadableNotUsable}',

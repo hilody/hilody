@@ -18,13 +18,31 @@ const double _inlineMin = 240;
 /// Line height of the title and of the note of a compact row.
 const double _titleHeight = 1.3;
 
+/// A block of compact [KSegmentedRow]s: measures its room once and hands every
+/// row the same `inline`.
+class KSegmentedRows extends StatelessWidget {
+  const KSegmentedRows({super.key, required this.builder});
+
+  final List<Widget> Function(bool inline) builder;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: builder(
+        KSegmentedRow.fitsInline(context, constraints.maxWidth),
+      ),
+    ),
+  );
+}
+
 /// One option of a style: its [title] over a [KSegmented] (48 dp on touch
 /// shells, 40 on desktop, up to 420 wide), [description] as a visible line
 /// under the control.
 ///
 /// With [inline] not null the row is a compact one of a tuning block: true
 /// puts the title and the control on one line, false puts the control under
-/// the title. A block gives all its rows the same value (see [fitsInline]), so
+/// the title. A block gives all its rows the same value ([KSegmentedRows]), so
 /// it never mixes the two.
 class KSegmentedRow<T> extends StatelessWidget {
   const KSegmentedRow({

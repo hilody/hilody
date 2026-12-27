@@ -177,47 +177,36 @@ class SeekTuneSection extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: KSpace.x3),
       // One shape for the whole block, from the room inside the card.
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final inline = KSegmentedRow.fitsInline(
-            context,
-            constraints.maxWidth,
-          );
+      child: KSegmentedRows(
+        builder: (inline) {
           switch (drawn) {
             case DrawnBuiltin(:final style):
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: SeekStyleRows(
+              return SeekStyleRows(
+                l10n: l10n,
+                style: style,
+                tuning: tuning,
+                inline: inline,
+                write: (key, value) => notifier.update(
+                  (t) => t.withValue(style.name, key, value.name),
+                ),
+              ).build();
+            case DrawnSkin(:final skin):
+              final origin = skinOrigin(skin.spec!);
+              return [
+                if (origin.ownColours)
+                  _colourRow(l10n, skin, origin, tuning, notifier, inline),
+                ...SeekStyleRows.skin(
                   l10n: l10n,
-                  style: style,
+                  skinOrigin: origin,
+                  installId: skin.installId,
                   tuning: tuning,
                   inline: inline,
                   write: (key, value) => notifier.update(
-                    (t) => t.withValue(style.name, key, value.name),
+                    (t) => origin.withValue(t, skin.installId, key, value.name),
                   ),
                 ).build(),
-              );
-            case DrawnSkin(:final skin):
-              final origin = skinOrigin(skin.spec!);
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (origin.ownColours)
-                    _colourRow(l10n, skin, origin, tuning, notifier, inline),
-                  ...SeekStyleRows.skin(
-                    l10n: l10n,
-                    skinOrigin: origin,
-                    installId: skin.installId,
-                    tuning: tuning,
-                    inline: inline,
-                    write: (key, value) => notifier.update(
-                      (t) =>
-                          origin.withValue(t, skin.installId, key, value.name),
-                    ),
-                  ).build(),
-                  _footer(context, l10n, skin),
-                ],
-              );
+                _footer(context, l10n, skin),
+              ];
           }
         },
       ),
