@@ -93,6 +93,13 @@ class FakeFolderSync extends Fake implements CloudSyncController, AccountSync {
     yield* ctrl.stream;
   }
 
+  final List<String> fullRescans = [];
+
+  @override
+  Future<void> fullRescan(String uid, {bool allowMetered = false}) async {
+    fullRescans.add(uid);
+  }
+
   @override
   void reportAuthFailed(String uid) {
     authFailures.add(uid);

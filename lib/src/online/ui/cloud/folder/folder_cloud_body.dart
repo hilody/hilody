@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -192,6 +193,17 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
     final account = widget.account;
     final browseProvider = folderBrowseControllerProvider(kind.name);
     ref.listen<FolderBrowseState>(browseProvider, _onBrowseStateChanged);
+    if (kind.entry.rootIsLibrary) {
+      ref.listen(cloudFoldersProvider(account.uid), (prev, next) {
+        final before = prev?.value;
+        final after = next.value;
+        if (before == null || after == null || setEquals(before, after)) return;
+        // shortcut: a root left behind in a subfolder keeps its cached list
+        // until a refresh; drop the cache here if a source ever nests folders
+        // that a user adds from there.
+        if (ref.read(browseProvider).trail.isEmpty) unawaited(_refresh());
+      });
+    }
     // Keep the folder browse controller alive while searching so clearing the
     // query returns immediately to the open folder and walked trail.
     final state = ref.watch(browseProvider);
@@ -395,6 +407,18 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
     }
 
     if (empty && !state.hasMore) {
+      final own = kind.entry.rootEmpty;
+      if (own != null && state.trail.isEmpty) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            header,
+            Expanded(
+              child: Builder(builder: (context) => own(context, account.uid)),
+            ),
+          ],
+        );
+      }
       final rows = _insertRows(_inserts(state)?[0]);
       final nothing = KEmpty(
         aboveDock: rows.isEmpty,
@@ -583,6 +607,19 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
             controller: _scroll,
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
+              if (kind.entry.rootTop case final top? when state.trail.isEmpty)
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: rowGutter),
+                  sliver: SliverList.list(
+                    children: _insertRows([
+                      FolderInsert(
+                        beforeSong: 0,
+                        key: const ValueKey('root-top'),
+                        builder: (context) => top(context, account.uid),
+                      ),
+                    ]),
+                  ),
+                ),
               if (folders.isNotEmpty)
                 KFastScrollTarget(
                   controller: _folderTarget,
