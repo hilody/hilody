@@ -37,6 +37,28 @@ void main() {
     expect(rig.up.hits('/seg/0.m4s'), 0);
   });
 
+  test('a third GET leaves the segment fetch of the others whole', () async {
+    final u = await open(segments: 3);
+    final l = layoutOf(u);
+    final held = rig.up.holds['/seg/1.m4s'] = Completer<void>();
+    final one = rig.get(u);
+    await until(() => rig.handler.openBodies == 1);
+    final two = rig.get(u);
+    await until(() => rig.handler.openBodies == 2);
+    final three = rig.get(u);
+    expect((await one).cut, isTrue);
+    expect(rig.handler.openBodies, 2);
+    held.complete();
+    final second = await two;
+    final third = await three;
+    expect(second.cut, isFalse);
+    expect(third.cut, isFalse);
+    expect(second.body.length, l.total);
+    expect(second.body.sublist(l.slotStart(1), l.slotStart(2)), slotOf(l, 1));
+    expect(third.body, second.body);
+    expect(rig.w.failureOf(u), isNull);
+  });
+
   test('a whole slot is segment, free header and zeros', () async {
     final u = await open();
     final l = layoutOf(u);
