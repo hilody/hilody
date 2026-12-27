@@ -20,6 +20,7 @@ import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
 import 'package:hilody/src/library/library_extension.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
+import 'package:hilody/src/library/state/cloud/cloud_login_vault_provider.dart';
 import 'package:hilody/src/library/state/cloud/cloud_play_touch.dart';
 import 'package:hilody/src/library/state/scan/album_grouping_settings.dart';
 import 'package:hilody/src/library/state/scan/read_rules_settings.dart';
@@ -37,7 +38,7 @@ import '../../support/test_app_paths.dart';
 
 class _Secrets implements SecretStore {
   final entries = <String, String>{};
-  bool failWrite = false, failRead = false;
+  bool failWrite = false, failRead = false, failDelete = false;
 
   /// Run while an entry is being stored.
   void Function()? onWrite;
@@ -55,7 +56,10 @@ class _Secrets implements SecretStore {
   }
 
   @override
-  Future<void> delete(String name) async => entries.remove(name);
+  Future<void> delete(String name) async {
+    if (failDelete) throw StateError('closed');
+    entries.remove(name);
+  }
 }
 
 class _App {
@@ -189,7 +193,60 @@ class _ThrowingEvents implements AccountEvents {
   Future<void> prune(Set<String> live) => inner.prune(live);
 }
 
+class _Flow extends Notifier<void> {
+  @override
+  void build() {}
+
+  /// True when the connection lent is [playing].
+  Future<Result<bool, SourceError>> borrow(String uid, Object playing) =>
+      withCloudAccountFrom(
+        ref,
+        uid,
+        (lent, _) async => Ok(identical(lent, playing)),
+      );
+}
+
+final _flowProvider = NotifierProvider<_Flow, void>(_Flow.new);
+
 void main() {
+  group('the keyring check', () {
+    Future<bool> check(_App app) =>
+        app.container.read(cloudKeyringCheckProvider)();
+
+    test('leaves nothing and touches no login', () async {
+      final app = _App();
+      await app.add('one');
+      final before = Map.of(app.secrets.entries);
+      var written = 0;
+      app.secrets.onWrite = () => written++;
+
+      expect(await check(app), isTrue);
+
+      expect(written, 1);
+      expect(app.secrets.entries, before);
+      expect(app.settings.read(cloudLoginWaitingKey), isNull);
+    });
+
+    test('says no when nothing can be written', () async {
+      final app = _App();
+      app.secrets.failWrite = true;
+
+      expect(await check(app), isFalse);
+      expect(app.secrets.entries, isEmpty);
+    });
+
+    test('an entry it could not delete goes at the next start', () async {
+      final app = _App();
+      app.secrets.failDelete = true;
+      expect(await check(app), isTrue);
+      expect(app.secrets.entries, hasLength(1));
+
+      app.secrets.failDelete = false;
+      await app.container.read(cloudLoginVaultProvider).cleanUp();
+
+      expect(app.secrets.entries, isEmpty);
+    });
+  });
   test('a sign-in is stored in the keyring, never in the database', () async {
     final app = _App();
 
@@ -759,6 +816,19 @@ void main() {
           app.container.read(cloudSyncProvider).status(uid).phase,
           isNot(SyncPhase.needsLogin),
         );
+      });
+    });
+
+    testWidgets('a notifier borrows it without a page', (tester) async {
+      final app = _App();
+      final (_, uid, provider) = await playing(tester, app);
+      final flow = app.container.read(_flowProvider.notifier);
+
+      await tester.runAsync(() async {
+        final result = await flow.borrow(uid, provider);
+        expect((result as Ok).value, isTrue);
+        await app.repo.remove(uid);
+        await app.settled();
       });
     });
 

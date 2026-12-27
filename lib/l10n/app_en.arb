@@ -4552,7 +4552,7 @@
   "settingsSeekBarFlatCaption": "Every track, no waveform needed",
   "settingsSeekBarPreviewHint": "Tap or drag to try seeking · drag up to cancel",
   "settingsSeekBarStylesTitle": "Seek bar style",
-  "settingsSeekBarStylesHint": "Used in Now Playing and the lyrics screen. The mini player and the player bar keep the flat bar.\n\nTap a style to use it at once. Tap the style in use again or long-press any style to customise just that style.",
+  "settingsSeekBarStylesHint": "Used in Now Playing and the lyrics screen. The mini player and the player bar keep the flat bar.\n\nTap a style to use it at once. Long-press a style to use it and open its Customise.",
   "settingsSeekBarFallbackMark": "Fallback style",
   "settingsSeekBarCardSelectedHint": "{style}, in use. Tap to customise",
   "@settingsSeekBarCardSelectedHint": {
@@ -4573,16 +4573,7 @@
   },
   "settingsSeekBarFallbackPickerTitle": "Fallback style ★",
   "settingsSeekBarFallbackNoWave": "No waveform needed",
-  "settingsSeekBarCustomiseTitle": "Customise · {style}",
-  "@settingsSeekBarCustomiseTitle": {
-    "placeholders": {
-      "style": {
-        "type": "String"
-      }
-    }
-  },
   "settingsSeekBarCustomiseClose": "Close",
-  "settingsSeekBarSheetSubline": "Built-in style",
   "settingsSeekBarDescBars": "Vertical bars drawn from the track's waveform.",
   "settingsSeekBarDescDots": "Columns of dots drawn from the track's waveform.",
   "settingsSeekBarDescLine": "A soft outline drawn from the track's waveform.",
@@ -4606,22 +4597,10 @@
       }
     }
   },
-  "settingsSeekBarFallbackSwitch": "Fallback style ★",
-  "settingsSeekBarFallbackSwitchOn": "Used while a track has no waveform. There is always one fallback: turn it on in another style to replace it.",
-  "settingsSeekBarFallbackSwitchOff": "Use this style while a track has no waveform. The style you chose does not change.",
-  "settingsSeekBarFallbackMoved": "★ Fallback style: {style}.",
-  "@settingsSeekBarFallbackMoved": {
-    "placeholders": {
-      "style": {
-        "type": "String"
-      }
-    }
-  },
   "settingsSeekBarRowStroke": "Stroke",
   "settingsSeekBarOptSolid": "Solid",
   "settingsSeekBarOptDots": "Dots",
   "settingsSeekBarOptDashes": "Dashes",
-  "settingsSeekBarInUse": "In use:",
   "settingsSeekBarTune": "Customise",
   "settingsSeekBarTuneFor": "Customise {style}",
   "@settingsSeekBarTuneFor": {
@@ -4638,6 +4617,14 @@
       "fallback": {
         "type": "String"
       },
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarNoticeSampleWave": "Drawn over a sample waveform. This track has none yet, so playing it shows ★ {style}.",
+  "@settingsSeekBarNoticeSampleWave": {
+    "placeholders": {
       "style": {
         "type": "String"
       }
@@ -5154,8 +5141,7 @@
   },
   "settingsSeekBarSheetColourRow": "Color",
   "settingsSeekBarColourMine": "My color",
-  "settingsSeekBarColourMineDesc": "Uses the Color section of the Seek bar page. The options below do not change.",
-  "settingsSeekBarLockedOff": "Off",
+  "settingsSeekBarColourMineDesc": "Follows the Color section at the bottom of the page.",
   "settingsLibraryExcludedRescanning": "Excluded “{name}” · rescanning",
   "@settingsLibraryExcludedRescanning": {
     "placeholders": {
@@ -13458,18 +13444,32 @@
   "@skinsSeekBarColourOwn": {
     "description": "Segmented option keeping the colours declared by the skin."
   },
-  "skinsSeekBarColourOwnDesc": "Keeps the colors the skin sets. Changing the color on the Seek bar page does not affect this style.",
+  "skinsSeekBarColourOwnDesc": "The Color section at the bottom of the page does not change this skin.",
   "@skinsSeekBarColourOwnDesc": {
     "description": "Description under the Colour row when the skin keeps its own colours."
-  },
-  "skinsSeekBarColourRoleOnly": "This skin sets no colors of its own, so it follows the Color section of the Seek bar page.",
-  "@skinsSeekBarColourRoleOnly": {
-    "description": "Note in a skin's customise sheet when the skin uses only theme colour roles."
   },
   "skinsSeekBarRemove": "Remove skin",
   "@skinsSeekBarRemove": {
     "description": "Tooltip and accessible label of the delete icon button in a skin's customise sheet."
   },
+  "skinsSeekBarRemoveNamed": "Remove skin {style}",
+  "@skinsSeekBarRemoveNamed": {
+    "placeholders": {
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsSeekBarUnreadableDialogTitle": "Cannot read “{style}”",
+  "@skinsSeekBarUnreadableDialogTitle": {
+    "placeholders": {
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsSeekBarUnreadableClose": "Close",
+  "skinsSeekBarUnreadableTitle": "The skin cannot be read.",
   "skinsSeekBarLockedImage": "Skin image",
   "@skinsSeekBarLockedImage": {
     "description": "Value chip shown on the locked Thumb row when a skin provides an image thumb."
@@ -13477,26 +13477,6 @@
   "skinsSeekBarLockedLottie": "Skin Lottie",
   "@skinsSeekBarLockedLottie": {
     "description": "Value chip shown on the locked Thumb row when a skin provides a Lottie thumb."
-  },
-  "skinsSeekBarLockedWaveEffect": "Always off with a skin: the effect belongs to the skin.",
-  "@skinsSeekBarLockedWaveEffect": {
-    "description": "Reason shown under the locked Seek feedback row of a wave-based skin."
-  },
-  "skinsSeekBarLockedFlatEffect": "Always off with a skin: the effect (thumb, particles, glow) belongs to the skin.",
-  "@skinsSeekBarLockedFlatEffect": {
-    "description": "Reason shown under the locked Effect while playing row of a flat-based skin."
-  },
-  "skinsSeekBarLockedImageReason": "The skin uses its own image thumb.",
-  "@skinsSeekBarLockedImageReason": {
-    "description": "Reason shown under the locked Thumb row when a skin provides an image thumb."
-  },
-  "skinsSeekBarLockedLottieReason": "The skin uses its own Lottie thumb.",
-  "@skinsSeekBarLockedLottieReason": {
-    "description": "Reason shown under the locked Thumb row when a skin provides a Lottie thumb."
-  },
-  "skinsSeekBarUnreadableTitle": "The skin cannot be read.",
-  "@skinsSeekBarUnreadableTitle": {
-    "description": "Notice title in an unreadable skin's sheet."
   },
   "skinsSeekBarUnreadableBroken": "skin.json or its assets cannot be read.",
   "@skinsSeekBarUnreadableBroken": {

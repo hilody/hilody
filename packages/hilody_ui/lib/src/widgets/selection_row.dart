@@ -252,8 +252,7 @@ class SelectionRow extends StatelessWidget {
 
   /// Controls that belong to this row (text and icon rows only), under it and
   /// inside its tint, which shows while they do. Outside the row's tap area.
-  /// They start [KSpace.x3], a text button's inner padding, before the title's
-  /// edge, so the first label lines up with it. A [leading] is taken to be
+  /// They start at the title's edge. A [leading] is taken to be
   /// [KIconSize.md] wide.
   final Widget? below;
 
@@ -579,9 +578,7 @@ class SelectionRow extends StatelessWidget {
             ),
           ),
           EdgeInsets.fromLTRB(
-            sidePadding +
-                (leading == null ? 0 : KIconSize.md + gap) -
-                KSpace.x3,
+            sidePadding + (leading == null ? 0 : KIconSize.md + gap),
             0,
             sidePadding,
             KSpace.x3,

@@ -4444,7 +4444,7 @@
   "settingsSeekBarFlatCaption": "Mọi bài, không cần dạng sóng",
   "settingsSeekBarPreviewHint": "Chạm hoặc kéo để thử tua · kéo lên để huỷ",
   "settingsSeekBarStylesTitle": "Kiểu thanh tua",
-  "settingsSeekBarStylesHint": "Dùng ở Now Playing và màn lời. Mini player và thanh phát nhạc giữ thanh phẳng.\n\nChạm để dùng ngay. Chạm lần nữa kiểu đang dùng hoặc chạm giữ bất kỳ kiểu nào để tuỳ chỉnh riêng kiểu đó.",
+  "settingsSeekBarStylesHint": "Dùng ở Now Playing và màn lời. Mini player và thanh phát nhạc giữ thanh phẳng.\n\nChạm để dùng ngay. Chạm giữ một kiểu để dùng và mở Tuỳ chỉnh của kiểu đó.",
   "settingsSeekBarFallbackMark": "Kiểu dự phòng",
   "settingsSeekBarCardSelectedHint": "{style}, đang dùng. Chạm để tuỳ chỉnh",
   "@settingsSeekBarCardSelectedHint": {
@@ -4465,16 +4465,7 @@
   },
   "settingsSeekBarFallbackPickerTitle": "Kiểu dự phòng ★",
   "settingsSeekBarFallbackNoWave": "Không cần dạng sóng",
-  "settingsSeekBarCustomiseTitle": "Tuỳ chỉnh · {style}",
-  "@settingsSeekBarCustomiseTitle": {
-    "placeholders": {
-      "style": {
-        "type": "String"
-      }
-    }
-  },
   "settingsSeekBarCustomiseClose": "Đóng",
-  "settingsSeekBarSheetSubline": "Kiểu có sẵn",
   "settingsSeekBarDescBars": "Vạch đứng vẽ từ dạng sóng của bài.",
   "settingsSeekBarDescDots": "Cột chấm vẽ từ dạng sóng của bài.",
   "settingsSeekBarDescLine": "Đường bao mềm vẽ từ dạng sóng của bài.",
@@ -4498,22 +4489,10 @@
       }
     }
   },
-  "settingsSeekBarFallbackSwitch": "Kiểu dự phòng ★",
-  "settingsSeekBarFallbackSwitchOn": "Đang dùng khi bài chưa có dạng sóng. Luôn cần một kiểu dự phòng: bật ở kiểu khác để thay.",
-  "settingsSeekBarFallbackSwitchOff": "Dùng kiểu này khi bài chưa có dạng sóng. Không đổi kiểu đang chọn.",
-  "settingsSeekBarFallbackMoved": "★ Kiểu dự phòng: {style}.",
-  "@settingsSeekBarFallbackMoved": {
-    "placeholders": {
-      "style": {
-        "type": "String"
-      }
-    }
-  },
   "settingsSeekBarRowStroke": "Nét",
   "settingsSeekBarOptSolid": "Liền",
   "settingsSeekBarOptDots": "Chấm",
   "settingsSeekBarOptDashes": "Đoạn",
-  "settingsSeekBarInUse": "Đang dùng:",
   "settingsSeekBarTune": "Tuỳ chỉnh",
   "settingsSeekBarTuneFor": "Tuỳ chỉnh {style}",
   "@settingsSeekBarTuneFor": {
@@ -4535,6 +4514,7 @@
       }
     }
   },
+  "settingsSeekBarNoticeSampleWave": "Đang xem bằng dạng sóng mẫu. Bài này chưa có dạng sóng nên khi phát sẽ hiện ★ {style}.",
   "settingsSeekBarColourTitle": "Màu",
   "settingsSeekBarColourHint": "Dùng chung cho mọi kiểu, trừ skin đang giữ màu riêng.",
   "settingsSeekBarColourReset": "Đặt lại màu: Màu app · Một màu",
@@ -5046,8 +5026,7 @@
   },
   "settingsSeekBarSheetColourRow": "Màu",
   "settingsSeekBarColourMine": "Màu của tôi",
-  "settingsSeekBarColourMineDesc": "Dùng phần Màu ở trang Thanh tua. Thông số bên dưới không đổi.",
-  "settingsSeekBarLockedOff": "Tắt",
+  "settingsSeekBarColourMineDesc": "Theo mục Màu ở cuối trang.",
   "settingsLibraryExcludedRescanning": "Đã loại trừ “{name}” · đang quét lại",
   "@settingsLibraryExcludedRescanning": {
     "placeholders": {
@@ -12972,16 +12951,14 @@
     }
   },
   "skinsSeekBarColourOwn": "Của skin",
-  "skinsSeekBarColourOwnDesc": "Giữ màu skin đặt. Đổi màu ở trang Thanh tua không ảnh hưởng kiểu này.",
-  "skinsSeekBarColourRoleOnly": "Skin này không đặt màu riêng nên theo phần Màu ở trang Thanh tua.",
+  "skinsSeekBarColourOwnDesc": "Mục Màu ở cuối trang không đổi skin này.",
   "skinsSeekBarRemove": "Gỡ skin",
+  "skinsSeekBarRemoveNamed": "Gỡ skin {style}",
+  "skinsSeekBarUnreadableDialogTitle": "Không đọc được “{style}”",
+  "skinsSeekBarUnreadableClose": "Đóng",
+  "skinsSeekBarUnreadableTitle": "Không đọc được skin.",
   "skinsSeekBarLockedImage": "Ảnh của skin",
   "skinsSeekBarLockedLottie": "Lottie của skin",
-  "skinsSeekBarLockedWaveEffect": "Luôn tắt với skin: hiệu ứng là của skin.",
-  "skinsSeekBarLockedFlatEffect": "Luôn tắt với skin: hiệu ứng (con trỏ, hạt, toả sáng) là của skin.",
-  "skinsSeekBarLockedImageReason": "Skin dùng con trỏ ảnh riêng.",
-  "skinsSeekBarLockedLottieReason": "Skin dùng con trỏ Lottie riêng.",
-  "skinsSeekBarUnreadableTitle": "Không đọc được skin.",
   "skinsSeekBarUnreadableBroken": "skin.json hoặc ảnh của skin không đọc được.",
   "skinsSeekBarUnreadablePackageMissing": "Gói của skin không còn trên máy. Cài lại từ Cửa hàng skin.",
   "skinsSeekBarUnreadableReinstall": "Gói của skin không còn trên máy. Chọn lại tệp gói để cài.",
