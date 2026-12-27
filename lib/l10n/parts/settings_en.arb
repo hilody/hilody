@@ -116,14 +116,6 @@
   },
   "settingsSeekBarFallbackPickerTitle": "Fallback style ★",
   "settingsSeekBarFallbackNoWave": "No waveform needed",
-  "settingsSeekBarCustomiseTitle": "Customise · {style}",
-  "@settingsSeekBarCustomiseTitle": {
-    "placeholders": {
-      "style": {
-        "type": "String"
-      }
-    }
-  },
   "settingsSeekBarCustomiseClose": "Close",
   "settingsSeekBarDescBars": "Vertical bars drawn from the track's waveform.",
   "settingsSeekBarDescDots": "Columns of dots drawn from the track's waveform.",

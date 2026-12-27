@@ -7914,12 +7914,6 @@ abstract class AppLocalizations {
   /// **'No waveform needed'**
   String get settingsSeekBarFallbackNoWave;
 
-  /// No description provided for @settingsSeekBarCustomiseTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Customise · {style}'**
-  String settingsSeekBarCustomiseTitle(String style);
-
   /// No description provided for @settingsSeekBarCustomiseClose.
   ///
   /// In en, this message translates to:

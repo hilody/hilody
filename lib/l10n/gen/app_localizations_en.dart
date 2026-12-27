@@ -6227,11 +6227,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSeekBarFallbackNoWave => 'No waveform needed';
 
   @override
-  String settingsSeekBarCustomiseTitle(String style) {
-    return 'Customise · $style';
-  }
-
-  @override
   String get settingsSeekBarCustomiseClose => 'Close';
 
   @override

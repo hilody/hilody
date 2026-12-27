@@ -5570,11 +5570,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsSeekBarFallbackNoWave => 'Không cần dạng sóng';
 
   @override
-  String settingsSeekBarCustomiseTitle(String style) {
-    return 'Tuỳ chỉnh · $style';
-  }
-
-  @override
   String get settingsSeekBarCustomiseClose => 'Đóng';
 
   @override

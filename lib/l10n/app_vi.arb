@@ -4465,14 +4465,6 @@
   },
   "settingsSeekBarFallbackPickerTitle": "Kiểu dự phòng ★",
   "settingsSeekBarFallbackNoWave": "Không cần dạng sóng",
-  "settingsSeekBarCustomiseTitle": "Tuỳ chỉnh · {style}",
-  "@settingsSeekBarCustomiseTitle": {
-    "placeholders": {
-      "style": {
-        "type": "String"
-      }
-    }
-  },
   "settingsSeekBarCustomiseClose": "Đóng",
   "settingsSeekBarDescBars": "Vạch đứng vẽ từ dạng sóng của bài.",
   "settingsSeekBarDescDots": "Cột chấm vẽ từ dạng sóng của bài.",
