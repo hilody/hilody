@@ -89,7 +89,15 @@ class CodeBoxes extends StatelessWidget {
                     FilteringTextInputFormatter.digitsOnly,
                     LengthLimitingTextInputFormatter(length),
                   ],
-                  decoration: const InputDecoration.collapsed(hintText: null),
+                  // None of the theme's outlines or fill over the boxes.
+                  decoration: const InputDecoration(
+                    isCollapsed: true,
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    disabledBorder: InputBorder.none,
+                  ),
                   onChanged: onChanged,
                   onSubmitted: (_) => onSubmitted(),
                 ),

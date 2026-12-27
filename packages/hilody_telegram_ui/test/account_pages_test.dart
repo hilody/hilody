@@ -372,6 +372,22 @@ void main() {
       await done(tester);
     });
 
+    testWidgets('the field over the boxes draws no outline', (tester) async {
+      await atCode(tester);
+      final drawn = tester
+          .widget<InputDecorator>(find.byType(InputDecorator))
+          .decoration;
+      for (final border in [
+        drawn.enabledBorder,
+        drawn.focusedBorder,
+        drawn.disabledBorder,
+      ]) {
+        expect(border, InputBorder.none);
+      }
+      expect(drawn.filled, isFalse);
+      await done(tester);
+    });
+
     testWidgets('the button waits for every digit', (tester) async {
       await atCode(tester);
       await tester.enterText(find.byType(TextField), '2222');

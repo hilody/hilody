@@ -88,16 +88,24 @@ Future<void> showSignIn(
   size: size,
 );
 
+/// The field of the step, brought on screen: at large text it starts below it.
+Future<Finder> shownField(WidgetTester tester) async {
+  final field = find.byType(TextField, skipOffstage: false);
+  await tester.ensureVisible(field);
+  await tester.pump();
+  return field;
+}
+
 /// The number is sent.
 Future<void> toCode(WidgetTester tester) async {
-  await tester.enterText(find.byType(TextField), number);
+  await tester.enterText(await shownField(tester), number);
   await tester.pump();
   await tap(tester, 'Gửi mã');
 }
 
 /// The code is typed; the last digit sends it.
 Future<void> typeCode(WidgetTester tester, [String code = loginCode]) async {
-  await tester.enterText(find.byType(TextField), code);
+  await tester.enterText(await shownField(tester), code);
   await settle(tester);
 }
 
