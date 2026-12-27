@@ -417,6 +417,31 @@ void main() {
     expect((background(), whole()), folded);
   });
 
+  testWidgets('Send works with the caret right above it', (tester) async {
+    final setup = await pumpComposer(tester, size: _phone);
+    await focusComposer(tester);
+    final send = tester.getCenter(find.byTooltip('Send'));
+    double caret() {
+      final field = tester.state<EditableTextState>(find.byType(EditableText));
+      final end = TextPosition(offset: setup.controller.text.length);
+      return field.renderEditable
+          .localToGlobal(field.renderEditable.getLocalRectForCaret(end).center)
+          .dx;
+    }
+
+    var text = 'a';
+    await typeInComposer(tester, text);
+    while (caret() < send.dx - 8) {
+      await typeInComposer(tester, text += 'a');
+    }
+    expect(caret(), moreOrLessEquals(send.dx, epsilon: 16));
+    await tester.pumpAndSettle();
+    // The top of the button, where the hidden handle of the caret hangs.
+    await tester.tapAt(send - const Offset(0, 10));
+    await tester.pumpAndSettle();
+    expect(setup.sends, ['send $text']);
+  });
+
   testWidgets('another line of text changes the height at once', (
     tester,
   ) async {

@@ -160,6 +160,9 @@ so swaps are seamless:
     drag, and on the lift so the tap still lands), or, with the field empty, a
     keyboard that closes (Android's Back; read from the `View`) or a successful
     send. The box is one `TextFieldTapRegion`, so its own buttons are inside.
+  - **Caret handle (`caret_handle.dart`, Android):** Flutter hides the caret's
+    handle by opacity only, and it hangs over Send when the text ends above it;
+    a hidden one lets the taps through.
   - **Short windows:** `ChatSurface` bounds the composer by the chat's height
     and what is above the field scrolls. The field itself does not shrink:
     six lines at 200 % in a chat under about 370 high still push the buttons

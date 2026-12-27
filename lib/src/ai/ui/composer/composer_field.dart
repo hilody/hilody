@@ -14,6 +14,7 @@ import '../../state/chat_view/composer_inputs.dart';
 import '../../state/chat_view/composer_skill.dart';
 import '../ai_settings_link.dart';
 import '../chat_host.dart';
+import 'caret_handle.dart';
 import 'composer_text_controller.dart';
 import 'skill_slash.dart';
 import 'variable_list.dart';
@@ -375,6 +376,7 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
         child: TextField(
           controller: widget.controller,
           focusNode: widget.focusNode,
+          selectionControls: composerSelectionControls,
           onTapOutside: mobile ? _onTapOutside : null,
           onTapUpOutside: mobile ? _onTapUpOutside : null,
           readOnly: !widget.editable,
