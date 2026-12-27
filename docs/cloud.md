@@ -730,8 +730,10 @@ Code: `hilody-cloud/packages/hilody_source_api/lib/src/cloud/browse/`,
     desktop) and as high as the row makes itself, so the row sizes and pads
     itself. Only a row that takes all the height it is given (its build
     failed, or it expands) is cut to 800 dp (`FiniteRow`,
-    `folder/folder_insert_layout.dart`). A row
-    that changes height above the view moves the songs by that much.
+    `folder/folder_insert_layout.dart`). A row that comes, goes or changes
+    height above the song in view leaves that song where it is
+    (`SteadySliverList`); at the start of the list it shows and moves the
+    songs down.
   - **`key`:** unique in the folder and stable, or the row's state is lost.
   - **What the app does not do:** rows are not played, queued, counted,
     selected or reached by the fast scroller. They stay while songs are

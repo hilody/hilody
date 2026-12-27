@@ -427,6 +427,45 @@ void main() {
   });
 
   for (final shell in _shells) {
+    testWidgets('a late row above the view moves no song, one at the start '
+        'shows, on ${shell.name} at 200 % text', (tester) async {
+      final env = await pumpFolderCloudPage(
+        tester,
+        width: shell.width,
+        textScale: 2,
+        kind: _kind([]),
+        adapters: {'dav-1': _onePage(60)},
+      );
+      final first = tester.getTopLeft(find.text('Song 0')).dy;
+      await _show(tester, env, [_row('head', 0, height: 100)]);
+      expect(tester.getTopLeft(find.text('head')).dy, lessThan(first + 1));
+      expect(tester.getTopLeft(find.text('Song 0')).dy, first + 100);
+
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -900));
+      await tester.pumpAndSettle();
+      final shown = tester
+          .widgetList<KMediaCard>(find.byType(KMediaCard))
+          .length;
+      expect(shown, greaterThan(3));
+      final title = find.textContaining(RegExp(r'^Song \d+$')).at(3);
+      final name = tester.widget<Text>(title).data!;
+      final index = int.parse(name.split(' ').last);
+      final before = tester.getTopLeft(find.text(name)).dy;
+      for (final rows in [
+        // Above the view, in a built item and in one just above the song.
+        [_row('head', 0, height: 300), _row('late', index - 4, height: 200)],
+        [_row('late', index - 4, height: 20)],
+        <FolderInsert>[],
+      ]) {
+        await _show(tester, env, rows);
+        expect(
+          tester.getTopLeft(find.text(name)).dy,
+          moreOrLessEquals(before),
+          reason: '$rows',
+        );
+      }
+    });
+
     testWidgets('a tall row is shown whole on ${shell.name} at 200 % text', (
       tester,
     ) async {

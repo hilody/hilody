@@ -711,7 +711,7 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
                       // shortcut: no fixed extent for a folder that may have
                       // such rows; a jump far down lays out the songs on the
                       // way.
-                      : SliverList.builder(
+                      : SteadySliverList.builder(
                           itemCount: files.length,
                           itemBuilder: (_, i) => Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
