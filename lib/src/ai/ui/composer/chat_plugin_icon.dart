@@ -4,16 +4,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../plugins/state/store_ops.dart';
 
-/// A chat plugin's own picture at [size], else the AI glyph; a plugin that is
-/// gone ([removed]) shows a "?" tile. No plugin yet, or plugins still
-/// loading, shows the glyph. Decorative: the name of the
-/// plugin is always written next to it or on its button.
+/// A chat plugin's own picture at [size] (a [KIconSize]), else the AI glyph; a
+/// plugin that is gone ([removed]) shows a "?" tile. No plugin yet, or plugins
+/// still loading, shows the glyph. Decorative: the name of the plugin is always
+/// written next to it or on its button.
 class ChatPluginIcon extends ConsumerWidget {
   const ChatPluginIcon({
     super.key,
     required this.installId,
     this.removed = false,
-    this.size = 24,
+    this.size = KIconSize.md,
   });
 
   /// The plugin; null when there is none to show.

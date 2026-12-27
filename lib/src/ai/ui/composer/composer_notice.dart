@@ -299,6 +299,7 @@ class ComposerNoticeView extends ConsumerWidget {
       onAction: onSendShort,
       second: l10n.aiChatActionCancel,
       onSecond: dismiss,
+      prominent: true,
     );
   }
 
@@ -396,6 +397,7 @@ KInlineNotice _warn(
   bool dismissible = false,
   IconData icon = KIcons.warning,
   String? emphasis,
+  bool prominent = false,
 }) => KInlineNotice(
   icon: icon,
   tone: KInlineNoticeTone.warning,
@@ -403,6 +405,7 @@ KInlineNotice _warn(
   emphasis: emphasis,
   actionLabel: action,
   onAction: onAction,
+  prominentAction: prominent,
   secondaryActionLabel: second,
   onSecondaryAction: onSecond,
   onDismiss: dismissible ? dismiss : null,

@@ -8879,7 +8879,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsDialogLog => 'Log';
 
   @override
-  String get lyricsDialogBack => 'Back to the sung line';
+  String get lyricsDialogBack => 'Back';
 
   @override
   String get lyricsDialogNext => 'Next';
@@ -11908,6 +11908,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsAbilityFindLyrics => 'Find lyrics';
 
   @override
+  String get pluginsAbilitySynced => 'Line by line';
+
+  @override
   String get pluginsAbilityWordTimed => 'Word by word (karaoke)';
 
   @override
@@ -13101,17 +13104,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Stop (the running tool finishes, later ones do not run)';
 
   @override
-  String aiChatPluginTooltip(String plugin) {
-    return 'AI service: $plugin';
-  }
-
-  @override
   String get aiChatPluginGone => 'Plugin removed · choose another';
-
-  @override
-  String aiChatPermissionTooltip(String mode, String description) {
-    return 'Permission: $mode · $description';
-  }
 
   @override
   String aiChatPermissionLabel(String mode) {
@@ -13138,15 +13131,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiChatPermissionAutoHint => 'Makes changes without asking';
 
   @override
-  String get aiChatPermissionPickerCaption => 'For this conversation only.';
-
-  @override
   String get aiChatModelNeeded => 'Choose a model';
-
-  @override
-  String aiChatModelLabel(String model) {
-    return 'Model: $model';
-  }
 
   @override
   String get aiChatModelCustom => 'Custom';
@@ -13163,6 +13148,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get aiChatOptionsTitle => 'Options for this chat';
+
+  @override
+  String get aiChatOptionsModel => 'Model';
+
+  @override
+  String get aiChatOptionsPickService => 'Choose an AI service';
+
+  @override
   String get aiChatPluginPickerTitle => 'AI service';
 
   @override
@@ -13172,9 +13166,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiChatModelPickerCaption => 'Applies from the next message.';
-
-  @override
-  String get aiChatPermissionPickerTitle => 'Permission in this chat';
 
   @override
   String get aiChatPluginPickerCaption =>
@@ -13301,7 +13292,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String aiChatActionSendShortQueue(int count) {
-    return 'Send the short version: $count songs around the playing one';
+    return 'Send only $count songs';
   }
 
   @override
@@ -14587,28 +14578,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Because the AI just read results from an online source.';
 
   @override
-  String get aiChatSkillButton => 'Skill for the message';
-
-  @override
-  String aiChatSkillButtonActive(String name) {
-    return 'Skill: $name (or type / in the message box)';
-  }
-
-  @override
-  String get aiChatSkillPickerCaption =>
-      'Sent with this message and the next ones, until you take the skill off.';
-
-  @override
-  String get aiChatSkillNone => 'No skill';
-
-  @override
   String get aiChatSkillManage => 'Manage skills';
 
   @override
   String get aiChatSkillStore => 'Find in the store';
-
-  @override
-  String get aiChatSkillManageMore => 'Manage skills…';
 
   @override
   String get aiChatSkillBroken => 'Bad variable · fix it in Settings';
@@ -14723,10 +14696,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String aiChatSkillNoticeUnavailable(String skill, String variable) {
     return 'Skill $skill needs $variable but the assistant cannot read the playing song. Nothing was sent; your text is still here.';
   }
-
-  @override
-  String get aiChatSkillButtonTooltip =>
-      'Choose a skill (or type / in the message box)';
 
   @override
   String aiChatNoticeChipNotForAi(String chip) {
@@ -15371,7 +15340,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiSetSkillsSectionHint =>
-      'Instructions you reuse: type “/” in the chat input, or use the skill button, to pick one. Unlike a prompt template, which is sent as your own message, a skill tells the AI what to do and which tools it may use. The switch shows the skill in the “/” list (the skill button still lists every skill).';
+      'Instructions you reuse: type “/” at the start of the chat input to pick one. Unlike a prompt template, which is sent as your own message, a skill tells the AI what to do and which tools it may use. The switch turns a skill on or off; a skill that is off is not in the “/” list.';
 
   @override
   String get aiSetSkillsEmpty => 'No skills yet.';
@@ -15390,7 +15359,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String aiSetSkillSwitch(String name) {
-    return 'Show “$name” in “/”';
+    return 'Turn on skill “$name”';
   }
 
   @override
@@ -15865,7 +15834,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Something went wrong on this device, so the skill couldn’t be read.';
 
   @override
-  String get aiSetStoreSlash => 'Show in the chat’s “/”';
+  String get aiSetStoreSlash => 'Use in chat';
 
   @override
   String get aiSetStoreRemove => 'Remove skill';

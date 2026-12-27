@@ -93,27 +93,22 @@ jobs:
       - name: hilody_ui tests
         run: tool/check ui-tests
 
-  source-tests:
-    name: Source package tests
+  # Only a commit on main of hilody-cloud is sure to stay, and without it an old version of the
+  # app cannot be built again. A temporary pin on a branch turns this red; the tests still run.
+  source-pin:
+    name: Source pin
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - id: setup
-        uses: ./.github/actions/flutter-setup
-
-      - name: Source package tests
-        run: tool/check source-tests -- --file-reporter "json:$GITHUB_WORKSPACE/test-names-%p.json"
-
-      - name: Keep the test names
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: test-names-source-packages
-          path: test-names-*.json
-          if-no-files-found: warn
-          retention-days: 7
+      - name: The pinned commit is on main of hilody-cloud
+        run: |
+          ref=$(sed -n 's/.*ref: &cloud-ref \([0-9a-f]\{40\}\),.*/\1/p' pubspec.yaml)
+          [ -n "$ref" ] || { echo "::error::no full commit after '&cloud-ref' in pubspec.yaml"; exit 1; }
+          git clone -q --bare https://github.com/hilody/hilody-cloud.git "$RUNNER_TEMP/hilody-cloud"
+          git -C "$RUNNER_TEMP/hilody-cloud" merge-base --is-ancestor "$ref" main ||
+            { echo "::error::$ref is not on main of hilody-cloud: merge there first, then pin that commit"; exit 1; }
 
   rust:
     name: Rust
@@ -158,7 +153,7 @@ jobs:
   # real result. Do not "fix" this with `!cancelled()`.
   gate:
     name: Gate
-    needs: [static, app-tests, ui-tests, source-tests, rust]
+    needs: [static, app-tests, ui-tests, source-pin, rust]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

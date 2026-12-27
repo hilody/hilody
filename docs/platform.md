@@ -28,6 +28,10 @@ For module DAG rules and Android backup exclusions, see
 | `LinkOpener` | `linkOpenerProvider` | `ChannelLinkOpener` (`hilody/links`) | `ChannelLinkOpener` (`hilody/links`) | `LinuxLinkOpener` (`gio open` then `xdg-open`; no share sheet) |
 | `WindowCloseGuard` | `windowCloseGuardProvider` | `NoopWindowCloseGuard` | `NoopWindowCloseGuard` | `LinuxWindowCloseGuard` (`window_manager`) |
 
+The id names one install on one device: it is out of backups and device
+transfers (Android backup rules; iOS `excludeFromBackup`, set at each start).
+Restored play history keeps the old id, new listens get the new one.
+
 Additional platform helpers:
 
 - Site cookies (`lib/src/platform/data/web_session_cookies.dart`,
@@ -161,7 +165,7 @@ inside `didInitializeImplicitFlutterEngine`:
 
 | Channel | Native owner | Dart caller | Methods / events |
 |---|---|---|---|
-| `hilody/documents` | `DocumentChannel.swift` | `DocumentChannel`, `IosDocumentPicker`, `DocumentsAudioCatalog` | `pickFolder` (optional security-scoped bookmark when external to container), `openAccess` (batch resolve + renew bookmarks, 4 s deadline, skips `.Trash`), `adoptAccess`, `discardAccess` (releases a picked folder that was not adopted), `closeAccess`, `open`, `export` (temp copy via `UIDocumentPickerViewController`), `read` (bounded `NSFileCoordinator`, 30 s timeout), `discard` (no-op); `create` returns `unavailable`, `write` returns `unsupported` |
+| `hilody/documents` | `DocumentChannel.swift` | `DocumentChannel`, `IosDocumentPicker`, `DocumentsAudioCatalog`, `excludeFromBackup` | `pickFolder` (optional security-scoped bookmark when external to container), `openAccess` (batch resolve + renew bookmarks, 4 s deadline, skips `.Trash`), `adoptAccess`, `discardAccess` (releases a picked folder that was not adopted), `closeAccess`, `open`, `export` (temp copy via `UIDocumentPickerViewController`), `read` (bounded `NSFileCoordinator`, 30 s timeout), `discard` (no-op), `excludeFromBackup` (leaves one file out of backups); `create` returns `unavailable`, `write` returns `unsupported` |
 | `hilody/links` | `LinkChannel.swift` | `ChannelLinkOpener` | `open({url})` -> `bool`. Same `https`/no-userinfo rule and no-logging invariant as Android; calls `UIApplication.shared.open`. `share({url})` -> `bool`: same checks, `UIActivityViewController` over the top view controller of the active scene (anchored for iPad); `true` once the sheet is up, `false` when there is nowhere to present it. |
 | `hilody/network_cost` | `NetworkCostChannel.swift` | `ChannelNetworkCost` | EventChannel backed by `NWPathMonitor` while Dart listens (`unsatisfied` -> `offline`, `isExpensive || isConstrained` -> `metered`, else `unmetered`). |
 | `hilody/web_data` | `WebDataChannel.swift` | `clearWebsiteData` | `clear` -> `true`: every data type of the default `WKWebsiteDataStore`. |

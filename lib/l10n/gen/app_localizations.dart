@@ -11691,7 +11691,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsDialogBack.
   ///
   /// In en, this message translates to:
-  /// **'Back to the sung line'**
+  /// **'Back'**
   String get lyricsDialogBack;
 
   /// No description provided for @lyricsDialogNext.
@@ -16403,6 +16403,12 @@ abstract class AppLocalizations {
   /// **'Find lyrics'**
   String get pluginsAbilityFindLyrics;
 
+  /// No description provided for @pluginsAbilitySynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Line by line'**
+  String get pluginsAbilitySynced;
+
   /// No description provided for @pluginsAbilityWordTimed.
   ///
   /// In en, this message translates to:
@@ -18136,23 +18142,11 @@ abstract class AppLocalizations {
   /// **'Stop (the running tool finishes, later ones do not run)'**
   String get aiChatStopTools;
 
-  /// Tooltip and label of the plugin button.
-  ///
-  /// In en, this message translates to:
-  /// **'AI service: {plugin}'**
-  String aiChatPluginTooltip(String plugin);
-
   /// Tooltip of the plugin button when the chat's plugin was uninstalled.
   ///
   /// In en, this message translates to:
   /// **'Plugin removed · choose another'**
   String get aiChatPluginGone;
-
-  /// Tooltip of the icon-only permission button.
-  ///
-  /// In en, this message translates to:
-  /// **'Permission: {mode} · {description}'**
-  String aiChatPermissionTooltip(String mode, String description);
 
   /// Screen-reader label of the permission button.
   ///
@@ -18196,23 +18190,11 @@ abstract class AppLocalizations {
   /// **'Makes changes without asking'**
   String get aiChatPermissionAutoHint;
 
-  /// Caption under the permission picker.
-  ///
-  /// In en, this message translates to:
-  /// **'For this conversation only.'**
-  String get aiChatPermissionPickerCaption;
-
   /// Text of the model button while no model is chosen.
   ///
   /// In en, this message translates to:
   /// **'Choose a model'**
   String get aiChatModelNeeded;
-
-  /// Screen-reader label of the model button.
-  ///
-  /// In en, this message translates to:
-  /// **'Model: {model}'**
-  String aiChatModelLabel(String model);
 
   /// Tag of a model the user added.
   ///
@@ -18238,6 +18220,24 @@ abstract class AppLocalizations {
   /// **'{cap}: unavailable'**
   String aiChatCapUnavailable(String cap);
 
+  /// No description provided for @aiChatOptionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Options for this chat'**
+  String get aiChatOptionsTitle;
+
+  /// No description provided for @aiChatOptionsModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model'**
+  String get aiChatOptionsModel;
+
+  /// No description provided for @aiChatOptionsPickService.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an AI service'**
+  String get aiChatOptionsPickService;
+
   /// Title of the plugin picker in the composer.
   ///
   /// In en, this message translates to:
@@ -18255,12 +18255,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Applies from the next message.'**
   String get aiChatModelPickerCaption;
-
-  /// Title of the permission picker in the composer.
-  ///
-  /// In en, this message translates to:
-  /// **'Permission in this chat'**
-  String get aiChatPermissionPickerTitle;
 
   /// Caption under the plugin picker.
   ///
@@ -18451,7 +18445,7 @@ abstract class AppLocalizations {
   /// Button of a note: sends the queue shortened to {count} songs around the playing one.
   ///
   /// In en, this message translates to:
-  /// **'Send the short version: {count} songs around the playing one'**
+  /// **'Send only {count} songs'**
   String aiChatActionSendShortQueue(int count);
 
   /// Note when storing the message failed.
@@ -20002,30 +19996,6 @@ abstract class AppLocalizations {
   /// **'Because the AI just read results from an online source.'**
   String get aiChatCardAutoAfterSource;
 
-  /// No description provided for @aiChatSkillButton.
-  ///
-  /// In en, this message translates to:
-  /// **'Skill for the message'**
-  String get aiChatSkillButton;
-
-  /// No description provided for @aiChatSkillButtonActive.
-  ///
-  /// In en, this message translates to:
-  /// **'Skill: {name} (or type / in the message box)'**
-  String aiChatSkillButtonActive(String name);
-
-  /// No description provided for @aiChatSkillPickerCaption.
-  ///
-  /// In en, this message translates to:
-  /// **'Sent with this message and the next ones, until you take the skill off.'**
-  String get aiChatSkillPickerCaption;
-
-  /// No description provided for @aiChatSkillNone.
-  ///
-  /// In en, this message translates to:
-  /// **'No skill'**
-  String get aiChatSkillNone;
-
   /// No description provided for @aiChatSkillManage.
   ///
   /// In en, this message translates to:
@@ -20037,12 +20007,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Find in the store'**
   String get aiChatSkillStore;
-
-  /// No description provided for @aiChatSkillManageMore.
-  ///
-  /// In en, this message translates to:
-  /// **'Manage skills…'**
-  String get aiChatSkillManageMore;
 
   /// No description provided for @aiChatSkillBroken.
   ///
@@ -20190,12 +20154,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Skill {skill} needs {variable} but the assistant cannot read the playing song. Nothing was sent; your text is still here.'**
   String aiChatSkillNoticeUnavailable(String skill, String variable);
-
-  /// No description provided for @aiChatSkillButtonTooltip.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose a skill (or type / in the message box)'**
-  String get aiChatSkillButtonTooltip;
 
   /// No description provided for @aiChatNoticeChipNotForAi.
   ///
@@ -21202,7 +21160,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiSetSkillsSectionHint.
   ///
   /// In en, this message translates to:
-  /// **'Instructions you reuse: type “/” in the chat input, or use the skill button, to pick one. Unlike a prompt template, which is sent as your own message, a skill tells the AI what to do and which tools it may use. The switch shows the skill in the “/” list (the skill button still lists every skill).'**
+  /// **'Instructions you reuse: type “/” at the start of the chat input to pick one. Unlike a prompt template, which is sent as your own message, a skill tells the AI what to do and which tools it may use. The switch turns a skill on or off; a skill that is off is not in the “/” list.'**
   String get aiSetSkillsSectionHint;
 
   /// No description provided for @aiSetSkillsEmpty.
@@ -21238,7 +21196,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiSetSkillSwitch.
   ///
   /// In en, this message translates to:
-  /// **'Show “{name}” in “/”'**
+  /// **'Turn on skill “{name}”'**
   String aiSetSkillSwitch(String name);
 
   /// No description provided for @aiSetSkillTap.
@@ -21952,7 +21910,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiSetStoreSlash.
   ///
   /// In en, this message translates to:
-  /// **'Show in the chat’s “/”'**
+  /// **'Use in chat'**
   String get aiSetStoreSlash;
 
   /// No description provided for @aiSetStoreRemove.

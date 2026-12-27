@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 
-/// The "show in /" switch of a skill. It shows the value being written until
+/// The on / off switch of a skill. It shows the value being written until
 /// the list has it, so a second tap made meanwhile switches back.
 class SkillSlashSwitch extends StatefulWidget {
   const SkillSlashSwitch({

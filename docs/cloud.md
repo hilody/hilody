@@ -1,12 +1,43 @@
 # Cloud sources
 
-Read when changing user-source HTTP (`packages/hilody_source_api/lib/src/net/`), Subsonic/WebDAV
-adapters (`packages/hilody_{subsonic,webdav}/`), cloud accounts, sync, range
+Read when changing user-source HTTP (`hilody-cloud/packages/hilody_source_api/lib/src/net/`), Subsonic/WebDAV
+adapters (`hilody-cloud/packages/hilody_{subsonic,webdav}/`), cloud accounts, sync, range
 tags, cloud playback/lyrics, cloud browse (`lib/src/library/{domain,data,state}/cloud/`),
 or cloud UI (`lib/src/online/ui/cloud/`, `Settings › Library › Cloud`, first run).
 Related: [platform.md](platform.md), [library-scan.md](library-scan.md),
 [library.md](library.md), [stream-proxy.md](stream-proxy.md), [lyrics.md](lyrics.md),
 [online-sources.md](online-sources.md).
+
+## The source packages (`hilody-cloud`)
+
+`hilody_source_api`, `hilody_subsonic` and `hilody_webdav` live in
+[hilody/hilody-cloud](https://github.com/hilody/hilody-cloud); a path here that starts with
+`hilody-cloud/` is in that repository. The app takes them through git, all three from one
+commit: the `&cloud-ref` of `pubspec.yaml`, which must be on `main` there (CI job
+`Source pin`). Their own CI does not build the app, so a change that breaks the app must show
+up before it reaches `main`:
+
+1. Work on both at once: clone `hilody-cloud` beside this repository and point at it from
+   `pubspec_overrides.yaml` here (git ignores the file):
+
+   ```yaml
+   dependency_overrides:
+     hilody_source_api:
+       path: ../hilody-cloud/packages/hilody_source_api
+     hilody_webdav:
+       path: ../hilody-cloud/packages/hilody_webdav
+   ```
+
+   Overriding `hilody_subsonic` or `hilody_webdav` needs `hilody_source_api` overridden too,
+   or pub refuses; `hilody_source_api` alone is fine.
+2. Open a pull request in `hilody-cloud`; its CI must pass.
+3. If it changes a `lib/`, open a draft pull request here that pins the last commit of that
+   branch: set `ref`, remove `pubspec_overrides.yaml`, run `flutter pub get` and commit the
+   lock. Every job must pass except `Source pin` and `Gate`. Link the draft in the
+   `hilody-cloud` pull request. A change to tests or docs only skips this step.
+4. Merge the `hilody-cloud` pull request.
+5. Pin the commit that is now on `main` the same way. Merge when every job passes,
+   `Source pin` included.
 
 ## Track edits across sync and moves
 
@@ -28,15 +59,15 @@ full detail refresh even when the server fingerprint stays the same.
 
 ## User-source network
 
-User-added servers use `packages/hilody_source_api/lib/src/net/` exclusively (plugins keep
+User-added servers use `hilody-cloud/packages/hilody_source_api/lib/src/net/` exclusively (plugins keep
 `PluginHttpClient`).
 
-- **`SourceAddress.parse` (`packages/hilody_source_api/lib/src/net/source_address.dart`):**
+- **`SourceAddress.parse` (`hilody-cloud/packages/hilody_source_api/lib/src/net/source_address.dart`):**
   `http`/`https`, any host (DNS, `.local`, LAN, CGNAT, loopback, IPv6), optional
   port/path; rejects credentials, query, fragment, other schemes; lowercases
   scheme/host, drops default ports and trailing `/` -> canonical text + `hostKey`
   (`host:port`).
-- **`SourceHttpClient` (`packages/hilody_source_api/lib/src/net/source_http_client.dart`):**
+- **`SourceHttpClient` (`hilody-cloud/packages/hilody_source_api/lib/src/net/source_http_client.dart`):**
   one `dart:io` `HttpClient` (`connectTimeout` 10 s, `idleTimeout` 30 s,
   `defaultDeadline` 30 s, `findProxy: DIRECT`), accepting any TLS cert on that
   client only (tests confine `badCertificateCallback` to the package's `src/net/`,
@@ -57,7 +88,7 @@ User-added servers use `packages/hilody_source_api/lib/src/net/` exclusively (pl
   backoff, and releases permits granted during shutdown.
 - **`SourceNetError`:** `unreachable`, `timeout`, `offline`, `redirectRefused`,
   `rateLimited`, `protocol`, `cancelled`. Never logs URL/host/path/query/headers.
-- **`HostLimiter` (`packages/hilody_source_api/lib/src/net/host_limiter.dart`):** shared per
+- **`HostLimiter` (`hilody-cloud/packages/hilody_source_api/lib/src/net/host_limiter.dart`):** shared per
   `host:port` across sync, playback, lyrics, browse, refreshes. Pools: `scan` 4
   (2 `metered`/`unknown` `NetworkCost`), `playback` 2, `interactive` 2;
   playback/interactive never wait behind scans. 429/503 or 3 consecutive timeouts
@@ -152,7 +183,7 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   account" prefill is bound to its original origin: leaving it clears the field
   and submit never sends the saved secret elsewhere. Never log source rows, raw config, provider args, or
   prefills. `SubsonicSource` and `WebDavSource`
-  (`packages/hilody_subsonic/`, `packages/hilody_webdav/`) build the providers
+  (`hilody-cloud/packages/hilody_subsonic/`, `hilody-cloud/packages/hilody_webdav/`) build the providers
   and their browse adapters.
 - **Edits & WebDAV probing:** display-name edits are local. Changed WebDAV
   address probes <= 5 locators at Depth 0 via `probe` (fallback: folder keys):
@@ -402,7 +433,7 @@ For a source with `CloudSourceTraits.loginInKeyring`; Subsonic and WebDAV keep
 
 ## Subsonic adapter
 
-Code: `packages/hilody_subsonic/`, `lib/src/library/data/cloud/subsonic/`.
+Code: `hilody-cloud/packages/hilody_subsonic/`, `lib/src/library/data/cloud/subsonic/`.
 
 - **Passive adapter:** `StorageProvider` and `SongRefreshProvider` (no scheduled
   job, scanner, folder tree, or cursor; folder calls return protocol error).
@@ -448,7 +479,7 @@ Code: `packages/hilody_subsonic/`, `lib/src/library/data/cloud/subsonic/`.
 
 ## WebDAV adapter and range tags
 
-Code: `packages/hilody_webdav/`,
+Code: `hilody-cloud/packages/hilody_webdav/`,
 `lib/src/library/{domain,data}/cloud/{range_tags,webdav}/`.
 
 Root Depth 0 probes resource type, mtime, size, etag, ownCloud file ID, Nextcloud
@@ -510,7 +541,7 @@ direct writes until `occ files:scan`/access; rclone caches ~5 min
 
 ## Cloud browse
 
-Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
+Code: `hilody-cloud/packages/hilody_source_api/lib/src/cloud/browse/`,
 `lib/src/library/{domain,data,state}/cloud/browse/`. Wired to Online tab via
 `CloudPage`.
 

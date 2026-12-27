@@ -7,21 +7,14 @@ import 'flat_merge.dart';
 import 'tab_state.dart';
 
 /// The loaded tab for the first page of a tab, or of a single-page `home`
-/// ([ignoreNext]: such a page is not paged). Sections as given; a flat list
-/// is capped and deduped.
+/// ([ignoreNext]: such a page is not paged). A flat list is capped and
+/// deduped.
 TabLoaded tabFromPage(OnlinePage page, {bool ignoreNext = false}) {
   if (page.flat) {
     final flat = firstFlat(page);
     return ignoreNext ? flat.copyWith(clearNext: true) : flat;
   }
-  final sections = [
-    for (final s in page.sections)
-      if (s.cards.isNotEmpty || s.lazy != null) s,
-  ];
-  return TabLoaded(
-    content: TabSections(sections),
-    rowsLoaded: sections.fold(0, (n, s) => n + s.cards.length),
-  );
+  return firstSections(page, ignoreNext: ignoreNext);
 }
 
 /// What a first load of a tab turned into; null = abandoned, keep the state.
@@ -55,10 +48,10 @@ TabLoaded? tabAfterNext(
   OnlineFailed(:final failure) => loaded.copyWith(
     paging: pagingFailure(failure, now),
   ),
-  OnlineOk(:final value) => mergeFlat(
-    loaded,
-    value.page,
-  ).copyWith(paging: const PagingIdle()),
+  OnlineOk(:final value) => (switch (loaded.content) {
+    TabFlat() => mergeFlat,
+    TabSections() => mergeSections,
+  })(loaded, value.page).copyWith(paging: const PagingIdle()),
 };
 
 /// The cards of lazy section [section]; null = abandoned.

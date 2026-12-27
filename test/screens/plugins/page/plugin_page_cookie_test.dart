@@ -196,7 +196,9 @@ void main() {
     );
     final grants = container.read(webSessionProvider.notifier);
     await grants.allow('id-demo', (installedAt: 1, host: _host));
-    await grants.allow('other-site', (installedAt: 1, host: 'x.example.com'));
+    // Android clears the whole registrable domain, so its other hosts go too.
+    await grants.allow('same-site', (installedAt: 1, host: 'www.example.com'));
+    await grants.allow('other-site', (installedAt: 1, host: 'x.example.org'));
     await _open(tester);
     await _tap(tester, 'Clear all');
     await _tap(tester, 'Clear');
@@ -242,13 +244,15 @@ void main() {
     expect(find.text('$_host · 1 cookie'), findsOneWidget);
   });
 
-  testWidgets('with no cookie the box has nothing to save or clear', (
+  testWidgets('with no cookie nothing to save, but the site can be cleared', (
     tester,
   ) async {
-    await _pump(tester, cookies: const []);
+    final store = await _pump(tester, cookies: const []);
     await _open(tester);
     expect(_enabled(tester, FilledButton, 'Save'), isFalse);
-    expect(_enabled(tester, TextButton, 'Clear all'), isFalse);
+    await _tap(tester, 'Clear all');
+    await _tap(tester, 'Clear');
+    expect(store.clearedStorage, [Uri.parse('https://$_host')]);
   });
 
   testWidgets('what the system kept is reported, without the values', (

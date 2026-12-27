@@ -11,17 +11,14 @@ import '../../state/ai_skill_providers.dart';
 
 final _slash = RegExp(r'^/(\S*)$');
 
-/// What follows the "/" when the whole field is one "/word" with the caret at
-/// its end; null otherwise. Unlike the `{{` list, the text an input method is
-/// still composing counts: it only filters.
+/// What follows the "/" when the text before the caret is one "/word" at the
+/// start of the field; null otherwise. What follows the caret does not matter.
+/// Unlike the `{{` list, the text an input method is still composing counts:
+/// it only filters.
 String? slashQuery(TextEditingValue value) {
   final selection = value.selection;
-  if (!selection.isValid ||
-      !selection.isCollapsed ||
-      selection.baseOffset != value.text.length) {
-    return null;
-  }
-  return _slash.firstMatch(value.text)?[1];
+  if (!selection.isValid || !selection.isCollapsed) return null;
+  return _slash.firstMatch(value.text.substring(0, selection.baseOffset))?[1];
 }
 
 /// A skill that uses a variable the app cannot fill ("Biến lỗi").
