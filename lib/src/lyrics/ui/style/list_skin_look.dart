@@ -31,6 +31,10 @@ const Duration _comeIn = Duration(milliseconds: 300);
 /// Of the words' colour behind the sung line, when the skin names no colour.
 const double _fillAlpha = 0.08;
 
+/// The opacity [colour] of the skin needs to read as a side word on its ground.
+double _faintest(CodePalette palette, Color colour) =>
+    skinOpacity(colour, palette.measured, from: 0, least: codeSideContrast);
+
 /// The plain list with what a `list` skin declares; what it says nothing of
 /// stays as the list draws it.
 class ListSkinLook extends ListLyricsLook {
@@ -49,15 +53,41 @@ class ListSkinLook extends ListLyricsLook {
   double unsung(double place, ColorScheme scheme) {
     final palette = drawing.palette(scheme);
     if (palette == null) return place;
+    final fill = _mark == CodeActiveLine.none ? null : _fill(palette);
     return skinOpacity(
       palette.text,
-      [...palette.measured, ?palette.line],
+      [
+        ...palette.measured,
+        if (fill != null)
+          for (final ground in palette.measured) Color.alphaBlend(fill, ground),
+      ],
       from: place,
       least: codeTextContrast,
     );
   }
 
   CodeActiveLine get _mark => drawing.list.activeLine;
+
+  /// Behind the sung line: the colour the skin names, else a wash of its words'
+  /// colour, thinned until the words and the added rows still read on it.
+  Color _fill(CodePalette palette) {
+    if (palette.line case final line?) return line;
+    var alpha = _fillAlpha;
+    while (alpha > 0 &&
+        !palette.measured.every((ground) {
+          final washed = Color.alphaBlend(
+            palette.text.withValues(alpha: alpha),
+            ground,
+          );
+          return [
+            palette.text,
+            palette.comment,
+          ].every((words) => contrastRatio(words, washed) >= codeTextContrast);
+        })) {
+      alpha -= .01;
+    }
+    return palette.text.withValues(alpha: math.max(alpha, 0));
+  }
 
   /// A bar across the whole list, not a rounded fill within its margins.
   bool get _wide =>
@@ -128,10 +158,14 @@ class ListSkinLook extends ListLyricsLook {
   Widget row(BuildContext context, LyricsRowParts parts) {
     final theme = Theme.of(context);
     final palette = drawing.palette(theme.colorScheme);
-    final current = parts.phase == LyricPhase.current;
-    final fill =
-        palette?.line ??
-        theme.colorScheme.onSurface.withValues(alpha: _fillAlpha);
+    final dots = _dots && parts.line.isGap;
+    // A stretch with nothing to count shows nothing, not even its mark.
+    final current =
+        parts.phase == LyricPhase.current &&
+        !(dots && _rows[parts.index].gapEnd == null);
+    final fill = palette == null
+        ? theme.colorScheme.onSurface.withValues(alpha: _fillAlpha)
+        : _fill(palette);
     final accent = palette?.accent ?? theme.colorScheme.primary;
     final clear = fill.withValues(alpha: 0);
     final centered = parts.align == LyricsAlign.center;
@@ -162,7 +196,6 @@ class ListSkinLook extends ListLyricsLook {
       ),
     };
 
-    final dots = _dots && parts.line.isGap;
     Widget words = Builder(
       builder: dots
           ? (_) => LyricsGapDots(parts: parts, end: _rows[parts.index].gapEnd)
@@ -250,21 +283,18 @@ class ListSkinLook extends ListLyricsLook {
     Widget words,
   ) {
     final current = parts.phase == LyricPhase.current;
-    double faintest(Color colour) => skinOpacity(
-      colour,
-      palette!.measured,
-      from: 0,
-      least: codeSideContrast,
-    );
     var floor = theme.extension<LyricsDimFloor>()?.alpha ?? 0;
-    if (palette != null) floor = math.max(floor, faintest(palette.text));
+    if (palette != null)
+      floor = math.max(floor, _faintest(palette, palette.text));
     // Dots are of the colour of the row, at the opacity of its words.
     if (parts.line.isGap && _dots) {
       floor = current ? 1 : math.max(floor, parts.dim.alpha);
     }
     final comment = palette == null || current
         ? palette?.comment
-        : palette.comment.withValues(alpha: faintest(palette.comment));
+        : palette.comment.withValues(
+            alpha: _faintest(palette, palette.comment),
+          );
     return Theme(
       data: theme.copyWith(
         extensions: [
@@ -341,7 +371,10 @@ class _SkinGround extends StatelessWidget {
               extensions: [
                 ...theme.extensions.values,
                 LyricsDimFloor(
-                  theme.extension<LyricsDimFloor>()?.alpha ?? 0,
+                  math.max(
+                    theme.extension<LyricsDimFloor>()?.alpha ?? 0,
+                    _faintest(palette, palette.text),
+                  ),
                   colour: palette.comment,
                 ),
               ],
