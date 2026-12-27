@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'app_snack_bar.dart';
+import 'floating_pill/k_floating_floor.dart';
 import 'k_action_card_countdown.dart';
 
 /// Floating snack bar with a sentence that changes every second and an action
@@ -24,15 +25,17 @@ void showCountdownSnackBar(
   messenger.hideCurrentSnackBar();
   messenger.showSnackBar(
     SnackBar(
-      content: _CountdownContent(
-        sentence: sentence,
-        remaining: remaining,
-        actionLabel: actionLabel,
-        now: now,
-        onAction: () {
-          messenger.hideCurrentSnackBar();
-          onAction();
-        },
+      content: KFloatingFloor(
+        child: _CountdownContent(
+          sentence: sentence,
+          remaining: remaining,
+          actionLabel: actionLabel,
+          now: now,
+          onAction: () {
+            messenger.hideCurrentSnackBar();
+            onAction();
+          },
+        ),
       ),
       duration: remaining + lingerAfterEnd,
       persist: false,

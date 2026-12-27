@@ -33,6 +33,10 @@ export 'src/widgets/app_snack_bar_countdown.dart' show showCountdownSnackBar;
 export 'src/widgets/collections/collection_widgets.dart';
 export 'src/widgets/copy_text.dart';
 export 'src/widgets/fast_scroll/fast_scroll.dart';
+export 'src/widgets/floating_pill/k_floating_floor.dart';
+export 'src/widgets/floating_pill/k_floating_pill.dart';
+export 'src/widgets/floating_pill/k_floating_pill_motion.dart'
+    show KPillGeometry, KPillSide;
 export 'src/widgets/form/k_field_escape.dart';
 export 'src/widgets/form/k_error_line.dart';
 export 'src/widgets/form/k_field_rows.dart';
