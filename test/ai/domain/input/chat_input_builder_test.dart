@@ -672,6 +672,37 @@ void main() {
       expect(hasBlobOrCalls(kept), isTrue);
     });
 
+    test('only the latest narrowed turn names the offered tools', () {
+      final r = build([
+        narrowed('first', tools: const ['stored_one']),
+        row(AiMessageRole.assistant, [const TextPart('a')]),
+        narrowed('second', tools: const ['stored_one', 'search_library']),
+      ]);
+      final lines = [
+        for (final m in messagesOf(r))
+          for (final t in sentTexts(m))
+            if ('$t'.startsWith('Tools for this message:')) '$t',
+      ];
+      expect(lines, hasLength(1));
+      // The request's tools, not the skill's stored list.
+      final built = r as ChatInputBuilt;
+      final offered = [
+        for (final t in built.input['tools']! as List) (t as Map)['name'],
+      ];
+      expect(
+        lines.single,
+        startsWith('Tools for this message: ${offered.join(', ')}. '),
+      );
+      // Part of the measured size.
+      expect(built.bytes, jsonByteLength(built.input));
+
+      final free = build([narrowed('x', tools: null)]);
+      expect(
+        [for (final m in messagesOf(free)) ...sentTexts(m)].join(),
+        isNot(contains('Tools for this message')),
+      );
+    });
+
     test('without such a skill nothing is sent as text', () {
       for (final last in [user('second'), narrowed('second', tools: null)]) {
         final r = build([
