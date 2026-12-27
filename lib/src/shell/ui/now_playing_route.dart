@@ -21,8 +21,9 @@ class NowPlayingRoute extends KPullPageRoute<void> {
   /// Told while the cover flies: the floating player is not drawn then.
   final ValueNotifier<bool> coverAway;
 
-  /// The page's cover, where the flight lands.
-  final FlightSource flight = FlightSource();
+  /// The page's cover, where the flight lands. Nothing else of the page
+  /// flies.
+  final FlightSource flight = FlightSource(flies: const {FlightPiece.cover});
 
   bool _closing = false;
   bool _flying = false;

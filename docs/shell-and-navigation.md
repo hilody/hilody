@@ -125,7 +125,8 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     `KPullPageRoute` around `MobileNowPlaying`; the cover flies from the pill
     to the page and back (not with animations off). While it flies
     (`nowPlayingCoverAwayProvider`) neither the page's cover nor the pill is
-    drawn, so there is always exactly one cover. Opening drops the focus, so a
+    drawn, so there is always exactly one cover; the rest of the page, its
+    title, artist and buttons too, stays on it. Opening drops the focus, so a
     field underneath does not bring the keyboard back. Pull down, Back, Esc and
     minimise close it, and so do the end of the song and a desktop window.
     Its queue is the chat queue sheet. `nowPlayingPanelProvider` stays closed;
