@@ -220,7 +220,7 @@ class _KPreviewStripState<T> extends State<KPreviewStrip<T>> {
   }
 
   KeyEventResult _onKey(FocusNode _, KeyEvent event) {
-    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    if (event is KeyUpEvent || isKeyChord()) return KeyEventResult.ignored;
     final options = widget.options;
     final focused = options.indexWhere(
       (o) => _nodes[o.value]?.hasPrimaryFocus ?? false,

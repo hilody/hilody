@@ -157,6 +157,28 @@ void main() {
     );
   });
 
+  testWidgets('an arrow with a modifier held is left to the app', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(1280, 800));
+    final chosen = <int>[];
+    await tester.pumpWidget(host(_Page(count: 8, start: 3, chosen: chosen)));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    for (final held in [
+      LogicalKeyboardKey.altLeft,
+      LogicalKeyboardKey.controlLeft,
+      LogicalKeyboardKey.metaLeft,
+    ]) {
+      await tester.sendKeyDownEvent(held);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.sendKeyUpEvent(held);
+      await tester.pumpAndSettle();
+    }
+    expect(chosen, isEmpty);
+  });
+
   testWidgets('a screen reader hears the group and the place of each card', (
     tester,
   ) async {

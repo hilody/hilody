@@ -21,6 +21,13 @@ import 'dashed_outline.dart';
 import 'k_seek_style_card.dart';
 import 'k_seek_style_card_strip.dart';
 
+/// Alt, Ctrl or Meta is held: the key is a shortcut of the app, not a move
+/// between cards.
+bool isKeyChord() {
+  final keys = HardwareKeyboard.instance;
+  return keys.isAltPressed || keys.isControlPressed || keys.isMetaPressed;
+}
+
 /// One card of a [KPreviewCardGroup]: a [preview] picture of the choice, its
 /// [title] and a one-line [caption].
 ///
@@ -220,10 +227,10 @@ class _KPreviewCardGroupState<T> extends State<KPreviewCardGroup<T>> {
   }
 
   KeyEventResult _onKey(FocusNode _, KeyEvent event) {
-    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    if (event is KeyUpEvent || isKeyChord()) return KeyEventResult.ignored;
     final key = event.logicalKey;
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    final int step;
+    int step;
     final down = widget.tiles ? _columns : 1;
     if (key == LogicalKeyboardKey.arrowDown) {
       step = down;
