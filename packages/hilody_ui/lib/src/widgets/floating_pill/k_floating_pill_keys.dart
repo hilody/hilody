@@ -27,9 +27,15 @@ extension on _KFloatingPillState {
       }
       return KeyEventResult.handled;
     }
+    final keys = HardwareKeyboard.instance;
+    if (keys.isAltPressed || keys.isControlPressed || keys.isMetaPressed) {
+      return KeyEventResult.ignored;
+    }
     var side = _mover.side;
+    // Left and right change the edge only: a floor may be pushing the drawn
+    // pill, which is not where the user put it.
+    var height = _mover.height ?? KPillFeel.defaultHeight;
     final y = _mover.rest.y;
-    var height = _mover.heightOf(y);
     final (:top, :bottom) = _mover.range;
     switch (key) {
       case LogicalKeyboardKey.arrowLeft:
