@@ -312,8 +312,7 @@ class _SponsoredRowState extends State<SponsoredRow>
     final chosen = await showSelectionPicker<bool>(
       context,
       anchor: _more,
-      title: Text(post.title),
-      header: Text(label),
+      title: _menuHead(label),
       selected: null,
       options: [
         if (post.sponsorInfo != null || post.additionalInfo != null)
@@ -341,6 +340,51 @@ class _SponsoredRowState extends State<SponsoredRow>
         message: [?post.sponsorInfo, ?post.additionalInfo].join('\n\n'),
       );
     }
+  }
+
+  /// The message the menu is about: its small picture, or the first letter of
+  /// its title.
+  Widget _menuHead(String label) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final letter = ExcludeSemantics(
+      child: Text(
+        post.title.characters.take(1).toString().toUpperCase(),
+        // The disc does not grow with the text.
+        textScaler: TextScaler.noScaling,
+        style: theme.textTheme.titleMedium?.copyWith(color: muted),
+      ),
+    );
+    return Row(
+      spacing: KSpace.x3,
+      children: [
+        if (post.photo case final photo?)
+          SponsoredPicture(
+            feed: feed,
+            file: photo,
+            size: const Size.square(_photo),
+            round: true,
+            fallback: letter,
+          )
+        else
+          SizedBox.square(
+            dimension: _photo,
+            child: SponsoredStill(round: true, child: letter),
+          ),
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(post.title),
+              Text(
+                label,
+                style: theme.textTheme.bodySmall?.copyWith(color: muted),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   /// The steps and their words are Telegram's.
@@ -462,7 +506,7 @@ class _SponsoredRowState extends State<SponsoredRow>
                           spacing: KSpace.x3,
                           children: [
                             if (photo != null)
-                              _Picture(
+                              SponsoredPicture(
                                 feed: feed,
                                 file: photo,
                                 size: const Size.square(_photo),
@@ -532,8 +576,8 @@ class _SponsoredRowState extends State<SponsoredRow>
                     : () => _open((media: true, fullscreen: false, link: null)),
                 child: ExcludeSemantics(
                   child: photo
-                      ? _Picture(feed: feed, file: media.file)
-                      : _Picture(
+                      ? SponsoredPicture(feed: feed, file: media.file)
+                      : SponsoredPicture(
                           feed: feed,
                           file: media.file,
                           video: true,
@@ -703,19 +747,25 @@ class SponsoredStill extends StatelessWidget {
   }
 }
 
-class _Picture extends StatelessWidget {
-  const _Picture({
+/// A picture of a message, or the still of its video.
+class SponsoredPicture extends StatelessWidget {
+  const SponsoredPicture({
+    super.key,
     required this.feed,
     required this.file,
     this.size,
     this.round = false,
     this.video = false,
     this.mark,
+    this.fallback,
   });
 
   /// [file] is a video: its still picture is read, with [mark] on it.
   final bool video;
   final Widget? mark;
+
+  /// Shown while there is nothing to show.
+  final Widget? fallback;
 
   final SponsoredFeed feed;
   final TgFile file;
@@ -727,7 +777,9 @@ class _Picture extends StatelessWidget {
     final empty = SponsoredStill(
       round: round,
       child:
-          mark ?? (video ? const Icon(KIcons.video, size: KIconSize.md) : null),
+          mark ??
+          fallback ??
+          (video ? const Icon(KIcons.video, size: KIconSize.md) : null),
     );
     final picture = FutureBuilder<Uint8List?>(
       future: video ? feed.still(file) : feed.picture(file),

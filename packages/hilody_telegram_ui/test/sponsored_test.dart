@@ -768,6 +768,25 @@ void main() {
       return (app, feed);
     }
 
+    testWidgets('is headed by the small picture, or else a letter', (
+      tester,
+    ) async {
+      for (final size in [phone, desktop]) {
+        for (final photo in [true, false]) {
+          final app = FakeSponsoredApp();
+          app.ads([ad(1, photo: photo ? file(app, 1, pixel) : null)]);
+          final feed = await showAds(tester, app, size: size, text: 2);
+          await tapAt(tester, find.byType(KMoreButton));
+          expect(tester.takeException(), isNull, reason: '$size $photo');
+          // The one of the row, and the one of the menu.
+          expect(find.byType(Image), findsNWidgets(photo ? 2 : 0));
+          expect(find.text('N'), photo ? findsNothing : findsOneWidget);
+          expect(find.byIcon(KIcons.report), findsOneWidget);
+          await done(tester, feed);
+        }
+      }
+    });
+
     testWidgets('tells who the sponsor is', (tester) async {
       for (final size in [phone, desktop]) {
         final (_, feed) = await open(tester, const [], size: size);
