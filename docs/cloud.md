@@ -147,13 +147,16 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   | `folderEmptyText` | title and sentence of an empty folder below the root; `folderInserts` rows still follow |
   | `folderErrorText` | title and sentence of the error page of a folder below the root (retry stays); null = the common ones |
   | `busyTexts` | a source of folders only: the strip while its list or search is limited (below) |
-  | `accountDetail` | the line under an account's name in the account list, in place of the address; null or empty = no line |
+  | `accountDetail` | the line under an account's name in the account list and the account sheet, in place of the address; null or empty = no line |
 
   With `busyTexts` the strip also shows when a next page is limited (the footer
   then says nothing), its retry is locked while `SourceError.retryAfter` counts
   down, and the page reads on once by itself, however long the pause is. A
-  second limited answer is not retried by itself. A limited scan keeps the
-  common strip; when both are limited only the list's shows.
+  second limited answer is not retried by itself, nor is a complete list that
+  the user has scrolled (its first page would replace it). A search or a change
+  of the scan does not start the count again. The strip takes half of the page
+  at most, then scrolls. A limited scan keeps the common strip; when both are
+  limited only the list's shows.
 
   A source's own account page may take `CloudLibrarySection` and
   `RescanActions`, and `FolderLocation(sourceUid: accountUid, key: folderKey)`

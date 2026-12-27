@@ -16,6 +16,7 @@ import '../../../../library/ui/selection/selection_inset.dart';
 import '../../../../media/domain/play_context.dart';
 import '../../source/refresh_keys.dart';
 import '../../states/near_end_listener.dart';
+import '../../states/online_clock.dart';
 import '../../states/skeleton_title_bar.dart';
 import '../cloud_kinds.dart';
 import '../cloud_routes.dart';
@@ -74,6 +75,30 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
   /// The source answered that the open folder has no rows of its own. Kept
   /// while the source is locked and not asked.
   bool _noRows = false;
+
+  /// The failure on screen and when its pause ends. Kept here because a search
+  /// or a scan that changes state draws the strip anew, and a new strip must
+  /// not count from the start.
+  SourceError? _failure;
+  DateTime? _pauseEnds;
+
+  void _trackPause(SourceError? error) {
+    if (identical(error, _failure)) return;
+    _failure = error;
+    final pause = error?.retryAfter;
+    _pauseEnds = pause == null
+        ? null
+        : ref.read(onlineClockProvider)().add(pause);
+  }
+
+  Duration? get _pauseLeft {
+    final pause = _failure?.retryAfter;
+    final ends = _pauseEnds;
+    if (pause == null || ends == null) return pause;
+    final left = ends.difference(ref.read(onlineClockProvider)());
+    // The clock of the device may have been set back.
+    return left > pause ? pause : left;
+  }
 
   void _clearReveal() {
     _pendingRevealId = null;
@@ -161,6 +186,14 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
     state.hasMore ? _loadMore() : unawaited(_refresh());
   }
 
+  /// By itself it never re-reads a complete list under a user who scrolled: the
+  /// first page would replace it and lose the place. The button still does.
+  void _readOnAlone() {
+    final state = ref.read(folderBrowseControllerProvider(widget.kind.name));
+    if (!state.hasMore && _scroll.hasClients && _scroll.offset > 0) return;
+    _readOn();
+  }
+
   void _onBrowseStateChanged(FolderBrowseState? prev, FolderBrowseState next) {
     if (!next.loading && next.accountUid == widget.account.uid) {
       _hasLoadedOnce = true;
@@ -234,6 +267,7 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
     // Keep the folder browse controller alive while searching so clearing the
     // query returns immediately to the open folder and walked trail.
     final state = ref.watch(browseProvider);
+    _trackPause(state.error);
     if (widget.query.trim().isNotEmpty) {
       return FolderSearchResults(
         kind: kind,
@@ -281,10 +315,10 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
         hasContent: ownBusy
             ? state.error == null && !state.loading && !state.loadingMore
             : !empty,
-        retryAfter: state.error?.retryAfter,
+        retryAfter: ownBusy ? _pauseLeft : state.error?.retryAfter,
         capped: !ownBusy,
         scopeKey: (account.uid, state.currentFolderId),
-        onReload: ownBusy ? _readOn : () => unawaited(_refresh()),
+        onReload: ownBusy ? _readOnAlone : () => unawaited(_refresh()),
         child: RefreshKeys(
           onRefresh: () => unawaited(_refresh()),
           child: isInitialRootLoad
@@ -358,7 +392,7 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
     final isBusy = state.error?.kind == SourceErrorKind.rateLimited;
     final isRefreshBusy = isBusy && !state.loadMoreFailed;
     final CloudListBusy? listBusy = isBusy && kind.entry.busyTexts != null
-        ? (error: state.error!, onRetry: _readOn)
+        ? (error: state.error!, ends: _pauseEnds, onRetry: _readOn)
         : null;
 
     if (empty && !state.hasMore && !state.loading) {
@@ -515,17 +549,27 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
       );
     }
 
+    final list = _entriesList(context, state, liveKeys);
+    if (kind.entry.busyTexts != null) {
+      return KStripOverList(
+        strip: listBusy == null
+            ? null
+            : CloudServerBusyNotice(
+                kind: kind,
+                accountName: account.name,
+                list: listBusy,
+              ),
+        header: header,
+        list: list,
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (listBusy != null || isRefreshBusy && !widget.busyNoticeShown)
-          CloudServerBusyNotice(
-            kind: kind,
-            accountName: account.name,
-            list: listBusy,
-          ),
+        if (isRefreshBusy && !widget.busyNoticeShown)
+          CloudServerBusyNotice(kind: kind, accountName: account.name),
         header,
-        Expanded(child: _entriesList(context, state, liveKeys)),
+        Expanded(child: list),
       ],
     );
   }

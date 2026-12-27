@@ -16,6 +16,14 @@ extension type const CloudKind(CloudSourceEntry entry) {
   IconData get icon => entry.icon;
   String shortTitle(BuildContext context) => entry.shortName(context);
   String title(BuildContext context) => entry.name(context);
+
+  /// The line under the name of an account; null = none.
+  String? accountLine(BuildContext context, String uid, String? address) {
+    final own = entry.accountDetail;
+    final line = own == null ? address : own(context, uid);
+    return line == null || line.isEmpty ? null : line;
+  }
+
   String get accountsPath => '/online/cloud/$name/accounts';
 }
 

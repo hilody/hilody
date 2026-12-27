@@ -75,7 +75,7 @@ class FolderSearchResults extends ConsumerWidget {
     }
 
     final CloudListBusy? listBusy = ownBusy && busyError != null
-        ? (error: busyError, onRetry: readOn)
+        ? (error: busyError, ends: null, onRetry: readOn)
         : null;
     final child = switch (state) {
       CloudSearchIdle() => const SizedBox.shrink(),
@@ -145,18 +145,15 @@ class FolderSearchResults extends ConsumerWidget {
       ),
     );
     if (kind.entry.busyTexts == null) return list;
-    // Always a column, so the strip coming and going keeps the list's scroll.
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (listBusy != null)
-          CloudServerBusyNotice(
-            kind: kind,
-            accountName: account.name,
-            list: listBusy,
-          ),
-        Expanded(child: list),
-      ],
+    return KStripOverList(
+      strip: listBusy == null
+          ? null
+          : CloudServerBusyNotice(
+              kind: kind,
+              accountName: account.name,
+              list: listBusy,
+            ),
+      list: list,
     );
   }
 }

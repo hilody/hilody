@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:hilody_source_api/hilody_source_api.dart' show SourceError;
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -151,8 +150,13 @@ class CloudUnreachableView extends StatelessWidget {
   }
 }
 
-/// A list that the source limits, for a source with its own busy words.
-typedef CloudListBusy = ({SourceError error, VoidCallback onRetry});
+/// A list that the source limits, for a source with its own busy words. `ends`
+/// is when its pause is over; null = counted from when the strip shows.
+typedef CloudListBusy = ({
+  SourceError error,
+  DateTime? ends,
+  VoidCallback onRetry,
+});
 
 /// Non-error inline notice shown above content or where content would be when
 /// the viewed server is busy. No action button, except for a [list] of a source
@@ -223,7 +227,9 @@ class _CountdownNoticeState extends ConsumerState<_CountdownNotice> {
 
   void _start() {
     final pause = widget.list.error.retryAfter;
-    _until = pause == null ? null : ref.read(onlineClockProvider)().add(pause);
+    _until = pause == null
+        ? null
+        : widget.list.ends ?? ref.read(onlineClockProvider)().add(pause);
   }
 
   @override

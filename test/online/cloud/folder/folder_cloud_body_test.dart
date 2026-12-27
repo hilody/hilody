@@ -1665,6 +1665,9 @@ void main() {
         await wait(24);
         await wait(60);
         expect(_nextPages(browse), 2);
+        // At 200 % the strip scrolls to its button.
+        await tester.ensureVisible(find.text('Thử lại'));
+        await tester.pump();
         await tester.tap(find.text('Thử lại'));
         await tester.pump();
         expect(_nextPages(browse), 3);
@@ -1703,10 +1706,17 @@ void main() {
     testWidgets('a limited scan keeps the common words, and gives way to a '
         'limited list', (tester) async {
       var busy = false;
+      // A server takes a while: the page is drawn while it is asked.
+      var asked = Completer<void>();
+      Future<void> answer() async {
+        await tester.pump();
+        if (!asked.isCompleted) asked.complete();
+        await tester.pump();
+      }
+
       final browse = FakeFolderBrowse(
         onLevel: (_, _, _) async {
-          // A server takes a while: the page is drawn while it is asked.
-          await Future<void>.delayed(const Duration(seconds: 2));
+          if (busy) await (asked = Completer<void>()).future;
           return busy
               ? const Err(_limited)
               : const Ok(
@@ -1733,7 +1743,7 @@ void main() {
             .read(folderBrowseControllerProvider('webdav').notifier)
             .refresh(),
       );
-      await tester.pump(const Duration(seconds: 3));
+      await answer();
       await tester.pumpAndSettle();
       expect(find.text('Nextcloud đang bận'), findsNothing);
       expect(find.text('Limited for now'), findsOneWidget);
@@ -1742,9 +1752,193 @@ void main() {
       // Second by second, so each state of the retry is drawn.
       for (var i = 0; i < 90; i++) {
         await tester.pump(const Duration(seconds: 1));
+        await answer();
       }
       expect(browse.levelCalls.length, before + 1);
     });
+
+    testWidgets('a search or a scan that changes state does not start the '
+        'count again', (tester) async {
+      var now = DateTime(2026);
+      Future<void> wait(int seconds) async {
+        now = now.add(Duration(seconds: seconds));
+        await tester.pump(Duration(seconds: seconds));
+        await tester.pump();
+      }
+
+      final browse = FakeFolderBrowse(
+        onLevel: (_, _, _) async => Err(
+          // One value per answer, as a source gives them.
+          // ignore: prefer_const_constructors
+          SourceError(
+            SourceErrorKind.rateLimited,
+            retryAfter: const Duration(seconds: 60),
+          ),
+        ),
+      );
+      final env = await pumpFolderCloudPage(
+        tester,
+        kind: _worded(),
+        adapters: {'dav-1': browse},
+        extraOverrides: [onlineClockProvider.overrideWithValue(() => now)],
+      );
+      await wait(40);
+      env.sync.setStatus('dav-1', const CloudSyncStatus(SyncPhase.rateLimited));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Thử lại sau 0:20'), findsOneWidget);
+      // Both limited: the header stays over the strip of the list.
+      expect(find.byType(FolderRootRow), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'x');
+      await tester.pump();
+      expect(find.text('Limited for now'), findsNothing);
+      await tester.enterText(find.byType(TextField), '');
+      await tester.pump();
+      expect(find.text('Thử lại sau 0:20'), findsOneWidget);
+      await wait(19);
+      expect(browse.levelCalls, hasLength(1));
+      await wait(1);
+      expect(browse.levelCalls, hasLength(2));
+    });
+
+    for (final scrolled in [true, false]) {
+      testWidgets('a complete list is read again by itself only at its top, '
+          'scrolled=$scrolled', (tester) async {
+        var busy = false;
+        final browse = FakeFolderBrowse(
+          onLevel: (_, page, _) async => busy
+              ? const Err(_limited)
+              : Ok(
+                  FolderBrowsePage(
+                    folders: [
+                      for (var i = 0; i < 40; i++)
+                        CloudFolder(id: '$page-$i', name: 'F $page $i'),
+                    ],
+                    files: const [],
+                    nextPageToken: page == null ? 'p2' : null,
+                  ),
+                ),
+        );
+        final env = await pumpFolderCloudPage(
+          tester,
+          kind: _worded(),
+          adapters: {'dav-1': browse},
+        );
+        final list = tester
+            .state<ScrollableState>(find.byType(Scrollable).last)
+            .position;
+        list.jumpTo(list.maxScrollExtent);
+        await tester.pumpAndSettle();
+        list.jumpTo(scrolled ? list.maxScrollExtent : 0);
+        busy = true;
+        unawaited(
+          env.container
+              .read(folderBrowseControllerProvider('webdav').notifier)
+              .refresh(),
+        );
+        await tester.pumpAndSettle();
+        busy = false;
+        final (at, before) = (list.pixels, browse.levelCalls.length);
+        await tester.pump(const Duration(seconds: 25));
+        await tester.pumpAndSettle();
+        expect(browse.levelCalls, hasLength(before + (scrolled ? 0 : 1)));
+        expect(list.pixels, at);
+      });
+    }
+
+    testWidgets('each pause that a page read ends is followed by one more', (
+      tester,
+    ) async {
+      var next = 0;
+      final browse = FakeFolderBrowse(
+        onLevel: (_, page, _) async {
+          if (page != null && (++next).isOdd) return const Err(_limited);
+          return Ok(
+            FolderBrowsePage(
+              folders: [CloudFolder(id: 'f$next', name: 'F $next')],
+              files: const [],
+              nextPageToken: next < 4 ? 'p$next' : null,
+            ),
+          );
+        },
+      );
+      await pumpFolderCloudPage(
+        tester,
+        kind: _worded(),
+        adapters: {'dav-1': browse},
+      );
+      for (final reads in [1, 3, 4]) {
+        expect(next, reads);
+        await tester.pump(const Duration(seconds: 25));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('Limited for now'), findsNothing);
+    });
+
+    testWidgets('without a pause from the source nothing is counted', (
+      tester,
+    ) async {
+      final browse = _limitedPages(pause: null);
+      await pumpFolderCloudPage(
+        tester,
+        kind: _worded(),
+        adapters: {'dav-1': browse},
+      );
+      expect(find.text('Limited for now'), findsOneWidget);
+      await tester.tap(find.text('Thử lại'));
+      await tester.pump();
+      expect(_nextPages(browse), 2);
+    });
+
+    for (final search in [true, false]) {
+      testWidgets('the strip leaves room for the list, search=$search', (
+        tester,
+      ) async {
+        for (final size in const [
+          Size(360, 640),
+          Size(640, 360),
+          Size(800, 360),
+        ]) {
+          final rows = [const CloudFolder(id: 'Rock', name: 'Rock Classics')];
+          Future<Result<FolderBrowsePage, SourceError>> read(String? page) =>
+              Future.value(
+                page == null
+                    ? Ok(
+                        FolderBrowsePage(
+                          folders: rows,
+                          files: const [],
+                          nextPageToken: 'p2',
+                        ),
+                      )
+                    : const Err(_limited),
+              );
+          await pumpFolderCloudPage(
+            tester,
+            width: size.width,
+            height: size.height,
+            textScale: 2,
+            kind: _worded(),
+            adapters: {
+              'dav-1': FakeFolderBrowse(
+                supportsServerSearch: true,
+                onLevel: (_, page, _) => read(search ? null : page),
+                onSearch: (_, page, _) => read(page),
+              ),
+            },
+          );
+          if (search) {
+            await tester.enterText(find.byType(TextField), 'Rock');
+            await tester.pump(const Duration(milliseconds: 350));
+            await tester.pumpAndSettle();
+          }
+          expect(find.text('Limited for now'), findsOneWidget);
+          expect(tester.takeException(), isNull, reason: '$size');
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pumpAndSettle();
+        }
+      });
+    }
 
     testWidgets('a limited search says so in the same words', (tester) async {
       var calls = 0;
@@ -1785,23 +1979,71 @@ void main() {
       expect(calls, 2);
     });
 
-    testWidgets('a closed keyring offers to sign in again', (tester) async {
-      final env = await pumpFolderCloudPage(
+    for (final place in ['folder', 'scan', 'search']) {
+      testWidgets('a closed keyring offers to sign in again: $place', (
         tester,
-        adapters: {
-          'dav-1': FakeFolderBrowse(
-            onLevel: (_, _, _) async => const Err(
-              SourceError(
-                SourceErrorKind.unreachable,
-                loginStoreUnavailable: true,
-              ),
+      ) async {
+        const closed = SourceError(
+          SourceErrorKind.unreachable,
+          loginStoreUnavailable: true,
+        );
+        final env = await pumpFolderCloudPage(
+          tester,
+          statuses: {
+            if (place == 'scan')
+              'dav-1': const CloudSyncStatus(SyncPhase.failed, error: closed),
+          },
+          adapters: {
+            'dav-1': FakeFolderBrowse(
+              supportsServerSearch: true,
+              onLevel: (_, _, _) async => place == 'folder'
+                  ? const Err(closed)
+                  : const Ok(FolderBrowsePage(folders: [], files: [])),
+              onSearch: (_, _, _) async => const Err(closed),
             ),
-          ),
+          },
+        );
+        if (place == 'search') {
+          await tester.enterText(find.byType(TextField), 'Rock');
+          await tester.pump(const Duration(milliseconds: 350));
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.text('Đăng nhập lại'));
+        await tester.pumpAndSettle();
+        expect(env.pushed.single, '/online/cloud/webdav/accounts/add');
+        final filled = env.router.state.extra! as AccountPrefill;
+        expect(
+          (filled.kind, filled.address, filled.username),
+          ('webdav', 'https://192.168.1.20/dav/dav-1', 'an'),
+        );
+      });
+    }
+
+    testWidgets('the account sheet shows the same line, or none', (
+      tester,
+    ) async {
+      await pumpFolderCloudPage(
+        tester,
+        kind: _worded(),
+        accounts: [
+          (uid: 'dav-1', name: 'Nextcloud', libraryKeys: const []),
+          (uid: 'dav-2', name: 'Second', libraryKeys: const []),
+        ],
+        adapters: {
+          for (final uid in ['dav-1', 'dav-2'])
+            uid: FakeFolderBrowse(
+              onLevel: (_, _, _) async =>
+                  const Ok(FolderBrowsePage(folders: [], files: [])),
+            ),
         },
       );
-      await tester.tap(find.text('Đăng nhập lại'));
+      final blank = find.text('').evaluate().length;
+      await tester.tap(find.byIcon(KIcons.personSettings));
       await tester.pumpAndSettle();
-      expect(env.pushed.single, '/online/cloud/webdav/accounts/add');
+      expect(find.text('Second'), findsOneWidget);
+      expect(find.text('@a_bot'), findsOneWidget);
+      expect(find.text(''), findsNWidgets(blank));
+      expect(find.textContaining('192.168.1.20'), findsNothing);
     });
 
     testWidgets('the account row shows its own line, the address, or none', (
@@ -1879,12 +2121,15 @@ CloudKind _worded() {
           error.kind == SourceErrorKind.notFound
           ? null
           : (title: 'Cannot read $folderId', message: 'For $uid.'),
-      busyTexts: (_) =>
-          (title: 'Limited for now', message: 'The list stops here.'),
+      busyTexts: (_) => (title: 'Limited for now', message: _busyMessage),
       accountDetail: (_, uid) => uid == 'dav-1' ? '@a_bot' : null,
     ),
   );
 }
+
+/// As long as a real one: at large text the strip outgrows a low window.
+const _busyMessage =
+    'The list stops at what was read. It goes on when the pause is over.';
 
 const _limited = SourceError(
   SourceErrorKind.rateLimited,
@@ -1893,7 +2138,7 @@ const _limited = SourceError(
 
 /// A root whose second page is limited; [pause] is what the source asks.
 FakeFolderBrowse _limitedPages({
-  Duration pause = const Duration(seconds: 24),
+  Duration? pause = const Duration(seconds: 24),
 }) => FakeFolderBrowse(
   onLevel: (folderId, pageToken, cancel) async => folderId != null
       ? const Ok(FolderBrowsePage(folders: [], files: []))
