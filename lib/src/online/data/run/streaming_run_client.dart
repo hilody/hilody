@@ -70,6 +70,7 @@ class StreamingRunClient {
       timeout: pageRunTimeout,
       kinds: const {PluginKind.streaming},
       logInput: false,
+      webSession: aiOptions == null,
     );
     return runQueuedOnline<PageRead>(
       queue: _queue,
@@ -122,6 +123,8 @@ class StreamingRunClient {
         logInput: false,
         urgent: urgent,
         forPlayback: urgent,
+        // Playback and downloads of the user; the AI has no `stream` call.
+        webSession: true,
       ),
       urgent: urgent,
       cancel: cancel,
@@ -159,6 +162,8 @@ class StreamingRunClient {
       kinds: const {PluginKind.streaming},
       logInput: false,
       pausesOnRateLimit: false,
+      // Lyrics lookups are never made by the AI.
+      webSession: true,
     );
     try {
       final result = await _queue.run<RunOutcome>(
@@ -210,6 +215,8 @@ class StreamingRunClient {
           kinds: const {PluginKind.streaming},
           logInput: false,
           persistStorage: false,
+          // The user's own typing.
+          webSession: true,
         ),
         cancel: cancel,
       );

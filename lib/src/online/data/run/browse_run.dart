@@ -13,9 +13,6 @@ import 'streaming_run_client.dart' show pageRunTimeout;
 /// never reached through a plugin-given script name.
 const _ownCalls = {'search', 'stream', 'autocomplete', 'lyrics'};
 
-/// The pages that may show the signed-in user's own content.
-const _sessionScripts = {'home', 'tab'};
-
 /// Runs the browse scripts of an install: non-priority and preemptible (the
 /// current track's `stream` may cut a run), input never logged. Nothing
 /// runs when the install is locked or the lock state cannot be read (fail
@@ -79,8 +76,8 @@ class BrowseRunner {
       timeout: pageRunTimeout,
       kinds: const {PluginKind.streaming},
       logInput: false,
-      // The user's own look at the front page and its tabs; never an AI run.
-      webSession: aiOptions == null && _sessionScripts.contains(script),
+      // The user's own reads; never an AI run.
+      webSession: aiOptions == null,
     );
     return runQueuedOnline<T>(
       queue: _queue,

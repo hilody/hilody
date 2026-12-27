@@ -73,7 +73,7 @@ void main() {
       for (final c in runner.calls) {
         expect(c.logInput, isFalse, reason: c.script);
         expect(c.kinds, {PluginKind.streaming});
-        expect(c.webSession, isFalse, reason: c.script);
+        expect(c.webSession, isTrue, reason: c.script);
       }
       expect(byScript['autocomplete']!.timeout, autocompleteTimeout);
       expect(byScript['autocomplete']!.timeout, const Duration(seconds: 5));
@@ -82,6 +82,18 @@ void main() {
       expect(byScript['autocomplete']!.persistStorage, isFalse);
       expect(byScript['search']!.persistStorage, isTrue);
       expect(byScript['stream']!.persistStorage, isTrue);
+    });
+
+    test('an AI search has no web sign-in, a lyrics run has it', () async {
+      runner
+        ..answer(id, 'search', pageOk())
+        ..answer(id, 'lyrics', pageOk());
+      await client.search(id, 'q', aiOptions: const AiRunOptions());
+      await client.lyrics(id, 'i');
+      expect(
+        [for (final c in runner.calls) (c.script, c.webSession)],
+        [('search', false), ('lyrics', true)],
+      );
     });
 
     test('a stream request is urgent unless it is a prefetch', () async {
