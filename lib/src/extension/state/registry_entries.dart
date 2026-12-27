@@ -376,6 +376,19 @@ class FolderInsert {
   final WidgetBuilder builder;
 }
 
+/// What the app says after deleting an account of a source whose sign-in is a
+/// session at a server.
+class CloudSignOutTexts {
+  const CloudSignOutTexts({required this.failed, this.done});
+
+  /// The sentence after "account deleted" when the session may still be alive:
+  /// how the user ends it.
+  final String Function(BuildContext context) failed;
+
+  /// Replaces "account deleted" when the session has ended. Null = keep it.
+  final String Function(BuildContext context, String name)? done;
+}
+
 /// A cloud source and how the app shows it.
 class CloudSourceEntry {
   const CloudSourceEntry({
@@ -389,6 +402,7 @@ class CloudSourceEntry {
     this.requiredFeature,
     this.folderInserts,
     this.sharesWithAi = true,
+    this.signOut,
   });
 
   final CloudSource source;
@@ -422,4 +436,8 @@ class CloudSourceEntry {
 
   /// False = nothing about this source's songs may reach the AI.
   final bool sharesWithAi;
+
+  /// Null = deleting an account says nothing about signing out. With it, the
+  /// delete question stays open while the server is asked.
+  final CloudSignOutTexts? signOut;
 }

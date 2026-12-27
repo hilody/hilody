@@ -257,6 +257,54 @@ void main() {
     await enter(t, 2, 'password');
   }
 
+  for (final width in [390.0, 1280.0]) {
+    for (final ended in [false, true]) {
+      testWidgets('delete waits for the sign out, ended $ended, width $width', (
+        t,
+      ) async {
+        final uid = await f.add();
+        final gate = Completer<void>();
+        final repo = _SignOutRepo(f, gate.future, ended);
+        await start(
+          t,
+          kind: 'webdav',
+          target: uid,
+          width: width,
+          registry: _signOutRegistry(),
+          repoOverride: repo,
+        );
+        final name = (await f.repo.accounts.live(uid)).source.name;
+        await tap(t, 'Xoá tài khoản');
+        final confirm = find.byType(KDestructiveButton);
+        await t.tap(confirm);
+        await t.pump();
+        // Still asking: busy, and neither button nor the scrim does anything.
+        expect(t.widget<KDestructiveButton>(confirm).busy, isTrue);
+        expect(t.widget<KDestructiveButton>(confirm).onPressed, isNull);
+        await t.tap(confirm, warnIfMissed: false);
+        await t.tap(find.text('Huỷ'), warnIfMissed: false);
+        await t.tapAt(const Offset(5, 5));
+        await t.pump(const Duration(milliseconds: 400));
+        expect(confirm, findsOneWidget);
+        expect(repo.removes, 1);
+
+        gate.complete();
+        await t.pumpAndSettle();
+        expect(confirm, findsNothing);
+        expect(
+          find.text(
+            ended
+                ? 'Đã xoá “$name” và đăng xuất'
+                : 'Đã xoá “$name”. Tắt phiên ở Thiết bị.',
+          ),
+          findsOneWidget,
+        );
+        expect(router.state.uri.path, '/online');
+        expect(t.takeException(), isNull);
+      });
+    }
+  }
+
   test('HTTP warning excludes private addresses and loopback', () {
     for (final host in [
       '192.168.1.1',
@@ -2137,6 +2185,49 @@ class _Sync implements CloudSyncController {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// The app's sources, with the folder one signing out of a server session.
+ExtensionRegistry _signOutRegistry() {
+  final base = testCloudRegistry.cloudSource('webdav')!;
+  return ExtensionRegistry()..addCloudSource(
+    CloudSourceEntry(
+      source: base.source,
+      name: base.name,
+      shortName: base.shortName,
+      icon: base.icon,
+      hint: base.hint,
+      emptyText: base.emptyText,
+      accountPage: base.accountPage,
+      signOut: CloudSignOutTexts(
+        failed: (_) => 'Tắt phiên ở Thiết bị.',
+        done: (_, name) => 'Đã xoá “$name” và đăng xuất',
+      ),
+    ),
+  );
+}
+
+class _SignOutRepo extends CloudAccountRepository {
+  _SignOutRepo(Fixture f, this._server, this._ended)
+    : super(f.db, f.repo.connections, f, f);
+  final Future<void> _server;
+  final bool _ended;
+  int removes = 0;
+
+  @override
+  Future<bool> remove(String uid, {void Function(bool)? onSignOut}) async {
+    removes++;
+    await _server;
+    onSignOut?.call(_ended);
+    await sync.exclusive(
+      uid,
+      () => db.transaction(() async {
+        final src = (await accounts.live(uid)).source;
+        await removeSource(db, src.id, DateTime.now().millisecondsSinceEpoch);
+      }),
+    );
+    return _ended;
+  }
+}
+
 class _PostCommitFailRepo extends CloudAccountRepository {
   _PostCommitFailRepo(Fixture f, this._entered, this._afterCommit)
     : super(f.db, f.repo.connections, f, f);
@@ -2144,7 +2235,7 @@ class _PostCommitFailRepo extends CloudAccountRepository {
   final Future<void> _afterCommit;
 
   @override
-  Future<bool> remove(String uid) async {
+  Future<bool> remove(String uid, {void Function(bool)? onSignOut}) async {
     await sync.exclusive(
       uid,
       () => db.transaction(() async {

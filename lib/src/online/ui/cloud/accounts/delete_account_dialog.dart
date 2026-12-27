@@ -36,10 +36,8 @@ Future<void> deleteAccount(
   final total = counts.total;
   final leavingCount = counts.leaving;
   final n = NumberFormat.decimalPattern(l.localeName).format(leavingCount);
-  final source = ref
-      .read(extensionRegistryProvider)
-      .cloudSource(account.kind)
-      ?.source;
+  final entry = ref.read(extensionRegistryProvider).cloudSource(account.kind);
+  final source = entry?.source;
   final leaving = source != null && !source.traits.scansIntoLibrary
       ? l.cloudSubLeaving(n)
       : l.cloudLeaving(n);
@@ -52,87 +50,188 @@ Future<void> deleteAccount(
       : leavingCount == 0
       ? retained
       : '$leaving. $retained';
-  if (!await confirmAction(
-        context,
-        title: l.cloudDeleteTitle(account.name),
-        message: body,
-        details: switch (ref.read(localCopiesUiProvider)?.removalNote) {
-          null => Text(l.cloudSafe),
-          final note => Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Builder(
-                builder: (context) =>
-                    drawLocalCopies(
-                      'removalNote',
-                      () => note(context, account.uid),
-                    ) ??
-                    const SizedBox.shrink(),
-              ),
-              Text(l.cloudSafe),
-            ],
-          ),
-        },
-        destructive: true,
-        cancelLabel: l.scanSetupSheetCancel,
-        confirmLabel: l.cloudDelete,
-      ) ||
-      !context.mounted) {
-    return;
-  }
-  onConfirmed?.call();
+  final Widget details = switch (ref.read(localCopiesUiProvider)?.removalNote) {
+    null => Text(l.cloudSafe),
+    final note => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Builder(
+          builder: (context) =>
+              drawLocalCopies(
+                'removalNote',
+                () => note(context, account.uid),
+              ) ??
+              const SizedBox.shrink(),
+        ),
+        Text(l.cloudSafe),
+      ],
+    ),
+  };
+  // Resolved now: the page that owns the context may be gone afterwards.
+  final signOutFailed = entry?.signOut?.failed(context);
+  final signOutDone = entry?.signOut?.done?.call(context, account.name);
   final nav = Navigator.of(context);
   final route = ModalRoute.of(context);
-  // The account disappears on commit. Preference pruning may still be
-  // running when that update removes the form from the widget tree.
-  final committed = Completer<void>();
-  final subscription = ProviderScope.containerOf(context, listen: false).listen(
-    cloudAccountsProvider,
-    (_, state) {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final repository = ref.read(cloudAccountRepositoryProvider);
+  bool? signedOut;
+
+  /// True once the account is gone.
+  Future<bool> remove() async {
+    onConfirmed?.call();
+    // The account disappears on commit. Preference pruning may still be
+    // running when that update removes the form from the widget tree.
+    final committed = Completer<void>();
+    final subscription = container.listen(cloudAccountsProvider, (_, state) {
       if (state.hasValue &&
           !state.requireValue.any((a) => a.uid == account.uid) &&
           !committed.isCompleted) {
         committed.complete();
       }
-    },
-  );
-  final removal = ref
-      .read(cloudAccountRepositoryProvider)
-      .remove(account.uid)
-      .then<void>((_) {});
-  var loggedFailure = false;
-  unawaited(
-    removal.catchError((Object e) {
-      if (!loggedFailure) {
-        loggedFailure = true;
-        _log.warning('cloud account remove failed: ${e.runtimeType}');
-      }
-    }),
-  );
-  try {
-    await Future.any([removal, committed.future]);
-  } on Object catch (e) {
-    if (!loggedFailure) {
+    });
+    final removal = repository
+        .remove(account.uid, onSignOut: (ended) => signedOut = ended)
+        .then<void>((_) {});
+    var loggedFailure = false;
+    void logFailure(Object e) {
+      if (loggedFailure) return;
       loggedFailure = true;
       _log.warning('cloud account remove failed: ${e.runtimeType}');
     }
-    if (messenger != null && messenger.mounted) {
-      showAppSnackBarOn(messenger, l.libraryActionFailed);
+
+    unawaited(removal.catchError(logFailure));
+    try {
+      await Future.any([removal, committed.future]);
+      return true;
+    } on Object catch (e) {
+      logFailure(e);
+      if (messenger != null && messenger.mounted) {
+        showAppSnackBarOn(messenger, l.libraryActionFailed);
+      }
+      return false;
+    } finally {
+      subscription.close();
     }
+  }
+
+  final bool removed;
+  if (signOutFailed == null) {
+    if (!await confirmAction(
+          context,
+          title: l.cloudDeleteTitle(account.name),
+          message: body,
+          details: details,
+          destructive: true,
+          cancelLabel: l.scanSetupSheetCancel,
+          confirmLabel: l.cloudDelete,
+        ) ||
+        !context.mounted) {
+      return;
+    }
+    removed = await remove();
+  } else {
+    final busy = ValueNotifier(false);
+    final answer = await showKDialog<bool>(
+      context,
+      busy: busy,
+      builder: (_) => _SignOutDeleteDialog(
+        title: l.cloudDeleteTitle(account.name),
+        message: body,
+        details: details,
+        cancelLabel: l.scanSetupSheetCancel,
+        confirmLabel: l.cloudDelete,
+        busy: busy,
+        run: remove,
+      ),
+    );
+    if (answer == null) return;
+    removed = answer;
+  }
+  if (!removed) return;
+  // Said even when the page is gone: only this tells how to end the session.
+  if (signOutFailed != null && signedOut != true) {
+    if (messenger != null && messenger.mounted) {
+      showAppSnackBarOn(
+        messenger,
+        '${l.cloudDeleted(account.name)}. $signOutFailed',
+      );
+    }
+    if (nav.mounted && route?.isCurrent == true) nav.pop();
     return;
-  } finally {
-    subscription.close();
   }
   if (!nav.mounted || route?.isCurrent != true) return;
   if (messenger != null && messenger.mounted) {
     showAppSnackBarOn(
       messenger,
       [
-        l.cloudDeleted(account.name),
+        signOutDone ?? l.cloudDeleted(account.name),
         if (leavingCount > 0) l.cloudLeaving(n),
       ].join(' · '),
     );
   }
   nav.pop();
+}
+
+/// The delete question that stays open, busy, until the account is gone: the
+/// server is asked to end the session first, which takes a moment.
+class _SignOutDeleteDialog extends StatefulWidget {
+  const _SignOutDeleteDialog({
+    required this.title,
+    required this.message,
+    required this.details,
+    required this.cancelLabel,
+    required this.confirmLabel,
+    required this.busy,
+    required this.run,
+  });
+
+  final String title;
+  final String message;
+  final Widget details;
+  final String cancelLabel;
+  final String confirmLabel;
+
+  /// Also locks the route: Back and the scrim wait.
+  final ValueNotifier<bool> busy;
+  final Future<bool> Function() run;
+
+  @override
+  State<_SignOutDeleteDialog> createState() => _SignOutDeleteDialogState();
+}
+
+class _SignOutDeleteDialogState extends State<_SignOutDeleteDialog> {
+  Future<void> _confirm() async {
+    if (widget.busy.value) return;
+    setState(() => widget.busy.value = true);
+    final removed = await widget.run();
+    widget.busy.value = false;
+    if (mounted) Navigator.of(context).pop(removed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final busy = widget.busy.value;
+    return AlertDialog(
+      scrollable: true,
+      title: Text(widget.title),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: KSpace.x3,
+        children: [KHeartText(widget.message), widget.details],
+      ),
+      actions: [
+        TextButton(
+          onPressed: busy ? null : () => Navigator.of(context).pop(),
+          child: Text(widget.cancelLabel),
+        ),
+        KDestructiveButton(
+          busy: busy,
+          onPressed: busy ? null : _confirm,
+          child: Text(widget.confirmLabel),
+        ),
+      ],
+    );
+  }
 }
