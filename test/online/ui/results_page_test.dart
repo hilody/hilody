@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/online/domain/contract/online_page.dart';
 import 'package:hilody/src/online/domain/failure/online_failure.dart';
 import 'package:hilody/src/online/state/search/online_search_state.dart';
 import 'package:hilody/src/online/ui/rows/online_card_row.dart';
@@ -100,6 +101,44 @@ void main() {
   ) async {
     final (_, search, _) = await openResults(tester, resultsOf(next: 'p2'));
     expect(search.loads, 1);
+  });
+
+  testWidgets('a short next page reads on, a failed one does not', (
+    tester,
+  ) async {
+    // One list and nothing else: the page stays shorter than the window.
+    SearchResults pages(
+      int rows,
+      String next, [
+      PagingState paging = const PagingIdle(),
+    ]) => SearchResults(
+      sections: [
+        PageSection(
+          title: 'Tracks',
+          layout: SectionLayout.list,
+          cards: songs(rows),
+        ),
+      ],
+      pagingSection: 0,
+      next: next,
+      rowsLoaded: rows,
+      paging: paging,
+    );
+    final (_, search, _) = await openResults(tester, pages(1, 'p2'));
+    expect(search.loads, 1);
+    search.emit(pages(2, 'p3'));
+    await tester.pumpAndSettle();
+    expect(search.loads, 2);
+
+    search.emit(
+      pages(
+        2,
+        'p3',
+        const PagingFailed(OnlineFailure(OnlineFailureKind.internal)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(search.loads, 2);
   });
 
   testWidgets('loading shows the heading and no rows', (tester) async {
