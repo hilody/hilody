@@ -203,8 +203,8 @@ line among them, at 4.5 : 1, its unsung part too; a bar must read 3 : 1. A
 colour that fails is dropped: `markColor` first,
 then `color`. The reader warns of fixed colours, and the same rule is applied
 where the words are drawn, for theme roles and the cover's ground. With
-animations off each word lights at once; typed code is then whole, with no word
-marked. The `marker` of typed code runs as far as the words are typed, with or
+animations off each word lights at once; typed code is then whole at once, and
+with `activeWord` the mark still moves from word to word. The `marker` of typed code runs as far as the words are typed, with or
 without `activeWord`.
 
 Only with `"reveal": "type"`:

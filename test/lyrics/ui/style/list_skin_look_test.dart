@@ -622,6 +622,55 @@ void main() {
     expect(find.byType(KTextSweep), findsNothing);
   });
 
+  testWidgets('with animations off typed words stand whole and the sung one '
+      'is still marked', (tester) async {
+    const typed = LyricsList(
+      light: _night,
+      reveal: LyricsReveal.type,
+      activeWord: pill,
+    );
+    final playback = LyricPlayback();
+    await _screen(
+      tester,
+      _skin(typed),
+      lyrics: _timed,
+      still: true,
+      playback: playback,
+    );
+    final marked = tester
+        .widgetList<KTextSweep>(find.byType(KTextSweep))
+        .where((s) => s.mark != null)
+        .single;
+    expect(marked.mark!.fill, yellow);
+    // Lit at once, the whole line: nothing is typed bit by bit.
+    expect(
+      [for (final s in marked.spans) (s.start, s.end)],
+      [(Duration.zero, Duration.zero)],
+    );
+    playback.report(5000);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      marked.position!.value,
+      greaterThanOrEqualTo(const Duration(seconds: 5)),
+    );
+    await tester.pumpWidget(const SizedBox());
+
+    // Without the mark there is no clock to run.
+    await _screen(
+      tester,
+      _skin(const LyricsList(reveal: LyricsReveal.type)),
+      lyrics: _timed,
+      still: true,
+      playback: LyricPlayback(),
+    );
+    expect(
+      tester
+          .widgetList<KTextSweep>(find.byType(KTextSweep))
+          .where((s) => s.position != null),
+      isEmpty,
+    );
+  });
+
   testWidgets('typed words are marked too, their marker behind them', (
     tester,
   ) async {

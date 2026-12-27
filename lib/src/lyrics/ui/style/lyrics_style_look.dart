@@ -559,6 +559,10 @@ abstract class LyricsStyleLook {
   /// The room above its first row.
   double deckTop(bool low) => low ? 4 : KSpace.x2;
 
+  /// The room above the words that take the whole page of the deck, on a
+  /// ground of the style's own.
+  double wordsTop(ColorScheme scheme, bool low) => 0;
+
   /// What a row takes besides the words, and what of that is under them.
   double wordsRoom(bool low) => 0;
   double deckTail(bool low) => 0;
