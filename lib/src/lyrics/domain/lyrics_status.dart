@@ -122,21 +122,18 @@ class LyricsSearching extends TrackLyrics {
   int get hashCode => Object.hash('searching', sourceCount);
 }
 
-/// Automatic search is on and every enabled source answered "not found" (a
-/// fresh answer). [asked] is the number of enabled sources (0 when none is
-/// enabled), [off] the number of disabled ones.
+/// Automatic search is on and every source answered "not found" (a fresh
+/// answer). [asked] is the number of sources asked.
 class LyricsNotFound extends TrackLyrics {
-  const LyricsNotFound({required this.asked, required this.off});
+  const LyricsNotFound({required this.asked});
 
   final int asked;
-  final int off;
-
   @override
   bool operator ==(Object other) =>
-      other is LyricsNotFound && other.asked == asked && other.off == off;
+      other is LyricsNotFound && other.asked == asked;
 
   @override
-  int get hashCode => Object.hash('notFound', asked, off);
+  int get hashCode => Object.hash('notFound', asked);
 }
 
 /// No lyrics plugin is installed. [missedAt] names the track's own source

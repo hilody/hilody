@@ -411,14 +411,8 @@ void main() {
     ('searching', const LyricsSearching(1), 'Searching for lyrics…', null),
     (
       'not found',
-      const LyricsNotFound(asked: 1, off: 0),
+      const LyricsNotFound(asked: 1),
       'Searched, no lyrics found',
-      'Search more',
-    ),
-    (
-      'every source off',
-      const LyricsNotFound(asked: 0, off: 1),
-      'Lyrics sources are off',
       'Search more',
     ),
     (

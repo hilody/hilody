@@ -52,6 +52,7 @@ void main() {
     test('fetch failure kinds', () {
       final expected = {
         FetchFailureKind.network: OnlineFailureKind.network,
+        FetchFailureKind.tls: OnlineFailureKind.insecure,
         FetchFailureKind.rateLimited: OnlineFailureKind.rateLimited,
         FetchFailureKind.invalidResponse: OnlineFailureKind.invalidOutput,
         FetchFailureKind.blockedHost: OnlineFailureKind.blockedHost,

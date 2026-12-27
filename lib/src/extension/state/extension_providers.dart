@@ -6,7 +6,7 @@ import 'package:logging/logging.dart';
 import '../domain/cloud_source_block.dart';
 import '../domain/license.dart';
 import 'extension_registry.dart';
-import 'registry_entries.dart' show LocalCopiesUi;
+import 'registry_entries.dart' show CloudSourceEntry, LocalCopiesUi;
 
 /// Overridden by `runHilody` with the filled registry.
 final extensionRegistryProvider = Provider<ExtensionRegistry>(
@@ -54,20 +54,30 @@ final localCopiesAvailableProvider = Provider<bool>((ref) {
 CloudSourceTraits? cloudSourceTraitsOf(Ref ref, String kind) =>
     ref.read(extensionRegistryProvider).cloudSource(kind)?.source.traits;
 
-/// Source kinds with `CloudSourceTraits.songsDirectlyInFolder`; empty in a
-/// container without a registry, which has no such source.
-final songsDirectlyKindsProvider = Provider<Set<String>>((ref) {
+/// Source kinds with `CloudSourceTraits.songsDirectlyInFolder`.
+final songsDirectlyKindsProvider = Provider<Set<String>>(
+  (ref) =>
+      _kindsWhere(ref, (entry) => entry.source.traits.songsDirectlyInFolder),
+);
+
+/// Source kinds with [CloudSourceEntry.rootIsLibrary].
+final rootIsLibraryKindsProvider = Provider<Set<String>>(
+  (ref) => _kindsWhere(ref, (entry) => entry.rootIsLibrary),
+);
+
+/// Empty in a container without a registry, which has no such source.
+Set<String> _kindsWhere(Ref ref, bool Function(CloudSourceEntry entry) test) {
   try {
     return {
       for (final entry in ref.watch(extensionRegistryProvider).cloudSources)
-        if (entry.source.traits.songsDirectlyInFolder) entry.source.kind,
+        if (test(entry)) entry.source.kind,
     };
   } on Object catch (e) {
     // Tests without a registry end up here, so not a warning.
     _uiLog.fine('source kinds failed: ${e.runtimeType}');
     return const {};
   }
-});
+}
 
 final licenseServiceProvider = Provider<LicenseService>(
   (ref) => ref.watch(extensionRegistryProvider).licenseService,

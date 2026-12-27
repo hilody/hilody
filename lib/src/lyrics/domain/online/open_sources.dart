@@ -13,7 +13,7 @@ class OpenSources {
     this.resting = const [],
   });
 
-  /// Enabled sources that can be asked for this track, in the user's order.
+  /// Sources that can be asked for this track, in order.
   final List<LyricsSource> eligible;
 
   /// The [eligible] ones whose cache row does not close them yet and that do
@@ -33,7 +33,7 @@ class OpenSources {
 /// both call it with the same kinds of input, so they cannot disagree. What
 /// is on screen ([shown], what `lyricsFromCache` returned) decides:
 ///
-/// - nothing: every enabled source (a lyrics plugin only when the tags are
+/// - nothing: every source (a lyrics plugin only when the tags are
 ///   [searchable]); [resting] is ignored;
 /// - plain lyrics: the same sources minus [resting]: a synced text may still
 ///   come from any of them;
@@ -42,6 +42,9 @@ class OpenSources {
 ///   closes its source whatever its age;
 /// - synced lyrics or the instrumental flag of this recording
 ///   ([sameRecording]): none.
+///
+/// While synced lyrics of another or unknown length show, a source that is
+/// [LyricsSource.neverTimed] is in no list unless it is closed already.
 ///
 /// Where a source stands in [sources] does not matter. Closed ones are
 /// dropped: a plugin by [isSourceClosed] (while lyrics show, any found row
@@ -75,6 +78,8 @@ OpenSources openSources({
   bool rests(LyricsSource s) =>
       kind != _Shown.nothing && resting.contains(s.id);
   final missesStay = kind == _Shown.inexact;
+  // Not for an instrumental flag: any lyrics would better it.
+  final needsTimed = missesStay && shown is LyricsShown;
   bool closed(LyricsSource s) => s.item == null
       ? isSourceClosed(
           cache,
@@ -93,6 +98,8 @@ OpenSources openSources({
     if (!s.enabled || (s.item == null && !searchable)) continue;
     if (closed(s)) {
       if (!rests(s)) eligible.add(s);
+    } else if (needsTimed && s.neverTimed) {
+      continue;
     } else if (rests(s)) {
       rested.add(s);
     } else {

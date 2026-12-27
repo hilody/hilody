@@ -349,8 +349,9 @@ void main() {
       tester,
     ) async {
       await openLibrary(tester);
-      // Two sections with a whole-section note (Music folders, Exclusions).
-      expect(find.byType(KHelpIcon), findsNWidgets(2));
+      // Three sections with a whole-section note (Music folders, Exclusions,
+      // Song info sources).
+      expect(find.byType(KHelpIcon), findsNWidgets(3));
       expect(
         find.text('Hilody scans these folders and everything inside them.'),
         findsNothing,

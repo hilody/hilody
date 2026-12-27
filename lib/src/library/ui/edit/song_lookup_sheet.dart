@@ -61,10 +61,7 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
         draft.shown(.artist) ?? '',
         rules: rules,
       ),
-      [
-        for (final s in sources)
-          if (s.enabled) s.id,
-      ],
+      [for (final s in sources) s.id],
     );
     _model = SongLookupModel(
       round: round,
@@ -105,13 +102,10 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
     final theme = Theme.of(context);
     final query = _model.round.query;
     final states = _model.states;
-    final allOff = states.isEmpty && query.title.trim().isNotEmpty;
-    // With no row, only a switched off source is left to pick.
+    // The plugins were removed after the button was tapped.
+    final noSource = states.isEmpty && query.title.trim().isNotEmpty;
     final sourceField =
-        query.title.trim().isNotEmpty &&
-        (_model.results.rows.isNotEmpty ||
-            !_model.searchingFirst &&
-                _model.sources.values.any((s) => !s.enabled));
+        query.title.trim().isNotEmpty && _model.results.rows.isNotEmpty;
     // With little height (keyboard, a phone on its side) the header scrolls.
     final pinned =
         MediaQuery.viewInsetsOf(context).bottom == 0 &&
@@ -169,7 +163,7 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
           ),
       ],
     );
-    final items = _items(l10n, allOff: allOff);
+    final items = _items(l10n, noSource: noSource);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -230,12 +224,12 @@ class _SongLookupSheetState extends ConsumerState<_SongLookupSheet> {
   }
 
   /// The scrolling body, built lazily: there can be hundreds of rows.
-  List<WidgetBuilder> _items(AppLocalizations l10n, {required bool allOff}) {
+  List<WidgetBuilder> _items(AppLocalizations l10n, {required bool noSource}) {
     if (_model.round.query.title.trim().isEmpty) {
       return [(_) => _said(_note(l10n.tagEditLookupNeedTitle))];
     }
-    if (allOff) {
-      return [(_) => _said(_note(l10n.tagEditLookupAllOff))];
+    if (noSource) {
+      return [(_) => _said(_note(l10n.settingsSongSourcesEmpty))];
     }
     if (_model.firstCount == null) {
       if (_model.anyPending) {

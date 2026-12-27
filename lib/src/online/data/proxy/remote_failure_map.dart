@@ -50,6 +50,7 @@ RemoteFailure _failureOfOnline(
       RemoteFailureCause.linkRefused,
       codeBlockedHost,
     ),
+    OnlineFailureKind.insecure => track(RemoteFailureCause.insecure, codeTls),
     OnlineFailureKind.pluginMissing => plain(RemoteFailureKind.sourceRemoved),
     OnlineFailureKind.rateLimited => _rateLimited(
       installId,
@@ -117,6 +118,13 @@ RemoteFailure? failureOfHttp(
     RemoteFailureKind.offline,
     installId,
     sourceName,
+  ),
+  // One host's certificate, not the device's network: the queue moves on.
+  PluginHttpFailure.tls => trackFailure(
+    installId,
+    sourceName,
+    RemoteFailureCause.insecure,
+    codeTls,
   ),
   PluginHttpFailure.unreachable => plainFailure(
     RemoteFailureKind.offline,

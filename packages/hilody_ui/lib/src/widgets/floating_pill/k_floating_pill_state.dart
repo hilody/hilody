@@ -166,7 +166,8 @@ class _KFloatingPillState extends State<KFloatingPill>
 
   void _fingerUp() {
     _fingers--;
-    if (_fingers == 0) _restartIdle();
+    // The finger may lift after what it did took the pill away.
+    if (_fingers == 0 && mounted) _restartIdle();
   }
 
   @override

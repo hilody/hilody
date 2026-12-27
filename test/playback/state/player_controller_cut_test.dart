@@ -448,6 +448,23 @@ void main() {
   });
 
   group('source and network cut', () {
+    test('a refused handshake mid-song pauses on it, no skip', () async {
+      await make();
+      port.fallback = _failure(
+        RemoteFailureKind.track,
+        cause: RemoteFailureCause.insecure,
+      );
+      final first = await playAt(_s(60));
+      h.engine.emit(EngineEnded(first));
+      await settle();
+
+      expect(h.notices.single, isA<PausedSourceBusy>());
+      expect(h.c.intent, PlayIntent.paused);
+      expect(h.c.queueState.current, 0);
+      expect(h.settings.read(positionMsSetting.key), 60000);
+      expect(h.engine.loads, hasLength(1));
+    });
+
     for (final (kind, matcher) in [
       (RemoteFailureKind.offline, isA<PausedOffline>()),
       (RemoteFailureKind.busy, isA<PausedSourceBusy>()),

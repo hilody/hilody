@@ -18,10 +18,10 @@ class LyricsFindSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final autoSearch = ref.watch(lyricsAutoSearchProvider);
-    // Until the sources are read, "none on" would be a guess.
-    final noneOn =
+    // Until the sources are read, "none installed" would be a guess.
+    final none =
         ref.watch(lyricsSourcesLoadedProvider) &&
-        !ref.watch(lyricsSourceListProvider).any((s) => s.enabled);
+        ref.watch(lyricsSourcesProvider).isEmpty;
     return SetupSection(
       title: Text(l10n.lyricsSettingsFind),
       children: [
@@ -29,7 +29,7 @@ class LyricsFindSection extends ConsumerWidget {
           leading: const Icon(KIcons.search),
           title: Text(l10n.lyricsSettingsAutoFind),
           subtitle: Text(
-            noneOn
+            none
                 ? '${l10n.lyricsSettingsAutoFindDesc}\n'
                       '${l10n.lyricsSettingsAutoFindNone}'
                 : l10n.lyricsSettingsAutoFindDesc,

@@ -105,8 +105,15 @@ class _ChatSurfaceState extends ConsumerState<ChatSurface> {
               // its height is their bottom padding.
               insetBody: !historyOpen,
               body: historyOpen ? const ChatHistoryPage() : _body(),
-              bottom: composer ? Composer(showPromptChips: hasMessages) : null,
-              floating: composer ? const ChatNoticeCard() : null,
+              // Both are floors: the floating player stands above them.
+              bottom: composer
+                  ? KFloatingFloor(
+                      child: Composer(showPromptChips: hasMessages),
+                    )
+                  : null,
+              floating: composer
+                  ? const KFloatingFloor(child: ChatNoticeCard())
+                  : null,
             ),
           ),
         ],

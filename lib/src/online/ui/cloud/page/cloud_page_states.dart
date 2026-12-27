@@ -62,10 +62,12 @@ class CloudOfflineView extends StatelessWidget {
 class CloudNeedsLoginView extends StatelessWidget {
   const CloudNeedsLoginView({
     super.key,
+    required this.kind,
     required this.accountName,
     required this.onSignIn,
   });
 
+  final CloudKind kind;
   final String accountName;
   final VoidCallback onSignIn;
 
@@ -77,7 +79,9 @@ class CloudNeedsLoginView extends StatelessWidget {
       aboveDock: true,
       icon: KIcons.serverUnreachable,
       title: l10n.cloudAccountNeedsLoginTitle(accountName),
-      message: l10n.cloudAccountNeedsLoginMessage,
+      message:
+          kind.entry.needsLoginText?.call(context) ??
+          l10n.cloudAccountNeedsLoginMessage,
       actions: [KErrorAction(label: l10n.cloudSignIn, onPressed: onSignIn)],
     );
   }

@@ -24,3 +24,7 @@ import '../../domain/online/lyrics_source.dart';
   }
   return (problem, pausedUntil);
 }
+
+/// [sourceProblemOf] for a widget that has no [Ref] of its own.
+final sourceProblemProvider = Provider.autoDispose
+    .family<(SourceProblem?, DateTime?), String>(sourceProblemOf);
