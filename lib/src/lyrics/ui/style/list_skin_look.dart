@@ -375,6 +375,14 @@ class ListSkinLook extends ListLyricsLook {
       backdrop(list(null));
 
   @override
+  double wordsTop(ColorScheme scheme, bool low) =>
+      drawing.palette(scheme) == null
+      ? 0
+      : low
+      ? 4
+      : 12;
+
+  @override
   Widget deckGround(Widget page) =>
       _SkinGround(look: this, corners: deckGroundCorners, child: page);
 }

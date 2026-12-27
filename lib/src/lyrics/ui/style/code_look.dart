@@ -102,6 +102,10 @@ class CodeLyricsLook extends LyricsStyleLook {
       lines[index].words.isNotEmpty;
 
   @override
+  double wordsTop(ColorScheme scheme, bool low) =>
+      drawing.palette(scheme) == null ? 0 : deckTop(low);
+
+  @override
   double get wordScale => drawing.face.scale;
 
   @override

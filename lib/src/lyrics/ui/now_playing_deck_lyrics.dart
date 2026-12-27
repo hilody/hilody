@@ -80,12 +80,12 @@ class DeckLyrics extends ConsumerWidget {
     final plain = lyrics is LyricsShown && !lyrics.lyrics.synced && id != null;
     // Lyrics drawn as words take the whole page.
     final words = big || look.deckWords;
-    final top = plain || synced ? 0.0 : _top;
-    final room = size.height - top;
     // The row of the deck, its label included, is low.
     final low =
         size.height - 27 + math.max(30, scaler.scale(16) + 6) <
         scaler.scale(120);
+    final top = plain || synced ? look.wordsTop(theme.colorScheme, low) : _top;
+    final room = size.height - top;
     if (synced && !words && !resolved.pending && look.scrollsOnDeck) {
       return DeckScrolling(
         trackId: id,

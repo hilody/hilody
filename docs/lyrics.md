@@ -437,7 +437,9 @@ the previous availability. Errors are reported through `DictStatus`.
   included, with the two top corners round; a dialog skin's scene stands still.
   Lyrics without times, large text and the one-line row stand on it too; there
   is none while lyrics are looked for or without any. Nothing fades on it, and
-  the accent is picked against it (`KPageGround.covered`).
+  the accent is picked against it (`KPageGround.covered`). Words that take the
+  whole page (lyrics without times, large text, a list skin) start a little
+  under the top of the ground (`LyricsStyleLook.wordsTop`).
 - **The deck's lyrics page as words (`now_playing_deck_lyrics.dart`,
   `deck_words.dart`; the list style):** the line being sung at 23 in the
   accent colour (only one that still reads 4.5 : 1 where it is dimmed until

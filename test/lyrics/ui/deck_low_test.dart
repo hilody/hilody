@@ -13,6 +13,7 @@ import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
 import 'package:hilody/src/lyrics/state/resolved_lyrics_style_provider.dart';
 import 'package:hilody/src/lyrics/ui/deck_ground.dart';
+import 'package:hilody/src/lyrics/ui/deck_plain.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/ui/deck_words.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
@@ -298,6 +299,58 @@ void main() {
           .first,
     );
     expect(words.text.style!.fontFamily, 'serif');
+  });
+
+  testWidgets('words on a ground of a skin keep clear of its top', (
+    tester,
+  ) async {
+    const grounded = LyricsSpec(
+      kind: LyricsSkinKind.list,
+      list: LyricsList(
+        light: (
+          background: [_paper],
+          text: 0xFFFFFF,
+          artist: null,
+          function: null,
+          code: null,
+          comment: null,
+          primary: null,
+          line: null,
+          pattern: null,
+        ),
+      ),
+    );
+    Future<double> room(
+      LyricsSpec skin,
+      Type words, {
+      TrackLyrics? lyrics,
+      double height = 144,
+    }) async {
+      await _page(
+        tester,
+        resolved: ResolvedLyricsStyle(LyricsStyle.list, skin: skin),
+        lyrics: lyrics,
+        height: height,
+      );
+      final top =
+          tester.getTopLeft(find.byType(words)).dy -
+          tester.getTopLeft(find.byKey(_shotKey)).dy;
+      await tester.pumpWidget(const SizedBox());
+      return top;
+    }
+
+    final plain = LyricsShown(
+      Lyrics(
+        lines: syncedLyrics(3).lines,
+        synced: false,
+        origin: LyricsOrigin.lrc,
+      ),
+    );
+    expect(await room(grounded, DeckWords), 12);
+    expect(await room(grounded, DeckWords, height: 70), 4);
+    expect(await room(grounded, DeckPlain, lyrics: plain), 12);
+    const bare = LyricsSpec(kind: LyricsSkinKind.list, list: LyricsList());
+    expect(await room(bare, DeckWords), 0);
   });
 
   testWidgets('lines low on the deck keep to the left whatever the skin '
