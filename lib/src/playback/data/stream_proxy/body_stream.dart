@@ -17,6 +17,18 @@ export 'pump_budget.dart' show BodyCut;
 
 final _log = Logger('online.proxy');
 
+/// The server has no place for a body from [offset]. Recorded before the
+/// `503`, so the player pauses instead of taking it for the end of the song.
+void recordServerFull(StreamHub hub, Playthrough p, int offset) {
+  final failure = RemoteFailure(
+    RemoteFailureKind.busy,
+    origin: p.origin,
+    sourceName: hub.sourceName(p.origin),
+  );
+  hub.memory.record(p.url, failure, seq: p.seq);
+  p.noteCut(offset);
+}
+
 /// The lifecycle of one response body fed by a playthrough: the stream, its
 /// pause / resume / cancel, the never-listened guard, the cut and abort
 /// paths, and the paced send. A subclass says what the body holds in [serve].
@@ -202,8 +214,7 @@ abstract class BodyStream with BodyPace {
     if (_stopped) return;
     if (record) {
       hub.memory.record(p.url, failure, seq: p.seq);
-      p.cutAt = _pos;
-      p.cuts++;
+      p.noteCut(_pos);
     }
     _announce(failure);
     stop();

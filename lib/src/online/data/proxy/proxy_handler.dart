@@ -88,6 +88,7 @@ class ProxyHandler {
     // The newest request is the one mpv reads: it is never the one refused.
     p.makeRoomForBody(limits.maxBodiesPerUrl);
     if (_bodies >= limits.maxBodies) {
+      recordServerFull(hub, p, span.start);
       return emptyAnswer(HttpStatus.serviceUnavailable);
     }
     // The body counts from here to its end: the next request sees it.

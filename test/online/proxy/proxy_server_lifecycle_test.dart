@@ -154,7 +154,7 @@ void main() {
       expect(rig.w.cuts, isEmpty);
     });
 
-    test('more than six bodies on the server are 503', () async {
+    test('more than six bodies on the server are 503, recorded busy', () async {
       final urls = [
         for (final i in ['a', 'b', 'c', 'd']) await openedUrl(rig, item: i),
       ];
@@ -167,6 +167,8 @@ void main() {
       }
       await until(() => rig.handler.openBodies == 6);
       expectRefusal(await rig.get(urls.last), 503);
+      expect(rig.w.failureOf(urls.last)?.kind, RemoteFailureKind.busy);
+      expect(rig.w.failureOf(urls.first), isNull);
       rig.w.playthroughs.close();
       await Future.wait(open);
       await until(() => rig.handler.openBodies == 0);

@@ -4,6 +4,7 @@ import 'package:logging/logging.dart';
 import 'package:shelf/shelf.dart';
 
 import '../../../../playback/data/stream_proxy/body_pump.dart';
+import '../../../../playback/data/stream_proxy/body_stream.dart';
 import '../../../../playback/data/stream_proxy/playthrough.dart';
 import '../../../../playback/data/stream_proxy/proxy_answer.dart';
 import '../../../../playback/data/stream_proxy/proxy_token.dart';
@@ -95,6 +96,7 @@ class CloudRouteHandler {
     // The newest request is the one mpv reads: it is never the one refused.
     p.makeRoomForBody(limits.maxBodiesPerUrl);
     if (_bodies >= limits.maxBodies) {
+      recordServerFull(hub, p, span.start);
       return emptyAnswer(HttpStatus.serviceUnavailable);
     }
     _bodies++;

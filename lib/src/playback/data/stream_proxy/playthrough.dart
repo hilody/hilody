@@ -178,6 +178,12 @@ class Playthrough {
   /// count of the last request upstream answered for it.
   int cuts = 0;
 
+  /// A failure was recorded with the stream at [offset].
+  void noteCut(int offset) {
+    cutAt = offset;
+    cuts++;
+  }
+
   /// Warmed by `prepare`, not yet counted by the engine: it holds no failure
   /// record and is never served. Cleared by the first counted call.
   bool prepared = false;
