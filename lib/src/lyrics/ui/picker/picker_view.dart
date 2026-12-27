@@ -55,13 +55,6 @@ class PickerView {
   bool get searching =>
       groups.any((g) => g.part.phase == SourceSearchPhase.loading);
 
-  /// The visible results in list order.
-  Iterable<LyricsMatch> get visibleMatches sync* {
-    for (final g in visible) {
-      if (g.part.phase == SourceSearchPhase.results) yield* g.part.matches;
-    }
-  }
-
   /// The group and match of [ref] among the visible results, or null.
   ({PickerGroup group, LyricsMatch match})? find(ResultRef? ref) {
     if (ref == null) return null;

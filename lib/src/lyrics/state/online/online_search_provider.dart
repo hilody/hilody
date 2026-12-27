@@ -78,9 +78,6 @@ class OnlineSearchNotifier extends Notifier<OnlineSearchState> {
     await _run(query, sources, generation, cancel);
   }
 
-  /// Runs the current text again.
-  Future<void> retry() => search(state.text);
-
   Future<void> _run(
     String text,
     List<LyricsSource> sources,
