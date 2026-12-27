@@ -39,6 +39,12 @@ class _RescanActionsState extends ConsumerState<RescanActions> {
     }
   }
 
+  ({String detail, String notice})? _texts() => ref
+      .read(extensionRegistryProvider)
+      .cloudSource(widget.account.kind)
+      ?.rescanTexts
+      ?.call(context);
+
   Future<void> _start(CloudAccountView account) async {
     final l = AppLocalizations.of(context);
     final ask =
@@ -46,11 +52,7 @@ class _RescanActionsState extends ConsumerState<RescanActions> {
         ref.read(cloudServicesProvider).metered() &&
         !ref.read(cloudUseMeteredDataProvider);
     var allowMetered = false;
-    final notice = ref
-        .read(extensionRegistryProvider)
-        .cloudSource(account.kind)
-        ?.rescanNotice
-        ?.call(context);
+    final notice = _texts()?.notice;
     if (ask) {
       final n = await ref.read(cloudSongCountProvider(account.uid).future);
       if (!mounted) return;
@@ -93,7 +95,7 @@ class _RescanActionsState extends ConsumerState<RescanActions> {
       children: [
         SetupRowFrame(
           title: Text(l.cloudRescan),
-          subtitle: Text(l.cloudRescanDetail),
+          subtitle: Text(_texts()?.detail ?? l.cloudRescanDetail),
           leading: const Icon(KIcons.rescan),
           enabled: enabled,
           onTap: enabled ? _rescan : null,

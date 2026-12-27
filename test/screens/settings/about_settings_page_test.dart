@@ -27,7 +27,7 @@ CloudSourceEntry _entry(String kind, {String? said}) => CloudSourceEntry(
   hint: (_) => '',
   emptyText: (_) => '',
   accountPage: (_, {uid, prefill, setupPath}) => const SizedBox.shrink(),
-  aboutText: said == null ? null : (_) => said,
+  about: said == null ? null : (_) => (title: 'Example', text: said),
 );
 
 class _License implements LicenseService {
@@ -106,7 +106,7 @@ void main() {
     expect(tester.getSize(row).height, greaterThanOrEqualTo(56));
   });
   for (final size in const [Size(360, 800), Size(1300, 800)]) {
-    testWidgets('a sentence two sources share shows once, at $size', (
+    testWidgets('a section two sources share shows once, at $size', (
       tester,
     ) async {
       final registry = ExtensionRegistry()
@@ -126,6 +126,7 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       expect(find.text('Uses the Example API.'), findsOneWidget);
+      expect(find.text('Example'), findsOneWidget);
       expect(find.textContaining('quiet'), findsNothing);
       expect(tester.takeException(), isNull);
     });

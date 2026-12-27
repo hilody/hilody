@@ -131,6 +131,12 @@ final folderBrowseServiceProvider =
         songsDirectlyInFolder: ref
             .watch(songsDirectlyKindsProvider)
             .contains(kind),
+        rootIsLibrary:
+            ref
+                .watch(extensionRegistryProvider)
+                .cloudSource(kind)
+                ?.rootIsLibrary ??
+            false,
       );
       ref.onDispose(service.dispose);
       return service;

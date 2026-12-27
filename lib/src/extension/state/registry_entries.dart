@@ -417,9 +417,10 @@ class CloudSourceEntry {
     this.signOut,
     this.lapsedText,
     this.lockedText,
-    this.rescanNotice,
-    this.aboutText,
-    this.folderRemoveText,
+    this.rescanTexts,
+    this.about,
+    this.folderRow,
+    this.folderRemoveTexts,
     this.libraryAddRows,
     this.rootTop,
     this.rootEmpty,
@@ -472,18 +473,33 @@ class CloudSourceEntry {
   final String Function(BuildContext context, {required bool hasAccount})?
   lockedText;
 
-  /// Said before a rescan of everything, which then asks first. Null = the
-  /// rescan starts at once.
-  final String Function(BuildContext context)? rescanNotice;
+  /// `detail` is the line under "rescan everything"; `notice` is said before
+  /// it, which then asks first. Null = the common line, and the rescan starts
+  /// at once.
+  final ({String detail, String notice}) Function(BuildContext context)?
+  rescanTexts;
 
-  /// A sentence the About page shows, under [name], while the source is
-  /// registered. Sources that give the same sentence show it once.
-  final String Function(BuildContext context)? aboutText;
+  /// A section of the About page while the source is registered. Sources that
+  /// give the same one show it once.
+  final ({String title, String text}) Function(BuildContext context)? about;
 
-  /// Replaces what the "remove this folder from the Library" question says
-  /// about the server. Null = the common one (the files stay there).
-  final String Function(BuildContext context, String folderKey)?
-  folderRemoveText;
+  /// How a Library folder of an account looks on the account's page; `name` is
+  /// the stored one. Null = a folder with its path.
+  final ({IconData icon, String title, String detail}) Function(
+    BuildContext context,
+    String folderKey,
+    String name,
+  )?
+  folderRow;
+
+  /// What removing a folder from the Library leaves at the server: `hint` under
+  /// the menu row, `detail` in the question. Null = the common ones (the files
+  /// stay there).
+  final ({String hint, String detail}) Function(
+    BuildContext context,
+    String folderKey,
+  )?
+  folderRemoveTexts;
 
   /// Rows that replace "add folder" under the Library folders of an account.
   /// Called on every build: it watches a provider through [ref] and leaves out
@@ -498,9 +514,11 @@ class CloudSourceEntry {
 
   /// Only for a source of folders: the whole root page of the account [uid]
   /// while it has nothing, in place of "empty folder" and of [folderInserts].
+  /// It gets the height that is left, so it scrolls by itself.
   final Widget Function(BuildContext context, String uid)? rootEmpty;
 
-  /// True = the root page lists the account's Library folders, so it is read
-  /// again when those change.
+  /// True = the root page lists the account's Library folders: one that left
+  /// the Library is not shown, even while the source still lists it, and the
+  /// page is read again when one is added.
   final bool rootIsLibrary;
 }

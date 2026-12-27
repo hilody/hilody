@@ -21,10 +21,10 @@ class AboutSettingsPage extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final edition = ref.watch(appEditionProvider);
     final native = ref.watch(nativeVersionsProvider);
-    // By sentence, so sources that share one show it once.
+    // A set, so sources that share a section show it once.
     final said = {
       for (final s in ref.watch(extensionRegistryProvider).cloudSources)
-        if (s.aboutText case final about?) about(context): s.name(context),
+        ?s.about?.call(context),
     };
     return SettingsScaffold(
       title: l10n.settingsAbout,
@@ -64,9 +64,9 @@ class AboutSettingsPage extends ConsumerWidget {
           title: Text(l10n.settingsNativeVersions),
           children: [SetupNote(child: Text(native))],
         ),
-        for (final MapEntry(key: text, value: name) in said.entries)
+        for (final (:title, :text) in said)
           SetupSection(
-            title: Text(name),
+            title: Text(title),
             children: [SetupNote(child: Text(text))],
           ),
       ],

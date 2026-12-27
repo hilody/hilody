@@ -135,12 +135,13 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   | Field | Where |
   |---|---|
   | `lockedText`, `lapsedText` | the text of the locked page without Pro, and after a lapsed check |
-  | `rescanNotice` | said before "rescan everything", which then asks first |
-  | `folderRemoveText` | replaces the line about the server in "remove this folder" |
+  | `rescanTexts` | the line under "rescan everything", and what is said before it, which then asks first |
+  | `folderRow` | icon, title and second line of a folder in `CloudLibrarySection` |
+  | `folderRemoveTexts` | replace the lines about the server under "remove from library" and in its question |
   | `libraryAddRows` | replaces "add folder" in `CloudLibrarySection` |
   | `rootTop`, `rootEmpty` | above the folders of an account's root page, and the whole page while it has none; rows under the folders are `folderInserts` |
-  | `rootIsLibrary` | the root page lists the Library folders, so it is read again when they change |
-  | `aboutText` | a section of Settings › About, one per distinct sentence |
+  | `rootIsLibrary` | the root page lists the Library folders: a removed one leaves it at once, whatever the source still lists, and an added one has it read again |
+  | `about` | a section of Settings › About, one per distinct section |
 
   A source's own account page may take `CloudLibrarySection` and
   `RescanActions`, and `FolderLocation(sourceUid: accountUid, key: folderKey)`

@@ -70,6 +70,8 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
   KFastScrollReveal? _activeReveal;
   int _revealNonce = 0;
   bool _hasLoadedOnce = false;
+  bool _reloading = false;
+  bool _reloadAgain = false;
 
   void _clearReveal() {
     _pendingRevealId = null;
@@ -128,6 +130,26 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
   }
 
   Future<void> _refresh() => _controller.refresh();
+
+  /// After a change of the Library, for a root that lists it. Folders that come
+  /// one after another during a read take one more read, not one each. Below
+  /// the root there is nothing to do: going back reads it.
+  Future<void> _reloadRoot() async {
+    _reloadAgain = true;
+    if (_reloading) return;
+    _reloading = true;
+    try {
+      while (_reloadAgain && mounted) {
+        _reloadAgain = false;
+        final state = ref.read(
+          folderBrowseControllerProvider(widget.kind.name),
+        );
+        if (state.trail.isEmpty) await _controller.reload();
+      }
+    } finally {
+      _reloading = false;
+    }
+  }
 
   void _loadMore() => unawaited(_controller.loadMore());
 
@@ -198,10 +220,7 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
         final before = prev?.value;
         final after = next.value;
         if (before == null || after == null || setEquals(before, after)) return;
-        // shortcut: a root left behind in a subfolder keeps its cached list
-        // until a refresh; drop the cache here if a source ever nests folders
-        // that a user adds from there.
-        if (ref.read(browseProvider).trail.isEmpty) unawaited(_refresh());
+        unawaited(_reloadRoot());
       });
     }
     // Keep the folder browse controller alive while searching so clearing the
