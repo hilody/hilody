@@ -54,6 +54,12 @@ class FakeApp implements TelegramBotApp {
   SourceError? addError;
   int adds = 0;
 
+  /// Cancelled by a test: the account is removed or signs in again.
+  var dropped = CancelToken();
+
+  /// The clock that [WidgetTester.pump] moves.
+  DateTime now() => TestWidgetsFlutterBinding.instance.clock.now();
+
   /// Holds [copy], as a slow platform call would.
   Future<void>? copying;
 
@@ -121,7 +127,7 @@ class FakeApp implements TelegramBotApp {
         loginGeneration: 'g1',
       ),
     ),
-    CancelToken(),
+    dropped,
   );
 
   @override

@@ -98,7 +98,7 @@ final _states = <String, (_State, _Drive?)>{
       app.telegram.failures['signInBot'] = [
         const TelegramFailure(TelegramFailureKind.rateLimited, seconds: 892),
       ];
-      return _add(BotAddFlow(app)..open(BotStep.code));
+      return _add(BotAddFlow(app, now: app.now)..open(BotStep.code));
     },
     (tester, app) async {
       clipboard(tester, token);

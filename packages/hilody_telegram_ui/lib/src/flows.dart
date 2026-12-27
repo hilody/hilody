@@ -28,6 +28,16 @@ abstract class _Flow extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
+  /// Runs [over] when the clock reaches [until]. It looks each second: one long
+  /// timer stands still while the device sleeps.
+  Timer _at(DateTime until, DateTime Function() now, void Function() over) =>
+      Timer.periodic(const Duration(seconds: 1), (timer) {
+        if (now().isBefore(until)) return;
+        timer.cancel();
+        over();
+        _changed();
+      });
+
   bool _opening = false;
 
   /// A button pressed twice opens once.
@@ -48,13 +58,15 @@ abstract class _Flow extends ChangeNotifier {
   }
 }
 
-/// Runs [body] on the account's connection, given up when [cancel] is or when
-/// the app gives the connection up.
+/// Runs [body] on the account's connection. Its token is cancelled with [cancel]
+/// (the page has gone) and when the app gives the connection up; only the second
+/// is an error to tell.
 Future<Result<T, SourceError>> _onAccount<T>(
   TelegramBotApp app,
   String uid,
   CancelToken cancel,
-  Future<Result<T, SourceError>> Function(BotLinks links) body,
+  Future<Result<T, SourceError>> Function(BotLinks links, CancelToken stop)
+  body,
 ) async {
   try {
     return await app.withAccount(uid, (provider, dropped) async {
@@ -62,11 +74,17 @@ Future<Result<T, SourceError>> _onAccount<T>(
       if (links == null) {
         return const Err(SourceError(SourceErrorKind.protocol));
       }
-      final stop = dropped.listen(cancel.cancel);
+      final stop = CancelToken();
+      final forget = [cancel.listen(stop.cancel), dropped.listen(stop.cancel)];
       try {
-        return await body(links);
+        final result = await body(links, stop);
+        return result is Err && dropped.isCancelled && !cancel.isCancelled
+            ? const Err(SourceError(SourceErrorKind.protocol))
+            : result;
       } finally {
-        stop();
+        for (final end in forget) {
+          end();
+        }
       }
     });
   } on SourceError catch (error) {
@@ -133,6 +151,7 @@ class CodeFlow extends _Flow {
     checking = true;
     problem = null;
     retryAt = null;
+    _wait?.cancel();
     _changed();
     final leaves = _leaves;
     final signIn = _signIn = app.source.signIn(account: again?.account);
@@ -166,17 +185,13 @@ class CodeFlow extends _Flow {
       TelegramFailureKind.closed => null,
       _ => CodeProblem.unknown,
     };
-    if (failure?.kind == TelegramFailureKind.notKept) {
-      app.say((s) => s.sessionLeft);
-    }
     final seconds = failure?.seconds ?? 0;
     if (problem == CodeProblem.flood && seconds > 0) {
-      retryAt = now().add(Duration(seconds: seconds));
+      final until = retryAt = now().add(Duration(seconds: seconds));
       _wait?.cancel();
-      _wait = Timer(Duration(seconds: seconds), () {
+      _wait = _at(until, now, () {
         problem = null;
         retryAt = null;
-        _changed();
       });
     }
   }
@@ -231,7 +246,9 @@ class CodeFlow extends _Flow {
     _leaves++;
     if (_signIn case final signIn?) unawaited(_giveUp(signIn));
     text.clear();
-    if (problem == CodeProblem.wrong || problem == CodeProblem.expired) {
+    if (problem == CodeProblem.wrong ||
+        problem == CodeProblem.expired ||
+        problem == CodeProblem.otherBot) {
       problem = null;
     }
   }
@@ -261,6 +278,9 @@ class ChatFlow extends _Flow {
   /// Set in [ChatState.failed].
   SourceError? error;
 
+  /// The username of the bot, known with the first link.
+  String? _bot;
+
   CancelToken? _cancel;
   Completer<Uri?>? _link;
   Timer? _slow;
@@ -278,7 +298,12 @@ class ChatFlow extends _Flow {
   });
 
   /// The link of the wait that runs, or of a new one. Null when there is none.
+  /// Once linked it only opens the bot: a new code would unlink what is done.
   Future<Uri?> _linkOfRun() {
+    final bot = _bot;
+    if (state == ChatState.done && bot != null) {
+      return Future.value(botUrl(bot));
+    }
     final running = _link;
     if (running != null) return running.future;
     final link = _link = Completer<Uri?>();
@@ -297,12 +322,16 @@ class ChatFlow extends _Flow {
   }
 
   Future<void> _run(Completer<Uri?> link, CancelToken cancel) async {
-    final result = await _onAccount<String>(app, uid, cancel, (links) async {
-      switch (await links.linkOwner(cancel: cancel)) {
+    final result = await _onAccount<String>(app, uid, cancel, (
+      links,
+      stop,
+    ) async {
+      switch (await links.linkOwner(cancel: stop)) {
         case Err(:final error):
           return Err(error);
         case Ok(:final value):
-          if (!cancel.isCancelled) link.complete(value.url);
+          _bot = value.url.pathSegments.first;
+          if (!stop.isCancelled) link.complete(value.url);
           return value.owner;
       }
     });
@@ -433,18 +462,23 @@ class ChannelFlow extends _Flow {
   // shortcut: the username comes with a link for the owner, which is given up at
   // once; ask the source directly when it has a method for it.
   Future<String?> _askUsername() async {
-    final cancel = CancelToken();
-    final result = await _onAccount<String>(app, uid, cancel, (links) async {
-      switch (await links.linkOwner(cancel: cancel)) {
+    final cancel = _cancel = CancelToken();
+    final result = await _onAccount<String>(app, uid, cancel, (
+      links,
+      stop,
+    ) async {
+      switch (await links.linkOwner(cancel: stop)) {
         case Err(:final error):
           return Err(error);
         case Ok(:final value):
           final name = value.url.pathSegments.first;
-          cancel.cancel();
+          stop.cancel();
           await value.owner;
           return Ok(name);
       }
     });
+    // The page has gone: Telegram must not open by itself.
+    if (cancel.isCancelled) return null;
     if (result case Err(error: final failed)) _fail(failed);
     return result is Ok<String, SourceError> ? result.value : null;
   }
@@ -452,7 +486,8 @@ class ChannelFlow extends _Flow {
   void edited() {
     refusal = null;
     duplicate = null;
-    error = null;
+    // It says why the button is off.
+    if (!waiting) error = null;
     _changed();
   }
 
@@ -462,13 +497,15 @@ class ChannelFlow extends _Flow {
     refusal = null;
     duplicate = null;
     error = null;
+    retryAt = null;
+    _wait?.cancel();
     _changed();
     final cancel = _cancel = CancelToken();
     final result = await _onAccount(
       app,
       uid,
       cancel,
-      (links) => links.addChannel(text.text, cancel: cancel),
+      (links, stop) => links.addChannel(text.text, cancel: stop),
     );
     if (cancel.isCancelled || _disposed) {
       checking = false;
@@ -513,12 +550,11 @@ class ChannelFlow extends _Flow {
     error = failed;
     final after = failed.retryAfter;
     if (failed.kind == SourceErrorKind.rateLimited && after != null) {
-      retryAt = now().add(after);
+      final until = retryAt = now().add(after);
       _wait?.cancel();
-      _wait = Timer(after, () {
+      _wait = _at(until, now, () {
         error = null;
         retryAt = null;
-        _changed();
       });
     }
     _changed();
@@ -552,9 +588,12 @@ class ChannelFlow extends _Flow {
     ];
     final cancel = _cancel = CancelToken();
     var count = 0;
-    final result = await _onAccount<void>(app, uid, cancel, (links) async {
+    final result = await _onAccount<void>(app, uid, cancel, (
+      links,
+      stop,
+    ) async {
       for (final topic in chosen) {
-        final put = await links.addTopic(topic, of, cancel: cancel);
+        final put = await links.addTopic(topic, of, cancel: stop);
         if (put case Err()) return put;
         await app.addFolder(uid, topic.folderKey, topic.name);
         had.add(topic.folderKey);
@@ -575,6 +614,7 @@ class ChannelFlow extends _Flow {
   }
 
   void _finish(String? folderKey) {
+    if (_disposed) return;
     text.clear();
     phase = ChannelPhase.putBot;
     linkReached = false;
@@ -688,6 +728,9 @@ class BotAddFlow extends _Flow {
   void leave() {
     code.leave();
     chat?.leave();
+    // The page was left with this bot: it is the user's now, not a slip that a
+    // code pasted later may undo.
+    _made = null;
   }
 
   @override

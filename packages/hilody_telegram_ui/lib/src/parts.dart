@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
@@ -327,6 +328,11 @@ class ErrorBand extends StatelessWidget {
       title: s.offlineTitle,
       message: s.offlineBody,
     ),
+    SourceErrorKind.authFailed => ErrorBand(
+      icon: KIcons.bot,
+      title: s.authTitle,
+      message: s.authBody,
+    ),
     _ => ErrorBand(title: s.unknownTitle, message: s.unknownBody),
   };
 
@@ -455,9 +461,24 @@ class _PasteBlockState extends State<PasteBlock> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  /// How many characters of [now] are new, also when they replace others.
+  static int _inserted(String old, String now) {
+    final most = min(old.length, now.length);
+    var head = 0;
+    while (head < most && old[head] == now[head]) {
+      head++;
+    }
+    var tail = 0;
+    while (tail < most - head &&
+        old[old.length - 1 - tail] == now[now.length - 1 - tail]) {
+      tail++;
+    }
+    return now.length - head - tail;
+  }
+
   void _changed(String value) {
     // More than one character at once was pasted, not typed.
-    final pasted = value.length - _last.length > 1;
+    final pasted = _inserted(_last, value) > 1;
     _last = value;
     widget.onEdited();
     if (pasted) widget.onSubmit();
@@ -466,9 +487,16 @@ class _PasteBlockState extends State<PasteBlock> with WidgetsBindingObserver {
   Future<void> _paste() async {
     if (_pasting) return;
     _pasting = true;
-    final data = await Clipboard.getData(Clipboard.kTextPlain);
-    _pasting = false;
-    final text = data?.text?.trim() ?? '';
+    final String text;
+    try {
+      final data = await Clipboard.getData(Clipboard.kTextPlain);
+      text = data?.text?.trim() ?? '';
+    } on PlatformException {
+      // The system refused: the field can still be pasted into.
+      return;
+    } finally {
+      _pasting = false;
+    }
     if (!mounted || text.isEmpty) return;
     _last = widget.controller.text = text;
     widget.onEdited();
@@ -554,15 +582,18 @@ class CodeBlock extends StatefulWidget {
 }
 
 class _CodeBlockState extends State<CodeBlock> {
+  /// A page that slides out must not lift the block of the one that came.
+  static int _showing = 0;
+
   @override
   void initState() {
     super.initState();
-    unawaited(widget.flow.app.secureScreen(true));
+    if (_showing++ == 0) unawaited(widget.flow.app.secureScreen(true));
   }
 
   @override
   void dispose() {
-    unawaited(widget.flow.app.secureScreen(false));
+    if (--_showing == 0) unawaited(widget.flow.app.secureScreen(false));
     super.dispose();
   }
 

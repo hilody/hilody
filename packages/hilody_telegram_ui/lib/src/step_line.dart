@@ -76,7 +76,10 @@ class StepLine extends StatelessWidget {
                 children: [
                   Text(
                     step.title,
-                    style: theme.textTheme.titleMedium?.copyWith(color: faded),
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: faded,
+                      fontWeight: later ? null : FontWeight.w700,
+                    ),
                   ),
                   if (!current && step.caption.isNotEmpty)
                     Text(

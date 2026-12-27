@@ -138,6 +138,11 @@ class BotStrings {
     'Telegram không còn cho bản này đăng nhập. Cập nhật Hilody rồi thử lại.',
     'Telegram no longer lets this version sign in. Update Hilody and try again.',
   );
+  String get authTitle => _('Cần đăng nhập lại', 'Sign in again');
+  String get authBody => _(
+    'Dán lại mã của bot để dùng tiếp. Bài trong Thư viện còn nguyên.',
+    'Paste the code of the bot again to go on. The songs in your Library stay.',
+  );
   String get unknownTitle => _(
     'Telegram không nhận yêu cầu này',
     'Telegram did not take this request',

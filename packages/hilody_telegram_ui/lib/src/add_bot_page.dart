@@ -271,6 +271,8 @@ class _SignInAgainPageState extends State<SignInAgainPage> {
   @override
   void initState() {
     super.initState();
+    // Left before the last sign-in ended: this is a new one.
+    widget.flow.signedInAgain = false;
     widget.flow.addListener(_changed);
   }
 

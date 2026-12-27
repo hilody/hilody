@@ -39,15 +39,18 @@ class _AddChannelPageState extends State<AddChannelPage> {
   final _top = GlobalKey();
   final _put = GlobalKey();
 
+  void _added(String? folderKey) => widget.onAdded(folderKey);
+
   @override
   void initState() {
     super.initState();
-    widget.flow.onAdded = widget.onAdded;
+    widget.flow.onAdded = _added;
   }
 
   @override
   void dispose() {
-    widget.flow.onAdded = null;
+    // A page opened again before this one has gone took it over.
+    if (widget.flow.onAdded == _added) widget.flow.onAdded = null;
     widget.flow.leave();
     super.dispose();
   }

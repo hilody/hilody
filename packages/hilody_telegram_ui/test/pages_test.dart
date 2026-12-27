@@ -190,13 +190,13 @@ void main() {
     testWidgets('a locked keyring stops before the first step', (tester) async {
       app.keyring = false;
       final flow = BotAddFlow(app);
-      await show(tester, addPage(flow));
+      // Tall, so that the button is on the screen and the tap would count.
+      await show(tester, addPage(flow), size: const Size(412, 1600));
 
       expect(find.text('Không mở được kho khoá của máy'), findsOneWidget);
-      await tester.tap(
-        find.text('Chép tên và mở @BotFather'),
-        warnIfMissed: false,
-      );
+      final make = find.text('Chép tên và mở @BotFather');
+      await tester.tap(make, warnIfMissed: false);
+      await settle(tester);
       expect(app.opened, isEmpty);
 
       app.keyring = true;
@@ -216,6 +216,7 @@ void main() {
       await tap(tester, 'Dán mã');
 
       expect(flow.code.problem, CodeProblem.keyring);
+      expect(find.text('Không mở được kho khoá của máy'), findsOneWidget);
       expect(flow.connected, isFalse);
       await finish(tester, app);
     });
@@ -321,7 +322,7 @@ void main() {
     Future<void> open(WidgetTester tester, {Size size = phone}) async {
       added.clear();
       final uid = await app.signedIn();
-      flow = ChannelFlow(app, uid);
+      flow = ChannelFlow(app, uid, now: app.now);
       await show(
         tester,
         AddChannelPage(
