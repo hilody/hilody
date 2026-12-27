@@ -325,7 +325,7 @@ class _SponsoredRowState extends State<SponsoredRow>
         if (post.canReport)
           SelectionOption(
             value: true,
-            leading: const Icon(KIcons.warning),
+            leading: const Icon(KIcons.report),
             enabled: !entry.reported,
             title: Text(entry.reported ? s.reportDoneRow : s.report),
           ),
@@ -724,7 +724,11 @@ class _Picture extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final empty = SponsoredStill(round: round, child: mark);
+    final empty = SponsoredStill(
+      round: round,
+      child:
+          mark ?? (video ? const Icon(KIcons.video, size: KIconSize.md) : null),
+    );
     final picture = FutureBuilder<Uint8List?>(
       future: video ? feed.still(file) : feed.picture(file),
       builder: (context, read) {

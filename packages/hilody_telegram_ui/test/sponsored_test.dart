@@ -181,8 +181,25 @@ void main() {
       expect(tester.takeException(), isNull, reason: why);
       expect(find.byType(Image), findsNothing, reason: why);
       expect(find.byType(SponsoredStill), findsOneWidget, reason: why);
+      // A video with sound keeps only its play mark.
+      expect(find.byIcon(KIcons.video), findsNothing, reason: why);
       await done(tester, feed);
     }
+  });
+
+  testWidgets('a silent video without a still shows the video mark', (
+    tester,
+  ) async {
+    final app = FakeSponsoredApp();
+    app.ads([
+      ad(
+        1,
+        media: TgAdMedia(TgAdMediaKind.silentVideo, file(app, 1, [1, 2, 3])),
+      ),
+    ]);
+    final feed = await showAds(tester, app);
+    expect(find.byIcon(KIcons.video), findsOneWidget);
+    await done(tester, feed);
   });
 
   testWidgets('a still picture is asked once and given up with the page', (
