@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import '../../../database/app_database.dart';
 import '../../../database/tables.dart';
 import '../../domain/online/online_resolution.dart' show notFoundTtl;
+import '../../domain/online/source_order.dart';
 import '../lyrics_parse_jobs.dart';
 import 'store_result.dart';
 
@@ -16,6 +17,9 @@ class OnlineCacheStore {
   OnlineCacheStore(this._db);
 
   final AppDatabase _db;
+
+  /// Counting the whole table holds the only database connection too long.
+  static const historyRows = 2000;
 
   /// Caches the result [remoteId] of [providerId] for [cacheKey], replacing
   /// an older answer (including clearing any prior romanized/ruby columns).
@@ -105,13 +109,20 @@ class OnlineCacheStore {
     required int now,
   }) => _freshSelect(cacheKey, now).get();
 
+  /// Every row of [cacheKey], old "not found" ones too.
+  Future<List<OnlineLyricsRow>> readAll(String cacheKey) =>
+      _rowsOf(cacheKey).get();
+
+  SimpleSelectStatement<$OnlineLyricsTable, OnlineLyricsRow> _rowsOf(
+    String cacheKey,
+  ) => _db.select(_db.onlineLyrics)
+    ..where((t) => t.cacheKey.equals(cacheKey))
+    ..orderBy([(t) => OrderingTerm.asc(t.providerId)]);
+
   /// Every row of [cacheKey], re-emitted on change; the resolver applies the
   /// TTL itself so an expiry needs no write.
   Stream<List<OnlineLyricsRow>> watch(String cacheKey) =>
-      (_db.select(_db.onlineLyrics)
-            ..where((t) => t.cacheKey.equals(cacheKey))
-            ..orderBy([(t) => OrderingTerm.asc(t.providerId)]))
-          .watch();
+      _rowsOf(cacheKey).watch();
 
   /// Like [watch], but built on the table-update signal instead of a drift
   /// query stream: a screen whose key changes with a tag edit swaps streams
@@ -124,11 +135,7 @@ class OnlineCacheStore {
     Future<void> refresh() async {
       final mine = ++round;
       try {
-        final rows =
-            await (_db.select(_db.onlineLyrics)
-                  ..where((t) => t.cacheKey.equals(cacheKey))
-                  ..orderBy([(t) => OrderingTerm.asc(t.providerId)]))
-                .get();
+        final rows = await readAll(cacheKey);
         // A newer read supersedes this one; a closed stream takes nothing.
         if (mine == round && !controller.isClosed) controller.add(rows);
       } on Object catch (e, st) {
@@ -210,6 +217,31 @@ class OnlineCacheStore {
         r.read<String>('provider_id'): (
           rows: r.read<int>('n'),
           bytes: r.read<int>('bytes'),
+        ),
+    };
+  }
+
+  /// How each source answered in the [historyRows] rows first written last.
+  /// `synced_text` is only written for text that parses as synced. Read it
+  /// once, not on every change.
+  Future<Map<String, SourceHistory>> historyByProvider() async {
+    final rows = await _db
+        .customSelect(
+          'SELECT provider_id, COUNT(*) AS answered, '
+          'COUNT(synced_text) AS synced, '
+          'COUNT(CASE WHEN synced_text IS NOT NULL THEN remote_duration_ms END) '
+          'AS timed FROM (SELECT provider_id, synced_text, remote_duration_ms '
+          'FROM online_lyrics ORDER BY rowid DESC LIMIT $historyRows) '
+          'GROUP BY provider_id',
+          readsFrom: {_db.onlineLyrics},
+        )
+        .get();
+    return {
+      for (final r in rows)
+        r.read<String>('provider_id'): (
+          answered: r.read<int>('answered'),
+          synced: r.read<int>('synced'),
+          timed: r.read<int>('timed'),
         ),
     };
   }

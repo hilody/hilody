@@ -33,10 +33,14 @@ void main() {
   Future<List<OnlineLyricsRow>> rows(String key) =>
       r.cache.readFresh(key, now: r.nowMs);
 
-  void found(String id) => r.runner.answer(
+  /// A synced result of another length unless [durationMs] says so: the own
+  /// source is still asked for a better one.
+  void found(String id, {int durationMs = 202000}) => r.runner.answer(
     id,
     'search',
-    searchAnswer([searchItem(id: 'r-$id', lyrics: inlineLyrics)]),
+    searchAnswer([
+      searchItem(id: 'r-$id', lyrics: inlineLyrics, durationMs: durationMs),
+    ]),
   );
 
   void miss(String id) => r.runner.answer(id, 'search', searchAnswer([]));
@@ -55,36 +59,47 @@ void main() {
     });
   }
 
-  Future<void> seedFound(String id) => r.cache.putFound(
-    tagKey,
-    id,
-    remoteId: 'r-$id',
-    syncedText: inlineLyrics,
-    remoteDurationMs: 200000,
-    now: r.nowMs,
-  );
+  Future<void> seedFound(String id, {int durationMs = 202000}) =>
+      r.cache.putFound(
+        tagKey,
+        id,
+        remoteId: 'r-$id',
+        syncedText: inlineLyrics,
+        remoteDurationMs: durationMs,
+        now: r.nowMs,
+      );
 
   group('the order of the questions', () {
-    for (final (name, build, expected) in <(String, int, List<String>)>[
+    for (final (name, place, expected) in <(String, int, List<String>)>[
       ('first', 0, ['own', 'a', 'b']),
       ('in the middle', 1, ['a', 'own', 'b']),
-      ('last', 2, ['a', 'b', 'own']),
+      ('last', 3, ['a', 'b', 'c']),
     ]) {
       test('the own source $name is asked at its place', () async {
-        final order = <String>[];
-        trace(order, ['a', 'b']);
-        final list = [fakeSource('a'), fakeSource('b')]
-          ..insert(build, ownSource());
-        r.sources = list;
+        final plugins = ['a', 'b', 'c'];
+        for (final id in plugins) {
+          r.runner.blockUntilCancelled(id, 'search');
+        }
+        r.sourceLyrics.block('own');
+        r.sources = [for (final id in plugins) fakeSource(id)]
+          ..insert(place, ownSource());
         r.lookups.watch(target);
         await r.settle();
-        expect(order, expected);
+        expect({
+          for (final c in r.runner.calls) c.installId,
+          if (r.sourceLyrics.calls.isNotEmpty) 'own',
+        }, expected.toSet());
       });
     }
 
     test('lyrics found above: the own source below is never asked', () async {
-      r.sources = [fakeSource('a'), ownSource()];
-      found('a');
+      r.sources = [
+        for (final id in ['a', 'b', 'c']) fakeSource(id),
+        ownSource(),
+      ];
+      found('a', durationMs: 200000);
+      r.runner.blockUntilCancelled('b', 'search');
+      r.runner.blockUntilCancelled('c', 'search');
       r.lookups.watch(target);
       await r.settle();
       expect(r.sourceLyrics.calls, isEmpty);
@@ -175,6 +190,15 @@ void main() {
       expect(r.lookups.runningJobs, 0);
     });
 
+    test('a cached LRCLIB result of this recording: the source is not asked, '
+        'also above it', () async {
+      r.sources = [ownSource(), fakeSource('a')];
+      await seedFound('a', durationMs: 200000);
+      r.lookups.watch(target);
+      await r.settle();
+      expect(r.sourceLyrics.calls, isEmpty);
+    });
+
     test(
       'a cached LRCLIB result: the source above is asked, found swaps in',
       () async {
@@ -246,7 +270,7 @@ void main() {
 
     test('a cached result above the source: nobody is asked', () async {
       r.sources = [fakeSource('a'), ownSource()];
-      await seedFound('a');
+      await seedFound('a', durationMs: 200000);
       r.lookups.watch(target);
       await r.settle();
       expect(r.sourceLyrics.calls, isEmpty);
@@ -255,17 +279,16 @@ void main() {
   });
 
   group('the own source could not answer', () {
-    final scenarios = <(String, RunOutcome, Type)>[
-      ('fails', const RunFailed(RunFailReason.timeout), LookupFailed),
-      ('is busy', const RunBusy(), LookupFailed),
-      ('is paused', RunPaused(DateTime.utc(2026, 11, 23, 12, 5)), LookupFailed),
+    final scenarios = <(String, RunOutcome)>[
+      ('fails', const RunFailed(RunFailReason.timeout)),
+      ('is busy', const RunBusy()),
+      ('is paused', RunPaused(DateTime.utc(2026, 11, 23, 12, 5))),
       (
         'is unavailable',
         const RunUnavailable(RunUnavailableReason.notInstalled),
-        LookupFailed,
       ),
     ];
-    for (final (name, outcome, type) in scenarios) {
+    for (final (name, outcome) in scenarios) {
       test(
         'it $name: the next source is asked, its find leaves the end',
         () async {
@@ -277,7 +300,9 @@ void main() {
           expect(r.runner.callsOf('a'), 1);
           expect([for (final x in await rows(tagKey)) x.providerId], ['a']);
           final end = r.outcomes[jobKey]!;
-          expect(end.runtimeType, type);
+          // Over lyrics of another length the plugins count, as over plain
+          // ones: they answered, and the end only keeps the source's retry.
+          expect(end, isA<LookupNotFound>());
           expect(end.wakeAt, isNotNull);
           expect(end.wakeAt!.isAfter(r.clock), isTrue);
         },
@@ -572,7 +597,9 @@ void main() {
       r.started = true;
       r.lookups.recheck();
       lrclib.complete(
-        searchAnswer([searchItem(id: 'r-a', lyrics: inlineLyrics)]),
+        searchAnswer([
+          searchItem(id: 'r-a', lyrics: inlineLyrics, durationMs: 202000),
+        ]),
       );
       await r.settle();
       expect(r.sourceLyrics.callsOf('own'), 1);

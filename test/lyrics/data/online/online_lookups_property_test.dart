@@ -160,6 +160,7 @@ class _World {
         const Duration(seconds: 200),
         rejected,
       ),
+      trackDuration: const Duration(seconds: 200),
       resting: r.backoff.restingOf(target.jobKey).keys.toSet(),
       started: r.started,
     );

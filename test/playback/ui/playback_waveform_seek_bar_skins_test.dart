@@ -120,7 +120,95 @@ const _followingFlatSpec = SeekbarSpec(
   ),
 );
 
+const _pulsingWaveSpec = SeekbarSpec(
+  track: WaveTrack(kind: WaveKind.bars, color: WaveColor.grad),
+  thumb: SpriteThumb(
+    image: 'assets/t.png',
+    width: 16,
+    height: 16,
+    anchorX: 0.5,
+    anchorY: 0.5,
+    pulse: 0.3,
+  ),
+);
+
+const _particleWaveSpec = SeekbarSpec(
+  track: WaveTrack(kind: WaveKind.bars, color: WaveColor.grad),
+  thumb: SpriteThumb(
+    image: 'assets/t.png',
+    width: 16,
+    height: 16,
+    anchorX: 0.5,
+    anchorY: 0.5,
+  ),
+  emitter: SeekbarEmitter(
+    image: 'assets/p.png',
+    width: 8,
+    height: 8,
+    rate: 4,
+    lifeMin: 1,
+    lifeMax: 2,
+    velocityXMin: -10,
+    velocityXMax: 10,
+    velocityYMin: -20,
+    velocityYMax: -10,
+    followMusic: true,
+  ),
+);
+
 void main() {
+  for (final (name, spec) in [
+    ('a pulsing thumb', _pulsingWaveSpec),
+    ('particles that follow the music', _particleWaveSpec),
+  ]) {
+    testWidgets('a wave skin with $name gets every report', (tester) async {
+      final reports = StreamController<PlaybackPosition>.broadcast();
+      addTearDown(reports.close);
+      final skin = _skin(
+        5,
+        name: 'Wave',
+        spec: spec,
+        readAsset: (_) async => pngBytes(16, 16),
+      );
+      final host = await pumpWithPlayer(
+        tester,
+        const Align(child: PlaybackWaveformSeekBar()),
+        play: false,
+        seekStyles: FakeInstalledSeekStyles([skin]),
+        overrides: [
+          playbackPositionProvider.overrideWith((ref) => reports.stream),
+          _waveformReady(),
+          seekSkinLoaderProvider.overrideWithValue(FakeCodecFactory().loader()),
+        ],
+      );
+      await host.container
+          .read(seekStyleChoiceProvider.notifier)
+          .set(SkinSeekStyle(skin.installId));
+      await settleIo(tester);
+      Future<void> report(int ms) async {
+        reports.add(
+          PlaybackPosition(
+            entryId: 1,
+            position: Duration(milliseconds: ms),
+            duration: const Duration(minutes: 4),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+      }
+
+      await report(10000);
+      await pumpUntil(
+        tester,
+        () => waveBar(tester).skin?.skin.thumb != null,
+        what: 'the wave skin decoded',
+      );
+      // 20 ms is far under a pixel of the window on four minutes.
+      await report(10020);
+      expect(waveBar(tester).position, const Duration(milliseconds: 10020));
+    });
+  }
+
   testWidgets('a flat skin reads the waveform only when it follows the music', (
     tester,
   ) async {

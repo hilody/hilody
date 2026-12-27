@@ -63,8 +63,7 @@ final _states = <(String, TrackLyrics)>[
   ('plain', LyricsShown(plainLyrics(3))),
   ('loading', const LyricsLoading()),
   ('searching', const LyricsSearching(1)),
-  ('not found', const LyricsNotFound(asked: 1, off: 0)),
-  ('sources off', const LyricsNotFound(asked: 0, off: 1)),
+  ('not found', const LyricsNotFound(asked: 1)),
   ('automatic search off', const LyricsNone()),
   ('cannot search', const LyricsNone(reason: LyricsNoneReason.notSearchable)),
   for (final reason in LookupFailReason.values)

@@ -13,6 +13,7 @@ import 'package:hilody/src/ai/state/chat_send.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_skill.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_view.dart';
 import 'package:hilody/src/ai/state/chat_view/message_view.dart';
+import 'package:hilody/src/ai/ui/composer/chat_notice_card.dart';
 import 'package:hilody/src/ai/ui/composer/chip_labels.dart';
 import 'package:hilody/src/ai/ui/message_time.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -196,7 +197,7 @@ void main() {
             );
         await t.pumpAndSettle();
 
-        expect(find.byType(KInlineNotice), findsOneWidget);
+        expect(find.byType(ChatNoticeCard), findsOneWidget);
         expect(t.takeException(), isNull);
         final window = Offset.zero & Size(320, height - 56);
         for (final kept in [
@@ -209,12 +210,19 @@ void main() {
         await t.ensureVisible(find.byType(KContextChip).first);
         await t.pumpAndSettle();
         await t.drag(
-          find.byType(KInlineNotice),
+          find.byType(ChatNoticeCard),
           const Offset(0, 400),
           warnIfMissed: false,
         );
         await t.pumpAndSettle();
-        final above = Scrollable.of(t.element(find.byType(KInlineNotice)));
+        final above = Scrollable.of(
+          t.element(
+            find.descendant(
+              of: find.byType(ChatNoticeCard),
+              matching: find.byType(KMinTextRow),
+            ),
+          ),
+        );
         expect(above.position.pixels, 0);
         if (above.position.maxScrollExtent > 0) {
           await t.dragFrom(

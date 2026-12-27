@@ -26,9 +26,7 @@ void main() {
     expect(bottomBarSelectedLabel(tester), 'Home');
   });
 
-  testWidgets('Settings is never highlighted and opens its root', (
-    tester,
-  ) async {
+  testWidgets('Settings is highlighted only at its root', (tester) async {
     final c = await pumpHilodyApp(tester, width: w, height: h);
     final router = c.read(routerProvider);
     for (final path in ['/', '/search', '/playlists']) {
@@ -42,8 +40,7 @@ void main() {
     await tester.pumpAndSettle();
     await openSettings(tester);
     expect(_location(tester, router), '/settings');
-    // The Settings branch has no bar at all.
-    expect(bottomBar(), findsNothing);
+    expect(bottomBarSelectedLabel(tester), 'Settings');
   });
 
   testWidgets('a tab left on a sidebar child opens its root; Library keeps its '

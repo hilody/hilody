@@ -322,7 +322,11 @@ export 'src/library/data/cloud/cloud_account_repository.dart'
         NeedsPassword;
 export 'src/library/data/cloud/cloud_accounts_query.dart' show CloudAccountView;
 export 'src/library/state/cloud/cloud_account_states_impl.dart'
-    show checkingRepository, cloudStatusProvider, withCloudAccount;
+    show
+        checkingRepository,
+        cloudStatusProvider,
+        withCloudAccount,
+        withCloudAccountFrom;
 export 'src/library/state/cloud/cloud_accounts_providers.dart'
     show cloudAccountRepositoryProvider, cloudAccountsProvider;
 export 'src/library/state/cloud/cloud_sync_controller.dart'
@@ -333,7 +337,19 @@ export 'src/online/ui/cloud/accounts/account_status_band.dart'
     show AccountStatusBand;
 export 'src/online/ui/cloud/accounts/delete_account_dialog.dart'
     show deleteAccount;
+export 'src/online/ui/cloud/accounts/library_section.dart'
+    show CloudLibrarySection;
+export 'src/online/ui/cloud/accounts/rescan_actions.dart' show RescanActions;
+export 'src/online/ui/cloud/cloud_kinds.dart' show CloudKind;
+export 'src/library/ui/folders/folder_locations.dart' show FolderLocation;
 export 'src/online/ui/cloud/cloud_routes.dart' show openCloudAccountPage;
+export 'src/library/state/cloud/cloud_login_vault_provider.dart'
+    show cloudKeyringCheckProvider;
+export 'src/platform/domain/link_opener.dart' show LinkOpener;
+export 'src/platform/domain/secure_screen.dart' show SecureScreen;
+export 'src/platform/state/link_opener_provider.dart' show linkOpenerProvider;
+export 'src/platform/state/secure_screen_provider.dart'
+    show secureScreenProvider;
 
 /// Extensions of the public app, registered before any bundled (Pro) ones.
 const List<HilodyExtension> builtInExtensions = [

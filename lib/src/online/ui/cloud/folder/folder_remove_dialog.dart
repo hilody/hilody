@@ -2,6 +2,8 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../extension/state/registry_entries.dart'
+    show CloudFolderRemoveTexts;
 
 /// Asks the user to confirm removing a cloud folder from the library.
 ///
@@ -12,15 +14,16 @@ Future<bool> confirmRemoveCloudFolder(
   BuildContext context, {
   required String folderName,
   required String accountName,
+  CloudFolderRemoveTexts? texts,
 }) {
   final l10n = AppLocalizations.of(context);
   return confirmAction(
     context,
     title: l10n.cloudFolderRemoveTitle(folderName),
-    message: l10n.cloudFolderRemoveBody,
-    details: Text(l10n.cloudFolderRemoveDetail(accountName)),
+    message: texts?.body ?? l10n.cloudFolderRemoveBody,
+    details: Text(texts?.detail ?? l10n.cloudFolderRemoveDetail(accountName)),
     destructive: true,
     cancelLabel: l10n.scanSetupSheetCancel,
-    confirmLabel: l10n.cloudFolderRemoveConfirm,
+    confirmLabel: texts?.confirm ?? l10n.cloudFolderRemoveConfirm,
   );
 }

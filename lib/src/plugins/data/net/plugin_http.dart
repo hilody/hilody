@@ -10,6 +10,7 @@ import '../../domain/net/plugin_fetch_rules.dart';
 import 'capped_body.dart';
 import 'fetcher.dart' show defaultUserAgent;
 import 'pinned_http.dart';
+import 'tls_roots.dart';
 
 /// One request of a plugin, already judged by the fetch rules.
 class PluginHttpRequest {
@@ -46,8 +47,12 @@ class PluginHttpResponse {
 
 /// Why no answer came back. Carries no URL, header or body.
 enum PluginHttpFailure {
-  /// Socket, TLS, lookup or protocol failure.
+  /// Socket, lookup or protocol failure.
   network,
+
+  /// The secure connection was refused: certificate, host name or TLS
+  /// protocol. The network itself works. Scripts see it as [network].
+  tls,
 
   /// The network cannot be reached at all: the name lookup failed, or every
   /// address answered no route / network down. Scripts see it as [network].
@@ -82,9 +87,9 @@ class PluginHttpClient {
   PluginHttpClient({
     this._resolver = systemHostResolver,
     this._dialer = systemSocketDialer,
-    this._context,
+    SecurityContext? context,
     this._connectLimit = pluginConnectTimeout,
-  });
+  }) : _context = context ?? pluginTlsContext;
 
   final HostResolver _resolver;
   final SocketDialer _dialer;
@@ -314,7 +319,13 @@ PluginHttpFailure pluginHttpFailureOf(Object error) {
   if (error is NetworkUnreachable) return PluginHttpFailure.unreachable;
   if (error is ConnectTimeout) return PluginHttpFailure.connectTimeout;
   if (error is TimeoutException) return PluginHttpFailure.timeout;
-  // Socket, TLS, HTTP, closed client and anything else: the text of the
+  // A connection dropped mid-handshake is a `HandshakeException` too, but
+  // carries no TLS error: that one stays `network`.
+  if (error is CertificateException ||
+      (error is TlsException && error.osError != null)) {
+    return PluginHttpFailure.tls;
+  }
+  // Socket, HTTP, closed client and anything else: the text of the
   // original may name the address, so it is dropped.
   return PluginHttpFailure.network;
 }

@@ -5,8 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/lyrics/data/online/online_cache_store.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
-import 'package:hilody/src/lyrics/domain/online/playing_source_row.dart';
-import 'package:hilody/src/lyrics/state/online/lyrics_sources_provider.dart';
 import 'package:hilody/src/lyrics/state/online/online_lookup_providers.dart';
 import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
@@ -106,12 +104,8 @@ void main() {
     expect(from(sub.read()), 'own:synced');
   });
 
-  test('the own source below plain LRCLIB: its synced lyrics swap in, and only '
-      'after playback started', () async {
-    await h.container.read(lyricsSourceActionsProvider).reorder([
-      lrclib,
-      playingSourceId,
-    ]);
+  test('plain LRCLIB, then the own source: its synced lyrics swap in once, and '
+      'only after playback started', () async {
     h.runner.answer(
       lrclib,
       'search',
@@ -130,7 +124,15 @@ void main() {
     await h.advance(const Duration(seconds: 5));
     expect(h.sourceLyrics.callsOf(src), 1);
     expect(from(sub.read()), 'own:synced');
-    expect(seen.whereType<String>().toList(), ['lrclib:plain', 'own:synced']);
+    // A state may repeat (the search ending); the screen never goes back.
+    final shown = seen.whereType<String>().toList();
+    expect(
+      [
+        for (final (i, s) in shown.indexed)
+          if (i == 0 || s != shown[i - 1]) s,
+      ],
+      ['lrclib:plain', 'own:synced'],
+    );
     await h.advance(const Duration(minutes: 10));
     expect(h.sourceLyrics.callsOf(src), 1);
     expect(h.runner.callsOf(lrclib, 'search'), 1);

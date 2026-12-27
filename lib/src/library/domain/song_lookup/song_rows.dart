@@ -53,7 +53,7 @@ class SongRow {
   var _shown = false;
 
   /// One per source. The first is what the row shows and fills: the first in
-  /// the user's order among those of the call that made the row. Later ones
+  /// install order among those of the call that made the row. Later ones
   /// never take its place.
   List<SongRowEntry> get entries => List.unmodifiable(_entries);
 
@@ -86,7 +86,7 @@ class SongResults {
 
   final SongQuery query;
 
-  /// Every source id, the switched off ones included, in the user's order.
+  /// Every source id, in install order.
   final List<String> sourceOrder;
 
   /// The song's album names, see `songAlbums`.

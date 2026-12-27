@@ -291,7 +291,9 @@ extension _Failure on PlayerController {
   void _dropNetworkMarks(TrackId? current) {
     bool stale(TrackId id, PlayFailure f) =>
         id != current &&
-        (f.kind == PlayFailureKind.busy || f.kind == PlayFailureKind.offline);
+        (f.kind == PlayFailureKind.busy ||
+            f.kind == PlayFailureKind.offline ||
+            f.cause == RemoteFailureCause.insecure);
     final marks = _failures.value;
     if (!marks.entries.any((e) => stale(e.key, e.value))) return;
     _failures.add({...marks}..removeWhere(stale));
@@ -361,6 +363,7 @@ extension _Failure on PlayerController {
       RemoteFailureCause.gone => PlayFailureKind.gone,
       RemoteFailureCause.formatUnsupported => PlayFailureKind.format,
       RemoteFailureCause.linkRefused ||
+      RemoteFailureCause.insecure ||
       RemoteFailureCause.other ||
       null => PlayFailureKind.refused,
     },

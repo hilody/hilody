@@ -55,6 +55,7 @@ class LibraryCloudBody extends ConsumerWidget {
         child = CloudOfflineView(onRetry: retry);
       } else if (newest.error?.kind == SourceErrorKind.authFailed) {
         child = CloudNeedsLoginView(
+          kind: kind,
           accountName: account.name,
           onSignIn: () => openCloudAccountPage(context, kind.name, account.uid),
         );

@@ -1310,6 +1310,24 @@ abstract class AppLocalizations {
   /// **'Stop playback'**
   String get playbackStopAndClear;
 
+  /// No description provided for @playbackBubbleShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the player'**
+  String get playbackBubbleShow;
+
+  /// No description provided for @playbackBubbleChangeStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Change style'**
+  String get playbackBubbleChangeStyle;
+
+  /// No description provided for @playbackSwitchToBubble.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to bubble'**
+  String get playbackSwitchToBubble;
+
   /// No description provided for @playbackStoppedAnnouncement.
   ///
   /// In en, this message translates to:
@@ -1532,6 +1550,12 @@ abstract class AppLocalizations {
   /// **'{source} hasn’t answered'**
   String playbackRowSourceNoAnswer(String source);
 
+  /// No description provided for @playbackRowInsecure.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not make a secure connection to this source'**
+  String get playbackRowInsecure;
+
   /// No description provided for @playbackRowRemoved.
   ///
   /// In en, this message translates to:
@@ -1729,6 +1753,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not play “{title}”: Hilody cannot play {source}\'s format yet'**
   String playbackNoticeFailedFormat(String title, String source);
+
+  /// No description provided for @playbackNoticeFailedSecure.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not play “{title}”: no secure connection to {source}'**
+  String playbackNoticeFailedSecure(String title, String source);
 
   /// No description provided for @playbackNoticeFailedGone.
   ///
@@ -3039,6 +3069,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{hours} h'**
   String libraryDurationHours(int hours);
+
+  /// No description provided for @librarySelectionCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Deselected 1 song} other{Deselected {count} songs}}'**
+  String librarySelectionCleared(int count);
 
   /// No description provided for @librarySelectionGone.
   ///
@@ -7266,12 +7302,6 @@ abstract class AppLocalizations {
   /// **'No network connection.'**
   String get tagEditLookupOffline;
 
-  /// Song lookup: tagEditLookupAllOff
-  ///
-  /// In en, this message translates to:
-  /// **'Every source is off. Open the source list to search one of them.'**
-  String get tagEditLookupAllOff;
-
   /// Song lookup: tagEditLookupSourceBusy
   ///
   /// In en, this message translates to:
@@ -7335,7 +7365,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsRootAppearanceDesc.
   ///
   /// In en, this message translates to:
-  /// **'Theme, language, colors, text, seek bar, tabs'**
+  /// **'Theme, language, colors, text, seek bar, lyrics style, tabs'**
   String get settingsRootAppearanceDesc;
 
   /// No description provided for @settingsRootLibrary.
@@ -7377,7 +7407,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsRootLyricsDesc.
   ///
   /// In en, this message translates to:
-  /// **'Display, search and save, sources, translation'**
+  /// **'Transliteration, search and save, sources, translation'**
   String get settingsRootLyricsDesc;
 
   /// No description provided for @settingsRootPlugins.
@@ -7650,18 +7680,6 @@ abstract class AppLocalizations {
   /// **'Display'**
   String get settingsAppearanceDisplayTitle;
 
-  /// No description provided for @settingsAppearanceNowPlayingCover.
-  ///
-  /// In en, this message translates to:
-  /// **'Now Playing cover'**
-  String get settingsAppearanceNowPlayingCover;
-
-  /// No description provided for @settingsCoverSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Cover kind'**
-  String get settingsCoverSection;
-
   /// No description provided for @settingsCoverHint.
   ///
   /// In en, this message translates to:
@@ -7733,6 +7751,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Seek bar'**
   String get settingsAppearanceSeekBar;
+
+  /// No description provided for @settingsNowPlaying.
+  ///
+  /// In en, this message translates to:
+  /// **'Now Playing'**
+  String get settingsNowPlaying;
+
+  /// No description provided for @settingsNowPlayingCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover'**
+  String get settingsNowPlayingCover;
+
+  /// No description provided for @settingsNowPlayingLyrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics'**
+  String get settingsNowPlayingLyrics;
+
+  /// No description provided for @settingsNowPlayingValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover: {cover} · Lyrics: {lyrics}'**
+  String settingsNowPlayingValue(String cover, String lyrics);
+
+  /// No description provided for @settingsStripPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, {index} of {count}'**
+  String settingsStripPosition(String name, int index, int count);
+
+  /// No description provided for @settingsStripBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll left'**
+  String get settingsStripBack;
+
+  /// No description provided for @settingsStripForward.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll right'**
+  String get settingsStripForward;
+
+  /// No description provided for @settingsSeekBarAllTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'All seek bar styles'**
+  String get settingsSeekBarAllTitle;
 
   /// No description provided for @settingsAppearanceWindowFrame.
   ///
@@ -7839,7 +7905,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSeekBarStylesHint.
   ///
   /// In en, this message translates to:
-  /// **'Used in Now Playing and the lyrics screen. The mini player and the player bar keep the flat bar.\n\nTap a style to use it at once. Tap the style in use again or long-press any style to customise just that style.'**
+  /// **'Used in Now Playing and the lyrics screen. The mini player and the player bar keep the flat bar.\n\nTap a style to use it at once. Long-press a style to use it and open its Customise.'**
   String get settingsSeekBarStylesHint;
 
   /// No description provided for @settingsSeekBarFallbackMark.
@@ -7878,23 +7944,11 @@ abstract class AppLocalizations {
   /// **'No waveform needed'**
   String get settingsSeekBarFallbackNoWave;
 
-  /// No description provided for @settingsSeekBarCustomiseTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Customise · {style}'**
-  String settingsSeekBarCustomiseTitle(String style);
-
   /// No description provided for @settingsSeekBarCustomiseClose.
   ///
   /// In en, this message translates to:
   /// **'Close'**
   String get settingsSeekBarCustomiseClose;
-
-  /// No description provided for @settingsSeekBarSheetSubline.
-  ///
-  /// In en, this message translates to:
-  /// **'Built-in style'**
-  String get settingsSeekBarSheetSubline;
 
   /// No description provided for @settingsSeekBarDescBars.
   ///
@@ -7950,30 +8004,6 @@ abstract class AppLocalizations {
   /// **'{style} set to default.'**
   String settingsSeekBarResetDone(String style);
 
-  /// No description provided for @settingsSeekBarFallbackSwitch.
-  ///
-  /// In en, this message translates to:
-  /// **'Fallback style ★'**
-  String get settingsSeekBarFallbackSwitch;
-
-  /// No description provided for @settingsSeekBarFallbackSwitchOn.
-  ///
-  /// In en, this message translates to:
-  /// **'Used while a track has no waveform. There is always one fallback: turn it on in another style to replace it.'**
-  String get settingsSeekBarFallbackSwitchOn;
-
-  /// No description provided for @settingsSeekBarFallbackSwitchOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Use this style while a track has no waveform. The style you chose does not change.'**
-  String get settingsSeekBarFallbackSwitchOff;
-
-  /// No description provided for @settingsSeekBarFallbackMoved.
-  ///
-  /// In en, this message translates to:
-  /// **'★ Fallback style: {style}.'**
-  String settingsSeekBarFallbackMoved(String style);
-
   /// No description provided for @settingsSeekBarRowStroke.
   ///
   /// In en, this message translates to:
@@ -7998,12 +8028,6 @@ abstract class AppLocalizations {
   /// **'Dashes'**
   String get settingsSeekBarOptDashes;
 
-  /// No description provided for @settingsSeekBarInUse.
-  ///
-  /// In en, this message translates to:
-  /// **'In use:'**
-  String get settingsSeekBarInUse;
-
   /// No description provided for @settingsSeekBarTune.
   ///
   /// In en, this message translates to:
@@ -8027,6 +8051,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This track has no waveform yet, so the fallback style ★ {fallback} is shown. {style} will show on a track with a waveform.'**
   String settingsSeekBarNoticeNoWave(String fallback, String style);
+
+  /// No description provided for @settingsSeekBarNoticeSampleWave.
+  ///
+  /// In en, this message translates to:
+  /// **'Drawn over a sample waveform. This track has none yet, so playing it shows ★ {style}.'**
+  String settingsSeekBarNoticeSampleWave(String style);
 
   /// No description provided for @settingsSeekBarColourTitle.
   ///
@@ -9405,14 +9435,8 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSeekBarColourMineDesc.
   ///
   /// In en, this message translates to:
-  /// **'Uses the Color section of the Seek bar page. The options below do not change.'**
+  /// **'Follows the Color section at the bottom of the page.'**
   String get settingsSeekBarColourMineDesc;
-
-  /// No description provided for @settingsSeekBarLockedOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Off'**
-  String get settingsSeekBarLockedOff;
 
   /// No description provided for @settingsLibraryExcludedRescanning.
   ///
@@ -9936,11 +9960,47 @@ abstract class AppLocalizations {
   /// **'Song info sources'**
   String get settingsSongSources;
 
-  /// Spoken label of a song info source switch
+  /// No description provided for @settingsSongSourcesHint.
   ///
   /// In en, this message translates to:
-  /// **'{name}: use when finding song info'**
-  String settingsSongSourceSwitch(String name);
+  /// **'When looking up song info, Hilody asks every installed source and you pick the right result. To remove a source, uninstall it on its plugin page.'**
+  String get settingsSongSourcesHint;
+
+  /// No description provided for @settingsSongSourcesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No installed plugin can find song info.'**
+  String get settingsSongSourcesEmpty;
+
+  /// No description provided for @settingsSongSourceAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a song info source'**
+  String get settingsSongSourceAdd;
+
+  /// No description provided for @settingsSourcesCountProblems.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 source} other{{count} sources}} · {problems} need attention'**
+  String settingsSourcesCountProblems(int count, int problems);
+
+  /// No description provided for @settingsSourcesShowAll.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Show 1 source} other{Show all {count} sources}}'**
+  String settingsSourcesShowAll(int count);
+
+  /// No description provided for @settingsSourcesShowLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Show less'**
+  String get settingsSourcesShowLess;
+
+  /// No description provided for @settingsSourcesLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading installed plugins…'**
+  String get settingsSourcesLoading;
 
   /// No description provided for @sleepTimerHint.
   ///
@@ -11574,11 +11634,17 @@ abstract class AppLocalizations {
   /// **'Lyrics style'**
   String get lyricsStyleSetting;
 
-  /// No description provided for @lyricsStyleBuiltIn.
+  /// No description provided for @lyricsStyleAll.
   ///
   /// In en, this message translates to:
-  /// **'Built in'**
-  String get lyricsStyleBuiltIn;
+  /// **'All lyrics styles'**
+  String get lyricsStyleAll;
+
+  /// No description provided for @lyricsSettingsRomanizeRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Japanese, Chinese and Korean lyrics'**
+  String get lyricsSettingsRomanizeRow;
 
   /// No description provided for @lyricsStyleList.
   ///
@@ -11712,18 +11778,6 @@ abstract class AppLocalizations {
   /// **'Lyrics hidden until the next song. Reopen in ⋮.'**
   String get lyricsHiddenNotice;
 
-  /// No description provided for @lyricsPlaceSetting.
-  ///
-  /// In en, this message translates to:
-  /// **'Lyrics in Now Playing'**
-  String get lyricsPlaceSetting;
-
-  /// No description provided for @lyricsPlaceSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Style'**
-  String get lyricsPlaceSection;
-
   /// No description provided for @lyricsPlaceHint.
   ///
   /// In en, this message translates to:
@@ -11733,7 +11787,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsPlaceSmallScreens.
   ///
   /// In en, this message translates to:
-  /// **'On small screens, On the cover, Under the cover and Under the title show as Card.'**
+  /// **'On small screens, lyrics show as Card.'**
   String get lyricsPlaceSmallScreens;
 
   /// No description provided for @lyricsPlaceCard.
@@ -11825,12 +11879,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Search more'**
   String get lyricsStateFindMore;
-
-  /// No description provided for @lyricsStateAllOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Lyrics sources are off'**
-  String get lyricsStateAllOff;
 
   /// No description provided for @lyricsStateNoneLocal.
   ///
@@ -12072,6 +12120,12 @@ abstract class AppLocalizations {
   /// **'Online sources'**
   String get lyricsSettingsSources;
 
+  /// No description provided for @lyricsSettingsSourcesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No lyrics source installed.'**
+  String get lyricsSettingsSourcesEmpty;
+
   /// No description provided for @lyricsSettingsWhere.
   ///
   /// In en, this message translates to:
@@ -12255,7 +12309,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsSettingsAutoFindDesc.
   ///
   /// In en, this message translates to:
-  /// **'Searches the enabled lyrics sources when a song has no lyrics on this device.'**
+  /// **'Searches your installed lyrics sources when a song has no lyrics on this device. With this off, Hilody no longer sends song titles to them by itself.'**
   String get lyricsSettingsAutoFindDesc;
 
   /// No description provided for @lyricsSettingsLocalFirst.
@@ -12417,7 +12471,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsSearchingMessage.
   ///
   /// In en, this message translates to:
-  /// **'No lyrics on this device yet · searching {count, plural, =1{1 enabled source} other{{count} enabled sources}}.'**
+  /// **'No lyrics on this device yet · searching {count, plural, =1{1 source} other{{count} sources}}.'**
   String lyricsSearchingMessage(int count);
 
   /// No description provided for @lyricsNoneAutoOffMessage.
@@ -12435,20 +12489,8 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsNotFoundAsked.
   ///
   /// In en, this message translates to:
-  /// **'Searched {count, plural, =1{1 enabled source} other{{count} enabled sources}}.'**
+  /// **'Searched {count, plural, =1{1 source} other{{count} sources}}.'**
   String lyricsNotFoundAsked(int count);
-
-  /// No description provided for @lyricsNotFoundOff.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 other source is off.} other{{count} other sources are off.}}'**
-  String lyricsNotFoundOff(int count);
-
-  /// No description provided for @lyricsNotFoundAllOff.
-  ///
-  /// In en, this message translates to:
-  /// **'No lyrics on this device · every online lyrics source is off.'**
-  String get lyricsNotFoundAllOff;
 
   /// No description provided for @lyricsNoSourceMessage.
   ///
@@ -12483,7 +12525,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsFailNetwork.
   ///
   /// In en, this message translates to:
-  /// **'Network error searching {count, plural, =1{1 enabled source} other{{count} enabled sources}}'**
+  /// **'Network error searching {count, plural, =1{1 source} other{{count} sources}}'**
   String lyricsFailNetwork(int count);
 
   /// No description provided for @lyricsFailNeedsConfig.
@@ -12597,13 +12639,13 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsStatusSearching.
   ///
   /// In en, this message translates to:
-  /// **'No lyrics on this device · searching {count, plural, =1{1 enabled source} other{{count} enabled sources}}'**
+  /// **'No lyrics on this device · searching {count, plural, =1{1 source} other{{count} sources}}'**
   String lyricsStatusSearching(int count);
 
   /// No description provided for @lyricsStatusNotFound.
   ///
   /// In en, this message translates to:
-  /// **'No lyrics found, even in {count, plural, =1{1 enabled source} other{{count} enabled sources}}'**
+  /// **'No lyrics found, even in {count, plural, =1{1 source} other{{count} sources}}'**
   String lyricsStatusNotFound(int count);
 
   /// No description provided for @lyricsStatusAutoOff.
@@ -12617,12 +12659,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No lyrics on this device · no online source yet'**
   String get lyricsStatusNoSource;
-
-  /// No description provided for @lyricsStatusAllOff.
-  ///
-  /// In en, this message translates to:
-  /// **'No lyrics on this device · every online source is off'**
-  String get lyricsStatusAllOff;
 
   /// No description provided for @lyricsStatusFailed.
   ///
@@ -12663,14 +12699,8 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsFindOnlineSub.
   ///
   /// In en, this message translates to:
-  /// **'{on} on · {off} off'**
-  String lyricsFindOnlineSub(int on, int off);
-
-  /// No description provided for @lyricsFindOnlineSubAllOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Every source is off ({off}) · searches only when you tap'**
-  String lyricsFindOnlineSubAllOff(int off);
+  /// **'{count, plural, =1{1 source} other{{count} sources}}'**
+  String lyricsFindOnlineSub(int count);
 
   /// No description provided for @lyricsAddSourceSub.
   ///
@@ -12725,18 +12755,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name} · {count}'**
   String lyricsPickerGroup(String name, int count);
-
-  /// No description provided for @lyricsPickerGroupOff.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} · off · {count}'**
-  String lyricsPickerGroupOff(String name, int count);
-
-  /// No description provided for @lyricsPickerBadgeOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Source is off'**
-  String get lyricsPickerBadgeOff;
 
   /// No description provided for @lyricsPickerDeltaEqual.
   ///
@@ -12834,53 +12852,11 @@ abstract class AppLocalizations {
   /// **'{name} is paused until {time}'**
   String lyricsPickerPaused(String name, String time);
 
-  /// No description provided for @lyricsPickerMoreTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Not the lyrics you wanted?'**
-  String get lyricsPickerMoreTitle;
-
-  /// No description provided for @lyricsPickerMoreBody.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{One source is off: {names}. Searched only when you tap, settings stay as they are.} other{{count} sources are off: {names}. Searched only when you tap, settings stay as they are.}}'**
-  String lyricsPickerMoreBody(int count, String names);
-
-  /// No description provided for @lyricsPickerMoreAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Search'**
-  String get lyricsPickerMoreAction;
-
-  /// No description provided for @lyricsPickerEmptyNone.
-  ///
-  /// In en, this message translates to:
-  /// **'No source is on'**
-  String get lyricsPickerEmptyNone;
-
   /// No description provided for @lyricsPickerEmptyNotFound.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{Nothing found in the source that is on} other{Nothing found in {count} sources that are on}}'**
+  /// **'{count, plural, =1{Nothing found in 1 source} other{Nothing found in {count} sources}}'**
   String lyricsPickerEmptyNotFound(int count);
-
-  /// No description provided for @lyricsPickerEmptyOff.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{One source is off ({names}). Searched only when you tap.} other{{count} sources are off ({names}). Searched only when you tap.}}'**
-  String lyricsPickerEmptyOff(int count, String names);
-
-  /// No description provided for @lyricsPickerEmptyAction.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{Search the source that is off} other{Search {count} sources that are off}}'**
-  String lyricsPickerEmptyAction(int count);
-
-  /// No description provided for @lyricsPickerAllAsked.
-  ///
-  /// In en, this message translates to:
-  /// **'Sources that are off were searched too for this song. Source settings are unchanged.'**
-  String get lyricsPickerAllAsked;
 
   /// No description provided for @lyricsPickerPreview.
   ///
@@ -12984,30 +12960,6 @@ abstract class AppLocalizations {
   /// **'No results'**
   String get lyricsPickerSourcesNone;
 
-  /// No description provided for @lyricsPickerSourcesOff.
-  ///
-  /// In en, this message translates to:
-  /// **'OFF'**
-  String get lyricsPickerSourcesOff;
-
-  /// No description provided for @lyricsPickerSourcesOffCaption.
-  ///
-  /// In en, this message translates to:
-  /// **'Searched only when you tap Search.'**
-  String get lyricsPickerSourcesOffCaption;
-
-  /// No description provided for @lyricsPickerSourcesOffResults.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 result · source is off} other{{count} results · source is off}}'**
-  String lyricsPickerSourcesOffResults(int count);
-
-  /// No description provided for @lyricsPickerSourcesNotAsked.
-  ///
-  /// In en, this message translates to:
-  /// **'Not searched'**
-  String get lyricsPickerSourcesNotAsked;
-
   /// No description provided for @lyricsPickerClearSearch.
   ///
   /// In en, this message translates to:
@@ -13047,19 +12999,19 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsSettingsAutoFindNone.
   ///
   /// In en, this message translates to:
-  /// **'No lyrics source is on · turn one on below'**
+  /// **'No lyrics source installed · add one below'**
   String get lyricsSettingsAutoFindNone;
 
   /// No description provided for @lyricsSettingsSourcesCount.
   ///
   /// In en, this message translates to:
-  /// **'{on} / {total} sources on'**
-  String lyricsSettingsSourcesCount(int on, int total);
+  /// **'{count, plural, =1{1 source} other{{count} sources}}'**
+  String lyricsSettingsSourcesCount(int count);
 
   /// No description provided for @lyricsSettingsSourcesHint.
   ///
   /// In en, this message translates to:
-  /// **'Order of the search when it runs by itself: drag to sort. Lyrics on this device are always used first. Playing source: the lyrics of the plugin that is playing an online song. A source that is off is only used when you tap it in “Lyrics for this song”. A plugin installed from a repository starts on and goes to the end of the list. A plugin installed from a file or a link starts off (searched only when you tap) until you turn it on.'**
+  /// **'Hilody asks the sources that find lyrics most often first, then picks the best match. Lyrics on this device are still used first. For online songs, the plugin that plays the song is asked too. To remove a source, uninstall it on its plugin page.'**
   String get lyricsSettingsSourcesHint;
 
   /// No description provided for @lyricsSettingsSourceRepo.
@@ -13080,16 +13032,10 @@ abstract class AppLocalizations {
   /// **'Installed from a link · v{version}'**
   String lyricsSettingsSourceLink(int version);
 
-  /// No description provided for @lyricsSettingsSourceOff.
-  ///
-  /// In en, this message translates to:
-  /// **'{line} · only searched when you tap'**
-  String lyricsSettingsSourceOff(String line);
-
   /// No description provided for @lyricsSettingsSourceNeedsConfig.
   ///
   /// In en, this message translates to:
-  /// **'Needs setup · open the plugin page to fill it in'**
+  /// **'Needs setup'**
   String get lyricsSettingsSourceNeedsConfig;
 
   /// No description provided for @lyricsSettingsSourcePaused.
@@ -13101,56 +13047,8 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsSettingsSourceBroken.
   ///
   /// In en, this message translates to:
-  /// **'Broken package · open the plugin page'**
+  /// **'Broken package'**
   String get lyricsSettingsSourceBroken;
-
-  /// No description provided for @lyricsSettingsSourceSwitch.
-  ///
-  /// In en, this message translates to:
-  /// **'{name}: use for automatic search'**
-  String lyricsSettingsSourceSwitch(String name);
-
-  /// No description provided for @lyricsSettingsSourceDrag.
-  ///
-  /// In en, this message translates to:
-  /// **'Drag to reorder'**
-  String get lyricsSettingsSourceDrag;
-
-  /// No description provided for @lyricsSettingsSourceOnToast.
-  ///
-  /// In en, this message translates to:
-  /// **'{name}: on for automatic search'**
-  String lyricsSettingsSourceOnToast(String name);
-
-  /// No description provided for @lyricsSettingsSourceOffToast.
-  ///
-  /// In en, this message translates to:
-  /// **'{name}: off · only searched when you tap'**
-  String lyricsSettingsSourceOffToast(String name);
-
-  /// No description provided for @lyricsSettingsPlayingSource.
-  ///
-  /// In en, this message translates to:
-  /// **'Playing source'**
-  String get lyricsSettingsPlayingSource;
-
-  /// No description provided for @lyricsSettingsPlayingSourceSub.
-  ///
-  /// In en, this message translates to:
-  /// **'Lyrics from the playing plugin'**
-  String get lyricsSettingsPlayingSourceSub;
-
-  /// No description provided for @lyricsSettingsPlayingSourceNone.
-  ///
-  /// In en, this message translates to:
-  /// **'No installed source has lyrics'**
-  String get lyricsSettingsPlayingSourceNone;
-
-  /// No description provided for @lyricsSettingsPlayingSourceOff.
-  ///
-  /// In en, this message translates to:
-  /// **'{line} · only fetched when you tap'**
-  String lyricsSettingsPlayingSourceOff(String line);
 
   /// No description provided for @lyricsInfoGroup.
   ///
@@ -14285,12 +14183,6 @@ abstract class AppLocalizations {
   /// **'Try again'**
   String get lyricsSourceRowRetry;
 
-  /// No description provided for @lyricsSourceRowOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Off · only fetched when you tap'**
-  String get lyricsSourceRowOff;
-
   /// No description provided for @lyricsSourceRowNotAsked.
   ///
   /// In en, this message translates to:
@@ -14332,12 +14224,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Lyrics: {plugin}'**
   String lyricsCreditSource(String plugin);
-
-  /// No description provided for @lyricsSettingsPlayingSourceOffToast.
-  ///
-  /// In en, this message translates to:
-  /// **'{name}: off · only fetched when you tap'**
-  String lyricsSettingsPlayingSourceOffToast(String name);
 
   /// No description provided for @lyricsReadingCreditOnDevice.
   ///
@@ -16955,6 +16841,12 @@ abstract class AppLocalizations {
   /// **'network error'**
   String get pluginsLogsKindNetwork;
 
+  /// No description provided for @pluginsLogsKindTls.
+  ///
+  /// In en, this message translates to:
+  /// **'secure connection failed'**
+  String get pluginsLogsKindTls;
+
   /// No description provided for @pluginsLogsKindUnavailable.
   ///
   /// In en, this message translates to:
@@ -18298,119 +18190,89 @@ abstract class AppLocalizations {
   /// **'Find lyrics for this song'**
   String get aiChatActionFindLyrics;
 
-  /// Button of a note: drops the pending send.
-  ///
-  /// In en, this message translates to:
-  /// **'Cancel'**
-  String get aiChatActionCancel;
-
   /// Button of a note: sends the shortened values.
   ///
   /// In en, this message translates to:
   /// **'Send the short version'**
   String get aiChatActionSendShort;
 
-  /// Button of a note: removes the attached chip.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove chip'**
-  String get aiChatActionDropChip;
-
-  /// Button of a note: opens the AI settings page.
-  ///
-  /// In en, this message translates to:
-  /// **'AI settings'**
-  String get aiChatActionAiSettings;
-
   /// Note when the chat's plugin has no API key.
   ///
   /// In en, this message translates to:
-  /// **'{plugin} needs an API key before it can send.'**
+  /// **'{plugin} needs an API key'**
   String aiChatNoticeNeedsKey(String plugin);
 
   /// Note when no model is chosen.
   ///
   /// In en, this message translates to:
-  /// **'{plugin} has no model. Choose a model before sending.'**
-  String aiChatNoticeNeedsModel(String plugin);
+  /// **'No model chosen'**
+  String get aiChatNoticeNeedsModel;
 
   /// Note when required settings of the plugin are empty; {fields} are their names.
   ///
   /// In en, this message translates to:
-  /// **'{plugin} needs setup: {fields}.'**
-  String aiChatNoticeNeedsConfig(String plugin, String fields);
+  /// **'Fill in {fields}'**
+  String aiChatNoticeNeedsConfig(String fields);
 
   /// Note when the chat's plugin was uninstalled.
   ///
   /// In en, this message translates to:
-  /// **'This chat\'s plugin was removed. Choose another plugin to continue.'**
+  /// **'This chat\'s plugin was removed'**
   String get aiChatNoticeRemoved;
-
-  /// Note when the chat's plugin was uninstalled and its name is known.
-  ///
-  /// In en, this message translates to:
-  /// **'Plugin “{plugin}” was removed. Choose another plugin to continue.'**
-  String aiChatNoticeRemovedNamed(String plugin);
 
   /// Note when the chat's plugin was removed and installed again.
   ///
   /// In en, this message translates to:
-  /// **'Plugin “{plugin}” was removed and installed again. Choose a plugin to continue this chat.'**
-  String aiChatNoticeReinstalled(String plugin);
-
-  /// Note when an attached chip needs a tool group that is off.
-  ///
-  /// In en, this message translates to:
-  /// **'The “{group}” tool is off, so this chip cannot be sent.'**
-  String aiChatNoticeStruckChip(String group);
+  /// **'This chat\'s plugin was installed again'**
+  String get aiChatNoticeReinstalled;
 
   /// Note when a variable needs lyrics the song does not have.
   ///
   /// In en, this message translates to:
-  /// **'The playing song has no lyrics, so {variable} cannot be filled. Nothing was sent; your text is still here.'**
-  String aiChatNoticeMissingLyrics(String variable);
+  /// **'The playing song has no lyrics'**
+  String get aiChatNoticeMissingLyrics;
 
   /// Note when a variable needs a playing song and none plays.
   ///
   /// In en, this message translates to:
-  /// **'Nothing is playing, so {variable} cannot be filled. Nothing was sent; your text is still here.'**
-  String aiChatNoticeMissingPlaying(String variable);
+  /// **'Nothing is playing'**
+  String get aiChatNoticeMissingPlaying;
 
   /// Note when the queue variable has no queue.
   ///
   /// In en, this message translates to:
-  /// **'The queue is empty, so {variable} cannot be filled. Nothing was sent; your text is still here.'**
-  String aiChatNoticeMissingQueue(String variable);
+  /// **'The queue is empty'**
+  String get aiChatNoticeMissingQueue;
 
   /// Note when a variable's tool group is off.
   ///
   /// In en, this message translates to:
-  /// **'The “{group}” tool is off, so {variable} cannot be filled. Nothing was sent.'**
-  String aiChatNoticeGroupOff(String group, String variable);
+  /// **'“{group}” is off'**
+  String aiChatNoticeGroupOff(String group);
 
   /// Note when the input blank of a prompt was left in the message.
   ///
   /// In en, this message translates to:
-  /// **'{variable} is still in the message: type your text in its place, then send. Nothing was sent.'**
+  /// **'Type something in {variable}'**
   String aiChatNoticeLeftoverInput(String variable);
 
   /// Note when an attached chip has no data now.
   ///
   /// In en, this message translates to:
-  /// **'Could not read the data of the chip “{chip}”. Nothing was sent.'**
+  /// **'Could not get the data of {chip}'**
   String aiChatNoticeChipUnavailable(String chip);
 
   /// Note when a filled value is over the model's limit.
   ///
   /// In en, this message translates to:
-  /// **'{variables} is too large to send to {model}.'**
-  String aiChatNoticeOversize(String variables, String model);
+  /// **'The content is too long to send'**
+  String get aiChatNoticeOversize;
 
   /// Note when the queue is over the model's limit; {count} is the number of songs in it.
   ///
   /// In en, this message translates to:
-  /// **'{variable} has {count} songs, over the limit {model} accepts.'**
-  String aiChatNoticeOversizeQueue(String variable, int count, String model);
+  /// **'The queue is too long to send'**
+  String get aiChatNoticeOversizeQueue;
 
   /// Button of a note: sends the queue shortened to {count} songs around the playing one.
   ///
@@ -18421,14 +18283,8 @@ abstract class AppLocalizations {
   /// Note when storing the message failed.
   ///
   /// In en, this message translates to:
-  /// **'The message could not be saved. Your text is still here; try again.'**
+  /// **'The message was not saved'**
   String get aiChatNoticeSendFailed;
-
-  /// Gentle note when the model gets no tools.
-  ///
-  /// In en, this message translates to:
-  /// **'{model} does not use tools: the AI only sees variables and chips you attach, it does not read the library itself.'**
-  String aiChatNoticeNoTools(String model);
 
   /// Context chip: the playing song.
   ///
@@ -20032,104 +19888,119 @@ abstract class AppLocalizations {
   /// **'This skill cannot be sent yet'**
   String get aiChatSkillStruckHint;
 
-  /// No description provided for @aiChatSkillDrop.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove skill'**
-  String get aiChatSkillDrop;
-
   /// No description provided for @aiChatSkillUsed.
   ///
   /// In en, this message translates to:
   /// **'Skill used: {name}'**
   String aiChatSkillUsed(String name);
 
-  /// No description provided for @aiChatSkillNoticeLyrics.
-  ///
-  /// In en, this message translates to:
-  /// **'Skill {skill} needs {variable} but the playing song has no lyrics. Nothing was sent; your text is still here.'**
-  String aiChatSkillNoticeLyrics(String skill, String variable);
-
-  /// No description provided for @aiChatSkillNoticePlaying.
-  ///
-  /// In en, this message translates to:
-  /// **'Skill {skill} needs {variable} but nothing is playing. Nothing was sent; your text is still here.'**
-  String aiChatSkillNoticePlaying(String skill, String variable);
-
-  /// No description provided for @aiChatSkillNoticeQueue.
-  ///
-  /// In en, this message translates to:
-  /// **'Skill {skill} needs {variable} but the queue is empty. Nothing was sent; your text is still here.'**
-  String aiChatSkillNoticeQueue(String skill, String variable);
-
-  /// No description provided for @aiChatSkillNoticeGroupOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Skill {skill} needs {variable} but the “{group}” tool is off. Nothing was sent; your text is still here.'**
-  String aiChatSkillNoticeGroupOff(String skill, String variable, String group);
-
-  /// No description provided for @aiChatSkillNoticeInput.
-  ///
-  /// In en, this message translates to:
-  /// **'{variable} cannot be filled in skill {skill}. Fix the skill in Settings. Nothing was sent; your text is still here.'**
-  String aiChatSkillNoticeInput(String skill, String variable);
-
-  /// No description provided for @aiChatSkillNoticeOversize.
-  ///
-  /// In en, this message translates to:
-  /// **'{variables} of skill {skill} is too large to send to {model}.'**
-  String aiChatSkillNoticeOversize(
-    String variables,
-    String skill,
-    String model,
-  );
-
-  /// No description provided for @aiChatSkillNoticeOversizeQueue.
-  ///
-  /// In en, this message translates to:
-  /// **'{variable} of skill {skill} has {count} songs, over the limit {model} accepts.'**
-  String aiChatSkillNoticeOversizeQueue(
-    String variable,
-    String skill,
-    int count,
-    String model,
-  );
-
-  /// No description provided for @aiChatSkillNoticeTooLarge.
-  ///
-  /// In en, this message translates to:
-  /// **'Skill {skill} with this message is over the limit {model} accepts. Nothing was sent; your text is still here.'**
-  String aiChatSkillNoticeTooLarge(String skill, String model);
-
   /// No description provided for @aiChatNoticeMissingValue.
   ///
   /// In en, this message translates to:
-  /// **'The playing song has no value for {variable}, so it could not be filled. Nothing was sent; your text is still here.'**
+  /// **'The playing song has no {variable}'**
   String aiChatNoticeMissingValue(String variable);
-
-  /// No description provided for @aiChatSkillNoticeValue.
-  ///
-  /// In en, this message translates to:
-  /// **'Skill {skill} needs {variable} but the playing song has no such value. Nothing was sent; your text is still here.'**
-  String aiChatSkillNoticeValue(String skill, String variable);
 
   /// No description provided for @aiChatNoticeMissingUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'The assistant cannot read the playing song, so {variable} cannot be filled. Nothing was sent; your text is still here.'**
-  String aiChatNoticeMissingUnavailable(String variable);
-
-  /// No description provided for @aiChatSkillNoticeUnavailable.
-  ///
-  /// In en, this message translates to:
-  /// **'Skill {skill} needs {variable} but the assistant cannot read the playing song. Nothing was sent; your text is still here.'**
-  String aiChatSkillNoticeUnavailable(String skill, String variable);
+  /// **'The AI cannot read the playing song'**
+  String get aiChatNoticeMissingUnavailable;
 
   /// No description provided for @aiChatNoticeChipNotForAi.
   ///
   /// In en, this message translates to:
-  /// **'The music source of the chip “{chip}” does not allow its data to be used with AI. Nothing was sent.'**
-  String aiChatNoticeChipNotForAi(String chip);
+  /// **'This source does not let the AI use its data'**
+  String get aiChatNoticeChipNotForAi;
+
+  /// Chat notice card.
+  ///
+  /// In en, this message translates to:
+  /// **'The skill is too long to send'**
+  String get aiChatNoticeSkillTooLarge;
+
+  /// Chat notice card.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter key'**
+  String get aiChatActionEnterKey;
+
+  /// Chat notice card.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the API key of {plugin}'**
+  String aiChatActionEnterKeyFor(String plugin);
+
+  /// Chat notice card.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a model for {plugin}'**
+  String aiChatActionPickModelFor(String plugin);
+
+  /// Chat notice card.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get aiChatActionOpenSettings;
+
+  /// Chat notice card.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the settings of {plugin}'**
+  String aiChatActionOpenSettingsOf(String plugin);
+
+  /// Chat notice card.
+  ///
+  /// In en, this message translates to:
+  /// **'This skill needs a fix'**
+  String get aiChatNoticeSkillNeedsFix;
+
+  /// Chat notice card.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the skill settings'**
+  String get aiChatActionOpenSkillSettings;
+
+  /// Chat notice card.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the AI tool settings'**
+  String get aiChatActionOpenToolSettings;
+
+  /// Chat notice card.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another plugin'**
+  String get aiChatActionPickOtherPlugin;
+
+  /// Chat notice card.
+  ///
+  /// In en, this message translates to:
+  /// **'Find lyrics'**
+  String get aiChatActionFindLyricsShort;
+
+  /// Chat notice card.
+  ///
+  /// In en, this message translates to:
+  /// **'Send {count} songs'**
+  String aiChatActionSendCount(int count);
+
+  /// Chat notice card.
+  ///
+  /// In en, this message translates to:
+  /// **'Send short'**
+  String get aiChatActionSendTrimmed;
+
+  /// Chat notice card.
+  ///
+  /// In en, this message translates to:
+  /// **'Send again'**
+  String get aiChatActionResend;
+
+  /// Chat notice card.
+  ///
+  /// In en, this message translates to:
+  /// **'Send the message again'**
+  String get aiChatActionResendMessage;
 
   /// No description provided for @aiSetServicesTitle.
   ///
@@ -22195,6 +22066,18 @@ abstract class AppLocalizations {
   /// **'The source\'s server is not answering. Try again in a few minutes.'**
   String get onlineServerDownMessage;
 
+  /// No description provided for @onlineInsecureTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No secure connection to {source}.'**
+  String onlineInsecureTitle(String source);
+
+  /// No description provided for @onlineInsecureMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The source\'s server could not be verified. Try again later.'**
+  String get onlineInsecureMessage;
+
   /// No description provided for @onlineBusyTitle.
   ///
   /// In en, this message translates to:
@@ -24214,8 +24097,32 @@ abstract class AppLocalizations {
   /// No description provided for @cloudLockedMessage.
   ///
   /// In en, this message translates to:
-  /// **'Sign in to Hilody under Settings › Account to go on. Your {name} accounts and the songs in your Library stay.'**
+  /// **'Sign in to Hilody under Settings › Account to go on. Downloaded songs stay on this device but cannot play yet. Your {name} accounts and the songs in your Library stay.'**
   String cloudLockedMessage(String name);
+
+  /// No description provided for @cloudLockedOutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} needs Hilody Pro. This device has no Pro now.'**
+  String cloudLockedOutTitle(String name);
+
+  /// No description provided for @cloudLockedLapsedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody has not been able to check Pro again for 30 days.'**
+  String get cloudLockedLapsedTitle;
+
+  /// No description provided for @cloudLockedLapsedNoAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to the internet and open Hilody again to go on.'**
+  String get cloudLockedLapsedNoAccount;
+
+  /// No description provided for @cloudLockedLapsedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to the internet and open Hilody again to go on, without signing in to {name} again. Downloaded songs still play. Your {name} accounts and the songs in your Library stay.'**
+  String cloudLockedLapsedMessage(String name);
 
   /// No description provided for @cloudPagingStalled.
   ///
@@ -24382,20 +24289,38 @@ abstract class AppLocalizations {
   /// Description under the Colour row when the skin keeps its own colours.
   ///
   /// In en, this message translates to:
-  /// **'Keeps the colors the skin sets. Changing the color on the Seek bar page does not affect this style.'**
+  /// **'The Color section at the bottom of the page does not change this skin.'**
   String get skinsSeekBarColourOwnDesc;
-
-  /// Note in a skin's customise sheet when the skin uses only theme colour roles.
-  ///
-  /// In en, this message translates to:
-  /// **'This skin sets no colors of its own, so it follows the Color section of the Seek bar page.'**
-  String get skinsSeekBarColourRoleOnly;
 
   /// Tooltip and accessible label of the delete icon button in a skin's customise sheet.
   ///
   /// In en, this message translates to:
   /// **'Remove skin'**
   String get skinsSeekBarRemove;
+
+  /// No description provided for @skinsSeekBarRemoveNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove skin {style}'**
+  String skinsSeekBarRemoveNamed(String style);
+
+  /// No description provided for @skinsSeekBarUnreadableDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot read “{style}”'**
+  String skinsSeekBarUnreadableDialogTitle(String style);
+
+  /// No description provided for @skinsSeekBarUnreadableClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get skinsSeekBarUnreadableClose;
+
+  /// No description provided for @skinsSeekBarUnreadableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The skin cannot be read.'**
+  String get skinsSeekBarUnreadableTitle;
 
   /// Value chip shown on the locked Thumb row when a skin provides an image thumb.
   ///
@@ -24408,36 +24333,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Skin Lottie'**
   String get skinsSeekBarLockedLottie;
-
-  /// Reason shown under the locked Seek feedback row of a wave-based skin.
-  ///
-  /// In en, this message translates to:
-  /// **'Always off with a skin: the effect belongs to the skin.'**
-  String get skinsSeekBarLockedWaveEffect;
-
-  /// Reason shown under the locked Effect while playing row of a flat-based skin.
-  ///
-  /// In en, this message translates to:
-  /// **'Always off with a skin: the effect (thumb, particles, glow) belongs to the skin.'**
-  String get skinsSeekBarLockedFlatEffect;
-
-  /// Reason shown under the locked Thumb row when a skin provides an image thumb.
-  ///
-  /// In en, this message translates to:
-  /// **'The skin uses its own image thumb.'**
-  String get skinsSeekBarLockedImageReason;
-
-  /// Reason shown under the locked Thumb row when a skin provides a Lottie thumb.
-  ///
-  /// In en, this message translates to:
-  /// **'The skin uses its own Lottie thumb.'**
-  String get skinsSeekBarLockedLottieReason;
-
-  /// Notice title in an unreadable skin's sheet.
-  ///
-  /// In en, this message translates to:
-  /// **'The skin cannot be read.'**
-  String get skinsSeekBarUnreadableTitle;
 
   /// Notice body when an installed skin's manifest or runtime assets failed to read or decode.
   ///

@@ -46,14 +46,21 @@ String folderAncestorName(String key, List<FolderTrailEntry> trail) {
 /// [CloudFolder.fileCount] are known zero. Partial counts display only known
 /// positive counts and omit the line when the known side is zero while the
 /// other side is unknown.
-String? folderCountText(AppLocalizations l10n, CloudFolder folder) {
+///
+/// [songs] counts the files as songs, for a source that describes its folders.
+String? folderCountText(
+  AppLocalizations l10n,
+  CloudFolder folder, {
+  bool songs = false,
+}) {
   final folders = folder.folderCount;
   final files = folder.fileCount;
   if (folders == null && files == null) return null;
   if (folders == 0 && files == 0) return l10n.cloudFolderCountEmpty;
   final parts = <String>[
     if (folders != null && folders > 0) l10n.libraryFolderCount(folders),
-    if (files != null && files > 0) l10n.cloudFolderFileCount(files),
+    if (files != null && files > 0)
+      songs ? l10n.librarySongCount(files) : l10n.cloudFolderFileCount(files),
   ];
   if (parts.isEmpty) return null;
   return parts.join(' · ');
@@ -94,6 +101,9 @@ CloudSongItem cloudSongForBrowsedFile(BrowsedFile file) {
     ),
   );
 }
+
+/// How a source describes one of its folders (`CloudSourceEntry.folderRow`).
+typedef FolderLook = ({IconData icon, String title, String detail});
 
 /// Non-interactive root row shown under the search bar when viewing the
 /// account's root directory on both mobile and desktop shells.
@@ -154,6 +164,8 @@ class FolderCloudRow extends StatelessWidget {
     required this.onTap,
     required this.onMenu,
     this.subtitleOverride,
+    this.look,
+    this.showLibraryLine = true,
   });
 
   final CloudFolder folder;
@@ -166,14 +178,30 @@ class FolderCloudRow extends StatelessWidget {
   /// child count line.
   final String? subtitleOverride;
 
+  /// The source's own icon, name and line 2; the counts then take line 3 and
+  /// [subtitleOverride] is not shown.
+  final FolderLook? look;
+
+  /// False = every folder here is in the Library, so [look] does not say so.
+  final bool showLibraryLine;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final secondary = subtitleOverride ?? folderCountText(l10n, folder);
+    final look = this.look;
+    final secondary =
+        look?.detail ?? subtitleOverride ?? folderCountText(l10n, folder);
     final libraryLine = folderLibraryText(l10n, cover, trail);
     final String? line2;
     final String? line3;
-    if (secondary != null && secondary.isNotEmpty) {
+    if (look != null) {
+      final rest = [
+        ?folderCountText(l10n, folder, songs: true),
+        if (showLibraryLine) ?libraryLine,
+      ].join(' · ');
+      line2 = secondary;
+      line3 = rest.isEmpty ? null : rest;
+    } else if (secondary != null && secondary.isNotEmpty) {
       line2 = secondary;
       line3 = libraryLine;
     } else {
@@ -183,10 +211,10 @@ class FolderCloudRow extends StatelessWidget {
     return KContextRegion(
       onOpen: (at) => onMenu(viaKeyboard: at == null),
       child: KMediaCard(
-        title: folder.name,
+        title: look?.title ?? folder.name,
         line2: line2,
         line3: line3,
-        leading: const _FolderLeadingTile(),
+        leading: _FolderLeadingTile(icon: look?.icon ?? KIcons.folders),
         trailing: LibraryMoreButton(onPressed: onMenu),
         onTap: onTap,
       ),
@@ -195,7 +223,9 @@ class FolderCloudRow extends StatelessWidget {
 }
 
 class _FolderLeadingTile extends StatelessWidget {
-  const _FolderLeadingTile();
+  const _FolderLeadingTile({required this.icon});
+
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
@@ -208,7 +238,7 @@ class _FolderLeadingTile extends StatelessWidget {
         ),
         child: SizedBox.square(
           dimension: KMediaCard.coverSize,
-          child: Icon(KIcons.folders, color: scheme.onSecondaryContainer),
+          child: Icon(icon, color: scheme.onSecondaryContainer),
         ),
       ),
     );

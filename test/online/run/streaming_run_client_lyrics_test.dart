@@ -151,7 +151,7 @@ void main() {
     runner
       ..on(id, 'search', (_, _) => searchDone.future)
       ..answer(id, 'stream', const RunOk('{}'));
-    final search = client.search(id, 'q');
+    final search = client.search(id, 'q', aiOptions: null);
     await pumpEventQueue();
     final stream = client.stream(id, 'a', urgent: false);
     await pumpEventQueue();

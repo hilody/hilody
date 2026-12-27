@@ -54,10 +54,7 @@ void main() {
       );
       await settle(tester);
       expect(find.text('Searching for lyrics…'), findsNothing);
-      expect(
-        find.text('Nothing found in the source that is on'),
-        findsOneWidget,
-      );
+      expect(find.text('Nothing found in 1 source'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

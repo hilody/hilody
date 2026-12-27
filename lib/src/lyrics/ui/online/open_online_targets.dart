@@ -15,11 +15,11 @@ import 'online_source_providers.dart';
 /// to search, so "Lời cho bài này" opens instead (its rows show the source's
 /// own lyrics and the way to install a plugin).
 void openFindOnline(BuildContext context, TrackId id) {
-  final counts = ProviderScope.containerOf(
+  final count = ProviderScope.containerOf(
     context,
     listen: false,
-  ).read(onlineSourceCountsProvider);
-  if (counts.loaded && counts.installed == 0) {
+  ).read(onlineSourceCountProvider);
+  if (count == 0) {
     unawaited(showLyricsForTrack(context, id, followsPlaying: true));
     return;
   }

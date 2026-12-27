@@ -12,19 +12,17 @@ List<Override> _sources() => onlineUiOverrides(
   sources: [
     lyricsSource('lrclib', name: 'LRCLIB'),
     lyricsSource('musix', name: 'Musixmatch'),
-    lyricsSource('netease', name: 'NetEase', enabled: false),
+    lyricsSource('netease', name: 'NetEase'),
   ],
 );
 
 SearchScript _script() => SearchScript()
-  ..enabled = ['lrclib', 'musix']
+  ..enabled = ['lrclib', 'musix', 'netease']
   ..answers['*'] = {
     'lrclib': results([candidate('lrclib', 'a'), candidate('lrclib', 'b')]),
+    'netease': results([candidate('netease', 'c')]),
     // Musixmatch answered with nothing.
-  }
-  ..disabledAnswers['netease'] = results([
-    candidate('netease', 'c', title: 'Off song'),
-  ]);
+  };
 
 Finder _sourceRow(String name) => find
     .ancestor(of: find.text(name), matching: find.byType(SelectionRow))
@@ -49,14 +47,16 @@ void main() {
     ('desktop', desktopSize),
   ]) {
     group(name, () {
-      testWidgets('the chip opens "Search sources" with counts, and the off '
-          'sources under their own title', (tester) async {
+      testWidgets('the chip opens "Search sources" with every source and its '
+          'count', (tester) async {
         final handle = tester.ensureSemantics();
         await _open(tester, size);
         expect(find.byType(SearchSourcesSheet), findsOneWidget);
         expect(find.text('Search sources'), findsOneWidget);
         // "All sources" counts every result, LRCLIB its own two.
-        expect(find.text('2 results'), findsNWidgets(2));
+        expect(find.text('3 results'), findsOneWidget);
+        expect(find.text('2 results'), findsOneWidget);
+        expect(find.text('1 result'), findsOneWidget);
         expect(find.text('No results'), findsOneWidget);
         expect(
           tester.getSemantics(_sourceRow('All sources')),
@@ -67,9 +67,6 @@ void main() {
           tester.getSemantics(_sourceRow('Musixmatch')),
           isSemantics(isEnabled: false),
         );
-        expect(find.text('OFF'), findsOneWidget);
-        expect(find.text('Searched only when you tap Search.'), findsOneWidget);
-        expect(find.text('Not searched'), findsOneWidget);
         handle.dispose();
       });
 
@@ -87,25 +84,6 @@ void main() {
         await tester.tap(find.text('All sources').last);
         await tester.pumpAndSettle();
         expect(find.widgetWithText(KChip, 'All sources'), findsOneWidget);
-      });
-
-      testWidgets('Search asks that one source that is off, now', (
-        tester,
-      ) async {
-        final picker = await _open(tester, size);
-        expect(picker.script.askedOff, isEmpty);
-        await tester.tap(
-          find.descendant(
-            of: find.byType(SearchSourcesSheet),
-            matching: find.widgetWithText(KModalButton, 'Search'),
-          ),
-        );
-        await tester.pump();
-        expect(picker.script.askedOff, [
-          {'netease'},
-        ]);
-        expect(find.text('1 result · source is off'), findsOneWidget);
-        expect(find.text('Not searched'), findsNothing);
       });
 
       testWidgets(

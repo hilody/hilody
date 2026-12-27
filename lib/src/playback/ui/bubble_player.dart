@@ -1,0 +1,115 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../l10n/gen/app_localizations.dart';
+import '../domain/small_player.dart';
+import '../state/playback_providers.dart';
+import '../state/small_player_providers.dart';
+import 'bubble_progress_ring.dart';
+import 'current_track_cover.dart';
+import 'play_pause_button.dart';
+import 'small_player_swap_state.dart';
+import 'stop_and_clear.dart';
+import 'transport_buttons.dart';
+
+/// The small player as a floating pill: cover, the skip buttons the user
+/// chose, play with the progress around it, and ✕. It must be laid out over
+/// the whole area of the floating floor scope that gives [floor].
+class BubblePlayer extends ConsumerStatefulWidget {
+  const BubblePlayer({
+    super.key,
+    required this.onOpen,
+    required this.floor,
+    required this.hidden,
+    required this.cardShows,
+  });
+
+  /// Whether the dock's card would be on screen if it were the style now.
+  final bool Function() cardShows;
+
+  /// A tap on the cover.
+  final VoidCallback onOpen;
+  final ValueListenable<double?> floor;
+  final bool hidden;
+
+  @override
+  ConsumerState<BubblePlayer> createState() => _BubblePlayerState();
+}
+
+class _BubblePlayerState extends ConsumerState<BubblePlayer> {
+  bool _stopping = false;
+
+  Future<void> _stop() async {
+    if (_stopping) return;
+    _stopping = true;
+    await stopAndClear(context, ref.read(playerControllerProvider));
+    _stopping = false;
+  }
+
+  /// A hold walks through the button sets, then gives the card its turn where
+  /// the card can show.
+  void _hold() {
+    final buttons = ref.read(bubbleButtonsProvider);
+    if (buttons == BubbleButtons.both && widget.cardShows()) {
+      ref
+          .read(smallPlayerSwapProvider.notifier)
+          .start(
+            SmallPlayer.card,
+            animate: !MediaQuery.disableAnimationsOf(context),
+          );
+    }
+    ref
+        .read(bubbleButtonsProvider.notifier)
+        .set(
+          BubbleButtons.values[(buttons.index + 1) %
+              BubbleButtons.values.length],
+        );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final place = ref.watch(bubblePlaceProvider);
+    final buttons = ref.watch(bubbleButtonsProvider);
+    final hideAfter = ref.watch(bubbleHideAfterProvider);
+    final fade = ref.watch(bubbleFadeProvider);
+    final flying = ref.watch(smallPlayerSwapProvider.select((f) => f != null));
+    final pill = KFloatingPill(
+      floor: widget.floor,
+      hidden: widget.hidden,
+      side: KPillSide.values.byName(place.side.name),
+      height: place.height,
+      hideAfter: hideAfter == 0 ? null : Duration(seconds: hideAfter),
+      hiddenOpacity: 1 - fade / 100,
+      onPlaced: (side, height) => ref
+          .read(bubblePlaceProvider.notifier)
+          .set(BubblePlace(BubbleSide.values.byName(side.name), height)),
+      onCoverTap: widget.onOpen,
+      onCoverHold: _hold,
+      semanticLabel: l10n.playbackPlayer,
+      coverLabel: l10n.playbackOpenNowPlaying,
+      coverHoldLabel: l10n.playbackBubbleChangeStyle,
+      tuckedLabel: l10n.playbackBubbleShow,
+      cover: KeyedSubtree(
+        key: ref.watch(smallPlayerAnchorsProvider).pillCover,
+        child: const CurrentTrackCover(
+          dimension: KPillGeometry.cover,
+          circle: true,
+        ),
+      ),
+      actions: [
+        if (buttons == BubbleButtons.both) const PreviousButton(),
+        const BubbleProgressRing(child: PlayPauseButton()),
+        if (buttons != BubbleButtons.none) const NextButton(),
+        KIconButton(
+          icon: KIcons.close,
+          tooltip: l10n.playbackStopAndClear,
+          onPressed: _stop,
+        ),
+      ],
+    );
+    return Opacity(opacity: flying ? 0 : 1, child: pill);
+  }
+}

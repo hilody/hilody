@@ -74,6 +74,15 @@ class KMorphSheet extends StatefulWidget {
       InheritedModel.inheritFrom<_KMorphScope>(context, aspect: true)?.strip !=
       null;
 
+  /// Whether the enclosing sheet's page is over what holds [context]. Rebuilds
+  /// [context] only when that changes.
+  static bool isUpOf(BuildContext context) =>
+      InheritedModel.inheritFrom<_KMorphScope>(
+        context,
+        aspect: false,
+      )?.phase.isUp ??
+      false;
+
   @override
   State<KMorphSheet> createState() => KMorphSheetState();
 }
@@ -570,7 +579,7 @@ extension on KMorphPhase {
   bool get isUp => this == KMorphPhase.moving || this == KMorphPhase.full;
 }
 
-/// The one aspect: whether there is a strip.
+/// Aspects: true is whether there is a strip, false whether the page is up.
 class _KMorphScope extends InheritedModel<bool> {
   const _KMorphScope({
     required this.state,
@@ -591,5 +600,6 @@ class _KMorphScope extends InheritedModel<bool> {
 
   @override
   bool updateShouldNotifyDependent(_KMorphScope old, Set<bool> aspects) =>
-      (strip == null) != (old.strip == null);
+      aspects.contains(true) && (strip == null) != (old.strip == null) ||
+      aspects.contains(false) && phase.isUp != old.phase.isUp;
 }

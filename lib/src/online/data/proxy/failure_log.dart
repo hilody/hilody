@@ -1,5 +1,6 @@
 import '../../../playback/data/remote_open_coordinator.dart' show OpenClock;
 import '../../../playback/domain/playback_notice.dart' show RemoteFailureCause;
+import '../../../playback/data/stream_proxy/proxy_refusal.dart';
 import '../../../playback/domain/remote_playback.dart';
 import '../../../plugins/domain/logs/run_log_event.dart';
 import '../run/streaming_run_client.dart';
@@ -31,6 +32,7 @@ String? logKindOf(RemoteFailure f) {
     RemoteFailureKind.offline => 'network',
     RemoteFailureKind.busy => 'timeout',
     RemoteFailureKind.rateLimited => 'rateLimited',
+    RemoteFailureKind.track when code == codeTls => 'tls',
     RemoteFailureKind.track =>
       code == 'http-404' ||
               code == 'http-410' ||

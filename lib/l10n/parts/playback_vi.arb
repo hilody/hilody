@@ -82,6 +82,9 @@
     }
   },
   "playbackStopAndClear": "Dừng phát",
+  "playbackBubbleShow": "Hiện trình phát",
+  "playbackBubbleChangeStyle": "Đổi kiểu",
+  "playbackSwitchToBubble": "Đổi sang bong bóng",
   "playbackStoppedAnnouncement": "Đã dừng phát",
   "playbackNoticeFirstTrack": "Đây là bài đầu",
   "playbackNoticeQueueEnd": "Hết hàng đợi",
@@ -166,6 +169,7 @@
   "playbackRowFileMissing": "Không tìm thấy tệp",
   "playbackRowFileUnreadable": "Chưa đọc được tệp",
   "playbackRowSourceNoAnswer": "{source} chưa trả lời",
+  "playbackRowInsecure": "Không tạo được kết nối bảo mật tới nguồn này",
   "playbackRowRemoved": "Đã loại khỏi thư viện",
   "playbackRowNoPermission": "Thiếu quyền đọc nhạc",
   "playbackRowPlay": "Phát bài này",
@@ -273,6 +277,17 @@
   },
   "playbackNoticeFailedFormat": "Không phát được “{title}”: Hilody chưa phát được định dạng của {source}",
   "@playbackNoticeFailedFormat": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeFailedSecure": "Không phát được “{title}”: không tạo được kết nối bảo mật tới {source}",
+  "@playbackNoticeFailedSecure": {
     "placeholders": {
       "title": {
         "type": "String"

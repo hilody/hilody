@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/hilody.dart';
@@ -11,6 +13,7 @@ import 'package:hilody/src/ai/ui/composer/composer.dart';
 import 'package:hilody/src/library/domain/ask_ai_target.dart';
 import 'package:hilody/src/library/ui/menus/ask_ai_entry.dart';
 import 'package:hilody/src/shell/state/right_panel.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../ai/ui/support/chat_ui_support.dart';
@@ -125,6 +128,114 @@ void main() {
       ],
       [ChipKind.nowPlaying, ChipKind.song],
     );
+  });
+
+  testWidgets('asking from a sheet over the chat closes the sheet first', (
+    tester,
+  ) async {
+    final container = await _pumpApp(tester, width: 400);
+    await _ask(tester, container, const AskAiTarget.nowPlaying());
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    // The chat's queue sheet: a route go_router does not list.
+    unawaited(
+      showKSheet<void>(
+        tester.element(find.byType(ChatSurface)),
+        builder: (context) =>
+            const SizedBox(height: 200, child: Text('the queue')),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await _ask(tester, container, _song, from: find.text('the queue'));
+
+    expect(find.text('the queue'), findsNothing);
+    expect(_stack(container).last, '/chat');
+    expect(_composerFocused(tester), isTrue);
+  });
+
+  testWidgets('popping back to the chat stops once the chat is gone', (
+    tester,
+  ) async {
+    final container = await _pumpApp(tester, width: 400);
+    await _ask(tester, container, const AskAiTarget.nowPlaying());
+    final router = container.read(routerProvider);
+    // A sheet over the chat whose close leaves the chat and opens a page.
+    unawaited(
+      showKSheet<void>(
+        tester.element(find.byType(ChatSurface)),
+        builder: (context) => PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (didPop) return;
+            Navigator.of(context).pop();
+            router.pop();
+            unawaited(
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const Text('opened on the way'),
+                ),
+              ),
+            );
+          },
+          child: const SizedBox(height: 200, child: Text('the queue')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await _ask(tester, container, _song, from: find.text('the queue'));
+
+    expect(find.byType(ChatPageMobile), findsNothing);
+    expect(find.text('opened on the way'), findsOneWidget);
+  });
+
+  testWidgets('asking from the second page over the chat closes both', (
+    tester,
+  ) async {
+    final container = await _pumpApp(tester, width: 400);
+    await _ask(tester, container, const AskAiTarget.nowPlaying());
+    final chat = tester.element(find.byType(ChatPageMobile));
+    for (final name in ['first', 'second']) {
+      unawaited(
+        Navigator.of(chat).push(
+          MaterialPageRoute<void>(builder: (_) => Scaffold(body: Text(name))),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await _ask(tester, container, _song, from: find.text('second'));
+
+    expect(find.text('second'), findsNothing);
+    expect(find.text('first'), findsNothing);
+    expect(tester.element(find.byType(ChatPageMobile)), same(chat));
+    expect(_composerFocused(tester), isTrue);
+  });
+
+  testWidgets('a sheet that refuses to close is asked once', (tester) async {
+    final container = await _pumpApp(tester, width: 400);
+    await _ask(tester, container, const AskAiTarget.nowPlaying());
+    var asked = 0;
+    unawaited(
+      showKSheet<void>(
+        tester.element(find.byType(ChatSurface)),
+        builder: (context) => PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            // Gives in later, so a loop fails the test and does not hang it.
+            if (!didPop && ++asked > 5) Navigator.of(context).pop();
+          },
+          child: const SizedBox(height: 200, child: Text('the queue')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await _ask(tester, container, _song, from: find.text('the queue'));
+
+    expect(asked, 1);
+    expect(find.text('the queue'), findsOneWidget);
   });
 
   testWidgets('asking twice for the same thing attaches one chip', (

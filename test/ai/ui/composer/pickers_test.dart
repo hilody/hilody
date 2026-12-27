@@ -60,6 +60,7 @@ void main() {
 
     testWidgets('the phone shows it as a sheet', (tester) async {
       await pumpComposer(tester, size: const Size(400, 800), plugins: _plugins);
+      await focusComposer(tester);
       await openOptions(tester, 'AI service');
       expect(find.text('Gemini'), findsOneWidget);
       expect(find.text('Add an AI service…'), findsOneWidget);
@@ -180,6 +181,7 @@ void main() {
           size: const Size(400, 800),
           overrides: [settingsStoreProvider.overrideWithValue(store)],
         );
+        await focusComposer(tester);
         await openOptions(tester);
 
         final sheets = find.byType(BottomSheet);
@@ -376,6 +378,7 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = 2;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await pumpComposer(tester, size: const Size(320, 640));
+      await focusComposer(tester);
       await openOptions(tester);
       expect(tester.takeException(), isNull);
       await tester.scrollUntilVisible(

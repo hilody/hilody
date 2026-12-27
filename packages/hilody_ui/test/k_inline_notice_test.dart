@@ -483,9 +483,9 @@ void main() {
     expect(pressed, 0);
   });
 
-  group('warning and quiet tones, two actions, dismiss', () {
+  group('two actions, dismiss', () {
     Widget strip({
-      KInlineNoticeTone tone = KInlineNoticeTone.warning,
+      KInlineNoticeTone tone = KInlineNoticeTone.normal,
       String? action = 'Mở cài đặt',
       String? second,
       VoidCallback? onDismiss,
@@ -502,57 +502,6 @@ void main() {
         dismissLabel: onDismiss == null ? null : 'Đóng thông báo',
       ),
     );
-
-    testWidgets('warning is tertiary and an alert', (tester) async {
-      final handle = tester.ensureSemantics();
-      useWindow(tester, const Size(400, 800));
-      await tester.pumpWidget(strip());
-      final scheme = Theme.of(tester.element(find.byType(KInlineNotice)))
-          .colorScheme;
-      final box = tester.widget<DecoratedBox>(
-        find.descendant(
-          of: find.byType(KInlineNotice),
-          matching: find.byType(DecoratedBox),
-        ),
-      );
-      expect((box.decoration as BoxDecoration).color, scheme.tertiaryContainer);
-      expect(
-        tester.getSemantics(find.byType(KInlineNotice)),
-        isSemantics(isLiveRegion: true),
-      );
-      handle.dispose();
-    });
-
-    testWidgets('quiet has no background and is not a live region', (
-      tester,
-    ) async {
-      final handle = tester.ensureSemantics();
-      useWindow(tester, const Size(400, 800));
-      await tester.pumpWidget(
-        strip(tone: KInlineNoticeTone.quiet, action: null),
-      );
-      final box = tester.widget<DecoratedBox>(
-        find.descendant(
-          of: find.byType(KInlineNotice),
-          matching: find.byType(DecoratedBox),
-        ),
-      );
-      expect((box.decoration as BoxDecoration).color, isNull);
-      expect(
-        tester.getSemantics(find.byType(KInlineNotice)),
-        isNot(isSemantics(isLiveRegion: true)),
-      );
-      handle.dispose();
-    });
-
-    testWidgets('the button sits under the text, always', (tester) async {
-      useWindow(tester, const Size(400, 800));
-      await tester.pumpWidget(strip());
-      expect(
-        tester.getTopLeft(find.byType(TextButton)).dy,
-        greaterThanOrEqualTo(tester.getBottomLeft(find.text(_msg)).dy),
-      );
-    });
 
     testWidgets('two buttons: the first is left of the second', (tester) async {
       useWindow(tester, const Size(400, 800));
@@ -655,7 +604,6 @@ void main() {
           KInlineNotice(
             icon: KIcons.info,
             message: _msg,
-            tone: KInlineNoticeTone.warning,
             actionLabel: 'Huỷ',
             onAction: () {},
             secondaryActionLabel: 'Gửi bản rút gọn',

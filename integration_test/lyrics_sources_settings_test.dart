@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -7,10 +8,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/database/tables.dart' show PluginRow;
 import 'package:hilody/src/lyrics/domain/online/lyrics_source.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
-import 'package:hilody/src/lyrics/state/online/lyrics_sources_provider.dart';
-import 'package:hilody/src/lyrics/state/online/streaming_lyrics_sources_provider.dart';
+import 'package:hilody/src/lyrics/state/online/source_problem.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody/src/screens/settings/state/appearance_settings.dart';
 import 'package:hilody/src/screens/settings/ui/lyrics/lyrics_settings_page.dart';
@@ -20,25 +22,28 @@ import 'package:logging/logging.dart';
 import 'support/harness.dart';
 
 /// Settings › Lời bài on the real app (Linux, desktop width): the "Tự tìm lời"
-/// switch and the "Nguồn lời trực tuyến" block with no plugin (only the row
-/// "Nguồn đang phát"), with sources (repo on, file off, one with a problem), the
-/// `?section=sources` deep link and
-/// the dark theme. The source list is a fixture (the installed-plugin store is
-/// covered by unit tests); the page, switches and routing are the real ones.
+/// switch and the "Nguồn lời trực tuyến" block with no plugin, with sources
+/// (one from a file with a problem), the `?section=sources` deep link and the
+/// dark theme. The installed plugins are a fixture (the plugin store is covered
+/// by unit tests); the page and routing are the real ones.
 /// Screenshots (PNG of the root layer) go to [_shots]. Asserts state, not pixels.
 ///
 /// Run: `tool/integration_test.sh linux integration_test/lyrics_sources_settings_test.dart`
 
 final _shots = Platform.environment['SHOT_DIR'] ?? '/tmp/hilody-it/shots';
 
-class _FakeSources extends Notifier<List<LyricsSource>> {
-  @override
-  List<LyricsSource> build() => const [];
-  void set(List<LyricsSource> v) => state = v;
-}
-
-final _fakeSources = NotifierProvider<_FakeSources, List<LyricsSource>>(
-  _FakeSources.new,
+PluginRow _row(String name, {String origin = 'repo'}) => PluginRow(
+  installId: name.toLowerCase(),
+  kind: 'lyrics',
+  name: name,
+  version: 3,
+  apiVersion: 1,
+  manifestJson: '{}',
+  packageSha256: 'a' * 64,
+  origin: origin,
+  consentedHostsJson: '[]',
+  installedAt: 1,
+  updatedAt: 1,
 );
 
 Future<void> _shot(WidgetTester tester, String name) async {
@@ -66,12 +71,23 @@ void main() {
     addTearDown(tester.view.reset);
     final semantics = tester.ensureSemantics();
 
+    final plugins = StreamController<List<PluginRow>>.broadcast();
+    addTearDown(plugins.close);
     final app = await startHilody(
       tester,
       overrides: [
-        lyricsSourcesLoadedProvider.overrideWithValue(true),
-        streamingLyricsSourcesProvider.overrideWithValue(const {}),
-        lyricsSourcesProvider.overrideWith((ref) => ref.watch(_fakeSources)),
+        installedPluginsProvider.overrideWith((ref) async* {
+          yield const [];
+          yield* plugins.stream;
+        }),
+        pluginConfigStatusProvider.overrideWith(
+          (ref, id) => const AsyncData(null),
+        ),
+        sourceProblemProvider.overrideWith(
+          (ref, id) => id == 'musixmatch'
+              ? (SourceProblem.needsConfig, null)
+              : (null, null),
+        ),
       ],
     );
     final container = app.container;
@@ -91,13 +107,12 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     }
 
-    // (a) no lyrics plugin: the row "Nguồn đang phát" is on, so the auto
-    // search has a source and says nothing about "none on"
+    // (a) no lyrics plugin
     await go('/settings/lyrics');
     expect(find.text(l10n().lyricsSettingsAutoFind), findsOneWidget);
     expect(
       find.textContaining(l10n().lyricsSettingsAutoFindNone),
-      findsNothing,
+      findsOneWidget,
     );
     await _shot(tester, 'a-no-plugin-top');
     await tester.scrollUntilVisible(
@@ -106,64 +121,27 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text(l10n().lyricsSettingsSources), findsOneWidget);
-    expect(find.text(l10n().lyricsSettingsPlayingSource), findsOneWidget);
-    expect(find.text(l10n().lyricsSettingsPlayingSourceNone), findsOneWidget);
-    expect(find.text(l10n().lyricsSettingsSourcesCount(1, 1)), findsOneWidget);
+    expect(find.text(l10n().lyricsSettingsSourcesEmpty), findsOneWidget);
     await _shot(tester, 'a-no-plugin-sources');
 
-    // (b) sources: repo on, repo on, file off, file on with a problem
-    container.read(_fakeSources.notifier).set(const [
-      LyricsSource(
-        id: 'lrclib',
-        name: 'LRCLIB',
-        version: 1,
-        origin: LyricsSourceOrigin.repo,
-        enabled: true,
-      ),
-      LyricsSource(
-        id: 'netease',
-        name: 'NetEase',
-        version: 4,
-        origin: LyricsSourceOrigin.repo,
-        enabled: true,
-      ),
-      LyricsSource(
-        id: 'zing',
-        name: 'ZingMP3',
-        version: 3,
-        origin: LyricsSourceOrigin.repo,
-        enabled: false,
-      ),
-      LyricsSource(
-        id: 'mxm',
-        name: 'Musixmatch',
-        version: 6,
-        origin: LyricsSourceOrigin.file,
-        enabled: false,
-        problem: SourceProblem.needsConfig,
-      ),
+    // (b) sources, one with a problem
+    plugins.add([
+      _row('LRCLIB'),
+      _row('NetEase'),
+      _row('Musixmatch', origin: 'file'),
     ]);
     await go('/settings/lyrics');
-    expect(
-      find.textContaining(l10n().lyricsSettingsAutoFindNone),
-      findsNothing,
-    );
     await tester.scrollUntilVisible(
       find.text(l10n().lyricsSettingsAddSource),
       300,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text(l10n().lyricsSettingsPlayingSource), findsOneWidget);
-    // The row, LRCLIB and NetEase are on: 3 of the 5 rows.
-    expect(find.text(l10n().lyricsSettingsSourcesCount(3, 5)), findsOneWidget);
-    expect(find.text('LRCLIB'), findsOneWidget);
-    expect(find.text(l10n().lyricsSettingsSourceRepo(1)), findsOneWidget);
     expect(
-      find.text(
-        l10n().lyricsSettingsSourceOff(l10n().lyricsSettingsSourceFile(6)),
-      ),
+      find.text(l10n().settingsSourcesCountProblems(3, 1)),
       findsOneWidget,
     );
+    expect(find.text('LRCLIB'), findsOneWidget);
+    expect(find.text(l10n().lyricsSettingsSourceRepo(3)), findsNWidgets(2));
     expect(find.text(l10n().lyricsSettingsSourceNeedsConfig), findsOneWidget);
     await _shot(tester, 'b-sources');
 

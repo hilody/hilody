@@ -15,7 +15,8 @@ import 'mini_seek_band.dart';
 /// drag of [MiniCardDragRecognizer] and the seek band at the bottom edge.
 ///
 /// - Tap: [onTap]. Long press (500 ms without moving 10 dp): haptic, then
-///   [onLongPress]; the release after it is no tap and no drag end.
+///   [onLongPress] with the place of the touch, counted from the start edge (the
+///   right one right-to-left); the release after it is no tap and no drag end.
 /// - A drag reports [onLock] at the first 10 dp, then [onUpdate] and one of
 ///   [onEnd] / [onCancel].
 class MiniCardLayer extends ConsumerStatefulWidget {
@@ -36,7 +37,7 @@ class MiniCardLayer extends ConsumerStatefulWidget {
   final double cardHeight;
   final BorderRadius radius;
   final VoidCallback onTap;
-  final VoidCallback onLongPress;
+  final ValueChanged<Offset> onLongPress;
   final void Function(MiniDragLock lock)? onLock;
 
   /// Total movement since the touch-down.
@@ -71,11 +72,13 @@ class _MiniCardLayerState extends ConsumerState<MiniCardLayer> {
     _longPressed = false;
     _lock = null;
     _cancelLongPress();
+    final at = e.localPosition;
     _longPress = Timer(MiniCardLayer.longPressDelay, () {
       _longPress = null;
       _longPressed = true;
       HapticFeedback.selectionClick();
-      widget.onLongPress();
+      final rtl = Directionality.of(context) == TextDirection.rtl;
+      widget.onLongPress(rtl ? Offset(context.size!.width - at.dx, at.dy) : at);
     });
   }
 
@@ -119,7 +122,7 @@ class _MiniCardLayerState extends ConsumerState<MiniCardLayer> {
   void _setUp(MiniCardDragRecognizer r) {
     r
       ..onLock = (lock) {
-        // The long press already opened the queue: the rest of this touch
+        // The long press has done its part: the rest of this touch
         // does nothing (a drag that locks after it never starts).
         if (_longPressed) return;
         _lock = lock;

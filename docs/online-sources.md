@@ -282,7 +282,10 @@ tiles, top result, menus).
   `pluginConfigStatusProvider` (`PageConfig`): missing required field ->
   `SourcePageNeedsConfig` (runs nothing); settings change while
   needs-config/auth retries once after 1 s. Turning the plugin's signed-in
-  switch on or off rebuilds the page. An `authFailed` / `authRequired` strip
+  switch on or off, or clearing the cookies, rebuilds the source page, album /
+  playlist / artist pages, search (the results kept for 5 minutes go too),
+  genre list, paged pages and the pasted-link page of that plugin only
+  (`watchPageScripts` / `watchWebSession`). An `authFailed` / `authRequired` strip
   says the sign-in or key was refused; its button opens the plugin page at the
   top when the switch is on, else at the settings. Saves active tab in `online.lastTabs`
   (cap 50); schedules via `BrowseScheduler` (pauses on `onCancel`).

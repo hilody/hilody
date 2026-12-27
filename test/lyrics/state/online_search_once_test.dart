@@ -130,21 +130,6 @@ void main() {
     expect(h.container.read(storedTrackLyricsProvider(song)), _autoOff);
   });
 
-  test('every source off: it says so, and asks none', () async {
-    final off = LyricsHarness();
-    addTearDown(off.dispose);
-    // A plugin installed from a file starts switched off.
-    await off.installLyrics('lrclib', fromRepo: false);
-    final id = await off.addSongRow('a.mp3');
-    await off.container.read(lyricsAutoSearchProvider.notifier).set(false);
-    off.container.listen(playingLyricsProvider, (_, _) {});
-    TrackLyrics now() => off.container.read(playingLyricsProvider).lyrics;
-    await playUntilOff(id, on: off);
-    off.container.read(lyricsSearchOnceProvider.notifier).add(id);
-    expect(now(), const LyricsNotFound(asked: 0, off: 1));
-    expect(off.runner.calls, isEmpty);
-  });
-
   test('a song whose file could not be read stays as it was', () async {
     final broken = LyricsHarness(
       extra: [

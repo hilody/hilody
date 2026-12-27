@@ -25,7 +25,6 @@ import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_draw_views.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_preview_card.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_previews.dart';
-import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_skin_sheet.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../integration_test/support/seek_bleed_bounds.dart';
@@ -224,94 +223,82 @@ void main() {
     expect(widenedBarRect.right, closeTo(slotRect.right + 8, 0.01));
   });
 
-  testWidgets(
-    'Settings preview card and skin customise sheet pass 12; style cards keep 0',
-    (tester) async {
-      final snail = InstalledSkinSeekStyle(
-        installId: 'skin-${1.toRadixString(16).padLeft(32, '0')}',
-        name: 'Snail',
-        version: 1,
-        sha256: 'sha-snail',
-        revision: 1,
-        spec: const SeekbarSpec(
-          track: FlatTrack(),
-          primary: SkinRgbColor(0xFF4FD8),
-          glow: 4,
+  testWidgets('Settings preview card passes 12; style cards keep 0', (
+    tester,
+  ) async {
+    final snail = InstalledSkinSeekStyle(
+      installId: 'skin-${1.toRadixString(16).padLeft(32, '0')}',
+      name: 'Snail',
+      version: 1,
+      sha256: 'sha-snail',
+      revision: 1,
+      spec: const SeekbarSpec(
+        track: FlatTrack(),
+        primary: SkinRgbColor(0xFF4FD8),
+        glow: 4,
+      ),
+    );
+    await pumpSettings(
+      tester,
+      location: SettingsPaths.seekBar,
+      size: const Size(420, 900),
+      reduceMotion: true,
+      scaffold: true,
+      overrides: [
+        installedSkinSeekStylesProvider.overrideWith(
+          () => _InstalledSkinStyles([snail]),
         ),
-      );
-      await pumpSettings(
-        tester,
-        location: SettingsPaths.seekBar,
-        size: const Size(420, 900),
-        reduceMotion: true,
-        overrides: [
-          installedSkinSeekStylesProvider.overrideWith(
-            () => _InstalledSkinStyles([snail]),
-          ),
-        ],
-      );
-      await settleIo(tester);
+      ],
+    );
+    await settleIo(tester);
 
-      // Settings preview card passes 12.
-      expect(find.byType(SeekPreviewCard), findsOneWidget);
-      expect(_seekBarBleed(tester, find.byType(SeekPreviewCard)), 12);
+    // Settings preview card passes 12.
+    expect(find.byType(SeekPreviewCard), findsOneWidget);
+    expect(_seekBarBleed(tester, find.byType(SeekPreviewCard)), 12);
 
-      // Built-in style card previews (SeekStylePreview) keep bleed 0, and
-      // installed skin cards render static preview images rather than live
-      // SeekDrawPreview widgets.
-      expect(find.byType(SeekStylePreview), findsWidgets);
-      for (
-        var i = 0;
-        i < find.byType(SeekStylePreview).evaluate().length;
-        i++
-      ) {
-        expect(_seekBarBleed(tester, find.byType(SeekStylePreview).at(i)), 0);
+    // Built-in style card previews (SeekStylePreview) keep bleed 0, and
+    // installed skin cards render static preview images rather than live
+    // SeekDrawPreview widgets.
+    expect(find.byType(SeekStylePreview), findsWidgets);
+    for (var i = 0; i < find.byType(SeekStylePreview).evaluate().length; i++) {
+      expect(_seekBarBleed(tester, find.byType(SeekStylePreview).at(i)), 0);
+    }
+    expect(find.byType(SeekDrawPreview), findsNothing);
+
+    // The skin layer is widened by 2 * 12 over the gesture area, and no
+    // repaint boundary inside the card clips it.
+    await tester.ensureVisible(find.text(snail.name));
+    await tester.pump();
+    await tester.longPress(find.text(snail.name));
+    await tester.pumpAndSettle();
+    await settleIo(tester);
+    final layer = find.descendant(
+      of: find.byType(SeekPreviewCard),
+      matching: find.byType(KSeekSkinLayer),
+    );
+    expect(layer, findsOneWidget);
+    final layerBox = tester.renderObject<RenderBox>(layer);
+    final barBox = tester.renderObject<RenderBox>(
+      find.descendant(
+        of: find.byType(SeekPreviewCard),
+        matching: find.byType(KSeekGestureArea),
+      ),
+    );
+    expect(layerBox.size.width, closeTo(barBox.size.width + 24, 0.01));
+    final layerRect = layerBox.localToGlobal(Offset.zero) & layerBox.size;
+    var sawBoundary = false;
+    RenderObject? node = layerBox.parent;
+    while (node != null && node is! RenderSliver) {
+      if (node is RenderRepaintBoundary) {
+        sawBoundary = true;
+        final rect = node.localToGlobal(Offset.zero) & node.size;
+        expect(rect.left, lessThanOrEqualTo(layerRect.left + 0.01));
+        expect(rect.right, greaterThanOrEqualTo(layerRect.right - 0.01));
       }
-      expect(find.byType(SeekDrawPreview), findsNothing);
-
-      // Open skin customise sheet via long-press on the skin card.
-      await tester.ensureVisible(find.text(snail.name));
-      await tester.pump();
-      await tester.longPress(find.text(snail.name));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(SeekBarSkinSheet), findsOneWidget);
-      expect(_seekBarBleed(tester, find.byType(SeekBarSkinSheet)), 12);
-
-      // Verify the sheet's KSeekSkinLayer is widened by 2 * 12 over the inner
-      // gesture area and no narrow RepaintBoundary sits between the layer and
-      // KCustomiseSheetFrame.
-      final layer = find.descendant(
-        of: find.byType(SeekBarSkinSheet),
-        matching: find.byType(KSeekSkinLayer),
-      );
-      expect(layer, findsOneWidget);
-      final layerBox = tester.renderObject<RenderBox>(layer);
-      final barBox = tester.renderObject<RenderBox>(
-        find.descendant(
-          of: find.byType(SeekBarSkinSheet),
-          matching: find.byType(KSeekGestureArea),
-        ),
-      );
-      expect(layerBox.size.width, closeTo(barBox.size.width + 24, 0.01));
-
-      final layerRect = layerBox.localToGlobal(Offset.zero) & layerBox.size;
-      final sheetStop = tester.renderObject(find.byType(KCustomiseSheetFrame));
-      var sawBoundary = false;
-      RenderObject? node = layerBox.parent;
-      while (node != null) {
-        if (node is RenderRepaintBoundary) {
-          sawBoundary = true;
-          final rect = node.localToGlobal(Offset.zero) & node.size;
-          expect(rect.left, lessThanOrEqualTo(layerRect.left + 0.01));
-          expect(rect.right, greaterThanOrEqualTo(layerRect.right - 0.01));
-        }
-        if (identical(node, sheetStop)) break;
-        node = node.parent;
-      }
-      expect(sawBoundary, isTrue);
-    },
-  );
+      node = node.parent;
+    }
+    expect(sawBoundary, isTrue);
+  });
 
   group('seekBleedFrameFor / skinLayerFitsBleedFrame selfcheck helper', () {
     const inner = Rect.fromLTWH(40, 100, 300, 72);

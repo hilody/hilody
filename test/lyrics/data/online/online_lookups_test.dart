@@ -32,6 +32,7 @@ void main() {
   void miss(String id) => r.runner.answer(id, 'search', searchAnswer([]));
 
   test('sources are asked in order and the first result stops it', () async {
+    // All three go at once; the answers are taken in the order they came.
     r.sources = [fakeSource('a'), fakeSource('b'), fakeSource('c')];
     miss('a');
     found('b');
@@ -40,7 +41,7 @@ void main() {
     await r.settle();
     expect(r.runner.callsOf('a'), 1);
     expect(r.runner.callsOf('b'), 1);
-    expect(r.runner.callsOf('c'), 0);
+    expect(r.runner.callsOf('c'), 1);
     final saved = await rows();
     expect(
       [for (final x in saved) (x.providerId, x.status)],
@@ -162,7 +163,7 @@ void main() {
       r.clock = r.clock.add(const Duration(seconds: 61));
       r.lookups.watch(songTarget());
       await r.settle();
-      expect(r.runner.calls, hasLength(3));
+      expect(r.runner.calls, hasLength(4));
       expect((await rows()).single.providerId, 'a');
       expect(r.outcomes, isEmpty);
     },
@@ -180,18 +181,25 @@ void main() {
   });
 
   test(
-    'the last watcher leaving cancels the run and asks no further source',
+    'the last watcher leaving cancels the runs and asks no further source',
     () async {
-      r.sources = [fakeSource('a'), fakeSource('b')];
-      r.runner.blockUntilCancelled('a', 'search');
-      found('b');
+      r.sources = [
+        for (final id in ['a', 'b', 'c', 'd']) fakeSource(id),
+      ];
+      for (final id in ['a', 'b', 'c']) {
+        r.runner.blockUntilCancelled(id, 'search');
+      }
+      found('d');
       final w = r.lookups.watch(songTarget());
       await r.settle();
       expect(r.runner.callsOf('a'), 1);
       w.release();
       await r.settle();
-      expect(r.runner.cancelled.single.installId, 'a');
-      expect(r.runner.callsOf('b'), 0);
+      expect(
+        [for (final c in r.runner.cancelled) c.installId],
+        ['a', 'b', 'c'],
+      );
+      expect(r.runner.callsOf('d'), 0);
       expect(await rows(), isEmpty);
       expect(r.outcomes, isEmpty);
     },

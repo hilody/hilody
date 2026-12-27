@@ -31,13 +31,15 @@ final _own = const LyricsSource(
   item: _item,
 );
 
-OnlineCacheEntry _row(String id, {required bool synced}) => OnlineCacheEntry(
-  providerId: id,
-  fetchedAt: _now,
-  found: true,
-  remoteId: id == 'own' ? 'i1' : 'r-$id',
-  text: OnlineText([LyricLine(Duration.zero, 'w-$id')], synced: synced),
-);
+OnlineCacheEntry _row(String id, {required bool synced, int? durationMs}) =>
+    OnlineCacheEntry(
+      remoteDurationMs: durationMs,
+      providerId: id,
+      fetchedAt: _now,
+      found: true,
+      remoteId: id == 'own' ? 'i1' : 'r-$id',
+      text: OnlineText([LyricLine(Duration.zero, 'w-$id')], synced: synced),
+    );
 
 OnlineCacheEntry _miss(String id) =>
     OnlineCacheEntry(providerId: id, fetchedAt: _now);
@@ -103,7 +105,7 @@ void main() {
     test('a synced result below beats them and asks nothing more', () {
       final r = _resolve(
         [_plugin('a'), _plugin('b'), _plugin('c')],
-        [_row('a', synced: false), _row('b', synced: true)],
+        [_row('a', synced: false), _row('b', synced: true, durationMs: 200000)],
       );
       expect(_from(r), 'b:synced');
       expect(r.needsLookup, isFalse);

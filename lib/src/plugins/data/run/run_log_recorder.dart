@@ -53,8 +53,13 @@ class RunLogRecorder {
       final console = streaming || !request.logText
           ? const <String>[]
           : result?.logs ?? const <String>[];
-      final kind = _kindOf(outcome, hasConsole: console.isNotEmpty);
+      var kind = _kindOf(outcome, hasConsole: console.isNotEmpty);
       if (kind == null) return;
+      // The script could only say `network`: the log names the real cause.
+      if (kind == RunErrorKind.network.name &&
+          _fetchFailureOf(outcome)?.kind == FetchFailureKind.tls) {
+        kind = 'tls';
+      }
       final redactor = LogRedactor(
         schema: prepared.configSchema,
         storedConfig: prepared.storedConfig,

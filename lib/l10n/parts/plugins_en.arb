@@ -1062,6 +1062,7 @@
   "pluginsLogsKindOutputTooLarge": "result too large",
   "pluginsLogsKindInternal": "internal error",
   "pluginsLogsKindNetwork": "network error",
+  "pluginsLogsKindTls": "secure connection failed",
   "pluginsLogsKindUnavailable": "no longer on the source",
   "pluginsLogsKindUnsupported": "not supported",
   "pluginsLogsKindOther": "{kind}",
