@@ -25,6 +25,7 @@ import 'package:hilody/src/playback/state/track_info_providers.dart';
 import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
 import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
 import 'package:hilody/src/text/domain/line_reading.dart';
+import 'package:hilody/src/text/domain/reading_segment.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -110,7 +111,17 @@ Override _readings(Map<String, String> byText) =>
           language: 'ja',
           byText: {
             for (final MapEntry(key: line, value: text) in byText.entries)
-              line: LineReading(text: text),
+              line: LineReading(
+                text: text,
+                segments: [
+                  ReadingSegment(
+                    srcStart: 0,
+                    srcEnd: line.length,
+                    readStart: 0,
+                    readEnd: text.length,
+                  ),
+                ],
+              ),
           },
         ),
       ),
@@ -440,6 +451,28 @@ void main() {
       );
       await tester.pumpWidget(const SizedBox());
     }
+  });
+
+  testWidgets('the credit under lines of a wide row starts where they do', (
+    tester,
+  ) async {
+    final lyrics = Lyrics(
+      lines: syncedLyrics(3).lines,
+      synced: true,
+      origin: LyricsOrigin.tag,
+    );
+    double left(Finder of) => tester.getRect(of).left;
+    await _screen(
+      tester,
+      _skin(const LyricsList(activeLine: CodeActiveLine.band)),
+      lyrics: lyrics,
+      still: true,
+      translation: 'Đi đi',
+    );
+    expect(
+      left(find.byType(LyricsCreditLine)),
+      greaterThanOrEqualTo(left(find.text('Line 0', findRichText: true))),
+    );
   });
 
   testWidgets('a marker lies behind the sung words, whole and row by row, '
