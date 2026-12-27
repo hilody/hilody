@@ -37,7 +37,7 @@ class SourcePageController extends Notifier<SourcePageState> {
 
   @override
   SourcePageState build() {
-    final scripts = ref.watch(onlineSourceScriptsProvider(key.installId));
+    final scripts = watchPageScripts(ref, key.installId);
     final row = ref.watch(installedPluginProvider(key.installId)).value;
     if (scripts is! SourceReady ||
         row == null ||

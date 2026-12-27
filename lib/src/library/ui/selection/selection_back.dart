@@ -55,6 +55,8 @@ class _SelectionBackScopeState extends ConsumerState<SelectionBackScope> {
       mounted &&
       ref.read(librarySelectionProvider).expanded &&
       ModalRoute.of(context)?.isCurrent != false &&
+      // Offstage under the web page.
+      TickerMode.valuesOf(context).enabled &&
       // Now Playing covers the shell's selection bar; a bar hosted above it
       // (the mobile queue sheet) still answers Back and Esc first.
       (widget.aboveNowPlaying || !ref.read(nowPlayingPanelProvider).open);

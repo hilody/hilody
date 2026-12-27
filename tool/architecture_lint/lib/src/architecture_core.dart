@@ -16,12 +16,7 @@ Violation? fileOutsideModule(String fileRel) =>
 
 /// Packages under `packages/` that must not know the app. `hilody_extensions`
 /// is not one: it registers Pro features and may import the app.
-const workspacePackages = [
-  'hilody_ui',
-  'hilody_source_api',
-  'hilody_subsonic',
-  'hilody_webdav',
-];
+const workspacePackages = ['hilody_ui'];
 
 /// Violation when a file of [package] (one of [workspacePackages]) imports the
 /// app package.

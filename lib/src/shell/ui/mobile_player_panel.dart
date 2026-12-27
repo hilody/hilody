@@ -640,7 +640,7 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
               key: _stackKey,
               fit: StackFit.expand,
               children: [
-                PanelCoveredLayer(
+                KCoveredLayer(
                   up: isUp,
                   covered: _behindCovered,
                   child: widget.child,
@@ -678,7 +678,7 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
                               child: Stack(
                                 fit: StackFit.expand,
                                 children: [
-                                  PanelCoveredLayer(
+                                  KCoveredLayer(
                                     up: _showQueue,
                                     covered: _stage == 2 && isSettled,
                                     showsAround:

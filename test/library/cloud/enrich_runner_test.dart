@@ -369,6 +369,7 @@ void main() {
         hasFileNames: false,
         refreshesSongs: false,
         loginInKeyring: false,
+        songsDirectlyInFolder: false,
       ),
       scheduleReread: scheduled.add,
       fetchStoredCover: (_, uid, ref, _) async => asked.add((uid, ref)),

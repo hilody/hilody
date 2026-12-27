@@ -23,7 +23,7 @@ class StoreActions {
     this.onOpenPlugin,
     this.onInstall,
     this.onUpdate,
-    this.onReview,
+    this.onOpenUpdate,
     this.onRemove,
     this.onUpdateAll,
     this.onInstallFromFile,
@@ -39,8 +39,8 @@ class StoreActions {
   /// [Cập nhật] of an update row.
   final void Function(BuildContext context, StoreRowView row)? onUpdate;
 
-  /// [Xem] of an update row that adds hosts or permissions.
-  final void Function(BuildContext context, StoreRowView row)? onReview;
+  /// A tap on an update row: the update screen.
+  final void Function(BuildContext context, StoreRowView row)? onOpenUpdate;
 
   /// The trash button of an installed row.
   final void Function(BuildContext context, StoreRowView row)? onRemove;
@@ -72,7 +72,7 @@ StoreActions _wiredStoreActions(Ref ref) {
       name: row.name,
       kind: row.kind,
     ),
-    onReview: (context, row) => reviewPluginUpdate(
+    onOpenUpdate: (context, row) => openPluginUpdate(
       context,
       ops(),
       installId: row.installId,

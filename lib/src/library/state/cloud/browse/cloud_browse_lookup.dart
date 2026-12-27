@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/misc.dart' show ProviderException;
 import '../../../../database/remote_library_folders.dart';
 import '../../../../database/state/database_providers.dart';
 import '../../../data/cloud/browse/account_browse_runner.dart';
+import '../../../../extension/domain/cloud_source_block.dart';
+import '../../../../extension/state/extension_providers.dart';
 import '../../../data/cloud/cloud_accounts_query.dart';
 import '../cloud_account_states_impl.dart';
 import 'one_shot_storage_lookup.dart';
@@ -15,6 +17,24 @@ SourceError browseOperationError(Object error, String operation) {
   if (error is SourceError) return error;
   Logger('cloud.browse').warning('$operation failed (${error.runtimeType})');
   return const SourceError(SourceErrorKind.protocol);
+}
+
+/// Calls [retry] once the Pro lock of [kind] opens again, when [failed] became
+/// true under it. What had failed before the lock is left to the user.
+void retryAfterUnlock(
+  Ref ref,
+  String kind, {
+  required bool Function() failed,
+  required void Function() retry,
+}) {
+  var failedBefore = false;
+  ref.listen(cloudSourceBlockProvider(kind), (previous, next) {
+    if (next == CloudSourceBlock.locked) {
+      failedBefore = failed();
+    } else if (previous == CloudSourceBlock.locked && !failedBefore) {
+      if (failed()) retry();
+    }
+  });
 }
 
 /// Runs [body] with the browse capability object (`LibraryCloudBrowse` and/or

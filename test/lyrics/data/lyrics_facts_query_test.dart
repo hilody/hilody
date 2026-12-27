@@ -223,6 +223,7 @@ void main() {
         hasFileNames: kind == 'x-files',
         refreshesSongs: false,
         loginInKeyring: false,
+        songsDirectlyInFolder: false,
       ),
       _ => testTraitsOf(kind),
     };

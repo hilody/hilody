@@ -91,6 +91,24 @@ void main() {
     expect(await stored(), isEmpty);
   });
 
+  test('a skill switched off does not go with the next message', () async {
+    await open(100000);
+    await pick('Be a DJ.');
+    await t.sendAndWait('hi');
+    expect(skillOf((await stored()).first.parts), isNotNull);
+    final skill = skillOf((await stored()).first.parts)!;
+
+    // The chip of the next message follows the skill just sent.
+    await t.container.read(skillOpsProvider).toggleSlash(skill.id, show: false);
+    await t.sendAndWait('again');
+    final users = [
+      for (final m in await stored())
+        if (m.role == AiMessageRole.user) m,
+    ];
+    expect(users, hasLength(2));
+    expect(users.where((m) => skillOf(m.parts) != null), hasLength(1));
+  });
+
   test('a skill with no tool goes out with the message', () async {
     await open(100000);
     final written = await t.container.read(skillOpsProvider).create((

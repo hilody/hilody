@@ -102,12 +102,14 @@ class WebViewState {
   const WebViewState({
     this.url,
     this.canGoBack = false,
+    this.canGoForward = false,
     this.loading = false,
     this.progress = 0,
     this.error,
     this.errorUrl,
     this.errorPage = false,
     this.processGone = false,
+    this.title,
   });
 
   /// The committed address: what is on screen, not what is being fetched.
@@ -116,6 +118,10 @@ class WebViewState {
   /// Back does something: there is a page before this one, or an error of a
   /// load that never got on screen to leave.
   final bool canGoBack;
+
+  /// There is a page after this one, and no error of a load that never got on
+  /// screen is shown over it.
+  final bool canGoForward;
   final bool loading;
 
   /// Load progress, 0 to 100.
@@ -132,25 +138,32 @@ class WebViewState {
   /// The render process died: the view is unusable, the screen must leave.
   final bool processGone;
 
+  /// The title the page gave itself; null until it gives one.
+  final String? title;
+
   WebViewState copyWith({
     Uri? url,
     bool? canGoBack,
+    bool? canGoForward,
     bool? loading,
     int? progress,
     ({WebErrorKind kind, Uri url})? Function()? failure,
     bool? errorPage,
     bool? processGone,
+    String? Function()? title,
   }) {
     final failed = failure?.call();
     return WebViewState(
       url: url ?? this.url,
       canGoBack: canGoBack ?? this.canGoBack,
+      canGoForward: canGoForward ?? this.canGoForward,
       loading: loading ?? this.loading,
       progress: progress ?? this.progress,
       error: failure == null ? error : failed?.kind,
       errorUrl: failure == null ? errorUrl : failed?.url,
       errorPage: errorPage ?? this.errorPage,
       processGone: processGone ?? this.processGone,
+      title: title == null ? this.title : title(),
     );
   }
 }

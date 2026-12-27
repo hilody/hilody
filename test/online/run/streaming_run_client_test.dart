@@ -65,7 +65,7 @@ void main() {
         ..answer(id, 'search', pageOk())
         ..answer(id, 'stream', streamOk())
         ..answer(id, 'autocomplete', RunOk(jsonEncode(['a'])));
-      await client.search(id, 'q');
+      await client.search(id, 'q', aiOptions: null);
       await client.stream(id, 'i');
       await client.autocomplete(id, 'q');
       final byScript = {for (final c in runner.calls) c.script: c};
@@ -73,6 +73,7 @@ void main() {
       for (final c in runner.calls) {
         expect(c.logInput, isFalse, reason: c.script);
         expect(c.kinds, {PluginKind.streaming});
+        expect(c.webSession, isTrue, reason: c.script);
       }
       expect(byScript['autocomplete']!.timeout, autocompleteTimeout);
       expect(byScript['autocomplete']!.timeout, const Duration(seconds: 5));
@@ -81,6 +82,18 @@ void main() {
       expect(byScript['autocomplete']!.persistStorage, isFalse);
       expect(byScript['search']!.persistStorage, isTrue);
       expect(byScript['stream']!.persistStorage, isTrue);
+    });
+
+    test('an AI search has no web sign-in, a lyrics run has it', () async {
+      runner
+        ..answer(id, 'search', pageOk())
+        ..answer(id, 'lyrics', pageOk());
+      await client.search(id, 'q', aiOptions: const AiRunOptions());
+      await client.lyrics(id, 'i');
+      expect(
+        [for (final c in runner.calls) (c.script, c.webSession)],
+        [('search', false), ('lyrics', true)],
+      );
     });
 
     test('a stream request is urgent unless it is a prefetch', () async {
@@ -95,8 +108,8 @@ void main() {
       runner
         ..answer(id, 'search', pageOk())
         ..answer(id, 'stream', streamOk());
-      await client.search(id, '  hello  ');
-      await client.search(id, 'q', next: 'n1', filter: 'f1');
+      await client.search(id, '  hello  ', aiOptions: null);
+      await client.search(id, 'q', next: 'n1', filter: 'f1', aiOptions: null);
       await client.stream(id, 'abc');
       await client.stream(id, 'abc', fresh: true);
       final inputs = runner.calls.map((c) => c.input).toList();
@@ -109,15 +122,18 @@ void main() {
     });
 
     test('bad arguments fail the returned future before any run', () async {
-      final emptySearch = client.search(id, '   ');
-      final longSearch = client.search(id, 'a' * 2001);
+      final emptySearch = client.search(id, '   ', aiOptions: null);
+      final longSearch = client.search(id, 'a' * 2001, aiOptions: null);
       final emptyStream = client.stream(id, '');
       await expectLater(emptySearch, throwsArgumentError);
       await expectLater(longSearch, throwsArgumentError);
       await expectLater(emptyStream, throwsArgumentError);
       expect(runner.calls, isEmpty);
       runner.answer(id, 'search', pageOk());
-      expect((await client.search(id, 'a' * 2000)), isA<OnlineOk<PageRead>>());
+      expect(
+        (await client.search(id, 'a' * 2000, aiOptions: null)),
+        isA<OnlineOk<PageRead>>(),
+      );
     });
 
     test('empty autocomplete query runs nothing', () async {
@@ -138,8 +154,8 @@ void main() {
       runner
         ..on(id, 'search', slow(pageOk()))
         ..on(id, 'stream', slow(streamOk()));
-      final s1 = client.search(id, 'one');
-      final s2 = client.search(id, 'two');
+      final s1 = client.search(id, 'one', aiOptions: null);
+      final s2 = client.search(id, 'two', aiOptions: null);
       final st = client.stream(id, 'x');
       await pumpEventQueue();
       expect(runner.calls.map((c) => c.script), ['search', 'stream']);
@@ -161,8 +177,11 @@ void main() {
         ..blockUntilCancelled(id, 'search')
         ..answer('other', 'search', pageOk());
       final cancel = RunCancel();
-      final blocked = client.search(id, 'q', cancel: cancel);
-      expect(await client.search('other', 'q'), isA<OnlineOk<PageRead>>());
+      final blocked = client.search(id, 'q', cancel: cancel, aiOptions: null);
+      expect(
+        await client.search('other', 'q', aiOptions: null),
+        isA<OnlineOk<PageRead>>(),
+      );
       cancel.cancel();
       expect(await blocked, isA<OnlineAbandoned<PageRead>>());
     });
@@ -174,7 +193,7 @@ void main() {
         ..blockUntilCancelled(id, 'search')
         ..answer(id, 'autocomplete', RunOk(jsonEncode(['a', 'b'])));
       final cancel = RunCancel();
-      final search = client.search(id, 'q', cancel: cancel);
+      final search = client.search(id, 'q', cancel: cancel, aiOptions: null);
       await pumpEventQueue();
       expect(value(await client.autocomplete(id, 'q')), ['a', 'b']);
       cancel.cancel();
@@ -235,7 +254,9 @@ void main() {
         r
           ..answer(id, 'search', RunOk(page))
           ..answer(id, 'stream', RunOk(audio));
-        final found = value(await real.search(id, 'q', next: 'n'));
+        final found = value(
+          await real.search(id, 'q', next: 'n', aiOptions: null),
+        );
         expect(found.page.sections.single.cards.single.id, '1');
         final played = value(await real.stream(id, 'x'));
         expect(
@@ -306,8 +327,8 @@ void main() {
     const secret = 'my private query';
     final long = '$secret${'a' * 2000}';
     for (final call in [
-      () => client.search(id, long),
-      () => client.search(id, '  '),
+      () => client.search(id, long, aiOptions: null),
+      () => client.search(id, '  ', aiOptions: null),
       () => client.autocomplete(id, long),
     ]) {
       expect(
@@ -327,10 +348,10 @@ void main() {
     test('while queued: abandoned, the runner never sees the call', () async {
       runner.blockUntilCancelled(id, 'search');
       final running = RunCancel();
-      final first = client.search(id, 'one', cancel: running);
+      final first = client.search(id, 'one', cancel: running, aiOptions: null);
       await pumpEventQueue();
       final queued = RunCancel();
-      final second = client.search(id, 'two', cancel: queued);
+      final second = client.search(id, 'two', cancel: queued, aiOptions: null);
       await pumpEventQueue();
       queued.cancel();
       expect(await second, isA<OnlineAbandoned<PageRead>>());
@@ -355,7 +376,7 @@ void main() {
       'rejected output: invalidOutput and one fixed-reason report',
       () async {
         runner.answer(id, 'search', const RunOk('[1]'));
-        final r = await client.search(id, 'q');
+        final r = await client.search(id, 'q', aiOptions: null);
         expect(failed(r).kind, OnlineFailureKind.invalidOutput);
         expect(runner.rejectedOutputs, hasLength(1));
         expect(runner.rejectedOutputs.single.$1, id);
@@ -391,7 +412,7 @@ void main() {
             }),
           ),
         );
-        final read = value(await client.search(id, 'q'));
+        final read = value(await client.search(id, 'q', aiOptions: null));
         expect(read.notes, isNotEmpty);
         expect(runner.rejectedOutputs.single.$3, read.rejectionSummary);
       },
@@ -406,7 +427,7 @@ void main() {
           fetchFailure: const FetchFailureInfo(kind: FetchFailureKind.network),
         ),
       );
-      final r = await client.search(id, 'q');
+      final r = await client.search(id, 'q', aiOptions: null);
       expect(failed(r).kind, OnlineFailureKind.network);
     });
 
@@ -419,7 +440,10 @@ void main() {
           fetchFailure: const FetchFailureInfo(kind: FetchFailureKind.network),
         ),
       );
-      expect(await client.search(id, 'q'), isA<OnlineOk<PageRead>>());
+      expect(
+        await client.search(id, 'q', aiOptions: null),
+        isA<OnlineOk<PageRead>>(),
+      );
     });
 
     test('an HLS stream is a playable hls answer, mp2t unsupported', () async {
@@ -439,14 +463,17 @@ void main() {
         OnlineFailureKind.authRequired,
       );
       runner.answer(id, 'search', const RunBusy());
-      expect(failed(await client.search(id, 'q')).kind, OnlineFailureKind.busy);
+      expect(
+        failed(await client.search(id, 'q', aiOptions: null)).kind,
+        OnlineFailureKind.busy,
+      );
     });
 
     test(
       'large output goes through the isolate runner, small does not',
       () async {
         runner.answer(id, 'search', pageOk(1));
-        await client.search(id, 'q');
+        await client.search(id, 'q', aiOptions: null);
         expect(isolateCalls, 0);
         runner.answer(
           id,
@@ -463,7 +490,10 @@ void main() {
             }),
           ),
         );
-        expect(await client.search(id, 'q'), isA<OnlineResult<PageRead>>());
+        expect(
+          await client.search(id, 'q', aiOptions: null),
+          isA<OnlineResult<PageRead>>(),
+        );
         expect(isolateCalls, 1);
       },
     );
@@ -481,7 +511,7 @@ void main() {
         runner
           ..on(id, 'search', firstBlocksThen(pageOk()))
           ..answer(id, 'stream', streamOk());
-        final search = client.search(id, 'q');
+        final search = client.search(id, 'q', aiOptions: null);
         await pumpEventQueue();
         final stream = client.stream(id, 'x');
         expect(await search, isA<OnlineOk<PageRead>>());
@@ -503,7 +533,7 @@ void main() {
           (_, _) => ++n <= 2 ? Completer<RunOutcome>().future : pageOk(),
         )
         ..answer(id, 'stream', streamOk());
-      final search = client.search(id, 'q');
+      final search = client.search(id, 'q', aiOptions: null);
       await pumpEventQueue();
       await client.stream(id, 'one');
       await pumpEventQueue();
@@ -519,7 +549,7 @@ void main() {
           ..blockUntilCancelled(id, 'search')
           ..answer(id, 'stream', streamOk());
         final cancel = RunCancel();
-        final search = client.search(id, 'q', cancel: cancel);
+        final search = client.search(id, 'q', cancel: cancel, aiOptions: null);
         await pumpEventQueue();
         cancel.cancel();
         await client.stream(id, 'x');
@@ -533,7 +563,7 @@ void main() {
         ..blockUntilCancelled(id, 'search')
         ..answer(id, 'stream', streamOk());
       final running = RunCancel();
-      final search = client.search(id, 'q', cancel: running);
+      final search = client.search(id, 'q', cancel: running, aiOptions: null);
       await pumpEventQueue();
       final waiting = RunCancel();
       final prefetch = client.stream(id, 'x', urgent: false, cancel: waiting);
@@ -568,7 +598,7 @@ void main() {
     final queue = InstallRunQueue();
     final c = StreamingRunClient(runner, queue: queue);
     runner.answer(id, 'search', pageOk());
-    await c.search(id, 'q');
+    await c.search(id, 'q', aiOptions: null);
     expect(queue.isIdle(id), isTrue);
   });
 
@@ -585,7 +615,7 @@ void main() {
         lockedIds: () async => {id},
       );
       runner.answer(id, 'search', pageOk());
-      final r = await lockedClient.search(id, 'q');
+      final r = await lockedClient.search(id, 'q', aiOptions: null);
       expect(failed(r).kind, OnlineFailureKind.noScript);
       expect(runner.calls, isEmpty);
     });
@@ -597,7 +627,7 @@ void main() {
         lockedIds: () async => throw StateError('db closed'),
       );
       runner.answer(id, 'search', pageOk());
-      final r = await lockedClient.search(id, 'q');
+      final r = await lockedClient.search(id, 'q', aiOptions: null);
       expect(failed(r).kind, OnlineFailureKind.noScript);
       expect(runner.calls, isEmpty);
     });
@@ -613,7 +643,12 @@ void main() {
       );
       runner.blockUntilCancelled(id, 'search');
       final running = RunCancel();
-      final first = lockedClient.search(id, 'one', cancel: running);
+      final first = lockedClient.search(
+        id,
+        'one',
+        cancel: running,
+        aiOptions: null,
+      );
       await pumpEventQueue();
       var started = false;
       final second = lockedClient.search(
@@ -649,9 +684,14 @@ void main() {
       );
       runner.blockUntilCancelled(id, 'search');
       final running = RunCancel();
-      final first = lockedClient.search(id, 'one', cancel: running);
+      final first = lockedClient.search(
+        id,
+        'one',
+        cancel: running,
+        aiOptions: null,
+      );
       await pumpEventQueue();
-      final second = lockedClient.search(id, 'two');
+      final second = lockedClient.search(id, 'two', aiOptions: null);
       await pumpEventQueue();
       fail = true;
       running.cancel();
@@ -667,7 +707,10 @@ void main() {
         lockedIds: () async => {'other'},
       );
       runner.answer(id, 'search', pageOk());
-      expect(await lockedClient.search(id, 'q'), isA<OnlineOk<PageRead>>());
+      expect(
+        await lockedClient.search(id, 'q', aiOptions: null),
+        isA<OnlineOk<PageRead>>(),
+      );
     });
   });
 
@@ -779,7 +822,7 @@ void main() {
       expect(refreshed, isEmpty);
 
       // Default caller (no aiOptions) still refreshes albums.
-      await refreshClient.search(id, 'tab');
+      await refreshClient.search(id, 'tab', aiOptions: null);
       await pumpEventQueue();
       expect(refreshed, hasLength(1));
 
@@ -788,7 +831,12 @@ void main() {
         ..blockUntilCancelled(id, 'search')
         ..answer(id, 'stream', streamOk());
       final searchCancel = RunCancel();
-      final tabSearch = refreshClient.search(id, 'tab', cancel: searchCancel);
+      final tabSearch = refreshClient.search(
+        id,
+        'tab',
+        cancel: searchCancel,
+        aiOptions: null,
+      );
       await pumpEventQueue();
       final prefetchCancel = RunCancel();
       final prefetch = refreshClient.stream(

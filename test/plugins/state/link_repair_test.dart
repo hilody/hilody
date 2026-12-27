@@ -15,7 +15,8 @@ void main() {
   late StateHarness h;
   tearDown(() => h.dispose());
 
-  test('a link repair that adds hosts reads the link again', () async {
+  // Audit 07-R03: a link plugin is repaired from its link, with no screen.
+  test('a link repair installs a newer package with other hosts', () async {
     var zip = InstallHarness.zipOf();
     h = StateHarness(fetch: (_) async => served(zip));
     await h.started();
@@ -31,18 +32,17 @@ void main() {
         .deleteFolder(id, row.packageDir!);
     await h.settled(installedPluginsProvider);
 
+    // The link now serves another plugin: it is not written as this one.
+    zip = InstallHarness.zipOf(manifest: withMeta((m) => m['name'] = 'Other'));
+    expect(
+      (await ops.repair(id) as InstallRefused).failure,
+      InstallFailure.wrongPlugin,
+    );
+
     zip = InstallHarness.zipOf(
       version: 4,
       hosts: ['music.example.com', 'new.example.com'],
     );
-    expect(await ops.repair(id), isA<InstallNeedsReview>());
-    final reviewed = await held(ops.prepareUpdate(id));
-    expect(reviewed.review, isA<UpdateReview>());
-
-    // The link now serves another plugin: it is not offered as this one.
-    zip = InstallHarness.zipOf(manifest: withMeta((m) => m['name'] = 'Other'));
-    expect((await ops.prepareUpdate(id).result as Err).error, isA<EntryGone>());
-    zip = InstallHarness.zipOf(version: 4);
-    expect(await ops.install(reviewed.token), isA<Installed>());
+    expect(await ops.repair(id), isA<Installed>());
   });
 }

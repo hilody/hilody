@@ -76,7 +76,8 @@ Playable decidePlayable(PlayableRow? row) {
       cloud ? UnplayableReason.remote : UnplayableReason.removedSource,
     );
   }
-  // No origin: a blocked song must not play from a local copy.
+  // No origin: a blocked song does not play from a local copy, unless the
+  // licence has only lapsed (`LocalCopyResolver`).
   if (row.block case final block?) {
     return Unplayable(switch (block) {
       CloudSourceBlock.notRegistered => UnplayableReason.sourceNotRegistered,

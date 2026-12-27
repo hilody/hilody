@@ -71,7 +71,7 @@ void main() {
       expect(h.actions.activity.snapshot.missing[id], RestoreAction.pickFile);
     });
 
-    test('new hosts wait as "Cần xem" and nothing is installed', () async {
+    test('a newer version with new hosts is installed', () async {
       final repo = await h.addRepo({'netease': {}});
       final id = await h.installFromRepo(repo, 'netease');
       await loseFolder(id);
@@ -84,13 +84,9 @@ void main() {
 
       final outcomes = await h.actions.restorer.restoreMissing();
 
-      // The result is kept for the app's life: no package in it.
-      expect(
-        (resultOf(outcomes, id) as InstallRefused).failure,
-        InstallFailure.needsReview,
-      );
-      expect(h.actions.activity.snapshot.needsReview, {id});
-      expect(await h.files.exists((await h.rows.liveById(id))!), isFalse);
+      expect(resultOf(outcomes, id), isA<Installed>());
+      expect(h.actions.activity.snapshot.missing, isEmpty);
+      expect(await h.files.exists((await h.rows.liveById(id))!), isTrue);
     });
 
     test('Free rule: the third streaming plugin stays locked', () async {
@@ -258,7 +254,7 @@ void main() {
       final candidates = await h.actions.repairer.repair(id);
       expect(candidates, isA<Installed>());
       await h.actions.remover.remove(id);
-      final result = await h.actions.repairer.repair(id, restore: true);
+      final result = await h.actions.repairer.repair(id);
       expect((result as InstallRefused).failure, InstallFailure.pluginGone);
     });
   });

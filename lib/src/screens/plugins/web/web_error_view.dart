@@ -14,6 +14,7 @@ class WebErrorView extends StatelessWidget {
     required this.offline,
     required this.onRetry,
     required this.onOpenBrowser,
+    this.bottomInset = 0,
   });
 
   final WebErrorKind kind;
@@ -23,6 +24,9 @@ class WebErrorView extends StatelessWidget {
   final bool offline;
   final VoidCallback onRetry;
   final VoidCallback onOpenBrowser;
+
+  /// Kept free at the foot, under the floating pill.
+  final double bottomInset;
 
   @override
   Widget build(BuildContext context) {
@@ -55,19 +59,22 @@ class WebErrorView extends StatelessWidget {
     };
     return ColoredBox(
       color: Theme.of(context).colorScheme.surface,
-      child: KEmpty(
-        announce: true,
-        icon: icon,
-        title: title,
-        message: message,
-        actions: [
-          KErrorAction(label: l10n.pluginsRetry, onPressed: onRetry),
-          if (!certificate)
-            TextButton(
-              onPressed: onOpenBrowser,
-              child: Text(l10n.pluginsWebOpenBrowser),
-            ),
-        ],
+      child: Padding(
+        padding: EdgeInsets.only(bottom: bottomInset),
+        child: KEmpty(
+          announce: true,
+          icon: icon,
+          title: title,
+          message: message,
+          actions: [
+            KErrorAction(label: l10n.pluginsRetry, onPressed: onRetry),
+            if (!certificate)
+              TextButton(
+                onPressed: onOpenBrowser,
+                child: Text(l10n.pluginsWebOpenBrowser),
+              ),
+          ],
+        ),
       ),
     );
   }

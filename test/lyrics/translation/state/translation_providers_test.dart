@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/lyrics/data/translation/translation_cache_store.dart';
 import 'package:hilody/src/lyrics/domain/translation/translation_failure.dart';
 import 'package:hilody/src/lyrics/domain/translation/translation_status.dart';
@@ -60,6 +61,35 @@ void main() {
   ));
 
   group('when it runs', () {
+    test('a song kept from the AI: no AI plugin runs, and it is said; a '
+        'plain plugin still does', () async {
+      final ai = await t.install(manifest: aiManifest);
+      t.h.runner.on(ai, 'translate', (r, _) => translated(r));
+      await t.c
+          .read(appDatabaseProvider)
+          .customStatement("UPDATE sources SET kind = 'webdav'");
+      t.chooseService(ai);
+      t.show(id, ['hello']);
+      final sub = watch(id);
+      await untilStatus(sub, (s) => s is StatusFailed);
+      expect(
+        sub.read().status,
+        const TranslationStatus.failed(TranslationFailure.notForAi()),
+      );
+      t.c.read(translationCommandsProvider)
+        ..retranslate(id)
+        ..retry(id);
+      await t.settle();
+      expect(t.timers, isEmpty);
+      expect(t.h.runner.calls, isEmpty);
+
+      t.chooseService(svc);
+      await t.h.until(() => t.timers.isNotEmpty);
+      t.timers.single.fire();
+      await untilStatus(sub, (s) => s is StatusReady);
+      expect(t.h.runner.calls, hasLength(1));
+    });
+
     test('translation off: nothing is read, asked or run', () async {
       await t.turnOn(false);
       t.show(id, ['hello']);

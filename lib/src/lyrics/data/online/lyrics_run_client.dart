@@ -121,6 +121,9 @@ class LyricsRunClient {
         input: input,
         timeout: lyricsRunTimeout,
         kinds: const {PluginKind.lyrics},
+        // The AI has no lyrics call. A song it plays looks its lyrics up like
+        // the user's own, and the AI can read what is stored.
+        webSession: true,
       ),
       cancel: cancel,
     );

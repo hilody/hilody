@@ -21,6 +21,7 @@ final class CloudPagedListState<T> {
     this.offline = false,
     this.error,
     this.loadMoreFailed = false,
+    this.stalled = false,
   });
 
   final String? accountUid;
@@ -31,6 +32,9 @@ final class CloudPagedListState<T> {
   final bool offline;
   final SourceError? error;
   final bool loadMoreFailed;
+
+  /// The load stopped at [maxEmptyPages]; only the user goes on.
+  final bool stalled;
 
   bool get hasMore => nextPageToken != null;
 }
@@ -75,6 +79,12 @@ final class CloudPagedListController<T>
     if (uid == null) {
       return const CloudPagedListState();
     }
+    retryAfterUnlock(
+      ref,
+      kind,
+      failed: () => state.error != null,
+      retry: () => unawaited(state.loadMoreFailed ? loadMore() : refresh()),
+    );
     unawaited(_fetchFirst(service, uid, refresh: false));
     return CloudPagedListState<T>(accountUid: uid, loading: true);
   }
@@ -109,10 +119,10 @@ final class CloudPagedListController<T>
       loadingMore: true,
     );
     try {
-      final result = await _load(
+      final (:result, :asked, :looped, :capped) = await _loadFilled(
         service,
         uid,
-        pageToken: nextToken,
+        from: nextToken,
         refresh: false,
         seen: nextSeen,
         cancel: token,
@@ -124,20 +134,21 @@ final class CloudPagedListController<T>
           state = CloudPagedListState<T>(
             accountUid: uid,
             items: [...current.items, ...value.items],
-            nextPageToken: value.nextPageToken,
+            nextPageToken: looped ? null : value.nextPageToken,
+            stalled: capped,
           );
         case BrowseOffline():
           state = CloudPagedListState<T>(
             accountUid: uid,
             items: current.items,
-            nextPageToken: nextToken,
+            nextPageToken: asked,
             offline: true,
           );
         case BrowseFailure(:final error):
           state = CloudPagedListState<T>(
             accountUid: uid,
             items: current.items,
-            nextPageToken: nextToken,
+            nextPageToken: asked,
             error: error,
             loadMoreFailed: true,
           );
@@ -176,10 +187,10 @@ final class CloudPagedListController<T>
       );
     }
     try {
-      final result = await _load(
+      final (:result, asked: _, :looped, :capped) = await _loadFilled(
         service,
         uid,
-        pageToken: null,
+        from: null,
         refresh: refresh,
         seen: nextSeen,
         cancel: token,
@@ -191,7 +202,8 @@ final class CloudPagedListController<T>
           state = CloudPagedListState<T>(
             accountUid: uid,
             items: value.items,
-            nextPageToken: value.nextPageToken,
+            nextPageToken: looped ? null : value.nextPageToken,
+            stalled: capped,
           );
         case BrowseOffline():
           state = CloudPagedListState<T>(accountUid: uid, offline: true);
@@ -224,6 +236,36 @@ final class CloudPagedListController<T>
       _clearToken(token);
     }
   }
+
+  Future<
+    ({
+      BrowseResult<BrowsePage<T>> result,
+      String? asked,
+      bool looped,
+      bool capped,
+    })
+  >
+  _loadFilled(
+    LibraryBrowseService service,
+    String uid, {
+    required String? from,
+    required bool refresh,
+    required Set<(String, String)> seen,
+    required CancelToken cancel,
+  }) => readPastEmptyPages<BrowsePage<T>>(
+    from: from,
+    read: (pageToken) => _load(
+      service,
+      uid,
+      pageToken: pageToken,
+      refresh: refresh && pageToken == null,
+      seen: seen,
+      cancel: cancel,
+    ),
+    isEmpty: (page) => page.items.isEmpty,
+    next: (page) => page.nextPageToken,
+    failed: (e) => browseOperationError(e, 'paged list page'),
+  );
 
   CancelToken _startToken() {
     _activeCancel?.cancel();

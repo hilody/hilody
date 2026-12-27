@@ -178,12 +178,6 @@ class PackageController extends ChangeNotifier {
         prepareFailure = failure;
         phase = PackagePhase.failed;
         _changed();
-      case InstallNeedsReview(:final held):
-        // Only silent paths return this; keep nothing and ask to look again.
-        ops.discard(held.token);
-        writeFailure = InstallFailure.unexpected;
-        phase = PackagePhase.failed;
-        _changed();
     }
   }
 

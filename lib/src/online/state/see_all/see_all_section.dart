@@ -65,6 +65,16 @@ SeeAllSection? tabSeeAllSection(SourcePageState state, int tab, int section) {
   return lazy is LazyLoaded ? _resolve(s, lazy.cards, browseListRows) : null;
 }
 
+/// Whether a later page of tab [tab] can still add cards to [section]: only
+/// the last section of a tab that has a next page.
+bool tabSectionMayGrow(SourcePageState state, int tab, int section) {
+  if (state is! SourcePageReady || tab >= state.tabs.length) return false;
+  final loaded = state.tabs[tab].state;
+  if (loaded is! TabLoaded || loaded.next == null) return false;
+  final content = loaded.content;
+  return content is TabSections && section == content.sections.length - 1;
+}
+
 /// Section [section] of a loaded album, playlist or artist page. An artist
 /// page cuts its lists ([cutLists]); the others do not.
 SeeAllSection? detailSeeAllSection(

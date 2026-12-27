@@ -68,6 +68,7 @@ void main() {
       String grant = 'true',
       String flutter = 'sleep 2',
       List<String> args = const [],
+      String? tmpdir,
     }) {
       for (final name in ['integration_test.sh', 'android_writable_sdk.sh']) {
         script('repo/tool/$name', File('tool/$name').readAsStringSync());
@@ -110,6 +111,7 @@ fi''');
           'PHONE': '${tmp.path}/phone',
           'PHONE_BIN': '${tmp.path}/phone-bin',
           'LOG': log().path,
+          'TMPDIR': ?tmpdir,
         },
       );
     }
@@ -131,7 +133,9 @@ fi''');
     test('a folder it did not make is left alone', () {
       final other = File(phone('Music/hilody-it/mine.mp3'))
         ..createSync(recursive: true);
-      expect(run().exitCode, isNot(0));
+      final r = run();
+      expect(r.exitCode, isNot(0));
+      expect(r.stderr, contains('shell rm -rf /sdcard/Music/hilody-it'));
       expect(other.existsSync(), isTrue);
     });
 
@@ -150,6 +154,98 @@ fi''');
       );
       expect(run().exitCode, isNot(0));
       expect(File(phone('Music/hilody-it/a.mp3')).existsSync(), isTrue);
+    });
+
+    group('with a read-only SDK', () {
+      File override() => File('${tmp.path}/repo/pubspec_overrides.yaml');
+      File seen() => File('${tmp.path}/seen.yaml');
+      const build = r'''
+if [ "$1" = test ]; then cp pubspec_overrides.yaml ../seen.yaml; exit 1; fi''';
+
+      void sdkMode(String mode) => Process.runSync('chmod', [
+        mode,
+        '${tmp.path}/sdk/packages/integration_test',
+      ]);
+
+      ProcessResult readOnly() {
+        Directory('${tmp.path}/sdk/packages/integration_test/android')
+            .createSync(recursive: true);
+        Directory('${tmp.path}/repo').createSync();
+        sdkMode('a-w');
+        addTearDown(() => sdkMode('u+w'));
+        // The backups live under TMPDIR; keep them inside this test's folder.
+        return run(flutter: build, tmpdir: tmp.path);
+      }
+
+      void write(String text) => override()
+        ..createSync(recursive: true)
+        ..writeAsStringSync(text);
+
+      List<File> backups() => tmp
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((f) => f.path.endsWith('pubspec_overrides.yaml.orig'))
+          .toList();
+
+      test('an existing override is merged and restored after a red run', () {
+        // No final newline: the appended entry must still start a line.
+        const own = 'dependency_overrides:\n  # local\n  a:\n    path: ../a';
+        write(own);
+        final r = readOnly();
+        expect(r.exitCode, 1, reason: '${r.stderr}');
+        expect(
+          seen().readAsStringSync(),
+          startsWith('$own\n  integration_test:\n    path: '),
+        );
+        expect(override().readAsStringSync(), own);
+        expect(backups(), isEmpty);
+      });
+
+      test('without an override none is left behind', () {
+        readOnly();
+        expect(seen().readAsStringSync(), contains('integration_test:'));
+        expect(override().existsSync(), isFalse);
+      });
+
+      for (final (name, text) in [
+        ('empty', ''),
+        ('another first key', 'name: x\n'),
+        ('four-space entries', 'dependency_overrides:\n    a: any\n'),
+        ('a second top key', 'dependency_overrides:\n  a: any\nname: x\n'),
+        ('a killed run', 'dependency_overrides:\n  integration_test:\n'),
+      ]) {
+        test('refuses $name and changes nothing', () {
+          write(text);
+          final r = readOnly();
+          expect(r.exitCode, isNot(0));
+          expect(r.stderr, contains('cannot add to pubspec_overrides.yaml'));
+          expect(override().readAsStringSync(), text);
+          expect(seen().existsSync(), isFalse);
+        });
+      }
+
+      test('a refusal keeps and names the backup of a killed run', () {
+        write('dependency_overrides:\n  a: any\n');
+        // The run dies during the build, before cleanup can restore.
+        Directory('${tmp.path}/sdk/packages/integration_test/android')
+            .createSync(recursive: true);
+        Directory('${tmp.path}/repo').createSync(recursive: true);
+        sdkMode('a-w');
+        addTearDown(() => sdkMode('u+w'));
+        // Its granter goes too: left alive it would hold the output pipe.
+        run(
+          flutter: r'''
+if [ "$1" = test ]; then
+  for c in $(pgrep -P "$PPID"); do [ "$c" = $$ ] || kill -9 "$c"; done
+  kill -9 "$PPID"
+fi''',
+          tmpdir: tmp.path,
+        );
+        final backup = backups().single;
+        final r = run(tmpdir: tmp.path);
+        expect(r.stderr, contains(backup.path));
+        expect(backup.readAsStringSync(), 'dependency_overrides:\n  a: any\n');
+      });
     });
 
     test('API 32 and lower get the storage permission', () {

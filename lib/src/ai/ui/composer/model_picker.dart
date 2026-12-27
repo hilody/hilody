@@ -55,6 +55,7 @@ Future<void> showModelPicker(
   BuildContext context,
   WidgetRef ref, {
   GlobalKey? anchor,
+  bool stacked = false,
 }) async {
   final l10n = AppLocalizations.of(context);
   final view = ref.read(composerViewProvider);
@@ -64,6 +65,7 @@ Future<void> showModelPicker(
   final chosen = await showSelectionPicker<String>(
     context,
     anchor: anchor,
+    stacked: stacked,
     selected: view.model,
     title: Text(l10n.aiChatModelPickerTitle(plugin.name)),
     header: Text(l10n.aiChatModelPickerCaption),

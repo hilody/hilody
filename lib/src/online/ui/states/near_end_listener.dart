@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:material_ui/material_ui.dart';
 
 /// Calls [onNearEnd] while the vertical scroll below is within one viewport
@@ -8,10 +9,15 @@ class NearEndListener extends StatelessWidget {
     super.key,
     required this.onNearEnd,
     required this.child,
+    this.stalled = false,
   });
 
   final VoidCallback onNearEnd;
   final Widget child;
+
+  /// The last load gave up: only a new scroll by the user calls again, not
+  /// the content changing under it.
+  final bool stalled;
 
   bool _check(ScrollMetrics m) {
     if (m.axis == Axis.vertical && m.extentAfter < m.viewportDimension) {
@@ -23,9 +29,14 @@ class NearEndListener extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       NotificationListener<ScrollNotification>(
-        onNotification: (n) => _check(n.metrics),
+        onNotification: (n) =>
+            !stalled ||
+                n is UserScrollNotification &&
+                    n.direction == ScrollDirection.reverse
+            ? _check(n.metrics)
+            : false,
         child: NotificationListener<ScrollMetricsNotification>(
-          onNotification: (n) => _check(n.metrics),
+          onNotification: (n) => stalled ? false : _check(n.metrics),
           child: child,
         ),
       );

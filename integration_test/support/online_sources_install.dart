@@ -103,6 +103,5 @@ Future<({String? id, String how, String? failure})> ensureInstalled(
       how: 'failed',
       failure: 'prepare failed: ${failure.runtimeType}',
     ),
-    _ => (id: null, how: 'failed', failure: done.runtimeType.toString()),
   };
 }

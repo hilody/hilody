@@ -11,9 +11,8 @@ import 'updater.dart';
 
 final _log = Logger('plugin_update');
 
-/// Updates every eligible plugin, one after the other. An item that needs
-/// review is skipped without a download; a failure is recorded and the run
-/// goes on. Progress is in [PluginActivity] (`updateAll`).
+/// Updates every eligible plugin, one after the other. A failure is recorded
+/// and the run goes on. Progress is in [PluginActivity] (`updateAll`).
 class PluginUpdateAll {
   PluginUpdateAll({
     required this._rows,
@@ -60,11 +59,7 @@ class PluginUpdateAll {
       for (final update in updates) {
         final id = update.row.installId;
         onStart?.call(id);
-        // Flagged ones are not downloaded again.
-        final result =
-            update.needsReview || _activity.snapshot.needsReview.contains(id)
-            ? const InstallRefused(InstallFailure.needsReview)
-            : await _updater.update(id, keepForReview: false);
+        final result = await _updater.update(id);
         onDone?.call(id, result);
         state = UpdateAllState(
           running: true,

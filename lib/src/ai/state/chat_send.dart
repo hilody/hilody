@@ -39,10 +39,13 @@ final class VariableIssue extends SendIssue {
 
 /// An attached chip whose data is not available now.
 final class ChipUnavailable extends SendIssue {
-  const ChipUnavailable(this.chip, this.reason);
+  const ChipUnavailable(this.chip, this.reason, {this.notForAi = false});
 
   final ChipPart chip;
   final String reason;
+
+  /// Refused because the source keeps its songs from the AI.
+  final bool notForAi;
 }
 
 /// An attached chip whose privacy group is off.
@@ -255,8 +258,8 @@ Future<PreparedMessage> prepareMessage({
           ..add(data);
       case ChipBlocked(:final group):
         issues.add(ChipGroupOff(chip, group));
-      case ChipMissing(:final reason):
-        issues.add(ChipUnavailable(chip, reason));
+      case ChipMissing(:final reason, :final notForAi):
+        issues.add(ChipUnavailable(chip, reason, notForAi: notForAi));
     }
   }
   final fill = await fillVariables(

@@ -70,7 +70,11 @@ void main() {
     tester,
   ) async {
     await _open(tester);
-    await tester.tap(find.text('Clear').last);
+    await tester.tap(
+      find.byWidgetPredicate(
+        (w) => w is KIconButton && w.tooltip == 'Clear saved transliterations',
+      ),
+    );
     await tester.pumpAndSettle();
     expect(
       find.textContaining(

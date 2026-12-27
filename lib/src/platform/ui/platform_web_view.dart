@@ -1,4 +1,5 @@
-/// The in-app web page: the only file that imports the WebView packages.
+/// The in-app web page. Besides it only `data/web_session_cookies.dart`
+/// imports the WebView package.
 library;
 
 import 'dart:async';
@@ -70,6 +71,9 @@ class WebViewSession extends ChangeNotifier {
   /// Whether the engine has a page to go back to.
   var _historyBack = false;
 
+  /// Whether the engine has a page to go forward to.
+  var _historyForward = false;
+
   /// Host and port whose certificate was last refused.
   (String, int)? _rejected;
 
@@ -84,6 +88,9 @@ class WebViewSession extends ChangeNotifier {
   Future<void>? _closing;
   var _released = false;
   var _processDead = false;
+
+  /// Whether the page is meant to be paused; a view made later takes it over.
+  var _paused = false;
 
   /// ■ was the last word: nothing may start the load on its own.
   var _stopped = false;
@@ -124,6 +131,14 @@ class WebViewSession extends ChangeNotifier {
     _emit(_state.copyWith(failure: () => null));
     if (pending) return;
     await _quiet(() async => _controller?.goBack());
+  }
+
+  /// Like [goBack], towards the pages left by going back.
+  Future<void> goForward() async {
+    if (closed || !_state.canGoForward) return;
+    _loadFailed = false;
+    _emit(_state.copyWith(failure: () => null));
+    await _quiet(() async => _controller?.goForward());
   }
 
   Future<void> reload() async {
@@ -207,13 +222,15 @@ class WebViewSession extends ChangeNotifier {
 
   void _viewRemoved() => _closing ??= _close(viewGone: true);
 
-  Future<void> _pause() => _setPaused(true);
-  Future<void> _resume() => _setPaused(false);
-
   /// iOS has no pause for a page and stops it with the app, except while the
   /// app plays in the background: then the page's sound must be held.
   Future<void> _setPaused(bool paused) async {
-    if (closed) return;
+    if (closed || paused == _paused) return;
+    _paused = paused;
+    await _applyPaused(paused);
+  }
+
+  Future<void> _applyPaused(bool paused) async {
     await _quiet(() async {
       final controller = _controller;
       if (defaultTargetPlatform == TargetPlatform.iOS) {
@@ -269,14 +286,12 @@ class WebViewSession extends ChangeNotifier {
 
   void _emit(WebViewState next) {
     if (closed) return;
+    // An error of a load that never got on screen.
+    final pending = next.errorUrl != null && !_errorCommitted && !_errorPage;
     _state = next.copyWith(
       errorPage: _errorPage,
-      canGoBack:
-          _historyBack ||
-          (next.errorUrl != null &&
-              !_errorCommitted &&
-              !_errorPage &&
-              next.url != null),
+      canGoForward: _historyForward && !pending,
+      canGoBack: _historyBack || (pending && next.url != null),
     );
     notifyListeners();
   }
@@ -329,8 +344,11 @@ class WebViewSession extends ChangeNotifier {
     }
     _emit(next);
     var back = false;
+    var forward = false;
     await _quiet(() async => back = await controller.canGoBack());
+    await _quiet(() async => forward = await controller.canGoForward());
     _historyBack = back;
+    _historyForward = forward;
     _emit(_state);
   }
 
@@ -379,6 +397,7 @@ class WebViewSession extends ChangeNotifier {
       if (closed) return;
     }
     _controller = controller;
+    if (_paused) await _applyPaused(true);
     if (!_stopped) await load(_target);
   }
 
@@ -417,7 +436,9 @@ class WebViewSession extends ChangeNotifier {
     return PlatformInAppWebViewWidget(
       PlatformInAppWebViewWidgetCreationParams(
         initialSettings: InAppWebViewSettings(
-          useHybridComposition: true,
+          // Drawn through a texture: a dragged page then moves far more
+          // smoothly on a real phone.
+          useHybridComposition: false,
           javaScriptEnabled: true,
           domStorageEnabled: true,
           javaScriptBridgeEnabled: false,
@@ -455,6 +476,7 @@ class WebViewSession extends ChangeNotifier {
               loading: true,
               progress: 0,
               failure: url == _state.errorUrl ? null : () => null,
+              title: () => null,
             ),
           );
         },
@@ -475,6 +497,9 @@ class WebViewSession extends ChangeNotifier {
             return;
           }
           _emit(_state.copyWith(loading: false));
+        },
+        onTitleChanged: (_, title) {
+          if (!closed) _emit(_state.copyWith(title: () => title));
         },
         // A link tapped in the page reports only progress until it commits.
         // 100 also ends the loads that stop without any other call.
@@ -619,13 +644,18 @@ class WebViewSession extends ChangeNotifier {
   }
 }
 
-/// Shows the page of [session] and pauses it while the app is in the
-/// background. Call [WebViewSession.close] and wait for it before removing
+/// Shows the page of [session] and pauses it while [paused] or while the app is
+/// in the background. Call [WebViewSession.close] and wait for it before removing
 /// this widget.
 class PlatformWebView extends StatefulWidget {
-  const PlatformWebView({super.key, required this.session});
+  const PlatformWebView({
+    super.key,
+    required this.session,
+    this.paused = false,
+  });
 
   final WebViewSession session;
+  final bool paused;
 
   @override
   State<PlatformWebView> createState() => _PlatformWebViewState();
@@ -633,20 +663,32 @@ class PlatformWebView extends StatefulWidget {
 
 class _PlatformWebViewState extends State<PlatformWebView> {
   late final AppLifecycleListener _lifecycle;
+  var _background = false;
 
   @override
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(
-      onPause: () => unawaited(widget.session._pause()),
-      onResume: () => unawaited(widget.session._resume()),
+      onPause: () => _setBackground(true),
+      onResume: () => _setBackground(false),
     );
+    _sync();
   }
+
+  void _setBackground(bool background) {
+    _background = background;
+    _sync();
+  }
+
+  /// The page runs again only once neither reason to pause it is left.
+  void _sync() =>
+      unawaited(widget.session._setPaused(widget.paused || _background));
 
   @override
   void didUpdateWidget(PlatformWebView old) {
     super.didUpdateWidget(old);
     if (old.session != widget.session) old.session._viewRemoved();
+    _sync();
   }
 
   @override

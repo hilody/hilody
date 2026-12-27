@@ -54,7 +54,9 @@ class FolderMenuData {
   String get path {
     final folder = this.folder.local;
     if (folder == null) {
-      return key.isEmpty ? this.folder.accountName : key;
+      if (key.isEmpty) return this.folder.accountName;
+      // Such a key is an id of the source.
+      return this.folder.songsDirectly ? name : key;
     }
     final root = folder.root.endsWith('/')
         ? folder.root.substring(0, folder.root.length - 1)

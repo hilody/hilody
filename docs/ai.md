@@ -254,6 +254,43 @@ the error and stack trace while storing `'tool failed'`.
       only the turn that read a source: after the user's next message, a
       destructive Auto-mode write runs without a card again. Signed-in source
       plugins send requests with the user's configured account.
+    - **Web sign-in:** the AI's own source runs never carry the plugin's
+      signed-in web session. A song the AI plays or queues is the user's
+      playback: `stream` and the automatic lyrics lookup run as for the user's
+      own, with the session when it is allowed, and may count in the account's
+      history on the site. The AI gets no `stream` answer, but `get_lyrics`
+      reads the lyrics that lookup stored.
+
+## Sources kept from the AI
+
+A cloud source registers `CloudSourceEntry.sharesWithAi` (default true). With
+false, nothing about its songs reaches the AI. `aiSourceKinds` is the allow
+list (`local`, `plugin`, registered sources that share), so an unknown kind is
+refused; `runHilody` overrides `aiSourceKindsProvider` with it.
+
+- Reads by the assistant go through `aiTrackLookupProvider`,
+  `aiTrackSearchProvider` and `libraryOverviewReaderProvider`, never
+  `trackLookupProvider` / `trackSearchProvider`. A blocked song is then "not
+  found" or "(unavailable)", like a hidden one.
+- What does not read through them asks `aiSourceFilterProvider`
+  (`ToolEnv.aiFilter`): chips (scope ids are filtered before the 200-row cut,
+  a chip with nothing left is `ChipNotForAi` and its label is not sent),
+  `list_playlists` counts, the playing position and length, the queue (its
+  entries, `current`, length and the playing song's place), the stats ranks,
+  a selection before it is cut (`allowedForAi`) and a cut selection's total.
+- While no source is kept from the AI, every statement is the unfiltered one
+  (`narrowingKinds`), so it keeps its indexes.
+- Known limit: a chat already held is sent again as it was. If a source that
+  shared with the AI stops sharing, song names in earlier tool results and data
+  of that conversation still go out with later turns. A source that never
+  shared is not affected.
+- "Ask AI" is dimmed with its reason when every song is blocked
+  (`menuEnvForAi`, `aiBlockedTrackProvider`). AI translation and reading do not
+  run on such a song ([lyrics-translation.md](lyrics-translation.md)).
+
+**A new way of sending library data to a plugin must use one of these.**
+`test/ai/data/ai_blocked_sources_test.dart` runs every registered tool over a
+mixed library; a tool with required arguments has to declare them there.
 
 ## Prompt input, variables, and untrusted-data fencing
 
@@ -298,7 +335,7 @@ the error and stack trace while storing `'tool failed'`.
   fine without it, or parts over `partsJsonBytes`, gives `SendSkillTooLarge`
   and stores nothing.
 - **What shows is what is sent (`composer_skill.dart`):** `activeSkill` is the
-  one rule for the chip and the send. After a failed read the chip is empty, so
+  one rule for the chip and the send; a skill switched off is none. After a failed read the chip is empty, so
   the next send only reads again, shows the skill and fails ("could not send");
   the one after it goes.
 - **Untrusted-data fence (`data_fence.dart`):** Track tags, lyrics, playlist

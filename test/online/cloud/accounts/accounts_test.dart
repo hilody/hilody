@@ -2144,7 +2144,7 @@ class _PostCommitFailRepo extends CloudAccountRepository {
   final Future<void> _afterCommit;
 
   @override
-  Future<void> remove(String uid) async {
+  Future<bool> remove(String uid) async {
     await sync.exclusive(
       uid,
       () => db.transaction(() async {
@@ -2154,6 +2154,7 @@ class _PostCommitFailRepo extends CloudAccountRepository {
     );
     if (!_entered.isCompleted) _entered.complete();
     await _afterCommit;
+    return true;
   }
 }
 

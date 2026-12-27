@@ -10,6 +10,7 @@ import 'package:hilody/src/online/state/browse/source_page_controller.dart';
 import 'package:hilody/src/online/state/browse/source_page_state.dart';
 import 'package:hilody/src/online/state/browse/tab_state.dart';
 import 'package:hilody/src/online/state/online_browse_providers.dart';
+import 'package:hilody/src/platform/state/device_id_provider.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 
@@ -45,6 +46,7 @@ class BrowseRig {
     container = ProviderContainer(
       overrides: [
         onlineBrowseClientProvider.overrideWithValue(client),
+        deviceIdProvider.overrideWithValue('test-device'),
         settingsStoreProvider.overrideWithValue(store),
         installedPluginsProvider.overrideWith((ref) => const Stream.empty()),
         onlineSourceScriptsProvider(sourceId)

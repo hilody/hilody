@@ -332,3 +332,18 @@ fn a_script_can_declare_its_own_sleep_or_console_helpers() {
     assert_eq!(r.output_json, r#"["mine","mine too"]"#);
     assert!(r.logs.is_empty());
 }
+
+/// What the app sends for a plugin allowed to use the web sign-in.
+#[test]
+fn local_config_web_session_is_the_boolean_true() {
+    let _t = common::test();
+    let r = run(
+        "function execute() {
+           return Response.success(localConfig.getItem('webSession') === true);
+         }",
+        &[("webSession", "true")],
+        "",
+    );
+    assert_eq!(r.status, S::Ok, "{r:?}");
+    assert_eq!(r.output_json, "true");
+}

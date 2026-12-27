@@ -1,3 +1,4 @@
+import '../../library/domain/search/ai_source_filter.dart';
 import '../../lyrics/domain/lyrics_status.dart';
 import '../../media/domain/track_id.dart';
 import '../../playback/domain/now_playing.dart';
@@ -11,7 +12,10 @@ class PlaybackPortImpl implements PlaybackPort {
     required this.readNowPlaying,
     required this.readPosition,
     required this.readQueue,
+    this.aiFilter = const NoAiSourceFilter(),
   });
+
+  final AiSourceFilter aiFilter;
 
   final Future<NowPlaying> Function() readNowPlaying;
   final Future<PlaybackPosition> Function() readPosition;
@@ -22,13 +26,28 @@ class PlaybackPortImpl implements PlaybackPort {
     final now = await readNowPlaying();
     if (!now.hasTrack) return NowPlayingSnapshot.none;
     final position = await readPosition();
-    // The position belongs to the loaded entry; a stale one counts as 0.
-    final fresh = position.entryId == now.entryId;
+    final id = now.trackId?.value;
+    // The position belongs to the loaded entry; a stale one counts as 0. So
+    // does one of a song kept from the AI: its length is its data too.
+    final fresh =
+        position.entryId == now.entryId &&
+        (id == null || (await aiFilter.blockedOf([id])).isEmpty);
+    // The place and the length count the queue as [queue] tells it.
+    var index = now.index;
+    var length = now.length;
+    if (await aiFilter.anyBlocked()) {
+      final kept = await _keptFromAi(await readQueue());
+      length -= kept.length;
+      if (index != null) {
+        final at = index;
+        index -= kept.where((i) => i < at).length;
+      }
+    }
     return NowPlayingSnapshot(
       trackId: now.trackId?.value,
       playing: now.playing,
-      index: now.index,
-      length: now.length,
+      index: index,
+      length: length,
       positionMs: fresh ? position.position.inMilliseconds : 0,
       durationMs: fresh ? position.duration?.inMilliseconds : null,
     );
@@ -37,13 +56,31 @@ class PlaybackPortImpl implements PlaybackPort {
   @override
   Future<QueueSnapshot> queue() async {
     final view = await readQueue();
+    // Entries of a source kept from the AI are not told, not even as a count.
+    // The others keep their entry ids, so the write tools hit the same ones.
+    final kept = await _keptFromAi(view);
+    final current = view.current;
     return QueueSnapshot(
       items: [
-        for (final i in view.items)
-          QueueEntryRef(entryId: i.entryId, trackId: i.trackId.value),
+        for (final (at, i) in view.items.indexed)
+          if (!kept.contains(at))
+            QueueEntryRef(entryId: i.entryId, trackId: i.trackId.value),
       ],
-      current: view.current,
+      current: current == null || kept.contains(current)
+          ? null
+          : current - kept.where((i) => i < current).length,
     );
+  }
+
+  /// The places in [view] of the entries kept from the AI.
+  Future<Set<int>> _keptFromAi(QueueView view) async {
+    final blocked = await aiFilter.blockedOf([
+      for (final i in view.items) i.trackId.value,
+    ]);
+    return {
+      for (final (at, i) in view.items.indexed)
+        if (blocked.contains(i.trackId.value)) at,
+    };
   }
 }
 

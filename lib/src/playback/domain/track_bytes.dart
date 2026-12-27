@@ -55,9 +55,17 @@ final class TrackBody extends TrackBytesResult {
 }
 
 final class TrackBytesRefused extends TrackBytesResult {
-  const TrackBytesRefused(this.kind, {this.retryAfter});
+  const TrackBytesRefused(
+    this.kind, {
+    this.retryAfter,
+    this.keepForbidden = false,
+  });
 
   final TrackBytesFailure kind;
+
+  /// Only with [TrackBytesFailure.denied]: the source's own rule forbids
+  /// keeping this song. It says nothing about the server or the account.
+  final bool keepForbidden;
 
   /// Only with [TrackBytesFailure.busy].
   final Duration? retryAfter;
@@ -79,7 +87,7 @@ enum TrackBytesFailure {
   /// The account must sign in again.
   needsLogin,
 
-  /// This one file may not be read.
+  /// This one file may not be read, or its source does not let it be kept.
   denied,
 
   /// The track is no longer on the server.

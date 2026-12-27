@@ -43,6 +43,10 @@ class LinuxLinkOpener implements LinkOpener {
   final LinkProcessStarter _start;
   final Duration _timeout;
 
+  /// The desktop has no share sheet.
+  @override
+  Future<bool> share(Uri link) async => false;
+
   @override
   Future<bool> open(Uri link) async {
     if (!isOpenableLink(link)) return false;

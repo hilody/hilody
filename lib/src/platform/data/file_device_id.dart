@@ -1,5 +1,8 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
+import 'package:logging/logging.dart';
+
 import '../../foundation/ids/ulid.dart';
 import '../domain/device_id.dart';
 import 'atomic_file.dart';
@@ -24,5 +27,17 @@ class FileDeviceId implements DeviceIdSource {
     await _file.parent.create(recursive: true);
     await writeFileAtomic(_file, id);
     return id;
+  }
+}
+
+/// iOS puts Application Support in its backups and device transfers: asks the
+/// system to leave [file] out, as the Android backup rules do with the id, so a
+/// restored phone is a new install. Never fails the start.
+Future<void> excludeFromBackup(File file) async {
+  try {
+    await const MethodChannel('hilody/documents')
+        .invokeMethod<void>('excludeFromBackup', {'path': file.path});
+  } on Object catch (e) {
+    Logger('platform.deviceId').warning('Backup exclusion failed: $e');
   }
 }

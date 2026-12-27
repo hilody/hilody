@@ -94,6 +94,32 @@ void main() {
   });
 
   group('requests', () {
+    test(
+      'the user\'s own runs may use the web sign-in, the AI\'s not',
+      () async {
+        for (final s in ['home', 'tab', 'album', 'playlist', 'artist']) {
+          runner.answer(id, s, s == 'home' || s == 'tab' ? page() : detail());
+        }
+        final cancel = RunCancel();
+        const tab = ScriptCall(installId: id, script: 'tab', input: 'in');
+        for (final ai in [null, const AiRunOptions()]) {
+          await client.home(scripts, cancel: cancel, aiOptions: ai);
+          await client.page(scripts, tab, cancel: cancel, aiOptions: ai);
+          await client.album(scripts, 'a1', cancel: cancel, aiOptions: ai);
+          await client.playlist(scripts, 'p1', cancel: cancel, aiOptions: ai);
+          await client.artist(scripts, 'r1', cancel: cancel, aiOptions: ai);
+        }
+        expect(
+          [for (final c in runner.calls) (c.script, c.webSession)],
+          [
+            for (final mine in [true, false])
+              for (final s in ['home', 'tab', 'album', 'playlist', 'artist'])
+                (s, mine),
+          ],
+        );
+      },
+    );
+
     test('script, input and the shared settings of every method', () async {
       for (final s in [
         'home',
@@ -115,24 +141,38 @@ void main() {
         ..answer(id, 'tab', page());
       final cancel = RunCancel();
       final link = checkPastedLink(id, 'https://example.com/a')!;
-      await client.home(scripts, cancel: cancel);
+      await client.home(scripts, cancel: cancel, aiOptions: null);
       await client.page(
         scripts,
         const ScriptCall(installId: id, script: 'tab', input: 'in'),
         next: 'n1',
         cancel: cancel,
+        aiOptions: null,
       );
       await client.lazy(
         scripts,
         const ScriptCall(installId: id, script: 'tab', input: 'lz'),
         cancel: cancel,
+        aiOptions: null,
       );
-      await client.genres(scripts, cancel: cancel);
-      await client.album(scripts, 'a1', cancel: cancel);
-      await client.playlist(scripts, 'p1', next: 'n2', cancel: cancel);
-      await client.artist(scripts, 'r1', cancel: cancel);
-      await client.related(scripts, 't1', next: 'n3', cancel: cancel);
-      await client.resolve(scripts, link, cancel: cancel);
+      await client.genres(scripts, cancel: cancel, aiOptions: null);
+      await client.album(scripts, 'a1', cancel: cancel, aiOptions: null);
+      await client.playlist(
+        scripts,
+        'p1',
+        next: 'n2',
+        cancel: cancel,
+        aiOptions: null,
+      );
+      await client.artist(scripts, 'r1', cancel: cancel, aiOptions: null);
+      await client.related(
+        scripts,
+        't1',
+        next: 'n3',
+        cancel: cancel,
+        aiOptions: null,
+      );
+      await client.resolve(scripts, link, cancel: cancel, aiOptions: null);
       expect(runner.calls.map((c) => c.script), [
         'home',
         'tab',
@@ -162,6 +202,8 @@ void main() {
         expect(c.kinds, {PluginKind.streaming});
         expect(c.persistStorage, isTrue);
         expect(c.installId, id);
+        // All of them runs of the user.
+        expect(c.webSession, isTrue, reason: c.script);
       }
     });
 
@@ -170,22 +212,22 @@ void main() {
       const other = ScriptCall(installId: 'x', script: 'tab', input: '');
       final foreign = checkPastedLink('x', 'https://example.com/a')!;
       expect(() {
-        client.page(scripts, other, cancel: cancel);
+        client.page(scripts, other, cancel: cancel, aiOptions: null);
       }, throwsArgumentError);
       expect(() {
-        client.lazy(scripts, other, cancel: cancel);
+        client.lazy(scripts, other, cancel: cancel, aiOptions: null);
       }, throwsArgumentError);
       expect(() {
-        client.resolve(scripts, foreign, cancel: cancel);
+        client.resolve(scripts, foreign, cancel: cancel, aiOptions: null);
       }, throwsArgumentError);
       expect(() {
-        client.album(scripts, '', cancel: cancel);
+        client.album(scripts, '', cancel: cancel, aiOptions: null);
       }, throwsArgumentError);
       expect(() {
-        client.artist(scripts, 'a' * 5000, cancel: cancel);
+        client.artist(scripts, 'a' * 5000, cancel: cancel, aiOptions: null);
       }, throwsArgumentError);
       expect(() {
-        client.related(scripts, '..', cancel: cancel);
+        client.related(scripts, '..', cancel: cancel, aiOptions: null);
       }, throwsArgumentError);
       for (final fixed in ['stream', 'search', 'autocomplete', 'lyrics']) {
         expect(
@@ -194,6 +236,7 @@ void main() {
               scripts,
               ScriptCall(installId: id, script: fixed, input: ''),
               cancel: cancel,
+              aiOptions: null,
             );
           },
           throwsArgumentError,
@@ -208,14 +251,22 @@ void main() {
   group('the Free lock', () {
     test('a locked install runs nothing', () async {
       locked = {id};
-      final r = await client.home(scripts, cancel: RunCancel());
+      final r = await client.home(
+        scripts,
+        cancel: RunCancel(),
+        aiOptions: null,
+      );
       expect(failed(r).kind, OnlineFailureKind.noScript);
       expect(runner.calls, isEmpty);
     });
 
     test('a lock check that throws runs nothing', () async {
       lockedIds = () async => throw StateError('db closed');
-      final r = await client.genres(scripts, cancel: RunCancel());
+      final r = await client.genres(
+        scripts,
+        cancel: RunCancel(),
+        aiOptions: null,
+      );
       expect(failed(r).kind, OnlineFailureKind.noScript);
       expect(runner.calls, isEmpty);
     });
@@ -224,9 +275,9 @@ void main() {
       final searches = StreamingRunClient(runner, queue: queue);
       runner.blockUntilCancelled(id, 'search');
       final running = RunCancel();
-      final search = searches.search(id, 'q', cancel: running);
+      final search = searches.search(id, 'q', cancel: running, aiOptions: null);
       await pumpEventQueue();
-      final home = client.home(scripts, cancel: RunCancel());
+      final home = client.home(scripts, cancel: RunCancel(), aiOptions: null);
       await pumpEventQueue();
       locked = {id};
       running.cancel();
@@ -239,9 +290,9 @@ void main() {
       final searches = StreamingRunClient(runner, queue: queue);
       runner.blockUntilCancelled(id, 'search');
       final running = RunCancel();
-      final search = searches.search(id, 'q', cancel: running);
+      final search = searches.search(id, 'q', cancel: running, aiOptions: null);
       await pumpEventQueue();
-      final home = client.home(scripts, cancel: RunCancel());
+      final home = client.home(scripts, cancel: RunCancel(), aiOptions: null);
       await pumpEventQueue();
       lockedIds = () async => throw StateError('db closed');
       running.cancel();
@@ -254,7 +305,7 @@ void main() {
       locked = {'other'};
       runner.answer(id, 'home', page());
       expect(
-        await client.home(scripts, cancel: RunCancel()),
+        await client.home(scripts, cancel: RunCancel(), aiOptions: null),
         isA<OnlineOk<HomeRead>>(),
       );
     });
@@ -267,9 +318,9 @@ void main() {
         ..blockUntilCancelled(id, 'search')
         ..answer(id, 'home', page());
       final running = RunCancel();
-      final search = searches.search(id, 'q', cancel: running);
+      final search = searches.search(id, 'q', cancel: running, aiOptions: null);
       await pumpEventQueue();
-      final home = client.home(scripts, cancel: RunCancel());
+      final home = client.home(scripts, cancel: RunCancel(), aiOptions: null);
       await pumpEventQueue();
       expect(runner.calls.map((c) => c.script), ['search']);
       expect(runner.cancelled, isEmpty);
@@ -284,10 +335,10 @@ void main() {
         ..blockUntilCancelled(id, 'home')
         ..answer('other', 'home', page());
       final running = RunCancel();
-      final blocked = client.home(scripts, cancel: running);
+      final blocked = client.home(scripts, cancel: running, aiOptions: null);
       await pumpEventQueue();
       expect(
-        await client.home(other, cancel: RunCancel()),
+        await client.home(other, cancel: RunCancel(), aiOptions: null),
         isA<OnlineOk<HomeRead>>(),
       );
       running.cancel();
@@ -315,7 +366,7 @@ void main() {
               }),
             ),
           );
-        final home = client.home(scripts, cancel: RunCancel());
+        final home = client.home(scripts, cancel: RunCancel(), aiOptions: null);
         await pumpEventQueue();
         await streams.stream(id, 'x');
         expect(await home, isA<OnlineOk<HomeRead>>());
@@ -326,10 +377,10 @@ void main() {
     test('cancel while queued: abandoned, the runner never sees it', () async {
       runner.blockUntilCancelled(id, 'home');
       final running = RunCancel();
-      final first = client.home(scripts, cancel: running);
+      final first = client.home(scripts, cancel: running, aiOptions: null);
       await pumpEventQueue();
       final queued = RunCancel();
-      final second = client.genres(scripts, cancel: queued);
+      final second = client.genres(scripts, cancel: queued, aiOptions: null);
       await pumpEventQueue();
       queued.cancel();
       expect(await second, isA<OnlineAbandoned>());
@@ -342,7 +393,9 @@ void main() {
   group('failures of a run', () {
     Future<OnlineFailureKind> kindOf(RunOutcome o) async {
       runner.answer(id, 'home', o);
-      return failed(await client.home(scripts, cancel: RunCancel())).kind;
+      return failed(
+        await client.home(scripts, cancel: RunCancel(), aiOptions: null),
+      ).kind;
     }
 
     test('map to the contract kinds', () async {
@@ -372,7 +425,7 @@ void main() {
         ),
       );
       expect(
-        await client.home(scripts, cancel: RunCancel()),
+        await client.home(scripts, cancel: RunCancel(), aiOptions: null),
         isA<OnlineOk<HomeRead>>(),
       );
     });
@@ -387,7 +440,8 @@ void main() {
         ),
       );
       expect(
-        failed(await client.home(scripts, cancel: RunCancel())).kind,
+        failed(await client.home(scripts, cancel: RunCancel(), aiOptions: null))
+            .kind,
         OnlineFailureKind.network,
       );
     });
@@ -401,21 +455,33 @@ void main() {
 
     test('shows the failure inside the run, and reports once', () async {
       runner.answer(id, 'home', broken(FetchFailureKind.network));
-      final r = await client.home(scripts, cancel: RunCancel());
+      final r = await client.home(
+        scripts,
+        cancel: RunCancel(),
+        aiOptions: null,
+      );
       expect(failed(r).kind, OnlineFailureKind.network);
       expect(runner.rejectedOutputs, hasLength(1));
     });
 
     test('a blocked host shows as blocked, reported', () async {
       runner.answer(id, 'genre', broken(FetchFailureKind.blockedHost));
-      final r = await client.genres(scripts, cancel: RunCancel());
+      final r = await client.genres(
+        scripts,
+        cancel: RunCancel(),
+        aiOptions: null,
+      );
       expect(failed(r).kind, OnlineFailureKind.blockedHost);
       expect(runner.rejectedOutputs, hasLength(1));
     });
 
     test('without a failure inside the run it is invalid output', () async {
       runner.answer(id, 'home', broken());
-      final r = await client.home(scripts, cancel: RunCancel());
+      final r = await client.home(
+        scripts,
+        cancel: RunCancel(),
+        aiOptions: null,
+      );
       expect(failed(r).kind, OnlineFailureKind.invalidOutput);
       expect(runner.rejectedOutputs, hasLength(1));
     });
@@ -425,7 +491,7 @@ void main() {
       runner
         ..answer(id, 'search', broken(FetchFailureKind.network))
         ..answer(id, 'stream', broken(FetchFailureKind.network));
-      final search = await streams.search(id, 'q');
+      final search = await streams.search(id, 'q', aiOptions: null);
       final stream = await streams.stream(id, 'x');
       expect(failed(search).kind, OnlineFailureKind.invalidOutput);
       expect(failed(stream).kind, OnlineFailureKind.invalidOutput);
@@ -442,19 +508,33 @@ void main() {
 
     test('empty home with a failure inside is that failure', () async {
       runner.answer(id, 'home', withFailure(jsonEncode({'items': []})));
-      final r = await client.home(scripts, cancel: RunCancel());
+      final r = await client.home(
+        scripts,
+        cancel: RunCancel(),
+        aiOptions: null,
+      );
       expect(failed(r).kind, OnlineFailureKind.network);
     });
 
     test('empty detail with a failure inside is that failure', () async {
       runner.answer(id, 'album', withFailure(empty));
-      final r = await client.album(scripts, 'a1', cancel: RunCancel());
+      final r = await client.album(
+        scripts,
+        'a1',
+        cancel: RunCancel(),
+        aiOptions: null,
+      );
       expect(failed(r).kind, OnlineFailureKind.network);
     });
 
     test('empty detail without one is a valid empty album', () async {
       runner.answer(id, 'album', RunOk(empty));
-      final r = await client.album(scripts, 'a1', cancel: RunCancel());
+      final r = await client.album(
+        scripts,
+        'a1',
+        cancel: RunCancel(),
+        aiOptions: null,
+      );
       expect(r, isA<OnlineOk>());
     });
   });
@@ -544,7 +624,12 @@ void main() {
       expect(refreshed, isEmpty);
 
       // Default caller (no aiOptions) still refreshes albums.
-      await refreshClient.album(scripts, 'a1', cancel: RunCancel());
+      await refreshClient.album(
+        scripts,
+        'a1',
+        cancel: RunCancel(),
+        aiOptions: null,
+      );
       await pumpEventQueue();
       expect(refreshed, hasLength(1));
 
@@ -554,7 +639,11 @@ void main() {
         ..blockUntilCancelled(id, 'home')
         ..answer(id, 'stream', streamOk());
       final homeCancel = RunCancel();
-      final tabHome = refreshClient.home(scripts, cancel: homeCancel);
+      final tabHome = refreshClient.home(
+        scripts,
+        cancel: homeCancel,
+        aiOptions: null,
+      );
       await pumpEventQueue();
       final prefetchCancel = RunCancel();
       final prefetch = streams.stream(

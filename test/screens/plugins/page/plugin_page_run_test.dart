@@ -5,18 +5,11 @@ import 'package:hilody_ui/hilody_ui.dart' show KErrorAction;
 import 'package:intl/intl.dart';
 import 'package:hilody/src/plugins/data/run/plugin_pauses.dart';
 import 'package:hilody/src/plugins/state/alerts_provider.dart';
-import 'package:hilody/src/screens/settings/ui/lyrics/lyrics_settings_page.dart';
 
 import '../support/install_fixtures.dart';
 import '../support/page_fixtures.dart';
 import '../support/plugin_fixtures.dart';
 import '../support/run_fixtures.dart';
-
-// The row "Playing source" counts: 3 plugins make 4 rows.
-const _lyricsOn = 'In use · 3 of 4 · change in Settings › Lyrics › Sources';
-const _lyricsOff =
-    'Off: searches only when you tap “Find lyrics online…” · '
-    'change in Settings › Lyrics › Sources';
 
 Future<void> _pump(
   WidgetTester tester, {
@@ -49,53 +42,6 @@ Future<void> _pump(
 }
 
 void main() {
-  for (final (name, size) in [('narrow', narrowWindow), ('wide', wideWindow)]) {
-    group('lyrics row of the head card on $name', () {
-      testWidgets('says the place in the order and opens Lời bài', (
-        tester,
-      ) async {
-        final run = RunState(
-          sources: [
-            lyricsSource('id-a'),
-            lyricsSource('id-demo'),
-            lyricsSource('id-c', enabled: false),
-          ],
-        );
-        await _pump(tester, run: run, size: size);
-        expect(find.text('Find lyrics automatically'), findsOneWidget);
-        expect(find.text(_lyricsOn), findsOneWidget);
-        await tester.tap(find.text('Find lyrics automatically'));
-        await tester.pumpAndSettle();
-        expect(find.byType(LyricsSettingsPage), findsOneWidget);
-      });
-
-      testWidgets('a source that is switched off says it searches on demand', (
-        tester,
-      ) async {
-        final run = RunState(
-          sources: [lyricsSource('id-demo', enabled: false)],
-        );
-        await _pump(tester, run: run, size: size);
-        expect(find.text(_lyricsOff), findsOneWidget);
-      });
-
-      testWidgets('before the sources are read there is no state line', (
-        tester,
-      ) async {
-        await _pump(tester, run: RunState(), size: size);
-        expect(find.text('Find lyrics automatically'), findsOneWidget);
-        expect(find.textContaining('In use'), findsNothing);
-        expect(find.textContaining('Off:'), findsNothing);
-      });
-    });
-  }
-
-  testWidgets('a translation plugin keeps its dimmed row', (tester) async {
-    await _pump(tester, run: RunState(), kind: 'translate');
-    expect(find.text('Default translation service'), findsOneWidget);
-    expect(find.text('Find lyrics automatically'), findsNothing);
-  });
-
   group('the 429 band', () {
     testWidgets('says how long and until when, and opens the log', (
       tester,

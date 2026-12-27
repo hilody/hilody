@@ -54,6 +54,21 @@ final localCopiesAvailableProvider = Provider<bool>((ref) {
 CloudSourceTraits? cloudSourceTraitsOf(Ref ref, String kind) =>
     ref.read(extensionRegistryProvider).cloudSource(kind)?.source.traits;
 
+/// Source kinds with `CloudSourceTraits.songsDirectlyInFolder`; empty in a
+/// container without a registry, which has no such source.
+final songsDirectlyKindsProvider = Provider<Set<String>>((ref) {
+  try {
+    return {
+      for (final entry in ref.watch(extensionRegistryProvider).cloudSources)
+        if (entry.source.traits.songsDirectlyInFolder) entry.source.kind,
+    };
+  } on Object catch (e) {
+    // Tests without a registry end up here, so not a warning.
+    _uiLog.fine('source kinds failed: ${e.runtimeType}');
+    return const {};
+  }
+});
+
 final licenseServiceProvider = Provider<LicenseService>(
   (ref) => ref.watch(extensionRegistryProvider).licenseService,
 );
@@ -138,3 +153,32 @@ final cloudSourceBlockProvider = Provider.autoDispose
         LicenseStatus.locked => CloudSourceBlock.locked,
       };
     });
+
+/// Whether sources of this kind are blocked only because the licence lapsed,
+/// so the copies already kept still play. Rows and the player both ask here.
+final cloudSourceLapsedProvider = Provider.autoDispose.family<bool, String>((
+  ref,
+  kind,
+) {
+  if (ref.watch(cloudSourceBlockProvider(kind)) != CloudSourceBlock.locked) {
+    return false;
+  }
+  final feature = ref
+      .watch(extensionRegistryProvider)
+      .cloudSource(kind)
+      ?.requiredFeature;
+  final service = ref.watch(licenseServiceProvider);
+  if (feature == null) return false;
+  if (service case final LicenseLapse license) {
+    final lapsed = license.lapsed(feature);
+    // Listened to here: a lapse that turns into a revocation leaves the
+    // status locked, so the block above does not change.
+    final sub = service.changes.listen(
+      (_) => ref.invalidateSelf(),
+      onError: (Object _) => ref.invalidateSelf(),
+    );
+    ref.onDispose(sub.cancel);
+    return lapsed;
+  }
+  return false;
+});

@@ -42,6 +42,7 @@ import 'src/library/state/edit/track_edits_providers.dart';
 import 'src/library/ui/edit/tag_editor.dart' show tagSplitPageProvider;
 import 'src/library/ui/menus/ask_ai_entry.dart';
 import 'src/library/state/menus/online_song_entry.dart';
+import 'src/library/state/track_search_provider.dart';
 import 'src/library/ui/menus/song_lyrics_entry.dart';
 import 'src/lyrics/data/native_local_lyrics_reader.dart';
 import 'src/lyrics/lyrics_extension.dart';
@@ -321,11 +322,15 @@ export 'src/library/data/cloud/cloud_account_repository.dart'
         NeedsPassword;
 export 'src/library/data/cloud/cloud_accounts_query.dart' show CloudAccountView;
 export 'src/library/state/cloud/cloud_account_states_impl.dart'
-    show checkingRepository;
+    show checkingRepository, cloudStatusProvider, withCloudAccount;
 export 'src/library/state/cloud/cloud_accounts_providers.dart'
     show cloudAccountRepositoryProvider, cloudAccountsProvider;
+export 'src/library/state/cloud/cloud_sync_controller.dart'
+    show CloudSyncStatus, SyncPhase;
 export 'src/online/ui/cloud/accounts/account_list_page.dart'
     show CloudAccountPage;
+export 'src/online/ui/cloud/accounts/account_status_band.dart'
+    show AccountStatusBand;
 export 'src/online/ui/cloud/accounts/delete_account_dialog.dart'
     show deleteAccount;
 export 'src/online/ui/cloud/cloud_routes.dart' show openCloudAccountPage;
@@ -589,6 +594,9 @@ Widget buildHilodyRoot({
       appDatabaseProvider.overrideWithValue(started.database),
       extensionRegistryProvider.overrideWithValue(started.registry),
       localCopiesProvider.overrideWithValue(started.registry.localCopies),
+      aiSourceKindsProvider.overrideWithValue(
+        aiSourceKinds(started.registry.cloudSources),
+      ),
       localCopiesUiProvider.overrideWithValue(started.registry.localCopiesUi),
       localLyricsReaderProvider.overrideWithValue(NativeLocalLyricsReader()),
       songLyricsEntryProvider.overrideWithValue(const LyricsSongEntry()),
@@ -747,8 +755,13 @@ Future<void> _launchHilody({
           resolvedSettings = await JsonSettingsStore.open(
             File('${paths.configDir.path}/settings.json'),
           ),
-      loadDeviceId: (paths) =>
-          FileDeviceId(File('${paths.dataDir.path}/device_id')).load(),
+      loadDeviceId: (paths) async {
+        final file = File('${paths.dataDir.path}/device_id');
+        final id = await FileDeviceId(file).load();
+        // Every start: installs made before this have the file in the backup.
+        if (Platform.isIOS) await excludeFromBackup(file);
+        return id;
+      },
       openDatabase: (paths) =>
           AppDatabase.file(File('${paths.dataDir.path}/$databaseFileName')),
       recoverDatabase: Platform.isIOS ? recoverOldDatabase : null,

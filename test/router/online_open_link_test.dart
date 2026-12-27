@@ -6,6 +6,7 @@ import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
 import 'package:hilody/src/library/ui/library_locations.dart';
 import 'package:hilody/src/online/data/link/link_pattern_match.dart';
+import 'package:hilody/src/online/data/run/online_browse_client.dart';
 import 'package:hilody/src/online/domain/contract/declared_scripts.dart';
 import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
@@ -44,6 +45,7 @@ class _LinkBrowse extends InstantBrowse {
     DeclaredScripts scripts,
     CheckedLink link, {
     required RunCancel cancel,
+    AiRunOptions? aiOptions,
   }) {
     final answer = Completer<OnlineResult<OnlineCard>>();
     answers.add(answer);

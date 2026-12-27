@@ -147,13 +147,17 @@ void main() {
           composing: composing ?? TextRange.empty,
         );
 
-    test('takes the whole field as one word with the caret at its end', () {
+    test('takes the "/word" before the caret, whatever follows it', () {
       expect(slashQuery(value('/')), '');
       expect(slashQuery(value('/pl')), 'pl');
       expect(slashQuery(value('/pl x')), isNull);
       expect(slashQuery(value(' /pl')), isNull);
       expect(slashQuery(value('a/pl')), isNull);
-      expect(slashQuery(value('/pl', caret: 1)), isNull);
+      expect(slashQuery(value('/pl', caret: 1)), '');
+      expect(slashQuery(value('/plmưa chiều', caret: 3)), 'pl');
+      expect(slashQuery(value('/pl mưa', caret: 4)), isNull);
+      expect(slashQuery(value('/pl x', caret: 5)), isNull);
+      expect(slashQuery(value('/pl', caret: 0)), isNull);
     });
 
     test('counts the text still being composed', () {
@@ -217,11 +221,6 @@ void main() {
     expect(_row(_run.description), findsOneWidget);
     expect(_row('About'), findsOneWidget);
     expect(_row('Nhạc ẩn'), findsNothing);
-
-    await t.tap(byAnyIconButton(l10n.aiChatSkillButtonTooltip));
-    await t.pumpAndSettle();
-    expect(find.text('Nhạc ẩn'), findsOneWidget);
-    expect(find.text('minhtune · About'), findsWidgets);
   });
 
   testWidgets('text an input method is composing filters the list', (t) async {
@@ -236,6 +235,47 @@ void main() {
     );
     await _settle(t);
     expect(_row(_run.name), findsOneWidget);
+  });
+
+  testWidgets('"/" in front of a draft paints only the "/word" and keeps '
+      'the underline of the input method', (t) async {
+    final s = await _pump(t, size: _phone);
+    await t.showKeyboard(find.byType(TextField));
+    t.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: '/nhacmưa chiều',
+        selection: TextSelection.collapsed(offset: 5),
+        composing: TextRange(start: 1, end: 8),
+      ),
+    );
+    await _settle(t);
+    expect(_row(_run.name), findsOneWidget);
+
+    final context = t.element(find.byType(EditableText));
+    final pieces = s.controller
+        .buildTextSpan(context: context, withComposing: true)
+        .children!
+        .cast<TextSpan>();
+    final primary = Theme.of(context).colorScheme.primary;
+    expect(
+      [
+        for (final p in pieces)
+          (p.text, p.style?.color == primary, p.style?.decoration),
+      ],
+      [
+        ('/', true, null),
+        ('nhac', true, TextDecoration.underline),
+        ('mưa', false, TextDecoration.underline),
+        (' chiều', false, null),
+      ],
+    );
+
+    await t.tap(_row(_run.name));
+    await t.pump();
+    await t.pump();
+    expect(s.controller.text, 'mưa chiều');
+    expect(s.controller.selection, const TextSelection.collapsed(offset: 0));
+    expect(_choice(s), SkillChoice.skill(_run.id));
   });
 
   testWidgets('"/" wins over the variable list', (t) async {
@@ -439,7 +479,9 @@ void main() {
     expect(find.byType(KSuggestionList<AiSkill>), findsNothing);
   });
 
-  testWidgets('a running turn closes the list and locks the button', (t) async {
+  testWidgets('a running turn closes the list; the chip still comes off', (
+    t,
+  ) async {
     final s = await _pump(t);
     await _choose(s, _run);
     await _type(t, '/nhac');
@@ -447,14 +489,6 @@ void main() {
     await _settle(t);
 
     expect(find.byType(KSuggestionList<AiSkill>), findsNothing);
-    expect(
-      t
-          .widget<IconButton>(
-            find.widgetWithIcon(IconButton, KIcons.skillSlash),
-          )
-          .onPressed,
-      isNull,
-    );
     // The × of the chip still works.
     await t.tap(byAnyIconButton('Remove skill ${_run.name}'));
     await t.pump();
@@ -463,71 +497,30 @@ void main() {
     expect(_chip(_run.name), findsNothing);
   });
 
-  testWidgets('the button says which skill is on', (t) async {
-    final s = await _pump(t);
-    expect(byAnyIconButton(l10n.aiChatSkillButtonTooltip), findsOneWidget);
-    await _choose(s, _run);
-    expect(
-      byAnyIconButton(l10n.aiChatSkillButtonActive(_run.name)),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets('a gone plugin draws no skill button; the hint names "/"', (
-    t,
-  ) async {
-    final s = await _pump(t, size: _phone);
+  testWidgets('the hint names "/" on one line', (t) async {
+    await _pump(t, size: _phone);
     final field = t.widget<TextField>(find.byType(TextField));
     expect(field.decoration!.hintText, contains('/ to choose a skill'));
     expect(field.decoration!.hintMaxLines, 1);
-    s.container
-        .read(fakeChatReadinessProvider.notifier)
-        .set(const ChatPluginRemoved());
-    await t.pump();
-    expect(find.byIcon(KIcons.skillSlash), findsNothing);
   });
 
-  testWidgets('the picker lists every skill and "no skill"', (t) async {
-    final s = await _pump(t, size: _phone);
-    await t.tap(byAnyIconButton(l10n.aiChatSkillButtonTooltip));
-    await t.pumpAndSettle();
+  testWidgets('a skill switched off loses its chip, and comes back with it', (
+    t,
+  ) async {
+    final s = await _pump(t);
+    await _choose(s, _run);
+    expect(_chip(_run.name), findsOneWidget);
 
-    expect(find.text('No skill'), findsOneWidget);
-    expect(find.text(_hidden.name), findsOneWidget);
-    expect(find.text(l10n.aiChatSkillButton), findsOneWidget);
-    expect(find.text(l10n.aiChatSkillPickerCaption), findsOneWidget);
-    List<String> chosenRows() => [
-      for (final row in t.widgetList<SelectionRow>(find.byType(SelectionRow)))
-        if (row.selected) ((row.title as Text).data ?? ''),
-    ];
-    expect(chosenRows(), ['No skill']);
-    expect(find.text('Bad variable · fix it in Settings'), findsOneWidget);
-    await t.tap(find.text(_broken.name));
-    await t.pumpAndSettle();
-    expect(find.text('No skill'), findsOneWidget);
+    final off = _skill(_run.id, _run.name, showInSlash: false);
+    s.container.read(fakeSkillsProvider.notifier).set([off]);
+    await t.pump();
+    await t.pump();
+    expect(_chip(_run.name), findsNothing);
 
-    await t.tap(find.text(_hidden.name));
-    await t.pumpAndSettle();
-    expect(_choice(s), SkillChoice.skill(_hidden.id));
-
-    await t.tap(byAnyIconButton(l10n.aiChatSkillButtonActive(_hidden.name)));
-    await t.pumpAndSettle();
-    expect(
-      [
-        for (final row in t.widgetList<SelectionRow>(find.byType(SelectionRow)))
-          if (row.selected) (row.title as Text).data,
-      ],
-      [_hidden.name],
-    );
-    await t.tap(find.text('No skill'));
-    await t.pumpAndSettle();
-    expect(_choice(s), SkillChoice.none);
-
-    await t.tap(byAnyIconButton(l10n.aiChatSkillButtonTooltip));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Manage skills…'));
-    await t.pumpAndSettle();
-    expect(s.host.calls, ['openSettings /settings/ai/skills']);
+    s.container.read(fakeSkillsProvider.notifier).set([_run]);
+    await t.pump();
+    await t.pump();
+    expect(_chip(_run.name), findsOneWidget);
   });
 
   testWidgets('the skill chip is first, and gone while the field is locked', (
@@ -590,7 +583,6 @@ void main() {
     await s.session.open(2);
     await t.pump();
     expect(_chip(_run.name), findsNothing);
-    expect(byAnyIconButton(l10n.aiChatSkillButtonTooltip), findsOneWidget);
     held.complete(null);
     await t.pump();
     expect(_chip(_run.name), findsNothing);
@@ -941,7 +933,7 @@ void main() {
       );
       expect(find.text(l10n.aiChatActionCancel), findsNothing);
       s.session.sendResult = null;
-      await t.tap(find.textContaining('Send the short version'));
+      await t.tap(find.text('Send only 50 songs'));
       await t.pump();
       expect(s.sends.last, 'send short hỏi');
     });

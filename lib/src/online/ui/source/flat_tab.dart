@@ -8,7 +8,8 @@ import '../../../library/ui/collections/album_tile.dart'
 import '../../domain/contract/online_card.dart';
 import '../../state/browse/browse_queue.dart';
 import '../../state/browse/tab_state.dart';
-import '../../state/search/online_search_state.dart' show PagingFailed;
+import '../../state/search/online_search_state.dart'
+    show PagingFailed, PagingLoading;
 import '../../state/search/online_play.dart' show OnlineListKey;
 import '../rows/online_card_lines.dart' show onlineCardFooterExtent;
 import '../rows/online_card_open.dart' show onlineCardKey;
@@ -36,6 +37,7 @@ List<Widget> flatTabSlivers(
   required VoidCallback onPlayAll,
   required VoidCallback onShuffle,
   required VoidCallback onRetry,
+  bool footerShown = true,
 }) {
   final cards = flat.cards;
   final scaler = MediaQuery.textScalerOf(context);
@@ -49,7 +51,7 @@ List<Widget> flatTabSlivers(
     ),
   );
   // Nothing yet but a next page: only the footer, which pages on.
-  if (cards.isEmpty) return [footer];
+  if (cards.isEmpty) return [if (footerShown) footer];
   if (isCardGrid(cards)) {
     final cellFooter = onlineCardFooterExtent(scaler, cards);
     return [
@@ -69,7 +71,7 @@ List<Widget> flatTabSlivers(
           ),
         ),
       ),
-      footer,
+      if (footerShown) footer,
     ];
   }
   return [
@@ -99,13 +101,13 @@ List<Widget> flatTabSlivers(
         ),
       ),
     ),
-    footer,
+    if (footerShown) footer,
   ];
 }
 
 /// Below the last row: "Đang tải thêm…" while a next page exists, the
 /// failure of a page as a compact band (rows kept), "Hết danh sách" at the
-/// end.
+/// end; with [onLoadMore] a next page waits for its button.
 class FlatTabFooter extends StatelessWidget {
   const FlatTabFooter({
     super.key,
@@ -113,12 +115,16 @@ class FlatTabFooter extends StatelessWidget {
     required this.installId,
     required this.sourceName,
     required this.onRetry,
+    this.onLoadMore,
   });
 
   final TabLoaded tab;
   final String installId;
   final String sourceName;
   final VoidCallback onRetry;
+
+  /// The tab no longer asks by itself: a button asks for the next page.
+  final VoidCallback? onLoadMore;
 
   @override
   Widget build(BuildContext context) {
@@ -146,6 +152,17 @@ class FlatTabFooter extends StatelessWidget {
       );
     }
     final more = tab.next != null;
+    if (more && onLoadMore != null && paging is! PagingLoading) {
+      return Padding(
+        padding: const EdgeInsets.all(KSpace.x4),
+        child: KInlineNotice(
+          icon: KIcons.rescan,
+          message: l10n.cloudPagingStalled,
+          actionLabel: l10n.cloudPagingReadMore,
+          onAction: onLoadMore,
+        ),
+      );
+    }
     final style = Theme.of(context).textTheme;
     return Semantics(
       liveRegion: true,
