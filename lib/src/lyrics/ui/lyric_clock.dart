@@ -70,8 +70,20 @@ class LyricClock extends ValueNotifier<Duration> {
   Timer? _timer;
 
   /// Whether the clock is running.
-  @visibleForTesting
   bool get running => _timer != null;
+
+  /// [value] run on since the last tick, for what draws on every frame; just
+  /// [value] while the clock stands, stopped or waiting for the song.
+  Duration get now {
+    if (!running) return value;
+    final since = _watch.elapsed - _last;
+    var ahead = _ahead + since * _speed;
+    if (ahead > longestAhead) ahead = longestAhead;
+    final next = _base + ahead;
+    if (next <= value) return value;
+    final most = value + _longestStep;
+    return next < most ? next : most;
+  }
 
   Duration? _reported;
 

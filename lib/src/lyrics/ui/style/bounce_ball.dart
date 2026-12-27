@@ -1,9 +1,11 @@
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/lyric_hops.dart';
+import '../lyric_clock.dart';
 
 /// Marks the layer the ball is drawn on (tests find it).
 const Key bounceBallKey = ValueKey('bounce-ball');
@@ -12,7 +14,10 @@ const Key bounceBallKey = ValueKey('bounce-ball');
 /// The ball lies under the words; [over] puts it above them, for words with an
 /// opaque marker of their own. The tree is the same with and without a ball, so
 /// the words keep their state.
-class BounceBall extends StatelessWidget {
+///
+/// While the clock runs and the ball moves it is drawn on every frame, between
+/// the clock's own ticks; a ball at rest asks for none.
+class BounceBall extends StatefulWidget {
   const BounceBall({
     super.key,
     required this.hops,
@@ -39,7 +44,14 @@ class BounceBall extends StatelessWidget {
   final Widget child;
 
   @override
+  State<BounceBall> createState() => _BounceBallState();
+}
+
+class _BounceBallState extends State<BounceBall> with TickerProviderStateMixin {
+  @override
   Widget build(BuildContext context) {
+    final BounceBall(:hops, :built, :clock, :color, :pill, :over, :child) =
+        widget;
     final layer = Positioned.fill(
       child: RepaintBoundary(
         child: clock == null
@@ -48,9 +60,10 @@ class BounceBall extends StatelessWidget {
                 key: bounceBallKey,
                 hops: hops,
                 built: built,
-                clock: clock!,
+                clock: clock,
                 color: color,
                 pill: pill,
+                vsync: this,
               ),
       ),
     );
@@ -70,8 +83,10 @@ class _Ball extends LeafRenderObjectWidget {
     required this.clock,
     required this.color,
     required this.pill,
+    required this.vsync,
   });
 
+  final TickerProvider vsync;
   final LyricHops hops;
   final Map<int, BuildContext> built;
   final ValueListenable<Duration> clock;
@@ -80,7 +95,7 @@ class _Ball extends LeafRenderObjectWidget {
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderBall()..update(this);
+      _RenderBall(vsync)..update(this);
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) =>
@@ -88,6 +103,11 @@ class _Ball extends LeafRenderObjectWidget {
 }
 
 class _RenderBall extends RenderBox {
+  _RenderBall(TickerProvider vsync) {
+    _ticker = vsync.createTicker((_) => _moved());
+  }
+
+  late final Ticker _ticker;
   late LyricHops _hops;
   late Map<int, BuildContext> _built;
   ValueListenable<Duration>? _clock;
@@ -111,11 +131,28 @@ class _RenderBall extends RenderBox {
     markNeedsPaint();
   }
 
-  Duration get _now => _clock!.value;
+  Duration get _now => switch (_clock!) {
+    final LyricClock clock => clock.now,
+    final other => other.value,
+  };
 
-  /// Repaints only if the ball would differ.
+  /// Repaints only if the ball would differ, and runs the ticker only while
+  /// it is on the move.
   void _moved() {
-    if (_hops.motion(_now) != _painted) markNeedsPaint();
+    final motion = _hops.motion(_now);
+    final moving =
+        motion != null &&
+        LyricHops.moves(motion) &&
+        switch (_clock!) {
+          final LyricClock clock => clock.running,
+          _ => false,
+        };
+    if (!moving) {
+      _ticker.stop();
+    } else if (!_ticker.isActive) {
+      _ticker.start();
+    }
+    if (motion != _painted) markNeedsPaint();
   }
 
   @override
@@ -127,7 +164,14 @@ class _RenderBall extends RenderBox {
   @override
   void detach() {
     _clock?.removeListener(_moved);
+    _ticker.stop();
     super.detach();
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    super.dispose();
   }
 
   @override

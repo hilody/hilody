@@ -1028,6 +1028,29 @@ void main() {
       each: () => drawn.add(_picture(boundary)),
     );
     expect(drawn, hasLength(1));
+    expect(tester.binding.transientCallbackCount, 0);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a ball in the air is drawn on every frame, and stops with the '
+      'song', (tester) async {
+    // In the air from 4100 to 4600.
+    final playback = await _playing(tester, _marked, ms: 4200);
+    await _play(tester, playback, 4200, 4300);
+    final boundary = tester.renderObject(
+      find.ancestor(of: _ball, matching: find.byType(RepaintBoundary)).first,
+    );
+    final drawn = <Layer?>{_picture(boundary)};
+    // Two ticks of the clock, eight frames.
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 8));
+      drawn.add(_picture(boundary));
+    }
+    expect(drawn.length, greaterThanOrEqualTo(7));
+    playback.playing.value = false;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(tester.binding.transientCallbackCount, 0);
     await tester.pumpWidget(const SizedBox());
   });
 
