@@ -4439,14 +4439,14 @@
   "settingsNativeVersions": "Native libraries",
   "settingsSaveFailed": "Couldn't save settings. Changes last until the app closes.",
   "settingsRootAppearance": "Appearance",
-  "settingsRootAppearanceDesc": "Theme, language, colors, text, seek bar, tabs",
+  "settingsRootAppearanceDesc": "Theme, language, colors, text, seek bar, lyrics style, tabs",
   "settingsRootLibrary": "Library",
   "settingsRootLibraryDesc": "Music folders, scan, artist split",
   "settingsRootLibraryMissingPermission": " · music permission missing",
   "settingsRootPlayback": "Playback",
   "settingsRootPlaybackDesc": "Gapless, sound, ReplayGain, listening history",
   "settingsRootLyrics": "Lyrics",
-  "settingsRootLyricsDesc": "Display, search and save, sources, translation",
+  "settingsRootLyricsDesc": "Transliteration, search and save, sources, translation",
   "settingsRootPlugins": "Plugins",
   "settingsRootPluginsDesc": "Installed plugins, plugin store, updates",
   "settingsRootAi": "AI chat",
@@ -4492,8 +4492,6 @@
   "settingsAppearanceFont": "Font",
   "settingsAppearanceTextSize": "Text size",
   "settingsAppearanceDisplayTitle": "Display",
-  "settingsAppearanceNowPlayingCover": "Now Playing cover",
-  "settingsCoverSection": "Cover kind",
   "settingsCoverHint": "Only the phone's Now Playing changes. The mini player, lists and notifications keep the square cover. A song without art keeps the kind, with the default picture.",
   "settingsCoverSquare": "Square",
   "settingsCoverSquareDesc": "Rounded picture in the middle",
@@ -4506,6 +4504,37 @@
   "settingsCoverTurntable": "Turntable",
   "settingsCoverTurntableDesc": "Large record on top, the tonearm seeks",
   "settingsAppearanceSeekBar": "Seek bar",
+  "settingsNowPlaying": "Now Playing",
+  "settingsNowPlayingCover": "Cover",
+  "settingsNowPlayingLyrics": "Lyrics",
+  "settingsNowPlayingValue": "Cover: {cover} · Lyrics: {lyrics}",
+  "@settingsNowPlayingValue": {
+    "placeholders": {
+      "cover": {
+        "type": "String"
+      },
+      "lyrics": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsStripPosition": "{name}, {index} of {count}",
+  "@settingsStripPosition": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsStripBack": "Scroll left",
+  "settingsStripForward": "Scroll right",
+  "settingsSeekBarAllTitle": "All seek bar styles",
   "settingsAppearanceWindowFrame": "System window frame",
   "settingsSeekBarStyleBars": "Bars",
   "settingsSeekBarStyleDots": "Dots",
@@ -6290,7 +6319,8 @@
   "lyricsOpenScreen": "Open lyrics screen",
   "lyricsPlaceRow": "Lyrics in Now Playing…",
   "lyricsStyleSetting": "Lyrics style",
-  "lyricsStyleBuiltIn": "Built in",
+  "lyricsStyleAll": "All lyrics styles",
+  "lyricsSettingsRomanizeRow": "Japanese, Chinese and Korean lyrics",
   "lyricsStyleList": "List",
   "lyricsStyleListDesc": "The lines stack as a list and the line being sung lights up.",
   "lyricsStyleChat": "Two-sided chat",
@@ -6330,10 +6360,8 @@
     }
   },
   "lyricsHiddenNotice": "Lyrics hidden until the next song. Reopen in ⋮.",
-  "lyricsPlaceSetting": "Lyrics in Now Playing",
-  "lyricsPlaceSection": "Style",
   "lyricsPlaceHint": "Only the phone's Now Playing changes. The lyrics screen stays as it is.",
-  "lyricsPlaceSmallScreens": "On small screens, On the cover, Under the cover and Under the title show as Card.",
+  "lyricsPlaceSmallScreens": "On small screens, lyrics show as Card.",
   "lyricsPlaceCard": "Card",
   "lyricsPlaceCover": "On the cover",
   "lyricsPlaceUnder": "Under the cover",

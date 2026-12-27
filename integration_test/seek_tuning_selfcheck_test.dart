@@ -403,8 +403,8 @@ void main() {
         '$prefix: ★ cards $stars',
       );
       check(
-        gears.where((g) => g > 0).length == 1 && gears.first == 1,
-        '$prefix: ⚙ marks $gears (only the chosen card)',
+        gears.every((g) => g == 0),
+        '$prefix: ⚙ marks $gears (the row has none)',
       );
       check(
         starIcons.where((g) => g > 0).length == 1,
@@ -455,7 +455,7 @@ void main() {
         check(foot.evaluate().isNotEmpty, '$prefix: no "Đang dùng:" footer');
         check(
           find.text(l10n().settingsSeekBarTune).evaluate().isNotEmpty,
-          '$prefix: no Tuỳ chỉnh button in the footer',
+          '$prefix: no Tuỳ chỉnh button under the row',
         );
       }
     }

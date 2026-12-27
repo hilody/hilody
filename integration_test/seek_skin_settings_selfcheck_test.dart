@@ -188,6 +188,9 @@ void main() {
         // ensureVisible left the card below the screen on the phone (text
         // scale 150): drag the page until the target's centre hit-tests.
         Future<void> reveal(Finder target) async {
+          // The row scrolls sideways first.
+          await tester.ensureVisible(target);
+          await tester.pump();
           await tester.dragUntilVisible(
             target.hitTestable(),
             find

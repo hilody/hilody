@@ -181,7 +181,7 @@ void main() {
       await tester.tap(find.text(l10n().settingsRootLyrics));
       await app.pumpUntil(
         () =>
-            onLyricsPage(find.text(l10n().lyricsSettingsDisplay))
+            onLyricsPage(find.text(l10n().lyricsSettingsRomanizeRow))
                 .evaluate()
                 .isNotEmpty,
         what: 'the Lời bài page after the root row tap',
@@ -194,7 +194,7 @@ void main() {
       final t = l10n();
       await openSettingsLyrics();
       for (final title in [
-        t.lyricsSettingsDisplay,
+        t.lyricsSettingsRomanize,
         t.lyricsSettingsFind,
         t.lyricsSettingsSources,
         t.lyricsSettingsWhere,
@@ -213,7 +213,7 @@ void main() {
       }
       await shot('settings-page-bottom');
       await tester.scrollUntilVisible(
-        find.text(t.lyricsSettingsDisplay),
+        find.text(t.lyricsSettingsRomanize),
         -300,
         scrollable: find.byType(Scrollable).first,
       );
@@ -268,6 +268,23 @@ void main() {
     final localRow = find.byType(LyricsChoiceRow<LocalFirst>);
 
     await pick(
+      localRow,
+      l10n().lyricsSettingsLocalLrc,
+      'local',
+      () => container.read(lyricsLocalFirstProvider) == LocalFirst.lrc,
+    );
+
+    // The rows every style shares are on the lyrics style page.
+    Future<void> openStylePage() async {
+      router.go(SettingsPaths.lyricsStyle);
+      await app.pumpUntil(
+        () => fontRow.evaluate().isNotEmpty,
+        what: 'the lyrics style page',
+      );
+    }
+
+    await openStylePage();
+    await pick(
       fontRow,
       l10n().lyricsSettingsSizeLarge,
       'font',
@@ -285,13 +302,6 @@ void main() {
       'dim',
       () => container.read(lyricsDimProvider) == LyricsDim.strong,
     );
-    await pick(
-      localRow,
-      l10n().lyricsSettingsLocalLrc,
-      'local',
-      () => container.read(lyricsLocalFirstProvider) == LocalFirst.lrc,
-    );
-
     // The lyrics screen shows the new size and alignment.
     await leaveSettings();
     await openMobileNowPlaying();
@@ -346,6 +356,13 @@ void main() {
 
     // Restore every changed setting to its default.
     await pick(
+      find.byType(LyricsChoiceRow<LocalFirst>),
+      l10n().lyricsSettingsLocalTag,
+      'local-restore',
+      () => container.read(lyricsLocalFirstProvider) == LocalFirst.tag,
+    );
+    await openStylePage();
+    await pick(
       find.byType(LyricsChoiceRow<LyricsFontScale>),
       l10n().lyricsSettingsSizeMedium,
       'font-restore',
@@ -362,12 +379,6 @@ void main() {
       l10n().lyricsSettingsDimLight,
       'dim-restore',
       () => container.read(lyricsDimProvider) == LyricsDim.light,
-    );
-    await pick(
-      find.byType(LyricsChoiceRow<LocalFirst>),
-      l10n().lyricsSettingsLocalTag,
-      'local-restore',
-      () => container.read(lyricsLocalFirstProvider) == LocalFirst.tag,
     );
 
     semantics.dispose();
