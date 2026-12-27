@@ -44,8 +44,12 @@ Both `tool/build_apk.sh` and `tool/integration_test.sh android` source
 `tool/android_writable_sdk.sh`, which copies `integration_test` to
 `${TMPDIR:-/tmp}/hilody-sdk-<uid>/<checkout hash>/`, writes a temporary
 gitignored `pubspec_overrides.yaml`, builds, then removes the override and
-restores `pubspec.lock`. It refuses to start if `pubspec_overrides.yaml`
-already exists. Writable SDKs (including CI) are left untouched.
+restores `pubspec.lock`. A `pubspec_overrides.yaml` you already have (say, a
+local package path) is kept in effect during the run and restored byte for byte.
+It must start with `dependency_overrides:`, indent its entries by two spaces and
+not name `integration_test`, else the script refuses to start. After a killed
+run the refusal names the backup to copy back. Writable SDKs (including CI) are
+left untouched.
 
 ## Harness and fixtures
 
