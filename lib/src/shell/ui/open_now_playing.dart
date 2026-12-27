@@ -11,6 +11,9 @@ import 'now_playing_route.dart';
 
 NowPlayingRoute? _route;
 
+/// Whether Now Playing is open as a page of its own, under whatever covers it.
+bool get nowPlayingRouteOpen => _route?.isActive ?? false;
+
 /// Shows Now Playing from wherever the user is: the shell's panel when the
 /// shell is on top, back down to whichever Now Playing is already open, and a
 /// page of its own over anything else. Never two of them.

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/hilody.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
@@ -22,6 +23,7 @@ Future<ProviderContainer> pumpRouteApp(
   WidgetTester tester, {
   bool Function()? hasTrack,
   int hideAfter = 0,
+  List<Override> overrides = const [],
 }) async {
   final c = await pumpBubbleApp(
     tester,
@@ -49,6 +51,7 @@ Future<ProviderContainer> pumpRouteApp(
           ),
         ),
       ),
+      ...overrides,
     ],
   );
   // The song the menu reads, under the id the player reports.
@@ -75,9 +78,13 @@ final routeMore = find.descendant(
 Finder iconButton(String tooltip) =>
     find.byWidgetPredicate((w) => w is KIconButton && w.tooltip == tooltip);
 
-/// The ⋮ of Now Playing, "Go to", then the page called [name].
-Future<void> goToFromMenu(WidgetTester tester, String name) async {
-  await tester.tap(routeMore);
+/// The ⋮ of Now Playing (or [more]), "Go to", then the page called [name].
+Future<void> goToFromMenu(
+  WidgetTester tester,
+  String name, {
+  Finder? more,
+}) async {
+  await tester.tap(more ?? routeMore);
   await tester.pumpAndSettle();
   await tester.scrollUntilVisible(
     find.text('Go to'),

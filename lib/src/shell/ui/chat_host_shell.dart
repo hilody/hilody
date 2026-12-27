@@ -7,9 +7,11 @@ import 'package:go_router/go_router.dart';
 import '../../ai/state/chat_return.dart';
 import '../../ai/ui/chat_host.dart';
 import '../../ai/ui/chat_return.dart';
+import '../../foundation/ui/leave_root_pages.dart';
 import '../../playback/state/now_playing_panel.dart';
 import '../../screens/now_playing/ui/mobile/chat_queue_sheet.dart';
 import '../state/right_panel.dart';
+import 'open_now_playing.dart';
 
 /// Whether the phone's chat page is the top route.
 bool chatPageOnTop(GoRouter router) =>
@@ -99,9 +101,18 @@ class ChatHostShell implements ChatHost {
       _ref.read(rightPanelProvider.notifier).show(RightPanelKind.queue);
       return;
     }
-    final context = _router().routerDelegate.navigatorKey.currentContext;
-    if (context == null) return;
-    unawaited(showChatQueueSheet(context));
+    final navigator = _router().routerDelegate.navigatorKey.currentState;
+    if (navigator == null) return;
+    // With Now Playing under the chat, "Go to" has more than the chat to
+    // leave.
+    unawaited(
+      showChatQueueSheet(
+        navigator.context,
+        beforeNavigate: nowPlayingRouteOpen
+            ? () => leaveRootPages(navigator)
+            : null,
+      ),
+    );
   }
 
   @override
@@ -127,25 +138,35 @@ class ChatHostShell implements ChatHost {
     }
     final under = locationUnderChat(router);
     final wasOpen = _ref.read(nowPlayingPanelProvider).open;
-    if (under == null || !isSettingsLocation(location)) {
-      _ref.read(chatReturnProvider.notifier).clear();
+    void go() {
+      if (under == null || !isSettingsLocation(location)) {
+        _ref.read(chatReturnProvider.notifier).clear();
+        _ref.read(nowPlayingPanelProvider.notifier).close();
+        router.go(location);
+        return;
+      }
       _ref.read(nowPlayingPanelProvider.notifier).close();
+      _ref
+          .read(chatReturnProvider.notifier)
+          .set(
+            ChatReturn(
+              openedPath: Uri.parse(location).path,
+              underLocation: under.location,
+              underExtra: under.extra,
+              nowPlayingOpen: wasOpen,
+            ),
+          );
       router.go(location);
-      return;
+      _watchReturn(router);
     }
-    _ref.read(nowPlayingPanelProvider.notifier).close();
-    _ref
-        .read(chatReturnProvider.notifier)
-        .set(
-          ChatReturn(
-            openedPath: Uri.parse(location).path,
-            underLocation: under.location,
-            underExtra: under.extra,
-            nowPlayingOpen: wasOpen,
-          ),
-        );
-    router.go(location);
-    _watchReturn(router);
+
+    // With Now Playing under the chat, the pages below it are left first, and
+    // one that asks may keep the user there.
+    if (nowPlayingRouteOpen) {
+      fromShell(router, go);
+    } else {
+      go();
+    }
   }
 
   VoidCallback? _stopWatching;
