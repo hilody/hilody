@@ -22,7 +22,6 @@ import 'package:hilody/src/lyrics/ui/style/code_art.dart';
 import 'package:hilody/src/lyrics/ui/style/code_caret.dart';
 import 'package:hilody/src/lyrics/ui/style/code_colors.dart';
 import 'package:hilody/src/lyrics/ui/style/code_ground.dart';
-import 'package:hilody/src/lyrics/ui/style/code_skin.dart';
 import 'package:hilody/src/lyrics/ui/style/lyrics_skin_paint.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';

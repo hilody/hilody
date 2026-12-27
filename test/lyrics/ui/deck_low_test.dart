@@ -34,7 +34,6 @@ import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
 import 'package:hilody/src/plugins/state/skins/installed_skin_lyrics_source.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/deck_lyrics_page.dart';
 import 'package:hilody/src/text/domain/line_reading.dart';
-import 'package:hilody/src/lyrics/ui/style/code_skin.dart';
 import 'package:hilody/src/text/domain/ruby_span.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
