@@ -123,6 +123,12 @@ Future<ComposerSetup> pumpComposer(
   return ComposerSetup(tester, container, session, host);
 }
 
+/// Taps the field: on the phone shell the box opens to its whole form.
+Future<void> focusComposer(WidgetTester tester) async {
+  await tester.tap(find.byType(TextField));
+  await tester.pumpAndSettle();
+}
+
 /// Types [text] into the field (the field takes focus).
 Future<void> typeInComposer(WidgetTester tester, String text) async {
   await tester.enterText(find.byType(TextField), text);

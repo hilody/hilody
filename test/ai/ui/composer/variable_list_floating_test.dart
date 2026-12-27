@@ -110,6 +110,8 @@ void main() {
     testWidgets('the list floats over the chat, as wide as the message box, '
         'and a tap on a row chooses it on $name', (tester) async {
       await _pump(tester, size: size);
+      // The phone's idle box is one line: open it first.
+      await focusComposer(tester);
       final before = tester.getRect(find.byType(TextField));
       final greeting = tester.getRect(find.byType(ChatEmptyGreeting));
       await _open(tester);
