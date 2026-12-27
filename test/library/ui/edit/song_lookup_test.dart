@@ -19,7 +19,6 @@ import 'package:hilody/src/library/domain/tags/track_edit_op.dart';
 import 'package:hilody/src/library/domain/tags/track_edits.dart';
 import 'package:hilody/src/library/state/edit/track_edits_providers.dart';
 import 'package:hilody/src/library/state/song_lookup/song_lookup_providers.dart';
-import 'package:hilody/src/library/state/song_lookup/song_sources_providers.dart';
 import 'package:hilody/src/library/ui/covers/song_source_cover.dart';
 import 'package:hilody/src/library/ui/edit/song_lookup_sheet.dart';
 import 'package:hilody/src/library/ui/edit/tag_editor.dart';

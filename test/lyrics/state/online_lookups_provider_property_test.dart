@@ -8,6 +8,7 @@ import 'package:hilody/src/lyrics/data/online/pin_store.dart';
 import 'package:hilody/src/lyrics/data/online/playing_source_fetch.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_content_hash.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/domain/online/playing_source_row.dart';
 import 'package:hilody/src/lyrics/domain/online/online_text.dart';
 import 'package:hilody/src/lyrics/domain/online/source_item.dart';
 import 'package:hilody/src/lyrics/state/online/lyrics_sources_provider.dart';

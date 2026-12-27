@@ -6,7 +6,6 @@ import 'package:hilody/src/lyrics/domain/lyrics_content_hash.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/domain/online/online_text.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
-import 'package:hilody/src/lyrics/state/online/lyrics_sources_provider.dart';
 import 'package:hilody/src/lyrics/state/online/online_commands_provider.dart';
 import 'package:hilody/src/lyrics/state/online/online_lookup_providers.dart';
 import 'package:hilody/src/lyrics/state/online/playing_source_provider.dart';

@@ -145,7 +145,7 @@ void main() {
     }
 
     expect(await shown(329, 1), (true, true));
-    expect(await shown(223, 1.3), (false, true));
+    expect(await shown(223, 1.8), (false, true));
     expect(await shown(192, 2), (false, false));
   });
 

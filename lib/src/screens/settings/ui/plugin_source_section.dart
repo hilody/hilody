@@ -54,10 +54,11 @@ class _PluginSourceSectionState extends ConsumerState<PluginSourceSection> {
     final ids = widget.ids;
     final installed = ref.watch(installedPluginsProvider).value;
     final rows = [
-      for (final id in ids ?? const <String>[])
-        for (final row in installed ?? const [])
-          if (row.installId == id)
-            (row: row, problem: ref.watch(sourceProblemProvider(id))),
+      if (installed != null)
+        for (final id in ids ?? const <String>[])
+          for (final row in installed)
+            if (row.installId == id)
+              (row: row, problem: ref.watch(sourceProblemProvider(id))),
     ];
     int byProblem(SourceProblem? p) => p == null ? 1 : 0;
     rows.sort((a, b) {

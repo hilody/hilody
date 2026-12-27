@@ -422,7 +422,7 @@ void main() {
       AsyncValue<PluginPageData?>? initial,
     }) => pumpPlugins(
       tester,
-      StoreFixture(live: rows),
+      StoreFixture(),
       location: location,
       size: _short,
       overrides: pageOverrides(initial ?? AsyncData(data())),

@@ -6,7 +6,6 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/track_id.dart';
 import '../../domain/online/lyrics_match.dart';
 import 'picker_actions.dart';
-import 'picker_controller.dart';
 import 'picker_view.dart';
 import 'picker_header.dart';
 import 'picker_preview_page.dart';

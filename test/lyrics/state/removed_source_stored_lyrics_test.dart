@@ -3,8 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/data/online/online_cache_store.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/domain/online/source_item.dart';
-import 'package:hilody/src/lyrics/domain/online/playing_source_row.dart'
-    show playingSourceId;
 import 'package:hilody/src/lyrics/state/online/lyrics_sources_provider.dart';
 import 'package:hilody/src/lyrics/state/online/streaming_lyrics_sources_provider.dart';
 import 'package:hilody/src/lyrics/state/stored_track_lyrics_provider.dart';

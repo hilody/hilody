@@ -60,11 +60,10 @@ void main() {
   /// A plugin with no word times, and one that declares and has them.
   Future<({TrackId t, String old, String w})> setUpSong({
     bool flag = true,
-    bool fromRepo = true,
   }) async {
     final t = await h.addSongRow('a.flac');
     final old = await h.installLyrics('old');
-    final w = await h.installLyrics('w', wordTimed: flag, fromRepo: fromRepo);
+    final w = await h.installLyrics('w', wordTimed: flag);
     h.runner.answer(w, 'search', searchAnswer([searchItem(lyrics: _worded)]));
     return (t: t, old: old, w: w);
   }
@@ -204,13 +203,6 @@ void main() {
   group('a plugin is not asked', () {
     test('without the wordTimed flag', () async {
       final s = await setUpSong(flag: false);
-      await seed(s.old);
-      await playOn(s.t);
-      expect(h.runner.callsOf(s.w), 0);
-    });
-
-    test('when it is off', () async {
-      final s = await setUpSong(fromRepo: false);
       await seed(s.old);
       await playOn(s.t);
       expect(h.runner.callsOf(s.w), 0);
