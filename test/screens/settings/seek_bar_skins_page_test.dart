@@ -32,7 +32,7 @@ import 'package:hilody/src/screens/skins/store/skin_store_page.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart'
-    show Brightness, FilledButton, Icon, SnackBar;
+    show AspectRatio, Brightness, FilledButton, Icon, Image, SnackBar;
 
 import '../../playback/support/fake_skin_codec.dart';
 import '../../plugins/fixtures/image_bytes.dart';
@@ -180,7 +180,7 @@ void main() {
   setUpAll(() async {
     png = await _validPng();
     widePng = await _pngOf(800, 320);
-    extraWidePng = await _pngOf(1600, 200);
+    extraWidePng = await _pngOf(2000, 250);
     tallPng = await _pngOf(800, 1200);
     smallPng = await _pngOf(120, 48);
   });
@@ -958,7 +958,7 @@ void main() {
           expect(wide.decoded.width, lessThan(800));
           expect(wide.decoded.height, lessThan(320));
 
-          // Extra-wide 8:1 (1600x200): height-constrained cover, downscaled.
+          // Extra-wide 8:1 (2000x250): height-constrained cover, downscaled.
           final extraWide = await inspect('ExtraWide');
           expect(
             extraWide.decoded.width,
@@ -972,8 +972,8 @@ void main() {
             extraWide.decoded.height,
             lessThanOrEqualTo((extraWide.box.height * dpr).ceil() + 1),
           );
-          expect(extraWide.decoded.width, lessThan(1600));
-          expect(extraWide.decoded.height, lessThan(200));
+          expect(extraWide.decoded.width, lessThan(2000));
+          expect(extraWide.decoded.height, lessThan(250));
 
           // Tall (800x1200): covers box on both sides, downscaled.
           final tall = await inspect('Tall');
@@ -2737,6 +2737,50 @@ void main() {
   });
 
   group('see all and the tune button', () {
+    for (final (where, location) in [
+      ('row', SettingsPaths.seekBar),
+      ('see all', SettingsPaths.seekBarAll),
+    ]) {
+      testWidgets('$where: the picture of a skin fills its 5:2 card', (
+        tester,
+      ) async {
+        await pumpSettings(
+          tester,
+          location: location,
+          size: const Size(1440, 1400),
+          reduceMotion: true,
+          scaffold: true,
+          overrides: [
+            _FakeInstalledSkins(
+              AsyncData(
+                InstalledSkinSeekStyles([
+                  _skin(1, name: 'Wide', readAsset: (_) async => widePng),
+                ]),
+              ),
+            ).asOverride,
+          ],
+        );
+        await tester.ensureVisible(_cardByTitle('Wide'));
+        await tester.pump();
+        final card = tester.getSize(
+          find.descendant(
+            of: _cardByTitle('Wide'),
+            matching: find.byType(AspectRatio),
+          ),
+        );
+        final image = find.descendant(
+          of: _cardByTitle('Wide'),
+          matching: find.byType(Image),
+        );
+        await pumpUntil(
+          tester,
+          () => image.evaluate().isNotEmpty,
+          what: 'the preview',
+        );
+        expect(tester.getSize(image), card);
+      });
+    }
+
     testWidgets('see all: a style is used, the row comes back with it, Undo '
         'restores', (tester) async {
       final h = await pumpSettings(

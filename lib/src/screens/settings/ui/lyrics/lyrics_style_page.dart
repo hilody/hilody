@@ -14,6 +14,7 @@ import '../../../../lyrics/state/lyrics_scene_provider.dart';
 import '../../../../lyrics/state/lyrics_settings.dart';
 import '../../../../lyrics/state/resolved_lyrics_style_provider.dart';
 import '../../../../lyrics/ui/style/lyrics_style_look.dart';
+import '../../../../plugins/domain/package/image_header.dart';
 import '../../../../plugins/domain/package/lyrics_spec.dart';
 import '../../../../plugins/domain/skins/skin_parts.dart';
 import '../../../../plugins/state/skins/installed_skin_lyrics_source.dart';
@@ -276,17 +277,12 @@ class _SkinPicture extends ConsumerWidget {
               path: path,
             )),
           )) {
-            AsyncData(value: final bytes?) => FittedBox(
-              child: SizedBox(
-                width: 160,
-                height: 64,
-                child: KPreviewImage(
-                  bytes: bytes,
-                  intrinsicSize: const Size(800, 320),
-                  height: 64,
-                  borderRadius: BorderRadius.zero,
-                  errorBuilder: (_, _, _) => empty,
-                ),
+            AsyncData(value: final bytes?) => SizedBox.expand(
+              child: KPreviewImage(
+                bytes: bytes,
+                intrinsicSize: _sizeOf(path, bytes),
+                borderRadius: BorderRadius.zero,
+                errorBuilder: (_, _, _) => empty,
               ),
             ),
             AsyncLoading() => const SizedBox.shrink(),
@@ -294,6 +290,15 @@ class _SkinPicture extends ConsumerWidget {
           };
     return picture;
   }
+}
+
+/// The size the picture says it has, so it is decoded at the size drawn.
+/// Null (a header that cannot be read) decodes it as it is.
+Size? _sizeOf(String path, Uint8List bytes) {
+  final header = readImageHeader(path.split('/').last, bytes);
+  return header.problem != null
+      ? null
+      : Size(header.width.toDouble(), header.height.toDouble());
 }
 
 // The reader is new on every list; the manifest is new only with a new

@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +21,15 @@ import '../../plugins/fixtures/lyrics_parts.dart';
 import '../../support/memory_settings_store.dart';
 import '../skins/support/skin_store_fixtures.dart';
 import 'support/settings_host.dart';
+
+Future<Uint8List> _pngOf(int width, int height) async {
+  final recorder = ui.PictureRecorder();
+  ui.Canvas(recorder).drawColor(const Color(0xFF00AA00), BlendMode.src);
+  final image = await recorder.endRecording().toImage(width, height);
+  final data = await image.toByteData(format: ui.ImageByteFormat.png);
+  image.dispose();
+  return data!.buffer.asUint8List();
+}
 
 class _FailingStore extends MemorySettingsStore {
   @override
@@ -232,6 +244,56 @@ void main() {
     await tester.pumpAndSettle();
     expect(reads, 1);
   });
+
+  for (final (where, location) in [
+    ('row', SettingsPaths.lyricsStyle),
+    ('see all', SettingsPaths.lyricsStyleAll),
+  ]) {
+    testWidgets('$where: the picture of a skin fills its 5:2 card, decoded at '
+        'the size drawn', (tester) async {
+      final png = (await tester.runAsync(() => _pngOf(1600, 640)))!;
+      await pumpSettings(
+        tester,
+        location: location,
+        size: const Size(1440, 1400),
+        scaffold: true,
+        overrides: [
+          installedLyricsSkinsSourceProvider.overrideWith(
+            () => _Listed([
+              InstalledLyricsSkinRecord(
+                installId: 'skin-00000000000000000000000000000001',
+                name: 'Letters',
+                spec: const LyricsSpec(kind: LyricsSkinKind.chat),
+                readPreview: (_) async => png,
+                previewLight: 'preview/light.png',
+                previewDark: null,
+                hasUpdate: false,
+              ),
+            ]),
+          ),
+        ],
+      );
+      tester.view.devicePixelRatio = 2;
+      tester.view.physicalSize = const Size(2880, 2800);
+      await tester.pumpAndSettle();
+      if (location == SettingsPaths.lyricsStyle) {
+        await _reveal(tester, 'Letters');
+      }
+      final card = tester.getSize(
+        find.descendant(
+          of: _card('Letters'),
+          matching: find.byType(AspectRatio),
+        ),
+      );
+      final image = find.descendant(
+        of: _card('Letters'),
+        matching: find.byType(Image),
+      );
+      expect(tester.getSize(image), card);
+      final provider = tester.widget<Image>(image).image as ResizeImage;
+      expect(provider.width, closeTo(card.width * 2, 2));
+    });
+  }
 
   testWidgets('the appearance row names the style and opens its page', (
     tester,

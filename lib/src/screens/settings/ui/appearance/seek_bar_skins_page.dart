@@ -448,7 +448,11 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
     }
     return KPreviewOption<SeekStyleChoice?>(
       value: SkinSeekStyle(id),
-      preview: SkinSeekPreviewTile(skin: skin),
+      preview: SkinSeekPreviewTile(
+        skin: skin,
+        height: null,
+        borderRadius: BorderRadius.zero,
+      ),
       title: skin.name,
       status: status,
       unreadable: unreadable,
