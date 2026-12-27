@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -27,6 +28,9 @@ import 'variable_list.dart';
 /// new line (the send button sends). While an input method composes text,
 /// Enter and `{{` belong to it: nothing is sent and the `{{` list does not
 /// open. A field that starts with "/" has no `{{` list.
+///
+/// On the phone shell a tap outside takes the focus away; a drag (scrolling
+/// the messages) does not.
 class ComposerField extends ConsumerStatefulWidget {
   const ComposerField({
     super.key,
@@ -75,6 +79,36 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
   /// kept by id: the list can change under it.
   int? _selected;
   String? _markedSkill;
+
+  /// The touch that went down outside the field while it had focus.
+  int? _downPointer;
+  Offset _downPosition = Offset.zero;
+
+  // Unfocused on the lift, not the press: the list under the finger must not
+  // move before the tap on it lands.
+  void _onTapOutside(PointerDownEvent event) {
+    if (event.kind != PointerDeviceKind.touch) {
+      // The framework default for a mouse, stylus or trackpad.
+      Actions.maybeInvoke(
+        context,
+        EditableTextTapOutsideIntent(
+          focusNode: widget.focusNode,
+          pointerDownEvent: event,
+        ),
+      );
+      return;
+    }
+    _downPointer = event.pointer;
+    _downPosition = event.position;
+  }
+
+  void _onTapUpOutside(PointerUpEvent event) {
+    final tapped =
+        _downPointer == event.pointer &&
+        (event.position - _downPosition).distance <= kTouchSlop;
+    _downPointer = null;
+    if (tapped) widget.focusNode.unfocus();
+  }
 
   @override
   void initState() {
@@ -342,6 +376,7 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
     final broken = ref.watch(brokenSkillIdsProvider);
     final lines = ref.watch(skillLinesProvider);
     final slash = skills == null ? null : _slash;
+    final mobile = FormFactor.of(context) == FormFactor.mobile;
     widget.controller.slashEnd = slash == null ? 0 : slash.length + 1;
     final field = Focus(
       onKeyEvent: _onKey,
@@ -351,6 +386,8 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
         child: TextField(
           controller: widget.controller,
           focusNode: widget.focusNode,
+          onTapOutside: mobile ? _onTapOutside : null,
+          onTapUpOutside: mobile ? _onTapUpOutside : null,
           readOnly: !widget.editable,
           minLines: 1,
           maxLines: 6,

@@ -82,7 +82,7 @@ class _ComposerBox extends ConsumerStatefulWidget {
 }
 
 class _ComposerBoxState extends ConsumerState<_ComposerBox>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   /// Read in [initState]: a lazy read would already see the first change.
   late String _text;
 
@@ -97,15 +97,47 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
   );
   bool? _wasFolded;
 
+  /// The keyboard's height at the last metrics change.
+  double _keyboard = 0;
+
   @override
   void initState() {
     super.initState();
     _text = widget.controller.text;
     widget.controller.addListener(_onChanged);
     widget.focusNode.addListener(_rebuild);
+    WidgetsBinding.instance.addObserver(this);
     ref.listenManual(modelPickerRequestProvider, (_, pending) {
       if (pending) _takeModelRequest();
     }, fireImmediately: true);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _keyboard = View.of(context).viewInsets.bottom;
+  }
+
+  /// Android's Back closes the keyboard and leaves the focus: take it too,
+  /// so an empty box folds. Read from the view: `Scaffold` has already taken
+  /// the inset out of this `MediaQuery`.
+  @override
+  void didChangeMetrics() {
+    final keyboard = View.of(context).viewInsets.bottom;
+    final closed = _keyboard > 0 && keyboard == 0;
+    _keyboard = keyboard;
+    if (closed &&
+        widget.controller.text.trim().isEmpty &&
+        widget.focusNode.hasFocus) {
+      _leaveField();
+    }
+  }
+
+  /// The phone shell's "done with the box": the desktop keeps its focus.
+  void _leaveField() {
+    if (mounted && FormFactor.of(context) == FormFactor.mobile) {
+      widget.focusNode.unfocus();
+    }
   }
 
   /// Opens the model picker for a request ("Đổi model" on an error card),
@@ -124,6 +156,7 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
     widget.controller.removeListener(_onChanged);
     widget.focusNode.removeListener(_rebuild);
     _fold.dispose();
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
@@ -165,7 +198,10 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
       return;
     }
     // Clear only what was sent: typing meanwhile stays.
-    if (result is SendSent) draft.clearIfSent(text);
+    if (result is SendSent) {
+      draft.clearIfSent(text);
+      _leaveField();
+    }
     // A blank of a prompt that was left in: point at it.
     if (mounted &&
         result is SendMissingData &&
@@ -220,86 +256,90 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
     return FoldSize(
       folded: folded,
       animation: _fold,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (widget.showPromptChips && !folded) ...[
-            const PromptChips(large: false),
-            const SizedBox(height: KSpace.x2),
-          ],
-          Flexible(
-            key: const ValueKey('composer box'),
-            child: ComposerField(
-              controller: widget.controller,
-              focusNode: widget.focusNode,
-              editable: view.fieldEditable,
-              missing: missingVariableNames(notice),
-              skillsEnabled: view.skillPickerEnabled,
-              onSubmit: _send,
-              // The whole line of the folded box opens it, not only the text.
-              frame: (field) => GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                excludeFromSemantics: true,
-                onTap: folded ? widget.focusNode.requestFocus : null,
-                child: DecoratedBox(
-                  key: _boxKey,
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHigh,
-                    borderRadius: folded ? KRadius.full : KRadius.lg,
-                  ),
-                  child: Padding(
-                    padding: folded
-                        ? const EdgeInsets.fromLTRB(
-                            KSpace.x4,
-                            KSpace.x1,
-                            KSpace.x1,
-                            KSpace.x1,
-                          )
-                        : const EdgeInsets.fromLTRB(
-                            KSpace.x3,
-                            KSpace.x3,
-                            KSpace.x2,
-                            KSpace.x1,
+      // A tap anywhere in the box, its buttons too, is not one outside the
+      // field.
+      child: TextFieldTapRegion(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (widget.showPromptChips && !folded) ...[
+              PromptChips(large: false, onSent: _leaveField),
+              const SizedBox(height: KSpace.x2),
+            ],
+            Flexible(
+              key: const ValueKey('composer box'),
+              child: ComposerField(
+                controller: widget.controller,
+                focusNode: widget.focusNode,
+                editable: view.fieldEditable,
+                missing: missingVariableNames(notice),
+                skillsEnabled: view.skillPickerEnabled,
+                onSubmit: _send,
+                // The whole line of the folded box opens it, not only the text.
+                frame: (field) => GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  excludeFromSemantics: true,
+                  onTap: folded ? widget.focusNode.requestFocus : null,
+                  child: DecoratedBox(
+                    key: _boxKey,
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerHigh,
+                      borderRadius: folded ? KRadius.full : KRadius.lg,
+                    ),
+                    child: Padding(
+                      padding: folded
+                          ? const EdgeInsets.fromLTRB(
+                              KSpace.x4,
+                              KSpace.x1,
+                              KSpace.x1,
+                              KSpace.x1,
+                            )
+                          : const EdgeInsets.fromLTRB(
+                              KSpace.x3,
+                              KSpace.x3,
+                              KSpace.x2,
+                              KSpace.x1,
+                            ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // In a short window what is above the field scrolls;
+                          // the field and the buttons stay.
+                          if (!folded) Flexible(child: _above(view, skill)),
+                          Row(
+                            key: const ValueKey('composer field'),
+                            children: [
+                              Expanded(child: field),
+                              if (folded)
+                                SendButton(
+                                  action: view.action,
+                                  // Folded means there is nothing to send.
+                                  canSend: false,
+                                  toolsRunning: view.toolsRunning,
+                                  onSend: _send,
+                                  onStop: _stop,
+                                ),
+                            ],
                           ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // In a short window what is above the field scrolls;
-                        // the field and the buttons stay.
-                        if (!folded) Flexible(child: _above(view, skill)),
-                        Row(
-                          key: const ValueKey('composer field'),
-                          children: [
-                            Expanded(child: field),
-                            if (folded)
-                              SendButton(
-                                action: view.action,
-                                // Folded means there is nothing to send.
-                                canSend: false,
-                                toolsRunning: view.toolsRunning,
-                                onSend: _send,
-                                onStop: _stop,
-                              ),
+                          if (!folded) ...[
+                            const SizedBox(height: KSpace.x1),
+                            ComposerButtons(
+                              view: view,
+                              onSend: _send,
+                              onStop: _stop,
+                            ),
                           ],
-                        ),
-                        if (!folded) ...[
-                          const SizedBox(height: KSpace.x1),
-                          ComposerButtons(
-                            view: view,
-                            onSend: _send,
-                            onStop: _stop,
-                          ),
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

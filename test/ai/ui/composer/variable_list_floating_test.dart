@@ -210,7 +210,9 @@ void main() {
   testWidgets('a press begun over a closed list leaves the next one open', (
     tester,
   ) async {
-    await _pump(tester, size: _phone);
+    // Desktop: on the phone shell lifting that finger is a tap outside, which
+    // takes the focus, and the list with it.
+    await _pump(tester);
     await _open(tester);
     final held = await tester.startGesture(const Offset(200, 80));
     await tester.enterText(find.byType(TextField), 'abc');

@@ -83,6 +83,7 @@ Future<ComposerSetup> pumpComposer(
   ChatReadiness readiness = const ChatReady(),
   List<ChatPluginInfo>? plugins,
   bool promptChips = false,
+  Widget? above,
   List<Override> overrides = const [],
 }) async {
   tester.view.devicePixelRatio = 1;
@@ -112,7 +113,10 @@ Future<ComposerSetup> pumpComposer(
         home: Scaffold(
           body: Column(
             mainAxisAlignment: MainAxisAlignment.end,
-            children: [Composer(showPromptChips: promptChips)],
+            children: [
+              if (above != null) Expanded(child: above),
+              Composer(showPromptChips: promptChips),
+            ],
           ),
         ),
       ),

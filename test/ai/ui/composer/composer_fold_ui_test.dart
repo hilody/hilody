@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/loop/loop_state.dart';
 import 'package:hilody/src/ai/domain/settings/prompt_template.dart';
+import 'package:hilody/src/ai/state/chat_session.dart';
 import 'package:hilody/src/ai/state/chat_attachments.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_draft.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_inputs.dart';
@@ -24,6 +25,126 @@ double _height(WidgetTester tester) =>
     tester.getSize(find.byType(FoldSize)).height;
 
 void main() {
+  group('leaving the field', () {
+    FocusNode focusOf(WidgetTester tester) =>
+        tester.widget<TextField>(find.byType(TextField)).focusNode!;
+
+    /// A message list above the box, with a button in it.
+    Future<(ComposerSetup, List<String>)> pump(WidgetTester tester) async {
+      final taps = <String>[];
+      final setup = await pumpComposer(
+        tester,
+        size: _phone,
+        above: ListView(
+          children: [
+            for (var i = 0; i < 30; i++)
+              TextButton(
+                onPressed: () => taps.add('allow $i'),
+                child: Text('Allow $i'),
+              ),
+          ],
+        ),
+      );
+      await focusComposer(tester);
+      return (setup, taps);
+    }
+
+    testWidgets('a tap outside folds an empty box, and reaches its target', (
+      tester,
+    ) async {
+      final (_, taps) = await pump(tester);
+      await tester.tap(find.text('Allow 1'));
+      await tester.pumpAndSettle();
+      expect(taps, ['allow 1']);
+      expect(focusOf(tester).hasFocus, isFalse);
+      _expectFolded(true);
+    });
+
+    testWidgets('a tap outside keeps a box with a draft whole', (tester) async {
+      await pump(tester);
+      await typeInComposer(tester, 'abc');
+      await tester.tap(find.text('Allow 1'));
+      await tester.pumpAndSettle();
+      expect(focusOf(tester).hasFocus, isFalse);
+      _expectFolded(false);
+    });
+
+    testWidgets('scrolling the messages keeps the focus', (tester) async {
+      await pump(tester);
+      await tester.drag(find.byType(ListView), const Offset(0, -200));
+      await tester.pumpAndSettle();
+      expect(focusOf(tester).hasFocus, isTrue);
+    });
+
+    testWidgets('the keyboard closed by Back folds an empty box only', (
+      tester,
+    ) async {
+      Future<void> keyboard(double height) async {
+        tester.view.viewInsets = FakeViewPadding(bottom: height);
+        await tester.pumpAndSettle();
+      }
+
+      await pump(tester);
+      await typeInComposer(tester, 'abc');
+      await keyboard(300);
+      await keyboard(0);
+      expect(focusOf(tester).hasFocus, isTrue);
+      await typeInComposer(tester, '');
+      await keyboard(300);
+      // Still on its way down.
+      await keyboard(100);
+      expect(focusOf(tester).hasFocus, isTrue);
+      await keyboard(0);
+      expect(focusOf(tester).hasFocus, isFalse);
+      _expectFolded(true);
+    });
+
+    testWidgets('a sent message folds the box; a refused one keeps the focus', (
+      tester,
+    ) async {
+      final setup = await pumpComposer(tester, size: _phone);
+      await focusComposer(tester);
+      setup.session.sendResult = const SendFailed();
+      await typeInComposer(tester, 'hello');
+      await tester.tap(find.byTooltip('Send'));
+      await tester.pumpAndSettle();
+      expect(focusOf(tester).hasFocus, isTrue);
+
+      setup.session.sendResult = null;
+      await tester.tap(find.byTooltip('Send'));
+      await tester.pumpAndSettle();
+      expect(focusOf(tester).hasFocus, isFalse);
+      _expectFolded(true);
+    });
+
+    testWidgets('a sent prompt chip folds the box', (tester) async {
+      final setup = await pumpComposer(tester, size: _phone, promptChips: true);
+      setup.container
+          .read(fakeComposerSettingsProvider.notifier)
+          .set(
+            ComposerSettings(
+              prompts: const [PromptTemplate(label: 'Say hi', body: 'Say hi')],
+            ),
+          );
+      await focusComposer(tester);
+      await tester.tap(find.text('Say hi'));
+      await tester.pumpAndSettle();
+      expect(setup.sends, ['send Say hi']);
+      _expectFolded(true);
+    });
+
+    testWidgets('the desktop shell keeps its focus after a send', (
+      tester,
+    ) async {
+      final setup = await pumpComposer(tester);
+      await typeInComposer(tester, 'hello');
+      await tester.tap(find.byTooltip('Send'));
+      await tester.pumpAndSettle();
+      expect(setup.sends, ['send hello']);
+      expect(focusOf(tester).hasFocus, isTrue);
+    });
+  });
+
   testWidgets('idle and empty on the phone is one line; a tap opens the same '
       'field with the focus', (tester) async {
     final setup = await pumpComposer(tester, size: _phone, promptChips: true);
