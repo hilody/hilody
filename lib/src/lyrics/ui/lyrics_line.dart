@@ -264,6 +264,8 @@ class _LyricsLineState extends State<LyricsLine> {
     final base = scale == 1
         ? style
         : style.copyWith(fontSize: widget.size * face);
+    // The rows added to the words keep their height whatever theirs is.
+    final small = base.copyWith(height: 1.3);
     // A translation that stands apart is not among the words.
     final translation = _reply == null ? widget.translation : null;
     final reading = widget.reading;
@@ -281,7 +283,8 @@ class _LyricsLineState extends State<LyricsLine> {
     if (deck?.rtl ?? false) {
       align = TextAlign.right;
     }
-    final still = MediaQuery.disableAnimationsOf(context);
+    final atOnce =
+        widget.look.lightsWholeWords || MediaQuery.disableAnimationsOf(context);
     final LyricSweep? sweep = widget.clock == null || widget.line.words.isEmpty
         ? null
         : (
@@ -289,7 +292,7 @@ class _LyricsLineState extends State<LyricsLine> {
             position: isCurrent ? widget.clock : null,
             unsung: widget.unsung,
             sung: Theme.of(context).colorScheme.onSurface,
-            atOnce: still,
+            atOnce: atOnce,
             mark: mark,
           );
     final paint = LyricsWordPaint.maybeOf(context);
@@ -308,7 +311,7 @@ class _LyricsLineState extends State<LyricsLine> {
         plain,
         spans: sweep == null
             ? const []
-            : lyricSweepSpans(sweep.words, atOnce: still),
+            : lyricSweepSpans(sweep.words, atOnce: atOnce),
         mark: sweep == null ? null : mark?.on(lyricSweepSpans(sweep.words)),
         position: sweep?.position,
         unsung: widget.unsung,
@@ -329,7 +332,7 @@ class _LyricsLineState extends State<LyricsLine> {
           : _onDeck(
               lyricsTranslationStyle(
                 added,
-                line: base,
+                line: small,
                 current: isCurrent,
                 dim: widget.dim,
                 size: widget.translationSize,
@@ -341,7 +344,7 @@ class _LyricsLineState extends State<LyricsLine> {
           ? null
           : lyricsReplacedOriginalStyle(
               added,
-              line: base,
+              line: small,
               current: isCurrent,
               dim: widget.dim,
               size: widget.translationSize,
@@ -353,7 +356,7 @@ class _LyricsLineState extends State<LyricsLine> {
           : _onDeck(
               lyricsReadingLineStyle(
                 added,
-                line: base,
+                line: small,
                 current: isCurrent,
                 dim: widget.dim,
                 size: widget.readingSize,
@@ -451,6 +454,7 @@ class _LyricsLineState extends State<LyricsLine> {
       current: isCurrent,
       dim: widget.look.wordsDim(widget.dim),
       text: _shown,
+      height: widget.look.rowHeight,
     );
     return AnimatedDefaultTextStyle(
       style: style,

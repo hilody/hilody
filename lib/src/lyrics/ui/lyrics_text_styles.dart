@@ -41,13 +41,14 @@ TextStyle lyricsLineStyle(
   required bool current,
   required LyricsDim dim,
   String text = '',
+  double height = 1.3,
 }) {
   final scheme = Theme.of(context).colorScheme;
   return lyricsFace(
     Theme.of(context).textTheme.bodyLarge!.copyWith(
       fontSize: size,
       fontWeight: FontWeight.w700,
-      height: 1.3,
+      height: height,
       letterSpacing: 0,
       color: current
           ? scheme.onSurface

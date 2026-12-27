@@ -413,6 +413,12 @@ abstract class LyricsStyleLook {
   /// Size of the words, against the line size.
   double get wordScale => 1;
 
+  /// Line height of the words.
+  double get rowHeight => 1.3;
+
+  /// Each word lights whole as it is reached, instead of filling.
+  bool get lightsWholeWords => false;
+
   /// The words take no more width than they need.
   bool get hugsWords => false;
 

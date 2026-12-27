@@ -84,16 +84,24 @@ class ListSkinLook extends ListLyricsLook {
     );
   }
 
+  bool get _bounces => drawing.list.reveal == LyricsReveal.bounce;
+
+  @override
+  double get rowHeight => _bounces ? 1.6 : 1.3;
+
+  @override
+  bool get lightsWholeWords => _bounces;
+
   // The word being sung changes with animations off too.
   @override
   bool clocksStill(int index) =>
-      drawing.list.activeWord != null &&
+      (_bounces || drawing.list.activeWord != null) &&
       index >= 0 &&
       index < lines.length &&
       lines[index].words.isNotEmpty;
 
   @override
-  bool get deckClocksStill => drawing.list.activeWord != null;
+  bool get deckClocksStill => _bounces || drawing.list.activeWord != null;
 
   @override
   double unsung(double place, ColorScheme scheme) {
@@ -262,6 +270,16 @@ class ListSkinLook extends ListLyricsLook {
     }
     if (palette != null || dots) {
       words = _floored(theme, palette, parts, words);
+    }
+    // Room for the ball above the readings, which would else meet the line
+    // before.
+    if (_bounces && parts.ruby) {
+      words = Padding(
+        padding: EdgeInsets.only(
+          top: MediaQuery.textScalerOf(context).scale(parts.size) * .39,
+        ),
+        child: words,
+      );
     }
     Widget rowWith(Widget words, {bool hides = false, bool shown = true}) =>
         markedRow(

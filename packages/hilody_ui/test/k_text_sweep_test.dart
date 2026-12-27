@@ -72,6 +72,41 @@ Matcher get _lit => closeTo(_full, 3);
 Matcher get _unlit => closeTo(_dim, 3);
 
 void main() {
+  testWidgets('a place on a word is told for a text never swept', (
+    tester,
+  ) async {
+    KSweepPlace? place(int span, {bool pill = false}) => KTextSweep.placeOf(
+      tester.renderObject(find.byType(RepaintBoundary).first),
+      span,
+      pill: pill,
+    );
+    await tester.pumpWidget(
+      _host(
+        _sweep(const Text(_twoRows, style: _style), _twoWords, null),
+        width: 100,
+      ),
+    );
+    final second = place(1)!;
+    // The second word is on the second row.
+    expect((second.box.left, second.box.top, second.box.width), (0, 20, 80));
+    expect(second.size, 20);
+    expect(second.baseline, inInclusiveRange(second.box.top, 40));
+    expect(second.top, closeTo(second.baseline - .705 * 20, .01));
+    expect(second.high, isFalse);
+    // The ground behind a marked word is taller than its letters.
+    expect(place(1, pill: true)!.top, closeTo(second.baseline - .86 * 20, .01));
+    expect(place(2), isNull);
+
+    await tester.pumpWidget(
+      _host(
+        _sweep(const Text('Đèn', style: _style), [_span(0, 3, 0, 0)], null),
+      ),
+    );
+    final accented = place(0)!;
+    expect(accented.high, isTrue);
+    expect(accented.top, closeTo(accented.baseline - .93 * 20, .01));
+  });
+
   testWidgets('the caret stands after the last span reached', (tester) async {
     final position = ValueNotifier(_ms(-1));
     final on = ValueNotifier(true);
