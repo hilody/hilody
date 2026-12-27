@@ -745,7 +745,17 @@ class _RenderSweep extends RenderProxyBox {
       return;
     }
     final plain = paragraph.text.toPlainText(includeSemanticsLabels: false);
-    _size = fontSize;
+    // The words may be set on a span inside the root, which keeps the size of
+    // the theme.
+    double? lettered;
+    for (
+      InlineSpan? span = paragraph.text;
+      span is TextSpan;
+      span = span.children?.firstOrNull
+    ) {
+      lettered = span.style?.fontSize ?? lettered;
+    }
+    _size = paragraph.textScaler.scale(lettered ?? kDefaultFontSize);
     _ascent =
         paragraph.getDryBaseline(
           BoxConstraints(maxWidth: paragraph.size.width),

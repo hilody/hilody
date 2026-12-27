@@ -848,6 +848,28 @@ void main() {
       expect(at(40, 10), green);
     });
 
+    testWidgets('a pill goes by the size of the words, set inside the root of '
+        'the text', (tester) async {
+      await tester.pumpWidget(
+        marked(
+          ValueNotifier(_ms(500)),
+          KSweepMark(words: _twoWords, fill: blue, unsung: 0.9),
+          child: Padding(
+            padding: const EdgeInsets.only(top: 20),
+            child: Text.rich(
+              TextSpan(
+                style: _style.copyWith(fontSize: 40, color: clear),
+                text: _twoRows,
+              ),
+            ),
+          ),
+        ),
+      );
+      final at = await _colours(tester);
+      // The baseline is 50 down: 0.8 em above it is inside the pill.
+      expect(at(20, 18), blue);
+    });
+
     testWidgets('over typed words a pill reaches only as far as they are '
         'typed', (tester) async {
       final letters = [
