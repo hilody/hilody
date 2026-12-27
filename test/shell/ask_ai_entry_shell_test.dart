@@ -190,6 +190,31 @@ void main() {
     expect(find.text('opened on the way'), findsOneWidget);
   });
 
+  testWidgets('a sheet that refuses to close is asked once', (tester) async {
+    final container = await _pumpApp(tester, width: 400);
+    await _ask(tester, container, const AskAiTarget.nowPlaying());
+    var asked = 0;
+    unawaited(
+      showKSheet<void>(
+        tester.element(find.byType(ChatSurface)),
+        builder: (context) => PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            // Gives in later, so a loop fails the test and does not hang it.
+            if (!didPop && ++asked > 5) Navigator.of(context).pop();
+          },
+          child: const SizedBox(height: 200, child: Text('the queue')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await _ask(tester, container, _song, from: find.text('the queue'));
+
+    expect(asked, 1);
+    expect(find.text('the queue'), findsOneWidget);
+  });
+
   testWidgets('asking twice for the same thing attaches one chip', (
     tester,
   ) async {

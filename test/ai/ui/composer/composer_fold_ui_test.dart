@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/loop/loop_state.dart';
@@ -8,6 +9,7 @@ import 'package:hilody/src/ai/state/chat_session.dart';
 import 'package:hilody/src/ai/state/chat_attachments.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_draft.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_inputs.dart';
+import 'package:hilody/src/ai/ui/composer/composer_buttons.dart';
 import 'package:hilody/src/ai/ui/composer/fold_size.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -323,6 +325,26 @@ void main() {
     expect(setup.controller.selection.baseOffset, 1);
   });
 
+  testWidgets('Tab moves from the empty field to the buttons, which stay', (
+    tester,
+  ) async {
+    await pumpComposer(tester, size: _phone);
+    await focusComposer(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    _expectFolded(false);
+    final focused = FocusManager.instance.primaryFocus!.context!;
+    expect(focused.findAncestorWidgetOfExactType<ComposerButtons>(), isNotNull);
+  });
+
+  testWidgets('folded, Send is a node of its own size', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pumpComposer(tester, size: _phone);
+    final send = tester.getSemantics(find.bySemanticsLabel('Send'));
+    expect(send.rect.width, lessThan(100));
+    semantics.dispose();
+  });
+
   testWidgets('the change of form animates, with its bottom edge still', (
     tester,
   ) async {
@@ -334,7 +356,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     final half = _height(tester);
     expect(tester.getRect(find.byType(FoldSize)).bottom, bottom);
+    // The content too: the buttons stay while the box grows above them.
+    final buttons = tester.getRect(optionsButton);
     await tester.pumpAndSettle();
+    expect(tester.getRect(optionsButton), buttons);
     expect(half, greaterThan(folded));
     expect(half, lessThan(_height(tester)));
   });

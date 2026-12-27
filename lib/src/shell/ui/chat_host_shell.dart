@@ -35,8 +35,6 @@ String? pageUnderChat(GoRouter router) {
 /// to the top when pages or sheets are over it, left alone when it is on top.
 void openChatPage(GoRouter router) {
   if (chatPageInStack(router)) {
-    // maybePop respects the routes' own guards (an unsaved edit): stop when
-    // one refuses.
     unawaited(_popToChat(router));
     return;
   }
@@ -47,24 +45,24 @@ Future<void> _popToChat(GoRouter router) async {
   final navigator = router.routerDelegate.navigatorKey.currentState;
   // A route closed on the way may take the chat with it: stop then, or
   // everything under it would be popped too.
-  while (navigator != null &&
-      navigator.mounted &&
-      chatPageInStack(router) &&
-      (!chatPageOnTop(router) || _sheetOnTop(navigator))) {
-    if (!await navigator.maybePop()) return;
+  while (navigator != null && navigator.mounted && chatPageInStack(router)) {
+    final top = _topRoute(navigator);
+    // go_router does not list sheets and dialogs, only the navigator does.
+    if (chatPageOnTop(router) && top?.settings is Page) return;
+    // A route's own guard (an unsaved edit) may refuse, and maybePop answers
+    // true all the same: stop when the route is still there.
+    if (!await navigator.maybePop() || (top?.isActive ?? false)) return;
   }
 }
 
-/// Whether a sheet or dialog covers the top page: go_router does not list
-/// those, only the navigator does.
-bool _sheetOnTop(NavigatorState navigator) {
+Route<dynamic>? _topRoute(NavigatorState navigator) {
   Route<dynamic>? top;
   // Stops at the first route: nothing is popped.
   navigator.popUntil((route) {
     top = route;
     return true;
   });
-  return top != null && top!.settings is! Page;
+  return top;
 }
 
 /// The shell's [ChatHost]: the chat is the right panel on desktop and a page
