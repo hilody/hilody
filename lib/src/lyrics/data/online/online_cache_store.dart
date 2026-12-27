@@ -18,6 +18,9 @@ class OnlineCacheStore {
 
   final AppDatabase _db;
 
+  /// Counting the whole table holds the only database connection too long.
+  static const historyRows = 2000;
+
   /// Caches the result [remoteId] of [providerId] for [cacheKey], replacing
   /// an older answer (including clearing any prior romanized/ruby columns).
   /// [StoreResult.notStored] for a result with no text and not instrumental,
@@ -218,8 +221,8 @@ class OnlineCacheStore {
     };
   }
 
-  /// How each source answered so far, over every row. `synced_text` is only
-  /// written for text that parses as synced. Scans the whole table: read it
+  /// How each source answered in the [historyRows] rows first written last.
+  /// `synced_text` is only written for text that parses as synced. Read it
   /// once, not on every change.
   Future<Map<String, SourceHistory>> historyByProvider() async {
     final rows = await _db
@@ -227,7 +230,9 @@ class OnlineCacheStore {
           'SELECT provider_id, COUNT(*) AS answered, '
           'COUNT(synced_text) AS synced, '
           'COUNT(CASE WHEN synced_text IS NOT NULL THEN remote_duration_ms END) '
-          'AS timed FROM online_lyrics GROUP BY provider_id',
+          'AS timed FROM (SELECT provider_id, synced_text, remote_duration_ms '
+          'FROM online_lyrics ORDER BY rowid DESC LIMIT $historyRows) '
+          'GROUP BY provider_id',
           readsFrom: {_db.onlineLyrics},
         )
         .get();

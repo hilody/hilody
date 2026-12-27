@@ -206,8 +206,10 @@ the single pure priority ladder:
   row. Ties keep the install order. The automatic walk, manual search, the
   picker and the word-times pass all use it; song info lookup keeps the install
   order, and the settings list sorts by name.
-  - The counts are one `GROUP BY` over the whole table
-    (`OnlineCacheStore.historyByProvider`), read once for each set of installed
+  - The counts are one `GROUP BY` over the newest 2000 rows, by first write
+    (`OnlineCacheStore.historyByProvider`): counting a large cache would hold
+    the only database connection. A plugin with no row among them counts as
+    one with no row. Read once for each set of installed
     lyrics plugin ids. Saving or deleting lyrics, a pause or a configuration
     change do not reorder, so they never restart a lookup.
   - `lyricsSourcesLoadedProvider` waits for the first read only; after an

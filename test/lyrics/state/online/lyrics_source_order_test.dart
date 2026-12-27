@@ -90,7 +90,7 @@ void main() {
     for (final s in container.read(lyricsSourcesProvider)) s.id,
   ];
 
-  test('the cache is counted over every row, old misses too', () async {
+  test('the cache counts results and misses, however old', () async {
     await synced(1, 'a');
     await store.putFound(
       'b',
@@ -109,6 +109,20 @@ void main() {
     await store.putNotFound('d', testInstallId(1), now: 0);
     expect(await store.historyByProvider(), {
       testInstallId(1): (answered: 4, synced: 2, timed: 1),
+    });
+  });
+
+  test('only the newest rows count', () async {
+    await synced(2, 'old');
+    for (var i = 0; i < OnlineCacheStore.historyRows; i++) {
+      await store.putNotFound('k$i', testInstallId(1), now: 0);
+    }
+    expect(await store.historyByProvider(), {
+      testInstallId(1): (
+        answered: OnlineCacheStore.historyRows,
+        synced: 0,
+        timed: 0,
+      ),
     });
   });
 
