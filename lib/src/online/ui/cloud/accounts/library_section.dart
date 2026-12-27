@@ -71,6 +71,10 @@ class _CloudLibrarySectionState extends ConsumerState<CloudLibrarySection> {
         context,
         folderName: label,
         accountName: accountName,
+        detail: widget.kind.entry.folderRemoveText?.call(
+          context,
+          folder.folderKey,
+        ),
       );
       if (!confirmed || !mounted || widget.account.uid != uid) return;
       await repo.removeLibraryFolder(uid, folder.folderKey);
@@ -191,11 +195,14 @@ class _CloudLibrarySectionState extends ConsumerState<CloudLibrarySection> {
                 ]
               : [for (final folder in list) _row(l, folder)],
         ),
-        SetupAddRow(
-          icon: KIcons.folderAdd,
-          label: Text(l.scanSetupAddFolder),
-          onTap: widget.busy || _removing ? null : _add,
-        ),
+        ...widget.kind.entry.libraryAddRows?.call(context, ref, uid) ??
+            [
+              SetupAddRow(
+                icon: KIcons.folderAdd,
+                label: Text(l.scanSetupAddFolder),
+                onTap: widget.busy || _removing ? null : _add,
+              ),
+            ],
       ],
     );
   }

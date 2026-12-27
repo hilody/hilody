@@ -95,6 +95,7 @@ Future<void> openCloudFolderMenu(
             accountUid: accountUid,
             accountName: accountName,
             folder: folder,
+            detail: kind.entry.folderRemoveText?.call(ctx, folder.id),
           ),
         ),
       ),
@@ -272,6 +273,7 @@ Future<void> _removeFolder(
   required String accountUid,
   required String accountName,
   required CloudFolder folder,
+  String? detail,
 }) async {
   final l10n = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.maybeOf(context);
@@ -279,6 +281,7 @@ Future<void> _removeFolder(
     context,
     folderName: folder.name,
     accountName: accountName,
+    detail: detail,
   );
   if (!confirmed) return;
   try {
