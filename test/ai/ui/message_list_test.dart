@@ -127,6 +127,44 @@ void main() {
       expect(p.pixels, p.maxScrollExtent);
     });
 
+    testWidgets("the reader's new message scrolls to the end and follows", (
+      tester,
+    ) async {
+      final setup = await pumpChatList(tester);
+      await setup.setMessages(tester, _long(20));
+      _position(tester).jumpTo(_position(tester).pixels - 3000);
+      await tester.pump();
+
+      await setup.setMessages(tester, [..._long(20), _user(901, 'sent')]);
+      await tester.pumpAndSettle();
+      expect(_position(tester).pixels, _position(tester).maxScrollExtent);
+
+      // The reply that follows is followed too.
+      await setup.setMessages(tester, [
+        ..._long(20),
+        _user(901, 'sent'),
+        _answer(902, 'reply\n\nmore' * 20),
+      ]);
+      await tester.pumpAndSettle();
+      expect(_position(tester).pixels, _position(tester).maxScrollExtent);
+    });
+
+    testWidgets('an older page with a user message moves nothing', (
+      tester,
+    ) async {
+      final setup = await pumpChatList(tester);
+      // The window starts inside a turn: no user message in it.
+      final window = [for (var i = 100; i < 130; i++) _answer(i, 'a\n\nb $i')];
+      await setup.setMessages(tester, window, hasMore: true);
+      _position(tester).jumpTo(_position(tester).pixels - 1000);
+      await tester.pump();
+      final pixels = _position(tester).pixels;
+
+      await setup.setMessages(tester, [_user(99, 'older'), ...window]);
+      await tester.pumpAndSettle();
+      expect(_position(tester).pixels, pixels);
+    });
+
     testWidgets('closing and opening the chat starts at the newest message', (
       tester,
     ) async {
