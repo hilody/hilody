@@ -13,6 +13,7 @@ import 'package:hilody/src/plugins/data/net/plugin_http.dart';
 import 'package:hilody/src/plugins/domain/run/plugin_engine.dart';
 import 'package:hilody/src/plugins/domain/run/run_failure_mapping.dart';
 import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody/src/screens/plugins/logs/log_rows.dart';
 
 void main() {
   test('a refused stream host skips the track, the device is not offline', () {
@@ -24,6 +25,7 @@ void main() {
     expect(f.failureClass, RemoteFailureClass.track);
     expect(f.cause, RemoteFailureCause.insecure);
     expect(logKindOf(f), 'tls');
+    expect(logKindLabel(AppLocalizationsVi(), 'tls'), 'lỗi kết nối bảo mật');
   });
 
   test('the row says the connection is not secure, without error colour', () {
