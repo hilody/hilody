@@ -170,7 +170,13 @@ class _SelectionActionRowState extends State<SelectionActionRow> {
                         constraints: BoxConstraints(minHeight: minHeight),
                         child: Padding(
                           padding: EdgeInsets.symmetric(
-                            horizontal: compact ? KSpace.x3 : KSpace.x4,
+                            // A value row starts where the panel's title
+                            // does (24), with or without the outer gutter.
+                            horizontal: widget.detailAtEnd
+                                ? (bleed || widget.dense
+                                      ? KSpace.x6
+                                      : KSpace.x2)
+                                : (compact ? KSpace.x3 : KSpace.x4),
                             vertical: compact ? KSpace.x2 : KSpace.x1 + 2,
                           ),
                           child: ActionRowContent(

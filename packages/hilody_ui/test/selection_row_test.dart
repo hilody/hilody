@@ -44,6 +44,32 @@ void main() {
     expect(wrapped.height, greaterThan(value.height * 2.5));
   });
 
+  for (final (edges, size) in [
+    (KRowEdges.fullBleed, const Size(400, 800)),
+    (KRowEdges.inset, const Size(1400, 900)),
+  ]) {
+    testWidgets('detailAtEnd: the title starts at 24 in a $edges host', (
+      tester,
+    ) async {
+      useWindow(tester, size);
+      await tester.pumpWidget(
+        host(
+          KRowEdgesScope(
+            edges: edges,
+            child: SelectionRow.action(
+              title: const Text('Model'),
+              subtitle: const Text('gemini'),
+              detailAtEnd: true,
+              onTap: () {},
+            ),
+          ),
+        ),
+      );
+      final row = tester.getRect(find.byType(SelectionRow));
+      expect(tester.getRect(find.text('Model')).left - row.left, 24);
+    });
+  }
+
   tintFadeTests();
   actionRowTests();
   for (final (name, brightness, scale) in hostVariants) {

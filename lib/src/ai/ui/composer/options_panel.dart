@@ -163,6 +163,7 @@ class _ChatOptionsState extends ConsumerState<_ChatOptions> {
                       l10n.aiSetPermTitle,
                       style: theme.textTheme.labelLarge?.copyWith(
                         color: scheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
