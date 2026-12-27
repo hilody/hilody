@@ -81,6 +81,7 @@ class NowPlayingCover extends ConsumerWidget {
           size: CoverSize.full,
           dimension: KDiscCover.albumSide(side),
           radius: BorderRadius.zero,
+          thumbWhileLoading: true,
         );
         return KDiscCover(
           side: side,
@@ -166,6 +167,7 @@ class NowPlayingCover extends ConsumerWidget {
                       size: CoverSize.full,
                       dimension: side,
                       radius: radius,
+                      thumbWhileLoading: true,
                     );
               if (!twoSided) return cover;
               return NowPlayingCoverSides(

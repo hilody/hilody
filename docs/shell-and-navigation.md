@@ -116,6 +116,34 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     go to where the other form really is. A song ending, another page or cover,
     a turned phone, Now Playing or the sidebar drop the flight. With animations
     off, or a style set anywhere else, it changes at once.
+  - A tap on the pill's cover goes through `shell/ui/open_now_playing.dart`,
+    which never lets two Now Playing pages exist: with the shell on top it opens
+    the panel; with a `NowPlayingRoute` or the open panel underneath it closes
+    the routes above with `maybePop`, one at a time (a page may refuse); else
+    (over the phone chat, an edit page) it pushes `NowPlayingRoute`.
+  - `NowPlayingRoute` (`shell/ui/now_playing_route*.dart`) is a
+    `KPullPageRoute` around `MobileNowPlaying`; the cover flies from the pill
+    to the page and back (not with animations off). While it flies
+    (`nowPlayingCoverAwayProvider`) neither the page's cover nor the pill is
+    drawn, so there is always exactly one cover; the rest of the page, its
+    title, artist and buttons too, stays on it. The page's cover draws the
+    thumb the small players hold until its own picture is read
+    (`TrackCover.thumbWhileLoading`), so the flight never lands on an empty
+    box. Opening drops the focus, so a
+    field underneath does not bring the keyboard back. Pull down, Back, Esc and
+    minimise close it, and so do the end of the song and a desktop window.
+    Its queue is the chat queue sheet. `nowPlayingPanelProvider` stays closed;
+    if it opens, or the shell goes to another page, the route leaves.
+  - A way from anything over the shell to a shell page ("Go to", song info, the
+    queue, lyrics, translation and sound links, a playback notice) goes through
+    `foundation/ui/leave_root_pages.dart`: `fromShell`, or a `LeavePages` given
+    as `beforeNavigate`. It first leaves every page over the shell, because a
+    shell page pushed over `/chat` duplicates the navigator keys; a page that
+    asks first is waited for, and nothing is navigated if the user stays. With
+    the shell on top it all runs at once. The chat's Settings links and the
+    "Go to" of its queue do this only when it was opened from a
+    `NowPlayingRoute`, even one that has left since; a chat opened straight
+    over the shell goes there at once.
   - Settings › Appearance › Mini player (`small_player_page.dart`, the row
     shows on the phone only) chooses the style and, for the bubble, the
     buttons, the tuck delay and the fade. Its sliders write when let go. While
