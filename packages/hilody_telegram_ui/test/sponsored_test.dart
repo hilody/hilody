@@ -865,12 +865,15 @@ void main() {
       await done(tester, feed);
     });
 
-    testWidgets('has its still under the player', (tester) async {
+    testWidgets('has its still under the player, whole like the video', (
+      tester,
+    ) async {
       final app = video(TgAdMediaKind.video)..telegram.cover = pixel;
       final feed = await showAds(tester, app);
+      expect(tester.widget<Image>(find.byType(Image)).fit, BoxFit.cover);
       await tapAt(tester, find.byIcon(KIcons.openFull));
       expect(find.text('PLAYER'), findsOneWidget);
-      expect(find.byType(Image), findsOneWidget);
+      expect(tester.widget<Image>(find.byType(Image)).fit, BoxFit.contain);
       await done(tester, feed);
     });
 

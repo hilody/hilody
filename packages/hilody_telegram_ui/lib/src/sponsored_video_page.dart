@@ -134,6 +134,9 @@ class _SponsoredVideoPageState extends State<SponsoredVideoPage> {
                             feed: widget.feed,
                             file: media.file,
                             video: true,
+                            // As the player shows it: an upright video would
+                            // jump when it starts.
+                            fit: BoxFit.contain,
                           ),
                         if (media != null && !_failed)
                           widget.feed.app.videoPlayer(

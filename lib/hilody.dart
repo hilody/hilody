@@ -178,6 +178,7 @@ export 'src/playback/domain/repeat_mode.dart' show RepeatMode;
 export 'src/playback/domain/undo_token.dart';
 export 'src/playback/state/player_controller.dart' show PlayerController;
 export 'src/playback/state/player_ready.dart' show playerReadyProvider;
+export 'src/playback/state/sleep_timer_provider.dart' show sleepTimerProvider;
 export 'src/playback/state/playback_providers.dart'
     show
         nowPlayingProvider,
