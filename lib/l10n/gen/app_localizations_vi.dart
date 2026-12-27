@@ -10995,6 +10995,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsAbilityFindLyrics => 'Tìm lời';
 
   @override
+  String get pluginsAbilitySynced => 'Theo câu';
+
+  @override
   String get pluginsAbilityWordTimed => 'Theo chữ (karaoke)';
 
   @override
