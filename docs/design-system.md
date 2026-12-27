@@ -259,6 +259,7 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | Context or skill chip of a chat message | `KContextChip` (`tone: context` or `skill`) |
 | Suggestions while typing, above a field | `KSuggestionList` inside `KSuggestionAnchor` |
 | Preview card choice (theme, seek style) | `showPreviewCardPicker`, `KSeekStyleCard` |
+| A style among many, on a settings page (lyrics style, seek bar, Now Playing) | `KPreviewStrip` (one row, `KCheckMark` under each card, arrows on desktop); "see all" is `KPreviewCardGroup(tiles: true)` |
 | Generic list row / settings rows | `KListRow`, `SetupSection`, `SetupPathRow`, `SetupRowFrame`, `KLockedRow`, `KDependentRows`, `KRevealScope` / `KRevealTarget` |
 | Library media row / grid / shelf | `KMediaCard`, `KMiniMediaRow`, `KGridCard`, `KCollectionGrid`, `KShelf`, `KShelfBlock` |
 | A menu bar action that loads first | `KMenuAction.onLoad` (spinner in the slot, failure said over the menu) |
@@ -354,7 +355,7 @@ Never use radio buttons. Choose the control by what the user picks:
 | Options with icon, logo, or cover | **Icon row** (`SelectionRow` with `leading`) or **Media row** (`SelectionRow.media`) |
 | 2-4 short values, always visible, single choice | **Segmented button** (`KSegmented` / `KSegmentedOutlined`): tonal fill on chosen segment, no check mark |
 | Many wrapping short values (filters) | **Chips** (`KChip`): `secondaryContainer` tint on chosen chip, no check mark |
-| Visual options (color, cover, layout, seek style) | **Preview cards** (`showPreviewCardPicker` / `KSeekStyleCard`) in a grid: 2 px `primary` border + small check badge in corner |
+| Visual options (color, cover, layout, seek style) | **Preview cards** (`showPreviewCardPicker` / `KSeekStyleCard`) in a grid: 2 px `primary` border + small check badge in corner; in a `KPreviewStrip` and its grid the `KCheckMark` sits under the card instead |
 | Multi-select of songs or items in a list | Cover mark (`KCheckMark` cover style): disc + tick on selected cover, ring on unselected covers in selection mode |
 | Independent fallback/default flag on preview cards | **Fallback mark** (below) |
 
