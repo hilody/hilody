@@ -93,7 +93,6 @@
   "lyricsStatePlainAction": "Xem cả lời",
   "lyricsStateNotFound": "Đã tìm, không thấy lời",
   "lyricsStateFindMore": "Tìm thêm",
-  "lyricsStateAllOff": "Nguồn lời đang tắt",
   "lyricsStateNoneLocal": "Chưa có lời trong máy",
   "lyricsStateSearchOnline": "Tìm trực tuyến",
   "lyricsStateNone": "Không có lời",
@@ -151,6 +150,7 @@
   "lyricsSettingsDisplay": "Hiển thị lời",
   "lyricsSettingsFind": "Tìm và lưu lời",
   "lyricsSettingsSources": "Nguồn lời trực tuyến",
+  "lyricsSettingsSourcesEmpty": "Chưa cài nguồn lời nào.",
   "lyricsSettingsWhere": "Nơi hiện lời",
   "lyricsSettingsTranslation": "Dịch lời",
   "lyricsSettingsSpeech": "Tạo lời từ âm thanh",
@@ -181,7 +181,7 @@
   "lyricsSettingsKeepAwake": "Giữ màn hình sáng",
   "lyricsSettingsKeepAwakeDesc": "Màn hình không tắt khi đang mở màn lời.",
   "lyricsSettingsAutoFind": "Tự tìm lời khi bài không có lời",
-  "lyricsSettingsAutoFindDesc": "Tìm ở các nguồn lời đang bật khi bài không có lời trong máy.",
+  "lyricsSettingsAutoFindDesc": "Tìm ở các nguồn lời đã cài khi bài không có lời trong máy. Tắt mục này thì Hilody không tự gửi tên bài đến nguồn lời nữa.",
   "lyricsSettingsLocalFirst": "Lời trong máy",
   "lyricsSettingsLocalFirstCaption": "Lời đồng bộ luôn được chọn trước lời thường.",
   "lyricsSettingsLocalTag": "Lời trong tệp nhạc trước",
@@ -222,7 +222,7 @@
   },
   "lyricsSettingsAddSpeech": "Thêm plugin chuyển giọng nói",
   "lyricsSearchingTitle": "Đang tìm lời…",
-  "lyricsSearchingMessage": "{count, plural, other{Bài này chưa có lời trong máy · đang tìm ở {count} nguồn đang bật.}}",
+  "lyricsSearchingMessage": "{count, plural, other{Bài này chưa có lời trong máy · đang tìm ở {count} nguồn.}}",
   "@lyricsSearchingMessage": {
     "placeholders": {
       "count": {
@@ -232,7 +232,7 @@
   },
   "lyricsNoneAutoOffMessage": "Không có lời trong tệp hay tệp .lrc cạnh bài. Tự tìm đang tắt.",
   "lyricsFindManually": "Tìm thủ công…",
-  "lyricsNotFoundAsked": "{count, plural, other{Đã tìm ở {count} nguồn đang bật.}}",
+  "lyricsNotFoundAsked": "{count, plural, other{Đã tìm ở {count} nguồn.}}",
   "@lyricsNotFoundAsked": {
     "placeholders": {
       "count": {
@@ -240,21 +240,12 @@
       }
     }
   },
-  "lyricsNotFoundOff": "{count, plural, other{{count} nguồn khác đang tắt.}}",
-  "@lyricsNotFoundOff": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "lyricsNotFoundAllOff": "Không có lời trong máy · mọi nguồn lời trực tuyến đang tắt.",
   "lyricsNoSourceMessage": "Bài này không có lời trong máy và chưa có nguồn lời trực tuyến.",
   "lyricsAddSource": "Thêm nguồn lời trực tuyến",
   "lyricsInstrumentalTitle": "Nhạc không lời",
   "lyricsInstrumentalMessage": "Nguồn lời ghi bài này là nhạc không lời.",
   "lyricsInstrumentalFindOnline": "Không phải? Tìm lời trực tuyến…",
-  "lyricsFailNetwork": "{count, plural, other{Lỗi mạng khi tìm ở {count} nguồn đang bật}}",
+  "lyricsFailNetwork": "{count, plural, other{Lỗi mạng khi tìm ở {count} nguồn}}",
   "@lyricsFailNetwork": {
     "placeholders": {
       "count": {
@@ -321,7 +312,7 @@
   "lyricsOnlineKept": "đã giữ",
   "lyricsOnlineRemoved": "plugin đã gỡ",
   "lyricsOnlineInstrumental": "Nhạc không lời",
-  "lyricsStatusSearching": "{count, plural, other{Không có lời trên máy · đang tìm ở {count} nguồn đang bật}}",
+  "lyricsStatusSearching": "{count, plural, other{Không có lời trên máy · đang tìm ở {count} nguồn}}",
   "@lyricsStatusSearching": {
     "placeholders": {
       "count": {
@@ -329,7 +320,7 @@
       }
     }
   },
-  "lyricsStatusNotFound": "{count, plural, other{Không tìm thấy lời, kể cả ở {count} nguồn đang bật}}",
+  "lyricsStatusNotFound": "{count, plural, other{Không tìm thấy lời, kể cả ở {count} nguồn}}",
   "@lyricsStatusNotFound": {
     "placeholders": {
       "count": {
@@ -339,7 +330,6 @@
   },
   "lyricsStatusAutoOff": "Không có lời trên máy · tự tìm đang tắt",
   "lyricsStatusNoSource": "Không có lời trên máy · chưa có nguồn trực tuyến",
-  "lyricsStatusAllOff": "Không có lời trên máy · mọi nguồn trực tuyến đang tắt",
   "lyricsStatusFailed": "Chưa tìm được lời · {reason}",
   "@lyricsStatusFailed": {
     "placeholders": {
@@ -370,21 +360,10 @@
       }
     }
   },
-  "lyricsFindOnlineSub": "{on} nguồn đang bật · {off} đang tắt",
+  "lyricsFindOnlineSub": "{count, plural, other{{count} nguồn}}",
   "@lyricsFindOnlineSub": {
     "placeholders": {
-      "on": {
-        "type": "int"
-      },
-      "off": {
-        "type": "int"
-      }
-    }
-  },
-  "lyricsFindOnlineSubAllOff": "Mọi nguồn đang tắt ({off}) · chỉ tìm khi bạn bấm",
-  "@lyricsFindOnlineSubAllOff": {
-    "placeholders": {
-      "off": {
+      "count": {
         "type": "int"
       }
     }
@@ -408,18 +387,6 @@
       }
     }
   },
-  "lyricsPickerGroupOff": "{name} · đang tắt · {count}",
-  "@lyricsPickerGroupOff": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "lyricsPickerBadgeOff": "Nguồn đang tắt",
   "lyricsPickerDeltaEqual": "±0 s",
   "lyricsPickerDeltaEqualTip": "Bằng thời lượng bài",
   "lyricsPickerDeltaLonger": "+{seconds} s",
@@ -530,21 +497,7 @@
       }
     }
   },
-  "lyricsPickerMoreTitle": "Chưa thấy lời ưng ý?",
-  "lyricsPickerMoreBody": "{count, plural, other{Còn {count} nguồn đang tắt: {names}. Chỉ tìm khi bạn bấm, cài đặt không đổi.}}",
-  "@lyricsPickerMoreBody": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "names": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsPickerMoreAction": "Tìm",
-  "lyricsPickerEmptyNone": "Chưa có nguồn nào đang bật",
-  "lyricsPickerEmptyNotFound": "{count, plural, other{Không tìm thấy trong {count} nguồn đang bật}}",
+  "lyricsPickerEmptyNotFound": "{count, plural, other{Không tìm thấy trong {count} nguồn}}",
   "@lyricsPickerEmptyNotFound": {
     "placeholders": {
       "count": {
@@ -552,26 +505,6 @@
       }
     }
   },
-  "lyricsPickerEmptyOff": "{count, plural, other{Còn {count} nguồn đang tắt ({names}). Chỉ tìm khi bạn bấm.}}",
-  "@lyricsPickerEmptyOff": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "names": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsPickerEmptyAction": "{count, plural, other{Tìm trong {count} nguồn đang tắt}}",
-  "@lyricsPickerEmptyAction": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "lyricsPickerAllAsked": "Đã tìm cả nguồn đang tắt cho bài này. Cài đặt nguồn không đổi.",
   "lyricsPickerPreview": "Xem trước",
   "lyricsPickerPreviewFrom": "Xem trước · {name}",
   "@lyricsPickerPreviewFrom": {
@@ -603,17 +536,6 @@
     }
   },
   "lyricsPickerSourcesNone": "Không có kết quả",
-  "lyricsPickerSourcesOff": "ĐANG TẮT",
-  "lyricsPickerSourcesOffCaption": "Chỉ được tìm khi bạn bấm Tìm.",
-  "lyricsPickerSourcesOffResults": "{count, plural, other{{count} kết quả · nguồn đang tắt}}",
-  "@lyricsPickerSourcesOffResults": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "lyricsPickerSourcesNotAsked": "Chưa tìm",
   "lyricsPickerClearSearch": "Xoá chữ trong ô tìm",
   "lyricsKeepFailed": "Không lưu được lời. Thử lại sau.",
   "lyricsToastKept": "Đã giữ bản {plugin} cho bài này",
@@ -634,19 +556,16 @@
       }
     }
   },
-  "lyricsSettingsAutoFindNone": "Chưa có nguồn lời nào đang bật · bật một nguồn ở dưới",
-  "lyricsSettingsSourcesCount": "{on} / {total} nguồn đang bật",
+  "lyricsSettingsAutoFindNone": "Chưa cài nguồn lời nào · thêm ở dưới",
+  "lyricsSettingsSourcesCount": "{count, plural, other{{count} nguồn}}",
   "@lyricsSettingsSourcesCount": {
     "placeholders": {
-      "on": {
-        "type": "int"
-      },
-      "total": {
+      "count": {
         "type": "int"
       }
     }
   },
-  "lyricsSettingsSourcesHint": "Thứ tự tìm khi tự tìm, kéo để sắp xếp. Lời trong máy luôn được dùng trước. Nguồn đang phát: lời của chính plugin đang phát bài trực tuyến. Nguồn tắt chỉ được dùng khi bạn bấm trong “Lời cho bài này”. Plugin cài từ kho: bật, thêm cuối danh sách. Plugin cài từ tệp / đường dẫn: tắt (chỉ tìm khi bạn bấm) tới khi bạn bật.",
+  "lyricsSettingsSourcesHint": "Hilody hỏi trước các nguồn hay tìm được lời, rồi chọn bản khớp nhất. Lời trong máy vẫn được dùng trước. Bài trực tuyến: plugin đang phát bài cũng được hỏi. Muốn bỏ một nguồn thì gỡ ở trang plugin của nó.",
   "lyricsSettingsSourceRepo": "Plugin · bản {version}",
   "@lyricsSettingsSourceRepo": {
     "placeholders": {
@@ -671,15 +590,7 @@
       }
     }
   },
-  "lyricsSettingsSourceOff": "{line} · chỉ tìm khi bạn bấm",
-  "@lyricsSettingsSourceOff": {
-    "placeholders": {
-      "line": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsSettingsSourceNeedsConfig": "Cần cấu hình · mở trang plugin để nhập",
+  "lyricsSettingsSourceNeedsConfig": "Cần cấu hình",
   "lyricsSettingsSourcePaused": "Tạm dừng tới {time}",
   "@lyricsSettingsSourcePaused": {
     "placeholders": {
@@ -688,43 +599,7 @@
       }
     }
   },
-  "lyricsSettingsSourceBroken": "Gói hỏng · mở trang plugin",
-  "lyricsSettingsSourceSwitch": "{name}: dùng khi tự tìm lời",
-  "@lyricsSettingsSourceSwitch": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsSettingsSourceDrag": "Kéo để sắp xếp",
-  "lyricsSettingsSourceOnToast": "{name}: bật cho tự tìm",
-  "@lyricsSettingsSourceOnToast": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsSettingsSourceOffToast": "{name}: tắt · chỉ tìm khi bạn bấm",
-  "@lyricsSettingsSourceOffToast": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsSettingsPlayingSource": "Nguồn đang phát",
-  "lyricsSettingsPlayingSourceSub": "Lời của plugin đang phát",
-  "lyricsSettingsPlayingSourceNone": "Chưa có nguồn nào đã cài cho lời",
-  "lyricsSettingsPlayingSourceOff": "{line} · chỉ lấy khi bạn bấm",
-  "@lyricsSettingsPlayingSourceOff": {
-    "placeholders": {
-      "line": {
-        "type": "String"
-      }
-    }
-  },
+  "lyricsSettingsSourceBroken": "Gói hỏng",
   "lyricsInfoGroup": "Lời bài hát",
   "lyricsInfoSourceRow": "Nguồn lời",
   "lyricsInfoSourceTag": "Trong tag của tệp",
@@ -1216,7 +1091,6 @@
     }
   },
   "lyricsSourceRowRetry": "Thử lại",
-  "lyricsSourceRowOff": "Đang tắt · chỉ lấy khi bạn bấm",
   "lyricsSourceRowNotAsked": "Chưa lấy · bấm để lấy",
   "lyricsFailShortRateLimited": "máy chủ báo quá nhiều yêu cầu",
   "lyricsToastFetched": "Đã lấy lời từ {plugin}",
@@ -1248,14 +1122,6 @@
   "@lyricsCreditSource": {
     "placeholders": {
       "plugin": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsSettingsPlayingSourceOffToast": "{name}: tắt · chỉ lấy khi bạn bấm",
-  "@lyricsSettingsPlayingSourceOffToast": {
-    "placeholders": {
-      "name": {
         "type": "String"
       }
     }

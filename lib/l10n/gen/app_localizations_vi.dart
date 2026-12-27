@@ -5244,10 +5244,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get tagEditLookupOffline => 'Không có kết nối mạng.';
 
   @override
-  String get tagEditLookupAllOff =>
-      'Mọi nguồn đang tắt. Mở danh sách nguồn để tìm ở một nguồn.';
-
-  @override
   String tagEditLookupSourceBusy(String source) {
     return '$source đang bận';
   }
@@ -6906,9 +6902,36 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsSongSources => 'Nguồn thông tin bài';
 
   @override
-  String settingsSongSourceSwitch(String name) {
-    return '$name: dùng khi tìm thông tin bài';
+  String get settingsSongSourcesHint =>
+      'Khi tìm thông tin bài, Hilody hỏi mọi nguồn đã cài, bạn chọn kết quả đúng. Muốn bỏ một nguồn thì gỡ ở trang plugin của nó.';
+
+  @override
+  String get settingsSongSourcesEmpty =>
+      'Chưa cài plugin nào tìm được thông tin bài.';
+
+  @override
+  String get settingsSongSourceAdd => 'Thêm nguồn thông tin bài';
+
+  @override
+  String settingsSourcesCountProblems(int count, int problems) {
+    return '$count nguồn · $problems cần xem';
   }
+
+  @override
+  String settingsSourcesShowAll(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Xem tất cả $count nguồn',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsSourcesShowLess => 'Thu gọn';
+
+  @override
+  String get settingsSourcesLoading => 'Đang đọc plugin đã cài…';
 
   @override
   String get sleepTimerHint => 'Chạm một mục là bắt đầu ngay.';
@@ -8199,9 +8222,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsStateFindMore => 'Tìm thêm';
 
   @override
-  String get lyricsStateAllOff => 'Nguồn lời đang tắt';
-
-  @override
   String get lyricsStateNoneLocal => 'Chưa có lời trong máy';
 
   @override
@@ -8326,6 +8346,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsSettingsSources => 'Nguồn lời trực tuyến';
 
   @override
+  String get lyricsSettingsSourcesEmpty => 'Chưa cài nguồn lời nào.';
+
+  @override
   String get lyricsSettingsWhere => 'Nơi hiện lời';
 
   @override
@@ -8423,7 +8446,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get lyricsSettingsAutoFindDesc =>
-      'Tìm ở các nguồn lời đang bật khi bài không có lời trong máy.';
+      'Tìm ở các nguồn lời đã cài khi bài không có lời trong máy. Tắt mục này thì Hilody không tự gửi tên bài đến nguồn lời nữa.';
 
   @override
   String get lyricsSettingsLocalFirst => 'Lời trong máy';
@@ -8518,8 +8541,7 @@ class AppLocalizationsVi extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          'Bài này chưa có lời trong máy · đang tìm ở $count nguồn đang bật.',
+      other: 'Bài này chưa có lời trong máy · đang tìm ở $count nguồn.',
     );
     return '$_temp0';
   }
@@ -8536,24 +8558,10 @@ class AppLocalizationsVi extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Đã tìm ở $count nguồn đang bật.',
+      other: 'Đã tìm ở $count nguồn.',
     );
     return '$_temp0';
   }
-
-  @override
-  String lyricsNotFoundOff(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count nguồn khác đang tắt.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get lyricsNotFoundAllOff =>
-      'Không có lời trong máy · mọi nguồn lời trực tuyến đang tắt.';
 
   @override
   String get lyricsNoSourceMessage =>
@@ -8577,7 +8585,7 @@ class AppLocalizationsVi extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Lỗi mạng khi tìm ở $count nguồn đang bật',
+      other: 'Lỗi mạng khi tìm ở $count nguồn',
     );
     return '$_temp0';
   }
@@ -8651,7 +8659,7 @@ class AppLocalizationsVi extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Không có lời trên máy · đang tìm ở $count nguồn đang bật',
+      other: 'Không có lời trên máy · đang tìm ở $count nguồn',
     );
     return '$_temp0';
   }
@@ -8661,7 +8669,7 @@ class AppLocalizationsVi extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Không tìm thấy lời, kể cả ở $count nguồn đang bật',
+      other: 'Không tìm thấy lời, kể cả ở $count nguồn',
     );
     return '$_temp0';
   }
@@ -8672,10 +8680,6 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get lyricsStatusNoSource =>
       'Không có lời trên máy · chưa có nguồn trực tuyến';
-
-  @override
-  String get lyricsStatusAllOff =>
-      'Không có lời trên máy · mọi nguồn trực tuyến đang tắt';
 
   @override
   String lyricsStatusFailed(String reason) {
@@ -8702,13 +8706,13 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String lyricsFindOnlineSub(int on, int off) {
-    return '$on nguồn đang bật · $off đang tắt';
-  }
-
-  @override
-  String lyricsFindOnlineSubAllOff(int off) {
-    return 'Mọi nguồn đang tắt ($off) · chỉ tìm khi bạn bấm';
+  String lyricsFindOnlineSub(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count nguồn',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -8739,14 +8743,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String lyricsPickerGroup(String name, int count) {
     return '$name · $count';
   }
-
-  @override
-  String lyricsPickerGroupOff(String name, int count) {
-    return '$name · đang tắt · $count';
-  }
-
-  @override
-  String get lyricsPickerBadgeOff => 'Nguồn đang tắt';
 
   @override
   String get lyricsPickerDeltaEqual => '±0 s';
@@ -8823,58 +8819,14 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get lyricsPickerMoreTitle => 'Chưa thấy lời ưng ý?';
-
-  @override
-  String lyricsPickerMoreBody(int count, String names) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'Còn $count nguồn đang tắt: $names. Chỉ tìm khi bạn bấm, cài đặt không đổi.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get lyricsPickerMoreAction => 'Tìm';
-
-  @override
-  String get lyricsPickerEmptyNone => 'Chưa có nguồn nào đang bật';
-
-  @override
   String lyricsPickerEmptyNotFound(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Không tìm thấy trong $count nguồn đang bật',
+      other: 'Không tìm thấy trong $count nguồn',
     );
     return '$_temp0';
   }
-
-  @override
-  String lyricsPickerEmptyOff(int count, String names) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Còn $count nguồn đang tắt ($names). Chỉ tìm khi bạn bấm.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String lyricsPickerEmptyAction(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Tìm trong $count nguồn đang tắt',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get lyricsPickerAllAsked =>
-      'Đã tìm cả nguồn đang tắt cho bài này. Cài đặt nguồn không đổi.';
 
   @override
   String get lyricsPickerPreview => 'Xem trước';
@@ -8937,25 +8889,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsPickerSourcesNone => 'Không có kết quả';
 
   @override
-  String get lyricsPickerSourcesOff => 'ĐANG TẮT';
-
-  @override
-  String get lyricsPickerSourcesOffCaption => 'Chỉ được tìm khi bạn bấm Tìm.';
-
-  @override
-  String lyricsPickerSourcesOffResults(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count kết quả · nguồn đang tắt',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get lyricsPickerSourcesNotAsked => 'Chưa tìm';
-
-  @override
   String get lyricsPickerClearSearch => 'Xoá chữ trong ô tìm';
 
   @override
@@ -8979,16 +8912,21 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get lyricsSettingsAutoFindNone =>
-      'Chưa có nguồn lời nào đang bật · bật một nguồn ở dưới';
+      'Chưa cài nguồn lời nào · thêm ở dưới';
 
   @override
-  String lyricsSettingsSourcesCount(int on, int total) {
-    return '$on / $total nguồn đang bật';
+  String lyricsSettingsSourcesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count nguồn',
+    );
+    return '$_temp0';
   }
 
   @override
   String get lyricsSettingsSourcesHint =>
-      'Thứ tự tìm khi tự tìm, kéo để sắp xếp. Lời trong máy luôn được dùng trước. Nguồn đang phát: lời của chính plugin đang phát bài trực tuyến. Nguồn tắt chỉ được dùng khi bạn bấm trong “Lời cho bài này”. Plugin cài từ kho: bật, thêm cuối danh sách. Plugin cài từ tệp / đường dẫn: tắt (chỉ tìm khi bạn bấm) tới khi bạn bật.';
+      'Hilody hỏi trước các nguồn hay tìm được lời, rồi chọn bản khớp nhất. Lời trong máy vẫn được dùng trước. Bài trực tuyến: plugin đang phát bài cũng được hỏi. Muốn bỏ một nguồn thì gỡ ở trang plugin của nó.';
 
   @override
   String lyricsSettingsSourceRepo(int version) {
@@ -9006,13 +8944,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String lyricsSettingsSourceOff(String line) {
-    return '$line · chỉ tìm khi bạn bấm';
-  }
-
-  @override
-  String get lyricsSettingsSourceNeedsConfig =>
-      'Cần cấu hình · mở trang plugin để nhập';
+  String get lyricsSettingsSourceNeedsConfig => 'Cần cấu hình';
 
   @override
   String lyricsSettingsSourcePaused(String time) {
@@ -9020,40 +8952,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get lyricsSettingsSourceBroken => 'Gói hỏng · mở trang plugin';
-
-  @override
-  String lyricsSettingsSourceSwitch(String name) {
-    return '$name: dùng khi tự tìm lời';
-  }
-
-  @override
-  String get lyricsSettingsSourceDrag => 'Kéo để sắp xếp';
-
-  @override
-  String lyricsSettingsSourceOnToast(String name) {
-    return '$name: bật cho tự tìm';
-  }
-
-  @override
-  String lyricsSettingsSourceOffToast(String name) {
-    return '$name: tắt · chỉ tìm khi bạn bấm';
-  }
-
-  @override
-  String get lyricsSettingsPlayingSource => 'Nguồn đang phát';
-
-  @override
-  String get lyricsSettingsPlayingSourceSub => 'Lời của plugin đang phát';
-
-  @override
-  String get lyricsSettingsPlayingSourceNone =>
-      'Chưa có nguồn nào đã cài cho lời';
-
-  @override
-  String lyricsSettingsPlayingSourceOff(String line) {
-    return '$line · chỉ lấy khi bạn bấm';
-  }
+  String get lyricsSettingsSourceBroken => 'Gói hỏng';
 
   @override
   String get lyricsInfoGroup => 'Lời bài hát';
@@ -9730,9 +9629,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsSourceRowRetry => 'Thử lại';
 
   @override
-  String get lyricsSourceRowOff => 'Đang tắt · chỉ lấy khi bạn bấm';
-
-  @override
   String get lyricsSourceRowNotAsked => 'Chưa lấy · bấm để lấy';
 
   @override
@@ -9759,11 +9655,6 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String lyricsCreditSource(String plugin) {
     return 'Lời: $plugin';
-  }
-
-  @override
-  String lyricsSettingsPlayingSourceOffToast(String name) {
-    return '$name: tắt · chỉ lấy khi bạn bấm';
   }
 
   @override

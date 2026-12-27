@@ -25,7 +25,7 @@ import 'folder/folder_cloud_test_support.dart';
 const _widths = [360.0, 1300.0];
 
 /// WebDAV with every hook of a source, or with none.
-CloudKind _kind({bool own = true}) {
+CloudKind _kind({bool own = true, bool row = true}) {
   final e = webdavKind.entry;
   return CloudKind(
     CloudSourceEntry(
@@ -42,12 +42,16 @@ CloudKind _kind({bool own = true}) {
       rescanTexts: own
           ? (_) => (detail: 'Đọc lại mọi kênh', notice: 'Sẽ đi lại từ đầu')
           : null,
-      folderRow: own
+      // Off on the root page here: source_words_test.dart holds those rows.
+      folderRow: own && row
           ? (_, key, name) =>
                 (icon: KIcons.bot, title: 'Kênh $name', detail: 'Loại của $key')
           : null,
       folderRemoveTexts: own
-          ? (_, key) => (hint: 'Kênh không đổi', detail: 'Còn ở máy chủ: $key')
+          ? (_, key) => CloudFolderRemoveTexts(
+              hint: 'Kênh không đổi',
+              detail: 'Còn ở máy chủ: $key',
+            )
           : null,
       libraryAddRows: own
           ? (_, _, uid) => [
@@ -92,7 +96,7 @@ Future<FolderCloudEnv> _page(
     tester,
     width: width,
     textScale: 2,
-    kind: _kind(own: own),
+    kind: _kind(own: own, row: false),
     adapters: {'dav-1': browse ?? _browse(folders)},
     accounts: [
       if (account) (uid: 'dav-1', name: 'Nhà', libraryKeys: libraryKeys),

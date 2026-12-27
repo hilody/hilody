@@ -7302,12 +7302,6 @@ abstract class AppLocalizations {
   /// **'No network connection.'**
   String get tagEditLookupOffline;
 
-  /// Song lookup: tagEditLookupAllOff
-  ///
-  /// In en, this message translates to:
-  /// **'Every source is off. Open the source list to search one of them.'**
-  String get tagEditLookupAllOff;
-
   /// Song lookup: tagEditLookupSourceBusy
   ///
   /// In en, this message translates to:
@@ -10050,11 +10044,47 @@ abstract class AppLocalizations {
   /// **'Song info sources'**
   String get settingsSongSources;
 
-  /// Spoken label of a song info source switch
+  /// No description provided for @settingsSongSourcesHint.
   ///
   /// In en, this message translates to:
-  /// **'{name}: use when finding song info'**
-  String settingsSongSourceSwitch(String name);
+  /// **'When looking up song info, Hilody asks every installed source and you pick the right result. To remove a source, uninstall it on its plugin page.'**
+  String get settingsSongSourcesHint;
+
+  /// No description provided for @settingsSongSourcesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No installed plugin can find song info.'**
+  String get settingsSongSourcesEmpty;
+
+  /// No description provided for @settingsSongSourceAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a song info source'**
+  String get settingsSongSourceAdd;
+
+  /// No description provided for @settingsSourcesCountProblems.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 source} other{{count} sources}} · {problems} need attention'**
+  String settingsSourcesCountProblems(int count, int problems);
+
+  /// No description provided for @settingsSourcesShowAll.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Show 1 source} other{Show all {count} sources}}'**
+  String settingsSourcesShowAll(int count);
+
+  /// No description provided for @settingsSourcesShowLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Show less'**
+  String get settingsSourcesShowLess;
+
+  /// No description provided for @settingsSourcesLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading installed plugins…'**
+  String get settingsSourcesLoading;
 
   /// No description provided for @sleepTimerHint.
   ///
@@ -11934,12 +11964,6 @@ abstract class AppLocalizations {
   /// **'Search more'**
   String get lyricsStateFindMore;
 
-  /// No description provided for @lyricsStateAllOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Lyrics sources are off'**
-  String get lyricsStateAllOff;
-
   /// No description provided for @lyricsStateNoneLocal.
   ///
   /// In en, this message translates to:
@@ -12180,6 +12204,12 @@ abstract class AppLocalizations {
   /// **'Online sources'**
   String get lyricsSettingsSources;
 
+  /// No description provided for @lyricsSettingsSourcesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No lyrics source installed.'**
+  String get lyricsSettingsSourcesEmpty;
+
   /// No description provided for @lyricsSettingsWhere.
   ///
   /// In en, this message translates to:
@@ -12363,7 +12393,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsSettingsAutoFindDesc.
   ///
   /// In en, this message translates to:
-  /// **'Searches the enabled lyrics sources when a song has no lyrics on this device.'**
+  /// **'Searches your installed lyrics sources when a song has no lyrics on this device. With this off, Hilody no longer sends song titles to them by itself.'**
   String get lyricsSettingsAutoFindDesc;
 
   /// No description provided for @lyricsSettingsLocalFirst.
@@ -12525,7 +12555,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsSearchingMessage.
   ///
   /// In en, this message translates to:
-  /// **'No lyrics on this device yet · searching {count, plural, =1{1 enabled source} other{{count} enabled sources}}.'**
+  /// **'No lyrics on this device yet · searching {count, plural, =1{1 source} other{{count} sources}}.'**
   String lyricsSearchingMessage(int count);
 
   /// No description provided for @lyricsNoneAutoOffMessage.
@@ -12543,20 +12573,8 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsNotFoundAsked.
   ///
   /// In en, this message translates to:
-  /// **'Searched {count, plural, =1{1 enabled source} other{{count} enabled sources}}.'**
+  /// **'Searched {count, plural, =1{1 source} other{{count} sources}}.'**
   String lyricsNotFoundAsked(int count);
-
-  /// No description provided for @lyricsNotFoundOff.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 other source is off.} other{{count} other sources are off.}}'**
-  String lyricsNotFoundOff(int count);
-
-  /// No description provided for @lyricsNotFoundAllOff.
-  ///
-  /// In en, this message translates to:
-  /// **'No lyrics on this device · every online lyrics source is off.'**
-  String get lyricsNotFoundAllOff;
 
   /// No description provided for @lyricsNoSourceMessage.
   ///
@@ -12591,7 +12609,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsFailNetwork.
   ///
   /// In en, this message translates to:
-  /// **'Network error searching {count, plural, =1{1 enabled source} other{{count} enabled sources}}'**
+  /// **'Network error searching {count, plural, =1{1 source} other{{count} sources}}'**
   String lyricsFailNetwork(int count);
 
   /// No description provided for @lyricsFailNeedsConfig.
@@ -12705,13 +12723,13 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsStatusSearching.
   ///
   /// In en, this message translates to:
-  /// **'No lyrics on this device · searching {count, plural, =1{1 enabled source} other{{count} enabled sources}}'**
+  /// **'No lyrics on this device · searching {count, plural, =1{1 source} other{{count} sources}}'**
   String lyricsStatusSearching(int count);
 
   /// No description provided for @lyricsStatusNotFound.
   ///
   /// In en, this message translates to:
-  /// **'No lyrics found, even in {count, plural, =1{1 enabled source} other{{count} enabled sources}}'**
+  /// **'No lyrics found, even in {count, plural, =1{1 source} other{{count} sources}}'**
   String lyricsStatusNotFound(int count);
 
   /// No description provided for @lyricsStatusAutoOff.
@@ -12725,12 +12743,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No lyrics on this device · no online source yet'**
   String get lyricsStatusNoSource;
-
-  /// No description provided for @lyricsStatusAllOff.
-  ///
-  /// In en, this message translates to:
-  /// **'No lyrics on this device · every online source is off'**
-  String get lyricsStatusAllOff;
 
   /// No description provided for @lyricsStatusFailed.
   ///
@@ -12771,14 +12783,8 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsFindOnlineSub.
   ///
   /// In en, this message translates to:
-  /// **'{on} on · {off} off'**
-  String lyricsFindOnlineSub(int on, int off);
-
-  /// No description provided for @lyricsFindOnlineSubAllOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Every source is off ({off}) · searches only when you tap'**
-  String lyricsFindOnlineSubAllOff(int off);
+  /// **'{count, plural, =1{1 source} other{{count} sources}}'**
+  String lyricsFindOnlineSub(int count);
 
   /// No description provided for @lyricsAddSourceSub.
   ///
@@ -12833,18 +12839,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name} · {count}'**
   String lyricsPickerGroup(String name, int count);
-
-  /// No description provided for @lyricsPickerGroupOff.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} · off · {count}'**
-  String lyricsPickerGroupOff(String name, int count);
-
-  /// No description provided for @lyricsPickerBadgeOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Source is off'**
-  String get lyricsPickerBadgeOff;
 
   /// No description provided for @lyricsPickerDeltaEqual.
   ///
@@ -12942,53 +12936,11 @@ abstract class AppLocalizations {
   /// **'{name} is paused until {time}'**
   String lyricsPickerPaused(String name, String time);
 
-  /// No description provided for @lyricsPickerMoreTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Not the lyrics you wanted?'**
-  String get lyricsPickerMoreTitle;
-
-  /// No description provided for @lyricsPickerMoreBody.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{One source is off: {names}. Searched only when you tap, settings stay as they are.} other{{count} sources are off: {names}. Searched only when you tap, settings stay as they are.}}'**
-  String lyricsPickerMoreBody(int count, String names);
-
-  /// No description provided for @lyricsPickerMoreAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Search'**
-  String get lyricsPickerMoreAction;
-
-  /// No description provided for @lyricsPickerEmptyNone.
-  ///
-  /// In en, this message translates to:
-  /// **'No source is on'**
-  String get lyricsPickerEmptyNone;
-
   /// No description provided for @lyricsPickerEmptyNotFound.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{Nothing found in the source that is on} other{Nothing found in {count} sources that are on}}'**
+  /// **'{count, plural, =1{Nothing found in 1 source} other{Nothing found in {count} sources}}'**
   String lyricsPickerEmptyNotFound(int count);
-
-  /// No description provided for @lyricsPickerEmptyOff.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{One source is off ({names}). Searched only when you tap.} other{{count} sources are off ({names}). Searched only when you tap.}}'**
-  String lyricsPickerEmptyOff(int count, String names);
-
-  /// No description provided for @lyricsPickerEmptyAction.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{Search the source that is off} other{Search {count} sources that are off}}'**
-  String lyricsPickerEmptyAction(int count);
-
-  /// No description provided for @lyricsPickerAllAsked.
-  ///
-  /// In en, this message translates to:
-  /// **'Sources that are off were searched too for this song. Source settings are unchanged.'**
-  String get lyricsPickerAllAsked;
 
   /// No description provided for @lyricsPickerPreview.
   ///
@@ -13092,30 +13044,6 @@ abstract class AppLocalizations {
   /// **'No results'**
   String get lyricsPickerSourcesNone;
 
-  /// No description provided for @lyricsPickerSourcesOff.
-  ///
-  /// In en, this message translates to:
-  /// **'OFF'**
-  String get lyricsPickerSourcesOff;
-
-  /// No description provided for @lyricsPickerSourcesOffCaption.
-  ///
-  /// In en, this message translates to:
-  /// **'Searched only when you tap Search.'**
-  String get lyricsPickerSourcesOffCaption;
-
-  /// No description provided for @lyricsPickerSourcesOffResults.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 result · source is off} other{{count} results · source is off}}'**
-  String lyricsPickerSourcesOffResults(int count);
-
-  /// No description provided for @lyricsPickerSourcesNotAsked.
-  ///
-  /// In en, this message translates to:
-  /// **'Not searched'**
-  String get lyricsPickerSourcesNotAsked;
-
   /// No description provided for @lyricsPickerClearSearch.
   ///
   /// In en, this message translates to:
@@ -13155,19 +13083,19 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsSettingsAutoFindNone.
   ///
   /// In en, this message translates to:
-  /// **'No lyrics source is on · turn one on below'**
+  /// **'No lyrics source installed · add one below'**
   String get lyricsSettingsAutoFindNone;
 
   /// No description provided for @lyricsSettingsSourcesCount.
   ///
   /// In en, this message translates to:
-  /// **'{on} / {total} sources on'**
-  String lyricsSettingsSourcesCount(int on, int total);
+  /// **'{count, plural, =1{1 source} other{{count} sources}}'**
+  String lyricsSettingsSourcesCount(int count);
 
   /// No description provided for @lyricsSettingsSourcesHint.
   ///
   /// In en, this message translates to:
-  /// **'Order of the search when it runs by itself: drag to sort. Lyrics on this device are always used first. Playing source: the lyrics of the plugin that is playing an online song. A source that is off is only used when you tap it in “Lyrics for this song”. A plugin installed from a repository starts on and goes to the end of the list. A plugin installed from a file or a link starts off (searched only when you tap) until you turn it on.'**
+  /// **'Hilody asks the sources that find lyrics most often first, then picks the best match. Lyrics on this device are still used first. For online songs, the plugin that plays the song is asked too. To remove a source, uninstall it on its plugin page.'**
   String get lyricsSettingsSourcesHint;
 
   /// No description provided for @lyricsSettingsSourceRepo.
@@ -13188,16 +13116,10 @@ abstract class AppLocalizations {
   /// **'Installed from a link · v{version}'**
   String lyricsSettingsSourceLink(int version);
 
-  /// No description provided for @lyricsSettingsSourceOff.
-  ///
-  /// In en, this message translates to:
-  /// **'{line} · only searched when you tap'**
-  String lyricsSettingsSourceOff(String line);
-
   /// No description provided for @lyricsSettingsSourceNeedsConfig.
   ///
   /// In en, this message translates to:
-  /// **'Needs setup · open the plugin page to fill it in'**
+  /// **'Needs setup'**
   String get lyricsSettingsSourceNeedsConfig;
 
   /// No description provided for @lyricsSettingsSourcePaused.
@@ -13209,56 +13131,8 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsSettingsSourceBroken.
   ///
   /// In en, this message translates to:
-  /// **'Broken package · open the plugin page'**
+  /// **'Broken package'**
   String get lyricsSettingsSourceBroken;
-
-  /// No description provided for @lyricsSettingsSourceSwitch.
-  ///
-  /// In en, this message translates to:
-  /// **'{name}: use for automatic search'**
-  String lyricsSettingsSourceSwitch(String name);
-
-  /// No description provided for @lyricsSettingsSourceDrag.
-  ///
-  /// In en, this message translates to:
-  /// **'Drag to reorder'**
-  String get lyricsSettingsSourceDrag;
-
-  /// No description provided for @lyricsSettingsSourceOnToast.
-  ///
-  /// In en, this message translates to:
-  /// **'{name}: on for automatic search'**
-  String lyricsSettingsSourceOnToast(String name);
-
-  /// No description provided for @lyricsSettingsSourceOffToast.
-  ///
-  /// In en, this message translates to:
-  /// **'{name}: off · only searched when you tap'**
-  String lyricsSettingsSourceOffToast(String name);
-
-  /// No description provided for @lyricsSettingsPlayingSource.
-  ///
-  /// In en, this message translates to:
-  /// **'Playing source'**
-  String get lyricsSettingsPlayingSource;
-
-  /// No description provided for @lyricsSettingsPlayingSourceSub.
-  ///
-  /// In en, this message translates to:
-  /// **'Lyrics from the playing plugin'**
-  String get lyricsSettingsPlayingSourceSub;
-
-  /// No description provided for @lyricsSettingsPlayingSourceNone.
-  ///
-  /// In en, this message translates to:
-  /// **'No installed source has lyrics'**
-  String get lyricsSettingsPlayingSourceNone;
-
-  /// No description provided for @lyricsSettingsPlayingSourceOff.
-  ///
-  /// In en, this message translates to:
-  /// **'{line} · only fetched when you tap'**
-  String lyricsSettingsPlayingSourceOff(String line);
 
   /// No description provided for @lyricsInfoGroup.
   ///
@@ -14393,12 +14267,6 @@ abstract class AppLocalizations {
   /// **'Try again'**
   String get lyricsSourceRowRetry;
 
-  /// No description provided for @lyricsSourceRowOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Off · only fetched when you tap'**
-  String get lyricsSourceRowOff;
-
   /// No description provided for @lyricsSourceRowNotAsked.
   ///
   /// In en, this message translates to:
@@ -14440,12 +14308,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Lyrics: {plugin}'**
   String lyricsCreditSource(String plugin);
-
-  /// No description provided for @lyricsSettingsPlayingSourceOffToast.
-  ///
-  /// In en, this message translates to:
-  /// **'{name}: off · only fetched when you tap'**
-  String lyricsSettingsPlayingSourceOffToast(String name);
 
   /// No description provided for @lyricsReadingCreditOnDevice.
   ///

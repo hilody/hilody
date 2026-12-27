@@ -73,6 +73,10 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
   bool _reloading = false;
   bool _reloadAgain = false;
 
+  /// The source answered that the open folder has no rows of its own. Kept
+  /// while the source is locked and not asked.
+  bool _noRows = false;
+
   void _clearReveal() {
     _pendingRevealId = null;
     _pendingRevealDepth = null;
@@ -280,18 +284,23 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
   }
 
   /// The source's own rows by the number of songs above them; null for a
-  /// source without any, whose list then stays as it is.
+  /// source or a folder without any, whose list then keeps its fixed extent.
+  /// Empty = none now: a row that comes later must not swap the list, which
+  /// would move the songs in view and lay out every one above them.
   Map<int, List<FolderInsert>>? _inserts(FolderBrowseState state) {
     final ask = widget.kind.entry.folderInserts;
     if (ask == null) return null;
     final shown = <int, List<FolderInsert>>{};
     final uid = widget.account.uid;
     if (state.accountUid != uid || watchCloudLocked(ref, widget.kind.name)) {
-      return shown;
+      return _noRows ? null : shown;
     }
     try {
       final folderId = state.currentFolderId ?? '';
-      for (final insert in ask(ref, uid: uid, folderId: folderId)) {
+      final rows = ask(ref, uid: uid, folderId: folderId);
+      _noRows = rows == null;
+      if (rows == null) return null;
+      for (final insert in rows) {
         final at = insert.beforeSong;
         // The place after the last song read waits for the next page, so a
         // row never moves from one song to another. The top row does not: a
@@ -346,6 +355,7 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
       }
       if (state.error?.kind == SourceErrorKind.authFailed) {
         return CloudNeedsLoginView(
+          kind: kind,
           accountName: account.name,
           onSignIn: () => openCloudAccountPage(context, kind.name, account.uid),
         );
@@ -655,11 +665,21 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
                           liveKeys,
                           trailIds,
                         );
+                        // Below the root the folders are not Library ones.
+                        final look = state.trail.isEmpty
+                            ? kind.entry.folderRow?.call(
+                                context,
+                                entry.folder.id,
+                                entry.folder.name,
+                              )
+                            : null;
                         return FolderCloudRow(
                           key: ValueKey('folder:${entry.folder.id}'),
                           folder: entry.folder,
                           cover: cover,
                           trail: state.trail,
+                          look: look,
+                          showLibraryLine: !kind.entry.rootIsLibrary,
                           onTap: () => _openFolder(entry.folder),
                           onMenu: ({required viaKeyboard}) => unawaited(
                             openCloudFolderMenu(
@@ -670,6 +690,7 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
                               folder: entry.folder,
                               cover: cover,
                               trail: state.trail,
+                              look: look,
                               viaKeyboard: viaKeyboard,
                             ),
                           ),
@@ -692,8 +713,9 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
                       // The source's rows have their own height, and live in
                       // the item of the song they sit beside, so rows coming
                       // and going move no song to another index.
-                      // shortcut: no fixed extent for such a source; a jump
-                      // far down lays out the songs on the way.
+                      // shortcut: no fixed extent for a folder that may have
+                      // such rows; a jump far down lays out the songs on the
+                      // way.
                       : SliverList.builder(
                           itemCount: files.length,
                           itemBuilder: (_, i) => Column(

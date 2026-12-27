@@ -40,7 +40,7 @@ void main() {
 
   testWidgets('"Find lyrics online…" opens the picker of the playing '
       'track', (tester) async {
-    await _host(const LyricsNotFound(asked: 2, off: 0)).pump(tester, _body);
+    await _host(const LyricsNotFound(asked: 2)).pump(tester, _body);
     await tester.tap(_button('Find lyrics online…'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));

@@ -163,7 +163,7 @@ the single pure priority ladder:
    one-song `lyricsSearchOnceProvider`) -> `LyricsNone(autoOff)`.
 8. No eligible sources: held own source -> `LyricsNone(notPlaying)`; no lyrics
    plugins -> `LyricsNoSource`; not auto-searchable ->
-   `LyricsNone(notSearchable)`; all disabled -> `LyricsNotFound(asked: 0)`.
+   `LyricsNone(notSearchable)`.
 9. No open sources (all have fresh misses within `notFoundTtl = 14 days`) ->
    `LyricsNotFound` (or `LyricsNoSource(missedAt:)` when only own source).
 10. Live `LookupOutcome` (before `liveUntil`, ignoring stale `overLyrics` ends
@@ -195,27 +195,47 @@ the single pure priority ladder:
 - **Single open-source rule:** Both `resolveTrackLyrics` and `OnlineLookups`
   call `openSources` (`open_sources.dart`) so UI state and background jobs never
   disagree.
+- **Which sources:** every installed lyrics plugin, from a repository, a file
+  or a link (`lyricsSourcesProvider`). There is no per-source switch or user
+  order: installing is using, uninstalling is how to stop it.
+  `LyricsSource.enabled` is false only for the track's own plugin after it was
+  removed.
+- **In what order (`source_order.dart`):** the playing source; then one plugin
+  with no row in `online_lyrics` (the first installed); then those with rows,
+  highest `(synced + 1) / (answers + 2)` first; then the other plugins with no
+  row. Ties keep the install order. The automatic walk, manual search, the
+  picker and the word-times pass all use it; song info lookup keeps the install
+  order, and the settings list sorts by name.
+  - The counts are one `GROUP BY` over the newest 2000 rows, by first write
+    (`OnlineCacheStore.historyByProvider`): counting a large cache would hold
+    the only database connection. A plugin with no row among them counts as
+    one with no row. Read once for each set of installed
+    lyrics plugin ids. Saving or deleting lyrics, a pause or a configuration
+    change do not reorder, so they never restart a lookup.
+  - `lyricsSourcesLoadedProvider` waits for the first read only; after an
+    install or uninstall the old order stands until the new count is in. When a
+    read fails the install order stands.
+  - While synced lyrics of another or unknown length show, a plugin that has
+    answered and never with synced lyrics plus a length
+    (`LyricsSource.neverTimed`) is not asked.
 - **Playing-source placeholder (`playing_source_row.dart`):** `playingSourceId`
-  (`'playing-source'`) stands for the track's own streaming plugin in
-  `lyrics.online_sources` (prepended enabled by default via `withPlayingRow`
-  without mutating saved prefs). `sourcesForTrack` substitutes the track's live
-  `SourceItem` (inheriting the row's enabled switch) or drops it for local
-  tracks. In `storedTrackLyricsProvider` only, a removed own plugin is retained
-  disabled when it still has a cached result.
+  (`'playing-source'`) holds the first place of the list for the track's own
+  streaming plugin. `sourcesForTrack` substitutes the track's live `SourceItem`
+  or drops it for local tracks. In `storedTrackLyricsProvider` only, a removed
+  own plugin is retained (never asked) when it still has a cached result.
 
 ### Online lyrics settings (`lib/src/lyrics/state/lyrics_settings.dart`)
 
 | Key | Default | Role |
 |---|---|---|
 | `lyrics.auto_search` | `true` | Automatic online lookup for playing tracks without local lyrics |
-| `lyrics.online_sources` | `[]` | Device-local ordered list of `{id, on}` prefs (`playing-source` + lyrics plugins) |
 
 ## Lookup engine, backoff, own-source runs, and tapped fetch
 
 - **`OnlineLookups` (`lib/src/lyrics/data/online/online_lookups.dart`):**
   App-lifetime engine (never touches a Riverpod `Ref` so late answers cannot hit
   a disposed provider). Jobs key on `LookupTarget.jobKey` (tag cache key +
-  own-source item key). Asks open sources in user order, `sourcesAtOnce` (3) at
+  own-source item key). Asks open sources in list order, `sourcesAtOnce` (3) at
   a time; every match is cached and shown while remaining sources look for a
   better rank; synced lyrics or an instrumental flag of this recording end the
   walk. Failed lookups are never cached (`outcomes` holds
@@ -245,7 +265,7 @@ the single pure priority ladder:
   `ownPassedOver` (suppressing repeat spinners). Automatic own-source runs wait
   until `playbackStartedProvider` confirms the track actually started playing.
 - **Tapped fetch (`playing_source_fetch.dart`):** Tapping the track's own
-  source row in the modal ignores `lyrics.auto_search`, row switch, started
+  source row in the modal ignores `lyrics.auto_search`, the started
   gate, and backoff, and never feeds backoff. If the row was not in a failure
   state (or a prior failed tap set `PlayingRun.wanted = true`), the tap carries
   `use = true` (pin + clear choice on success, unless `PlayingChoiceSnapshot`
@@ -259,9 +279,9 @@ the single pure priority ladder:
 lookup saved before this queue entry was loaded and no line has word times
 (`wantWordTimes`, called from `resolveLyricsState`; also needs: playback
 started, auto search on, nothing else to look up, searchable tags, a known
-length). One pass per queue entry, 10 s after it qualifies: the enabled,
-askable lyrics plugins whose manifest says `lyrics.wordTimed`, without a mark
-and not in backoff, one at a time in the user's order; the track's own source
+length). One pass per queue entry, 10 s after it qualifies: the askable
+lyrics plugins whose manifest says `lyrics.wordTimed`, without a mark
+and not in backoff, one at a time in list order; the track's own source
 is never asked. It reuses `runOnlineLookup` with `accept`: less than 1 s off,
 word times, and a plugin reading when the shown lyrics have one. A translation
 never blocks a result.
@@ -295,11 +315,10 @@ never blocks a result.
   `INSERT ... SELECT ... FROM tracks WHERE id = ?` so GC'd tracks return
   `StoreResult.notStored` instead of throwing.
 - **Manual search (`online_search.dart`, `online_search_provider.dart`):**
-  `OnlineSearch` queries every selected lyrics plugin with free text,
+  `OnlineSearch` queries every installed lyrics plugin with free text,
   `sourcesAtOnce` (3) at a time in list order: the next starts when one ends,
-  and each source's results show as they arrive. One search and its
-  switched-off sources asked on request share one `RunAdmission`; a new search
-  gets a new one, so it never waits for cancelled runs. It never feeds automatic
+  and each source's results show as they arrive. A new search gets a new
+  `RunAdmission`, so it never waits for cancelled runs. It never feeds automatic
   backoff; `rankCandidates` keeps rejected results marked so the user can still
   inspect/override them, and candidate bodies are fetched on
   demand (`fetchBody`).

@@ -350,7 +350,7 @@ void main() {
       h.play(id);
       final sub = watch(id);
       await h.until(() => sub.read() is LyricsNotFound);
-      expect(sub.read(), const LyricsNotFound(asked: 2, off: 0));
+      expect(sub.read(), const LyricsNotFound(asked: 2));
       expect(h.runner.calls, hasLength(2));
       await pumpEventQueue();
       expect(h.runner.calls, hasLength(2), reason: 'no loop on rebuilds');

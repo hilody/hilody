@@ -3,8 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/data/online/online_cache_store.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/domain/online/source_item.dart';
-import 'package:hilody/src/lyrics/domain/online/playing_source_row.dart'
-    show playingSourceId;
 import 'package:hilody/src/lyrics/state/online/lyrics_sources_provider.dart';
 import 'package:hilody/src/lyrics/state/online/streaming_lyrics_sources_provider.dart';
 import 'package:hilody/src/lyrics/state/stored_track_lyrics_provider.dart';
@@ -118,11 +116,8 @@ void main() {
     expect(h.runner.calls, isEmpty);
   });
 
-  group("the place in the user's source order", () {
-    Future<String?> shownBy({
-      required bool removed,
-      required bool lrclibFirst,
-    }) async {
+  group('the place in the source list', () {
+    Future<String?> shownBy({required bool removed}) async {
       await cacheOwn();
       await OnlineCacheStore(h.db).putFound(
         songTarget().cacheKey,
@@ -133,35 +128,23 @@ void main() {
       );
       h.container.listen(lyricsSourceListProvider, (_, _) {});
       await h.until(() => h.container.read(lyricsSourcesLoadedProvider));
-      await h.container
-          .read(lyricsSourceActionsProvider)
-          .reorder(
-            lrclibFirst ? [lrclib, playingSourceId] : [playingSourceId, lrclib],
-          );
       if (removed) await removePlugin();
       final sub = stored();
       await h.until(() => sub.read() is LyricsShown);
       return (sub.read() as LyricsShown).lyrics.online!.providerId;
     }
 
-    Future<void> freshHarness() async {
+    // The source's own lyrics are of this recording; LRCLIB's here have no
+    // length.
+    test('the source before and after the removal', () async {
+      expect(await shownBy(removed: false), src);
       await h.dispose();
       h = LyricsHarness();
       lrclib = await h.installLyrics('lrclib');
       src = await h.installStreamingSource('ZingMP3');
       track = await h.addRemoteSong(src, 'vid1');
-    }
-
-    // The source's own lyrics are of this recording; LRCLIB's here have no
-    // length, so the order does not matter.
-    for (final lrclibFirst in [true, false]) {
-      test('the source before and after the removal, lrclib '
-          '${lrclibFirst ? 'above' : 'below'} the row', () async {
-        expect(await shownBy(removed: false, lrclibFirst: lrclibFirst), src);
-        await freshHarness();
-        expect(await shownBy(removed: true, lrclibFirst: lrclibFirst), src);
-      });
-    }
+      expect(await shownBy(removed: true), src);
+    });
   });
 
   test('a saved instrumental result of a removed own source shows', () async {
