@@ -62,6 +62,7 @@ class FolderSearchResults extends ConsumerWidget {
       CloudSearchFailure(:final error)
           when error.kind == SourceErrorKind.authFailed =>
         CloudNeedsLoginView(
+          kind: kind,
           accountName: account.name,
           onSignIn: () => openCloudAccountPage(context, kind.name, account.uid),
         ),
@@ -169,12 +170,19 @@ class _FolderResultsList extends ConsumerWidget {
                 final cover = resolveFolderCover(entry, liveKeys, parentIds);
                 final parentPath = _parentPathFor(parentTrail);
                 final menuParentPath = _menuParentPathFor(parentTrail);
+                final look = kind.entry.folderRow?.call(
+                  context,
+                  entry.folder.id,
+                  entry.folder.name,
+                );
                 return FolderCloudRow(
                   key: ValueKey('search-folder:${entry.folder.id}'),
                   folder: entry.folder,
                   cover: cover,
                   trail: parentTrail,
                   subtitleOverride: parentPath,
+                  look: look,
+                  showLibraryLine: !kind.entry.rootIsLibrary,
                   onTap: () => onOpenFolder(entry.folder),
                   onMenu: ({required viaKeyboard}) => unawaited(
                     openCloudFolderMenu(
@@ -186,6 +194,7 @@ class _FolderResultsList extends ConsumerWidget {
                       cover: cover,
                       trail: parentTrail,
                       parentPath: menuParentPath,
+                      look: look,
                       viaKeyboard: viaKeyboard,
                     ),
                   ),

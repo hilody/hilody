@@ -136,8 +136,10 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   |---|---|
   | `lockedText`, `lapsedText` | the text of the locked page without Pro, and after a lapsed check |
   | `rescanTexts` | the line under "rescan everything", and what is said before it, which then asks first |
-  | `folderRow` | icon, title and second line of a folder in `CloudLibrarySection` |
-  | `folderRemoveTexts` | replace the lines about the server under "remove from library" and in its question |
+  | `folderRow` | icon, name and line 2 of a folder in `CloudLibrarySection`, on the root page, at the head of its ⋮ menu (the parent path moves to line 3) and in search results (instead of the parent path). On those rows line 3 counts the files as songs, and says "in the Library" only when not `rootIsLibrary` |
+  | `folderRemoveTexts` | `CloudFolderRemoveTexts`: the line under "remove from library" (`hint`), the question's line about the server (`detail`) and, optionally, its first line (`body`) and button (`confirm`) |
+  | `libraryEmptyText` | the line under Library on the account page while it has no folder; the common one names ⋮ "Add to library", which a `rootIsLibrary` source cannot offer |
+  | `needsLoginText` | the sentence of an account that has to sign in again, on the whole-page view and the account page's notice |
   | `libraryAddRows` | replaces "add folder" in `CloudLibrarySection` |
   | `rootTop`, `rootEmpty` | above the folders of an account's root page, and the whole page while it has none; rows under the folders are `folderInserts` |
   | `rootIsLibrary` | the root page lists the Library folders: a removed one leaves it at once, whatever the source still lists, and an added one has it read again |
@@ -734,9 +736,11 @@ Code: `hilody-cloud/packages/hilody_source_api/lib/src/cloud/browse/`,
     selected elsewhere in the app. Buttons in a row take keyboard focus like any other. A builder
     or a `folderInserts` call that throws is left out and only the error type
     is logged; an error further down a row's own widgets is not caught.
-  - A source without `folderInserts` keeps the fixed-height list. With it the
-    heights vary, so a jump far down a long folder lays out the songs on the
-    way.
+  - A source without `folderInserts`, or a folder for which it answers null
+    (never any rows), keeps the fixed-height list. An empty list means none
+    yet: the heights may vary, so a row that comes later leaves the songs in
+    view where they are, and a jump far down a long folder lays out the songs
+    on the way. The answer for a folder must not change between the two.
 - **Locked source (`CloudLockGate`, `page/cloud_lock_gate.dart`):** while
   `cloudSourceBlockProvider` answers `locked`, the root page and the album,
   artist, top songs and playlist pages show `CloudLockedView` with no search

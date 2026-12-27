@@ -328,6 +328,7 @@ class CloudPagedCardGrid<T> extends StatelessWidget {
         child = CloudOfflineView(onRetry: () => unawaited(onRefresh()));
       } else if (state.error?.kind == SourceErrorKind.authFailed) {
         child = CloudNeedsLoginView(
+          kind: kind,
           accountName: account.name,
           onSignIn: () => openCloudAccountPage(context, kind.name, account.uid),
         );

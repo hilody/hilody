@@ -71,9 +71,10 @@ class _CloudLibrarySectionState extends ConsumerState<CloudLibrarySection> {
         context,
         folderName: label,
         accountName: accountName,
-        detail: widget.kind.entry.folderRemoveTexts
-            ?.call(context, folder.folderKey)
-            .detail,
+        texts: widget.kind.entry.folderRemoveTexts?.call(
+          context,
+          folder.folderKey,
+        ),
       );
       if (!confirmed || !mounted || widget.account.uid != uid) return;
       await repo.removeLibraryFolder(uid, folder.folderKey);
@@ -193,7 +194,8 @@ class _CloudLibrarySectionState extends ConsumerState<CloudLibrarySection> {
               ? [
                   SetupNote(
                     child: Text(
-                      l.cloudLibraryEmpty(widget.kind.shortTitle(context)),
+                      widget.kind.entry.libraryEmptyText?.call(context) ??
+                          l.cloudLibraryEmpty(widget.kind.shortTitle(context)),
                     ),
                   ),
                 ]
