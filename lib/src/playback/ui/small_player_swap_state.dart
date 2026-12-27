@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../domain/small_player.dart';
 import '../state/small_player_providers.dart';
+import 'flight_source.dart';
 import 'mini_player_body.dart';
 
 /// Where the two forms of the small player are drawn: the dock's card and the
@@ -11,6 +12,16 @@ import 'mini_player_body.dart';
 final smallPlayerAnchorsProvider = Provider(
   (ref) => (card: GlobalKey(), pillCover: GlobalKey()),
 );
+
+/// The floating pill as a surface the player panel's flights leave from: its
+/// cover and Play. The whole pill is unseen while they fly.
+final pillFlightProvider = Provider((ref) {
+  final flight = FlightSource(
+    flies: const {FlightPiece.cover, FlightPiece.play},
+  );
+  ref.onDispose(flight.dispose);
+  return flight;
+});
 
 /// A change of style on its way: the style it goes to, and the block and the
 /// cover it left.

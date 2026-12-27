@@ -10,6 +10,7 @@ import '../state/small_player_providers.dart';
 import 'bubble_preview.dart';
 import 'bubble_progress_ring.dart';
 import 'current_track_cover.dart';
+import 'flight_source.dart';
 import 'play_pause_button.dart';
 import 'small_player_swap_state.dart';
 import 'stop_and_clear.dart';
@@ -82,6 +83,15 @@ class _BubblePlayerState extends ConsumerState<BubblePlayer> {
     final int fade =
         ref.watch(bubbleFadeTryProvider) ?? ref.watch(bubbleFadeProvider);
     final flying = ref.watch(smallPlayerSwapProvider.select((f) => f != null));
+    final flight = ref.watch(pillFlightProvider)
+      ..look = FlightLook(
+        coverRadius: const BorderRadius.all(
+          Radius.circular(KPillGeometry.cover / 2),
+        ),
+        // The flying disc leaves from inside the ring.
+        playInset: (kMinInteractiveDimension - BubbleProgressRing.diameter) / 2,
+        playIconSize: KIconSize.md,
+      );
     final pill = KFloatingPill(
       controller: ref.watch(bubblePillProvider),
       floor: widget.floor,
@@ -102,14 +112,22 @@ class _BubblePlayerState extends ConsumerState<BubblePlayer> {
       tuckedLabel: l10n.playbackBubbleShow,
       cover: KeyedSubtree(
         key: ref.watch(smallPlayerAnchorsProvider).pillCover,
-        child: const CurrentTrackCover(
-          dimension: KPillGeometry.cover,
-          circle: true,
+        child: KeyedSubtree(
+          key: flight.key(FlightPiece.cover),
+          child: const CurrentTrackCover(
+            dimension: KPillGeometry.cover,
+            circle: true,
+          ),
         ),
       ),
       actions: [
         if (buttons == BubbleButtons.both) const PreviousButton(),
-        const BubbleProgressRing(child: PlayPauseButton()),
+        BubbleProgressRing(
+          child: KeyedSubtree(
+            key: flight.key(FlightPiece.play),
+            child: const PlayPauseButton(),
+          ),
+        ),
         if (buttons != BubbleButtons.none) const NextButton(),
         KIconButton(
           icon: KIcons.close,
