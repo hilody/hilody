@@ -33,6 +33,12 @@ void main() {
     expect(panelRect(tester), nearRect(pill));
     expect(tester.getRect(flightCover), nearRect(cover));
     expect(covers(), {'flight'});
+    // Round from the start, as large as the ring it leaves.
+    final disc = find.descendant(
+      of: find.byType(StripPlay),
+      matching: find.byType(KPlayButton),
+    );
+    expect(tester.getSize(disc), const Size.square(40));
     // The line of the card is not drawn over the pill's shape.
     expect(find.byKey(panelMiniProgressLineKey), findsNothing);
 
@@ -50,6 +56,7 @@ void main() {
       findsWidgets,
     );
     expect(flightRect(tester), panelRect(tester));
+    expect(tester.getSize(disc).aspectRatio, closeTo(1, 0.01));
     await oneCover(tester, 40, 'opening');
     expect(panelRect(tester), const Rect.fromLTWH(0, 0, 400, 800));
 

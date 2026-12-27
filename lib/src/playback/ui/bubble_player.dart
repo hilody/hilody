@@ -88,8 +88,6 @@ class _BubblePlayerState extends ConsumerState<BubblePlayer> {
         coverRadius: const BorderRadius.all(
           Radius.circular(KPillGeometry.cover / 2),
         ),
-        // The flying disc leaves from inside the ring.
-        playInset: (kMinInteractiveDimension - BubbleProgressRing.diameter) / 2,
         playIconSize: KIconSize.md,
       );
     final pill = KFloatingPill(
@@ -122,11 +120,11 @@ class _BubblePlayerState extends ConsumerState<BubblePlayer> {
       ),
       actions: [
         if (buttons == BubbleButtons.both) const PreviousButton(),
-        BubbleProgressRing(
-          child: KeyedSubtree(
-            key: flight.key(FlightPiece.play),
-            child: const PlayPauseButton(),
-          ),
+        // The flying disc is as large as the ring; the plain button is only as
+        // tall as its icon.
+        KeyedSubtree(
+          key: flight.key(FlightPiece.play),
+          child: const BubbleProgressRing(child: PlayPauseButton()),
         ),
         if (buttons != BubbleButtons.none) const NextButton(),
         KIconButton(
