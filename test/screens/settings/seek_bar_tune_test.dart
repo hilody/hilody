@@ -338,6 +338,10 @@ void main() {
       await h.container
           .read(seekStyleChoiceProvider.notifier)
           .set(BuiltinSeekStyle(to));
+      // The very first frame: no jump that the next one repairs.
+      await tester.pump();
+      expect(tester.getTopLeft(row).dy, moreOrLessEquals(before, epsilon: 1));
+      await tester.pumpAndSettle();
       expect(tester.getTopLeft(row).dy, moreOrLessEquals(before, epsilon: 1));
       expect(_position(tester).pixels, isNot(at));
     });

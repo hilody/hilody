@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show clampDouble;
+import 'package:flutter/rendering.dart' show RenderProxySliver, SliverGeometry;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -67,6 +68,9 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
   );
   double _slideBy = 0;
 
+  /// The tune request seen by the last [_holdRow], until its frame is laid out.
+  int? _holding;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -98,7 +102,9 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
     if (before == null) return;
     // A card that asked for the block scrolls to the top instead.
     final request = ref.read(seekTuneProvider).request;
+    _holding = request;
     SchedulerBinding.instance.addPostFrameCallback((_) {
+      _holding = null;
       if (!mounted || ref.read(seekTuneProvider).request != request) return;
       final after = _row?.localToGlobal(Offset.zero).dy;
       final position = _scroll;
@@ -117,6 +123,16 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
         _slide.forward(from: 0);
       }
     });
+  }
+
+  /// Asked while the card is laid out: how far to scroll, in that same frame,
+  /// for a card that grew by [delta]. [_holdRow] then makes up for the rest.
+  double _correction(double delta) {
+    final position = _scroll;
+    if (position == null || _holding != ref.read(seekTuneProvider).request) {
+      return 0;
+    }
+    return delta < -position.pixels ? -position.pixels : delta;
   }
 
   /// Opening and closing the block ends with the preview at the top.
@@ -353,19 +369,22 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
       title: l10n.settingsAppearanceSeekBar,
       parentPath: SettingsPaths.appearance,
       slivers: [
-        SeekPreviewCard(
-          clock: _clock,
-          useRandomSkins: true,
-          tuning: tuneOpen && !pending && !scene,
-          tune: SeekTuneSection(
-            style: shown,
-            pending: pending,
-            random: randomState.active,
-            focusNode: _headFocus,
-            onToggle: _toggleTune,
-            onRemove: onRemove == null
-                ? null
-                : (installId) => onRemove(context, installId),
+        _HoldBelow(
+          correction: _correction,
+          child: SeekPreviewCard(
+            clock: _clock,
+            useRandomSkins: true,
+            tuning: tuneOpen && !pending && !scene,
+            tune: SeekTuneSection(
+              style: shown,
+              pending: pending,
+              random: randomState.active,
+              focusNode: _headFocus,
+              onToggle: _toggleTune,
+              onRemove: onRemove == null
+                  ? null
+                  : (installId) => onRemove(context, installId),
+            ),
           ),
         ),
         SliverToBoxAdapter(
@@ -711,4 +730,44 @@ class _ChoiceToastProbeState extends State<_ChoiceToastProbe> {
   @override
   Widget build(BuildContext context) =>
       widget.stale() ? const SizedBox.shrink() : widget.child;
+}
+
+/// Keeps what follows the sliver [child] in place when [child] changes height:
+/// the scroll offset is corrected during layout, so no frame shows the jump.
+class _HoldBelow extends SingleChildRenderObjectWidget {
+  const _HoldBelow({required this.correction, required super.child});
+
+  /// How far to scroll for a change of height; 0 to let it move.
+  final double Function(double delta) correction;
+
+  @override
+  _RenderHoldBelow createRenderObject(BuildContext context) =>
+      _RenderHoldBelow(correction);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderHoldBelow renderObject,
+  ) => renderObject.correction = correction;
+}
+
+class _RenderHoldBelow extends RenderProxySliver {
+  _RenderHoldBelow(this.correction);
+
+  double Function(double delta) correction;
+  double? _extent;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    if (geometry!.scrollOffsetCorrection != null) return;
+    final extent = geometry!.scrollExtent;
+    final before = _extent;
+    _extent = extent;
+    if (before == null || before == extent) return;
+    final by = correction(extent - before);
+    if (by.abs() >= 1) {
+      geometry = SliverGeometry(scrollOffsetCorrection: by);
+    }
+  }
 }
