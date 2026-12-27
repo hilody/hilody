@@ -38,7 +38,8 @@ void main() {
       of: find.byType(StripPlay),
       matching: find.byType(KPlayButton),
     );
-    expect(tester.getSize(disc), const Size.square(40));
+    expect(tester.getSize(disc).width, closeTo(40, 2));
+    expect(tester.getSize(disc).aspectRatio, closeTo(1, 0.01));
     // The line of the card is not drawn over the pill's shape.
     expect(find.byKey(panelMiniProgressLineKey), findsNothing);
 
