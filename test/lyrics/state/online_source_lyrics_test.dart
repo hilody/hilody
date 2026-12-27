@@ -77,7 +77,9 @@ void main() {
       );
 
   group('the source in the order', () {
-    test('first and on by default: asked first, LRCLIB never', () async {
+    test('first and on by default: its lyrics end the search, LRCLIB is '
+        'cancelled', () async {
+      h.runner.blockUntilCancelled(lrclib, 'search');
       h.sourceLyrics.answerLyrics(src, _srcText);
       h.play(track);
       final sub = watch(track);
@@ -86,7 +88,8 @@ void main() {
       expect(shown.online!.providerId, src);
       expect(shown.online!.fromPlaying, isTrue);
       expect(shown.online!.providerName, 'Tube');
-      expect(h.runner.callsOf(lrclib), 0);
+      await h.until(() => h.runner.cancelled.isNotEmpty);
+      expect(h.runner.cancelled.single.installId, lrclib);
       expect(h.sourceLyrics.calls.single.itemId, 'vid1');
     });
 

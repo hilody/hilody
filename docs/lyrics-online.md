@@ -215,13 +215,22 @@ the single pure priority ladder:
 - **`OnlineLookups` (`lib/src/lyrics/data/online/online_lookups.dart`):**
   App-lifetime engine (never touches a Riverpod `Ref` so late answers cannot hit
   a disposed provider). Jobs key on `LookupTarget.jobKey` (tag cache key +
-  own-source item key). Asks open sources serially in user order; every match
-  is cached and shown while remaining sources look for a better rank; synced
-  lyrics or an instrumental flag of this recording end the walk. Failed lookups are never cached (`outcomes` holds
+  own-source item key). Asks open sources in user order, `sourcesAtOnce` (3) at
+  a time; every match is cached and shown while remaining sources look for a
+  better rank; synced lyrics or an instrumental flag of this recording end the
+  walk. Failed lookups are never cached (`outcomes` holds
   in-memory `LookupOutcome` with `wakeAt`). `resolveLyricsState` owns the wake
   timer (`_armWake`) and enforces the `startIfIdle` invariant whenever
   `resolution.needsLookup` is true. Skipped (busy/plugin-changed) sources retry
   after `skipRetry` (`30 s`).
+- **A walk (`lookup_walk.dart`, `lookup_runs.dart`):** one loop reads the rows
+  and rejects, judges and writes; only the questions run at once, and the next
+  source starts when one returns. A question to a source that is no longer open
+  (a result of this recording landed) is cancelled and not waited for: what it
+  returns later is not written, not a failure and no rest. A source is asked
+  once a walk; an unexpected error fails that source only. A pause of a plugin
+  that starts or ends only rechecks the lookups; any other change of the
+  sources restarts them.
 - **`OnlineBackoff` (`online_backoff.dart`):** In-memory per-source failure
   pause: `minBackoff = 60 s` (or clamped `Retry-After` in `1 s..15 min` if
   longer), plus `0..30%` random jitter (`maxBackoffJitter = 0.3`), never
@@ -230,8 +239,9 @@ the single pure priority ladder:
   `songRest = 15 min` after its next askable time. `lyricsRetryProvider` clears
   all backoff/rest state and invalidates `trackLyricsProvider`.
 - **`PlayingSourceRuns` (`playing_source_runs.dart`) & started gate:**
-  Tracks at most one in-flight run per own-source item key (automatic jobs wait
-  on `whenEnded` if a tapped fetch is running). Records last failure and
+  Tracks at most one in-flight run per own-source item key. While a tapped fetch
+  runs, the automatic walk waits for it (`whenEnded`) without giving it one of
+  the three places; the other sources are asked. Records last failure and
   `ownPassedOver` (suppressing repeat spinners). Automatic own-source runs wait
   until `playbackStartedProvider` confirms the track actually started playing.
 - **Tapped fetch (`playing_source_fetch.dart`):** Tapping the track's own
