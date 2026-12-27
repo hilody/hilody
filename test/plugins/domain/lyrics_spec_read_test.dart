@@ -618,6 +618,40 @@ void main() {
       expect(spec.list!.light!.primary, isNull);
     });
 
+    test('a ground that names no colour is warned of as a wrong one is', () {
+      for (final background in <Object?>[const <Object>[], null]) {
+        final (spec, warnings) = listed({
+          'colors': {'background': background, 'text': '#ffffff'},
+        });
+        expect(spec.list!.light, isNull, reason: '$background');
+        expect(
+          [for (final w in warnings) (w.path, w.problem)],
+          [('lyrics.colors.background', SkinWarningProblem.invalidColor)],
+          reason: '$background',
+        );
+      }
+    });
+
+    test('a ball picture is at most 96 pixels a side', () {
+      final (spec, _) = listed({
+        'reveal': 'bounce',
+        'ball': {'image': 'assets/a.png'},
+      });
+      const part = LyricsSkinPart(kinds: {LyricsSkinKind.list});
+      expect(part.assetsOf(spec), {'assets/a.png'});
+      part.checkAssets(spec, {'a.png': _png(96, 96)});
+      expect(
+        () => part.checkAssets(spec, {'a.png': _png(97, 16)}),
+        throwsA(
+          isA<PackageProblemError>().having(
+            (e) => '${e.problem}',
+            'where and why',
+            'InvalidAsset(assets/a.png, side, 97x16)',
+          ),
+        ),
+      );
+    });
+
     test('typed words start at the left', () {
       final (spec, warnings) = listed({'reveal': 'type', 'align': 'center'});
       expect(spec.align, LyricsSkinAlign.start);

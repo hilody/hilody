@@ -520,7 +520,8 @@ LyricsListColours? _colours(
     null => const <Object?>[],
   };
   var background = [for (final stop in stops.take(3)) ?hex(stop)];
-  if (background.length != stops.length) {
+  // An empty list declares no ground at all.
+  if (stops.isEmpty || background.length != stops.length) {
     warnLyrics(f, '$path.background', problem: SkinWarningProblem.invalidColor);
   }
   if (background.isEmpty) return null;
