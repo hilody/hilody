@@ -474,7 +474,11 @@ class CloudSourceEntry {
   /// when the answer changes. Not asked while searching or while the source is
   /// locked. The rows are no songs: not played, counted or selected. Null =
   /// none.
-  final List<FolderInsert> Function(
+  ///
+  /// An answer of null = this folder never has such rows, so its songs keep
+  /// their fixed extent and a jump far down stays cheap. An empty list = none
+  /// yet. The answer for a folder must not change between the two.
+  final List<FolderInsert>? Function(
     WidgetRef ref, {
     required String uid,
     required String folderId,

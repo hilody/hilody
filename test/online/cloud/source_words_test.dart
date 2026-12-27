@@ -1,4 +1,3 @@
-import 'package:flutter/rendering.dart' show SliverFixedExtentList;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
@@ -19,11 +18,7 @@ import 'folder/folder_cloud_test_support.dart';
 const _widths = [360.0, 1300.0];
 
 /// WebDAV with every word of a source, or with none.
-CloudKind _kind({
-  bool own = true,
-  bool rootIsLibrary = true,
-  List<FolderInsert> inserts = const [],
-}) {
+CloudKind _kind({bool own = true, bool rootIsLibrary = true}) {
   final e = webdavKind.entry;
   return CloudKind(
     CloudSourceEntry(
@@ -50,7 +45,7 @@ CloudKind _kind({
       libraryEmptyText: own ? (_) => 'Chưa có kênh nào' : null,
       needsLoginText: own ? (_) => 'Dán lại mã của bot' : null,
       folderInserts: own
-          ? (_, {required uid, required folderId}) => inserts
+          ? (_, {required uid, required folderId}) => null
           : null,
     ),
   );
@@ -243,28 +238,14 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
-      testWidgets('songs keep a fixed extent without rows beside them: $what', (
-        tester,
-      ) async {
-        // A row past the last song never shows, so it counts for nothing.
-        await _page(
-          tester,
-          _kind(
-            own: own,
-            inserts: [
-              FolderInsert(
-                beforeSong: 99,
-                key: const ValueKey('beyond'),
-                builder: (_) => const Text('beyond'),
-              ),
-            ],
-          ),
-          width: width,
-          songs: 3,
-        );
-        expect(find.byType(SliverFixedExtentList), findsNWidgets(2));
-        expect(find.byType(SliverList), findsNothing);
-      });
+      testWidgets(
+        'songs keep a fixed extent where the source has no rows: $what',
+        (tester) async {
+          await _page(tester, _kind(own: own), width: width, songs: 3);
+          expect(find.byType(SliverFixedExtentList), findsNWidgets(2));
+          expect(find.byType(SliverList), findsNothing);
+        },
+      );
     }
   }
 

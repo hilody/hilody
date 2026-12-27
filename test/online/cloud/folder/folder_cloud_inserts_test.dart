@@ -281,6 +281,38 @@ void main() {
     expect(find.text('other'), findsOneWidget);
   });
 
+  testWidgets('locked and unlocked, a folder without rows keeps its list', (
+    tester,
+  ) async {
+    final locked = ValueNotifier(false);
+    addTearDown(locked.dispose);
+    final e = _kind([]).entry;
+    await pumpFolderCloudPage(
+      tester,
+      kind: CloudKind(
+        CloudSourceEntry(
+          source: e.source,
+          name: e.name,
+          shortName: e.shortName,
+          icon: e.icon,
+          hint: e.hint,
+          emptyText: e.emptyText,
+          accountPage: e.accountPage,
+          folderInserts: (_, {required uid, required folderId}) => null,
+        ),
+      ),
+      adapters: {'dav-1': _onePage(60)},
+      extraOverrides: [cloudLockOverride(locked)],
+    );
+    final list = find.byType(SliverFixedExtentList, skipOffstage: false);
+    final element = tester.element(list);
+    for (final lock in [true, false]) {
+      locked.value = lock;
+      await tester.pumpAndSettle();
+      expect(tester.element(list), same(element));
+    }
+  });
+
   testWidgets('a row that fails is left out and only its error type is '
       'logged', (tester) async {
     final logged = <String>[];
