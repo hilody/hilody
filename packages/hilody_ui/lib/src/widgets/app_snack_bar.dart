@@ -8,9 +8,13 @@ import 'package:material_ui/material_ui.dart';
 import '../icons/k_icons.dart';
 import '../tokens/k_icon_size.dart';
 import '../tokens/k_layout.dart';
+import 'floating_pill/k_floating_floor.dart';
 import 'k_esc_claim.dart';
 import 'k_icon_button.dart';
 import 'k_icon_button_colors.dart';
+
+/// What Material puts above and below a snack bar's text.
+const _textPadding = 14.0;
 
 /// Persistent snack bars still waiting in a [ScaffoldMessenger]'s queue. A
 /// newer replacement hides the leaving bar on screen, not a queued persistent
@@ -150,14 +154,17 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? showAppSnackBarOn(
               if (KEscClaim.take(event)) closePersistentSnackBar(messenger);
               return KeyEventResult.handled;
             },
-            child: _PersistentSnackBarContent(
-              content: wrapContent == null ? text : wrapContent(text),
-              actionLabel: hasAction ? actionLabel : null,
-              onAction: hasAction ? onAction : null,
-              secondActionLabel: secondActionLabel,
-              onSecondAction: onSecondAction,
-              waiting: entry,
-              messenger: messenger,
+            // A floating pill stays clear of the bar's buttons.
+            child: KFloatingFloor(
+              child: _PersistentSnackBarContent(
+                content: wrapContent == null ? text : wrapContent(text),
+                actionLabel: hasAction ? actionLabel : null,
+                onAction: hasAction ? onAction : null,
+                secondActionLabel: secondActionLabel,
+                onSecondAction: onSecondAction,
+                waiting: entry,
+                messenger: messenger,
+              ),
             ),
           ),
         ),
@@ -169,7 +176,10 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? showAppSnackBarOn(
       padding: const EdgeInsetsDirectional.only(start: 16),
     );
   } else {
-    final content = wrapContent == null ? text : wrapContent(text);
+    final content = KFloatingFloor(
+      above: _textPadding,
+      child: wrapContent == null ? text : wrapContent(text),
+    );
     snackBar = SnackBar(
       content: waiting == null
           ? content
@@ -294,7 +304,7 @@ class _PersistentSnackBarContent extends StatelessWidget {
 
   static const _barPadding = 16.0;
   static const _actionMargin = 8.0;
-  static const _verticalPadding = 14.0;
+  static const _verticalPadding = _textPadding;
   static const _defaultThreshold = 0.25;
   // The content cannot see the shell's dock, so its tallest usual height
   // (bottom bar, mini player, gaps) is kept free under the bar. A system
