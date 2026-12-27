@@ -34,6 +34,35 @@ Widget _grid(List<int> chosen, {required bool tiles}) => host(
 );
 
 void main() {
+  testWidgets('the grid of tiles is one Tab stop on the chosen one; arrows go '
+      'by column, Home and End to the ends', (tester) async {
+    useWindow(tester, const Size(400, 900));
+    await tester.pumpWidget(_grid([], tiles: true));
+    await tester.pumpAndSettle();
+    bool focused(int i) =>
+        tester.widget<KSeekStyleCard>(_card(i)).focusNode!.hasPrimaryFocus;
+    Future<void> press(LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+    }
+
+    await press(LogicalKeyboardKey.tab);
+    expect(focused(2), isTrue);
+    await press(LogicalKeyboardKey.arrowDown);
+    expect(focused(4), isTrue);
+    await press(LogicalKeyboardKey.home);
+    expect(focused(0), isTrue);
+    await press(LogicalKeyboardKey.end);
+    expect(focused(5), isTrue);
+    await press(LogicalKeyboardKey.arrowUp);
+    expect(focused(3), isTrue);
+    await press(LogicalKeyboardKey.tab);
+    expect(
+      Focus.of(tester.element(find.text('after'))).hasPrimaryFocus,
+      isTrue,
+    );
+  });
+
   testWidgets('an arrow with a modifier held is left to the app', (
     tester,
   ) async {

@@ -242,17 +242,28 @@ class _KPreviewCardGroupState<T> extends State<KPreviewCardGroup<T>> {
     } else if (key ==
         (rtl ? LogicalKeyboardKey.arrowRight : LogicalKeyboardKey.arrowLeft)) {
       step = -1;
+    } else if (widget.tiles && key == LogicalKeyboardKey.home) {
+      step = 1;
+    } else if (widget.tiles && key == LogicalKeyboardKey.end) {
+      step = -1;
     } else {
       return KeyEventResult.ignored;
     }
     final focused = _nodes.indexWhere((n) => n.hasPrimaryFocus);
     if (focused < 0) return KeyEventResult.ignored;
-    var next = focused + step;
+    // Home and End walk in from their end of the grid.
+    var next = key == LogicalKeyboardKey.home
+        ? 0
+        : key == LogicalKeyboardKey.end
+        ? _nodes.length - 1
+        : focused + step;
     while (next >= 0 && next < _nodes.length && !widget.options[next].enabled) {
       next += step;
     }
     if (next < 0 || next >= _nodes.length) return KeyEventResult.handled;
     _nodes[next].requestFocus();
+    // The Tab stop moves with the focus.
+    if (widget.tiles) setState(() {});
     // Where the arrows only move focus (a picker), the card they reach is
     // brought into view as Tab does: a jump, so a quick Down then Up cannot
     // leave an animation running towards the card focus has left. Where they
@@ -273,7 +284,21 @@ class _KPreviewCardGroupState<T> extends State<KPreviewCardGroup<T>> {
     return KeyEventResult.handled;
   }
 
-  Widget _card(int i) {
+  /// The one card of the grid of tiles that Tab stops at.
+  int get _tabStop {
+    final focused = _nodes.indexWhere((n) => n.hasPrimaryFocus);
+    if (focused >= 0) return focused;
+    final options = widget.options;
+    final chosen = options.indexWhere(
+      (o) => o.enabled && o.value == widget.selected,
+    );
+    return chosen >= 0
+        ? chosen
+        : math.max(0, options.indexWhere((o) => o.enabled));
+  }
+
+  Widget _card(int i, int? stop) {
+    if (stop != null) _nodes[i].skipTraversal = i != stop;
     final option = widget.options[i];
     final selected = option.enabled && option.value == widget.selected;
     return KSeekStyleCard(
@@ -373,6 +398,7 @@ class _KPreviewCardGroupState<T> extends State<KPreviewCardGroup<T>> {
                   : KPreviewCardGroup.columnsFor(form, scale))
               .clamp(1, total);
     _columns = columns;
+    final stop = widget.tiles ? _tabStop : null;
 
     return Focus(
       canRequestFocus: false,
@@ -384,7 +410,7 @@ class _KPreviewCardGroupState<T> extends State<KPreviewCardGroup<T>> {
         textDirection: Directionality.of(context),
         hasAddTile: hasAddTile,
         children: [
-          for (var i = 0; i < widget.options.length; i++) _card(i),
+          for (var i = 0; i < widget.options.length; i++) _card(i, stop),
           if (widget.addAction case final add?)
             widget.tiles
                 ? SeekStyleAddTile(
