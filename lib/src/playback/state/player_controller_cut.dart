@@ -128,7 +128,10 @@ extension _Cut on PlayerController {
     // The resume point: ticks of the next file or a stalled buffer are not.
     _position = _furthest;
     _startAt = _furthest;
-    if (f.failureClass != RemoteFailureClass.track) {
+    // A handshake refused mid-song is the network changing (a sign-in page),
+    // not this song: it just played from there.
+    if (f.failureClass != RemoteFailureClass.track ||
+        f.cause == RemoteFailureCause.insecure) {
       await _pauseAt(c, f);
       if (_abandoned) return;
       _saveNow();
