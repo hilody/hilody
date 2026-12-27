@@ -26,6 +26,7 @@ class BounceBall extends StatefulWidget {
     required this.color,
     this.pill = false,
     this.over = false,
+    this.skip = const {},
     required this.child,
   });
 
@@ -41,6 +42,9 @@ class BounceBall extends StatefulWidget {
   /// The word being sung wears a rounded ground the ball has to clear.
   final bool pill;
   final bool over;
+
+  /// Lines the ball cannot stand on: their words are not the ones timed.
+  final Set<int> skip;
   final Widget child;
 
   @override
@@ -50,8 +54,16 @@ class BounceBall extends StatefulWidget {
 class _BounceBallState extends State<BounceBall> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
-    final BounceBall(:hops, :built, :clock, :color, :pill, :over, :child) =
-        widget;
+    final BounceBall(
+      :hops,
+      :built,
+      :clock,
+      :color,
+      :pill,
+      :over,
+      :skip,
+      :child,
+    ) = widget;
     final layer = Positioned.fill(
       child: RepaintBoundary(
         child: clock == null
@@ -63,6 +75,7 @@ class _BounceBallState extends State<BounceBall> with TickerProviderStateMixin {
                 clock: clock,
                 color: color,
                 pill: pill,
+                skip: skip,
                 vsync: this,
               ),
       ),
@@ -83,6 +96,7 @@ class _Ball extends LeafRenderObjectWidget {
     required this.clock,
     required this.color,
     required this.pill,
+    required this.skip,
     required this.vsync,
   });
 
@@ -92,6 +106,7 @@ class _Ball extends LeafRenderObjectWidget {
   final ValueListenable<Duration> clock;
   final Color color;
   final bool pill;
+  final Set<int> skip;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
@@ -113,6 +128,7 @@ class _RenderBall extends RenderBox {
   ValueListenable<Duration>? _clock;
   late Color _color;
   late bool _pill;
+  late Set<int> _skip;
 
   /// The motion as last drawn; null when nothing was.
   BallMotion? _painted;
@@ -123,6 +139,7 @@ class _RenderBall extends RenderBox {
     _built = widget.built;
     _color = widget.color;
     _pill = widget.pill;
+    _skip = widget.skip;
     if (_clock != widget.clock) {
       if (attached) _clock?.removeListener(_moved);
       _clock = widget.clock;
@@ -202,6 +219,7 @@ class _RenderBall extends RenderBox {
 
   /// The place of a word, in the coordinates of this layer.
   BallPlace? _place(LyricTouch touch) {
+    if (_skip.contains(touch.line)) return null;
     final row = _built[touch.line]?.findRenderObject();
     if (row == null || !row.attached) return null;
     final place = KTextSweep.placeOf(row, touch.word, pill: _pill);

@@ -949,6 +949,41 @@ void main() {
     }
   });
 
+  testWidgets('no ball flies to or from a line a translation stands in the '
+      'place of', (tester) async {
+    // Each time only one of the two lines has a translation of its own.
+    for (final (translated, ms, starts) in [
+      (2, 7990, const [0, 600, 1200]),
+      (1, 8250, const [500, 900, 1300]),
+    ]) {
+      final playback = LyricPlayback();
+      playback.playing.value = true;
+      final lines = [
+        for (final (i, line) in _bounce(starts: starts).lines.indexed)
+          LyricLine(
+            line.time,
+            i == translated ? 'dd ee ff' : line.text,
+            words: line.words,
+          ),
+      ];
+      final host = await _screen(
+        tester,
+        _skin(_marked),
+        lyrics: Lyrics(lines: lines, synced: true, origin: LyricsOrigin.tag),
+        line: translated == 2 ? 1 : 2,
+        playback: playback,
+      );
+      host.container
+          .read(viewBox.notifier)
+          .set(readyView({'dd ee ff': 'Đi đi'}));
+      await turnTranslationOn(host.container, replace: true);
+      await tester.pumpAndSettle();
+      await _seek(tester, playback, ms);
+      expect(await _painted(tester, _accent), isNull, reason: '$ms');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('a ball goes on from the last word of a line to the first of the '
       'next, the clock running past the last word', (tester) async {
     // The last word ends at 5500; the next line starts at 8000.
@@ -1171,8 +1206,7 @@ Future<void> _play(
 }
 
 /// The picture [boundary] last drew: another one once it draws again.
-Layer? _picture(RenderObject boundary) =>
-    boundary.debugLayer!.firstChild;
+Layer? _picture(RenderObject boundary) => boundary.debugLayer!.firstChild;
 
 /// The box of the pixels of exactly [colour], in the view.
 Future<Rect?> _painted(WidgetTester tester, Color colour) async {

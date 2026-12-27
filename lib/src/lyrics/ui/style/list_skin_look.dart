@@ -98,6 +98,9 @@ class ListSkinLook extends ListLyricsLook {
   late final LyricHops _hops = LyricHops(lines);
   Map<int, BuildContext> _built = const {};
 
+  /// Lines whose large words are a translation, which has no times.
+  final Set<int> _replaced = {};
+
   // The ball flies on to the first word of the next line, after the last word
   // of this one.
   @override
@@ -332,6 +335,7 @@ class ListSkinLook extends ListLyricsLook {
     // A translation shown in place of the words has no times of its own.
     final replaced =
         parts.translation?.replace == true && parts.translation?.text != null;
+    replaced ? _replaced.add(parts.index) : _replaced.remove(parts.index);
     final bouncing =
         _bounces &&
         parts.phase == LyricPhase.current &&
@@ -348,6 +352,7 @@ class ListSkinLook extends ListLyricsLook {
             color: accent,
             pill: drawing.list.activeWord?.mark == LyricsWordMark.pill,
             over: _mark == CodeActiveLine.marker,
+            skip: _replaced,
             child: words,
           );
 
