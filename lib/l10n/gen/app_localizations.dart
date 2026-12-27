@@ -7791,7 +7791,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSmallPlayerHint.
   ///
   /// In en, this message translates to:
-  /// **'Hold the cover: change the number of buttons, then switch to the card. Hold the card\'s cover to go back to the bubble.\nTap the cover: open Now Playing.\nDrag: put it anywhere; let go and it goes to the nearest edge.\nPush into the edge: hides at once. Tap to bring it back.\n✕: stop playing and clear the queue.'**
+  /// **'Hold the cover: change the number of buttons, then switch to the card. Hold the card\'s cover to go back to the bubble.\n\nTap the cover: open Now Playing.\n\nDrag: put it anywhere; let go and it goes to the nearest edge.\n\nPush into the edge: hides at once. Tap to bring it back.\n\n✕: stop playing and clear the queue.'**
   String get settingsSmallPlayerHint;
 
   /// No description provided for @settingsSmallPlayerButtons.

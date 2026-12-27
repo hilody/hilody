@@ -41,7 +41,8 @@ class KSegment<T> {
   final IconData? selectedIcon;
 
   /// Several icons side by side in place of the label text, for a choice that
-  /// is a set of buttons; the same icons while chosen.
+  /// is a set of buttons; the same icons while chosen. Not with `compact`,
+  /// which sizes segments by their labels.
   final List<IconData>? icons;
 
   /// A small picture before the label (for example the colour dots of a

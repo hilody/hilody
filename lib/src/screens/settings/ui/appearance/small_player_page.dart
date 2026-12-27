@@ -76,7 +76,7 @@ class _StylePreview extends StatelessWidget {
     );
     final row = block(scheme.onSurface.withValues(alpha: 0.12), KRadius.xs);
     return SizedBox(
-      height: 112,
+      height: 132,
       child: ColoredBox(
         color: scheme.surfaceContainerHigh,
         child: Stack(

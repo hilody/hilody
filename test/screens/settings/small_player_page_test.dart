@@ -144,7 +144,7 @@ void main() {
     tester,
   ) async {
     final h = await _pump(tester, stored: {_hideKey: 2, _fadeKey: 0});
-    Future<void> step(int slider, String shown) async {
+    Future<void> step(String shown) async {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await tester.pumpAndSettle();
       expect(find.text(shown), findsAtLeastNWidgets(1), reason: shown);
@@ -160,15 +160,15 @@ void main() {
 
     await focus(0);
     for (final seconds in [3, 4, 5, 7, 10, 15]) {
-      await step(0, '$seconds seconds');
+      await step('$seconds seconds');
       expect(h.store.read(_hideKey), seconds);
     }
-    await step(0, 'Never');
+    await step('Never');
     expect(h.store.read(_hideKey), 0);
 
     await focus(1);
     for (var percent = 10; percent <= 80; percent += 10) {
-      await step(1, '$percent %');
+      await step('$percent %');
       expect(h.store.read(_fadeKey), percent);
     }
   });
@@ -241,7 +241,7 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('the ⓘ opens the five gestures, one a line', (tester) async {
+  testWidgets('the ⓘ opens the five gestures, each apart', (tester) async {
     await _pump(tester);
     expect(find.textContaining('Push into the edge'), findsNothing);
     await tester.tap(find.byType(KHelpIcon));
@@ -250,7 +250,7 @@ void main() {
     final lines = tester
         .widget<Text>(find.textContaining('Push into the edge'))
         .data!
-        .split('\n');
+        .split('\n\n');
     expect(lines.map((l) => l.split(':').first), [
       'Hold the cover',
       'Tap the cover',

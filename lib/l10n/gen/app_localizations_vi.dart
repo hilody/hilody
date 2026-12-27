@@ -5508,7 +5508,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsSmallPlayerHint =>
-      'Giữ bìa: đổi số nút, rồi đổi sang thẻ. Giữ bìa của thẻ để về bong bóng.\nChạm bìa: mở Đang phát.\nKéo: đặt ở đâu cũng được, thả ra thì về cạnh gần nhất.\nĐẩy vào cạnh: ẩn ngay. Chạm để hiện lại.\n✕: dừng phát và xoá hàng đợi.';
+      'Giữ bìa: đổi số nút, rồi đổi sang thẻ. Giữ bìa của thẻ để về bong bóng.\n\nChạm bìa: mở Đang phát.\n\nKéo: đặt ở đâu cũng được, thả ra thì về cạnh gần nhất.\n\nĐẩy vào cạnh: ẩn ngay. Chạm để hiện lại.\n\n✕: dừng phát và xoá hàng đợi.';
 
   @override
   String get settingsSmallPlayerButtons => 'Nút';
