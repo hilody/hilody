@@ -16,6 +16,12 @@ final cloudLoginVaultProvider = Provider<CloudLoginVault>(
   ),
 );
 
+/// Whether the device keyring takes a new login now. A sign-in page of a
+/// `loginInKeyring` source asks before the user types anything.
+final cloudKeyringCheckProvider = Provider<Future<bool> Function()>(
+  (ref) => ref.watch(cloudLoginVaultProvider).works,
+);
+
 /// Watched once by the app root: cleans the keyring up after the first frame,
 /// which a slow keyring must not delay.
 final cloudLoginCleanupProvider = Provider<void>((ref) {

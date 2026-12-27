@@ -70,10 +70,7 @@ class CloudLoginVault {
   }) => _locked(uid, () async {
     final row = await _row(uid);
     if (wanted != null && !await wanted(row)) return false;
-    final random = Random.secure();
-    final name =
-        '$_prefix$uid.'
-        '${List.generate(16, (_) => random.nextInt(16).toRadixString(16)).join()}';
+    final name = _newName(uid);
     final names = [name, ?row?.credentialRef];
     await _remember(names);
     try {
@@ -84,6 +81,26 @@ class CloudLoginVault {
     }
     return true;
   });
+
+  /// Whether the keyring takes a new entry, asked before the user types
+  /// anything. Stores an empty one under its own name and deletes it; one that
+  /// stays behind is on the waiting list, so [cleanUp] takes it.
+  Future<bool> works() {
+    // No account has this uid.
+    const uid = 'check';
+    return _locked(uid, () async {
+      final name = _newName(uid);
+      await _remember([name]);
+      try {
+        await _write(name, const {});
+        return true;
+      } on SourceError {
+        return false;
+      } finally {
+        await _settle(uid, [name]);
+      }
+    });
+  }
 
   /// [commit] removes the account and clears its `credential_ref`.
   Future<void> remove(String uid, Future<void> Function() commit) =>
@@ -152,6 +169,12 @@ class CloudLoginVault {
     } on Object catch (e) {
       _log.warning('login cleanup failed (${e.runtimeType})');
     }
+  }
+
+  String _newName(String uid) {
+    final random = Random.secure();
+    return '$_prefix$uid.'
+        '${List.generate(16, (_) => random.nextInt(16).toRadixString(16)).join()}';
   }
 
   Future<T> _locked<T>(String uid, Future<T> Function() body) =>

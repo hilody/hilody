@@ -214,14 +214,38 @@ Future<void> retryCloudAccount(WidgetRef ref, String uid) async {
 Future<Result<T, SourceError>> withCloudAccount<T>(
   WidgetRef ref,
   String uid,
-  Future<Result<T, SourceError>> Function(
-    StorageProvider provider,
-    CancelToken cancel,
-  )
+  _LentWork<T> body,
+) => _lend(
+  ref.read(cloudAccountSessionsProvider),
+  ref.read(cloudServicesProvider).connections,
+  uid,
   body,
+);
+
+/// [withCloudAccount] for work that outlives a page, with the [Ref] of a
+/// provider or notifier.
+Future<Result<T, SourceError>> withCloudAccountFrom<T>(
+  Ref ref,
+  String uid,
+  _LentWork<T> body,
+) => _lend(
+  ref.read(cloudAccountSessionsProvider),
+  ref.read(cloudServicesProvider).connections,
+  uid,
+  body,
+);
+
+typedef _LentWork<T> = Future<Result<T, SourceError>> Function(
+  StorageProvider provider,
+  CancelToken cancel,
+);
+
+Future<Result<T, SourceError>> _lend<T>(
+  CloudAccountSessions sessions,
+  CloudConnections connections,
+  String uid,
+  _LentWork<T> body,
 ) async {
-  final sessions = ref.read(cloudAccountSessionsProvider);
-  final connections = ref.read(cloudServicesProvider).connections;
   await sessions.ready;
   final account = sessions.live(uid);
   if (account == null) {
