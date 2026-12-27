@@ -557,6 +557,7 @@ void main() {
             hasFileNames: false,
             refreshesSongs: true,
             loginInKeyring: false,
+            songsDirectlyInFolder: false,
           )
         : testTraitsOf(kind);
 

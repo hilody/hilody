@@ -66,10 +66,10 @@ class CloudLoginVault {
     String uid,
     Map<String, Object?> auth,
     Future<void> Function(String credentialRef) commit, {
-    bool Function(Source? row)? wanted,
+    FutureOr<bool> Function(Source? row)? wanted,
   }) => _locked(uid, () async {
     final row = await _row(uid);
-    if (wanted?.call(row) == false) return false;
+    if (wanted != null && !await wanted(row)) return false;
     final random = Random.secure();
     final name =
         '$_prefix$uid.'

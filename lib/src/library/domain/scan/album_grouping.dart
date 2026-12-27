@@ -4,7 +4,11 @@
 /// `album_artist_key` and `album_title_key` from the stored base keys and
 /// columns.
 class AlbumGrouping {
-  const AlbumGrouping({this.byAlbumArtist = true, this.byYear = false});
+  const AlbumGrouping({
+    this.byAlbumArtist = true,
+    this.byYear = false,
+    this.songsDirectlyKinds = const {},
+  });
 
   static const AlbumGrouping defaults = AlbumGrouping();
 
@@ -16,12 +20,22 @@ class AlbumGrouping {
   /// When true, tracks with different years (or no year) form separate albums.
   final bool byYear;
 
+  /// Source kinds with `CloudSourceTraits.songsDirectlyInFolder`: their folder
+  /// of a song is the first part of its path.
+  final Set<String> songsDirectlyKinds;
+
   @override
   bool operator ==(Object other) =>
       other is AlbumGrouping &&
       other.byAlbumArtist == byAlbumArtist &&
-      other.byYear == byYear;
+      other.byYear == byYear &&
+      other.songsDirectlyKinds.length == songsDirectlyKinds.length &&
+      other.songsDirectlyKinds.containsAll(songsDirectlyKinds);
 
   @override
-  int get hashCode => Object.hash(byAlbumArtist, byYear);
+  int get hashCode => Object.hash(
+    byAlbumArtist,
+    byYear,
+    Object.hashAllUnordered(songsDirectlyKinds),
+  );
 }

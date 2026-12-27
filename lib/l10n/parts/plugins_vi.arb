@@ -60,8 +60,6 @@
       }
     }
   },
-  "pluginsUpdatesHint": "“Cập nhật tất cả” bỏ qua bản có host hoặc quyền mới: các bản “Cần xem” bạn mở từng bản, như lúc cài.",
-  "pluginsUpdatesHintTooltip": "Giải thích về cập nhật",
   "pluginsUpdateAll": "Cập nhật tất cả ({count})",
   "@pluginsUpdateAll": {
     "placeholders": {
@@ -73,14 +71,6 @@
   "pluginsUpdate": "Cập nhật",
   "pluginsUpdateTooltip": "Cập nhật {name}",
   "@pluginsUpdateTooltip": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsReviewTooltip": "Xem bản cập nhật {name}",
-  "@pluginsReviewTooltip": {
     "placeholders": {
       "name": {
         "type": "String"
@@ -146,7 +136,7 @@
   "pluginsNoRepoBody": "Hilody không có sẵn repository nào. Repository là một danh sách plugin (tệp plugins.json) do người viết plugin đăng.",
   "pluginsNoRepoStep1": "Tìm địa chỉ tệp plugins.json của repository bạn tin, thường ghi trong trang giới thiệu (README) của người viết plugin. Địa chỉ bắt đầu bằng https://.",
   "pluginsNoRepoStep2": "Bấm Thêm repository, dán địa chỉ, rồi bấm Thêm.",
-  "pluginsNoRepoStep3": "Plugin của repository hiện ở đây; bấm Cài để xem host và dữ kiện trước khi cài.",
+  "pluginsNoRepoStep3": "Plugin của repository hiện ở đây; bấm Cài để xem mô tả trước khi cài.",
   "pluginsAddRepository": "Thêm repository",
   "pluginsRepoFailedOne": "Không tải được {name}: {reason}",
   "@pluginsRepoFailedOne": {
@@ -304,10 +294,10 @@
       }
     }
   },
-  "pluginsRootAlertLabel": "Có plugin lỗi hoặc bản cập nhật cần xem",
+  "pluginsRootAlertLabel": "Có plugin lỗi",
   "pluginsPkgClose": "Đóng",
   "pluginsPkgCheckingTitle": "Đang kiểm gói…",
-  "pluginsPkgChecking": "Kiểm tên tệp, trang được phép truy cập và script",
+  "pluginsPkgChecking": "Kiểm tên tệp và script",
   "pluginsPkgInstallTitle": "Cài {name}?",
   "@pluginsPkgInstallTitle": {
     "placeholders": {
@@ -377,20 +367,8 @@
     }
   },
   "pluginsPkgFromLink": "Từ đường dẫn",
-  "pluginsPkgSendTo": "Gửi dữ liệu tới",
-  "pluginsPkgUserEndpoint": "Địa chỉ bạn nhập ở ô {field}",
-  "@pluginsPkgUserEndpoint": {
-    "placeholders": {
-      "field": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsPkgNoHosts": "Không có địa chỉ cố định.",
-  "pluginsPkgNewBadge": "MỚI",
-  "pluginsPkgConsentInstall": "Cài plugin là bạn đồng ý cho nó gửi dữ liệu tới các địa chỉ này. Hilody không hỏi thêm khi plugin chạy.",
-  "pluginsPkgConsentUpdate": "Cập nhật là bạn đồng ý cho plugin gửi dữ liệu tới cả các địa chỉ mới. Hilody không hỏi thêm khi plugin chạy.",
-  "pluginsPkgMetadataSends": "Khi bạn bấm tìm thông tin cho một bài, tên bài và nghệ sĩ được gửi tới các địa chỉ trên. Tệp nhạc và danh sách nhạc ở lại trong máy.",
+  "pluginsPkgConsentInstall": "Plugin tự chọn nơi gửi dữ liệu. Chỉ cài plugin bạn tin.",
+  "pluginsPkgMetadataSends": "Khi bạn bấm tìm thông tin cho một bài, tên bài và nghệ sĩ được gửi tới dịch vụ của plugin. Tệp nhạc và danh sách nhạc ở lại trong máy.",
   "pluginsPkgFacts": "Dữ kiện tĩnh",
   "pluginsPkgFactsUpdate": "Dữ kiện tĩnh · so với bản đang cài",
   "pluginsPkgAskAi": "Hỏi AI về plugin này",
@@ -658,7 +636,6 @@
   "pluginsMismatchDiffs": "Điểm khác biệt",
   "pluginsMismatchKind": "Loại plugin của gói khác với danh sách",
   "pluginsMismatchVersion": "Phiên bản của gói khác với danh sách",
-  "pluginsMismatchHosts": "Host của gói khác với danh sách",
   "pluginsMismatchSha": "Mã sha256 của gói khác với danh sách",
   "pluginsMismatchSize": "Kích thước của gói khác với danh sách",
   "pluginsMismatchHint": "Thường do repository vừa được cập nhật và cache chưa kịp đổi. Hãy làm mới danh sách rồi thử lại sau vài phút. Nếu vẫn khác, hãy báo cho chủ repository.",
@@ -696,24 +673,8 @@
   "pluginsUpdateReasonStorage": "không ghi được vào máy",
   "pluginsUpdateReasonPro": "cần Hilody Pro",
   "pluginsUpdateReasonOther": "có lỗi xảy ra",
-  "pluginsUpdateNeedsReview": "Bản mới của {name} thêm host hoặc quyền mới: bấm Xem để duyệt.",
-  "@pluginsUpdateNeedsReview": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "pluginsUpdateAllUpdated": "Đã cập nhật {count} plugin",
   "@pluginsUpdateAllUpdated": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsUpdateAllReview": "{count} bản cần xem (host hoặc quyền mới): mở từng bản",
-  "@pluginsUpdateAllReview": {
     "placeholders": {
       "count": {
         "type": "int"
@@ -800,16 +761,6 @@
     }
   },
   "pluginsPageUpdateBusy": "Đang xử lý",
-  "pluginsPageReviewBody": "Bản mới kết nối thêm tới {hosts}: xem trước khi cập nhật.",
-  "@pluginsPageReviewBody": {
-    "placeholders": {
-      "hosts": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsPageReviewBodyAny": "Bản mới thêm host hoặc quyền mới: xem trước khi cập nhật.",
-  "pluginsPageReviewButton": "Xem bản cập nhật",
   "pluginsPageRefreshList": "Làm mới danh sách",
   "pluginsPageNeedsConfigTitle": "{name} cần được cấu hình",
   "@pluginsPageNeedsConfigTitle": {
@@ -849,90 +800,22 @@
     }
   },
   "pluginsPageDetails": "Chi tiết",
-  "pluginsPageFrom": "Cài từ",
-  "pluginsPageFromRepo": "Repo: {name}",
-  "@pluginsPageFromRepo": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsPageFromFile": "File: {name}",
-  "@pluginsPageFromFile": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsPageFromLink": "Đường dẫn: {name}",
-  "@pluginsPageFromLink": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsPageNoUpdatesFile": "Plugin này cài từ file nên không có cập nhật. Hãy gỡ rồi cài file mới.",
-  "pluginsPageNoUpdatesLink": "Plugin này cài từ đường dẫn nên không có cập nhật. Hãy gỡ rồi cài bản mới.",
-  "pluginsPageNotEntered": "(chưa nhập)",
-  "pluginsPageEndpointLine": "Địa chỉ bạn nhập ở ô {field}: {hosts}",
-  "@pluginsPageEndpointLine": {
-    "placeholders": {
-      "field": {
-        "type": "String"
-      },
-      "hosts": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsPageInstalledAt": "Cài lúc",
-  "pluginsPageInstalledDates": "{installed} · cập nhật {updated}",
-  "@pluginsPageInstalledDates": {
-    "placeholders": {
-      "installed": {
-        "type": "String"
-      },
-      "updated": {
-        "type": "String"
-      }
-    }
-  },
   "pluginsPageDescription": "Mô tả",
-  "pluginsPageType": "Loại",
-  "pluginsPageTypeValue": "{kind} · API plugin {api}",
-  "@pluginsPageTypeValue": {
-    "placeholders": {
-      "kind": {
-        "type": "String"
-      },
-      "api": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsPageTypeValueAi": "{kind} · AI · API plugin {api}",
-  "@pluginsPageTypeValueAi": {
-    "placeholders": {
-      "kind": {
-        "type": "String"
-      },
-      "api": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsPageUseLyrics": "Tự tìm lời",
-  "pluginsPageUseTranslate": "Dịch vụ dịch mặc định",
-  "pluginsPageUseTranslateAt": "Đổi ở Cài đặt › Lời bài › Dịch lời",
-  "pluginsPageUseTranslateHint": "Bài chưa chọn dịch vụ riêng dùng dịch vụ mặc định.",
-  "pluginsPageUseTranslateIs": "Mặc định",
-  "pluginsPageUseTranslateSet": "Đặt làm mặc định",
   "pluginsRemoveKeepTranslations": "Bản dịch đã lưu, cho đến khi bạn chọn Xoá các bản dịch đã lưu",
   "pluginsRemoveKeepSongInfo": "Thông tin đã điền và lưu vào bài",
   "pluginsPageConnection": "Kết nối",
+  "pluginsPageAbilities": "Plugin này làm được",
+  "pluginsAbilitySearchMusic": "Tìm nhạc",
+  "pluginsAbilityDiscover": "Trang khám phá",
+  "pluginsAbilityRadio": "Radio",
+  "pluginsAbilitySourceLyrics": "Lời của bài từ nguồn này",
+  "pluginsAbilityFindLyrics": "Tìm lời",
+  "pluginsAbilityWordTimed": "Theo chữ (karaoke)",
+  "pluginsAbilityTranslate": "Dịch lời",
+  "pluginsAbilityTranslateAi": "Dịch lời bằng AI",
+  "pluginsAbilityRomanizeAi": "Phiên âm lời bằng AI",
+  "pluginsAbilityMetadata": "Tìm thông tin bài hát để điền vào tag",
+  "pluginsAbilityAiChat": "Kết nối một dịch vụ AI để trò chuyện",
   "pluginsPageData": "Dữ liệu",
   "pluginsPageOwnStorage": "Bộ nhớ riêng của plugin",
   "pluginsPageSavedLyrics": "Lời đã lưu từ nguồn này",
@@ -1039,18 +922,6 @@
       }
     }
   },
-  "pluginsPageUseLyricsOn": "Đang dùng · thứ {position} / {total} · đổi ở Cài đặt › Lời bài › Nguồn lời",
-  "@pluginsPageUseLyricsOn": {
-    "placeholders": {
-      "position": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsPageUseLyricsOff": "Tắt: chỉ tìm khi bạn bấm “Tìm lời trực tuyến…” · đổi ở Cài đặt › Lời bài › Nguồn lời",
   "pluginsDataStorageValue": "{used} KB / {quota} KB",
   "@pluginsDataStorageValue": {
     "placeholders": {
@@ -1063,6 +934,8 @@
     }
   },
   "pluginsDataClear": "Xoá",
+  "pluginsDataClearStorageTooltip": "Xoá bộ nhớ riêng của plugin",
+  "pluginsDataClearLyricsTooltip": "Xoá lời đã lưu từ nguồn này",
   "pluginsDataClearStorageTitle": "Xoá bộ nhớ riêng của plugin?",
   "pluginsDataClearStorageBody": "Plugin có thể phải đăng nhập hoặc thiết lập lại.",
   "pluginsDataStorageCleared": "Đã xoá bộ nhớ riêng",
@@ -1382,7 +1255,6 @@
   "pluginsWebBadAddress": "Địa chỉ không hợp lệ",
   "pluginsWebHttpsOnly": "Hilody chỉ mở trang https",
   "pluginsWebBack": "Quay lại",
-  "pluginsWebForward": "Đi tới",
   "pluginsWebFailedTitle": "Không mở được trang",
   "pluginsWebFailedBody": "{host} không trả lời. Thử lại sau, hoặc mở bằng trình duyệt.",
   "@pluginsWebFailedBody": {
@@ -1419,19 +1291,10 @@
       }
     }
   },
-  "pluginsWebShowBars": "Hiện thanh công cụ, {host}",
-  "@pluginsWebShowBars": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
   "pluginsWebMenu": "Tùy chọn",
   "pluginsWebCopyLink": "Chép link",
   "pluginsWebLinkCopied": "Đã chép link",
   "pluginsWebShare": "Chia sẻ link",
-  "pluginsWebShareFailed": "Không mở được bảng chia sẻ",
   "pluginsWebClear": "Xoá dữ liệu trang web",
   "pluginsWebClearTitle": "Xoá dữ liệu trang web?",
   "pluginsWebClearBody": "Xoá cookie và dữ liệu đăng nhập của mọi trang đã mở trong Hilody. Bạn sẽ bị đăng xuất khỏi các trang đó. Nhạc và cài đặt plugin không đổi.",
@@ -1451,6 +1314,36 @@
     }
   },
   "pluginsWebOpenInApp": "Mở trong app",
+  "pluginsWebSession": "Dùng tài khoản đã đăng nhập",
+  "pluginsWebSessionHost": "Sử dụng cookie của {host}",
+  "@pluginsWebSessionHost": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsCookie": "Cookie",
+  "pluginsCookieCount": "{host} · {count} cookie",
+  "pluginsCookieNone": "{host} · Chưa có",
+  "pluginsCookieHint": "tên=giá trị; tên=giá trị",
+  "pluginsCookieFormat": "Cần dạng tên=giá trị, cách nhau bằng dấu ;",
+  "pluginsCookieClearAll": "Xoá hết",
+  "pluginsCookieSave": "Lưu",
+  "pluginsCookieClearTitle": "Xoá hết cookie?",
+  "pluginsCookieClearBody": "Bạn có thể bị đăng xuất khỏi {host}.",
+  "pluginsCookieFailed": "Không đổi được hết cookie",
+  "pluginsCookieReadFailed": "Không đọc được cookie",
+  "pluginsWebForward": "Đi tới",
+  "pluginsWebShowBars": "Hiện thanh công cụ, {host}",
+  "@pluginsWebShowBars": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsWebShareFailed": "Không mở được bảng chia sẻ",
   "pluginsWebMinimise": "Thu nhỏ",
   "pluginsWebTapReload": "Chạm để tải lại",
   "pluginsWebCloseStrip": "Đóng trang web",

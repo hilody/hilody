@@ -30,8 +30,11 @@ For module DAG rules and Android backup exclusions, see
 
 Additional platform helpers:
 
-- In-app web page (`lib/src/platform/ui/platform_web_view.dart`, the only file
-  that imports the WebView packages): a `WebViewSession` holds one page from its
+- Site cookies (`lib/src/platform/data/web_session_cookies.dart`,
+  `webCookieStoreProvider`): the WebView's cookie jar and site storage behind
+  `WebCookieStore`; the rules are in `lib/src/platform/domain/web_cookies.dart`.
+- In-app web page (`lib/src/platform/ui/platform_web_view.dart`, with the file
+  above the only importers of the WebView packages): a `WebViewSession` holds one page from its
   opening to `close()`, a `PlatformWebView` shows it. Android and iOS only
   (`webViewSupportedProvider`). The app depends on the `flutter_inappwebview_*`
   platform packages, not the umbrella package, so Linux builds carry no WebView.
@@ -122,6 +125,13 @@ caller.
 removes the data of all web pages with `WebStorageCompat.deleteBrowsingData`
 and answers `true`, `false` when the installed WebView cannot (Dart then deletes
 cookies, web storage and cache through the package), or an error.
+The Cookie box of the plugin page uses three more methods on Android:
+`clearSite` (`WebStorageCompat.deleteBrowsingDataForSite`: the whole
+registrable domain; `false` when the WebView cannot), `cookies` (the raw lines
+of `CookieManagerCompat.getCookieInfo`, or `name=value` pairs on a WebView
+without it) and `setCookie` (one `Set-Cookie` line, then `flush`). Dart parses
+and builds the lines in `web_session_cookies.dart`; iOS uses the WebView package
+instead.
 
 `hilody/web_view` (`WebViewChannel.kt`, called from
 `lib/src/platform/data/web_view_channel.dart`) has two methods, both with

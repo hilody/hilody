@@ -5,7 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/ai/state/ai_chat_stats_provider.dart';
 import 'package:hilody/src/screens/settings/ui/ai/ai_history_section.dart';
-import 'package:hilody_ui/hilody_ui.dart' show buildHilodyTheme;
+import 'package:hilody_ui/hilody_ui.dart'
+    show KIconButton, KIcons, SetupRowFrame, buildHilodyTheme;
 import 'package:hilody/src/ai/data/conversation_rows.dart' show AiChatStats;
 import 'package:hilody/src/ai/domain/loop/loop_state.dart';
 import 'package:hilody/src/ai/state/chat_session.dart';
@@ -50,13 +51,26 @@ Future<_FakeSession> _open(
   return session;
 }
 
-Finder get _clearButton => find.widgetWithText(TextButton, 'Delete');
+Finder get _clearButton => find.byWidgetPredicate(
+  (w) => w is KIconButton && w.tooltip == 'Delete all conversations',
+);
 
 void main() {
   testWidgets('shows the count and size', (tester) async {
     await _open(tester);
     expect(find.text('3 conversations · 1.8 MB'), findsOneWidget);
     expect(find.text('Stored on this device'), findsOneWidget);
+  });
+
+  testWidgets('the clear row ends in a trash and starts with no icon', (
+    tester,
+  ) async {
+    await _open(tester);
+    final row = tester.widget<SetupRowFrame>(
+      find.ancestor(of: _clearButton, matching: find.byType(SetupRowFrame)),
+    );
+    expect(row.leading, isNull);
+    expect(tester.widget<KIconButton>(_clearButton).icon, KIcons.delete);
   });
 
   testWidgets('clear-all dialog text mentions logs, not images', (
@@ -117,7 +131,7 @@ void main() {
       findsOneWidget,
     );
     // The button is usable again.
-    expect(tester.widget<TextButton>(_clearButton).onPressed, isNotNull);
+    expect(tester.widget<KIconButton>(_clearButton).onPressed, isNotNull);
   });
 
   testWidgets('the button is off while deleteAll runs', (tester) async {
@@ -127,10 +141,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete all'));
     await tester.pump();
-    expect(tester.widget<TextButton>(_clearButton).onPressed, isNull);
+    expect(tester.widget<KIconButton>(_clearButton).onPressed, isNull);
     session.gate!.complete();
     await tester.pumpAndSettle();
-    expect(tester.widget<TextButton>(_clearButton).onPressed, isNotNull);
+    expect(tester.widget<KIconButton>(_clearButton).onPressed, isNotNull);
     expect(find.text('All conversations deleted'), findsOneWidget);
   });
 
@@ -150,7 +164,7 @@ void main() {
       stats: () async => const AiChatStats(conversations: 0, bytes: 0),
     );
     expect(find.text('No conversations yet'), findsOneWidget);
-    expect(tester.widget<TextButton>(_clearButton).onPressed, isNull);
+    expect(tester.widget<KIconButton>(_clearButton).onPressed, isNull);
   });
 
   testWidgets('loading state: reading line, clear disabled', (tester) async {
@@ -175,7 +189,7 @@ void main() {
     );
     await tester.pump();
     expect(find.text('Reading chat history…'), findsOneWidget);
-    expect(tester.widget<TextButton>(_clearButton).onPressed, isNull);
+    expect(tester.widget<KIconButton>(_clearButton).onPressed, isNull);
   });
 
   testWidgets('error state: retry reads again, clear stays usable', (

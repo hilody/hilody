@@ -14,10 +14,9 @@ import '../updates/update_failures.dart';
 import 'store_actions.dart';
 import 'store_row.dart';
 
-/// A row of the Cập nhật block: one button, an eye (Xem bản cập nhật) when the
-/// update adds hosts or permissions, else an upload arrow (Cập nhật) or retry,
-/// and the progress ring while it runs. A tap on the row opens the update
-/// screen.
+/// A row of the Cập nhật block: one button, an upload arrow (Cập nhật) or
+/// retry, and the progress ring while it runs. A tap on the row opens the
+/// update screen.
 class UpdateRow extends ConsumerWidget {
   const UpdateRow({super.key, required this.row, required this.actions});
 
@@ -28,22 +27,20 @@ class UpdateRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final id = row.installId;
-    final review = row.needsReview;
-    final run = review ? actions.onReview : actions.onUpdate;
     // Marked as updating without a download (a repair, or only the write left).
     final writing = ref.watch(updatingIdsProvider).contains(id);
     final progress =
         ref.watch(updateProgressProvider.select((s) => s.value?[id])) ??
         (writing ? const DownloadProgress.installing() : null);
     final failure = ref.watch(updateFailuresProvider)[id];
-    final retry = failure != null && !review;
+    final retry = failure != null;
     return StoreRowFrame(
       row: row,
       errorLine: progress == null ? failure : null,
       status: progress == null ? null : DownloadStatusText(progress),
-      onTap: actions.onReview == null
+      onTap: actions.onOpenUpdate == null
           ? null
-          : () => actions.onReview!(context, row),
+          : () => actions.onOpenUpdate!(context, row),
       trailing: progress != null
           ? downloadRunningButton(
               l10n,
@@ -52,17 +49,11 @@ class UpdateRow extends ConsumerWidget {
               onCancel: () => ref.read(updateDownloadsProvider).cancel(id),
             )
           : KDownloadButton(
-              icon: review
-                  ? KIcons.eye
-                  : retry
-                  ? KIcons.refresh
-                  : KIcons.upload,
-              tooltip: review
-                  ? l10n.pluginsReviewTooltip(row.name)
-                  : retry
+              icon: retry ? KIcons.refresh : KIcons.upload,
+              tooltip: retry
                   ? l10n.downloadRetry(row.name)
                   : l10n.pluginsUpdateTooltip(row.name),
-              onPressed: () => run?.call(context, row),
+              onPressed: () => actions.onUpdate?.call(context, row),
             ),
     );
   }

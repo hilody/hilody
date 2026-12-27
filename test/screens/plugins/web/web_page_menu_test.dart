@@ -4,6 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hilody/src/plugins/state/web_session_provider.dart';
+import 'package:hilody/src/screens/plugins/web/web_page_host.dart';
+
 import '../../../support/icon_button_finders.dart';
 import 'web_page_support.dart';
 
@@ -82,10 +86,18 @@ void main() {
   ) async {
     final rig = await openMenu(tester);
     rig.web.log.clear();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(WebPageView)),
+    );
+    await container.read(webSessionProvider.notifier).allow('p', (
+      installedAt: 1,
+      host: 'x.example.com',
+    ));
     await chooseClear(rig);
     await tester.tap(find.text('Clear'));
     await rig.settle();
 
+    expect(container.read(webSessionProvider), isEmpty);
     expect(find.text('Website data cleared'), findsOneWidget);
     expect(rig.web.views, hasLength(2));
     expect(rig.web.views.first.disposed, isTrue);

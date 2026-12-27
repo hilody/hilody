@@ -1,3 +1,4 @@
+import '../cloud/song_folder.dart';
 import '../music_folder.dart';
 import 'natural_compare.dart';
 import '../../../foundation/path/posix_path.dart';
@@ -51,6 +52,16 @@ sealed class FolderRootSource {
   String get name;
   MusicFolder? get local;
   String get accountName;
+
+  /// `CloudSourceTraits.songsDirectlyInFolder` of the root's source.
+  bool get songsDirectly => false;
+
+  /// What the tree paths of this root start with.
+  String get pathPrefix => displayPath;
+
+  /// Whether "only the songs of folder [key]" still has to leave out locators
+  /// with a further `/`: not under a folder that has no subfolders.
+  bool directOnly(String key) => !(songsDirectly && key.isNotEmpty);
 }
 
 final class LocalFolderRoot extends FolderRootSource {
@@ -80,7 +91,13 @@ final class CloudFolderRoot extends FolderRootSource {
     this.host = '',
     required this.folderKey,
     required this.displayPath,
+    this.songsDirectly = false,
   });
+  @override
+  final bool songsDirectly;
+  // The display path of such a root is a name, which may hold a `/`.
+  @override
+  String get pathPrefix => songsDirectly ? folderKey : displayPath;
   @override
   final int sourceId;
   @override
@@ -94,8 +111,11 @@ final class CloudFolderRoot extends FolderRootSource {
   @override
   final String displayPath;
   bool get isWholeAccount => folderKey.isEmpty || displayPath.isEmpty;
-  String get folderName =>
-      isWholeAccount ? accountName : displayPath.split('/').last;
+  String get folderName => isWholeAccount
+      ? accountName
+      : songsDirectly
+      ? displayPath
+      : displayPath.split('/').last;
   @override
   String get name => folderName;
   @override
@@ -184,22 +204,30 @@ List<FolderRoot> buildSourceTrees(
   final buckets = <FolderRootSource, List<FolderRow>>{};
   final nameCount = <String, int>{};
   for (final f in roots) {
-    (bySource[f.sourceId] ??= {})[f.displayPath] = f;
+    (bySource[f.sourceId] ??= {})[f.pathPrefix] = f;
     nameCount[f.name] = (nameCount[f.name] ?? 0) + 1;
   }
   for (final row in rows) {
     final paths = bySource[row.sourceId];
     if (paths == null || row.locator.isEmpty) continue;
+    // The roots of one source share its kind.
+    final placed = paths.values.first.songsDirectly
+        ? (
+            sourceId: row.sourceId,
+            locator: songFolderOf(row.locator, directly: true).path,
+            coverKey: row.coverKey,
+          )
+        : row;
     if (paths.length == 1 && paths.containsKey('')) {
-      (buckets[paths['']!] ??= []).add(row);
+      (buckets[paths['']!] ??= []).add(placed);
       continue;
     }
     // Walk up from the containing directory to find the longest root.
-    var path = folderKeyOf(row.locator);
+    var path = folderKeyOf(placed.locator);
     while (true) {
       final root = paths[path];
       if (root != null) {
-        (buckets[root] ??= []).add(row);
+        (buckets[root] ??= []).add(placed);
         break;
       }
       if (path.isEmpty) break;
@@ -227,7 +255,7 @@ class _Dir {
 FolderNode _buildTree(FolderRootSource source, List<FolderRow> rows) {
   final root = source.folderKey;
   final dirs = <String, _Dir>{root: _Dir(root)};
-  final prefix = source.displayPath.isEmpty ? '' : '${source.displayPath}/';
+  final prefix = source.pathPrefix.isEmpty ? '' : '${source.pathPrefix}/';
   for (final r in rows) {
     final relative = r.locator.substring(prefix.length);
     final key = folderKeyOf(root.isEmpty ? relative : '$root/$relative');

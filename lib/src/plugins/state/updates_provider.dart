@@ -13,20 +13,14 @@ import 'streaming_slot_preference.dart';
 
 /// The updates the catalogs offer for the installed repository plugins.
 class PluginUpdates {
-  const PluginUpdates({required this.silent, required this.needsReview});
+  const PluginUpdates(this.updates);
 
-  /// Updates "Cập nhật tất cả" installs without asking.
-  final List<PluginUpdate> silent;
+  /// In install order.
+  final List<PluginUpdate> updates;
 
-  /// Updates that wait for the user: the catalog lists hosts they did not
-  /// agree to, or a download turned out to add some.
-  final List<PluginUpdate> needsReview;
-
-  /// Every plugin with a newer version (the badge count).
-  int get count => silent.length + needsReview.length;
-
-  /// What "Cập nhật tất cả (n)" will update.
-  int get updateAllCount => silent.length;
+  /// Every plugin with a newer version: the badge, and what "Cập nhật tất cả
+  /// (n)" updates.
+  int get count => updates.length;
 }
 
 /// The plugins with a newer version. A kind change the app would refuse is
@@ -41,9 +35,6 @@ final updatesProvider = Provider<AsyncValue<PluginUpdates>>((ref) {
           ?.keys
           .toSet() ??
       const <String>{};
-  final flagged =
-      ref.watch(pluginActivityProvider.select((a) => a.value?.needsReview)) ??
-      const <String>{};
   return joinAsync(
     ref.watch(installedPluginsProvider),
     ref.watch(pluginReposProvider),
@@ -57,21 +48,13 @@ final updatesProvider = Provider<AsyncValue<PluginUpdates>>((ref) {
         missingIds: missing,
         recent: recent,
       );
-      final updates = findUpdates(
-        live: live,
-        repos: repos,
-        catalogs: catalogs,
-        lockedIds: locked,
-      )..removeWhere((u) => u.kindRefused);
       return PluginUpdates(
-        silent: [
-          for (final u in updates)
-            if (!u.needsReview && !flagged.contains(u.row.installId)) u,
-        ],
-        needsReview: [
-          for (final u in updates)
-            if (u.needsReview || flagged.contains(u.row.installId)) u,
-        ],
+        findUpdates(
+          live: live,
+          repos: repos,
+          catalogs: catalogs,
+          lockedIds: locked,
+        )..removeWhere((u) => u.kindRefused),
       );
     },
   );

@@ -340,5 +340,32 @@
     }
   },
   "cloudDeleting": "Đang xoá…",
-  "cloudRetainedUnsupported": "Bài đã ♥ hoặc trong playlist vẫn ở lại, mờ. Lịch sử giữ tên bài."
+  "cloudRetainedUnsupported": "Bài đã ♥ hoặc trong playlist vẫn ở lại, mờ. Lịch sử giữ tên bài.",
+  "cloudLockedTitle": "{name} cần Hilody Pro.",
+  "@cloudLockedTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudLockedNoAccount": "Có Pro thì bạn nghe được nhạc từ {name}. Đã có Pro: đăng nhập ở Cài đặt › Tài khoản.",
+  "@cloudLockedNoAccount": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudLockedMessage": "Đăng nhập Hilody ở Cài đặt › Tài khoản để dùng tiếp. Tài khoản {name} và bài trong Thư viện giữ nguyên.",
+  "@cloudLockedMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudPagingStalled": "Danh sách còn nữa.",
+  "cloudPagingStalledEmpty": "Chưa thấy gì, nhưng danh sách còn nữa.",
+  "cloudPagingReadMore": "Tải tiếp"
 }

@@ -171,7 +171,6 @@ class StoreFixture {
     this.live = const [],
     this.repos = const [],
     this.alerts = const {},
-    this.reviewIds = const [],
     this.updateAllCount = 0,
     this.suggestions = const [],
     FakeStoreOps? ops,
@@ -186,8 +185,7 @@ class StoreFixture {
   final List<RepoView> repos;
   final Map<String, Set<PluginAlert>> alerts;
 
-  /// Install ids of updates that add hosts.
-  final List<String> reviewIds;
+  /// What "Update all (n)" shows.
   final int updateAllCount;
   final FakeStoreOps ops;
 
@@ -199,19 +197,6 @@ class StoreFixture {
   Future<void> close() => _db.close();
 
   List<Override> get overrides {
-    final reviews = [
-      for (final id in reviewIds)
-        PluginUpdate(
-          row: liveRow(id),
-          repo: repoRow(1),
-          entry: entryOf('r'),
-          diff: const UpdateDiff(
-            newHosts: ['new.example.com'],
-            versionOrder: VersionOrder.newer,
-            kindChange: KindChange.none,
-          ),
-        ),
-    ];
     return [
       storeItemsProvider.overrideWithValue(AsyncData(items)),
       installedPluginsProvider.overrideWith((ref) => Stream.value(live)),
@@ -225,22 +210,18 @@ class StoreFixture {
       pluginAlertsProvider.overrideWithValue(AsyncData(PluginAlerts(alerts))),
       updatesProvider.overrideWithValue(
         AsyncData(
-          PluginUpdates(
-            silent: [
-              for (var i = 0; i < updateAllCount; i++)
-                PluginUpdate(
-                  row: liveRow('s$i'),
-                  repo: repoRow(1),
-                  entry: entryOf('s$i'),
-                  diff: const UpdateDiff(
-                    newHosts: [],
-                    versionOrder: VersionOrder.newer,
-                    kindChange: KindChange.none,
-                  ),
+          PluginUpdates([
+            for (var i = 0; i < updateAllCount; i++)
+              PluginUpdate(
+                row: liveRow('s$i'),
+                repo: repoRow(1),
+                entry: entryOf('s$i'),
+                diff: const UpdateDiff(
+                  versionOrder: VersionOrder.newer,
+                  kindChange: KindChange.none,
                 ),
-            ],
-            needsReview: reviews,
-          ),
+              ),
+          ]),
         ),
       ),
       repoViewsProvider.overrideWithValue(AsyncData(repos)),
@@ -256,9 +237,7 @@ class StoreFixture {
 /// it in passing (the Settings root).
 List<Override> quietPluginOverrides() => [
   pluginAlertsProvider.overrideWithValue(const AsyncData(PluginAlerts({}))),
-  updatesProvider.overrideWithValue(
-    const AsyncData(PluginUpdates(silent: [], needsReview: [])),
-  ),
+  updatesProvider.overrideWithValue(const AsyncData(PluginUpdates([]))),
   pluginRestoreProvider.overrideWith((ref) async => const []),
 ];
 

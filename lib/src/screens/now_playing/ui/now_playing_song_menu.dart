@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/domain/ask_ai_target.dart';
+import '../../../library/state/track_search_provider.dart';
 import '../../../library/ui/menus/ask_ai_entry.dart';
 import '../../../library/ui/menus/menu_action_runner.dart';
 import '../../../library/ui/menus/menu_items.dart';
@@ -145,6 +146,19 @@ Future<void> _open(
         };
   // Desktop has its own button in the header.
   final askAi = keyHints ? null : container.read(askAiEntryProvider);
+  var aiBlocked = false;
+  if (askAi != null && info != null) {
+    try {
+      aiBlocked = await allBlockedFromAi(
+        container.read(aiSourceFilterProvider),
+        [info.id.value],
+      );
+    } on Object catch (e, s) {
+      // The row stays: the send itself refuses a blocked song.
+      _log.warning('reading whether the song is for the AI failed', e, s);
+    }
+    if (!context.mounted || !wanted()) return;
+  }
   final factless = <MenuItemSpec>[
     MenuItemSpec(
       MenuItemId.sleepTimer,
@@ -158,6 +172,8 @@ Future<void> _open(
         MenuItemId.ai,
         icon: KIcons.ai,
         title: l10n.playbackAskAi,
+        subtitle: aiBlocked ? l10n.libraryAiNotForSong : null,
+        enabled: !aiBlocked,
         action: MenuAction.run(
           (ctx) => askAi.ask(ctx, const AskAiTarget.nowPlaying()),
         ),

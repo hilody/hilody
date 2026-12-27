@@ -121,7 +121,10 @@ String cloudRootLocationLabel(CloudFolderRoot source, {required bool mobile}) {
   if (mobile) return source.accountName;
   return [
     head,
-    for (final part in source.displayPath.split('/'))
+    for (final part
+        in source.songsDirectly
+            ? [source.displayPath]
+            : source.displayPath.split('/'))
       if (part.isNotEmpty) part,
   ].join(' › ');
 }

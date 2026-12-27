@@ -21,8 +21,9 @@ class LibraryCounts {
 /// The albums are counted from the visible songs in table order: walking the
 /// album key index instead jumps to another page for every song of an album
 /// that is spread over the table.
-String visibleCountsSelect() {
-  final visible = visibleTrackWhere('t');
+String visibleCountsSelect([String extra = '']) {
+  // [extra] narrows the tracks; it stands in each of the three counts.
+  final visible = '${visibleTrackWhere('t')}$extra';
   return '(SELECT COUNT(*) FROM tracks t WHERE $visible) AS tracks, '
       '(SELECT COUNT(*) FROM (SELECT DISTINCT t.album_artist_key, '
       't.album_title_key FROM tracks t INDEXED BY tracks_visible WHERE $visible '

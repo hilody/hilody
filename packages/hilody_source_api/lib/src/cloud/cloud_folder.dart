@@ -7,6 +7,10 @@ final class CloudFolder {
     this.fileCount,
   });
   final String id;
+
+  /// Never blank for a source with `songsDirectlyInFolder`: it is the only
+  /// text the app has for the folder, and a blank one never replaces the stored
+  /// name.
   final String name;
 
   /// Missing counts mean the server did not supply them.

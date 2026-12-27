@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../../domain/cloud/browse/browse_result.dart';
+import 'cloud_browse_lookup.dart';
 import 'cloud_browse_services.dart';
 import 'folder_session_entries.dart';
 import 'viewed_cloud_account.dart';
@@ -25,6 +26,7 @@ final class FolderBrowseState {
     this.offline = false,
     this.error,
     this.loadMoreFailed = false,
+    this.stalled = false,
   });
 
   final String? accountUid;
@@ -37,6 +39,9 @@ final class FolderBrowseState {
   final bool offline;
   final SourceError? error;
   final bool loadMoreFailed;
+
+  /// The load stopped at [maxEmptyPages]; only the user goes on.
+  final bool stalled;
 
   String? get currentFolderId => trail.isEmpty ? null : trail.last.id;
   List<String> get trailIds => [for (final entry in trail) entry.id];
@@ -77,6 +82,12 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
     if (uid == null) {
       return const FolderBrowseState();
     }
+    retryAfterUnlock(
+      ref,
+      kind,
+      failed: () => state.error != null,
+      retry: () => unawaited(state.loadMoreFailed ? loadMore() : refresh()),
+    );
     unawaited(
       _loadLevel(uid: uid, trail: const [], refresh: false, initial: true),
     );
@@ -186,17 +197,27 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
     );
 
     try {
-      final result = await service.level(
-        uid,
-        folderId: current.currentFolderId,
-        trailIds: current.trailIds,
-        pageToken: nextToken,
-        cancel: token,
+      final (:result, :asked, :looped, :capped) = await readPastEmptyPages(
+        from: nextToken,
+        read: (pageToken) => service.level(
+          uid,
+          folderId: current.currentFolderId,
+          trailIds: current.trailIds,
+          pageToken: pageToken,
+          cancel: token,
+        ),
+        // Nothing this list does not show already.
+        isEmpty: (level) =>
+            level.folders.every((e) => nextSeenFolders.contains(e.folder.id)) &&
+            level.files.every((e) => nextSeenFiles.contains(e.item.locator)),
+        next: (level) => level.nextPageToken,
+        failed: (e) => browseOperationError(e, 'folder next page'),
       );
       if (_disposed || gen != _requestGen) return;
 
       switch (result) {
         case BrowseItems(:final value):
+          final following = looped ? null : value.nextPageToken;
           final addedFolders = <BrowsedFolder>[
             for (final entry in value.folders)
               if (nextSeenFolders.add(entry.folder.id)) entry,
@@ -210,7 +231,7 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
           final allFolders = [...current.folders, ...addedFolders];
           final allFiles = [...current.files, ...addedFiles];
           final session = ref.read(folderSessionEntriesProvider);
-          if (value.nextPageToken == null) {
+          if (following == null) {
             session.replaceLevel(
               uid,
               current.currentFolderId,
@@ -223,7 +244,7 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
               FolderBrowseLevel(
                 folders: addedFolders,
                 files: addedFiles,
-                nextPageToken: value.nextPageToken,
+                nextPageToken: following,
               ),
             );
           }
@@ -232,7 +253,8 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
             trail: current.trail,
             folders: allFolders,
             files: allFiles,
-            nextPageToken: value.nextPageToken,
+            nextPageToken: following,
+            stalled: capped,
           );
         case BrowseOffline():
           state = FolderBrowseState(
@@ -240,7 +262,7 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
             trail: current.trail,
             folders: current.folders,
             files: current.files,
-            nextPageToken: nextToken,
+            nextPageToken: asked,
             offline: true,
           );
         case BrowseFailure(:final error):
@@ -249,7 +271,7 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
             trail: current.trail,
             folders: current.folders,
             files: current.files,
-            nextPageToken: nextToken,
+            nextPageToken: asked,
             error: error,
             loadMoreFailed: true,
           );
@@ -354,12 +376,26 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
           return;
       }
 
-      if (targetFolderId != null &&
-          !nextSeenFolders.contains(targetFolderId) &&
-          nextToken != null) {
+      // Reads on until something shows, or the folder just left does.
+      bool nothing() => allFolders.isEmpty && allFiles.isEmpty;
+      bool wanted() =>
+          nothing() ||
+          (targetFolderId != null && !nextSeenFolders.contains(targetFolderId));
+      var stalled = false;
+      if (wanted() && nextToken != null) {
         final seenTokens = <String>{};
-        while (nextToken != null && !nextSeenFolders.contains(targetFolderId)) {
-          if (!seenTokens.add(nextToken)) break;
+        var emptyRun = nothing() ? 1 : 0;
+        while (nextToken != null && wanted()) {
+          if (!seenTokens.add(nextToken)) {
+            // A token that comes back with nothing leads nowhere.
+            if (nothing()) nextToken = null;
+            break;
+          }
+          if (emptyRun >= maxEmptyPages) {
+            stalled = true;
+            break;
+          }
+          final shown = allFolders.length + allFiles.length;
           final pageResult = await service.level(
             uid,
             folderId: folderId,
@@ -381,6 +417,9 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
                 }
               }
               nextToken = value.nextPageToken;
+              emptyRun = allFolders.length + allFiles.length == shown
+                  ? emptyRun + 1
+                  : 0;
             case BrowseOffline():
               _seenFolders = nextSeenFolders;
               _seenFiles = nextSeenFiles;
@@ -451,6 +490,7 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
         folders: allFolders,
         files: allFiles,
         nextPageToken: nextToken,
+        stalled: stalled,
       );
     } catch (error) {
       if (_disposed || gen != _requestGen) return;

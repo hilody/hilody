@@ -18,9 +18,6 @@ List<KStoreSection> storeSections(
 ) => [
   KStoreSection.rows(
     title: l10n.pluginsSectionUpdates(view.updates.length),
-    hint: l10n.pluginsUpdatesHint,
-    hintTooltip: l10n.pluginsUpdatesHintTooltip,
-    hintTitle: l10n.pluginsSectionUpdates(view.updates.length),
     action: UpdateAllButton(count: view.updateAllCount, actions: actions),
     itemCount: view.updates.length,
     itemKey: (i) => ValueKey(view.updates[i].installId),

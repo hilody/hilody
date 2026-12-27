@@ -19,10 +19,11 @@ final webdavKind = cloudKindOf(testCloudRegistry, 'webdav')!;
 ExtensionRegistry thirdCloudRegistry({
   required bool scans,
   ProFeature? requiredFeature,
+  bool songsDirectly = false,
 }) {
   late final CloudSourceEntry entry;
   entry = CloudSourceEntry(
-    source: _ThirdSource(scans),
+    source: _ThirdSource(scans, songsDirectly),
     name: (_) => 'Third cloud',
     shortName: (_) => 'Third',
     icon: KIcons.placeholder,
@@ -38,8 +39,8 @@ ExtensionRegistry thirdCloudRegistry({
 }
 
 class _ThirdSource extends FakeCloudSource {
-  _ThirdSource(this.scans) : super(FakeCloudServer());
-  final bool scans;
+  _ThirdSource(this.scans, this.songsDirectly) : super(FakeCloudServer());
+  final bool scans, songsDirectly;
 
   @override
   CloudSourceTraits get traits => CloudSourceTraits(
@@ -49,5 +50,6 @@ class _ThirdSource extends FakeCloudSource {
     hasFileNames: scans,
     refreshesSongs: !scans,
     loginInKeyring: false,
+    songsDirectlyInFolder: songsDirectly,
   );
 }

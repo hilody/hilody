@@ -363,6 +363,7 @@ void main() {
             hasFileNames: false,
             refreshesSongs: false,
             loginInKeyring: false,
+            songsDirectlyInFolder: false,
           ),
           now: () => clock,
         );

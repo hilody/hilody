@@ -97,7 +97,10 @@ Future<void> deleteAccount(
       }
     },
   );
-  final removal = ref.read(cloudAccountRepositoryProvider).remove(account.uid);
+  final removal = ref
+      .read(cloudAccountRepositoryProvider)
+      .remove(account.uid)
+      .then<void>((_) {});
   var loggedFailure = false;
   unawaited(
     removal.catchError((Object e) {

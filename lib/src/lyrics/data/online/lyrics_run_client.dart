@@ -121,6 +121,8 @@ class LyricsRunClient {
         input: input,
         timeout: lyricsRunTimeout,
         kinds: const {PluginKind.lyrics},
+        // Lyrics lookups are never made by the AI.
+        webSession: true,
       ),
       cancel: cancel,
     );

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../plugins/state/plugin_store_providers.dart';
+import '../../../plugins/state/web_session_provider.dart';
 import '../../domain/contract/source_scripts.dart';
 import '../../domain/failure/online_failure.dart';
 import '../online_browse_providers.dart';
@@ -37,6 +38,8 @@ class SourcePageController extends Notifier<SourcePageState> {
 
   @override
   SourcePageState build() {
+    // Signed in or out: the page and its tabs are read again.
+    ref.watch(webSessionProvider.select((grants) => grants[key.installId]));
     final scripts = ref.watch(onlineSourceScriptsProvider(key.installId));
     final row = ref.watch(installedPluginProvider(key.installId)).value;
     if (scripts is! SourceReady ||

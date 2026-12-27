@@ -64,9 +64,8 @@ Security and parser invariants enforced in `lib/src/plugins/domain/package/`:
   allowed **only** on `streaming` (max 10 distinct), denied on shared-hosting
   bases and country registry suffixes (e.g. `*.co.uk`, `*.com.vn`). A wildcard
   matches exactly one DNS label (`[a-z0-9-]{1,63}`), never apex or deeper labels
-  or trailing `.`. `hostSetCovers(consented, candidate)` allows a plain host
-  under a consented wildcard, while a wildcard is covered only by the same
-  wildcard.
+  or trailing `.`. The declared hosts are information only: an update that
+  adds one is not held back.
 - **Shared seekbar/skin asset checks (`seekbar_*.dart`, `lottie_rules.dart`, `image_header.dart`).**
   Seekbar spec, image header, and Lottie validation helpers stay under
   `lib/src/plugins/domain/package/` for skins (`readSkinPackage`, see
@@ -192,8 +191,7 @@ uses `ref.read` once so container rebuilds never create a second write queue.
   nothing). A job never awaits another `queue.run`.
 - **Rows and tombstones (`PluginRows`, `PluginConfigStore`).** Plugin rows are
   never deleted: removal sets `removed_at`, clears `package_dir`, and deletes
-  `plugin_data`; reinstalling the same id revives the row with empty config and
-  new consent. `updated_at` is monotonic `MAX(now, updated_at + 1)`. Manifests
+  `plugin_data`; reinstalling the same id revives the row with empty config. `updated_at` is monotonic `MAX(now, updated_at + 1)`. Manifests
   cache per `(install_id, updated_at)`. `PluginConfigStore.setValue` validates
   against the effective field (merging user choices for `custom` selects),
   enforces 64 KiB cap, and guards writes so a race with removal changes nothing.
@@ -209,23 +207,21 @@ uses `ref.read` once so container rebuilds never create a second write queue.
 - **Held packages (`HeldPackages`).** `prepareFromRepo`, `prepareFromFile`
   (5 MiB + 1, 10 s read cap), and `prepareFromLink` unpack in isolate, run
   `ScriptChecker` on **every** `src/*.js` (10 s each; unavailable native library
-  refuses package), and verify `catalogMatches` (kind, version, hosts, sha256,
+  refuses package), and verify `catalogMatches` (kind, version, sha256,
   size). Holds at most 2 packages in memory (128-bit token, 10 min TTL) with an
   `InstallSnapshot`; install re-checks `sameAs`, `sameOrigin`, kind rules
   (`translate` <-> `ai-translate` only), and version order under the plugin's
   exclusive `RunGate` lease.
-- **Updates, repair, and restore.** `PluginUpdateAll` prefilters Free-locked
-  streaming plugins and skips entries needing review (catalog or `PluginActivity`
-  flagged) without downloading. Individual `PluginUpdater.update` checks
-  `resolveUpdate` (catalog diff and kind) before download: catalog host
-  expansion returns `InstallRefused(needsReview)` without downloading, and a
-  downloaded package adding unconsented hosts on silent install returns
-  `InstallNeedsReview` (or `InstallRefused(needsReview)` inside the queue) and
-  is never installed silently. `repair` re-downloads repo/link packages
-  (same version requires matching `package_sha256`; file installs use
-  `repairFromFile`). Update all and the restore keep no downloaded package:
-  what needs review comes back as `InstallRefused(needsReview)`. A link
-  plugin's review reads its link again and refuses another plugin id.
+- **Updates, repair, and restore.** An update the user asks for (a row, the
+  plugin page, "update all") installs whatever passes the package checks: there
+  is no review step and nothing updates on its own. A tap on an update row opens
+  the update screen for whoever wants to look first; a file or link package
+  always opens it. `PluginUpdateAll` leaves out Free-locked streaming plugins
+  and refused kind changes. The silent paths (`updateOnly`) write only an
+  installed plugin, so one removed during its download stays removed. `repair`
+  re-downloads repo/link packages (same version requires matching
+  `package_sha256`; file installs use `repairFromFile`); a newer version is
+  installed as an update.
   `pluginRestoreProvider` runs `restorer.restoreAtStartup()`
   via `watchPluginRestore` (`lib/src/screens/plugins/common/restore_trigger.dart`)
   from `StorePage` and `SettingsRootPage` (store open also calls
@@ -260,7 +256,10 @@ optional `PluginPauses` update. `PluginRunner.run` never throws.
   (`StreamOptions {idle, onEvent}`), `persistStorage` (default `true`; `false`
   for `ai-chat`, `autocomplete` and `song`), `urgent` (priority admission, 5 s wait),
   `forPlayback` (default `false`; may use the reserved slot, 5 s wait),
-  and `pausesOnRateLimit` (default `true`; `false` for streaming `lyrics` runs).
+  `pausesOnRateLimit` (default `true`; `false` for streaming `lyrics` runs),
+  and `webSession` (default `false`; `true` for the user's own `home` / `tab`
+  in `browse_run.dart` and for `lyrics` plugins in `lyrics_run_client.dart`,
+  never for an AI run).
 - **`RunGate` (`run_gate.dart`).** Shared leases per `installId` for runs;
   exclusive lease around install/update/repair/remove cancels active runs'
   `changed` token (`RunCancelled(pluginChanged)`), waits up to 2 s, and reopens
@@ -395,6 +394,15 @@ at `/settings/skins/repositories` and Cửa hàng skill at
 (`PluginPage`, `?section=config` via `pluginPageLocation`),
 `/settings/plugins/p/:installId/logs` (`PluginLogsPage`).
 
+`PluginPage` blocks, in order: head card (no use row: each job picks its plugin
+in its own Settings page), update and error bands, "Chi tiết" (the manifest
+description behind the title's ⓘ, the "coming soon" rows, "Mở trong app"),
+"Plugin này làm được" (`abilities_block.dart`: one read-only row per role,
+derived from `scripts`, `regexp`, `lyrics` and `romanize` of the manifest;
+hidden when the manifest no longer parses), the plugin's settings, Kết nối,
+Dữ liệu (trash buttons that ask first, off when there is nothing; the Cookie
+row of the plugin's site, see Web page screen).
+
 State seams (widgets never import `plugins/data/`; state providers map DB
 errors to `AsyncError` with one type-only log line via `joinAsync` /
 `asyncFailure`):
@@ -481,6 +489,52 @@ of layout keeps the page. It runs one `WebViewSession`
   opens a new session on the same address.
 - **Page dialogs** are drawn by the app; from the third one in a page the user
   can block the rest.
+
+The same plugin's "Dữ liệu" block has the row **Cookie** (site and count, only
+where there is a WebView). It opens `cookie_dialog.dart`: every cookie of
+`webPage` as one `name=value; …` text. Rules in
+`lib/src/platform/domain/web_cookies.dart`:
+
+- **Values never leave the box:** not in the row, a log, an error or a message.
+- **Save compares name by name.** Untouched names are not written; a changed
+  cookie keeps its domain, path, expiry, `Secure`, `HttpOnly`, `SameSite` and,
+  on Android, every other attribute (such as `Partitioned`); a
+  new one is host only, `/`, `Secure`, for a year; a missing one is deleted.
+- **An old Android WebView reports no attributes.** A delete then tries the host
+  and every parent domain, and a changed cookie is written as a new one.
+- **Read back.** A wrong domain deletes nothing and says nothing, so after Save
+  or Clear all the jar is read again and a difference is shown in the box.
+- **Clear all** (also an emptied box, after the same question) removes, on
+  Android, everything the WebView keeps for the registrable domain of `webPage`
+  (`youtube.com` for `music.youtube.com`: cookies, storage, caches). On iOS it
+  removes the cookies of the host and the localStorage of the registrable
+  domain. A WebView that cannot remove one site's data loses the cookies only,
+  and the box says that not everything changed.
+
+### Signed-in requests
+
+The "Chi tiết" switch (`details_block.dart`) stores, per install id,
+`(installedAt, host of webPage)` in the setting `plugins.webSession`
+(`state/web_session_provider.dart`). The plugin-facing contract is in
+[plugin-host-api.md](plugin-host-api.md#signed-in-requests). Five guards:
+
+1. The user turns it on, for that plugin. Off by default.
+2. The permission holds for that install and that host only: a reinstall or an
+   update declaring another `webPage` loses it (`grantedSessionHost`).
+3. The script asks on each request; an ordinary request never carries a cookie.
+4. `judgeFetch`: `GET`, `https`, 443, exactly that host; redirects are not
+   followed. Cookies are read per request URL (`readSiteCookies`).
+5. The script never sees them: its `cookie` header is replaced, `set-cookie` is
+   removed, and each cookie is masked in the run log.
+
+It is turned off by "Clear all" in the Cookie box (plugins of that host), by
+clearing website data (every plugin), by an update or repair that declares
+another `webPage` host, and for a plugin whose package folder
+went missing (restore), since the copy brought back may be newer. A permission
+taken back is flushed to disk at once and also stops a run already going: the
+handler asks again before and after it reads the cookies. A plugin can
+still read a signed-in page and send what it read elsewhere, and can keep it in
+its own storage, which later runs (AI ones included) can read.
 
 ## Fixture maintenance
 

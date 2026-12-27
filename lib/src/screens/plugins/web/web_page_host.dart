@@ -18,8 +18,10 @@ import '../../../platform/domain/network_cost.dart';
 import '../../../platform/domain/web_view.dart';
 import '../../../platform/state/link_opener_provider.dart';
 import '../../../platform/state/network_cost_provider.dart';
+import '../../../platform/state/web_view_provider.dart';
 import '../../../platform/ui/platform_web_view.dart';
 import '../../../plugins/state/plugin_store_providers.dart';
+import '../../../plugins/state/web_session_provider.dart';
 import 'open_in_app_button.dart';
 import 'web_address_bar.dart';
 import 'web_error_view.dart';
@@ -235,6 +237,8 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
     }
     _phase = phase;
     if (phase != KMorphPhase.moving) _arriving = false;
+    // The page may have signed in or out; the app is in sight again.
+    if (phase == KMorphPhase.strip) ref.invalidate(siteCookiesProvider);
   });
 
   WebViewSession _newSession(Uri url) {
@@ -322,6 +326,8 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
       await session?.close();
       if (mounted) {
         session?.removeListener(_onSession);
+        // The page may have signed in or out.
+        ref.invalidate(siteCookiesProvider);
         _stopEditing();
         setState(() {
           _session = null;
@@ -489,6 +495,8 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
       destructive: true,
     );
     if (!confirmed || !mounted || asked != _run) return;
+    // Every site is signed out: no plugin keeps its permission.
+    unawaited(ref.read(webSessionProvider.notifier).revokeAll());
     final old = _session!..removeListener(_onSession);
     final url = old.state.url ?? _opening;
     final run = ++_run;

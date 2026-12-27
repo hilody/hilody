@@ -10,7 +10,6 @@ class StoreRowView {
     required this.kind,
     required this.state,
     this.alerted = false,
-    this.needsReview = false,
   });
 
   final String installId;
@@ -25,9 +24,6 @@ class StoreRowView {
 
   /// An installed plugin that needs attention (red dot on its icon).
   final bool alerted;
-
-  /// An update that adds hosts or permissions: the button is "Xem".
-  final bool needsReview;
 }
 
 /// The filtered store list, grouped, plus the counts the page needs.
@@ -46,7 +42,7 @@ class StoreView {
   final List<StoreRowView> installed;
   final List<StoreRowView> notInstalled;
 
-  /// Updates "Cập nhật tất cả" installs (the ones without new hosts).
+  /// Updates "Cập nhật tất cả" installs.
   final int updateAllCount;
 
   /// Matching entries that need a newer Hilody: listed by count only.

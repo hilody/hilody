@@ -11,6 +11,7 @@ class FolderCloudPickerSource implements KFolderPickerSource {
     this.borrow,
     this.rootLabel,
     this.onError,
+    this.opensMusic = true,
   });
   final String name;
   final Future<StorageProvider> Function() open;
@@ -20,6 +21,10 @@ class FolderCloudPickerSource implements KFolderPickerSource {
   final void Function() Function(StorageProvider)? borrow;
   final String? rootLabel;
   final void Function(SourceError)? onError;
+
+  /// Starts in a folder named "music", when there is one. Not for a source
+  /// whose folders are not directories.
+  final bool opensMusic;
   final _nodes = <String, ({String label, String parent})>{};
   CancelToken? _active;
   void dispose() => _active?.cancel();
@@ -91,7 +96,7 @@ class FolderCloudPickerSource implements KFolderPickerSource {
 
     try {
       final result = await read(_nodes.containsKey(id) ? id! : '');
-      if (id == null) {
+      if (id == null && opensMusic) {
         final music = result.entries.firstWhereOrNull(
           (e) => const {'music', 'nhạc'}.contains(e.name.toLowerCase()),
         );
