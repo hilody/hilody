@@ -9400,23 +9400,11 @@
   "@aiChatActionFindLyrics": {
     "description": "Button of a note: opens the lyrics search for the playing song."
   },
-  "aiChatActionCancel": "Huỷ",
-  "@aiChatActionCancel": {
-    "description": "Button of a note: drops the pending send."
-  },
   "aiChatActionSendShort": "Gửi bản rút gọn",
   "@aiChatActionSendShort": {
     "description": "Button of a note: sends the shortened values."
   },
-  "aiChatActionDropChip": "Bỏ thẻ",
-  "@aiChatActionDropChip": {
-    "description": "Button of a note: removes the attached chip."
-  },
-  "aiChatActionAiSettings": "Cài đặt AI",
-  "@aiChatActionAiSettings": {
-    "description": "Button of a note: opens the AI settings page."
-  },
-  "aiChatNoticeNeedsKey": "{plugin} cần API key trước khi gửi.",
+  "aiChatNoticeNeedsKey": "{plugin} cần API key",
   "@aiChatNoticeNeedsKey": {
     "description": "Note when the chat's plugin has no API key.",
     "placeholders": {
@@ -9425,98 +9413,49 @@
       }
     }
   },
-  "aiChatNoticeNeedsModel": "{plugin} chưa có model. Chọn model trước khi gửi.",
+  "aiChatNoticeNeedsModel": "Chưa chọn model",
   "@aiChatNoticeNeedsModel": {
-    "description": "Note when no model is chosen.",
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
+    "description": "Note when no model is chosen."
   },
-  "aiChatNoticeNeedsConfig": "{plugin} cần cài đặt: {fields}.",
+  "aiChatNoticeNeedsConfig": "Cần điền {fields}",
   "@aiChatNoticeNeedsConfig": {
     "description": "Note when required settings of the plugin are empty; {fields} are their names.",
     "placeholders": {
-      "plugin": {
-        "type": "String"
-      },
       "fields": {
         "type": "String"
       }
     }
   },
-  "aiChatNoticeRemoved": "Plugin của cuộc này đã gỡ. Chọn plugin khác để tiếp tục.",
+  "aiChatNoticeRemoved": "Plugin của cuộc này đã gỡ",
   "@aiChatNoticeRemoved": {
     "description": "Note when the chat's plugin was uninstalled."
   },
-  "aiChatNoticeRemovedNamed": "Plugin “{plugin}” đã gỡ. Chọn plugin khác để tiếp tục.",
-  "@aiChatNoticeRemovedNamed": {
-    "description": "Note when the chat's plugin was uninstalled and its name is known.",
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatNoticeReinstalled": "Plugin “{plugin}” đã được gỡ rồi cài lại. Chọn plugin để tiếp tục cuộc này.",
+  "aiChatNoticeReinstalled": "Plugin của cuộc này đã cài lại",
   "@aiChatNoticeReinstalled": {
-    "description": "Note when the chat's plugin was removed and installed again.",
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
+    "description": "Note when the chat's plugin was removed and installed again."
   },
-  "aiChatNoticeStruckChip": "Công cụ “{group}” đang tắt nên thẻ này không gửi được.",
-  "@aiChatNoticeStruckChip": {
-    "description": "Note when an attached chip needs a tool group that is off.",
-    "placeholders": {
-      "group": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatNoticeMissingLyrics": "Bài đang phát không có lời nên chưa điền được {variable}. Chưa gửi gì; chữ vẫn ở đây.",
+  "aiChatNoticeMissingLyrics": "Bài đang phát không có lời",
   "@aiChatNoticeMissingLyrics": {
-    "description": "Note when a variable needs lyrics the song does not have.",
-    "placeholders": {
-      "variable": {
-        "type": "String"
-      }
-    }
+    "description": "Note when a variable needs lyrics the song does not have."
   },
-  "aiChatNoticeMissingPlaying": "Không có bài đang phát nên chưa điền được {variable}. Chưa gửi gì; chữ vẫn ở đây.",
+  "aiChatNoticeMissingPlaying": "Chưa phát bài nào",
   "@aiChatNoticeMissingPlaying": {
-    "description": "Note when a variable needs a playing song and none plays.",
-    "placeholders": {
-      "variable": {
-        "type": "String"
-      }
-    }
+    "description": "Note when a variable needs a playing song and none plays."
   },
-  "aiChatNoticeMissingQueue": "Hàng đợi trống nên chưa điền được {variable}. Chưa gửi gì; chữ vẫn ở đây.",
+  "aiChatNoticeMissingQueue": "Hàng đợi đang trống",
   "@aiChatNoticeMissingQueue": {
-    "description": "Note when the queue variable has no queue.",
-    "placeholders": {
-      "variable": {
-        "type": "String"
-      }
-    }
+    "description": "Note when the queue variable has no queue."
   },
-  "aiChatNoticeGroupOff": "Công cụ “{group}” đang tắt nên chưa điền được {variable}. Chưa gửi gì.",
+  "aiChatNoticeGroupOff": "“{group}” đang tắt",
   "@aiChatNoticeGroupOff": {
     "description": "Note when a variable's tool group is off.",
     "placeholders": {
       "group": {
         "type": "String"
-      },
-      "variable": {
-        "type": "String"
       }
     }
   },
-  "aiChatNoticeLeftoverInput": "Còn {variable} trong tin: gõ nội dung vào chỗ đó rồi gửi. Chưa gửi gì.",
+  "aiChatNoticeLeftoverInput": "Gõ nội dung vào {variable}",
   "@aiChatNoticeLeftoverInput": {
     "description": "Note when the input blank of a prompt was left in the message.",
     "placeholders": {
@@ -9525,7 +9464,7 @@
       }
     }
   },
-  "aiChatNoticeChipUnavailable": "Không lấy được dữ liệu của thẻ “{chip}”. Chưa gửi gì.",
+  "aiChatNoticeChipUnavailable": "Không lấy được dữ liệu của {chip}",
   "@aiChatNoticeChipUnavailable": {
     "description": "Note when an attached chip has no data now.",
     "placeholders": {
@@ -9534,32 +9473,13 @@
       }
     }
   },
-  "aiChatNoticeOversize": "{variables} quá lớn để gửi tới {model}.",
+  "aiChatNoticeOversize": "Nội dung quá dài để gửi",
   "@aiChatNoticeOversize": {
-    "description": "Note when a filled value is over the model's limit.",
-    "placeholders": {
-      "variables": {
-        "type": "String"
-      },
-      "model": {
-        "type": "String"
-      }
-    }
+    "description": "Note when a filled value is over the model's limit."
   },
-  "aiChatNoticeOversizeQueue": "{variable} có {count} bài, quá giới hạn gửi của {model}.",
+  "aiChatNoticeOversizeQueue": "Hàng đợi quá dài để gửi",
   "@aiChatNoticeOversizeQueue": {
-    "description": "Note when the queue is over the model's limit; {count} is the number of songs in it.",
-    "placeholders": {
-      "variable": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      },
-      "model": {
-        "type": "String"
-      }
-    }
+    "description": "Note when the queue is over the model's limit; {count} is the number of songs in it."
   },
   "aiChatActionSendShortQueue": "Chỉ gửi {count} bài",
   "@aiChatActionSendShortQueue": {
@@ -9570,18 +9490,9 @@
       }
     }
   },
-  "aiChatNoticeSendFailed": "Chưa lưu được tin nhắn. Chữ vẫn ở đây; thử gửi lại.",
+  "aiChatNoticeSendFailed": "Chưa lưu được tin nhắn",
   "@aiChatNoticeSendFailed": {
     "description": "Note when storing the message failed."
-  },
-  "aiChatNoticeNoTools": "{model} không dùng công cụ: AI chỉ thấy biến và thẻ bạn gắn, không tự đọc thư viện.",
-  "@aiChatNoticeNoTools": {
-    "description": "Gentle note when the model gets no tools.",
-    "placeholders": {
-      "model": {
-        "type": "String"
-      }
-    }
   },
   "aiChatChipNowPlaying": "Bài đang phát",
   "@aiChatChipNowPlaying": {
@@ -10878,7 +10789,6 @@
     }
   },
   "aiChatSkillStruckHint": "Skill này chưa gửi được",
-  "aiChatSkillDrop": "Bỏ skill",
   "aiChatSkillUsed": "Skill đã dùng: {name}",
   "@aiChatSkillUsed": {
     "placeholders": {
@@ -10887,107 +10797,7 @@
       }
     }
   },
-  "aiChatSkillNoticeLyrics": "Skill {skill} cần {variable} nhưng bài đang phát không có lời. Chưa gửi gì; chữ vẫn ở đây.",
-  "@aiChatSkillNoticeLyrics": {
-    "placeholders": {
-      "skill": {
-        "type": "String"
-      },
-      "variable": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatSkillNoticePlaying": "Skill {skill} cần {variable} nhưng không có bài đang phát. Chưa gửi gì; chữ vẫn ở đây.",
-  "@aiChatSkillNoticePlaying": {
-    "placeholders": {
-      "skill": {
-        "type": "String"
-      },
-      "variable": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatSkillNoticeQueue": "Skill {skill} cần {variable} nhưng hàng đợi trống. Chưa gửi gì; chữ vẫn ở đây.",
-  "@aiChatSkillNoticeQueue": {
-    "placeholders": {
-      "skill": {
-        "type": "String"
-      },
-      "variable": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatSkillNoticeGroupOff": "Skill {skill} cần {variable} nhưng công cụ “{group}” đang tắt. Chưa gửi gì; chữ vẫn ở đây.",
-  "@aiChatSkillNoticeGroupOff": {
-    "placeholders": {
-      "skill": {
-        "type": "String"
-      },
-      "variable": {
-        "type": "String"
-      },
-      "group": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatSkillNoticeInput": "{variable} không điền được trong skill {skill}. Sửa skill trong Cài đặt. Chưa gửi gì; chữ vẫn ở đây.",
-  "@aiChatSkillNoticeInput": {
-    "placeholders": {
-      "skill": {
-        "type": "String"
-      },
-      "variable": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatSkillNoticeOversize": "{variables} của skill {skill} quá lớn để gửi tới {model}.",
-  "@aiChatSkillNoticeOversize": {
-    "placeholders": {
-      "variables": {
-        "type": "String"
-      },
-      "skill": {
-        "type": "String"
-      },
-      "model": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatSkillNoticeOversizeQueue": "{variable} của skill {skill} có {count} bài, quá giới hạn gửi của {model}.",
-  "@aiChatSkillNoticeOversizeQueue": {
-    "placeholders": {
-      "variable": {
-        "type": "String"
-      },
-      "skill": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      },
-      "model": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatSkillNoticeTooLarge": "Skill {skill} cùng tin này quá lớn so với giới hạn gửi của {model}. Chưa gửi gì; chữ vẫn ở đây.",
-  "@aiChatSkillNoticeTooLarge": {
-    "placeholders": {
-      "skill": {
-        "type": "String"
-      },
-      "model": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatNoticeMissingValue": "Bài đang phát không có giá trị cho {variable} nên chưa điền được. Chưa gửi gì; chữ vẫn ở đây.",
+  "aiChatNoticeMissingValue": "Bài đang phát thiếu {variable}",
   "@aiChatNoticeMissingValue": {
     "placeholders": {
       "variable": {
@@ -10995,43 +10805,89 @@
       }
     }
   },
-  "aiChatSkillNoticeValue": "Skill {skill} cần {variable} nhưng bài đang phát không có giá trị này. Chưa gửi gì; chữ vẫn ở đây.",
-  "@aiChatSkillNoticeValue": {
+  "aiChatNoticeMissingUnavailable": "AI không đọc được bài đang phát",
+  "@aiChatNoticeMissingUnavailable": {},
+  "aiChatNoticeChipNotForAi": "Nguồn này không cho AI dùng dữ liệu",
+  "@aiChatNoticeChipNotForAi": {},
+  "aiChatNoticeSkillTooLarge": "Skill quá dài để gửi",
+  "@aiChatNoticeSkillTooLarge": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionEnterKey": "Nhập key",
+  "@aiChatActionEnterKey": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionEnterKeyFor": "Nhập API key của {plugin}",
+  "@aiChatActionEnterKeyFor": {
+    "description": "Chat notice card.",
     "placeholders": {
-      "skill": {
-        "type": "String"
-      },
-      "variable": {
+      "plugin": {
         "type": "String"
       }
     }
   },
-  "aiChatNoticeMissingUnavailable": "AI không đọc được bài đang phát nên chưa điền được {variable}. Chưa gửi gì; chữ vẫn ở đây.",
-  "@aiChatNoticeMissingUnavailable": {
+  "aiChatActionPickModelFor": "Chọn model cho {plugin}",
+  "@aiChatActionPickModelFor": {
+    "description": "Chat notice card.",
     "placeholders": {
-      "variable": {
+      "plugin": {
         "type": "String"
       }
     }
   },
-  "aiChatSkillNoticeUnavailable": "Skill {skill} cần {variable} nhưng AI không đọc được bài đang phát. Chưa gửi gì; chữ vẫn ở đây.",
-  "@aiChatSkillNoticeUnavailable": {
+  "aiChatActionOpenSettings": "Mở cài đặt",
+  "@aiChatActionOpenSettings": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionOpenSettingsOf": "Mở cài đặt plugin {plugin}",
+  "@aiChatActionOpenSettingsOf": {
+    "description": "Chat notice card.",
     "placeholders": {
-      "skill": {
-        "type": "String"
-      },
-      "variable": {
+      "plugin": {
         "type": "String"
       }
     }
   },
-  "aiChatNoticeChipNotForAi": "Nguồn nhạc của thẻ “{chip}” không cho dùng dữ liệu với AI. Chưa gửi gì.",
-  "@aiChatNoticeChipNotForAi": {
+  "aiChatNoticeSkillNeedsFix": "Skill này cần sửa",
+  "@aiChatNoticeSkillNeedsFix": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionOpenSkillSettings": "Mở cài đặt skill",
+  "@aiChatActionOpenSkillSettings": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionOpenToolSettings": "Mở cài đặt công cụ AI",
+  "@aiChatActionOpenToolSettings": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionPickOtherPlugin": "Chọn plugin khác",
+  "@aiChatActionPickOtherPlugin": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionFindLyricsShort": "Tìm lời",
+  "@aiChatActionFindLyricsShort": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionSendCount": "Gửi {count} bài",
+  "@aiChatActionSendCount": {
+    "description": "Chat notice card.",
     "placeholders": {
-      "chip": {
-        "type": "String"
+      "count": {
+        "type": "int"
       }
     }
+  },
+  "aiChatActionSendTrimmed": "Gửi rút gọn",
+  "@aiChatActionSendTrimmed": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionResend": "Gửi lại",
+  "@aiChatActionResend": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionResendMessage": "Gửi lại tin nhắn",
+  "@aiChatActionResendMessage": {
+    "description": "Chat notice card."
   },
   "aiSetServicesTitle": "Dịch vụ AI",
   "aiSetServicesHint": "Bấm một dịch vụ để mở cài đặt của plugin (API key, model mặc định). Cuộc mới dùng dịch vụ bạn chọn gần nhất trong chat.",

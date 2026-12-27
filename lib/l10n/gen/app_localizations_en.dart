@@ -13186,90 +13186,57 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiChatActionFindLyrics => 'Find lyrics for this song';
 
   @override
-  String get aiChatActionCancel => 'Cancel';
-
-  @override
   String get aiChatActionSendShort => 'Send the short version';
 
   @override
-  String get aiChatActionDropChip => 'Remove chip';
-
-  @override
-  String get aiChatActionAiSettings => 'AI settings';
-
-  @override
   String aiChatNoticeNeedsKey(String plugin) {
-    return '$plugin needs an API key before it can send.';
+    return '$plugin needs an API key';
   }
 
   @override
-  String aiChatNoticeNeedsModel(String plugin) {
-    return '$plugin has no model. Choose a model before sending.';
+  String get aiChatNoticeNeedsModel => 'No model chosen';
+
+  @override
+  String aiChatNoticeNeedsConfig(String fields) {
+    return 'Fill in $fields';
   }
 
   @override
-  String aiChatNoticeNeedsConfig(String plugin, String fields) {
-    return '$plugin needs setup: $fields.';
-  }
+  String get aiChatNoticeRemoved => 'This chat\'s plugin was removed';
 
   @override
-  String get aiChatNoticeRemoved =>
-      'This chat\'s plugin was removed. Choose another plugin to continue.';
+  String get aiChatNoticeReinstalled =>
+      'This chat\'s plugin was installed again';
 
   @override
-  String aiChatNoticeRemovedNamed(String plugin) {
-    return 'Plugin “$plugin” was removed. Choose another plugin to continue.';
-  }
+  String get aiChatNoticeMissingLyrics => 'The playing song has no lyrics';
 
   @override
-  String aiChatNoticeReinstalled(String plugin) {
-    return 'Plugin “$plugin” was removed and installed again. Choose a plugin to continue this chat.';
-  }
+  String get aiChatNoticeMissingPlaying => 'Nothing is playing';
 
   @override
-  String aiChatNoticeStruckChip(String group) {
-    return 'The “$group” tool is off, so this chip cannot be sent.';
-  }
+  String get aiChatNoticeMissingQueue => 'The queue is empty';
 
   @override
-  String aiChatNoticeMissingLyrics(String variable) {
-    return 'The playing song has no lyrics, so $variable cannot be filled. Nothing was sent; your text is still here.';
-  }
-
-  @override
-  String aiChatNoticeMissingPlaying(String variable) {
-    return 'Nothing is playing, so $variable cannot be filled. Nothing was sent; your text is still here.';
-  }
-
-  @override
-  String aiChatNoticeMissingQueue(String variable) {
-    return 'The queue is empty, so $variable cannot be filled. Nothing was sent; your text is still here.';
-  }
-
-  @override
-  String aiChatNoticeGroupOff(String group, String variable) {
-    return 'The “$group” tool is off, so $variable cannot be filled. Nothing was sent.';
+  String aiChatNoticeGroupOff(String group) {
+    return '“$group” is off';
   }
 
   @override
   String aiChatNoticeLeftoverInput(String variable) {
-    return '$variable is still in the message: type your text in its place, then send. Nothing was sent.';
+    return 'Type something in $variable';
   }
 
   @override
   String aiChatNoticeChipUnavailable(String chip) {
-    return 'Could not read the data of the chip “$chip”. Nothing was sent.';
+    return 'Could not get the data of $chip';
   }
 
   @override
-  String aiChatNoticeOversize(String variables, String model) {
-    return '$variables is too large to send to $model.';
-  }
+  String get aiChatNoticeOversize => 'The content is too long to send';
 
   @override
-  String aiChatNoticeOversizeQueue(String variable, int count, String model) {
-    return '$variable has $count songs, over the limit $model accepts.';
-  }
+  String get aiChatNoticeOversizeQueue => 'The queue is too long to send';
 
   @override
   String aiChatActionSendShortQueue(int count) {
@@ -13277,13 +13244,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get aiChatNoticeSendFailed =>
-      'The message could not be saved. Your text is still here; try again.';
-
-  @override
-  String aiChatNoticeNoTools(String model) {
-    return '$model does not use tools: the AI only sees variables and chips you attach, it does not read the library itself.';
-  }
+  String get aiChatNoticeSendFailed => 'The message was not saved';
 
   @override
   String get aiChatChipNowPlaying => 'Now playing';
@@ -14598,90 +14559,75 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiChatSkillStruckHint => 'This skill cannot be sent yet';
 
   @override
-  String get aiChatSkillDrop => 'Remove skill';
-
-  @override
   String aiChatSkillUsed(String name) {
     return 'Skill used: $name';
   }
 
   @override
-  String aiChatSkillNoticeLyrics(String skill, String variable) {
-    return 'Skill $skill needs $variable but the playing song has no lyrics. Nothing was sent; your text is still here.';
-  }
-
-  @override
-  String aiChatSkillNoticePlaying(String skill, String variable) {
-    return 'Skill $skill needs $variable but nothing is playing. Nothing was sent; your text is still here.';
-  }
-
-  @override
-  String aiChatSkillNoticeQueue(String skill, String variable) {
-    return 'Skill $skill needs $variable but the queue is empty. Nothing was sent; your text is still here.';
-  }
-
-  @override
-  String aiChatSkillNoticeGroupOff(
-    String skill,
-    String variable,
-    String group,
-  ) {
-    return 'Skill $skill needs $variable but the “$group” tool is off. Nothing was sent; your text is still here.';
-  }
-
-  @override
-  String aiChatSkillNoticeInput(String skill, String variable) {
-    return '$variable cannot be filled in skill $skill. Fix the skill in Settings. Nothing was sent; your text is still here.';
-  }
-
-  @override
-  String aiChatSkillNoticeOversize(
-    String variables,
-    String skill,
-    String model,
-  ) {
-    return '$variables of skill $skill is too large to send to $model.';
-  }
-
-  @override
-  String aiChatSkillNoticeOversizeQueue(
-    String variable,
-    String skill,
-    int count,
-    String model,
-  ) {
-    return '$variable of skill $skill has $count songs, over the limit $model accepts.';
-  }
-
-  @override
-  String aiChatSkillNoticeTooLarge(String skill, String model) {
-    return 'Skill $skill with this message is over the limit $model accepts. Nothing was sent; your text is still here.';
-  }
-
-  @override
   String aiChatNoticeMissingValue(String variable) {
-    return 'The playing song has no value for $variable, so it could not be filled. Nothing was sent; your text is still here.';
+    return 'The playing song has no $variable';
   }
 
   @override
-  String aiChatSkillNoticeValue(String skill, String variable) {
-    return 'Skill $skill needs $variable but the playing song has no such value. Nothing was sent; your text is still here.';
+  String get aiChatNoticeMissingUnavailable =>
+      'The AI cannot read the playing song';
+
+  @override
+  String get aiChatNoticeChipNotForAi =>
+      'This source does not let the AI use its data';
+
+  @override
+  String get aiChatNoticeSkillTooLarge => 'The skill is too long to send';
+
+  @override
+  String get aiChatActionEnterKey => 'Enter key';
+
+  @override
+  String aiChatActionEnterKeyFor(String plugin) {
+    return 'Enter the API key of $plugin';
   }
 
   @override
-  String aiChatNoticeMissingUnavailable(String variable) {
-    return 'The assistant cannot read the playing song, so $variable cannot be filled. Nothing was sent; your text is still here.';
+  String aiChatActionPickModelFor(String plugin) {
+    return 'Choose a model for $plugin';
   }
 
   @override
-  String aiChatSkillNoticeUnavailable(String skill, String variable) {
-    return 'Skill $skill needs $variable but the assistant cannot read the playing song. Nothing was sent; your text is still here.';
+  String get aiChatActionOpenSettings => 'Settings';
+
+  @override
+  String aiChatActionOpenSettingsOf(String plugin) {
+    return 'Open the settings of $plugin';
   }
 
   @override
-  String aiChatNoticeChipNotForAi(String chip) {
-    return 'The music source of the chip “$chip” does not allow its data to be used with AI. Nothing was sent.';
+  String get aiChatNoticeSkillNeedsFix => 'This skill needs a fix';
+
+  @override
+  String get aiChatActionOpenSkillSettings => 'Open the skill settings';
+
+  @override
+  String get aiChatActionOpenToolSettings => 'Open the AI tool settings';
+
+  @override
+  String get aiChatActionPickOtherPlugin => 'Choose another plugin';
+
+  @override
+  String get aiChatActionFindLyricsShort => 'Find lyrics';
+
+  @override
+  String aiChatActionSendCount(int count) {
+    return 'Send $count songs';
   }
+
+  @override
+  String get aiChatActionSendTrimmed => 'Send short';
+
+  @override
+  String get aiChatActionResend => 'Send again';
+
+  @override
+  String get aiChatActionResendMessage => 'Send the message again';
 
   @override
   String get aiSetServicesTitle => 'AI services';
