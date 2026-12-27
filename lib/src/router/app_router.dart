@@ -1,6 +1,7 @@
 import 'dart:ui' show Clip;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show NavigatorObserver;
 import 'package:go_router/go_router.dart';
 
 import '../extension/state/extension_registry.dart';
@@ -25,6 +26,7 @@ GoRouter buildRouter(
   ExtensionRegistry registry, {
   bool Function()? firstRunRequired,
   Listenable? refresh,
+  List<NavigatorObserver>? observers,
 }) {
   final tabs = registry.branchNavItems;
   if (tabs.isEmpty) {
@@ -91,6 +93,7 @@ GoRouter buildRouter(
   return GoRouter(
     initialLocation: tabs.first.path,
     refreshListenable: refresh,
+    observers: observers,
     redirect: firstRunRequired == null
         ? null
         : (context, state) {

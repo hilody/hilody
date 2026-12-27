@@ -23,6 +23,7 @@ enum OnlineFailureKind {
   authFailed(OnlineFailureClass.source),
   authRequired(OnlineFailureClass.source),
   noScript(OnlineFailureClass.source),
+  insecure(OnlineFailureClass.source),
   internal(OnlineFailureClass.source),
 
   // The connection.

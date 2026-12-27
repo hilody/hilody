@@ -1,0 +1,24 @@
+name: hilody_telegram_ui
+description: "Pages of the Telegram bot source. The app does not depend on it; a build that registers the source does."
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.3
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.10.0
+  hilody_ui:
+    path: ../hilody_ui
+  # The same commit as the app's pin in ../../pubspec.yaml (CI checks it).
+  hilody_source_api:
+    git: {url: https://github.com/hilody/hilody-cloud.git, ref: 7b5c37b478ae0921cac1429858372a8ab5834df7, path: packages/hilody_source_api}
+  hilody_telegram:
+    git: {url: https://github.com/hilody/hilody-cloud.git, ref: 7b5c37b478ae0921cac1429858372a8ab5834df7, path: packages/hilody_telegram}
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

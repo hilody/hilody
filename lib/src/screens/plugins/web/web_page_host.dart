@@ -580,17 +580,21 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
       });
     }
     final strip = widget.canMinimise && _hasPage ? _strip(context) : null;
-    // Lets Android know that the app takes Back while a page is open.
-    return PopScope(
-      canPop: !_hasPage || _minimised,
-      child: KMorphSheet(
-        key: _sheet,
-        behind: widget.child,
-        onPhase: _onPhase,
-        page: _hasPage ? WebPageView._(this) : null,
-        strip: strip?.widget,
-        stripLabel: strip?.label,
-        onClosing: () => unawaited(_leave()),
+    // The floating player makes way for the page, not for its strip.
+    return KFloatingCover(
+      active: _hasPage && !_minimised && _phase != KMorphPhase.closed,
+      // Lets Android know that the app takes Back while a page is open.
+      child: PopScope(
+        canPop: !_hasPage || _minimised,
+        child: KMorphSheet(
+          key: _sheet,
+          behind: widget.child,
+          onPhase: _onPhase,
+          page: _hasPage ? WebPageView._(this) : null,
+          strip: strip?.widget,
+          stripLabel: strip?.label,
+          onClosing: () => unawaited(_leave()),
+        ),
       ),
     );
   }
