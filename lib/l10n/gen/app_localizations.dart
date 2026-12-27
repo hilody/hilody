@@ -17236,12 +17236,6 @@ abstract class AppLocalizations {
   /// **'Back'**
   String get pluginsWebBack;
 
-  /// No description provided for @pluginsWebHome.
-  ///
-  /// In en, this message translates to:
-  /// **'Home · Coming soon'**
-  String get pluginsWebHome;
-
   /// No description provided for @pluginsWebFailedTitle.
   ///
   /// In en, this message translates to:
@@ -17353,7 +17347,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsWebShare.
   ///
   /// In en, this message translates to:
-  /// **'Share link…'**
+  /// **'Share link'**
   String get pluginsWebShare;
 
   /// No description provided for @pluginsWebClear.
@@ -17505,6 +17499,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t read the cookies'**
   String get pluginsCookieReadFailed;
+
+  /// No description provided for @pluginsWebForward.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward'**
+  String get pluginsWebForward;
+
+  /// No description provided for @pluginsWebShowBars.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the toolbar, {host}'**
+  String pluginsWebShowBars(String host);
+
+  /// No description provided for @pluginsWebShareFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t open the share sheet'**
+  String get pluginsWebShareFailed;
+
+  /// No description provided for @pluginsWebMinimise.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimise'**
+  String get pluginsWebMinimise;
+
+  /// No description provided for @pluginsWebTapReload.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to reload'**
+  String get pluginsWebTapReload;
+
+  /// No description provided for @pluginsWebCloseStrip.
+  ///
+  /// In en, this message translates to:
+  /// **'Close the web page'**
+  String get pluginsWebCloseStrip;
+
+  /// No description provided for @pluginsWebStripLabelNameOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Web page {title}'**
+  String pluginsWebStripLabelNameOnly(String title);
+
+  /// No description provided for @pluginsWebStripLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Web page {title}, {host}'**
+  String pluginsWebStripLabel(String title, String host);
 
   /// Title of the block of fonts shipped with the app.
   ///

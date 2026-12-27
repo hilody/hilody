@@ -5,10 +5,13 @@ import '../layout/drawn_text_style.dart';
 /// One line that is cut at its start, so the end of a long host name (the
 /// part that names the site) stays.
 class KTailText extends StatelessWidget {
-  const KTailText(this.value, {super.key, this.style});
+  const KTailText(this.value, {super.key, this.style, this.lead = ''});
 
   final String value;
   final TextStyle? style;
+
+  /// Stays in front of the cut.
+  final String lead;
 
   @override
   Widget build(BuildContext context) {
@@ -32,19 +35,19 @@ class KTailText extends StatelessWidget {
           return width <= box.maxWidth;
         }
 
-        var shown = value;
+        var shown = '$lead$value';
         if (!fits(shown)) {
           var low = 1;
           var high = value.length;
           while (low < high) {
             final mid = (low + high) ~/ 2;
-            if (fits('…${value.substring(mid)}')) {
+            if (fits('$lead…${value.substring(mid)}')) {
               high = mid;
             } else {
               low = mid + 1;
             }
           }
-          shown = '…${value.substring(low)}';
+          shown = '$lead…${value.substring(low)}';
         }
         return Text(shown, style: style, maxLines: 1, softWrap: false);
       },

@@ -268,6 +268,7 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | Fast scrolling on long lists | `KFastScroller` (thumb, group bubble, jump sheet, desktop type-ahead) |
 | Dialogs, confirmations, sheets, side sheets | `showKDialog`, `confirmAction`, `KDestructiveButton`, `showKSheet`, `showKAnchoredPanel`, `showKSideSheet` / `showKAdaptiveSheet`, `KBusyModalScope`, `KModalCloseOnce` |
 | Pull-down full-screen pages (Now Playing, chat) | `KPullPage`, `KPullArea`, `KPullController`, `KBackSwipeHost`. `KPullArea` is for a handle the scroll view does not drive: a block pinned outside it, or a mouse drag (a scrolling page swallows those) |
+| A page over the whole app that pulls down into a strip and stays alive, or closes (not a route, not a sheet) | `KMorphSheet` around what stays behind, `KMorphStrip` where the strip rests (`KMorphSheet.hasStripOf` says whether there is one); the page's handle is a `KPullArea` fed by `KPullScope.maybeOf(context)?.start()`. The page is only clipped and moved, never resized; the sheet does not handle Back |
 | Phone player page (flexible cover, lyric line or card, deck pinned or scrolled) | `NowPlayingScrollPage`; the gap, cover and deck row come from `nowPlayingLayout`; lyrics kinds `card`, `cover` (from `NowPlayingCoverBox.coverLyricsMinSide`), `under`, `title` |
 | Player cover from the screen's top edge, fading into the page | `NowPlayingScrollPage(bleed: true)`, which provides `NowPlayingBleed` to `NowPlayingCoverBox` |
 | A lower edge that fades into the page ground, over a picture or a scrolled block | `KGroundFade` (the ground's own colours, no mask or layer); `KStatusScrim` behind a status bar over a picture |
@@ -287,6 +288,7 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | Frozen seek bar preview snapshot | `KSeekFrozenTime` |
 | Empty, notice, error, loading, toast | `KEmpty`, `KEmptyPage`, `KInlineNotice`, `KErrorAction`, `KHintCard`, `KStreamingDots`, `KSkeletonLine`, `showAppSnackBar` (`persistent` stays with a ✕; `showAppSnackBarOn` also takes a second action, the two then on their own row under the message; Esc closes it on desktop; only the first tap counts and a message too tall for the window scrolls), `showCountdownSnackBar` |
 | One line cut at its start (a host: the end names the site) | `KTailText` |
+| One line of a name and a detail: the name is cut first | `KKeptDetailLine` |
 | Work in progress: a ring, a bar | `KSpinner` (never a raw `CircularProgressIndicator`), `KProgressBar` (`thickness`); both stand still with animations off |
 | Copy to the clipboard | `copyText` (says when the system refuses) |
 | Main button of a dialog or form footer, with its working state | `KMainButton`, `KDestructiveButton(busy:)`, `KBusyLabel` |

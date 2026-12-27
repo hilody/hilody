@@ -7,6 +7,7 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../platform/domain/web_cookies.dart';
 import '../../../platform/state/web_view_provider.dart';
 import '../../../plugins/state/web_session_provider.dart';
+import '../web/web_page_host.dart';
 
 final _log = Logger('plugins.cookies');
 
@@ -22,6 +23,7 @@ Future<void> showCookieDialog(
   final store = ref.read(webCookieStoreProvider);
   // The row may be gone when the box closes.
   final container = ProviderScope.containerOf(context, listen: false);
+  final webPage = WebPageHost.maybeOf(context);
   List<WebCookie> cookies;
   try {
     cookies = await readSiteCookies(store, url);
@@ -39,8 +41,11 @@ Future<void> showCookieDialog(
       url: url,
       cookies: cookies,
       // The next sign-in may be another account.
-      onClearAll: () =>
-          container.read(webSessionProvider.notifier).revokeHost(url.host),
+      onClearAll: () async {
+        // A minimised page lives on and would write its cookies back.
+        await webPage?.close();
+        await container.read(webSessionProvider.notifier).revokeHost(url.host);
+      },
     ),
   );
   container.invalidate(siteCookiesProvider(url));

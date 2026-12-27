@@ -65,6 +65,9 @@ Future<SettingsHarness> pumpSettings(
   /// the app shells do: a menu or dialog then outlives a route change.
   bool shell = false,
 
+  /// Wraps the Settings navigator, as the app shell does; implies [shell].
+  Widget Function(Widget child)? shellWrap,
+
   /// The page at `/`, for tests that start elsewhere and navigate.
   Widget home = const SizedBox.shrink(),
 
@@ -102,9 +105,9 @@ Future<SettingsHarness> pumpSettings(
     initialLocation: location,
     routes: [
       GoRoute(path: '/', builder: (_, _) => home),
-      if (shell)
+      if (shell || shellWrap != null)
         ShellRoute(
-          builder: (_, _, child) => child,
+          builder: (_, _, child) => shellWrap?.call(child) ?? child,
           routes: [buildSettingsRoute()],
         )
       else

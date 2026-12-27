@@ -144,7 +144,11 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     if (!HardwareKeyboard.instance.isControlPressed) {
       return _onPlaybackKey(event);
     }
-    if (ModalRoute.of(context)?.isCurrent == false) return false;
+    // Covered by a route, or by the web page over the whole app.
+    if (ModalRoute.of(context)?.isCurrent == false ||
+        !TickerMode.valuesOf(context).enabled) {
+      return false;
+    }
     if (_onPanelKey(key)) return true;
     if (key != LogicalKeyboardKey.keyF && key != LogicalKeyboardKey.keyK) {
       return _onPlaybackKey(event);

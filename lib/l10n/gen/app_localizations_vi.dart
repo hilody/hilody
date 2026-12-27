@@ -11546,9 +11546,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsWebBack => 'Quay lại';
 
   @override
-  String get pluginsWebHome => 'Trang chủ · Sắp có';
-
-  @override
   String get pluginsWebFailedTitle => 'Không mở được trang';
 
   @override
@@ -11611,7 +11608,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsWebLinkCopied => 'Đã chép link';
 
   @override
-  String get pluginsWebShare => 'Chia sẻ link…';
+  String get pluginsWebShare => 'Chia sẻ link';
 
   @override
   String get pluginsWebClear => 'Xoá dữ liệu trang web';
@@ -11704,6 +11701,36 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsCookieReadFailed => 'Không đọc được cookie';
+
+  @override
+  String get pluginsWebForward => 'Đi tới';
+
+  @override
+  String pluginsWebShowBars(String host) {
+    return 'Hiện thanh công cụ, $host';
+  }
+
+  @override
+  String get pluginsWebShareFailed => 'Không mở được bảng chia sẻ';
+
+  @override
+  String get pluginsWebMinimise => 'Thu nhỏ';
+
+  @override
+  String get pluginsWebTapReload => 'Chạm để tải lại';
+
+  @override
+  String get pluginsWebCloseStrip => 'Đóng trang web';
+
+  @override
+  String pluginsWebStripLabelNameOnly(String title) {
+    return 'Trang web $title';
+  }
+
+  @override
+  String pluginsWebStripLabel(String title, String host) {
+    return 'Trang web $title, $host';
+  }
 
   @override
   String get fontsBuiltInTitle => 'Có sẵn';

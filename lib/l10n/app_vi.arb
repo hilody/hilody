@@ -8745,7 +8745,6 @@
   "pluginsWebBadAddress": "Địa chỉ không hợp lệ",
   "pluginsWebHttpsOnly": "Hilody chỉ mở trang https",
   "pluginsWebBack": "Quay lại",
-  "pluginsWebHome": "Trang chủ · Sắp có",
   "pluginsWebFailedTitle": "Không mở được trang",
   "pluginsWebFailedBody": "{host} không trả lời. Thử lại sau, hoặc mở bằng trình duyệt.",
   "@pluginsWebFailedBody": {
@@ -8785,7 +8784,7 @@
   "pluginsWebMenu": "Tùy chọn",
   "pluginsWebCopyLink": "Chép link",
   "pluginsWebLinkCopied": "Đã chép link",
-  "pluginsWebShare": "Chia sẻ link…",
+  "pluginsWebShare": "Chia sẻ link",
   "pluginsWebClear": "Xoá dữ liệu trang web",
   "pluginsWebClearTitle": "Xoá dữ liệu trang web?",
   "pluginsWebClearBody": "Xoá cookie và dữ liệu đăng nhập của mọi trang đã mở trong Hilody. Bạn sẽ bị đăng xuất khỏi các trang đó. Nhạc và cài đặt plugin không đổi.",
@@ -8825,6 +8824,21 @@
   "pluginsCookieClearBody": "Bạn có thể bị đăng xuất khỏi {host}.",
   "pluginsCookieFailed": "Không đổi được hết cookie",
   "pluginsCookieReadFailed": "Không đọc được cookie",
+  "pluginsWebForward": "Đi tới",
+  "pluginsWebShowBars": "Hiện thanh công cụ, {host}",
+  "@pluginsWebShowBars": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsWebShareFailed": "Không mở được bảng chia sẻ",
+  "pluginsWebMinimise": "Thu nhỏ",
+  "pluginsWebTapReload": "Chạm để tải lại",
+  "pluginsWebCloseStrip": "Đóng trang web",
+  "pluginsWebStripLabelNameOnly": "Trang web {title}",
+  "pluginsWebStripLabel": "Trang web {title}, {host}",
   "fontsBuiltInTitle": "Có sẵn",
   "fontsBuiltInHint": "Chữ Hán, Hàn, Nhật và emoji luôn dùng phông của hệ thống.",
   "fontsDefaultSuffix": " · mặc định",

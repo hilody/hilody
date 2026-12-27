@@ -12485,9 +12485,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsWebBack => 'Back';
 
   @override
-  String get pluginsWebHome => 'Home · Coming soon';
-
-  @override
   String get pluginsWebFailedTitle => 'Can’t open the page';
 
   @override
@@ -12550,7 +12547,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsWebLinkCopied => 'Link copied';
 
   @override
-  String get pluginsWebShare => 'Share link…';
+  String get pluginsWebShare => 'Share link';
 
   @override
   String get pluginsWebClear => 'Clear website data';
@@ -12650,6 +12647,36 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsCookieReadFailed => 'Couldn\'t read the cookies';
+
+  @override
+  String get pluginsWebForward => 'Forward';
+
+  @override
+  String pluginsWebShowBars(String host) {
+    return 'Show the toolbar, $host';
+  }
+
+  @override
+  String get pluginsWebShareFailed => 'Couldn’t open the share sheet';
+
+  @override
+  String get pluginsWebMinimise => 'Minimise';
+
+  @override
+  String get pluginsWebTapReload => 'Tap to reload';
+
+  @override
+  String get pluginsWebCloseStrip => 'Close the web page';
+
+  @override
+  String pluginsWebStripLabelNameOnly(String title) {
+    return 'Web page $title';
+  }
+
+  @override
+  String pluginsWebStripLabel(String title, String host) {
+    return 'Web page $title, $host';
+  }
 
   @override
   String get fontsBuiltInTitle => 'Built in';
