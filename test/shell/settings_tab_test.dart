@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
+import 'package:hilody/src/library/state/cloud/cloud_accounts_providers.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
@@ -28,6 +29,21 @@ Future<(ProviderContainer, GoRouter)> _pump(
       hasCurrentTrackProvider.overrideWith((ref) => true),
       // The real lookup drops ids that are not in the library.
       selectionSummaryProvider.overrideWith((ref) => const Stream.empty()),
+      // Enough accounts of an unknown kind for their list to scroll.
+      cloudAccountsProvider.overrideWith(
+        (ref) => Stream.value([
+          for (var i = 0; i < 20; i++)
+            (
+              uid: 'a$i',
+              kind: 'gone',
+              name: 'Account $i',
+              account: null,
+              root: null,
+              addedAt: 0,
+              lastScanAt: null,
+            ),
+        ]),
+      ),
     ],
   );
   return (c, c.read(routerProvider));
@@ -37,6 +53,40 @@ void _expectDock({required bool shown}) {
   final matcher = shown ? findsOneWidget : findsNothing;
   expect(find.byType(MiniPlayer), matcher);
   expect(bottomBar(), matcher);
+}
+
+/// Scrolls the page's list to its end, pushes [over] and pops it: the list must
+/// not move, and [last] must stay above the mini player.
+Future<void> _expectEndKept(
+  WidgetTester tester,
+  GoRouter router, {
+  required Finder last,
+  required String over,
+}) async {
+  final list = find.byType(ListView);
+  await tester.drag(list, const Offset(0, -5000));
+  await tester.pumpAndSettle();
+  final position = tester
+      .state<ScrollableState>(
+        find.descendant(of: list, matching: find.byType(Scrollable)).first,
+      )
+      .position;
+  final end = position.pixels;
+  expect(end, greaterThan(0));
+  final row = tester.getRect(last);
+
+  router.push(over);
+  await tester.pumpAndSettle();
+  _expectDock(shown: false);
+  router.pop();
+  await tester.pumpAndSettle();
+
+  expect(position.pixels, end);
+  expect(tester.getRect(last), row);
+  expect(
+    row.bottom,
+    lessThanOrEqualTo(tester.getTopLeft(find.byType(MiniPlayer)).dy),
+  );
 }
 
 void main() {
@@ -97,6 +147,63 @@ void main() {
     _expectDock(shown: true);
     await unmountApp(tester);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('the root scrolled to its end stays there under a page', (
+    tester,
+  ) async {
+    final (_, router) = await _pump(tester);
+    await openSettings(tester);
+    await _expectEndKept(
+      tester,
+      router,
+      last: find.text('About'),
+      over: '/settings/about',
+    );
+    await unmountApp(tester);
+  });
+
+  testWidgets('a list of another tab stays at its end under a plugin page', (
+    tester,
+  ) async {
+    final (_, router) = await _pump(tester);
+    router.go('/online/cloud/unsupported');
+    await tester.pumpAndSettle();
+    await _expectEndKept(
+      tester,
+      router,
+      last: find.text('Account 19'),
+      over: PluginPaths.plugin('x'),
+    );
+    await unmountApp(tester);
+  });
+
+  testWidgets('a list left in another tab stays at its end while a page below '
+      'Settings is open', (tester) async {
+    final (_, router) = await _pump(tester);
+    router.go('/online/cloud/unsupported');
+    await tester.pumpAndSettle();
+    final list = find.byType(ListView);
+    await tester.drag(list, const Offset(0, -5000));
+    await tester.pumpAndSettle();
+    ScrollPosition position() => tester
+        .state<ScrollableState>(
+          find.descendant(of: list, matching: find.byType(Scrollable)).first,
+        )
+        .position;
+    final end = position().pixels;
+
+    router.go('/settings');
+    await tester.pumpAndSettle();
+    router.push('/settings/about');
+    await tester.pumpAndSettle();
+    router.pop();
+    await tester.pumpAndSettle();
+    router.go('/online/cloud/unsupported');
+    await tester.pumpAndSettle();
+
+    expect(position().pixels, end);
+    await unmountApp(tester);
+  });
 
   testWidgets('a plugin page pushed from Online has no dock until it is left', (
     tester,
