@@ -172,6 +172,16 @@ List<String> _stack(ProviderContainer c) => [
     m.matchedLocation,
 ];
 
+Future<void> _pushEdit(WidgetTester tester, ProviderContainer c) async {
+  final router = c.read(routerProvider);
+  unawaited(
+    router.routerDelegate.navigatorKey.currentState!.push(
+      MaterialPageRoute<void>(builder: (_) => const _Edit()),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
 String _top(ProviderContainer c) => c
     .read(routerProvider)
     .routerDelegate
@@ -260,13 +270,7 @@ void main() {
   testWidgets('an unsaved edit stays under it, and going to the artist asks '
       'first', (tester) async {
     final c = await _app(tester);
-    final router = c.read(routerProvider);
-    unawaited(
-      router.routerDelegate.navigatorKey.currentState!.push(
-        MaterialPageRoute<void>(builder: (_) => const _Edit()),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await _pushEdit(tester, c);
     await tester.enterText(find.byType(TextField), 'edited');
     await tester.pumpAndSettle();
     await _tapPill(tester);
@@ -495,8 +499,8 @@ void main() {
     tester,
   ) async {
     final c = await _app(tester);
-    openChatPage(c.read(routerProvider));
-    await tester.pumpAndSettle();
+    // Not the chat: on a desktop its page goes, and would take this one along.
+    await _pushEdit(tester, c);
     await _tapPill(tester);
     tester.view.physicalSize = const Size(800, 400);
     await tester.pumpAndSettle();
