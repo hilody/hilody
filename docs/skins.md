@@ -173,7 +173,8 @@ ignored.
 
 | Key | Value | Default |
 |---|---|---|
-| `reveal` | `sweep` (words filled as they are sung) \| `type` (a line is typed as code) | `sweep` |
+| `reveal` | `sweep` (words filled as they are sung) \| `type` (a line is typed as code) \| `bounce` (a ball bounces from word to word, each word lighting whole as it is touched) | `sweep` |
+| `ball` | `dot` \| `{ "image": "assets/…" }`; needs `bounce`. A picture that does not decode gives the dot | `dot` |
 | `past`, `upcoming` | `dim` \| `hide`; a hidden line keeps its place, stays readable to a screen reader and shows while the user scrolls. On the deck a hidden side has no lines at all; nothing is hidden in lyrics without times | `dim`; `upcoming` is `hide` with `type` |
 | `activeLine` | how the sung line is marked, on the lyrics screen only: `fill` (rounded, `colors.line`) \| `band` (across the list with a bar in the accent) \| `marker` (behind each row of the words) \| `fade` (a fill fading from the left, with the bar) \| `none`. Centred words get no bar, and `fade` fades to both sides | `fill` |
 | `colors.primary` | theme role or `#rrggbb`: the accent (caret, bar, the sung words of a scene). May stand alone, the ground then follows the cover | the app's |
@@ -207,6 +208,25 @@ animations off each word lights at once; typed code is then whole at once, and
 with `activeWord` the mark still moves from word to word. The `marker` of typed code runs as far as the words are typed, with or
 without `activeWord`.
 
+With `"reveal": "bounce"` (lyrics with word times only; elsewhere the lines are
+as without it):
+
+- The ball is of `colors.primary`, else of the accent; on a ground of its own
+  `primary` is read against `colors.line` too. A picture is drawn about a third
+  larger than the dot.
+- Rows are 1.6 times the font size tall (the rows added under them stay 1.3),
+  and a line with readings above its words has some room over them.
+- The ball falls onto the first word of the song and of a line after a stretch
+  without words or word times, and is gone as soon as such a stretch or line is
+  the current one. It passes under the letters, except over an `activeLine:
+  "marker"`, which is opaque and would hide it.
+- On the Now Playing deck it stands on the sung line only: nothing falls, it
+  comes in on the first word and fades out as the next line comes. A line too
+  long for its two rows rolls the word landed on to the top. There is none with
+  large text.
+- There is none with animations off (the words still light), nor over a
+  translation shown in place of the words. The still preview picture shows it.
+
 Only with `"reveal": "type"`:
 
 | Key | Value | Default |
@@ -231,7 +251,7 @@ picture is complete on its own: `played` replaces `rest` above the lit edge, it
 is not drawn over it. Only `align`, `font`, `reveal: "sweep"` and
 `colors.primary` (also under `dark`) go with it.
 
-Images are at most 96 pixels a side. Control and direction characters are
+Images (`caret`, `pictures`, `ball`) are at most 96 pixels a side. Control and direction characters are
 removed from every string; right-to-left text and unpaired surrogates are
 refused.
 

@@ -528,6 +528,17 @@ the previous availability. Errors are reported through `DictStatus`.
     `LyricsWordPaint`; its floors and the colour of the added rows go down in
     `LyricsDimFloor`. A skin's `align` goes over the setting
     (`LyricsStyleLook.aligned`), except low on the deck.
+  - **Bouncing ball** (`reveal: "bounce"`): `lyric_hops.dart` (pure) holds the
+    touches of the song and gives where the ball is at a time; `BounceBall`
+    (`bounce_ball.dart`) draws it on a layer of its own in the row that holds
+    it (`ballLine`: the sung line, else the next timed one it falls onto) and
+    asks the rows built where their words stand (`KTextSweep.placeOf`). The
+    words are swept as spans of no length, so they are painted only on a touch.
+    While the clock runs, the ball in the air is drawn on every frame between
+    its ticks (`LyricClock.now`); at rest or paused it asks for no frame, and
+    looks once more 400 ms after the last tick, when rows that roll have
+    stopped. The clock runs on to the next line (`clockRange`, `introRange`,
+    and `deckSpan` on the deck).
   - **Scrolling scene** (`scene_look.dart`, `scene_layer.dart`): a `list` skin
     with a `scene` is the list without its fills, over two tiled pictures 168 dp
     wide along the right edge. `rest` (tinted) lies below the lit edge and
