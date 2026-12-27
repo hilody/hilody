@@ -693,6 +693,27 @@ void main() {
       ]) {
         expect(drawn([_user(1, 'hi'), stopped(2), retry]), [3]);
       }
+      // A round that only called a tool is complete without text: it hides the
+      // cut text while the retry goes on, not once that has failed or stopped.
+      final toolRound = _answer(3, '');
+      expect(drawn([_user(1, 'hi'), stopped(2), toolRound]), isEmpty);
+      for (final state in [AiMessageState.error, AiMessageState.stopped]) {
+        expect(
+          drawn([
+            _user(1, 'hi'),
+            stopped(2),
+            toolRound,
+            _answer(4, '', state: state),
+          ]),
+          contains(2),
+        );
+      }
+      // Stops before any text do not pile up.
+      final empty = [
+        for (final id in [3, 4, 5])
+          _answer(id, '', state: AiMessageState.stopped),
+      ];
+      expect(drawn([_user(1, 'hi'), stopped(2), ...empty]), [2, 5]);
     });
   });
 }

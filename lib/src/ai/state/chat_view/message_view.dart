@@ -272,7 +272,7 @@ List<ChatItem> chatItemsOf(
         final replaced =
             m.state == AiMessageState.stopped &&
             !failed &&
-            _answeredAgain(messages, i);
+            _answeredAgain(messages, i, hasText: hasText);
         // A round that only called tools has no text to draw.
         if (!replaced &&
             (live || m.state == AiMessageState.stopped || hasText)) {
@@ -300,21 +300,24 @@ List<ChatItem> chatItemsOf(
   return items;
 }
 
-/// Whether a newer answer follows [from] before the next user message: a
-/// failed or empty retry is not one.
-bool _answeredAgain(List<AiMessage> messages, int from) {
-  for (var j = from + 1; j < messages.length; j++) {
-    final role = messages[j].role;
-    if (role == AiMessageRole.user) return false;
-    final m = messages[j];
-    if (role == AiMessageRole.assistant &&
-        (m.state == AiMessageState.streaming ||
-            m.state == AiMessageState.complete ||
-            displayText(m).trim().isNotEmpty)) {
-      return true;
-    }
+/// Whether a newer answer replaces the stopped one at [from], looking up to the
+/// next user message. Cut text goes only for new text or a round still on its
+/// way: a retry that called a tool and then failed brought none. A stop before
+/// any text ([hasText] false) goes for whatever came after it.
+bool _answeredAgain(
+  List<AiMessage> messages,
+  int from, {
+  required bool hasText,
+}) {
+  AiMessage? last;
+  for (final m in messages.skip(from + 1)) {
+    if (m.role == AiMessageRole.user) break;
+    if (m.role != AiMessageRole.assistant) continue;
+    if (!hasText || displayText(m).trim().isNotEmpty) return true;
+    last = m;
   }
-  return false;
+  return last?.state == AiMessageState.streaming ||
+      last?.state == AiMessageState.complete;
 }
 
 String? _nextModel(List<AiMessage> messages, int from) {

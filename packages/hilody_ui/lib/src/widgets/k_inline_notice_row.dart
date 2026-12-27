@@ -15,7 +15,7 @@ enum KInlineNoticeSlot { icon, text, action, trailing }
 /// intrinsic widths (text scale, font and button style included), measured
 /// against the incoming constraints in the render object itself, so the widget
 /// works under any parent, intrinsic-sizing ones included. Used by the notice
-/// only; not exported.
+/// and `KMinTextRow`; not exported.
 class KInlineNoticeRow
     extends SlottedMultiChildRenderObjectWidget<KInlineNoticeSlot, RenderBox> {
   const KInlineNoticeRow({
