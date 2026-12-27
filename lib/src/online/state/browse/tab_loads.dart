@@ -25,7 +25,7 @@ class TabLoads extends LazyLoads {
   /// Tabs whose next page was asked for during their reload.
   final _owedNext = <int>{};
 
-  /// Loads the next page of the flat list of tab [i], only when nothing
+  /// Loads the next page of tab [i], only when nothing
   /// ran or failed there: a failed page waits for [retryNext], so scrolling
   /// never asks again by itself.
   void loadNext(int i) => _startNext(i, retry: false);
@@ -40,7 +40,7 @@ class TabLoads extends LazyLoads {
     final call = tab?.call;
     if (s == null || state is! TabLoaded || call == null) return;
     final token = state.next;
-    if (token == null || state.content is! TabFlat) return;
+    if (token == null) return;
     // The token belongs to the list the reload is about to replace.
     if (state.refreshing) {
       _owedNext.add(i);

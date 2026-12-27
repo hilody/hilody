@@ -32,11 +32,12 @@ up before it reaches `main`:
    or pub refuses; `hilody_source_api` alone is fine.
 2. Open a pull request in `hilody-cloud`; its CI must pass.
 3. If it changes a `lib/`, open a draft pull request here that pins the last commit of that
-   branch. Every job must pass except `Source pin` and `Gate`. Link the draft in the
+   branch: set `ref`, remove `pubspec_overrides.yaml`, run `flutter pub get` and commit the
+   lock. Every job must pass except `Source pin` and `Gate`. Link the draft in the
    `hilody-cloud` pull request. A change to tests or docs only skips this step.
 4. Merge the `hilody-cloud` pull request.
-5. Pin the commit that is now on `main`, remove `pubspec_overrides.yaml`, run
-   `flutter pub get` and commit the lock. Merge when every job passes, `Source pin` included.
+5. Pin the commit that is now on `main` the same way. Merge when every job passes,
+   `Source pin` included.
 
 ## Track edits across sync and moves
 

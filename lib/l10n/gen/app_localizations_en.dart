@@ -8854,7 +8854,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsDialogLog => 'Log';
 
   @override
-  String get lyricsDialogBack => 'Back to the sung line';
+  String get lyricsDialogBack => 'Back';
 
   @override
   String get lyricsDialogNext => 'Next';
@@ -11887,6 +11887,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsAbilityFindLyrics => 'Find lyrics';
+
+  @override
+  String get pluginsAbilitySynced => 'Line by line';
 
   @override
   String get pluginsAbilityWordTimed => 'Word by word (karaoke)';

@@ -462,6 +462,18 @@ void main() {
       },
     );
 
+    test('parses the synced flag; missing is false, also next to wordTimed; '
+        'a number is refused', () {
+      bool? flag(Object block) =>
+          parseOk(validManifest()..['lyrics'] = block).lyrics?.synced;
+      expect(flag({'synced': true}), isTrue);
+      expect(flag({'wordTimed': true}), isFalse);
+      expectInvalid(
+        validManifest()..['lyrics'] = {'synced': 1},
+        'lyrics.synced',
+      );
+    });
+
     test('refuses lyrics block on streaming without script.lyrics', () {
       final json = streamingManifest()..['lyrics'] = {'romanized': true};
       expectInvalid(json, 'lyrics');

@@ -8028,7 +8028,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsDialogLog => 'Nhật ký';
 
   @override
-  String get lyricsDialogBack => 'Về câu đang hát';
+  String get lyricsDialogBack => 'Quay lại';
 
   @override
   String get lyricsDialogNext => 'Câu sau';
@@ -10993,6 +10993,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsAbilityFindLyrics => 'Tìm lời';
+
+  @override
+  String get pluginsAbilitySynced => 'Theo câu';
 
   @override
   String get pluginsAbilityWordTimed => 'Theo chữ (karaoke)';

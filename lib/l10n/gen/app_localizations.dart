@@ -11649,7 +11649,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsDialogBack.
   ///
   /// In en, this message translates to:
-  /// **'Back to the sung line'**
+  /// **'Back'**
   String get lyricsDialogBack;
 
   /// No description provided for @lyricsDialogNext.
@@ -16372,6 +16372,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Find lyrics'**
   String get pluginsAbilityFindLyrics;
+
+  /// No description provided for @pluginsAbilitySynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Line by line'**
+  String get pluginsAbilitySynced;
 
   /// No description provided for @pluginsAbilityWordTimed.
   ///

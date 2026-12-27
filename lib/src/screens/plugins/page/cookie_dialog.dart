@@ -44,7 +44,7 @@ Future<void> showCookieDialog(
       onClearAll: () async {
         // A minimised page lives on and would write its cookies back.
         await webPage?.close();
-        await container.read(webSessionProvider.notifier).revokeHost(url.host);
+        await container.read(webSessionProvider.notifier).revokeSite(url.host);
       },
     ),
   );
@@ -178,7 +178,8 @@ class _CookieDialogState extends State<_CookieDialog>
             actionsAlignment: MainAxisAlignment.spaceBetween,
             actions: [
               TextButton(
-                onPressed: busy || nothing ? null : _clear,
+                // Never off for an empty jar: a site may keep localStorage only.
+                onPressed: busy ? null : _clear,
                 child: Text(l10n.pluginsCookieClearAll),
               ),
               OverflowBar(
