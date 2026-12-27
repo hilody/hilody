@@ -8,7 +8,9 @@ import '../state/playback_providers.dart';
 import '../state/track_info_providers.dart';
 import 'track_cover.dart';
 
-/// The cover of the current song.
+/// The cover of the current song. Whatever its [dimension], the picture is
+/// decoded for a card, so one form can take over from the other without
+/// loading it again.
 class CurrentTrackCover extends ConsumerWidget {
   const CurrentTrackCover({
     super.key,
@@ -29,6 +31,7 @@ class CurrentTrackCover extends ConsumerWidget {
       art: TrackArt.ofOrNone(info),
       size: CoverSize.thumb,
       dimension: dimension,
+      decodeSize: KMediaCard.coverSize,
       radius: radius,
       circle: circle,
     );

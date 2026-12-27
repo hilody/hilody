@@ -122,7 +122,7 @@ class _MiniCardLayerState extends ConsumerState<MiniCardLayer> {
   void _setUp(MiniCardDragRecognizer r) {
     r
       ..onLock = (lock) {
-        // The long press already opened the queue: the rest of this touch
+        // The long press has done its part: the rest of this touch
         // does nothing (a drag that locks after it never starts).
         if (_longPressed) return;
         _lock = lock;

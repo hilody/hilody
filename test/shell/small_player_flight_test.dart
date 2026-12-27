@@ -9,6 +9,7 @@ import 'package:hilody/src/playback/ui/current_track_cover.dart';
 import 'package:hilody/src/playback/state/small_player_providers.dart';
 import 'package:hilody/src/playback/ui/mini_player.dart';
 import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/shell/state/mobile_sidebar_state.dart';
 import 'package:hilody/src/shell/ui/small_player_swap.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -191,6 +192,11 @@ void main() {
           (tester, c) async => c.read(nowPlayingPanelProvider.notifier).open(),
         ),
         (
+          'the sidebar opens',
+          (tester, c) async =>
+              c.read(mobileSidebarOpenProvider.notifier).open(),
+        ),
+        (
           'the style changes again',
           (tester, c) async =>
               c.read(smallPlayerProvider.notifier).set(SmallPlayer.bubble),
@@ -216,7 +222,12 @@ void main() {
   testWidgets('lets touches through to what it flies over', (tester) async {
     final c = await app(tester);
     await toCard(tester);
-    await tester.tapAt(cardRect(tester).center);
+    for (var ms = 0; ms < 200; ms += 20) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    final under = tester.getRect(ground).intersect(cardRect(tester));
+    expect(under.shortestSide, greaterThan(20));
+    await tester.tapAt(under.center);
     await tester.pump();
     expect(c.read(nowPlayingPanelProvider).open, isTrue);
     await tester.pumpAndSettle();
@@ -226,13 +237,9 @@ void main() {
   testWidgets('a screen reader turns the pill into the card', (tester) async {
     final handle = tester.ensureSemantics();
     final c = await app(tester);
-    final node = tester.getSemantics(find.bySemanticsLabel('Open Now Playing'));
-    tester.binding.pipelineOwner.semanticsOwner!.performAction(
-      node.id,
-      SemanticsAction.customAction,
-      CustomSemanticsAction.getIdentifier(
-        const CustomSemanticsAction(label: 'Change style'),
-      ),
+    tester.semantics.customAction(
+      find.semantics.byLabel('Open Now Playing'),
+      const CustomSemanticsAction(label: 'Change style'),
     );
     await tester.pumpAndSettle();
     expect(c.read(smallPlayerProvider), SmallPlayer.card);

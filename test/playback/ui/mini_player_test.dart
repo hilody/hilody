@@ -754,17 +754,15 @@ void main() {
       final hosts = <UiHost>[];
       await pump(tester, hosts: hosts);
       final host = hosts.single;
-      final node = tester.getSemantics(
-        find.byWidgetPredicate(
-          (w) => w is Semantics && w.properties.label == 'Player',
+      const action = CustomSemanticsAction(label: 'Switch to bubble');
+      final id = CustomSemanticsAction.getIdentifier(action);
+      tester.semantics.customAction(
+        find.semantics.byPredicate(
+          (n) =>
+              n.getSemanticsData().customSemanticsActionIds?.contains(id) ??
+              false,
         ),
-      );
-      tester.binding.pipelineOwner.semanticsOwner!.performAction(
-        node.id,
-        SemanticsAction.customAction,
-        CustomSemanticsAction.getIdentifier(
-          const CustomSemanticsAction(label: 'Switch to bubble'),
-        ),
+        action,
       );
       await tester.pump();
       expect(host.container.read(smallPlayerProvider), SmallPlayer.bubble);

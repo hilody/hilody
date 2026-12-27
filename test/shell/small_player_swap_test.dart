@@ -6,10 +6,10 @@ import 'package:hilody/src/playback/ui/mini_player.dart';
 import 'package:hilody/src/playback/ui/transport_buttons.dart';
 import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody/src/shell/ui/chat_host_shell.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../ai/ui/support/chat_ui_support.dart';
 import '../library/ui/support/ui_harness.dart' show unmountApp;
+import '../support/memory_settings_store.dart';
 import 'support/bubble_support.dart';
 
 /// Holds the pill's cover.
@@ -50,6 +50,33 @@ void main() {
       await unmountApp(tester);
     });
   }
+
+  testWidgets('the hold that brings the card leaves nothing of the pill '
+      'behind to tuck', (tester) async {
+    final store = MemorySettingsStore();
+    await store.write('appearance.bubble_buttons', 'both');
+    await pumpBubbleApp(tester, settings: store, hideAfter: 3);
+    await _hold(tester);
+    expect(bubblePlayer, findsNothing);
+    await tester.pump(const Duration(seconds: 4));
+    expect(tester.takeException(), isNull);
+    await unmountApp(tester);
+  });
+
+  testWidgets('with the keyboard up the holds go round without the card', (
+    tester,
+  ) async {
+    final c = await pumpBubbleApp(tester);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    for (final shown in ['n', 'pn', '']) {
+      await _hold(tester);
+      expect(_skips(), shown);
+    }
+    expect(c.read(smallPlayerProvider), SmallPlayer.bubble);
+    await unmountApp(tester);
+  });
 
   testWidgets('in the chat and on a Settings page the holds go round without '
       'the card', (tester) async {

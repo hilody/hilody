@@ -254,7 +254,8 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   chat location while mobile Now Playing is open.
 - **MiniPlayer (`lib/src/playback/ui/mini_player.dart`):** shown on mobile when
   `hasCurrentTrackProvider` is true. `MiniCardDragRecognizer` arbitrates tap
-  (open panel), hold (open queue), horizontal swipe (`MiniPlayerCarousel` via
+  (open panel), hold (open queue; on the cover, switch to the floating pill),
+  horizontal swipe (`MiniPlayerCarousel` via
   `neighboursOf`), pull up (panel drag), and pull down (`MiniPlayerVertical` ->
   `clearQueue`), yielding to `MiniSeekBand` and system gesture insets.
 - **Mobile Now Playing (`mobile_player_panel.dart`, `lib/src/screens/now_playing/ui/mobile/`):**

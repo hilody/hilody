@@ -15,7 +15,8 @@ const _pillRadius = BorderRadius.all(Radius.circular(KPillGeometry.height / 2));
 
 /// Draws the change between the card and the floating pill: the block and the
 /// cover fly from the one left to where the other really stands. It works in
-/// global coordinates: lay it over the whole app, above both. Anything else that happens drops the flight.
+/// global coordinates: lay it over the whole app, above both. Anything else
+/// that happens drops the flight.
 class SmallPlayerSwapFlight extends ConsumerStatefulWidget {
   const SmallPlayerSwapFlight({super.key, required this.pages});
 
