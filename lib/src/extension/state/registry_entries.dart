@@ -401,6 +401,29 @@ class CloudSignOutTexts {
   final String Function(BuildContext context, String name)? done;
 }
 
+/// What removing a folder of a source from the Library says. A null one keeps
+/// the common text.
+class CloudFolderRemoveTexts {
+  const CloudFolderRemoveTexts({
+    required this.hint,
+    required this.detail,
+    this.body,
+    this.confirm,
+  });
+
+  /// Under the menu row: what stays at the server.
+  final String hint;
+
+  /// The second paragraph of the question: what stays at the server.
+  final String detail;
+
+  /// The first paragraph of the question: what leaves the Library.
+  final String? body;
+
+  /// The button that removes; a few words.
+  final String? confirm;
+}
+
 /// A cloud source and how the app shows it.
 class CloudSourceEntry {
   const CloudSourceEntry({
@@ -421,6 +444,8 @@ class CloudSourceEntry {
     this.about,
     this.folderRow,
     this.folderRemoveTexts,
+    this.libraryEmptyText,
+    this.needsLoginText,
     this.libraryAddRows,
     this.rootTop,
     this.rootEmpty,
@@ -483,8 +508,10 @@ class CloudSourceEntry {
   /// give the same one show it once.
   final ({String title, String text}) Function(BuildContext context)? about;
 
-  /// How a Library folder of an account looks on the account's page; `name` is
-  /// the stored one. Null = a folder with its path.
+  /// How a Library folder of an account looks on the account's page, on the
+  /// root page, at the head of its menu and in search results; `name` is the
+  /// stored one. Null = a folder with its path (its child counts on the root
+  /// page).
   final ({IconData icon, String title, String detail}) Function(
     BuildContext context,
     String folderKey,
@@ -492,14 +519,19 @@ class CloudSourceEntry {
   )?
   folderRow;
 
-  /// What removing a folder from the Library leaves at the server: `hint` under
-  /// the menu row, `detail` in the question. Null = the common ones (the files
-  /// stay there).
-  final ({String hint, String detail}) Function(
-    BuildContext context,
-    String folderKey,
-  )?
+  /// The words of removing a folder from the Library. Null = the common ones
+  /// (the files stay at the server).
+  final CloudFolderRemoveTexts Function(BuildContext context, String folderKey)?
   folderRemoveTexts;
+
+  /// The line under Library on the account page while it has no folder. Null =
+  /// the common one, which names "Add to library" of the ⋮ menu: a source with
+  /// [rootIsLibrary] has no folder to use it on.
+  final String Function(BuildContext context)? libraryEmptyText;
+
+  /// Why the account has to sign in again and how, wherever the app says so at
+  /// length. Null = the common lines about a refused password.
+  final String Function(BuildContext context)? needsLoginText;
 
   /// Rows that replace "add folder" under the Library folders of an account.
   /// Called on every build: it watches a provider through [ref] and leaves out

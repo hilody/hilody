@@ -348,6 +348,7 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
       }
       if (state.error?.kind == SourceErrorKind.authFailed) {
         return CloudNeedsLoginView(
+          kind: kind,
           accountName: account.name,
           onSignIn: () => openCloudAccountPage(context, kind.name, account.uid),
         );
@@ -583,8 +584,7 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
     final inserts = _inserts(state);
     // Rows the source puts between the songs take the fixed extent away.
     final between =
-        inserts != null &&
-        inserts.keys.any((at) => at <= files.length);
+        inserts != null && inserts.keys.any((at) => at <= files.length);
 
     Widget songRow(int i) {
       final file = files[i];
@@ -661,11 +661,21 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
                           liveKeys,
                           trailIds,
                         );
+                        // Below the root the folders are not Library ones.
+                        final look = state.trail.isEmpty
+                            ? kind.entry.folderRow?.call(
+                                context,
+                                entry.folder.id,
+                                entry.folder.name,
+                              )
+                            : null;
                         return FolderCloudRow(
                           key: ValueKey('folder:${entry.folder.id}'),
                           folder: entry.folder,
                           cover: cover,
                           trail: state.trail,
+                          look: look,
+                          showLibraryLine: !kind.entry.rootIsLibrary,
                           onTap: () => _openFolder(entry.folder),
                           onMenu: ({required viaKeyboard}) => unawaited(
                             openCloudFolderMenu(
@@ -676,6 +686,7 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
                               folder: entry.folder,
                               cover: cover,
                               trail: state.trail,
+                              look: look,
                               viaKeyboard: viaKeyboard,
                             ),
                           ),

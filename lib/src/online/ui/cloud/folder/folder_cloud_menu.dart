@@ -12,6 +12,8 @@ import '../../../../../l10n/gen/app_localizations.dart';
 // reuse-ok: ui-no-data: types FolderReceipt, FolderAdded, AlreadyCovered
 import '../../../../database/remote_library_folders.dart'
     show AlreadyCovered, FolderAdded, FolderReceipt;
+import '../../../../extension/state/registry_entries.dart'
+    show CloudFolderRemoveTexts;
 // reuse-ok: ui-no-data: CloudAccountRepository: addLibraryFolder, undoAdd
 import '../../../../library/data/cloud/cloud_account_repository.dart';
 // reuse-ok: ui-no-data: maxBrowseLibraryAdd
@@ -54,6 +56,7 @@ Future<void> openCloudFolderMenu(
   required LibraryFolderCover cover,
   required List<FolderTrailEntry> trail,
   String? parentPath,
+  FolderLook? look,
   bool viaKeyboard = false,
 }) {
   return presentMenuPage(context, (container, root) async {
@@ -61,12 +64,20 @@ Future<void> openCloudFolderMenu(
     final l10n = AppLocalizations.of(root);
     final headerPath =
         parentPath ?? [accountName, for (final t in trail) t.name].join(' › ');
-    final header = MenuHeader(
-      image: MenuImage.folder,
-      title: folder.name,
-      subtitle: headerPath,
-      note: folderCountText(l10n, folder),
-    );
+    final header = look == null
+        ? MenuHeader(
+            image: MenuImage.folder,
+            title: folder.name,
+            subtitle: headerPath,
+            note: folderCountText(l10n, folder),
+          )
+        : MenuHeader(
+            image: MenuImage.tile,
+            tileIcon: look.icon,
+            title: look.title,
+            subtitle: look.detail,
+            note: headerPath,
+          );
     final removeTexts = kind.entry.folderRemoveTexts?.call(root, folder.id);
     final row = switch (cover) {
       NoCover() => MenuItemSpec(
@@ -96,7 +107,7 @@ Future<void> openCloudFolderMenu(
             accountUid: accountUid,
             accountName: accountName,
             folder: folder,
-            detail: removeTexts?.detail,
+            texts: removeTexts,
           ),
         ),
       ),
@@ -274,7 +285,7 @@ Future<void> _removeFolder(
   required String accountUid,
   required String accountName,
   required CloudFolder folder,
-  String? detail,
+  CloudFolderRemoveTexts? texts,
 }) async {
   final l10n = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.maybeOf(context);
@@ -282,7 +293,7 @@ Future<void> _removeFolder(
     context,
     folderName: folder.name,
     accountName: accountName,
-    detail: detail,
+    texts: texts,
   );
   if (!confirmed) return;
   try {

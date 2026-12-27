@@ -136,8 +136,10 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   |---|---|
   | `lockedText`, `lapsedText` | the text of the locked page without Pro, and after a lapsed check |
   | `rescanTexts` | the line under "rescan everything", and what is said before it, which then asks first |
-  | `folderRow` | icon, title and second line of a folder in `CloudLibrarySection` |
-  | `folderRemoveTexts` | replace the lines about the server under "remove from library" and in its question |
+  | `folderRow` | icon, name and line 2 of a folder in `CloudLibrarySection`, on the root page, at the head of its ⋮ menu (the parent path moves to line 3) and in search results (instead of the parent path). On those rows line 3 counts the files as songs, and says "in the Library" only when not `rootIsLibrary` |
+  | `folderRemoveTexts` | `CloudFolderRemoveTexts`: the line under "remove from library" (`hint`), the question's line about the server (`detail`) and, optionally, its first line (`body`) and button (`confirm`) |
+  | `libraryEmptyText` | the line under Library on the account page while it has no folder; the common one names ⋮ "Add to library", which a `rootIsLibrary` source cannot offer |
+  | `needsLoginText` | the sentence of an account that has to sign in again, on the whole-page view and the account page's notice |
   | `libraryAddRows` | replaces "add folder" in `CloudLibrarySection` |
   | `rootTop`, `rootEmpty` | above the folders of an account's root page, and the whole page while it has none; rows under the folders are `folderInserts` |
   | `rootIsLibrary` | the root page lists the Library folders: a removed one leaves it at once, whatever the source still lists, and an added one has it read again |
