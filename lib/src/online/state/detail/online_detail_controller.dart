@@ -34,7 +34,7 @@ class OnlineDetailController extends Notifier<DetailState> {
 
   @override
   DetailState build() {
-    final scripts = ref.watch(onlineSourceScriptsProvider(_installId));
+    final scripts = watchPageScripts(ref, _installId);
     final row = ref.watch(installedPluginProvider(_installId)).value;
     if (scripts is! SourceReady ||
         row == null ||

@@ -62,6 +62,7 @@ void main() {
     String? synced,
     String? plain,
     bool instrumental = false,
+    int durationMs = 200000,
   }) async {
     final target = songTarget(id: t.value);
     await h.container
@@ -73,7 +74,7 @@ void main() {
           syncedText: synced,
           plainText: plain,
           instrumental: instrumental,
-          remoteDurationMs: 200000,
+          remoteDurationMs: durationMs,
           now: h.clock.millisecondsSinceEpoch,
         );
   }
@@ -122,8 +123,8 @@ void main() {
     expect(h.runner.callsOf(b, 'search'), 1);
   });
 
-  test('a higher source that failed first and answers plain later takes the '
-      'place of the lower plain one', () async {
+  test('a higher source that failed first and answers plain later does not '
+      'take the place of the plain one on screen', () async {
     var firstTry = true;
     h.runner.on(a, 'search', (_, _) {
       if (firstTry) {
@@ -138,18 +139,79 @@ void main() {
     await h.advance(const Duration(seconds: 5));
     expect(seen.last, 'plain:$b');
     await h.advance(const Duration(seconds: 90));
-    expect(seen.last, 'plain:$a');
+    expect(h.runner.callsOf(a, 'search'), 2);
+    expect(seen.last, 'plain:$b');
+  });
+
+  test('plain, then synced of another length, then synced of this recording: '
+      'each takes the screen once and the last ends the search', () async {
+    answerWith(a, plainText);
+    h.runner.answer(
+      b,
+      'search',
+      searchAnswer([searchItem(lyrics: syncedText, durationMs: 202000)]),
+    );
+    final c = await h.installLyrics('c');
+    answerWith(c, syncedText);
+    final d = await h.installLyrics('d');
+    answerWith(d, syncedText);
+    final seen = record(h.container);
+    h.play(t);
+    await h.advance(const Duration(seconds: 5));
+    expect(seen.where((s) => s.contains(':')).toSet().toList(), [
+      'plain:$a',
+      'synced:$b',
+      'synced:$c',
+    ]);
+    expect(seen.last, 'synced:$c');
+    expect(h.runner.callsOf(d), 0);
+    expect(wantedIdle(h.container), isFalse);
+  });
+
+  test('while a better result is looked for the lyrics say so', () async {
+    answerWith(a, plainText);
+    answerWith(b, syncedText);
+    final searching = <bool>[];
+    h.container.listen(trackLyricsProvider(t), (_, s) {
+      if (s is LyricsShown) searching.add(s.searching);
+    });
+    h.play(t);
+    await h.advance(const Duration(seconds: 5));
+    expect(searching.first, isTrue);
+    expect(searching.last, isFalse);
+  });
+
+  test('over synced lyrics of another length a "not found" older than 14 days '
+      'is not asked again', () async {
+    await cache(a, synced: syncedText, durationMs: 202000);
+    final target = songTarget(id: t.value);
+    await h.container
+        .read(onlineCacheStoreProvider)
+        .putNotFound(
+          target.cacheKey,
+          b,
+          now: h.clock
+              .subtract(const Duration(days: 15))
+              .millisecondsSinceEpoch,
+        );
+    final last = await h.installLyrics('c');
+    h.runner.answer(last, 'search', searchAnswer([]));
+    record(h.container);
+    h.play(t);
+    await h.advance(const Duration(seconds: 5));
+    expect(h.runner.callsOf(last, 'search'), 1);
+    expect(h.runner.callsOf(b), 0);
   });
 
   test('an instrumental result first ends the search', () async {
     h.runner.answer(a, 'search', searchAnswer([searchItem()]));
     h.runner.answer(a, 'lyrics', lyricsAnswer(instrumental: true));
-    answerWith(b, syncedText);
+    h.runner.blockUntilCancelled(b, 'search');
     final seen = record(h.container);
     h.play(t);
     await h.advance(const Duration(seconds: 5));
     expect(seen.last, 'instrumental:$a');
-    expect(h.runner.callsOf(b), 0);
+    expect(h.runner.cancelled.single.installId, b);
   });
 
   test('an instrumental result after plain lyrics changes nothing and closes '

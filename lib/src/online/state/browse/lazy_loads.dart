@@ -42,7 +42,7 @@ class LazyLoads extends HomeLoads {
       i,
       BrowseLane.lazy,
       gen(i),
-      (cancel) => client.lazy(scripts, call, cancel: cancel),
+      (cancel) => client.lazy(scripts, call, cancel: cancel, aiOptions: null),
       (r) => _applyLazy(i, section, r),
       section: section,
     );

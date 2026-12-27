@@ -125,7 +125,10 @@ void wantWordTimes(
       .want(
         target,
         fetchedAt: row.fetchedAt,
-        needReading: online.reading != null,
+        // A reading of another cut is not worth keeping over the right one.
+        needReading:
+            online.reading != null &&
+            sameRecording(online, target.query.duration),
         rejected: rejected,
       );
 }

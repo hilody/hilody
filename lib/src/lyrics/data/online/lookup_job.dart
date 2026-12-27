@@ -29,6 +29,9 @@ class LookupJob {
   /// fresh rows when it ends, and records no end from the old ones.
   bool dirty = false;
 
+  /// Makes the walk that goes take its next step now, not at its next answer.
+  void Function()? wake;
+
   /// Whether a walk that began at [startEpoch] is over: the job was restarted
   /// (`reset`) or nobody watches it any more. The service adds its own
   /// disposal to this.
