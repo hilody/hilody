@@ -5545,7 +5545,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsSeekBarStylesHint =>
-      'Dùng ở Now Playing và màn lời. Mini player và thanh phát nhạc giữ thanh phẳng.\n\nChạm để dùng ngay. Chạm lần nữa kiểu đang dùng hoặc chạm giữ bất kỳ kiểu nào để tuỳ chỉnh riêng kiểu đó.';
+      'Dùng ở Now Playing và màn lời. Mini player và thanh phát nhạc giữ thanh phẳng.\n\nChạm để dùng ngay. Chạm giữ một kiểu để dùng và mở Tuỳ chỉnh của kiểu đó.';
 
   @override
   String get settingsSeekBarFallbackMark => 'Kiểu dự phòng';
@@ -5576,9 +5576,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsSeekBarCustomiseClose => 'Đóng';
-
-  @override
-  String get settingsSeekBarSheetSubline => 'Kiểu có sẵn';
 
   @override
   String get settingsSeekBarDescBars => 'Vạch đứng vẽ từ dạng sóng của bài.';
@@ -5617,22 +5614,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get settingsSeekBarFallbackSwitch => 'Kiểu dự phòng ★';
-
-  @override
-  String get settingsSeekBarFallbackSwitchOn =>
-      'Đang dùng khi bài chưa có dạng sóng. Luôn cần một kiểu dự phòng: bật ở kiểu khác để thay.';
-
-  @override
-  String get settingsSeekBarFallbackSwitchOff =>
-      'Dùng kiểu này khi bài chưa có dạng sóng. Không đổi kiểu đang chọn.';
-
-  @override
-  String settingsSeekBarFallbackMoved(String style) {
-    return '★ Kiểu dự phòng: $style.';
-  }
-
-  @override
   String get settingsSeekBarRowStroke => 'Nét';
 
   @override
@@ -5643,9 +5624,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsSeekBarOptDashes => 'Đoạn';
-
-  @override
-  String get settingsSeekBarInUse => 'Đang dùng:';
 
   @override
   String get settingsSeekBarTune => 'Tuỳ chỉnh';
@@ -5662,6 +5640,11 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String settingsSeekBarNoticeNoWave(String fallback, String style) {
     return 'Bài này chưa có dạng sóng nên đang hiện kiểu dự phòng ★ $fallback. $style sẽ hiện ở bài có dạng sóng.';
+  }
+
+  @override
+  String settingsSeekBarNoticeSampleWave(String style) {
+    return 'Đang xem bằng dạng sóng mẫu. Bài này chưa có dạng sóng nên khi phát sẽ hiện ★ $style.';
   }
 
   @override
@@ -6525,11 +6508,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsSeekBarColourMine => 'Màu của tôi';
 
   @override
-  String get settingsSeekBarColourMineDesc =>
-      'Dùng phần Màu ở trang Thanh tua. Thông số bên dưới không đổi.';
-
-  @override
-  String get settingsSeekBarLockedOff => 'Tắt';
+  String get settingsSeekBarColourMineDesc => 'Theo mục Màu ở cuối trang.';
 
   @override
   String settingsLibraryExcludedRescanning(String name) {
@@ -16299,38 +16278,32 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get skinsSeekBarColourOwnDesc =>
-      'Giữ màu skin đặt. Đổi màu ở trang Thanh tua không ảnh hưởng kiểu này.';
-
-  @override
-  String get skinsSeekBarColourRoleOnly =>
-      'Skin này không đặt màu riêng nên theo phần Màu ở trang Thanh tua.';
+      'Mục Màu ở cuối trang không đổi skin này.';
 
   @override
   String get skinsSeekBarRemove => 'Gỡ skin';
+
+  @override
+  String skinsSeekBarRemoveNamed(String style) {
+    return 'Gỡ skin $style';
+  }
+
+  @override
+  String skinsSeekBarUnreadableDialogTitle(String style) {
+    return 'Không đọc được “$style”';
+  }
+
+  @override
+  String get skinsSeekBarUnreadableClose => 'Đóng';
+
+  @override
+  String get skinsSeekBarUnreadableTitle => 'Không đọc được skin.';
 
   @override
   String get skinsSeekBarLockedImage => 'Ảnh của skin';
 
   @override
   String get skinsSeekBarLockedLottie => 'Lottie của skin';
-
-  @override
-  String get skinsSeekBarLockedWaveEffect =>
-      'Luôn tắt với skin: hiệu ứng là của skin.';
-
-  @override
-  String get skinsSeekBarLockedFlatEffect =>
-      'Luôn tắt với skin: hiệu ứng (con trỏ, hạt, toả sáng) là của skin.';
-
-  @override
-  String get skinsSeekBarLockedImageReason => 'Skin dùng con trỏ ảnh riêng.';
-
-  @override
-  String get skinsSeekBarLockedLottieReason =>
-      'Skin dùng con trỏ Lottie riêng.';
-
-  @override
-  String get skinsSeekBarUnreadableTitle => 'Không đọc được skin.';
 
   @override
   String get skinsSeekBarUnreadableBroken =>

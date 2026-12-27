@@ -95,7 +95,7 @@
   "settingsSeekBarFlatCaption": "Every track, no waveform needed",
   "settingsSeekBarPreviewHint": "Tap or drag to try seeking · drag up to cancel",
   "settingsSeekBarStylesTitle": "Seek bar style",
-  "settingsSeekBarStylesHint": "Used in Now Playing and the lyrics screen. The mini player and the player bar keep the flat bar.\n\nTap a style to use it at once. Tap the style in use again or long-press any style to customise just that style.",
+  "settingsSeekBarStylesHint": "Used in Now Playing and the lyrics screen. The mini player and the player bar keep the flat bar.\n\nTap a style to use it at once. Long-press a style to use it and open its Customise.",
   "settingsSeekBarFallbackMark": "Fallback style",
   "settingsSeekBarCardSelectedHint": "{style}, in use. Tap to customise",
   "@settingsSeekBarCardSelectedHint": {
@@ -125,7 +125,6 @@
     }
   },
   "settingsSeekBarCustomiseClose": "Close",
-  "settingsSeekBarSheetSubline": "Built-in style",
   "settingsSeekBarDescBars": "Vertical bars drawn from the track's waveform.",
   "settingsSeekBarDescDots": "Columns of dots drawn from the track's waveform.",
   "settingsSeekBarDescLine": "A soft outline drawn from the track's waveform.",
@@ -149,22 +148,10 @@
       }
     }
   },
-  "settingsSeekBarFallbackSwitch": "Fallback style ★",
-  "settingsSeekBarFallbackSwitchOn": "Used while a track has no waveform. There is always one fallback: turn it on in another style to replace it.",
-  "settingsSeekBarFallbackSwitchOff": "Use this style while a track has no waveform. The style you chose does not change.",
-  "settingsSeekBarFallbackMoved": "★ Fallback style: {style}.",
-  "@settingsSeekBarFallbackMoved": {
-    "placeholders": {
-      "style": {
-        "type": "String"
-      }
-    }
-  },
   "settingsSeekBarRowStroke": "Stroke",
   "settingsSeekBarOptSolid": "Solid",
   "settingsSeekBarOptDots": "Dots",
   "settingsSeekBarOptDashes": "Dashes",
-  "settingsSeekBarInUse": "In use:",
   "settingsSeekBarTune": "Customise",
   "settingsSeekBarTuneFor": "Customise {style}",
   "@settingsSeekBarTuneFor": {
@@ -181,6 +168,14 @@
       "fallback": {
         "type": "String"
       },
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarNoticeSampleWave": "Drawn over a sample waveform. This track has none yet, so playing it shows ★ {style}.",
+  "@settingsSeekBarNoticeSampleWave": {
+    "placeholders": {
       "style": {
         "type": "String"
       }
@@ -697,8 +692,7 @@
   },
   "settingsSeekBarSheetColourRow": "Color",
   "settingsSeekBarColourMine": "My color",
-  "settingsSeekBarColourMineDesc": "Uses the Color section of the Seek bar page. The options below do not change.",
-  "settingsSeekBarLockedOff": "Off",
+  "settingsSeekBarColourMineDesc": "Follows the Color section at the bottom of the page.",
   "settingsLibraryExcludedRescanning": "Excluded “{name}” · rescanning",
   "@settingsLibraryExcludedRescanning": {
     "placeholders": {

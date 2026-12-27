@@ -93,7 +93,7 @@
   "settingsSeekBarFlatCaption": "Mọi bài, không cần dạng sóng",
   "settingsSeekBarPreviewHint": "Chạm hoặc kéo để thử tua · kéo lên để huỷ",
   "settingsSeekBarStylesTitle": "Kiểu thanh tua",
-  "settingsSeekBarStylesHint": "Dùng ở Now Playing và màn lời. Mini player và thanh phát nhạc giữ thanh phẳng.\n\nChạm để dùng ngay. Chạm lần nữa kiểu đang dùng hoặc chạm giữ bất kỳ kiểu nào để tuỳ chỉnh riêng kiểu đó.",
+  "settingsSeekBarStylesHint": "Dùng ở Now Playing và màn lời. Mini player và thanh phát nhạc giữ thanh phẳng.\n\nChạm để dùng ngay. Chạm giữ một kiểu để dùng và mở Tuỳ chỉnh của kiểu đó.",
   "settingsSeekBarFallbackMark": "Kiểu dự phòng",
   "settingsSeekBarCardSelectedHint": "{style}, đang dùng. Chạm để tuỳ chỉnh",
   "@settingsSeekBarCardSelectedHint": {
@@ -123,7 +123,6 @@
     }
   },
   "settingsSeekBarCustomiseClose": "Đóng",
-  "settingsSeekBarSheetSubline": "Kiểu có sẵn",
   "settingsSeekBarDescBars": "Vạch đứng vẽ từ dạng sóng của bài.",
   "settingsSeekBarDescDots": "Cột chấm vẽ từ dạng sóng của bài.",
   "settingsSeekBarDescLine": "Đường bao mềm vẽ từ dạng sóng của bài.",
@@ -147,22 +146,10 @@
       }
     }
   },
-  "settingsSeekBarFallbackSwitch": "Kiểu dự phòng ★",
-  "settingsSeekBarFallbackSwitchOn": "Đang dùng khi bài chưa có dạng sóng. Luôn cần một kiểu dự phòng: bật ở kiểu khác để thay.",
-  "settingsSeekBarFallbackSwitchOff": "Dùng kiểu này khi bài chưa có dạng sóng. Không đổi kiểu đang chọn.",
-  "settingsSeekBarFallbackMoved": "★ Kiểu dự phòng: {style}.",
-  "@settingsSeekBarFallbackMoved": {
-    "placeholders": {
-      "style": {
-        "type": "String"
-      }
-    }
-  },
   "settingsSeekBarRowStroke": "Nét",
   "settingsSeekBarOptSolid": "Liền",
   "settingsSeekBarOptDots": "Chấm",
   "settingsSeekBarOptDashes": "Đoạn",
-  "settingsSeekBarInUse": "Đang dùng:",
   "settingsSeekBarTune": "Tuỳ chỉnh",
   "settingsSeekBarTuneFor": "Tuỳ chỉnh {style}",
   "@settingsSeekBarTuneFor": {
@@ -184,6 +171,7 @@
       }
     }
   },
+  "settingsSeekBarNoticeSampleWave": "Đang xem bằng dạng sóng mẫu. Bài này chưa có dạng sóng nên khi phát sẽ hiện ★ {style}.",
   "settingsSeekBarColourTitle": "Màu",
   "settingsSeekBarColourHint": "Dùng chung cho mọi kiểu, trừ skin đang giữ màu riêng.",
   "settingsSeekBarColourReset": "Đặt lại màu: Màu app · Một màu",
@@ -695,8 +683,7 @@
   },
   "settingsSeekBarSheetColourRow": "Màu",
   "settingsSeekBarColourMine": "Màu của tôi",
-  "settingsSeekBarColourMineDesc": "Dùng phần Màu ở trang Thanh tua. Thông số bên dưới không đổi.",
-  "settingsSeekBarLockedOff": "Tắt",
+  "settingsSeekBarColourMineDesc": "Theo mục Màu ở cuối trang.",
   "settingsLibraryExcludedRescanning": "Đã loại trừ “{name}” · đang quét lại",
   "@settingsLibraryExcludedRescanning": {
     "placeholders": {

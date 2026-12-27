@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show clampDouble;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -27,17 +28,17 @@ import 'seek_bar_previews.dart';
 import 'seek_bar_skin_actions.dart';
 import 'seek_bar_skin_fallback_picker.dart';
 import 'seek_bar_skin_preview_tile.dart';
-import 'seek_bar_skin_sheet.dart';
+import 'seek_bar_skin_dialog.dart';
 import 'seek_bar_style_labels.dart';
-import 'seek_bar_style_sheet.dart';
+import 'seek_bar_tuning.dart';
 
 final _log = Logger('seek_bar_skins_page');
 
-/// Skins-backed Seek bar sub-page of Appearance: live preview, one row of
-/// built-ins followed by all installed skins (no cap) with the style in use
-/// described and tunable under it, ★ fallback row, and the shared Colour
-/// section. With [all], the grid of every style, which goes back once one is
-/// chosen.
+/// Skins-backed Seek bar sub-page of Appearance: the live preview card with the
+/// Tuỳ chỉnh block of the style in use in it, one row of built-ins followed by
+/// all installed skins (no cap) with the style in use described under it, ★
+/// fallback row, and the shared Colour section. With [all], the grid of every
+/// style, which goes back once one is chosen.
 class SeekBarSkinsPage extends ConsumerStatefulWidget {
   const SeekBarSkinsPage({super.key, this.all = false});
 
@@ -53,6 +54,19 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
   _ChoiceToast? _newestToast;
   bool _newestToastOnScreen = false;
 
+  /// The row of styles: the card above it changes height with the style, and
+  /// the row must not move from under the finger.
+  final _rowKey = GlobalKey();
+  final _headFocus = FocusNode(debugLabel: 'SeekTuneHead');
+
+  /// Slides what is under the card when scrolling cannot make up for it.
+  late final AnimationController _slide = AnimationController(
+    vsync: this,
+    duration: KMotion.lineFade,
+    value: 1,
+  );
+  double _slideBy = 0;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -62,33 +76,72 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
   @override
   void dispose() {
     _clock.dispose();
+    _slide.dispose();
+    _headFocus.dispose();
     super.dispose();
   }
 
-  void _customise(SeekBarStyle style) => showSeekBarStyleSheet(
-    context,
-    style: style,
-    clock: _clock,
-    returnFocus: FocusManager.instance.primaryFocus,
-  );
+  RenderBox? get _row {
+    final box = _rowKey.currentContext?.findRenderObject();
+    return box is RenderBox && box.hasSize ? box : null;
+  }
 
-  void _customiseSkin(InstalledSkinSeekStyle skin) => showSeekBarSkinSheet(
-    context,
-    installId: skin.installId,
-    clock: _clock,
-    returnFocus: FocusManager.instance.primaryFocus,
-  );
+  ScrollPosition? get _scroll {
+    final row = _rowKey.currentContext;
+    return row == null ? null : Scrollable.maybeOf(row)?.position;
+  }
 
-  void _customiseShown() {
-    final shown = ref.read(seekRandomResolvedStyleProvider).shownMain;
-    switch (shown) {
-      case DrawnBuiltin(:final style):
-        _customise(style);
-      case DrawnSkin(:final skin):
-        _customiseSkin(skin);
-      case null:
-        break;
-    }
+  /// Called before the frame that redraws the card: keeps the row of styles
+  /// where it is on screen.
+  void _holdRow() {
+    final before = _row?.localToGlobal(Offset.zero).dy;
+    if (before == null) return;
+    // A card that asked for the block scrolls to the top instead.
+    final request = ref.read(seekTuneProvider).request;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || ref.read(seekTuneProvider).request != request) return;
+      final after = _row?.localToGlobal(Offset.zero).dy;
+      final position = _scroll;
+      if (after == null || position == null) return;
+      final moved = after - before;
+      if (moved.abs() < 1) return;
+      final target = clampDouble(
+        position.pixels + moved,
+        position.minScrollExtent,
+        position.maxScrollExtent,
+      );
+      final left = moved - (target - position.pixels);
+      position.jumpTo(target);
+      if (left.abs() >= 1 && !MediaQuery.disableAnimationsOf(context)) {
+        _slideBy = left;
+        _slide.forward(from: 0);
+      }
+    });
+  }
+
+  /// Opening and closing the block ends with the preview at the top.
+  void _toTop() {
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final position = _scroll;
+      if (position == null || position.pixels <= 0) return;
+      if (MediaQuery.disableAnimationsOf(context)) {
+        position.jumpTo(0);
+      } else {
+        unawaited(
+          position.animateTo(
+            0,
+            duration: KMotion.normal,
+            curve: KMotion.emphasized,
+          ),
+        );
+      }
+    });
+  }
+
+  void _toggleTune() {
+    ref.read(seekTuneProvider.notifier).toggle();
+    _toTop();
   }
 
   void _logWriteFailure(String action, Future<Object?> future) {
@@ -180,6 +233,27 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final title = l10n.settingsSeekBarStylesTitle;
+    // Watched by both the page and "see all", so it survives going there.
+    final tuneOpen = ref.watch(seekTuneProvider.select((s) => s.open));
+    ref.listen(seekTuneProvider.select((s) => s.request), (_, _) {
+      if (widget.all) return;
+      _toTop();
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _headFocus.requestFocus();
+      });
+    });
+    ref.listen(
+      seekRandomResolvedStyleProvider.select(
+        (r) => switch (r.shownMain) {
+          DrawnBuiltin(:final style) => style.name,
+          DrawnSkin(:final skin) => skin.installId,
+          null => null,
+        },
+      ),
+      (previous, next) {
+        if (!widget.all && previous != null && next != null) _holdRow();
+      },
+    );
     final actions = ref.watch(seekBarSkinActionsProvider);
     final resolved = ref.watch(seekRandomResolvedStyleProvider);
     final randomState = ref.watch(seekRandomStateProvider);
@@ -230,7 +304,20 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
     ) => ValueListenableBuilder<bool>(
       valueListenable: _clock.playingListenable,
       builder: (context, playing, _) => build(
-        _options(l10n, resolved, randomState, skins, failures, playing),
+        _options(
+          l10n,
+          resolved,
+          randomState,
+          skins,
+          failures,
+          playing,
+          tune: (value) {
+            // Long press or a second tap: use the style and show its options.
+            if (value != selected) _selectChoice(value, l10n, skinsById);
+            ref.read(seekTuneProvider.notifier).show();
+            if (widget.all) _back();
+          },
+        ),
       ),
     );
 
@@ -256,83 +343,94 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
     }
 
     // A skin that is not listed yet has nothing to tune.
-    final tuneHidden =
-        installedAsync.isLoading && selected is! BuiltinSeekStyle;
-    return SettingsScaffold(
+    final pending =
+        resolved.mainPending ||
+        shown == null ||
+        (installedAsync.isLoading && selected is! BuiltinSeekStyle);
+    final scene = shown is DrawnSkin && shown.skin.isScene;
+    final onRemove = actions.onRemoveSkin;
+    return SettingsScaffold.slivers(
       title: l10n.settingsAppearanceSeekBar,
       parentPath: SettingsPaths.appearance,
-      children: [
-        SeekPreviewCard(clock: _clock, useRandomSkins: true),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            StyleStripSection(
-              title: title,
-              hint: l10n.settingsSeekBarStylesHint,
-              onSeeAll: () => context.push(SettingsPaths.seekBarAll),
-              showStore: true,
-              onStore: actions.onOpenStore == null ? null : openStore,
-              child: options(
-                (options) => KPreviewStrip<SeekStyleChoice?>(
-                  label: title,
-                  positionLabel: position,
-                  scrollBackLabel: l10n.settingsStripBack,
-                  scrollForwardLabel: l10n.settingsStripForward,
-                  selected: selected,
-                  onChanged: choose,
-                  loading: installedAsync.isLoading && !installedAsync.hasValue,
-                  addAction: addAction,
-                  options: options,
-                  below: [
-                    StyleDescription(description),
-                    if (!tuneHidden)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: KSpace.x4,
-                          vertical: KSpace.x1,
-                        ),
-                        child: Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: KModalButton(
-                            label: l10n.settingsSeekBarTune,
-                            semanticLabel: l10n.settingsSeekBarTuneFor(
-                              seekBarDrawnTitle(l10n, shown),
-                            ),
-                            emphasis: KModalEmphasis.tonal,
-                            icon: KIcons.customise,
-                            onPressed: resolved.mainPending || shown == null
-                                ? null
-                                : _customiseShown,
-                          ),
-                        ),
-                      ),
+      slivers: [
+        SeekPreviewCard(
+          clock: _clock,
+          useRandomSkins: true,
+          tuning: tuneOpen && !pending && !scene,
+          tune: SeekTuneSection(
+            style: shown,
+            pending: pending,
+            random: randomState.active,
+            focusNode: _headFocus,
+            onToggle: _toggleTune,
+            onRemove: onRemove == null
+                ? null
+                : (installId) => onRemove(context, installId),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: AnimatedBuilder(
+            animation: _slide,
+            builder: (context, child) => Transform.translate(
+              offset: Offset(
+                0,
+                -_slideBy * (1 - KMotion.emphasized.transform(_slide.value)),
+              ),
+              child: child,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const KGap(SettingsScaffold.blockGap),
+                StyleStripSection(
+                  key: _rowKey,
+                  title: title,
+                  hint: l10n.settingsSeekBarStylesHint,
+                  onSeeAll: () => context.push(SettingsPaths.seekBarAll),
+                  showStore: true,
+                  onStore: actions.onOpenStore == null ? null : openStore,
+                  child: options(
+                    (options) => KPreviewStrip<SeekStyleChoice?>(
+                      label: title,
+                      positionLabel: position,
+                      scrollBackLabel: l10n.settingsStripBack,
+                      scrollForwardLabel: l10n.settingsStripForward,
+                      selected: selected,
+                      onChanged: choose,
+                      loading:
+                          installedAsync.isLoading && !installedAsync.hasValue,
+                      addAction: addAction,
+                      options: options,
+                      below: [StyleDescription(description)],
+                    ),
+                  ),
+                ),
+                const KGap(KSpace.x3),
+                SetupCard(
+                  children: [
+                    _randomRow(
+                      l10n,
+                      readableCount: readableCount,
+                      installedError: installedError,
+                      includeBuiltins: includeBuiltins,
+                      randomStored: randomStored,
+                      randomActive: randomState.active,
+                    ),
+                    _randomBuiltinsRow(
+                      l10n,
+                      installedKnown: installedKnown,
+                      installedError: installedError,
+                      includeBuiltins: includeBuiltins,
+                    ),
+                    _fallbackRow(l10n, resolved),
                   ],
                 ),
-              ),
-            ),
-            const KGap(KSpace.x3),
-            SetupCard(
-              children: [
-                _randomRow(
-                  l10n,
-                  readableCount: readableCount,
-                  installedError: installedError,
-                  includeBuiltins: includeBuiltins,
-                  randomStored: randomStored,
-                  randomActive: randomState.active,
-                ),
-                _randomBuiltinsRow(
-                  l10n,
-                  installedKnown: installedKnown,
-                  installedError: installedError,
-                  includeBuiltins: includeBuiltins,
-                ),
-                _fallbackRow(l10n, resolved),
+                const KGap(SettingsScaffold.blockGap),
+                const SeekBarColourSection(),
               ],
             ),
-          ],
+          ),
         ),
-        const SeekBarColourSection(),
       ],
     );
   }
@@ -354,8 +452,9 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
     SeekRandomState randomState,
     List<InstalledSkinSeekStyle> skins,
     SkinDecodeFailures failures,
-    bool playing,
-  ) {
+    bool playing, {
+    required void Function(SeekStyleChoice value) tune,
+  }) {
     final tuning = ref.watch(seekStyleTuningProvider);
     final paint = ref.watch(seekPaintProvider);
     final colors = seekColoursOf(paint, Theme.of(context).colorScheme);
@@ -404,11 +503,11 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
                   seekBarStyleTitle(l10n, kind),
                 ),
           // Tapping Bars while it stands in for an unreadable skin (or
-          // while random is on) chooses Bars instead of opening its sheet.
+          // while random is on) chooses Bars instead of opening its options.
           onReselect: !randomActive && resolved.main == BuiltinSeekStyle(kind)
-              ? back ?? () => _customise(kind)
+              ? back ?? () => tune(BuiltinSeekStyle(kind))
               : null,
-          onLongPress: () => _customise(kind),
+          onLongPress: () => tune(BuiltinSeekStyle(kind)),
         ),
       for (final raw in skins)
         _skinOption(
@@ -417,6 +516,7 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
           star: star,
           randomActive: randomActive,
           showingOnTrack: randomActive && showingSkinId == raw.installId,
+          tune: tune,
         ),
     ];
   }
@@ -427,6 +527,7 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
     required DrawnSeekStyle? star,
     required bool randomActive,
     required bool showingOnTrack,
+    required void Function(SeekStyleChoice value) tune,
   }) {
     final id = skin.installId;
     final unreadable = !skin.isReadable;
@@ -441,13 +542,20 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
     } else {
       status = null;
     }
+    void explain() => unawaited(
+      showSeekBarSkinUnreadableDialog(
+        context,
+        installId: id,
+        returnFocus: FocusManager.instance.primaryFocus,
+      ),
+    );
     final VoidCallback? onReselect;
     if (unreadable) {
-      onReselect = () => _customiseSkin(skin);
+      onReselect = explain;
     } else if (randomActive) {
       onReselect = null;
     } else {
-      onReselect = widget.all ? _back : () => _customiseSkin(skin);
+      onReselect = widget.all ? _back : () => tune(SkinSeekStyle(id));
     }
     return KPreviewOption<SeekStyleChoice?>(
       value: SkinSeekStyle(id),
@@ -465,7 +573,7 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
           ? null
           : l10n.settingsSeekBarCardSelectedHint(skin.name),
       onReselect: onReselect,
-      onLongPress: unreadable ? null : () => _customiseSkin(skin),
+      onLongPress: unreadable ? explain : () => tune(SkinSeekStyle(id)),
     );
   }
 

@@ -5,10 +5,12 @@ import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/playback/domain/skin_seek_style.dart';
 import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
-import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_skin_sheet.dart';
+import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_skin_actions.dart';
+import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_tuning.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../playback/support/seek_style_fixtures.dart';
+import '../../support/icon_button_finders.dart';
 import 'support/settings_host.dart';
 
 InstalledSkinSeekStyle _scene({SkinColor? primary}) => InstalledSkinSeekStyle(
@@ -27,64 +29,57 @@ InstalledSkinSeekStyle _scene({SkinColor? primary}) => InstalledSkinSeekStyle(
   ),
 );
 
-Future<void> _pump(WidgetTester tester, InstalledSkinSeekStyle skin) =>
-    pumpSettings(
-      tester,
-      location: SettingsPaths.seekBar,
-      size: const Size(400, 3000),
-      reduceMotion: true,
-      scaffold: true,
-      overrides: [
-        FakeInstalledSeekStyles([skin]).asOverride,
-        seekSkinNever,
-        mainStyleIs('scene'),
-      ],
-    );
+Future<void> _pump(
+  WidgetTester tester,
+  InstalledSkinSeekStyle skin, {
+  void Function(String id)? onRemove,
+}) => pumpSettings(
+  tester,
+  location: SettingsPaths.seekBar,
+  size: const Size(400, 3000),
+  reduceMotion: true,
+  scaffold: true,
+  overrides: [
+    FakeInstalledSeekStyles([skin]).asOverride,
+    seekSkinNever,
+    mainStyleIs('scene'),
+    if (onRemove != null)
+      seekBarSkinActionsProvider.overrideWithValue(
+        SeekBarSkinActions(onRemoveSkin: (_, id) => onRemove(id)),
+      ),
+  ],
+);
 
 void main() {
   final l10n = lookupAppLocalizations(const Locale('en'));
-  Finder card() => find.byWidgetPredicate(
-    (w) => w is KSeekStyleCard && w.title == 'Lanterns',
-  );
-  Finder inSheet(Finder matching) =>
-      find.descendant(of: find.byType(SeekBarSkinSheet), matching: matching);
-
-  Future<void> openSheet(WidgetTester tester) async {
-    await tester.longPress(card());
-    await tester.pumpAndSettle();
-  }
+  Finder inBlock(Finder matching) =>
+      find.descendant(of: find.byType(SeekTuneSection), matching: matching);
 
   for (final (name, primary) in [
     ('own colours', const SkinRgbColor(0x112233)),
     ('role colours', null),
   ]) {
-    testWidgets('a scene with $name has a sentence and no options', (
-      tester,
-    ) async {
-      await _pump(tester, _scene(primary: primary));
-      await openSheet(tester);
+    testWidgets('a scene with $name has a sentence and remove, nothing to '
+        'open', (tester) async {
+      String? removed;
+      await _pump(
+        tester,
+        _scene(primary: primary),
+        onRemove: (id) => removed = id,
+      );
 
       expect(
-        inSheet(find.text(l10n.skinsSeekBarSceneNoTuning)),
+        inBlock(find.text(l10n.skinsSeekBarSceneNoTuning)),
         findsOneWidget,
       );
-      expect(inSheet(find.text(l10n.skinsSeekBarColourRoleOnly)), findsNothing);
+      expect(inBlock(find.byType(KDisclosureHead)), findsNothing);
       expect(
-        inSheet(find.text(l10n.settingsSeekBarSheetColourRow)),
+        inBlock(find.text(l10n.settingsSeekBarSheetColourRow)),
         findsNothing,
       );
-      expect(inSheet(find.text(l10n.settingsSeekBarColourMine)), findsNothing);
-      expect(
-        inSheet(find.text(l10n.skinsSeekBarLockedFlatEffect)),
-        findsNothing,
-      );
-      expect(
-        inSheet(
-          find.text(l10n.skinsSeekBarSubline(l10n.skinsSeekBarBaseScene)),
-        ),
-        findsOneWidget,
-      );
-      expect(inSheet(find.byType(KSwitchRow)), findsOneWidget);
+      expect(inBlock(find.byType(KSegmentedRow<bool>)), findsNothing);
+      await tester.tap(byIconButton(l10n.skinsSeekBarRemoveNamed('Lanterns')));
+      expect(removed, sampleId('scene'));
     });
   }
 
