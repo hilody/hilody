@@ -66,28 +66,41 @@ class KPillMover {
   /// The first layout puts it in place; there is nothing to move from.
   void place() => box.value ??= _goal = rest;
 
-  /// Goes to the resting place, from wherever the pill is now.
-  void settle({Offset velocity = Offset.zero}) {
+  /// Goes to the resting place, from wherever the pill is now. A pill in
+  /// flight keeps its speed unless [velocity] is given.
+  void settle({Offset? velocity}) {
     final from = box.value;
     if (area == null || from == null) return;
     final to = _goal = rest;
     if (media.disableAnimations) {
       _clock.stop();
       box.value = to;
-    } else if (from != to || _clock.isAnimating) {
+    } else if (_clock.isAnimating) {
+      // The clock runs on: a restarted one stands still for a frame, so a
+      // place that changes every frame would never be approached.
+      _spring!.redirect(_clock.value, to, vx: velocity?.dx, vy: velocity?.dy);
+    } else if (from != to) {
       final spring = _spring = PillSpring(
         from: from,
         to: to,
-        vx: velocity.dx,
-        vy: velocity.dy,
+        vx: velocity?.dx ?? 0,
+        vy: velocity?.dy ?? 0,
       );
       _clock.animateWith(spring);
     }
   }
 
-  /// Moves only when the resting place changed, so a flight keeps its speed.
+  /// Moves only when the resting place changed by something one can see.
   void retarget() {
-    if (dragging || area == null || rest == _goal) return;
+    if (dragging || area == null) return;
+    final to = rest;
+    final goal = _goal;
+    if (goal != null &&
+        (to.x - goal.x).abs() < 0.5 &&
+        (to.y - goal.y).abs() < 0.5 &&
+        (to.width - goal.width).abs() < 0.5) {
+      return;
+    }
     settle();
   }
 

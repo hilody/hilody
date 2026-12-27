@@ -119,16 +119,48 @@ double pillRestX({
 }
 
 /// Three springs (x, y, width) on one clock: [x] returns the time itself, so
-/// an unbounded controller drives all three.
+/// an unbounded controller drives all three, and [redirect] can aim them
+/// elsewhere without restarting it.
 class PillSpring extends Simulation {
   PillSpring({
     required ({double x, double y, double width}) from,
     required ({double x, double y, double width}) to,
     double vx = 0,
     double vy = 0,
-  }) : _x = _spring(from.x, to.x, vx),
-       _y = _spring(from.y, to.y, vy),
-       _width = _spring(from.width, to.width, 0);
+  }) {
+    _aim(0, from, to, vx, vy, 0);
+  }
+
+  late SpringSimulation _x;
+  late SpringSimulation _y;
+  late SpringSimulation _width;
+  late double _since;
+
+  void _aim(
+    double time,
+    ({double x, double y, double width}) from,
+    ({double x, double y, double width}) to,
+    double vx,
+    double vy,
+    double vWidth,
+  ) {
+    _since = time;
+    _x = _spring(from.x, to.x, vx);
+    _y = _spring(from.y, to.y, vy);
+    _width = _spring(from.width, to.width, vWidth);
+  }
+
+  /// Heads for [to] from where it is at [time], at the speed it has there
+  /// unless [vx] or [vy] say otherwise.
+  void redirect(
+    double time,
+    ({double x, double y, double width}) to, {
+    double? vx,
+    double? vy,
+  }) {
+    final t = time - _since;
+    _aim(time, at(time), to, vx ?? _x.dx(t), vy ?? _y.dx(t), _width.dx(t));
+  }
 
   static SpringSimulation _spring(double from, double to, double velocity) =>
       SpringSimulation(
@@ -140,12 +172,10 @@ class PillSpring extends Simulation {
         tolerance: const Tolerance(distance: 0.4, velocity: 4),
       );
 
-  final SpringSimulation _x;
-  final SpringSimulation _y;
-  final SpringSimulation _width;
-
-  ({double x, double y, double width}) at(double time) =>
-      (x: _x.x(time), y: _y.x(time), width: _width.x(time));
+  ({double x, double y, double width}) at(double time) {
+    final t = time - _since;
+    return (x: _x.x(t), y: _y.x(t), width: _width.x(t));
+  }
 
   @override
   double x(double time) => time;
@@ -154,6 +184,8 @@ class PillSpring extends Simulation {
   double dx(double time) => 1;
 
   @override
-  bool isDone(double time) =>
-      _x.isDone(time) && _y.isDone(time) && _width.isDone(time);
+  bool isDone(double time) {
+    final t = time - _since;
+    return _x.isDone(t) && _y.isDone(t) && _width.isDone(t);
+  }
 }
