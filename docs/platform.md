@@ -25,7 +25,7 @@ For module DAG rules and Android backup exclusions, see
 | `DocumentPicker` | `documentPickerProvider` (`documentPickerSupported`) | `AndroidDocumentPicker` (`hilody/documents` SAF) | `IosDocumentPicker` (`hilody/documents` UIDocumentPicker) | `LinuxDocumentPicker` (`file_selector` + `dart:io`) |
 | `ImageFilePicker` | `imageFilePickerProvider` | `GalleryImageFilePicker` (`image_picker`) | `GalleryImageFilePicker` (`image_picker`) | `LinuxImageFilePicker` (`file_selector`) |
 | `FileManager` | `fileManagerProvider` | `UnsupportedFileManager` (`canReveal: false`, `canTrash: false`) | `UnsupportedFileManager` (`canReveal: false`, `canTrash: false`) | `LinuxFileManager` (`org.freedesktop.FileManager1` + `xdg-open` fallback; `canTrash: true`) |
-| `LinkOpener` | `linkOpenerProvider` | `ChannelLinkOpener` (`hilody/links`) | `ChannelLinkOpener` (`hilody/links`) | `LinuxLinkOpener` (`gio open` then `xdg-open`) |
+| `LinkOpener` | `linkOpenerProvider` | `ChannelLinkOpener` (`hilody/links`) | `ChannelLinkOpener` (`hilody/links`) | `LinuxLinkOpener` (`gio open` then `xdg-open`; no share sheet) |
 | `WindowCloseGuard` | `windowCloseGuardProvider` | `NoopWindowCloseGuard` | `NoopWindowCloseGuard` | `LinuxWindowCloseGuard` (`window_manager`) |
 
 The id names one install on one device: it is out of backups and device
@@ -42,6 +42,8 @@ Additional platform helpers:
   opening to `close()`, a `PlatformWebView` shows it. Android and iOS only
   (`webViewSupportedProvider`). The app depends on the `flutter_inappwebview_*`
   platform packages, not the umbrella package, so Linux builds carry no WebView.
+  Android draws the view through a texture (no hybrid composition), so that a
+  dragged page moves smoothly.
   The main frame opens `https` only; sub-frames also `data:`, `blob:`, `about:`.
   A form posted to `http` is not asked about on Android: that it loads nothing
   relies on the app not allowing cleartext traffic (no `usesCleartextTraffic`,
@@ -55,9 +57,10 @@ Additional platform helpers:
   the view covered then. A load that ends without a page (■, download) brings
   the error back. Wait for `close()` before removing the widget: a stuck page
   removed without it still blocks the next one until the app restarts.
-  Dialogs and downloads of the page are handed to the caller. In the background
-  Android pauses the page; iOS has no such call, so the page's media is
-  suspended. A page's file field answers "no file" on Android; iOS shows its own
+  Dialogs and downloads of the page are handed to the caller. In the background,
+  or while `PlatformWebView.paused` (the minimised page), Android pauses the
+  page; iOS has no such call, so the page's media is suspended. It runs again
+  once neither reason is left. A page's file field answers "no file" on Android; iOS shows its own
   picker, which the package cannot turn off. Tests use
   `test/support/fake_web_view.dart`.
 
@@ -84,7 +87,7 @@ registers its channels in `configureFlutterEngine`:
 |---|---|---|---|
 | `hilody/media_store` | `MediaStoreChannel.kt` | `MediaStoreChannelClient` (`lib/src/platform/data/media_store/media_store_channel_client.dart`) | `sdkInt`, `primaryRoot`, `scanFolders` (single-flight, API 29+, 3 min watchdog), `listAudio`, `listLyrics`, `audioFolders` (3-thread daemon pool; returns parallel lists) |
 | `hilody/documents` | `DocumentChannel.kt` | `DocumentChannel` (`lib/src/platform/data/document_channel.dart`), `AndroidDocumentPicker` | `open` (`ACTION_OPEN_DOCUMENT`), `create` (`ACTION_CREATE_DOCUMENT`), `read` (bounded `max` bytes -> `too_large`), `write` (`wt` fallback `w`), `discard` (`deleteDocument`). Process-level object holding a weak Activity across recreations. |
-| `hilody/links` | `LinkChannel.kt` | `ChannelLinkOpener` (`lib/src/platform/data/link_opener_channel.dart`) | `open({url})` -> `bool`. Enforces `https`, non-empty host, no userinfo/`@`; never logs the URL; starts `ACTION_VIEW` with `FLAG_ACTIVITY_NEW_TASK`. |
+| `hilody/links` | `LinkChannel.kt` | `ChannelLinkOpener` (`lib/src/platform/data/link_opener_channel.dart`) | `open({url})` -> `bool`. Enforces `https`, non-empty host, no userinfo/`@`; never logs the URL; starts `ACTION_VIEW` with `FLAG_ACTIVITY_NEW_TASK`. `share({url})` -> `bool`: same checks, `ACTION_SEND` (`text/plain`) in a chooser. |
 | `hilody/network_cost` | `NetworkCostChannel.kt` | `ChannelNetworkCost` (`lib/src/platform/data/network_cost/network_cost_channel.dart`) | EventChannel emitting `unmetered`, `metered`, `offline`, or `unknown` via `ConnectivityManager` (`ACCESS_NETWORK_STATE`). The system callback is registered only while Dart listens; the channel once per engine. |
 | `hilody/system_audio`, `hilody/system_audio/events` | `SystemAudioChannel.kt`, `SystemAudioReader.kt`, `OutputSwitcher.kt` | `AndroidSystemAudio` (`lib/src/platform/data/system_audio/android_system_audio.dart`) | Methods: `setVolume`, `step`, `setMuted` (each replies with the read-back state), `showVolumePanel`, `openOutputSwitcher`. Events: deduped state maps while Dart listens (broadcasts, `AudioDeviceCallback`, `MediaRouter`). Registered once per engine. |
 
@@ -163,7 +166,7 @@ inside `didInitializeImplicitFlutterEngine`:
 | Channel | Native owner | Dart caller | Methods / events |
 |---|---|---|---|
 | `hilody/documents` | `DocumentChannel.swift` | `DocumentChannel`, `IosDocumentPicker`, `DocumentsAudioCatalog`, `excludeFromBackup` | `pickFolder` (optional security-scoped bookmark when external to container), `openAccess` (batch resolve + renew bookmarks, 4 s deadline, skips `.Trash`), `adoptAccess`, `discardAccess` (releases a picked folder that was not adopted), `closeAccess`, `open`, `export` (temp copy via `UIDocumentPickerViewController`), `read` (bounded `NSFileCoordinator`, 30 s timeout), `discard` (no-op), `excludeFromBackup` (leaves one file out of backups); `create` returns `unavailable`, `write` returns `unsupported` |
-| `hilody/links` | `LinkChannel.swift` | `ChannelLinkOpener` | `open({url})` -> `bool`. Same `https`/no-userinfo rule and no-logging invariant as Android; calls `UIApplication.shared.open`. |
+| `hilody/links` | `LinkChannel.swift` | `ChannelLinkOpener` | `open({url})` -> `bool`. Same `https`/no-userinfo rule and no-logging invariant as Android; calls `UIApplication.shared.open`. `share({url})` -> `bool`: same checks, `UIActivityViewController` over the top view controller of the active scene (anchored for iPad); `true` once the sheet is up, `false` when there is nowhere to present it. |
 | `hilody/network_cost` | `NetworkCostChannel.swift` | `ChannelNetworkCost` | EventChannel backed by `NWPathMonitor` while Dart listens (`unsatisfied` -> `offline`, `isExpensive || isConstrained` -> `metered`, else `unmetered`). |
 | `hilody/web_data` | `WebDataChannel.swift` | `clearWebsiteData` | `clear` -> `true`: every data type of the default `WKWebsiteDataStore`. |
 
@@ -202,7 +205,7 @@ desktop services directly from Dart:
   to `xdg-open`.
 - **Link opener** (`LinuxLinkOpener`): runs `gio open`, then `xdg-open` with
   stderr/stdout redirected to `/dev/null` so the URL is never printed (2 s
-  timeout).
+  timeout). `share` answers `false`: the desktop has no share sheet.
 - **Network cost** (`LinuxNetworkCost`): reads `org.freedesktop.NetworkManager`
   `State` and `Metered` properties on the system bus; treats unreadable or
   unknown desktop state as `unmetered`.

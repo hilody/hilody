@@ -6,4 +6,7 @@ class UnsupportedLinkOpener implements LinkOpener {
 
   @override
   Future<bool> open(Uri link) async => false;
+
+  @override
+  Future<bool> share(Uri link) async => false;
 }

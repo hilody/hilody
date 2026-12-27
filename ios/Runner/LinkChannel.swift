@@ -1,11 +1,12 @@
 import Flutter
 import UIKit
 
-/// Opens a web link in the default handler (channel `hilody/links`, method
-/// `open`, argument map with `url`, answer true/false).
+/// Opens a web link in the default handler (`open`) or offers it in the system
+/// share sheet (`share`): channel `hilody/links`, argument map with `url`,
+/// answer true/false.
 ///
 /// Same contract as `LinkChannel.kt`: only https links with a host and no user
-/// info are opened, Dart checks the same rule, every call is answered exactly
+/// info are taken, Dart checks the same rule, every call is answered exactly
 /// once and the link is never logged.
 enum LinkChannel {
   private static let channelName = "hilody/links"
@@ -13,7 +14,7 @@ enum LinkChannel {
   static func register(messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(name: channelName, binaryMessenger: messenger)
     channel.setMethodCallHandler { call, result in
-      guard call.method == "open" else {
+      guard call.method == "open" || call.method == "share" else {
         result(FlutterMethodNotImplemented)
         return
       }
@@ -25,11 +26,39 @@ enum LinkChannel {
         return
       }
       DispatchQueue.main.async {
-        UIApplication.shared.open(url, options: [:]) { opened in
-          result(opened)
+        if call.method == "share" {
+          result(share(url))
+        } else {
+          UIApplication.shared.open(url, options: [:]) { opened in
+            result(opened)
+          }
         }
       }
     }
+  }
+
+  /// Presents the share sheet over whatever is on screen. False when there is
+  /// no active scene or view controller.
+  private static func share(_ url: URL) -> Bool {
+    let scene = UIApplication.shared.connectedScenes
+      .compactMap { $0 as? UIWindowScene }
+      .first { $0.activationState == .foregroundActive }
+    var host = scene?.windows.first { $0.isKeyWindow }?.rootViewController
+    while let next = host?.presentedViewController { host = next }
+    // A second tap while the sheet is up: it is there, nothing failed.
+    if host is UIActivityViewController { return true }
+    guard let top = host, top.viewIfLoaded?.window != nil, !top.isBeingDismissed
+    else { return false }
+    let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+    // iPad shows it as a popover and crashes without an anchor.
+    if let popover = sheet.popoverPresentationController {
+      popover.sourceView = top.view
+      popover.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 0, height: 0)
+      popover.permittedArrowDirections = []
+    }
+    top.present(sheet, animated: true)
+    // Set at once when UIKit accepts the sheet: no completion to wait for.
+    return sheet.presentingViewController != nil
   }
 
   /// The URL for `text` when it passes the rule, else nil. The URL that is

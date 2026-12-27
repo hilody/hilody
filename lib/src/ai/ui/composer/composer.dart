@@ -20,6 +20,7 @@ import 'composer_field.dart';
 import 'composer_notice.dart';
 import 'composer_text_controller.dart';
 import 'context_chips.dart';
+import 'model_picker.dart';
 import 'plugin_picker.dart';
 import 'prompt_chips.dart';
 import 'skill_chip.dart';
@@ -80,10 +81,27 @@ class _ComposerBox extends ConsumerStatefulWidget {
 class _ComposerBoxState extends ConsumerState<_ComposerBox> {
   late String _text = widget.controller.text;
 
+  /// Where the model picker asked for from outside the panel hangs.
+  final _boxKey = GlobalKey();
+
   @override
   void initState() {
     super.initState();
     widget.controller.addListener(_onChanged);
+    ref.listenManual(modelPickerRequestProvider, (_, pending) {
+      if (pending) _takeModelRequest();
+    }, fireImmediately: true);
+  }
+
+  /// Opens the model picker for a request ("Đổi model" on an error card),
+  /// after the frame so the box is laid out. A locked chat drops it.
+  void _takeModelRequest() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (!ref.read(modelPickerRequestProvider.notifier).consume()) return;
+      if (!ref.read(composerViewProvider).modelPickerEnabled) return;
+      showModelPicker(context, ref, anchor: _boxKey);
+    });
   }
 
   @override
@@ -166,6 +184,7 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox> {
       skillsEnabled: view.skillPickerEnabled,
       onSubmit: _send,
       frame: (field) => DecoratedBox(
+        key: _boxKey,
         decoration: BoxDecoration(
           color: scheme.surfaceContainerHigh,
           borderRadius: KRadius.lg,
@@ -193,7 +212,7 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox> {
                           notice: notice,
                           model: view.model,
                           onPickPlugin: () => showPluginPicker(context, ref),
-                          // The button row opens it, anchored to the model button.
+                          // Taken by the request listener above.
                           onPickModel: () => ref
                               .read(modelPickerRequestProvider.notifier)
                               .request(),

@@ -2,10 +2,9 @@ import 'package:flutter/widgets.dart' show Size, Text;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/platform/state/web_view_provider.dart';
-import 'package:hilody/src/screens/plugins/web/web_page_screen.dart';
-import 'package:hilody_ui/hilody_ui.dart' show KFont, KSwitch;
-
 import 'package:hilody/src/plugins/state/web_session_provider.dart';
+import 'package:hilody/src/screens/plugins/web/web_page_host.dart';
+import 'package:hilody_ui/hilody_ui.dart' show KFont, KSwitch;
 
 import '../../../support/fake_web_view.dart';
 import '../../../plugins/domain/plugin_test_support.dart';
@@ -26,6 +25,8 @@ Future<void> _pump(
     location: pagePath,
     size: const Size(400, 2400),
     textScale: 2,
+    // The page opens under the host, which the app shell holds.
+    shellWrap: (child) => WebPageHost(child: child),
     overrides: [
       ...pageOverrides(
         AsyncData(
@@ -59,7 +60,7 @@ void main() {
     await tester.tap(find.text('Open in app'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(PluginWebPageScreen), findsOneWidget);
+    expect(find.byType(WebPageView), findsOneWidget);
   });
 
   testWidgets('no row without a web page', (tester) async {

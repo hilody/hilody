@@ -57,6 +57,7 @@ class ChatHarness {
 
   static Future<ChatHarness> create({
     bool ready = true,
+    bool installed = true,
     Duration streamWait = const Duration(seconds: 10),
     List<AiTool> tools = const [],
     FakePlaybackWrite? playbackWrite,
@@ -70,14 +71,10 @@ class ChatHarness {
     c.h = InstallHarness();
     c.engine = ScriptedChatEngine();
     c.r = RunnerHarness(c.h, engine: c.engine, streamWait: streamWait);
-    await c.r.install(
-      manifest: chatManifest((m) {
-        (m['metadata']! as Map<String, Object?>)['author'] = 'someone';
-        manifest?.call(m);
-      }),
-      extra: {'src/chat.js': 'function execute(req) { return req; }'},
-    );
-    if (ready) await c.configure();
+    if (installed) {
+      await c.installPlugin(manifest: manifest);
+      if (ready) await c.configure();
+    }
     c.logs = RecordingLogReader(c.h.logs);
     c.container = ProviderContainer(
       overrides: [
@@ -115,6 +112,16 @@ class ChatHarness {
     await c.container.read(installedPluginsProvider.future);
     return c;
   }
+
+  Future<void> installPlugin({
+    void Function(Map<String, Object?> json)? manifest,
+  }) => r.install(
+    manifest: chatManifest((m) {
+      (m['metadata']! as Map<String, Object?>)['author'] = 'someone';
+      manifest?.call(m);
+    }),
+    extra: {'src/chat.js': 'function execute(req) { return req; }'},
+  );
 
   /// Gives the plugin a key and a model.
   Future<void> configure() async {

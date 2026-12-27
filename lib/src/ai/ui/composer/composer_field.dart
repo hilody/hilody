@@ -67,8 +67,8 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
   /// What follows `{{` so far; null while no list is open.
   String? _query;
 
-  /// What follows the "/" of a field that is one "/word"; null otherwise, and
-  /// after the list was closed.
+  /// What follows the "/" at the start of the field, up to the caret; null
+  /// with no list, and after it was closed.
   String? _slash;
 
   /// The row the arrow keys moved to; null until they do. A skill's row is
@@ -194,13 +194,21 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
     return _keyboardDevice ? usable.first : null;
   }
 
-  void _chooseSkill(AiSkill skill) {
+  /// [query] is what the list was showing: the caret may have left since.
+  void _chooseSkill(AiSkill skill, String query) {
     final id = ref.read(chatSessionProvider).conversationId;
     if (id == null) return;
     ref
         .read(composerSkillOverridesProvider.notifier)
         .choose(id, SkillChoice.skill(skill.id));
-    widget.controller.clear();
+    // Only the "/word" goes; a draft written after it stays.
+    final text = widget.controller.text;
+    widget.controller.value = TextEditingValue(
+      text: text.startsWith('/$query')
+          ? text.substring(query.length + 1)
+          : text,
+      selection: const TextSelection.collapsed(offset: 0),
+    );
     widget.focusNode.requestFocus();
   }
 
@@ -235,7 +243,7 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
     if (_keyboardDevice &&
         (enter || key == LogicalKeyboardKey.tab) &&
         at != null) {
-      _chooseSkill(skills[at]);
+      _chooseSkill(skills[at], _slash!);
       return KeyEventResult.handled;
     }
     // While the list has rows Enter never sends, also when none can be chosen.
@@ -333,6 +341,8 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
     final skills = _skills(ref.watch(chatSkillsProvider).value);
     final broken = ref.watch(brokenSkillIdsProvider);
     final lines = ref.watch(skillLinesProvider);
+    final slash = skills == null ? null : _slash;
+    widget.controller.slashEnd = slash == null ? 0 : slash.length + 1;
     final field = Focus(
       onKeyEvent: _onKey,
       child: Semantics(
@@ -358,12 +368,12 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
     return KSuggestionAnchor(
       list: skills != null
           ? SkillSlashList(
-              query: _slash!,
+              query: slash!,
               items: skills,
               broken: broken,
               lines: lines,
               selected: _highlightedSkill(skills),
-              onChoose: _chooseSkill,
+              onChoose: (skill) => _chooseSkill(skill, slash),
               onStore: () => _openSkills(aiSettingsSkillStoreLocation),
               onManage: () => _openSkills(aiSettingsSkillsLocation),
             )

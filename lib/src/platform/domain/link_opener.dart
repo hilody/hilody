@@ -5,6 +5,12 @@ abstract interface class LinkOpener {
   /// the link is refused ([isOpenableLink]) or nothing could open it. Never
   /// throws and never logs the link.
   Future<bool> open(Uri link);
+
+  /// Shows the system's share sheet for [link]. True when the sheet came up,
+  /// whatever the user then does with it; false when the link is refused
+  /// ([isOpenableLink]), no sheet could be shown, or the system has none.
+  /// Never throws and never logs the link.
+  Future<bool> share(Uri link);
 }
 
 /// The one rule every [LinkOpener] applies before it calls the system:

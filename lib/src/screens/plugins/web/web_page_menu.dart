@@ -6,9 +6,12 @@ import '../../../../l10n/gen/app_localizations.dart';
 /// The ⋮ menu of the web page.
 Future<void> showWebPageMenu(
   BuildContext context, {
-  required VoidCallback onOpenBrowser,
+  required bool loading,
+  required VoidCallback onReload,
+  required VoidCallback onStop,
   required VoidCallback onCopy,
   required VoidCallback onClear,
+  VoidCallback? onMinimise,
 }) {
   final l10n = AppLocalizations.of(context);
   return showKLayeredMenu(
@@ -17,19 +20,20 @@ Future<void> showWebPageMenu(
       groups: [
         [
           KMenuRow(
-            title: l10n.pluginsWebOpenBrowser,
-            icon: KIcons.openInNew,
-            onTap: onOpenBrowser,
+            title: loading ? l10n.pluginsWebStop : l10n.pluginsWebReload,
+            icon: loading ? KIcons.stopLoading : KIcons.refresh,
+            onTap: loading ? onStop : onReload,
           ),
+          if (onMinimise != null)
+            KMenuRow(
+              title: l10n.pluginsWebMinimise,
+              icon: KIcons.collapse,
+              onTap: onMinimise,
+            ),
           KMenuRow(
             title: l10n.pluginsWebCopyLink,
             icon: KIcons.copy,
             onTap: onCopy,
-          ),
-          KMenuRow(
-            title: l10n.pluginsWebShare,
-            icon: KIcons.share,
-            soonLabel: l10n.appComingSoon,
           ),
         ],
         [
