@@ -27,6 +27,7 @@ import '../../plugins/domain/install/free_rule.dart';
 import '../../playback/domain/play_failure.dart';
 import 'playback_loading_announcer.dart';
 import 'repeat_notice_toast.dart';
+import 'leave_root_pages.dart';
 
 typedef OpenCloudAccount = void Function(String kind, String uid);
 
@@ -384,7 +385,7 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _showStandardNotice(
           l10n.playbackNoticeOpenSettings,
           () {
             container.read(nowPlayingPanelProvider.notifier).close();
-            open();
+            fromShell(router, open);
           },
         );
       case NoticeAction.repeatCurrent:
