@@ -57,6 +57,9 @@ class _DockFoldState extends State<DockFold>
   final _scrolls = Expando<_Scroll>();
   var _folded = false;
 
+  /// The scrollables a fling of the user is still moving.
+  final _coasting = <BuildContext>{};
+
   /// Counts the returns of the whole dock: every run starts over after one, and
   /// what is left of a fling under way does not count.
   var _page = 0;
@@ -71,6 +74,7 @@ class _DockFoldState extends State<DockFold>
       _page++;
       _progress.value = 0;
     } else if (widget.page != oldWidget.page) {
+      _coasting.clear();
       _page++;
       _folded = false;
       _run();
@@ -103,6 +107,22 @@ class _DockFoldState extends State<DockFold>
     _fold(false);
   }
 
+  /// A finger down on the dock: what still coasts stops where it is, and a
+  /// folded dock comes back.
+  void _touch() {
+    var stopped = false;
+    // A copy: stopping one ends its scroll, which takes it out of the set.
+    for (final context in _coasting.toList()) {
+      if (!context.mounted) continue;
+      final position = Scrollable.maybeOf(context)?.position;
+      if (position == null || !position.isScrollingNotifier.value) continue;
+      position.hold(() {}).cancel();
+      stopped = true;
+    }
+    _coasting.clear();
+    if (stopped) _unfold();
+  }
+
   void _onScroll(ScrollNotification n) {
     final context = n.context;
     final m = n.metrics;
@@ -112,6 +132,15 @@ class _DockFoldState extends State<DockFold>
     // padding, leave the direction idle.
     if (n is UserScrollNotification) {
       scroll.byUser = n.direction != ScrollDirection.idle;
+    }
+    if (n is ScrollUpdateNotification &&
+        n.dragDetails == null &&
+        scroll.byUser) {
+      _coasting.add(context);
+    } else if (n is ScrollUpdateNotification ||
+        n is ScrollEndNotification ||
+        !scroll.byUser) {
+      _coasting.remove(context);
     }
     // A new drag (or a turn of the wheel) counts again after a return.
     if (n is UserScrollNotification && scroll.byUser ||
@@ -186,6 +215,19 @@ class DockFoldScrolls extends StatelessWidget {
         child: child,
       ),
     );
+  }
+}
+
+/// The dock of the [DockFold] above: touching it stops a fling of the page.
+class DockFoldTouches extends StatelessWidget {
+  const DockFoldTouches({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final fold = context.findAncestorStateOfType<_DockFoldState>()!;
+    return Listener(onPointerDown: (_) => fold._touch(), child: child);
   }
 }
 

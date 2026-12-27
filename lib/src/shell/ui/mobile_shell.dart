@@ -497,123 +497,127 @@ class _MobileShellState extends ConsumerState<MobileShell>
                         ? null
                         : DockSlot(
                             room: _dockRoom,
-                            child: MobileDock(
-                              arrival: _arrival,
-                              stripStays: _stripStays,
-                              hidden:
-                                  MediaQuery.viewInsetsOf(context).bottom > 0,
-                              topInset: MediaQuery.paddingOf(context).top,
-                              miniPlayerHeight: MiniPlayer.height,
-                              selection: inSettings ? null : selectionBar,
-                              selectionShown: showSelection,
-                              strip: hasStrip ? const KMorphStrip() : null,
-                              miniPlayer: showMini
-                                  ? Builder(
-                                      builder: (panelCtx) => MiniPlayer(
-                                        flight: panelCtx
-                                            .findAncestorStateOfType<
-                                              MobilePlayerPanelState
-                                            >()!
-                                            .miniFlight,
-                                        onOpen:
-                                            onOpenNowPlaying ??
-                                            () =>
-                                                _panelKey.currentState?.goTo(1),
-                                        onOpenQueue:
-                                            onOpenQueue ??
-                                            () =>
-                                                _panelKey.currentState?.goTo(2),
-                                        onPullUp: () =>
-                                            _panelKey.currentState
-                                                ?.startDrag() ??
-                                            KPullDrag.dead,
-                                        cardKey: _cardKey,
-                                        verticalKey: _verticalKey,
-                                        hidden: MobilePlayerPanel.maybeUpOf(
-                                          panelCtx,
+                            child: DockFoldTouches(
+                              child: MobileDock(
+                                arrival: _arrival,
+                                stripStays: _stripStays,
+                                hidden:
+                                    MediaQuery.viewInsetsOf(context).bottom > 0,
+                                topInset: MediaQuery.paddingOf(context).top,
+                                miniPlayerHeight: MiniPlayer.height,
+                                selection: inSettings ? null : selectionBar,
+                                selectionShown: showSelection,
+                                strip: hasStrip ? const KMorphStrip() : null,
+                                miniPlayer: showMini
+                                    ? Builder(
+                                        builder: (panelCtx) => MiniPlayer(
+                                          flight: panelCtx
+                                              .findAncestorStateOfType<
+                                                MobilePlayerPanelState
+                                              >()!
+                                              .miniFlight,
+                                          onOpen:
+                                              onOpenNowPlaying ??
+                                              () => _panelKey.currentState
+                                                  ?.goTo(1),
+                                          onOpenQueue:
+                                              onOpenQueue ??
+                                              () => _panelKey.currentState
+                                                  ?.goTo(2),
+                                          onPullUp: () =>
+                                              _panelKey.currentState
+                                                  ?.startDrag() ??
+                                              KPullDrag.dead,
+                                          cardKey: _cardKey,
+                                          verticalKey: _verticalKey,
+                                          hidden: MobilePlayerPanel.maybeUpOf(
+                                            panelCtx,
+                                          ),
                                         ),
-                                      ),
-                                    )
-                                  : null,
-                              bottomBar: showBar
-                                  ? Builder(
-                                      builder: (panelCtx) {
-                                        final bar = KBottomBar(
-                                          selectedIndex: selected < 0
-                                              ? null
-                                              : selected,
-                                          onSelected: (tab) {
-                                            final item = items[tabs[tab]];
-                                            // The footer item (Settings) opens its root
-                                            // like it does from the sidebar.
-                                            if (item.footer) {
-                                              _select(
-                                                context,
-                                                ref,
-                                                item,
-                                                current,
-                                                location,
-                                              );
-                                            } else {
-                                              _goBranch(
-                                                context,
-                                                tabs[tab],
-                                                initialLocation:
-                                                    tab == selected ||
-                                                    leftOnChildItem(
-                                                      listed,
-                                                      item,
-                                                      _branchLocations[tabs[tab]],
-                                                    ),
-                                              );
-                                            }
-                                          },
-                                          items: [
-                                            for (final branch in tabs)
-                                              KBottomBarItem(
-                                                icon: items[branch].icon,
-                                                selectedIcon:
-                                                    items[branch].selectedIcon,
-                                                label: items[branch].label(
+                                      )
+                                    : null,
+                                bottomBar: showBar
+                                    ? Builder(
+                                        builder: (panelCtx) {
+                                          final bar = KBottomBar(
+                                            selectedIndex: selected < 0
+                                                ? null
+                                                : selected,
+                                            onSelected: (tab) {
+                                              final item = items[tabs[tab]];
+                                              // The footer item (Settings) opens its root
+                                              // like it does from the sidebar.
+                                              if (item.footer) {
+                                                _select(
                                                   context,
-                                                ),
-                                              ),
-                                          ],
-                                        );
-                                        final progress =
-                                            MobilePlayerPanel.maybeProgressOf(
-                                              panelCtx,
-                                            );
-                                        if (progress == null) return bar;
-                                        return AnimatedBuilder(
-                                          animation: progress,
-                                          child: bar,
-                                          builder: (context, child) {
-                                            final reduced =
-                                                MediaQuery.disableAnimationsOf(
-                                                  context,
+                                                  ref,
+                                                  item,
+                                                  current,
+                                                  location,
                                                 );
-                                            final t = progress.value.clamp(
-                                              0.0,
-                                              1.0,
-                                            );
-                                            final dy = reduced
-                                                ? 0.0
-                                                : t *
-                                                      (KLayout.bottomBar +
-                                                          dockGap +
-                                                          media.padding.bottom +
-                                                          KSpace.x6);
-                                            return Transform.translate(
-                                              key: panelBottomBarSlideKey,
-                                              offset: Offset(0, dy),
-                                              child: child,
-                                            );
-                                          },
-                                        );
-                                      },
-                                    )
-                                  : null,
+                                              } else {
+                                                _goBranch(
+                                                  context,
+                                                  tabs[tab],
+                                                  initialLocation:
+                                                      tab == selected ||
+                                                      leftOnChildItem(
+                                                        listed,
+                                                        item,
+                                                        _branchLocations[tabs[tab]],
+                                                      ),
+                                                );
+                                              }
+                                            },
+                                            items: [
+                                              for (final branch in tabs)
+                                                KBottomBarItem(
+                                                  icon: items[branch].icon,
+                                                  selectedIcon: items[branch]
+                                                      .selectedIcon,
+                                                  label: items[branch].label(
+                                                    context,
+                                                  ),
+                                                ),
+                                            ],
+                                          );
+                                          final progress =
+                                              MobilePlayerPanel.maybeProgressOf(
+                                                panelCtx,
+                                              );
+                                          if (progress == null) return bar;
+                                          return AnimatedBuilder(
+                                            animation: progress,
+                                            child: bar,
+                                            builder: (context, child) {
+                                              final reduced =
+                                                  MediaQuery.disableAnimationsOf(
+                                                    context,
+                                                  );
+                                              final t = progress.value.clamp(
+                                                0.0,
+                                                1.0,
+                                              );
+                                              final dy = reduced
+                                                  ? 0.0
+                                                  : t *
+                                                        (KLayout.bottomBar +
+                                                            dockGap +
+                                                            media
+                                                                .padding
+                                                                .bottom +
+                                                            KSpace.x6);
+                                              return Transform.translate(
+                                                key: panelBottomBarSlideKey,
+                                                offset: Offset(0, dy),
+                                                child: child,
+                                              );
+                                            },
+                                          );
+                                        },
+                                      )
+                                    : null,
+                              ),
                             ),
                           ),
                   ),

@@ -76,6 +76,9 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     mini player drops into the bar's place and the selection becomes a 44 dp
     line (clear, count, play, menu); past 16 up, near the top or the end, a new
     page or a new strip brings it back. Only the user's vertical scrolls count.
+    A finger down on the dock while the list still coasts stops it
+    (`DockFoldTouches`) and brings the whole dock back until the next drag; the
+    touch still does its own work.
     Nothing folds without a bar, with the keyboard or a screen reader on, or
     under the web page (`KMorphSheet.isUpOf`). The blocks move by transform, so
     the dock keeps its height and pages their padding. `KDockFold` (`hilody_ui`)
