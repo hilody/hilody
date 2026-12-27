@@ -534,6 +534,99 @@ void main() {
     }
   });
 
+  const pill = (
+    color: SkinRgbColor(0x000000),
+    mark: LyricsWordMark.pill,
+    markColor: SkinRgbColor(0xFFD54A),
+  );
+  const yellow = Color(0xFFFFD54A);
+
+  /// The sweep of line [index].
+  KTextSweep sweepOf(WidgetTester tester, int index) =>
+      tester.widget<KTextSweep>(find.byType(KTextSweep).at(index));
+
+  testWidgets('the word being sung is marked on the sung line, over a marker '
+      'it does not tint', (tester) async {
+    final playback = LyricPlayback();
+    await _screen(
+      tester,
+      _skin(
+        const LyricsList(
+          light: _night,
+          activeLine: CodeActiveLine.marker,
+          activeWord: pill,
+        ),
+      ),
+      lyrics: _timed,
+      playback: playback,
+    );
+    final mark = sweepOf(tester, 1).mark!;
+    expect((mark.ink, mark.fill, mark.underline), (_black, yellow, false));
+    expect([for (final w in mark.words) (w.from, w.to)], [(0, 11)]);
+    expect(sweepOf(tester, 1).behind, _line);
+    expect(sweepOf(tester, 0).mark, isNull);
+    // Unsung on the pill, and still read on it.
+    expect(
+      _reads(_black.withValues(alpha: mark.unsung), yellow),
+      greaterThanOrEqualTo(4.5),
+    );
+  });
+
+  testWidgets('with animations off each word still takes its turn, at once', (
+    tester,
+  ) async {
+    final playback = LyricPlayback();
+    await _screen(
+      tester,
+      _skin(const LyricsList(activeWord: pill)),
+      lyrics: _timed,
+      still: true,
+      playback: playback,
+    );
+    final sweep = sweepOf(tester, 1);
+    expect([for (final s in sweep.spans) s.end == s.start], [true]);
+    expect(sweep.mark, isNotNull);
+    playback.report(5000);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      sweep.position!.value,
+      greaterThanOrEqualTo(const Duration(seconds: 5)),
+    );
+    await tester.pumpWidget(const SizedBox());
+
+    // A list without the mark runs no clock, so nothing sweeps it.
+    await _screen(
+      tester,
+      _skin(const LyricsList()),
+      lyrics: _timed,
+      still: true,
+      playback: LyricPlayback(),
+    );
+    expect(find.byType(KTextSweep), findsNothing);
+  });
+
+  testWidgets('typed words are marked too, their marker behind them', (
+    tester,
+  ) async {
+    await _screen(
+      tester,
+      _skin(
+        const LyricsList(
+          light: _night,
+          reveal: LyricsReveal.type,
+          activeLine: CodeActiveLine.marker,
+          activeWord: pill,
+        ),
+      ),
+      lyrics: _timed,
+      playback: LyricPlayback(),
+    );
+    final sweeps = tester.widgetList<KTextSweep>(find.byType(KTextSweep));
+    final marked = sweeps.where((s) => s.mark != null).single;
+    expect(marked.mark!.fill, yellow);
+    expect(marked.behind, _line);
+  });
+
   double opacity(WidgetTester tester, String text) => tester
       .widget<FadeTransition>(
         find

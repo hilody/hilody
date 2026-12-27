@@ -2,6 +2,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../plugins/domain/package/lyrics_spec.dart';
+import '../../../plugins/domain/package/seekbar_spec.dart' show SkinColor;
 import '../../../plugins/domain/package/skin_contrast.dart';
 import 'lyrics_skin_paint.dart';
 

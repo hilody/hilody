@@ -116,6 +116,7 @@ Future<LyricsUiHost> _page(
   String? translation,
   LyricPlayback? playback,
   List<Override> extra = const [],
+  bool still = false,
 
   /// The page comes in when this turns true, and nothing is pumped after.
   ValueNotifier<bool>? comesIn,
@@ -173,6 +174,7 @@ Future<LyricsUiHost> _page(
             builder: (context, shown, _) =>
                 shown ? page0 : const SizedBox.shrink(),
           ),
+    disableAnimations: still,
   );
   if (comesIn != null) return host;
   await tester.pump();
@@ -1274,6 +1276,46 @@ void main() {
         tester.widget<KRubyText>(find.byType(KRubyText)).rubyColor,
         const Color(0xFF9090FF),
       );
+    });
+
+    testWidgets('with animations off the word being sung still changes', (
+      tester,
+    ) async {
+      for (final marked in [true, false]) {
+        final playback = LyricPlayback();
+        await _page(
+          tester,
+          resolved: listed(
+            LyricsList(
+              activeWord: marked
+                  ? (color: null, mark: LyricsWordMark.pill, markColor: null)
+                  : null,
+            ),
+          ),
+          lyrics: timed,
+          height: 220,
+          playback: playback,
+          still: true,
+        );
+        final sweeps = find.byType(KTextSweep);
+        if (!marked) {
+          expect(
+            tester.widgetList<KTextSweep>(sweeps).map((s) => s.position),
+            everyElement(isNull),
+          );
+          continue;
+        }
+        final sweep = tester.widget<KTextSweep>(sweeps.first);
+        expect([for (final s in sweep.spans) s.end == s.start], [true]);
+        expect(sweep.mark, isNotNull);
+        playback.report(5000);
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(
+          sweep.position!.value,
+          greaterThanOrEqualTo(const Duration(seconds: 5)),
+        );
+        await tester.pumpWidget(const SizedBox());
+      }
     });
 
     testWidgets('what it hides leaves only the sung line', (tester) async {
