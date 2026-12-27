@@ -111,6 +111,10 @@ class OnlineFailureBand extends ConsumerWidget {
         icon = onlineOfflineIcon;
         title = l10n.onlineOfflineTitle;
         message = l10n.onlineOfflineMessage;
+      case OnlineFailureStyle.insecure:
+        icon = onlineErrorIcon;
+        title = l10n.onlineInsecureTitle(source);
+        message = l10n.onlineInsecureMessage;
       case OnlineFailureStyle.busy:
         icon = onlineServerDownIcon;
         title = l10n.onlineBusyTitle(source);

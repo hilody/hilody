@@ -84,6 +84,7 @@
   "playbackStopAndClear": "Stop playback",
   "playbackBubbleShow": "Show the player",
   "playbackBubbleChangeStyle": "Change style",
+  "playbackSwitchToBubble": "Switch to bubble",
   "playbackStoppedAnnouncement": "Playback stopped",
   "playbackNoticeFirstTrack": "This is the first track",
   "playbackNoticeQueueEnd": "End of the queue",
@@ -175,6 +176,7 @@
       }
     }
   },
+  "playbackRowInsecure": "Could not make a secure connection to this source",
   "playbackRowRemoved": "Removed from the library",
   "playbackRowNoPermission": "No permission to read music",
   "playbackRowPlay": "Play this track",
@@ -282,6 +284,17 @@
   },
   "playbackNoticeFailedFormat": "Could not play “{title}”: Hilody cannot play {source}'s format yet",
   "@playbackNoticeFailedFormat": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "playbackNoticeFailedSecure": "Could not play “{title}”: no secure connection to {source}",
+  "@playbackNoticeFailedSecure": {
     "placeholders": {
       "title": {
         "type": "String"

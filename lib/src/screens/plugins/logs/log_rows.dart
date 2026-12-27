@@ -41,6 +41,7 @@ String logKindLabel(AppLocalizations l10n, String kind) => switch (kind) {
   'outputTooLarge' => l10n.pluginsLogsKindOutputTooLarge,
   'internal' => l10n.pluginsLogsKindInternal,
   'network' => l10n.pluginsLogsKindNetwork,
+  'tls' => l10n.pluginsLogsKindTls,
   'unavailable' => l10n.pluginsLogsKindUnavailable,
   'unsupported' => l10n.pluginsLogsKindUnsupported,
   _ => l10n.pluginsLogsKindOther(kind),

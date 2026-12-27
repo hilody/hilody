@@ -11,12 +11,13 @@ import '../../support/app_harness.dart';
 import '../../support/memory_settings_store.dart';
 
 /// The whole app on a phone with a current song and the small player as a
-/// pill that never tucks, resting at [height] on the right.
+/// pill resting at [place] on the right; it never tucks without [hideAfter].
 Future<ProviderContainer> pumpBubbleApp(
   WidgetTester tester, {
   double width = 400,
   double height = 800,
   double place = 1,
+  int hideAfter = 0,
   MemorySettingsStore? settings,
   List<Override> overrides = const [],
   Override? firstRunRequired,
@@ -24,7 +25,7 @@ Future<ProviderContainer> pumpBubbleApp(
 }) async {
   final store = settings ?? MemorySettingsStore();
   await store.write('appearance.small_player', 'bubble');
-  await store.write('appearance.bubble_hide_after', 0);
+  await store.write('appearance.bubble_hide_after', hideAfter);
   await store.write('appearance.bubble_place', {
     'side': 'right',
     'height': place,

@@ -41,7 +41,7 @@ final _shownPersistent = Expando<_WaitingPersistent>();
 /// when there is none, so the key that asked (Esc) stays free.
 bool closePersistentSnackBar(ScaffoldMessengerState messenger) {
   final shown = _shownPersistent[messenger];
-  if (shown == null || !shown.choose()) return false;
+  if (shown == null || !shown.persistent || !shown.choose()) return false;
   messenger.hideCurrentSnackBar(reason: SnackBarClosedReason.dismiss);
   return true;
 }
@@ -97,8 +97,8 @@ void showAppSnackBar(
 /// their own row under the message, and either one closes the bar with
 /// [SnackBarClosedReason.action].
 ///
-/// A persistent bar also goes once [until] completes: off the screen if it is
-/// there, dropped if still waiting for its turn. Other bars are left alone.
+/// The bar also goes once [until] completes: off the screen if it is there,
+/// dropped if still waiting for its turn. Other bars are left alone.
 ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? showAppSnackBarOn(
   ScaffoldMessengerState? messenger,
   String message, {
@@ -121,15 +121,15 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? showAppSnackBarOn(
   final hasAction = actionLabel != null && onAction != null;
   assert((secondActionLabel == null) == (onSecondAction == null));
   assert(secondActionLabel == null || (persistent && hasAction));
-  assert(until == null || persistent);
   obsoleteQueuedPersistentSnackBars(messenger);
   if (hideCurrent) messenger.hideCurrentSnackBar();
   final text = Text(message);
-  final _WaitingPersistent? waiting;
+  final waiting = persistent || until != null
+      ? _WaitingPersistent(persistent: persistent)
+      : null;
   final SnackBar snackBar;
   if (persistent) {
-    final entry = _WaitingPersistent();
-    waiting = entry;
+    final entry = waiting!;
     (_queuedPersistent[messenger] ??= []).add(entry);
     snackBar = SnackBar(
       content: _OnPersistentShown(
@@ -176,12 +176,18 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? showAppSnackBarOn(
       padding: const EdgeInsetsDirectional.only(start: 16),
     );
   } else {
-    waiting = null;
+    final content = KFloatingFloor(
+      above: _textPadding,
+      child: wrapContent == null ? text : wrapContent(text),
+    );
     snackBar = SnackBar(
-      content: KFloatingFloor(
-        above: _textPadding,
-        child: wrapContent == null ? text : wrapContent(text),
-      ),
+      content: waiting == null
+          ? content
+          : _OnPersistentShown(
+              messenger: messenger,
+              waiting: waiting,
+              child: content,
+            ),
       duration: duration,
       persist: false,
       behavior: SnackBarBehavior.floating,
@@ -223,7 +229,12 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? showAppSnackBarOn(
   return shown;
 }
 
+/// A bar that may have to go before its time: a persistent one, or one with an
+/// `until`.
 class _WaitingPersistent {
+  _WaitingPersistent({required this.persistent});
+
+  final bool persistent;
   bool obsolete = false;
   bool handled = false;
 
