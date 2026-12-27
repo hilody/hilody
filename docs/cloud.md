@@ -426,6 +426,11 @@ For a source with `CloudSourceTraits.loginInKeyring`; Subsonic and WebDAV keep
   `withCloudAccount`, and shows `AccountStatusBand` with `cloudStatusProvider`.
   A flow that outlives its page (a notifier) uses `withCloudAccountFrom` with its
   `Ref`.
+- **A source that puts root folders of an account back** (after a new sign-in)
+  calls `refreshCloudRoot(ref, kind, uid)` once they are listed: the cached root
+  is dropped, and a browser showing that root reads it again. A browser below
+  the root stays where it is, and nothing is asked when none is alive. Not while
+  a provider builds.
 - **A page that shows a secret** holds `secureScreenProvider` while the secret is
   on screen (`SecureScreen.hold`, release in `dispose`): Android blocks
   screenshots and recording until the last hold is released, other systems do
