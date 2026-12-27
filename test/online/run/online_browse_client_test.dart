@@ -94,28 +94,31 @@ void main() {
   });
 
   group('requests', () {
-    test('the user\'s own runs may use the web sign-in, the AI\'s not', () async {
-      for (final s in ['home', 'tab', 'album', 'playlist', 'artist']) {
-        runner.answer(id, s, s == 'home' || s == 'tab' ? page() : detail());
-      }
-      final cancel = RunCancel();
-      const tab = ScriptCall(installId: id, script: 'tab', input: 'in');
-      for (final ai in [null, const AiRunOptions()]) {
-        await client.home(scripts, cancel: cancel, aiOptions: ai);
-        await client.page(scripts, tab, cancel: cancel, aiOptions: ai);
-        await client.album(scripts, 'a1', cancel: cancel, aiOptions: ai);
-        await client.playlist(scripts, 'p1', cancel: cancel, aiOptions: ai);
-        await client.artist(scripts, 'r1', cancel: cancel, aiOptions: ai);
-      }
-      expect(
-        [for (final c in runner.calls) (c.script, c.webSession)],
-        [
-          for (final mine in [true, false])
-            for (final s in ['home', 'tab', 'album', 'playlist', 'artist'])
-              (s, mine),
-        ],
-      );
-    });
+    test(
+      'the user\'s own runs may use the web sign-in, the AI\'s not',
+      () async {
+        for (final s in ['home', 'tab', 'album', 'playlist', 'artist']) {
+          runner.answer(id, s, s == 'home' || s == 'tab' ? page() : detail());
+        }
+        final cancel = RunCancel();
+        const tab = ScriptCall(installId: id, script: 'tab', input: 'in');
+        for (final ai in [null, const AiRunOptions()]) {
+          await client.home(scripts, cancel: cancel, aiOptions: ai);
+          await client.page(scripts, tab, cancel: cancel, aiOptions: ai);
+          await client.album(scripts, 'a1', cancel: cancel, aiOptions: ai);
+          await client.playlist(scripts, 'p1', cancel: cancel, aiOptions: ai);
+          await client.artist(scripts, 'r1', cancel: cancel, aiOptions: ai);
+        }
+        expect(
+          [for (final c in runner.calls) (c.script, c.webSession)],
+          [
+            for (final mine in [true, false])
+              for (final s in ['home', 'tab', 'album', 'playlist', 'artist'])
+                (s, mine),
+          ],
+        );
+      },
+    );
 
     test('script, input and the shared settings of every method', () async {
       for (final s in [
