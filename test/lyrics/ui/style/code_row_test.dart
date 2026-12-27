@@ -92,6 +92,7 @@ void main() {
     ValueListenable<bool>? shown,
     LyricsSpec? skin,
     Map<String, ui.Image>? art,
+    Brightness brightness = Brightness.light,
   }) async {
     final rows = lines ?? _lines;
     host = LyricsUiHost(
@@ -151,6 +152,7 @@ void main() {
             ),
       size: Size(width, 900),
       textScale: textScale,
+      brightness: brightness,
       disableAnimations: still,
     );
     await tester.pumpAndSettle();
@@ -1457,6 +1459,40 @@ void main() {
       expect(box.gradient, fade ? isNotNull : isNull);
       expect(box.border, fade ? isNotNull : isNull);
       expect(box.color, isNull);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('a typed skin with only a primary draws its bar and its focus '
+      'ring in it, the dark one in a dark app', (tester) async {
+    active.value = 0;
+    for (final (brightness, colour) in const [
+      (Brightness.light, Color(0xFF0000AA)),
+      (Brightness.dark, Color(0xFF00FF00)),
+    ]) {
+      await pump(
+        tester,
+        brightness: brightness,
+        skin: const LyricsSpec(
+          kind: LyricsSkinKind.list,
+          primary: SkinRgbColor(0x0000AA),
+          darkPrimary: SkinRgbColor(0x00FF00),
+          list: LyricsList(
+            reveal: LyricsReveal.type,
+            activeLine: CodeActiveLine.band,
+          ),
+        ),
+      );
+      Border drawn(DecorationPosition position) => tester
+          .widgetList<DecoratedBox>(within(0, DecoratedBox))
+          .where((b) => b.position == position)
+          .map((b) => (b.decoration as BoxDecoration).border)
+          .whereType<Border>()
+          .single;
+      expect(drawn(DecorationPosition.background).left.color, colour);
+      tester.widget<InkWell>(within(0, InkWell)).onFocusChange!(true);
+      await tester.pump();
+      expect(drawn(DecorationPosition.foreground).top.color, colour);
       await tester.pumpWidget(const SizedBox());
     }
   });

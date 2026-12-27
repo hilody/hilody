@@ -366,21 +366,22 @@ class _CodeRowState extends ConsumerState<CodeRow> {
                 onHover: (on) => setState(() => _hovered = on),
                 onHighlightChanged: (on) => setState(() => _pressed = on),
                 onFocusChange: (on) => setState(() => _focused = on),
-                child: DecoratedBox(
-                  position: DecorationPosition.foreground,
-                  decoration: BoxDecoration(
-                    border: _focused
-                        ? Border.all(
-                            color:
-                                widget.drawing
-                                    .palette(Theme.of(context).colorScheme)
-                                    ?.accent ??
-                                Theme.of(context).colorScheme.primary,
-                            width: 2,
-                          )
-                        : null,
+                child: lyricsSkinTrack(
+                  widget.drawing.skin,
+                  (context, scheme) => DecoratedBox(
+                    position: DecorationPosition.foreground,
+                    decoration: BoxDecoration(
+                      border: _focused
+                          ? Border.all(
+                              color:
+                                  widget.drawing.palette(scheme)?.accent ??
+                                  scheme.primary,
+                              width: 2,
+                            )
+                          : null,
+                    ),
+                    child: child,
                   ),
-                  child: child,
                 ),
               ),
             ),
