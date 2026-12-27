@@ -7752,6 +7752,90 @@ abstract class AppLocalizations {
   /// **'Seek bar'**
   String get settingsAppearanceSeekBar;
 
+  /// No description provided for @settingsSmallPlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Mini player'**
+  String get settingsSmallPlayer;
+
+  /// No description provided for @settingsSmallPlayerKind.
+  ///
+  /// In en, this message translates to:
+  /// **'Style'**
+  String get settingsSmallPlayerKind;
+
+  /// No description provided for @settingsSmallPlayerCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Card'**
+  String get settingsSmallPlayerCard;
+
+  /// No description provided for @settingsSmallPlayerBubble.
+  ///
+  /// In en, this message translates to:
+  /// **'Bubble'**
+  String get settingsSmallPlayerBubble;
+
+  /// No description provided for @settingsSmallPlayerGestures.
+  ///
+  /// In en, this message translates to:
+  /// **'Gestures'**
+  String get settingsSmallPlayerGestures;
+
+  /// No description provided for @settingsSmallPlayerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold the cover: change the number of buttons, then switch to the card. Hold the card\'s cover to go back to the bubble.\n\nTap the cover: open Now Playing.\n\nDrag: put it anywhere; let go and it goes to the nearest edge.\n\nPush into the edge: hides at once. Tap to bring it back.\n\n✕: stop playing and clear the queue.'**
+  String get settingsSmallPlayerHint;
+
+  /// No description provided for @settingsSmallPlayerButtons.
+  ///
+  /// In en, this message translates to:
+  /// **'Buttons'**
+  String get settingsSmallPlayerButtons;
+
+  /// No description provided for @settingsSmallPlayerButtonsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Play, close'**
+  String get settingsSmallPlayerButtonsNone;
+
+  /// No description provided for @settingsSmallPlayerButtonsNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Play, next, close'**
+  String get settingsSmallPlayerButtonsNext;
+
+  /// No description provided for @settingsSmallPlayerButtonsBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous, play, next, close'**
+  String get settingsSmallPlayerButtonsBoth;
+
+  /// No description provided for @settingsSmallPlayerHideAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Tuck away after'**
+  String get settingsSmallPlayerHideAfter;
+
+  /// No description provided for @settingsSmallPlayerSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} seconds'**
+  String settingsSmallPlayerSeconds(int count);
+
+  /// No description provided for @settingsSmallPlayerNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Never'**
+  String get settingsSmallPlayerNever;
+
+  /// No description provided for @settingsSmallPlayerFade.
+  ///
+  /// In en, this message translates to:
+  /// **'Fade when tucked'**
+  String get settingsSmallPlayerFade;
+
   /// No description provided for @settingsNowPlaying.
   ///
   /// In en, this message translates to:
