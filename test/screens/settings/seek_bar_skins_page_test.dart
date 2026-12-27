@@ -40,6 +40,7 @@ import 'package:material_ui/material_ui.dart'
         Icon,
         Image,
         Scrollable,
+        ScrollableState,
         SnackBar,
         TextButton;
 
@@ -2951,6 +2952,64 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('is kept'), findsNothing);
+    });
+
+    testWidgets('opening the page on a skin that fails to decode leaves it at '
+        'the top', (tester) async {
+      final valid = (await tester.runAsync(_validPng))!;
+      final flaky = InstalledSkinSeekStyle(
+        installId: _skinId(1),
+        name: 'Flaky',
+        version: 1,
+        sha256: 'sha-1',
+        revision: 1,
+        spec: const SeekbarSpec(
+          track: FlatTrack(),
+          thumb: SpriteThumb(
+            image: 'assets/t.png',
+            width: 16,
+            height: 16,
+            anchorX: 0.5,
+            anchorY: 0.5,
+          ),
+        ),
+        previewLight: 'seekbar-light.png',
+        previewDark: 'seekbar-dark.png',
+        readAsset: (_) async => null,
+        readPreview: (_) async => valid,
+      );
+      final store = MemorySettingsStore();
+      await store.write(
+        seekStyleChoiceSetting.key,
+        SkinSeekStyle(flaky.installId).wire,
+      );
+      final h = await pumpSettings(
+        tester,
+        location: SettingsPaths.seekBar,
+        size: const Size(400, 640),
+        reduceMotion: true,
+        scaffold: true,
+        store: store,
+        overrides: [
+          _FakeInstalledSkins(AsyncData(InstalledSkinSeekStyles([flaky])))
+              .asOverride,
+          seekSkinLoaderProvider.overrideWithValue(FakeCodecFactory().loader()),
+        ],
+      );
+      await pumpUntil(
+        tester,
+        () => h.container.read(skinDecodeFailuresProvider).isFailed(flaky),
+        what: 'the chosen skin marked failed',
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Flaky cannot be read'), findsOneWidget);
+      expect(
+        tester
+            .state<ScrollableState>(find.byType(Scrollable).first)
+            .position
+            .pixels,
+        0,
+      );
     });
   });
 }

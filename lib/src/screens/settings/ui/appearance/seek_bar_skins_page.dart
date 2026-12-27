@@ -269,7 +269,14 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
         },
       ),
       (previous, next) {
-        if (!widget.all && previous != null && next != null) _holdRow();
+        if (widget.all || previous == null || next == null) return;
+        // A chosen skin found unreadable on a page not yet scrolled: nobody
+        // chose it here, and scrolling would take the title and notice away.
+        final failed =
+            ref.read(seekRandomResolvedStyleProvider).unreadableSkinMain !=
+            null;
+        if (failed && (_scroll?.pixels ?? 0) <= 0) return;
+        _holdRow();
       },
     );
     final actions = ref.watch(seekBarSkinActionsProvider);
