@@ -255,7 +255,9 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
       if (widget.all) return;
       _toTop();
       SchedulerBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _headFocus.requestFocus();
+        // A scene skin has no head: a request kept for later would take the
+        // focus from the row when the next style brings one.
+        if (mounted && _headFocus.parent != null) _headFocus.requestFocus();
       });
     });
     ref.listen(

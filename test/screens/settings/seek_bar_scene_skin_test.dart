@@ -1,5 +1,7 @@
 import 'dart:ui' show Locale, Size;
 
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show Focus, FocusManager;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/playback/domain/skin_seek_style.dart';
@@ -82,6 +84,32 @@ void main() {
       expect(removed, sampleId('scene'));
     });
   }
+
+  testWidgets('a second tap on a scene leaves no focus request behind for the '
+      'next head', (tester) async {
+    await _pump(tester, _scene());
+    final card = find.byWidgetPredicate(
+      (w) => w is KSeekStyleCard && w.title == 'Lanterns',
+    );
+    await tester.ensureVisible(card);
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    Focus.of(
+      tester.element(
+        find.descendant(of: card, matching: find.text('Lanterns')),
+      ),
+    ).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle();
+    // Another style is in use and has a head; the focus stayed in the row.
+    expect(inBlock(find.byType(KDisclosureHead)), findsOneWidget);
+    expect(
+      FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<KSeekStyleCard>(),
+      isNotNull,
+    );
+  });
 
   testWidgets('the ★ picker names a scene skin as a scene', (tester) async {
     await _pump(tester, _scene());
