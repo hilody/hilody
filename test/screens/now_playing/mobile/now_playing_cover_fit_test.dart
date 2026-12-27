@@ -136,7 +136,7 @@ void main() {
                 .length ==
             3,
         find
-            .descendant(of: state, matching: find.byIcon(KIcons.search))
+            .descendant(of: state, matching: find.byIcon(KIcons.lyrics))
             .evaluate()
             .isNotEmpty,
       );
