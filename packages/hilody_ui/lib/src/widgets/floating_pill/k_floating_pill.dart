@@ -51,8 +51,10 @@ class KFloatingPill extends StatefulWidget {
   /// The remembered edge.
   final KPillSide side;
 
-  /// The remembered top of the pill; null where it was never placed. A floor
-  /// or a keyboard only moves the drawn pill, not this.
+  /// The remembered height, from 0 (highest) to 1 (lowest) of where the pill
+  /// may stand with no floor and no keyboard; values outside are held inside.
+  /// Null where it was never placed: 0.72. A floor or a keyboard only moves
+  /// the drawn pill, not this.
   final double? height;
 
   /// Quiet time before the pill tucks by itself; null for never.
@@ -61,7 +63,8 @@ class KFloatingPill extends StatefulWidget {
   /// Opacity of the tucked pill.
   final double hiddenOpacity;
 
-  /// The user put the pill somewhere else: remember it.
+  /// The user put the pill somewhere else: remember it. [height] is as
+  /// [KFloatingPill.height].
   final void Function(KPillSide side, double height) onPlaced;
   final VoidCallback onCoverTap;
   final VoidCallback onCoverHold;

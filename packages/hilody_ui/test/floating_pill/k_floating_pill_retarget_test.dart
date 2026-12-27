@@ -104,4 +104,47 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     }
   });
+
+  testWidgets('a pill never placed is only pushed by a floor', (tester) async {
+    final floor = ValueNotifier<double?>(null);
+    final setup = PillSetup()
+      ..height = null
+      ..floor = floor;
+    await pumpPill(tester, setup);
+    final top = pillRect(tester).top;
+    expect(top, near(8 + 728 * 0.72));
+    floor.value = 700; // still room down to 636
+    await tester.pumpAndSettle();
+    expect(pillRect(tester).top, near(top));
+    floor.value = 400;
+    await tester.pumpAndSettle();
+    expect(pillRect(tester).top, near(336));
+    floor.value = null;
+    await tester.pumpAndSettle();
+    expect(pillRect(tester).top, near(top));
+  });
+
+  testWidgets('the height is a share of the screen, kept when it turns', (
+    tester,
+  ) async {
+    final setup = PillSetup()..height = 0.5;
+    await pumpPill(tester, setup);
+    expect(pillRect(tester).top, near(372));
+    tester.view.physicalSize = const Size(800, 400);
+    await tester.pumpAndSettle();
+    expect(pillRect(tester).top, near(172));
+  });
+
+  testWidgets('given back what it reported, the pill does not move', (
+    tester,
+  ) async {
+    final setup = PillSetup();
+    final log = await pumpPill(tester, setup);
+    await placePill(tester, pillSpot(tester), const Offset(0, -137));
+    final rect = pillRect(tester);
+    expect(log.placed!.$2, inInclusiveRange(0, 1));
+    await pumpPill(tester, setup..height = log.placed!.$2, log);
+    expect(tester.hasRunningAnimations, false);
+    expect(pillRect(tester), rect);
+  });
 }

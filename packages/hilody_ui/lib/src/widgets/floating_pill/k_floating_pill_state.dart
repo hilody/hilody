@@ -6,7 +6,7 @@ class _KFloatingPillState extends State<KFloatingPill>
   late final _mover = KPillMover(
     vsync: this,
     side: widget.side,
-    y: widget.height,
+    height: widget.height,
   );
   bool _focused = false;
   int _fingers = 0;
@@ -34,7 +34,7 @@ class _KFloatingPillState extends State<KFloatingPill>
   void didUpdateWidget(KFloatingPill oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.side != oldWidget.side) _mover.side = widget.side;
-    if (widget.height != oldWidget.height) _mover.y = widget.height;
+    if (widget.height != oldWidget.height) _mover.height = widget.height;
     if (widget.floor != oldWidget.floor) {
       oldWidget.floor?.removeListener(_onFloor);
       widget.floor?.addListener(_onFloor);
@@ -98,7 +98,7 @@ class _KFloatingPillState extends State<KFloatingPill>
 
   void _dragEnd(Offset velocity) {
     setState(() => _mover.release(velocity));
-    widget.onPlaced(_mover.side, _mover.y!);
+    widget.onPlaced(_mover.side, _mover.height!);
     _mover.settle(velocity: _mover.tucked ? Offset.zero : velocity);
   }
 

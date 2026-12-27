@@ -46,7 +46,8 @@ Future<_Rig> _pump(
                       cover: const ColoredBox(color: Color(0xFF00FF00)),
                       actions: const [],
                       side: KPillSide.right,
-                      height: pillAt,
+                      // A top in px as a share of the 8 to 736 the pill may stand in.
+                      height: (pillAt - 8) / 728,
                       hideAfter: null,
                       hiddenOpacity: 0.6,
                       hidden: hidden,

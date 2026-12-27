@@ -8,7 +8,7 @@ typedef PillBox = ({double x, double y, double width});
 /// Where the pill stands and how it gets there. The owner fills in the area,
 /// the insets and the floor, then calls [settle] or [retarget].
 class KPillMover {
-  KPillMover({required TickerProvider vsync, required this.side, this.y})
+  KPillMover({required TickerProvider vsync, required this.side, this.height})
     : _clock = AnimationController.unbounded(vsync: vsync) {
     _clock.addListener(() {
       final spring = _spring;
@@ -23,9 +23,10 @@ class KPillMover {
   PillBox? _goal;
   late PillBox _start;
 
-  /// The remembered edge and top, and whether it is tucked.
+  /// The remembered edge and height ([KFloatingPill.height]), and whether it
+  /// is tucked.
   KPillSide side;
-  double? y;
+  double? height;
   bool tucked = false;
   bool dragging = false;
 
@@ -45,6 +46,21 @@ class KPillMover {
     floor: floor,
   );
 
+  /// The range heights are measured on: no floor, no keyboard, so neither of
+  /// them changes what is remembered.
+  ({double top, double bottom}) get _scale => pillRange(
+    areaHeight: area!.height,
+    padding: media.viewPadding,
+    keyboard: 0,
+  );
+
+  /// The height that puts the top of the pill at [y].
+  double heightOf(double y) {
+    final (:top, :bottom) = _scale;
+    if (bottom <= top) return height ?? KPillFeel.defaultHeight;
+    return ((y - top) / (bottom - top)).clamp(0, 1);
+  }
+
   PillBox get rest {
     final (:top, :bottom) = range;
     final width = tucked
@@ -59,7 +75,8 @@ class KPillMover {
         padding: media.viewPadding,
       ),
       y: pillClampY(
-        y ?? top + (bottom - top) * KPillFeel.defaultHeight,
+        _scale.top +
+            (_scale.bottom - _scale.top) * (height ?? KPillFeel.defaultHeight),
         top,
         bottom,
       ),
@@ -155,7 +172,7 @@ class KPillMover {
     dragging = false;
     held = false;
     side = to.side;
-    y = to.y;
+    height = heightOf(to.y);
     tucked = to.tucked;
   }
 

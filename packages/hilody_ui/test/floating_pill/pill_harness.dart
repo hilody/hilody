@@ -8,7 +8,7 @@ const pillArea = Size(400, 800);
 
 /// The height, 0 to 1, that puts the top of the pill at [top] in [pillArea]
 /// without insets: it stands between 8 and 736.
-double heightAt(double top) => top;
+double heightAt(double top) => (top - 8) / 728;
 
 class PillLog {
   final events = <String>[];
@@ -125,6 +125,12 @@ Future<void> dragPill(
 /// A drag whose finger stood still before lifting.
 Future<void> placePill(WidgetTester tester, Offset from, Offset total) =>
     dragPill(tester, from, total, rest: const Duration(milliseconds: 200));
+
+/// The last place the pill reported, its height given as a top in px.
+void expectPlaced(PillLog log, KPillSide side, double top) {
+  expect(log.placed?.$1, side);
+  expect(log.placed?.$2, closeTo(heightAt(top), 1e-6));
+}
 
 /// Nearly there, as the spring stops within its tolerance.
 Matcher near(double value) => closeTo(value, 0.5);

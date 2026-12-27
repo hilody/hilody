@@ -40,7 +40,7 @@ void main() {
     await dragPill(tester, pillSpot(tester), const Offset(-200, 0));
     expect(pillRect(tester).left, near(16));
     expect(pillRect(tester).width, 156);
-    expect(log.placed, (KPillSide.left, 400.0));
+    expectPlaced(log, KPillSide.left, 400);
   });
 
   testWidgets('a flick at its own edge tucks it, on either side', (
@@ -83,7 +83,7 @@ void main() {
     expect(pillRect(tester).left, near(372));
     expect(pillRect(tester).top, near(200));
     expect(pillRect(tester).width, near(56));
-    expect(log.placed, (KPillSide.right, 200.0));
+    expectPlaced(log, KPillSide.right, 200);
   });
 
   testWidgets('tucked: faint, 48 of it can be tapped, a tap only brings it '
@@ -246,11 +246,11 @@ void main() {
     expect(pillRect(tester).left, near(16));
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
-    expect(log.placed, (KPillSide.left, 432.0));
+    expectPlaced(log, KPillSide.left, 432);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
-    expect(log.placed, (KPillSide.right, 400.0));
+    expectPlaced(log, KPillSide.right, 400);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.f10);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);

@@ -28,7 +28,8 @@ extension on _KFloatingPillState {
       return KeyEventResult.handled;
     }
     var side = _mover.side;
-    var y = _mover.rest.y;
+    final y = _mover.rest.y;
+    var height = _mover.heightOf(y);
     final (:top, :bottom) = _mover.range;
     switch (key) {
       case LogicalKeyboardKey.arrowLeft:
@@ -36,16 +37,20 @@ extension on _KFloatingPillState {
       case LogicalKeyboardKey.arrowRight:
         side = KPillSide.right;
       case LogicalKeyboardKey.arrowUp:
-        y = pillClampY(y - KPillFeel.keyStep, top, bottom);
+        height = _mover.heightOf(
+          pillClampY(y - KPillFeel.keyStep, top, bottom),
+        );
       case LogicalKeyboardKey.arrowDown:
-        y = pillClampY(y + KPillFeel.keyStep, top, bottom);
+        height = _mover.heightOf(
+          pillClampY(y + KPillFeel.keyStep, top, bottom),
+        );
       default:
         return KeyEventResult.ignored;
     }
     _mover
       ..side = side
-      ..y = y;
-    widget.onPlaced(side, y);
+      ..height = height;
+    widget.onPlaced(side, height);
     _wake();
     return KeyEventResult.handled;
   }
