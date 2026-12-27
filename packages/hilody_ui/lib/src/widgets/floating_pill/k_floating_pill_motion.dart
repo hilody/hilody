@@ -23,7 +23,8 @@ abstract final class KPillGeometry {
   /// From the top inset and from whatever stands below.
   static const double gap = 8;
 
-  /// Width of the tucked pill, half of it past the edge.
+  /// Width of the tucked pill, half of it past the edge (the safe one, clear
+  /// of a side navigation bar or a notch).
   static const double tuckedWidth = height;
 
   /// What a tucked pill adds to its touch area, towards the page, so 48 of it
@@ -68,7 +69,7 @@ double pillRestX({
   final left = side == KPillSide.left;
   if (tucked) {
     const half = KPillGeometry.tuckedWidth / 2;
-    return left ? -half : areaWidth - half;
+    return left ? padding.left - half : areaWidth - padding.right - half;
   }
   return left
       ? KPillGeometry.sideMargin + padding.left

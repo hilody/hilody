@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'pill_harness.dart';
@@ -69,5 +70,38 @@ void main() {
     expect(pillRect(tester).topLeft, const Offset(128, 500));
     await gesture.up();
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('tucks at the edge of the safe area, on either side', (
+    tester,
+  ) async {
+    const bar = EdgeInsets.symmetric(horizontal: 48);
+    for (final (side, towards, tucked) in [
+      (KPillSide.right, 1.0, 324.0),
+      (KPillSide.left, -1.0, 20.0),
+    ]) {
+      await pumpPill(
+        tester,
+        PillSetup()
+          ..side = side
+          ..media = (m) => m.copyWith(viewPadding: bar),
+      );
+      await tester.pumpAndSettle();
+      final gesture = await tester.startGesture(pillSpot(tester));
+      await gesture.moveBy(Offset(300 * towards, 0));
+      await tester.pump();
+      // The finger goes no further than where the tucked pill rests.
+      expect(
+        side == KPillSide.right
+            ? pillRect(tester).left
+            : pillRect(tester).right - 56,
+        tucked,
+      );
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(pillRect(tester).left, near(tucked));
+      expect(pillRect(tester).width, near(56));
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 }

@@ -124,8 +124,12 @@ class KPillMover {
     final (:top, :bottom) = range;
     const half = KPillGeometry.tuckedWidth / 2;
     final width = _start.width;
+    final safe = media.viewPadding;
     box.value = (
-      x: (_start.x + total.dx).clamp(half - width, area!.width - half),
+      x: (_start.x + total.dx).clamp(
+        safe.left + half - width,
+        area!.width - safe.right - half,
+      ),
       y: pillClampY(_start.y + total.dy, top, bottom),
       width: width,
     );
