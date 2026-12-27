@@ -104,7 +104,7 @@ void main() {
     await _drag(tester, const Offset(0, 60));
     expect(find.text(_cleared), findsOneWidget);
     h.selection.toggle(ids.first);
-    await h.settle(tester);
+    // Not h.settle: its seconds would let the SnackBar time out by itself.
     await tester.pumpAndSettle();
     expect(find.text(_cleared), findsNothing);
     expect(h.selected.ids, [ids.first]);
