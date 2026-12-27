@@ -123,7 +123,7 @@ class SceneLyricsLook extends LyricsStyleLook {
   List<Color> get veils => sceneVeils;
 
   @override
-  double unsung(double place) => sceneUnsung;
+  double unsung(double place, ColorScheme scheme) => sceneUnsung;
 
   // The sung line is recoloured; the rows added under it are not.
   @override

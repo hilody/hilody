@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../plugins/domain/package/lyrics_spec.dart';
+import '../../../plugins/domain/package/lyrics_list_read.dart'
+    show codeSideContrast, codeTextContrast;
 import '../../domain/lyrics.dart';
 import '../deck_ground.dart' show deckGroundCorners;
 import '../lyrics_text_styles.dart' show LyricsDimFloor;
@@ -8,6 +10,7 @@ import 'code_ground.dart';
 import 'code_skin.dart';
 import 'list_look.dart';
 import 'lyrics_skin_paint.dart';
+import 'lyric_rows.dart';
 import 'lyrics_style_look.dart';
 
 /// The plain list with what a `list` skin declares; what it says nothing of
@@ -22,6 +25,43 @@ class ListSkinLook extends ListLyricsLook {
 
   /// Its ground, texture and colours, read as a typed skin's are.
   final CodeDrawing drawing;
+
+  // Only a ground of the skin's own is known well enough to hold the words to.
+  @override
+  double unsung(double place, ColorScheme scheme) {
+    final palette = drawing.palette(scheme);
+    if (palette == null) return place;
+    return skinOpacity(
+      palette.text,
+      [...palette.measured, ?palette.line],
+      from: place,
+      least: codeTextContrast,
+    );
+  }
+
+  /// The words of a line, a sung one and the others, as faint as they may be.
+  @override
+  Widget row(BuildContext context, LyricsRowParts parts) {
+    final theme = Theme.of(context);
+    final palette = drawing.palette(theme.colorScheme);
+    if (palette == null) return super.row(context, parts);
+    double faintest(Color colour) =>
+        skinOpacity(colour, palette.measured, from: 0, least: codeSideContrast);
+    final floor = theme.extension<LyricsDimFloor>()?.alpha ?? 0;
+    final words = faintest(palette.text);
+    final comment = parts.phase == LyricPhase.current
+        ? palette.comment
+        : palette.comment.withValues(alpha: faintest(palette.comment));
+    return Theme(
+      data: theme.copyWith(
+        extensions: [
+          ...theme.extensions.values,
+          LyricsDimFloor(words > floor ? words : floor, colour: comment),
+        ],
+      ),
+      child: Builder(builder: (context) => super.row(context, parts)),
+    );
+  }
 
   @override
   Widget backdrop(Widget view) => _SkinGround(look: this, child: view);

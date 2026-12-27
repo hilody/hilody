@@ -408,7 +408,7 @@ abstract class LyricsStyleLook {
   LyricsDim wordsDim(LyricsDim set) => set;
 
   /// Opacity of the unsung part of a line, [place] being that of the area.
-  double unsung(double place) => place;
+  double unsung(double place, ColorScheme scheme) => place;
 
   /// The sung line's words are recoloured, the rows added under it are not.
   bool get tintsSungName => false;

@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
 import 'package:hilody/src/lyrics/domain/reading/lyrics_reading.dart';
+import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
 import 'package:hilody/src/lyrics/state/resolved_lyrics_style_provider.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_body.dart';
@@ -109,13 +111,13 @@ Override _readings(Map<String, String> byText) =>
     );
 
 /// The colour [text] is drawn in.
-Color _colour(WidgetTester tester, String text) => tester
+Color _colour(WidgetTester tester, String text, {int at = 0}) => tester
     .widget<RichText>(
       find
           .byWidgetPredicate(
             (w) => w is RichText && w.text.toPlainText() == text,
           )
-          .first,
+          .at(at),
     )
     .text
     .style!
@@ -218,4 +220,155 @@ void main() {
       }
     }
   });
+
+  // The grounds of the two sample skins with the least room for faint words.
+  const bakery = (
+    background: [0xFFF1E0, 0xFFE0C2],
+    text: 0x4A2A12,
+    artist: null,
+    function: null,
+    code: null,
+    comment: null,
+    primary: null,
+    line: null,
+    pattern: null,
+  );
+  const paper = (
+    background: [0xF3ECD8],
+    text: 0x26303F,
+    artist: null,
+    function: null,
+    code: null,
+    comment: null,
+    primary: null,
+    line: null,
+    pattern: 0xB9D0E8,
+  );
+
+  testWidgets('a line that is not sung reads 3 to 1 on the ground at every '
+      'dim level, its translation too', (tester) async {
+    for (final (ground, texture) in [
+      (bakery, null),
+      (paper, CodeTexture.scanlines),
+    ]) {
+      for (final dim in LyricsDim.values) {
+        final host = await _screen(
+          tester,
+          _skin(LyricsList(light: ground, texture: texture)),
+          translation: 'Đi đi',
+        );
+        await host.container.read(lyricsDimProvider.notifier).set(dim);
+        await tester.pumpAndSettle();
+        final grounds = [
+          for (final g in [...ground.background, ?ground.pattern])
+            Color(0xFF000000 | g),
+        ];
+        for (final g in grounds) {
+          expect(
+            _reads(_colour(tester, 'Line 3'), g),
+            greaterThanOrEqualTo(3),
+            reason: '$dim on $g',
+          );
+          for (final element
+              in find
+                  .byWidgetPredicate(
+                    (w) => w is RichText && w.text.toPlainText() == 'Đi đi',
+                  )
+                  .evaluate()) {
+            expect(
+              _reads((element.widget as RichText).text.style!.color!, g),
+              greaterThanOrEqualTo(3),
+              reason: '$dim on $g',
+            );
+          }
+        }
+        await tester.pumpWidget(const SizedBox());
+      }
+    }
+  });
+
+  // White on black leaves room to spare; a mid grey does not.
+  const dusk = (
+    background: [0x000000],
+    text: 0x909090,
+    artist: null,
+    function: null,
+    code: null,
+    comment: null,
+    primary: null,
+    line: 0x141414,
+    pattern: null,
+  );
+
+  testWidgets('what is not sung yet reads 4.5 to 1 on the ground and on the '
+      'line colour, in both themes', (tester) async {
+    for (final brightness in Brightness.values) {
+      await _screen(
+        tester,
+        _skin(const LyricsList(light: dusk)),
+        lyrics: _timed,
+        brightness: brightness,
+        playback: LyricPlayback(),
+      );
+      final sweep = tester.widget<KTextSweep>(find.byType(KTextSweep).at(1));
+      expect(sweep.position, isNotNull);
+      for (final g in const [_black, Color(0xFF141414)]) {
+        expect(
+          _reads(const Color(0xFF909090).withValues(alpha: sweep.unsung), g),
+          greaterThanOrEqualTo(4.5),
+          reason: '$brightness on $g',
+        );
+      }
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('the translation and the reading under the words take the '
+      'comment colour and are not swept', (tester) async {
+    await _screen(
+      tester,
+      _skin(const LyricsList(light: _night)),
+      lyrics: _timed,
+      translation: 'Đi đi',
+      playback: LyricPlayback(),
+      extra: [
+        _readings({'Sing it now': 'shingu'}),
+      ],
+    );
+    // The sung line takes the comment colour whole, the others fade it.
+    for (final text in ['Đi đi', 'shingu']) {
+      expect(_colour(tester, text, at: 1), _comment);
+      final other = _colour(tester, text);
+      expect(other.a, lessThan(1));
+      expect(_reads(other, _black), greaterThanOrEqualTo(3));
+    }
+    expect(
+      find.ancestor(
+        of: find.text('shingu', findRichText: true),
+        matching: find.byType(KTextSweep),
+      ),
+      findsNothing,
+    );
+  });
 }
+
+/// Lines timed word by word.
+final _timed = Lyrics(
+  lines: [
+    for (var i = 0; i < 3; i++)
+      LyricLine(
+        Duration(seconds: i * 4),
+        'Sing it now',
+        words: [
+          LyricWord(
+            Duration(seconds: i * 4),
+            Duration(seconds: i * 4 + 3),
+            0,
+            11,
+          ),
+        ],
+      ),
+  ],
+  synced: true,
+  origin: LyricsOrigin.tag,
+);

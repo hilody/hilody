@@ -1,6 +1,8 @@
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../plugins/domain/package/lyrics_list_read.dart'
+    show codeSideContrast;
 import '../../../plugins/domain/package/lyrics_spec.dart';
 import '../../../plugins/domain/package/seekbar_spec.dart';
 import '../../../plugins/domain/package/skin_contrast.dart';
@@ -90,6 +92,29 @@ typedef CodePalette = ({
   double faintest,
 });
 
+/// The least opacity from [from] on at which [colour] reads [least] to 1 on
+/// every one of [grounds]; 1 when none does.
+double skinOpacity(
+  Color colour,
+  Iterable<Color> grounds, {
+  required double from,
+  required double least,
+}) {
+  var alpha = from;
+  while (alpha < 1 &&
+      !grounds.every(
+        (g) =>
+            contrastRatio(
+              Color.alphaBlend(colour.withValues(alpha: alpha), g),
+              g,
+            ) >=
+            least,
+      )) {
+    alpha += 0.02;
+  }
+  return alpha > 1 ? 1 : alpha;
+}
+
 /// The statement and comment of the built-in style.
 const CodeStatement codeDefaultStatement = (
   head: '{artist}.{fn}(',
@@ -167,18 +192,12 @@ class CodeDrawing {
           : text;
     }
 
-    var faintest = codeFaintest;
-    while (faintest < 1 &&
-        !measured.every(
-          (g) =>
-              contrastRatio(
-                Color.alphaBlend(text.withValues(alpha: faintest), g),
-                g,
-              ) >=
-              3,
-        )) {
-      faintest += 0.02;
-    }
+    final faintest = skinOpacity(
+      text,
+      measured,
+      from: codeFaintest,
+      least: codeSideContrast,
+    );
     return (
       grounds: grounds,
       measured: measured,
@@ -190,7 +209,7 @@ class CodeDrawing {
       accent: side(colours.primary, 3, [for (final g in bare) rgb(g)]),
       line: line,
       pattern: colours.pattern == null ? null : rgb(colours.pattern!),
-      faintest: faintest > 1 ? 1 : faintest,
+      faintest: faintest,
     );
   }
 }
