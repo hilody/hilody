@@ -52,7 +52,142 @@ double _opacity(WidgetTester tester) => tester
     )
     .opacity;
 
+const _frame = Duration(milliseconds: 16);
+
+/// A drag frame by frame, left as the finger lifts.
+Future<void> _swipe(WidgetTester tester, Offset at, Offset by) async {
+  final finger = await tester.startGesture(at);
+  for (var i = 1; i <= 12; i++) {
+    await finger.moveBy(by / 12, timeStamp: _frame * i);
+    await tester.pump(_frame);
+  }
+  await finger.up(timeStamp: _frame * 13);
+}
+
+Future<void> _frames(WidgetTester tester, int count) async {
+  for (var i = 0; i < count; i++) {
+    await tester.pump(_frame);
+  }
+}
+
+Future<void> _openList(LibraryHarness h, WidgetTester tester) async {
+  h.selection.setExpanded(true);
+  await h.settle(tester, rounds: 3);
+  await tester.pumpAndSettle();
+}
+
 void main() {
+  testWidgets('a drag up or sideways while the row springs back leaves it '
+      'going home', (tester) async {
+    final (h, ids) = await _pick(tester);
+    final place = tester.getRect(_panel);
+    for (final by in [const Offset(60, 0), const Offset(0, -60)]) {
+      final count = tester.getCenter(_count);
+      await _swipe(tester, count, const Offset(0, 42));
+      await _frames(tester, 4);
+      expect(tester.getRect(_panel).top, greaterThan(place.top));
+      // Still inside the row where it is now, below its resting middle.
+      await _swipe(tester, count + const Offset(0, 20), by);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(_panel), place);
+      expect(h.selected.ids, ids);
+    }
+    await unmountApp(tester);
+  });
+
+  testWidgets('a closing list never fades the panel', (tester) async {
+    final (h, _) = await _pick(tester);
+    await _openList(h, tester);
+    await _swipe(tester, tester.getCenter(_count), const Offset(0, 110));
+    for (var i = 0; i < 16; i++) {
+      await tester.pump(_frame);
+      expect(_opacity(tester), 1);
+    }
+    await tester.pumpAndSettle();
+    expect(h.selected.expanded, isFalse);
+    await unmountApp(tester);
+  });
+
+  testWidgets('a list closed under the finger keeps the songs', (tester) async {
+    final (h, ids) = await _pick(tester);
+    await _openList(h, tester);
+    final finger = await tester.startGesture(tester.getCenter(_count));
+    await finger.moveBy(const Offset(0, 60));
+    await tester.pump(_frame);
+    h.selection.setExpanded(false);
+    await tester.pump(_frame);
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(h.selected.ids, ids);
+    await unmountApp(tester);
+  });
+
+  testWidgets('the songs are dropped once the row is out of sight', (
+    tester,
+  ) async {
+    final (h, ids) = await _pick(tester);
+    await _swipe(tester, tester.getCenter(_count), const Offset(0, 60));
+    expect(h.selected.ids, ids);
+    await _frames(tester, 15);
+    expect(h.selected.ids, isEmpty);
+    await tester.pumpAndSettle();
+    await unmountApp(tester);
+  });
+
+  testWidgets('a row on its way out takes no new gesture', (tester) async {
+    final (h, _) = await _pick(tester);
+    final count = tester.getCenter(_count);
+    for (final (by, cancelled) in [
+      (const Offset(0, 30), false),
+      (const Offset(30, 0), true),
+    ]) {
+      await _swipe(tester, count, const Offset(0, 49));
+      // Before the next frame, so the row does not ignore touches yet.
+      final again = await tester.startGesture(count + const Offset(0, 25));
+      await again.moveBy(by);
+      cancelled ? await again.cancel() : await again.up();
+      await tester.pumpAndSettle();
+      expect(h.selected.ids, isEmpty);
+      await tester.tap(find.text('Undo'));
+      await h.settle(tester);
+      await tester.pumpAndSettle();
+    }
+    await unmountApp(tester);
+  });
+
+  testWidgets('Undo never replaces a newer pick', (tester) async {
+    final (h, ids) = await _pick(tester);
+    await _drag(tester, const Offset(0, 60));
+    h.selection.toggle(ids.first);
+    // Tapped before the SnackBar has had a frame to leave.
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(h.selected.ids, [ids.first]);
+    await unmountApp(tester);
+  });
+
+  testWidgets('a new pick also drops the SnackBar still waiting its turn, and '
+      'no other one', (tester) async {
+    final (h, ids) = await _pick(tester);
+    final context = tester.element(_panel);
+    final messenger = ScaffoldMessenger.of(context);
+    await _swipe(tester, tester.getCenter(_count), const Offset(0, 60));
+    // Shown after the release, so it does not cover the row. Ours then waits
+    // while this one leaves; another queues behind it.
+    showAppSnackBar(context, 'Earlier');
+    for (var i = 0; i < 60 && h.selected.ids.isNotEmpty; i++) {
+      await tester.pump(_frame);
+    }
+    expect(h.selected.ids, isEmpty);
+    messenger.showSnackBar(const SnackBar(content: Text('Later')));
+    expect(find.text(_cleared), findsNothing);
+    h.selection.toggle(ids.first);
+    await tester.pumpAndSettle();
+    expect(find.text(_cleared), findsNothing);
+    expect(find.text('Later'), findsOneWidget);
+    await unmountApp(tester);
+  });
+
   testWidgets('one row follows the finger down, fades and comes back when not '
       'pulled far enough; up and sideways do nothing', (tester) async {
     final (h, ids) = await _pick(tester);

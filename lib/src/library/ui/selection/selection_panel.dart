@@ -114,6 +114,10 @@ class _SwipeDownState extends ConsumerState<_SwipeDown>
   late final _y = AnimationController.unbounded(vsync: this);
   bool _leaving = false;
 
+  /// Whether the list was open when the drag turned downwards: it decides the
+  /// fade and what the release does, also if the list closes meanwhile.
+  bool _open = false;
+
   @override
   void dispose() {
     _y.dispose();
@@ -130,7 +134,7 @@ class _SwipeDownState extends ConsumerState<_SwipeDown>
     if (total.dy <= miniDropDistance && velocity.dy <= miniDropFling) {
       return _back();
     }
-    if (ref.read(librarySelectionProvider).expanded) {
+    if (_open) {
       _back();
       ref.read(librarySelectionProvider.notifier).setExpanded(false);
     } else {
@@ -139,18 +143,26 @@ class _SwipeDownState extends ConsumerState<_SwipeDown>
   }
 
   /// Clears once the row is out of sight, so the dock keeps its height until
-  /// then.
+  /// then. The spring aims past that point: its slow end is never waited for.
   Future<void> _clear() async {
     final ids = ref.read(librarySelectionProvider).ids;
     if (!MediaQuery.disableAnimationsOf(context)) {
       setState(() => _leaving = true);
-      await animateSpringTo(
-        context,
-        _y,
-        math.max(_y.value, miniFadeDistance),
-        KSpring.snappy,
+      final gone = Completer<void>();
+      void check() {
+        if (_y.value >= miniFadeDistance && !gone.isCompleted) gone.complete();
+      }
+
+      _y.addListener(check);
+      unawaited(
+        animateSpringTo(context, _y, miniFadeDistance * 2, KSpring.snappy),
       );
+      check();
+      await gone.future;
       if (!mounted) return;
+      _y
+        ..removeListener(check)
+        ..stop();
     }
     // Another song was picked while the row was leaving: it stays.
     if (!identical(ref.read(librarySelectionProvider).ids, ids)) {
@@ -162,31 +174,32 @@ class _SwipeDownState extends ConsumerState<_SwipeDown>
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.maybeOf(context);
     selection.clear();
+    final replaced = Completer<void>();
     ProviderSubscription<bool>? picked;
     final bar = showAppSnackBarOn(
       messenger,
       l10n.librarySelectionCleared(ids.length),
       actionLabel: l10n.libraryMenuUndo,
+      until: replaced.future,
       onAction: () {
+        // A pick made in the same frame as the tap is not replaced.
+        if (container.read(hasSelectionProvider)) return;
         picked?.close();
         selection.selectAll(ids);
       },
     );
     if (bar == null) return;
-    // A new pick ends the offer, so Undo never replaces it.
+    // A new pick ends the offer, on screen or still waiting for its turn.
     picked = container.listen(hasSelectionProvider, (_, has) {
       if (!has) return;
       picked?.close();
-      bar.close();
+      replaced.complete();
     });
     unawaited(bar.closed.then((_) => picked?.close()));
   }
 
   @override
   Widget build(BuildContext context) {
-    final expanded = ref.watch(
-      librarySelectionProvider.select((s) => s.expanded),
-    );
     final panel = widget.builder(
       RawGestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -200,7 +213,10 @@ class _SwipeDownState extends ConsumerState<_SwipeDown>
                 ),
                 (recognizer) => recognizer
                   ..onLock = (lock) {
-                    _lock = lock;
+                    // A row on its way out takes no new gesture.
+                    _lock = _leaving ? null : lock;
+                    if (_lock != MiniDragLock.down) return;
+                    _open = ref.read(librarySelectionProvider).expanded;
                     _y.stop();
                   }
                   ..onUpdate = (total) {
@@ -211,7 +227,9 @@ class _SwipeDownState extends ConsumerState<_SwipeDown>
                     _y.value = math.max(0, total.dy);
                   }
                   ..onEnd = _end
-                  ..onCancel = _back,
+                  ..onCancel = () {
+                    if (_lock == MiniDragLock.down) _back();
+                  },
               ),
         },
         child: widget.header,
@@ -223,7 +241,7 @@ class _SwipeDownState extends ConsumerState<_SwipeDown>
       builder: (context, child) => Transform.translate(
         offset: Offset(0, _y.value),
         child: Opacity(
-          opacity: expanded
+          opacity: _open
               ? 1
               : (1 - _y.value / miniFadeDistance).clamp(0.0, 1.0),
           child: child,
