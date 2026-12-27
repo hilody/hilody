@@ -479,10 +479,47 @@ class _RenderSweep extends RenderProxyBox {
         rows[row] = rows[row].expandToInclude(rect);
       }
     }
+    // Typed words are held to the bar, their readings are not: it starts
+    // where the words under the readings do.
+    final bases = _behindSwept && _ruby.isNotEmpty
+        ? _baseRects(paragraph)
+        : const <Rect>[];
     final paint = Paint()..color = colour;
     for (final row in rows) {
-      canvas.drawRect(row.shift(origin), paint);
+      var bar = row.shift(origin);
+      for (final base in bases) {
+        final y = base.center.dy + offset.dy;
+        if (y > bar.top && y < bar.bottom) {
+          bar = Rect.fromLTRB(
+            bar.left,
+            base.top + offset.dy,
+            bar.right,
+            bar.bottom,
+          );
+        }
+      }
+      canvas.drawRect(bar, paint);
     }
+  }
+
+  /// Where the words of each ruby cluster stand: the lower of its two texts.
+  List<Rect> _baseRects(RenderParagraph paragraph) {
+    final bases = <Rect>[];
+    paragraph.visitChildren((cluster) {
+      Rect? lowest;
+      void visit(RenderObject object) {
+        if (object is! RenderParagraph) return object.visitChildren(visit);
+        final rect = MatrixUtils.transformRect(
+          object.getTransformTo(this),
+          Offset.zero & object.size,
+        );
+        if (lowest == null || rect.top > lowest!.top) lowest = rect;
+      }
+
+      visit(cluster);
+      if (lowest case final rect?) bases.add(rect);
+    });
+    return bases;
   }
 
   @override
