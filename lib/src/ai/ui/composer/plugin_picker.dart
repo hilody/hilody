@@ -25,20 +25,25 @@ String pluginStatusText(AppLocalizations l10n, ChatPluginInfo plugin) =>
     };
 
 /// Picks the AI plugin of the open chat (icon rows), applied from the next
-/// message. The footer opens the plugin store.
+/// message. The footer opens the plugin store; [onLeave] runs just before
+/// that, once the picker is gone.
 Future<void> showPluginPicker(
   BuildContext context,
   WidgetRef ref, {
   GlobalKey? anchor,
+  bool stacked = false,
+  VoidCallback? onLeave,
 }) async {
   final l10n = AppLocalizations.of(context);
   final plugins = ref.read(chatPluginsProvider).value ?? const [];
   final current = ref.read(composerViewProvider).plugin?.installId;
   final session = ref.read(chatSessionProvider.notifier);
   final host = ref.read(chatHostProvider);
+  var store = false;
   final chosen = await showSelectionPicker<String>(
     context,
     anchor: anchor,
+    stacked: stacked,
     selected: current,
     title: Text(l10n.aiChatPluginPickerTitle),
     header: Text(l10n.aiChatPluginPickerCaption),
@@ -54,11 +59,16 @@ Future<void> showPluginPicker(
     footerAction: SelectionPickerAction(
       label: l10n.aiChatPluginPickerAdd,
       onPressed: (_) async {
-        host.openSettings(aiPluginStoreLocation);
+        store = true;
         return const SelectionActionResult.close();
       },
     ),
   );
+  if (store) {
+    onLeave?.call();
+    host.openSettings(aiPluginStoreLocation);
+    return;
+  }
   if (chosen != null) await session.switchPlugin(chosen);
 }
 

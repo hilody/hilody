@@ -72,16 +72,19 @@ final composerSkillOverridesProvider =
     );
 
 /// The skill a message takes: the [choice], else the skill of the [latest]
-/// user message, of the same source; null = no skill.
+/// user message, of the same source; null = no skill. A skill switched off
+/// ([AiSkill.showInSlash]) is none, like a deleted one.
 AiSkill? activeSkill(
   SkillChoice? choice,
   SkillPart? latest,
   List<AiSkill> skills,
 ) {
   return skills.firstWhereOrNull(
-    (s) => choice != null
-        ? s.id == choice.skillId
-        : s.id == latest?.id && s.source == latest?.source,
+    (s) =>
+        s.showInSlash &&
+        (choice != null
+            ? s.id == choice.skillId
+            : s.id == latest?.id && s.source == latest?.source),
   );
 }
 
@@ -157,7 +160,7 @@ Future<AiSkill?> readSkillFor(
   }
 }
 
-/// The skill the chip, the button and a skill note show: what a send takes.
+/// The skill the chip and a skill note show: what a send takes.
 /// Loading and error are not "no skill"; every read is keyed by the open
 /// conversation, so it never holds the skill of another chat.
 final composerSkillProvider = Provider.autoDispose<AsyncValue<AiSkill?>>((ref) {

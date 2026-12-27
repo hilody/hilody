@@ -431,22 +431,63 @@ errors to `AsyncError` with one type-only log line via `joinAsync` /
 ## Web page screen
 
 A plugin with `metadata.webPage` has the row "Mở trong app" on its page
-(`details_block.dart`), only where `webViewSupportedProvider` is true. It opens
-`PluginWebPageScreen` (`lib/src/screens/plugins/web/`) on the root navigator,
-over a `WebViewSession` ([platform](platform.md)). Invariants:
+(`details_block.dart`), only where `webViewSupportedProvider` is true.
+`openPluginWebPage` hands the address to `WebPageHost`
+(`lib/src/screens/plugins/web/`), which the app shell lays over both layouts in
+a `KMorphSheet`: not a route, so the pages behind stay as they are and a change
+of layout keeps the page. It runs one `WebViewSession`
+([platform](platform.md)). Invariants:
 
-- **One way out.** ✕, Back, 🧩, a dead render process and a removed plugin all
-  go through `_leave`, which awaits `session.close()` before the route goes;
-  `PopScope.canPop` is always false for that reason. A route removed from
-  outside (the page under it replaced by the router) cannot wait.
+- **Minimise** (the phone layout, `canMinimise`; the shell decides, screens do
+  not read the width): a pull down on the top bar, ⋮ › Thu nhỏ, 🧩 and a route
+  change behind the page shrink it into a strip in the dock
+  (`web_page_strip.dart`). The session stays; the page is paused once it has
+  shrunk and runs again as soon as it starts to open. Dialogs and downloads of
+  the page are asked only while it is open or a new page first slides up, else
+  refused. While minimised, Back ignores it, and no route is popped on its
+  behalf. A render process that dies then ends the session but
+  keeps the strip ("Chạm để tải lại"): opening it loads the address in a new
+  session. From 1200 dp there is no strip: 🧩, a route change and a pull close
+  the page, and an already minimised one stays until the window is narrow again.
+- **One way out.** ✕, Back, a dead render process of an open page and a removed
+  plugin (and, without a strip, a pull down, 🧩 and a route change) all go
+  through `_leave`: the page slides away, then
+  `session.close()` runs, and only then does it leave the tree
+  (the slide is waited for one second at most: under an
+  opaque route it has no ticker).
+- **App exit.** Back at Home closes the page before `SystemNavigator.pop`: the
+  engine can outlive the screen, the WebView cannot. The host also closes it on
+  `AppLifecycleState.detached` (the activity is gone, any layout; a screen
+  turned off is not that).
+- **One page.** Asking for another one closes the page first; a page that is
+  leaving, or whose data is being removed, is waited for.
 - **Back** closes a dialog or menu, then stops editing the address, then goes
-  back in the page, then closes the screen.
+  back in the page, then closes it. What is behind gives Back up by checking
+  `TickerMode` ([shell and navigation](shell-and-navigation.md)).
+- **A pull** does nothing while the address is edited; one that starts hides
+  the keyboard.
+- **Chrome.** ✕ · address · ⋮ on top (reload or stop, minimise, copy link,
+  clear website data). At the foot a floating pill (`web_page_pill.dart`):
+  back, forward, share, 🧩, open in the browser; a button with nothing to do is
+  dimmed, and ⋮ and the whole pill while the website data goes. It is the
+  `bottomNavigationBar` with `extendBody`: the page runs under it and ends at
+  the system bar or the keyboard, a toast sits above it, and a touch beside it
+  reaches the page.
+- **Folding.** A finger going up 6 dp on the page folds the top bar to a 28 dp
+  line with the host and slides the pill away; going down, a tap on the line, a
+  new load, an error, the keyboard and opening from the strip bring both back
+  (`web_page_fold.dart`). It follows the finger, not the scroll position: the
+  engine reports no scroll of an inner frame. Nothing folds while the address is
+  edited, over an error, with the keyboard up or with a screen reader's
+  navigation. The page is never laid out again:
+  it keeps the size it has under the folded bar and is moved down, and cut at
+  the system bar, while the bar is in full.
 - **🧩** asks `linkTargetsProvider` once the committed address has stayed
-  300 ms. The screen pops with `(installId, url)` and the caller calls
-  `openOnlineLink`.
+  300 ms. With a strip, `openOnlineLink` is called and the page shrinks over
+  it; without one the page is closed first.
 - **Clearing website data** closes the session, removes every site's data and
   opens a new session on the same address.
-- **Page dialogs** are drawn by the app; from the third one in a screen the user
+- **Page dialogs** are drawn by the app; from the third one in a page the user
   can block the rest.
 
 The same plugin's "Dữ liệu" block has the row **Cookie** (site and count, only

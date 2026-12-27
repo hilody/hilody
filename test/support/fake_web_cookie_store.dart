@@ -23,6 +23,9 @@ class FakeWebCookieStore implements WebCookieStore {
   /// Reads wait for this, as the first one does while Chromium loads.
   Future<void>? hold;
 
+  /// Called when the site is about to be cleared.
+  void Function()? onClearSite;
+
   int reads = 0;
 
   final writes = <WebCookie>[];
@@ -74,6 +77,7 @@ class FakeWebCookieStore implements WebCookieStore {
 
   @override
   Future<bool> clearSite(Uri url) async {
+    onClearSite?.call();
     if (clearsSite) clearedStorage.add(url);
     return clearsSite;
   }

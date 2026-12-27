@@ -9,6 +9,7 @@ import '../../../online/state/link/link_targets_provider.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/state/plugin_store_providers.dart';
 import '../common/plugin_icon.dart';
+import 'web_page_pill.dart';
 
 /// The plugin and the address to open inside the app.
 typedef WebPageExit = ({String installId, String url});
@@ -94,6 +95,7 @@ class _OpenInAppButtonState extends ConsumerState<OpenInAppButton> {
     return KIconButton(
       icon: KIcons.extension,
       tooltip: tooltip,
+      padding: WebPagePill.buttonPadding,
       onPressed: url == null || usable.isEmpty
           ? null
           : () => unawaited(_open(url, usable)),

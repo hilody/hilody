@@ -497,6 +497,45 @@ void main() {
     expect(platform.log, ['load https://b.test/x']);
   });
 
+  testWidgets('forward follows the history of the engine', (tester) async {
+    final session = await open(tester);
+    commit(_home);
+    await tester.pump();
+    expect(session.state.canGoForward, isFalse);
+    await session.goForward();
+    expect(platform.log, isEmpty);
+
+    // As after a step back.
+    controller().forward = true;
+    commit(_home);
+    await tester.pump();
+    expect(session.state.canGoForward, isTrue);
+    await session.goForward();
+    expect(platform.log, ['goForward']);
+
+    // A load that never got on screen covers the page: nothing to go to.
+    platform.log.clear();
+    await badCertificate('https://b.test/x');
+    expect(session.state.canGoForward, isFalse);
+    await session.goForward();
+    expect(platform.log, isEmpty);
+    await session.goBack();
+    expect(session.state.canGoForward, isTrue);
+  });
+
+  testWidgets('going forward drops the error page on screen', (tester) async {
+    final session = await open(tester);
+    fail('https://a.test/x');
+    controller().forward = true;
+    commit('https://a.test/x');
+    await tester.pump();
+    expect(session.state.error, isNotNull);
+
+    await session.goForward();
+    expect(session.state.error, isNull);
+    expect(platform.log, ['goForward']);
+  });
+
   testWidgets('a bad certificate after a redirect is reported', (tester) async {
     final session = await open(tester);
     await badCertificate('https://www.a.test/');
@@ -945,6 +984,51 @@ void main() {
     expect(session.state.loading, isFalse);
     background(tester);
     expect(platform.log, ['goBack', 'stopLoading', 'pause', 'resume']);
+  });
+
+  for (final (platformName, target, hold, release) in [
+    ('Android', TargetPlatform.android, 'pause', 'resume'),
+    (
+      'iOS',
+      TargetPlatform.iOS,
+      'media suspended true',
+      'media suspended false',
+    ),
+  ]) {
+    testWidgets('$platformName: a paused page stays paused when the app comes '
+        'back', (tester) async {
+      debugDefaultTargetPlatformOverride = target;
+      final session = await open(tester);
+      Future<void> show({required bool paused}) =>
+          tester.pumpWidget(PlatformWebView(session: session, paused: paused));
+
+      await show(paused: true);
+      background(tester);
+      await tester.pump();
+      expect(platform.log, [hold]);
+
+      await show(paused: false);
+      await tester.pump();
+      expect(platform.log, [hold, release]);
+      debugDefaultTargetPlatformOverride = null;
+    });
+  }
+
+  testWidgets('a view made while paused is paused too', (tester) async {
+    final session = WebViewSession(url: Uri.parse(_home));
+    await tester.pumpWidget(PlatformWebView(session: session, paused: true));
+    await tester.pump();
+    platform.views.last.create();
+    await tester.pump();
+    expect(platform.log, containsAllInOrder(['pause', 'load $_home']));
+  });
+
+  testWidgets('the title is the one of the page on screen', (tester) async {
+    final session = await open(tester);
+    params().onTitleChanged!(controller(), 'Top songs');
+    expect(session.state.title, 'Top songs');
+    params().onLoadStart!(controller(), WebUri('https://b.test/'));
+    expect(session.state.title, isNull);
   });
 
   group('clearing data', () {

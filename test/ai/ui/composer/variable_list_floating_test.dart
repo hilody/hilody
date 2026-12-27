@@ -15,7 +15,6 @@ import 'composer_harness.dart';
 
 const _phone = Size(400, 800);
 const _desktop = Size(1280, 800);
-const _permission = 'Permission: Ask first · Asks before changing anything';
 
 class _Chat {
   int dismissed = 0;
@@ -147,14 +146,10 @@ void main() {
   ) async {
     await _pump(tester, size: _phone);
     await _open(tester);
-    await tester.tap(
-      find.byWidgetPredicate(
-        (w) => w is KIconButton && w.tooltip == _permission,
-      ),
-    );
+    await tester.tap(optionsButton);
     await tester.pumpAndSettle();
     expect(find.byType(VariableList), findsNothing);
-    // The permission picker opened from the same tap.
+    // The options panel opened from the same tap.
     expect(find.byType(SelectionRow), findsWidgets);
   });
 

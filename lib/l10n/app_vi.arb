@@ -8745,7 +8745,6 @@
   "pluginsWebBadAddress": "Địa chỉ không hợp lệ",
   "pluginsWebHttpsOnly": "Hilody chỉ mở trang https",
   "pluginsWebBack": "Quay lại",
-  "pluginsWebHome": "Trang chủ · Sắp có",
   "pluginsWebFailedTitle": "Không mở được trang",
   "pluginsWebFailedBody": "{host} không trả lời. Thử lại sau, hoặc mở bằng trình duyệt.",
   "@pluginsWebFailedBody": {
@@ -8785,7 +8784,7 @@
   "pluginsWebMenu": "Tùy chọn",
   "pluginsWebCopyLink": "Chép link",
   "pluginsWebLinkCopied": "Đã chép link",
-  "pluginsWebShare": "Chia sẻ link…",
+  "pluginsWebShare": "Chia sẻ link",
   "pluginsWebClear": "Xoá dữ liệu trang web",
   "pluginsWebClearTitle": "Xoá dữ liệu trang web?",
   "pluginsWebClearBody": "Xoá cookie và dữ liệu đăng nhập của mọi trang đã mở trong Hilody. Bạn sẽ bị đăng xuất khỏi các trang đó. Nhạc và cài đặt plugin không đổi.",
@@ -8825,6 +8824,21 @@
   "pluginsCookieClearBody": "Bạn có thể bị đăng xuất khỏi {host}.",
   "pluginsCookieFailed": "Không đổi được hết cookie",
   "pluginsCookieReadFailed": "Không đọc được cookie",
+  "pluginsWebForward": "Đi tới",
+  "pluginsWebShowBars": "Hiện thanh công cụ, {host}",
+  "@pluginsWebShowBars": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsWebShareFailed": "Không mở được bảng chia sẻ",
+  "pluginsWebMinimise": "Thu nhỏ",
+  "pluginsWebTapReload": "Chạm để tải lại",
+  "pluginsWebCloseStrip": "Đóng trang web",
+  "pluginsWebStripLabelNameOnly": "Trang web {title}",
+  "pluginsWebStripLabel": "Trang web {title}, {host}",
   "fontsBuiltInTitle": "Có sẵn",
   "fontsBuiltInHint": "Chữ Hán, Hàn, Nhật và emoji luôn dùng phông của hệ thống.",
   "fontsDefaultSuffix": " · mặc định",
@@ -9255,30 +9269,9 @@
   "@aiChatStopTools": {
     "description": "Tooltip of the stop button while a tool runs."
   },
-  "aiChatPluginTooltip": "Dịch vụ AI: {plugin}",
-  "@aiChatPluginTooltip": {
-    "description": "Tooltip and label of the plugin button.",
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
-  },
   "aiChatPluginGone": "Plugin đã gỡ · chọn plugin khác",
   "@aiChatPluginGone": {
     "description": "Tooltip of the plugin button when the chat's plugin was uninstalled."
-  },
-  "aiChatPermissionTooltip": "Quyền: {mode} · {description}",
-  "@aiChatPermissionTooltip": {
-    "description": "Tooltip of the icon-only permission button.",
-    "placeholders": {
-      "mode": {
-        "type": "String"
-      },
-      "description": {
-        "type": "String"
-      }
-    }
   },
   "aiChatPermissionLabel": "Quyền: {mode}",
   "@aiChatPermissionLabel": {
@@ -9313,22 +9306,9 @@
   "@aiChatPermissionAutoHint": {
     "description": "Description of the automatic permission."
   },
-  "aiChatPermissionPickerCaption": "Chỉ cho cuộc trò chuyện này.",
-  "@aiChatPermissionPickerCaption": {
-    "description": "Caption under the permission picker."
-  },
   "aiChatModelNeeded": "Chọn model",
   "@aiChatModelNeeded": {
     "description": "Text of the model button while no model is chosen."
-  },
-  "aiChatModelLabel": "Model: {model}",
-  "@aiChatModelLabel": {
-    "description": "Screen-reader label of the model button.",
-    "placeholders": {
-      "model": {
-        "type": "String"
-      }
-    }
   },
   "aiChatModelCustom": "Tuỳ chỉnh",
   "@aiChatModelCustom": {
@@ -9351,6 +9331,9 @@
       }
     }
   },
+  "aiChatOptionsTitle": "Tuỳ chọn cho cuộc này",
+  "aiChatOptionsModel": "Model",
+  "aiChatOptionsPickService": "Chọn dịch vụ AI",
   "aiChatPluginPickerTitle": "Dịch vụ AI",
   "@aiChatPluginPickerTitle": {
     "description": "Title of the plugin picker in the composer."
@@ -9367,10 +9350,6 @@
   "aiChatModelPickerCaption": "Áp dụng từ tin nhắn tiếp theo.",
   "@aiChatModelPickerCaption": {
     "description": "Caption under the model picker title."
-  },
-  "aiChatPermissionPickerTitle": "Quyền trong cuộc này",
-  "@aiChatPermissionPickerTitle": {
-    "description": "Title of the permission picker in the composer."
   },
   "aiChatPluginPickerCaption": "Áp dụng từ tin nhắn tiếp theo. Lịch sử giữ nguyên.",
   "@aiChatPluginPickerCaption": {
@@ -9581,7 +9560,7 @@
       }
     }
   },
-  "aiChatActionSendShortQueue": "Gửi bản rút gọn: {count} bài quanh bài đang phát",
+  "aiChatActionSendShortQueue": "Chỉ gửi {count} bài",
   "@aiChatActionSendShortQueue": {
     "description": "Button of a note: sends the queue shortened to {count} songs around the playing one.",
     "placeholders": {
@@ -10865,21 +10844,9 @@
     }
   },
   "aiChatCardAutoAfterSource": "Vì AI vừa đọc kết quả từ nguồn online.",
-  "aiChatSkillButton": "Skill cho tin nhắn",
-  "aiChatSkillButtonActive": "Skill: {name} (hoặc gõ / trong ô nhập)",
-  "@aiChatSkillButtonActive": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatSkillPickerCaption": "Gửi kèm tin này và các tin sau, tới khi bạn bỏ skill.",
-  "aiChatSkillNone": "Không dùng skill",
   "aiChatSkillManage": "Quản lý skill",
   "aiChatSkillStore": "Tìm trong cửa hàng",
   "@aiChatSkillStore": {},
-  "aiChatSkillManageMore": "Quản lý skill…",
   "aiChatSkillBroken": "Biến lỗi · sửa trong Cài đặt",
   "aiChatSkillListLabel": "Chọn skill",
   "aiChatSkillListTitle": "Skill",
@@ -11057,8 +11024,6 @@
       }
     }
   },
-  "aiChatSkillButtonTooltip": "Chọn skill (hoặc gõ / trong ô nhập)",
-  "@aiChatSkillButtonTooltip": {},
   "aiChatNoticeChipNotForAi": "Nguồn nhạc của thẻ “{chip}” không cho dùng dữ liệu với AI. Chưa gửi gì.",
   "@aiChatNoticeChipNotForAi": {
     "placeholders": {
@@ -11455,13 +11420,13 @@
   },
   "aiSetSkillsAlert": "Có skill cần sửa",
   "aiSetSkillsSection": "Skill của bạn",
-  "aiSetSkillsSectionHint": "Gói hướng dẫn dùng lại: gõ “/” trong ô nhập chat, hoặc bấm nút skill, để chọn. Khác prompt mẫu: prompt là chữ gửi đi như tin của bạn; skill là lời dặn cho AI kèm công cụ nó được dùng. Công tắc: hiện skill trong danh sách “/” (nút skill vẫn liệt kê mọi skill).",
+  "aiSetSkillsSectionHint": "Gói hướng dẫn dùng lại: gõ “/” ở đầu ô nhập chat để chọn. Khác prompt mẫu: prompt là chữ gửi đi như tin của bạn; skill là lời dặn cho AI kèm công cụ nó được dùng. Công tắc: bật hoặc tắt skill; skill đang tắt không có trong danh sách “/”.",
   "aiSetSkillsEmpty": "Chưa có skill nào.",
   "aiSetSkillsLoading": "Đang đọc skill…",
   "aiSetSkillsError": "Không đọc được skill",
   "aiSetSkillsRetry": "Thử lại",
   "aiSetSkillAdd": "Tạo skill",
-  "aiSetSkillSwitch": "Hiện “{name}” trong “/”",
+  "aiSetSkillSwitch": "Bật skill “{name}”",
   "@aiSetSkillSwitch": {
     "placeholders": {
       "name": {
@@ -11888,7 +11853,7 @@
   "aiSetStoreLoadFile": "Không lấy được đúng tệp của skill từ repository này. Thử lại sau, hoặc báo cho người đăng.",
   "aiSetStoreLoadUnusable": "Hilody không dùng được skill này. Có thể skill cần bản Hilody mới hơn, hoặc tệp bị lỗi.",
   "aiSetStoreLoadStorage": "Có lỗi trên máy này nên chưa đọc được skill.",
-  "aiSetStoreSlash": "Hiện trong “/” của chat",
+  "aiSetStoreSlash": "Dùng trong chat",
   "aiSetStoreRemove": "Gỡ skill",
   "aiSetStoreCopy": "Tạo bản để sửa",
   "aiSetStoreRemoveTitle": "Gỡ “{name}”?",

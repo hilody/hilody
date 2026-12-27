@@ -5,8 +5,8 @@ import '../tokens/k_icon_size.dart';
 import '../tokens/k_space.dart';
 
 /// Inside of a `SelectionActionRow`: the icon, the title with its detail
-/// (under it on touch shells, on the same line to the right on desktop) and
-/// a trailing `›` for navigation. [color] tints the icon and `›` on a card.
+/// (under it on touch shells, on the same line to the right on desktop or with
+/// [detailAtEnd]) and a trailing `›` for navigation. [color] tints the icon and `›` on a card.
 class ActionRowContent extends StatelessWidget {
   const ActionRowContent({
     super.key,
@@ -14,6 +14,7 @@ class ActionRowContent extends StatelessWidget {
     required this.title,
     required this.detail,
     required this.desktop,
+    required this.detailAtEnd,
     required this.running,
     required this.opensMore,
     required this.color,
@@ -23,6 +24,7 @@ class ActionRowContent extends StatelessWidget {
   final Widget title;
   final Widget? detail;
   final bool desktop;
+  final bool detailAtEnd;
   final bool running;
   final bool opensMore;
   final Color? color;
@@ -43,7 +45,19 @@ class ActionRowContent extends StatelessWidget {
           SizedBox(width: desktop ? KSpace.x3 : KSpace.x4),
         ],
         Expanded(
-          child: desktop
+          child: detailAtEnd
+              // The value takes up to two thirds and wraps inside them.
+              ? Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Flexible(child: title),
+                    if (detail != null) ...[
+                      const SizedBox(width: KSpace.x2),
+                      Expanded(flex: 2, child: detail!),
+                    ],
+                  ],
+                )
+              : desktop
               ? Row(
                   children: [
                     Flexible(child: title),
