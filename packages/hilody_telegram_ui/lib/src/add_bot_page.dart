@@ -90,7 +90,8 @@ class _AddBotPageState extends State<AddBotPage> {
           KeyedSubtree(
             key: _top,
             child: KeyringGate(
-              flow: flow.code,
+              keyring: flow.code.keyring,
+              onRetry: flow.code.checkKeyring,
               child: StepLine(_steps(context, s, flow)),
             ),
           ),
@@ -104,7 +105,7 @@ class _AddBotPageState extends State<AddBotPage> {
               ),
             ),
           ],
-          SourceFoot(app: flow.app),
+          SourceFoot(openLink: flow.app.openLink, note: s.codeKept),
         ],
       );
     },
@@ -299,7 +300,8 @@ class _SignInAgainPageState extends State<SignInAgainPage> {
               expected: (name: bot.name, handle: '@${bot.username}'),
             ),
           KeyringGate(
-            flow: flow,
+            keyring: flow.keyring,
+            onRetry: flow.checkKeyring,
             child: CodeBlock(
               flow: flow,
               card: true,
@@ -310,7 +312,7 @@ class _SignInAgainPageState extends State<SignInAgainPage> {
               ),
             ),
           ),
-          SourceFoot(app: flow.app),
+          SourceFoot(openLink: flow.app.openLink, note: s.codeKept),
         ],
       );
     },

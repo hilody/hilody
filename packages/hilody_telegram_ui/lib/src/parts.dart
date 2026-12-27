@@ -250,10 +250,12 @@ enum OutButtonKind { filled, tonal, text }
 
 /// The last lines of a sign-in page.
 class SourceFoot extends StatelessWidget {
-  const SourceFoot({super.key, required this.app, this.codeKept = true});
+  const SourceFoot({super.key, required this.openLink, this.note});
 
-  final TelegramBotApp app;
-  final bool codeKept;
+  final Future<void> Function(Uri url) openLink;
+
+  /// Above the line on the Telegram API.
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
@@ -265,7 +267,7 @@ class SourceFoot extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: KSpace.x1,
         children: [
-          if (codeKept) Text(s.codeKept, style: style),
+          if (note case final note?) Text(note, style: style),
           Wrap(
             spacing: KSpace.x2,
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -274,7 +276,7 @@ class SourceFoot extends StatelessWidget {
               OutButton(
                 label: s.viewSource,
                 kind: OutButtonKind.text,
-                onPressed: () => app.openLink(sourceUrl),
+                onPressed: () => openLink(sourceUrl),
               ),
             ],
           ),
@@ -389,6 +391,100 @@ void reveal(GlobalKey button, GlobalKey top) {
   });
 }
 
+/// Keeps the field and the button of a form in sight: when the field takes
+/// focus, when the keyboard comes and when [watch] changes (a strip above).
+class RevealOnKeyboard extends StatefulWidget {
+  const RevealOnKeyboard({super.key, required this.builder, this.watch});
+
+  final Widget Function(GlobalKey field, GlobalKey button) builder;
+  final Object? watch;
+
+  @override
+  State<RevealOnKeyboard> createState() => _RevealOnKeyboardState();
+}
+
+class _RevealOnKeyboardState extends State<RevealOnKeyboard>
+    with WidgetsBindingObserver {
+  final _field = GlobalKey();
+  final _button = GlobalKey();
+  final _focus = FocusNode(skipTraversal: true, canRequestFocus: false);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  void _reveal() {
+    if (_focus.hasFocus) reveal(_button, _field);
+  }
+
+  @override
+  void didChangeMetrics() => _reveal();
+
+  @override
+  void didUpdateWidget(RevealOnKeyboard old) {
+    super.didUpdateWidget(old);
+    if (old.watch != widget.watch) _reveal();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    focusNode: _focus,
+    onFocusChange: (focused) => _reveal(),
+    child: widget.builder(_field, _button),
+  );
+}
+
+/// No screenshots while [child] shows a secret.
+class SecureZone extends StatefulWidget {
+  const SecureZone({
+    super.key,
+    required this.owner,
+    required this.secure,
+    required this.child,
+  });
+
+  /// Whose [secure] it is.
+  final Object owner;
+  final Future<void> Function(bool secure) secure;
+  final Widget child;
+
+  @override
+  State<SecureZone> createState() => _SecureZoneState();
+}
+
+class _SecureZoneState extends State<SecureZone> {
+  /// A page that slides out must not lift the block of the one that came.
+  static final _showing = Expando<int>();
+
+  @override
+  void initState() {
+    super.initState();
+    final showing = _showing[widget.owner] ?? 0;
+    _showing[widget.owner] = showing + 1;
+    if (showing == 0) unawaited(widget.secure(true));
+  }
+
+  @override
+  void dispose() {
+    final showing = _showing[widget.owner]! - 1;
+    _showing[widget.owner] = showing;
+    if (showing == 0) unawaited(widget.secure(false));
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 /// A field that is pasted into, with the main button that says what to do
 /// next. A paste starts the check by itself.
 class PasteBlock extends StatefulWidget {
@@ -446,30 +542,9 @@ class PasteBlock extends StatefulWidget {
   State<PasteBlock> createState() => _PasteBlockState();
 }
 
-class _PasteBlockState extends State<PasteBlock> with WidgetsBindingObserver {
-  final _field = GlobalKey();
-  final _button = GlobalKey();
-  final _focus = FocusNode(skipTraversal: true, canRequestFocus: false);
+class _PasteBlockState extends State<PasteBlock> {
   late String _last = widget.controller.text;
   bool _pasting = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
-  void didChangeMetrics() {
-    if (_focus.hasFocus) reveal(_button, _field);
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _focus.dispose();
-    super.dispose();
-  }
 
   /// How many characters of [now] are new, also when they replace others.
   static int _inserted(String old, String now) {
@@ -548,18 +623,14 @@ class _PasteBlockState extends State<PasteBlock> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) => Focus(
-    focusNode: _focus,
-    onFocusChange: (focused) {
-      if (focused) reveal(_button, _field);
-    },
-    child: Column(
+  Widget build(BuildContext context) => RevealOnKeyboard(
+    builder: (fieldKey, buttonKey) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: KSpace.x3,
       children: [
         ?widget.above,
         KeyedSubtree(
-          key: _field,
+          key: fieldKey,
           child: ListenableBuilder(
             listenable: widget.controller,
             builder: (context, _) {
@@ -578,7 +649,7 @@ class _PasteBlockState extends State<PasteBlock> with WidgetsBindingObserver {
           ),
         ),
         KeyedSubtree(
-          key: _button,
+          key: buttonKey,
           child: ListenableBuilder(
             listenable: widget.controller,
             builder: (context, _) {
@@ -595,7 +666,7 @@ class _PasteBlockState extends State<PasteBlock> with WidgetsBindingObserver {
 }
 
 /// The token field and its button, and no screenshots while they show.
-class CodeBlock extends StatefulWidget {
+class CodeBlock extends StatelessWidget {
   const CodeBlock({
     super.key,
     required this.flow,
@@ -611,33 +682,12 @@ class CodeBlock extends StatefulWidget {
   final Widget? above;
 
   @override
-  State<CodeBlock> createState() => _CodeBlockState();
-}
-
-class _CodeBlockState extends State<CodeBlock> {
-  /// A page that slides out must not lift the block of the one that came.
-  static int _showing = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    if (_showing++ == 0) unawaited(widget.flow.app.secureScreen(true));
-  }
-
-  @override
-  void dispose() {
-    if (--_showing == 0) unawaited(widget.flow.app.secureScreen(false));
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final s = BotStrings.of(context);
-    final flow = widget.flow;
     final problem = flow.problem;
-    return PasteBlock(
+    final block = PasteBlock(
       controller: flow.text,
-      above: widget.above,
+      above: above,
       field: (onChanged, onSubmitted) => KTextFieldRow(
         label: s.codeField,
         controller: flow.text,
@@ -666,8 +716,13 @@ class _CodeBlockState extends State<CodeBlock> {
           problem == CodeProblem.otherBot,
       retry: problem == CodeProblem.offline || problem == CodeProblem.unknown,
       enabled: problem != CodeProblem.tooOld && !flow.waiting,
-      more: widget.more,
-      card: widget.card,
+      more: more,
+      card: card,
+    );
+    return SecureZone(
+      owner: flow.app,
+      secure: flow.app.secureScreen,
+      child: block,
     );
   }
 }
@@ -675,15 +730,26 @@ class _CodeBlockState extends State<CodeBlock> {
 /// A code is only asked for where its session can be kept: with the keyring
 /// shut, the strip says so and [child] is out of reach.
 class KeyringGate extends StatelessWidget {
-  const KeyringGate({super.key, required this.flow, required this.child});
+  const KeyringGate({
+    super.key,
+    required this.keyring,
+    required this.onRetry,
+    required this.child,
+    this.message,
+  });
 
-  final CodeFlow flow;
+  /// Null while asked.
+  final bool? keyring;
+  final VoidCallback onRetry;
+
+  /// Instead of what is said of a bot.
+  final String? message;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final s = BotStrings.of(context);
-    final bad = flow.keyring == false;
+    final bad = keyring == false;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -691,14 +757,14 @@ class KeyringGate extends StatelessWidget {
           ErrorBand(
             icon: KIcons.lockClosed,
             title: s.keyringTitle,
-            message: s.keyringBody,
+            message: message ?? s.keyringBody,
             actionLabel: s.retry,
-            onAction: flow.checkKeyring,
+            onAction: onRetry,
           ),
         IgnorePointer(
-          ignoring: flow.keyring != true,
+          ignoring: keyring != true,
           child: ExcludeFocus(
-            excluding: flow.keyring != true,
+            excluding: keyring != true,
             child: Opacity(opacity: bad ? 0.38 : 1, child: child),
           ),
         ),
