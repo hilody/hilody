@@ -419,10 +419,20 @@ abstract class LyricsStyleLook {
   /// The dim level the words are styled with, of the [set] one.
   LyricsDim wordsDim(LyricsDim set) => set;
 
+  /// Whether [wordMark] may mark a word.
+  bool get marksWord => false;
+
   /// How the word being sung is told apart; null draws it as the sung ones.
-  /// [words] is the colour of its line when that is not the `onSurface`.
-  KSweepMark? wordMark(ColorScheme scheme, double unsung, {Color? words}) =>
-      null;
+  /// [grounds] are what the page paints under it, [onLine] adds the fill of
+  /// the sung row. [words] is the colour of its line when that is not the
+  /// `onSurface`.
+  KSweepMark? wordMark(
+    ColorScheme scheme,
+    double unsung, {
+    required List<Color> grounds,
+    bool onLine = false,
+    Color? words,
+  }) => null;
 
   /// Opacity of the unsung part of a line, [place] being that of the area.
   double unsung(double place, ColorScheme scheme) => place;

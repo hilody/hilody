@@ -65,6 +65,7 @@ Future<LyricsUiHost> _screen(
   LyricPlayback? playback,
   String? translation,
   List<Override> extra = const [],
+  Color? ground,
 }) async {
   final shown = lyrics ?? syncedLyrics(5);
   final host = LyricsUiHost(
@@ -84,7 +85,12 @@ Future<LyricsUiHost> _screen(
   );
   await host.pump(
     tester,
-    const LyricsBody(surface: KLyricsSurface.screen),
+    ground == null
+        ? const LyricsBody(surface: KLyricsSurface.screen)
+        : CoverTintBackground(
+            palette: [ground, ground],
+            child: const LyricsBody(surface: KLyricsSurface.screen),
+          ),
     brightness: brightness,
     textScale: textScale,
     disableAnimations: still,
@@ -635,6 +641,85 @@ void main() {
       drawn.substring(0, drawn.length - marked.behindTail),
       endsWith('Sing it now'),
     );
+  });
+
+  testWidgets('a mark over the ground of the app is held to the fill of the '
+      'sung row and to the colours of the page', (tester) async {
+    final scheme = buildHilodyTheme(brightness: Brightness.light).colorScheme;
+    final washed = Color.alphaBlend(
+      scheme.onSurface.withValues(alpha: .08),
+      scheme.surface,
+    );
+    // The lightest grey that still reads 3 to 1 on the surface, and on the
+    // filled row no more.
+    final grey = [for (var v = 0; v < 256; v++) Color.fromARGB(255, v, v, v)]
+        .lastWhere((grey) => contrastRatio(grey, scheme.surface) >= 3);
+    expect(contrastRatio(grey, washed), lessThan(3));
+    const dark = Color(0xFF909090);
+    for (final (line, reveal, ground, held) in [
+      (CodeActiveLine.none, null, null, false),
+      (CodeActiveLine.fill, null, null, true),
+      (CodeActiveLine.none, null, dark, true),
+      (CodeActiveLine.none, LyricsReveal.type, null, false),
+      (CodeActiveLine.none, LyricsReveal.type, dark, true),
+    ]) {
+      await _screen(
+        tester,
+        _skin(
+          LyricsList(
+            activeLine: line,
+            reveal: reveal ?? const LyricsList().reveal,
+            activeWord: (
+              color: null,
+              mark: LyricsWordMark.underline,
+              markColor: SkinRgbColor(grey.toARGB32() & 0xFFFFFF),
+            ),
+          ),
+        ),
+        lyrics: _timed,
+        playback: LyricPlayback(),
+        ground: ground,
+      );
+      final mark = tester
+          .widgetList<KTextSweep>(find.byType(KTextSweep))
+          .map((sweep) => sweep.mark)
+          .nonNulls
+          .single;
+      expect(
+        mark.fill,
+        held ? isNot(grey) : grey,
+        reason: '$line $reveal ${ground != null}',
+      );
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('typed words are held to the line they stand on', (tester) async {
+    await _screen(
+      tester,
+      _skin(
+        const LyricsList(
+          light: _night,
+          reveal: LyricsReveal.type,
+          activeLine: CodeActiveLine.fill,
+          activeWord: (
+            color: SkinRgbColor(0x808080),
+            mark: LyricsWordMark.underline,
+            markColor: SkinRgbColor(0x5E5E5E),
+          ),
+        ),
+      ),
+      lyrics: _timed,
+      playback: LyricPlayback(),
+    );
+    final mark = tester
+        .widgetList<KTextSweep>(find.byType(KTextSweep))
+        .map((sweep) => sweep.mark)
+        .nonNulls
+        .single;
+    // Both read on the black ground, neither on the line.
+    expect(mark.ink, isNull);
+    expect(mark.fill, isNot(const Color(0xFF5E5E5E)));
   });
 
   double opacity(WidgetTester tester, String text) => tester

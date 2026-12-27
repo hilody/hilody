@@ -50,6 +50,19 @@ class KSweepMark {
   /// [KTextSweep.unsung] of this word alone; 0 as a sweep of 0 is.
   final double unsung;
 
+  /// Equal marks draw the same over the same list of words.
+  @override
+  bool operator ==(Object other) =>
+      other is KSweepMark &&
+      identical(other.words, words) &&
+      other.ink == ink &&
+      other.fill == fill &&
+      other.underline == underline &&
+      other.unsung == unsung;
+
+  @override
+  int get hashCode => Object.hash(words, ink, fill, underline, unsung);
+
   /// This mark over [words].
   KSweepMark on(List<KSweepSpan> words) => KSweepMark(
     words: words,

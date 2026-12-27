@@ -348,55 +348,64 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
     final unsung = look.unsung(lyricUnsungOnCover, theme.colorScheme);
     final ink = look.deckInk(theme.colorScheme);
     final glow = look.wordsGlow(theme.colorScheme);
-    Widget texts(Color accent, List<Shadow>? shadows) => TranslatedLineText(
-      original: sung.text,
-      reading: reading,
-      readingSize: readingSize,
-      translation: translation,
-      translationStyle: lyricsFace(
-        added.copyWith(fontSize: addedSize * translated),
-        translation.text ?? sung.text,
-      ),
-      originalStyle: original,
-      readingStyle: original,
-      // A skin with a ground of its own names the colour of readings.
-      rubyColor:
-          theme.extension<LyricsDimFloor>()?.colour ??
-          (ink ?? accent).withValues(alpha: .82),
-      shadows: shadows,
-      locale: widget.locale,
-      originalDirection: lyricDirectionOf(shown),
-      textAlign: TextAlign.start,
-      duration: Duration.zero,
-      sweep: words.isEmpty
-          ? null
-          : (
-              words: sung.words,
-              // With animations off only a style that asks for the clock is
-              // told the words.
-              position: still && !look.deckClocksStill ? null : position,
-              unsung: unsung,
-              sung: onSurface,
-              atOnce: still,
-              mark: look.wordMark(
-                theme.colorScheme,
-                unsung,
-                words: ink ?? accent,
-              ),
+    Widget lined(Color accent, List<Shadow>? shadows, KSweepMark? mark) =>
+        TranslatedLineText(
+          original: sung.text,
+          reading: reading,
+          readingSize: readingSize,
+          translation: translation,
+          translationStyle: lyricsFace(
+            added.copyWith(fontSize: addedSize * translated),
+            translation.text ?? sung.text,
+          ),
+          originalStyle: original,
+          readingStyle: original,
+          // A skin with a ground of its own names the colour of readings.
+          rubyColor:
+              theme.extension<LyricsDimFloor>()?.colour ??
+              (ink ?? accent).withValues(alpha: .82),
+          shadows: shadows,
+          locale: widget.locale,
+          originalDirection: lyricDirectionOf(shown),
+          textAlign: TextAlign.start,
+          duration: Duration.zero,
+          sweep: words.isEmpty
+              ? null
+              : (
+                  words: sung.words,
+                  // With animations off only a style that asks for the clock is
+                  // told the words.
+                  position: still && !look.deckClocksStill ? null : position,
+                  unsung: unsung,
+                  sung: onSurface,
+                  atOnce: still,
+                  mark: mark,
+                ),
+          roll: LineRoll(
+            limit: widget.room,
+            position: position,
+            range: range,
+            most: {
+              KRollKind.words: big && beside ? 1 : 2,
+              KRollKind.translation: big ? 1 : 2,
+              KRollKind.reading: 1,
+              KRollKind.original: 1,
+            },
+            onRolls: onRolls,
+          ),
+        );
+    // Held to what the page paints.
+    Widget texts(Color accent, List<Shadow>? shadows) => !look.marksWord
+        ? lined(accent, shadows, null)
+        : KGroundColors<KSweepMark?>(
+            resolve: (grounds) => look.wordMark(
+              theme.colorScheme,
+              unsung,
+              grounds: grounds,
+              words: ink ?? accent,
             ),
-      roll: LineRoll(
-        limit: widget.room,
-        position: position,
-        range: range,
-        most: {
-          KRollKind.words: big && beside ? 1 : 2,
-          KRollKind.translation: big ? 1 : 2,
-          KRollKind.reading: 1,
-          KRollKind.original: 1,
-        },
-        onRolls: onRolls,
-      ),
-    );
+            builder: (_, mark) => lined(accent, shadows, mark),
+          );
     return KGroundAccent(
       key: key,
       veils: look.veils,

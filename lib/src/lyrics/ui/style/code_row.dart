@@ -780,29 +780,37 @@ class _CodeRowState extends ConsumerState<CodeRow> {
         _parts.clock != null &&
         !MediaQuery.disableAnimationsOf(context);
     final caretImage = CodeArtScope.of(context, _list.caretImage);
+    // What the sung line paints under its words.
+    final under = switch (_list.activeLine) {
+      CodeActiveLine.none => null,
+      CodeActiveLine.marker => skin?.line,
+      _ => skin == null ? accent.withValues(alpha: codeBandAlpha) : skin.line,
+    };
+    final scheme = Theme.of(context).colorScheme;
     // Code typed out whole, with animations off, has no word being sung.
-    final wordMark = !timed || !_current
+    KSweepMark? wordMark(List<Color> grounds) => !timed || !_current
         ? null
         : lyricsWordMark(
             _list.activeWord,
-            Theme.of(context).colorScheme,
+            scheme,
             text: colors.words,
             accent: accent,
-            grounds:
-                widget.drawing
-                    .palette(Theme.of(context).colorScheme)
-                    ?.measured ??
-                [Theme.of(context).colorScheme.surface],
+            grounds: [
+              ...grounds,
+              if (under != null)
+                for (final ground in grounds) Color.alphaBlend(under, ground),
+            ],
             unsung: hint || _list.upcoming == LyricsOtherLines.dim
                 ? codeHintUnsung
                 : 0,
-          )?.on(lyricSweepSpans(words));
+          );
     Widget swept(
       Widget child, {
       required List<KSweepSpan> spans,
       List<KRubySpan> ruby = const [],
       bool closing = false,
       bool sentence = false,
+      KSweepMark? mark,
     }) => KTextSweep(
       // Anew as it becomes the sung one, so its dimming is there at once.
       key: ValueKey(_current),
@@ -816,7 +824,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
       // As the marker without a marked word: typed, and under the words alone.
       behindSwept: true,
       behindTail: ending.length,
-      mark: sentence ? wordMark : null,
+      mark: mark?.on(lyricSweepSpans(words)),
       caret: blink == null
           ? null
           : codeCaret(
@@ -863,16 +871,17 @@ class _CodeRowState extends ConsumerState<CodeRow> {
           ),
       ],
     );
-    Widget written(TextStyle words) => swept(
+    Widget marked(TextStyle lettering, KSweepMark? mark) => swept(
       sentence: true,
       spans: spans,
       ruby: ruby,
+      mark: mark,
       ruby.isNotEmpty
           ? KRubyText(
               text,
               spans: ruby,
               strutStyle: strut,
-              style: words.copyWith(backgroundColor: inked),
+              style: lettering.copyWith(backgroundColor: inked),
               readingScale: _parts.readingSize.lineScale / _face.scale,
               rubyColor: colors.code,
               locale: _parts.locale,
@@ -880,12 +889,22 @@ class _CodeRowState extends ConsumerState<CodeRow> {
               trailing: closingQuote,
             )
           : Text.rich(
-              TextSpan(style: words, children: sentence.children),
+              TextSpan(style: lettering, children: sentence.children),
               strutStyle: strut,
               locale: _parts.locale,
               textDirection: direction,
             ),
     );
+    Widget written(TextStyle lettering) {
+      if (_list.activeWord == null) return marked(lettering, null);
+      // A skin paints its own ground, so the cover's changes nothing.
+      if (skin != null) return marked(lettering, wordMark(skin.measured));
+      return KGroundColors<KSweepMark?>(
+        resolve: wordMark,
+        builder: (_, mark) => marked(lettering, mark),
+      );
+    }
+
     // A glow reaches past the letters, where the sweep would cut it and show
     // what is not typed yet: it comes on once the line is typed to its end.
     // A shadow moves nothing.

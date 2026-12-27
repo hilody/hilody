@@ -198,13 +198,14 @@ The word being sung is the last one that has started, held over a rest until
 the next; the last word of a line lets go at its end. The mark moves at once.
 Emoji keep their colours, readings above a word take them with it. It is read
 against `markColor` on a pill (without a `color` the letters are the line's, or
-black or white), and against the grounds otherwise, at 4.5 : 1, its unsung part
-too; a bar must read 3 : 1. A colour that fails is dropped: `markColor` first,
+black or white), and against the grounds otherwise, with the fill of the sung
+line among them, at 4.5 : 1, its unsung part too; a bar must read 3 : 1. A
+colour that fails is dropped: `markColor` first,
 then `color`. The reader warns of fixed colours, and the same rule is applied
 where the words are drawn, for theme roles and the cover's ground. With
 animations off each word lights at once; typed code is then whole, with no word
-marked. With `activeWord`, the `marker` of typed code is drawn behind each row
-whole.
+marked. The `marker` of typed code runs as far as the words are typed, with or
+without `activeWord`.
 
 Only with `"reveal": "type"`:
 

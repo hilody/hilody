@@ -49,26 +49,37 @@ class ListSkinLook extends ListLyricsLook {
   /// Its ground, texture and colours, read as a typed skin's are.
   final CodeDrawing drawing;
 
-  // Only a ground of the skin's own is known well enough to hold the words to.
   @override
-  KSweepMark? wordMark(ColorScheme scheme, double unsung, {Color? words}) {
+  bool get marksWord => drawing.list.activeWord != null;
+
+  @override
+  KSweepMark? wordMark(
+    ColorScheme scheme,
+    double unsung, {
+    required List<Color> grounds,
+    bool onLine = false,
+    Color? words,
+  }) {
     final palette = drawing.palette(scheme);
-    final fill = palette == null || _mark == CodeActiveLine.none
+    // A ground of the skin's own hides the page's.
+    final under = palette?.measured ?? grounds;
+    final fill = _mark == CodeActiveLine.none
         ? null
-        : _fill(palette);
+        : palette != null
+        ? _fill(palette)
+        : onLine
+        ? scheme.onSurface.withValues(alpha: _fillAlpha)
+        : null;
     return lyricsWordMark(
       drawing.list.activeWord,
       scheme,
       text: palette?.text ?? words ?? scheme.onSurface,
       accent: palette?.accent ?? scheme.primary,
-      grounds: palette == null
-          ? [scheme.surface]
-          : [
-              ...palette.measured,
-              if (fill != null)
-                for (final ground in palette.measured)
-                  Color.alphaBlend(fill, ground),
-            ],
+      grounds: [
+        ...under,
+        if (fill != null)
+          for (final ground in under) Color.alphaBlend(fill, ground),
+      ],
       unsung: this.unsung(unsung, scheme),
     );
   }

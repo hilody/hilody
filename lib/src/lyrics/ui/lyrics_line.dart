@@ -220,13 +220,41 @@ class _LyricsLineState extends State<LyricsLine> {
     );
   }
 
-  /// The text of a line that is not a gap: original alone, with readings,
-  /// and/or with its translation (under or replacing it).
+  /// [_marked] with the mark of the word being sung, held to what the page
+  /// paints. A look that marks words wraps every line, so a line keeps its
+  /// state as it becomes the sung one.
   Widget _text(
     BuildContext context,
     TextStyle style,
     bool isCurrent,
     Duration duration, {
+    List<Shadow>? shadows,
+  }) {
+    Widget lined(KSweepMark? mark) =>
+        _marked(context, style, isCurrent, duration, mark, shadows: shadows);
+    if (!widget.look.marksWord) return lined(null);
+    final scheme = Theme.of(context).colorScheme;
+    return KGroundColors<KSweepMark?>(
+      resolve: (grounds) => isCurrent
+          ? widget.look.wordMark(
+              scheme,
+              widget.unsung,
+              grounds: grounds,
+              onLine: true,
+            )
+          : null,
+      builder: (_, mark) => lined(mark),
+    );
+  }
+
+  /// The text of a line that is not a gap: original alone, with readings,
+  /// and/or with its translation (under or replacing it).
+  Widget _marked(
+    BuildContext context,
+    TextStyle style,
+    bool isCurrent,
+    Duration duration,
+    KSweepMark? mark, {
     List<Shadow>? shadows,
   }) {
     final scale = widget.look.wordScale;
@@ -254,9 +282,6 @@ class _LyricsLineState extends State<LyricsLine> {
       align = TextAlign.right;
     }
     final still = MediaQuery.disableAnimationsOf(context);
-    final mark = isCurrent
-        ? widget.look.wordMark(Theme.of(context).colorScheme, widget.unsung)
-        : null;
     final LyricSweep? sweep = widget.clock == null || widget.line.words.isEmpty
         ? null
         : (

@@ -25,6 +25,7 @@ import 'package:hilody/src/lyrics/ui/style/dialog_skin_art.dart';
 import 'package:hilody/src/lyrics/ui/style/scene_layer.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_list.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
+import 'package:hilody/src/lyrics/ui/translation/translated_line_text.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
 import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
@@ -117,6 +118,7 @@ Future<LyricsUiHost> _page(
   LyricPlayback? playback,
   List<Override> extra = const [],
   bool still = false,
+  Color? ground,
 
   /// The page comes in when this turns true, and nothing is pumped after.
   ValueNotifier<bool>? comesIn,
@@ -165,14 +167,17 @@ Future<LyricsUiHost> _page(
       ),
     ),
   );
+  final shownPage = ground == null
+      ? page0
+      : CoverTintBackground(palette: [ground, ground], child: page0);
   await host.pump(
     tester,
     comesIn == null
-        ? page0
+        ? shownPage
         : ValueListenableBuilder(
             valueListenable: comesIn,
             builder: (context, shown, _) =>
-                shown ? page0 : const SizedBox.shrink(),
+                shown ? shownPage : const SizedBox.shrink(),
           ),
     disableAnimations: still,
   );
@@ -1314,6 +1319,37 @@ void main() {
           sweep.position!.value,
           greaterThanOrEqualTo(const Duration(seconds: 5)),
         );
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('a mark over the ground of the app is held to the colours of '
+        'the page', (tester) async {
+      final surface = buildHilodyTheme(brightness: Brightness.light)
+          .colorScheme
+          .surface;
+      const grey = Color(0xFF767676);
+      // The page paints it thinned over its surface.
+      const dark = Color(0xFF000000);
+      for (final ground in [null, dark]) {
+        await _page(
+          tester,
+          resolved: listed(
+            const LyricsList(
+              activeWord: (
+                color: null,
+                mark: LyricsWordMark.underline,
+                markColor: SkinRgbColor(0x767676),
+              ),
+            ),
+          ),
+          lyrics: timed,
+          height: 220,
+          playback: LyricPlayback(),
+          ground: ground,
+        );
+        final mark = tester.widget<KTextSweep>(find.byType(KTextSweep)).mark!;
+        expect(mark.fill, ground == null ? grey : isNot(grey));
         await tester.pumpWidget(const SizedBox());
       }
     });
