@@ -50,16 +50,17 @@ void main() {
     await _open(tester);
     expect(_tucked(tester), isFalse);
     expect(_seen(tester), 1);
-    final slider = tester.getRect(_slider(1));
-    final gesture = await tester.startGesture(slider.center);
-    await gesture.moveTo(slider.centerRight - const Offset(1, 0));
+    final gesture = await tester.startGesture(tester.getCenter(_slider(1)));
+    // The first move only starts the drag.
+    await gesture.moveBy(const Offset(30, 0));
+    await gesture.moveBy(const Offset(400, 0));
     await tester.pumpAndSettle();
     expect(_tucked(tester), isTrue);
     expect(_seen(tester), closeTo(0.2, 0.001));
-    await gesture.moveTo(slider.centerLeft + const Offset(1, 0));
+    await gesture.moveBy(const Offset(-800, 0));
     await tester.pumpAndSettle();
     expect(_seen(tester), 1);
-    await gesture.moveTo(slider.centerRight - const Offset(1, 0));
+    await gesture.moveBy(const Offset(800, 0));
     await gesture.up();
     await tester.pumpAndSettle();
     expect(_seen(tester), closeTo(0.2, 0.001), reason: 'stored now');
@@ -73,10 +74,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(_tucked(tester), isTrue);
     final slider = tester.getRect(_slider(0));
-    // The sixth of seven gaps: 10 seconds.
-    await tester.tapAt(
-      Offset(slider.left + 10 + (slider.width - 20) * 5 / 7, slider.center.dy),
-    );
+    final gesture = await tester.startGesture(slider.center);
+    await gesture.moveBy(const Offset(30, 0));
+    // Five of the seven gaps up from 2 seconds: 10 seconds.
+    await gesture.moveBy(Offset((slider.width - 20) * 5 / 7, 0));
+    await gesture.up();
     await tester.pumpAndSettle();
     expect(find.text('10 seconds'), findsOneWidget);
     expect(_tucked(tester), isFalse);

@@ -163,9 +163,9 @@ void main() {
       final gesture = await tester.startGesture(
         tester.getCenter(_slider(slider)),
       );
-      await gesture.moveTo(
-        tester.getRect(_slider(slider)).centerRight - const Offset(1, 0),
-      );
+      // The first move only starts the drag.
+      await gesture.moveBy(const Offset(30, 0));
+      await gesture.moveBy(const Offset(400, 0));
       await tester.pump();
       expect(find.text(shown), findsAtLeastNWidgets(1));
       expect(h.store.read(key), before);
@@ -173,6 +173,26 @@ void main() {
       await tester.pumpAndSettle();
       expect(h.store.read(key), stored);
     }
+  });
+
+  testWidgets('a held finger that scrolls the page from a slider changes '
+      'nothing', (tester) async {
+    final h = await _pump(tester, size: const Size(400, 400));
+    for (final slider in [0, 1]) {
+      await tester.ensureVisible(_slider(slider));
+      await tester.pumpAndSettle();
+      final start = tester.getCenter(_slider(slider));
+      final gesture = await tester.startGesture(start);
+      await tester.pump(const Duration(milliseconds: 150));
+      for (var i = 0; i < 6; i++) {
+        await gesture.moveBy(const Offset(0, 20));
+      }
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(_slider(slider)).dy, greaterThan(start.dy));
+    }
+    expect(h.store.read(_hideKey), isNull);
+    expect(h.store.read(_fadeKey), isNull);
   });
 
   testWidgets('a stored value between two steps shows the nearest', (

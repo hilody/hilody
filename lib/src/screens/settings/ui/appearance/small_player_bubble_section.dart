@@ -105,6 +105,8 @@ class _SmallPlayerBubbleSectionState
             max: _hideStops.length - 1,
             divisions: _hideStops.length - 1,
             semanticLabel: l10n.settingsSmallPlayerHideAfter,
+            // The page scrolls under these: only a sideways drag may change.
+            drag: KSliderDrag.relativeSideways,
             valueToText: (v) => delay(stop(v)),
             onChanged: (v) {
               setState(() => _hide = stop(v));
@@ -127,6 +129,8 @@ class _SmallPlayerBubbleSectionState
             max: _fadeMax,
             divisions: 8,
             semanticLabel: l10n.settingsSmallPlayerFade,
+            // The page scrolls under these: only a sideways drag may change.
+            drag: KSliderDrag.relativeSideways,
             valueToText: (v) => l10n.settingsPercent(v.round()),
             onChanged: (v) {
               setState(() => _fade = v.round());
