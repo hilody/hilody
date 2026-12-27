@@ -14,6 +14,13 @@ final _log = Logger('seek_bar_skin_retry');
 /// never records a stale failure after a newer attempt starts.
 final _retrySeq = Expando<Map<String, int>>('seekBarSkinRetrySeq');
 
+/// A retry can help: the package is complete and only this session's decode
+/// of it failed.
+bool canRetrySkinDecode(
+  InstalledSkinSeekStyle raw,
+  SkinDecodeFailures failures,
+) => raw.unreadable == null && raw.spec != null && failures.isFailed(raw);
+
 /// Clears a session runtime decode failure for [raw] from
 /// [skinDecodeFailuresProvider], invalidates cached decodes/previews, and
 /// immediately re-reads its assets once.

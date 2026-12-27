@@ -130,7 +130,15 @@ void main() {
     await h.advance(const Duration(seconds: 5));
     expect(h.sourceLyrics.callsOf(src), 1);
     expect(from(sub.read()), 'own:synced');
-    expect(seen.whereType<String>().toList(), ['lrclib:plain', 'own:synced']);
+    // A state may repeat (the search ending); the screen never goes back.
+    final shown = seen.whereType<String>().toList();
+    expect(
+      [
+        for (final (i, s) in shown.indexed)
+          if (i == 0 || s != shown[i - 1]) s,
+      ],
+      ['lrclib:plain', 'own:synced'],
+    );
     await h.advance(const Duration(minutes: 10));
     expect(h.sourceLyrics.callsOf(src), 1);
     expect(h.runner.callsOf(lrclib, 'search'), 1);

@@ -41,12 +41,15 @@ void main() {
         'lyrics',
         'reading',
         'now-playing',
+        'lyrics-style',
+        'all',
         'about',
         'plugins',
         'repositories',
       ]),
     );
-    for (final r in subs) {
+    // An old location only redirects.
+    for (final r in subs.where((r) => r.redirect == null)) {
       expect(r.pageBuilder, isNotNull, reason: r.path);
       expect(r.builder, isNull, reason: r.path);
     }

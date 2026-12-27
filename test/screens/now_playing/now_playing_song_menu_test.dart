@@ -12,7 +12,7 @@ import 'package:flutter_riverpod/misc.dart' show Override, ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
-import 'package:hilody/src/screens/settings/ui/lyrics/lyrics_now_playing_page.dart';
+import 'package:hilody/src/screens/settings/ui/appearance/now_playing_settings_page.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/state/lyrics_cover_side_provider.dart';
@@ -358,30 +358,36 @@ void main() {
     expect(find.text('Under the cover'), findsOneWidget);
     await tester.tap(find.text('Lyrics in Now Playing…'));
     await tester.pumpAndSettle();
-    expect(find.byType(LyricsNowPlayingPage), findsOneWidget);
+    expect(find.byType(NowPlayingSettingsPage), findsOneWidget);
     expect(find.byType(BottomSheet), findsNothing);
     // The page stands on a ground of its own, below the status bar.
     expect(
       find.ancestor(
-        of: find.byType(LyricsNowPlayingPage),
+        of: find.byType(NowPlayingSettingsPage),
         matching: find.byType(Scaffold),
       ),
       findsWidgets,
     );
     expect(
-      tester.getTopLeft(find.text('Lyrics in Now Playing')).dy,
+      tester.getTopLeft(find.byType(PageHeader).last).dy,
       greaterThanOrEqualTo(40),
     );
     await tester.tap(byIconButton('Back').first);
     await tester.pumpAndSettle();
-    expect(find.byType(LyricsNowPlayingPage), findsNothing);
+    expect(find.byType(NowPlayingSettingsPage), findsNothing);
     expect(host.container.read(nowPlayingPanelProvider).open, isTrue);
     await _openMenu(tester);
     await tester.tap(find.text('Lyrics in Now Playing…'));
+    // Opened at the lyrics row: the window is too short to show that row
+    // without scrolling to it.
+    tester.view.physicalSize = const Size(390, 600);
     await tester.pumpAndSettle();
+    final row = tester.getRect(find.text('Lyrics').last);
+    expect(row.top, greaterThanOrEqualTo(40));
+    expect(row.top, lessThan(200));
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(find.byType(LyricsNowPlayingPage), findsNothing);
+    expect(find.byType(NowPlayingSettingsPage), findsNothing);
     expect(host.container.read(nowPlayingPanelProvider).open, isTrue);
     await _finish(tester);
   });

@@ -179,9 +179,9 @@ void main() {
             ),
           ], skill: owner),
         );
-        expect(find.text('Bỏ skill'), findsOneWidget);
+        expect(find.text('Bài đang phát không có lời'), findsOneWidget);
         await shot('10-missing-lyrics');
-        await tester.tap(find.text('Bỏ skill'));
+        await tester.tap(byAnyIconButton('Bỏ skill ${_dj.name}'));
         await chat.pump();
         expect(_chip(_dj.name), findsNothing);
         await shot('11-notice-dropped');
@@ -198,7 +198,7 @@ void main() {
         await shot('12-queue-too-long');
         await _type(chat, '');
         await _refuse(chat, SendSkillTooLarge(owner));
-        expect(find.textContaining('quá lớn so với giới hạn'), findsOneWidget);
+        expect(find.text('Skill quá dài để gửi'), findsOneWidget);
         await shot('13-skill-too-large');
 
         // The chosen skill is deleted: no chip, no note.
@@ -207,7 +207,7 @@ void main() {
             .set(_skills.sublist(1));
         await chat.pump();
         expect(_chip(_dj.name), findsNothing);
-        expect(find.textContaining('quá lớn so với giới hạn'), findsNothing);
+        expect(find.text('Skill quá dài để gửi'), findsNothing);
         await shot('14-deleted-while-chosen');
 
         await _type(chat, '');

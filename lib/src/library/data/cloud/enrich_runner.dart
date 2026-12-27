@@ -19,6 +19,7 @@ import '../../domain/scan/tag_read.dart';
 import '../scan/native_cover_maker.dart';
 import '../scan/native_tag_reader.dart';
 import '../scan/scan_writer.dart';
+import '../scan/track_row_builder.dart';
 import 'cloud_accounts_query.dart';
 import 'cloud_cover_redo.dart';
 import 'cloud_sidecars.dart';
@@ -380,6 +381,13 @@ class EnrichRunner {
     LrcMatch? lrc,
   }) => PendingTrackSnapshot(
     lrc: lrc,
+    // A blank tag keeps the names of the row, not the file name: a listing may
+    // have given them, and it never names a read row again.
+    standIn: listedFields(
+      title: track.title == fileStemOf(track.locator) ? null : track.title,
+      artist: track.artist,
+      durationMs: track.durationMs,
+    ),
     sourceId: source.id,
     sourceUid: source.uid,
     locator: track.locator,

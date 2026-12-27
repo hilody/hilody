@@ -144,14 +144,18 @@ headers, body, or `localConfig`): `NetworkError` (connection/TLS/timeout),
 #### Signed-in requests
 
 A plugin with `metadata.webPage` gets the switch "Use the signed-in account" on
-its page (Android and iOS, off by default). Signing in happens on the site, in
-"Open in app". No manifest field is involved.
+its page (Android and iOS, off by default; not `ai-translate` or `ai-chat`,
+which never get the session). Signing in happens on the site, in "Open in app".
+No manifest field is involved.
 
 - `localConfig.getItem('webSession') === true` when the user allowed it for this
-  run; otherwise `null` (also on Linux and older apps). Only the user's own
-  `home` and `tab`, and `search` and `lyrics` of a `lyrics` plugin, can be
-  allowed: never a run the AI makes, `stream` or any other script. A setting of
-  the plugin with that key never reaches the script.
+  run; otherwise `null` (also on Linux and older apps). Every script the user
+  runs (their playback and automatic lookups included) can be allowed: never a
+  run the AI makes, and never an `ai-translate` or `ai-chat` plugin. A setting
+  of the plugin with that key never reaches the script.
+- Ask for the session only on a request that really needs it, and never keep
+  private content in `localStorage` or a cache: a later run the AI makes has no
+  session but reads them back.
 - Add the header `X-Hilody-Session: 1` to one `fetch` to send the site's
   cookies with it. The header itself is never sent. A cookie no HTTP header can
   carry (non-ASCII, control characters) is left out. The user may switch the

@@ -594,8 +594,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/hilody_source_api"
-      ref: "3d969225733e823992758f8e7718148049a56505"
-      resolved-ref: "3d969225733e823992758f8e7718148049a56505"
+      ref: "896c606f085ec9fff0760e7b117ca034ad28bb7b"
+      resolved-ref: "896c606f085ec9fff0760e7b117ca034ad28bb7b"
       url: "https://github.com/hilody/hilody-cloud.git"
     source: git
     version: "0.0.0"
@@ -603,8 +603,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/hilody_subsonic"
-      ref: "3d969225733e823992758f8e7718148049a56505"
-      resolved-ref: "3d969225733e823992758f8e7718148049a56505"
+      ref: "896c606f085ec9fff0760e7b117ca034ad28bb7b"
+      resolved-ref: "896c606f085ec9fff0760e7b117ca034ad28bb7b"
       url: "https://github.com/hilody/hilody-cloud.git"
     source: git
     version: "0.0.0"
@@ -612,8 +612,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/hilody_webdav"
-      ref: "3d969225733e823992758f8e7718148049a56505"
-      resolved-ref: "3d969225733e823992758f8e7718148049a56505"
+      ref: "896c606f085ec9fff0760e7b117ca034ad28bb7b"
+      resolved-ref: "896c606f085ec9fff0760e7b117ca034ad28bb7b"
       url: "https://github.com/hilody/hilody-cloud.git"
     source: git
     version: "0.0.0"
