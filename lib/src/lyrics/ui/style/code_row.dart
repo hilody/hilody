@@ -37,6 +37,7 @@ import 'code_skin.dart';
 import 'lyric_rows.dart';
 import 'lyrics_skin_paint.dart';
 import 'lyrics_style_look.dart';
+import 'lyrics_word_mark.dart';
 import 'when_passed.dart';
 
 export 'code_font.dart' show codeFontFamily;
@@ -720,7 +721,11 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     final marker = _current && _list.activeLine == CodeActiveLine.marker
         ? skin?.line
         : null;
-    final unmarked = marker == null ? null : Colors.transparent;
+    // With a marked word the bar goes behind the letters, where the tint of
+    // the word does not reach it.
+    final behind = _list.activeWord == null ? null : marker;
+    final inked = behind == null ? marker : null;
+    final unmarked = inked == null ? null : Colors.transparent;
     final quote = style.copyWith(
       fontSize: lyric.fontSize,
       height: _face.rowHeight,
@@ -775,11 +780,27 @@ class _CodeRowState extends ConsumerState<CodeRow> {
         _parts.clock != null &&
         !MediaQuery.disableAnimationsOf(context);
     final caretImage = CodeArtScope.of(context, _list.caretImage);
+    // Code typed out whole, with animations off, has no word being sung.
+    final wordMark = !timed || !_current
+        ? null
+        : lyricsWordMark(
+            _list.activeWord,
+            Theme.of(context).colorScheme,
+            text: colors.words,
+            accent: accent,
+            grounds:
+                widget.drawing.palette(Theme.of(context).colorScheme)?.measured ??
+                [Theme.of(context).colorScheme.surface],
+            unsung: hint || _list.upcoming == LyricsOtherLines.dim
+                ? codeHintUnsung
+                : 0,
+          )?.on(lyricSweepSpans(words));
     Widget swept(
       Widget child, {
       required List<KSweepSpan> spans,
       List<KRubySpan> ruby = const [],
       bool closing = false,
+      bool sentence = false,
     }) => KTextSweep(
       // Anew as it becomes the sung one, so its dimming is there at once.
       key: ValueKey(_current),
@@ -789,6 +810,8 @@ class _CodeRowState extends ConsumerState<CodeRow> {
           ? codeHintUnsung
           : 0,
       ruby: ruby,
+      behind: sentence ? behind : null,
+      mark: sentence ? wordMark : null,
       caret: blink == null
           ? null
           : codeCaret(
@@ -825,7 +848,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
       children: [
         TextSpan(
           text: text,
-          style: TextStyle(backgroundColor: marker),
+          style: TextStyle(backgroundColor: inked),
         ),
         closingQuote,
         if (!own)
@@ -836,6 +859,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
       ],
     );
     Widget written(TextStyle words) => swept(
+      sentence: true,
       spans: spans,
       ruby: ruby,
       ruby.isNotEmpty
@@ -843,7 +867,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
               text,
               spans: ruby,
               strutStyle: strut,
-              style: words.copyWith(backgroundColor: marker),
+              style: words.copyWith(backgroundColor: inked),
               readingScale: _parts.readingSize.lineScale / _face.scale,
               rubyColor: colors.code,
               locale: _parts.locale,

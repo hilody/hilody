@@ -21,9 +21,46 @@ const lyricsPreviewLength = Duration(seconds: 34);
 /// The line shown by a preview that stands still.
 const lyricsPreviewStillLine = 6;
 
+/// The word in the middle of a line is held, long enough to be looked at.
+const _held = Duration(milliseconds: 1200);
+
+/// The rest of its line's time is shared by the others.
+const _sungFor = Duration(milliseconds: 3600);
+
+/// [text] sung word by word from [from].
+List<LyricWord> _words(Duration from, String text) {
+  final found = RegExp(r'\S+').allMatches(text).toList();
+  if (found.isEmpty) return const [];
+  final others = found.length == 1
+      ? Duration.zero
+      : (_sungFor - _held) ~/ (found.length - 1);
+  var at = from;
+  return [
+    for (var i = 0; i < found.length; i++)
+      LyricWord(
+        at,
+        at += i == found.length ~/ 2 ? _held : others,
+        found[i].start,
+        found[i].end,
+      ),
+  ];
+}
+
+/// When a still picture is taken: just into the word in the middle of the
+/// line it shows.
+final lyricsPreviewStillAt = () {
+  final words = lyricsPreviewSample.lines[lyricsPreviewStillLine].words;
+  return words[words.length ~/ 2].start + const Duration(milliseconds: 200);
+}();
+
 final lyricsPreviewSample = Lyrics(
   lines: [
-    for (final (at, text, _) in _lines) LyricLine(Duration(seconds: at), text),
+    for (final (at, text, _) in _lines)
+      LyricLine(
+        Duration(seconds: at),
+        text,
+        words: _words(Duration(seconds: at), text),
+      ),
   ],
   synced: true,
   origin: LyricsOrigin.tag,

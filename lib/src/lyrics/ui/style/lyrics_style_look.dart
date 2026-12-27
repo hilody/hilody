@@ -419,6 +419,11 @@ abstract class LyricsStyleLook {
   /// The dim level the words are styled with, of the [set] one.
   LyricsDim wordsDim(LyricsDim set) => set;
 
+  /// How the word being sung is told apart; null draws it as the sung ones.
+  /// [words] is the colour of its line when that is not the `onSurface`.
+  KSweepMark? wordMark(ColorScheme scheme, double unsung, {Color? words}) =>
+      null;
+
   /// Opacity of the unsung part of a line, [place] being that of the area.
   double unsung(double place, ColorScheme scheme) => place;
 

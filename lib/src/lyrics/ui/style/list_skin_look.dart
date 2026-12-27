@@ -19,6 +19,7 @@ import 'lyrics_gap_dots.dart';
 import 'lyrics_skin_paint.dart';
 import 'lyric_rows.dart';
 import 'lyrics_style_look.dart';
+import 'lyrics_word_mark.dart';
 import 'lyrics_word_paint.dart';
 
 const double _barWidth = 3;
@@ -49,6 +50,40 @@ class ListSkinLook extends ListLyricsLook {
   final CodeDrawing drawing;
 
   // Only a ground of the skin's own is known well enough to hold the words to.
+  @override
+  KSweepMark? wordMark(ColorScheme scheme, double unsung, {Color? words}) {
+    final palette = drawing.palette(scheme);
+    final fill = palette == null || _mark == CodeActiveLine.none
+        ? null
+        : _fill(palette);
+    return lyricsWordMark(
+      drawing.list.activeWord,
+      scheme,
+      text: palette?.text ?? words ?? scheme.onSurface,
+      accent: palette?.accent ?? scheme.primary,
+      grounds: palette == null
+          ? [scheme.surface]
+          : [
+              ...palette.measured,
+              if (fill != null)
+                for (final ground in palette.measured)
+                  Color.alphaBlend(fill, ground),
+            ],
+      unsung: this.unsung(unsung, scheme),
+    );
+  }
+
+  // The word being sung changes with animations off too.
+  @override
+  bool clocksStill(int index) =>
+      drawing.list.activeWord != null &&
+      index >= 0 &&
+      index < lines.length &&
+      lines[index].words.isNotEmpty;
+
+  @override
+  bool get deckClocksStill => drawing.list.activeWord != null;
+
   @override
   double unsung(double place, ColorScheme scheme) {
     final palette = drawing.palette(scheme);

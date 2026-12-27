@@ -185,15 +185,21 @@ class TranslatedLineText extends StatelessWidget {
     List<KRubySpan> rubySpans = const [],
     ValueChanged<double>? reached,
     Color? behind,
+    KSweepMark? mark,
   ]) => sweptText(
     child,
-    spans: lyricSweepSpans(words),
+    spans: lyricSweepSpans(words, atOnce: sweep?.atOnce ?? false),
     position: words.isEmpty ? null : sweep!.position,
     unsung: sweep?.unsung ?? lyricUnsung,
     ruby: rubySpans,
     reached: reached,
     behind: behind,
+    mark: mark,
   );
+
+  /// The mark of the sweep over [words], at their own times.
+  KSweepMark? _mark(List<LyricWord> words) =>
+      words.isEmpty ? null : sweep?.mark?.on(lyricSweepSpans(words));
 
   /// [color], or the full one for a swept row of the current line.
   Color? _sung(List<LyricWord> words, Color? color) =>
@@ -225,6 +231,7 @@ class TranslatedLineText extends StatelessWidget {
         const [],
         reached,
         behind,
+        _mark(_words(shown)),
       );
     }
     final words = _words(shown);
@@ -251,7 +258,14 @@ class TranslatedLineText extends StatelessWidget {
       duration: duration,
       curve: curve,
       builder: (context, color, _) =>
-          _swept(ruby(color), words, rubySpans, reached, behind),
+          _swept(
+            ruby(color),
+            words,
+            rubySpans,
+            reached,
+            behind,
+            _mark(words),
+          ),
     );
   }
 

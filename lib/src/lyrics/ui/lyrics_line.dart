@@ -253,6 +253,10 @@ class _LyricsLineState extends State<LyricsLine> {
     if (deck?.rtl ?? false) {
       align = TextAlign.right;
     }
+    final still = MediaQuery.disableAnimationsOf(context);
+    final mark = isCurrent
+        ? widget.look.wordMark(Theme.of(context).colorScheme, widget.unsung)
+        : null;
     final LyricSweep? sweep = widget.clock == null || widget.line.words.isEmpty
         ? null
         : (
@@ -260,6 +264,8 @@ class _LyricsLineState extends State<LyricsLine> {
             position: isCurrent ? widget.clock : null,
             unsung: widget.unsung,
             sung: Theme.of(context).colorScheme.onSurface,
+            atOnce: still,
+            mark: mark,
           );
     final paint = LyricsWordPaint.maybeOf(context);
     final behind = paint?.behind;
@@ -275,7 +281,10 @@ class _LyricsLineState extends State<LyricsLine> {
       );
       return sweptText(
         plain,
-        spans: sweep == null ? const [] : lyricSweepSpans(sweep.words),
+        spans: sweep == null
+            ? const []
+            : lyricSweepSpans(sweep.words, atOnce: still),
+        mark: sweep == null ? null : mark?.on(lyricSweepSpans(sweep.words)),
         position: sweep?.position,
         unsung: widget.unsung,
         behind: behind,

@@ -134,6 +134,7 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
       index: sung == null ? -1 : at,
       words: words,
       visible: widget.visible,
+      runsStill: widget.look.deckClocksStill,
       builder: (context, position, range, onRolls) => _page(
         context,
         at: at,
@@ -371,10 +372,17 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
           ? null
           : (
               words: sung.words,
-              // Nothing is swept with animations off.
-              position: still ? null : position,
+              // With animations off only a style that asks for the clock is
+              // told the words.
+              position: still && !look.deckClocksStill ? null : position,
               unsung: unsung,
               sung: onSurface,
+              atOnce: still,
+              mark: look.wordMark(
+                theme.colorScheme,
+                unsung,
+                words: ink ?? accent,
+              ),
             ),
       roll: LineRoll(
         limit: widget.room,
