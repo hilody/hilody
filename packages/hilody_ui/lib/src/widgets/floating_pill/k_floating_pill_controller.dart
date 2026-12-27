@@ -15,7 +15,8 @@ class KFloatingPillController {
   /// keyboard focus or a screen reader.
   void tuck() => _pill?._command(tuck: true);
 
-  /// Brings a tucked pill back and counts the quiet time anew. With [animate]
+  /// Brings a tucked pill back, takes the floor there is now and counts the
+  /// quiet time anew. With [animate]
   /// false it takes its place without moving there, so it can be measured
   /// after the next frame.
   void wake({bool animate = true}) =>

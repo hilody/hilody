@@ -261,6 +261,8 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
       // the frame the drag starts, so the focus change does not reach the
       // page's focusables a frame later in the middle of the drag.
       if (!nowSettled && _panelFocusScope.hasFocus) _panelFocusScope.unfocus();
+      // What it may close onto is where the pill shows next.
+      if (!nowSettled) _pill.ready();
     }
 
     final nowSettledOpen = _stage > 0 && nowSettled;

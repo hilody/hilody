@@ -54,13 +54,21 @@ class PanelPill {
   void setAway(bool away) {
     if (away == _away) return;
     _away = away;
+    _outsideBuild(() => _coverAway.value = _away);
+  }
+
+  /// Puts the unseen pill where it shows next, out in full: the panel closes
+  /// onto it.
+  void ready() => _outsideBuild(() {
+    if (_away) _ref.read(bubblePillProvider).wake(animate: false);
+  });
+
+  static void _outsideBuild(VoidCallback run) {
     if (SchedulerBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _coverAway.value = _away,
-      );
+      WidgetsBinding.instance.addPostFrameCallback((_) => run());
     } else {
-      _coverAway.value = away;
+      run();
     }
   }
 }
