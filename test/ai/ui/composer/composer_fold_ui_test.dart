@@ -145,6 +145,51 @@ void main() {
     });
   });
 
+  group('sheets and pickers', () {
+    FocusNode focusOf(WidgetTester tester) =>
+        tester.widget<TextField>(find.byType(TextField)).focusNode!;
+
+    testWidgets('the box stays whole behind the options panel and a picker on '
+        'it, and the focus comes back', (tester) async {
+      final setup = await pumpComposer(tester, size: _phone);
+      await focusComposer(tester);
+      await openOptions(tester);
+      expect(focusOf(tester).hasFocus, isFalse);
+      _expectFolded(false);
+
+      await tester.tap(find.text('Model'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Model 2'));
+      await tester.pumpAndSettle();
+      expect(setup.session.calls, contains('switchModel m2'));
+      expect(tester.takeException(), isNull);
+      _expectFolded(false);
+
+      await tester.tapAt(const Offset(200, 20));
+      await tester.pumpAndSettle();
+      expect(focusOf(tester).hasFocus, isTrue);
+      _expectFolded(false);
+    });
+
+    testWidgets('"Đổi model" on a folded box opens the picker at once, and '
+        'not again', (tester) async {
+      final setup = await pumpComposer(tester, size: _phone);
+      _expectFolded(true);
+      setup.container.read(modelPickerRequestProvider.notifier).request();
+      await tester.pumpAndSettle();
+      expect(find.text('Model 2'), findsOneWidget);
+      expect(setup.container.read(modelPickerRequestProvider), isFalse);
+
+      await tester.tapAt(const Offset(200, 20));
+      await tester.pumpAndSettle();
+      // It had no focus before: it does not raise the keyboard now.
+      expect(focusOf(tester).hasFocus, isFalse);
+      _expectFolded(true);
+      await focusComposer(tester);
+      expect(find.text('Model 2'), findsNothing);
+    });
+  });
+
   testWidgets('idle and empty on the phone is one line; a tap opens the same '
       'field with the focus', (tester) async {
     final setup = await pumpComposer(tester, size: _phone, promptChips: true);

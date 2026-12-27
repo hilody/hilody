@@ -97,6 +97,10 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
   );
   bool? _wasFolded;
 
+  /// A sheet or picker opened from the box is up: it took the focus, and the
+  /// box must not fold behind it.
+  bool _panelOpen = false;
+
   /// The keyboard's height at the last metrics change.
   double _keyboard = 0;
 
@@ -140,6 +144,16 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
     }
   }
 
+  /// Keeps the box whole while [open] shows a sheet or picker.
+  Future<void> _holdOpen(Future<void> Function() open) async {
+    setState(() => _panelOpen = true);
+    try {
+      await open();
+    } finally {
+      if (mounted) setState(() => _panelOpen = false);
+    }
+  }
+
   /// Opens the model picker for a request ("Đổi model" on an error card),
   /// after the frame so the box is laid out. A locked chat drops it.
   void _takeModelRequest() {
@@ -147,7 +161,9 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
       if (!mounted) return;
       if (!ref.read(modelPickerRequestProvider.notifier).consume()) return;
       if (!ref.read(composerViewProvider).modelPickerEnabled) return;
-      showModelPicker(context, ref, anchor: _boxKey);
+      unawaited(
+        _holdOpen(() => showModelPicker(context, ref, anchor: _boxKey)),
+      );
     });
   }
 
@@ -242,7 +258,7 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
       ),
       hasSkill: skill != null,
       notice: notice,
-      panelOpen: false,
+      panelOpen: _panelOpen,
     );
     if (_wasFolded != null &&
         _wasFolded != folded &&
@@ -327,6 +343,7 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
                             const SizedBox(height: KSpace.x1),
                             ComposerButtons(
                               view: view,
+                              holdOpen: _holdOpen,
                               onSend: _send,
                               onStop: _stop,
                             ),
@@ -355,7 +372,8 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
             ComposerNoticeView(
               notice: notice,
               model: view.model,
-              onPickPlugin: () => showPluginPicker(context, ref),
+              onPickPlugin: () =>
+                  _holdOpen(() => showPluginPicker(context, ref)),
               // Taken by the request listener above.
               onPickModel: () =>
                   ref.read(modelPickerRequestProvider.notifier).request(),
