@@ -13243,7 +13243,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String aiChatActionSendShortQueue(int count) {
-    return 'Send $count songs near this one';
+    return 'Send only $count songs';
   }
 
   @override

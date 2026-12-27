@@ -18367,7 +18367,7 @@ abstract class AppLocalizations {
   /// Button of a note: sends the queue shortened to {count} songs around the playing one.
   ///
   /// In en, this message translates to:
-  /// **'Send {count} songs near this one'**
+  /// **'Send only {count} songs'**
   String aiChatActionSendShortQueue(int count);
 
   /// Note when storing the message failed.

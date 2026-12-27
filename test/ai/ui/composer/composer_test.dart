@@ -466,9 +466,7 @@ void main() {
 
       setup.session.sendResult = null;
       // The main thing to do here: a filled button, not one more text button.
-      await tester.tap(
-        find.widgetWithText(FilledButton, 'Send 50 songs near this one'),
-      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Send only 50 songs'));
       await tester.pump();
       expect(setup.sends, [
         'send Clean {{queue}}',

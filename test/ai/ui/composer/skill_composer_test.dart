@@ -933,7 +933,7 @@ void main() {
       );
       expect(find.text(l10n.aiChatActionCancel), findsNothing);
       s.session.sendResult = null;
-      await t.tap(find.text('Send 50 songs near this one'));
+      await t.tap(find.text('Send only 50 songs'));
       await t.pump();
       expect(s.sends.last, 'send short hỏi');
     });

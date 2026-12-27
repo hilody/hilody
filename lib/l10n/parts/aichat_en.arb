@@ -590,7 +590,7 @@
       }
     }
   },
-  "aiChatActionSendShortQueue": "Send {count} songs near this one",
+  "aiChatActionSendShortQueue": "Send only {count} songs",
   "@aiChatActionSendShortQueue": {
     "description": "Button of a note: sends the queue shortened to {count} songs around the playing one.",
     "placeholders": {
