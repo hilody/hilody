@@ -113,7 +113,7 @@ class KPillMover {
   }
 
   /// Moves only when the resting place changed by something one can see.
-  void retarget() {
+  void retarget({bool animate = true}) {
     if (held || area == null) return;
     final to = rest;
     final goal = _goal;
@@ -123,7 +123,7 @@ class KPillMover {
         (to.width - goal.width).abs() < 0.5) {
       return;
     }
-    settle();
+    settle(animate: animate);
   }
 
   /// A finger landed: stop where it is.

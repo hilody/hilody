@@ -64,9 +64,11 @@ class _KFloatingPillState extends State<KFloatingPill>
   }
 
   void _onFloor() {
-    if (widget.hidden) return;
-    _mover.floor = widget.floor!.value;
-    _mover.retarget();
+    final floor = widget.floor!.value;
+    // Hidden, "no floor" may only mean that the page under it is covered.
+    if (widget.hidden && floor == null) return;
+    _mover.floor = floor;
+    _mover.retarget(animate: !widget.hidden);
   }
 
   void _restartIdle() {
@@ -102,6 +104,8 @@ class _KFloatingPillState extends State<KFloatingPill>
       _idle?.cancel();
       _tuckNow();
     } else {
+      // Told from outside, it takes the floor there is now, also "none".
+      _mover.floor = widget.floor?.value;
       _wake(animate: animate);
     }
   }
@@ -208,7 +212,7 @@ class _KFloatingPillState extends State<KFloatingPill>
           _mover.place();
         } else {
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) _mover.retarget();
+            if (mounted) _mover.retarget(animate: !widget.hidden);
           });
         }
         return KPillPlace(
