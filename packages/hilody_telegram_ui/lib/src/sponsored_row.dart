@@ -115,6 +115,19 @@ Future<int?> _pickReason(BuildContext context, TgReportChoose step) =>
       ),
     );
 
+/// The colour Telegram asks for, by the theme; the palette when it gave only a
+/// number.
+Color _border(TgSponsored post, ColorScheme scheme) {
+  final rgb = scheme.brightness == Brightness.dark
+      ? post.accentDark
+      : post.accent;
+  if (rgb != null) return Color(0xFF000000 | rgb);
+  final color = post.color;
+  return color != null && color >= 0 && color < _accents.length
+      ? _accents[color]
+      : scheme.outline;
+}
+
 class SponsoredRow extends StatefulWidget {
   const SponsoredRow({super.key, required this.feed, required this.entry});
 
@@ -376,7 +389,6 @@ class _SponsoredRowState extends State<SponsoredRow>
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final label = post.recommended ? s.recommended : s.sponsored;
-    final color = post.color;
     final menu =
         post.sponsorInfo != null ||
         post.additionalInfo != null ||
@@ -406,11 +418,7 @@ class _SponsoredRowState extends State<SponsoredRow>
             ),
             decoration: BoxDecoration(
               borderRadius: KRadius.md,
-              border: Border.all(
-                color: color != null && color >= 0 && color < _accents.length
-                    ? _accents[color]
-                    : scheme.outline,
-              ),
+              border: Border.all(color: _border(post, scheme)),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,

@@ -35,6 +35,7 @@ Map<String, TgSponsored> kinds(FakeSponsoredApp app) => {
   'rec': ad(7, recommended: true),
   'long': ad(8, message: 'Chữ ví dụ rất dài. ' * 40),
   'color': ad(9, color: 3),
+  'accent': ad(11, color: 9, accent: 0x2F8F7A, accentDark: 0x7FD1BF),
   'bare': ad(10, canReport: false, info: null),
 };
 
@@ -88,6 +89,39 @@ void main() {
           }
           await done(tester, feed);
         }
+      }
+    }
+  });
+
+  testWidgets('the edge takes the colour of the message, by the theme', (
+    tester,
+  ) async {
+    for (final brightness in Brightness.values) {
+      final dark = brightness == Brightness.dark;
+      for (final (post, expected) in [
+        (
+          ad(1, color: 9, accent: 0x2F8F7A, accentDark: 0x7FD1BF),
+          Color(dark ? 0xFF7FD1BF : 0xFF2F8F7A),
+        ),
+        (ad(1, color: 9), null),
+        (ad(1, color: 3), const Color(0xFF40A920)),
+      ]) {
+        final app = FakeSponsoredApp()..ads([post]);
+        final feed = await showAds(tester, app, brightness: brightness);
+        final edge = tester
+            .widgetList<Container>(
+              find.ancestor(of: button, matching: find.byType(Container)),
+            )
+            .map((box) => box.decoration)
+            .whereType<BoxDecoration>()
+            .single
+            .border!;
+        expect(
+          edge.top.color,
+          expected ?? Theme.of(tester.element(button)).colorScheme.outline,
+          reason: '$brightness ${post.color} ${post.accent}',
+        );
+        await done(tester, feed);
       }
     }
   });
