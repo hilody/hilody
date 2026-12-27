@@ -8,6 +8,7 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
 import '../../../l10n/gen/app_localizations.dart';
+import '../../foundation/ui/leave_root_pages.dart';
 import '../../playback/domain/now_playing.dart';
 import '../../playback/domain/play_intent.dart';
 import '../../playback/domain/playable.dart';
@@ -354,9 +355,11 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _showStandardNotice(
           return (
             l10n.playbackNoticeSettings,
             () {
-              container.read(nowPlayingPanelProvider.notifier).close();
-              // A settings page is a shell branch: `go`, it cannot be pushed.
-              router.go(playbackSilenceSettingsLocation);
+              fromShell(router, () {
+                container.read(nowPlayingPanelProvider.notifier).close();
+                // A settings page is a shell branch: `go`, not a push.
+                router.go(playbackSilenceSettingsLocation);
+              });
             },
           );
         }
@@ -383,8 +386,10 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _showStandardNotice(
         return (
           l10n.playbackNoticeOpenSettings,
           () {
-            container.read(nowPlayingPanelProvider.notifier).close();
-            open();
+            fromShell(router, () {
+              container.read(nowPlayingPanelProvider.notifier).close();
+              open();
+            });
           },
         );
       case NoticeAction.repeatCurrent:

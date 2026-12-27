@@ -50,12 +50,18 @@ git push --force origin <commit>:refs/heads/ci-build/android   # android-all, li
 |---|---|---|
 | `ci-build/android` | `hilody-android-<sha>` | `app-release.apk` (arm64-v8a split, normal version code), `build-info.txt` |
 | `ci-build/android-all` | `hilody-android-all-<sha>` | `app-release.apk` (all release ABIs, no Rust cache), `build-info.txt` |
+| `ci-build/android`, debug | `hilody-android-debug-<sha>` | `app-debug.apk` of one integration test (arm64-v8a), `build-info.txt` |
 | `ci-build/linux` | `hilody-linux-<sha>` | `bundle.tar.gz` (`bundle/hilody`), `build-info.txt` |
 | `ci-build/ios` | `hilody-ios-<sha>` | `hilody-unsigned.ipa`, `build-info.txt` (calls `ios.yml`) |
 
 - **Android:** sets `BINDGEN_EXTRA_CLANG_ARGS=--sysroot=<NDK sysroot>`, signs
   with `ANDROID_DEBUG_KEYSTORE_B64`, and verifies the SHA-256 certificate via
   `apksigner` so `adb install -r` updates existing test installs.
+- **Android integration tests:** a commit message that starts with
+  `ci: debug APK of an integration test` builds the debug APK instead. It must
+  hold a line `Integration-Test: <file>_test.dart`, and may hold `Dart-Define: NAME=value`
+  lines (letters, digits, `_ , . -`). The commit is public: put no address,
+  path or key in it.
 - **Linux:** builds on Ubuntu 24.04 (GTK 3, `libsecret`; `libmpv` loads at
   runtime) and checks via `ldd` / `readelf` for missing libs or `/nix/store`
   references.
