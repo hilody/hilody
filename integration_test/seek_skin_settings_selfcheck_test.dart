@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show debugPrint;
-import 'package:flutter/widgets.dart' show Navigator, Scrollable, Size;
+import 'package:flutter/widgets.dart' show Scrollable, Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/platform/state/document_picker_provider.dart';
@@ -16,7 +16,7 @@ import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_preview_card.
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_tuning.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_skins_page.dart';
 import 'package:hilody_ui/hilody_ui.dart'
-    show KFlatStyledSeekBar, KSeekStyleCard, SetupValueRow;
+    show KDisclosureHead, KFlatStyledSeekBar, KSeekStyleCard, SetupValueRow;
 import 'package:integration_test/integration_test.dart';
 
 import 'support/harness.dart';

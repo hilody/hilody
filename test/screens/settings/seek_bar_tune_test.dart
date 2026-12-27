@@ -1,9 +1,7 @@
 import 'dart:ui' show Tristate;
 
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
 import 'package:hilody/src/playback/domain/now_playing.dart';
 import 'package:hilody/src/playback/domain/seek_bar_options.dart';
 import 'package:hilody/src/playback/domain/seek_bar_style.dart';
@@ -25,8 +23,6 @@ import '../../support/memory_settings_store.dart';
 import 'support/settings_host.dart';
 
 final _head = find.byType(KDisclosureHead);
-
-final _strip = find.byType(KPreviewStrip<Object?>);
 
 Finder _card(String title) => find.byWidgetPredicate(
   (w) => w is KSeekStyleCard && w.title == title,
