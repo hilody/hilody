@@ -161,9 +161,9 @@ void main() {
       "export 'src/library/ui/folders/folder_locations.dart' show FolderLocation;",
       "export 'src/online/ui/cloud/cloud_routes.dart' show openCloudAccountPage;",
       "export 'src/library/state/cloud/cloud_login_vault_provider.dart' show cloudKeyringCheckProvider;",
-      "export 'src/platform/domain/link_opener.dart' show LinkOpener;",
+      "export 'src/platform/domain/link_opener.dart' show ExternalLinkOpener, LinkOpener;",
       "export 'src/platform/domain/secure_screen.dart' show SecureScreen;",
-      "export 'src/platform/state/link_opener_provider.dart' show linkOpenerProvider;",
+      "export 'src/platform/state/link_opener_provider.dart' show externalLinkOpenerProvider, linkOpenerProvider;",
       "export 'src/platform/state/secure_screen_provider.dart' show secureScreenProvider;",
     ]);
   });

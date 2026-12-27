@@ -35,5 +35,6 @@ void main() {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     expect(container.read(linkOpenerProvider), isA<LinuxLinkOpener>());
+    expect(container.read(externalLinkOpenerProvider), isA<LinuxLinkOpener>());
   }, skip: !Platform.isLinux);
 }
