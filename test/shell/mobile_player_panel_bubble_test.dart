@@ -266,7 +266,7 @@ void main() {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
-    await pumpRouteApp(tester);
+    final c = await pumpRouteApp(tester);
 
     // The panel.
     await _tapCover(tester);
@@ -277,6 +277,12 @@ void main() {
     expect(_covers(), {'pill'});
     await tester.pumpAndSettle();
 
+    // The page of its own, over the chat.
+    openChatPage(c.read(routerProvider));
+    await tester.pumpAndSettle();
+    await _tapCover(tester);
+    await _oneCover(tester, 4, 'route opening');
+    expect(_covers(), {'page'});
     await unmountApp(tester);
   });
 
