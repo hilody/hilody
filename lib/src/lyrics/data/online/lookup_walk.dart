@@ -139,6 +139,7 @@ class LookupWalk {
         rejected: rejected,
         searchable: target.searchable,
         shown: shown,
+        trackDuration: target.query.duration,
         resting: rests.keys.toSet(),
         started: job.tracks.keys.any(started),
       );
@@ -399,12 +400,12 @@ class LookupWalk {
     });
   }
 
+  /// Every row, old misses too: [openSources] judges their age, as for what
+  /// the screen reads.
   Future<List<OnlineCacheEntry>> _entriesOf(LookupTarget target) async {
-    final now = clock().millisecondsSinceEpoch;
     final rows = [
-      ...await cache.readFresh(target.cacheKey, now: now),
-      if (target.item != null)
-        ...await cache.readFresh(target.item!.cacheKey, now: now),
+      ...await cache.readAll(target.cacheKey),
+      if (target.item != null) ...await cache.readAll(target.item!.cacheKey),
     ];
     return [for (final r in rows) await entryOfRow(r, parse)];
   }

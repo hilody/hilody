@@ -33,10 +33,14 @@ void main() {
   Future<List<OnlineLyricsRow>> rows(String key) =>
       r.cache.readFresh(key, now: r.nowMs);
 
-  void found(String id) => r.runner.answer(
+  /// A synced result of another length unless [durationMs] says so: the own
+  /// source is still asked for a better one.
+  void found(String id, {int durationMs = 202000}) => r.runner.answer(
     id,
     'search',
-    searchAnswer([searchItem(id: 'r-$id', lyrics: inlineLyrics)]),
+    searchAnswer([
+      searchItem(id: 'r-$id', lyrics: inlineLyrics, durationMs: durationMs),
+    ]),
   );
 
   void miss(String id) => r.runner.answer(id, 'search', searchAnswer([]));
@@ -55,14 +59,15 @@ void main() {
     });
   }
 
-  Future<void> seedFound(String id) => r.cache.putFound(
-    tagKey,
-    id,
-    remoteId: 'r-$id',
-    syncedText: inlineLyrics,
-    remoteDurationMs: 200000,
-    now: r.nowMs,
-  );
+  Future<void> seedFound(String id, {int durationMs = 202000}) =>
+      r.cache.putFound(
+        tagKey,
+        id,
+        remoteId: 'r-$id',
+        syncedText: inlineLyrics,
+        remoteDurationMs: durationMs,
+        now: r.nowMs,
+      );
 
   group('the order of the questions', () {
     for (final (name, build, expected) in <(String, int, List<String>)>[
@@ -84,7 +89,7 @@ void main() {
 
     test('lyrics found above: the own source below is never asked', () async {
       r.sources = [fakeSource('a'), ownSource()];
-      found('a');
+      found('a', durationMs: 200000);
       r.lookups.watch(target);
       await r.settle();
       expect(r.sourceLyrics.calls, isEmpty);
@@ -175,6 +180,15 @@ void main() {
       expect(r.lookups.runningJobs, 0);
     });
 
+    test('a cached LRCLIB result of this recording: the source is not asked, '
+        'also above it', () async {
+      r.sources = [ownSource(), fakeSource('a')];
+      await seedFound('a', durationMs: 200000);
+      r.lookups.watch(target);
+      await r.settle();
+      expect(r.sourceLyrics.calls, isEmpty);
+    });
+
     test(
       'a cached LRCLIB result: the source above is asked, found swaps in',
       () async {
@@ -246,7 +260,7 @@ void main() {
 
     test('a cached result above the source: nobody is asked', () async {
       r.sources = [fakeSource('a'), ownSource()];
-      await seedFound('a');
+      await seedFound('a', durationMs: 200000);
       r.lookups.watch(target);
       await r.settle();
       expect(r.sourceLyrics.calls, isEmpty);
@@ -255,17 +269,16 @@ void main() {
   });
 
   group('the own source could not answer', () {
-    final scenarios = <(String, RunOutcome, Type)>[
-      ('fails', const RunFailed(RunFailReason.timeout), LookupFailed),
-      ('is busy', const RunBusy(), LookupFailed),
-      ('is paused', RunPaused(DateTime.utc(2026, 11, 23, 12, 5)), LookupFailed),
+    final scenarios = <(String, RunOutcome)>[
+      ('fails', const RunFailed(RunFailReason.timeout)),
+      ('is busy', const RunBusy()),
+      ('is paused', RunPaused(DateTime.utc(2026, 11, 23, 12, 5))),
       (
         'is unavailable',
         const RunUnavailable(RunUnavailableReason.notInstalled),
-        LookupFailed,
       ),
     ];
-    for (final (name, outcome, type) in scenarios) {
+    for (final (name, outcome) in scenarios) {
       test(
         'it $name: the next source is asked, its find leaves the end',
         () async {
@@ -277,7 +290,9 @@ void main() {
           expect(r.runner.callsOf('a'), 1);
           expect([for (final x in await rows(tagKey)) x.providerId], ['a']);
           final end = r.outcomes[jobKey]!;
-          expect(end.runtimeType, type);
+          // Over lyrics of another length the plugins count, as over plain
+          // ones: they answered, and the end only keeps the source's retry.
+          expect(end, isA<LookupNotFound>());
           expect(end.wakeAt, isNotNull);
           expect(end.wakeAt!.isAfter(r.clock), isTrue);
         },
@@ -572,7 +587,9 @@ void main() {
       r.started = true;
       r.lookups.recheck();
       lrclib.complete(
-        searchAnswer([searchItem(id: 'r-a', lyrics: inlineLyrics)]),
+        searchAnswer([
+          searchItem(id: 'r-a', lyrics: inlineLyrics, durationMs: 202000),
+        ]),
       );
       await r.settle();
       expect(r.sourceLyrics.callsOf('own'), 1);

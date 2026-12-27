@@ -97,6 +97,7 @@ class AiReadingPlan extends TranslationPlan {
     required super.service,
     super.aiBlocked,
     required this.installedAt,
+    super.searching,
     this.settled = true,
     this.version,
   }) : super(song: const SongContext());
@@ -124,6 +125,7 @@ class AiReadingPlan extends TranslationPlan {
       other.service == service &&
       other.installedAt == installedAt &&
       other.settled == settled &&
+      other.searching == searching &&
       other.version == version &&
       other.aiBlocked == aiBlocked;
 
@@ -134,6 +136,7 @@ class AiReadingPlan extends TranslationPlan {
     service,
     installedAt,
     settled,
+    searching,
     version,
     aiBlocked,
   );
@@ -203,6 +206,7 @@ final aiReadingPlanProvider = Provider.autoDispose
         aiBlocked: aiBlocked,
         installedAt: aiBlocked ? null : installed?.installedAt,
         version: installed?.version,
+        searching: shown.searching,
         settled:
             facts.fresh &&
             !read.isLoading &&

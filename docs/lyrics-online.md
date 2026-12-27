@@ -157,12 +157,8 @@ the single pure priority ladder:
 5. `!sourcesLoaded` (plugin list or own-source manifest still loading) ->
    `LyricsLoading` (nothing asked).
 6. Cached online result of a known source (within `maxDurationDelta`, not
-   rejected; word times of the same recording > synced > plain > instrumental,
-   source order within tier) -> shown
-   immediately (never `LyricsSearching`). `openSources` decides whether higher
-   sources still search in background: over plain lyrics, any open non-resting
-   source; over synced/instrumental, only the track's own source if ordered
-   above it.
+   rejected) -> shown immediately (never `LyricsSearching`), picked by rank
+   (below). `openSources` decides whether sources still search in background.
 7. No sources -> `LyricsNoSource`; `!autoOn` (neither `lyrics.auto_search` nor
    one-song `lyricsSearchOnceProvider`) -> `LyricsNone(autoOff)`.
 8. No eligible sources: held own source -> `LyricsNone(notPlaying)`; no lyrics
@@ -177,10 +173,25 @@ the single pure priority ladder:
     `LyricsNotFound` without reverting to a spinner); else all open sources are
     paused/backed-off/needs-config -> `endOutcome`.
 
-- **Word-time tier:** a row with a word-timed line and a length less than 1 s
-  off the track (`durationExact`; unknown length fails) wins over the rest of
-  the ladder, except when that would drop the plugin reading of the row the rest
-  of the ladder chose.
+- **Rank of a cached result** (`lyricsFromCache`). "This recording"
+  (`sameRecording`) is the playing source's own answer, or a length less than
+  1 s off the track (`durationExact`; an unknown length is not).
+
+  | Rank | Result | Still searching? |
+  |---|---|---|
+  | 1 | synced, this recording | no |
+  | 2 | synced, another or unknown length | yes; a miss closes its source for good |
+  | 3 | plain | yes |
+  | 4 | instrumental | this recording: no; else as rank 2 |
+
+  The best rank wins (between instrumentals, this recording first); within a
+  rank the row saved first (`fetchedAt`), then source order, so what is on
+  screen only gives way to a better rank. A row with word times of this
+  recording stands above all four; over a rank 1 row it does not drop that
+  row's plugin reading.
+- **No paid run while searching:** `LyricsShown.searching` is true while the
+  playing track has sources to ask. No AI translation or AI reading starts by
+  itself then; saved lines show, and "Dịch lại" / "Thử lại" still run.
 - **Single open-source rule:** Both `resolveTrackLyrics` and `OnlineLookups`
   call `openSources` (`open_sources.dart`) so UI state and background jobs never
   disagree.
@@ -204,9 +215,9 @@ the single pure priority ladder:
 - **`OnlineLookups` (`lib/src/lyrics/data/online/online_lookups.dart`):**
   App-lifetime engine (never touches a Riverpod `Ref` so late answers cannot hit
   a disposed provider). Jobs key on `LookupTarget.jobKey` (tag cache key +
-  own-source item key). Asks open sources serially in user order; a plain match
-  is cached and shown while remaining sources look for synced lyrics; a synced
-  match ends the walk. Failed lookups are never cached (`outcomes` holds
+  own-source item key). Asks open sources serially in user order; every match
+  is cached and shown while remaining sources look for a better rank; synced
+  lyrics or an instrumental flag of this recording end the walk. Failed lookups are never cached (`outcomes` holds
   in-memory `LookupOutcome` with `wakeAt`). `resolveLyricsState` owns the wake
   timer (`_armWake`) and enforces the `startIfIdle` invariant whenever
   `resolution.needsLookup` is true. Skipped (busy/plugin-changed) sources retry
