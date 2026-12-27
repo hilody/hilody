@@ -92,6 +92,23 @@ Route<void> _seeThrough() => PageRouteBuilder<void>(
   pageBuilder: (_, _, _) => const SizedBox(),
 );
 
+class _Kept extends StatefulWidget {
+  const _Kept({required this.child});
+  final Widget child;
+  @override
+  State<_Kept> createState() => _KeptState();
+}
+
+class _KeptState extends State<_Kept> with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
+  }
+}
+
 double _pillBottom(WidgetTester tester) =>
     tester.getRect(find.byType(KPillFace)).bottom;
 
@@ -262,6 +279,35 @@ void main() {
       expect(rig.floor, 740);
     }
     expect(builds, before);
+    expect(tester.binding.hasScheduledFrame, false);
+  });
+
+  testWidgets('a floor on a kept page that is swiped away does not count', (
+    tester,
+  ) async {
+    final pages = PageController();
+    addTearDown(pages.dispose);
+    final rig = await _pump(
+      tester,
+      Navigator(
+        onGenerateRoute: (_) => MaterialPageRoute<void>(
+          builder: (_) => PageView(
+            controller: pages,
+            children: [
+              _Kept(child: _page(ValueNotifier(60))),
+              const SizedBox(),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(rig.floor, 740);
+    pages.jumpToPage(1);
+    await tester.pumpAndSettle();
+    expect(rig.floor, isNull);
+    pages.jumpToPage(0);
+    await tester.pumpAndSettle();
+    expect(rig.floor, 740);
     expect(tester.binding.hasScheduledFrame, false);
   });
 

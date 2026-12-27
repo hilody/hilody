@@ -125,6 +125,8 @@ class _KFloatingFloorState extends State<KFloatingFloor>
     }
     final scopeBox = scopeContext.findRenderObject();
     offset += from.localToGlobal(Offset.zero, ancestor: scopeBox);
+    // A page kept alive off screen is not painted: it has no place.
+    if (!offset.dy.isFinite) return null;
     return offset.dy - widget.above;
   }
 
