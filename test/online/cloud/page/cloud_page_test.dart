@@ -650,6 +650,52 @@ void main() {
     expect(find.text('Thử lại'), findsOneWidget);
   });
 
+  for (final width in [412.0, 1280.0]) {
+    for (final (name, kept, lapsed, title, message) in [
+      (
+        'never had Pro',
+        false,
+        false,
+        'WebDAV cần Hilody Pro.',
+        'Có Pro thì bạn nghe được',
+      ),
+      (
+        'signed out',
+        true,
+        false,
+        'Subsonic cần Hilody Pro. Máy này đang không có Pro.',
+        'Đăng nhập Hilody ở Cài đặt',
+      ),
+      (
+        'not checked for too long',
+        true,
+        true,
+        'Hilody chưa kiểm tra lại được Pro trong 30 ngày qua.',
+        'không phải đăng nhập lại Subsonic. Bài đã giữ',
+      ),
+    ]) {
+      testWidgets('the locked page says why: $name, width $width', (
+        tester,
+      ) async {
+        final locked = ValueNotifier(true);
+        addTearDown(locked.dispose);
+        await _pumpRoot(
+          tester,
+          width: width,
+          store: {'online.cloudKind': kept ? 'subsonic' : 'webdav'},
+          accounts: [if (kept) _account('a', 'subsonic', 'Home')],
+          overrides: [
+            cloudLockOverride(locked),
+            cloudSourceLapsedProvider.overrideWith((ref, kind) => lapsed),
+          ],
+        );
+        expect(find.text(title), findsOneWidget);
+        expect(find.textContaining(message), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
   testWidgets('a locked source without an account offers nothing to add', (
     tester,
   ) async {

@@ -24193,8 +24193,26 @@ abstract class AppLocalizations {
   /// No description provided for @cloudLockedMessage.
   ///
   /// In en, this message translates to:
-  /// **'Sign in to Hilody under Settings › Account to go on. Your {name} accounts and the songs in your Library stay.'**
+  /// **'Sign in to Hilody under Settings › Account to go on. Downloaded songs stay on this device but cannot play yet. Your {name} accounts and the songs in your Library stay.'**
   String cloudLockedMessage(String name);
+
+  /// No description provided for @cloudLockedOutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} needs Hilody Pro. This device has no Pro now.'**
+  String cloudLockedOutTitle(String name);
+
+  /// No description provided for @cloudLockedLapsedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody has not been able to check Pro again for 30 days.'**
+  String get cloudLockedLapsedTitle;
+
+  /// No description provided for @cloudLockedLapsedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to the internet and open Hilody again to go on, without signing in to {name} again. Downloaded songs still play. Your {name} accounts and the songs in your Library stay.'**
+  String cloudLockedLapsedMessage(String name);
 
   /// No description provided for @cloudPagingStalled.
   ///
