@@ -225,8 +225,15 @@ ChatOutcomeView _fromFault(RunFault fault, ChatOutcomeContext ctx) =>
       // limit (memory, stack, output size) is a plugin error.
       RunFaultKind.invalidOutput =>
         fault.fetch != null ? _badRequest() : _pluginError(),
-      // A run or a fetch never ends in these; a script's own error codes are
-      // read from its message instead.
+      // A refused certificate is the connection's fault, not the plugin's.
+      RunFaultKind.server when fault.insecure => ChatOutcomeView(
+        end: ChatMessageEnd.error,
+        card: ChatCardKind.network,
+        errorCode: AiErrorCode.server,
+        host: ctx.host,
+      ),
+      // Otherwise a run or a fetch never ends in these; a script's own error
+      // codes are read from its message instead.
       RunFaultKind.quota ||
       RunFaultKind.server ||
       RunFaultKind.auth ||

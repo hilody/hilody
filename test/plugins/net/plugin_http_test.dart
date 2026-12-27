@@ -427,7 +427,7 @@ void main() {
             deadline: deadline,
           ),
         ),
-        PluginHttpFailure.network,
+        PluginHttpFailure.tls,
       );
       expect(tls.requests, isEmpty);
     });
@@ -466,7 +466,7 @@ void main() {
       );
       expect(
         await failed(strict.send(request(), deadline: deadline)),
-        PluginHttpFailure.network,
+        PluginHttpFailure.tls,
       );
       expect(tls.requests, isEmpty);
     });

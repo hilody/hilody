@@ -659,10 +659,13 @@ String _failedText(AppLocalizations l10n, TrackFailed n) {
     null => l10n.playbackNoticeSkippedUnreadable(title),
     RemoteFailureCause.linkRefused ||
     RemoteFailureCause.formatUnsupported ||
+    RemoteFailureCause.insecure ||
     RemoteFailureCause.other when n.count > 1 =>
       l10n.playbackNoticeSkippedLockedMany(title, '${n.count - 1}'),
     RemoteFailureCause.linkRefused when source != null && code != null =>
       l10n.playbackNoticeFailedLink(title, source, code),
+    RemoteFailureCause.insecure when source != null =>
+      l10n.playbackNoticeFailedSecure(title, source),
     RemoteFailureCause.formatUnsupported when source != null =>
       l10n.playbackNoticeFailedFormat(title, source),
     RemoteFailureCause.gone when source != null && n.count > 1 =>

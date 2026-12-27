@@ -117,11 +117,13 @@ class HttpPluginFetchHandler implements PluginFetchHandler {
     );
     switch (answer) {
       case Err(:final error):
+        if (error == PluginHttpFailure.tls) context.tlsFailed = true;
         return EngineFetchResponse.failure(switch (error) {
           PluginHttpFailure.blockedAddress => EngineFetchOutcome.blockedHost,
           PluginHttpFailure.tooLarge => EngineFetchOutcome.invalidResponse,
           PluginHttpFailure.cancelled => EngineFetchOutcome.abandoned,
           PluginHttpFailure.network ||
+          PluginHttpFailure.tls ||
           PluginHttpFailure.unreachable ||
           PluginHttpFailure.timeout ||
           PluginHttpFailure.connectTimeout => EngineFetchOutcome.network,

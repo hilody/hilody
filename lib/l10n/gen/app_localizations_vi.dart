@@ -911,6 +911,10 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get playbackRowInsecure =>
+      'Không tạo được kết nối bảo mật tới nguồn này';
+
+  @override
   String get playbackRowRemoved => 'Đã loại khỏi thư viện';
 
   @override
@@ -1044,6 +1048,11 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String playbackNoticeFailedFormat(String title, String source) {
     return 'Không phát được “$title”: Hilody chưa phát được định dạng của $source';
+  }
+
+  @override
+  String playbackNoticeFailedSecure(String title, String source) {
+    return 'Không phát được “$title”: không tạo được kết nối bảo mật tới $source';
   }
 
   @override
@@ -11336,6 +11345,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsLogsKindNetwork => 'lỗi mạng';
 
   @override
+  String get pluginsLogsKindTls => 'lỗi kết nối bảo mật';
+
+  @override
   String get pluginsLogsKindUnavailable => 'không còn trên nguồn';
 
   @override
@@ -14754,6 +14766,15 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get onlineServerDownMessage =>
       'Máy chủ của nguồn không trả lời. Thử lại sau ít phút.';
+
+  @override
+  String onlineInsecureTitle(String source) {
+    return 'Không tạo được kết nối bảo mật tới $source.';
+  }
+
+  @override
+  String get onlineInsecureMessage =>
+      'Không xác minh được máy chủ của nguồn. Thử lại sau.';
 
   @override
   String onlineBusyTitle(String source) {

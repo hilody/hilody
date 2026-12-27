@@ -37,6 +37,9 @@ enum RunUnavailableReason { notInstalled, packageUnreadable, noScript }
 /// downloads); import one of them with a prefix when both are needed.
 enum FetchFailureKind {
   network,
+
+  /// The secure connection was refused; set by the host, not the runtime.
+  tls,
   blockedHost,
   notConsented,
   abandoned,
