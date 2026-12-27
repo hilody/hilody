@@ -5,6 +5,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../plugins/state/store_ops.dart';
 import '../../domain/skills/ai_skill.dart';
 import '../../domain/variables/variable_filler.dart';
 import '../../state/chat_attachments.dart';
@@ -266,48 +267,60 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
       _fold.forward(from: 0);
     }
     _wasFolded = folded;
+    // Kept while folded, or the options button would open without its icon.
+    if (view.plugin case final plugin?) {
+      ref.watch(pluginIconProvider(plugin.installId));
+    }
     // The field must keep its place in the tree between the two forms, or it
     // loses the focus and the keyboard: hence the keys around what comes and
     // goes.
-    return FoldSize(
-      folded: folded,
-      animation: _fold,
-      // A tap anywhere in the box, its buttons too, is not one outside the
-      // field.
-      child: Focus(
-        canRequestFocus: false,
-        skipTraversal: true,
-        includeSemantics: false,
-        onFocusChange: (value) => setState(() => _hasFocus = value),
-        child: TextFieldTapRegion(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (widget.showPromptChips && !folded) ...[
-                PromptChips(large: false, onSent: _leaveField),
-                const SizedBox(height: KSpace.x2),
-              ],
-              Flexible(
-                key: const ValueKey('composer box'),
-                child: ComposerField(
-                  controller: widget.controller,
-                  focusNode: widget.focusNode,
-                  editable: view.fieldEditable,
-                  missing: missingVariableNames(notice),
-                  skillsEnabled: view.skillPickerEnabled,
-                  onSubmit: _send,
-                  // The whole line of the folded box opens it, not only the text.
-                  frame: (field) => GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    excludeFromSemantics: true,
-                    onTap: folded ? widget.focusNode.requestFocus : null,
-                    child: DecoratedBox(
-                      key: _boxKey,
-                      decoration: BoxDecoration(
-                        color: scheme.surfaceContainerHigh,
-                        borderRadius: folded ? KRadius.full : KRadius.lg,
+    // A tap anywhere in the box, its buttons too, is not one outside the field.
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      includeSemantics: false,
+      onFocusChange: (value) => setState(() => _hasFocus = value),
+      child: TextFieldTapRegion(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (widget.showPromptChips)
+              FoldSize(
+                folded: folded,
+                animation: _fold,
+                child: folded
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.only(bottom: KSpace.x2),
+                        child: PromptChips(large: false, onSent: _leaveField),
                       ),
+              ),
+            Flexible(
+              key: const ValueKey('composer box'),
+              child: ComposerField(
+                controller: widget.controller,
+                focusNode: widget.focusNode,
+                editable: view.fieldEditable,
+                missing: missingVariableNames(notice),
+                skillsEnabled: view.skillPickerEnabled,
+                onSubmit: _send,
+                // The whole line of the folded box opens it, not only the text.
+                frame: (field) => GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  excludeFromSemantics: true,
+                  onTap: folded ? widget.focusNode.requestFocus : null,
+                  child: DecoratedBox(
+                    key: _boxKey,
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerHigh,
+                      // Half of the one line's height: a stadium at rest,
+                      // and no wider while a tall box shrinks to it.
+                      borderRadius: folded ? KRadius.xl : KRadius.lg,
+                    ),
+                    child: FoldSize(
+                      folded: folded,
+                      animation: _fold,
                       child: Padding(
                         padding: folded
                             ? const EdgeInsets.fromLTRB(
@@ -360,8 +373,8 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

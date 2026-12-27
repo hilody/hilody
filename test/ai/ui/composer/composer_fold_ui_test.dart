@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
@@ -9,6 +10,7 @@ import 'package:hilody/src/ai/state/chat_session.dart';
 import 'package:hilody/src/ai/state/chat_attachments.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_draft.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_inputs.dart';
+import 'package:hilody/src/ai/ui/composer/composer.dart';
 import 'package:hilody/src/ai/ui/composer/composer_buttons.dart';
 import 'package:hilody/src/ai/ui/composer/fold_size.dart';
 import 'package:material_ui/material_ui.dart';
@@ -61,6 +63,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(taps, ['allow 1']);
       expect(focusOf(tester).hasFocus, isFalse);
+      _expectFolded(true);
+    });
+
+    testWidgets('a mouse click outside does the same', (tester) async {
+      final (_, taps) = await pump(tester);
+      await tester.tap(find.text('Allow 1'), kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      expect(taps, ['allow 1']);
       _expectFolded(true);
     });
 
@@ -362,6 +372,49 @@ void main() {
     expect(tester.getRect(optionsButton), buttons);
     expect(half, greaterThan(folded));
     expect(half, lessThan(_height(tester)));
+  });
+
+  testWidgets('the background and the prompt chips change with the box, '
+      'without a jump', (tester) async {
+    final setup = await pumpComposer(tester, size: _phone, promptChips: true);
+    setup.container
+        .read(fakeComposerSettingsProvider.notifier)
+        .set(
+          ComposerSettings(
+            prompts: const [PromptTemplate(label: 'Say hi', body: 'Say hi')],
+          ),
+        );
+    await tester.pumpAndSettle();
+    double background() => tester
+        .getSize(
+          find
+              .ancestor(
+                of: find.byType(TextField),
+                matching: find.byType(DecoratedBox),
+              )
+              .first,
+        )
+        .height;
+    double whole() => tester.getSize(find.byType(Composer)).height;
+
+    final folded = (background(), whole());
+    // The focus moves in the first pump, the form changes in the second.
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    await tester.pump();
+    _expectFolded(false);
+    expect((background(), whole()), folded);
+    await tester.pumpAndSettle();
+    final open = (background(), whole());
+    expect(open.$1, greaterThan(folded.$1));
+
+    FocusManager.instance.primaryFocus!.unfocus();
+    await tester.pump();
+    await tester.pump();
+    _expectFolded(true);
+    expect((background(), whole()), open);
+    await tester.pumpAndSettle();
+    expect((background(), whole()), folded);
   });
 
   testWidgets('another line of text changes the height at once', (

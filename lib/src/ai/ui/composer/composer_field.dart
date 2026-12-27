@@ -80,24 +80,13 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
   int? _selected;
   String? _markedSkill;
 
-  /// The touch that went down outside the field while it had focus.
+  /// The pointer that went down outside the field while it had focus.
   int? _downPointer;
   Offset _downPosition = Offset.zero;
 
-  // Unfocused on the lift, not the press: the list under the finger must not
+  // Unfocused on the lift, not the press: the list under the pointer must not
   // move before the tap on it lands.
   void _onTapOutside(PointerDownEvent event) {
-    if (event.kind != PointerDeviceKind.touch) {
-      // The framework default for a mouse, stylus or trackpad.
-      Actions.maybeInvoke(
-        context,
-        EditableTextTapOutsideIntent(
-          focusNode: widget.focusNode,
-          pointerDownEvent: event,
-        ),
-      );
-      return;
-    }
     _downPointer = event.pointer;
     _downPosition = event.position;
   }

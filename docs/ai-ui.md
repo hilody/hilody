@@ -153,9 +153,10 @@ so swaps are seamless:
     button row and the small prompt chips are gone while folded; a suggestion
     does not keep it open. The field keeps one place in the tree (keys on what
     comes and goes), so both forms are the same `TextField` state. Only a
-    change of form animates (`FoldSize`, `KMotion.press`, bottom edge still,
-    off with animations disabled).
-  - **Leaving the field (phone shell):** a touch tap outside the box (not a
+    change of form animates (`FoldSize` inside the background and around the
+    prompt chips, `KMotion.press`, bottom edge still, off with animations
+    disabled).
+  - **Leaving the field (phone shell):** a tap or click outside the box (not a
     drag, and on the lift so the tap still lands), or, with the field empty, a
     keyboard that closes (Android's Back; read from the `View`) or a successful
     send. The box is one `TextFieldTapRegion`, so its own buttons are inside.
