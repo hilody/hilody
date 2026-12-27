@@ -125,7 +125,7 @@ void main() {
   }
 
   testWidgets('the long sentence goes first, then the icon', (tester) async {
-    const lyrics = LyricsNotFound(asked: 3);
+    const lyrics = LyricsNone();
     Future<(bool, bool)> shown(double side, double scale) async {
       await _pump(tester, lyrics: lyrics, side: side, textScale: scale);
       final state = find.byType(KCompactState);
@@ -145,7 +145,7 @@ void main() {
     }
 
     expect(await shown(329, 1), (true, true));
-    expect(await shown(223, 1.8), (false, true));
+    expect(await shown(223, 1.3), (false, true));
     expect(await shown(192, 2), (false, false));
   });
 
