@@ -8,10 +8,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../../plugins/domain/package/lyrics_spec.dart';
 import '../../../plugins/domain/package/lyrics_list_read.dart'
     show codeSideContrast, codeTextContrast;
+import '../../domain/lyric_hops.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_display_prefs.dart';
 import '../deck_ground.dart' show deckGroundCorners;
+import '../lyric_clock.dart' show LyricRange;
 import '../lyrics_text_styles.dart' show LyricsDimFloor;
+import 'bounce_ball.dart';
 import 'code_ground.dart';
 import 'code_skin.dart';
 import 'list_look.dart';
@@ -91,6 +94,28 @@ class ListSkinLook extends ListLyricsLook {
 
   @override
   bool get lightsWholeWords => _bounces;
+
+  late final LyricHops _hops = LyricHops(lines);
+  Map<int, BuildContext> _built = const {};
+
+  // The ball flies on to the first word of the next line, after the last word
+  // of this one.
+  @override
+  LyricRange? clockRange(int index, LyricRange? words) {
+    if (!_bounces || words == null) return words;
+    final from = lines[index].time;
+    final next = index + 1 < lines.length ? lines[index + 1].time : null;
+    return (
+      from: from < words.from ? from : words.from,
+      to: next != null && next > words.to ? next : words.to,
+    );
+  }
+
+  @override
+  Widget? under(LyricsOverParts parts) {
+    if (_bounces) _built = parts.built;
+    return null;
+  }
 
   // The word being sung changes with animations off too.
   @override
@@ -304,7 +329,29 @@ class ListSkinLook extends ListLyricsLook {
           shown: shown,
         );
 
-    if (!_hides) return rowWith(words);
+    // A translation shown in place of the words has no times of its own.
+    final replaced =
+        parts.translation?.replace == true && parts.translation?.text != null;
+    final bouncing =
+        _bounces &&
+        parts.phase == LyricPhase.current &&
+        parts.line.words.isNotEmpty &&
+        !replaced &&
+        !MediaQuery.disableAnimationsOf(context);
+    // Outside what fades a hidden line, so the ball shows on it.
+    Widget balled(Widget words) => !_bounces
+        ? words
+        : BounceBall(
+            hops: _hops,
+            built: _built,
+            clock: bouncing ? parts.clock : null,
+            color: accent,
+            pill: drawing.list.activeWord?.mark == LyricsWordMark.pill,
+            over: _mark == CodeActiveLine.marker,
+            child: words,
+          );
+
+    if (!_hides) return rowWith(balled(words));
     final hidden = switch (parts.phase) {
       LyricPhase.past => _hidesSung,
       LyricPhase.upcoming => _hidesNext,
@@ -319,16 +366,18 @@ class ListSkinLook extends ListLyricsLook {
             (browsing?.value ?? KLocateSide.none) != KLocateSide.none;
         final shown = !hidden || browsed;
         return rowWith(
-          AnimatedOpacity(
-            opacity: shown ? 1 : 0,
-            duration: parts.duration == Duration.zero
-                ? Duration.zero
-                : shown && !browsed
-                ? _comeIn
-                : _goOut,
-            // Flutter drops what is not painted from the screen reader.
-            alwaysIncludeSemantics: true,
-            child: words,
+          balled(
+            AnimatedOpacity(
+              opacity: shown ? 1 : 0,
+              duration: parts.duration == Duration.zero
+                  ? Duration.zero
+                  : shown && !browsed
+                  ? _comeIn
+                  : _goOut,
+              // Flutter drops what is not painted from the screen reader.
+              alwaysIncludeSemantics: true,
+              child: words,
+            ),
           ),
           hides: true,
           shown: shown,

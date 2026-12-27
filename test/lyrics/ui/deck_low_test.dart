@@ -1323,6 +1323,26 @@ void main() {
       }
     });
 
+    testWidgets('with animations off the words of a bouncing skin still take '
+        'their turn', (tester) async {
+      final playback = LyricPlayback();
+      await _page(
+        tester,
+        resolved: listed(const LyricsList(reveal: LyricsReveal.bounce)),
+        lyrics: timed,
+        height: 220,
+        playback: playback,
+        still: true,
+      );
+      final sweep = tester.widget<KTextSweep>(find.byType(KTextSweep).first);
+      playback.report(5000);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(
+        sweep.position!.value,
+        greaterThanOrEqualTo(const Duration(seconds: 5)),
+      );
+    });
+
     testWidgets('a mark over the ground of the app is held to the colours of '
         'the page', (tester) async {
       const grey = Color(0xFF767676);

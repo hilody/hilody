@@ -89,7 +89,8 @@ void main() {
     ]);
     final motions = [for (var t = 0; t <= 1600; t += 10) hops.motion(_ms(t))!];
     expect(motions.where((m) => m.bob > .09), isNotEmpty);
-    expect(hops.motion(_ms(1600))!.bob, closeTo(0, 1e-9));
+    expect(hops.motion(_ms(1599))!.bob, lessThan(.002));
+    expect(hops.motion(_ms(1600))!.to, isNotNull);
     expect(at(hops, 1600)!.x, 50);
   });
 

@@ -13,6 +13,7 @@ import 'package:hilody/src/lyrics/state/resolved_lyrics_style_provider.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_body.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_credit_line.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_gap_mark.dart';
+import 'package:hilody/src/lyrics/ui/style/bounce_ball.dart';
 import 'package:hilody/src/lyrics/ui/style/chat_row.dart';
 import 'package:hilody/src/lyrics/ui/style/lyrics_gap_dots.dart';
 import 'package:hilody/src/lyrics/ui/style/code_ground.dart';
@@ -820,6 +821,216 @@ void main() {
     expect(heights.single, greaterThan(24));
   });
 
+  testWidgets('bouncing rows are taller, the rows added to them are not', (
+    tester,
+  ) async {
+    for (final (list, height) in [
+      (const LyricsList(), 1.3),
+      (_bouncing, 1.6),
+    ]) {
+      await _screen(
+        tester,
+        _skin(list),
+        lyrics: _bounce(),
+        translation: 'Đi đi',
+        extra: [
+          _readings({'aa bb cc': 'aabbcc'}),
+        ],
+      );
+      expect(_style(tester, 'aa bb cc').height, height);
+      expect(_style(tester, 'Đi đi').height, 1.3);
+      expect(_style(tester, 'aabbcc').height, 1.3);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('a bouncing word lights whole on its touch, and nothing is drawn '
+      'again between two touches', (tester) async {
+    final playback = await _playing(tester, _bouncing);
+    final sweep = tester.widget<KTextSweep>(find.byType(KTextSweep).at(1));
+    expect(
+      [for (final s in sweep.spans) s.end - s.start],
+      [Duration.zero, Duration.zero, Duration.zero],
+    );
+    final render = tester.renderObject(find.byType(KTextSweep).at(1));
+    final drawn = <Layer?>{_picture(render)};
+    // Past the second word at 4600: one touch.
+    await _play(
+      tester,
+      playback,
+      4000,
+      4800,
+      each: () => drawn.add(_picture(render)),
+    );
+    expect(drawn, hasLength(2));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the ball stands over the word just touched, at once after a '
+      'seek, even paused', (tester) async {
+    final playback = await _playing(tester, _bouncing);
+    for (final (ms, word) in [(4600, 1), (5200, 2), (4000, 0)]) {
+      await _seek(tester, playback, ms);
+      final ball = (await _painted(tester, _accent))!;
+      final box = _wordRect(tester, 1, word);
+      expect(ball.center.dx, closeTo(box.center.dx, 2), reason: '$ms');
+      expect(ball.bottom, lessThan(box.center.dy), reason: '$ms');
+    }
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a ball shows on a solid line colour', (tester) async {
+    await _playing(
+      tester,
+      const LyricsList(reveal: LyricsReveal.bounce, light: _night),
+    );
+    expect(fill(tester, 1).color, _line);
+    expect(await _painted(tester, _accent), isNotNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a ball stands clear of the ground of the word being sung', (
+    tester,
+  ) async {
+    final balls = <Rect>[];
+    for (final word in [null, pill]) {
+      await _playing(
+        tester,
+        LyricsList(
+          reveal: LyricsReveal.bounce,
+          light: _night,
+          activeWord: word,
+        ),
+        ms: 4600,
+      );
+      balls.add((await _painted(tester, _accent))!);
+      if (word != null) {
+        final ground = (await _painted(tester, yellow))!;
+        expect(balls.last.bottom, lessThanOrEqualTo(ground.top));
+      }
+      await tester.pumpWidget(const SizedBox());
+    }
+    // Higher, and whole: the ground is painted over what it meets.
+    expect(balls[1].bottom, lessThan(balls[0].bottom));
+    expect(balls[1].height, closeTo(balls[0].height, 1));
+  });
+
+  testWidgets('no ball on a line without word times, with animations off, or '
+      'over a translation in its place', (tester) async {
+    await _playing(tester, _bouncing, lyrics: syncedLyrics(3));
+    expect(_ball, findsNothing);
+    expect(await _painted(tester, _accent), isNull);
+    await tester.pumpWidget(const SizedBox());
+
+    final playback = await _playing(tester, _bouncing, still: true);
+    expect(_ball, findsNothing);
+    // The words still take their turn.
+    final sweep = tester.widget<KTextSweep>(find.byType(KTextSweep).at(1));
+    await _seek(tester, playback, 5200);
+    expect(sweep.position!.value, const Duration(milliseconds: 5200));
+    await tester.pumpWidget(const SizedBox());
+
+    for (final replace in [false, true]) {
+      final host = await _screen(
+        tester,
+        _skin(_bouncing),
+        lyrics: _bounce(),
+        playback: LyricPlayback(),
+      );
+      host.container
+          .read(viewBox.notifier)
+          .set(readyView({'aa bb cc': 'Đi đi'}));
+      await turnTranslationOn(host.container, replace: replace);
+      await tester.pumpAndSettle();
+      expect(_ball, replace ? findsNothing : findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('a ball goes on from the last word of a line to the first of the '
+      'next, the clock running past the last word', (tester) async {
+    // The last word ends at 5500; the next line starts at 8000.
+    final playback = await _playing(tester, _marked, ms: 5400);
+    final last = (await _painted(tester, _accent))!;
+    // Between two reports the clock runs by itself, past the last word too.
+    await _play(tester, playback, 5400, 5450);
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 33));
+    }
+    expect(
+      tester.widget<KTextSweep>(find.byType(KTextSweep).at(1)).position!.value,
+      greaterThan(const Duration(milliseconds: 5600)),
+    );
+    await _play(tester, playback, 5650, 7700);
+    final clock = tester
+        .widget<KTextSweep>(find.byType(KTextSweep).at(1))
+        .position!
+        .value;
+    expect(clock, greaterThan(const Duration(milliseconds: 7500)));
+    // In the air, on its way down to the next row.
+    await _seek(tester, playback, 7800);
+    final flying = (await _painted(tester, _accent))!;
+    expect(flying.center.dy, greaterThan(last.center.dy));
+    expect(flying.center.dx, lessThan(last.center.dx));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the ball passes under the letters', (tester) async {
+    final seen = <double>[];
+    for (final list in [_marked, _bouncing]) {
+      // Coming down through the words of the line it leaves.
+      await _playing(tester, list, ms: 7800);
+      final ball = await _painted(tester, _accent);
+      seen.add(ball == null ? 0 : ball.width * ball.height);
+      await tester.pumpWidget(const SizedBox());
+    }
+    expect(seen[1], lessThan(seen[0]));
+  });
+
+  testWidgets('the row of a new line draws the end of the flight, then the '
+      'touch of its first word', (tester) async {
+    // The next line starts at 8000, its first word 500 ms later.
+    final lyrics = _bounce(starts: const [500, 900, 1300]);
+    final next = await _playing(
+      tester,
+      _marked,
+      lyrics: lyrics,
+      line: 2,
+      ms: 8250,
+    );
+    final flying = (await _painted(tester, _accent))!;
+    expect(flying.center.dy, lessThan(_wordRect(tester, 2, 0).top));
+    await _seek(tester, next, 8500);
+    final landed = (await _painted(tester, _accent))!;
+    expect(landed.center.dx, closeTo(_wordRect(tester, 2, 0).center.dx, 2));
+    expect(landed.center.dy, greaterThan(flying.center.dy));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a ball at rest is not drawn again', (tester) async {
+    // 1200 ms apart: it waits from the squash of one touch until 700 ms.
+    final playback = await _playing(
+      tester,
+      _bouncing,
+      lyrics: _bounce(starts: const [0, 1200, 2400]),
+      ms: 4200,
+    );
+    final boundary = tester.renderObject(
+      find.ancestor(of: _ball, matching: find.byType(RepaintBoundary)).first,
+    );
+    await _play(tester, playback, 4200, 4300);
+    final drawn = <Layer?>{_picture(boundary)};
+    await _play(
+      tester,
+      playback,
+      4300,
+      4600,
+      each: () => drawn.add(_picture(boundary)),
+    );
+    expect(drawn, hasLength(1));
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('a glow comes on once the sung line is sung to its end, not on '
       'its translation', (tester) async {
     final playback = LyricPlayback();
@@ -845,6 +1056,135 @@ void main() {
     expect(shadows('Đi đi', 1), isNull);
     await tester.pumpWidget(const SizedBox());
   });
+}
+
+/// A marker is opaque, so the ball is drawn over the words: seen in flight.
+const LyricsList _marked = LyricsList(
+  reveal: LyricsReveal.bounce,
+  light: _night,
+  activeLine: CodeActiveLine.marker,
+);
+
+const LyricsList _bouncing = LyricsList(
+  reveal: LyricsReveal.bounce,
+  light: _night,
+);
+
+/// Three lines 4 s apart, 'aa bb cc' with words at 0, 600 and 1200 ms.
+Lyrics _bounce({List<int> starts = const [0, 600, 1200]}) => Lyrics(
+  lines: [
+    for (var i = 0; i < 3; i++)
+      LyricLine(
+        Duration(seconds: i * 4),
+        'aa bb cc',
+        words: [
+          for (final (k, start) in starts.indexed)
+            LyricWord(
+              Duration(milliseconds: i * 4000 + start),
+              Duration(milliseconds: i * 4000 + start + 300),
+              k * 3,
+              k * 3 + 2,
+            ),
+        ],
+      ),
+  ],
+  synced: true,
+  origin: LyricsOrigin.tag,
+);
+
+final _ball = find.byKey(bounceBallKey);
+
+/// Runs the song from [ms] on.
+Future<LyricPlayback> _playing(
+  WidgetTester tester,
+  LyricsList list, {
+  Lyrics? lyrics,
+  int line = 1,
+  int ms = 4000,
+  bool still = false,
+  String? translation,
+}) async {
+  final playback = LyricPlayback();
+  playback.playing.value = true;
+  await _screen(
+    tester,
+    _skin(list),
+    lyrics: lyrics ?? _bounce(),
+    line: line,
+    still: still,
+    translation: translation,
+    playback: playback,
+  );
+  await _seek(tester, playback, ms);
+  return playback;
+}
+
+/// Puts the song at [ms] with the clock standing there.
+Future<void> _seek(WidgetTester tester, LyricPlayback playback, int ms) async {
+  playback.playing.value = false;
+  await tester.pump();
+  playback.report(ms);
+  await tester.pump();
+  await tester.pump();
+}
+
+/// Plays from [from] to [to], the player reporting on the way as it does.
+Future<void> _play(
+  WidgetTester tester,
+  LyricPlayback playback,
+  int from,
+  int to, {
+  VoidCallback? each,
+}) async {
+  playback.playing.value = true;
+  await tester.pump();
+  for (var at = from + 33; at <= to; at += 33) {
+    playback.report(at);
+    await tester.pump(const Duration(milliseconds: 33));
+    each?.call();
+  }
+}
+
+/// The picture [boundary] last drew: another one once it draws again.
+Layer? _picture(RenderObject boundary) =>
+    (boundary.debugLayer! as ContainerLayer).firstChild;
+
+/// The box of the pixels of exactly [colour], in the view.
+Future<Rect?> _painted(WidgetTester tester, Color colour) async {
+  final pixels = await _pixels(tester);
+  Rect? found;
+  final want = colour.toARGB32();
+  for (var y = 0; y < 800; y++) {
+    for (var x = 0; x < 400; x++) {
+      final at = (y * 1200 + x) * 4;
+      if (pixels[at] == ((want >> 16) & 0xFF) &&
+          pixels[at + 1] == ((want >> 8) & 0xFF) &&
+          pixels[at + 2] == (want & 0xFF)) {
+        final pixel = Rect.fromLTWH(x.toDouble(), y.toDouble(), 1, 1);
+        found = found?.expandToInclude(pixel) ?? pixel;
+      }
+    }
+  }
+  return found;
+}
+
+/// Where word [word] of the row [line] stands on screen.
+Rect _wordRect(WidgetTester tester, int line, int word) {
+  final paragraph = tester.renderObject<RenderParagraph>(
+    find
+        .descendant(
+          of: find.byType(KTextSweep).at(line),
+          matching: find.byType(RichText),
+        )
+        .first,
+  );
+  final box = paragraph
+      .getBoxesForSelection(
+        TextSelection(baseOffset: word * 3, extentOffset: word * 3 + 2),
+      )
+      .first
+      .toRect();
+  return MatrixUtils.transformRect(paragraph.getTransformTo(null), box);
 }
 
 /// Lines timed word by word.
