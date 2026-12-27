@@ -1,6 +1,7 @@
 import 'package:flutter/rendering.dart' show RenderViewport;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/library/state/browse/selection_providers.dart';
 import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/ui/mini_player.dart';
@@ -274,6 +275,40 @@ void main() {
     expect(tester.getRect(bottomBar()), bar.shift(_down));
     await finger.up();
     await tester.pumpAndSettle();
+    await unmountApp(tester);
+  });
+
+  testWidgets('the selection becomes a thin line: list closed, four controls, '
+      'a tap on the count brings the dock back', (tester) async {
+    final c = await _pump(tester);
+    final selection = c.read(librarySelectionProvider.notifier);
+    selection.addRange(await addThreeSongs(c));
+    selection.setExpanded(true);
+    await tester.pumpAndSettle();
+    final buttons = find.descendant(
+      of: find.byType(KSelectionPanel),
+      matching: find.byType(KIconButton),
+    );
+
+    await _scroll(tester, 40);
+    expect(c.read(librarySelectionProvider).expanded, isFalse);
+    expect(
+      [for (final b in tester.widgetList<KIconButton>(buttons)) b.icon],
+      [KIcons.cancel, KIcons.playCircle, KIcons.moreVert],
+    );
+    final panel = tester.getRect(find.byType(KSelectionPanel));
+    expect(panel.height, 44);
+    expect(
+      tester.getRect(find.byType(MiniPlayer)).top - panel.bottom,
+      8,
+      reason: 'it rides on the dropped mini player',
+    );
+
+    await tester.tap(find.text('3 songs'));
+    await tester.pumpAndSettle();
+    expect(_folded(tester), isFalse);
+    expect(buttons, findsNWidgets(7));
+    expect(tester.getSize(find.byType(KSelectionPanel)).height, 56);
     await unmountApp(tester);
   });
 
