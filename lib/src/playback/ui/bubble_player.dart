@@ -4,16 +4,14 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
-import '../../media/domain/cover_files.dart';
-import '../../media/domain/track_art.dart';
 import '../domain/small_player.dart';
 import '../state/playback_providers.dart';
 import '../state/small_player_providers.dart';
-import '../state/track_info_providers.dart';
 import 'bubble_progress_ring.dart';
+import 'current_track_cover.dart';
 import 'play_pause_button.dart';
+import 'small_player_swap_state.dart';
 import 'stop_and_clear.dart';
-import 'track_cover.dart';
 import 'transport_buttons.dart';
 
 /// The small player as a floating pill: cover, the skip buttons the user
@@ -25,7 +23,11 @@ class BubblePlayer extends ConsumerStatefulWidget {
     required this.onOpen,
     required this.floor,
     required this.hidden,
+    required this.cardShows,
   });
+
+  /// Whether the dock's card would be on screen if it were the style now.
+  final bool Function() cardShows;
 
   /// A tap on the cover.
   final VoidCallback onOpen;
@@ -46,6 +48,26 @@ class _BubblePlayerState extends ConsumerState<BubblePlayer> {
     _stopping = false;
   }
 
+  /// A hold walks through the button sets, then gives the card its turn where
+  /// the card can show.
+  void _hold() {
+    final buttons = ref.read(bubbleButtonsProvider);
+    if (buttons == BubbleButtons.both && widget.cardShows()) {
+      ref
+          .read(smallPlayerSwapProvider.notifier)
+          .start(
+            SmallPlayer.card,
+            animate: !MediaQuery.disableAnimationsOf(context),
+          );
+    }
+    ref
+        .read(bubbleButtonsProvider.notifier)
+        .set(
+          BubbleButtons.values[(buttons.index + 1) %
+              BubbleButtons.values.length],
+        );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -53,7 +75,8 @@ class _BubblePlayerState extends ConsumerState<BubblePlayer> {
     final buttons = ref.watch(bubbleButtonsProvider);
     final hideAfter = ref.watch(bubbleHideAfterProvider);
     final fade = ref.watch(bubbleFadeProvider);
-    return KFloatingPill(
+    final flying = ref.watch(smallPlayerSwapProvider.select((f) => f != null));
+    final pill = KFloatingPill(
       floor: widget.floor,
       hidden: widget.hidden,
       side: KPillSide.values.byName(place.side.name),
@@ -64,13 +87,18 @@ class _BubblePlayerState extends ConsumerState<BubblePlayer> {
           .read(bubblePlaceProvider.notifier)
           .set(BubblePlace(BubbleSide.values.byName(side.name), height)),
       onCoverTap: widget.onOpen,
-      // A hold changes the style; nothing does yet.
-      onCoverHold: () {},
+      onCoverHold: _hold,
       semanticLabel: l10n.playbackPlayer,
       coverLabel: l10n.playbackOpenNowPlaying,
       coverHoldLabel: l10n.playbackBubbleChangeStyle,
       tuckedLabel: l10n.playbackBubbleShow,
-      cover: const _Cover(),
+      cover: KeyedSubtree(
+        key: ref.watch(smallPlayerAnchorsProvider).pillCover,
+        child: const CurrentTrackCover(
+          dimension: KPillGeometry.cover,
+          circle: true,
+        ),
+      ),
       actions: [
         if (buttons == BubbleButtons.both) const PreviousButton(),
         const BubbleProgressRing(child: PlayPauseButton()),
@@ -82,21 +110,6 @@ class _BubblePlayerState extends ConsumerState<BubblePlayer> {
         ),
       ],
     );
-  }
-}
-
-class _Cover extends ConsumerWidget {
-  const _Cover();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final id = ref.watch(nowPlayingProvider.select((n) => n.value?.trackId));
-    final info = id == null ? null : ref.watch(trackInfoProvider(id)).value;
-    return TrackCover(
-      art: TrackArt.ofOrNone(info),
-      size: CoverSize.thumb,
-      dimension: KPillGeometry.cover,
-      circle: true,
-    );
+    return Opacity(opacity: flying ? 0 : 1, child: pill);
   }
 }

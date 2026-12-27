@@ -57,7 +57,8 @@ extension _SourcePortExecution on SourcePortImpl {
       OnlineFailureKind.unsupported => SourceFailureKind.unsupported,
       OnlineFailureKind.noScript => SourceFailureKind.lockedOrUnavailable,
       OnlineFailureKind.pluginChanged => SourceFailureKind.sourceChanged,
-      OnlineFailureKind.server => SourceFailureKind.server,
+      OnlineFailureKind.server ||
+      OnlineFailureKind.insecure => SourceFailureKind.server,
       OnlineFailureKind.blockedHost ||
       OnlineFailureKind.pluginMissing ||
       OnlineFailureKind.internal => SourceFailureKind.broken,

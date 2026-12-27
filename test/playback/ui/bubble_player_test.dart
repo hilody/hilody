@@ -24,6 +24,7 @@ Widget _bubble(List<String> opened) => BubblePlayer(
   onOpen: () => opened.add('open'),
   floor: _floor,
   hidden: false,
+  cardShows: () => false,
 );
 
 final _close = find.byIcon(KIcons.close);

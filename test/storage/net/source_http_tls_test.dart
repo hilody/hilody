@@ -45,7 +45,7 @@ void main() {
     expect(strict, isA<Err<PluginHttpResponse, PluginHttpFailure>>());
     expect(
       (strict as Err<PluginHttpResponse, PluginHttpFailure>).error,
-      PluginHttpFailure.network,
+      PluginHttpFailure.tls,
     );
     expect(server.requests, isEmpty, reason: 'the handshake must fail');
   });

@@ -842,6 +842,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackBubbleChangeStyle => 'Change style';
 
   @override
+  String get playbackSwitchToBubble => 'Switch to bubble';
+
+  @override
   String get playbackStoppedAnnouncement => 'Playback stopped';
 
   @override
@@ -981,6 +984,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String playbackRowSourceNoAnswer(String source) {
     return '$source hasn’t answered';
   }
+
+  @override
+  String get playbackRowInsecure =>
+      'Could not make a secure connection to this source';
 
   @override
   String get playbackRowRemoved => 'Removed from the library';
@@ -1128,6 +1135,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String playbackNoticeFailedFormat(String title, String source) {
     return 'Could not play “$title”: Hilody cannot play $source\'s format yet';
+  }
+
+  @override
+  String playbackNoticeFailedSecure(String title, String source) {
+    return 'Could not play “$title”: no secure connection to $source';
   }
 
   @override
@@ -12257,6 +12269,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsLogsKindNetwork => 'network error';
 
   @override
+  String get pluginsLogsKindTls => 'secure connection failed';
+
+  @override
   String get pluginsLogsKindUnavailable => 'no longer on the source';
 
   @override
@@ -16015,6 +16030,15 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get onlineServerDownMessage =>
       'The source\'s server is not answering. Try again in a few minutes.';
+
+  @override
+  String onlineInsecureTitle(String source) {
+    return 'No secure connection to $source.';
+  }
+
+  @override
+  String get onlineInsecureMessage =>
+      'The source\'s server could not be verified. Try again later.';
 
   @override
   String onlineBusyTitle(String source) {

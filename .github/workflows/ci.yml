@@ -80,8 +80,10 @@ jobs:
           path: .dart_tool/hooks_runner/shared/sqlite3
           key: ${{ steps.setup.outputs.sqlite3-key }}
 
+  # hilody_ui and hilody_telegram_ui (the app does not depend on the second one; the static
+  # job analyzes both).
   ui-tests:
-    name: hilody_ui tests
+    name: UI package tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -90,7 +92,7 @@ jobs:
       - id: setup
         uses: ./.github/actions/flutter-setup
 
-      - name: hilody_ui tests
+      - name: UI package tests
         run: tool/check ui-tests
 
   # Only a commit on main of hilody-cloud is sure to stay, and without it an old version of the
@@ -109,6 +111,9 @@ jobs:
           git clone -q --bare https://github.com/hilody/hilody-cloud.git "$RUNNER_TEMP/hilody-cloud"
           git -C "$RUNNER_TEMP/hilody-cloud" merge-base --is-ancestor "$ref" main ||
             { echo "::error::$ref is not on main of hilody-cloud: merge there first, then pin that commit"; exit 1; }
+          if grep -ho 'ref: [0-9a-f]\{40\}' packages/*/pubspec.yaml | grep -v "ref: $ref"; then
+            echo "::error::a package pins another commit of hilody-cloud than the app"; exit 1
+          fi
 
   rust:
     name: Rust
