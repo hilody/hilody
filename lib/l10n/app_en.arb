@@ -11244,7 +11244,7 @@
       }
     }
   },
-  "aiChatActionSendTrimmed": "Send short",
+  "aiChatActionSendTrimmed": "Send shorter",
   "@aiChatActionSendTrimmed": {
     "description": "Chat notice card."
   },

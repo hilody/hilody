@@ -1729,7 +1729,7 @@
   "@aiChatActionFindLyricsShort": {"description": "Chat notice card."},
   "aiChatActionSendCount": "Send {count} songs",
   "@aiChatActionSendCount": {"description": "Chat notice card.", "placeholders": {"count": {"type": "int"}}},
-  "aiChatActionSendTrimmed": "Send short",
+  "aiChatActionSendTrimmed": "Send shorter",
   "@aiChatActionSendTrimmed": {"description": "Chat notice card."},
   "aiChatActionResend": "Send again",
   "@aiChatActionResend": {"description": "Chat notice card."},

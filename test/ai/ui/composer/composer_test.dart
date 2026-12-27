@@ -464,7 +464,7 @@ void main() {
       await tester.tap(find.byTooltip('Send'));
       await tester.pump();
       expect(find.text('The content is too long to send'), findsOneWidget);
-      expect(find.text('Send short'), findsOneWidget);
+      expect(find.text('Send shorter'), findsOneWidget);
     });
 
     testWidgets('× on the oversize card keeps the text', (tester) async {

@@ -14630,7 +14630,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get aiChatActionSendTrimmed => 'Send short';
+  String get aiChatActionSendTrimmed => 'Send shorter';
 
   @override
   String get aiChatActionResend => 'Send again';

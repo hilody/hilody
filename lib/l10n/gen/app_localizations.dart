@@ -20113,7 +20113,7 @@ abstract class AppLocalizations {
   /// Chat notice card.
   ///
   /// In en, this message translates to:
-  /// **'Send short'**
+  /// **'Send shorter'**
   String get aiChatActionSendTrimmed;
 
   /// Chat notice card.
