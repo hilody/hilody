@@ -70,12 +70,12 @@ void main() {
     c.read(nowPlayingPanelProvider.notifier).openQueue();
     await tester.pump(const Duration(milliseconds: 16));
     expect(covers(), {'flight'});
-    await oneCover(tester, 50, 'opening the queue');
+    await oneCover(tester, 80, 'opening the queue');
     expect(panelState(tester).value, 2);
 
     // Down to Now Playing, then into the pill.
     await tester.binding.handlePopRoute();
-    await oneCover(tester, 50, 'closing the queue');
+    await oneCover(tester, 80, 'closing the queue');
     expect(panelState(tester).value, 1);
     expect(await closeWithBack(tester), nearRect(pill));
     expect(covers(), {'pill'});
