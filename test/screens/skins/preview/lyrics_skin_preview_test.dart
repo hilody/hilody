@@ -671,6 +671,80 @@ void main() {
     });
   });
 
+  testWidgets('the picture of a bouncing skin shows the ball over the middle '
+      'word of its line, a picture in its place when it brings one', (
+    tester,
+  ) async {
+    const green = Color(0xFF00FF00);
+    const night = (
+      background: [0x000000],
+      text: 0xFFFFFF,
+      artist: null,
+      function: null,
+      code: null,
+      comment: null,
+      primary: SkinRgbColor(0xFF4FB4),
+      line: null,
+      pattern: null,
+    );
+    await tester.runAsync(() async {
+      Future<Rect?> found(Uint8List png, Color colour) async {
+        final codec = await ui.instantiateImageCodec(png);
+        final image = (await codec.getNextFrame()).image;
+        final data = (await image.toByteData())!;
+        Rect? box;
+        for (var at = 0; at < data.lengthInBytes; at += 4) {
+          if (data.getUint32(at) !=
+              (colour.toARGB32() << 8 | 0xFF) & 0xFFFFFFFF) {
+            continue;
+          }
+          final pixel = Rect.fromLTWH(
+            (at ~/ 4 % image.width).toDouble(),
+            (at ~/ 4 ~/ image.width).toDouble(),
+            1,
+            1,
+          );
+          box = box?.expandToInclude(pixel) ?? pixel;
+        }
+        image.dispose();
+        return box;
+      }
+
+      for (final picture in [null, 'assets/ball.png']) {
+        final pair = await captureLyricsPreviewPair(
+          LyricsSpec(
+            kind: LyricsSkinKind.list,
+            list: LyricsList(
+              reveal: LyricsReveal.bounce,
+              light: night,
+              ballImage: picture,
+            ),
+          ),
+          files: LyricsSceneFiles('ball', (_) async => null),
+          decodeArt: (_, _, _) {
+            final recorder = ui.PictureRecorder();
+            Canvas(recorder).drawRect(
+              const Rect.fromLTWH(0, 0, 48, 48),
+              Paint()..color = green,
+            );
+            return recorder.endRecording().toImage(48, 48);
+          },
+          view: tester.view,
+        );
+        for (final png in [pair.light, pair.dark]) {
+          final ball = await found(
+            png,
+            picture == null ? const Color(0xFFFF4FB4) : green,
+          );
+          // The sung line is in the middle of the 320 pixels; the ball
+          // stands over its letters.
+          expect(ball, isNotNull, reason: '$picture');
+          expect(ball!.bottom, inInclusiveRange(100, 160), reason: '$picture');
+        }
+      }
+    });
+  });
+
   SkinStoreItem coded() => _item(
     lyrics:
         '{"kind":"list","reveal":"type","caret":{"image":"assets/a.png"},'
