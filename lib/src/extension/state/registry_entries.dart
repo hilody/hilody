@@ -5,7 +5,8 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show ProviderContainer, WidgetRef;
-import 'package:hilody_source_api/hilody_source_api.dart' show CloudSource;
+import 'package:hilody_source_api/hilody_source_api.dart'
+    show CloudSource, SourceError;
 
 import '../domain/license.dart';
 
@@ -450,6 +451,10 @@ class CloudSourceEntry {
     this.rootTop,
     this.rootEmpty,
     this.rootIsLibrary = false,
+    this.folderEmptyText,
+    this.folderErrorText,
+    this.accountDetail,
+    this.busyTexts,
   });
 
   final CloudSource source;
@@ -557,4 +562,33 @@ class CloudSourceEntry {
   /// the Library is not shown, even while the source still lists it, and the
   /// page is read again when one is added.
   final bool rootIsLibrary;
+
+  /// An empty folder below the root, in place of "empty folder". The rows of
+  /// [folderInserts] still follow. Null = the common line.
+  final ({String title, String message}) Function(BuildContext context)?
+  folderEmptyText;
+
+  /// The error page of the folder [folderId] below the root. Null, or an answer
+  /// of null = the common words. Not asked for a failure that has its own page:
+  /// offline, sign-in again, busy, a closed keyring.
+  final ({String title, String message})? Function(
+    BuildContext context, {
+    required String uid,
+    required String folderId,
+    required SourceError error,
+  })?
+  folderErrorText;
+
+  /// The line under an account's name in the list of accounts and in the sheet
+  /// that changes the account, in place of its address. Null = the address; an
+  /// answer of null = no line.
+  final String? Function(BuildContext context, String uid)? accountDetail;
+
+  /// Only for a source of folders: the words of the strip while the source
+  /// limits its lists (a folder or a search). With them the strip also shows
+  /// when reading the next page is limited, counts down [SourceError.retryAfter]
+  /// and then reads on once by itself. A limited scan keeps the common words.
+  /// Null = the common strip.
+  final ({String title, String message}) Function(BuildContext context)?
+  busyTexts;
 }

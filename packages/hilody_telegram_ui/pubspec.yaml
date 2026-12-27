@@ -16,9 +16,9 @@ dependencies:
     path: ../hilody_ui
   # The same commit as the app's pin in ../../pubspec.yaml (CI checks it).
   hilody_source_api:
-    git: {url: https://github.com/hilody/hilody-cloud.git, ref: 399a202797a201b607c070b47554a76a19abfc87, path: packages/hilody_source_api}
+    git: {url: https://github.com/hilody/hilody-cloud.git, ref: 998970d84a2e4f492dbba546105b8e6eb175aead, path: packages/hilody_source_api}
   hilody_telegram:
-    git: {url: https://github.com/hilody/hilody-cloud.git, ref: 399a202797a201b607c070b47554a76a19abfc87, path: packages/hilody_telegram}
+    git: {url: https://github.com/hilody/hilody-cloud.git, ref: 998970d84a2e4f492dbba546105b8e6eb175aead, path: packages/hilody_telegram}
 
 dev_dependencies:
   flutter_test:
