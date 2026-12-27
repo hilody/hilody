@@ -21,7 +21,7 @@ final _function = RegExp(r'^[\p{L}\p{M}\p{N}]{1,12}$', unicode: true);
 
 /// The keys of a `code` skin. Every one is optional; a wrong one gives its
 /// default with a warning.
-LyricsCode readLyricsCode(JsonObject raw, SeekbarFields f) {
+LyricsList readLyricsList(JsonObject raw, SeekbarFields f) {
   final activeLine = f.pick(
     raw,
     'activeLine',
@@ -34,7 +34,7 @@ LyricsCode readLyricsCode(JsonObject raw, SeekbarFields f) {
       : null;
   final (light, dark) = _themes(raw, f, activeLine, texture);
   final (caret, caretImage) = _caret(raw, f);
-  return LyricsCode(
+  return LyricsList(
     light: light,
     dark: dark,
     statement: _statement(raw, f),
@@ -190,7 +190,7 @@ List<String> _pictures(JsonObject raw, SeekbarFields f) {
   return List.unmodifiable(paths.take(codePictureCap));
 }
 
-(LyricsCodeColours?, LyricsCodeColours?) _themes(
+(LyricsListColours?, LyricsListColours?) _themes(
   JsonObject raw,
   SeekbarFields f,
   CodeActiveLine activeLine,
@@ -212,7 +212,7 @@ List<String> _pictures(JsonObject raw, SeekbarFields f) {
 
   final colors = object('colors');
   final dark = object('dark');
-  LyricsCodeColours? read(JsonObject map, String path) =>
+  LyricsListColours? read(JsonObject map, String path) =>
       _colours(map, path, f, activeLine, texture);
   return (
     read(colors, 'lyrics.colors'),
@@ -222,7 +222,7 @@ List<String> _pictures(JsonObject raw, SeekbarFields f) {
 
 /// One theme's colours, checked against every ground each can stand on; null
 /// without a ground of the skin's own.
-LyricsCodeColours? _colours(
+LyricsListColours? _colours(
   JsonObject map,
   String path,
   SeekbarFields f,
@@ -340,14 +340,14 @@ LyricsCodeColours? _colours(
   return (
     background: List.unmodifiable(background),
     text: words,
-    primary: side('primary'),
+    artist: side('primary'),
     secondary: side('secondary'),
     function: side('function'),
     code: side('code'),
     comment: side('comment', least: codeTextContrast),
     // A caret and a bar, not letters: the ground alone, a rule or a dot
     // passing behind them.
-    accent: side('accent', on: bare()),
+    primary: side('accent', on: bare()),
     line: line,
     pattern: pattern,
   );

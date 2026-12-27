@@ -6,7 +6,7 @@ import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-LyricsCodeColours _colours(
+LyricsListColours _colours(
   int background, {
   int text = 0xF0F0F0,
   SkinColor? function,
@@ -15,12 +15,12 @@ LyricsCodeColours _colours(
 }) => (
   background: [background],
   text: text,
-  primary: null,
+  artist: null,
   secondary: null,
   function: function,
   code: null,
   comment: null,
-  accent: accent,
+  primary: accent,
   line: null,
   pattern: pattern,
 );
@@ -32,7 +32,7 @@ void main() {
 
   test('a dark app takes the dark colours and the accent of the skin', () {
     final drawing = CodeDrawing(
-      code: LyricsCode(
+      list: LyricsList(
         light: _colours(0xFFFFFF, text: 0x101010),
         dark: _colours(0x000000, accent: const SkinRgbColor(0x40C0A0)),
       ),
@@ -51,7 +51,7 @@ void main() {
       primary: const Color(0xFF6A6A6A),
     );
     Color call(CodeTexture? texture) => CodeDrawing(
-      code: LyricsCode(
+      list: LyricsList(
         texture: texture,
         light: _colours(
           0x000000,
@@ -70,7 +70,7 @@ void main() {
 
   test('a sung line reads 3 to 1 at its faintest, on the texture too', () {
     CodePalette palette(CodeTexture? texture) => CodeDrawing(
-      code: LyricsCode(
+      list: LyricsList(
         texture: texture,
         light: _colours(0x000000, text: 0x909090, pattern: 0x303030),
       ),

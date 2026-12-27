@@ -218,7 +218,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
 
   bool get _current => _parts.phase == LyricPhase.current;
 
-  LyricsCode get _code => widget.drawing.code;
+  LyricsList get _list => widget.drawing.list;
   CodeFace get _face => widget.drawing.face;
 
   @override
@@ -309,7 +309,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
           phase: _parts.phase,
           dim: _parts.dim,
           skin: skin,
-          marker: _code.activeLine == CodeActiveLine.marker,
+          marker: _list.activeLine == CodeActiveLine.marker,
         );
         Widget written(BuildContext context, CodeColors colors) =>
             _content(context, accent, skin, colors, blink, faded);
@@ -435,9 +435,9 @@ class _CodeRowState extends ConsumerState<CodeRow> {
       _commentMin,
       double.infinity,
     );
-    final numbered = !big && _code.numbers;
+    final numbered = !big && _list.numbers;
     // Ruled paper: every part of a row is as tall as one line of its words.
-    final step = _code.texture == CodeTexture.ruled && skin?.pattern != null
+    final step = _list.texture == CodeTexture.ruled && skin?.pattern != null
         ? scaler.scale(_parts.size * _face.scale) * _face.rowHeight
         : null;
     var padding = numbered
@@ -533,7 +533,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
         ? accent.withValues(alpha: codeBandAlpha)
         : skin.line;
     final bar = Border(left: BorderSide(color: accent, width: 3));
-    final active = _code.activeLine;
+    final active = _list.activeLine;
     if (step != null) {
       row = CustomPaint(
         painter: CodeRuledPainter(
@@ -613,7 +613,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
                 style: comment,
                 accent: accent,
                 caret: blink,
-                comment: _code.comment,
+                comment: _list.comment,
               ),
             ),
     );
@@ -650,7 +650,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     );
     // The call goes by the words as sung, whatever is shown for them.
     final call = codeFunction(_parts.line.text, widget.drawing.functions);
-    final statement = _code.statement;
+    final statement = _list.statement;
     final reading = _parts.reading;
     final translation = _parts.translation;
     final translated = translation?.text;
@@ -696,7 +696,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
         ? null
         : kRollStrut(face, deckRow, MediaQuery.textScalerOf(context));
     // A marker lies behind the words alone, and shows as far as they are typed.
-    final marker = _current && _code.activeLine == CodeActiveLine.marker
+    final marker = _current && _list.activeLine == CodeActiveLine.marker
         ? skin?.line
         : null;
     final unmarked = marker == null ? null : Colors.transparent;
@@ -753,7 +753,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
         words.isNotEmpty &&
         _parts.clock != null &&
         !MediaQuery.disableAnimationsOf(context);
-    final caretImage = CodeArtScope.of(context, _code.caretImage);
+    final caretImage = CodeArtScope.of(context, _list.caretImage);
     Widget swept(
       Widget child, {
       required List<KSweepSpan> spans,
@@ -771,7 +771,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
           : codeCaret(
               blink,
               accent,
-              shape: _code.caret,
+              shape: _list.caret,
               image: caretImage,
               fontSize: MediaQuery.textScalerOf(context).scale(lyric.fontSize!),
               clock: _parts.clock,
@@ -837,7 +837,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     // A glow reaches past the letters, where the sweep would cut it and show
     // what is not typed yet: it comes on once the line is typed to its end.
     // A shadow moves nothing.
-    final sung = _current && _code.glow > 0
+    final sung = _current && _list.glow > 0
         ? _WhenTyped(
             clock: timed ? _parts.clock : null,
             end: end,
@@ -847,7 +847,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
                       shadows: [
                         Shadow(
                           color: accent.withValues(alpha: .6),
-                          blurRadius: _code.glow * 2,
+                          blurRadius: _list.glow * 2,
                         ),
                       ],
                     )
@@ -896,7 +896,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     // Where the last row ends, from the whole line: the picture is laid over
     // it, so nothing moves when it comes. Not on the card's sung line.
     double? after;
-    if (_code.pictures.isNotEmpty &&
+    if (_list.pictures.isNotEmpty &&
         !big &&
         !rtl &&
         _parts.phase != LyricPhase.upcoming &&
@@ -998,9 +998,9 @@ class _CodeRowState extends ConsumerState<CodeRow> {
               : step / MediaQuery.textScalerOf(context).scale(commentAt(ratio)),
         ),
         children: [
-          TextSpan(text: _code.comment.before),
+          TextSpan(text: _list.comment.before),
           TextSpan(text: text),
-          TextSpan(text: _code.comment.after),
+          TextSpan(text: _list.comment.after),
         ],
       ),
       // Under right to left words they stand on their side.
@@ -1130,7 +1130,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
   /// The picture of this line: about one line in three has one, always the
   /// same one.
   ui.Image? _picture(BuildContext context) {
-    final pictures = _code.pictures;
+    final pictures = _list.pictures;
     final hash = codeHash(_parts.line.text) >> 5;
     return hash % 3 != 0
         ? null
@@ -1139,7 +1139,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
 
   /// [child] with the indent guide of the block it is in, [x] from its left.
   Widget _guided(CodePalette? skin, Widget child, {required double x}) =>
-      _code.texture == CodeTexture.guides && skin?.pattern != null
+      _list.texture == CodeTexture.guides && skin?.pattern != null
       ? CustomPaint(
           painter: CodeGuidePainter(x: x, colour: skin!.pattern!),
           child: child,

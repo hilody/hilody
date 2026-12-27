@@ -1,5 +1,5 @@
 import 'json_read.dart';
-import 'lyrics_code_read.dart';
+import 'lyrics_list_read.dart';
 import 'lyrics_dialog_read.dart';
 import 'lyrics_spec.dart';
 import 'seekbar_field_read.dart';
@@ -39,7 +39,7 @@ LyricsSpec? readLyricsSpec(
     primary: colors.primary,
     secondary: colors.secondary,
     scene: kind == LyricsSkinKind.scene ? _scene(raw, f) : null,
-    code: kind == LyricsSkinKind.code ? readLyricsCode(raw, f) : null,
+    list: kind == LyricsSkinKind.code ? readLyricsList(raw, f) : null,
     dialog: kind == LyricsSkinKind.dialog ? readLyricsDialog(raw, f) : null,
   );
 }

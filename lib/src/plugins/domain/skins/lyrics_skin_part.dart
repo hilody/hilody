@@ -33,8 +33,8 @@ class LyricsSkinPart extends SkinPart {
   @override
   Set<String> assetsOf(LyricsSpec spec) => {
     if (spec.scene case final scene?) ...[scene.rest, scene.played],
-    ?spec.code?.caretImage,
-    ...?spec.code?.pictures,
+    ?spec.list?.caretImage,
+    ...?spec.list?.pictures,
     ...?spec.dialog?.images,
   };
 
@@ -42,7 +42,7 @@ class LyricsSkinPart extends SkinPart {
   void checkAssets(LyricsSpec spec, Map<String, Uint8List> assets) {
     final scene = spec.scene;
     if (scene != null) checkImagePair(scene.rest, scene.played, assets);
-    if (spec.code != null) {
+    if (spec.list != null) {
       for (final path in assetsOf(spec)) {
         _checkSides(path, assets, codeImageSide, codeImageSide);
       }

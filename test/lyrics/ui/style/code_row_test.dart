@@ -156,7 +156,7 @@ void main() {
 
   Future<void> skinned(
     WidgetTester tester,
-    LyricsCode code, {
+    LyricsList code, {
     List<LyricLine>? lines,
     String? translation,
     Map<String, ui.Image>? art,
@@ -167,7 +167,7 @@ void main() {
     translation: translation,
     art: art,
     still: still,
-    skin: LyricsSpec(kind: LyricsSkinKind.code, code: code),
+    skin: LyricsSpec(kind: LyricsSkinKind.code, list: code),
   );
 
   Finder row(int index) => find.byType(CodeRow).at(index);
@@ -876,7 +876,7 @@ void main() {
       skin: const LyricsSpec(
         kind: LyricsSkinKind.code,
         font: LyricsSkinFont.vt323,
-        code: LyricsCode(
+        list: LyricsList(
           light: _dark,
           statement: (head: r'$ {fn} ', open: '"', close: '"', tail: ';'),
           comment: (before: '# ', after: ''),
@@ -927,7 +927,7 @@ void main() {
       reading: const LineReading(ruby: [RubySpan(start: 0, end: 2, text: 'か')]),
       skin: const LyricsSpec(
         kind: LyricsSkinKind.code,
-        code: LyricsCode(light: _dark, activeLine: CodeActiveLine.marker),
+        list: LyricsList(light: _dark, activeLine: CodeActiveLine.marker),
       ),
     );
     final words = find.byType(KRubyText);
@@ -947,17 +947,17 @@ void main() {
     active.value = 0;
     await skinned(
       tester,
-      const LyricsCode(
+      const LyricsList(
         light: (
           background: [0x000000],
           text: 0xFFFFFF,
-          primary: null,
+          artist: null,
           secondary: null,
           function: null,
           // 3.3 to 1 on the ground, 2.6 to 1 on a dot.
           code: SkinRgbColor(0x606060),
           comment: null,
-          accent: null,
+          primary: null,
           line: null,
           pattern: 0x202020,
         ),
@@ -980,7 +980,7 @@ void main() {
       tester,
       skin: const LyricsSpec(
         kind: LyricsSkinKind.code,
-        code: LyricsCode(light: _dark, texture: CodeTexture.scanlines),
+        list: LyricsList(light: _dark, texture: CodeTexture.scanlines),
       ),
     );
     final before = CodeGroundPainter.paints;
@@ -1003,7 +1003,7 @@ void main() {
     final lines = [for (var i = 0; i < 12; i++) LyricLine(_s(i), 'la $i')];
     const skin = LyricsSpec(
       kind: LyricsSkinKind.code,
-      code: LyricsCode(pictures: ['assets/a.png']),
+      list: LyricsList(pictures: ['assets/a.png']),
     );
     List<double> tall() => [
       for (var i = 0; i < 12; i++) tester.getSize(row(i)).height,
@@ -1032,7 +1032,7 @@ void main() {
       tester,
       skin: const LyricsSpec(
         kind: LyricsSkinKind.code,
-        code: LyricsCode(glow: 4),
+        list: LyricsList(glow: 4),
       ),
     );
     List<Shadow>? glow() {
@@ -1070,7 +1070,7 @@ void main() {
       _lines,
       skin: const LyricsSpec(
         kind: LyricsSkinKind.code,
-        code: LyricsCode(light: _dark),
+        list: LyricsList(light: _dark),
       ),
     );
     await tester.pumpWidget(
@@ -1102,7 +1102,7 @@ void main() {
     final image = await tester.runAsync(
       () => createTestImage(width: 8, height: 8),
     );
-    const code = LyricsCode(
+    const code = LyricsList(
       statement: (head: '', open: '"', close: '"', tail: ''),
       pictures: ['assets/a.png'],
     );
@@ -1152,7 +1152,7 @@ void main() {
       reading: const LineReading(ruby: [RubySpan(start: 0, end: 1, text: 'k')]),
       skin: const LyricsSpec(
         kind: LyricsSkinKind.code,
-        code: LyricsCode(pictures: ['assets/a.png']),
+        list: LyricsList(pictures: ['assets/a.png']),
       ),
       art: {'assets/a.png': image!},
     );
@@ -1184,7 +1184,7 @@ void main() {
         lines: [LyricLine(Duration.zero, text)],
         skin: const LyricsSpec(
           kind: LyricsSkinKind.code,
-          code: LyricsCode(
+          list: LyricsList(
             statement: (head: '', open: '"', close: '"', tail: ');'),
             pictures: ['assets/a.png'],
           ),
@@ -1202,7 +1202,7 @@ void main() {
     active.value = 0;
     await skinned(
       tester,
-      const LyricsCode(light: _dark, texture: CodeTexture.ruled),
+      const LyricsList(light: _dark, texture: CodeTexture.ruled),
       translation: 'Đi đi',
     );
     // 25 sp, 0.8 of it, rows 1.45 tall.
@@ -1225,12 +1225,12 @@ void main() {
     tester,
   ) async {
     Offset words() => tester.getTopLeft(within(1, KTextSweep).first);
-    await skinned(tester, const LyricsCode(light: _dark));
+    await skinned(tester, const LyricsList(light: _dark));
     final bare = words();
     await tester.pumpWidget(const SizedBox());
     await skinned(
       tester,
-      const LyricsCode(light: _dark, texture: CodeTexture.guides),
+      const LyricsList(light: _dark, texture: CodeTexture.guides),
     );
     expect(words(), bare);
     final guide = tester.widget<CustomPaint>(
@@ -1249,16 +1249,16 @@ void main() {
     active.value = 1;
     await skinned(
       tester,
-      const LyricsCode(
+      const LyricsList(
         light: (
           background: [0x101010],
           text: 0xF0F0F0,
-          primary: null,
+          artist: null,
           secondary: null,
           function: null,
           code: SkinRgbColor(0x909090),
           comment: null,
-          accent: SkinRgbColor(0x40C0A0),
+          primary: SkinRgbColor(0x40C0A0),
           line: 0x303030,
           pattern: null,
         ),
@@ -1292,17 +1292,17 @@ void main() {
     active.value = 2;
     await skinned(
       tester,
-      const LyricsCode(
+      const LyricsList(
         light: (
           background: [0x000000],
           // 4.6 to 1: at 58 % it would read 2 to 1.
           text: 0x767676,
-          primary: null,
+          artist: null,
           secondary: null,
           function: null,
           code: null,
           comment: null,
-          accent: null,
+          primary: null,
           line: null,
           pattern: null,
         ),
@@ -1317,7 +1317,7 @@ void main() {
     clock.value = _s(9);
     await skinned(
       tester,
-      const LyricsCode(
+      const LyricsList(
         statement: (head: r'$ {fn} ', open: '"', close: '"', tail: ''),
       ),
       still: true,
@@ -1347,7 +1347,7 @@ void main() {
     active.value = 0;
     await skinned(
       tester,
-      const LyricsCode(light: _dark, activeLine: CodeActiveLine.pill),
+      const LyricsList(light: _dark, activeLine: CodeActiveLine.pill),
     );
     final pill =
         tester
@@ -1421,15 +1421,15 @@ void main() {
   });
 }
 
-const LyricsCodeColours _dark = (
+const LyricsListColours _dark = (
   background: [0x101010],
   text: 0xF0F0F0,
-  primary: null,
+  artist: null,
   secondary: null,
   function: null,
   code: null,
   comment: null,
-  accent: null,
+  primary: null,
   line: 0x303030,
   pattern: 0x202020,
 );

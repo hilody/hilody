@@ -823,7 +823,7 @@ void main() {
                 LyricsSpec(
                   kind: LyricsSkinKind.code,
                   font: font,
-                  code: const LyricsCode(pictures: ['assets/b.png']),
+                  list: const LyricsList(pictures: ['assets/b.png']),
                 ),
                 files: LyricsSceneFiles('art', (_) async => null),
                 decodeArt: (_, _, _) {

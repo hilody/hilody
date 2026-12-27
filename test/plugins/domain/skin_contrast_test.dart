@@ -9,18 +9,18 @@ import 'package:hilody/src/plugins/domain/package/skin_warning.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-(LyricsCode, List<String>) _read(Map<String, Object?> block) {
+(LyricsList, List<String>) _read(Map<String, Object?> block) {
   final warnings = <SkinWarning>[];
   final spec = readLyricsSpec(
     {'kind': 'code', ...block},
     kinds: {LyricsSkinKind.code},
     onWarning: warnings.add,
   )!;
-  return (spec.code!, [for (final w in warnings) w.path]);
+  return (spec.list!, [for (final w in warnings) w.path]);
 }
 
 /// Every ground the words stand on, patterns included: guides run beside them.
-List<int> _grounds(LyricsCode code, LyricsCodeColours colours) => [
+List<int> _grounds(LyricsList code, LyricsListColours colours) => [
   ...colours.background,
   ?colours.line,
   if (code.texture case final texture? when texture != CodeTexture.guides)
@@ -29,7 +29,7 @@ List<int> _grounds(LyricsCode code, LyricsCodeColours colours) => [
         skinBlend(pattern, codeTextureDensity(texture), ground),
 ];
 
-void _readable(LyricsCode code) {
+void _readable(LyricsList code) {
   final colours = code.light!;
   expect(
     lowestContrast(colours.text, _grounds(code, colours)),
@@ -109,7 +109,7 @@ void main() {
     expect(code.light!.function, isA<SkinRgbColor>());
     expect(code.light!.comment, isNull);
     expect(code.light!.code, isNull);
-    expect(code.light!.primary, isA<SkinRoleColor>());
+    expect(code.light!.artist, isA<SkinRoleColor>());
     expect(warned, ['lyrics.colors.code', 'lyrics.colors.comment']);
   });
 

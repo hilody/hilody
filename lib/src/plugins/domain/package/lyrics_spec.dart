@@ -56,15 +56,15 @@ const double codeGlowCap = 8;
 /// The colours of a `code` skin for one brightness, held to what reads on its
 /// ground. A null one is the colour of the words; [line] and [pattern] null
 /// draw no fill and no texture.
-typedef LyricsCodeColours = ({
+typedef LyricsListColours = ({
   List<int> background,
   int text,
-  SkinColor? primary,
+  SkinColor? artist,
   SkinColor? secondary,
   SkinColor? function,
   SkinColor? code,
   SkinColor? comment,
-  SkinColor? accent,
+  SkinColor? primary,
   int? line,
   int? pattern,
 });
@@ -88,8 +88,8 @@ const CodeComment codeDefaultComment = (before: '// ', after: '');
 
 /// What only a `code` skin says. [light] null: the app's colours; [dark] null:
 /// [light] in both themes. Empty [functions] are the app's.
-class LyricsCode {
-  const LyricsCode({
+class LyricsList {
+  const LyricsList({
     this.light,
     this.dark,
     this.statement = codeDefaultStatement,
@@ -104,8 +104,8 @@ class LyricsCode {
     this.glow = 0,
   });
 
-  final LyricsCodeColours? light;
-  final LyricsCodeColours? dark;
+  final LyricsListColours? light;
+  final LyricsListColours? dark;
   final CodeStatement statement;
   final CodeComment comment;
   final List<String> functions;
@@ -129,7 +129,7 @@ class LyricsSpec {
     this.primary,
     this.secondary,
     this.scene,
-    this.code,
+    this.list,
     this.dialog,
   });
 
@@ -142,7 +142,7 @@ class LyricsSpec {
   final LyricsScene? scene;
 
   /// Set exactly when [kind] is [LyricsSkinKind.code].
-  final LyricsCode? code;
+  final LyricsList? list;
 
   /// Set exactly when [kind] is [LyricsSkinKind.dialog].
   final LyricsDialog? dialog;

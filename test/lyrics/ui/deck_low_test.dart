@@ -44,16 +44,16 @@ final _code = ResolvedLyricsStyle(
   LyricsStyle.code,
   skin: LyricsSpec(
     kind: LyricsSkinKind.code,
-    code: LyricsCode(
+    list: LyricsList(
       light: (
         background: [_paper],
         text: 0xFFFFFF,
-        primary: null,
+        artist: null,
         secondary: null,
         function: null,
         code: null,
         comment: null,
-        accent: null,
+        primary: null,
         line: null,
         pattern: null,
       ),

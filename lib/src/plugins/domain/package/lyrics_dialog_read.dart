@@ -1,5 +1,5 @@
 import 'json_read.dart';
-import 'lyrics_code_read.dart';
+import 'lyrics_list_read.dart';
 import 'lyrics_spec.dart';
 import 'seekbar_field_read.dart';
 import 'seekbar_limits.dart';

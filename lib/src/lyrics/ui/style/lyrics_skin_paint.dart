@@ -62,7 +62,7 @@ Widget lyricsSkinTrack(
 /// back to the app's.
 Widget lyricsSkinFace(LyricsSpec? skin, Widget child) {
   // A code skin sets its own rows; the app's font stays behind them.
-  final family = skin == null || skin.code != null
+  final family = skin == null || skin.list != null
       ? null
       : lyricsSkinFamily(skin.font);
   if (family == null) return child;

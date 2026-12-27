@@ -91,32 +91,32 @@ typedef CodePalette = ({
 class CodeDrawing {
   const CodeDrawing({
     this.skin,
-    this.code = const LyricsCode(),
+    this.list = const LyricsList(),
     this.face = _jetBrains,
   });
 
   factory CodeDrawing.of(LyricsSpec? skin) => CodeDrawing(
     skin: skin,
-    code: skin?.code ?? const LyricsCode(),
+    list: skin?.list ?? const LyricsList(),
     face: codeFace(skin?.font ?? LyricsSkinFont.sans),
   );
 
   /// The installed spec, by which its files are found.
   final LyricsSpec? skin;
-  final LyricsCode code;
+  final LyricsList list;
   final CodeFace face;
 
   /// The paths of the pictures it brings.
-  List<String> get art => [?code.caretImage, ...code.pictures];
+  List<String> get art => [?list.caretImage, ...list.pictures];
 
   List<String> get functions =>
-      code.functions.isEmpty ? codeFunctions : code.functions;
+      list.functions.isEmpty ? codeFunctions : list.functions;
 
   /// Null: the colours are the theme's.
   CodePalette? palette(ColorScheme scheme) {
     final colours = scheme.brightness == Brightness.dark
-        ? code.dark ?? code.light
-        : code.light;
+        ? list.dark ?? list.light
+        : list.light;
     if (colours == null) return null;
     Color rgb(int value) => Color(0xFF000000 | value);
     final grounds = [for (final g in colours.background) rgb(g)];
@@ -126,13 +126,13 @@ class CodeDrawing {
     final measured = [
       for (final g in [
         ...bare,
-        ...codeTexturedGrounds(bare, code.texture, colours.pattern),
+        ...codeTexturedGrounds(bare, list.texture, colours.pattern),
       ])
         rgb(g),
     ];
     final beside = [
       ...measured,
-      if (code.activeLine != CodeActiveLine.marker) ?line,
+      if (list.activeLine != CodeActiveLine.marker) ?line,
     ];
     // The readers cannot know what a theme role is.
     Color side(SkinColor? colour, double least, [List<Color>? on]) {
@@ -160,11 +160,11 @@ class CodeDrawing {
       grounds: grounds,
       measured: measured,
       text: text,
-      name: side(colours.primary, 3),
+      name: side(colours.artist, 3),
       call: side(colours.function, 3),
       code: side(colours.code, 3),
       comment: side(colours.comment, 4.5),
-      accent: side(colours.accent, 3, [for (final g in bare) rgb(g)]),
+      accent: side(colours.primary, 3, [for (final g in bare) rgb(g)]),
       line: line,
       pattern: colours.pattern == null ? null : rgb(colours.pattern!),
       faintest: faintest > 1 ? 1 : faintest,

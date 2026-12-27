@@ -285,14 +285,14 @@ void main() {
   });
 
   group('code', () {
-    (LyricsCode, List<String>) code(Map<String, Object?> block) {
+    (LyricsList, List<String>) code(Map<String, Object?> block) {
       final warnings = <SkinWarning>[];
       final spec = readLyricsSpec(
         {'kind': 'code', ...block},
         kinds: {LyricsSkinKind.code},
         onWarning: warnings.add,
       )!;
-      return (spec.code!, [for (final w in warnings) w.path]);
+      return (spec.list!, [for (final w in warnings) w.path]);
     }
 
     test('nothing said is the built-in style', () {
@@ -429,7 +429,7 @@ void main() {
       final (read, warned) = code({
         'colors': {'background': '#101010', 'accent': '#111111'},
       });
-      expect(read.light!.accent, isNull);
+      expect(read.light!.primary, isNull);
       expect(warned, ['lyrics.colors.accent']);
     });
 
