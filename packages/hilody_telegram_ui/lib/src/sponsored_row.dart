@@ -322,7 +322,7 @@ class _SponsoredRowState extends State<SponsoredRow>
   /// A video with sound plays first; its click opens nothing yet.
   void _soundTap() {
     if (entry.busy) return;
-    if (!_refused(post.url)) unawaited(entry.card.clicked(media: true));
+    unawaited(entry.card.clicked(media: true));
     _fullScreen();
   }
 

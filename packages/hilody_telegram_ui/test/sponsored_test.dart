@@ -679,8 +679,8 @@ void main() {
         app.ads([
           ad(
             1,
-            url: bad,
             // The link of the text is refused on its own, whatever the post's.
+            url: way == 'link in the text' ? 'https://example.com/a' : bad,
             message: 'Xem t.me/x nhé',
             links: const [TgTextLink(4, 6, bad)],
             media: kind == null ? null : TgAdMedia(kind, file(app, 1, pixel)),
@@ -696,7 +696,7 @@ void main() {
       }
     });
 
-    testWidgets('on a video of a refused link plays it, and no more', (
+    testWidgets('on a video of a refused link plays it, and opens no link', (
       tester,
     ) async {
       final app = FakeSponsoredApp();
@@ -710,12 +710,14 @@ void main() {
       final feed = await showAds(tester, app);
       await tapAt(tester, find.bySemanticsLabel(RegExp('Mở toàn màn hình')));
       expect(find.text('PLAYER'), findsOneWidget);
-      expect(app.telegram.clicked, isEmpty);
+      // It opened the video, which is a click whatever the link is.
+      expect(app.telegram.clicked.single.media, isTrue);
+      expect(app.telegram.clicked.single.fullscreen, isFalse);
       for (final tap in [find.bySemanticsLabel(RegExp('^Video của')), button]) {
         await tapAt(tester, tap.last);
         expect(find.text('Không mở được liên kết.'), findsOneWidget);
         expect(find.text('Mở liên kết này?'), findsNothing);
-        expect(app.telegram.clicked, isEmpty);
+        expect(app.telegram.clicked, hasLength(1));
         expect(app.opened, isEmpty);
         ScaffoldMessenger.of(tester.element(find.text('PLAYER')))
             .removeCurrentSnackBar();
