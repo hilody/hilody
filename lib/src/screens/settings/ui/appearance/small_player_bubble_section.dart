@@ -58,38 +58,31 @@ class _SmallPlayerBubbleSectionState
       title: Text(l10n.settingsSmallPlayerBubble),
       children: [
         Padding(
-          padding: const EdgeInsets.all(KSpace.x4),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ExcludeSemantics(child: Text(l10n.settingsSmallPlayerButtons)),
-              const KGap(KSpace.x2),
-              KSegmented<BubbleButtons>(
-                semanticLabel: l10n.settingsSmallPlayerButtons,
-                value: buttons,
-                onChanged: (next) =>
-                    ref.read(bubbleButtonsProvider.notifier).set(next),
-                segments: [
-                  KSegment(
-                    value: BubbleButtons.none,
-                    label: l10n.settingsSmallPlayerButtonsNone,
-                    icons: const [KIcons.pause, KIcons.close],
-                  ),
-                  KSegment(
-                    value: BubbleButtons.next,
-                    label: l10n.settingsSmallPlayerButtonsNext,
-                    icons: const [KIcons.pause, KIcons.skipNext, KIcons.close],
-                  ),
-                  KSegment(
-                    value: BubbleButtons.both,
-                    label: l10n.settingsSmallPlayerButtonsBoth,
-                    icons: const [
-                      KIcons.skipPrevious,
-                      KIcons.pause,
-                      KIcons.skipNext,
-                      KIcons.close,
-                    ],
-                  ),
+          padding: const EdgeInsets.symmetric(horizontal: KSpace.x4),
+          child: KSegmentedRow<BubbleButtons>(
+            title: l10n.settingsSmallPlayerButtons,
+            value: buttons,
+            onChanged: (next) =>
+                ref.read(bubbleButtonsProvider.notifier).set(next),
+            segments: [
+              KSegment(
+                value: BubbleButtons.none,
+                label: l10n.settingsSmallPlayerButtonsNone,
+                icons: const [KIcons.pause, KIcons.close],
+              ),
+              KSegment(
+                value: BubbleButtons.next,
+                label: l10n.settingsSmallPlayerButtonsNext,
+                icons: const [KIcons.pause, KIcons.skipNext, KIcons.close],
+              ),
+              KSegment(
+                value: BubbleButtons.both,
+                label: l10n.settingsSmallPlayerButtonsBoth,
+                icons: const [
+                  KIcons.skipPrevious,
+                  KIcons.pause,
+                  KIcons.skipNext,
+                  KIcons.close,
                 ],
               ),
             ],
@@ -186,10 +179,12 @@ class _SliderRow extends StatelessWidget {
               alignment: WrapAlignment.spaceBetween,
               spacing: KSpace.x3,
               children: [
-                Text(title),
+                Text(title, style: theme.textTheme.bodyLarge),
                 Text(
                   value,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ],
             ),
