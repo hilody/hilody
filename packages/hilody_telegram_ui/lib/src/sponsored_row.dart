@@ -33,6 +33,15 @@ const _accents = [
 /// What a tap asked to open.
 typedef _Click = ({bool media, bool fullscreen, String? link});
 
+/// Whether [url] is a web link the app refuses to open, as it has a name before
+/// the host: the app's `isExternalLink`, which this package cannot import.
+bool _refused(String url) {
+  final uri = sponsoredUri(url);
+  return uri != null &&
+      uri.scheme != 'tg' &&
+      (uri.userInfo.isNotEmpty || uri.authority.contains('@'));
+}
+
 /// Reports the click of [entry], asks when the link wants it, opens it. One at
 /// a time. Also used by the full screen page.
 Future<void> openSponsoredClick(
@@ -49,6 +58,11 @@ Future<void> openSponsoredClick(
   final route = ModalRoute.of(context);
   final messenger = ScaffoldMessenger.maybeOf(context);
   bool left() => feed.disposed || route?.isActive == false;
+  // Before the report: no click is counted for what will not open.
+  if (_refused(link ?? entry.card.post.url)) {
+    showAppSnackBarOn(messenger, strings.openFailed);
+    return;
+  }
   entry.busy = true;
   feed.changed();
   try {
@@ -212,13 +226,17 @@ class _SponsoredRowState extends State<SponsoredRow>
     // The list, not the row: a list that moves lets no pointer through.
     final target = (Scrollable.maybeOf(context)?.context ?? context)
         .findRenderObject();
-    return [shown.top + 1, shown.center.dy, shown.bottom - 1].every((y) {
+    final view = View.of(context).viewId;
+    // Every part, not only the ends: a snack bar leaves a gap under it that the
+    // last line can show in. Less apart than a bar or a bubble is tall.
+    final steps = (shown.height / KSpace.x6).ceil();
+    return [
+      for (var i = 0; i <= steps; i++)
+        for (final x in [shown.left + 1, shown.center.dx, shown.right - 1])
+          Offset(x, shown.top + 1 + (shown.height - 2) * i / steps),
+    ].every((point) {
       final hit = HitTestResult();
-      WidgetsBinding.instance.hitTestInView(
-        hit,
-        Offset(shown.center.dx, y),
-        View.of(context).viewId,
-      );
+      WidgetsBinding.instance.hitTestInView(hit, point, view);
       return hit.path.any((entry) => entry.target == target);
     });
   }
