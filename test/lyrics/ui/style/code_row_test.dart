@@ -1549,6 +1549,47 @@ void main() {
     );
   });
 
+  testWidgets('the code style said as a skin paints the same pixels on the '
+      'lyrics screen', (tester) async {
+    Future<List<int>> shot(LyricsSpec? skin) async {
+      active = ValueNotifier(1);
+      clock.value = _s(6);
+      await pump(tester, skin: skin, translation: 'Đi đi');
+      await tester.pumpAndSettle();
+      final layer =
+          tester.binding.renderViews.single.debugLayer! as OffsetLayer;
+      final bytes = await tester.runAsync(() async {
+        final image = await layer.toImage(
+          const Rect.fromLTWH(0, 0, 1200, 1800),
+        );
+        final data = await image.toByteData();
+        image.dispose();
+        return data!.buffer.asUint8List();
+      });
+      await tester.pumpWidget(const SizedBox());
+      return bytes!;
+    }
+
+    final builtin = await shot(null);
+    expect(
+      await shot(
+        const LyricsSpec(
+          kind: LyricsSkinKind.list,
+          font: LyricsSkinFont.jetbrainsMono,
+          align: LyricsSkinAlign.start,
+          list: LyricsList(
+            reveal: LyricsReveal.type,
+            statement: codeDefaultStatement,
+            comment: codeDefaultComment,
+            numbers: true,
+            activeLine: CodeActiveLine.band,
+          ),
+        ),
+      ),
+      builtin,
+    );
+  });
+
   test('the ground paints what stands still of each texture, again only when '
       'it changes', () {
     CodeGroundPainter ground(CodeTexture? texture, [int colour = 0]) =>
