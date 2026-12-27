@@ -1,7 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/library/ui/info/open_song_info.dart';
 import 'package:hilody/src/library/ui/info/song_info_actions.dart';
 import 'package:hilody/src/library/ui/info/song_info_view.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/state/track_info_providers.dart';
 import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody/src/shell/ui/chat_host_shell.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,14 +20,17 @@ final _title = find.descendant(
 );
 
 void main() {
-  testWidgets('two quick taps on the title open one song info', (tester) async {
+  // A tap cannot do it: the navigator swallows the second one. A swipe and
+  // Alt+Enter call this directly.
+  testWidgets('song info asked for twice in a row is one page', (tester) async {
     final c = await pumpRouteApp(tester);
     openChatPage(c.read(routerProvider));
     await tester.pumpAndSettle();
     await tapPill(tester);
-    final at = tester.getCenter(_title.first);
-    await tester.tapAt(at);
-    await tester.tapAt(at);
+    final info = await c.read(trackInfoProvider(const TrackId(1)).future);
+    final context = tester.element(routePage);
+    unawaited(openSongInfo(context, info!));
+    unawaited(openSongInfo(context, info));
     await tester.pumpAndSettle();
     expect(find.byType(SongInfoView), findsOneWidget);
     await systemBack(tester);
