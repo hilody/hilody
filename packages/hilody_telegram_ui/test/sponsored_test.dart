@@ -828,6 +828,50 @@ void main() {
       }
     });
 
+    testWidgets('has the letter when the picture cannot be read', (
+      tester,
+    ) async {
+      final app = FakeSponsoredApp();
+      // Too big to be read.
+      const photo = TgFile(
+        chat: channel,
+        message: 1,
+        documentId: 1,
+        size: 9 * 1024 * 1024,
+        mimeType: 'image/png',
+      );
+      app.ads([ad(1, photo: photo)]);
+      final feed = await showAds(tester, app);
+      await tapAt(tester, find.byType(KMoreButton));
+      expect(find.byType(Image), findsNothing);
+      expect(find.text('N'), findsOneWidget);
+      await done(tester, feed);
+    });
+
+    testWidgets('follows a theme that changes while it is open', (
+      tester,
+    ) async {
+      final app = FakeSponsoredApp()..ads([ad(1)]);
+      final feed = await showAds(tester, app);
+      await tapAt(tester, find.byType(KMoreButton));
+      await show(
+        tester,
+        RepaintBoundary(
+          key: shotKey,
+          child: ChannelList(feed: feed),
+        ),
+        brightness: Brightness.dark,
+      );
+      await settle(tester);
+      final letter = find.text('N');
+      expect(
+        tester.widget<Text>(letter).style!.color,
+        Theme.of(tester.element(letter)).colorScheme.onSurfaceVariant,
+      );
+      expect(Theme.of(tester.element(letter)).brightness, Brightness.dark);
+      await done(tester, feed);
+    });
+
     testWidgets('tells who the sponsor is', (tester) async {
       for (final size in [phone, desktop]) {
         final (_, feed) = await open(tester, const [], size: size);

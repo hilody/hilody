@@ -312,7 +312,8 @@ class _SponsoredRowState extends State<SponsoredRow>
     final chosen = await showSelectionPicker<bool>(
       context,
       anchor: _more,
-      title: _menuHead(label),
+      // Its own context: the theme may change while the menu is open.
+      title: Builder(builder: (context) => _menuHead(context, label)),
       selected: null,
       options: [
         if (post.sponsorInfo != null || post.additionalInfo != null)
@@ -344,7 +345,7 @@ class _SponsoredRowState extends State<SponsoredRow>
 
   /// The message the menu is about: its small picture, or the first letter of
   /// its title.
-  Widget _menuHead(String label) {
+  Widget _menuHead(BuildContext context, String label) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final letter = ExcludeSemantics(
