@@ -11763,7 +11763,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsPlaceSmallScreens.
   ///
   /// In en, this message translates to:
-  /// **'On small screens, On the cover, Under the cover and Under the title show as Card.'**
+  /// **'On small screens, lyrics show as Card.'**
   String get lyricsPlaceSmallScreens;
 
   /// No description provided for @lyricsPlaceCard.

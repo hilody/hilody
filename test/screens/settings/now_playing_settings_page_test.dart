@@ -91,7 +91,7 @@ void main() {
       size: const Size(400, 1400),
     );
     final note = find.textContaining('small screens');
-    expect(note, findsOneWidget);
+    expect(find.text('On small screens, lyrics show as Card.'), findsOneWidget);
     await h.container
         .read(lyricsNowPlayingPlaceProvider.notifier)
         .set(LyricsNowPlayingPlace.card);

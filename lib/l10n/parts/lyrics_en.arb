@@ -71,7 +71,7 @@
   "@lyricsStyleUsing": {"placeholders": {"name": {"type": "String"}}},
   "lyricsHiddenNotice": "Lyrics hidden until the next song. Reopen in ⋮.",
   "lyricsPlaceHint": "Only the phone's Now Playing changes. The lyrics screen stays as it is.",
-  "lyricsPlaceSmallScreens": "On small screens, On the cover, Under the cover and Under the title show as Card.",
+  "lyricsPlaceSmallScreens": "On small screens, lyrics show as Card.",
   "lyricsPlaceCard": "Card",
   "lyricsPlaceCover": "On the cover",
   "lyricsPlaceUnder": "Under the cover",

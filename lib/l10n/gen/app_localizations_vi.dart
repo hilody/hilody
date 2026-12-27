@@ -8096,7 +8096,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get lyricsPlaceSmallScreens =>
-      'Trên máy màn nhỏ, Trên bìa, Dưới bìa và Dưới tên tự hiện thành Thẻ.';
+      'Trên máy màn nhỏ, lời tự hiện thành Thẻ.';
 
   @override
   String get lyricsPlaceCard => 'Thẻ';

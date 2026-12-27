@@ -8924,7 +8924,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lyricsPlaceSmallScreens =>
-      'On small screens, On the cover, Under the cover and Under the title show as Card.';
+      'On small screens, lyrics show as Card.';
 
   @override
   String get lyricsPlaceCard => 'Card';
