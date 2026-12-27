@@ -728,8 +728,9 @@ Code: `hilody-cloud/packages/hilody_source_api/lib/src/cloud/browse/`,
     stands under the folders or under the empty line.
   - **Size:** the list's width (no padding on mobile, the card gutter on
     desktop) and as high as the row makes itself, so the row sizes and pads
-    itself. Only a row that takes all the height it is given (its build
-    failed, or it expands) is cut to 800 dp (`FiniteRow`,
+    itself. A row that fills any height (an `Align`, a `Column`) gets that of
+    its content; one whose content has none either (its build failed, or it
+    holds a list or a `LayoutBuilder`) is cut to 800 dp (`FiniteRow`,
     `folder/folder_insert_layout.dart`). A row that comes, goes or changes
     height above the song in view leaves that song where it is
     (`SteadySliverList`); at the start of the list it shows and moves the

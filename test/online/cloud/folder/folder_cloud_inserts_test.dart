@@ -87,6 +87,15 @@ List<String> _order(WidgetTester tester, List<String> names) {
   return shown..sort((a, b) => y(a).compareTo(y(b)));
 }
 
+ScrollPosition _position(WidgetTester tester) => tester
+    .state<ScrollableState>(
+      find.descendant(
+        of: find.byType(CustomScrollView),
+        matching: find.byType(Scrollable),
+      ),
+    )
+    .position;
+
 void main() {
   testWidgets('a source without rows keeps the fixed-height list', (
     tester,
@@ -485,6 +494,105 @@ void main() {
     });
   }
 
+  for (final (name, wrap) in <(String, Widget Function(Widget))>[
+    ('an Align', (card) => Align(child: card)),
+    ('a Column', (card) => Column(children: [card])),
+  ]) {
+    testWidgets('a row in $name is as high as its content', (tester) async {
+      final env = await pumpFolderCloudPage(
+        tester,
+        kind: _kind([]),
+        adapters: {'dav-1': _onePage(2)},
+      );
+      for (final height in [939.0, 120.0]) {
+        await _show(tester, env, [
+          FolderInsert(
+            beforeSong: 0,
+            key: const ValueKey('card'),
+            builder: (_) => wrap(SizedBox(height: height)),
+          ),
+        ]);
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(find.byType(FiniteRow)).height, height);
+      }
+    });
+  }
+
+  testWidgets('a row beside the one at the top of the view leaves that one '
+      'where it is', (tester) async {
+    final env = await pumpFolderCloudPage(
+      tester,
+      kind: _kind([]),
+      adapters: {'dav-1': _onePage(60)},
+    );
+    final card = _row('card', 0, height: 500);
+    final late = _row('late', 0, height: 100);
+    await _show(tester, env, [card]);
+    _position(tester).jumpTo(200);
+    await tester.pump();
+    final at = tester.getTopLeft(find.text('card')).dy;
+    for (final rows in [
+      [card, late],
+      [card],
+      [late, card],
+      [card, late],
+    ]) {
+      await _show(tester, env, rows);
+      expect(
+        tester.getTopLeft(find.text('card', skipOffstage: false)).dy,
+        moreOrLessEquals(at),
+        reason: '$rows',
+      );
+    }
+  });
+
+  testWidgets('a row taken out near the start leaves no gap above the songs', (
+    tester,
+  ) async {
+    final env = await pumpFolderCloudPage(
+      tester,
+      kind: _kind([]),
+      adapters: {'dav-1': _onePage(60)},
+    );
+    await _show(tester, env, [_row('card', 0, height: 300)]);
+    _position(tester).jumpTo(50);
+    await tester.pump();
+    env.container.read(_rowsProvider.notifier).set([]);
+    await tester.pump();
+    expect(_position(tester).pixels, 0);
+  });
+
+  testWidgets('scrolling up to rows that came late moves the songs by the '
+      'scroll alone', (tester) async {
+    final env = await pumpFolderCloudPage(
+      tester,
+      kind: _kind([]),
+      adapters: {'dav-1': _onePage(60)},
+    );
+    final position = _position(tester)..jumpTo(1500);
+    await tester.pump();
+    // Above the built items.
+    await _show(tester, env, [
+      _row('head', 0, height: 300),
+      _row('next', 3, height: 200),
+    ]);
+    final title = find.textContaining(RegExp(r'^Song \d+$'));
+    for (var moved = 0; moved < 1400; moved += 40) {
+      final name = tester.widget<Text>(title.at(1)).data!;
+      final before = tester.getTopLeft(find.text(name)).dy;
+      position.jumpTo(position.pixels - 40);
+      await tester.pump();
+      expect(
+        tester.getTopLeft(find.text(name, skipOffstage: false)).dy,
+        moreOrLessEquals(before + 40),
+        reason: '$name after $moved',
+      );
+    }
+    position.jumpTo(0);
+    await tester.pump();
+    expect(find.text('head'), findsOneWidget);
+  });
+
   testWidgets('a row without a height of its own gets 800 dp', (tester) async {
     final env = await pumpFolderCloudPage(
       tester,
@@ -495,7 +603,7 @@ void main() {
       FolderInsert(
         beforeSong: 0,
         key: const ValueKey('endless'),
-        builder: (_) => const SizedBox.expand(child: Text('endless')),
+        builder: (_) => ListView(children: const [Text('endless')]),
       ),
     ]);
     expect(tester.takeException(), isNull);

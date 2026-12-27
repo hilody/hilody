@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,12 +9,12 @@ import 'package:material_ui/material_ui.dart';
 /// row still reaches it.
 const double _probeHeight = 50000;
 
-/// What a row that does not size itself gets.
+/// What a row gets that fills any height and cannot tell that of its content.
 const double _fallbackHeight = 800;
 
-/// One row of a source in a list: as high as it wants to be, unless it takes
-/// all the height there is (a failed build, a row that expands), which would
-/// put the songs out of reach.
+/// One row of a source in a list: as high as its content. One without such a
+/// height (a failed build, a list) would put the songs out of reach, and gets
+/// [_fallbackHeight].
 class FiniteRow extends SingleChildRenderObjectWidget {
   const FiniteRow({super.key, super.child});
 
@@ -33,11 +32,23 @@ class _RenderFiniteRow extends RenderProxyBox {
     );
     if (child.size.height >= _probeHeight) {
       child.layout(
-        constraints.copyWith(maxHeight: _fallbackHeight),
+        constraints.copyWith(maxHeight: _contentHeight(child)),
         parentUsesSize: true,
       );
     }
     size = constraints.constrain(child.size);
+  }
+
+  /// The height of what [child] holds. An [Align] or a [Column] fills any
+  /// height that ends, and still has to show all of its content.
+  double _contentHeight(RenderBox child) {
+    var height = 0.0;
+    try {
+      height = child.getMaxIntrinsicHeight(constraints.maxWidth);
+    } catch (_) {
+      // Debug builds throw for what cannot tell, such as a list.
+    }
+    return height > 0 && height < _probeHeight ? height : _fallbackHeight;
   }
 }
 
@@ -96,22 +107,29 @@ class _RenderSteadySliverList extends RenderSliverList {
   static double _dy(RenderBox part) =>
       (part.parentData! as FlexParentData).offset.dy;
 
+  /// The parts as the last layout left them. Not read again before the next
+  /// one: a part that is new or has moved in its column has no offset yet.
+  List<(RenderBox, double, double)> _laidOut = const [];
+
   @override
   void performLayout() {
-    final top = constraints.scrollOffset;
-    // Read before the layout: the sizes and offsets are those on screen.
-    final before = top <= 0
-        ? const <(RenderBox, double)>[]
-        : [
-            for (final (part, at, end) in _parts())
-              if (end > top) (part, at),
-          ];
     super.performLayout();
-    if (before.isEmpty || geometry!.scrollOffsetCorrection != null) return;
-    final after = {for (final (part, at, _) in _parts()) part: at};
-    for (final (part, was) in before) {
+    final before = _laidOut;
+    if (geometry!.scrollOffsetCorrection case final by?) {
+      // The list found out where it starts and is laid out again from there:
+      // what is on screen has the same place in the view, at new offsets.
+      _laidOut = [
+        for (final (part, at, end) in before) (part, at + by, end + by),
+      ];
+      return;
+    }
+    _laidOut = _parts().toList();
+    final top = constraints.scrollOffset;
+    if (top <= 0) return;
+    final after = {for (final (part, at, _) in _laidOut) part: at};
+    for (final (part, was, end) in before) {
       final now = after[part];
-      if (now == null) continue;
+      if (end <= top || now == null) continue;
       // Never past the start of the page.
       final by = math.max(now - was, -top);
       if (by.abs() > Tolerance.defaultTolerance.distance) {
