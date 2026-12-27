@@ -9,18 +9,19 @@ import '../../../../playback/domain/skin_style_origin.dart';
 import '../../../../playback/state/seek_bar_style_provider.dart';
 
 /// The parameter rows of one built-in style, each a [KSegmentedRow] over the
-/// stored tuning; [write] changes one key. Resetting is the sheet header's one
-/// ↺, never a row's.
+/// stored tuning; [write] changes one key. Resetting is the one ↺ of the
+/// block's head, never a row's. [inline] is the shape of the whole block (see
+/// [KSegmentedRow]).
 ///
 /// [SeekStyleRows.skin] builds the rows of a skin style instead: its origin is
-/// what the skin declares and a row the skin fixes is a locked row with its
-/// reason.
+/// what the skin declares and a row the skin fixes is a locked row.
 class SeekStyleRows {
   SeekStyleRows({
     required this.l10n,
     required this.style,
     required this.tuning,
     required this.write,
+    required this.inline,
   }) : skinOrigin = null,
        installId = null,
        _changed = tuning
@@ -33,6 +34,7 @@ class SeekStyleRows {
     required String this.installId,
     required this.tuning,
     required this.write,
+    required this.inline,
   }) : style = skinOrigin.base,
        _changed = skinOrigin.changedKeys(tuning, installId).toSet();
 
@@ -44,6 +46,7 @@ class SeekStyleRows {
   final SkinStyleOrigin? skinOrigin;
   final String? installId;
   final void Function(String key, Enum value) write;
+  final bool inline;
 
   final Set<String> _changed;
 
@@ -194,41 +197,29 @@ class SeekStyleRows {
     String? description,
   }) {
     final reason = skinOrigin?.reasons[key];
-    if (reason != null) {
-      return KSegmentedRow<T>(
-        title: title,
-        value: value,
-        onChanged: (_) {},
-        segments: [
-          for (final e in labels.entries)
-            KSegment<T>(value: e.key, label: e.value),
-        ],
-        locked: KLockedValue(
-          label: switch (reason) {
-            LockReason.skinEffects => l10n.settingsSeekBarLockedOff,
-            LockReason.imageThumb => l10n.skinsSeekBarLockedImage,
-            LockReason.lottieThumb => l10n.skinsSeekBarLockedLottie,
-          },
-          reason: switch (reason) {
-            LockReason.skinEffects =>
-              key == 'feedback'
-                  ? l10n.skinsSeekBarLockedWaveEffect
-                  : l10n.skinsSeekBarLockedFlatEffect,
-            LockReason.imageThumb => l10n.skinsSeekBarLockedImageReason,
-            LockReason.lottieThumb => l10n.skinsSeekBarLockedLottieReason,
-          },
-        ),
-      );
-    }
     return KSegmentedRow<T>(
       title: title,
       value: value,
       description: description,
+      inline: inline,
       onChanged: (v) => write(key, v),
       segments: [
         for (final e in labels.entries)
           KSegment<T>(value: e.key, label: e.value),
       ],
+      locked: switch (reason) {
+        null => null,
+        // The value the skin fixes is the reason itself.
+        LockReason.skinEffects => KLockedValue(
+          label: l10n.skinsSeekBarColourOwn,
+        ),
+        LockReason.imageThumb => KLockedValue(
+          label: l10n.skinsSeekBarLockedImage,
+        ),
+        LockReason.lottieThumb => KLockedValue(
+          label: l10n.skinsSeekBarLockedLottie,
+        ),
+      },
     );
   }
 }

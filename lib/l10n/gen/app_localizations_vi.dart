@@ -767,6 +767,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playbackStopAndClear => 'Dừng phát';
 
   @override
+  String get playbackBubbleShow => 'Hiện trình phát';
+
+  @override
+  String get playbackBubbleChangeStyle => 'Đổi kiểu';
+
+  @override
   String get playbackStoppedAnnouncement => 'Đã dừng phát';
 
   @override
@@ -5263,7 +5269,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsRootAppearanceDesc =>
-      'Chủ đề, ngôn ngữ, màu, chữ, thanh tua, tab';
+      'Chủ đề, ngôn ngữ, màu, chữ, thanh tua, kiểu lời, tab';
 
   @override
   String get settingsRootLibrary => 'Thư viện';
@@ -5286,7 +5292,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsRootLyricsDesc =>
-      'Hiển thị lời, tìm và lưu lời, nguồn lời, dịch';
+      'Phiên âm, tìm và lưu lời, nguồn lời, dịch';
 
   @override
   String get settingsRootPlugins => 'Plugin';
@@ -5432,12 +5438,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsAppearanceDisplayTitle => 'Hiển thị';
 
   @override
-  String get settingsAppearanceNowPlayingCover => 'Bìa Now Playing';
-
-  @override
-  String get settingsCoverSection => 'Kiểu bìa';
-
-  @override
   String get settingsCoverHint =>
       'Chỉ đổi màn Đang phát trên điện thoại. Mini player, danh sách và thông báo giữ bìa vuông. Bài không có ảnh bìa vẫn giữ kiểu, với ảnh mặc định.';
 
@@ -5473,6 +5473,34 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsAppearanceSeekBar => 'Thanh tua';
+
+  @override
+  String get settingsNowPlaying => 'Now Playing';
+
+  @override
+  String get settingsNowPlayingCover => 'Bìa';
+
+  @override
+  String get settingsNowPlayingLyrics => 'Lời';
+
+  @override
+  String settingsNowPlayingValue(String cover, String lyrics) {
+    return 'Bìa: $cover · Lời: $lyrics';
+  }
+
+  @override
+  String settingsStripPosition(String name, int index, int count) {
+    return '$name, $index trên $count';
+  }
+
+  @override
+  String get settingsStripBack => 'Cuộn sang trái';
+
+  @override
+  String get settingsStripForward => 'Cuộn sang phải';
+
+  @override
+  String get settingsSeekBarAllTitle => 'Tất cả kiểu thanh tua';
 
   @override
   String get settingsAppearanceWindowFrame => 'Khung cửa sổ của hệ thống';
@@ -5532,7 +5560,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsSeekBarStylesHint =>
-      'Dùng ở Now Playing và màn lời. Mini player và thanh phát nhạc giữ thanh phẳng.\n\nChạm để dùng ngay. Chạm lần nữa kiểu đang dùng hoặc chạm giữ bất kỳ kiểu nào để tuỳ chỉnh riêng kiểu đó.';
+      'Dùng ở Now Playing và màn lời. Mini player và thanh phát nhạc giữ thanh phẳng.\n\nChạm để dùng ngay. Chạm giữ một kiểu để dùng và mở Tuỳ chỉnh của kiểu đó.';
 
   @override
   String get settingsSeekBarFallbackMark => 'Kiểu dự phòng';
@@ -5557,15 +5585,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsSeekBarFallbackNoWave => 'Không cần dạng sóng';
 
   @override
-  String settingsSeekBarCustomiseTitle(String style) {
-    return 'Tuỳ chỉnh · $style';
-  }
-
-  @override
   String get settingsSeekBarCustomiseClose => 'Đóng';
-
-  @override
-  String get settingsSeekBarSheetSubline => 'Kiểu có sẵn';
 
   @override
   String get settingsSeekBarDescBars => 'Vạch đứng vẽ từ dạng sóng của bài.';
@@ -5604,22 +5624,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get settingsSeekBarFallbackSwitch => 'Kiểu dự phòng ★';
-
-  @override
-  String get settingsSeekBarFallbackSwitchOn =>
-      'Đang dùng khi bài chưa có dạng sóng. Luôn cần một kiểu dự phòng: bật ở kiểu khác để thay.';
-
-  @override
-  String get settingsSeekBarFallbackSwitchOff =>
-      'Dùng kiểu này khi bài chưa có dạng sóng. Không đổi kiểu đang chọn.';
-
-  @override
-  String settingsSeekBarFallbackMoved(String style) {
-    return '★ Kiểu dự phòng: $style.';
-  }
-
-  @override
   String get settingsSeekBarRowStroke => 'Nét';
 
   @override
@@ -5630,9 +5634,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsSeekBarOptDashes => 'Đoạn';
-
-  @override
-  String get settingsSeekBarInUse => 'Đang dùng:';
 
   @override
   String get settingsSeekBarTune => 'Tuỳ chỉnh';
@@ -5649,6 +5650,11 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String settingsSeekBarNoticeNoWave(String fallback, String style) {
     return 'Bài này chưa có dạng sóng nên đang hiện kiểu dự phòng ★ $fallback. $style sẽ hiện ở bài có dạng sóng.';
+  }
+
+  @override
+  String settingsSeekBarNoticeSampleWave(String style) {
+    return 'Đang xem bằng dạng sóng mẫu. Bài này chưa có dạng sóng nên khi phát sẽ hiện ★ $style.';
   }
 
   @override
@@ -6512,11 +6518,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsSeekBarColourMine => 'Màu của tôi';
 
   @override
-  String get settingsSeekBarColourMineDesc =>
-      'Dùng phần Màu ở trang Thanh tua. Thông số bên dưới không đổi.';
-
-  @override
-  String get settingsSeekBarLockedOff => 'Tắt';
+  String get settingsSeekBarColourMineDesc => 'Theo mục Màu ở cuối trang.';
 
   @override
   String settingsLibraryExcludedRescanning(String name) {
@@ -7996,7 +7998,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsStyleSetting => 'Kiểu lời';
 
   @override
-  String get lyricsStyleBuiltIn => 'Có sẵn';
+  String get lyricsStyleAll => 'Tất cả kiểu lời';
+
+  @override
+  String get lyricsSettingsRomanizeRow => 'Lời tiếng Nhật, Trung, Hàn';
 
   @override
   String get lyricsStyleList => 'Danh sách';
@@ -8075,18 +8080,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsHiddenNotice => 'Đã ẩn lời tới bài sau. Mở lại ở ⋮.';
 
   @override
-  String get lyricsPlaceSetting => 'Lời ở Đang phát';
-
-  @override
-  String get lyricsPlaceSection => 'Kiểu';
-
-  @override
   String get lyricsPlaceHint =>
       'Chỉ đổi màn Đang phát trên điện thoại. Màn lời bài hát không đổi.';
 
   @override
   String get lyricsPlaceSmallScreens =>
-      'Trên máy màn nhỏ, Trên bìa, Dưới bìa và Dưới tên tự hiện thành Thẻ.';
+      'Trên máy màn nhỏ, lời tự hiện thành Thẻ.';
 
   @override
   String get lyricsPlaceCard => 'Thẻ';
@@ -16245,38 +16244,32 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get skinsSeekBarColourOwnDesc =>
-      'Giữ màu skin đặt. Đổi màu ở trang Thanh tua không ảnh hưởng kiểu này.';
-
-  @override
-  String get skinsSeekBarColourRoleOnly =>
-      'Skin này không đặt màu riêng nên theo phần Màu ở trang Thanh tua.';
+      'Mục Màu ở cuối trang không đổi skin này.';
 
   @override
   String get skinsSeekBarRemove => 'Gỡ skin';
+
+  @override
+  String skinsSeekBarRemoveNamed(String style) {
+    return 'Gỡ skin $style';
+  }
+
+  @override
+  String skinsSeekBarUnreadableDialogTitle(String style) {
+    return 'Không đọc được “$style”';
+  }
+
+  @override
+  String get skinsSeekBarUnreadableClose => 'Đóng';
+
+  @override
+  String get skinsSeekBarUnreadableTitle => 'Không đọc được skin.';
 
   @override
   String get skinsSeekBarLockedImage => 'Ảnh của skin';
 
   @override
   String get skinsSeekBarLockedLottie => 'Lottie của skin';
-
-  @override
-  String get skinsSeekBarLockedWaveEffect =>
-      'Luôn tắt với skin: hiệu ứng là của skin.';
-
-  @override
-  String get skinsSeekBarLockedFlatEffect =>
-      'Luôn tắt với skin: hiệu ứng (con trỏ, hạt, toả sáng) là của skin.';
-
-  @override
-  String get skinsSeekBarLockedImageReason => 'Skin dùng con trỏ ảnh riêng.';
-
-  @override
-  String get skinsSeekBarLockedLottieReason =>
-      'Skin dùng con trỏ Lottie riêng.';
-
-  @override
-  String get skinsSeekBarUnreadableTitle => 'Không đọc được skin.';
 
   @override
   String get skinsSeekBarUnreadableBroken =>

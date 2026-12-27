@@ -19,14 +19,13 @@ import 'ui/ai/prompt_editor_page.dart';
 import 'ui/ai/skill_editor_page.dart';
 import 'ui/appearance/appearance_settings_page.dart';
 import 'ui/appearance/fonts/fonts_settings_page.dart';
-import 'ui/appearance/now_playing_cover_page.dart';
+import 'ui/appearance/now_playing_settings_page.dart';
 import 'ui/appearance/seek_bar_skins_page.dart';
 import 'ui/library/album_grouping_page.dart';
 import 'ui/library/artist_split_page.dart';
 import 'ui/library/genre_split_page.dart';
 import 'ui/library/library_settings_page.dart';
 import 'ui/library/removed_songs_page.dart';
-import 'ui/lyrics/lyrics_now_playing_page.dart';
 import 'ui/lyrics/lyrics_settings_page.dart';
 import 'ui/lyrics/lyrics_style_page.dart';
 import 'ui/lyrics/reading_settings_page.dart';
@@ -35,15 +34,21 @@ import 'ui/playback/playback_settings_page.dart';
 import 'ui/root/settings_root_page.dart';
 
 /// Locations of the Settings pages. A page's header back arrow leads to its
-/// parent: [fonts] and [seekBar] to [appearance], [reading] and
-/// [lyricsNowPlaying] to [lyrics], for example.
+/// parent: [fonts] and [seekBar] to [appearance], [reading] to [lyrics], for
+/// example.
 /// The plugin store and its repositories live in `PluginPaths`.
 abstract final class SettingsPaths {
   static const root = '/settings';
   static const appearance = '/settings/appearance';
   static const fonts = '/settings/appearance/fonts';
   static const seekBar = '/settings/appearance/seek-bar';
-  static const nowPlayingCover = '/settings/appearance/now-playing-cover';
+  static const seekBarAll = '$seekBar/all';
+  static const lyricsStyle = '$appearance/lyrics-style';
+  static const lyricsStyleAll = '$lyricsStyle/all';
+  static const nowPlaying = '$appearance/now-playing';
+
+  /// [nowPlaying] scrolled to the lyrics row.
+  static const nowPlayingLyrics = '$nowPlaying?section=lyrics';
   static const library = '/settings/library';
   static const artistSplit = '/settings/library/artist-split';
   static const genreSplit = '/settings/library/genre-split';
@@ -52,8 +57,6 @@ abstract final class SettingsPaths {
   static const playback = playbackSettingsLocation;
   static const lyrics = lyricsSettingsLocation;
   static const reading = lyricsReadingSettingsLocation;
-  static const lyricsStyle = '$lyrics/style';
-  static const lyricsNowPlaying = lyricsNowPlayingSettingsLocation;
   static const ai = aiSettingsLocation;
   static const aiTools = aiSettingsToolsLocation;
   static const aiPrompts = '$aiSettingsLocation/prompts';
@@ -86,12 +89,38 @@ GoRoute buildSettingsRoute() => GoRoute(
           pageBuilder: (_, s) => _page(s, const FontsSettingsPage()),
         ),
         GoRoute(
+          path: 'now-playing',
+          pageBuilder: (_, s) => _page(
+            s,
+            NowPlayingSettingsPage(
+              atLyrics: s.uri.queryParameters['section'] == 'lyrics',
+            ),
+          ),
+        ),
+        GoRoute(
           path: 'now-playing-cover',
-          pageBuilder: (_, s) => _page(s, const NowPlayingCoverPage()),
+          redirect: (_, _) => SettingsPaths.nowPlaying,
+        ),
+        GoRoute(
+          path: 'lyrics-style',
+          pageBuilder: (_, s) => _page(s, const LyricsStylePage()),
+          routes: [
+            GoRoute(
+              path: 'all',
+              pageBuilder: (_, s) => _page(s, const LyricsStylePage(all: true)),
+            ),
+          ],
         ),
         GoRoute(
           path: 'seek-bar',
           pageBuilder: (_, s) => _page(s, const SeekBarSkinsPage()),
+          routes: [
+            GoRoute(
+              path: 'all',
+              pageBuilder: (_, s) =>
+                  _page(s, const SeekBarSkinsPage(all: true)),
+            ),
+          ],
         ),
       ],
     ),
@@ -129,13 +158,11 @@ GoRoute buildSettingsRoute() => GoRoute(
           path: 'reading',
           pageBuilder: (_, s) => _page(s, const ReadingSettingsPage()),
         ),
-        GoRoute(
-          path: 'style',
-          pageBuilder: (_, s) => _page(s, const LyricsStylePage()),
-        ),
+        // Old places of pages that moved under Appearance.
+        GoRoute(path: 'style', redirect: (_, _) => SettingsPaths.lyricsStyle),
         GoRoute(
           path: 'now-playing',
-          pageBuilder: (_, s) => _page(s, const LyricsNowPlayingPage()),
+          redirect: (_, _) => SettingsPaths.nowPlayingLyrics,
         ),
       ],
     ),

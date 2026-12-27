@@ -604,7 +604,7 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
     final isSettled = _settled.value;
     final covered = _stage > 0 && isSettled;
 
-    return PopScope(
+    final panel = PopScope(
       canPop: !isUp,
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -722,6 +722,8 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
         },
       ),
     );
+    // Also while it follows a finger or closes: the floating player makes way.
+    return KFloatingCover(active: isUp, child: panel);
   }
 }
 

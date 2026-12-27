@@ -90,6 +90,20 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     page), its blocks rise from halfway to the screen edge and fade in
     (`KMotion.dockArrive`, 350 ms); a strip that was already there stays. Only
     transform and opacity; at once with animations off.
+- **Floating small player** (`appearance.small_player` = `bubble`; phone only,
+  no settings row yet): the dock has no card, and `router/ui/bubble_layer.dart`
+  lays `BubblePlayer` over the root navigator from `MaterialApp.builder`, under
+  one `KFloatingFloorScope`. The router keeps its place in the tree whatever the
+  pill does.
+  - It stands above every `KFloatingFloor`: the dock (outside `DockSlot`, so a
+    fold lowers it), the chat composer and notice card, the `KFabMenu` button
+    and SnackBars.
+  - `bubble_visibility.dart` hides it under a `PopupRoute`, the lyrics screen
+    and a `KPullPageRoute` shown as a box; `TopRoutes`
+    (`GoRouter(observers:)`) tells what each navigator has on top. Also hidden
+    while the sidebar is open, on the first run, and under a `KFloatingCover`
+    (Now Playing until another page lies over it, an open menu or suggestion
+    list, a large web page).
 - **Desktop shell (`desktop_shell.dart`, `desktop_top_bar.dart`, `player_bar.dart`):**
   - Layout: `DesktopHistoryInput` wraps `DesktopTopBar`, main
     `Row[Expanded(Stack[Offstage(leftRegion), DesktopNowPlayingOverlay]), RightPanelHost]`,
@@ -390,7 +404,7 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   `MenuItemId.translate` (enabled via `translateMenuAvailableProvider`; `T` on
   desktop) + Pro-badged `MenuItemId.visualEffects` after lyrics; on the phone
   also "Hide lyrics" / "Show lyrics" (no Hide with nothing playing) and
-  "Lyrics in Now Playing…", which opens `LyricsNowPlayingPage` over Now Playing; go-to rows
+  "Lyrics in Now Playing…", which opens `NowPlayingSettingsPage` at its lyrics row over Now Playing; go-to rows
   close Now Playing via `beforeNavigate`. It always opens: without the song's
   data within a second it holds only the rows that need none, and a player
   collapsed during the wait gets no menu.
@@ -462,8 +476,9 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   `AppColorRow` (colour source picker), pure
   black (hidden in Light), motion toggle, fonts (`/settings/appearance/fonts`,
   `docs/fonts.md`), text scale (`textScaleSteps`), seek bar
-  (`/settings/appearance/seek-bar`, [seek-bar.md](seek-bar.md)), on the phone
-  the Now Playing cover kind (`/settings/appearance/now-playing-cover`), desktop
+  (`/settings/appearance/seek-bar`, [seek-bar.md](seek-bar.md)), lyrics style
+  (`/settings/appearance/lyrics-style`), on the phone Now Playing
+  (`/settings/appearance/now-playing`, [lyrics.md](lyrics.md)), desktop
   window-frame placeholder, and `LibraryTabsSection`.
 - **About (`about_settings_page.dart`):** edition header, `hilodyLicenseId`,
   open-source licenses, and `nativeVersionsProvider`.
@@ -493,4 +508,9 @@ and `right_panel.dart` (`library.number_style` in
 | `app.motion` | `motionSetting` / `appMotionProvider` | `true` (`false` disables animations and transitions) |
 | `app.text_scale` | `textScaleSetting` / `appTextScaleProvider` | `100` (snapped to `textScaleSteps`: `80..150`) |
 | `appearance.now_playing_cover` | `nowPlayingCoverSetting` / `nowPlayingCoverProvider` | `square` (`square`, `bleed`, `arc`, `disc`, `turntable`; an unknown name is `square`) |
+| `appearance.small_player` | `smallPlayerSetting` / `smallPlayerProvider` | `card` (`card`, `bubble`) |
+| `appearance.bubble_buttons` | `bubbleButtonsSetting` / `bubbleButtonsProvider` | `none` (`none`, `next`, `both`) |
+| `appearance.bubble_hide_after` | `bubbleHideAfterSetting` / `bubbleHideAfterProvider` | `3` seconds; `0` never; else the nearest of 2 3 4 5 7 10 15 |
+| `appearance.bubble_fade` | `bubbleFadeSetting` / `bubbleFadeProvider` | `40` percent, `0..80` in steps of 10 |
+| `appearance.bubble_place` | `bubblePlaceSetting` / `bubblePlaceProvider` | right edge, height `0.72`; written when the finger lifts |
 | `shell.right_panel` | `rightPanelSetting` / `rightPanelProvider` | `RightPanelKind.closed` (`closed`, `queue`, `chat`) |

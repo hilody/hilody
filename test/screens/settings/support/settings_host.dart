@@ -80,6 +80,10 @@ Future<SettingsHarness> pumpSettings(
 
   /// Replaces the in-memory store (a test that needs writes to fail).
   MemorySettingsStore? store,
+
+  /// False when something on the page never stops moving (the preview clock
+  /// with animations on).
+  bool settle = true,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -144,6 +148,6 @@ Future<SettingsHarness> pumpSettings(
   if (locale.languageCode != 'en') {
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
   }
-  await tester.pumpAndSettle();
+  if (settle) await tester.pumpAndSettle();
   return SettingsHarness(container, store, router);
 }

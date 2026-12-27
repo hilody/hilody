@@ -212,7 +212,7 @@ Audio file / .lrc ──► Rust read_embedded_lyrics / lrc_file_read
 |---|---|---|
 | `lyrics.font_scale` | `medium` | `small`, `medium`, `large` (`LyricsFontScale`) |
 | `lyrics.align` | `style` | `style` (left, or two sides in the chat style), `start`, `center` (`LyricsAlign`); a stored `start` or `center` is kept |
-| `lyrics.style` | `list` | `list`, `chat`, `route`, `code`, `dialog` (`LyricsStyle`) or `skin:<installId>` (`LyricsStyleChoice`); picked on `/settings/lyrics/style` |
+| `lyrics.style` | `list` | `list`, `chat`, `route`, `code`, `dialog` (`LyricsStyle`) or `skin:<installId>` (`LyricsStyleChoice`); picked on `/settings/appearance/lyrics-style` |
 | `lyrics.hint` | `false` | Code: what is not sung yet of the sung line shows faintly |
 | `lyrics.chat_reply` | `false` | Chat: the translation as a reply bubble |
 | `lyrics.auto_return` | `off` | `off`, `s3`, `s5`, `s10` (`LyricsAutoReturn`) |
@@ -708,24 +708,31 @@ the previous availability. Errors are reported through `DictStatus`.
 - **Settings › Lyrics (`lib/src/screens/settings/ui/lyrics/`):**
   - Deep-link locations declared in `lib/src/lyrics/ui/lyrics_settings_link.dart`
     so `lyrics/` never imports `screens/`: `/settings/lyrics`,
-    `?section=sources`, `?section=translation`, `/settings/lyrics/reading`,
-    `/settings/lyrics/now-playing` and `/settings/plugins?kind=lyrics`;
-    `/settings/lyrics/style` (`LyricsStylePage`: one card per style, applied at
-    once with Undo) is a `SettingsPaths` constant only.
+    `?section=sources`, `?section=translation`, `/settings/lyrics/reading`
+    and `/settings/plugins?kind=lyrics`.
     `LyricsSettingsPage` waits for `lyricsSourcesLoadedProvider` (`revealReady`)
     before scrolling to a deep-linked section.
-  - Sections in order: `LyricsDisplaySection` (a link to
-    `LyricsStylePage`, 4 live pickers, a link to transliteration settings, on the mobile shell the link to
-    `LyricsNowPlayingPage`, and a mobile keep-awake `SoonRow`), `LyricsFindSection` (`lyrics.auto_search`
+  - Sections in order: `LyricsReadingSection` (the link to transliteration
+    settings), `LyricsFindSection` (`lyrics.auto_search`
     switch, `lyrics.local_first` picker, `SoonRow` auto-save),
     `LyricsSourcesSection` (reorderable toggle list with pinned `playing-source`
     row + lyrics plugins, and add-source link), `lyricsWhereSection` (`SoonRow`
     desktop floating / mobile lock screen), `LyricsTranslationSection` (see
     [lyrics-translation.md](lyrics-translation.md)), `lyricsSpeechSection`
     (`SoonRow` speech-to-lyrics).
-  - `LyricsNowPlayingPage` (also opened from the Now Playing ⋮ menu, on the
-    root navigator) has one preview card per place and applies the choice at
-    once.
+  - `LyricsStylePage` (Settings › Appearance › Lyrics style,
+    `/settings/appearance/lyrics-style`): the styles in one `KPreviewStrip`,
+    applied at once with Undo, with what the chosen one does and its own
+    switches in the same frame; under it `LyricsDisplaySection`, the rows every
+    style shares (alignment, text size, dimming, auto return, the mobile
+    keep-awake `SoonRow`). `/settings/appearance/lyrics-style/all` is the grid
+    of every style; a choice there applies and goes back.
+  - `NowPlayingSettingsPage` (Settings › Appearance › Now Playing, phone,
+    `/settings/appearance/now-playing`): the cover kind and where the lyrics
+    go, one row of cards each. The Now Playing ⋮ menu opens it on the root
+    navigator at the lyrics row (`?section=lyrics` does the same by location).
+  - The old locations `/settings/lyrics/style`, `/settings/lyrics/now-playing`
+    and `/settings/appearance/now-playing-cover` redirect to the new pages.
   - `ReadingSettingsPage` at `/settings/lyrics/reading` controls transliteration
     by language, text size, source and on-device dictionaries. With the AI
     plugin as source, `ReadingPluginRow` chooses the plugin of every song;
