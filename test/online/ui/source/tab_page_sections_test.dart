@@ -4,15 +4,17 @@ import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/state/search/online_play.dart';
 import 'package:hilody/src/online/ui/source/tab_page.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
-import 'package:hilody_ui/hilody_ui.dart' show KMediaCard;
+import 'package:hilody_ui/hilody_ui.dart' show KMediaCard, buildHilodyTheme;
 import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/domain/contract/online_page.dart';
 import 'package:hilody/src/online/ui/rows/online_card_row.dart';
-import 'package:material_ui/material_ui.dart' show Brightness;
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/online/state/browse/browse_queue.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../packages/hilody_ui/test/support/finders.dart'
     show byIconButton;
-import '../../state/browse/browse_fixtures.dart' show call;
+import '../../state/browse/browse_test_support.dart';
 import 'source_page_support.dart';
 
 PageSection _shelf(int n) => PageSection(
@@ -280,4 +282,72 @@ void main() {
       expect(find.byType(OnlineCardRow), findsWidgets);
     });
   }
+
+  testWidgets('the end of a paged sections tab asks the script for next, and '
+      'the new section joins the play queue', (tester) async {
+    tester.view.physicalSize = const Size(412, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final rig = BrowseRig(
+      overrides: [
+        nowPlayingProvider.overrideWith((ref) => const Stream.empty()),
+      ],
+    )..open();
+    await tester.pump();
+    rig.client.homes.single.answer(homeTabs(['History']));
+    await tester.pump();
+    PageSection day(String title, int n) => PageSection(
+      title: title,
+      layout: SectionLayout.list,
+      cards: [for (var i = 0; i < n; i++) track('$title$i')],
+    );
+    rig.client.pages.single.answer(
+      pageOk(
+        OnlinePage(
+          sections: [for (var d = 0; d < 4; d++) day('d$d', 5)],
+          next: 'older',
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: rig.container,
+        child: MaterialApp(
+          locale: const Locale('vi'),
+          localizationsDelegates: [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: buildHilodyTheme(brightness: Brightness.light),
+          home: const Scaffold(
+            body: TabPage(pageKey: browseKey, index: 0, sourceName: 'Audius'),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(rig.client.pages, hasLength(1));
+
+    final scroll = find.byType(CustomScrollView);
+    await tester.drag(scroll, const Offset(0, -3000));
+    await tester.pump();
+    expect(rig.client.pages.last.next, 'older');
+    expect(rig.client.pages, hasLength(2));
+    await tester.drag(scroll, const Offset(0, -3000));
+    await tester.pump();
+    expect(find.text('Đang tải thêm…'), findsOneWidget);
+
+    rig.client.pages.last.answer(
+      pageOk(OnlinePage(sections: [day('older', 2)])),
+    );
+    await tester.pump();
+    await tester.drag(scroll, const Offset(0, -3000));
+    await tester.pump();
+    expect(find.text('Hết danh sách'), findsOneWidget);
+    expect(
+      browseQueueCards(rig.loaded(0)).map((c) => c.id),
+      containsAll(['older0', 'older1']),
+    );
+  });
 }

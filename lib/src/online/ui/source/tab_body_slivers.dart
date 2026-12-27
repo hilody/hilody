@@ -53,16 +53,28 @@ List<Widget> tabBodySlivers(
 }) {
   final refresh = tab.refreshFailure;
   final body = switch (tab.content) {
-    TabSections(:final sections) => _sectionSlivers(
-      context,
-      tab,
-      sections,
-      listKey: listKey,
-      page: page,
-      onPlay: onPlay,
-      onSeeAll: onSeeAll,
-      lazy: lazy,
-    ),
+    TabSections(:final sections) => [
+      ..._sectionSlivers(
+        context,
+        tab,
+        sections,
+        listKey: listKey,
+        page: page,
+        onPlay: onPlay,
+        onSeeAll: onSeeAll,
+        lazy: lazy,
+      ),
+      // Only a tab that pages says so at its end.
+      if (tab.seenNext.isNotEmpty)
+        SliverToBoxAdapter(
+          child: FlatTabFooter(
+            tab: tab,
+            installId: installId,
+            sourceName: sourceName,
+            onRetry: onRetry,
+          ),
+        ),
+    ],
     TabFlat flat =>
       flat.cards.isEmpty && tab.next == null
           ? const <Widget>[]
