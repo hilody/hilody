@@ -5,6 +5,7 @@ import 'package:flutter_inappwebview_platform_interface/flutter_inappwebview_pla
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hilody/src/ai/ui/chat_host.dart';
 import 'package:hilody/src/online/data/link/link_pattern_match.dart';
 import 'package:hilody/src/online/data/run/online_browse_client.dart';
@@ -186,6 +187,27 @@ void main() {
     await progress();
     expect(rebuilt, 0);
     expect(find.text('Song 10'), findsOneWidget);
+  });
+
+  _test('back from a plugin page the strip stays, only what comes back rises', (
+    tester,
+  ) async {
+    final rig = await _Rig.pump(tester, song: true);
+    await rig.open();
+    await rig.minimise();
+    final router = GoRouter.of(tester.element(find.byType(MobileShell)));
+    unawaited(router.push<void>(PluginPaths.plugin(sourceId)));
+    await _settle(tester);
+    expect(find.byType(KMorphStrip), findsOneWidget);
+    expect(find.byType(MiniPlayer), findsNothing);
+
+    router.pop();
+    await tester.pump();
+    final strip = tester.getRect(find.byType(KMorphStrip));
+    final mini = tester.getRect(find.byType(MiniPlayer));
+    await _settle(tester);
+    expect(tester.getRect(find.byType(KMorphStrip)), strip);
+    expect(tester.getRect(find.byType(MiniPlayer)).top, lessThan(mini.top));
   });
 
   _test('a dialog while the new page slides up is shown', (tester) async {
@@ -535,6 +557,35 @@ void main() {
     }
     await rig.expand();
     expect(_page, findsOneWidget);
+  });
+
+  _test('a folded dock hides the strip, and is whole again before the page '
+      'shrinks into it', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final read = find.semantics.byLabel(RegExp('music\\.example\\.com'));
+    final rig = await _Rig.pump(tester);
+    await rig.open();
+    await rig.minimise();
+    tester.view.physicalSize = const Size(400, 600);
+    rig.tabs.router.go('/settings');
+    await _settle(tester);
+    final strip = tester.getRect(_strip);
+    expect(read, findsOne);
+
+    await tester.dragFrom(const Offset(200, 250), const Offset(0, -80));
+    await _settle(tester);
+    expect(tester.getRect(_strip).top, greaterThan(strip.top));
+    expect(read, findsNothing);
+    await tester.tapAt(tester.getCenter(_strip));
+    await _settle(tester);
+    expect(_page, findsNothing, reason: 'a hidden strip takes no tap');
+
+    unawaited(rig.host.open(sourceId, Uri.parse(_album)));
+    await _settle(tester);
+    expect(_page, findsOneWidget);
+    await rig.minimise();
+    expect(tester.getRect(_strip), strip);
+    semantics.dispose();
   });
 
   _test('each strip pulls up its own page', (tester) async {
