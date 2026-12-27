@@ -12,11 +12,11 @@ live in [docs/integration-tests.md](integration-tests.md).
 
 | Job | Command | What it runs |
 |---|---|---|
-| `Static checks` | `tool/check static` | `merge_arb --check`, `check_reuse`, `check_names`, `flutter gen-l10n`, `flutter analyze`, `dart analyze` (architecture plugin), `check_architecture.dart`, `tool/architecture_lint` tests |
+| `Static checks` | `tool/check static` | `merge_arb --check`, `check_reuse`, `check_names`, `flutter gen-l10n`, `flutter analyze`, `dart analyze` (architecture plugin), `check_architecture.dart`, `tool/architecture_lint` tests; then `pubspec.lock` must be unchanged |
 | `App tests (I/6)` | `tool/check app-tests I/6` | Deterministic round-robin sharding (`find test -name '*_test.dart' \| LC_ALL=C sort`); shard 1 saves the `sqlite3` hook cache |
 | `hilody_ui tests` | `tool/check ui-tests` | `(cd packages/hilody_ui && flutter test)` |
-| `Source package tests` | `tool/check source-tests` | The tests of every source package (`source_packages` of `tool/check`), each from its folder, also after a red one |
 | `Rust` | `tool/check_rust` | Cargokit patch check, `unsafe` grep, `cargo fmt`, `audit`, `deny`, `test`, `clippy -D warnings` (`HILODY_PLUGIN_REPO` unset so compat test skips) |
+| `Source pin` | (inline in `ci.yml`) | The `&cloud-ref` of `pubspec.yaml` is a commit on `main` of `hilody-cloud` ([cloud.md](cloud.md)) |
 | `Gate` | Checks all five jobs | Required check; uses `if: always()` (never `!cancelled()`) so cancelled or skipped upstream jobs turn Gate red |
 
 `.github/workflows/warm-cache.yml` runs on pushes to `dev` (and
@@ -29,12 +29,10 @@ pinned Rust toolchain version identical across `flake.nix`, `ci.yml`,
 Add the `repeat-tests` label to a PR to trigger
 `.github/workflows/repeat-tests.yml` (`tool/repeat_tests.sh`):
 
-- Repeats every added, modified, or renamed `test/**/*_test.dart` and
-  `packages/<source package>/test/**/*_test.dart` file in the PR (the source
-  packages are `source_packages` of `tool/repeat_tests.sh`; `packages/hilody_ui`
-  tests are excluded).
-- If the PR modifies `.github/repeat-tests.txt`, the test files listed there
-  (same folders) are added and an optional `runs: <1..50>` overrides the 20-run default.
+- Repeats every added, modified, or renamed `test/**/*_test.dart` file in the PR
+  (`packages/hilody_ui` tests are excluded).
+- If the PR modifies `.github/repeat-tests.txt`, the test files listed there are added and an
+  optional `runs: <1..50>` overrides the 20-run default.
 - Splits runs across 4-10 runners (at most 5 runs per runner, 10 min per-run
   timeout) and merges results into a summary.
 

@@ -227,25 +227,6 @@ void main() {
           isEmpty,
         );
       });
-
-      test('hilody_source_api importing the app is reported', () {
-        write('packages/hilody_source_api/lib/x.dart', "import 'package:app/hilody.dart';\n");
-        final out = check().$2;
-        expect(out, contains('packages/hilody_source_api/lib/x.dart'));
-        expect(out, contains('hilody_source_api may not import the app'));
-      });
-
-      test('a source package importing the app is reported', () {
-        const names = ['hilody_subsonic', 'hilody_webdav'];
-        for (final name in names) {
-          write('packages/$name/lib/x.dart', "import 'package:app/hilody.dart';\n");
-        }
-        final out = check().$2;
-        for (final name in names) {
-          expect(out, contains('packages/$name/lib/x.dart'));
-          expect(out, contains('$name may not import the app'));
-        }
-      });
     });
 
     group('source package doors', () {
