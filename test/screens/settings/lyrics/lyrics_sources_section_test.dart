@@ -195,6 +195,34 @@ void main() {
     expect(find.text('Source 6'), findsOneWidget);
   });
 
+  testWidgets('the fold row is a button of its own, open or closed', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _open(tester, [for (var i = 1; i <= 7; i++) _row(i)]);
+    expect(
+      tester.getSemantics(find.text('Show all 7 sources')),
+      isSemantics(
+        label: 'Show all 7 sources',
+        hasExpandedState: true,
+        isExpanded: false,
+        hasTapAction: true,
+      ),
+    );
+    await tester.tap(find.text('Show all 7 sources'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(find.text('Show less')),
+      isSemantics(
+        label: 'Show less',
+        hasExpandedState: true,
+        isExpanded: true,
+        hasTapAction: true,
+      ),
+    );
+    handle.dispose();
+  });
+
   testWidgets('five sources are not folded', (tester) async {
     await _open(tester, [for (var i = 1; i <= 5; i++) _row(i)]);
     expect(find.text('Source 5'), findsOneWidget);

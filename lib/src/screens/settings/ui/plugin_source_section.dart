@@ -123,16 +123,18 @@ class _PluginSourceSectionState extends ConsumerState<PluginSourceSection> {
             ),
           ),
         if (long)
-          Semantics(
-            expanded: _all,
-            child: SetupRowFrame(
-              leading: Icon(_all ? KIcons.expand : KIcons.collapse),
-              title: Text(
-                _all
-                    ? l10n.settingsSourcesShowLess
-                    : l10n.settingsSourcesShowAll(rows.length),
+          MergeSemantics(
+            child: Semantics(
+              expanded: _all,
+              child: SetupAddRow(
+                icon: _all ? KIcons.expand : KIcons.collapse,
+                label: Text(
+                  _all
+                      ? l10n.settingsSourcesShowLess
+                      : l10n.settingsSourcesShowAll(rows.length),
+                ),
+                onTap: () => setState(() => _all = !_all),
               ),
-              onTap: () => setState(() => _all = !_all),
             ),
           ),
         SetupAddRow(
