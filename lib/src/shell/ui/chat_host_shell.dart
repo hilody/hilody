@@ -33,6 +33,11 @@ String? pageUnderChat(GoRouter router) {
   return router.routerDelegate.currentConfiguration.last.matchedLocation;
 }
 
+/// Whether the chat was opened from Now Playing as a page of its own. Kept from
+/// the opening: Now Playing leaves by itself when the queue ends, and the pages
+/// under it stay under the chat.
+bool _overNowPlaying = false;
+
 /// Shows the phone's chat page once: pushed when it is not open, brought back
 /// to the top when pages or sheets are over it, left alone when it is on top.
 void openChatPage(GoRouter router) {
@@ -40,6 +45,7 @@ void openChatPage(GoRouter router) {
     unawaited(_popToChat(router));
     return;
   }
+  _overNowPlaying = nowPlayingRouteOpen;
   router.push(chatPath);
 }
 
@@ -103,12 +109,12 @@ class ChatHostShell implements ChatHost {
     }
     final navigator = _router().routerDelegate.navigatorKey.currentState;
     if (navigator == null) return;
-    // With Now Playing under the chat, "Go to" has more than the chat to
-    // leave.
+    // Opened over Now Playing, the chat has more pages under it, and "Go to"
+    // has to leave them too.
     unawaited(
       showChatQueueSheet(
         navigator.context,
-        beforeNavigate: nowPlayingRouteOpen
+        beforeNavigate: _overNowPlaying
             ? () => leaveRootPages(navigator)
             : null,
       ),
@@ -139,6 +145,8 @@ class ChatHostShell implements ChatHost {
     final under = locationUnderChat(router);
     final wasOpen = _ref.read(nowPlayingPanelProvider).open;
     void go() {
+      // Coming Back, the chat is straight over the shell.
+      _overNowPlaying = false;
       if (under == null || !isSettingsLocation(location)) {
         _ref.read(chatReturnProvider.notifier).clear();
         _ref.read(nowPlayingPanelProvider.notifier).close();
@@ -160,9 +168,9 @@ class ChatHostShell implements ChatHost {
       _watchReturn(router);
     }
 
-    // With Now Playing under the chat, the pages below it are left first, and
-    // one that asks may keep the user there.
-    if (nowPlayingRouteOpen) {
+    // The pages under Now Playing are left first, and one that asks may keep
+    // the user there.
+    if (_overNowPlaying) {
       fromShell(router, go);
     } else {
       go();

@@ -137,8 +137,9 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     shell page pushed over `/chat` duplicates the navigator keys; a page that
     asks first is waited for, and nothing is navigated if the user stays. With
     the shell on top it all runs at once. The chat's Settings links and the
-    "Go to" of its queue do this only while a `NowPlayingRoute` is open under
-    it; a chat opened straight over the shell goes there at once.
+    "Go to" of its queue do this only when it was opened from a
+    `NowPlayingRoute`, even one that has left since; a chat opened straight
+    over the shell goes there at once.
   - Settings › Appearance › Mini player (`small_player_page.dart`, the row
     shows on the phone only) chooses the style and, for the bubble, the
     buttons, the tuck delay and the fade. Its sliders write when let go. While

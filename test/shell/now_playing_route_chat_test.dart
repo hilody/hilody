@@ -4,6 +4,7 @@ import 'package:hilody/hilody.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/ui/chat_page_mobile.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/ui/queue/queue_row.dart';
 import 'package:hilody/src/screens/now_playing/ui/queue_panel.dart';
 import 'package:hilody/src/shell/ui/chat_host_shell.dart';
@@ -16,9 +17,13 @@ import '../library/ui/support/ui_harness.dart' show unmountApp;
 import 'support/now_playing_route_support.dart';
 
 /// Unsaved edit, the pill, Now Playing, then "Ask AI": the chat is on top.
-Future<ProviderContainer> _chatOverEdit(WidgetTester tester) async {
+Future<ProviderContainer> _chatOverEdit(
+  WidgetTester tester, {
+  bool Function()? hasTrack,
+}) async {
   final c = await pumpRouteApp(
     tester,
+    hasTrack: hasTrack,
     overrides: [
       askAiEntryOverride,
       queueViewProvider.overrideWith(
@@ -103,6 +108,23 @@ void main() {
     expect(find.byType(EditPage), findsNothing);
     expect(topLocation(c), '/settings/ai');
     expect(tester.takeException(), isNull);
+    await systemBack(tester);
+    expect(topLocation(c), '/chat');
+    await unmountApp(tester);
+  });
+
+  testWidgets('settings from the chat after the song ended: the edit still '
+      'asks', (tester) async {
+    var playing = true;
+    final c = await _chatOverEdit(tester, hasTrack: () => playing);
+    playing = false;
+    c.invalidate(hasCurrentTrackProvider);
+    await tester.pumpAndSettle();
+    await _chatSettings(tester);
+    await tester.tap(find.text('Keep'));
+    await tester.pumpAndSettle();
+    expect(find.text('edited'), findsOneWidget);
+    expect(topLocation(c), '/');
     await unmountApp(tester);
   });
 
