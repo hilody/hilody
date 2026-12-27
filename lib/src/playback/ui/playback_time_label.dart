@@ -1,9 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../../foundation/format/duration_clock.dart';
+import '../domain/playback_views.dart';
 import '../state/playback_position_provider.dart';
 import '../state/playback_providers.dart';
 import '../state/playback_scrub_provider.dart';
@@ -87,6 +90,28 @@ Duration? watchPlayingLength(WidgetRef ref) {
     trackInfoProvider(track).select((i) => i.value?.durationMs),
   );
   return ms == null ? null : Duration(milliseconds: ms);
+}
+
+/// The position report for a bar at most [widthPx] physical pixels wide. The
+/// caller rebuilds only when the head has moved that far, not on every report.
+/// The steps split each second evenly, so whole seconds (the spoken value) are
+/// never late. An infinite width follows every report.
+PlaybackPosition? watchBarPosition(WidgetRef ref, double widthPx) {
+  ref.watch(
+    playbackPositionProvider.select((report) {
+      final p = report.value;
+      if (p == null || widthPx.isInfinite) return p;
+      final length = p.seekDuration?.inMicroseconds ?? 0;
+      // Steps a second: at most one a pixel, at least one.
+      final steps = length <= 0 ? 1 : math.max(1, widthPx * 1e6 ~/ length);
+      return (
+        p.entryId,
+        p.seekDuration,
+        p.position.inMicroseconds * steps ~/ Duration.microsecondsPerSecond,
+      );
+    }),
+  );
+  return ref.read(playbackPositionProvider).value;
 }
 
 /// Flat seek bar bound to the player: position in, `seek` out.

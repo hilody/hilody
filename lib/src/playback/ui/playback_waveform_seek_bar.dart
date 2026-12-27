@@ -126,14 +126,6 @@ class _PlaybackWaveformSeekBarState
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     ref.listen(playbackPositionProvider, (_, next) => landed(next.value));
-    final pos = ref.watch(playbackPositionProvider).value;
-    final position = pos?.position ?? Duration.zero;
-    final duration = pos?.seekDuration;
-    final positionEntry = pos?.entryId;
-    final scrubbed = ref.watch(
-      playbackScrubProvider.select((s) => scrubSecondsFor(s, positionEntry)),
-    );
-    final shown = scrubbed != null ? Duration(seconds: scrubbed) : position;
     final entry = ref.watch(nowPlayingProvider.select((n) => n.value?.entryId));
     final dpr = MediaQuery.devicePixelRatioOf(context);
     // Keep the current and next random skins pre-decoded while a seek bar is
@@ -208,6 +200,24 @@ class _PlaybackWaveformSeekBarState
             WaveformStatus.ready => KWaveformStatus.ready,
             WaveformStatus.none => KWaveformStatus.none,
           };
+    // A look that follows the music reads the loudness at the position, so it
+    // needs every report; the others move only with the head.
+    final thumb = render.skin?.skin.thumb;
+    final follows = isWave
+        ? thumb != null && (thumb.bounce != null || thumb.pulse > 0)
+        : main.needsWaveform;
+    final pos = watchBarPosition(
+      ref,
+      // No bar here is wider than the window.
+      follows ? double.infinity : MediaQuery.sizeOf(context).width * dpr,
+    );
+    final position = pos?.position ?? Duration.zero;
+    final duration = pos?.seekDuration;
+    final positionEntry = pos?.entryId;
+    final scrubbed = ref.watch(
+      playbackScrubProvider.select((s) => scrubSecondsFor(s, positionEntry)),
+    );
+    final shown = scrubbed != null ? Duration(seconds: scrubbed) : position;
     final trackId = entry ?? pos?.entryId;
     final label = l10n.playbackSeek;
     final value = duration == null
