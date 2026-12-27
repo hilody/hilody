@@ -43,7 +43,6 @@ String lyricStateTitle(AppLocalizations l10n, TrackLyrics lyrics) =>
       LyricsLoading() => '',
       LyricsShown(:final lyrics) => lyrics.synced ? '' : l10n.lyricsStatePlain,
       LyricsSearching() => l10n.lyricsSearchingTitle,
-      // No source was asked: every installed one is off.
       LyricsNotFound() => l10n.lyricsStateNotFound,
       LyricsNone(reason: LyricsNoneReason.autoOff) => l10n.lyricsStateNoneLocal,
       LyricsNone() || LyricsUnavailable() => l10n.lyricsStateNone,
