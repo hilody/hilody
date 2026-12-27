@@ -770,7 +770,7 @@ void main() {
     tester,
   ) async {
     final manifest = coded().installed!.manifest!;
-    expect(manifest.specOf<LyricsSpec>()!.code!.pictures, ['assets/b.png']);
+    expect(manifest.specOf<LyricsSpec>()!.list!.pictures, ['assets/b.png']);
     await tester.runAsync(() async {
       final bytes = await _green();
       Future<Uint8List> light(LyricsSceneFiles? files) async {
