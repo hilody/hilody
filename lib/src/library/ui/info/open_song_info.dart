@@ -33,8 +33,8 @@ class SongInfoOpen extends SongInfoResult {
   final String? extra;
 }
 
-/// The info route last opened. While it is active a second swipe or tap
-/// opens nothing; a route whose navigator is gone is not active, so this
+/// The info route last opened. While it is on top a second swipe or tap
+/// opens nothing; one left under other pages makes way for the new one. a route whose navigator is gone is not active, so this
 /// cannot stay stuck.
 Route<dynamic>? _openRoute;
 
@@ -82,7 +82,11 @@ Future<void> showSongInfo(
   VoidCallback? beforeNavigate,
   String? group,
 }) async {
-  if (_openRoute?.isActive ?? false) return;
+  final open = _openRoute;
+  if (open != null && open.isActive) {
+    if (open.isCurrent) return;
+    open.navigator?.removeRoute(open);
+  }
   final navigator = Navigator.of(context, rootNavigator: true);
   final root = navigator.context;
   final container = ProviderScope.containerOf(context, listen: false);
