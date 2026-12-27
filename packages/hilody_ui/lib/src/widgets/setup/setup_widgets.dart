@@ -15,6 +15,7 @@ export 'k_color_field_pair.dart';
 export 'k_color_picker.dart' show KColorPickerLabels, showKColorPicker;
 export 'k_color_source_picker.dart';
 export 'k_color_swatch.dart';
+export 'k_disclosure_head.dart';
 export 'k_customise_sheet_frame.dart';
 export 'k_locked_row.dart' show KLockedRow, KLockedValue;
 export 'k_seek_style_card.dart';
