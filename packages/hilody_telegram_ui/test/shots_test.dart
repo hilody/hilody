@@ -3,65 +3,16 @@
 library;
 
 import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
-import 'dart:ui' as ui;
 
-import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_telegram/hilody_telegram.dart';
 import 'package:hilody_telegram_ui/hilody_telegram_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'shot_support.dart';
 import 'support.dart';
 
-final _out = Platform.environment['BOT_SHOTS'];
-const _boundary = ValueKey('shot');
 const channel = (kind: TgChatKind.channel, id: 7);
-
-Future<void> _font(String family, List<String> files) async {
-  final loader = FontLoader(family);
-  for (final file in files) {
-    loader.addFont(
-      File(file).readAsBytes().then((b) => ByteData.sublistView(b)),
-    );
-  }
-  await loader.load();
-}
-
-/// The fonts of the app, so that widths are the real ones.
-Future<void> _loadFonts() async {
-  final config = jsonDecode(
-    File('../../.dart_tool/package_config.json').readAsStringSync(),
-  ) as Map<String, Object?>;
-  final icons = [
-    for (final p in (config['packages']! as List).cast<Map<String, Object?>>())
-      if (p['name'] == 'fluentui_system_icons') p['rootUri']! as String,
-  ].single;
-  await _font('Nunito', [
-    for (final w in ['Regular', 'Medium', 'Bold'])
-      '../../assets/fonts/Nunito-$w.ttf',
-  ]);
-  await _font('monospace', ['../../assets/fonts/JetBrainsMono-Regular.ttf']);
-  await _font('packages/fluentui_system_icons/FluentSystemIcons-Regular', [
-    '${Uri.parse(icons).toFilePath()}/lib/fonts/FluentSystemIcons-Regular.ttf',
-  ]);
-}
-
-Future<void> _shot(WidgetTester tester, String name) async {
-  final out = _out;
-  if (out == null) return;
-  final box = tester.renderObject<RenderRepaintBoundary>(find.byKey(_boundary));
-  await tester.runAsync(() async {
-    final image = await box.toImage();
-    final png = await image.toByteData(format: ui.ImageByteFormat.png);
-    image.dispose();
-    File('$out/$name.png')
-      ..createSync(recursive: true)
-      ..writeAsBytesSync(png!.buffer.asUint8List());
-  });
-}
 
 typedef _State = Future<Widget> Function(FakeApp app);
 typedef _Drive = Future<void> Function(WidgetTester tester, FakeApp app);
@@ -242,7 +193,7 @@ final _states = <String, (_State, _Drive?)>{
 };
 
 void main() {
-  setUpAll(_loadFonts);
+  setUpAll(loadFonts);
 
   for (final MapEntry(key: name, value: (build, drive)) in _states.entries) {
     for (final (suffix, size, text, keyboard, brightness) in [
@@ -259,7 +210,7 @@ void main() {
         final page = await build(app);
         await show(
           tester,
-          RepaintBoundary(key: _boundary, child: page),
+          RepaintBoundary(key: shotKey, child: page),
           size: size,
           text: text,
           keyboard: keyboard,
@@ -267,7 +218,7 @@ void main() {
         );
         await drive?.call(tester, app);
         expect(tester.takeException(), isNull);
-        await _shot(tester, '$name-$suffix');
+        await shot(tester, '$name-$suffix');
         await finish(tester, app);
       });
     }
