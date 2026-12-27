@@ -159,35 +159,41 @@ class SeekStyleTile extends StatelessWidget {
           ),
         ),
         const SizedBox(height: _nameGap),
+        // Room for two name lines is kept under the mark, so a row is one
+        // height whatever the names.
         SizedBox(
-          height: 2 * _line(context, _nameStyle(context, selected: true)),
-          child: ExcludeSemantics(
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  if (fallback)
-                    const WidgetSpan(
-                      alignment: PlaceholderAlignment.middle,
-                      child: SeekStyleFallbackStar(),
-                    ),
-                  TextSpan(text: title),
-                ],
+          height: seekStyleTileBelow(context) - _nameGap,
+          child: Column(
+            children: [
+              ExcludeSemantics(
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      if (fallback)
+                        const WidgetSpan(
+                          alignment: PlaceholderAlignment.middle,
+                          child: SeekStyleFallbackStar(),
+                        ),
+                      TextSpan(text: title),
+                    ],
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: style,
+                  strutStyle: StrutStyle.fromTextStyle(
+                    style,
+                    forceStrutHeight: true,
+                  ),
+                ),
               ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: style,
-              strutStyle: StrutStyle.fromTextStyle(
-                style,
-                forceStrutHeight: true,
+              SeekStyleMarkLine(
+                selected: selected,
+                status: status,
+                unreadable: unreadable,
               ),
-            ),
+            ],
           ),
-        ),
-        SeekStyleMarkLine(
-          selected: selected,
-          status: status,
-          unreadable: unreadable,
         ),
       ],
     );
