@@ -283,14 +283,14 @@ LyricsShown _words(String text, {int first = 0}) => LyricsShown(
 );
 
 /// The box of the pixels of the ball's colour on the page.
-Future<Rect?> _ballOn(WidgetTester tester) async {
+Future<Rect?> _ballOn(WidgetTester tester, {int colour = 0xFF4FB4}) async {
   final pixels = await _shot(tester);
   final width = tester.getSize(find.byKey(_shotKey)).width.round();
   Rect? found;
   for (var at = 0; at < pixels.length; at += 4) {
-    if (pixels[at] != 0xFF ||
-        pixels[at + 1] != 0x4F ||
-        pixels[at + 2] != 0xB4) {
+    if (pixels[at] != colour >> 16 ||
+        pixels[at + 1] != (colour >> 8 & 0xFF) ||
+        pixels[at + 2] != (colour & 0xFF)) {
       continue;
     }
     final pixel = Rect.fromLTWH(
@@ -362,6 +362,127 @@ void main() {
     expect(ball.center.dx, closeTo(word.center.dx, 2));
     expect(ball.bottom, lessThan(word.center.dy));
     expect(tester.getSize(find.byType(KTextSweep).first).height, 36);
+    // A word lights whole on its touch, not by its letters.
+    final sweep = tester.widget<KTextSweep>(find.byType(KTextSweep).first);
+    expect([
+      for (final s in sweep.spans) s.end - s.start,
+    ], everyElement(Duration.zero));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('animations off leave the deck without a ball, its words still '
+      'taking their turn', (tester) async {
+    final playback = LyricPlayback();
+    await _page(
+      tester,
+      resolved: _bouncing,
+      lyrics: _words('aa bb cc'),
+      playback: playback,
+      still: true,
+    );
+    playback.report(4600);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(await _ballOn(tester), isNull);
+    final sweep = tester.widget<KTextSweep>(find.byType(KTextSweep).first);
+    expect(sweep.position!.value, const Duration(milliseconds: 4600));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the ball of the deck clears the ground of the word being sung', (
+    tester,
+  ) async {
+    const yellow = 0xFFD54A;
+    await _page(
+      tester,
+      resolved: ResolvedLyricsStyle(
+        LyricsStyle.list,
+        skin: LyricsSpec(
+          kind: LyricsSkinKind.list,
+          list: LyricsList(
+            reveal: LyricsReveal.bounce,
+            light: _bouncing.skin!.list!.light,
+            activeWord: (
+              color: null,
+              mark: LyricsWordMark.pill,
+              markColor: const SkinRgbColor(yellow),
+            ),
+          ),
+        ),
+      ),
+      lyrics: _words('aa bb cc'),
+      playback: LyricPlayback()..report(4600),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    final ball = (await _ballOn(tester))!;
+    final ground = (await _ballOn(tester, colour: yellow))!;
+    expect(ball.bottom, lessThan(ground.top));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the room over a bouncing line is taken from that of its words', (
+    tester,
+  ) async {
+    final bare = ResolvedLyricsStyle(
+      LyricsStyle.list,
+      skin: const LyricsSpec(
+        kind: LyricsSkinKind.list,
+        list: LyricsList(reveal: LyricsReveal.bounce),
+      ),
+    );
+    const text = 'aaaaaa bbbbbb cccccc dddddd eeeeee ffffff';
+    for (var height = 96.0; height <= 150; height += 6) {
+      final host = await _page(
+        tester,
+        resolved: bare,
+        lyrics: _words(text),
+        height: height,
+      );
+      host.container.read(viewBox.notifier).set(readyView({text: 'Đi'}));
+      await turnTranslationOn(host.container);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+        tester.getRect(find.byType(BounceBall)).bottom -
+            tester.getTopLeft(find.byKey(_shotKey)).dy,
+        lessThanOrEqualTo(height),
+        reason: '$height',
+      );
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('on a page with one row of words the ball waits for the next to '
+      'roll in, not flying down to what is under them', (tester) async {
+    const text = 'aaaaaa bbbbbb cccccc dddddd';
+    final playback = LyricPlayback();
+    final host = await _page(
+      tester,
+      resolved: _bouncing,
+      lyrics: _words(text),
+      playback: playback,
+      height: 90,
+    );
+    host.container.read(viewBox.notifier).set(readyView({text: 'Đi'}));
+    await turnTranslationOn(host.container);
+    await tester.pump();
+    Future<Rect> at(int ms) async {
+      playback.report(ms);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+      return (await _ballOn(tester))!;
+    }
+
+    // Standing on the last word of the only row in sight.
+    final stands = await at(4700);
+    expect(stands.bottom, lessThan(_sungWord(tester, 7, 13).center.dy));
+    for (final ms in [5100, 5199]) {
+      final ball = await at(ms);
+      expect(ball.center.dx, closeTo(stands.center.dx, 1), reason: '$ms');
+      expect(ball.center.dy, closeTo(stands.center.dy, 1), reason: '$ms');
+    }
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -451,6 +572,13 @@ void main() {
     // Above the rows, and whole: they are cut, the ball is not.
     expect(ball.bottom, lessThan(word.top + 1));
     expect(ball.height, greaterThanOrEqualTo(5));
+    // Whole in the air too, over rows that have rolled.
+    playback.report(5550);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final flying = (await _ballOn(tester))!;
+    expect(flying.top, lessThan(ball.top - 3));
+    expect(flying.height, closeTo(ball.height, 1));
     await tester.pumpWidget(const SizedBox());
   });
 

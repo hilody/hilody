@@ -397,7 +397,7 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
                   position: still && !look.deckClocksStill ? null : position,
                   unsung: unsung,
                   sung: onSurface,
-                  atOnce: still,
+                  atOnce: still || look.lightsWholeWords,
                   mark: mark,
                 ),
           roll: LineRoll(
