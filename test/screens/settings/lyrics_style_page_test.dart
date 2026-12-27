@@ -295,6 +295,39 @@ void main() {
     });
   }
 
+  testWidgets('a skin says its own words under the row, not those of the style '
+      'it draws over', (tester) async {
+    InstalledLyricsSkinRecord skin(int n, String name, String words) =>
+        InstalledLyricsSkinRecord(
+          installId: 'skin-0000000000000000000000000000000$n',
+          name: name,
+          description: words,
+          spec: const LyricsSpec(kind: LyricsSkinKind.chat),
+          readPreview: null,
+          previewLight: null,
+          previewDark: null,
+          hasUpdate: false,
+        );
+    await pumpSettings(
+      tester,
+      location: SettingsPaths.lyricsStyle,
+      scaffold: true,
+      overrides: [
+        installedLyricsSkinsSourceProvider.overrideWith(
+          () => _Listed([
+            skin(1, 'Letters', 'Ink on paper.'),
+            skin(2, 'Notes', 'Chalk on a board.'),
+          ]),
+        ),
+      ],
+    );
+    await _tap(tester, 'Letters');
+    expect(find.text('Ink on paper.'), findsOneWidget);
+    await _tap(tester, 'Notes');
+    expect(find.text('Chalk on a board.'), findsOneWidget);
+    expect(find.text('Ink on paper.'), findsNothing);
+  });
+
   testWidgets('the appearance row names the style and opens its page', (
     tester,
   ) async {

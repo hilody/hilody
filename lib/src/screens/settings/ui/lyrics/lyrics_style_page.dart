@@ -36,21 +36,25 @@ String lyricsStyleName(AppLocalizations l10n, LyricsStyle style) =>
       LyricsStyle.dialog => l10n.lyricsStyleDialog,
     };
 
+/// The skin the lyrics are drawn with, null while a built-in style shows.
+InstalledLyricsSkinRecord? _drawnSkin(WidgetRef ref) {
+  final choice = ref.watch(lyricsStyleChoiceProvider);
+  if (ref.watch(resolvedLyricsStyleProvider).skin == null ||
+      choice is! SkinLyricsStyle) {
+    return null;
+  }
+  return ref
+      .watch(installedLyricsSkinsSourceProvider)
+      .value
+      ?.where((s) => s.installId == choice.installId)
+      .firstOrNull;
+}
+
 /// The name of the style the lyrics show in: a drawn skin is named, not the
 /// built-in style it draws over.
-String lyricsStyleInUseName(WidgetRef ref, AppLocalizations l10n) {
-  final resolved = ref.watch(resolvedLyricsStyleProvider);
-  final choice = ref.watch(lyricsStyleChoiceProvider);
-  final skin = resolved.skin == null || choice is! SkinLyricsStyle
-      ? null
-      : ref
-            .watch(installedLyricsSkinsSourceProvider)
-            .value
-            ?.where((s) => s.installId == choice.installId)
-            .firstOrNull
-            ?.name;
-  return skin ?? lyricsStyleName(l10n, resolved.style);
-}
+String lyricsStyleInUseName(WidgetRef ref, AppLocalizations l10n) =>
+    _drawnSkin(ref)?.name ??
+    lyricsStyleName(l10n, ref.watch(resolvedLyricsStyleProvider).style);
 
 /// Settings › Appearance › Lyrics style: the styles in one row, applied at
 /// once, then how any style shows the lyrics. With [all], the grid of every
@@ -105,6 +109,7 @@ class LyricsStylePage extends ConsumerWidget {
     final failed = ref.watch(lyricsSceneFailuresProvider);
     bool unreadable(InstalledLyricsSkinRecord skin) =>
         skin.spec == null || failed.contains(skin.scene?.id);
+    final ownWords = _drawnSkin(ref)?.description ?? '';
     final names = {
       for (final style in LyricsStyle.values)
         BuiltinLyricsStyle(style): lyricsStyleName(l10n, style),
@@ -207,6 +212,8 @@ class LyricsStylePage extends ConsumerWidget {
               StyleDescription(
                 waiting != null
                     ? l10n.lyricsStyleUnreadableNote(waiting.name)
+                    : ownWords.isNotEmpty
+                    ? ownWords
                     : switch (selected) {
                         LyricsStyle.list => l10n.lyricsStyleListDesc,
                         LyricsStyle.chat => l10n.lyricsStyleChatDesc,
