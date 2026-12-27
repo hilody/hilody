@@ -407,6 +407,14 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
 
     if (state.error != null && empty && !state.hasMore) {
       final l10n = AppLocalizations.of(context);
+      final own = state.trail.isEmpty
+          ? null
+          : kind.entry.folderErrorText?.call(
+              context,
+              uid: account.uid,
+              folderId: state.currentFolderId!,
+              error: state.error!,
+            );
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -416,8 +424,9 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
               announce: true,
               aboveDock: true,
               icon: KIcons.serverUnreachable,
-              title: l10n.cloudLoadError,
-              message: l10n.cloudFolderLoadErrorDetail(account.name),
+              title: own?.title ?? l10n.cloudLoadError,
+              message:
+                  own?.message ?? l10n.cloudFolderLoadErrorDetail(account.name),
               actions: [
                 KErrorAction(
                   label: l10n.onlineRetry,
@@ -444,10 +453,15 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
         );
       }
       final rows = _insertRows(_inserts(state)?[0]);
+      final words = state.trail.isEmpty
+          ? null
+          : kind.entry.folderEmptyText?.call(context);
       final nothing = KEmpty(
         aboveDock: rows.isEmpty,
         icon: KIcons.folders,
-        message: AppLocalizations.of(context).cloudFolderEmpty,
+        title: words?.title,
+        message:
+            words?.message ?? AppLocalizations.of(context).cloudFolderEmpty,
       );
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

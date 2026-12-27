@@ -5,7 +5,8 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show ProviderContainer, WidgetRef;
-import 'package:hilody_source_api/hilody_source_api.dart' show CloudSource;
+import 'package:hilody_source_api/hilody_source_api.dart'
+    show CloudSource, SourceError;
 
 import '../domain/license.dart';
 
@@ -450,6 +451,8 @@ class CloudSourceEntry {
     this.rootTop,
     this.rootEmpty,
     this.rootIsLibrary = false,
+    this.folderEmptyText,
+    this.folderErrorText,
   });
 
   final CloudSource source;
@@ -557,4 +560,20 @@ class CloudSourceEntry {
   /// the Library is not shown, even while the source still lists it, and the
   /// page is read again when one is added.
   final bool rootIsLibrary;
+
+  /// An empty folder below the root, in place of "empty folder". The rows of
+  /// [folderInserts] still follow. Null = the common line.
+  final ({String title, String message}) Function(BuildContext context)?
+  folderEmptyText;
+
+  /// The error page of the folder [folderId] below the root. Null, or an answer
+  /// of null = the common words. Not asked for a failure that has its own page:
+  /// offline, sign-in again, busy, a closed keyring.
+  final ({String title, String message})? Function(
+    BuildContext context, {
+    required String uid,
+    required String folderId,
+    required SourceError error,
+  })?
+  folderErrorText;
 }

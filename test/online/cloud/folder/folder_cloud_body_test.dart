@@ -3,6 +3,9 @@ import 'dart:ui' show SemanticsAction;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/online/ui/cloud/cloud_kinds.dart';
+import 'package:hilody/src/extension/state/registry_entries.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_search_controller.dart';
 import 'package:hilody/src/library/state/cloud/browse/folder_browse_controller.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_prefs_provider.dart';
@@ -17,6 +20,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../support/cloud_lock.dart';
 import '../../../support/fake_playback_commands.dart';
 import '../../../support/icon_button_finders.dart';
+import '../../../support/cloud_kinds.dart';
 import 'folder_cloud_test_support.dart';
 
 void main() {
@@ -1557,4 +1561,91 @@ void main() {
       expect(find.text('Folder 2'), findsOneWidget);
     });
   });
+
+  group("a source's own words", () {
+    for (final shell in [
+      (name: 'mobile', w: 412.0),
+      (name: 'desktop', w: 1300.0),
+    ]) {
+      for (final own in [true, false]) {
+        testWidgets('empty and failed folder, own=$own, ${shell.name}', (
+          tester,
+        ) async {
+          SourceError? failure;
+          await pumpFolderCloudPage(
+            tester,
+            width: shell.w,
+            textScale: 2,
+            kind: own ? _worded() : null,
+            adapters: {
+              'dav-1': FakeFolderBrowse(
+                onLevel: (folderId, _, _) async {
+                  if (folderId == null) {
+                    return const Ok(
+                      FolderBrowsePage(
+                        folders: [
+                          CloudFolder(id: 'Empty', name: 'Empty'),
+                          CloudFolder(id: 'Bad', name: 'Bad'),
+                        ],
+                        files: [],
+                      ),
+                    );
+                  }
+                  if (folderId == 'Bad') return Err(failure!);
+                  return const Ok(FolderBrowsePage(folders: [], files: []));
+                },
+              ),
+            },
+          );
+          await tester.tap(find.text('Empty'));
+          await tester.pumpAndSettle();
+          expect(
+            find.text('No songs here'),
+            own ? findsOneWidget : findsNothing,
+          );
+          expect(
+            find.text('Thư mục này trống.'),
+            own ? findsNothing : findsOneWidget,
+          );
+
+          for (final kind in [
+            SourceErrorKind.unreachable,
+            SourceErrorKind.notFound,
+          ]) {
+            await tester.binding.handlePopRoute();
+            await tester.pumpAndSettle();
+            failure = SourceError(kind);
+            await tester.tap(find.text('Bad'));
+            await tester.pumpAndSettle();
+            final worded = own && kind != SourceErrorKind.notFound;
+            expect(
+              find.text('Cannot read Bad'),
+              worded ? findsOneWidget : findsNothing,
+            );
+            expect(find.text('Thử lại'), findsOneWidget);
+          }
+        });
+      }
+    }
+  });
+}
+
+CloudKind _worded() {
+  final e = webdavKind.entry;
+  return CloudKind(
+    CloudSourceEntry(
+      source: e.source,
+      name: e.name,
+      shortName: e.shortName,
+      icon: e.icon,
+      hint: e.hint,
+      emptyText: e.emptyText,
+      accountPage: e.accountPage,
+      folderEmptyText: (_) => (title: 'No songs here', message: 'Only audio.'),
+      folderErrorText: (_, {required uid, required folderId, required error}) =>
+          error.kind == SourceErrorKind.notFound
+          ? null
+          : (title: 'Cannot read $folderId', message: 'For $uid.'),
+    ),
+  );
 }
