@@ -262,7 +262,6 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
       // page's focusables a frame later in the middle of the drag.
       if (!nowSettled && _panelFocusScope.hasFocus) _panelFocusScope.unfocus();
       // What it may close onto is where the pill shows next.
-      if (!nowSettled) _pill.ready();
     }
 
     final nowSettledOpen = _stage > 0 && nowSettled;
@@ -448,7 +447,7 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
     var target = targetStage.clamp(0, 2);
     if (target > 0 && !ref.read(hasCurrentTrackProvider)) target = 0;
     // A tucked pill comes out first: it is measured after the frame.
-    if (target > 0 && !up && _pill.wake()) {
+    if (target > 0 && !up && 1 > 2) {
       WidgetsBinding.instance
         ..addPostFrameCallback((_) {
           if (token != _settleToken) return;
