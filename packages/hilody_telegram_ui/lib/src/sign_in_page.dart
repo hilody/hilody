@@ -551,19 +551,30 @@ class _TelegramSignInPageState extends State<TelegramSignInPage> {
     final link = flow.link;
     final loading = flow.scanning || flow.keyring == null;
     final failed = !flow.saving && !loading && !limited && flow.keyring == true;
+    final seconds = flow.linkSeconds;
+    // The box is white in every theme, and the ring turns over the old code.
+    const spinner = KSpinner(size: KIconSize.lg, color: Colors.black54);
     final (status, over) = flow.saving
         ? (s.qrScanned, const Icon(KIcons.check))
         : link != null
-        ? (s.qrRenews, null)
+        ? switch (seconds) {
+            null => (s.qrRenews, null),
+            0 => (s.qrChanging, spinner),
+            _ => (s.qrRenewsIn(seconds), null),
+          }
         : loading && !limited
-        ? (s.qrLoading, const KSpinner())
+        ? (s.qrLoading, spinner)
         : (failed ? s.qrFailed : s.qrNone, const Icon(KIcons.qrCode));
     final code = Column(
       spacing: KSpace.x3,
       children: [
         SignInQrBox(link: link, label: s.qrLabel, over: over),
         Semantics(
+          container: true,
           liveRegion: true,
+          // A screen reader hears a change of state, not every second.
+          label: link != null && seconds != 0 ? s.qrRenews : status,
+          excludeSemantics: true,
           child: Text(
             status,
             textAlign: TextAlign.center,
