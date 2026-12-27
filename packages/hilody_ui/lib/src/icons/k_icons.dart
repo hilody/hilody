@@ -249,6 +249,10 @@ abstract final class KIcons {
   /// The prompt templates of the AI chat.
   static const IconData promptTemplates = FluentIcons.chat_multiple_24_regular;
 
+  /// The chats and channels of a source, and a saved message.
+  static const IconData chats = FluentIcons.chat_multiple_24_regular;
+  static const IconData bookmark = FluentIcons.bookmark_24_regular;
+
   static const IconData fileImport = FluentIcons.arrow_import_24_regular;
   static const IconData fileExport = FluentIcons.arrow_export_ltr_24_regular;
   static const IconData duplicate = FluentIcons.copy_add_24_regular;
