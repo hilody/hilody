@@ -767,6 +767,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playbackStopAndClear => 'Dừng phát';
 
   @override
+  String get playbackBubbleShow => 'Hiện trình phát';
+
+  @override
+  String get playbackBubbleChangeStyle => 'Đổi kiểu';
+
+  @override
   String get playbackStoppedAnnouncement => 'Đã dừng phát';
 
   @override

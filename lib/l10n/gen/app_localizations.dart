@@ -1310,6 +1310,18 @@ abstract class AppLocalizations {
   /// **'Stop playback'**
   String get playbackStopAndClear;
 
+  /// No description provided for @playbackBubbleShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the player'**
+  String get playbackBubbleShow;
+
+  /// No description provided for @playbackBubbleChangeStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Change style'**
+  String get playbackBubbleChangeStyle;
+
   /// No description provided for @playbackStoppedAnnouncement.
   ///
   /// In en, this message translates to:
