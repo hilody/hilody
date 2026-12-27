@@ -55,6 +55,8 @@ Future<void> _oneCover(WidgetTester tester, int frames, String when) async {
   }
 }
 
+final _pill = find.byType(KFloatingPill);
+
 void main() {
   testWidgets('one cover on every frame: opening, a pull that goes back, '
       'closing', (tester) async {
@@ -123,6 +125,24 @@ void main() {
     expect(_flying, findsNothing);
     expect(_drawn(tester, _pageCover), isTrue);
     await finger.up();
+    await tester.pumpAndSettle();
+    await unmountApp(tester);
+  });
+
+  testWidgets('after a flight the pill fades again under a menu', (
+    tester,
+  ) async {
+    final c = await pumpRouteApp(tester);
+    openChatPage(c.read(routerProvider));
+    await tester.pumpAndSettle();
+    await tapPill(tester);
+    await systemBack(tester);
+
+    await tester.tap(iconButton('Chat options'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 30));
+    expect(pillHidden(tester), isTrue);
+    expect(tester.widget<KFloatingPill>(_pill).instant, isFalse);
     await tester.pumpAndSettle();
     await unmountApp(tester);
   });
