@@ -105,7 +105,9 @@ void main() {
   ) async {
     pages[null] = chats([for (var i = 0; i < 1000; i++) 'Kênh $i']);
     await show(tester, page());
-    expect(find.byType(SelectionRow).evaluate().length, lessThan(30));
+    // Off the screen counts too: the default finder does not see those.
+    final rows = find.byType(SelectionRow, skipOffstage: false).evaluate();
+    expect(rows.length, inInclusiveRange(5, 30));
   });
 
   testWidgets('an empty page in the middle does not end the reading', (
@@ -119,6 +121,17 @@ void main() {
     await show(tester, page());
     expect(asked, [null, '1', '2']);
     expect(find.text('Bình'), findsOneWidget);
+  });
+
+  testWidgets('a chat that two pages hold is shown once', (tester) async {
+    pages = {
+      null: chats(['An', 'Bình'], next: '1'),
+      '1': chats(['Bình', 'Cúc']),
+    };
+    await show(tester, page());
+    expect(asked, [null, '1']);
+    expect(find.text('Bình'), findsOneWidget);
+    expect(find.byType(SelectionRow), findsNWidgets(3));
   });
 
   testWidgets('a chat in the Library is ticked and cannot be picked', (
@@ -193,7 +206,65 @@ void main() {
       find.text('Mới thêm 1 trên 3 mục. Thử lại phần còn lại.'),
       findsOneWidget,
     );
+
+    // The message goes, then the rest can be added.
     await tester.pump(const Duration(seconds: 10));
+    await settle(tester);
+    adding = null;
+    await tap(tester, 'Thêm 2 mục');
+    expect(adds, ['An', 'Bình', 'Bình', 'Cúc']);
+    expect(done, 1);
+  });
+
+  testWidgets('one that came into the Library meanwhile is not added again', (
+    tester,
+  ) async {
+    final gate = Completer<void>();
+    adding = (_) => gate.future;
+    await show(tester, page());
+    for (final name in ['An', 'Bình', 'Cúc']) {
+      await tap(tester, name);
+    }
+    await tester.tap(find.text('Thêm 3 mục'));
+    await tester.pump();
+    added.value = {'Bình'};
+    await tester.pump();
+    gate.complete();
+    await settle(tester);
+    expect(adds, ['An', 'Cúc']);
+    expect(done, 1);
+  });
+
+  testWidgets('Back while adding: nothing new starts, nothing closes twice', (
+    tester,
+  ) async {
+    final gate = Completer<void>();
+    adding = (_) => gate.future;
+    await show(
+      tester,
+      Builder(
+        builder: (context) => TextButton(
+          onPressed: () =>
+              Navigator.of(context)
+                  .push(MaterialPageRoute<void>(builder: (_) => page())),
+          child: const Text('Mở'),
+        ),
+      ),
+    );
+    await tap(tester, 'Mở');
+    await tap(tester, 'An');
+    await tap(tester, 'Bình');
+    await tester.tap(find.text('Thêm 2 mục'));
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    // Still on its way out.
+    expect(find.byType(ChooseChatsPage), findsOneWidget);
+    gate.complete();
+    await settle(tester);
+    expect(find.byType(ChooseChatsPage), findsNothing);
+    expect(adds, ['An']);
+    expect(done, 0);
   });
 
   testWidgets('leaving: the one being added ends, no other starts', (
@@ -219,6 +290,15 @@ void main() {
 
   testWidgets('the first page fails, then works', (tester) async {
     pages[null] = down;
+    await show(tester, page());
+    expect(find.text('Không tải được danh sách trò chuyện.'), findsOneWidget);
+    pages[null] = chats(['An']);
+    await tap(tester, 'Thử lại');
+    expect(find.text('An'), findsOneWidget);
+  });
+
+  testWidgets('reading throws: it can be tried again', (tester) async {
+    pages = {};
     await show(tester, page());
     expect(find.text('Không tải được danh sách trò chuyện.'), findsOneWidget);
     pages[null] = chats(['An']);
@@ -253,9 +333,14 @@ void main() {
     await show(tester, page());
     expect(find.text('Telegram tạm giới hạn tài khoản này'), findsOneWidget);
     expect(find.textContaining('Thử lại sau 0:'), findsOneWidget);
+    // Waiting is no error: the strip is plain.
+    final strip = tester.widget<KInlineNotice>(find.byType(KInlineNotice));
+    expect(strip.tone, KInlineNoticeTone.normal);
+    expect(asked, [null, '1']);
     pages['1'] = chats(['Bình']);
     await tester.pump(const Duration(seconds: 30));
     await settle(tester);
     expect(find.text('Bình'), findsOneWidget);
+    expect(asked, [null, '1', '1']);
   });
 }

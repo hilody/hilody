@@ -101,7 +101,12 @@ class _ChooseChatsPageState extends State<ChooseChatsPage> {
       _error = null;
       _retryAt = null;
     });
-    final result = await widget.read(_next, _cancel);
+    Result<CloudFolderPage, SourceError> result;
+    try {
+      result = await widget.read(_next, _cancel);
+    } on Object {
+      result = const Err(SourceError(SourceErrorKind.protocol));
+    }
     if (!mounted) return;
     setState(() {
       _loading = false;
@@ -135,7 +140,10 @@ class _ChooseChatsPageState extends State<ChooseChatsPage> {
       // Left: what runs ends, nothing new starts.
       if (_left || !mounted) return;
       try {
-        await widget.add(chat.id, chat.name);
+        // It may have come into the Library since the button was pressed.
+        if (!widget.added.value.contains(chat.id)) {
+          await widget.add(chat.id, chat.name);
+        }
       } on Object {
         if (!mounted) return;
         setState(() => _adding = false);
@@ -323,14 +331,19 @@ class _ChooseChatsPageState extends State<ChooseChatsPage> {
             child: Text(filtering ? s.noChatMatches : s.noChats),
           ),
         if (_retryAt case final retryAt?)
-          ErrorBand(
-            icon: KIcons.duration,
-            title: s.limitedTitle,
-            message: s.limitedBody,
-            actionLabel: s.retry,
-            onAction: _load,
-            retryAt: retryAt,
-            now: widget.now,
+          Padding(
+            padding: const EdgeInsets.only(bottom: KSpace.x3),
+            child: KInlineNotice(
+              icon: KIcons.duration,
+              title: s.limitedTitle,
+              message: s.limitedBody,
+              actionLabel: s.retry,
+              onAction: _load,
+              retryAt: retryAt,
+              retryLabelOf: (left) => s.retryIn(waitText(left)),
+              readyAnnouncement: s.retry,
+              retryNow: widget.now,
+            ),
           )
         else if (error != null && !_readAny)
           KEmpty(
