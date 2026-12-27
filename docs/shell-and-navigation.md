@@ -71,6 +71,25 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     Search (`sidebar: false`, `mobileTab: false`)
     opens from the mobile header. When the keyboard opens, `MobileDock` goes
     `Offstage` (state kept, zero padding).
+  - Scrolling down folds the dock (`dock_fold.dart`, `DockFold` around the
+    shell's Scaffold): past 24 down the bar and the web strip slide away, the
+    mini player drops into the bar's place and the selection becomes a 44 dp
+    line (clear, count, play, menu); past 16 up, near the top or the end, a new
+    page or a new strip brings it back. Only the user's vertical scrolls count.
+    A finger down on the dock while the list still coasts stops it
+    (`DockFoldTouches`) and brings the whole dock back until the next drag; the
+    touch still does its own work.
+    Nothing folds without a bar, with the keyboard or a screen reader on, or
+    under the web page (`KMorphSheet.isUpOf`). The blocks move by transform, so
+    the dock keeps its height and pages their padding. `KDockFold` (`hilody_ui`)
+    tells the dock, the selection line and `KFabMenu`. SnackBars go down and
+    up with it, one gap above what still shows: `DockSlot` gives the Scaffold
+    only that height (so their taps move too) and `DockBodyPadding` gives the
+    page the whole dock's padding back.
+  - Coming back from a page without the dock (a Settings sub-page, a plugin's
+    page), its blocks rise from halfway to the screen edge and fade in
+    (`KMotion.dockArrive`, 350 ms); a strip that was already there stays. Only
+    transform and opacity; at once with animations off.
 - **Desktop shell (`desktop_shell.dart`, `desktop_top_bar.dart`, `player_bar.dart`):**
   - Layout: `DesktopHistoryInput` wraps `DesktopTopBar`, main
     `Row[Expanded(Stack[Offstage(leftRegion), DesktopNowPlayingOverlay]), RightPanelHost]`,
