@@ -11649,7 +11649,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsDialogBack.
   ///
   /// In en, this message translates to:
-  /// **'Back to the sung line'**
+  /// **'Back'**
   String get lyricsDialogBack;
 
   /// No description provided for @lyricsDialogNext.
