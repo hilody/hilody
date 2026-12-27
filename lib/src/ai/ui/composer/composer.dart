@@ -319,9 +319,8 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
                     key: _boxKey,
                     decoration: BoxDecoration(
                       color: scheme.surfaceContainerHigh,
-                      // Half of the one line's height: a stadium at rest,
-                      // and no wider while a tall box shrinks to it.
-                      borderRadius: folded ? KRadius.xl : KRadius.lg,
+                      // The app's button corner, folded and open alike.
+                      borderRadius: KRadius.sm,
                     ),
                     child: FoldSize(
                       folded: folded,
@@ -344,23 +343,27 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            // In a short window what is above the field scrolls;
-                            // the field and the buttons stay.
+                            // In a short window what is above the field and the
+                            // field itself scroll; the buttons stay.
                             if (!folded) Flexible(child: _above(view, skill)),
-                            Row(
+                            Flexible(
                               key: const ValueKey('composer field'),
-                              children: [
-                                Expanded(child: field),
-                                if (folded)
-                                  SendButton(
-                                    action: view.action,
-                                    // Folded means there is nothing to send.
-                                    canSend: false,
-                                    toolsRunning: view.toolsRunning,
-                                    onSend: _send,
-                                    onStop: _stop,
-                                  ),
-                              ],
+                              // The larger share: the chips are one short row.
+                              flex: 3,
+                              child: Row(
+                                children: [
+                                  Expanded(child: field),
+                                  if (folded)
+                                    SendButton(
+                                      action: view.action,
+                                      // Folded: there is nothing to send.
+                                      canSend: false,
+                                      toolsRunning: view.toolsRunning,
+                                      onSend: _send,
+                                      onStop: _stop,
+                                    ),
+                                ],
+                              ),
                             ),
                             if (!folded) ...[
                               const SizedBox(height: KSpace.x1),

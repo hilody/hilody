@@ -21,12 +21,13 @@ import 'package:hilody/src/ai/ui/composer/chat_notice_card.dart';
 import 'package:hilody/src/ai/ui/composer/composer.dart';
 import 'package:hilody/src/ai/ui/composer/composer_text_controller.dart';
 import 'package:hilody/src/foundation/app_logger.dart';
-import 'package:hilody_ui/hilody_ui.dart' show KChip;
+import 'package:hilody_ui/hilody_ui.dart' show KChip, KRadius;
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/icon_button_finders.dart';
 import '../../../support/hilody_ui_finders.dart' show byEnabledState;
+import '../support/chat_list_harness.dart';
 import '../support/chat_ui_support.dart';
 import 'composer_harness.dart';
 
@@ -479,6 +480,82 @@ void main() {
       expect(setup.sends, hasLength(1));
     });
 
+    Future<ComposerSetup> refused(WidgetTester tester) async {
+      final setup = await pumpComposer(tester, size: const Size(400, 800));
+      setup.session.sendResult = const SendOversize([AiVariable.queue]);
+      await typeInComposer(tester, 'Clean {{queue}}');
+      await tester.tap(find.byTooltip('Send'));
+      await tester.pumpAndSettle();
+      return setup;
+    }
+
+    final card = find.text('The queue is too long to send');
+
+    testWidgets('a swipe past a quarter closes the card, keeps the text', (
+      tester,
+    ) async {
+      final setup = await refused(tester);
+      await tester.drag(card, const Offset(-150, 0));
+      await tester.pumpAndSettle();
+      expect(card, findsNothing);
+      expect(setup.controller.text, 'Clean {{queue}}');
+      expect(setup.sends, hasLength(1));
+    });
+
+    testWidgets('a fling closes the card', (tester) async {
+      await refused(tester);
+      await tester.fling(card, const Offset(60, 0), 1500);
+      await tester.pumpAndSettle();
+      expect(card, findsNothing);
+    });
+
+    testWidgets('a short swipe leaves the card', (tester) async {
+      await refused(tester);
+      await tester.timedDrag(
+        card,
+        const Offset(60, 0),
+        const Duration(seconds: 1),
+      );
+      await tester.pumpAndSettle();
+      expect(card, findsOneWidget);
+    });
+
+    testWidgets('a card without × does not move', (tester) async {
+      await pumpComposer(
+        tester,
+        size: const Size(400, 800),
+        readiness: const ChatNeedsKey(),
+      );
+      await tester.pumpAndSettle();
+      final text = find.text('Claude needs an API key');
+      final left = tester.getTopLeft(text).dx;
+      final gesture = await tester.startGesture(tester.getCenter(text));
+      await gesture.moveBy(const Offset(40, 0));
+      await gesture.moveBy(const Offset(110, 0));
+      await tester.pump();
+      expect(tester.getTopLeft(text).dx, left);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(text, findsOneWidget);
+    });
+
+    testWidgets('the box has the button corner, folded and open', (
+      tester,
+    ) async {
+      await pumpComposer(tester, size: const Size(400, 800));
+      final box = find.byWidgetPredicate(
+        (w) =>
+            w is DecoratedBox &&
+            w.decoration is BoxDecoration &&
+            (w.decoration as BoxDecoration).borderRadius == KRadius.sm,
+      );
+      expect(box, findsOneWidget);
+      final folded = tester.getSize(box).height;
+      await focusComposer(tester);
+      expect(box, findsOneWidget);
+      expect(tester.getSize(box).height, greaterThan(folded));
+    });
+
     testWidgets('a failed send is sent again from the card', (tester) async {
       final setup = await pumpComposer(tester, size: _phone);
       await focusComposer(tester);
@@ -692,6 +769,17 @@ void main() {
           tester.getBottomLeft(find.text('Claude needs an API key')).dy,
         ),
       );
+    });
+
+    testWidgets('200 % text: Send is reachable with six lines in a short '
+        'chat', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpChatList(tester, size: const Size(360, 320));
+      await tester.enterText(find.byType(TextField), 'a\nb\nc\nd\ne\nf');
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byTooltip('Send').hitTestable(), findsOneWidget);
     });
 
     testWidgets('a suggested chip attaches on tap and its × removes it', (

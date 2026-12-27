@@ -116,7 +116,8 @@ so swaps are seamless:
     (same frame), which the message list, its jump button and the empty
     greeting keep clear. One button at most (short label, the object in the
     screen-reader name); it goes under the text when there is too little room.
-    A × only on a refused send. "Send again" and the short version ask the
+    A × only on a refused send, and a sideways swipe on such a card does the
+    same (`KSwipeActions.remove`: a quarter of the width or a fling). "Send again" and the short version ask the
     composer through `composerSendRequestProvider`. The prompt chips hide while
     a card shows. A skill's card reads the same as the field's: the struck
     skill chip says which, and its × takes the skill off.
@@ -178,10 +179,11 @@ so swaps are seamless:
   - **Caret handle (`caret_handle.dart`, Android):** Flutter hides the caret's
     handle by opacity only, and it hangs over Send when the text ends above it;
     a hidden one lets the taps through.
-  - **Short windows:** `ChatSurface` bounds the composer by the chat's height
-    and what is above the field scrolls. The field itself does not shrink:
-    six lines at 200 % in a chat under about 370 high still push the buttons
-    out.
+  - **Short windows:** `ChatSurface` bounds the composer by the chat's height;
+    what is above the field and the field itself scroll, the buttons stay.
+  - **Scroll on send:** a user message newer than the last row shown takes the
+    message list to the end, following again (an older page adds nothing
+    after that row).
   - **On messages:** the bubble shows "/ name" before the context chips, the
     answer's footer "time · model · / name", wrapping onto more lines, the dot
     after a part; its time opens by tap or focus, not by hover. A turn that starts above the
