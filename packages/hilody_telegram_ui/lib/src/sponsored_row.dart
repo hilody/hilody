@@ -775,6 +775,7 @@ class SponsoredPicture extends StatelessWidget {
     this.size,
     this.round = false,
     this.video = false,
+    this.fit = BoxFit.cover,
     this.mark,
     this.fallback,
   });
@@ -790,6 +791,7 @@ class SponsoredPicture extends StatelessWidget {
   final TgFile file;
   final Size? size;
   final bool round;
+  final BoxFit fit;
 
   @override
   Widget build(BuildContext context) {
@@ -807,7 +809,7 @@ class SponsoredPicture extends StatelessWidget {
         if (bytes == null) return empty;
         final image = Image.memory(
           bytes,
-          fit: BoxFit.cover,
+          fit: fit,
           excludeFromSemantics: true,
           // [mark] is drawn over it already.
           errorBuilder: (_, _, _) =>
