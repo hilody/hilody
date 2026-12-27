@@ -236,7 +236,10 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   `startSchedule` checks accounts that scan at startup and every 5 min (`every`) while
   `cloudSyncProvider` lives, calling `resumeWaiting()` on `unmetered`. Missing/expired
   checkpoints (`cloud.fullRescanInterval`, default `'1d'`) force full traversal;
-  reliable unchanged tree etag skips between full scans. Metered sync defaults off
+  reliable unchanged tree etag skips between full scans. A rescan the user asks
+  for (`fullRescan`) first drops the scan nodes and folder checkpoints
+  (`restartListing`), once per press, so the source walks from the start even if
+  the pass fails, waits for Wi-Fi or the app closes. Metered sync defaults off
   (`cloud.useMeteredData`; explicit full scan overrides). Each page commits
   deltas/nodes/checkpoint atomically; partial marker stops restarted traversals
   marking earlier pages missing; unknown cursor restarts full scan; out-of-scope
@@ -244,6 +247,14 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   file ID or `(size, etag)` (drop both checkpoints if unproven); renames at
   constant revision rebuild `name_key` and filename-derived title fields while
   keeping tagged titles, and audio revision changes clear stale `cover_key`.
+  A listing may name a song (`RemoteEntry.title`, `artist`, `duration`; a source
+  that leaves them null keeps file names). The names stand in while no read has
+  reached the row (`tags_version` 0, no codec or album): they are written with a
+  new or replaced file and again only when they or the file name change. A tag
+  read replaces them; a blank tag or an unreadable file keeps them
+  (`standIn` of `PendingTrackSnapshot`). A listing never rewrites a read row or
+  one with `track_edits`, and a read does not fill a field the user edited; the
+  names it kept are stored as the original of that edit.
   Tag enrichment runs scan-priority range reads (4 workers, 2 metered) with
   user `LibraryReadRules` and records `cloudTagsVersion` (`5` in
   `cloud_versions.dart`, separate from local `tagsPassVersion` so local tag
@@ -365,8 +376,18 @@ For a source with `CloudSourceTraits.loginInKeyring`; Subsonic and WebDAV keep
   `remove` runs wins: the account stays and `remove` throws a `StateError`. A
   login it has asked the server to end no longer counts as signed in (memory
   only).
+- **Before anything is typed**, a sign-in page asks
+  `cloudKeyringCheckProvider`: it writes an empty entry under a new name and
+  deletes it (`CloudLoginVault.works`). False means the sign-in could not be
+  kept. An entry it cannot delete stays on the waiting list for the next start.
 - **A page of the source** borrows the account's connection with
   `withCloudAccount`, and shows `AccountStatusBand` with `cloudStatusProvider`.
+  A flow that outlives its page (a notifier) uses `withCloudAccountFrom` with its
+  `Ref`.
+- **A page that shows a secret** holds `secureScreenProvider` while the secret is
+  on screen (`SecureScreen.hold`, release in `dispose`): Android blocks
+  screenshots and recording until the last hold is released, other systems do
+  nothing. Links open through `linkOpenerProvider`.
 
 ## Playback, play touch, and lyrics
 

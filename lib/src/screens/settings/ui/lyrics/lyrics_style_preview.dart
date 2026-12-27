@@ -3,7 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../lyrics/domain/lyrics_style.dart';
 import '../../../../lyrics/ui/style/route_train.dart' show paintRouteTrain;
 
-/// A still drawing of the lines in [style], in the theme's colours.
+/// A still drawing of the lines in [style], in the theme's colours, framed
+/// for a 5:2 tile.
 class LyricsStylePreview extends StatelessWidget {
   const LyricsStylePreview({super.key, required this.style});
 
@@ -11,29 +12,52 @@ class LyricsStylePreview extends StatelessWidget {
 
   static const Size _size = Size(160, 134);
 
+  /// The part of the drawing a tile shows.
+  Rect get _crop => switch (style) {
+    LyricsStyle.list => const Rect.fromLTWH(0, 13, 160, 64),
+    LyricsStyle.chat => const Rect.fromLTWH(0, 6, 160, 64),
+    LyricsStyle.route => const Rect.fromLTWH(0, 8, 160, 64),
+    LyricsStyle.dialog => const Rect.fromLTWH(-18, 40, 196, 78),
+  };
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return SizedBox(
-      height: _size.height,
-      width: double.infinity,
-      child: Center(
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
+    final crop = _crop;
+    return SizedBox.expand(
+      child: FittedBox(
+        child: ClipRect(
           child: CustomPaint(
-            size: _size,
-            painter: switch (style) {
+            size: crop.size,
+            painter: _Cropped(switch (style) {
               LyricsStyle.list => _ListPainter(scheme),
               LyricsStyle.chat => _ChatPainter(scheme),
               LyricsStyle.route => _RoutePainter(scheme),
-              LyricsStyle.code => _CodePainter(scheme),
               LyricsStyle.dialog => _DialogPainter(scheme),
-            },
+            }, crop.topLeft),
           ),
         ),
       ),
     );
   }
+}
+
+/// [drawing] (on its 160 x 134 sheet) with [origin] at the corner.
+class _Cropped extends CustomPainter {
+  const _Cropped(this.drawing, this.origin);
+
+  final CustomPainter drawing;
+  final Offset origin;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.translate(-origin.dx, -origin.dy);
+    drawing.paint(canvas, LyricsStylePreview._size);
+  }
+
+  @override
+  bool shouldRepaint(_Cropped old) =>
+      old.origin != origin || drawing.shouldRepaint(old.drawing);
 }
 
 void _box(Canvas canvas, Rect rect, double radius, Color color) =>
@@ -224,36 +248,4 @@ class _RoutePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_RoutePainter old) => old.scheme != scheme;
-}
-
-/// Numbered rows of code: a short name, then the words.
-class _CodePainter extends CustomPainter {
-  const _CodePainter(this.scheme);
-
-  final ColorScheme scheme;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final quiet = scheme.onSurfaceVariant.withValues(alpha: .5);
-    final ink = scheme.onSurface.withValues(alpha: .22);
-    _box(
-      canvas,
-      const Rect.fromLTWH(0, 46, 160, 36),
-      0,
-      scheme.primary.withValues(alpha: .16),
-    );
-    _box(canvas, const Rect.fromLTWH(0, 46, 3, 36), 0, scheme.primary);
-    for (final (y, width) in [(16.0, 66.0), (32.0, 84.0), (94.0, 72.0)]) {
-      _bar(canvas, 10, y, 7, quiet);
-      _bar(canvas, 28, y, 26, quiet);
-      _bar(canvas, 58, y, width, ink);
-    }
-    _bar(canvas, 10, 54, 7, quiet);
-    _bar(canvas, 28, 54, 26, scheme.secondary);
-    _bar(canvas, 40, 68, 84, scheme.onSurface, 6);
-    _box(canvas, const Rect.fromLTWH(127, 63, 3, 16), 1, scheme.primary);
-  }
-
-  @override
-  bool shouldRepaint(_CodePainter old) => old.scheme != scheme;
 }

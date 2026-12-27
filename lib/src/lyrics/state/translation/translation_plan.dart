@@ -23,6 +23,7 @@ class TranslationPlan {
     required this.target,
     required this.service,
     required this.song,
+    this.searching = false,
     this.aiBlocked = false,
   });
 
@@ -39,6 +40,10 @@ class TranslationPlan {
   /// The chosen live service, null when none.
   final String? service;
   final SongContext song;
+
+  /// The lyrics may still give way to better ones ([LyricsShown.searching]):
+  /// no new run starts by itself.
+  final bool searching;
 
   JobKey keyFor(String installId) =>
       (hash: hash, installId: installId, target: target);
@@ -89,5 +94,6 @@ TranslationPlan? readTranslationPlan(Ref ref, TrackId trackId) {
     service: aiBlocked ? null : service.value,
     aiBlocked: aiBlocked,
     song: SongContext(title: facts?.title, artist: facts?.artist),
+    searching: shown.searching,
   );
 }

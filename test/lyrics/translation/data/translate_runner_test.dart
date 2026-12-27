@@ -78,6 +78,7 @@ void main() {
       expect(request.script, 'translate');
       expect(request.installId, _id);
       expect(request.logInput, isFalse);
+      expect(request.webSession, isTrue);
       expect(request.configAppend, isEmpty);
       expect(request.timeout, const Duration(seconds: 20));
       expect(request.kinds, {PluginKind.translate, PluginKind.aiTranslate});

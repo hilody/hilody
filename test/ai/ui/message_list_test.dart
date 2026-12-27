@@ -1,15 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/loop/loop_state.dart';
+import 'package:hilody/src/ai/state/chat_view/composer_view.dart';
 import 'package:hilody/src/ai/state/chat_view/message_view.dart';
 import 'package:hilody/src/ai/ui/chat_jump_button.dart';
+import 'package:hilody/src/ai/ui/composer/chat_notice_card.dart';
 import 'package:hilody/src/ai/ui/message_time.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../support/icon_button_finders.dart';
 import 'support/chat_list_harness.dart';
@@ -493,6 +497,223 @@ void main() {
       );
       expect(displayText(streaming), '');
       expect(displayText(chatMessage(3)), '');
+    });
+  });
+
+  group('the notice card', () {
+    Rect card(WidgetTester tester) => tester.getRect(
+      find
+          .descendant(
+            of: find.byType(ChatNoticeCard),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+
+    Future<void> show(WidgetTester tester, ListSetup setup) async {
+      setup.container
+          .read(composerSendNoticeProvider.notifier)
+          .set(const NoticeSendFailed());
+      await tester.pumpAndSettle();
+    }
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('at the end the last message stays above it, text $scale', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final setup = await pumpChatList(tester, size: const Size(400, 800));
+        await setup.setMessages(tester, [
+          ..._long(20),
+          _user(900, 'the very last question'),
+        ]);
+        await show(tester, setup);
+        final p = _position(tester);
+        expect(p.pixels, p.maxScrollExtent);
+        expect(
+          tester.getRect(find.text('the very last question')).bottom,
+          lessThanOrEqualTo(card(tester).top),
+        );
+      });
+    }
+
+    testWidgets('a reader scrolled up is not moved, and the jump button sits '
+        'above the card', (tester) async {
+      final setup = await pumpChatList(tester, size: const Size(400, 800));
+      await setup.setMessages(tester, _long(20));
+      final p = _position(tester);
+      p.jumpTo(p.maxScrollExtent - p.viewportDimension - 100);
+      await tester.pumpAndSettle();
+      final pixels = p.pixels;
+      await show(tester, setup);
+      expect(p.pixels, pixels);
+      expect(
+        tester
+            .getRect(
+              find.descendant(
+                of: find.byType(ChatJumpButton),
+                matching: find.byIcon(KIcons.arrowDown),
+              ),
+            )
+            .bottom,
+        lessThanOrEqualTo(card(tester).top),
+      );
+    });
+  });
+
+  group('the keyboard on a drag of the messages', () {
+    FocusNode focusOf(WidgetTester tester) =>
+        tester.widget<TextField>(find.byType(TextField)).focusNode!;
+
+    for (final (draft, keeps) in [('', false), ('half a question', true)]) {
+      testWidgets(keeps ? 'a draft keeps it' : 'an empty box closes it', (
+        tester,
+      ) async {
+        final setup = await pumpChatList(tester, size: const Size(400, 800));
+        await setup.setMessages(tester, _long(20));
+        await tester.tap(find.byType(TextField));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), draft);
+        await tester.pumpAndSettle();
+        expect(focusOf(tester).hasFocus, isTrue);
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, 200));
+        await tester.pumpAndSettle();
+        expect(focusOf(tester).hasFocus, keeps);
+      });
+    }
+
+    for (final up in [0.0, 1000.0]) {
+      testWidgets('typing and clearing keeps the place, $up above the end', (
+        tester,
+      ) async {
+        final setup = await pumpChatList(tester, size: const Size(400, 800));
+        await setup.setMessages(tester, _long(20));
+        await tester.tap(find.byType(TextField));
+        await tester.pumpAndSettle();
+        final p = _position(tester);
+        p.jumpTo(p.maxScrollExtent - up);
+        await tester.pumpAndSettle();
+        final pixels = p.pixels;
+        for (final text in ['a', '']) {
+          await tester.enterText(find.byType(TextField), text);
+          await tester.pumpAndSettle();
+          expect(_position(tester).pixels, pixels, reason: 'after "$text"');
+        }
+      });
+    }
+
+    testWidgets('a new bottom inset does not rebuild the list', (tester) async {
+      final setup = await pumpChatList(tester, size: const Size(400, 800));
+      await setup.setMessages(tester, _long(20));
+      final list = tester.widget(find.byType(CustomScrollView));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pump();
+      expect(tester.widget(find.byType(CustomScrollView)), same(list));
+    });
+  });
+
+  group('try again after a stop', () {
+    AiMessage stopped(int id) =>
+        _answer(id, 'cut answer $id', state: AiMessageState.stopped);
+    final button = find.widgetWithText(TextButton, 'Try again');
+
+    testWidgets('only on the newest turn row, and one tap is one retry', (
+      tester,
+    ) async {
+      final setup = await pumpChatList(tester);
+      await setup.setMessages(tester, [_user(1, 'hi'), stopped(2)]);
+      expect(button, findsOneWidget);
+      final gate = setup.session.retryGate = Completer<void>();
+      await tester.tap(button);
+      await tester.pump();
+      await tester.tap(button);
+      await tester.pump();
+      expect(setup.session.calls.where((c) => c == 'retry'), hasLength(1));
+      gate.complete();
+      await tester.pump();
+
+      await setup.setMessages(tester, [
+        _user(1, 'hi'),
+        stopped(2),
+        _user(3, 'next'),
+      ]);
+      expect(find.text('Stopped'), findsOneWidget);
+      expect(button, findsNothing);
+    });
+
+    testWidgets('not while a turn runs', (tester) async {
+      final setup = await pumpChatList(tester);
+      await setup.setMessages(tester, [_user(1, 'hi'), stopped(2)]);
+      setup.session.setTurn(TurnState.streaming);
+      await tester.pump();
+      expect(button, findsNothing);
+    });
+
+    testWidgets('not above an error card that offers it', (tester) async {
+      final setup = await pumpChatList(tester);
+      await setup.setMessages(tester, [
+        _user(1, 'hi'),
+        chatMessage(
+          2,
+          parts: const [
+            TextPart('partial'),
+            ErrorPart(code: 'cutOffByClose', kind: 'closed'),
+          ],
+          state: AiMessageState.stopped,
+        ),
+      ]);
+      expect(find.text('Stopped'), findsOneWidget);
+      // The card's own button is the only one.
+      expect(button, findsNothing);
+    });
+
+    test('a newer answer of the same turn replaces the cut one', () {
+      List<int> drawn(List<AiMessage> rows) => [
+        for (final i in chatItemsOf(rows))
+          if (i is ChatAssistantItem) i.message.id,
+      ];
+      expect(drawn([_user(1, 'hi'), stopped(2), _answer(3, 'again')]), [3]);
+      expect(drawn([_user(1, 'hi'), stopped(2), _user(3, 'other')]), [2]);
+      expect(
+        drawn([_user(1, 'a'), stopped(2), _user(3, 'b'), _answer(4, 'x')]),
+        [2, 4],
+      );
+      // A retry that failed, or was stopped before any text, replaces nothing.
+      for (final state in [AiMessageState.error, AiMessageState.stopped]) {
+        expect(
+          drawn([_user(1, 'hi'), stopped(2), _answer(3, '', state: state)]),
+          contains(2),
+        );
+      }
+      for (final retry in [
+        _answer(3, '', state: AiMessageState.streaming),
+        _answer(3, 'half', state: AiMessageState.stopped),
+      ]) {
+        expect(drawn([_user(1, 'hi'), stopped(2), retry]), [3]);
+      }
+      // A round that only called a tool is complete without text: it hides the
+      // cut text while the retry goes on, not once that has failed or stopped.
+      final toolRound = _answer(3, '');
+      expect(drawn([_user(1, 'hi'), stopped(2), toolRound]), isEmpty);
+      for (final state in [AiMessageState.error, AiMessageState.stopped]) {
+        expect(
+          drawn([
+            _user(1, 'hi'),
+            stopped(2),
+            toolRound,
+            _answer(4, '', state: state),
+          ]),
+          contains(2),
+        );
+      }
+      // Stops before any text do not pile up.
+      final empty = [
+        for (final id in [3, 4, 5])
+          _answer(id, '', state: AiMessageState.stopped),
+      ];
+      expect(drawn([_user(1, 'hi'), stopped(2), ...empty]), [2, 5]);
     });
   });
 }

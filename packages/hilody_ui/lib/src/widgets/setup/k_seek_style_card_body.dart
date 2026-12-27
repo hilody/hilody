@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../icons/k_icons.dart';
-import '../../layout/form_factor.dart';
 import '../../tokens/k_icon_size.dart';
 import '../../tokens/k_motion.dart';
 import '../../tokens/k_shape.dart';
@@ -36,9 +35,12 @@ class SeekStyleCardBody extends StatelessWidget {
     this.fullPicture = false,
     this.enabled = true,
     this.unreadable = false,
-    this.retryLabel,
-    this.onRetry,
+    this.markBelow = false,
   });
+
+  /// The mark is drawn under the card: no corner badge, and room for three
+  /// caption lines so a row of cards stays one height.
+  final bool markBelow;
 
   final Widget preview;
   final String title;
@@ -61,10 +63,6 @@ class SeekStyleCardBody extends StatelessWidget {
   /// An error tile with `error_circle` replaces [preview]; the caption is in
   /// the `error` colour.
   final bool unreadable;
-
-  /// Optional retry action offered under the unreadable status line.
-  final String? retryLabel;
-  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -99,7 +97,9 @@ class SeekStyleCardBody extends StatelessWidget {
             .ceilToDouble();
     // Height of two caption lines at the current text scale.
     // (a laid-out line is a whole number of logical pixels tall).
-    final captionLines = caption == null ? 0.0 : 2 * oneSmallLine;
+    final captionLines = caption == null
+        ? 0.0
+        : (markBelow ? 3 : 2) * oneSmallLine;
     final showStatus = caption == null && status != null;
     final column = Padding(
       // The mockup's 10 / 10 / 12 inside its 2 px border: the border here
@@ -218,23 +218,6 @@ class SeekStyleCardBody extends StatelessWidget {
                 ),
               ],
             ),
-          if (unreadable && onRetry != null && retryLabel != null) ...[
-            const KGap(KSpace.x1),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton(
-                onPressed: onRetry,
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: KSpace.x2),
-                  minimumSize: const Size(0, 32),
-                  tapTargetSize: FormFactor.of(context) == FormFactor.desktop
-                      ? MaterialTapTargetSize.shrinkWrap
-                      : MaterialTapTargetSize.padded,
-                ),
-                child: Text(retryLabel!),
-              ),
-            ),
-          ],
           if (caption != null)
             Row(
               children: [
@@ -272,7 +255,7 @@ class SeekStyleCardBody extends StatelessWidget {
     return Stack(
       children: [
         column,
-        if (customisable)
+        if (customisable && !markBelow)
           PositionedDirectional(
             top: KSpace.x2,
             end: KSpace.x2,

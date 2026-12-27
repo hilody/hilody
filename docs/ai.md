@@ -254,6 +254,12 @@ the error and stack trace while storing `'tool failed'`.
       only the turn that read a source: after the user's next message, a
       destructive Auto-mode write runs without a card again. Signed-in source
       plugins send requests with the user's configured account.
+    - **Web sign-in:** the AI's own source runs never carry the plugin's
+      signed-in web session. A song the AI plays or queues is the user's
+      playback: `stream` and the automatic lyrics lookup run as for the user's
+      own, with the session when it is allowed, and may count in the account's
+      history on the site. The AI gets no `stream` answer, but `get_lyrics`
+      reads the lyrics that lookup stored.
 
 ## Sources kept from the AI
 

@@ -18,7 +18,9 @@ view-state lifecycle, markdown answer rendering, composer/pickers, action cards,
   - **Mobile (`FormFactor.mobile`, width < `KBreakpoints.desktop`):** inside
     `ChatPageMobile` on the root navigator at `/chat` (`KPullPage`, registered
     by `AiExtension`). `openChatPage` pushes `/chat` at most once (a second Ask
-    never stacks a second page).
+    never stacks a second page). Pages, sheets and dialogs over the chat are
+    popped first (the queue sheet, which go_router does not list), stopping if
+    one refuses or the chat page leaves the stack.
 - **`ChatHost` seam (`lib/src/ai/ui/chat_host.dart`, `lib/src/shell/ui/chat_host_shell.dart`):**
   `ai/ui/` never imports `shell/` or `router/`. `lib/hilody.dart` overrides
   `chatHostProvider` with `ChatHostShell`:
@@ -87,7 +89,7 @@ so swaps are seamless:
   - **While a confirmation card is `pending`:** all controls stay enabled;
     sending a new message denies the pending card.
   - **Plugin removed / reinstalled:** field locks (`editable = false`) and shows
-    `NoticeRemoved` / `NoticeReinstalled`. The options button then reads
+    the `NoticeRemoved` / `NoticeReinstalled` card. The options button then reads
     "Choose an AI service" and the panel's Model row is dimmed; the service and
     permission rows stay usable. A chat made before any chat plugin was
     installed is not this case: `ChatSessionController` binds it to the first
@@ -101,10 +103,23 @@ so swaps are seamless:
     "Add an AI service…" closes the panel before the store opens. A model
     request from outside (`modelPickerRequestProvider`, the error card) is
     taken by the message box and opens the model picker directly, as the
-    note's buttons do.
+    card's button does.
   - **Sending prerequisites:** requires a ready plugin (key/model/required
     config) and no struck chip (`NoticeStruckChip`, attached chip whose tool
-    group is off). `NoticeNoTools` is informational and never blocks send.
+    group is off). A model without tools has no card: the model picker shows
+    the tag.
+  - **Notice card (`chat_notice_card.dart`):** the one card for every reason
+    (`ComposerNotice`: readiness, then a struck chip, then a refused send). It
+    floats over the end of the chat, right above the composer:
+    `ChatSurface` lays it out as a third slot without taking height from the
+    body, and hands the body the card's height as `MediaQuery` bottom padding
+    (same frame), which the message list, its jump button and the empty
+    greeting keep clear. One button at most (short label, the object in the
+    screen-reader name); it goes under the text when there is too little room.
+    A × only on a refused send. "Send again" and the short version ask the
+    composer through `composerSendRequestProvider`. The prompt chips hide while
+    a card shows. A skill's card reads the same as the field's: the struck
+    skill chip says which, and its × takes the skill off.
   - **IME & keyboard:** `isComposing(value)` checks valid non-collapsed
     composing range. While composing, Enter and `{{` belong to the IME (never
     submitting or opening the variable autocomplete list) and
@@ -132,18 +147,37 @@ so swaps are seamless:
     are "find in the store" and "manage skills". The list is closed while a
     turn runs; the chip's × is not locked. A skill switched off has no chip and
     does not go with a message, like a deleted one (`activeSkill`). Chip and
-    notes read `composerSkillProvider` (an `AsyncValue`: loading and error are
+    card read `composerSkillProvider` (an `AsyncValue`: loading and error are
     not "no skill"), which never holds another chat's skill. While it loads,
     Send, Enter and the prompt chips do nothing.
-  - **Skill notes:** a refused send that the skill caused (missing variable,
-    too long a value, the whole block over the model's window) leaves a note
-    carrying conversation and skill (`SkillOwner`), with [Bỏ skill] and no ×.
-    It goes with that skill, the loaded song, a tool group switched on or an
-    edit of the text; a late result for another skill or chat shows none, nor
-    does a skill too large for another model than the chosen one. The
-    size notes (the field's too) also go with another model or plugin. The
-    listeners write after the frame: a paused one fires while the returning
-    chat builds. A skill's missing variable does not mark the field.
+  - **Skill cards:** a refused send that the skill caused (missing variable,
+    too long a value, the whole block over the model's window) leaves a notice
+    carrying conversation and skill (`SkillOwner`). It goes with that skill,
+    the loaded song, a tool group switched on or an edit of the text; a late
+    result for another skill or chat shows none, nor does a skill too large for
+    another model than the chosen one. The size notices (the field's too) also
+    go with another model or plugin. The listeners write after the frame: a
+    paused one fires while the returning chat builds. A skill's missing
+    variable does not mark the field.
+  - **Folding (`composer_fold.dart`, phone shell only):** `composerFolded`
+    makes the box one line (the field and Send / Stop) when the field has no
+    focus and no text, there is no attached chip or skill and no sheet or picker
+    opened from the box. Chips, the button row and the small prompt chips are
+    gone while folded; a suggestion or a notice card does not keep it open. The field keeps one place in the tree (keys on what
+    comes and goes), so both forms are the same `TextField` state. Only a
+    change of form animates (`FoldSize` inside the background and around the
+    prompt chips, `KMotion.press`, bottom edge still, off with animations
+    disabled).
+  - **Leaving the field (phone shell):** a tap or click outside the box (not a
+    drag, and on the lift so the tap still lands), or, with the field empty, a
+    keyboard that closes (Android's Back; read from the `View`) or a successful
+    send, or a drag of the messages (the list's own scroll listener, not
+    `keyboardDismissBehavior`, whose switch rebuilds the scrollable at 0; with
+    text in the field the drag keeps the keyboard). The box and the notice card are
+    `TextFieldTapRegion`s, so their buttons are inside.
+  - **Caret handle (`caret_handle.dart`, Android):** Flutter hides the caret's
+    handle by opacity only, and it hangs over Send when the text ends above it;
+    a hidden one lets the taps through.
   - **Short windows:** `ChatSurface` bounds the composer by the chat's height
     and what is above the field scrolls. The field itself does not shrink:
     six lines at 200 % in a chat under about 370 high still push the buttons
@@ -157,6 +191,10 @@ so swaps are seamless:
     `UnknownResultCard`, `TurnNoticeCard`. `SkippedCard` derives its
     reason/refusal via `skipFromResultText` (`skipped_card.dart`) and
     distinguishes prior-action interruption from D5/D6 app-close interruption.
+  - **"Đã dừng" with [Thử lại]:** a stopped answer offers `retry()` while it
+    is the newest turn row, has no `ErrorPart` (then the error card does) and
+    the turn is idle. `chatItemsOf` leaves out a plain stopped answer once a
+    later assistant row of the same turn exists (view only).
   - `TurnNoticeCard` (`ChatTurnNoticeItem`, derived by `turnNoticeOf` /
     `chatTurnNoticeProvider` outside `stored_error_card.dart`) appends a
     trailing `[Thử lại]` notice on the newest non-flattened tool round for

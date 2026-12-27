@@ -22,6 +22,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'lyric_playback.dart';
 import 'lyrics_ui_host.dart';
+import '../support/viet_code_skin.dart';
+
+import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
 
 const _label = 'Back to current line';
 final _back = find.byType(IconButton);
@@ -36,9 +39,11 @@ Widget _view(
   LyricsDim dim = LyricsDim.light,
   double size = 25,
   LyricsStyle style = LyricsStyle.list,
+  LyricsSpec? skin,
   double unsung = lyricUnsung,
 }) => SyncedLyricsView(
   style: style,
+  skin: skin,
   unsung: unsung,
   lyrics: lyrics,
   lineSize: size,
@@ -162,7 +167,7 @@ void main() {
         _view(
           tall(timed: timed, after: after),
           height: height,
-          style: LyricsStyle.code,
+          skin: vietCodeSkin,
         ),
         size: const Size(400, height),
       );

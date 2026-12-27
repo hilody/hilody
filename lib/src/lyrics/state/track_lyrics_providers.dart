@@ -444,7 +444,14 @@ TrackLyrics resolveLyricsState(Ref ref, TrackId id, {required bool lookup}) {
     );
   }
   return switch (state) {
-    LyricsShown(:final lyrics) => LyricsShown(_withGap(lyrics)),
+    LyricsShown(:final lyrics) => LyricsShown(
+      _withGap(lyrics),
+      searching:
+          playing &&
+          unavailable == null &&
+          target != null &&
+          (resolution.needsLookup || resolution.held),
+    ),
     _ => state,
   };
 }

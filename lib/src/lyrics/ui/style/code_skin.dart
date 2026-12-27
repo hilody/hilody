@@ -115,38 +115,15 @@ double skinOpacity(
   return alpha > 1 ? 1 : alpha;
 }
 
-/// The statement and comment of the built-in style.
-const CodeStatement codeDefaultStatement = (
-  head: '{artist}.{fn}(',
-  open: '"',
-  close: '"',
-  tail: ');',
-);
-const CodeComment codeDefaultComment = (before: '// ', after: '');
-
-/// The built-in style, said as a skin would.
-// shortcut: stands only while the built-in code style does.
-const LyricsList codeBuiltinList = LyricsList(
-  reveal: LyricsReveal.type,
-  statement: codeDefaultStatement,
-  comment: codeDefaultComment,
-  numbers: true,
-  activeLine: CodeActiveLine.band,
-);
-
-/// Everything a skin changes in how the typed lines are drawn. The built-in
-/// style is the one without a skin.
+/// Everything a skin changes in how the typed lines are drawn.
 class CodeDrawing {
-  const CodeDrawing({
-    this.skin,
-    this.list = codeBuiltinList,
-    this.face = _jetBrains,
-  });
+  const CodeDrawing({this.skin, required this.list, this.face = _jetBrains});
 
-  factory CodeDrawing.of(LyricsSpec? skin) => CodeDrawing(
+  factory CodeDrawing.of(LyricsSpec skin) => CodeDrawing(
     skin: skin,
-    list: skin?.list ?? codeBuiltinList,
-    face: skin == null ? _jetBrains : codeFace(skin.font),
+    // A dialog skin brings no list, and no picture of one.
+    list: skin.list ?? const LyricsList(),
+    face: codeFace(skin.font),
   );
 
   /// The installed spec, by which its files are found.

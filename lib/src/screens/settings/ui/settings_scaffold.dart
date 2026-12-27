@@ -106,7 +106,8 @@ class SettingsScaffold extends ConsumerStatefulWidget {
   @override
   ConsumerState<SettingsScaffold> createState() => _SettingsScaffoldState();
 
-  static void _back(BuildContext context, WidgetRef ref, String parent) {
+  /// The header back arrow: to the previous page, else to [parent].
+  static void back(BuildContext context, WidgetRef ref, String parent) {
     // A page the phone chat opened leads back to the chat.
     if (returnToChatIfPending(ref, GoRouter.of(context))) return;
     // reuse-ok: page-leave: the back button the user presses, so this page is on top
@@ -263,7 +264,7 @@ class _SettingsScaffoldState extends ConsumerState<SettingsScaffold> {
       title: widget.title,
       onBack: parent == null
           ? null
-          : () => SettingsScaffold._back(context, ref, parent),
+          : () => SettingsScaffold.back(context, ref, parent),
       backTooltip: parent == null ? null : l10n.tooltipBack,
       actions: widget.actions,
     );
@@ -341,16 +342,14 @@ class _SettingsScaffoldState extends ConsumerState<SettingsScaffold> {
                         context,
                         parent == null
                             ? null
-                            : () =>
-                                  SettingsScaffold._back(context, ref, parent),
+                            : () => SettingsScaffold.back(context, ref, parent),
                       )
                     else
                       PageHeader(
                         title: widget.title,
                         onBack: parent == null
                             ? null
-                            : () =>
-                                  SettingsScaffold._back(context, ref, parent),
+                            : () => SettingsScaffold.back(context, ref, parent),
                         backTooltip: parent == null ? null : l10n.tooltipBack,
                         actions: widget.actions,
                       ),

@@ -25,10 +25,10 @@ const double _edge = 0.12;
 
 /// The lyrics as code: a line is a statement, typed as it is sung.
 class CodeLyricsLook extends LyricsStyleLook {
-  CodeLyricsLook(this.lines, {LyricsSpec? skin})
+  CodeLyricsLook(this.lines, {required LyricsSpec skin})
     : drawing = CodeDrawing.of(skin);
 
-  /// What a skin changes; the built-in style is drawn without one.
+  /// What the skin asks for.
   final CodeDrawing drawing;
 
   final List<LyricLine> lines;

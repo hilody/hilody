@@ -102,7 +102,7 @@ void main() {
     (tester) async {
       final h = await _open(tester, location: SettingsPaths.lyrics);
       expect(find.text('On · Automatic'), findsOneWidget);
-      await tester.tap(find.text('Transliteration'));
+      await tester.tap(find.text('Japanese, Chinese and Korean lyrics'));
       await tester.pumpAndSettle();
       const titles = [
         'By language',
@@ -123,7 +123,7 @@ void main() {
       h.router.pop();
       await tester.pumpAndSettle();
       expect(find.text('On · Automatic'), findsNothing);
-      expect(find.text('Transliteration'), findsOneWidget);
+      expect(find.text('Japanese, Chinese and Korean lyrics'), findsOneWidget);
     },
   );
 

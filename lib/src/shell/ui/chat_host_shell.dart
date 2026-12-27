@@ -1,7 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show VoidCallback;
-
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -33,14 +32,9 @@ String? pageUnderChat(GoRouter router) {
 }
 
 /// Shows the phone's chat page once: pushed when it is not open, brought back
-/// to the top when it is already below other pages, left alone when it is on
-/// top.
+/// to the top when pages or sheets are over it, left alone when it is on top.
 void openChatPage(GoRouter router) {
-  if (chatPageOnTop(router)) return;
   if (chatPageInStack(router)) {
-    // Pages (a sheet's route, a detail) were pushed over the chat: pop them.
-    // maybePop respects the pages' own guards (an unsaved edit): stop when
-    // one refuses.
     unawaited(_popToChat(router));
     return;
   }
@@ -49,9 +43,26 @@ void openChatPage(GoRouter router) {
 
 Future<void> _popToChat(GoRouter router) async {
   final navigator = router.routerDelegate.navigatorKey.currentState;
-  while (navigator != null && !chatPageOnTop(router) && router.canPop()) {
-    if (!await navigator.maybePop()) return;
+  // A route closed on the way may take the chat with it: stop then, or
+  // everything under it would be popped too.
+  while (navigator != null && navigator.mounted && chatPageInStack(router)) {
+    final top = _topRoute(navigator);
+    // go_router does not list sheets and dialogs, only the navigator does.
+    if (chatPageOnTop(router) && top?.settings is Page) return;
+    // A route's own guard (an unsaved edit) may refuse, and maybePop answers
+    // true all the same: stop when the route is still there.
+    if (!await navigator.maybePop() || (top?.isActive ?? false)) return;
   }
+}
+
+Route<dynamic>? _topRoute(NavigatorState navigator) {
+  Route<dynamic>? top;
+  // Stops at the first route: nothing is popped.
+  navigator.popUntil((route) {
+    top = route;
+    return true;
+  });
+  return top;
 }
 
 /// The shell's [ChatHost]: the chat is the right panel on desktop and a page

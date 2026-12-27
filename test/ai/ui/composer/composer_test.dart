@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/loop/loop_state.dart';
 import 'package:hilody/src/ai/domain/output/chat_readiness.dart';
@@ -13,10 +12,13 @@ import 'package:hilody/src/ai/domain/variables/template_analysis.dart';
 import 'package:hilody/src/ai/domain/variables/variable_catalog.dart';
 import 'package:hilody/src/ai/domain/variables/variable_filler.dart';
 import 'package:hilody/src/ai/state/chat_attachments.dart';
+import 'package:hilody/src/ai/state/chat_send.dart';
 import 'package:hilody/src/ai/state/chat_session.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_draft.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_inputs.dart';
-import 'package:hilody/src/ai/ui/composer/composer_notice.dart';
+import 'package:hilody/src/ai/state/chat_view/composer_view.dart';
+import 'package:hilody/src/ai/ui/composer/chat_notice_card.dart';
+import 'package:hilody/src/ai/ui/composer/composer.dart';
 import 'package:hilody/src/ai/ui/composer/composer_text_controller.dart';
 import 'package:hilody/src/foundation/app_logger.dart';
 import 'package:hilody_ui/hilody_ui.dart' show KChip;
@@ -302,11 +304,8 @@ void main() {
       await tester.pump();
       // The prompt is in the field, and the note says why it was not sent.
       expect(setup.controller.text, 'Explain {{lyrics}}');
-      expect(
-        find.textContaining('has no lyrics, so {{lyrics}} cannot be filled'),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('Find lyrics for this song'));
+      expect(find.text('The playing song has no lyrics'), findsOneWidget);
+      await tester.tap(find.text('Find lyrics'));
       expect(searched, 1);
     });
 
@@ -354,18 +353,15 @@ void main() {
       await tester.tap(find.byTooltip('Send'));
       await tester.pump();
 
-      expect(
-        find.textContaining('has no lyrics, so {{lyrics}} cannot be filled'),
-        findsOneWidget,
-      );
+      expect(find.text('The playing song has no lyrics'), findsOneWidget);
       expect(setup.controller.text, 'Explain {{lyrics}}');
 
-      await tester.tap(find.text('Find lyrics for this song'));
+      await tester.tap(find.text('Find lyrics'));
       expect(searched, 1);
 
       await tester.tap(byIconButton('Dismiss'));
       await tester.pump();
-      expect(find.textContaining('cannot be filled'), findsNothing);
+      expect(find.text('The playing song has no lyrics'), findsNothing);
       expect(setup.controller.text, 'Explain {{lyrics}}');
     });
 
@@ -377,7 +373,7 @@ void main() {
       await typeInComposer(tester, 'Mood: {{input}}');
       await tester.tap(find.byTooltip('Send'));
       await tester.pump();
-      expect(find.textContaining('is still in the message'), findsOneWidget);
+      expect(find.text('Type something in {{input}}'), findsOneWidget);
       expect(
         setup.controller.selection.textInside(setup.controller.text),
         '{{input}}',
@@ -392,14 +388,8 @@ void main() {
       await typeInComposer(tester, 'Tell me about {{now_playing}}');
       await tester.tap(find.byTooltip('Send'));
       await tester.pump();
-      expect(
-        find.text(
-          'The “Now playing” tool is off, so {{now_playing}} cannot be '
-          'filled. Nothing was sent.',
-        ),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('AI settings'));
+      expect(find.text('“Now playing” is off'), findsOneWidget);
+      await tester.tap(find.text('Settings'));
       expect(setup.host.calls, ['openSettings /settings/ai/tools']);
     });
 
@@ -411,9 +401,9 @@ void main() {
       await typeInComposer(tester, 'one');
       await tester.tap(find.byTooltip('Send'));
       await tester.pump();
-      expect(find.textContaining('could not be saved'), findsOneWidget);
+      expect(find.text('The message was not saved'), findsOneWidget);
       await typeInComposer(tester, 'one two');
-      expect(find.textContaining('could not be saved'), findsNothing);
+      expect(find.text('The message was not saved'), findsNothing);
     });
 
     testWidgets('a send that throws logs only the type in release', (
@@ -445,28 +435,19 @@ void main() {
         ),
         isTrue,
       );
-      expect(find.textContaining('could not be saved'), findsOneWidget);
+      expect(find.text('The message was not saved'), findsOneWidget);
     });
 
-    testWidgets('oversize queue shows the count and sends the short version', (
-      tester,
-    ) async {
-      final setup = await pumpComposer(
-        tester,
-        overrides: [chatQueueLengthProvider.overrideWithValue(412)],
-      );
+    testWidgets('a long queue sends the short version', (tester) async {
+      final setup = await pumpComposer(tester);
       setup.session.sendResult = const SendOversize([AiVariable.queue]);
       await typeInComposer(tester, 'Clean {{queue}}');
       await tester.tap(find.byTooltip('Send'));
       await tester.pump();
-      expect(
-        find.text('{{queue}} has 412 songs, over the limit m1 accepts.'),
-        findsOneWidget,
-      );
+      expect(find.text('The queue is too long to send'), findsOneWidget);
 
       setup.session.sendResult = null;
-      // The main thing to do here: a filled button, not one more text button.
-      await tester.tap(find.widgetWithText(FilledButton, 'Send only 50 songs'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Send 50 songs'));
       await tester.pump();
       expect(setup.sends, [
         'send Clean {{queue}}',
@@ -475,32 +456,42 @@ void main() {
       expect(setup.controller.text, isEmpty);
     });
 
-    testWidgets('oversize without a known count uses the plain wording', (
-      tester,
-    ) async {
+    testWidgets('another long value offers the short version', (tester) async {
       final setup = await pumpComposer(tester);
       setup.session.sendResult = const SendOversize([AiVariable.lyrics]);
       await typeInComposer(tester, 'Explain {{lyrics}}');
       await tester.tap(find.byTooltip('Send'));
       await tester.pump();
-      expect(
-        find.text('{{lyrics}} is too large to send to m1.'),
-        findsOneWidget,
-      );
-      expect(find.text('Send the short version'), findsOneWidget);
+      expect(find.text('The content is too long to send'), findsOneWidget);
+      expect(find.text('Send short'), findsOneWidget);
     });
 
-    testWidgets('cancel on the oversize note keeps the text', (tester) async {
+    testWidgets('× on the oversize card keeps the text', (tester) async {
       final setup = await pumpComposer(tester);
       setup.session.sendResult = const SendOversize([AiVariable.queue]);
       await typeInComposer(tester, 'Clean {{queue}}');
       await tester.tap(find.byTooltip('Send'));
       await tester.pump();
-      await tester.tap(find.text('Cancel'));
+      await tester.tap(byIconButton('Dismiss'));
       await tester.pump();
-      expect(find.textContaining('too large'), findsNothing);
+      expect(find.text('The queue is too long to send'), findsNothing);
       expect(setup.controller.text, 'Clean {{queue}}');
       expect(setup.sends, hasLength(1));
+    });
+
+    testWidgets('a failed send is sent again from the card', (tester) async {
+      final setup = await pumpComposer(tester, size: _phone);
+      await focusComposer(tester);
+      setup.session.sendResult = const SendFailed();
+      await typeInComposer(tester, 'hello');
+      await tester.tap(find.byTooltip('Send'));
+      await tester.pumpAndSettle();
+      setup.session.sendResult = null;
+      await tester.tap(find.text('Send again'));
+      await tester.pumpAndSettle();
+      expect(setup.sends, ['send hello', 'send hello']);
+      expect(setup.controller.text, isEmpty);
+      expect(find.text('The message was not saved'), findsNothing);
     });
 
     testWidgets('struck chip blocks send', (tester) async {
@@ -518,25 +509,24 @@ void main() {
           .read(chatAttachmentsProvider.notifier)
           .attach(const ChipPart(kind: ChipKind.nowPlaying));
       await tester.pump();
-      expect(find.textContaining('“Now playing” tool is off'), findsOneWidget);
+      expect(find.text('“Now playing” is off'), findsOneWidget);
       expect(byEnabledState('Send', enabled: false), findsOneWidget);
+      // It goes with its chip, not with a ×.
+      expect(byIconButton('Dismiss'), findsNothing);
 
-      await tester.tap(find.text('AI settings'));
+      await tester.tap(find.text('Settings'));
       expect(setup.host.calls, ['openSettings /settings/ai/tools']);
-      await tester.tap(find.text('Remove chip'));
+      await tester.tap(byIconButton('Remove chip Now playing'));
       await tester.pump();
-      expect(find.textContaining('tool is off'), findsNothing);
+      expect(find.text('“Now playing” is off'), findsNothing);
       expect(byEnabledState('Send', enabled: true), findsOneWidget);
       handle.dispose();
     });
 
     testWidgets('a missing key opens the plugin settings page', (tester) async {
       final setup = await pumpComposer(tester, readiness: const ChatNeedsKey());
-      expect(
-        find.text('Claude needs an API key before it can send.'),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('Open plugin settings'));
+      expect(find.text('Claude needs an API key'), findsOneWidget);
+      await tester.tap(find.text('Enter key'));
       expect(setup.host.calls, [
         'openSettings /settings/plugins/p/p1?section=config',
       ]);
@@ -545,11 +535,8 @@ void main() {
     testWidgets('no model: the button reads Choose a model and the note offers '
         'the picker', (tester) async {
       await pumpComposer(tester, readiness: const ChatNeedsModel());
-      expect(
-        find.text('Claude has no model. Choose a model before sending.'),
-        findsOneWidget,
-      );
-      // The model button and the note's button.
+      expect(find.text('No model chosen'), findsOneWidget);
+      // The model button and the card's button.
       expect(find.text('Choose a model'), findsNWidgets(2));
     });
 
@@ -572,7 +559,7 @@ void main() {
     ) async {
       await pumpComposer(tester, readiness: const ChatPluginReinstalled());
       expect(
-        find.textContaining('was removed and installed again'),
+        find.text("This chat's plugin was installed again"),
         findsOneWidget,
       );
       expect(tester.widget<TextField>(find.byType(TextField)).readOnly, isTrue);
@@ -585,44 +572,126 @@ void main() {
       tester,
     ) async {
       await pumpComposer(tester, readiness: const ChatPluginRemoved());
-      expect(find.textContaining('plugin was removed'), findsOneWidget);
+      expect(find.text("This chat's plugin was removed"), findsOneWidget);
       expect(find.text('Choose a plugin'), findsOneWidget);
     });
 
-    testWidgets('a removed plugin is named when the chat switched to it', (
-      tester,
-    ) async {
-      final setup = await pumpComposer(
-        tester,
-        readiness: const ChatPluginRemoved(),
-      );
-      setup.container.read(fakeChatMessagesProvider.notifier).set([
-        chatMessage(
-          1,
-          role: AiMessageRole.event,
-          parts: const [
-            EventPart.pluginSwitch(fromName: 'Claude', toName: 'Grok'),
-          ],
-        ),
-      ]);
-      await tester.pump();
-      await tester.pump();
-      expect(
-        find.text(
-          'Plugin “Grok” was removed. Choose another plugin to continue.',
-        ),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('a model without tools gets a gentle note and still sends', (
+    testWidgets('a model without tools gets no card and still sends', (
       tester,
     ) async {
       final handle = tester.ensureSemantics();
       await pumpComposer(tester, plugins: [chatPlugin(tools: false)]);
-      expect(find.textContaining('does not use tools'), findsOneWidget);
+      expect(find.byType(FilledButton), findsNothing);
+      expect(find.textContaining('does not use tools'), findsNothing);
       expect(byEnabledState('Send', enabled: true), findsOneWidget);
       handle.dispose();
+    });
+
+    for (final (
+          ChatReadiness readiness,
+          String text,
+          String action,
+          String name,
+        )
+        in [
+          (
+            const ChatNeedsKey(),
+            'Claude needs an API key',
+            'Enter key',
+            'Enter the API key of Claude',
+          ),
+          (
+            const ChatNeedsModel(),
+            'No model chosen',
+            'Choose a model',
+            'Choose a model for Claude',
+          ),
+          (
+            const ChatNeedsConfig(['Preset', 'Base URL']),
+            'Fill in Preset, Base URL',
+            'Settings',
+            'Open the settings of Claude',
+          ),
+          (
+            const ChatPluginRemoved(),
+            "This chat's plugin was removed",
+            'Choose a plugin',
+            'Choose another plugin',
+          ),
+          (
+            const ChatPluginReinstalled(),
+            "This chat's plugin was installed again",
+            'Choose a plugin',
+            'Choose another plugin',
+          ),
+        ]) {
+      testWidgets('one card above the box, no ×: $text', (tester) async {
+        final handle = tester.ensureSemantics();
+        await pumpComposer(tester, size: _phone, readiness: readiness);
+        final card = find.byType(ChatNoticeCard);
+        final button = find.descendant(
+          of: card,
+          matching: find.widgetWithText(FilledButton, action),
+        );
+        expect(button, findsOneWidget);
+        expect(find.text(text), findsOneWidget);
+        expect(byIconButton('Dismiss'), findsNothing);
+        expect(find.semantics.byLabel(name), findsOneWidget);
+        // Announced when it appears.
+        expect(
+          find.semantics.byPredicate((n) => n.flagsCollection.isLiveRegion),
+          findsOneWidget,
+        );
+        expect(
+          tester.getRect(card).bottom,
+          lessThanOrEqualTo(tester.getRect(find.byType(Composer)).top),
+        );
+        handle.dispose();
+      });
+    }
+
+    for (final (String? skill, String text) in [
+      ('Meaning', 'This skill needs a fix'),
+      (null, 'Type something in {{input}}'),
+    ]) {
+      testWidgets('a leftover blank: $text', (tester) async {
+        final setup = await pumpComposer(tester);
+        setup.container
+            .read(composerSendNoticeProvider.notifier)
+            .set(
+              NoticeMissingData([
+                VariableIssue(const FillLeftoverInput(), skillName: skill),
+              ]),
+            );
+        await tester.pumpAndSettle();
+        expect(find.text(text), findsOneWidget);
+        expect(byIconButton('Dismiss'), findsOneWidget);
+        final open = find.widgetWithText(FilledButton, 'Settings');
+        if (skill == null) {
+          expect(open, findsNothing);
+          return;
+        }
+        await tester.tap(open);
+        expect(setup.host.calls, ['openSettings /settings/ai/skills']);
+      });
+    }
+
+    testWidgets('200 % text puts the button under the text', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpComposer(
+        tester,
+        size: const Size(360, 800),
+        readiness: const ChatNeedsKey(),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getTopLeft(find.widgetWithText(FilledButton, 'Enter key')).dy,
+        greaterThanOrEqualTo(
+          tester.getBottomLeft(find.text('Claude needs an API key')).dy,
+        ),
+      );
     });
 
     testWidgets('a suggested chip attaches on tap and its × removes it', (

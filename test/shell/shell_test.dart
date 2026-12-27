@@ -153,17 +153,15 @@ void main() {
   });
 
   group('built-in Settings page', () {
-    testWidgets('mobile Settings opens from Home and hides the bar', (
+    testWidgets('mobile Settings opens from the bar, which stays', (
       tester,
     ) async {
       await _pump(tester, 360, builtIns: true);
       await tester.tap(_byTooltip('Settings'));
       await tester.pumpAndSettle();
       expect(find.text('Appearance'), findsOneWidget);
-      expect(bottomBar(), findsNothing);
-      await tester.tap(_byTooltip('Back'));
-      await tester.pumpAndSettle();
       expect(bottomBar(), findsOneWidget);
+      expect(_byTooltip('Back'), findsNothing);
     });
 
     testWidgets('mobile system back from Settings returns to Home', (
@@ -178,8 +176,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(handled, isTrue);
       expect(find.text('Appearance'), findsNothing);
-      expect(bottomBar(), findsOneWidget);
-      expect(_byTooltip('Settings'), findsOneWidget);
+      expect(bottomBarSelectedLabel(tester), 'Home');
     });
 
     testWidgets('desktop Settings opens from the sidebar and Back returns', (

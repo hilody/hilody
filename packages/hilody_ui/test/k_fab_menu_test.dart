@@ -94,6 +94,36 @@ Widget _menu({
 Finder get _fab => find.byType(FabMenuButton);
 
 void main() {
+  testWidgets('follows a folding dock down and is tapped there', (
+    tester,
+  ) async {
+    final progress = ValueNotifier(0.0);
+    addTearDown(progress.dispose);
+    await _pumpRouted(
+      tester,
+      (context) => KDockFold(
+        progress: progress,
+        distance: 12,
+        folded: false,
+        unfold: () {},
+        child: KFabMenu(
+          items: _items(),
+          openTooltip: 'Open',
+          closeTooltip: 'Close',
+          child: const SizedBox.expand(),
+        ),
+      ),
+    );
+    final button = find.byType(FabMenuButton);
+    final whole = tester.getRect(button);
+    progress.value = 1;
+    await tester.pump();
+    expect(tester.getRect(button), whole.shift(const Offset(0, 12)));
+    await tester.tapAt(tester.getRect(button).bottomCenter.translate(0, -4));
+    await tester.pumpAndSettle();
+    expect(find.text('Import'), findsOneWidget);
+  });
+
   group('open and close', () {
     testWidgets('closed shows only the button; open shows pills and ✕', (
       tester,

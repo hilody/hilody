@@ -34,7 +34,7 @@ class LyricsSettingsPage extends ConsumerWidget {
       revealable: true,
       revealReady: ref.watch(lyricsSourcesLoadedProvider),
       children: [
-        const LyricsDisplaySection(),
+        const LyricsReadingSection(),
         const LyricsFindSection(),
         const KRevealTarget(
           id: lyricsSettingsSourcesSection,

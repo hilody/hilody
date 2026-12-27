@@ -88,8 +88,17 @@ void main() {
     test('LRCLIB above the source: a tapped miss is not asked again', () async {
       await setUpWith(LyricsHarness());
       await open();
+      // Two more above the source: it has no place among the three at once.
+      final others = [await h.installLyrics('b'), await h.installLyrics('c')];
+      for (final id in others) {
+        h.runner.blockUntilCancelled(id, 'search');
+      }
+      await h.until(
+        () => h.container.read(lyricsSourceListProvider).length == 4,
+      );
       await h.container.read(lyricsSourceActionsProvider).reorder([
         lrclib,
+        ...others,
         playingSourceId,
       ]);
       final g = Completer<RunOutcome>();

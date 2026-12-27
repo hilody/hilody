@@ -129,7 +129,11 @@ void main() {
       () async => const {},
       run: counted,
     );
-    final result = await client.home(scripts, cancel: RunCancel());
+    final result = await client.home(
+      scripts,
+      cancel: RunCancel(),
+      aiOptions: null,
+    );
     expect(result, isA<OnlineOk<HomeRead>>());
     expect(isolateCalls, 1);
   });

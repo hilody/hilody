@@ -283,9 +283,13 @@ void main() {
           _expectInBlock(tester, 'Online lyrics', 'Wrong song');
           _expectInBlock(tester, 'Online lyrics', 'Keep this copy');
           expect(
-            tester.getTopLeft(find.text('Wrong song')).dx,
+            tester.getTopLeft(_button('Wrong song')).dx,
             tester.getTopLeft(find.text('Online lyrics')).dx,
           );
+          final style = tester
+              .widget<OutlinedButton>(_button('Wrong song'))
+              .style!;
+          expect(style.side!.resolve({})!.width, greaterThan(0));
         });
 
         testWidgets('kept copy shown: said so, only "wrong song"', (

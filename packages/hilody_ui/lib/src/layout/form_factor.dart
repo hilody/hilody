@@ -26,3 +26,7 @@ bool isLowLandscape(BuildContext context) {
   final size = MediaQuery.sizeOf(context);
   return size.height < KBreakpoints.lowHeight && size.width > size.height;
 }
+
+/// The width of the window in physical pixels: nothing in it is wider.
+double kWindowPixelWidth(BuildContext context) =>
+    MediaQuery.sizeOf(context).width * MediaQuery.devicePixelRatioOf(context);

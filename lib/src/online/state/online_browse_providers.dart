@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../plugins/state/plugin_actions_provider.dart';
 import '../../plugins/state/plugin_run_provider.dart';
+import '../../plugins/state/web_session_provider.dart';
 import '../data/run/online_browse_client.dart';
 import '../domain/contract/declared_scripts.dart';
 import '../domain/contract/source_scripts.dart';
@@ -52,3 +53,14 @@ final onlineSourceScriptsProvider = Provider.autoDispose
           return SourceReady(DeclaredScripts(installId, keyToFile));
       }
     });
+
+/// Rebuilds the caller when [installId] is signed in or out: what was read as
+/// one account is dropped and read again.
+void watchWebSession(Ref ref, String installId) =>
+    ref.watch(webSessionProvider.select((grants) => grants[installId]));
+
+/// [onlineSourceScriptsProvider] for a page that keeps what a script answered.
+SourceScripts watchPageScripts(Ref ref, String installId) {
+  watchWebSession(ref, installId);
+  return ref.watch(onlineSourceScriptsProvider(installId));
+}

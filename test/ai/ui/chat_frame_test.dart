@@ -409,12 +409,12 @@ void main() {
           .read(composerSendNoticeProvider.notifier)
           .set(const NoticeSendFailed());
       await tester.pump();
-      expect(find.textContaining('could not be saved'), findsOneWidget);
+      expect(find.text('The message was not saved'), findsOneWidget);
       await setup.container.read(chatSessionProvider.notifier).open(7);
       await tester.pump();
       await tester.pump();
       expect(setup.container.read(composerSendNoticeProvider), isNull);
-      expect(find.textContaining('could not be saved'), findsNothing);
+      expect(find.text('The message was not saved'), findsNothing);
     });
   });
 
