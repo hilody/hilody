@@ -129,6 +129,22 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   names a source, and `fake_cloud_journey_test.dart` runs two fake ones.
   `sharesWithAi: false` keeps every song of a source from the AI
   ([ai.md](ai.md#sources-kept-from-the-ai)).
+  A source changes the pages only through optional fields of its
+  `CloudSourceEntry`; without one the page is as before:
+
+  | Field | Where |
+  |---|---|
+  | `lockedText`, `lapsedText` | the text of the locked page without Pro, and after a lapsed check |
+  | `rescanNotice` | said before "rescan everything", which then asks first |
+  | `folderRemoveText` | replaces the line about the server in "remove this folder" |
+  | `libraryAddRows` | replaces "add folder" in `CloudLibrarySection` |
+  | `rootTop`, `rootEmpty` | above the folders of an account's root page, and the whole page while it has none; rows under the folders are `folderInserts` |
+  | `rootIsLibrary` | the root page lists the Library folders, so it is read again when they change |
+  | `aboutText` | a section of Settings › About, one per distinct sentence |
+
+  A source's own account page may take `CloudLibrarySection` and
+  `RescanActions`, and `FolderLocation(sourceUid: accountUid, key: folderKey)`
+  is the Library › Folders page of one of its folders.
   The state of an account on a song row (`cloudAccountStatesAppOverride`,
   `cloudAvailabilityOf`) is decided in this order: removed, `unusable` (no
   source for the kind, or its Pro feature is locked), gone, then the sync
