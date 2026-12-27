@@ -231,6 +231,39 @@ void main() {
     expect(rig.floor, 680);
   });
 
+  testWidgets('a floor in a nested navigator does not count under a route '
+      'over it, and its page is not built again', (tester) async {
+    var builds = 0;
+    final rig = await _pump(
+      tester,
+      Navigator(
+        onGenerateRoute: (_) => MaterialPageRoute<void>(
+          builder: (_) => Builder(
+            builder: (_) {
+              builds++;
+              return _page(ValueNotifier(60));
+            },
+          ),
+        ),
+      ),
+    );
+    expect(rig.floor, 740);
+    final before = builds;
+    for (final route in [
+      _seeThrough(),
+      MaterialPageRoute<void>(builder: (_) => const Scaffold()),
+    ]) {
+      rig.navigator.currentState!.push(route);
+      await tester.pumpAndSettle();
+      expect(rig.floor, isNull);
+      rig.navigator.currentState!.pop();
+      await tester.pumpAndSettle();
+      expect(rig.floor, 740);
+    }
+    expect(builds, before);
+    expect(tester.binding.hasScheduledFrame, false);
+  });
+
   testWidgets('a floor with its tickers off does not count', (tester) async {
     final on = ValueNotifier(true);
     final rig = await _pump(

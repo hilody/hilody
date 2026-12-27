@@ -8,8 +8,8 @@ part 'k_floating_floor_scope.dart';
 /// Says "nothing floating may stand lower than the top of [child]": a bottom
 /// bar, an input row, a snack bar.
 ///
-/// It counts only while its route is the top one, its tickers run and the
-/// child has a height. The place is where the child stands once its page has
+/// It counts only while its route and every route around it, up to the scope,
+/// are the top ones, its tickers run and the child has a height. The place is where the child stands once its page has
 /// arrived, so a page still sliding in does not report a passing position.
 /// Without a [KFloatingFloorScope] above it does nothing.
 class KFloatingFloor extends StatefulWidget {
@@ -30,6 +30,11 @@ class _KFloatingFloorState extends State<KFloatingFloor>
   Animation<double>? _animation;
   bool _ticking = true;
   bool _scheduled = false;
+
+  /// Inside a navigator that is itself inside a route. A route pushed over that
+  /// one tells nothing to this subtree, so the floor looks after every frame.
+  bool _nested = false;
+  bool _watching = false;
 
   @override
   void initState() {
@@ -75,7 +80,15 @@ class _KFloatingFloorState extends State<KFloatingFloor>
 
   void _measure() {
     _scheduled = false;
-    if (mounted) _scope?._report(this, _top());
+    if (!mounted) return;
+    _scope?._report(this, _top());
+    if (!_nested || _watching) return;
+    _watching = true;
+    // Asks for no frame: an idle app stays idle.
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _watching = false;
+      _measure();
+    });
   }
 
   double? _top() {
@@ -96,11 +109,40 @@ class _KFloatingFloorState extends State<KFloatingFloor>
       if (page is! RenderBox || navigator == null) break;
       offset += from.localToGlobal(Offset.zero, ancestor: page);
       from = navigator.context.findRenderObject()! as RenderBox;
-      route = ModalRoute.of(navigator.context);
+      // Not ModalRoute.of(navigator.context): that would rebuild the navigator,
+      // and all its pages, on every change of the route around it.
+      final outer = navigator.context.findAncestorStateOfType<NavigatorState>();
+      if (outer == null || !_isUnder(outer.context, scopeContext)) break;
+      _nested = true;
+      final top = _topRoute(outer);
+      if (top is! ModalRoute ||
+          !_isUnder(navigator.context, top.subtreeContext)) {
+        return null;
+      }
+      route = top;
     }
     final scopeBox = scopeContext.findRenderObject();
     offset += from.localToGlobal(Offset.zero, ancestor: scopeBox);
     return offset.dy - widget.above;
+  }
+
+  static bool _isUnder(BuildContext context, BuildContext? ancestor) {
+    var under = false;
+    context.visitAncestorElements((element) {
+      under = identical(element, ancestor);
+      return !under;
+    });
+    return under;
+  }
+
+  static Route<Object?>? _topRoute(NavigatorState navigator) {
+    Route<Object?>? top;
+    // Stops at the first route, so nothing is popped.
+    navigator.popUntil((route) {
+      top = route;
+      return true;
+    });
+    return top;
   }
 
   @override
