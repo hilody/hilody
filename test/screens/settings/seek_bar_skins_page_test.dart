@@ -2870,4 +2870,87 @@ void main() {
       expect(h.store.read('playback.seek_bar_style'), isNot('flat'));
     });
   });
+
+  group('the head of the options and the unreadable dialog', () {
+    Future<SettingsHarness> pumpSkins(
+      WidgetTester tester,
+      AsyncValue<InstalledSkinSeekStyles> skins, {
+      required String choice,
+    }) async {
+      final store = MemorySettingsStore();
+      await store.write('playback.seek_bar_style', choice);
+      return pumpSettings(
+        tester,
+        location: SettingsPaths.seekBar,
+        size: const Size(400, 1800),
+        reduceMotion: true,
+        scaffold: true,
+        store: store,
+        overrides: [
+          _FakeInstalledSkins(skins).asOverride,
+          seekSkinRandomPickProvider.overrideWithValue((_) => 0),
+        ],
+      );
+    }
+
+    testWidgets('names the style on the track while random is on', (
+      tester,
+    ) async {
+      await pumpSkins(
+        tester,
+        AsyncData(
+          InstalledSkinSeekStyles([
+            _skin(1, name: 'Alpha', readAsset: validReader),
+            _skin(2, name: 'Beta', readAsset: validReader),
+          ]),
+        ),
+        choice: 'dots',
+      );
+      String? detail() => tester.widget<KDisclosureHead>(_head).detail;
+      expect(detail(), isNull);
+      final random = find.widgetWithText(KSwitchRow, 'Random skin per track');
+      await tester.ensureVisible(random);
+      await tester.tap(random);
+      await tester.pumpAndSettle();
+      expect(detail(), 'Alpha');
+    });
+
+    testWidgets('cannot be pressed while the chosen skin is being read', (
+      tester,
+    ) async {
+      await pumpSkins(
+        tester,
+        const AsyncLoading(),
+        choice: 'skin:${_skinId(1)}',
+      );
+      expect(tester.widget<KDisclosureHead>(_head).onTap, isNull);
+    });
+
+    testWidgets('an unreadable skin that is not the chosen one says it cannot '
+        'be used', (tester) async {
+      await pumpSkins(
+        tester,
+        AsyncData(
+          InstalledSkinSeekStyles([
+            _skin(
+              2,
+              name: 'Cracked',
+              unreadable: UnreadableReason.broken,
+              noSpec: true,
+            ),
+          ]),
+        ),
+        choice: 'bars',
+      );
+      await _tapCard(tester, 'Cracked');
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining(
+          'This skin cannot be used until it can be read again.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('is kept'), findsNothing);
+    });
+  });
 }
