@@ -15,7 +15,7 @@ import 'now_playing_lyric_host.dart';
 import 'online/online_ui_overrides.dart';
 
 const _network = LyricsLookupFailed(reason: LookupFailReason.network, asked: 1);
-const _miss = LyricsNotFound(asked: 1, off: 0);
+const _miss = LyricsNotFound(asked: 1);
 const _toast = 'Lyrics turned on for this song';
 
 /// Both lines and the deck's lyrics page do the same in every state.
@@ -96,7 +96,6 @@ void main() {
 
       for (final (state, lyrics) in [
         ('not found', _miss),
-        ('every source off', const LyricsNotFound(asked: 0, off: 1)),
         ('instrumental', LyricsInstrumental(onlineLyrics().online!)),
       ]) {
         testWidgets('$state: opens "Lyrics for this song", once', (

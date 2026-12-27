@@ -337,6 +337,11 @@ export 'src/online/ui/cloud/accounts/account_status_band.dart'
     show AccountStatusBand;
 export 'src/online/ui/cloud/accounts/delete_account_dialog.dart'
     show deleteAccount;
+export 'src/online/ui/cloud/accounts/library_section.dart'
+    show CloudLibrarySection;
+export 'src/online/ui/cloud/accounts/rescan_actions.dart' show RescanActions;
+export 'src/online/ui/cloud/cloud_kinds.dart' show CloudKind;
+export 'src/library/ui/folders/folder_locations.dart' show FolderLocation;
 export 'src/online/ui/cloud/cloud_routes.dart' show openCloudAccountPage;
 export 'src/library/state/cloud/cloud_login_vault_provider.dart'
     show cloudKeyringCheckProvider;

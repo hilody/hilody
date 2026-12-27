@@ -15,9 +15,6 @@ class PickerGroup {
 
   final LyricsSource source;
   final SourceSearch part;
-
-  /// Switched off for the automatic search; asked only on request.
-  bool get off => !source.enabled;
 }
 
 /// Everything the picker draws, from the search, the sources and the song.
@@ -26,11 +23,9 @@ class PickerView {
     required this.waiting,
     required this.text,
     required this.groups,
-    required this.pending,
-    required this.enabledCount,
+    required this.sourceCount,
     required this.songDuration,
     required this.filter,
-    required this.askedOff,
   });
 
   /// The sources or the first search are not there yet.
@@ -39,20 +34,15 @@ class PickerView {
   /// The text last searched.
   final String text;
 
-  /// Every source that was asked, enabled ones first, then the disabled ones
-  /// asked on request.
+  /// Every source that was asked, in the order asked.
   final List<PickerGroup> groups;
 
-  /// Disabled sources not asked yet.
-  final List<LyricsSource> pending;
-  final int enabledCount;
+  /// Installed lyrics sources.
+  final int sourceCount;
   final Duration? songDuration;
 
   /// The source shown alone, or null for all of them.
   final String? filter;
-
-  /// A disabled source was asked on request in this search.
-  final bool askedOff;
 
   /// The groups the filter lets through.
   List<PickerGroup> get visible => filter == null
@@ -64,13 +54,6 @@ class PickerView {
 
   bool get searching =>
       groups.any((g) => g.part.phase == SourceSearchPhase.loading);
-
-  /// The visible results in list order.
-  Iterable<LyricsMatch> get visibleMatches sync* {
-    for (final g in visible) {
-      if (g.part.phase == SourceSearchPhase.results) yield* g.part.matches;
-    }
-  }
 
   /// The group and match of [ref] among the visible results, or null.
   ({PickerGroup group, LyricsMatch match})? find(ResultRef? ref) {
@@ -107,12 +90,10 @@ final pickerViewProvider = Provider.autoDispose.family<PickerView, TrackId>((
   final duration = ref.watch(
     lyricsFactsProvider(id).select((f) => f.value?.duration),
   );
-  final asked = <PickerGroup>[
+  final groups = [
     for (final s in sources)
       if (search.bySource[s.id] case final part?) PickerGroup(s, part),
   ];
-  // Enabled sources first, the ones asked on request after them.
-  final groups = [...asked.where((g) => !g.off), ...asked.where((g) => g.off)];
   final filter = groups.any((g) => g.source.id == picker.filter)
       ? picker.filter
       : null;
@@ -120,13 +101,8 @@ final pickerViewProvider = Provider.autoDispose.family<PickerView, TrackId>((
     waiting: !loaded || !picker.booted,
     text: search.text,
     groups: groups,
-    pending: [
-      for (final s in sources)
-        if (!s.enabled && !search.bySource.containsKey(s.id)) s,
-    ],
-    enabledCount: sources.where((s) => s.enabled).length,
+    sourceCount: sources.length,
     songDuration: duration,
     filter: filter,
-    askedOff: search.onDemand.isNotEmpty,
   );
 });

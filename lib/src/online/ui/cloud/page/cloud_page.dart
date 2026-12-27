@@ -268,6 +268,7 @@ class _CloudPageState extends ConsumerState<CloudPage> {
     }
     if (status.phase == SyncPhase.needsLogin) {
       return CloudNeedsLoginView(
+        kind: kind,
         accountName: viewed.name,
         onSignIn: () => openCloudAccountPage(context, kind.name, viewed.uid),
       );

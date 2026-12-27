@@ -81,8 +81,16 @@ class DriftTagEditorStore implements TagEditorStore {
     for (final id in editable) {
       final t = stored[id]!.track;
       final kind = sources[t.sourceId]!.kind;
-      if (t.relPath.isEmpty ||
-          !(traitsOf(kind)?.songsDirectlyInFolder ?? false)) {
+      final traits = traitsOf(kind);
+      // A cloud source this build does not have: what it stores as a path may
+      // be its own ids.
+      if (kind != SourceKind.local &&
+          kind != SourceKind.plugin &&
+          traits == null) {
+        paths[id] = '';
+        continue;
+      }
+      if (t.relPath.isEmpty || !(traits?.songsDirectlyInFolder ?? false)) {
         continue;
       }
       final key = (t.sourceId, firstPartOf(t.relPath));

@@ -258,7 +258,6 @@ void main() {
         });
 
         for (final (state, words) in [
-          (PlayingRowState.off, 'Off · only fetched when you tap'),
           (PlayingRowState.notAsked, 'Not fetched · tap to fetch'),
         ]) {
           testWidgets('$state: a tap fetches, the modal stays', (tester) async {

@@ -6,10 +6,8 @@ import 'package:hilody/src/lyrics/data/online/pin_store.dart';
 import 'package:hilody/src/lyrics/data/online/playing_source_fetch.dart';
 import 'package:hilody/src/lyrics/domain/online/playing_run.dart';
 import 'package:hilody/src/lyrics/domain/online/playing_source_info.dart';
-import 'package:hilody/src/lyrics/domain/online/playing_source_row.dart';
 import 'package:hilody/src/lyrics/domain/online/source_item.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
-import 'package:hilody/src/lyrics/state/online/lyrics_sources_provider.dart';
 import 'package:hilody/src/lyrics/state/online/online_lookup_providers.dart';
 import 'package:hilody/src/lyrics/state/online/playing_source_fetch_provider.dart';
 import 'package:hilody/src/lyrics/state/online/playing_source_info_provider.dart';
@@ -92,17 +90,6 @@ void main() {
     await h.until(() => info.read()!.selected);
     expect(info.read()!.state, PlayingRowState.found);
     expect(run(), isNull);
-  });
-
-  test('the row off: the result is used all the same', () async {
-    final info = await open();
-    await h.container
-        .read(lyricsSourceActionsProvider)
-        .setEnabled(playingSourceId, false);
-    await h.until(() => info.read()?.state == PlayingRowState.off);
-    h.sourceLyrics.answerLyrics(src, _text);
-    expect(await tap(), PlayingFetchResult.used);
-    expect(await pinOf(), src);
   });
 
   test('lyrics off for the track: used and the choice dropped', () async {

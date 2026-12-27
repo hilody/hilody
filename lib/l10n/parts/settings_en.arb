@@ -68,6 +68,21 @@
   "settingsCoverTurntable": "Turntable",
   "settingsCoverTurntableDesc": "Large record on top, the tonearm seeks",
   "settingsAppearanceSeekBar": "Seek bar",
+  "settingsSmallPlayer": "Mini player",
+  "settingsSmallPlayerKind": "Style",
+  "settingsSmallPlayerCard": "Card",
+  "settingsSmallPlayerBubble": "Bubble",
+  "settingsSmallPlayerGestures": "Gestures",
+  "settingsSmallPlayerHint": "Hold the cover: change the number of buttons, then switch to the card. Hold the card's cover to go back to the bubble.\n\nTap the cover: open Now Playing.\n\nDrag: put it anywhere; let go and it goes to the nearest edge.\n\nPush into the edge: hides at once. Tap to bring it back.\n\n✕: stop playing and clear the queue.",
+  "settingsSmallPlayerButtons": "Buttons",
+  "settingsSmallPlayerButtonsNone": "Play, close",
+  "settingsSmallPlayerButtonsNext": "Play, next, close",
+  "settingsSmallPlayerButtonsBoth": "Previous, play, next, close",
+  "settingsSmallPlayerHideAfter": "Tuck away after",
+  "settingsSmallPlayerSeconds": "{count} seconds",
+  "@settingsSmallPlayerSeconds": {"placeholders": {"count": {"type": "int"}}},
+  "settingsSmallPlayerNever": "Never",
+  "settingsSmallPlayerFade": "Fade when tucked",
   "settingsNowPlaying": "Now Playing",
   "settingsNowPlayingCover": "Cover",
   "settingsNowPlayingLyrics": "Lyrics",
@@ -886,13 +901,28 @@
   "@settingsSongSources": {
     "description": "Settings, Library: section of the song info plugins"
   },
-  "settingsSongSourceSwitch": "{name}: use when finding song info",
-  "@settingsSongSourceSwitch": {
-    "description": "Spoken label of a song info source switch",
+  "settingsSongSourcesHint": "When looking up song info, Hilody asks every installed source and you pick the right result. To remove a source, uninstall it on its plugin page.",
+  "settingsSongSourcesEmpty": "No installed plugin can find song info.",
+  "settingsSongSourceAdd": "Add a song info source",
+  "settingsSourcesCountProblems": "{count, plural, =1{1 source} other{{count} sources}} · {problems} need attention",
+  "@settingsSourcesCountProblems": {
     "placeholders": {
-      "name": {
-        "type": "String"
+      "count": {
+        "type": "int"
+      },
+      "problems": {
+        "type": "int"
       }
     }
-  }
+  },
+  "settingsSourcesShowAll": "{count, plural, =1{Show 1 source} other{Show all {count} sources}}",
+  "@settingsSourcesShowAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSourcesShowLess": "Show less",
+  "settingsSourcesLoading": "Reading installed plugins…"
 }

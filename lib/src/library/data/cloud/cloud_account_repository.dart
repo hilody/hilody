@@ -545,12 +545,17 @@ class CloudAccountRepository {
   /// Signs out at the server first, then removes whatever the answer is. False
   /// when a session of the account may still be alive there. A sign-in that is
   /// stored meanwhile wins: the account stays and this throws a [StateError].
-  Future<bool> remove(String uid) async {
+  /// [onSignOut] gets the same answer before anything is removed.
+  Future<bool> remove(
+    String uid, {
+    void Function(bool ended)? onSignOut,
+  }) async {
     final account = (await accounts.live(uid)).source;
     // Before the lock of the vault: the source may store its session meanwhile,
     // and that waits for the lock. Nothing is written yet, so an app killed
     // here leaves a live account that needs a new sign-in.
     final signedOut = await _signOutStored(account);
+    onSignOut?.call(signedOut);
     Future<void> change() => sync.exclusive(
       uid,
       () => db.transaction(() async {

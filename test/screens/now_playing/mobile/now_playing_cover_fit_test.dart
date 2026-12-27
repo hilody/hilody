@@ -18,8 +18,7 @@ import '../../../lyrics/ui/lyrics_ui_host.dart';
 
 const _states = <TrackLyrics>[
   LyricsSearching(3),
-  LyricsNotFound(asked: 1, off: 0),
-  LyricsNotFound(asked: 0, off: 1),
+  LyricsNotFound(asked: 1),
   LyricsNone(reason: LyricsNoneReason.autoOff),
   LyricsNone(reason: LyricsNoneReason.notSearchable),
   LyricsLookupFailed(reason: LookupFailReason.network, asked: 1),
@@ -126,7 +125,7 @@ void main() {
   }
 
   testWidgets('the long sentence goes first, then the icon', (tester) async {
-    const lyrics = LyricsNotFound(asked: 3, off: 2);
+    const lyrics = LyricsNone();
     Future<(bool, bool)> shown(double side, double scale) async {
       await _pump(tester, lyrics: lyrics, side: side, textScale: scale);
       final state = find.byType(KCompactState);
@@ -137,7 +136,7 @@ void main() {
                 .length ==
             3,
         find
-            .descendant(of: state, matching: find.byIcon(KIcons.search))
+            .descendant(of: state, matching: find.byIcon(KIcons.lyrics))
             .evaluate()
             .isNotEmpty,
       );

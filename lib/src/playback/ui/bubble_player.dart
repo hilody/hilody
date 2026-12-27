@@ -7,6 +7,7 @@ import '../../../l10n/gen/app_localizations.dart';
 import '../domain/small_player.dart';
 import '../state/playback_providers.dart';
 import '../state/small_player_providers.dart';
+import 'bubble_preview.dart';
 import 'bubble_progress_ring.dart';
 import 'current_track_cover.dart';
 import 'play_pause_button.dart';
@@ -78,9 +79,11 @@ class _BubblePlayerState extends ConsumerState<BubblePlayer> {
     final place = ref.watch(bubblePlaceProvider);
     final buttons = ref.watch(bubbleButtonsProvider);
     final hideAfter = ref.watch(bubbleHideAfterProvider);
-    final fade = ref.watch(bubbleFadeProvider);
+    final int fade =
+        ref.watch(bubbleFadeTryProvider) ?? ref.watch(bubbleFadeProvider);
     final flying = ref.watch(smallPlayerSwapProvider.select((f) => f != null));
     final pill = KFloatingPill(
+      controller: ref.watch(bubblePillProvider),
       floor: widget.floor,
       hidden: widget.hidden,
       instant: widget.instant,

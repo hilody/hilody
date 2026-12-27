@@ -132,10 +132,6 @@ class PickerController extends Notifier<PickerState> {
       state = state.copyWith(filter: () => sourceId, selected: () => null);
 
   void select(ResultRef? ref) => state = state.copyWith(selected: () => ref);
-
-  /// Asks the disabled sources [ids] (all of them when null), only now.
-  Future<void> searchDisabled({Set<String>? ids}) =>
-      _search.searchDisabled(ids: ids);
 }
 
 final pickerControllerProvider = NotifierProvider.autoDispose

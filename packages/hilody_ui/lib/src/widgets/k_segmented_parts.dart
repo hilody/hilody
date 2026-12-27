@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../tokens/k_icon_size.dart';
 import '../tokens/k_motion.dart';
 import '../tokens/k_shape.dart';
 import '../tokens/k_space.dart';
@@ -79,6 +80,7 @@ class KSegmentedPart extends StatelessWidget {
     this.leading,
     this.icon,
     this.selectedIcon,
+    this.icons,
     required this.onTap,
     required this.minHeight,
     required this.radius,
@@ -96,6 +98,7 @@ class KSegmentedPart extends StatelessWidget {
   /// the label text; [label] becomes the tooltip.
   final IconData? icon;
   final IconData? selectedIcon;
+  final List<IconData>? icons;
 
   /// Null: the segment is disabled.
   final VoidCallback? onTap;
@@ -138,8 +141,22 @@ class KSegmentedPart extends StatelessWidget {
           child: face,
         );
 
-  /// The icon, filled while chosen.
-  Widget _iconFace(Color fg) => Icon(selected ? selectedIcon : icon, color: fg);
+  bool get _iconOnly => icon != null || icons != null;
+
+  /// The icon, filled while chosen, or the row of [icons], shrunk to fit a
+  /// narrow segment.
+  Widget _iconFace(Color fg) => switch (icons) {
+    null => Icon(selected ? selectedIcon : icon, color: fg),
+    final all => FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        // Buttons keep their order in right-to-left, like transport controls.
+        textDirection: TextDirection.ltr,
+        children: [for (final i in all) Icon(i, color: fg, size: KIconSize.sm)],
+      ),
+    ),
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -176,7 +193,7 @@ class KSegmentedPart extends StatelessWidget {
             constraints: BoxConstraints(minHeight: minHeight - KSpace.x1),
             child: Center(
               heightFactor: 1,
-              child: icon == null ? _labelRow(context, fg) : _iconFace(fg),
+              child: _iconOnly ? _iconFace(fg) : _labelRow(context, fg),
             ),
           ),
         ),
@@ -187,7 +204,7 @@ class KSegmentedPart extends StatelessWidget {
         : face;
     // Icon-only: the whole segment is the tooltip target. It stays out of
     // semantics: the segment already speaks [label].
-    return icon == null
+    return !_iconOnly
         ? shown
         : Tooltip(message: label, excludeFromSemantics: true, child: shown);
   }
