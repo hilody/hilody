@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
@@ -105,6 +106,49 @@ void main() {
     expect(find.byType(Image), findsOneWidget);
     expect(tester.getRect(button), before);
     await done(tester, feed);
+  });
+
+  testWidgets('a video shows its still picture, a photo never asks', (
+    tester,
+  ) async {
+    for (final kind in TgAdMediaKind.values) {
+      final app = FakeSponsoredApp()..telegram.cover = pixel;
+      app.ads([ad(1, media: TgAdMedia(kind, file(app, 1, pixel)))]);
+      final feed = await showAds(tester, app);
+      final video = kind != TgAdMediaKind.photo;
+      expect(app.telegram.count('thumbnail'), video ? 1 : 0, reason: '$kind');
+      expect(app.telegram.parts, video ? isEmpty : isNotEmpty);
+      expect(find.byType(Image), findsOneWidget, reason: '$kind');
+      expect(
+        find.byIcon(KIcons.playCircle),
+        kind == TgAdMediaKind.video ? findsOneWidget : findsNothing,
+      );
+      await done(tester, feed);
+    }
+  });
+
+  testWidgets('a video without a still picture stays empty', (tester) async {
+    for (final (why, cover, fails) in [
+      ('none', null, false),
+      ('an error', pixel, true),
+      ('too big', Uint8List(8 * 1024 * 1024 + 1), false),
+    ]) {
+      final app = FakeSponsoredApp()..telegram.cover = cover;
+      if (fails) {
+        app.telegram.failures['thumbnail'] = [
+          const TelegramFailure(TelegramFailureKind.network),
+        ];
+      }
+      app.ads([
+        ad(1, media: TgAdMedia(TgAdMediaKind.video, file(app, 1, [1, 2, 3]))),
+      ]);
+      final feed = await showAds(tester, app);
+      expect(app.telegram.count('thumbnail'), 1, reason: why);
+      expect(tester.takeException(), isNull, reason: why);
+      expect(find.byType(Image), findsNothing, reason: why);
+      expect(find.byType(SponsoredStill), findsOneWidget, reason: why);
+      await done(tester, feed);
+    }
   });
 
   testWidgets('a broken picture stays a still of the same size', (
