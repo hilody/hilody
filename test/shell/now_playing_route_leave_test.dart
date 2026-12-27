@@ -79,6 +79,19 @@ void main() {
     await unmountApp(tester);
   });
 
+  testWidgets('while the chat is being renamed, "Go to" ends it and goes on', (
+    tester,
+  ) async {
+    final c = await _overChat(tester);
+    c.read(chatViewProvider.notifier).startRename('Old name');
+    await tester.pumpAndSettle();
+    await tapPill(tester);
+    await goToFromMenu(tester, 'Eminem');
+    expect(routeStack(c), isNot(contains('/chat')));
+    expect(topLocation(c), startsWith('/library/artists/'));
+    await unmountApp(tester);
+  });
+
   testWidgets('opened over song info, its title opens the info again', (
     tester,
   ) async {
