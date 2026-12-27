@@ -26,6 +26,7 @@ import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/playback_scrub_provider.dart';
 import 'package:hilody/src/playback/ui/playback_time_row.dart';
 import 'package:hilody/src/playback/ui/playback_waveform_seek_bar.dart';
+import 'package:hilody/src/playback/ui/track_cover.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_cover_sides.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_turntable.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -184,7 +185,15 @@ void main() {
     Iterable<RawImage> images(Finder of) => tester.widgetList<RawImage>(
       find.descendant(of: of, matching: find.byType(RawImage)),
     );
-    final page = images(find.byType(KDiscCover).first).toList();
+    final covers = find.descendant(
+      of: find.byType(KDiscCover).first,
+      matching: find.byType(TrackCover),
+    );
+    // Each draws the thumb it started from under its own picture.
+    final page = [
+      for (var i = 0; i < covers.evaluate().length; i++)
+        images(covers.at(i)).last,
+    ];
     expect(page, hasLength(2));
     expect(page[0].image!.isCloneOf(page[1].image!), isTrue);
     collapsePlayer(tester);
