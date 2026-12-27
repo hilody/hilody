@@ -52,7 +52,11 @@ signed-URL refresh, and HLS flattening while libmpv stays pinned to
 3. **Route dispatch (`proxy_routes.dart`; `proxy_handler.dart` plugin,
    `CloudRouteHandler` cloud):** each listener routes by the segment after its
    token (`source-plugin` or `source-cloud`). Each handler caps its streaming
-   bodies at `maxBodiesPerUrl` (2) and `maxBodies` (6). A
+   bodies at `maxBodiesPerUrl` (2) and `maxBodies` (6). A `GET` past the
+   per-URL cap is served and the oldest body of that URL ends short, with no
+   failure recorded: a client that left (mpv seeking) is not noticed before the
+   next byte is written to it. A `GET` past `maxBodies` gets `503`, and a
+   `busy` failure is recorded first so playback pauses with a notice. A
    `GET` is served only while the playthrough is not dead/ended and has at least
    one counted engine call (`refs > 0`).
 4. **Failure memory (`failure_memory.dart`):** stores the last `RemoteFailure`
@@ -265,7 +269,7 @@ appear on the loopback wire).
   chained layer III frames within 4 KiB after it count as `mp3`, for plugin
   streams too); sets `Playthrough.sequential = !rangeHonoured`;
   serves `GET`/`HEAD` via `CloudRouteHandler` + `BodyPump`
-  (`maxBodiesPerUrl`/`maxBodies`). Rejects dead/uncounted streams without
+  (`maxBodiesPerUrl`/`maxBodies`, as above). Rejects dead/uncounted streams without
   overwriting failures; account drops record `sourceRemoved` and listener death
   records `busy` without releasing holds; `startLost` also surfaces non-track
   `dead` failures when `fed == false`.
