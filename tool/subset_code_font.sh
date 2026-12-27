@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Rebuilds in assets/fonts/ the code fonts and their licences: JetBrains Mono
-# without ligatures (NL) for the lyrics style "code", and the faces a lyrics
-# skin can pick (code and dialog), all cut down to Latin and Vietnamese. The pinned nixpkgs and
+# without ligatures (NL) for lyrics skins that type their lines, and the other
+# faces a lyrics skin can pick, all cut down to Latin and Vietnamese. The pinned nixpkgs and
 # google/fonts commit give the same files on every run.
 # "Plex" is a Reserved Font Name, so that cut is renamed; the others keep none.
 set -euo pipefail

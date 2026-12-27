@@ -68,7 +68,7 @@ int codeHash(String text) {
   return hash;
 }
 
-/// The calls of the built-in style.
+/// The calls when the skin names none.
 const List<String> codeFunctions = [
   'sing',
   'play',

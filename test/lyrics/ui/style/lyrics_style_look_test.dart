@@ -13,6 +13,7 @@ import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
+import '../../support/viet_code_skin.dart';
 import '../lyrics_ui_host.dart';
 
 void main() {
@@ -29,6 +30,16 @@ void main() {
         LyricsStyle.dialog: DialogLyricsLook,
       },
     );
+  });
+
+  test('typed lines without a ground start as high as other rows', () {
+    final look = lyricsStyleLook(
+      LyricsStyle.list,
+      const [],
+      skin: vietCodeSkin,
+    );
+    expect(look.deckTop(true), 4);
+    expect(look.deckTop(false), 8);
   });
 
   testWidgets('every change of style keys a new view', (tester) async {
