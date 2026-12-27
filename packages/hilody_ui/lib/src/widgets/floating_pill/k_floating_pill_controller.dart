@@ -8,6 +8,9 @@ part of 'k_floating_pill.dart';
 class KFloatingPillController {
   _KFloatingPillState? _pill;
 
+  /// Whether the pill stands half past the edge; false while none is held.
+  bool get tucked => _pill?._mover.tucked ?? false;
+
   /// Tucks the pill at once, also with [KFloatingPill.hideAfter] null, under
   /// keyboard focus or a screen reader.
   void tuck() => _pill?._command(tuck: true);

@@ -13,6 +13,9 @@ class _KFloatingPillState extends State<KFloatingPill>
   Timer? _idle;
   KPillRecognizer? _recognizer;
 
+  /// The area as [KFloatingPill.hidden] began.
+  Size? _hiddenArea;
+
   bool get _keyboardInUse =>
       FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
 
@@ -47,7 +50,10 @@ class _KFloatingPillState extends State<KFloatingPill>
       widget.floor?.addListener(_onFloor);
     }
     if (!widget.hidden) _mover.floor = widget.floor?.value;
-    if (widget.hidden && !oldWidget.hidden) _recognizer?.cancel();
+    if (widget.hidden && !oldWidget.hidden) {
+      _recognizer?.cancel();
+      _hiddenArea = _mover.area;
+    }
     if (widget.hidden != oldWidget.hidden ||
         widget.hideAfter != oldWidget.hideAfter) {
       _restartIdle();
@@ -64,9 +70,10 @@ class _KFloatingPillState extends State<KFloatingPill>
   }
 
   void _onFloor() {
-    if (widget.hidden) return;
+    // Hidden it keeps the floor it had, unless the screen turned meanwhile.
+    if (widget.hidden && _mover.area == _hiddenArea) return;
     _mover.floor = widget.floor!.value;
-    _mover.retarget();
+    _mover.retarget(animate: !widget.hidden);
   }
 
   void _restartIdle() {
@@ -208,7 +215,7 @@ class _KFloatingPillState extends State<KFloatingPill>
           _mover.place();
         } else {
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) _mover.retarget();
+            if (mounted) _mover.retarget(animate: !widget.hidden);
           });
         }
         return KPillPlace(
