@@ -391,6 +391,7 @@ void main() {
     await _tap(tester, 'Two-sided chat');
     await tester.ensureVisible(find.text(row));
     expect(_ownLine, findsOneWidget);
+    expect(tester.getSize(_ownLine).height, 1);
     expect(
       tester.getBottomLeft(_ownLine).dy,
       lessThanOrEqualTo(tester.getTopLeft(find.text(row)).dy),

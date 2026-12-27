@@ -268,7 +268,13 @@ class LyricsStylePage extends ConsumerWidget {
 Widget _ownSwitch(Widget row) => Column(
   mainAxisSize: MainAxisSize.min,
   children: [
-    const Divider(indent: KSpace.x4, endIndent: KSpace.x4),
+    // The theme's divider has no height of its own: the row would cover it.
+    const Divider(
+      height: 1,
+      thickness: 1,
+      indent: KSpace.x4,
+      endIndent: KSpace.x4,
+    ),
     row,
   ],
 );
