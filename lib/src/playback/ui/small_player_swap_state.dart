@@ -16,9 +16,7 @@ final smallPlayerAnchorsProvider = Provider(
 /// The floating pill as a surface the player panel's flights leave from: its
 /// cover and Play. The whole pill is unseen while they fly.
 final pillFlightProvider = Provider((ref) {
-  final flight = FlightSource(
-    flies: const {FlightPiece.cover, FlightPiece.play},
-  );
+  final flight = FlightSource();
   ref.onDispose(flight.dispose);
   return flight;
 });
