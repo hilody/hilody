@@ -14,9 +14,19 @@ import 'package:hilody/src/playback/state/seek_bar_style_provider.dart';
 import 'package:hilody/src/playback/state/waveform_providers.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_preview_card.dart';
+import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_tuning.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart'
-    show Dialog, Scrollable, ScrollableState, ScrollPosition;
+    show
+        DecoratedBox,
+        Dialog,
+        FocusManager,
+        SafeArea,
+        Scrollable,
+        ScrollableState,
+        ScrollPosition,
+        ShapeDecoration,
+        Widget;
 
 import '../../support/icon_button_finders.dart';
 import '../../support/memory_settings_store.dart';
@@ -40,6 +50,7 @@ Future<SettingsHarness> _pump(
   String location = SettingsPaths.seekBar,
   List<Object> overrides = const [],
   bool settle = true,
+  Widget Function(Widget child)? shellWrap,
 }) async {
   final store = MemorySettingsStore();
   await store.write('playback.seek_bar_style', style.name);
@@ -53,6 +64,7 @@ Future<SettingsHarness> _pump(
     store: store,
     overrides: overrides.cast(),
     settle: settle,
+    shellWrap: shellWrap,
   );
 }
 
@@ -78,8 +90,15 @@ Future<SettingsHarness> _opened(
   SeekBarStyle style, {
   Size size = const Size(400, 1500),
   double textScale = 1,
+  Widget Function(Widget child)? shellWrap,
 }) async {
-  final h = await _pump(tester, style: style, size: size, textScale: textScale);
+  final h = await _pump(
+    tester,
+    style: style,
+    size: size,
+    textScale: textScale,
+    shellWrap: shellWrap,
+  );
   await _tapHead(tester);
   return h;
 }
@@ -292,9 +311,16 @@ void main() {
     final at = tester.getTopLeft(bar).dy;
     position.jumpTo(250);
     await tester.pumpAndSettle();
-    // Held just under the top edge of the list, not carried off by 250.
-    expect(tester.getTopLeft(bar).dy, lessThan(at));
-    expect(tester.getTopLeft(bar).dy, KSpace.x3);
+    // Held just under the top edge of the list, under the room of the time
+    // bubble, not carried off by 250.
+    final held = tester.getTopLeft(bar).dy;
+    expect(held, lessThan(at));
+    expect(held, KSeekTimeBubble.reachOf(tester.element(bar)));
+    // Scrolling on does not rebuild it.
+    final widget = tester.widget(bar);
+    position.jumpTo(260);
+    await tester.pump();
+    expect(tester.widget(bar), same(widget));
     expect(tester.takeException(), isNull);
   });
 
@@ -312,7 +338,6 @@ void main() {
       await h.container
           .read(seekStyleChoiceProvider.notifier)
           .set(BuiltinSeekStyle(to));
-      await tester.pumpAndSettle();
       expect(tester.getTopLeft(row).dy, moreOrLessEquals(before, epsilon: 1));
       expect(_position(tester).pixels, isNot(at));
     });
@@ -526,15 +551,71 @@ void main() {
     testWidgets('${style.name} at 320 and 200 % text does not overflow, its '
         'last row is reachable', (tester) async {
       await _opened(tester, style, size: const Size(320, 640), textScale: 2);
-      final last = find.byType(SeekPreviewCard);
-      expect(last, findsOneWidget);
       final position = _position(tester);
       for (var at = 0.0; at < position.maxScrollExtent; at += 300) {
         position.jumpTo(at);
         await tester.pump();
         expect(tester.takeException(), isNull);
       }
+      final last = find
+          .descendant(
+            of: find.byType(SeekTuneSection, skipOffstage: false),
+            matching: find.byWidgetPredicate(
+              (w) => w is KSegmentedRow,
+              skipOffstage: false,
+            ),
+            skipOffstage: false,
+          )
+          .last;
+      // ensureVisible would scroll short, by the height of the held preview.
+      final target = position.pixels + tester.getRect(last).bottom - 640;
+      expect(target, lessThanOrEqualTo(position.maxScrollExtent));
+      position.jumpTo(target);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(last).bottom,
+        greaterThan(tester.getRect(find.byType(SeekDemoBar)).bottom),
+      );
     });
+  }
+
+  for (final scale in [1.0, 2.0]) {
+    for (final inset in [0.0, 40.0]) {
+      testWidgets('the time bubble of the held preview is whole at '
+          '$scale text, top inset $inset', (tester) async {
+        // As the phone shell: the pages, and their overlay, inside a SafeArea
+        // that cuts what is painted above it.
+        tester.view.padding = FakeViewPadding(top: inset);
+        await _opened(
+          tester,
+          SeekBarStyle.squiggle,
+          size: const Size(400, 640),
+          textScale: scale,
+          shellWrap: (child) => SafeArea(child: child),
+        );
+        _position(tester).jumpTo(250);
+        await tester.pumpAndSettle();
+        final bar = tester.getRect(find.byType(SeekDemoBar));
+        final gesture = await tester.startGesture(
+          Offset(bar.center.dx, bar.top + seekBandHeight / 2),
+        );
+        await tester.pump(const Duration(milliseconds: 600));
+        await tester.pump();
+        final bubble = find.ancestor(
+          of: find.textContaining(RegExp(r'^\d:\d\d$')),
+          matching: find.byWidgetPredicate(
+            (w) => w is DecoratedBox && w.decoration is ShapeDecoration,
+          ),
+        );
+        expect(bubble, findsOneWidget);
+        expect(
+          tester.getTopLeft(bubble).dy,
+          greaterThanOrEqualTo(inset - 0.01),
+        );
+        await gesture.up();
+        await tester.pumpAndSettle();
+      });
+    }
   }
 
   testWidgets('keyboard: the head, then reset, then the rows', (tester) async {

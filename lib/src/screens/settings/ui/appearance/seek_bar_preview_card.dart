@@ -200,6 +200,18 @@ class SeekPreviewCard extends ConsumerWidget {
         ? () => retrySkinDecode(context, raw)
         : null;
     final color = scheme.surfaceContainerLow;
+    // Built here, not in the layout builder, so scrolling does not rebuild it.
+    final bar = draw.draw == null
+        ? const SizedBox(height: seekBandHeight, width: double.infinity)
+        : SeekDemoBar.draw(
+            clock: clock,
+            draw: draw.draw!,
+            levels: draw.levels,
+            skinBleed: seekSkinBleedCard,
+          );
+    // The time bubble floats above the bar and the list cuts it at its top
+    // edge, where the bar is held while the card scrolls.
+    final headRoom = KSeekTimeBubble.reachOf(context);
     return DecoratedSliver(
       decoration: BoxDecoration(color: color, borderRadius: KRadius.lg),
       sliver: SliverMainAxisGroup(
@@ -222,23 +234,13 @@ class SeekPreviewCard extends ConsumerWidget {
                         : null,
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
+                    padding: EdgeInsets.fromLTRB(
                       KSpace.x3,
-                      KSpace.x3,
+                      headRoom,
                       KSpace.x3,
                       0,
                     ),
-                    child: draw.draw == null
-                        ? const SizedBox(
-                            height: seekBandHeight,
-                            width: double.infinity,
-                          )
-                        : SeekDemoBar.draw(
-                            clock: clock,
-                            draw: draw.draw!,
-                            levels: draw.levels,
-                            skinBleed: seekSkinBleedCard,
-                          ),
+                    child: bar,
                   ),
                 ),
               );
