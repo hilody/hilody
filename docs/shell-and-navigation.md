@@ -116,6 +116,22 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     go to where the other form really is. A song ending, another page or cover,
     a turned phone, Now Playing or the sidebar drop the flight. With animations
     off, or a style set anywhere else, it changes at once.
+  - A tap on the pill's cover goes through `shell/ui/open_now_playing.dart`,
+    which never lets two Now Playing pages exist: with the shell on top it opens
+    the panel; with a `NowPlayingRoute` or the open panel underneath it closes
+    the routes above with `maybePop`, one at a time (a page may refuse); else
+    (over the phone chat, an edit page) it pushes `NowPlayingRoute`.
+  - `NowPlayingRoute` (`shell/ui/now_playing_route*.dart`) is a
+    `KPullPageRoute` around `MobileNowPlaying`; the cover flies from the pill
+    to the page and back (not with animations off). Pull down, Back, Esc and
+    minimise close it, and so do the end of the song and a desktop window.
+    Its queue is the chat queue sheet. `nowPlayingPanelProvider` stays closed;
+    if it opens, or the shell goes to another page, the route leaves.
+  - A link from there ("Go to", song info, the queue, a playback notice) first
+    leaves every page over the shell (`leave_root_pages.dart`), because a shell
+    page pushed over `/chat` duplicates the navigator keys. Its `beforeNavigate`
+    is a `LeavePages` (`library/ui/menus/navigate_after.dart`): a page that asks
+    first is waited for, and nothing is navigated if the user stays.
 - **Desktop shell (`desktop_shell.dart`, `desktop_top_bar.dart`, `player_bar.dart`):**
   - Layout: `DesktopHistoryInput` wraps `DesktopTopBar`, main
     `Row[Expanded(Stack[Offstage(leftRegion), DesktopNowPlayingOverlay]), RightPanelHost]`,
