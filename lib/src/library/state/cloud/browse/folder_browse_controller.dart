@@ -573,7 +573,7 @@ void refreshCloudRoot(Ref ref, String kind, String uid) {
       );
   final browser = folderBrowseControllerProvider(kind);
   // Reading it would create it, and ask the server with nobody looking.
-  if (!ref.exists(browser)) return;
+  if (!ref.read(browser.exists)) return;
   final state = ref.read(browser);
   if (state.accountUid != uid || state.trail.isNotEmpty) return;
   unawaited(ref.read(browser.notifier).refresh());

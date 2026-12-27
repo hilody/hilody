@@ -1234,7 +1234,7 @@ void main() {
         names = ['c'];
         refreshCloudRoot(ref, SourceKind.webdav, 'dav-1');
         await pumpEventQueue();
-        expect(container.exists(browser), isFalse);
+        expect(container.read(browser.exists), isFalse);
         expect(asked, isEmpty);
         sub = container.listen(browser, (_, _) {});
         addTearDown(sub.close);
