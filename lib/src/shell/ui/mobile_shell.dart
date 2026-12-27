@@ -240,12 +240,7 @@ class _MobileShellState extends ConsumerState<MobileShell> {
     });
     final l10n = AppLocalizations.of(context);
     final hasTrack = ref.watch(hasCurrentTrackProvider);
-    // Extension actions for the header (Pro's own, next to the built-in AI
-    // button).
-    final aiActions = [
-      for (final a in ref.watch(extensionRegistryProvider).topBarActions)
-        if (a.id == 'ai') a,
-    ];
+    final barActions = ref.watch(extensionRegistryProvider).topBarActions;
     final location = GoRouterState.of(context).uri.path;
     _branchLocations[navigationShell.currentIndex] = location;
     final listed = [
@@ -341,7 +336,7 @@ class _MobileShellState extends ConsumerState<MobileShell> {
                 onPressed: () => openChatPage(GoRouter.of(context)),
               ),
             if (!inSettings)
-              for (final a in aiActions) a.builder(context),
+              for (final a in barActions) a.builder(context),
           ],
           // The header's Search button: opens the Search branch as it was left
           // (no reset), its field taking the focus again. Not on that branch
