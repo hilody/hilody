@@ -988,6 +988,23 @@ void main() {
     });
   });
 
+  testWidgets('the picture of a list skin stands its words where the skin '
+      'asks', (tester) async {
+    await tester.runAsync(() async {
+      Future<Uint8List> light(LyricsSkinAlign? align) async =>
+          (await captureLyricsPreviewPair(
+            LyricsSpec(
+              kind: LyricsSkinKind.list,
+              align: align,
+              list: const LyricsList(),
+            ),
+            view: tester.view,
+          )).light;
+
+      expect(await light(LyricsSkinAlign.center), isNot(await light(null)));
+    });
+  });
+
   testWidgets('both kinds draw their 800 x 320 pictures', (tester) async {
     await tester.runAsync(() async {
       for (final kind in [LyricsSkinKind.chat, LyricsSkinKind.route]) {

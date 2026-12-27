@@ -71,17 +71,44 @@ Future<LyricsUiHost> _skinned(WidgetTester tester, LyricsSpec spec) async {
 }
 
 void main() {
-  for (final kind in [LyricsSkinKind.list, LyricsSkinKind.route]) {
-    testWidgets("the alignment of a ${kind.name} skin goes over the user's, "
-        'which stays', (tester) async {
-      final host = await _skinned(
-        tester,
-        LyricsSpec(
-          kind: kind,
-          align: LyricsSkinAlign.start,
-          list: kind == LyricsSkinKind.list ? const LyricsList() : null,
+  for (final (name, spec) in const [
+    (
+      'list',
+      LyricsSpec(
+        kind: LyricsSkinKind.list,
+        align: LyricsSkinAlign.start,
+        list: LyricsList(),
+      ),
+    ),
+    (
+      'route',
+      LyricsSpec(kind: LyricsSkinKind.route, align: LyricsSkinAlign.start),
+    ),
+    (
+      'scene',
+      LyricsSpec(
+        kind: LyricsSkinKind.list,
+        align: LyricsSkinAlign.start,
+        scene: (
+          rest: 'assets/r.png',
+          played: 'assets/p.png',
+          tileHeight: 360,
+          restTint: null,
         ),
-      );
+      ),
+    ),
+    // Typed words start at the left without saying so.
+    (
+      'typed list',
+      LyricsSpec(
+        kind: LyricsSkinKind.list,
+        list: LyricsList(reveal: LyricsReveal.type),
+      ),
+    ),
+  ]) {
+    testWidgets("the alignment of a $name skin goes over the user's, "
+        'which stays', (tester) async {
+      final host = await _skinned(tester, spec);
       await host.container
           .read(lyricsAlignProvider.notifier)
           .set(LyricsAlign.center);
