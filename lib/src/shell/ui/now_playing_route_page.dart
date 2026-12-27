@@ -5,12 +5,12 @@ import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../foundation/ui/leave_root_pages.dart';
 import '../../playback/state/now_playing_panel.dart';
 import '../../playback/state/playback_providers.dart';
 import '../../screens/now_playing/ui/mobile/chat_queue_sheet.dart';
 import '../../screens/now_playing/ui/mobile/lyrics_screen_route.dart';
 import '../../screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import 'leave_root_pages.dart';
 import 'now_playing_route.dart';
 
 /// What [NowPlayingRoute] shows, and when it leaves by itself: the song is

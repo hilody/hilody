@@ -6,6 +6,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../foundation/ui/leave_root_pages.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../platform/state/file_manager_provider.dart';
 import '../../../playback/state/playback_providers.dart';
@@ -17,7 +18,6 @@ import '../membership/favorite_flows.dart';
 import '../router_top_location.dart';
 import '../add_to_playlist/add_to_playlist.dart';
 import '../browse/play_actions.dart';
-import 'navigate_after.dart';
 import 'menu_model.dart';
 
 final _log = Logger('library.menu');
@@ -85,12 +85,7 @@ class MenuActionRunner {
   Future<void> run(MenuAction action) async {
     switch (action) {
       case GoAction(:final location, :final extra):
-        // Leaving pages may take the menu's own page with it: then the page
-        // opens from the root navigator.
-        final context = beforeNavigate is LeavePages
-            ? Navigator.of(_context, rootNavigator: true).context
-            : _context;
-        navigateAfter(beforeNavigate, () => _go(context, location, extra));
+        navigateAfter(beforeNavigate, () => _go(_context, location, extra));
       case FavoriteAction(:final ids, :final on):
         await _track(
           on

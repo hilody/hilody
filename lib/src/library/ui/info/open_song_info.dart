@@ -5,11 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../foundation/ui/leave_root_pages.dart';
 import '../../../media/domain/track_info.dart';
 import '../menus/menu_action_runner.dart';
 import '../menus/menu_model.dart';
 import '../menus/menu_origin.dart';
-import '../menus/navigate_after.dart';
 import '../menus/open_menu.dart';
 import 'song_info_actions.dart';
 import 'song_info_hero.dart';

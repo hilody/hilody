@@ -4,6 +4,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
+import '../../foundation/ui/leave_root_pages.dart';
 import '../../media/domain/track_id.dart';
 import '../../playback/state/now_playing_panel.dart';
 import '../state/online/online_lookup_providers.dart';
@@ -90,8 +91,10 @@ class _Header extends ConsumerWidget {
     final router = GoRouter.of(context);
     final panel = ref.read(nowPlayingPanelProvider.notifier);
     if (!onCloseForSettings()) return;
-    panel.close();
-    router.go(lyricsSettingsLocation);
+    fromShell(router, () {
+      panel.close();
+      router.go(lyricsSettingsLocation);
+    });
   }
 
   @override

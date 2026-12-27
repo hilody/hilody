@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../library/ui/menus/navigate_after.dart';
+import '../../../../foundation/ui/leave_root_pages.dart';
 import '../../../../playback/state/now_playing_panel.dart';
 import '../queue_host.dart';
 import '../queue_panel.dart';

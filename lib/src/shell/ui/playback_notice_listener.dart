@@ -8,6 +8,7 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
 import '../../../l10n/gen/app_localizations.dart';
+import '../../foundation/ui/leave_root_pages.dart';
 import '../../playback/domain/now_playing.dart';
 import '../../playback/domain/play_intent.dart';
 import '../../playback/domain/playable.dart';
@@ -27,7 +28,6 @@ import '../../plugins/domain/install/free_rule.dart';
 import '../../playback/domain/play_failure.dart';
 import 'playback_loading_announcer.dart';
 import 'repeat_notice_toast.dart';
-import 'leave_root_pages.dart';
 
 typedef OpenCloudAccount = void Function(String kind, String uid);
 
@@ -355,9 +355,11 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _showStandardNotice(
           return (
             l10n.playbackNoticeSettings,
             () {
-              container.read(nowPlayingPanelProvider.notifier).close();
-              // A settings page is a shell branch: `go`, it cannot be pushed.
-              router.go(playbackSilenceSettingsLocation);
+              fromShell(router, () {
+                container.read(nowPlayingPanelProvider.notifier).close();
+                // A settings page is a shell branch: `go`, not a push.
+                router.go(playbackSilenceSettingsLocation);
+              });
             },
           );
         }
@@ -384,8 +386,10 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _showStandardNotice(
         return (
           l10n.playbackNoticeOpenSettings,
           () {
-            container.read(nowPlayingPanelProvider.notifier).close();
-            fromShell(router, open);
+            fromShell(router, () {
+              container.read(nowPlayingPanelProvider.notifier).close();
+              open();
+            });
           },
         );
       case NoticeAction.repeatCurrent:
