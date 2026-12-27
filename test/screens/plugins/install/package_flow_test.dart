@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:hilody_ui/hilody_ui.dart' show KIcons;
 
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
-import 'package:flutter/widgets.dart' show BuildContext, FontWeight, Size, Text;
+import 'package:flutter/widgets.dart' show BuildContext, Size;
 import 'package:material_ui/material_ui.dart'
     show Dialog, FilledButton, Material, TextButton, Tooltip;
 import 'package:flutter_test/flutter_test.dart';
@@ -52,13 +52,14 @@ _openLoading(WidgetTester tester, Size size) async {
   return (ops, events, gate);
 }
 
-const _sends = 'its title and artist are sent to the addresses above';
+const _sends = 'its title and artist are sent to the plugin\'s service';
+const _trust = 'Only install plugins you trust.';
 
 void main() {
   group('metadata data sentence', () {
     for (final (name, manifest, review, shown) in [
       ('install', metadataManifest(), const InstallReview(), findsOneWidget),
-      ('update', metadataManifest(), updateReview(), findsOneWidget),
+      ('update', metadataManifest(), updateReview(), findsNothing),
       ('lyrics', null, const InstallReview(), findsNothing),
     ]) {
       testWidgets(name, (tester) async {
@@ -73,12 +74,6 @@ void main() {
         await pumpFlowHost(tester, ops: ops, onTap: (c) => _open(c, ops));
         final sentence = find.textContaining(_sends);
         expect(sentence, shown);
-        if (shown == findsOneWidget) {
-          expect(
-            tester.widget<Text>(sentence).style?.fontWeight,
-            FontWeight.w700,
-          );
-        }
       });
     }
   });
@@ -136,12 +131,7 @@ void main() {
         );
         expect(find.text('From repository Hilody Plugins'), findsOneWidget);
         expect(find.text('Demo plugin'), findsOneWidget);
-        expect(find.text('Sends data to'), findsOneWidget);
-        expect(find.text('music.example.com'), findsOneWidget);
-        expect(
-          find.textContaining('Installing a plugin means you agree'),
-          findsOneWidget,
-        );
+        expect(find.textContaining(_trust), findsOneWidget);
         expect(find.text('Static facts'), findsOneWidget);
         expect(find.text('Ask AI about this plugin'), findsOneWidget);
         expect(ops.installed, isEmpty, reason: 'nothing before Install');
@@ -297,7 +287,7 @@ void main() {
             // Still on screen: the close animation has not ended.
             expect(find.byType(PluginPackageScreen), findsOneWidget);
             expect(find.byType(PackageErrorBand), findsNothing);
-            expect(find.text('Sends data to'), findsNothing);
+            expect(find.textContaining(_trust), findsNothing);
             expect(ops.cancels.single.isCancelled, isTrue);
             expect(ops.discarded, [if (answer is Ok) 'token-1']);
             expect(store.peek('other-1'), isNotNull);
@@ -326,7 +316,7 @@ void main() {
         await tester.pump();
         await tester.pump();
         expect(find.byType(PluginPackageScreen), findsOneWidget);
-        expect(find.text('Sends data to'), findsNothing);
+        expect(find.textContaining(_trust), findsNothing);
         await tester.pumpAndSettle();
         expect(ops.discarded, ['token-1']);
       });
@@ -375,10 +365,7 @@ void main() {
         await tester.pump();
         await tester.pump();
         expect(find.text('Checking the package…'), findsOneWidget);
-        expect(
-          find.text('Checking file names, allowed sites and scripts'),
-          findsOneWidget,
-        );
+        expect(find.text('Checking file names and scripts'), findsOneWidget);
         expect(_frameCancel, findsNothing);
         expect(_footerCancel, findsOneWidget);
       });
@@ -437,46 +424,24 @@ void main() {
         expect(find.text('Install Demo?'), findsOneWidget);
       });
 
-      testWidgets('the update screen marks new hosts and asks consent', (
+      testWidgets('a new install says who chooses, and lists no host', (
         tester,
       ) async {
         final ops = FakeInstallOps();
-        ops.onPrepare = () async => Ok(
-          heldOf(
-            manifest: lyricsManifest(
-              version: 4,
-              hosts: const ['music.example.com', 'new.example.com'],
-            ),
-            review: updateReview(newHosts: const ['new.example.com']),
-          ),
-        );
         await pumpFlowHost(
           tester,
           ops: ops,
           size: size,
-          onTap: (c) =>
-              reviewPluginUpdate(c, ops, installId: 'id-demo', name: 'Demo'),
+          onTap: (c) => _open(c, ops),
         );
-        expect(find.text('Update Demo'), findsOneWidget);
-        expect(
-          find.text('Lyrics plugin · someone (self-declared)'),
-          findsOneWidget,
-        );
-        expect(find.text('NEW'), findsOneWidget);
-        expect(find.text('new.example.com'), findsOneWidget);
-        expect(find.textContaining('Updating means you agree'), findsOneWidget);
-        expect(find.text('Demo plugin'), findsNothing);
-        expect(
-          find.text('Static facts · compared with the installed version'),
-          findsOneWidget,
-        );
-        expect(find.text('Later'), findsOneWidget);
-        await tester.tap(find.text('Update'));
-        await tester.pumpAndSettle();
-        expect(find.text('Updated Demo to version 4'), findsOneWidget);
+        expect(find.textContaining(_trust), findsOneWidget);
+        expect(find.text('music.example.com'), findsNothing);
+        expect(find.textContaining('Sends data'), findsNothing);
       });
 
-      testWidgets('an update without new hosts has no consent line', (
+      // A file or link that is a newer version of an installed plugin still
+      // opens this screen: nothing is written before [Update].
+      testWidgets('the update screen writes only on Update, with no host', (
         tester,
       ) async {
         final ops = FakeInstallOps();
@@ -488,45 +453,26 @@ void main() {
           ops: ops,
           size: size,
           onTap: (c) =>
-              reviewPluginUpdate(c, ops, installId: 'id-demo', name: 'Demo'),
+              openPluginUpdate(c, ops, installId: 'id-demo', name: 'Demo'),
         );
-        expect(find.text('NEW'), findsNothing);
-        expect(find.textContaining('you agree'), findsNothing);
-      });
-
-      testWidgets('wildcards, typed addresses and no hosts are told', (
-        tester,
-      ) async {
-        final ops = FakeInstallOps();
-        ops.onPrepare = () async => Ok(
-          heldOf(
-            manifest: {
-              'metadata': {
-                'apiVersion': 1,
-                'type': 'streaming',
-                'name': 'Tube',
-                'version': 1,
-                'hosts': ['www.tube.com', '*.cdn.tube.com'],
-              },
-              'script': {'search': 'search.js', 'stream': 'stream.js'},
-              'config': {
-                'server': {'title': 'Server', 'mode': 'input', 'format': 'url'},
-              },
-            },
-            extra: const {'src/stream.js': 'x'},
-          ),
+        expect(find.text('Update Demo'), findsOneWidget);
+        expect(
+          find.text('Lyrics plugin · someone (self-declared)'),
+          findsOneWidget,
         );
-        await pumpFlowHost(
-          tester,
-          ops: ops,
-          size: size,
-          onTap: (c) => _open(c, ops),
+        expect(find.textContaining(_trust), findsNothing);
+        expect(find.text('music.example.com'), findsNothing);
+        expect(find.text('Demo plugin'), findsNothing);
+        expect(
+          find.text('Static facts · compared with the installed version'),
+          findsOneWidget,
         );
-        expect(find.text('www.tube.com'), findsOneWidget);
-        expect(find.text('*.cdn.tube.com'), findsOneWidget);
-        expect(find.textContaining('subdomain'), findsNothing);
-        expect(find.text('Address you enter in Server'), findsOneWidget);
-        expect(find.text('No fixed address.'), findsNothing);
+        expect(find.text('Later'), findsOneWidget);
+        expect(ops.installed, isEmpty);
+        await tester.tap(find.text('Update'));
+        await tester.pumpAndSettle();
+        expect(ops.installed, ['token-1']);
+        expect(find.text('Updated Demo to version 4'), findsOneWidget);
       });
 
       testWidgets('a stale review prepares again with a notice', (

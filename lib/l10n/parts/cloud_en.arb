@@ -12,6 +12,10 @@
   "cloudLoginHint": "The server rejected the saved password. Enter your new password below and select Check and save.",
   "cloudRejected": "The server rejected the saved password. Enter a new password.",
   "cloudReconnect": "Make sure the server is running and on the same network. Songs in your library will play once you reconnect.",
+  "cloudKeyringTitle": "Can’t open this device’s keyring",
+  "cloudKeyringMessage": "Hilody couldn’t read the saved sign-in, so it can’t open this account. The account and the songs in your library are still there.",
+  "cloudKeyringBroken": "If the keyring is broken for good, sign in again.",
+  "cloudSignInAgain": "Sign in again",
   "cloudSongs": "{n} songs",
   "cloudSynced": "Synced {time}",
   "cloudMinutes": "{n} minutes ago",
@@ -336,5 +340,32 @@
     }
   },
   "cloudDeleting": "Deleting…",
-  "cloudRetainedUnsupported": "Liked songs and songs in playlists stay, dimmed. History keeps song titles."
+  "cloudRetainedUnsupported": "Liked songs and songs in playlists stay, dimmed. History keeps song titles.",
+  "cloudLockedTitle": "{name} needs Hilody Pro.",
+  "@cloudLockedTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudLockedNoAccount": "With Pro you can listen to music from {name}. Already have Pro? Sign in under Settings › Account.",
+  "@cloudLockedNoAccount": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudLockedMessage": "Sign in to Hilody under Settings › Account to go on. Your {name} accounts and the songs in your Library stay.",
+  "@cloudLockedMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudPagingStalled": "There’s more to load.",
+  "cloudPagingStalledEmpty": "Nothing found yet, but there’s more to load.",
+  "cloudPagingReadMore": "Load more"
 }

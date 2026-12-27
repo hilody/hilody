@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/extension/domain/cloud_source_block.dart';
 import 'package:hilody/src/extension/domain/local_copies.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/library/domain/cloud/cloud_lyrics.dart';
 import 'package:hilody/src/lyrics/domain/embedded_lyrics.dart';
@@ -49,6 +51,7 @@ void main() {
   Future<void> start({
     bool offline = false,
     bool stream = false,
+    bool locked = false,
     String? embedded,
     Duration? wait,
   }) async {
@@ -59,6 +62,9 @@ void main() {
       extra: [
         cloudLyricsProvider.overrideWithValue(server),
         networkCostProvider.overrideWithValue(cost),
+        if (locked)
+          cloudSourceBlockProvider(SourceKind.subsonic)
+              .overrideWithValue(CloudSourceBlock.locked),
         if (wait != null) cloudLyricsCopyWaitProvider.overrideWithValue(wait),
       ],
     );
@@ -150,6 +156,13 @@ void main() {
     await h.until(() => cost.hasListener);
     sub.close();
     await h.until(() => !cost.hasListener);
+  });
+
+  test('a locked source is not asked, and embedded lyrics show', () async {
+    await start(locked: true, embedded: '[00:01.00]in the file');
+    await shows('in the file');
+    await pumpEventQueue();
+    expect(server.asked, 0);
   });
 
   test('a copy stops waiting for a silent server', () async {

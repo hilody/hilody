@@ -27,6 +27,7 @@ import '../../../../playback/domain/playable.dart';
 import '../../../../playback/domain/playback_notice.dart';
 import '../../../../playback/domain/remote_origin.dart';
 import '../../../../playback/domain/remote_playback.dart';
+import '../cloud_connections.dart';
 import 'cloud_account_sessions.dart';
 import 'cloud_proxy_paths.dart';
 import 'cloud_route_handler.dart';
@@ -59,6 +60,13 @@ class _CloudPlaythrough extends Playthrough {
   String? locator;
   int? knownSize;
   CloudOrigin get cloudOrigin => origin as CloudOrigin;
+
+  /// The providers this stream reads from, borrowed until it ends.
+  final held = <StorageProvider, void Function()>{};
+
+  void hold(StorageProvider provider, CloudBorrow borrow) {
+    if (!ended) held.putIfAbsent(provider, () => borrow(provider));
+  }
 }
 
 class _OpenCall {
@@ -488,6 +496,9 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
         }
       },
       onEnded: (ended) {
+        for (final end in (ended as _CloudPlaythrough).held.values) {
+          end();
+        }
         if (identical(_live[ended.url], ended)) _live.remove(ended.url);
       },
     );
@@ -583,6 +594,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
           ),
         };
     }
+    p.hold(provider, sessions.borrow);
     var trackGone = false;
     final opener = CloudUpstreamOpener(
       provider: provider,
@@ -786,6 +798,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
         .providerFor(uid)
         .fold<StorageProvider?>((p) => p, (_) => null);
     if (account == null || account.needsLogin || provider == null) return null;
+    playthrough.hold(provider, sessions.borrow);
     return (
       target: UpstreamTarget(Uri(), const {}),
       opener: CloudUpstreamOpener(

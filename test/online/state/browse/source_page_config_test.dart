@@ -4,7 +4,9 @@ import 'package:hilody/src/online/domain/failure/online_failure.dart';
 import 'package:hilody/src/online/state/browse/source_page_state.dart';
 import 'package:hilody/src/plugins/data/store/plugin_config_values.dart';
 
-import '../../ui/online_ui_support.dart' show configStatus;
+import 'package:hilody/src/plugins/state/web_session_provider.dart';
+
+import '../../ui/online_ui_support.dart' show configStatus, sourceId;
 import 'browse_test_support.dart';
 
 void main() {
@@ -23,6 +25,25 @@ void main() {
     await settle();
     expect(rig.client.homes, hasLength(1));
     expect(rig.state, isA<SourcePageLoading>());
+  });
+
+  test('allowing the web sign-in reads the page again', () async {
+    final rig = BrowseRig()..open();
+    await settle();
+    expect(rig.client.homes, hasLength(1));
+    final grants = rig.container.read(webSessionProvider.notifier);
+
+    await grants.allow('another', (installedAt: 1, host: 'x.example.com'));
+    await settle();
+    expect(rig.client.homes, hasLength(1));
+
+    await grants.allow(sourceId, (installedAt: 1, host: 'x.example.com'));
+    await settle();
+    expect(rig.client.homes, hasLength(2));
+
+    await grants.revoke(sourceId);
+    await settle();
+    expect(rig.client.homes, hasLength(3));
   });
 
   test('settings that are still loading run nothing', () async {

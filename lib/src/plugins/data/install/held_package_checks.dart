@@ -73,7 +73,6 @@ PackageReview reviewOf(
   }
   return UpdateReview(
     diffUpdate(
-      consentedHosts: row.consentedHosts,
       installedVersion: row.version,
       installedKind: row.pluginKind!,
       candidate: UpdateCandidate.fromPackage(package),

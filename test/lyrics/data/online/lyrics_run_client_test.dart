@@ -248,6 +248,8 @@ void main() {
       expect(runner.calls[0].input, {'text': 'artist song'});
       expect(runner.calls[1].script, 'lyrics');
       expect(runner.calls[1].input, '42');
+      // Both may ask for the plugin's web sign-in.
+      expect(runner.calls.map((c) => c.webSession), [true, true]);
     });
   });
   group('lyrics of a streaming plugin', () {

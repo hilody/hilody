@@ -82,7 +82,8 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   `cloudLyricsOverride`, `cloudSongRefreshOverride`,
   `cloudAccountStatesAppOverride`, `openCloudAccountOverride`,
   `openCloudAccountNoticeOverride`, `openCloudAccountReAddOverride`), and watches
-  `cloudSyncProvider` + `cloudPlayTouchBootstrapProvider`. `cloudAccountsProvider`
+  `cloudSyncProvider`, `cloudPlayTouchBootstrapProvider` and
+  `cloudLoginCleanupProvider`. `cloudAccountsProvider`
   watches live accounts newest-first without credentials.
   Every kind but `local` and `plugin` is an account: one of a source this build
   does not have is kept. The sources sheet lists such accounts under
@@ -95,6 +96,8 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   follow its traits and take its name from the entry.
   `test/online/cloud/cloud_source_names_test.dart` fails when a file of the app
   names a source, and `fake_cloud_journey_test.dart` runs two fake ones.
+  `sharesWithAi: false` keeps every song of a source from the AI
+  ([ai.md](ai.md#sources-kept-from-the-ai)).
   The state of an account on a song row (`cloudAccountStatesAppOverride`,
   `cloudAvailabilityOf`) is decided in this order: removed, `unusable` (no
   source for the kind, or its Pro feature is locked), gone, then the sync
@@ -108,6 +111,23 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   not match `traits.refreshesSongs`, throws `CloudSourceMisconfigured`.
   What is still open starts to close with the services, which does not wait for
   it, and is closed by a before-exit hook, which does.
+- **Borrowing:** `CloudConnections` alone counts who is using a provider.
+  Whoever uses one that another may give back borrows it (`borrow`, or `use`
+  around one body). `giveBack` closes only after the last borrower, and its
+  future completes then; a later borrow fails with a `cancelled` `SourceError`;
+  `closeAll` waits 500 ms for borrowers and then closes anyway. A Riverpod listener
+  is not enough, because `invalidate` disposes a provider that is listened to.
+  Who opens and gives back, and who borrows:
+
+  | Opens and gives back | Borrows |
+  |---|---|
+  | `cloudStorageProvider` | browse lookup (until the runner's call ends), `BrowseTrackWriter` cover imports (`OneShotStorageLookup.use`), folder picker (one level) |
+  | `CloudAccountSessions` (one per account) | a playback stream until it ends, `CloudTrackBytes` until the body is closed (a body nobody listens to: `ProxyLimits.openDeadline`), lyrics, song refresh, sidecar cover on play |
+  | add, edit, `addSignedIn`, `signInAgain` (`openCheck`) | the login check and probes, which may outlive their 10 s limit |
+  | `remove` (`openAccount`, to sign out) | nothing: a sign out that hangs loses its connection |
+  | `withCloudAccount` (the session's provider) | its `body` |
+  | `retryCloudAccount` | its `connect` |
+  | sync, cover-miss recovery | nothing: their own provider, given back after the work |
 - **Lifecycle (`CloudAccountRepository`):** connects before adding, writing
   the address the source normalizes (`CloudSource.normalizeRoot`; a `root` or
   `account` the sign-in answers replaces the typed one), `sources`, and enabled
@@ -160,6 +180,23 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   ranges. Mutations cancel + drain account queue first: removal hides ordinary
   tracks (saved songs stay `remote`); add/undo triggers full scan for affected
   keys keeping unrelated checkpoints.
+- **Songs directly in the folder (`CloudSourceTraits.songsDirectlyInFolder`):**
+  for a scanning source whose locator is `<folder>/<ids…>/<file name>`. The
+  folder key is the first part; the ids are never shown. `tracks.rel_path`
+  stays the locator (such a source leaves `CloudSongItem.relPath` empty), and
+  `songFolderOf` / `songPathText` (`library/domain/cloud/song_folder.dart`)
+  derive the folder, the tree path and the shown path from it: the Folders
+  tree and song scopes (no `direct` condition under such a folder), "Go to
+  folder", folder counts, album grouping by folder
+  (`AlbumGrouping.songsDirectlyKinds`), Song info and the tag editor.
+  `addLibraryFolder(uid, key, displayPath:)` stores the folder's name, which
+  may hold `/`; other sources ignore the argument. Adding a folder that is
+  there renames it (no track or scan node changes), and the folder browser does
+  the same when the server lists a new name. A blank name never replaces the
+  stored one; adding without a name keeps it, also for a removed folder, and a
+  folder that never had one is refused. A song whose folder was never added
+  shows its file name only. The folder picker does not open a "music" folder by
+  itself and cannot take the whole account.
 - **Sync & enrichment (`CloudSyncController`, `ListingRunner`, `EnrichRunner`):**
   the traits of the registered source decide who is scanned. A kind without a
   source, or one that does not scan, is left alone. A locked source is skipped in
@@ -217,6 +254,89 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   offered "Add again". A gone row is checked again on a tap only when its source
   `refreshesSongs`.
 
+## Pro lapse and local copies
+
+A source locked because the licence **lapsed** (the device did not reach the
+licence server in time) still plays the songs already kept on the device.
+Signing out of Pro or a revocation locks them too.
+
+A `LicenseService` says so by also implementing `LicenseLapse`
+(`extension/domain/license.dart`); without it nothing ever lapses.
+`cloudSourceLapsedProvider(kind)` follows `changes`, and the player
+(`LocalCopyResolver`), rows and song menus (`shownWithCopy`) and the offline
+note all ask it, so a lit row always plays.
+
+What a Pro build's `lapsed(feature)` returns:
+
+| Account state | `statusOf` | `lapsed` |
+|---|---|---|
+| Pro active, or grace ending | `granted` | false |
+| Signed in, grace expired, the old token had the feature | `locked` | **true** |
+| Signed in, grace expired, no readable token, or one without the feature | `locked` | false |
+| Pro revoked, no Pro | `locked` | false |
+| Signed out, session ended | `locked` | false |
+
+- "Grace expired" alone is not enough: the app also shows it when no token can
+  be read, so the old token must be checked. After a restart with an expired
+  token, that is the payload the verifier returns with its "expired" rejection.
+- Every change of the answer is emitted on `changes`, also from lapsed to
+  revoked, where `statusOf` stays `locked`.
+- The keeper must still list the copies in `LocalCopies.ready` while lapsed.
+
+## Logins in the device keyring
+
+For a source with `CloudSourceTraits.loginInKeyring`; Subsonic and WebDAV keep
+`config_json.auth`. Code: `cloud_login_vault.dart`, `platform/domain/secret_store.dart`.
+
+- `credential_ref` names the entry `hilody.cloud.<account uid>.<random>`, new at
+  every sign-in, and is also `CloudOpenRequest.loginGeneration`. The source gets
+  `CloudOpenRequest.login` instead of `storedAuth` and reads it at its first
+  network call; nothing stored means `authFailed`. `write` does nothing once the
+  row names another entry or the account is removed.
+- `add`, and `edit` that changes the login, throw `StateError` for such a source.
+  Renaming still goes through `edit`.
+- Before an entry is stored or deleted its name goes on a waiting list in
+  `SettingsStore` (`library.cloud_login_waiting`, flushed). After the first
+  frame `cloudLoginCleanupProvider` deletes the waiting entries, and those of
+  removed rows, that no live account names. The keyring is never listed: other
+  installs of one user share it.
+- Every change holds a lock per account; take it before `AccountSync.exclusive`.
+  Removing works also when the build has no source of the kind.
+- A keyring call is given up after 3 seconds, one at a time. It may still happen,
+  so a given-up write keeps its name on the list until the next start. The error
+  is `unreachable` with `loginStoreUnavailable`: never `reportAuthFailed`,
+  nothing is deleted, the pages offer Retry (the account page also a new
+  sign-in).
+- Android: `flutter_secure_storage` with `resetOnError: false` in its own
+  namespace `hilody_sessions`, left out of backup and device transfer.
+- **A finished sign-in:** the source's own page hands its new session to
+  `CloudAccountRepository.addSignedIn` or `signInAgain`. The session is checked
+  with `openCheck` (`storedAuth`), which must answer `ConnectionResult.account`;
+  the check is closed before the account is written. From that call on the
+  repository owns the session: it is kept, or signed out at the server, also
+  when the licence refuses the source (not for a `signInAgain` of a uid that
+  was never added: the kind is unknown). A sign out that follows a slow or
+  failed check waits until that check has closed. A session is known by its
+  content, so a page hands each one in once: one that was kept is answered
+  without being opened again, one that was not is refused with `authFailed`
+  (memory only, this run). The check has no time limit of its own; the caller
+  gives it one (`cancel` or `checkingRepository`).
+  `addSignedIn` answers `AlreadyAdded` only for a live account that has not been
+  told to sign in again and whose stored login can be read (no network);
+  otherwise the new session takes its place. `signInAgain` answers false for a
+  sign-in of someone else.
+- **Sign out (`SignOutProvider`, optional):** `remove` calls it first, only for
+  a kind this build has and only with a network, and waits 5 seconds at most.
+  It removes the account whatever the answer, and answers false when a session
+  may still be alive. The call is outside the account's lock, so the source may
+  `write` its login meanwhile; nothing is changed before it, so an app killed
+  there leaves a live account that needs a new sign-in. A sign-in stored while
+  `remove` runs wins: the account stays and `remove` throws a `StateError`. A
+  login it has asked the server to end no longer counts as signed in (memory
+  only).
+- **A page of the source** borrows the account's connection with
+  `withCloudAccount`, and shows `AccountStatusBand` with `cloudStatusProvider`.
+
 ## Playback, play touch, and lyrics
 
 - **`CloudAccountSessions` (`lib/src/library/data/cloud/playback/cloud_account_sessions.dart`):**
@@ -268,6 +388,17 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   a request from the middle restarts at offset 0; a compressed body, or a body
   from offset 0 that `sniffMedia` with `cloudSniffFormats` refuses, is
   `notAudio`. `validator` is the ETag only (Navidrome 0.65 sends none).
+- **Keep policy (`KeepPolicyProvider`, optional):** a provider whose source
+  forbids keeping some songs. `CloudTrackBytes.open`, the one way a kept copy
+  is read (single song, folder or automatic), asks `mayKeep(locator)` before
+  every read. "No" answers `denied` with `keepForbidden` set. A downloader
+  (the Pro offline queue) must mark such a song failed and must not count it
+  as the server or account refusing: no requeue, no account hold. A server's
+  own refusal is `denied` without the flag. A failed or unanswered question
+  (`ProxyLimits.openDeadline`) keeps nothing this time: `needsLogin`, `busy`
+  and `offline` pass through, anything else is `unreachable`. A question given
+  up (timeout, cancel) keeps the connection lent until it really ends. A
+  provider without it is asked nothing.
 
 ## Subsonic adapter
 
@@ -392,9 +523,10 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   adapters pass `cloudBrowseRequestDeadline` (9 s, under
   `AccountBrowseRunner.defaultTimeout` 10 s) so long host pauses surface as
   `rateLimited`. `CloudConnections.browse`
-  asks the source for the adapter, also after the provider was given back
-  (Riverpod disposes the one-shot storage in a microtask under a
-  `ProviderScope`); callers check `is LibraryCloudBrowse` / `is FolderCloudBrowse`.
+  asks the source for the adapter, also after the provider was given back.
+  `cloudBrowseLookupProvider` takes the work to do with the adapter and borrows
+  the storage until it completes (`lendBrowseAdapter` for a runner call);
+  callers check `is LibraryCloudBrowse` / `is FolderCloudBrowse`.
 - **`AccountBrowseRunner` (`account_browse_runner.dart`):** interactive browse
   (`SourcePriority.interactive`, 10 s `defaultTimeout`) for
   `viewedCloudAccountUidProvider(kind)` (sole caller of `setViewedAccount`).
@@ -421,6 +553,16 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   `nextPageToken == null`. `BrowseCoverCache` (200 LRU, `browseCoverSize` rounds
   `2 * cardPx` to 300/600 px) checks `LocalLibraryCoverReader` first (fetches
   metered; caches non-image/empty as no-cover, never transient errors).
+- **Pages with nothing:** a source that walks message ids can answer a page
+  with no entry and a new token. The paged lists, the folder levels and both
+  searches read on (`readPastEmptyPages`; `FolderBrowseController._loadLevel`)
+  until something shows, the last page, or a failure, whose retry goes on from
+  the page that failed. A token handed back again ends the list. One load reads
+  at most `maxEmptyPages` (20) pages with nothing, then keeps the token and
+  shows [Tải tiếp] (`stalled`); the button, or a new scroll to the end, reads 20
+  more. A page that only repeats what is listed counts as empty: songs added on
+  the server between two pages push the list down, and a server that ignores the
+  offset stops at the limit.
 - **`BrowseTrackWriter` (`browseTrackWriterProvider`):** `ensureTrack` inserts/promotes
   `CloudSongItem`s in one tx (never downgrades `present`->`remote` or overwrites
   tags; clears `cloud_gone`; refreshes changed WebDAV sidecar refs and invalidates
@@ -489,6 +631,43 @@ Code: `packages/hilody_source_api/lib/src/cloud/browse/`,
   offers `addLibraryFolder` (Undo -> `undoAdd`), `removeLibraryFolder`
   (`confirmRemoveCloudFolder`), or dimmed ancestor-covered row. Files reuse
   `CloudSongRow`, `playCloudSongs`, `openCloudSongMenu`.
+- **A source's own rows in a folder (`CloudSourceEntry.folderInserts`):** a
+  source of folders may put `FolderInsert(beforeSong, key, builder)` rows
+  between the songs. The app draws nothing of them and knows nothing about
+  them.
+  - **When it is called:** on every build of the folder page, with the viewed
+    account `uid` and the open `folderId` (`''` is the root). Not while
+    searching, while the source is locked, or in the loading and error views.
+    It must be cheap and start no work: watch a provider of the source through
+    `ref` (`ref.watch`), which builds the page again when the rows change; no
+    side effects and no `ref.read` of something that may change. Caching and
+    fetching belong to that provider.
+  - **Position:** before the song number `beforeSong` in the order shown, 0
+    above the first. A position the pages read so far do not reach waits for
+    them; after the last page one equal to the number of songs shows at the
+    end and a larger one is dropped. Rows of one position keep the order
+    given. Position 0 never waits: in a folder without songs (so far) it
+    stands under the folders or under the empty line.
+  - **Size:** the list's width (no padding on mobile, the card gutter on
+    desktop) and at most 800 dp of height, so the row sizes and pads
+    itself. A row
+    that changes height above the view moves the songs by that much.
+  - **`key`:** unique in the folder and stable, or the row's state is lost.
+  - **What the app does not do:** rows are not played, queued, counted,
+    selected or reached by the fast scroller. They stay while songs are
+    selected elsewhere in the app. Buttons in a row take keyboard focus like any other. A builder
+    or a `folderInserts` call that throws is left out and only the error type
+    is logged; an error further down a row's own widgets is not caught.
+  - A source without `folderInserts` keeps the fixed-height list. With it the
+    heights vary, so a jump far down a long folder lays out the songs on the
+    way.
+- **Locked source (`CloudLockGate`, `page/cloud_lock_gate.dart`):** while
+  `cloudSourceBlockProvider` answers `locked`, the root page and the album,
+  artist, top songs and playlist pages show `CloudLockedView` with no search
+  and no rows. A page already shown stays mounted underneath, so unlocking
+  returns to the same folder, tab and scroll; a page opened locked is not
+  built and asks the server nothing. A load the lock cut off runs again on
+  unlock (`retryAfterUnlock`); a failure from before the lock stays.
 - **Detail pages (`library/detail/`):** `CloudDetailAccountGate` binds routes to
   `:uid` (switches viewed account if active; gone view if removed);
   `CloudDetailShell` checks `accountUidOf` to drop stale data. `DetailFrame`

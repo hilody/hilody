@@ -27,6 +27,18 @@ abstract interface class LicenseService {
   Stream<void> get changes;
 }
 
+/// Optional, for a [LicenseService] that can tell why a feature is locked.
+/// Songs already kept on the device still play while their feature has only
+/// lapsed. A service without it lapses nothing.
+abstract interface class LicenseLapse {
+  /// True only while [feature] is locked because the licence could not be
+  /// renewed in time (the device did not reach the server), and the account
+  /// is still signed in and had the feature. False when it is granted, was
+  /// revoked, was never bought, or the account is signed out. A change of
+  /// this answer is reported on [LicenseService.changes] too.
+  bool lapsed(ProFeature feature);
+}
+
 /// Public default: every Pro feature is locked, and that never changes.
 class FreeLicenseService implements LicenseService {
   const FreeLicenseService();

@@ -382,13 +382,18 @@ album-identity columns (`compilation`, `release_type`, `mb_album_id`,
   string (`sourceUidForRemote` rejects them). Cloud accounts (`webdav`,
   `subsonic`) store secrets only under `config_json.auth` with
   `credential_ref = NULL` (sync must strip `auth` or E2EE it; pull sources
-  before manual setup on a second device). Allowed `config_json` keys:
+  before manual setup on a second device). An account of a source with
+  `loginInKeyring` has no `auth` in `config_json`: `credential_ref` names its
+  keyring entry, which belongs to this device and is never synced
+  ([cloud.md](cloud.md#logins-in-the-device-keyring)). Allowed `config_json`
+  keys:
 
 | `sources.kind` | Allowed `config_json` keys |
 |---|---|
 | `local`, `plugin` | none (`{}`) |
 | `webdav` | `path_style`, `auth` |
 | `subsonic` | `api_version`, `auth` |
+| a `loginInKeyring` source | no `auth` |
 | `s3`, `gdrive`, `onedrive`, `dropbox`, `jellyfin` | none defined yet (`{}`) |
 
 ### Pro contract and external track references

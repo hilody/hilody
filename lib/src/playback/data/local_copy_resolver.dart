@@ -28,7 +28,10 @@ class LocalCopyResolver implements PlayableResolver {
     this._typeOf = _fileType,
     this._sniff = _fileFormat,
     this._timer = Timer.new,
+    this._lapsed = _neverLapsed,
   });
+
+  static bool _neverLapsed(String kind) => false;
 
   /// One limit for a whole batch of files: a sleeping or hung disk keeps the
   /// inner answers instead of holding the player.
@@ -44,6 +47,10 @@ class LocalCopyResolver implements PlayableResolver {
   final Future<FileSystemEntityType> Function(String path) _typeOf;
   final Future<String?> Function(String path, int size) _sniff;
   final Timer Function(Duration, void Function()) _timer;
+
+  /// Whether sources of this kind are blocked only because the licence
+  /// lapsed: their kept songs still play.
+  final bool Function(String kind) _lapsed;
 
   /// Track id -> the copy that did not open in this run. A new entry from the
   /// keeper is tried again, once: after two refusals the track streams until
@@ -107,11 +114,13 @@ class LocalCopyResolver implements PlayableResolver {
     }
   }
 
-  /// Only a cloud stream, or a cloud track that cannot stream now. A plugin
-  /// track is never replaced.
+  /// Only a cloud stream, a cloud track that cannot stream now, or one of a
+  /// locked source (kept only when the lock is a lapse). A plugin track is
+  /// never replaced.
   static bool _replaceable(Playable? got) => switch (got) {
     RemoteStream(:final origin) => origin is CloudOrigin,
     Unplayable(reason: UnplayableReason.remote) => true,
+    Unplayable(reason: UnplayableReason.sourceLocked) => true,
     Unplayable(reason: UnplayableReason.missing, :final origin) =>
       origin is CloudOrigin,
     _ => false,
@@ -135,7 +144,7 @@ class LocalCopyResolver implements PlayableResolver {
     // The app's own check: a removed account answers like a lost network.
     final rows = await _db
         .customSelect(
-          'SELECT t.id, t.duration_ms FROM tracks t '
+          'SELECT t.id, t.duration_ms, s.kind FROM tracks t '
           'JOIN sources s ON s.id = t.source_id '
           'WHERE t.id IN (${List.filled(wanted.length, '?').join(', ')}) '
           'AND s.deleted_at IS NULL AND s.kind NOT IN (?, ?) '
@@ -158,6 +167,11 @@ class LocalCopyResolver implements PlayableResolver {
           () async {
             final id = row.read<int>('id');
             final file = wanted[id]!;
+            if (answers[TrackId(id)] case Unplayable(
+              reason: UnplayableReason.sourceLocked,
+            ) when !_lapsed(row.read<String>('kind'))) {
+              return;
+            }
             final path = _pathOf(id, file);
             if (path == null) return;
             final good = await Future.any([

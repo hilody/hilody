@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/extension/domain/cloud_source_block.dart';
 import 'package:hilody/src/extension/domain/local_copies.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/playback/state/playback_data_providers.dart';
@@ -35,6 +37,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../playback/support/fake_local_copies.dart';
+import '../../../support/browse_lookup.dart';
 import '../../../support/cloud_kinds.dart';
 import '../../../support/memory_settings_store.dart';
 import '../../../support/test_cloud_connections.dart';
@@ -117,6 +120,7 @@ Future<_Env> _pump(
   level,
   Future<String?>? coverKey,
   Future<CloudAlbumDetail>? album,
+  List<Override> overrides = const [],
 }) async {
   final db = openTestDb();
   addTearDown(db.close);
@@ -153,18 +157,21 @@ Future<_Env> _pump(
       )),
       cloudBrowseTouchProvider.overrideWithValue((_) async {}),
       cloudBrowseLookupProvider.overrideWithValue(
-        (uid, cancel) async => FakeCloudBrowse(
-          onAlbum: (_, _) async => Ok(await album!),
-          onLevel: (folderId, _, _) async {
-            levels.add(folderId);
-            if (level != null) return level(folderId);
-            return Ok(tree[folderId]!);
-          },
+        browseLookup(
+          (uid, cancel) => FakeCloudBrowse(
+            onAlbum: (_, _) async => Ok(await album!),
+            onLevel: (folderId, _, _) async {
+              levels.add(folderId);
+              if (level != null) return level(folderId);
+              return Ok(tree[folderId]!);
+            },
+          ),
         ),
       ),
       // Without a resolver the account status is not read at all.
       cloudAccountStatesOverride((_) => null),
       localCopiesProvider.overrideWithValue(copies),
+      ...overrides,
       if (port != null) localCopiesUiProvider.overrideWithValue(port.ui),
       browseTrackWriterProvider.overrideWithValue(
         writer ?? BrowseTrackWriter(db, traitsOf: testTraitsOf),
@@ -308,6 +315,42 @@ void main() {
     await tester.pumpAndSettle();
     expect(blocked, findsNothing);
   });
+
+  for (final lapsed in [true, false]) {
+    testWidgets('a locked source with a local copy, lapsed $lapsed', (
+      tester,
+    ) async {
+      final copies = FakeLocalCopies();
+      final env = await _pump(
+        tester,
+        copies: copies,
+        overrides: [
+          cloudSourceBlockProvider.overrideWith(
+            (_, _) => CloudSourceBlock.locked,
+          ),
+          cloudSourceLapsedProvider.overrideWith((_, _) => lapsed),
+        ],
+      );
+      final ids = await tester.runAsync(
+        () => BrowseTrackWriter(
+          env.db,
+          traitsOf: testTraitsOf,
+        ).ensureTrack('sub-1', [_song('s-1')]),
+      );
+      copies.ready = {
+        ids!.single.value: const LocalCopyFile(
+          fileName: 'x.mp3',
+          format: 'mp3',
+        ),
+      };
+      _openSong(env.context);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('${_en.onlineSourcesLockedHint} · Nhà'),
+        lapsed ? findsNothing : findsOneWidget,
+      );
+    });
+  }
 
   testWidgets('album page: under the library row, ids in the order of the '
       'songs, one run at a time', (tester) async {

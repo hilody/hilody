@@ -116,7 +116,10 @@ class _CloudLibrarySectionState extends ConsumerState<CloudLibrarySection> {
     final raw = folder.displayPath.isNotEmpty
         ? folder.displayPath
         : folder.folderKey;
-    final segments = raw.split('/').where((s) => s.isNotEmpty).toList();
+    // A source with `songsDirectlyInFolder` stores a name, `/` and all.
+    final segments = widget.kind.traits.songsDirectlyInFolder
+        ? [raw]
+        : raw.split('/').where((s) => s.isNotEmpty).toList();
     final title = whole || segments.isEmpty
         ? l.cloudWholeAccount
         : segments.last;

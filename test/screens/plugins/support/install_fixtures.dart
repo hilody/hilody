@@ -48,12 +48,9 @@ HeldPackage heldOf({
 );
 
 UpdateReview updateReview({
-  List<String> newHosts = const [],
   VersionOrder order = VersionOrder.newer,
   KindChange kind = KindChange.none,
-}) => UpdateReview(
-  UpdateDiff(newHosts: newHosts, versionOrder: order, kindChange: kind),
-);
+}) => UpdateReview(UpdateDiff(versionOrder: order, kindChange: kind));
 
 /// Records what the screens ask of the install services and answers from
 /// fields a test sets.

@@ -1,3 +1,6 @@
+import 'package:hilody/src/library/domain/ask_ai_target.dart';
+import 'package:hilody/src/library/ui/menus/ask_ai_entry.dart';
+import 'package:hilody/src/library/state/track_search_provider.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -23,6 +26,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../playback/ui/sound/sound_test_host.dart'
     show watchDesktopSilence;
+import '../../../support/blocks_all_ai_source_filter.dart';
 import '../../../support/icon_button_finders.dart';
 import '../support/song_menu_pump.dart';
 
@@ -31,6 +35,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../../lyrics/ui/lyrics_ui_host.dart' show syncedLyrics;
 import '../../../playback/ui/sleep_timer/sleep_timer_modal_host.dart';
 import '../../../shell/support/desktop_now_playing_host.dart';
+
+class _NoAsk implements AskAiEntry {
+  @override
+  Future<void> ask(BuildContext context, AskAiTarget target) async {}
+}
 
 /// The playing song has file lyrics, so the source button is enabled.
 List<Override> _lyricsOverrides() => [
@@ -49,6 +58,7 @@ Future<DesktopHost> _open(
   Size size = const Size(1280, 800),
   int queueTracks = 7,
   bool withChat = false,
+  List<Override> extra = const [],
 }) async {
   final host = await pumpDesktopShell(
     tester,
@@ -59,6 +69,7 @@ Future<DesktopHost> _open(
       ...sleepEstimates(queueTracks: queueTracks),
       ..._lyricsOverrides(),
       songLyricsEntryProvider.overrideWithValue(const LyricsSongEntry()),
+      ...extra,
     ],
   );
   host.container.read(nowPlayingPanelProvider.notifier).open();
@@ -494,6 +505,38 @@ void main() {
       '1234 tracks',
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Ask AI is off, with its reason, on a song kept from the AI', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      extra: [
+        askAiEntryProvider.overrideWithValue(_NoAsk()),
+        aiSourceFilterProvider.overrideWithValue(
+          const BlocksAllAiSourceFilter(),
+        ),
+      ],
+    );
+    final button = tester.widget<KIconButton>(
+      _in(
+        header,
+        find.ancestor(
+          of: find.byIcon(KIcons.ai),
+          matching: find.byType(KIconButton),
+        ),
+      ),
+    );
+    expect(button.onPressed, isNull);
+    expect(button.tooltip, contains('does not allow'));
+    final semantics = tester.ensureSemantics();
+    await tester.pump();
+    expect(
+      find.bySemanticsLabel(RegExp('Ask AI.*does not allow')),
+      findsOneWidget,
+    );
+    semantics.dispose();
   });
 
   testWidgets('the header is 64 dp tall', (tester) async {

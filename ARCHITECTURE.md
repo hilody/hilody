@@ -203,6 +203,8 @@ stream. UI and state code never call `statusOf` directly; they read
 which subscribes to `changes` and invalidates itself on events or stream errors.
 Time-based changes (expiry, grace end) must be emitted by the implementation
 itself. `FreeLicenseService` always returns `locked` and never emits.
+A service may also implement `LicenseLapse`, which tells a lapse (kept cloud
+songs still play) from the other locks ([docs/cloud.md](docs/cloud.md)).
 
 ### Nav order bands
 

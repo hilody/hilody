@@ -75,11 +75,25 @@ class LibrarySearchResults extends ConsumerWidget {
         onRetry: retry,
       ),
       CloudSearchFolderResults() => const SizedBox.shrink(),
-      CloudSearchLibraryResults() when state.isEmpty => KEmpty(
-        aboveDock: true,
-        icon: KIcons.search,
-        title: l10n.cloudSearchEmptyTitle(state.query),
-        message: l10n.cloudSearchEmptyMessage(account.name),
+      CloudSearchLibraryResults() when state.isEmpty && !state.hasMoreSongs =>
+        KEmpty(
+          aboveDock: true,
+          icon: KIcons.search,
+          title: l10n.cloudSearchEmptyTitle(state.query),
+          message: l10n.cloudSearchEmptyMessage(account.name),
+        ),
+      // Nothing yet, with pages left: the first load stopped at its limit.
+      CloudSearchLibraryResults() when state.isEmpty => Align(
+        alignment: Alignment.topCenter,
+        child: CloudPagingFooter(
+          loadingMore: state.loadingMoreSongs,
+          hasMore: true,
+          offline: state.loadMoreOffline,
+          error: state.loadMoreError,
+          stalled: !state.loadingMoreSongs,
+          empty: true,
+          onRetry: () => unawaited(ref.read(provider.notifier).loadMore()),
+        ),
       ),
       CloudSearchLibraryResults() => _ResultsList(
         kind: kind,

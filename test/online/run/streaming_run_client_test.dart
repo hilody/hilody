@@ -73,6 +73,7 @@ void main() {
       for (final c in runner.calls) {
         expect(c.logInput, isFalse, reason: c.script);
         expect(c.kinds, {PluginKind.streaming});
+        expect(c.webSession, isFalse, reason: c.script);
       }
       expect(byScript['autocomplete']!.timeout, autocompleteTimeout);
       expect(byScript['autocomplete']!.timeout, const Duration(seconds: 5));

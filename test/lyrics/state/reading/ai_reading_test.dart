@@ -9,6 +9,7 @@ import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/lyrics/data/reading/ai_reading_store.dart';
 import 'package:hilody/src/lyrics/data/translation/translation_cache_store.dart';
 import 'package:hilody/src/lyrics/domain/reading/reading_prefs.dart';
+import 'package:hilody/src/lyrics/domain/translation/translation_failure.dart';
 import 'package:hilody/src/lyrics/domain/translation/translation_status.dart';
 import 'package:hilody/src/lyrics/state/reading/ai_reading_providers.dart';
 import 'package:hilody/src/lyrics/state/reading/open_lyrics.dart';
@@ -94,6 +95,22 @@ void main() {
   }
 
   group('nothing is sent', () {
+    test('the song\'s source keeps it from the AI, which is said', () async {
+      await t.c
+          .read(appDatabaseProvider)
+          .customStatement("UPDATE sources SET kind = 'webdav'");
+      await expectNoRun();
+      t.c.read(readingCommandsProvider)
+        ..rerun(id)
+        ..retry(id);
+      await t.run();
+      expect(t.runs, isEmpty);
+      expect(
+        t.c.read(trackAiReadingProvider(id)).status,
+        const TranslationStatus.failed(TranslationFailure.notForAi()),
+      );
+    });
+
     for (final mode in [
       ReadingSourceMode.auto,
       ReadingSourceMode.onDeviceOnly,

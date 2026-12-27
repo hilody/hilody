@@ -215,7 +215,11 @@ Future<void> _addFolder(
   final messenger = ScaffoldMessenger.maybeOf(context);
   final repo = container.read(cloudAccountRepositoryProvider);
   try {
-    final result = await repo.addLibraryFolder(accountUid, folder.id);
+    final result = await repo.addLibraryFolder(
+      accountUid,
+      folder.id,
+      displayPath: folder.name,
+    );
     if (messenger == null || !messenger.mounted) return;
     switch (result) {
       case FolderAdded(:final receipt):

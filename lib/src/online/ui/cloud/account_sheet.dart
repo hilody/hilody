@@ -59,7 +59,10 @@ Future<void> showCloudAccountSheet(
     final status = sync.status(account.uid);
     return switch (status.phase) {
       SyncPhase.needsLogin => l10n.cloudLogin,
-      SyncPhase.failed => l10n.cloudOffline,
+      SyncPhase.failed =>
+        status.error?.loginStoreUnavailable ?? false
+            ? l10n.cloudKeyringTitle
+            : l10n.cloudOffline,
       _ => null,
     };
   }

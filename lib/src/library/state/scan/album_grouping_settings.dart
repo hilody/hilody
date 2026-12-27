@@ -3,6 +3,7 @@ import 'package:logging/logging.dart';
 
 import '../../../database/database.dart';
 import '../../../database/state/database_providers.dart';
+import '../../../extension/state/extension_providers.dart';
 import '../../../foundation/async/serial_chain.dart';
 import '../../../platform/domain/setting.dart';
 import '../../../platform/state/settings_providers.dart';
@@ -46,6 +47,7 @@ final currentAlbumGroupingProvider = Provider<AlbumGrouping>(
   (ref) => AlbumGrouping(
     byAlbumArtist: ref.watch(albumByAlbumArtistProvider),
     byYear: ref.watch(albumByYearProvider),
+    songsDirectlyKinds: ref.watch(songsDirectlyKindsProvider),
   ),
 );
 

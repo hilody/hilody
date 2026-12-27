@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderException;
 
 import '../../../../database/remote_library_folders.dart';
 import '../../../../database/state/database_providers.dart';
+import '../../../data/cloud/browse/account_browse_runner.dart';
+import '../../../../extension/domain/cloud_source_block.dart';
+import '../../../../extension/state/extension_providers.dart';
 import '../../../data/cloud/cloud_accounts_query.dart';
 import '../cloud_account_states_impl.dart';
 import 'one_shot_storage_lookup.dart';
@@ -14,13 +19,61 @@ SourceError browseOperationError(Object error, String operation) {
   return const SourceError(SourceErrorKind.protocol);
 }
 
-/// Resolves the browse capability object (`LibraryCloudBrowse` and/or
-/// `FolderCloudBrowse`) for [uid] under [cancel], or null if the account does
-/// not support cloud browsing.
-typedef CloudBrowseLookup = Future<Object?> Function(
+/// Calls [retry] once the Pro lock of [kind] opens again, when [failed] became
+/// true under it. What had failed before the lock is left to the user.
+void retryAfterUnlock(
+  Ref ref,
+  String kind, {
+  required bool Function() failed,
+  required void Function() retry,
+}) {
+  var failedBefore = false;
+  ref.listen(cloudSourceBlockProvider(kind), (previous, next) {
+    if (next == CloudSourceBlock.locked) {
+      failedBefore = failed();
+    } else if (previous == CloudSourceBlock.locked && !failedBefore) {
+      if (failed()) retry();
+    }
+  });
+}
+
+/// Runs [body] with the browse capability object (`LibraryCloudBrowse` and/or
+/// `FolderCloudBrowse`) of [uid], resolved under [cancel], or with null if the
+/// account does not support cloud browsing. The account's storage is borrowed
+/// until [body] completes; the object must not be used after that.
+typedef CloudBrowseLookup = Future<T> Function<T>(
   String uid,
   CancelToken cancel,
+  Future<T> Function(Object? adapter) body,
 );
+
+/// The adapter of [uid] for one call of the account browse runner, borrowed
+/// until that call has ended. With any other token: until [cancel] fires.
+Future<A?> lendBrowseAdapter<A>(
+  CloudBrowseLookup lookup,
+  String uid,
+  CancelToken cancel,
+) {
+  final lent = Completer<A?>();
+  lookup<void>(uid, cancel, (adapter) {
+    final ended = Completer<void>();
+    void end() {
+      if (!ended.isCompleted) ended.complete();
+    }
+
+    // A cancelled call may still be running.
+    if (cancel is BrowseCallToken) {
+      cancel.ended.then((_) => end());
+    } else {
+      cancel.listen(end);
+    }
+    lent.complete(adapter is A ? adapter : null);
+    return ended.future;
+  }).catchError((Object error, StackTrace stack) {
+    if (!lent.isCompleted) lent.completeError(error, stack);
+  });
+  return lent.future;
+}
 
 /// Auth hooks used by [AccountBrowseRunner] to check login state and report
 /// 401 failures back to the sync controller.
@@ -35,19 +88,24 @@ typedef CloudBrowseTouch = Future<void> Function(String uid);
 /// Returns live library folder keys for a folder-capable cloud account.
 typedef LiveLibraryFolderKeysLookup = Future<Set<String>> Function(String uid);
 
-/// Resolves the browse capability adapter for an account via
+/// Lends the browse capability adapter of an account, resolved via
 /// `cloudStorageProvider(uid)` and the connections, mapping missing/removed
 /// accounts at the lookup boundary to [SourceErrorKind.notFound].
 final cloudBrowseLookupProvider = Provider<CloudBrowseLookup>((ref) {
   final storageLookup = OneShotStorageLookup(ref);
-  return (uid, cancel) async {
+  return <T>(uid, cancel, body) async {
+    var entered = false;
     try {
-      final storage = await storageLookup.resolve(uid, cancel: cancel);
-      // shortcut: [storage] may be given back by now, which is fine while no
-      // source closes its provider. Keep the subscription until the browse
-      // ends before adding a source that does.
-      return ref.read(cloudServicesProvider).connections.browse(storage);
+      return await storageLookup.use(uid, (storage) {
+        final adapter = ref
+            .read(cloudServicesProvider)
+            .connections
+            .browse(storage);
+        entered = true;
+        return body(adapter);
+      }, cancel: cancel);
     } catch (error) {
+      if (entered) rethrow;
       final unwrapped = error is ProviderException ? error.exception : error;
       if (unwrapped is SourceError) throw unwrapped;
       if (unwrapped is StateError) {

@@ -18,6 +18,7 @@ import '../../settings/ui/settings_scaffold.dart';
 import '../plugin_paths.dart';
 import '../remove/remove_flow.dart';
 import '../config/config_form.dart';
+import 'abilities_block.dart';
 import 'config_slot.dart';
 import 'data_block.dart';
 import 'details_block.dart';
@@ -28,9 +29,10 @@ import 'soon_blocks.dart';
 import 'update_band.dart';
 
 /// The page of one installed plugin ("Chi tiết plugin"): head card, the update
-/// and error bands, Chi tiết, the slot of the plugin's settings, Kết nối and
-/// Dữ liệu. The header's 🗑 removes the plugin. While the list is read the
-/// page is blank; an unreadable list and a plugin that is gone each say so.
+/// and error bands, Chi tiết, "Plugin này làm được", the slot of the plugin's
+/// settings, Kết nối and Dữ liệu. The header's 🗑 removes the plugin. While the
+/// list is read the page is blank; an unreadable list and a plugin that is gone
+/// each say so.
 class PluginPage extends ConsumerStatefulWidget {
   const PluginPage({super.key, required this.installId});
 
@@ -148,13 +150,15 @@ class _PluginPageState extends ConsumerState<PluginPage> {
             PluginPausedBand(installId: widget.installId, until: pausedUntil),
         ],
       ),
-      // Chi tiết and the settings share one child; the spacing is the
-      // scaffold's block gap, so every section is apart by the same amount.
+      // Chi tiết, the abilities and the settings share one child; the spacing
+      // is the scaffold's block gap, so every section is apart by the same amount.
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: SettingsScaffold.blockGap,
         children: [
           DetailsBlock(data: data),
+          if (data.manifest case final manifest?)
+            AbilitiesBlock(manifest: manifest),
           if (hasConfig)
             ConfigSlot(
               child: ConfigForm(
@@ -165,7 +169,11 @@ class _PluginPageState extends ConsumerState<PluginPage> {
         ],
       ),
       const ConnectionBlock(),
-      DataBlock(installId: widget.installId, kind: data.kind),
+      DataBlock(
+        installId: widget.installId,
+        kind: data.kind,
+        webPage: data.manifest?.webPage,
+      ),
     ];
   }
 

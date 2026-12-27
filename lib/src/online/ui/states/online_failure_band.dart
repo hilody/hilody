@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/domain/plugin_page_location.dart';
+import '../../../plugins/state/web_session_provider.dart';
 import '../../domain/failure/online_failure.dart';
 import 'failure_style.dart';
 import 'online_clock.dart';
@@ -93,7 +94,9 @@ class OnlineFailureBand extends ConsumerWidget {
         title = fields.isEmpty
             ? l10n.pluginsPageNeedsConfigTitle(source)
             : l10n.onlineNeedsConfigTitle(fields.join(', '));
-        message = l10n.onlineNeedsConfigMessage(source);
+        message = failure.kind == OnlineFailureKind.needsConfig
+            ? l10n.onlineNeedsConfigMessage(source)
+            : l10n.onlineAuthRefusedMessage(source);
       case OnlineFailureStyle.rateLimited:
         icon = onlineRateLimitedIcon;
         title = timed
@@ -150,8 +153,14 @@ class OnlineFailureBand extends ConsumerWidget {
           ? KInlineNoticeIconAction(
               icon: KIcons.openInNew,
               label: l10n.onlineOpenPluginSettings,
+              // Allowed to use the sign-in: the switch is at the top.
               onPressed: () => context.push(
-                pluginPageLocation(installId, section: pluginPageConfigSection),
+                pluginPageLocation(
+                  installId,
+                  section: ref.read(webSessionProvider).containsKey(installId)
+                      ? null
+                      : pluginPageConfigSection,
+                ),
               ),
             )
           : null,

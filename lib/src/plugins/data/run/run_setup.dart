@@ -2,11 +2,14 @@ import 'dart:convert';
 
 import 'package:logging/logging.dart';
 
+import '../../../database/tables.dart';
 import '../../domain/config/config_field.dart';
 import '../../domain/config/config_required.dart';
 import '../../domain/run/plugin_engine.dart';
 import '../../domain/run/run_outcome.dart';
 import '../../domain/run/run_request.dart';
+import '../../domain/run/web_session.dart';
+import '../../domain/package/plugin_manifest.dart';
 import '../store/plugin_config_store.dart';
 import '../store/plugin_config_values.dart';
 import '../store/plugin_files.dart';
@@ -31,6 +34,8 @@ class PreparedRun {
     required this.pluginVersion,
     required this.configSchema,
     required this.storedConfig,
+    this.sessionHost,
+    this.sessionAllowed,
   });
 
   final List<EngineFile> files;
@@ -52,7 +57,19 @@ class PreparedRun {
   final String pluginVersion;
   final List<ConfigField> configSchema;
   final Map<String, Object?> storedConfig;
+
+  /// The host this run may send cookies to; null: none.
+  final String? sessionHost;
+
+  /// Whether [sessionHost] is still what the user allows; null without one.
+  final bool Function()? sessionAllowed;
 }
+
+/// The host the user allowed [row] to send cookies to, or null.
+typedef SessionHostOf = String? Function(
+  PluginRow row,
+  PluginManifest manifest,
+);
 
 /// Either what the run needs, or the outcome that ends it before anything
 /// starts.
@@ -72,6 +89,7 @@ Future<RunSetup> prepareRun(
   required PluginFiles files,
   required PluginConfigStore config,
   required PluginStorageStore storage,
+  required SessionHostOf? sessionHostOf,
 }) async {
   final row = await rows.byId(request.installId);
   if (row == null || !row.isLive) {
@@ -136,13 +154,25 @@ Future<RunSetup> prepareRun(
     _log.warning('A run asked for a configAppend the rules refuse');
     return const RunSetup.refused(RunFailed(RunFailReason.internal));
   }
+  final sessionHost = request.webSession
+      ? sessionHostOf?.call(row, manifest)
+      : null;
+  // The key is the app's: a setting of the plugin under it never shows.
+  merged.remove(webSessionConfigKey);
   return RunSetup.ready(
     PreparedRun(
       files: [
         for (final e in package.scripts.entries) EngineFile(e.key, e.value),
       ],
       entry: entry,
-      config: [for (final e in merged.entries) (e.key, jsonEncode(e.value))],
+      config: [
+        for (final e in merged.entries) (e.key, jsonEncode(e.value)),
+        if (sessionHost != null) (webSessionConfigKey, jsonEncode(true)),
+      ],
+      sessionHost: sessionHost,
+      sessionAllowed: sessionHost == null
+          ? null
+          : () => sessionHostOf!(row, manifest) == sessionHost,
       manifestHosts: manifest.hosts.toSet(),
       storageJson: kept.json,
       storageRev: kept.rev,
@@ -163,7 +193,7 @@ Map<String, Object>? _withAppend(
   Map<String, Object> values,
   Map<String, String> append,
 ) {
-  if (append.isEmpty) return values;
+  if (append.isEmpty) return {...values};
   final out = {...values};
   for (final entry in append.entries) {
     final field = schema.where((f) => f.key == entry.key).firstOrNull;

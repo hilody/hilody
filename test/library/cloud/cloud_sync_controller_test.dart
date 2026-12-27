@@ -157,6 +157,8 @@ class _ScanOnly implements CloudSource {
     scansIntoLibrary: true,
     hasFileNames: true,
     refreshesSongs: false,
+    loginInKeyring: false,
+    songsDirectlyInFolder: false,
   );
   @override
   Result<String, SourceAddressError> normalizeRoot(String input) => Ok(input);

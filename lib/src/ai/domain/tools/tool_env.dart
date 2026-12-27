@@ -11,6 +11,7 @@
 /// songs count, the others stay "not found").
 library;
 
+import '../../../library/domain/search/ai_source_filter.dart';
 import '../conversation/parts.dart';
 import 'ai_tool.dart';
 import 'item_caps.dart';
@@ -304,6 +305,7 @@ class ToolEnv {
     required this.playbackWrite,
     required this.playlistsWrite,
     required this.sources,
+    this.aiFilter = const NoAiSourceFilter(),
     this.playContextLabel = 'AI assistant',
     this.turnUsage = _noUsage,
     this.cancelled = _notCancelled,
@@ -322,6 +324,9 @@ class ToolEnv {
   final PlaybackWritePort playbackWrite;
   final PlaylistsWritePort playlistsWrite;
   final SourcePort sources;
+
+  /// What the ports above already leave out, for what has to say so.
+  final AiSourceFilter aiFilter;
 
   /// Localized name of the play context `play_tracks` starts. The chat
   /// session passes the l10n string; domain code cannot read it.
@@ -386,6 +391,7 @@ class ToolEnv {
     playbackWrite: playbackWrite,
     playlistsWrite: playlistsWrite,
     sources: sources ?? this.sources,
+    aiFilter: aiFilter,
     playContextLabel: playContextLabel ?? this.playContextLabel,
     turnUsage: turnUsage ?? this.turnUsage,
     cancelled: cancelled ?? this.cancelled,

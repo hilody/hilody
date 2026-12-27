@@ -286,6 +286,6 @@ saves immediately.
   target is one editor. `skillEditorIssuesProvider` is `validateSkill`;
   `skillEditorToolsProvider` gives one none / part / all row per tool group and
   the stored names no tool has. An untouched tool list is saved as stored.
-- **Plugin pages integration:** `screens/plugins/` (`plugin_head_card.dart`,
-  remove flow) surfaces AI chat usage and conversation counts for `ai-chat`
-  plugins via `aiChatStatsProvider`.
+- **Plugin pages integration:** the remove dialog in `screens/plugins/remove/`
+  says that an `ai-chat` plugin's conversations are kept; it shows no usage or
+  conversation count.

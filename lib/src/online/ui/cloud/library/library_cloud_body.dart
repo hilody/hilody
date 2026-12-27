@@ -40,9 +40,11 @@ class LibraryCloudBody extends ConsumerWidget {
     Future<void> refresh() =>
         ref.read(cloudNewestAlbumsProvider(kind.name).notifier).refresh();
     void retry() => unawaited(refresh());
+    // With a page token left, the tab itself says how reading on went.
     final initialEmpty =
         newest.accountUid == account.uid &&
         newest.items.isEmpty &&
+        !newest.hasMore &&
         !newest.loading;
     final initialBusy =
         initialEmpty && newest.error?.kind == SourceErrorKind.rateLimited;
@@ -66,7 +68,11 @@ class LibraryCloudBody extends ConsumerWidget {
           ),
         );
       } else if (newest.error != null) {
-        child = CloudUnreachableView(accountName: account.name, onRetry: retry);
+        child = CloudUnreachableView(
+          accountName: account.name,
+          onRetry: retry,
+          error: newest.error,
+        );
       } else {
         child = LibraryCloudTabs(
           key: ValueKey(account.uid),

@@ -36,11 +36,13 @@ import 'src/library/data/cloud/playback/cloud_track_bytes.dart';
 import 'src/library/data/scan/ios_music_folder.dart';
 import 'src/library/library_extension.dart';
 import 'src/library/state/cloud/cloud_account_states_impl.dart';
+import 'src/library/state/cloud/cloud_login_vault_provider.dart';
 import 'src/library/state/cloud/cloud_play_touch.dart';
 import 'src/library/state/edit/track_edits_providers.dart';
 import 'src/library/ui/edit/tag_editor.dart' show tagSplitPageProvider;
 import 'src/library/ui/menus/ask_ai_entry.dart';
 import 'src/library/state/menus/online_song_entry.dart';
+import 'src/library/state/track_search_provider.dart';
 import 'src/library/ui/menus/song_lyrics_entry.dart';
 import 'src/lyrics/data/native_local_lyrics_reader.dart';
 import 'src/lyrics/lyrics_extension.dart';
@@ -320,11 +322,15 @@ export 'src/library/data/cloud/cloud_account_repository.dart'
         NeedsPassword;
 export 'src/library/data/cloud/cloud_accounts_query.dart' show CloudAccountView;
 export 'src/library/state/cloud/cloud_account_states_impl.dart'
-    show checkingRepository;
+    show checkingRepository, cloudStatusProvider, withCloudAccount;
 export 'src/library/state/cloud/cloud_accounts_providers.dart'
     show cloudAccountRepositoryProvider, cloudAccountsProvider;
+export 'src/library/state/cloud/cloud_sync_controller.dart'
+    show CloudSyncStatus, SyncPhase;
 export 'src/online/ui/cloud/accounts/account_list_page.dart'
     show CloudAccountPage;
+export 'src/online/ui/cloud/accounts/account_status_band.dart'
+    show AccountStatusBand;
 export 'src/online/ui/cloud/accounts/delete_account_dialog.dart'
     show deleteAccount;
 export 'src/online/ui/cloud/cloud_routes.dart' show openCloudAccountPage;
@@ -588,6 +594,9 @@ Widget buildHilodyRoot({
       appDatabaseProvider.overrideWithValue(started.database),
       extensionRegistryProvider.overrideWithValue(started.registry),
       localCopiesProvider.overrideWithValue(started.registry.localCopies),
+      aiSourceKindsProvider.overrideWithValue(
+        aiSourceKinds(started.registry.cloudSources),
+      ),
       localCopiesUiProvider.overrideWithValue(started.registry.localCopiesUi),
       localLyricsReaderProvider.overrideWithValue(NativeLocalLyricsReader()),
       songLyricsEntryProvider.overrideWithValue(const LyricsSongEntry()),
@@ -615,6 +624,7 @@ Widget buildHilodyRoot({
         // Start the schedule even when no account page is opened.
         ref.watch(cloudSyncProvider);
         ref.watch(cloudPlayTouchBootstrapProvider);
+        ref.watch(cloudLoginCleanupProvider);
         // Keep random seek bar skin reconciliation alive from startup so
         // removing a skin from the store turns random off when <2 remain.
         ref.listen(seekRandomStateProvider, (_, _) {});

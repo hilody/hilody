@@ -2,6 +2,7 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:logging/logging.dart';
 
 import '../../../domain/cloud/cloud_lyrics.dart';
+import '../cloud_connections.dart';
 import '../playback/cloud_account_sessions.dart';
 
 final _log = Logger('cloud.lyrics');
@@ -54,6 +55,7 @@ class CloudLyricsImpl implements CloudLyrics {
     required this.providerFor,
     required this.hasFileNames,
     required this.reportAuthFailed,
+    this.borrow,
     this.maxMissed = 512,
     CloudLyricsMissCache? misses,
   }) : _missed = misses ?? CloudLyricsMissCache(maxEntries: maxMissed);
@@ -69,6 +71,7 @@ class CloudLyricsImpl implements CloudLyrics {
           .fold<StorageProvider?>((p) => p, (_) => null),
       hasFileNames: (uid) => sessions.traitsOf(uid)?.hasFileNames ?? false,
       reportAuthFailed: sessions.reportAuthFailed,
+      borrow: sessions.borrow,
       maxMissed: maxMissed,
       misses: misses,
     );
@@ -79,6 +82,7 @@ class CloudLyricsImpl implements CloudLyrics {
   final StorageProvider? Function(String uid) providerFor;
   final bool Function(String uid) hasFileNames;
   final void Function(String uid) reportAuthFailed;
+  final CloudBorrow? borrow;
   final int maxMissed;
 
   final CloudLyricsMissCache _missed;
@@ -153,12 +157,15 @@ class CloudLyricsImpl implements CloudLyrics {
     final unlink = cancel.listen(reqCancel.cancel);
     _inFlight.putIfAbsent(sourceUid, () => <CancelToken>{}).add(reqCancel);
     final Result<String?, SourceError> result;
+    void Function()? end;
     try {
+      end = borrow?.call(provider);
       result = await provider.fetchLyrics(locator, cancel: reqCancel);
     } on Object catch (e) {
       _log.fine('cloud lyrics threw (${e.runtimeType})');
       return null;
     } finally {
+      end?.call();
       unlink();
       final active = _inFlight[sourceUid];
       active?.remove(reqCancel);

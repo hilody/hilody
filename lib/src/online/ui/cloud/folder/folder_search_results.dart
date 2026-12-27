@@ -234,6 +234,8 @@ class _FolderResultsList extends ConsumerWidget {
               offline: state.loadMoreOffline,
               error: state.loadMoreError,
               onRetry: onLoadMore,
+              stalled: state.stalled,
+              empty: state.isEmpty,
             ),
           ),
         const SelectionInsetSliver(),
@@ -242,6 +244,7 @@ class _FolderResultsList extends ConsumerWidget {
 
     if (!state.isLocalFilter) {
       scrollView = NearEndListener(
+        stalled: state.stalled,
         onNearEnd: () {
           if (!state.loadMoreOffline && state.loadMoreError == null) {
             onLoadMore();

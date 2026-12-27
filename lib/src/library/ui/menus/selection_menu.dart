@@ -20,9 +20,13 @@ class SelectionMenuData {
     this.titles = const [],
     this.covers = const [],
     this.keep = const [],
+    this.aiIds,
   });
 
   final List<TrackId> ids;
+
+  /// What "Ask AI" carries when some of [ids] may not reach it; null = all.
+  final List<TrackId>? aiIds;
   final int durationMs;
 
   /// Every selected track is a favourite: the toggle removes them.
@@ -50,12 +54,13 @@ MenuSpec buildSelectionMenu(SelectionMenuData data, MenuEnv env) {
   final l10n = env.l10n;
   final count = data.ids.length;
   final hasRemote = (data.kinds?.remote ?? 0) > 0;
+  final aiIds = data.aiIds ?? data.ids;
   final aiRow = askAiRow(
     env,
     l10n.libraryMenuAskAiSongs,
     AskAiTarget.songs(
-      askAiTracksOfIds([for (final id in data.ids) id.value]),
-      total: count,
+      askAiTracksOfIds([for (final id in aiIds) id.value]),
+      total: aiIds.length,
     ),
     enabled: count > 0,
   );

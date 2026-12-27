@@ -10,9 +10,8 @@ import 'update_failures.dart';
 import 'update_reasons.dart';
 
 /// [Cập nhật] of a row: updates in place. The row shows the progress, a
-/// failure puts the red line on the row and the same sentence in a SnackBar, a
-/// new version that adds hosts turns the row into [Xem]. Returns what the
-/// update said, for a page that shows more than the row does.
+/// failure puts the red line on the row and the same sentence in a SnackBar.
+/// Returns what the update said, for a page that shows more than the row does.
 Future<InstallResult> updatePlugin(
   BuildContext context,
   InstallOps ops,
@@ -33,8 +32,6 @@ Future<InstallResult> updatePlugin(
           ? l10n.pluginsUpdatedNoVersion(name)
           : l10n.pluginsPkgUpdated(name, version),
     );
-  } else if (needsReviewResult(result)) {
-    showAppSnackBarOn(messenger, l10n.pluginsUpdateNeedsReview(name));
   } else {
     final line = _recordFailure(failures, l10n, installId, result);
     if (line != null) showAppSnackBarOn(messenger, line);
@@ -42,8 +39,7 @@ Future<InstallResult> updatePlugin(
   return result;
 }
 
-/// "Cập nhật tất cả": runs the update of every plugin without new hosts, then
-/// says how it went. A version that adds hosts is never installed here.
+/// "Cập nhật tất cả": runs every update, then says how it went.
 Future<void> updateAllPlugins(BuildContext context, InstallOps ops) async {
   final messenger = ScaffoldMessenger.of(context);
   final l10n = AppLocalizations.of(context);
@@ -60,21 +56,17 @@ Future<void> updateAllPlugins(BuildContext context, InstallOps ops) async {
     },
   );
   var updated = 0;
-  var review = 0;
   var failed = 0;
   for (final outcome in state.outcomes) {
     final result = outcome.result;
     if (result is Installed) {
       updated++;
-    } else if (needsReviewResult(result)) {
-      review++;
     } else if (!_cancelled(result) && !_alreadyNewest(result)) {
       failed++;
     }
   }
   final parts = [
     if (updated > 0) l10n.pluginsUpdateAllUpdated(updated),
-    if (review > 0) l10n.pluginsUpdateAllReview(review),
     if (failed > 0) l10n.pluginsUpdateAllFailed(failed),
     if (state.stopped)
       l10n.pluginsUpdateFailedLine(l10n.pluginsUpdateReasonOther),
@@ -91,14 +83,14 @@ bool _alreadyNewest(InstallResult result) =>
     result is InstallRefused && result.failure == InstallFailure.noNewerVersion;
 
 /// Puts the red line on the row of a real failure and returns it; null for a
-/// write, a review wait or a cancel.
+/// write or a cancel.
 String? _recordFailure(
   UpdateFailures failures,
   AppLocalizations l10n,
   String installId,
   InstallResult result,
 ) {
-  if (result is Installed || needsReviewResult(result) || _cancelled(result)) {
+  if (result is Installed || _cancelled(result)) {
     return null;
   }
   final line = l10n.pluginsUpdateFailedLine(updateReason(l10n, result));

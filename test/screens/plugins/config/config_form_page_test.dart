@@ -83,12 +83,7 @@ void main() {
               manifest: _config,
               alerts: {PluginAlert.missingRequiredConfig},
               missingConfig: ['Host'],
-              update: const PluginPageUpdate(
-                version: 4,
-                needsReview: true,
-                newHosts: [],
-                repoId: 1,
-              ),
+              update: const PluginPageUpdate(version: 4, repoId: 1),
             ),
             size: size,
           );
