@@ -52,6 +52,16 @@ class MiniPlayerBody extends ConsumerWidget {
       at.dx <= coverInset + KMediaCard.coverSize &&
       at.dy < cardHeight - MiniSeekBand.height;
 
+  /// Where the cover stands on a card laid at [card].
+  static Rect coverRect(Rect card, TextDirection direction) => Rect.fromLTWH(
+    direction == TextDirection.ltr
+        ? card.left + coverInset
+        : card.right - coverInset - KMediaCard.coverSize,
+    card.top + (card.height - KMediaCard.coverSize) / 2,
+    KMediaCard.coverSize,
+    KMediaCard.coverSize,
+  );
+
   /// Largest text scale at which a title and an artist line still fit
   /// [cardHeight] with [KSpace.x1] of room above and below.
   static double maxTextScale(double cardHeight) =>

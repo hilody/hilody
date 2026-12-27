@@ -232,6 +232,14 @@ void main() {
     expect(cover.dimension, KMediaCard.coverSize);
     expect(cover.radius, const BorderRadius.all(Radius.circular(16)));
     expect(cover.radius, MiniPlayerBody.coverRadius);
+    // Where a flight from the pill lands.
+    expect(
+      tester.getRect(find.byType(TrackCover)),
+      MiniPlayerBody.coverRect(
+        tester.getRect(find.byType(KFloatingBlock)),
+        TextDirection.ltr,
+      ),
+    );
     expect(flight.look!.coverRadius, MiniPlayerBody.coverRadius);
     // Song rows keep their own corner.
     expect(KMediaCard.coverRadius, isNot(MiniPlayerBody.coverRadius));

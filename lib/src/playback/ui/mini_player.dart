@@ -17,6 +17,7 @@ import 'mini_player_body.dart';
 import 'mini_player_carousel.dart';
 import 'mini_player_vertical.dart';
 import 'play_pause_button.dart';
+import 'small_player_swap_state.dart';
 import 'transport_buttons.dart';
 
 final _log = Logger('MiniPlayer');
@@ -88,7 +89,12 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
 
   void _toBubble() {
     ref.read(bubbleButtonsProvider.notifier).set(BubbleButtons.none);
-    ref.read(smallPlayerProvider.notifier).set(SmallPlayer.bubble);
+    ref
+        .read(smallPlayerSwapProvider.notifier)
+        .start(
+          SmallPlayer.bubble,
+          animate: !MediaQuery.disableAnimationsOf(context),
+        );
   }
 
   void _onLongPress(Offset at) {
@@ -196,6 +202,8 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
       nextIconSize: KIconSize.md,
     );
     final l10n = AppLocalizations.of(context);
+    final flying = ref.watch(smallPlayerSwapProvider.select((f) => f != null));
+    final anchor = ref.watch(smallPlayerAnchorsProvider).card;
     return Semantics(
       container: true,
       label: l10n.playbackPlayer,
@@ -216,60 +224,63 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
       child: ValueListenableBuilder<bool>(
         valueListenable: widget.hidden ?? _alwaysVisible,
         builder: (_, hidden, child) =>
-            Opacity(opacity: hidden ? 0 : 1, child: child),
+            Opacity(opacity: hidden || flying ? 0 : 1, child: child),
         child: MiniPlayerVertical(
           key: _verticalKey,
           travel: MiniPlayer.height + KSpace.x2,
-          child: KFloatingBlock(
-            key: widget.cardKey,
-            borderRadius: KRadius.floating,
-            child: SizedBox(
-              height: MiniPlayer.height,
-              child: Stack(
-                children: [
-                  // The whole card takes the tap and the long press. Play and
-                  // Next sit above it and take their own touches first, so
-                  // holding either never reaches this layer.
-                  Positioned.fill(
-                    child: MiniCardLayer(
-                      cardHeight: MiniPlayer.height,
-                      radius: KRadius.floating,
-                      onTap: widget.onOpen,
-                      onLongPress: _onLongPress,
-                      onLock: _onLock,
-                      onUpdate: _onDragUpdate,
-                      onEnd: _onDragEnd,
-                      onCancel: _onDragCancel,
+          child: KeyedSubtree(
+            key: anchor,
+            child: KFloatingBlock(
+              key: widget.cardKey,
+              borderRadius: KRadius.floating,
+              child: SizedBox(
+                height: MiniPlayer.height,
+                child: Stack(
+                  children: [
+                    // The whole card takes the tap and the long press. Play and
+                    // Next sit above it and take their own touches first, so
+                    // holding either never reaches this layer.
+                    Positioned.fill(
+                      child: MiniCardLayer(
+                        cardHeight: MiniPlayer.height,
+                        radius: KRadius.floating,
+                        onTap: widget.onOpen,
+                        onLongPress: _onLongPress,
+                        onLock: _onLock,
+                        onUpdate: _onDragUpdate,
+                        onEnd: _onDragEnd,
+                        onCancel: _onDragCancel,
+                      ),
                     ),
-                  ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: IgnorePointer(
-                          child: MiniPlayerCarousel(
-                            key: _carousel,
-                            cardHeight: MiniPlayer.height,
-                            radius: KRadius.floating,
-                            flight: widget.flight,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: IgnorePointer(
+                            child: MiniPlayerCarousel(
+                              key: _carousel,
+                              cardHeight: MiniPlayer.height,
+                              radius: KRadius.floating,
+                              flight: widget.flight,
+                            ),
                           ),
                         ),
-                      ),
-                      _piece(
-                        FlightPiece.play,
-                        const PlayPauseButton(
-                          filled: true,
-                          size: MiniPlayer.playSize,
-                          iconSize: KIconSize.md,
+                        _piece(
+                          FlightPiece.play,
+                          const PlayPauseButton(
+                            filled: true,
+                            size: MiniPlayer.playSize,
+                            iconSize: KIconSize.md,
+                          ),
                         ),
-                      ),
-                      _piece(
-                        FlightPiece.next,
-                        const NextButton(iconSize: KIconSize.md),
-                      ),
-                      const SizedBox(width: MiniPlayer.endPadding),
-                    ],
-                  ),
-                ],
+                        _piece(
+                          FlightPiece.next,
+                          const NextButton(iconSize: KIconSize.md),
+                        ),
+                        const SizedBox(width: MiniPlayer.endPadding),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

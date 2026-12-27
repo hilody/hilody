@@ -4,16 +4,14 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
-import '../../media/domain/cover_files.dart';
-import '../../media/domain/track_art.dart';
 import '../domain/small_player.dart';
 import '../state/playback_providers.dart';
 import '../state/small_player_providers.dart';
-import '../state/track_info_providers.dart';
 import 'bubble_progress_ring.dart';
+import 'current_track_cover.dart';
 import 'play_pause_button.dart';
+import 'small_player_swap_state.dart';
 import 'stop_and_clear.dart';
-import 'track_cover.dart';
 import 'transport_buttons.dart';
 
 /// The small player as a floating pill: cover, the skip buttons the user
@@ -55,7 +53,12 @@ class _BubblePlayerState extends ConsumerState<BubblePlayer> {
   void _hold() {
     final buttons = ref.read(bubbleButtonsProvider);
     if (buttons == BubbleButtons.both && widget.cardShows()) {
-      ref.read(smallPlayerProvider.notifier).set(SmallPlayer.card);
+      ref
+          .read(smallPlayerSwapProvider.notifier)
+          .start(
+            SmallPlayer.card,
+            animate: !MediaQuery.disableAnimationsOf(context),
+          );
     }
     ref
         .read(bubbleButtonsProvider.notifier)
@@ -72,7 +75,8 @@ class _BubblePlayerState extends ConsumerState<BubblePlayer> {
     final buttons = ref.watch(bubbleButtonsProvider);
     final hideAfter = ref.watch(bubbleHideAfterProvider);
     final fade = ref.watch(bubbleFadeProvider);
-    return KFloatingPill(
+    final flying = ref.watch(smallPlayerSwapProvider.select((f) => f != null));
+    final pill = KFloatingPill(
       floor: widget.floor,
       hidden: widget.hidden,
       side: KPillSide.values.byName(place.side.name),
@@ -88,7 +92,13 @@ class _BubblePlayerState extends ConsumerState<BubblePlayer> {
       coverLabel: l10n.playbackOpenNowPlaying,
       coverHoldLabel: l10n.playbackBubbleChangeStyle,
       tuckedLabel: l10n.playbackBubbleShow,
-      cover: const _Cover(),
+      cover: KeyedSubtree(
+        key: ref.watch(smallPlayerAnchorsProvider).pillCover,
+        child: const CurrentTrackCover(
+          dimension: KPillGeometry.cover,
+          circle: true,
+        ),
+      ),
       actions: [
         if (buttons == BubbleButtons.both) const PreviousButton(),
         const BubbleProgressRing(child: PlayPauseButton()),
@@ -100,21 +110,6 @@ class _BubblePlayerState extends ConsumerState<BubblePlayer> {
         ),
       ],
     );
-  }
-}
-
-class _Cover extends ConsumerWidget {
-  const _Cover();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final id = ref.watch(nowPlayingProvider.select((n) => n.value?.trackId));
-    final info = id == null ? null : ref.watch(trackInfoProvider(id)).value;
-    return TrackCover(
-      art: TrackArt.ofOrNone(info),
-      size: CoverSize.thumb,
-      dimension: KPillGeometry.cover,
-      circle: true,
-    );
+    return Opacity(opacity: flying ? 0 : 1, child: pill);
   }
 }
