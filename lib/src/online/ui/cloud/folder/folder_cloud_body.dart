@@ -293,6 +293,8 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
       final folderId = state.currentFolderId ?? '';
       for (final insert in ask(ref, uid: uid, folderId: folderId)) {
         final at = insert.beforeSong;
+        // Never shown: it must not cost the list its fixed extent.
+        if (at < 0 || (at > state.files.length && !state.hasMore)) continue;
         // The place after the last song read waits for the next page, so a
         // row never moves from one song to another. The top row does not: a
         // folder may have many pages without a song.
@@ -579,6 +581,10 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
       _folderTarget.itemCount = 0;
     }
     final inserts = _inserts(state);
+    // Rows the source puts between the songs take the fixed extent away.
+    final between =
+        inserts != null &&
+        inserts.keys.any((at) => at <= files.length);
 
     Widget songRow(int i) {
       final file = files[i];
@@ -681,7 +687,7 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
               if (files.isNotEmpty)
                 SliverPadding(
                   padding: EdgeInsets.symmetric(horizontal: rowGutter),
-                  sliver: inserts == null
+                  sliver: !between
                       ? SliverFixedExtentList(
                           itemExtent: itemExtent,
                           delegate: SliverChildBuilderDelegate(
@@ -692,8 +698,8 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
                       // The source's rows have their own height, and live in
                       // the item of the song they sit beside, so rows coming
                       // and going move no song to another index.
-                      // shortcut: no fixed extent for such a source; a jump
-                      // far down lays out the songs on the way.
+                      // shortcut: no fixed extent for a folder with such rows;
+                      // a jump far down lays out the songs on the way.
                       : SliverList.builder(
                           itemCount: files.length,
                           itemBuilder: (_, i) => Column(

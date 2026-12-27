@@ -734,9 +734,9 @@ Code: `hilody-cloud/packages/hilody_source_api/lib/src/cloud/browse/`,
     selected elsewhere in the app. Buttons in a row take keyboard focus like any other. A builder
     or a `folderInserts` call that throws is left out and only the error type
     is logged; an error further down a row's own widgets is not caught.
-  - A source without `folderInserts` keeps the fixed-height list. With it the
-    heights vary, so a jump far down a long folder lays out the songs on the
-    way.
+  - A source without `folderInserts`, or a folder where it shows no row between
+    or beside the songs, keeps the fixed-height list. With rows the heights
+    vary, so a jump far down a long folder lays out the songs on the way.
 - **Locked source (`CloudLockGate`, `page/cloud_lock_gate.dart`):** while
   `cloudSourceBlockProvider` answers `locked`, the root page and the album,
   artist, top songs and playlist pages show `CloudLockedView` with no search
