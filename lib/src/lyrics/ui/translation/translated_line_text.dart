@@ -87,6 +87,7 @@ class TranslatedLineText extends StatelessWidget {
     this.rubyUp = 1,
     this.roll,
     this.behind,
+    this.shadows,
   }) : assert(
          translation == null ||
              (translationStyle != null && originalStyle != null),
@@ -150,6 +151,9 @@ class TranslatedLineText extends StatelessWidget {
   /// Painted behind each row of the words; see `KTextSweep.behind`.
   final Color? behind;
 
+  /// Of the letters of the words; see `TextStyle.shadows`.
+  final List<Shadow>? shadows;
+
   Widget _added(
     String text,
     TextStyle style, {
@@ -209,9 +213,9 @@ class TranslatedLineText extends StatelessWidget {
       return _swept(
         Text(
           shown,
-          style: locale == null && height == null
+          style: locale == null && height == null && shadows == null
               ? null
-              : TextStyle(locale: locale, height: height),
+              : TextStyle(locale: locale, height: height, shadows: shadows),
           locale: locale,
           textDirection: originalDirection,
           textAlign: originalAlign,
@@ -229,7 +233,9 @@ class TranslatedLineText extends StatelessWidget {
       spans: rubySpans,
       readingScale: readingSize.lineScale * rubyUp,
       rubyColor: color,
-      style: height == null ? null : TextStyle(height: height),
+      style: height == null && shadows == null
+          ? null
+          : TextStyle(height: height, shadows: shadows),
       strutStyle: strut,
       locale: locale,
       textDirection: originalDirection,
@@ -406,7 +412,12 @@ class TranslatedLineText extends StatelessWidget {
             Text(
               trText,
               textDirection: direction,
-              style: strut == null ? null : const TextStyle(height: 1),
+              style: strut == null && shadows == null
+                  ? null
+                  : TextStyle(
+                      height: strut == null ? null : 1,
+                      shadows: shadows,
+                    ),
               strutStyle: strut,
             ),
             const [],

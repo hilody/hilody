@@ -63,6 +63,16 @@ class ListSkinLook extends ListLyricsLook {
   bool get _wide =>
       _mark == CodeActiveLine.band || _mark == CodeActiveLine.fade;
 
+  @override
+  Shadow? wordsGlow(ColorScheme scheme) => drawing.list.glow <= 0
+      ? null
+      : Shadow(
+          color: (drawing.palette(scheme)?.accent ?? scheme.primary).withValues(
+            alpha: .6,
+          ),
+          blurRadius: drawing.list.glow * 2,
+        );
+
   /// The space beside the words of a wide row, as the area last asked for it.
   double _side = lyricsLineInset;
 
@@ -143,8 +153,18 @@ class ListSkinLook extends ListLyricsLook {
           ? (_) => LyricsGapDots(parts: parts, end: _rows[parts.index].gapEnd)
           : parts.words,
     );
-    if (_mark == CodeActiveLine.marker) {
-      words = LyricsWordPaint(behind: current ? fill : clear, child: words);
+    final marker = _mark == CodeActiveLine.marker;
+    final glow = wordsGlow(theme.colorScheme);
+    if (marker || glow != null) {
+      words = LyricsWordPaint(
+        behind: !marker
+            ? null
+            : current
+            ? fill
+            : clear,
+        glow: glow,
+        child: words,
+      );
     }
     if (palette != null || dots) {
       words = _floored(theme, palette, parts, words);

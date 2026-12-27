@@ -426,6 +426,9 @@ abstract class LyricsStyleLook {
   /// The song is [length] long, when the player knows it.
   void songLasts(Duration? length) {}
 
+  /// The glow of a line sung to its end; null: none.
+  Shadow? wordsGlow(ColorScheme scheme) => null;
+
   /// See-through colours the style puts between the ground and the words.
   List<Color> get veils => const [];
 

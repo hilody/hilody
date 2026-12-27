@@ -37,6 +37,7 @@ import 'code_skin.dart';
 import 'lyric_rows.dart';
 import 'lyrics_skin_paint.dart';
 import 'lyrics_style_look.dart';
+import 'when_passed.dart';
 
 export 'code_font.dart' show codeFontFamily;
 export 'code_gap.dart' show codeGapCaretKey, codeGapKey;
@@ -860,7 +861,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     // what is not typed yet: it comes on once the line is typed to its end.
     // A shadow moves nothing.
     final sung = _current && _list.glow > 0
-        ? _WhenTyped(
+        ? WhenPassed(
             clock: timed ? _parts.clock : null,
             end: end,
             builder: (typed) => written(
@@ -947,7 +948,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
                 width: codeArtBox,
                 height: codeArtBox,
                 // With the line typed to its end.
-                child: _WhenTyped(
+                child: WhenPassed(
                   clock: _current && timed ? _parts.clock : null,
                   end: end,
                   builder: (typed) => typed
@@ -1192,56 +1193,4 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     painter.dispose();
     return width;
   }
-}
-
-/// Builds with whether [clock] has passed [end], again only when that turns;
-/// without a clock the line is there whole.
-class _WhenTyped extends StatefulWidget {
-  const _WhenTyped({
-    required this.clock,
-    required this.end,
-    required this.builder,
-  });
-
-  final ValueListenable<Duration>? clock;
-  final Duration end;
-  final Widget Function(bool typed) builder;
-
-  @override
-  State<_WhenTyped> createState() => _WhenTypedState();
-}
-
-class _WhenTypedState extends State<_WhenTyped> {
-  late bool _typed = _now;
-
-  bool get _now => (widget.clock?.value ?? widget.end) >= widget.end;
-
-  void _tick() {
-    if (_now != _typed) setState(() => _typed = _now);
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    widget.clock?.addListener(_tick);
-  }
-
-  @override
-  void didUpdateWidget(_WhenTyped oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.clock != widget.clock) {
-      oldWidget.clock?.removeListener(_tick);
-      widget.clock?.addListener(_tick);
-    }
-    _typed = _now;
-  }
-
-  @override
-  void dispose() {
-    widget.clock?.removeListener(_tick);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.builder(_typed);
 }

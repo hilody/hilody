@@ -117,7 +117,11 @@ Override _readings(Map<String, String> byText) =>
     );
 
 /// The colour [text] is drawn in.
-Color _colour(WidgetTester tester, String text, {int at = 0}) => tester
+Color _colour(WidgetTester tester, String text, {int at = 0}) =>
+    _style(tester, text, at: at).color!;
+
+/// The style [text] is drawn in.
+TextStyle _style(WidgetTester tester, String text, {int at = 0}) => tester
     .widget<RichText>(
       find
           .byWidgetPredicate(
@@ -126,8 +130,7 @@ Color _colour(WidgetTester tester, String text, {int at = 0}) => tester
           .at(at),
     )
     .text
-    .style!
-    .color!;
+    .style!;
 
 /// [colour] as seen on [ground].
 double _reads(Color colour, Color ground) =>
@@ -557,6 +560,32 @@ void main() {
     }
     expect(heights, hasLength(1));
     expect(heights.single, greaterThan(24));
+  });
+
+  testWidgets('a glow comes on once the sung line is sung to its end, not on '
+      'its translation', (tester) async {
+    final playback = LyricPlayback();
+    await _screen(
+      tester,
+      _skin(const LyricsList(light: _night, glow: 4)),
+      lyrics: _timed,
+      translation: 'Đi đi',
+      playback: playback,
+    );
+    List<Shadow>? shadows(String text, int at) =>
+        _style(tester, text, at: at).shadows;
+
+    playback.report(5000);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(shadows('Sing it now', 1), isNull);
+    playback.report(7500);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(shadows('Sing it now', 1), [
+      Shadow(color: _accent.withValues(alpha: .6), blurRadius: 8),
+    ]);
+    expect(shadows('Sing it now', 0), isNull);
+    expect(shadows('Đi đi', 1), isNull);
+    await tester.pumpWidget(const SizedBox());
   });
 }
 
