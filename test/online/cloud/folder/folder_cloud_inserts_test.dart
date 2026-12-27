@@ -6,6 +6,7 @@ import 'package:hilody/src/extension/state/registry_entries.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/ui/cloud/cloud_kinds.dart';
+import 'package:hilody/src/online/ui/cloud/folder/folder_insert_layout.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
@@ -85,6 +86,15 @@ List<String> _order(WidgetTester tester, List<String> names) {
   double y(String name) => tester.getTopLeft(find.text(name)).dy;
   return shown..sort((a, b) => y(a).compareTo(y(b)));
 }
+
+ScrollPosition _position(WidgetTester tester) => tester
+    .state<ScrollableState>(
+      find.descendant(
+        of: find.byType(CustomScrollView),
+        matching: find.byType(Scrollable),
+      ),
+    )
+    .position;
 
 void main() {
   testWidgets('a source without rows keeps the fixed-height list', (
@@ -365,6 +375,7 @@ void main() {
     expect(tester.takeException(), isStateError);
     await tester.pump();
     final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+    expect(tester.getSize(find.byType(FiniteRow)).height, 800);
     expect(
       tester.getTopLeft(find.text('Song 0', skipOffstage: false)).dy,
       lessThan(2 * screen.longestSide),
@@ -422,6 +433,181 @@ void main() {
       expect(tester.element(card), same(element));
     }
     expect((tester.getTopLeft(title).dy - before).abs(), lessThanOrEqualTo(40));
+  });
+
+  for (final shell in _shells) {
+    testWidgets('a late row above the view moves no song, one at the start '
+        'shows, on ${shell.name} at 200 % text', (tester) async {
+      final env = await pumpFolderCloudPage(
+        tester,
+        width: shell.width,
+        textScale: 2,
+        kind: _kind([]),
+        adapters: {'dav-1': _onePage(60)},
+      );
+      final first = tester.getTopLeft(find.text('Song 0')).dy;
+      await _show(tester, env, [_row('head', 0, height: 100)]);
+      expect(tester.getTopLeft(find.text('head')).dy, lessThan(first + 1));
+      expect(tester.getTopLeft(find.text('Song 0')).dy, first + 100);
+
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -900));
+      await tester.pumpAndSettle();
+      final shown = tester
+          .widgetList<KMediaCard>(find.byType(KMediaCard))
+          .length;
+      expect(shown, greaterThan(3));
+      final title = find.textContaining(RegExp(r'^Song \d+$')).at(3);
+      final name = tester.widget<Text>(title).data!;
+      final index = int.parse(name.split(' ').last);
+      final before = tester.getTopLeft(find.text(name)).dy;
+      for (final rows in [
+        // Above the view, in a built item and in one just above the song.
+        [_row('head', 0, height: 300), _row('late', index - 4, height: 200)],
+        [_row('late', index - 4, height: 20)],
+        <FolderInsert>[],
+      ]) {
+        await _show(tester, env, rows);
+        expect(
+          tester.getTopLeft(find.text(name)).dy,
+          moreOrLessEquals(before),
+          reason: '$rows',
+        );
+      }
+    });
+
+    testWidgets('a tall row is shown whole on ${shell.name} at 200 % text', (
+      tester,
+    ) async {
+      final env = await pumpFolderCloudPage(
+        tester,
+        width: shell.width == 412 ? 360 : shell.width,
+        textScale: 2,
+        kind: _kind([]),
+        adapters: {'dav-1': _onePage(2)},
+      );
+      await _show(tester, env, [_row('card', 0, height: 939)]);
+      final row = find.ancestor(
+        of: find.text('card'),
+        matching: find.byType(FiniteRow),
+      );
+      expect(tester.getSize(row).height, 939);
+    });
+  }
+
+  for (final (name, wrap) in <(String, Widget Function(Widget))>[
+    ('an Align', (card) => Align(child: card)),
+    ('a Column', (card) => Column(children: [card])),
+  ]) {
+    testWidgets('a row in $name is as high as its content', (tester) async {
+      final env = await pumpFolderCloudPage(
+        tester,
+        kind: _kind([]),
+        adapters: {'dav-1': _onePage(2)},
+      );
+      for (final height in [939.0, 120.0]) {
+        await _show(tester, env, [
+          FolderInsert(
+            beforeSong: 0,
+            key: const ValueKey('card'),
+            builder: (_) => wrap(SizedBox(height: height)),
+          ),
+        ]);
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(find.byType(FiniteRow)).height, height);
+      }
+    });
+  }
+
+  testWidgets('a row beside the one at the top of the view leaves that one '
+      'where it is', (tester) async {
+    final env = await pumpFolderCloudPage(
+      tester,
+      kind: _kind([]),
+      adapters: {'dav-1': _onePage(60)},
+    );
+    final card = _row('card', 0, height: 500);
+    final late = _row('late', 0, height: 100);
+    await _show(tester, env, [card]);
+    _position(tester).jumpTo(200);
+    await tester.pump();
+    final at = tester.getTopLeft(find.text('card')).dy;
+    for (final rows in [
+      [card, late],
+      [card],
+      [late, card],
+      [card, late],
+    ]) {
+      await _show(tester, env, rows);
+      expect(
+        tester.getTopLeft(find.text('card', skipOffstage: false)).dy,
+        moreOrLessEquals(at),
+        reason: '$rows',
+      );
+    }
+  });
+
+  testWidgets('a row taken out near the start leaves no gap above the songs', (
+    tester,
+  ) async {
+    final env = await pumpFolderCloudPage(
+      tester,
+      kind: _kind([]),
+      adapters: {'dav-1': _onePage(60)},
+    );
+    await _show(tester, env, [_row('card', 0, height: 300)]);
+    _position(tester).jumpTo(50);
+    await tester.pump();
+    env.container.read(_rowsProvider.notifier).set([]);
+    await tester.pump();
+    expect(_position(tester).pixels, 0);
+  });
+
+  testWidgets('scrolling up to rows that came late moves the songs by the '
+      'scroll alone', (tester) async {
+    final env = await pumpFolderCloudPage(
+      tester,
+      kind: _kind([]),
+      adapters: {'dav-1': _onePage(60)},
+    );
+    final position = _position(tester)..jumpTo(1500);
+    await tester.pump();
+    // Above the built items.
+    await _show(tester, env, [
+      _row('head', 0, height: 300),
+      _row('next', 3, height: 200),
+    ]);
+    final title = find.textContaining(RegExp(r'^Song \d+$'));
+    for (var moved = 0; moved < 1400; moved += 40) {
+      final name = tester.widget<Text>(title.at(1)).data!;
+      final before = tester.getTopLeft(find.text(name)).dy;
+      position.jumpTo(position.pixels - 40);
+      await tester.pump();
+      expect(
+        tester.getTopLeft(find.text(name, skipOffstage: false)).dy,
+        moreOrLessEquals(before + 40),
+        reason: '$name after $moved',
+      );
+    }
+    position.jumpTo(0);
+    await tester.pump();
+    expect(find.text('head'), findsOneWidget);
+  });
+
+  testWidgets('a row without a height of its own gets 800 dp', (tester) async {
+    final env = await pumpFolderCloudPage(
+      tester,
+      kind: _kind([]),
+      adapters: {'dav-1': _onePage(2)},
+    );
+    await _show(tester, env, [
+      FolderInsert(
+        beforeSong: 0,
+        key: const ValueKey('endless'),
+        builder: (_) => ListView(children: const [Text('endless')]),
+      ),
+    ]);
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.byType(FiniteRow)).height, 800);
   });
 
   testWidgets('rows on both sides of a song leave it as it was', (
