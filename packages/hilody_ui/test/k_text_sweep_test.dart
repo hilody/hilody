@@ -780,6 +780,21 @@ void main() {
       expect(sweep.debugNeedsPaint, isFalse);
       position.value = _ms(1000);
       expect(sweep.debugNeedsPaint, isTrue);
+
+      // Nothing is swept any further: the word alone asks for the frame.
+      final whole = ValueNotifier(_ms(100));
+      await tester.pumpWidget(
+        marked(
+          whole,
+          KSweepMark(words: _twoWords, ink: red, unsung: 0.5),
+          spans: [_span(0, 9, 0, 0)],
+        ),
+      );
+      whole.value = _ms(1000);
+      expect(
+        tester.renderObject(find.byType(KTextSweep)).debugNeedsPaint,
+        isTrue,
+      );
     });
 
     testWidgets('a picture in it keeps its colour, readings above it take '
