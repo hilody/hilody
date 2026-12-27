@@ -146,6 +146,8 @@ class TranslateRunner {
         stillWanted: stillWanted,
         expectedVersion: version,
         expectedInstalledAt: installedAt,
+        // Refused for an `ai-translate` plugin in `prepareRun`.
+        webSession: true,
       ),
       cancel: cancel,
     );

@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/platform/state/device_id_provider.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/plugins/state/web_session_provider.dart';
 import 'package:hilody/src/online/data/link/link_pattern_match.dart';
 import 'package:hilody/src/online/data/run/online_browse_client.dart';
 import 'package:hilody/src/online/domain/contract/declared_scripts.dart';
@@ -19,6 +22,7 @@ import 'package:hilody/src/online/state/online_data_providers.dart';
 import 'package:hilody/src/plugins/data/run/run_cancel.dart';
 
 import '../../support/async_settle.dart';
+import '../../support/memory_settings_store.dart';
 import '../search/search_test_support.dart' show captureLogs, flat;
 
 const _id = 'inst';
@@ -51,6 +55,7 @@ class _FakeBrowse implements OnlineBrowseClient {
     DeclaredScripts scripts,
     CheckedLink link, {
     required RunCancel cancel,
+    AiRunOptions? aiOptions,
   }) async {
     calls.add(link.normalized);
     cancels.add(cancel);
@@ -86,6 +91,8 @@ class _Rig {
     container = ProviderContainer(
       overrides: <Override>[
         onlineBrowseClientProvider.overrideWithValue(browse),
+        settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+        deviceIdProvider.overrideWithValue('test-device'),
         linkMatcherProvider.overrideWithValue(matcher ?? _syncMatch),
         onlineCapabilitiesProvider(_id).overrideWith((r) => r.watch(caps)),
         linkPatternProvider(_id).overrideWith((r) => r.watch(patternBox)),
@@ -130,6 +137,24 @@ void main() {
     expect((s as LinkResolved).displayLink, 'music.example.com/watch?v=abc');
     expect(s.card.id, 't1');
     expect(rig.browse.calls, [_good]);
+  });
+
+  test('signing in or out resolves the link again', () async {
+    final rig = _Rig();
+    await rig.settled(_good);
+    final grants = rig.container.read(webSessionProvider.notifier);
+
+    await grants.allow('another', (installedAt: 1, host: 'x.example.com'));
+    await pumpEventQueue();
+    expect(rig.browse.calls, hasLength(1));
+
+    await grants.allow(_id, (installedAt: 1, host: 'x.example.com'));
+    await pumpEventQueue();
+    expect(rig.browse.calls, hasLength(2));
+
+    await grants.revoke(_id);
+    await pumpEventQueue();
+    expect(rig.browse.calls, hasLength(3));
   });
 
   test('http is sent as https (the normalized link)', () async {

@@ -27,7 +27,13 @@ void main() {
     final answers = <(String, RunOutcome)>[
       ('times out', const RunFailed(RunFailReason.timeout)),
       ('misses', searchAnswer([])),
-      ('finds', searchAnswer([searchItem(id: 'x', lyrics: inlineLyrics)])),
+      // Of another length: the own source is still asked for a better one.
+      (
+        'finds',
+        searchAnswer([
+          searchItem(id: 'x', lyrics: inlineLyrics, durationMs: 202000),
+        ]),
+      ),
     ];
     for (final (name, answer) in answers) {
       test('the source is busy, LRCLIB $name after 31 s: not stuck', () async {

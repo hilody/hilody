@@ -164,8 +164,8 @@ class AiReadingHarness {
     return id;
   }
 
-  void show(TrackId id, List<String> lines) =>
-      c.read(lyricsBoxProvider.notifier).show(id, lines);
+  void show(TrackId id, List<String> lines, {bool searching = false}) =>
+      c.read(lyricsBoxProvider.notifier).show(id, lines, searching: searching);
 
   /// What an open lyrics view does; close the subscription to close it.
   ProviderSubscription<void> open(TrackId id) =>

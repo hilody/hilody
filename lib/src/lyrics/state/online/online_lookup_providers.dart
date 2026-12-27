@@ -23,6 +23,7 @@ import '../../data/online/reject_store.dart';
 import '../../data/online/lyrics_run_client.dart';
 import '../../domain/online/lookup_outcome.dart';
 import '../../domain/online/lookup_target.dart';
+import '../../domain/online/lyrics_source.dart';
 import '../../domain/online/online_cache_pick.dart';
 import '../../domain/online/online_rows.dart';
 import '../../domain/online/playing_run.dart';
@@ -136,7 +137,8 @@ final lookupOutcomesProvider =
 
 /// The automatic lookups of the app. A change of the sources (by value), of
 /// the auto-search setting or of the loaded flag drops the recorded ends and
-/// restarts what is running.
+/// restarts what is running; a pause that starts or ends only rechecks, so the
+/// questions to the other sources go on.
 final onlineLookupsProvider = Provider<OnlineLookups>((ref) {
   // Only for the dispose path (guarded in the notifier); publishing reads the
   // notifier each time.
@@ -177,10 +179,23 @@ final onlineLookupsProvider = Provider<OnlineLookups>((ref) {
   // By value: a recompute that changes no source (a plugin row touched, a
   // storage write) must not cancel and restart a running lookup.
   ref.listen(lyricsSourceListProvider, (previous, next) {
-    if (previous == null || !listEquals(previous, next)) lookups.reset();
+    if (previous != null && listEquals(previous, next)) return;
+    final pauseOnly =
+        previous != null &&
+        listEquals(
+          [for (final s in previous) s.withoutPause()],
+          [for (final s in next) s.withoutPause()],
+        );
+    pauseOnly ? lookups.recheck() : lookups.reset();
   });
   ref.listen(streamingLyricsSourcesProvider, (previous, next) {
-    if (previous == null || !mapEquals(previous, next)) lookups.reset();
+    if (previous != null && mapEquals(previous, next)) return;
+    Map<String, Object> unpaused(Map<String, LyricsSource> sources) => {
+      for (final e in sources.entries) e.key: e.value.withoutPause(),
+    };
+    final pauseOnly =
+        previous != null && mapEquals(unpaused(previous), unpaused(next));
+    pauseOnly ? lookups.recheck() : lookups.reset();
   });
   ref.listen(lyricsAutoSearchProvider, (_, _) => lookups.reset());
   ref.listen(lyricsSourcesLoadedProvider, (_, _) => lookups.reset());

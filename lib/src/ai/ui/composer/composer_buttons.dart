@@ -17,7 +17,11 @@ class ComposerButtons extends StatelessWidget {
     required this.view,
     required this.onSend,
     required this.onStop,
+    required this.holdOpen,
   });
+
+  /// Keeps the box whole while the options panel is up.
+  final Future<void> Function(Future<void> Function() open) holdOpen;
 
   final ComposerView view;
   final VoidCallback onSend;
@@ -30,7 +34,7 @@ class ComposerButtons extends StatelessWidget {
         Expanded(
           child: Align(
             alignment: Alignment.centerLeft,
-            child: _OptionsButton(view: view),
+            child: _OptionsButton(view: view, holdOpen: holdOpen),
           ),
         ),
         SendButton(
@@ -46,9 +50,10 @@ class ComposerButtons extends StatelessWidget {
 }
 
 class _OptionsButton extends StatefulWidget {
-  const _OptionsButton({required this.view});
+  const _OptionsButton({required this.view, required this.holdOpen});
 
   final ComposerView view;
+  final Future<void> Function(Future<void> Function() open) holdOpen;
 
   @override
   State<_OptionsButton> createState() => _OptionsButtonState();
@@ -81,7 +86,7 @@ class _OptionsButtonState extends State<_OptionsButton> {
         '${l10n.aiChatPermissionLabel(permissionName(l10n, view.permission))}';
     // Locked while a turn runs: nothing in the panel could be changed.
     final open = view.permissionPickerEnabled
-        ? () => showChatOptions(context, anchor: _key)
+        ? () => widget.holdOpen(() => showChatOptions(context, anchor: _key))
         : null;
     return KeyedSubtree(
       key: _key,

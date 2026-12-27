@@ -12,7 +12,6 @@ class KInlineNoticeLayout extends StatelessWidget {
     required this.text,
     required this.underText,
     required this.stacked,
-    required this.compact,
     this.action,
     this.second,
     this.dismiss,
@@ -34,7 +33,6 @@ class KInlineNoticeLayout extends StatelessWidget {
   /// The one button goes under the text, at the end, whatever the measure
   /// says (a title line, or a large text scale); otherwise the row measures.
   final bool stacked;
-  final bool compact;
 
   static const double _gap = KSpace.x3;
 
@@ -53,10 +51,7 @@ class KInlineNoticeLayout extends StatelessWidget {
                 text,
                 if (action != null)
                   Padding(
-                    padding: EdgeInsets.only(
-                      top: KSpace.x1,
-                      bottom: compact ? 0 : KSpace.x1,
-                    ),
+                    padding: const EdgeInsets.symmetric(vertical: KSpace.x1),
                     child: Wrap(
                       spacing: KSpace.x2,
                       runSpacing: KSpace.x1,

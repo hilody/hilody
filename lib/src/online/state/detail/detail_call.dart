@@ -25,18 +25,21 @@ Future<OnlineResult<DetailRead>> detailRun(
     next: next,
     albumTitle: albumTitle,
     cancel: cancel,
+    aiOptions: null,
   ),
   OnlineCardKind.playlist => client.playlist(
     scripts,
     id,
     next: next,
     cancel: cancel,
+    aiOptions: null,
   ),
   OnlineCardKind.artist => client.artist(
     scripts,
     id,
     next: next,
     cancel: cancel,
+    aiOptions: null,
   ),
   _ => throw ArgumentError('no detail page for ${kind.name}'),
 };

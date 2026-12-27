@@ -6,6 +6,7 @@ import 'package:hilody/src/lyrics/domain/online/lyrics_source.dart';
 import 'package:hilody/src/lyrics/domain/online/online_cache_pick.dart';
 import 'package:hilody/src/lyrics/domain/online/online_rows.dart';
 import 'package:hilody/src/lyrics/domain/online/online_text.dart';
+import 'package:hilody/src/lyrics/domain/online/source_item.dart';
 import 'package:hilody/src/lyrics/domain/reading/lyrics_reading.dart';
 import 'package:hilody/src/text/domain/line_reading.dart';
 
@@ -27,9 +28,10 @@ OnlineCacheEntry _row(
   OnlineText? text,
   bool instrumental = false,
   int? durationMs,
+  int age = 0,
 }) => OnlineCacheEntry(
   providerId: id,
-  fetchedAt: _now,
+  fetchedAt: _now.subtract(Duration(days: age)),
   found: true,
   remoteId: 'r-$id',
   text: text,
@@ -64,7 +66,72 @@ void main() {
     );
   });
 
-  test('among synced ones the first in list order wins, then plain ones', () {
+  test('synced of this recording beats one of another or unknown length, '
+      'wherever its source stands', () {
+    expect(
+      _from([
+        _row('a', text: synced, durationMs: 202000, age: 2),
+        _row('b', text: synced, age: 1),
+        _row('c', text: synced, durationMs: 200400),
+      ]),
+      'c:synced',
+    );
+  });
+
+  test('within a rank the result saved first stays', () {
+    expect(
+      _from([
+        _row('a', text: synced, durationMs: 200000),
+        _row('b', text: synced, durationMs: 200000, age: 1),
+      ]),
+      'b:synced',
+    );
+    expect(
+      _from([_row('a', text: plain), _row('b', text: plain, age: 1)]),
+      'b:plain',
+    );
+  });
+
+  test('the playing source is this recording without a length', () {
+    const own = LyricsSource(
+      id: 'own',
+      name: 'own',
+      version: 1,
+      origin: LyricsSourceOrigin.repo,
+      enabled: true,
+      item: SourceItem(installId: 'own', account: null, itemId: 'i1'),
+    );
+    final shown = lyricsFromCache(
+      [_row('a', text: synced, age: 1), _row('own', text: synced)],
+      [_source('a'), own],
+      const Duration(seconds: 200),
+      const RejectedResults(),
+    );
+    expect((shown! as LyricsShown).lyrics.online!.providerId, 'own');
+  });
+
+  test('an instrumental of this recording goes before an older one that may '
+      'not be', () {
+    expect(
+      _from([
+        _row('a', instrumental: true, age: 1),
+        _row('b', instrumental: true, durationMs: 200000),
+      ]),
+      'b:instrumental',
+    );
+  });
+
+  test('this recording means less than a second off, both lengths known', () {
+    bool exact(int? remote, int track) =>
+        durationExact(remote, Duration(milliseconds: track));
+    expect(exact(240600, 240400), isTrue);
+    expect(exact(239000, 239900), isTrue);
+    expect(exact(239600, 240400), isTrue);
+    expect(exact(238000, 239600), isFalse);
+    expect(exact(null, 240000), isFalse);
+  });
+
+  test('among equals the order of the sources, synced before plain', () {
     expect(
       _from([_row('c', text: synced), _row('b', text: synced)]),
       'b:synced',
@@ -159,7 +226,7 @@ void main() {
     final read = OnlineText(synced.lines, synced: true, reading: reading);
     expect(
       _from([
-        _row('a', text: read),
+        _row('a', text: read, durationMs: 200000),
         _row('b', text: worded(), durationMs: 200000),
       ]),
       'a:synced',
@@ -168,6 +235,14 @@ void main() {
       _from([
         _row('a', text: read),
         _row('b', text: worded(reading: reading), durationMs: 200000),
+      ]),
+      'b:synced',
+    );
+    // A reading does not hold back a better rank.
+    expect(
+      _from([
+        _row('a', text: read),
+        _row('b', text: worded(), durationMs: 200000),
       ]),
       'b:synced',
     );

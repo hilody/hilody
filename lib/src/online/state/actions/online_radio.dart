@@ -67,7 +67,12 @@ class OnlineRadio {
       final OnlineResult<PageRead> result;
       try {
         // A bad id is refused synchronously, before any run starts.
-        result = await client.related(scripts, seed.id, cancel: cancel);
+        result = await client.related(
+          scripts,
+          seed.id,
+          cancel: cancel,
+          aiOptions: null,
+        );
       } on ArgumentError {
         return requests.isNewest(request)
             ? OnlinePlayResult.failed

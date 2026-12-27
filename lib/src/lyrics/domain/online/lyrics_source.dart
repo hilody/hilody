@@ -64,6 +64,17 @@ class LyricsSource {
     item: item,
   );
 
+  /// This source as it would be with no pause on it.
+  LyricsSource withoutPause() => LyricsSource(
+    id: id,
+    name: name,
+    version: version,
+    origin: origin,
+    enabled: enabled,
+    problem: problem == SourceProblem.paused ? null : problem,
+    item: item,
+  );
+
   /// This source for [item]: the playing source of that track.
   LyricsSource withItem(SourceItem item) => LyricsSource(
     id: id,
