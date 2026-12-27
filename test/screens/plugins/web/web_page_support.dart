@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:hilody/src/platform/state/device_id_provider.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview_platform_interface/flutter_inappwebview_platform_interface.dart';
@@ -102,6 +103,7 @@ class WebRig {
         }),
         networkCostProvider.overrideWithValue(network),
         linkOpenerProvider.overrideWithValue(opener),
+        deviceIdProvider.overrideWithValue('test-device'),
         settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
         ...overrides,
       ],

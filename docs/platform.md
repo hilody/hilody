@@ -28,6 +28,10 @@ For module DAG rules and Android backup exclusions, see
 | `LinkOpener` | `linkOpenerProvider` | `ChannelLinkOpener` (`hilody/links`) | `ChannelLinkOpener` (`hilody/links`) | `LinuxLinkOpener` (`gio open` then `xdg-open`) |
 | `WindowCloseGuard` | `windowCloseGuardProvider` | `NoopWindowCloseGuard` | `NoopWindowCloseGuard` | `LinuxWindowCloseGuard` (`window_manager`) |
 
+The id names one install on one device: it is out of backups and device
+transfers (Android backup rules; iOS `excludeFromBackup`, set at each start).
+Restored play history keeps the old id, new listens get the new one.
+
 Additional platform helpers:
 
 - Site cookies (`lib/src/platform/data/web_session_cookies.dart`,

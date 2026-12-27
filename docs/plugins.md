@@ -473,8 +473,12 @@ where there is a WebView). It opens `cookie_dialog.dart`: every cookie of
 ### Signed-in requests
 
 The "Chi tiết" switch (`details_block.dart`) stores, per install id,
-`(installedAt, host of webPage)` in the setting `plugins.webSession`
-(`state/web_session_provider.dart`). The plugin-facing contract is in
+`(installedAt, host of webPage, device id)` in the setting `plugins.webSession`
+(`state/web_session_provider.dart`). It counts only on the device that switched
+it on: a restore or a move to a new phone brings the settings but not the id
+(`dataDir/device_id` is left out of Android backups and transfers by the backup
+rules, and of iOS ones by `excludeFromBackup`), so the switch is off again. So is
+one saved before the id was recorded. The plugin-facing contract is in
 [plugin-host-api.md](plugin-host-api.md#signed-in-requests). Five guards:
 
 1. The user turns it on, for that plugin. Off by default.
