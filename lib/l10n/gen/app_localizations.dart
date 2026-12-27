@@ -11754,12 +11754,6 @@ abstract class AppLocalizations {
   /// **'Lyrics hidden until the next song. Reopen in ⋮.'**
   String get lyricsHiddenNotice;
 
-  /// No description provided for @lyricsPlaceSetting.
-  ///
-  /// In en, this message translates to:
-  /// **'Lyrics in Now Playing'**
-  String get lyricsPlaceSetting;
-
   /// No description provided for @lyricsPlaceHint.
   ///
   /// In en, this message translates to:

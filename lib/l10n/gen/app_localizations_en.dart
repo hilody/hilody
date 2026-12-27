@@ -8919,9 +8919,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Lyrics hidden until the next song. Reopen in ⋮.';
 
   @override
-  String get lyricsPlaceSetting => 'Lyrics in Now Playing';
-
-  @override
   String get lyricsPlaceHint =>
       'Only the phone\'s Now Playing changes. The lyrics screen stays as it is.';
 

@@ -32,7 +32,7 @@ import 'package:hilody/src/screens/skins/store/skin_store_page.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart'
-    show Brightness, FilledButton, Icon, SnackBar, TextButton;
+    show Brightness, FilledButton, Icon, SnackBar;
 
 import '../../playback/support/fake_skin_codec.dart';
 import '../../plugins/fixtures/image_bytes.dart';

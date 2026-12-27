@@ -16,14 +16,12 @@ class _Page extends StatefulWidget {
     required this.chosen,
     this.start = 0,
     this.unreadable = const {},
-    this.reselected,
   });
 
   final int count;
   final int start;
   final Set<int> unreadable;
   final List<int> chosen;
-  final List<int>? reselected;
 
   @override
   State<_Page> createState() => _PageState();
@@ -54,9 +52,6 @@ class _PageState extends State<_Page> {
             preview: const SizedBox.shrink(),
             title: _name(i),
             unreadable: widget.unreadable.contains(i),
-            onReselect: widget.reselected == null
-                ? null
-                : () => widget.reselected!.add(i),
           ),
       ],
     ),

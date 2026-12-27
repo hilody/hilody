@@ -8091,9 +8091,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsHiddenNotice => 'Đã ẩn lời tới bài sau. Mở lại ở ⋮.';
 
   @override
-  String get lyricsPlaceSetting => 'Lời ở Đang phát';
-
-  @override
   String get lyricsPlaceHint =>
       'Chỉ đổi màn Đang phát trên điện thoại. Màn lời bài hát không đổi.';
 

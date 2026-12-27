@@ -276,13 +276,17 @@ class _SkinPicture extends ConsumerWidget {
               path: path,
             )),
           )) {
-            AsyncData(value: final bytes?) => LayoutBuilder(
-              builder: (context, box) => KPreviewImage(
-                bytes: bytes,
-                intrinsicSize: const Size(800, 320),
-                height: box.maxHeight,
-                borderRadius: BorderRadius.zero,
-                errorBuilder: (_, _, _) => empty,
+            AsyncData(value: final bytes?) => FittedBox(
+              child: SizedBox(
+                width: 160,
+                height: 64,
+                child: KPreviewImage(
+                  bytes: bytes,
+                  intrinsicSize: const Size(800, 320),
+                  height: 64,
+                  borderRadius: BorderRadius.zero,
+                  errorBuilder: (_, _, _) => empty,
+                ),
               ),
             ),
             AsyncLoading() => const SizedBox.shrink(),

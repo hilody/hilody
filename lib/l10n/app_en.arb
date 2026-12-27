@@ -6360,7 +6360,6 @@
     }
   },
   "lyricsHiddenNotice": "Lyrics hidden until the next song. Reopen in ⋮.",
-  "lyricsPlaceSetting": "Lyrics in Now Playing",
   "lyricsPlaceHint": "Only the phone's Now Playing changes. The lyrics screen stays as it is.",
   "lyricsPlaceSmallScreens": "On small screens, On the cover, Under the cover and Under the title show as Card.",
   "lyricsPlaceCard": "Card",
