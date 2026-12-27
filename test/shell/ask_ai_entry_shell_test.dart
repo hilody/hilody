@@ -190,6 +190,29 @@ void main() {
     expect(find.text('opened on the way'), findsOneWidget);
   });
 
+  testWidgets('asking from the second page over the chat closes both', (
+    tester,
+  ) async {
+    final container = await _pumpApp(tester, width: 400);
+    await _ask(tester, container, const AskAiTarget.nowPlaying());
+    final chat = tester.element(find.byType(ChatPageMobile));
+    for (final name in ['first', 'second']) {
+      unawaited(
+        Navigator.of(chat).push(
+          MaterialPageRoute<void>(builder: (_) => Scaffold(body: Text(name))),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await _ask(tester, container, _song, from: find.text('second'));
+
+    expect(find.text('second'), findsNothing);
+    expect(find.text('first'), findsNothing);
+    expect(tester.element(find.byType(ChatPageMobile)), same(chat));
+    expect(_composerFocused(tester), isTrue);
+  });
+
   testWidgets('a sheet that refuses to close is asked once', (tester) async {
     final container = await _pumpApp(tester, width: 400);
     await _ask(tester, container, const AskAiTarget.nowPlaying());
