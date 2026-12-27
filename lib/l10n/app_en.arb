@@ -9748,23 +9748,11 @@
   "@aiChatActionFindLyrics": {
     "description": "Button of a note: opens the lyrics search for the playing song."
   },
-  "aiChatActionCancel": "Cancel",
-  "@aiChatActionCancel": {
-    "description": "Button of a note: drops the pending send."
-  },
   "aiChatActionSendShort": "Send the short version",
   "@aiChatActionSendShort": {
     "description": "Button of a note: sends the shortened values."
   },
-  "aiChatActionDropChip": "Remove chip",
-  "@aiChatActionDropChip": {
-    "description": "Button of a note: removes the attached chip."
-  },
-  "aiChatActionAiSettings": "AI settings",
-  "@aiChatActionAiSettings": {
-    "description": "Button of a note: opens the AI settings page."
-  },
-  "aiChatNoticeNeedsKey": "{plugin} needs an API key before it can send.",
+  "aiChatNoticeNeedsKey": "{plugin} needs an API key",
   "@aiChatNoticeNeedsKey": {
     "description": "Note when the chat's plugin has no API key.",
     "placeholders": {
@@ -9773,98 +9761,49 @@
       }
     }
   },
-  "aiChatNoticeNeedsModel": "{plugin} has no model. Choose a model before sending.",
+  "aiChatNoticeNeedsModel": "No model chosen",
   "@aiChatNoticeNeedsModel": {
-    "description": "Note when no model is chosen.",
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
+    "description": "Note when no model is chosen."
   },
-  "aiChatNoticeNeedsConfig": "{plugin} needs setup: {fields}.",
+  "aiChatNoticeNeedsConfig": "Fill in {fields}",
   "@aiChatNoticeNeedsConfig": {
     "description": "Note when required settings of the plugin are empty; {fields} are their names.",
     "placeholders": {
-      "plugin": {
-        "type": "String"
-      },
       "fields": {
         "type": "String"
       }
     }
   },
-  "aiChatNoticeRemoved": "This chat's plugin was removed. Choose another plugin to continue.",
+  "aiChatNoticeRemoved": "This chat's plugin was removed",
   "@aiChatNoticeRemoved": {
     "description": "Note when the chat's plugin was uninstalled."
   },
-  "aiChatNoticeRemovedNamed": "Plugin “{plugin}” was removed. Choose another plugin to continue.",
-  "@aiChatNoticeRemovedNamed": {
-    "description": "Note when the chat's plugin was uninstalled and its name is known.",
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatNoticeReinstalled": "Plugin “{plugin}” was removed and installed again. Choose a plugin to continue this chat.",
+  "aiChatNoticeReinstalled": "This chat's plugin was installed again",
   "@aiChatNoticeReinstalled": {
-    "description": "Note when the chat's plugin was removed and installed again.",
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
+    "description": "Note when the chat's plugin was removed and installed again."
   },
-  "aiChatNoticeStruckChip": "The “{group}” tool is off, so this chip cannot be sent.",
-  "@aiChatNoticeStruckChip": {
-    "description": "Note when an attached chip needs a tool group that is off.",
-    "placeholders": {
-      "group": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatNoticeMissingLyrics": "The playing song has no lyrics, so {variable} cannot be filled. Nothing was sent; your text is still here.",
+  "aiChatNoticeMissingLyrics": "The playing song has no lyrics",
   "@aiChatNoticeMissingLyrics": {
-    "description": "Note when a variable needs lyrics the song does not have.",
-    "placeholders": {
-      "variable": {
-        "type": "String"
-      }
-    }
+    "description": "Note when a variable needs lyrics the song does not have."
   },
-  "aiChatNoticeMissingPlaying": "Nothing is playing, so {variable} cannot be filled. Nothing was sent; your text is still here.",
+  "aiChatNoticeMissingPlaying": "Nothing is playing",
   "@aiChatNoticeMissingPlaying": {
-    "description": "Note when a variable needs a playing song and none plays.",
-    "placeholders": {
-      "variable": {
-        "type": "String"
-      }
-    }
+    "description": "Note when a variable needs a playing song and none plays."
   },
-  "aiChatNoticeMissingQueue": "The queue is empty, so {variable} cannot be filled. Nothing was sent; your text is still here.",
+  "aiChatNoticeMissingQueue": "The queue is empty",
   "@aiChatNoticeMissingQueue": {
-    "description": "Note when the queue variable has no queue.",
-    "placeholders": {
-      "variable": {
-        "type": "String"
-      }
-    }
+    "description": "Note when the queue variable has no queue."
   },
-  "aiChatNoticeGroupOff": "The “{group}” tool is off, so {variable} cannot be filled. Nothing was sent.",
+  "aiChatNoticeGroupOff": "“{group}” is off",
   "@aiChatNoticeGroupOff": {
     "description": "Note when a variable's tool group is off.",
     "placeholders": {
       "group": {
         "type": "String"
-      },
-      "variable": {
-        "type": "String"
       }
     }
   },
-  "aiChatNoticeLeftoverInput": "{variable} is still in the message: type your text in its place, then send. Nothing was sent.",
+  "aiChatNoticeLeftoverInput": "Type something in {variable}",
   "@aiChatNoticeLeftoverInput": {
     "description": "Note when the input blank of a prompt was left in the message.",
     "placeholders": {
@@ -9873,7 +9812,7 @@
       }
     }
   },
-  "aiChatNoticeChipUnavailable": "Could not read the data of the chip “{chip}”. Nothing was sent.",
+  "aiChatNoticeChipUnavailable": "Could not get the data of {chip}",
   "@aiChatNoticeChipUnavailable": {
     "description": "Note when an attached chip has no data now.",
     "placeholders": {
@@ -9882,32 +9821,13 @@
       }
     }
   },
-  "aiChatNoticeOversize": "{variables} is too large to send to {model}.",
+  "aiChatNoticeOversize": "The content is too long to send",
   "@aiChatNoticeOversize": {
-    "description": "Note when a filled value is over the model's limit.",
-    "placeholders": {
-      "variables": {
-        "type": "String"
-      },
-      "model": {
-        "type": "String"
-      }
-    }
+    "description": "Note when a filled value is over the model's limit."
   },
-  "aiChatNoticeOversizeQueue": "{variable} has {count} songs, over the limit {model} accepts.",
+  "aiChatNoticeOversizeQueue": "The queue is too long to send",
   "@aiChatNoticeOversizeQueue": {
-    "description": "Note when the queue is over the model's limit; {count} is the number of songs in it.",
-    "placeholders": {
-      "variable": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      },
-      "model": {
-        "type": "String"
-      }
-    }
+    "description": "Note when the queue is over the model's limit; {count} is the number of songs in it."
   },
   "aiChatActionSendShortQueue": "Send only {count} songs",
   "@aiChatActionSendShortQueue": {
@@ -9918,18 +9838,9 @@
       }
     }
   },
-  "aiChatNoticeSendFailed": "The message could not be saved. Your text is still here; try again.",
+  "aiChatNoticeSendFailed": "The message was not saved",
   "@aiChatNoticeSendFailed": {
     "description": "Note when storing the message failed."
-  },
-  "aiChatNoticeNoTools": "{model} does not use tools: the AI only sees variables and chips you attach, it does not read the library itself.",
-  "@aiChatNoticeNoTools": {
-    "description": "Gentle note when the model gets no tools.",
-    "placeholders": {
-      "model": {
-        "type": "String"
-      }
-    }
   },
   "aiChatChipNowPlaying": "Now playing",
   "@aiChatChipNowPlaying": {
@@ -11233,8 +11144,6 @@
   },
   "aiChatSkillStruckHint": "This skill cannot be sent yet",
   "@aiChatSkillStruckHint": {},
-  "aiChatSkillDrop": "Remove skill",
-  "@aiChatSkillDrop": {},
   "aiChatSkillUsed": "Skill used: {name}",
   "@aiChatSkillUsed": {
     "placeholders": {
@@ -11243,107 +11152,7 @@
       }
     }
   },
-  "aiChatSkillNoticeLyrics": "Skill {skill} needs {variable} but the playing song has no lyrics. Nothing was sent; your text is still here.",
-  "@aiChatSkillNoticeLyrics": {
-    "placeholders": {
-      "skill": {
-        "type": "String"
-      },
-      "variable": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatSkillNoticePlaying": "Skill {skill} needs {variable} but nothing is playing. Nothing was sent; your text is still here.",
-  "@aiChatSkillNoticePlaying": {
-    "placeholders": {
-      "skill": {
-        "type": "String"
-      },
-      "variable": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatSkillNoticeQueue": "Skill {skill} needs {variable} but the queue is empty. Nothing was sent; your text is still here.",
-  "@aiChatSkillNoticeQueue": {
-    "placeholders": {
-      "skill": {
-        "type": "String"
-      },
-      "variable": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatSkillNoticeGroupOff": "Skill {skill} needs {variable} but the “{group}” tool is off. Nothing was sent; your text is still here.",
-  "@aiChatSkillNoticeGroupOff": {
-    "placeholders": {
-      "skill": {
-        "type": "String"
-      },
-      "variable": {
-        "type": "String"
-      },
-      "group": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatSkillNoticeInput": "{variable} cannot be filled in skill {skill}. Fix the skill in Settings. Nothing was sent; your text is still here.",
-  "@aiChatSkillNoticeInput": {
-    "placeholders": {
-      "skill": {
-        "type": "String"
-      },
-      "variable": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatSkillNoticeOversize": "{variables} of skill {skill} is too large to send to {model}.",
-  "@aiChatSkillNoticeOversize": {
-    "placeholders": {
-      "variables": {
-        "type": "String"
-      },
-      "skill": {
-        "type": "String"
-      },
-      "model": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatSkillNoticeOversizeQueue": "{variable} of skill {skill} has {count} songs, over the limit {model} accepts.",
-  "@aiChatSkillNoticeOversizeQueue": {
-    "placeholders": {
-      "variable": {
-        "type": "String"
-      },
-      "skill": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      },
-      "model": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatSkillNoticeTooLarge": "Skill {skill} with this message is over the limit {model} accepts. Nothing was sent; your text is still here.",
-  "@aiChatSkillNoticeTooLarge": {
-    "placeholders": {
-      "skill": {
-        "type": "String"
-      },
-      "model": {
-        "type": "String"
-      }
-    }
-  },
-  "aiChatNoticeMissingValue": "The playing song has no value for {variable}, so it could not be filled. Nothing was sent; your text is still here.",
+  "aiChatNoticeMissingValue": "The playing song has no {variable}",
   "@aiChatNoticeMissingValue": {
     "placeholders": {
       "variable": {
@@ -11351,43 +11160,89 @@
       }
     }
   },
-  "aiChatSkillNoticeValue": "Skill {skill} needs {variable} but the playing song has no such value. Nothing was sent; your text is still here.",
-  "@aiChatSkillNoticeValue": {
+  "aiChatNoticeMissingUnavailable": "The AI cannot read the playing song",
+  "@aiChatNoticeMissingUnavailable": {},
+  "aiChatNoticeChipNotForAi": "This source does not let the AI use its data",
+  "@aiChatNoticeChipNotForAi": {},
+  "aiChatNoticeSkillTooLarge": "The skill is too long to send",
+  "@aiChatNoticeSkillTooLarge": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionEnterKey": "Enter key",
+  "@aiChatActionEnterKey": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionEnterKeyFor": "Enter the API key of {plugin}",
+  "@aiChatActionEnterKeyFor": {
+    "description": "Chat notice card.",
     "placeholders": {
-      "skill": {
-        "type": "String"
-      },
-      "variable": {
+      "plugin": {
         "type": "String"
       }
     }
   },
-  "aiChatNoticeMissingUnavailable": "The assistant cannot read the playing song, so {variable} cannot be filled. Nothing was sent; your text is still here.",
-  "@aiChatNoticeMissingUnavailable": {
+  "aiChatActionPickModelFor": "Choose a model for {plugin}",
+  "@aiChatActionPickModelFor": {
+    "description": "Chat notice card.",
     "placeholders": {
-      "variable": {
+      "plugin": {
         "type": "String"
       }
     }
   },
-  "aiChatSkillNoticeUnavailable": "Skill {skill} needs {variable} but the assistant cannot read the playing song. Nothing was sent; your text is still here.",
-  "@aiChatSkillNoticeUnavailable": {
+  "aiChatActionOpenSettings": "Settings",
+  "@aiChatActionOpenSettings": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionOpenSettingsOf": "Open the settings of {plugin}",
+  "@aiChatActionOpenSettingsOf": {
+    "description": "Chat notice card.",
     "placeholders": {
-      "skill": {
-        "type": "String"
-      },
-      "variable": {
+      "plugin": {
         "type": "String"
       }
     }
   },
-  "aiChatNoticeChipNotForAi": "The music source of the chip “{chip}” does not allow its data to be used with AI. Nothing was sent.",
-  "@aiChatNoticeChipNotForAi": {
+  "aiChatNoticeSkillNeedsFix": "This skill needs a fix",
+  "@aiChatNoticeSkillNeedsFix": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionOpenSkillSettings": "Open the skill settings",
+  "@aiChatActionOpenSkillSettings": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionOpenToolSettings": "Open the AI tool settings",
+  "@aiChatActionOpenToolSettings": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionPickOtherPlugin": "Choose another plugin",
+  "@aiChatActionPickOtherPlugin": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionFindLyricsShort": "Find lyrics",
+  "@aiChatActionFindLyricsShort": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionSendCount": "Send {count} songs",
+  "@aiChatActionSendCount": {
+    "description": "Chat notice card.",
     "placeholders": {
-      "chip": {
-        "type": "String"
+      "count": {
+        "type": "int"
       }
     }
+  },
+  "aiChatActionSendTrimmed": "Send short",
+  "@aiChatActionSendTrimmed": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionResend": "Send again",
+  "@aiChatActionResend": {
+    "description": "Chat notice card."
+  },
+  "aiChatActionResendMessage": "Send the message again",
+  "@aiChatActionResendMessage": {
+    "description": "Chat notice card."
   },
   "aiSetServicesTitle": "AI services",
   "aiSetServicesHint": "Tap a service to open its plugin settings (API key, default model). New chats use the service you picked last in the chat.",

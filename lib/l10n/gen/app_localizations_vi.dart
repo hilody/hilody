@@ -12207,90 +12207,56 @@ class AppLocalizationsVi extends AppLocalizations {
   String get aiChatActionFindLyrics => 'Tìm lời bài này';
 
   @override
-  String get aiChatActionCancel => 'Huỷ';
-
-  @override
   String get aiChatActionSendShort => 'Gửi bản rút gọn';
 
   @override
-  String get aiChatActionDropChip => 'Bỏ thẻ';
-
-  @override
-  String get aiChatActionAiSettings => 'Cài đặt AI';
-
-  @override
   String aiChatNoticeNeedsKey(String plugin) {
-    return '$plugin cần API key trước khi gửi.';
+    return '$plugin cần API key';
   }
 
   @override
-  String aiChatNoticeNeedsModel(String plugin) {
-    return '$plugin chưa có model. Chọn model trước khi gửi.';
+  String get aiChatNoticeNeedsModel => 'Chưa chọn model';
+
+  @override
+  String aiChatNoticeNeedsConfig(String fields) {
+    return 'Cần điền $fields';
   }
 
   @override
-  String aiChatNoticeNeedsConfig(String plugin, String fields) {
-    return '$plugin cần cài đặt: $fields.';
-  }
+  String get aiChatNoticeRemoved => 'Plugin của cuộc này đã gỡ';
 
   @override
-  String get aiChatNoticeRemoved =>
-      'Plugin của cuộc này đã gỡ. Chọn plugin khác để tiếp tục.';
+  String get aiChatNoticeReinstalled => 'Plugin của cuộc này đã cài lại';
 
   @override
-  String aiChatNoticeRemovedNamed(String plugin) {
-    return 'Plugin “$plugin” đã gỡ. Chọn plugin khác để tiếp tục.';
-  }
+  String get aiChatNoticeMissingLyrics => 'Bài đang phát không có lời';
 
   @override
-  String aiChatNoticeReinstalled(String plugin) {
-    return 'Plugin “$plugin” đã được gỡ rồi cài lại. Chọn plugin để tiếp tục cuộc này.';
-  }
+  String get aiChatNoticeMissingPlaying => 'Chưa phát bài nào';
 
   @override
-  String aiChatNoticeStruckChip(String group) {
-    return 'Công cụ “$group” đang tắt nên thẻ này không gửi được.';
-  }
+  String get aiChatNoticeMissingQueue => 'Hàng đợi đang trống';
 
   @override
-  String aiChatNoticeMissingLyrics(String variable) {
-    return 'Bài đang phát không có lời nên chưa điền được $variable. Chưa gửi gì; chữ vẫn ở đây.';
-  }
-
-  @override
-  String aiChatNoticeMissingPlaying(String variable) {
-    return 'Không có bài đang phát nên chưa điền được $variable. Chưa gửi gì; chữ vẫn ở đây.';
-  }
-
-  @override
-  String aiChatNoticeMissingQueue(String variable) {
-    return 'Hàng đợi trống nên chưa điền được $variable. Chưa gửi gì; chữ vẫn ở đây.';
-  }
-
-  @override
-  String aiChatNoticeGroupOff(String group, String variable) {
-    return 'Công cụ “$group” đang tắt nên chưa điền được $variable. Chưa gửi gì.';
+  String aiChatNoticeGroupOff(String group) {
+    return '“$group” đang tắt';
   }
 
   @override
   String aiChatNoticeLeftoverInput(String variable) {
-    return 'Còn $variable trong tin: gõ nội dung vào chỗ đó rồi gửi. Chưa gửi gì.';
+    return 'Gõ nội dung vào $variable';
   }
 
   @override
   String aiChatNoticeChipUnavailable(String chip) {
-    return 'Không lấy được dữ liệu của thẻ “$chip”. Chưa gửi gì.';
+    return 'Không lấy được dữ liệu của $chip';
   }
 
   @override
-  String aiChatNoticeOversize(String variables, String model) {
-    return '$variables quá lớn để gửi tới $model.';
-  }
+  String get aiChatNoticeOversize => 'Nội dung quá dài để gửi';
 
   @override
-  String aiChatNoticeOversizeQueue(String variable, int count, String model) {
-    return '$variable có $count bài, quá giới hạn gửi của $model.';
-  }
+  String get aiChatNoticeOversizeQueue => 'Hàng đợi quá dài để gửi';
 
   @override
   String aiChatActionSendShortQueue(int count) {
@@ -12298,13 +12264,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get aiChatNoticeSendFailed =>
-      'Chưa lưu được tin nhắn. Chữ vẫn ở đây; thử gửi lại.';
-
-  @override
-  String aiChatNoticeNoTools(String model) {
-    return '$model không dùng công cụ: AI chỉ thấy biến và thẻ bạn gắn, không tự đọc thư viện.';
-  }
+  String get aiChatNoticeSendFailed => 'Chưa lưu được tin nhắn';
 
   @override
   String get aiChatChipNowPlaying => 'Bài đang phát';
@@ -13396,90 +13356,74 @@ class AppLocalizationsVi extends AppLocalizations {
   String get aiChatSkillStruckHint => 'Skill này chưa gửi được';
 
   @override
-  String get aiChatSkillDrop => 'Bỏ skill';
-
-  @override
   String aiChatSkillUsed(String name) {
     return 'Skill đã dùng: $name';
   }
 
   @override
-  String aiChatSkillNoticeLyrics(String skill, String variable) {
-    return 'Skill $skill cần $variable nhưng bài đang phát không có lời. Chưa gửi gì; chữ vẫn ở đây.';
-  }
-
-  @override
-  String aiChatSkillNoticePlaying(String skill, String variable) {
-    return 'Skill $skill cần $variable nhưng không có bài đang phát. Chưa gửi gì; chữ vẫn ở đây.';
-  }
-
-  @override
-  String aiChatSkillNoticeQueue(String skill, String variable) {
-    return 'Skill $skill cần $variable nhưng hàng đợi trống. Chưa gửi gì; chữ vẫn ở đây.';
-  }
-
-  @override
-  String aiChatSkillNoticeGroupOff(
-    String skill,
-    String variable,
-    String group,
-  ) {
-    return 'Skill $skill cần $variable nhưng công cụ “$group” đang tắt. Chưa gửi gì; chữ vẫn ở đây.';
-  }
-
-  @override
-  String aiChatSkillNoticeInput(String skill, String variable) {
-    return '$variable không điền được trong skill $skill. Sửa skill trong Cài đặt. Chưa gửi gì; chữ vẫn ở đây.';
-  }
-
-  @override
-  String aiChatSkillNoticeOversize(
-    String variables,
-    String skill,
-    String model,
-  ) {
-    return '$variables của skill $skill quá lớn để gửi tới $model.';
-  }
-
-  @override
-  String aiChatSkillNoticeOversizeQueue(
-    String variable,
-    String skill,
-    int count,
-    String model,
-  ) {
-    return '$variable của skill $skill có $count bài, quá giới hạn gửi của $model.';
-  }
-
-  @override
-  String aiChatSkillNoticeTooLarge(String skill, String model) {
-    return 'Skill $skill cùng tin này quá lớn so với giới hạn gửi của $model. Chưa gửi gì; chữ vẫn ở đây.';
-  }
-
-  @override
   String aiChatNoticeMissingValue(String variable) {
-    return 'Bài đang phát không có giá trị cho $variable nên chưa điền được. Chưa gửi gì; chữ vẫn ở đây.';
+    return 'Bài đang phát thiếu $variable';
   }
 
   @override
-  String aiChatSkillNoticeValue(String skill, String variable) {
-    return 'Skill $skill cần $variable nhưng bài đang phát không có giá trị này. Chưa gửi gì; chữ vẫn ở đây.';
+  String get aiChatNoticeMissingUnavailable =>
+      'AI không đọc được bài đang phát';
+
+  @override
+  String get aiChatNoticeChipNotForAi => 'Nguồn này không cho AI dùng dữ liệu';
+
+  @override
+  String get aiChatNoticeSkillTooLarge => 'Skill quá dài để gửi';
+
+  @override
+  String get aiChatActionEnterKey => 'Nhập key';
+
+  @override
+  String aiChatActionEnterKeyFor(String plugin) {
+    return 'Nhập API key của $plugin';
   }
 
   @override
-  String aiChatNoticeMissingUnavailable(String variable) {
-    return 'AI không đọc được bài đang phát nên chưa điền được $variable. Chưa gửi gì; chữ vẫn ở đây.';
+  String aiChatActionPickModelFor(String plugin) {
+    return 'Chọn model cho $plugin';
   }
 
   @override
-  String aiChatSkillNoticeUnavailable(String skill, String variable) {
-    return 'Skill $skill cần $variable nhưng AI không đọc được bài đang phát. Chưa gửi gì; chữ vẫn ở đây.';
+  String get aiChatActionOpenSettings => 'Mở cài đặt';
+
+  @override
+  String aiChatActionOpenSettingsOf(String plugin) {
+    return 'Mở cài đặt plugin $plugin';
   }
 
   @override
-  String aiChatNoticeChipNotForAi(String chip) {
-    return 'Nguồn nhạc của thẻ “$chip” không cho dùng dữ liệu với AI. Chưa gửi gì.';
+  String get aiChatNoticeSkillNeedsFix => 'Skill này cần sửa';
+
+  @override
+  String get aiChatActionOpenSkillSettings => 'Mở cài đặt skill';
+
+  @override
+  String get aiChatActionOpenToolSettings => 'Mở cài đặt công cụ AI';
+
+  @override
+  String get aiChatActionPickOtherPlugin => 'Chọn plugin khác';
+
+  @override
+  String get aiChatActionFindLyricsShort => 'Tìm lời';
+
+  @override
+  String aiChatActionSendCount(int count) {
+    return 'Gửi $count bài';
   }
+
+  @override
+  String get aiChatActionSendTrimmed => 'Gửi rút gọn';
+
+  @override
+  String get aiChatActionResend => 'Gửi lại';
+
+  @override
+  String get aiChatActionResendMessage => 'Gửi lại tin nhắn';
 
   @override
   String get aiSetServicesTitle => 'Dịch vụ AI';
