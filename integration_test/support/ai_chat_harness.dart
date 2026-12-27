@@ -131,6 +131,9 @@ Future<ChatUnderTest> openChat(
     ...extra,
   ];
   final session = FakeChatSession();
+  // The device's own keyboard is in real pixels, far too tall for the fake
+  // window. Before the first frame: the last test may have left it open.
+  tester.view.viewInsets = FakeViewPadding.zero;
   final container = await pumpHilodyApp(
     tester,
     extensions: [const NavFixture(), const AiExtension()],
@@ -142,9 +145,6 @@ Future<ChatUnderTest> openChat(
       ...common,
     ],
   );
-  // The device's own keyboard is in real pixels, far too tall for the fake
-  // window.
-  tester.view.viewInsets = FakeViewPadding.zero;
   if (shell == ChatShell.phone) {
     await tester.tap(byIconButton('Trò chuyện AI'));
   } else {
