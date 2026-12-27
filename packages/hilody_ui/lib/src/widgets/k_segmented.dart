@@ -18,7 +18,12 @@ class KSegment<T> {
     this.leadingWidth = 0,
     this.icon,
     this.selectedIcon,
+    this.icons,
   }) : assert(
+         icons == null || (icon == null && leading == null),
+         'icons excludes icon and leading',
+       ),
+       assert(
          (icon == null) == (selectedIcon == null),
          'icon and selectedIcon come together',
        ),
@@ -34,6 +39,10 @@ class KSegment<T> {
   /// control has icons or none does.
   final IconData? icon;
   final IconData? selectedIcon;
+
+  /// Several icons side by side in place of the label text, for a choice that
+  /// is a set of buttons; the same icons while chosen.
+  final List<IconData>? icons;
 
   /// A small picture before the label (for example the colour dots of a
   /// plugin's own colours). Decoration only: the label is the spoken name.
@@ -137,9 +146,12 @@ class _KSegmentedState<T> extends State<KSegmented<T>> {
   bool get _valid =>
       widget.segments.length >= 2 &&
       widget.segments.length <= 4 &&
-      widget.segments.every((s) => (s.icon != null) == _iconOnly);
+      widget.segments.every((s) => _hasIcons(s) == _iconOnly);
 
-  bool get _iconOnly => widget.segments.first.icon != null;
+  bool get _iconOnly => _hasIcons(widget.segments.first);
+
+  static bool _hasIcons(KSegment<Object?> s) =>
+      s.icon != null || s.icons != null;
 
   List<FocusNode> _makeNodes() => [
     for (var i = 0; i < widget.segments.length; i++)
@@ -217,6 +229,7 @@ class _KSegmentedState<T> extends State<KSegmented<T>> {
           leading: widget.segments[i].leading,
           icon: widget.segments[i].icon,
           selectedIcon: widget.segments[i].selectedIcon,
+          icons: widget.segments[i].icons,
           selected: widget.segments[i].value == widget.value,
           focusNode: _nodes[i],
           onTap: widget.segments[i].enabled
