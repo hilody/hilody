@@ -277,8 +277,8 @@ mutating settings, and clear on first write.
 - **Repaint rate:** the bar (and the line on the lyrics screen) rebuilds only
   when the head has moved a physical pixel of the window, or a whole second has
   passed (`watchBarPosition`, `playback_time_label.dart`). A look that follows
-  the music (squiggle or strands reading levels, a skin with `bounce`/`pulse`)
-  gets every position report.
+  the music (squiggle or strands reading levels, a skin with `bounce`, `pulse` or
+  particles that follow the music) gets every position report.
 - **Settings UI (`seek_bar_skins_page.dart`, `/settings/appearance/seek-bar`):**
   `SeekPreviewCard` runs on an isolated `SeekPreviewClock` (never reads
   `PlayerController`), followed by the unified grid of all 7 built-in cards and

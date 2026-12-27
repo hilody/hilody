@@ -121,7 +121,7 @@ class PlaybackSeekBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final pos = ref.watch(playbackPositionProvider).value;
+    final pos = watchBarPosition(ref, kWindowPixelWidth(context));
     final position = pos?.position ?? Duration.zero;
     final duration = pos?.seekDuration;
     return KSeekBar(

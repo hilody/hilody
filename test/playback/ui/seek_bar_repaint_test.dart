@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/domain/playback_views.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
+import 'package:hilody/src/playback/ui/playback_time_label.dart';
+import 'package:hilody/src/playback/ui/playback_tonearm.dart';
 import 'package:hilody/src/playback/ui/playback_waveform_seek_bar.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -27,12 +29,15 @@ void main() {
       tester.widget<KWaveformSeekBar>(find.byType(KWaveformSeekBar));
 
   /// A 1080 pixel wide window (no bar is wider).
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(
+    WidgetTester tester, [
+    Widget widget = const PlaybackWaveformSeekBar(),
+  ]) async {
     reports = StreamController<PlaybackPosition>.broadcast();
     addTearDown(reports.close);
     await pumpWithPlayer(
       tester,
-      const Align(child: PlaybackWaveformSeekBar()),
+      Align(child: widget),
       size: const Size(1080, 800),
       play: false,
       overrides: [
@@ -88,4 +93,42 @@ void main() {
     await report(tester, _at(3000, length: null));
     expect(bar(tester).position, const Duration(seconds: 3));
   });
+
+  testWidgets('a song longer than the window has pixels still moves', (
+    tester,
+  ) async {
+    await pump(tester);
+    const long = Duration(minutes: 20);
+    await report(tester, _at(10000, length: long));
+    await report(tester, _at(12000, length: long));
+    expect(bar(tester).position, const Duration(seconds: 12));
+  });
+
+  for (final (name, widget, position)
+      in <(String, Widget, Duration Function(WidgetTester))>[
+        (
+          'the flat bar',
+          const PlaybackSeekBar(),
+          (t) => t.widget<KSeekBar>(find.byType(KSeekBar)).position,
+        ),
+        (
+          'the tonearm',
+          PlaybackTonearm(
+            geometry: TurntableGeometry(width: 400, unit: 1, topInset: 0),
+          ),
+          (t) => t.widget<KTonearm>(find.byType(KTonearm)).position,
+        ),
+      ]) {
+    testWidgets('$name moves only with a moved head, a seek or a new track', (
+      tester,
+    ) async {
+      await pump(tester, widget);
+      await report(tester, _at(10020));
+      expect(position(tester), const Duration(seconds: 10));
+      await report(tester, _at(60000));
+      expect(position(tester), const Duration(minutes: 1));
+      await report(tester, _at(60020, entry: 2));
+      expect(position(tester), const Duration(milliseconds: 60020));
+    });
+  }
 }

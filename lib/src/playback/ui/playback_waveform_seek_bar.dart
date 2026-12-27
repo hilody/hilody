@@ -202,9 +202,8 @@ class _PlaybackWaveformSeekBarState
           };
     // A look that follows the music reads the loudness at the position, so it
     // needs every report; the others move only with the head.
-    final thumb = render.skin?.skin.thumb;
     final follows = isWave
-        ? thumb != null && (thumb.bounce != null || thumb.pulse > 0)
+        ? render.skin?.skin.followsMusic ?? false
         : main.needsWaveform;
     final pos = watchBarPosition(
       ref,
