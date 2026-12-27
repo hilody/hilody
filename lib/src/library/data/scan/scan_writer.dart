@@ -131,6 +131,7 @@ class PendingTrackSnapshot {
     this.lrc,
     this.stored,
     this.readRules,
+    this.standIn,
     this.clearCoverKey = false,
     this.omitDetailsWhenUnedited = false,
     this.preserveLrcOnDetails = false,
@@ -173,6 +174,9 @@ class PendingTrackSnapshot {
   final LrcMatch? lrc;
   final StoredTrackRow? stored;
   final LibraryReadRules? readRules;
+
+  /// Names to use where [read] has none. Ignored for a track the user edited.
+  final TagFields? standIn;
   final bool clearCoverKey;
   final bool omitDetailsWhenUnedited;
   final bool preserveLrcOnDetails;
@@ -263,6 +267,19 @@ Future<void> _writeDetails(AppDatabase db, int trackId, DetailsPatch patch) =>
             : Value(patch.lrcRevision),
       ),
     );
+
+/// [standIn] without the fields the user edited: an edit, a blank one too,
+/// is never filled in behind it.
+TagFields? _uneditedStandIn(TagFields? standIn, TrackEdits edits) =>
+    standIn == null
+    ? null
+    : TagFields(
+        title: edits.contains(TrackEditField.title) ? null : standIn.title,
+        artists: edits.contains(TrackEditField.artist)
+            ? const []
+            : standIn.artists,
+        durationMs: standIn.durationMs,
+      );
 
 /// Writes [items] (at most [writeBatchRows]) in one transaction through the
 /// frozen helpers. The source is checked live first, in the same
@@ -407,6 +424,9 @@ Future<WriteOutcome> writeBatch(
             stored: input.stored,
             readRules: input.readRules,
             overrideFields: merged.overrideFields,
+            standIn: storedEdit is UsableTrackEdit
+                ? _uneditedStandIn(input.standIn, storedEdit.edits)
+                : input.standIn,
             preserveLrcOnDetails: input.preserveLrcOnDetails,
             forceWriteDetails: forceDetails,
             editedDescription:

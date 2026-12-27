@@ -64,6 +64,15 @@ String? _joined(List<String> values) {
   return parts.isEmpty ? null : parts.join('; ');
 }
 
+/// What a listing said about a song whose tags were not read; null when it
+/// said nothing.
+TagFields? listedFields({String? title, String? artist, int? durationMs}) {
+  final name = _blank(title), by = _blank(artist);
+  return name == null && by == null && durationMs == null
+      ? null
+      : TagFields(title: name, artists: [?by], durationMs: durationMs);
+}
+
 /// Builds the row for [file] from its tag [read], following the stored-column
 /// rule of `docs/library.md` (every derived column comes
 /// from the `media/domain/library_keys.dart` functions).
@@ -120,6 +129,7 @@ BuiltTrack buildSnapshotRow({
   StoredTrackRow? stored,
   LibraryReadRules? readRules,
   TagFields? overrideFields,
+  TagFields? standIn,
   bool preserveLrcOnDetails = false,
   bool forceWriteDetails = false,
   bool editedDescription = false,
@@ -133,10 +143,15 @@ BuiltTrack buildSnapshotRow({
   final f = overrideFields ?? (error == null ? read.fields : null);
   final transientNew = error != null && error.transient;
 
-  final title = _blank(f?.title) ?? fileStemOf(locator);
-  final rawArtists = [
-    for (final a in f?.artists ?? const <String>[]) ?_blank(a),
-  ];
+  // [standIn] fills only what the read leaves blank, a failed read too.
+  final title =
+      _blank(f?.title) ?? _blank(standIn?.title) ?? fileStemOf(locator);
+  var rawArtists = [for (final a in f?.artists ?? const <String>[]) ?_blank(a)];
+  if (rawArtists.isEmpty) {
+    rawArtists = [
+      for (final a in standIn?.artists ?? const <String>[]) ?_blank(a),
+    ];
+  }
   final trackArtistNames = artistsForRow(rawArtists, rules: splitRules);
   final names = [for (final a in trackArtistNames) a.name];
   final rawAlbumArtists = [
@@ -231,7 +246,7 @@ BuiltTrack buildSnapshotRow({
     discNo: Value(f?.discNo),
     discTotal: Value(f?.discTotal),
     year: Value(f?.year),
-    durationMs: Value(f?.durationMs),
+    durationMs: Value(f?.durationMs ?? standIn?.durationMs),
     bitrate: Value(f?.bitrate),
     sampleRate: Value(f?.sampleRate),
     bitDepth: Value(f?.bitDepth),

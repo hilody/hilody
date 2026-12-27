@@ -9,6 +9,7 @@ import 'package:logging/logging.dart';
 import '../../../database/database.dart';
 import '../../../database/remote_library_folders.dart';
 import '../../../media/domain/cover_colors.dart' as media;
+import '../../../media/domain/library_keys.dart';
 import '../../domain/cloud/cloud_versions.dart';
 import '../../domain/cloud/paged_listing.dart';
 import '../../domain/scan/lrc_match.dart';
@@ -19,8 +20,10 @@ import '../../domain/scan/tag_read.dart';
 import '../scan/native_cover_maker.dart';
 import '../scan/native_tag_reader.dart';
 import '../scan/scan_writer.dart';
+import '../scan/track_row_builder.dart';
 import 'cloud_accounts_query.dart';
 import 'cloud_cover_redo.dart';
+import 'cloud_row_builder.dart';
 import 'cloud_sidecars.dart';
 import 'range_tags/folder_cover_pass.dart';
 import 'range_tags/range_tag_reader.dart';
@@ -380,6 +383,16 @@ class EnrichRunner {
     LrcMatch? lrc,
   }) => PendingTrackSnapshot(
     lrc: lrc,
+    // A blank tag keeps the name the listing gave, not the file name.
+    standIn: isUnreadCloudRow(track.tagsVersion, track.codec, track.album)
+        ? listedFields(
+            title: track.title == fileStemOf(track.locator)
+                ? null
+                : track.title,
+            artist: track.artist,
+            durationMs: track.durationMs,
+          )
+        : null,
     sourceId: source.id,
     sourceUid: source.uid,
     locator: track.locator,

@@ -244,6 +244,13 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   file ID or `(size, etag)` (drop both checkpoints if unproven); renames at
   constant revision rebuild `name_key` and filename-derived title fields while
   keeping tagged titles, and audio revision changes clear stale `cover_key`.
+  A listing may name a song (`RemoteEntry.title`, `artist`, `duration`; a source
+  that leaves them null keeps file names). The names stand in while no read has
+  reached the row (`tags_version` 0, no codec or album): they are written with a
+  new or replaced file and again only when they or the file name change. A tag
+  read replaces them; a blank tag or an unreadable file keeps them
+  (`standIn` of `PendingTrackSnapshot`). A listing never rewrites a read row or
+  one with `track_edits`, and a read does not fill a field the user edited.
   Tag enrichment runs scan-priority range reads (4 workers, 2 metered) with
   user `LibraryReadRules` and records `cloudTagsVersion` (`5` in
   `cloud_versions.dart`, separate from local `tagsPassVersion` so local tag

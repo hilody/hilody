@@ -1,0 +1,202 @@
+import 'package:drift/drift.dart' show Variable;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/database/database.dart' hide TrackEdits;
+import 'package:hilody/src/library/data/cloud/enrich_runner.dart';
+import 'package:hilody/src/library/data/cloud/listing_runner.dart';
+import 'package:hilody/src/library/data/edits/track_edits_store.dart';
+import 'package:hilody/src/library/domain/scan/native_failure.dart';
+import 'package:hilody/src/library/domain/scan/tag_read.dart';
+import 'package:hilody/src/library/domain/tags/track_edits.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
+
+import 'fixture.dart';
+
+RemoteEntry entry({
+  String path = 'a/01.mp3',
+  String? title = 'Yesterday',
+  String? artist = 'The Beatles',
+  int? seconds = 125,
+  int size = 1,
+}) => RemoteEntry(
+  locator: path,
+  name: path.split('/').last,
+  fileId: '1',
+  size: size,
+  title: title,
+  artist: artist,
+  duration: seconds == null ? null : Duration(seconds: seconds),
+);
+
+void main() {
+  late Fixture f;
+  late String uid;
+  Future<Track> row() => f.db.select(f.db.tracks).getSingle();
+  Future<List<String>> artists() async => [
+    for (final r
+        in await f.db
+            .customSelect(
+              'SELECT artist_name FROM track_artists ORDER BY position',
+            )
+            .get())
+      r.read<String>('artist_name'),
+  ];
+  Future<void> list([RemoteEntry? e]) async {
+    if (e != null) f.files['a'] = [e];
+    await ListingRunner(f.db, f).run(uid, CancelToken(), full: true);
+  }
+
+  Future<void> read([TagFields? fields, NativeFailure? error]) => EnrichRunner(
+    f.db,
+    (t, _) async => TagRead(path: t.locator, fields: fields, error: error),
+  ).run(uid, CancelToken());
+
+  Future<void> edit(TrackEditField field, String? value) async {
+    await upsertTrackEdit(
+      f.db,
+      trackUid: (await row()).uid,
+      edits: TrackEdits({field: value}),
+      sourceKind: TrackEditSourceKind.file,
+      now: 1,
+    );
+  }
+
+  Future<void> forbidTrackWrites() async {
+    for (final op in ['UPDATE', 'INSERT', 'DELETE']) {
+      await f.db.customStatement(
+        'CREATE TRIGGER guard_$op BEFORE $op ON tracks '
+        "BEGIN SELECT RAISE(ABORT,'unexpected write'); END",
+      );
+    }
+  }
+
+  setUp(() async {
+    f = Fixture();
+    addTearDown(f.db.close);
+    uid = await f.add();
+    await f.repo.addLibraryFolder(uid, 'a');
+    f.probes['a'] = const ScanProbe(caps: caps);
+  });
+
+  test('a new row is named as from tags until they are read', () async {
+    await list(entry());
+    final track = await row();
+    expect(track.title, 'Yesterday');
+    expect(track.titleSearch, searchForm('Yesterday'));
+    expect(track.titleSort, sortForm('Yesterday'));
+    expect(
+      track.songKey,
+      songKey(title: 'Yesterday', artists: ['The Beatles']),
+    );
+    expect(track.nameKey, groupKey('01'));
+    expect(track.artist, 'The Beatles');
+    expect(track.artistSearch, searchForm('The Beatles'));
+    expect(track.durationMs, 125000);
+    expect(track.tagsVersion, 0);
+    expect(await artists(), ['The Beatles']);
+  });
+
+  test('a listing with no names keeps the file name and writes once', () async {
+    await list(entry(title: null, artist: null, seconds: null));
+    expect((await row()).title, '01');
+    expect((await row()).artist, isNull);
+    await forbidTrackWrites();
+    await list();
+  });
+
+  test('the same names are not written again', () async {
+    await list(entry(title: '  Yesterday  '));
+    await forbidTrackWrites();
+    await list();
+  });
+
+  test('an unread row follows the listing', () async {
+    await list(entry());
+    final before = await row();
+    await list(entry(title: 'Help!', artist: 'Beatles', seconds: 100));
+    final track = await row();
+    expect(track.id, before.id);
+    expect(track.addedAt, before.addedAt);
+    expect(track.title, 'Help!');
+    expect(track.durationMs, 100000);
+    expect(await artists(), ['Beatles']);
+  });
+
+  test('a renamed file keeps the listed title', () async {
+    await list(entry());
+    final id = (await row()).id;
+    await list(entry(path: 'a/02.mp3'));
+    final track = await row();
+    expect(track.id, id);
+    expect(track.title, 'Yesterday');
+    expect(track.nameKey, groupKey('02'));
+  });
+
+  test('a replaced file takes the listed names, not the file name', () async {
+    await list(entry());
+    await list(entry(size: 2, title: 'Help!'));
+    expect((await row()).title, 'Help!');
+  });
+
+  test('the first tag read replaces the listed names', () async {
+    await list(entry());
+    await read(
+      const TagFields(title: 'Tag', artists: ['Queen'], durationMs: 5),
+    );
+    final track = await row();
+    expect((track.title, track.artist, track.durationMs), ('Tag', 'Queen', 5));
+    expect(await artists(), ['Queen']);
+  });
+
+  test('a blank tag keeps the listed names', () async {
+    await list(entry());
+    await read(const TagFields(album: 'Help!'));
+    final track = await row();
+    expect(
+      (track.title, track.artist, track.album, track.durationMs),
+      ('Yesterday', 'The Beatles', 'Help!', 125000),
+    );
+    expect(await artists(), ['The Beatles']);
+  });
+
+  test('a file whose tags cannot be read keeps the listed names', () async {
+    await list(entry());
+    await read(null, const NativeFailure(kind: 'corrupt', transient: false));
+    final track = await row();
+    expect(track.scanError, 'corrupt');
+    expect((track.title, track.artist), ('Yesterday', 'The Beatles'));
+  });
+
+  test('a listing never renames a read row', () async {
+    await list(entry());
+    await read(const TagFields(title: 'Tag'));
+    await list(entry(title: 'Help!'));
+    expect((await row()).title, 'Tag');
+    // A rename can queue the read row again.
+    await f.db.customUpdate(
+      'UPDATE tracks SET tags_version=0, codec=?',
+      variables: [const Variable('mp3')],
+      updates: {f.db.tracks},
+    );
+    await list(entry(title: 'Other'));
+    expect((await row()).title, 'Tag');
+  });
+
+  test('a listing never renames an edited row', () async {
+    await list(entry());
+    await edit(TrackEditField.comment, 'mine');
+    await forbidTrackWrites();
+    await list(entry(title: 'Help!'));
+    expect((await row()).title, 'Yesterday');
+  });
+
+  test('a read fills only the fields the user left alone', () async {
+    await list(entry());
+    await edit(TrackEditField.artist, null);
+    await read(const TagFields());
+    final track = await row();
+    expect(track.title, 'Yesterday');
+    expect(track.artist, isNull);
+    expect(await artists(), isEmpty);
+  });
+}
