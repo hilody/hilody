@@ -181,7 +181,12 @@ so swaps are seamless:
     a hidden one lets the taps through.
   - **Short windows:** `ChatSurface` bounds the composer by the chat's height;
     what is above the field and the field itself scroll, the buttons stay. The
-    chips get all the height the field leaves (`KYieldingHead`).
+    chips get all the height the field leaves (`KYieldingHead`). Offered less
+    than the open box needs for one line of text at the current text size
+    (`KAreaBuilder`), the composer takes the folded one-line form on both
+    shells, with the field and Send / Stop live, no animation; the prompt chips
+    and the chips above the field step aside and return with the room. The
+    prompt chips also step aside when the box and their row do not both fit.
   - **Scroll on send:** a user message newer than the last row shown takes the
     message list to the end, following again (an older page adds nothing
     after that row).

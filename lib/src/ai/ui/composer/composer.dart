@@ -38,6 +38,10 @@ final _log = Logger('ai.composer');
 /// On the phone shell an idle, empty box folds to one line: the field and
 /// Send / Stop (see [composerFolded]).
 ///
+/// Offered less height than the open box needs for one line of text, it takes
+/// that one-line form on both shells, with the field and Send / Stop live; the
+/// chips above and below step aside.
+///
 /// Which controls work follows the turn state (the lock table in
 /// `composerViewProvider`); the field is always editable unless the chat's
 /// plugin is gone.
@@ -48,20 +52,42 @@ class Composer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        KSpace.x3,
-        KSpace.x1,
-        KSpace.x3,
-        KSpace.x3,
-      ),
-      child: ComposerDraftBinding(
-        builder: (context, controller, focus) => _ComposerBox(
-          controller: controller,
-          focusNode: focus,
-          showPromptChips: showPromptChips,
-        ),
-      ),
+    // Decided by the height offered alone, never by the box's own height, or
+    // the form and the height would chase each other.
+    return KAreaBuilder(
+      builder: (context, offered) {
+        final style = Theme.of(context).textTheme.bodyMedium!;
+        final line =
+            MediaQuery.textScalerOf(context).scale(style.fontSize!) *
+            (style.height ?? 1);
+        // Outer and inner padding, one line of text, the gap, the button row.
+        final open =
+            (KSpace.x1 + KSpace.x3) +
+            (KSpace.x3 + KSpace.x1) +
+            line +
+            KSpace.x1 +
+            kMinInteractiveDimension;
+        final cramped = offered.height < open;
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            KSpace.x3,
+            KSpace.x1,
+            KSpace.x3,
+            cramped ? KSpace.x1 : KSpace.x3,
+          ),
+          child: ComposerDraftBinding(
+            builder: (context, controller, focus) => _ComposerBox(
+              controller: controller,
+              focusNode: focus,
+              cramped: cramped,
+              // With the prompt chips' row and its gap on top.
+              showPromptChips:
+                  showPromptChips &&
+                  offered.height >= open + kMinInteractiveDimension + KSpace.x2,
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -71,11 +97,15 @@ class _ComposerBox extends ConsumerStatefulWidget {
     required this.controller,
     required this.focusNode,
     required this.showPromptChips,
+    required this.cramped,
   });
 
   final ComposerTextController controller;
   final FocusNode focusNode;
   final bool showPromptChips;
+
+  /// Too low for the open box: the one-line form, still live.
+  final bool cramped;
 
   @override
   ConsumerState<_ComposerBox> createState() => _ComposerBoxState();
@@ -267,10 +297,12 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
     );
     if (_wasFolded != null &&
         _wasFolded != folded &&
+        !widget.cramped &&
         !MediaQuery.disableAnimationsOf(context)) {
       _fold.forward(from: 0);
     }
     _wasFolded = folded;
+    final oneLine = folded || widget.cramped;
     // Kept while folded, or the options button would open without its icon.
     if (view.plugin case final plugin?) {
       ref.watch(pluginIconProvider(plugin.installId));
@@ -292,9 +324,9 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
             // The notice card takes their place.
             if (widget.showPromptChips && notice == null)
               FoldSize(
-                folded: folded,
+                folded: oneLine,
                 animation: _fold,
-                child: folded
+                child: oneLine
                     ? const SizedBox.shrink()
                     : Padding(
                         padding: const EdgeInsets.only(bottom: KSpace.x2),
@@ -314,7 +346,7 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
                 frame: (field) => GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   excludeFromSemantics: true,
-                  onTap: folded ? widget.focusNode.requestFocus : null,
+                  onTap: oneLine ? widget.focusNode.requestFocus : null,
                   child: DecoratedBox(
                     key: _boxKey,
                     decoration: BoxDecoration(
@@ -323,15 +355,16 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
                       borderRadius: KRadius.sm,
                     ),
                     child: FoldSize(
-                      folded: folded,
+                      folded: oneLine,
                       animation: _fold,
                       child: Padding(
-                        padding: folded
-                            ? const EdgeInsets.fromLTRB(
+                        padding: oneLine
+                            ? EdgeInsets.fromLTRB(
                                 KSpace.x4,
+                                // Cramped: every dp goes to the row.
+                                widget.cramped ? 0 : KSpace.x1,
                                 KSpace.x1,
-                                KSpace.x1,
-                                KSpace.x1,
+                                widget.cramped ? 0 : KSpace.x1,
                               )
                             : const EdgeInsets.fromLTRB(
                                 KSpace.x3,
@@ -348,15 +381,15 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
                             Flexible(
                               key: const ValueKey('composer field'),
                               child: KYieldingHead(
-                                head: folded ? null : _above(view, skill),
+                                head: oneLine ? null : _above(view, skill),
                                 child: Row(
                                   children: [
                                     Expanded(child: field),
-                                    if (folded)
+                                    if (oneLine)
                                       SendButton(
                                         action: view.action,
                                         // Folded: there is nothing to send.
-                                        canSend: false,
+                                        canSend: !folded && view.canSend,
                                         toolsRunning: view.toolsRunning,
                                         onSend: _send,
                                         onStop: _stop,
@@ -365,7 +398,7 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
                                 ),
                               ),
                             ),
-                            if (!folded) ...[
+                            if (!oneLine) ...[
                               const SizedBox(height: KSpace.x1),
                               ComposerButtons(
                                 view: view,

@@ -294,6 +294,7 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | Icon, text and buttons on one line, the buttons below when the text gets narrow | `KMinTextRow` |
 | A card floating over the end of a body, above a bottom bar, its height the body's bottom padding | `KFloatingOverBody` |
 | Something above a field that gives way when the field grows in a short window | `KYieldingHead` |
+| A widget that takes a smaller form when the height offered is too small | `KAreaBuilder` (decide from the height offered and tokens, never from the widget's own size) |
 | One line cut at its start (a host: the end names the site) | `KTailText` |
 | One line of a name and a detail: the name is cut first | `KKeptDetailLine` |
 | Work in progress: a ring, a bar | `KSpinner` (never a raw `CircularProgressIndicator`), `KProgressBar` (`thickness`); both stand still with animations off |

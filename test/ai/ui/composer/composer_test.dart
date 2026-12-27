@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/loop/loop_state.dart';
 import 'package:hilody/src/ai/domain/output/chat_readiness.dart';
@@ -21,6 +22,7 @@ import 'package:hilody/src/ai/ui/composer/chat_notice_card.dart';
 import 'package:hilody/src/ai/ui/composer/composer.dart';
 import 'package:hilody/src/ai/ui/composer/composer_text_controller.dart';
 import 'package:hilody/src/ai/ui/composer/context_chips.dart';
+import 'package:hilody/src/ai/ui/composer/prompt_chips.dart';
 import 'package:hilody/src/foundation/app_logger.dart';
 import 'package:hilody_ui/hilody_ui.dart' show KChip, KRadius;
 import 'package:logging/logging.dart';
@@ -826,6 +828,91 @@ void main() {
       expect(chips.position.viewportDimension, greaterThan(100));
       expect(chips.position.maxScrollExtent, 0);
     });
+
+    // What a sideways phone with the keyboard open leaves the composer, and
+    // a desktop panel as low.
+    for (final (width, height) in [
+      (800.0, 60.0),
+      (800.0, 70.0),
+      (1280.0, 70.0),
+    ])
+      for (final scale in [1.0, 2.0])
+        for (final messages in [false, true])
+          testWidgets(
+            'a very low window keeps one live line: $width × $height, '
+            'text ×$scale, ${messages ? 'with' : 'no'} messages',
+            (tester) async {
+              tester.platformDispatcher.textScaleFactorTestValue = scale;
+              addTearDown(
+                tester.platformDispatcher.clearTextScaleFactorTestValue,
+              );
+              final setup = await pumpChatList(tester, size: Size(width, 800));
+              setup.container
+                  .read(fakeChatBindingProvider.notifier)
+                  .set(installId: 'p1', model: 'm1');
+              setup.container
+                  .read(fakeChatReadinessProvider.notifier)
+                  .set(const ChatReady());
+              if (messages) {
+                await setup.setMessages(tester, [
+                  chatMessage(1, role: AiMessageRole.user),
+                  chatMessage(2),
+                ]);
+              }
+              setup.container
+                  .read(chatAttachmentsProvider.notifier)
+                  .attach(const ChipPart(kind: ChipKind.nowPlaying));
+              await tester.pumpAndSettle();
+              await tester.enterText(find.byType(TextField), 'hello');
+              await tester.pumpAndSettle();
+              final field = tester.widget<TextField>(find.byType(TextField));
+              const selection = TextSelection(baseOffset: 1, extentOffset: 3);
+              field.controller!.selection = selection;
+              final chips = find.descendant(
+                of: find.byType(Composer),
+                matching: find.byType(PromptChips),
+              );
+              expect(chips, messages ? findsOneWidget : findsNothing);
+
+              tester.view.physicalSize = Size(width, height);
+              await tester.pump();
+              expect(tester.takeException(), isNull);
+              expect(chips, findsNothing);
+              expect(find.byType(ContextChips), findsNothing);
+              // One line of bodyMedium (14 / 20) at the text size.
+              expect(
+                tester.getSize(find.byType(EditableText)).height,
+                greaterThanOrEqualTo(20 * scale - 0.5),
+              );
+              expect(find.byType(EditableText).hitTestable(), findsOneWidget);
+              expect(field.focusNode!.hasFocus, isTrue);
+              expect(field.controller!.selection, selection);
+
+              setup.session.setTurn(TurnState.streaming);
+              await tester.pump();
+              expect(find.byTooltip('Stop').hitTestable(), findsOneWidget);
+              setup.session.setTurn(TurnState.idle);
+              await tester.pump();
+
+              tester.view.physicalSize = Size(width, 800);
+              await tester.pump();
+              expect(find.byType(ContextChips), findsOneWidget);
+              expect(chips, messages ? findsOneWidget : findsNothing);
+              expect(optionsButton, findsOneWidget);
+              expect(field.focusNode!.hasFocus, isTrue);
+              expect(field.controller!.text, 'hello');
+              expect(field.controller!.selection, selection);
+
+              tester.view.physicalSize = Size(width, height);
+              await tester.pump();
+              await tester.tap(find.byTooltip('Send').hitTestable());
+              await tester.pump();
+              expect(tester.takeException(), isNull);
+              expect(setup.session.calls.where((c) => c.startsWith('send')), [
+                'send hello',
+              ]);
+            },
+          );
 
     testWidgets('a suggested chip attaches on tap and its × removes it', (
       tester,
