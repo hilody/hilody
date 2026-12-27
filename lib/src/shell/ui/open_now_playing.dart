@@ -22,7 +22,8 @@ void openNowPlaying(WidgetRef ref, GoRouter router) {
   if (navigator == null) return;
   final own = _route;
   if (own != null && own.isActive) {
-    unawaited(popRootUntil(navigator, (top) => top == own));
+    // It may leave by itself while a page above asks first: stop there then.
+    unawaited(popRootUntil(navigator, (top) => top == own || !own.isActive));
     return;
   }
   final config = router.routerDelegate.currentConfiguration;

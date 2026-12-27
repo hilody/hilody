@@ -160,4 +160,36 @@ void main() {
     expect(routeStack(c), isNot(contains('/chat')));
     await unmountApp(tester);
   });
+
+  testWidgets('the song ending while the pill asks a page above to close '
+      'takes no page from under Now Playing', (tester) async {
+    var playing = true;
+    final c = await pumpRouteApp(tester, hasTrack: () => playing);
+    final navigator = c
+        .read(routerProvider)
+        .routerDelegate
+        .navigatorKey
+        .currentState!;
+    unawaited(
+      navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('page under')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tapPill(tester);
+    await pushEdit(tester, c);
+    await tapPill(tester);
+
+    playing = false;
+    c.invalidate(hasCurrentTrackProvider);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EditPage), findsNothing);
+    expect(routePage, findsNothing);
+    expect(find.text('page under'), findsOneWidget);
+    await unmountApp(tester);
+  });
 }
