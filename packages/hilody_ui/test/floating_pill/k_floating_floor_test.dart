@@ -288,6 +288,47 @@ void main() {
     expect(rig.scope.covered.value, false);
   });
 
+  testWidgets('the pill stays clear of every kind of snack bar', (
+    tester,
+  ) async {
+    final rig = await _pump(tester, const Scaffold());
+    Future<void> check() async {
+      await tester.pumpAndSettle();
+      final bar = tester.getRect(
+        find
+            .descendant(
+              of: find.byType(SnackBar),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(rig.floor, closeTo(bar.top, 0.5));
+      expect(_pillBottom(tester), closeTo(bar.top - 8, 0.5));
+      rig.messenger.currentState!.removeCurrentSnackBar();
+      await tester.pumpAndSettle();
+      expect(rig.floor, isNull);
+    }
+
+    final messenger = rig.messenger.currentState;
+    showAppSnackBarOn(
+      messenger,
+      'Removed',
+      actionLabel: 'Undo',
+      onAction: () {},
+    );
+    await check();
+    showAppSnackBarOn(messenger, 'Kept', persistent: true);
+    await check();
+    showCountdownSnackBar(
+      tester.element(find.byType(Scaffold)),
+      sentence: (_) => 'Wait',
+      remaining: const Duration(seconds: 30),
+      actionLabel: 'Retry',
+      onAction: () {},
+    );
+    await check();
+  });
+
   testWidgets('without a scope a floor is only its child', (tester) async {
     await tester.pumpWidget(
       const Center(child: KFloatingFloor(child: SizedBox(height: 10))),
