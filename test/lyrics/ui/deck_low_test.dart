@@ -1325,9 +1325,6 @@ void main() {
 
     testWidgets('a mark over the ground of the app is held to the colours of '
         'the page', (tester) async {
-      final surface = buildHilodyTheme(brightness: Brightness.light)
-          .colorScheme
-          .surface;
       const grey = Color(0xFF767676);
       // The page paints it thinned over its surface.
       const dark = Color(0xFF000000);
