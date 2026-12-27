@@ -119,6 +119,7 @@ Future<LyricsUiHost> _page(
   List<Override> extra = const [],
   bool still = false,
   Color? ground,
+  double textScale = 1,
 
   /// The page comes in when this turns true, and nothing is pumped after.
   ValueNotifier<bool>? comesIn,
@@ -180,6 +181,7 @@ Future<LyricsUiHost> _page(
                 shown ? shownPage : const SizedBox.shrink(),
           ),
     disableAnimations: still,
+    textScale: textScale,
   );
   if (comesIn != null) return host;
   await tester.pump();
@@ -244,6 +246,118 @@ Lyrics _long(int rows, {bool timed = false}) => Lyrics(
   origin: LyricsOrigin.lrc,
 );
 
+const Color _ballColour = Color(0xFFFF4FB4);
+
+const _bouncing = ResolvedLyricsStyle(
+  LyricsStyle.list,
+  skin: LyricsSpec(
+    kind: LyricsSkinKind.list,
+    list: LyricsList(
+      reveal: LyricsReveal.bounce,
+      light: (
+        background: [_paper],
+        text: 0xFFFFFF,
+        artist: null,
+        function: null,
+        code: null,
+        comment: null,
+        primary: SkinRgbColor(0xFF4FB4),
+        line: null,
+        pattern: null,
+      ),
+    ),
+  ),
+);
+
+/// Three lines 4 s apart of [text], its words 600 ms apart from [first] on.
+LyricsShown _words(String text, {int first = 0}) => LyricsShown(
+  Lyrics(
+    lines: [
+      for (var i = 0; i < 3; i++)
+        LyricLine(
+          Duration(seconds: 4 * i),
+          text,
+          words: [
+            for (final (k, word)
+                in ' '.allMatches('$text ').map((space) => space.start).indexed)
+              LyricWord(
+                Duration(milliseconds: 4000 * i + first + 600 * k),
+                Duration(milliseconds: 4000 * i + first + 600 * k + 300),
+                text.lastIndexOf(' ', word - 1) + 1,
+                word,
+              ),
+          ],
+        ),
+    ],
+    synced: true,
+    origin: LyricsOrigin.lrc,
+  ),
+);
+
+/// The box of the pixels of the ball's colour on the page.
+Future<Rect?> _ballOn(WidgetTester tester) async {
+  final pixels = await _shot(tester);
+  final width = tester.getSize(find.byKey(_shotKey)).width.round();
+  Rect? found;
+  for (var at = 0; at < pixels.length; at += 4) {
+    if (pixels[at] != 0xFF ||
+        pixels[at + 1] != 0x4F ||
+        pixels[at + 2] != 0xB4) {
+      continue;
+    }
+    final pixel = Rect.fromLTWH(
+      (at ~/ 4 % width).toDouble(),
+      (at ~/ 4 ~/ width).toDouble(),
+      1,
+      1,
+    );
+    found = found?.expandToInclude(pixel) ?? pixel;
+  }
+  return found;
+}
+
+/// Where the letters [from] to [to] of the sung line stand on the page.
+Rect _sungWord(WidgetTester tester, int from, int to) {
+  final paragraph = tester.renderObject<RenderParagraph>(
+    find
+        .descendant(
+          of: find.byType(KTextSweep).first,
+          matching: find.byType(RichText),
+        )
+        .first,
+  );
+  final box = paragraph
+      .getBoxesForSelection(TextSelection(baseOffset: from, extentOffset: to))
+      .first
+      .toRect();
+  return MatrixUtils.transformRect(
+    paragraph.getTransformTo(tester.renderObject(find.byKey(_shotKey))),
+    box,
+  );
+}
+
+/// The page of a bouncing skin with the song standing at [ms].
+Future<LyricPlayback> _ballAt(
+  WidgetTester tester,
+  int ms, {
+  required LyricsShown lyrics,
+  double textScale = 1,
+}) async {
+  final playback = LyricPlayback();
+  await _page(
+    tester,
+    resolved: _bouncing,
+    lyrics: lyrics,
+    playback: playback,
+    textScale: textScale,
+  );
+  playback.report(ms);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  await tester.pump(const Duration(milliseconds: 400));
+  return playback;
+}
+
 Rect _bubble(WidgetTester tester, String start) => tester.getRect(
   find.ancestor(
     of: find.textContaining(start, findRichText: true),
@@ -252,6 +366,111 @@ Rect _bubble(WidgetTester tester, String start) => tester.getRect(
 );
 
 void main() {
+  testWidgets('a ball bounces over the sung words of the deck, in a taller '
+      'row', (tester) async {
+    await _ballAt(tester, 4600, lyrics: _words('aa bb cc'));
+    final ball = (await _ballOn(tester))!;
+    final word = _sungWord(tester, 3, 5);
+    expect(ball.center.dx, closeTo(word.center.dx, 2));
+    expect(ball.bottom, lessThan(word.center.dy));
+    expect(tester.getSize(find.byType(KTextSweep).first).height, 36);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the ball of the deck fades out as the next line comes, the '
+      'clock running past the last word', (tester) async {
+    // The last word ends at 5500; the next line starts at 8000.
+    final playback = await _ballAt(tester, 5400, lyrics: _words('aa bb cc'));
+    playback.playing.value = true;
+    await tester.pump();
+    for (var at = 5433; at < 5600; at += 33) {
+      playback.report(at);
+      await tester.pump(const Duration(milliseconds: 33));
+    }
+    // By itself from here on.
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 33));
+    }
+    final sweep = tester.widget<KTextSweep>(find.byType(KTextSweep).first);
+    expect(
+      sweep.position!.value,
+      greaterThan(const Duration(milliseconds: 5600)),
+    );
+    for (final (ms, shown) in [(7800, true), (7940, false), (8100, false)]) {
+      playback.playing.value = false;
+      await tester.pump();
+      playback.report(ms);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(await _ballOn(tester) != null, shown, reason: '$ms');
+    }
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('nothing falls on the deck: the ball comes on the first word', (
+    tester,
+  ) async {
+    final playback = await _ballAt(
+      tester,
+      4250,
+      lyrics: _words('aa bb cc', first: 500),
+    );
+    expect(await _ballOn(tester), isNull);
+    playback.report(4700);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(await _ballOn(tester), isNotNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a long line of the deck rolls the word landed on to the top, '
+      'and the ball follows the words paused', (tester) async {
+    // Two words a row, three rows.
+    final lyrics = _words('aaaaaa bbbbbb cccccc dddddd eeeeee ffffff');
+    final playback = await _ballAt(tester, 4000, lyrics: lyrics);
+    final top = _sungWord(tester, 0, 6).top;
+    playback.report(5200);
+    // Paused: the rows roll for 300 ms with no tick of the clock.
+    for (var i = 0; i < 32; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    final word = _sungWord(tester, 14, 20);
+    expect(word.top, closeTo(top, 1));
+    final ball = (await _ballOn(tester))!;
+    expect(ball.center.dx, closeTo(word.center.dx, 2));
+    // Above the rows, and whole: they are cut, the ball is not.
+    expect(ball.bottom, lessThan(word.top + 1));
+    expect(ball.height, greaterThanOrEqualTo(5));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('large text, or a translation in the place of the words, has no '
+      'ball', (tester) async {
+    await _ballAt(tester, 4600, lyrics: _words('aa bb cc'), textScale: 1.6);
+    expect(await _ballOn(tester), isNull);
+    await tester.pumpWidget(const SizedBox());
+
+    for (final replace in [false, true]) {
+      final playback = LyricPlayback();
+      final host = await _page(
+        tester,
+        resolved: _bouncing,
+        lyrics: _words('aa bb cc'),
+        playback: playback,
+        height: 220,
+      );
+      host.container.read(viewBox.notifier).set(readyView({'aa bb cc': 'Đi'}));
+      await turnTranslationOn(host.container, replace: replace);
+      await tester.pump();
+      playback.report(4600);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(await _ballOn(tester) == null, replace, reason: '$replace');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('the code style said as a skin paints the same pixels low on '
       'the deck', (tester) async {
     expect(CodeDrawing.of(_codeSkin).face, const CodeDrawing().face);

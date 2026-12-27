@@ -128,6 +128,38 @@ class ListSkinLook extends ListLyricsLook {
     return (from: first - ballFall, to: first);
   }
 
+  @override
+  bool get deckBounces => _bounces;
+
+  @override
+  LyricRange? deckSpan(int index, LyricRange? words) =>
+      _bounces ? clockRange(index, words) : null;
+
+  @override
+  Widget deckSung(
+    BuildContext context, {
+    required int index,
+    required ValueListenable<Duration>? clock,
+    required Color accent,
+    required Widget child,
+  }) {
+    final built = <int, BuildContext>{};
+    return BounceBall(
+      hops: LyricHops.alone(lines, index),
+      built: built,
+      clock: clock,
+      color: drawing.palette(Theme.of(context).colorScheme)?.accent ?? accent,
+      pill: _pill,
+      picture: _picture(context),
+      child: Builder(
+        builder: (context) {
+          built[index] = context;
+          return child;
+        },
+      ),
+    );
+  }
+
   bool get _pill => drawing.list.activeWord?.mark == LyricsWordMark.pill;
 
   ui.Image? _picture(BuildContext context) =>

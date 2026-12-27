@@ -18,6 +18,7 @@ class DeckRollClock extends ConsumerStatefulWidget {
     required this.index,
     required this.words,
     required this.visible,
+    this.span,
     this.runsStill = false,
     required this.builder,
   });
@@ -33,6 +34,9 @@ class DeckRollClock extends ConsumerStatefulWidget {
   /// Its word times on the text shown.
   final List<LyricWord> words;
   final bool visible;
+
+  /// See [SungClock.span]; only for a line with word times.
+  final LyricRange? span;
 
   /// The range is that the line rolls over, null without a line.
   final Widget Function(
@@ -70,7 +74,7 @@ class _DeckRollClockState extends ConsumerState<DeckRollClock> {
       visible: widget.visible,
       // An empty stretch keeps the clock still, in the same tree.
       span: widget.words.isNotEmpty
-          ? null
+          ? widget.span
           : rolls
           ? range
           : (from: Duration.zero, to: Duration.zero),
