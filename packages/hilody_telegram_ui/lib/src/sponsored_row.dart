@@ -226,13 +226,17 @@ class _SponsoredRowState extends State<SponsoredRow>
     // The list, not the row: a list that moves lets no pointer through.
     final target = (Scrollable.maybeOf(context)?.context ?? context)
         .findRenderObject();
-    return [shown.top + 1, shown.center.dy, shown.bottom - 1].every((y) {
+    final view = View.of(context).viewId;
+    // Every part, not only the ends: a snack bar leaves a gap under it that the
+    // last line can show in. Less apart than a bar or a bubble is tall.
+    final steps = (shown.height / KSpace.x6).ceil();
+    return [
+      for (var i = 0; i <= steps; i++)
+        for (final x in [shown.left + 1, shown.center.dx, shown.right - 1])
+          Offset(x, shown.top + 1 + (shown.height - 2) * i / steps),
+    ].every((point) {
       final hit = HitTestResult();
-      WidgetsBinding.instance.hitTestInView(
-        hit,
-        Offset(shown.center.dx, y),
-        View.of(context).viewId,
-      );
+      WidgetsBinding.instance.hitTestInView(hit, point, view);
       return hit.path.any((entry) => entry.target == target);
     });
   }

@@ -324,6 +324,91 @@ void main() {
       await done(tester, other);
     });
 
+    testWidgets('does not count under a snack bar that leaves a gap below', (
+      tester,
+    ) async {
+      final app = FakeSponsoredApp()
+        ..ads([ad(1, message: 'Chữ ví dụ rất dài. ' * 18)]);
+      final feed = SponsoredFeed(app, 'uid1', folder);
+      final scroll = ScrollController();
+      await show(
+        tester,
+        // As in the mobile shell: the bar sits 8 above what is under it.
+        SnackBarTheme(
+          data: const SnackBarThemeData(
+            behavior: SnackBarBehavior.floating,
+            insetPadding: EdgeInsets.fromLTRB(15, 5, 15, 8),
+          ),
+          child: ChannelList(feed: feed, controller: scroll, before: 1000),
+        ),
+      );
+      showAppSnackBar(tester.element(find.byType(ListView)), 'Đã thêm');
+      await settle(tester);
+      final bar = tester.getRect(
+        find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.byType(Material),
+        ),
+      );
+      expect(bar.bottom, phone.height - 8);
+      // The last line of the words comes into the gap under the bar.
+      final words = find.textContaining('rất dài', skipOffstage: false);
+      scroll.jumpTo(tester.getRect(words).bottom - (phone.height - 3));
+      await settle(tester);
+      final title = tester.getRect(find.text('Nhà tài trợ mẫu'));
+      expect(title.top, greaterThan(0));
+      expect(tester.getRect(words).bottom, greaterThan(bar.bottom));
+      expect(tester.getRect(words).center.dy, lessThan(bar.top));
+      expect(app.viewed, isEmpty);
+      // Gone, and the whole text is free.
+      await tester.pump(const Duration(seconds: 5));
+      await settle(tester);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(app.viewed, hasLength(1));
+      await done(tester, feed);
+    });
+
+    testWidgets('does not count with a bubble over one side of the text', (
+      tester,
+    ) async {
+      // The card keeps 32 on each side of its text.
+      for (final left in [20.0, phone.width - 68]) {
+        final app = FakeSponsoredApp()..ads([ad(1)]);
+        final hold = Completer<void>();
+        app.telegram.holds['sponsored'] = hold.future;
+        final feed = SponsoredFeed(app, 'uid1', folder);
+        final shown = ValueNotifier(true);
+        await show(
+          tester,
+          Stack(
+            children: [
+              ChannelList(feed: feed),
+              ValueListenableBuilder(
+                valueListenable: shown,
+                builder: (_, on, _) => Positioned(
+                  left: left,
+                  top: 70,
+                  child: on
+                      ? const ColoredBox(
+                          color: Colors.red,
+                          child: SizedBox.square(dimension: 48),
+                        )
+                      : const SizedBox(),
+                ),
+              ),
+            ],
+          ),
+        );
+        hold.complete();
+        await settle(tester);
+        expect(app.viewed, isEmpty, reason: '$left');
+        shown.value = false;
+        await settle(tester);
+        expect(app.viewed, hasLength(1), reason: '$left');
+        await done(tester, feed);
+      }
+    });
+
     testWidgets('does not count while the app is in the background', (
       tester,
     ) async {
