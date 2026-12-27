@@ -86,6 +86,11 @@ Widget _page(ValueListenable<double> bar) => Scaffold(
   ),
 );
 
+Route<void> _seeThrough() => PageRouteBuilder<void>(
+  opaque: false,
+  pageBuilder: (_, _, _) => const SizedBox(),
+);
+
 double _pillBottom(WidgetTester tester) =>
     tester.getRect(find.byType(KPillFace)).bottom;
 
@@ -217,9 +222,8 @@ void main() {
   testWidgets('a floor counts only while its route is on top', (tester) async {
     final rig = await _pump(tester, _page(ValueNotifier(120)));
     expect(rig.floor, 680);
-    rig.navigator.currentState!.push(
-      MaterialPageRoute<void>(builder: (_) => const Scaffold()),
-    );
+    // Not opaque: the page below keeps its tickers.
+    rig.navigator.currentState!.push(_seeThrough());
     await tester.pumpAndSettle();
     expect(rig.floor, isNull);
     rig.navigator.currentState!.pop();
