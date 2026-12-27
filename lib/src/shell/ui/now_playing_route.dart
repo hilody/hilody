@@ -1,3 +1,4 @@
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -13,9 +14,12 @@ import 'now_playing_route_page.dart';
 /// panel. It slides up and is pulled down like any pull page, and the cover
 /// flies between it and the floating player.
 class NowPlayingRoute extends KPullPageRoute<void> {
-  NowPlayingRoute(this.router);
+  NowPlayingRoute(this.router, this.coverAway);
 
   final GoRouter router;
+
+  /// Told while the cover flies: the floating player is not drawn then.
+  final ValueNotifier<bool> coverAway;
 
   /// The page's cover, where the flight lands.
   final FlightSource flight = FlightSource();
@@ -50,26 +54,68 @@ class NowPlayingRoute extends KPullPageRoute<void> {
     animation!.addListener(_fly);
   }
 
-  /// The page's own cover is unseen while the flying one stands in for it.
+  /// While the cover flies, the page's own cover and the floating player are
+  /// unseen: exactly one cover is drawn. Never with reduced motion.
   void _fly() {
-    final flying = animation!.value < 1;
+    final context = navigator?.context;
+    final flying =
+        context != null &&
+        !MediaQuery.disableAnimationsOf(context) &&
+        !animation!.isDismissed &&
+        animation!.value < 1;
     if (flying == _flying) return;
     _flying = flying;
-    // The first tick may come while the tree builds.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_flying) {
-        if (!flight.hidden.value) flight.hide();
-      } else {
-        flight.show();
-      }
-    });
+    // In the same frame as the step that moved the page, unless the tree is
+    // building.
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _showFlight());
+    } else {
+      _showFlight();
+    }
+  }
+
+  void _showFlight() {
+    if (!_flying) {
+      flight.show();
+    } else if (!flight.hidden.value) {
+      flight.hide();
+    }
+    coverAway.value = _flying;
   }
 
   @override
   void dispose() {
     animation?.removeListener(_fly);
+    if (_flying) {
+      // Thrown away mid-flight: the floating player must not stay unseen.
+      final away = coverAway;
+      WidgetsBinding.instance.addPostFrameCallback((_) => away.value = false);
+    }
     flight.dispose();
     super.dispose();
+  }
+
+  /// The route right above this one; null on top.
+  Route<dynamic>? _next;
+
+  /// Whether what was opened over this route is a page of its own, whose menus
+  /// and sheets do not go with this one.
+  bool get hasPageAbove {
+    final next = _next;
+    return next != null && (next is! PopupRoute || next is KPullPageRoute);
+  }
+
+  @override
+  void didChangeNext(Route<dynamic>? nextRoute) {
+    super.didChangeNext(nextRoute);
+    _next = nextRoute;
+  }
+
+  @override
+  void didPopNext(Route<dynamic> nextRoute) {
+    super.didPopNext(nextRoute);
+    _next = null;
   }
 
   @override
@@ -119,11 +165,11 @@ class _CoverFlight extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final animation = route.animation!;
     final players = ref.read(smallPlayerSwapProvider.notifier);
-    return AnimatedBuilder(
-      animation: animation,
+    return ListenableBuilder(
+      listenable: Listenable.merge([animation, route.flight.hidden]),
       builder: (context, _) {
-        final value = animation.value;
-        if (value >= 1 || value <= 0) return const SizedBox.shrink();
+        // Drawn exactly while the page's cover is not.
+        if (!route.flight.hidden.value) return const SizedBox.shrink();
         return KSharedFlight(
           progress: animation,
           layers: [

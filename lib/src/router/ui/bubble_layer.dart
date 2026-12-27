@@ -10,6 +10,7 @@ import '../../playback/ui/bubble_player.dart';
 import '../../screens/first_run/state/first_run_gate.dart';
 import '../../shell/state/card_slot.dart';
 import '../../shell/state/mobile_sidebar_state.dart';
+import '../../shell/state/now_playing_cover_away.dart';
 import '../../shell/ui/open_now_playing.dart';
 import '../../shell/ui/small_player_swap.dart';
 import '../state/router_provider.dart';
@@ -42,9 +43,16 @@ class _BubbleState extends ConsumerState<_Bubble> {
   bool _underRoute = false;
   bool _scheduled = false;
 
+  /// True while the cover flies to or from Now Playing.
+  late final ValueNotifier<bool> _coverAway;
+
+  /// The pill goes and comes with that flight without a fade.
+  bool _snap = false;
+
   @override
   void initState() {
     super.initState();
+    _coverAway = ref.read(nowPlayingCoverAwayProvider)..addListener(_onAway);
     _tops = ref.read(topRoutesProvider)..addListener(_check);
     ref.listenManual(routerProvider, (_, router) {
       _router?.routerDelegate.removeListener(_check);
@@ -58,6 +66,15 @@ class _BubbleState extends ConsumerState<_Bubble> {
     // Also when the size changes ([FormFactor.of] in build): a turned phone
     // makes a pull page a box without telling a navigator.
     _check();
+  }
+
+  void _onAway() {
+    setState(() => _snap = true);
+    if (_coverAway.value) return;
+    // The landing frame is drawn without a fade, what follows with one.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_coverAway.value) setState(() => _snap = false);
+    });
   }
 
   /// After the frame: the tickers of a tab are switched only then, and a
@@ -77,6 +94,7 @@ class _BubbleState extends ConsumerState<_Bubble> {
 
   @override
   void dispose() {
+    _coverAway.removeListener(_onAway);
     _tops.removeListener(_check);
     _router?.routerDelegate.removeListener(_check);
     super.dispose();
@@ -109,7 +127,8 @@ class _BubbleState extends ConsumerState<_Bubble> {
     final hidden =
         ref.watch(mobileSidebarOpenProvider) ||
         ref.watch(firstRunRequiredProvider) ||
-        _underRoute;
+        _underRoute ||
+        _coverAway.value;
     // Its own overlay, for the tooltips: there is none above the router.
     return FocusTraversalGroup(
       child: Overlay.wrap(
@@ -118,6 +137,7 @@ class _BubbleState extends ConsumerState<_Bubble> {
           builder: (context, covered, _) => BubblePlayer(
             floor: scope.floor,
             hidden: hidden || covered,
+            instant: _snap,
             onOpen: () => openNowPlaying(ref, ref.read(routerProvider)),
             cardShows: () => ref.read(cardSlotProvider).shows?.call() ?? false,
           ),

@@ -24,7 +24,11 @@ class BubblePlayer extends ConsumerStatefulWidget {
     required this.floor,
     required this.hidden,
     required this.cardShows,
+    this.instant = false,
   });
+
+  /// [hidden] changes without a fade.
+  final bool instant;
 
   /// Whether the dock's card would be on screen if it were the style now.
   final bool Function() cardShows;
@@ -79,6 +83,7 @@ class _BubblePlayerState extends ConsumerState<BubblePlayer> {
     final pill = KFloatingPill(
       floor: widget.floor,
       hidden: widget.hidden,
+      instant: widget.instant,
       side: KPillSide.values.byName(place.side.name),
       height: place.height,
       hideAfter: hideAfter == 0 ? null : Duration(seconds: hideAfter),

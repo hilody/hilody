@@ -26,6 +26,10 @@ void main() {
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
     final rest = pillBox(tester);
+    // Typing again: the field has the focus when the pill is tapped.
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isTrue);
 
     await tapPill(tester);
     expect(routePage, findsOneWidget);
@@ -142,10 +146,15 @@ void main() {
     await tester.pumpAndSettle();
     final rest = pillBox(tester);
     await tapPill(tester);
-    tester.widget<MobileNowPlaying>(routePage).onClose();
+    // The button of the landscape page.
+    tester.view.physicalSize = const Size(800, 400);
+    await tester.pumpAndSettle();
+    await tester.tap(iconButton('Minimise'));
     await tester.pumpAndSettle();
     expect(routePage, findsNothing);
     expect(topLocation(c), '/chat');
+    tester.view.physicalSize = const Size(400, 800);
+    await tester.pumpAndSettle();
     expect(pillBox(tester), rest);
     await unmountApp(tester);
   });

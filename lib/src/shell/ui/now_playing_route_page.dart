@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../l10n/gen/app_localizations.dart';
 import '../../foundation/ui/leave_root_pages.dart';
 import '../../playback/state/now_playing_panel.dart';
 import '../../playback/state/playback_providers.dart';
@@ -27,6 +28,10 @@ class NowPlayingRoutePage extends ConsumerStatefulWidget {
 
 class _PageState extends ConsumerState<NowPlayingRoutePage> {
   final _scroll = KPullScrollController(debugLabel: 'nowPlayingRoute');
+
+  /// Kept: a link of a page opened from here may be followed after this route
+  /// is gone.
+  late final NavigatorState _navigator;
   late final GoRouter _router = widget.route.router;
   String? _shellLocation;
   int _pages = 0;
@@ -35,6 +40,7 @@ class _PageState extends ConsumerState<NowPlayingRoutePage> {
   @override
   void initState() {
     super.initState();
+    _navigator = widget.route.navigator!;
     _shellLocation = _shellLocationNow();
     _pages = _router.routerDelegate.currentConfiguration.matches.length;
     _router.routerDelegate.addListener(_onRoute);
@@ -78,10 +84,7 @@ class _PageState extends ConsumerState<NowPlayingRoutePage> {
     if (_shellLocationNow() != _shellLocation) unawaited(_leave());
   }
 
-  Future<bool> _leave() {
-    final navigator = widget.route.navigator;
-    return navigator == null ? Future.value(true) : leaveRootPages(navigator);
-  }
+  Future<bool> _leave() => leaveRootPages(_navigator);
 
   /// Leaves with the menus and sheets opened over this page; a page over it
   /// stays.
@@ -92,8 +95,9 @@ class _PageState extends ConsumerState<NowPlayingRoutePage> {
       final lyrics = _lyrics;
       if (lyrics != null) closeLyricsScreen(lyrics, animated: false);
       // With a page pushed since, what is on top belongs to that page.
-      if (_router.routerDelegate.currentConfiguration.matches.length ==
-          _pages) {
+      if (!route.hasPageAbove &&
+          _router.routerDelegate.currentConfiguration.matches.length ==
+              _pages) {
         route.navigator?.popUntil(
           (r) => r == route || r is! PopupRoute || r is KPullPageRoute,
         );
@@ -131,6 +135,8 @@ class _PageState extends ConsumerState<NowPlayingRoutePage> {
       scopesRoute: true,
       namesRoute: true,
       explicitChildNodes: true,
+      label: AppLocalizations.of(context).playbackNowPlaying,
+      onDismiss: route.close,
       child: KModalEscScope(
         onDismiss: route.close,
         child: KPullScope(

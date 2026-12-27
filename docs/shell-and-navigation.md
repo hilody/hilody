@@ -123,15 +123,20 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     (over the phone chat, an edit page) it pushes `NowPlayingRoute`.
   - `NowPlayingRoute` (`shell/ui/now_playing_route*.dart`) is a
     `KPullPageRoute` around `MobileNowPlaying`; the cover flies from the pill
-    to the page and back (not with animations off). Pull down, Back, Esc and
+    to the page and back (not with animations off). While it flies
+    (`nowPlayingCoverAwayProvider`) neither the page's cover nor the pill is
+    drawn, so there is always exactly one cover. Opening drops the focus, so a
+    field underneath does not bring the keyboard back. Pull down, Back, Esc and
     minimise close it, and so do the end of the song and a desktop window.
     Its queue is the chat queue sheet. `nowPlayingPanelProvider` stays closed;
     if it opens, or the shell goes to another page, the route leaves.
-  - A link from there ("Go to", song info, the queue, a playback notice) first
-    leaves every page over the shell (`leave_root_pages.dart`), because a shell
-    page pushed over `/chat` duplicates the navigator keys. Its `beforeNavigate`
-    is a `LeavePages` (`library/ui/menus/navigate_after.dart`): a page that asks
-    first is waited for, and nothing is navigated if the user stays.
+  - A way from anything over the shell to a shell page ("Go to", song info, the
+    queue, lyrics, translation and sound links, a playback notice) goes through
+    `foundation/ui/leave_root_pages.dart`: `fromShell`, or a `LeavePages` given
+    as `beforeNavigate`. It first leaves every page over the shell, because a
+    shell page pushed over `/chat` duplicates the navigator keys; a page that
+    asks first is waited for, and nothing is navigated if the user stays. With
+    the shell on top it all runs at once.
 - **Desktop shell (`desktop_shell.dart`, `desktop_top_bar.dart`, `player_bar.dart`):**
   - Layout: `DesktopHistoryInput` wraps `DesktopTopBar`, main
     `Row[Expanded(Stack[Offstage(leftRegion), DesktopNowPlayingOverlay]), RightPanelHost]`,

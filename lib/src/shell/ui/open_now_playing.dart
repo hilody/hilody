@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../foundation/ui/leave_root_pages.dart';
 import '../../playback/state/now_playing_panel.dart';
+import '../state/now_playing_cover_away.dart';
 import 'now_playing_route.dart';
 
 NowPlayingRoute? _route;
@@ -29,7 +30,12 @@ void openNowPlaying(WidgetRef ref, GoRouter router) {
   } else if (panel.open) {
     unawaited(popRootUntil(navigator, (top) => top.isFirst));
   } else {
-    final route = _route = NowPlayingRoute(router);
+    // The field under the page must not bring the keyboard back on close.
+    FocusManager.instance.primaryFocus?.unfocus();
+    final route = _route = NowPlayingRoute(
+      router,
+      ref.read(nowPlayingCoverAwayProvider),
+    );
     unawaited(navigator.push(route));
   }
 }

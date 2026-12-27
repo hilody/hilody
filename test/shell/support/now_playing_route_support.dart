@@ -76,6 +76,10 @@ final routeMore = find.descendant(
   ),
 );
 
+/// The icon button named [tooltip].
+Finder iconButton(String tooltip) =>
+    find.byWidgetPredicate((w) => w is KIconButton && w.tooltip == tooltip);
+
 /// The ⋮ of Now Playing, "Go to", then the page called [name].
 Future<void> goToFromMenu(WidgetTester tester, String name) async {
   await tester.tap(routeMore);
