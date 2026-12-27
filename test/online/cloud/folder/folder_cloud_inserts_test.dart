@@ -6,6 +6,7 @@ import 'package:hilody/src/extension/state/registry_entries.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/ui/cloud/cloud_kinds.dart';
+import 'package:hilody/src/online/ui/cloud/folder/folder_insert_layout.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
@@ -365,6 +366,7 @@ void main() {
     expect(tester.takeException(), isStateError);
     await tester.pump();
     final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+    expect(tester.getSize(find.byType(FiniteRow)).height, 800);
     expect(
       tester.getTopLeft(find.text('Song 0', skipOffstage: false)).dy,
       lessThan(2 * screen.longestSide),
@@ -422,6 +424,43 @@ void main() {
       expect(tester.element(card), same(element));
     }
     expect((tester.getTopLeft(title).dy - before).abs(), lessThanOrEqualTo(40));
+  });
+
+  for (final shell in _shells) {
+    testWidgets('a tall row is shown whole on ${shell.name} at 200 % text', (
+      tester,
+    ) async {
+      final env = await pumpFolderCloudPage(
+        tester,
+        width: shell.width == 412 ? 360 : shell.width,
+        textScale: 2,
+        kind: _kind([]),
+        adapters: {'dav-1': _onePage(2)},
+      );
+      await _show(tester, env, [_row('card', 0, height: 939)]);
+      final row = find.ancestor(
+        of: find.text('card'),
+        matching: find.byType(FiniteRow),
+      );
+      expect(tester.getSize(row).height, 939);
+    });
+  }
+
+  testWidgets('a row without a height of its own gets 800 dp', (tester) async {
+    final env = await pumpFolderCloudPage(
+      tester,
+      kind: _kind([]),
+      adapters: {'dav-1': _onePage(2)},
+    );
+    await _show(tester, env, [
+      FolderInsert(
+        beforeSong: 0,
+        key: const ValueKey('endless'),
+        builder: (_) => const SizedBox.expand(child: Text('endless')),
+      ),
+    ]);
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.byType(FiniteRow)).height, 800);
   });
 
   testWidgets('rows on both sides of a song leave it as it was', (

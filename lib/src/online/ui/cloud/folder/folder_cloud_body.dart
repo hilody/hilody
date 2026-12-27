@@ -26,12 +26,10 @@ import '../page/cloud_lock_gate.dart';
 import '../page/cloud_page_states.dart';
 import 'folder_cloud_menu.dart';
 import 'folder_cloud_row.dart';
+import 'folder_insert_layout.dart';
 import 'folder_search_results.dart';
 
 final _log = Logger('cloud.folder_inserts');
-
-/// The most height one inserted row gets.
-const double _insertMaxHeight = 800;
 
 /// Shared content body for folder-capable cloud kinds (e.g. WebDAV).
 ///
@@ -320,10 +318,7 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
     for (final insert in inserts ?? const <FolderInsert>[])
       KeyedSubtree(
         key: insert.key,
-        // A row that fails in its own build takes any height it can get, and
-        // would push the songs out of reach.
-        child: LimitedBox(
-          maxHeight: _insertMaxHeight,
+        child: FiniteRow(
           child: Builder(
             builder: (context) {
               try {
