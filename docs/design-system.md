@@ -288,7 +288,7 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | A turning record, and a record behind an album cover | `KRecord` under a `KRecordTurner` (one ticker; `turning` / `seen`), `KDiscCover`, `KDiscSteps` |
 | The turntable of the phone player page | `NowPlayingScrollPage(turntable: NowPlayingTurntableParts(...))` over `nowPlayingTurntable` and `TurntableGeometry`; `KTurntableSlab`, `KTonearm` (the seek control) |
 | Frozen seek bar preview snapshot | `KSeekFrozenTime` |
-| Empty, notice, error, loading, toast | `KEmpty`, `KEmptyPage`, `KInlineNotice`, `KErrorAction`, `KHintCard`, `KStreamingDots`, `KSkeletonLine`, `showAppSnackBar` (`persistent` stays with a ✕; `showAppSnackBarOn` also takes a second action, the two then on their own row under the message; Esc closes it on desktop; only the first tap counts and a message too tall for the window scrolls), `showCountdownSnackBar` |
+| Empty, notice, error, loading, toast | `KEmpty`, `KEmptyPage`, `KInlineNotice` (with a second button or a ×, the buttons sit in a row under the text at the end edge), `KErrorAction`, `KHintCard`, `KStreamingDots`, `KSkeletonLine`, `showAppSnackBar` (`persistent` stays with a ✕; `showAppSnackBarOn` also takes a second action, the two then on their own row under the message; Esc closes it on desktop; only the first tap counts and a message too tall for the window scrolls), `showCountdownSnackBar` |
 | Icon, text and buttons on one line, the buttons below when the text gets narrow | `KMinTextRow` |
 | A card floating over the end of a body, above a bottom bar, its height the body's bottom padding | `KFloatingOverBody` |
 | One line cut at its start (a host: the end names the site) | `KTailText` |
