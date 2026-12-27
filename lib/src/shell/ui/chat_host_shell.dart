@@ -1,7 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show VoidCallback;
-
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -33,13 +32,10 @@ String? pageUnderChat(GoRouter router) {
 }
 
 /// Shows the phone's chat page once: pushed when it is not open, brought back
-/// to the top when it is already below other pages, left alone when it is on
-/// top.
+/// to the top when pages or sheets are over it, left alone when it is on top.
 void openChatPage(GoRouter router) {
-  if (chatPageOnTop(router)) return;
   if (chatPageInStack(router)) {
-    // Pages (a sheet's route, a detail) were pushed over the chat: pop them.
-    // maybePop respects the pages' own guards (an unsaved edit): stop when
+    // maybePop respects the routes' own guards (an unsaved edit): stop when
     // one refuses.
     unawaited(_popToChat(router));
     return;
@@ -49,9 +45,22 @@ void openChatPage(GoRouter router) {
 
 Future<void> _popToChat(GoRouter router) async {
   final navigator = router.routerDelegate.navigatorKey.currentState;
-  while (navigator != null && !chatPageOnTop(router) && router.canPop()) {
+  while (navigator != null &&
+      (!chatPageOnTop(router) || _sheetOnTop(navigator))) {
     if (!await navigator.maybePop()) return;
   }
+}
+
+/// Whether a sheet or dialog covers the top page: go_router does not list
+/// those, only the navigator does.
+bool _sheetOnTop(NavigatorState navigator) {
+  Route<dynamic>? top;
+  // Stops at the first route: nothing is popped.
+  navigator.popUntil((route) {
+    top = route;
+    return true;
+  });
+  return top != null && top!.settings is! Page;
 }
 
 /// The shell's [ChatHost]: the chat is the right panel on desktop and a page

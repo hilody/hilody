@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/hilody.dart';
@@ -11,6 +13,7 @@ import 'package:hilody/src/ai/ui/composer/composer.dart';
 import 'package:hilody/src/library/domain/ask_ai_target.dart';
 import 'package:hilody/src/library/ui/menus/ask_ai_entry.dart';
 import 'package:hilody/src/shell/state/right_panel.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../ai/ui/support/chat_ui_support.dart';
@@ -125,6 +128,30 @@ void main() {
       ],
       [ChipKind.nowPlaying, ChipKind.song],
     );
+  });
+
+  testWidgets('asking from a sheet over the chat closes the sheet first', (
+    tester,
+  ) async {
+    final container = await _pumpApp(tester, width: 400);
+    await _ask(tester, container, const AskAiTarget.nowPlaying());
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    // The chat's queue sheet: a route go_router does not list.
+    unawaited(
+      showKSheet<void>(
+        tester.element(find.byType(ChatSurface)),
+        builder: (context) =>
+            const SizedBox(height: 200, child: Text('the queue')),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await _ask(tester, container, _song, from: find.text('the queue'));
+
+    expect(find.text('the queue'), findsNothing);
+    expect(_stack(container).last, '/chat');
+    expect(_composerFocused(tester), isTrue);
   });
 
   testWidgets('asking twice for the same thing attaches one chip', (
