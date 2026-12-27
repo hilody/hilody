@@ -1,6 +1,7 @@
 import 'package:flutter/rendering.dart' show RenderViewport;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/ui/mini_player.dart';
 import 'package:hilody/src/router/state/router_provider.dart';
@@ -11,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../library/ui/support/ui_harness.dart' show unmountApp;
 import '../support/app_harness.dart';
+import '../support/bottom_bar_finders.dart';
 import 'support/wide_dock_support.dart';
 
 Future<ProviderContainer> _pump(WidgetTester tester) async {
@@ -73,6 +75,22 @@ Future<ProviderContainer> _pumpSettings(
 /// The bottom padding the page on top sees.
 double _inset(WidgetTester tester) =>
     MediaQuery.paddingOf(tester.element(find.byType(Scaffold).last)).bottom;
+
+/// Goes to a page without the dock and starts the way back: the first frame.
+Future<void> _leaveAndReturn(WidgetTester tester, ProviderContainer c) async {
+  final router = c.read(routerProvider);
+  router.push('/settings/about');
+  await tester.pumpAndSettle();
+  expect(find.byType(MobileDock), findsNothing);
+  router.pop();
+  await tester.pump();
+}
+
+void _reduceMotion(WidgetTester tester) {
+  tester.platformDispatcher.accessibilityFeaturesTestValue =
+      const FakeAccessibilityFeatures(disableAnimations: true);
+  addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+}
 
 void main() {
   testWidgets('a notice goes down and up with the dock, one gap above it on '
@@ -152,6 +170,103 @@ void main() {
           .bottom,
       0,
     );
+    await unmountApp(tester);
+  });
+
+  testWidgets('back from a page without it, the dock rises from halfway and '
+      'fades in, its height and the padding whole at once', (tester) async {
+    final c = await _pumpSettings(tester);
+    final mini = tester.getRect(find.byType(MiniPlayer));
+    final bar = tester.getRect(bottomBar());
+    final height = tester.getSize(find.byType(MobileDock));
+    final inset = _inset(tester);
+    final rise = (800 - mini.top) / 2;
+    double opacity() => tester
+        .widget<Opacity>(
+          find.ancestor(of: bottomBar(), matching: find.byType(Opacity)).first,
+        )
+        .opacity;
+
+    await _leaveAndReturn(tester, c);
+    expect(
+      tester.getRect(find.byType(MiniPlayer)),
+      mini.shift(Offset(0, rise)),
+    );
+    expect(tester.getRect(bottomBar()), bar.shift(Offset(0, rise)));
+    expect(tester.getSize(find.byType(MobileDock)), height);
+    expect(_inset(tester), inset);
+
+    await tester.pump(const Duration(milliseconds: 175));
+    expect(
+      tester.getRect(find.byType(MiniPlayer)).top,
+      moreOrLessEquals(mini.top + rise / 8, epsilon: 0.5),
+    );
+    await tester.pump(const Duration(milliseconds: 180));
+    expect(tester.getRect(find.byType(MiniPlayer)), mini);
+    expect(tester.getRect(bottomBar()), bar);
+    expect(opacity(), 1);
+    await unmountApp(tester);
+  });
+
+  testWidgets('it takes a tap on the way up', (tester) async {
+    final c = await _pumpSettings(tester);
+    final rest = tester.getRect(bottomBar());
+    await _leaveAndReturn(tester, c);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.getRect(bottomBar()).top, greaterThan(rest.top));
+    await tester.tap(bottomBarButtons().first);
+    await tester.pumpAndSettle();
+    expect(
+      c.read(routerProvider).routerDelegate.currentConfiguration.uri.path,
+      '/',
+    );
+    await unmountApp(tester);
+  });
+
+  testWidgets('Now Playing opened on the way up takes off from where the mini '
+      'player is', (tester) async {
+    final c = await _pumpSettings(tester);
+    final rest = tester.getRect(find.byType(MiniPlayer));
+    await _leaveAndReturn(tester, c);
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.tap(find.byType(MiniPlayer));
+    await tester.pumpAndSettle();
+    expect(c.read(nowPlayingPanelProvider).open, isTrue);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.byType(MiniPlayer)), rest);
+    await unmountApp(tester);
+  });
+
+  testWidgets('reduced motion: back at once', (tester) async {
+    _reduceMotion(tester);
+    final c = await _pumpSettings(tester);
+    final mini = tester.getRect(find.byType(MiniPlayer));
+    await _leaveAndReturn(tester, c);
+    expect(tester.getRect(find.byType(MiniPlayer)), mini);
+    await unmountApp(tester);
+  });
+
+  testWidgets('no rise for another tab, the keyboard closing or a song '
+      'starting', (tester) async {
+    final c = await _pump(tester);
+    final mini = tester.getRect(find.byType(MiniPlayer));
+    Future<void> inPlace(String what) async {
+      await tester.pump();
+      expect(tester.getRect(find.byType(MiniPlayer)), mini, reason: what);
+      await tester.pumpAndSettle();
+    }
+
+    c.read(routerProvider).go('/beta');
+    await inPlace('tab');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await inPlace('keyboard');
+    c.read(songFlagProvider.notifier).set(false);
+    await tester.pumpAndSettle();
+    c.read(songFlagProvider.notifier).set(true);
+    await inPlace('song');
     await unmountApp(tester);
   });
 }

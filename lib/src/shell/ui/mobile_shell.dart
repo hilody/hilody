@@ -75,8 +75,27 @@ class MobileShell extends ConsumerStatefulWidget {
   ConsumerState<MobileShell> createState() => _MobileShellState();
 }
 
-class _MobileShellState extends ConsumerState<MobileShell> {
+class _MobileShellState extends ConsumerState<MobileShell>
+    with SingleTickerProviderStateMixin {
   final _dockRoom = DockRoom();
+
+  /// Runs when the dock comes back from a page without it.
+  late final _arrive = AnimationController(
+    vsync: this,
+    duration: KMotion.dockArrive,
+    value: 1,
+  );
+  late final _arrival = CurvedAnimation(
+    parent: _arrive,
+    curve: KMotion.dockArriveCurve,
+  );
+
+  /// Whether the last build was on a page below Settings, and had the strip.
+  bool _onChild = false;
+  bool _hadStrip = false;
+
+  /// The strip was on the page left: it does not arrive again.
+  bool _stripStays = false;
 
   final _panelKey = GlobalKey<MobilePlayerPanelState>();
   final _cardKey = GlobalKey();
@@ -88,6 +107,8 @@ class _MobileShellState extends ConsumerState<MobileShell> {
 
   @override
   void dispose() {
+    _arrival.dispose();
+    _arrive.dispose();
     _pageSnapshot.dispose();
     super.dispose();
   }
@@ -298,6 +319,12 @@ class _MobileShellState extends ConsumerState<MobileShell> {
     final hasStrip =
         webPage && (!settingsChild || PluginPaths.isPluginPage(location));
     final dockIsEmpty = !(showSelection || showMini || showBar || hasStrip);
+    if (_onChild && !settingsChild) {
+      _stripStays = _hadStrip;
+      if (!MediaQuery.disableAnimationsOf(context)) _arrive.forward(from: 0);
+    }
+    _onChild = settingsChild;
+    _hadStrip = hasStrip;
     // An expanded selection panel answers Back by collapsing (its own
     // listener); the shell claims Back too so predictive back reaches it.
     final panelExpanded =
@@ -471,6 +498,8 @@ class _MobileShellState extends ConsumerState<MobileShell> {
                         : DockSlot(
                             room: _dockRoom,
                             child: MobileDock(
+                              arrival: _arrival,
+                              stripStays: _stripStays,
                               hidden:
                                   MediaQuery.viewInsetsOf(context).bottom > 0,
                               topInset: MediaQuery.paddingOf(context).top,

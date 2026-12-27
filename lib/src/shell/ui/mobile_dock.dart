@@ -45,6 +45,8 @@ class MobileDock extends StatelessWidget {
     this.hidden = false,
     this.topInset = 0,
     this.miniPlayerHeight = 0,
+    this.arrival = kAlwaysCompleteAnimation,
+    this.stripStays = false,
   });
 
   /// The selection slot. It stays mounted while empty (its Back listener
@@ -64,6 +66,11 @@ class MobileDock extends StatelessWidget {
   /// Height of [miniPlayer] when shown.
   final double miniPlayerHeight;
 
+  /// 0 to 1 while the dock comes back: every block rises into its place and
+  /// fades in, but a strip that [stripStays].
+  final Animation<double> arrival;
+  final bool stripStays;
+
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
@@ -82,6 +89,17 @@ class MobileDock extends StatelessWidget {
         (hasBar ? KLayout.bottomBar : 0) +
         (hasStrip && (hasMini || hasBar) ? dockGap : 0) +
         (hasMini && hasBar ? dockGap : 0);
+    // Half of the way from the top of what arrives to the screen edge.
+    final rise =
+        (rowHeight +
+            bottomGap -
+            (hasStrip && stripStays ? dockStripHeight + dockGap : 0)) /
+        2;
+    Widget arriving(Widget child, {bool stays = false}) => _Arriving(
+      arrival: stays ? kAlwaysCompleteAnimation : arrival,
+      rise: rise,
+      child: child,
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
         // Fixed blocks, their gaps and the panel header: what the cap never
@@ -122,31 +140,40 @@ class MobileDock extends StatelessWidget {
                       if (selection != null)
                         Flexible(
                           key: const ValueKey('dock-selection'),
-                          child: KDockFollow(child: selection!),
+                          child: arriving(KDockFollow(child: selection!)),
                         ),
                       if (hasSelection && hasBlock)
                         const SizedBox(height: dockGap),
                       if (hasStrip)
-                        _Folding(
+                        KeyedSubtree(
                           key: const ValueKey('dock-strip'),
-                          fold: fold,
-                          drop: miniDrop + KSpace.x6,
-                          leaves: true,
-                          child: SizedBox(
-                            height: dockStripHeight,
-                            child: strip,
+                          child: arriving(
+                            _Folding(
+                              fold: fold,
+                              drop: miniDrop + KSpace.x6,
+                              leaves: true,
+                              child: SizedBox(
+                                height: dockStripHeight,
+                                child: strip,
+                              ),
+                            ),
+                            stays: stripStays,
                           ),
                         ),
                       if (hasStrip && (hasMini || hasBar))
                         const SizedBox(height: dockGap),
                       if (hasMini)
-                        _Folding(
+                        KeyedSubtree(
                           key: const ValueKey('dock-mini'),
-                          fold: fold,
-                          drop: miniDrop,
-                          child: SizedBox(
-                            height: miniPlayerHeight,
-                            child: miniPlayer,
+                          child: arriving(
+                            _Folding(
+                              fold: fold,
+                              drop: miniDrop,
+                              child: SizedBox(
+                                height: miniPlayerHeight,
+                                child: miniPlayer,
+                              ),
+                            ),
                           ),
                         ),
                       if (hasMini && hasBar)
@@ -155,12 +182,16 @@ class MobileDock extends StatelessWidget {
                           height: dockGap,
                         ),
                       if (hasBar)
-                        _Folding(
+                        KeyedSubtree(
                           key: const ValueKey('dock-bar'),
-                          fold: fold,
-                          drop: KLayout.bottomBar + bottomGap,
-                          leaves: true,
-                          child: bottomBar!,
+                          child: arriving(
+                            _Folding(
+                              fold: fold,
+                              drop: KLayout.bottomBar + bottomGap,
+                              leaves: true,
+                              child: bottomBar!,
+                            ),
+                          ),
                         ),
                     ],
                   ),
@@ -172,6 +203,29 @@ class MobileDock extends StatelessWidget {
       },
     );
   }
+}
+
+/// A block of a returning dock: [rise] below its place and clear at 0.
+class _Arriving extends StatelessWidget {
+  const _Arriving({
+    required this.arrival,
+    required this.rise,
+    required this.child,
+  });
+
+  final Animation<double> arrival;
+  final double rise;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: arrival,
+    child: child,
+    builder: (context, child) => Transform.translate(
+      offset: Offset(0, (1 - arrival.value) * rise),
+      child: Opacity(opacity: arrival.value, child: child),
+    ),
+  );
 }
 
 /// A block of a folding dock, moved [drop] down when folded. One that [leaves]
