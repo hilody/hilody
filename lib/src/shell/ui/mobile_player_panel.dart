@@ -23,8 +23,8 @@ import 'mobile_player_panel_layers.dart';
 import 'mobile_player_panel_pill.dart';
 
 /// Hosts Now Playing inside [MobileShell] as a single panel (value 0 = mini
-/// player card or floating pill, 1 = Now Playing) that follows the finger, flies the four shared
-/// pieces and settles with a spring.
+/// player card or floating pill, 1 = Now Playing) that follows the finger,
+/// flies the four shared pieces and settles with a spring.
 class MobilePlayerPanel extends ConsumerStatefulWidget {
   const MobilePlayerPanel({
     super.key,
