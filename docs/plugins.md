@@ -463,7 +463,8 @@ where there is a WebView). It opens `cookie_dialog.dart`: every cookie of
   and every parent domain, and a changed cookie is written as a new one.
 - **Read back.** A wrong domain deletes nothing and says nothing, so after Save
   or Clear all the jar is read again and a difference is shown in the box.
-- **Clear all** (also an emptied box, after the same question) removes, on
+- **Clear all** (also an emptied box, after the same question; offered with no
+  cookie too, a site may keep localStorage only) removes, on
   Android, everything the WebView keeps for the registrable domain of `webPage`
   (`youtube.com` for `music.youtube.com`: cookies, storage, caches). On iOS it
   removes the cookies of the host and the localStorage of the registrable

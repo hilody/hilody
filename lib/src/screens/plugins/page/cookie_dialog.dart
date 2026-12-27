@@ -173,7 +173,8 @@ class _CookieDialogState extends State<_CookieDialog>
             actionsAlignment: MainAxisAlignment.spaceBetween,
             actions: [
               TextButton(
-                onPressed: busy || nothing ? null : _clear,
+                // Never off for an empty jar: a site may keep localStorage only.
+                onPressed: busy ? null : _clear,
                 child: Text(l10n.pluginsCookieClearAll),
               ),
               OverflowBar(

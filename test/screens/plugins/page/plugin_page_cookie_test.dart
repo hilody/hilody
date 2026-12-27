@@ -175,13 +175,15 @@ void main() {
     expect(find.text('$_host · None yet'), findsOneWidget);
   });
 
-  testWidgets('with no cookie the box has nothing to save or clear', (
+  testWidgets('with no cookie nothing to save, but the site can be cleared', (
     tester,
   ) async {
-    await _pump(tester, cookies: const []);
+    final store = await _pump(tester, cookies: const []);
     await _open(tester);
     expect(_enabled(tester, FilledButton, 'Save'), isFalse);
-    expect(_enabled(tester, TextButton, 'Clear all'), isFalse);
+    await _tap(tester, 'Clear all');
+    await _tap(tester, 'Clear');
+    expect(store.clearedStorage, [Uri.parse('https://$_host')]);
   });
 
   testWidgets('what the system kept is reported, without the values', (
