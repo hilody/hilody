@@ -61,20 +61,17 @@ class KSweepMark {
 }
 
 /// Scripts and marks that stand taller than plain letters.
-final _tall = RegExp(
-  r'[\u00C0-\u024F\u0590-\u08FF\u1E00-\u1EFF\u3040-\u9FFF\uAC00-\uD7AF'
-  r'\uF900-\uFAFF\p{M}\p{Extended_Pictographic}]',
-  unicode: true,
-);
+const _tallLetters =
+    r'[\u00C0-\u024F\u0590-\u08FF\u1E00-\u1EFF\u3040-\u9FFF\uAC00-\uD7AF'
+    r'\uF900-\uFAFF\p{M}\p{Extended_Pictographic}]';
+final _tall = RegExp(_tallLetters, unicode: true);
 
 /// Chinese and Japanese, whose letters fill their boxes.
 final _cjk = RegExp(r'[\u3040-\u9FFF\uF900-\uFAFF]');
 
 /// A grapheme drawn as a picture of its own colours.
-final _picture = RegExp(
-  r'[\p{Extended_Pictographic}\p{Regional_Indicator}]',
-  unicode: true,
-);
+const _pictographs = r'[\p{Extended_Pictographic}\p{Regional_Indicator}]';
+final _picture = RegExp(_pictographs, unicode: true);
 
 /// A caret that stands after the last span [KTextSweep] has reached: before the
 /// first span until then, after the last one without a position. Left of its
