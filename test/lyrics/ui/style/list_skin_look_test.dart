@@ -622,6 +622,7 @@ void main() {
           reveal: LyricsReveal.type,
           activeLine: CodeActiveLine.marker,
           activeWord: pill,
+          statement: (head: '', open: '"', close: '"', tail: ');'),
         ),
       ),
       lyrics: _timed,
@@ -659,6 +660,7 @@ void main() {
     for (final (line, reveal, ground, held) in [
       (CodeActiveLine.none, null, null, false),
       (CodeActiveLine.fill, null, null, true),
+      (CodeActiveLine.fill, LyricsReveal.type, null, true),
       (CodeActiveLine.none, null, dark, true),
       (CodeActiveLine.none, LyricsReveal.type, null, false),
       (CodeActiveLine.none, LyricsReveal.type, dark, true),
