@@ -452,7 +452,9 @@ the previous availability. Errors are reported through `DictStatus`.
     translation stays beside the words. Words with times go by the row the
     voice is on; any other text by the share of the line's time that has passed
     (`lyricRollRange`). Only such a line runs the clock without word times.
-    With animations off rows jump and nothing is swept.
+    With animations off rows jump and nothing is swept, unless a list skin
+    marks the word being sung (`activeWord`): the clock then runs, on the deck
+    and on the lyrics screen, and each word lights at once.
   - **Lyrics without times (`deck_plain.dart`):** the first five lines stand
     still under the name "Lyrics without times", each with its translation
     (the translation instead of it with "replace line"), two lines and no

@@ -184,6 +184,7 @@ ignored.
 | `dark.colors` | keys of `colors` laid over it in the dark theme | one set for both |
 | `texture` | `halo` \| `scanlines` \| `dots`; `ruled` \| `guides` need `type` | none |
 | `glow` | number 0 to 8 (clamped): the words of the sung line glow once sung (typed) to their end | 0 |
+| `activeWord` | `{ "color", "mark", "markColor" }`, each optional: how the word being sung is told apart, in lyrics with word times only. `mark` is `none` \| `pill` (a rounded ground behind the word) \| `underline`; `color` and `markColor` are a theme role or `#rrggbb`; `markColor` is the accent without one and needs a `mark` | the word as the sung ones |
 | `gap` | `notes` \| `dots` (three dots filling, with the seconds left; empty under 3 seconds and at the end of the song). Not with `type`, which keeps its own cells | `notes` |
 
 On a ground of its own a list skin keeps its words readable: the sung line,
@@ -192,6 +193,18 @@ what of it is not sung yet, the translation and the reading read at least
 reading are in `colors.comment` and are not swept. On the deck the sung line is
 of `colors.text`; with `colors.primary` alone it is of that colour, moved
 towards the app's text until it reads.
+
+The word being sung is the last one that has started, held over a rest until
+the next; the last word of a line lets go at its end. The mark moves at once.
+Emoji keep their colours, readings above a word take them with it. It is read
+against `markColor` on a pill (without a `color` the letters are the line's, or
+black or white), and against the grounds otherwise, at 4.5 : 1, its unsung part
+too; a bar must read 3 : 1. A colour that fails is dropped: `markColor` first,
+then `color`. The reader warns of fixed colours, and the same rule is applied
+where the words are drawn, for theme roles and the cover's ground. With
+animations off each word lights at once; typed code is then whole, with no word
+marked. With `activeWord`, the `marker` of typed code is drawn behind each row
+whole.
 
 Only with `"reveal": "type"`:
 
