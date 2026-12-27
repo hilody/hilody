@@ -34,8 +34,8 @@ class SongInfoOpen extends SongInfoResult {
 }
 
 /// The info route last opened. While it is on top a second swipe or tap
-/// opens nothing; one left under other pages makes way for the new one. a route whose navigator is gone is not active, so this
-/// cannot stay stuck.
+/// opens nothing; one left under other pages makes way for the new one. A
+/// route whose navigator is gone is not active, so this cannot stay stuck.
 Route<dynamic>? _openRoute;
 
 /// Opens the info of [info] straight (a swipe, Alt+Enter): no menu below, so
