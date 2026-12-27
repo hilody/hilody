@@ -41,8 +41,8 @@ Future<void> deleteAccount(
   final leaving = source != null && !source.traits.scansIntoLibrary
       ? l.cloudSubLeaving(n)
       : l.cloudLeaving(n);
-  // An account without a source cannot be added again.
-  final retained = source == null
+  // An account without a usable source cannot be added again now.
+  final retained = ref.read(cloudSourceBlockProvider(account.kind)) != null
       ? l.cloudRetainedUnsupported
       : l.cloudRetained;
   final body = total == 0
@@ -50,8 +50,9 @@ Future<void> deleteAccount(
       : leavingCount == 0
       ? retained
       : '$leaving. $retained';
+  final safe = entry?.signOut?.kept?.call(context) ?? l.cloudSafe;
   final Widget details = switch (ref.read(localCopiesUiProvider)?.removalNote) {
-    null => Text(l.cloudSafe),
+    null => Text(safe),
     final note => Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -64,7 +65,7 @@ Future<void> deleteAccount(
               ) ??
               const SizedBox.shrink(),
         ),
-        Text(l.cloudSafe),
+        Text(safe),
       ],
     ),
   };
@@ -132,21 +133,26 @@ Future<void> deleteAccount(
     removed = await remove();
   } else {
     final busy = ValueNotifier(false);
-    final answer = await showKDialog<bool>(
+    Future<bool>? removal;
+    await showKDialog<void>(
       context,
       busy: busy,
       builder: (_) => _SignOutDeleteDialog(
         title: l.cloudDeleteTitle(account.name),
+        lead: entry?.signOut?.lead?.call(context),
         message: body,
         details: details,
         cancelLabel: l.scanSetupSheetCancel,
         confirmLabel: l.cloudDelete,
         busy: busy,
-        run: remove,
+        run: () => removal = remove(),
       ),
     );
-    if (answer == null) return;
-    removed = answer;
+    // Not the answer of the dialog: it may have closed before the removal
+    // ended.
+    final started = removal;
+    if (started == null) return;
+    removed = await started;
   }
   if (!removed) return;
   // Said even when the page is gone: only this tells how to end the session.
@@ -155,6 +161,8 @@ Future<void> deleteAccount(
       showAppSnackBarOn(
         messenger,
         '${l.cloudDeleted(account.name)}. $signOutFailed',
+        // Time to read what to do.
+        duration: const Duration(seconds: 10),
       );
     }
     if (nav.mounted && route?.isCurrent == true) nav.pop();
@@ -178,6 +186,7 @@ Future<void> deleteAccount(
 class _SignOutDeleteDialog extends StatefulWidget {
   const _SignOutDeleteDialog({
     required this.title,
+    required this.lead,
     required this.message,
     required this.details,
     required this.cancelLabel,
@@ -187,6 +196,7 @@ class _SignOutDeleteDialog extends StatefulWidget {
   });
 
   final String title;
+  final String? lead;
   final String message;
   final Widget details;
   final String cancelLabel;
@@ -201,17 +211,22 @@ class _SignOutDeleteDialog extends StatefulWidget {
 }
 
 class _SignOutDeleteDialogState extends State<_SignOutDeleteDialog> {
+  /// Longer than the sign out and the keyring take. The removal goes on after
+  /// it (it may wait for a scan to stop) and its result is still shown.
+  static const _longest = Duration(seconds: 10);
+
   Future<void> _confirm() async {
     if (widget.busy.value) return;
     setState(() => widget.busy.value = true);
-    final removed = await widget.run();
+    await widget.run().timeout(_longest, onTimeout: () => false);
     widget.busy.value = false;
-    if (mounted) Navigator.of(context).pop(removed);
+    if (mounted) Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
     final busy = widget.busy.value;
+    // reuse-ok: raw-alert-dialog: the box of confirmAction, with a busy button
     return AlertDialog(
       scrollable: true,
       title: Text(widget.title),
@@ -219,7 +234,11 @@ class _SignOutDeleteDialogState extends State<_SignOutDeleteDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: KSpace.x3,
-        children: [KHeartText(widget.message), widget.details],
+        children: [
+          if (widget.lead case final lead?) Text(lead),
+          KHeartText(widget.message),
+          widget.details,
+        ],
       ),
       actions: [
         TextButton(

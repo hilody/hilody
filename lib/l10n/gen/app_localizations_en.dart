@@ -17427,6 +17427,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Hilody has not been able to check Pro again for 30 days.';
 
   @override
+  String get cloudLockedLapsedNoAccount =>
+      'Connect to the internet and open Hilody again to go on.';
+
+  @override
   String cloudLockedLapsedMessage(String name) {
     return 'Connect to the internet and open Hilody again to go on, without signing in to $name again. Downloaded songs still play. Your $name accounts and the songs in your Library stay.';
   }

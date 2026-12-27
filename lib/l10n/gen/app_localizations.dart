@@ -24208,6 +24208,12 @@ abstract class AppLocalizations {
   /// **'Hilody has not been able to check Pro again for 30 days.'**
   String get cloudLockedLapsedTitle;
 
+  /// No description provided for @cloudLockedLapsedNoAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to the internet and open Hilody again to go on.'**
+  String get cloudLockedLapsedNoAccount;
+
   /// No description provided for @cloudLockedLapsedMessage.
   ///
   /// In en, this message translates to:

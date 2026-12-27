@@ -16130,6 +16130,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Hilody chưa kiểm tra lại được Pro trong 30 ngày qua.';
 
   @override
+  String get cloudLockedLapsedNoAccount =>
+      'Nối mạng rồi mở lại Hilody để dùng tiếp.';
+
+  @override
   String cloudLockedLapsedMessage(String name) {
     return 'Nối mạng rồi mở lại Hilody để dùng tiếp, không phải đăng nhập lại $name. Bài đã giữ trên máy vẫn nghe được. Tài khoản $name và bài trong Thư viện giữ nguyên.';
   }

@@ -305,6 +305,112 @@ void main() {
     }
   }
 
+  Future<(_SignOutRepo, String)> askDelete(
+    WidgetTester t,
+    Future<void> server, {
+    bool ended = true,
+    bool songs = false,
+    ProFeature? requiredFeature,
+  }) async {
+    final uid = await f.add();
+    if (songs) {
+      final source = (await f.repo.accounts.live(uid)).source;
+      await addTrack(f.db, source.id, locator: 'a.mp3');
+    }
+    final repo = _SignOutRepo(f, server, ended);
+    await start(
+      t,
+      kind: 'webdav',
+      target: uid,
+      registry: _signOutRegistry(requiredFeature: requiredFeature),
+      repoOverride: repo,
+      realSongCount: songs,
+    );
+    await tap(t, 'Xoá tài khoản');
+    return (repo, uid);
+  }
+
+  testWidgets('a failed removal closes the question and says no sign out', (
+    t,
+  ) async {
+    final gate = Completer<void>();
+    final (_, uid) = await askDelete(t, gate.future);
+    await t.tap(find.byType(KDestructiveButton));
+    await t.pump();
+    gate.completeError(StateError('no'));
+    await t.pumpAndSettle();
+    expect(find.byType(KDestructiveButton), findsNothing);
+    expect(find.text('Không thực hiện được thao tác'), findsOneWidget);
+    expect(find.textContaining('đăng xuất'), findsNothing);
+    expect((await f.repo.accounts.live(uid)).source.deletedAt, isNull);
+  });
+
+  testWidgets('Back waits, but a removal that hangs does not keep the app', (
+    t,
+  ) async {
+    final gate = Completer<void>();
+    final (repo, _) = await askDelete(t, gate.future, ended: false);
+    await t.tap(find.byType(KDestructiveButton));
+    await t.pump();
+    await t.binding.handlePopRoute();
+    await t.pump(const Duration(seconds: 9));
+    expect(find.byType(KDestructiveButton), findsOneWidget);
+    await t.pump(const Duration(seconds: 2));
+    await t.pumpAndSettle();
+    expect(find.byType(KDestructiveButton), findsNothing);
+    expect(find.textContaining('Đã xoá'), findsNothing);
+
+    gate.complete();
+    await t.pumpAndSettle();
+    expect(repo.removes, 1);
+    expect(find.textContaining('Tắt phiên ở Thiết bị.'), findsOneWidget);
+    // Long enough to read it.
+    await t.pump(const Duration(seconds: 7));
+    expect(find.textContaining('Tắt phiên ở Thiết bị.'), findsOneWidget);
+  });
+
+  testWidgets('leaving the page meanwhile still tells how to end the session', (
+    t,
+  ) async {
+    final gate = Completer<void>();
+    await askDelete(t, gate.future, ended: false);
+    await t.tap(find.byType(KDestructiveButton));
+    await t.pump();
+    router.go('/online');
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    expect(find.byType(KDestructiveButton), findsNothing);
+
+    gate.complete();
+    await t.pumpAndSettle();
+    expect(find.textContaining('Tắt phiên ở Thiết bị.'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  for (final locked in [false, true]) {
+    testWidgets('the source words the delete question, locked $locked', (
+      t,
+    ) async {
+      await askDelete(
+        t,
+        Future.value(),
+        songs: true,
+        requiredFeature: locked ? const ProFeature('third') : null,
+      );
+      final lead = find.text('Hilody đăng xuất khỏi máy chủ.');
+      final songs = find.bySemanticsLabel(RegExp('1 bài rời thư viện'));
+      final kept = find.text('App kia không đổi.');
+      expect(t.getTopLeft(lead).dy, lessThan(t.getTopLeft(songs).dy));
+      expect(t.getTopLeft(songs).dy, lessThan(t.getTopLeft(kept).dy));
+      expect(find.textContaining('trên server'), findsNothing);
+      // No account can be added while the source is locked.
+      expect(
+        find.bySemanticsLabel(RegExp('cho tới khi bạn thêm lại')),
+        locked ? findsNothing : findsOneWidget,
+      );
+    });
+  }
+
   test('HTTP warning excludes private addresses and loopback', () {
     for (final host in [
       '192.168.1.1',
@@ -2186,7 +2292,7 @@ class _Sync implements CloudSyncController {
 }
 
 /// The app's sources, with the folder one signing out of a server session.
-ExtensionRegistry _signOutRegistry() {
+ExtensionRegistry _signOutRegistry({ProFeature? requiredFeature}) {
   final base = testCloudRegistry.cloudSource('webdav')!;
   return ExtensionRegistry()..addCloudSource(
     CloudSourceEntry(
@@ -2197,7 +2303,10 @@ ExtensionRegistry _signOutRegistry() {
       hint: base.hint,
       emptyText: base.emptyText,
       accountPage: base.accountPage,
+      requiredFeature: requiredFeature,
       signOut: CloudSignOutTexts(
+        lead: (_) => 'Hilody đăng xuất khỏi máy chủ.',
+        kept: (_) => 'App kia không đổi.',
         failed: (_) => 'Tắt phiên ở Thiết bị.',
         done: (_, name) => 'Đã xoá “$name” và đăng xuất',
       ),

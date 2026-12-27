@@ -376,10 +376,22 @@ class FolderInsert {
   final WidgetBuilder builder;
 }
 
-/// What the app says after deleting an account of a source whose sign-in is a
+/// What the app says when deleting an account of a source whose sign-in is a
 /// session at a server.
 class CloudSignOutTexts {
-  const CloudSignOutTexts({required this.failed, this.done});
+  const CloudSignOutTexts({
+    required this.failed,
+    this.done,
+    this.lead,
+    this.kept,
+  });
+
+  /// The first paragraph of the delete question. Null = none.
+  final String Function(BuildContext context)? lead;
+
+  /// The last line of the delete question: what stays at the server. Null =
+  /// the common one.
+  final String Function(BuildContext context)? kept;
 
   /// The sentence after "account deleted" when the session may still be alive:
   /// how the user ends it.
@@ -403,6 +415,7 @@ class CloudSourceEntry {
     this.folderInserts,
     this.sharesWithAi = true,
     this.signOut,
+    this.lapsedText,
   });
 
   final CloudSource source;
@@ -440,4 +453,9 @@ class CloudSourceEntry {
   /// Null = deleting an account says nothing about signing out. With it, the
   /// delete question stays open while the server is asked.
   final CloudSignOutTexts? signOut;
+
+  /// The whole text under the title of the locked page when Pro could not be
+  /// checked again in time and an account is kept: how to go on without a new
+  /// sign-in. Null = the common one.
+  final String Function(BuildContext context)? lapsedText;
 }

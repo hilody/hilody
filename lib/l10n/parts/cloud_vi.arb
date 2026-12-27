@@ -374,6 +374,7 @@
     }
   },
   "cloudLockedLapsedTitle": "Hilody chưa kiểm tra lại được Pro trong 30 ngày qua.",
+  "cloudLockedLapsedNoAccount": "Nối mạng rồi mở lại Hilody để dùng tiếp.",
   "cloudLockedLapsedMessage": "Nối mạng rồi mở lại Hilody để dùng tiếp, không phải đăng nhập lại {name}. Bài đã giữ trên máy vẫn nghe được. Tài khoản {name} và bài trong Thư viện giữ nguyên.",
   "@cloudLockedLapsedMessage": {
     "placeholders": {

@@ -374,6 +374,7 @@
     }
   },
   "cloudLockedLapsedTitle": "Hilody has not been able to check Pro again for 30 days.",
+  "cloudLockedLapsedNoAccount": "Connect to the internet and open Hilody again to go on.",
   "cloudLockedLapsedMessage": "Connect to the internet and open Hilody again to go on, without signing in to {name} again. Downloaded songs still play. Your {name} accounts and the songs in your Library stay.",
   "@cloudLockedLapsedMessage": {
     "placeholders": {

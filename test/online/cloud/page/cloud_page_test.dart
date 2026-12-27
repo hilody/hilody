@@ -696,6 +696,47 @@ void main() {
     }
   }
 
+  for (final kept in [true, false]) {
+    testWidgets('a lapsed source, account kept $kept, asks for no sign-in', (
+      tester,
+    ) async {
+      final locked = ValueNotifier(true);
+      addTearDown(locked.dispose);
+      final base = testCloudRegistry.cloudSource('subsonic')!;
+      await _pumpRoot(
+        tester,
+        accounts: [if (kept) _account('a', 'subsonic', 'Home')],
+        registry: ExtensionRegistry()
+          ..addCloudSource(
+            CloudSourceEntry(
+              source: base.source,
+              name: base.name,
+              shortName: base.shortName,
+              icon: base.icon,
+              hint: base.hint,
+              emptyText: base.emptyText,
+              accountPage: base.accountPage,
+              lapsedText: (_) => 'Không phải dán lại mã.',
+            ),
+          ),
+        overrides: [
+          cloudLockOverride(locked),
+          cloudSourceLapsedProvider.overrideWith((ref, kind) => true),
+        ],
+      );
+      expect(find.textContaining('chưa kiểm tra lại được Pro'), findsOneWidget);
+      expect(
+        find.text(
+          kept
+              ? 'Không phải dán lại mã.'
+              : 'Nối mạng rồi mở lại Hilody để dùng tiếp.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('ăng nhập'), findsNothing);
+    });
+  }
+
   testWidgets('a locked source without an account offers nothing to add', (
     tester,
   ) async {

@@ -379,7 +379,10 @@ For a source with `CloudSourceTraits.loginInKeyring`; Subsonic and WebDAV keep
 - **Telling the user (`CloudSourceEntry.signOut`, optional):** with it the
   delete question stays open and busy while `remove` runs, and the message
   afterwards says how to end the session (`failed`) when `remove` answered
-  false, or `done` when it ended. Without it the question closes at once.
+  false, or `done` when it ended. The question closes after 10 seconds even
+  when `remove` still runs; the message comes when it ends. `lead` and `kept`
+  are the source's own first and last lines of the question. Without `signOut`
+  the question closes at once.
 - **A page of the source** borrows the account's connection with
   `withCloudAccount`, and shows `AccountStatusBand` with `cloudStatusProvider`.
 
@@ -716,7 +719,8 @@ Code: `hilody-cloud/packages/hilody_source_api/lib/src/cloud/browse/`,
   unlock (`retryAfterUnlock`); a failure from before the lock stays.
   The text says why: no account kept = Pro was never there; an account kept =
   this device has no Pro now (signed out or revoked);
-  `cloudSourceLapsedProvider` = Pro could not be checked again in time.
+  `cloudSourceLapsedProvider` = Pro could not be checked again in time, where
+  `CloudSourceEntry.lapsedText` may replace the common text.
 - **A source this build does not have:** its stored paths may be its own ids,
   so song, album and artist menus link into no folder of it, offer no path to
   copy, and the tag editor shows none.

@@ -44,11 +44,14 @@ class CloudLockedView extends ConsumerWidget {
           : accounts == 0
           ? l10n.cloudLockedTitle(name)
           : l10n.cloudLockedOutTitle(name),
-      message: accounts == 0
-          ? l10n.cloudLockedNoAccount(name)
-          : lapsed
-          ? l10n.cloudLockedLapsedMessage(name)
-          : l10n.cloudLockedMessage(name),
+      message: switch ((lapsed, accounts > 0)) {
+        (true, true) =>
+          kind.entry.lapsedText?.call(context) ??
+              l10n.cloudLockedLapsedMessage(name),
+        (true, false) => l10n.cloudLockedLapsedNoAccount,
+        (false, true) => l10n.cloudLockedMessage(name),
+        (false, false) => l10n.cloudLockedNoAccount(name),
+      },
       actions: [
         if (accounts > 0)
           FilledButton.tonal(
