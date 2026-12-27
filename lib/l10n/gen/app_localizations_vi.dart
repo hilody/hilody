@@ -8306,6 +8306,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsSettingsAlignLeftStyle => 'Kiểu lời này luôn căn trái.';
 
   @override
+  String get lyricsSettingsAlignSkin => 'Skin này tự căn lời.';
+
+  @override
   String get lyricsSettingsAlign => 'Căn lời';
 
   @override

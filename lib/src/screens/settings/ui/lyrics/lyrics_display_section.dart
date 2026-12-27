@@ -23,7 +23,8 @@ class LyricsDisplaySection extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final mobile = FormFactor.of(context) != FormFactor.desktop;
     final dflt = l10n.lyricsSettingsDefault;
-    final style = ref.watch(resolvedLyricsStyleProvider).style;
+    final resolved = ref.watch(resolvedLyricsStyleProvider);
+    final look = lyricsStyleLook(resolved.style, const [], skin: resolved.skin);
     return SetupSection(
       title: Text(l10n.lyricsSettingsDisplay),
       children: [
@@ -32,7 +33,9 @@ class LyricsDisplaySection extends ConsumerWidget {
           title: l10n.lyricsSettingsAlign,
           caption: l10n.lyricsSettingsAlignCaption,
           provider: lyricsAlignProvider,
-          disabledReason: lyricsStyleLook(style, const []).alignsLeft
+          disabledReason: resolved.skin?.align != null
+              ? l10n.lyricsSettingsAlignSkin
+              : look.alignsLeft
               ? l10n.lyricsSettingsAlignLeftStyle
               : null,
           choices: [

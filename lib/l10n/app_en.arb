@@ -6455,6 +6455,7 @@
   "lyricsSettingsSizeMedium": "Medium",
   "lyricsSettingsSizeLarge": "Large",
   "lyricsSettingsAlignLeftStyle": "This lyrics style always starts at the left.",
+  "lyricsSettingsAlignSkin": "This skin aligns the lyrics itself.",
   "lyricsSettingsAlign": "Lyrics alignment",
   "lyricsSettingsAlignStyle": "Follow lyrics style",
   "lyricsSettingsAlignCaption": "Follow lyrics style: Two-sided chat uses both sides, other styles align left.",

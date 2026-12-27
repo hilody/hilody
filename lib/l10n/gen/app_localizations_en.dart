@@ -9136,6 +9136,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'This lyrics style always starts at the left.';
 
   @override
+  String get lyricsSettingsAlignSkin => 'This skin aligns the lyrics itself.';
+
+  @override
   String get lyricsSettingsAlign => 'Lyrics alignment';
 
   @override

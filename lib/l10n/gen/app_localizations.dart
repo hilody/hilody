@@ -12162,6 +12162,12 @@ abstract class AppLocalizations {
   /// **'This lyrics style always starts at the left.'**
   String get lyricsSettingsAlignLeftStyle;
 
+  /// No description provided for @lyricsSettingsAlignSkin.
+  ///
+  /// In en, this message translates to:
+  /// **'This skin aligns the lyrics itself.'**
+  String get lyricsSettingsAlignSkin;
+
   /// No description provided for @lyricsSettingsAlign.
   ///
   /// In en, this message translates to:

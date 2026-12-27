@@ -223,7 +223,11 @@ class LyricsStylePage extends ConsumerWidget {
                       },
               ),
               KDependentRows(
-                visible: lyricsStyleLook(selected, const []).hints,
+                visible: lyricsStyleLook(
+                  selected,
+                  const [],
+                  skin: resolved.skin,
+                ).hints,
                 child: _ownSwitch(
                   KSwitchRow(
                     leading: const Icon(KIcons.lyricsHint),
