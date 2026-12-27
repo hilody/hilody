@@ -63,6 +63,8 @@ class ListLyricsLook extends LyricsStyleLook {
     required BoxDecoration decoration,
     required Widget words,
     BorderRadius? radius,
+    bool hides = false,
+    bool shown = true,
     EdgeInsets padding = const EdgeInsets.symmetric(
       horizontal: lyricsLineInset,
       vertical: KSpace.x2,
@@ -78,8 +80,11 @@ class ListLyricsLook extends LyricsStyleLook {
           button: true,
           selected: isCurrent,
           onTapHint: l10n.lyricsSeekHint(formatClock(parts.line.time)),
+          // A line that can go out of sight keeps its tap for a screen reader.
+          onTap: hides ? parts.onTap : null,
           child: InkWell(
-            onTap: parts.onTap,
+            onTap: shown ? parts.onTap : null,
+            excludeFromSemantics: hides,
             borderRadius: radius,
             // The padding is on every line, only the fill colour changes, so
             // a line keeps its height when it becomes current. The ink

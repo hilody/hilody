@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -19,6 +20,11 @@ import 'lyrics_style_look.dart';
 import 'lyrics_word_paint.dart';
 
 const double _barWidth = 3;
+
+/// How a line goes out of sight or back under the user's scroll, and how the
+/// sung one comes in.
+const Duration _goOut = Duration(milliseconds: 150);
+const Duration _comeIn = Duration(milliseconds: 300);
 
 /// Of the words' colour behind the sung line, when the skin names no colour.
 const double _fillAlpha = 0.08;
@@ -68,6 +74,24 @@ class ListSkinLook extends ListLyricsLook {
   @override
   double get creditInset => _wide ? _side : 0;
 
+  ValueListenable<KLocateSide>? _browsing;
+
+  bool get _hidesSung => drawing.list.past == LyricsOtherLines.hide;
+  bool get _hidesNext => drawing.list.upcoming == LyricsOtherLines.hide;
+
+  // A row has to know it is sung to go out of sight.
+  @override
+  bool get marksPast => _hidesSung || _hidesNext;
+
+  @override
+  void attach({
+    required ValueListenable<int> active,
+    required Listenable scroll,
+    required ValueListenable<Duration>? clock,
+    required ValueListenable<KLocateSide> browsing,
+    required VoidCallback follow,
+  }) => _browsing = browsing;
+
   @override
   Widget row(BuildContext context, LyricsRowParts parts) {
     final theme = Theme.of(context);
@@ -111,24 +135,59 @@ class ListSkinLook extends ListLyricsLook {
       words = LyricsWordPaint(behind: current ? fill : clear, child: words);
     }
     if (palette != null) words = _onGround(theme, palette, current, words);
-    return markedRow(
-      context,
-      parts,
-      radius: _wide ? null : KRadius.md,
-      decoration: decoration,
-      padding: _wide
-          ? EdgeInsets.fromLTRB(
-              // The bar adds its own width.
-              barred ? _side - _barWidth : _side,
-              KSpace.x2,
-              _side,
-              KSpace.x2,
-            )
-          : const EdgeInsets.symmetric(
-              horizontal: lyricsLineInset,
-              vertical: KSpace.x2,
-            ),
-      words: words,
+    Widget rowWith(Widget words, {bool hides = false, bool shown = true}) =>
+        markedRow(
+          context,
+          parts,
+          radius: _wide ? null : KRadius.md,
+          decoration: decoration,
+          padding: _wide
+              ? EdgeInsets.fromLTRB(
+                  // The bar adds its own width.
+                  barred ? _side - _barWidth : _side,
+                  KSpace.x2,
+                  _side,
+                  KSpace.x2,
+                )
+              : const EdgeInsets.symmetric(
+                  horizontal: lyricsLineInset,
+                  vertical: KSpace.x2,
+                ),
+          words: words,
+          hides: hides,
+          shown: shown,
+        );
+
+    if (!marksPast) return rowWith(words);
+    final hidden = switch (parts.phase) {
+      LyricPhase.past => _hidesSung,
+      LyricPhase.upcoming => _hidesNext,
+      LyricPhase.current => false,
+    };
+    final browsing = _browsing;
+    return ListenableBuilder(
+      listenable: browsing ?? const AlwaysStoppedAnimation(0),
+      builder: (context, _) {
+        // Every line shows while the user scrolls.
+        final browsed =
+            (browsing?.value ?? KLocateSide.none) != KLocateSide.none;
+        final shown = !hidden || browsed;
+        return rowWith(
+          AnimatedOpacity(
+            opacity: shown ? 1 : 0,
+            duration: parts.duration == Duration.zero
+                ? Duration.zero
+                : shown && !browsed
+                ? _comeIn
+                : _goOut,
+            // Flutter drops what is not painted from the screen reader.
+            alwaysIncludeSemantics: true,
+            child: words,
+          ),
+          hides: true,
+          shown: shown,
+        );
+      },
     );
   }
 

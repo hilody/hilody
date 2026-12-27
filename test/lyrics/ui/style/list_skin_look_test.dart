@@ -1,4 +1,5 @@
 import 'package:flutter/rendering.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +16,7 @@ import 'package:hilody/src/lyrics/ui/lyrics_credit_line.dart';
 import 'package:hilody/src/lyrics/ui/style/code_ground.dart';
 import 'package:hilody/src/lyrics/ui/style/list_look.dart';
 import 'package:hilody/src/lyrics/ui/style/lyrics_style_look.dart';
+import 'package:hilody/src/lyrics/ui/synced_lyrics_list.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
 import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
@@ -457,6 +459,62 @@ void main() {
       );
       await tester.pumpWidget(const SizedBox());
     }
+  });
+
+  double opacity(WidgetTester tester, String text) => tester
+      .widget<FadeTransition>(
+        find
+            .ancestor(
+              of: find.text(text, findRichText: true),
+              matching: find.byType(FadeTransition),
+            )
+            .first,
+      )
+      .opacity
+      .value;
+
+  testWidgets('hidden lines keep their place and their voice, and show while '
+      'the user scrolls', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _screen(tester, _skin(const LyricsList()), still: true);
+    final height = tester.getSize(find.byKey(lyricsLineFillKey).at(0)).height;
+    await tester.pumpWidget(const SizedBox());
+
+    final host = await _screen(
+      tester,
+      _skin(
+        const LyricsList(
+          past: LyricsOtherLines.hide,
+          upcoming: LyricsOtherLines.hide,
+        ),
+      ),
+    );
+    expect(opacity(tester, 'Line 0'), 0);
+    expect(opacity(tester, 'Line 1'), 1);
+    expect(opacity(tester, 'Line 2'), 0);
+    expect(tester.getSize(find.byKey(lyricsLineFillKey).at(0)).height, height);
+    // Nothing to see is nothing to press, but a screen reader still seeks.
+    await tester.tap(find.byKey(lyricsLineFillKey).at(2), warnIfMissed: false);
+    expect(host.player.seekTargets, isEmpty);
+    final node = tester.getSemantics(find.bySemanticsLabel('Line 2'));
+    expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+    tester.binding.renderViews.single.owner!.semanticsOwner!.performAction(
+      node.id,
+      SemanticsAction.tap,
+    );
+    expect(host.player.seekTargets, [const Duration(seconds: 8)]);
+    // The sought line is the sung one now.
+    await tester.pumpAndSettle();
+    expect(opacity(tester, 'Line 2'), 1);
+
+    await tester.drag(find.byType(SyncedLyricsList), const Offset(0, -150));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(opacity(tester, 'Line 3'), 1);
+    await tester.tap(find.byType(KLocateButton).hitTestable());
+    await tester.pumpAndSettle();
+    expect(opacity(tester, 'Line 3'), 0);
+    handle.dispose();
   });
 }
 
