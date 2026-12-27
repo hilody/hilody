@@ -52,7 +52,7 @@ void main() {
     test(
       'it ended with its own result: kept, run once, written once',
       () async {
-        final home = browse.home(scripts, cancel: RunCancel());
+        final home = browse.home(scripts, cancel: RunCancel(), aiOptions: null);
         await pumpEventQueue();
         final stream = streams.stream(id, 'x');
         // The cut fired; the run still ends with its result on this tick.
@@ -70,7 +70,7 @@ void main() {
     test(
       'it ended cancelled by the cut: run again once after the stream',
       () async {
-        final home = browse.home(scripts, cancel: RunCancel());
+        final home = browse.home(scripts, cancel: RunCancel(), aiOptions: null);
         await pumpEventQueue();
         final stream = streams.stream(id, 'x');
         runner.finish(0, cutByToken);
@@ -90,7 +90,7 @@ void main() {
       'the caller cancelling and the cut together: abandoned, run once',
       () async {
         final cancel = RunCancel();
-        final home = browse.home(scripts, cancel: cancel);
+        final home = browse.home(scripts, cancel: cancel, aiOptions: null);
         await pumpEventQueue();
         cancel.cancel();
         final stream = streams.stream(id, 'x');
@@ -108,7 +108,7 @@ void main() {
     test(
       'it ended with its own result: kept, run once, written once',
       () async {
-        final search = streams.search(id, 'q');
+        final search = streams.search(id, 'q', aiOptions: null);
         await pumpEventQueue();
         final stream = streams.stream(id, 'x');
         runner.finish(0, pageJson);
@@ -124,7 +124,7 @@ void main() {
     test(
       'it ended cancelled by the cut: run again once after the stream',
       () async {
-        final search = streams.search(id, 'q');
+        final search = streams.search(id, 'q', aiOptions: null);
         await pumpEventQueue();
         final stream = streams.stream(id, 'x');
         runner.finish(0, cutByToken);

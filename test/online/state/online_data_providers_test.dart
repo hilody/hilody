@@ -132,7 +132,7 @@ void main() {
       addTearDown(c.dispose);
       final res = await c
           .read(streamingRunClientProvider)
-          .search('locked-inst', 'q');
+          .search('locked-inst', 'q', aiOptions: null);
       expect((res as OnlineFailed).failure.kind, OnlineFailureKind.noScript);
       expect(fakeRunner.calls, isEmpty);
     },

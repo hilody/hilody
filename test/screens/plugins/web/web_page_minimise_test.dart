@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/ui/chat_host.dart';
 import 'package:hilody/src/online/data/link/link_pattern_match.dart';
+import 'package:hilody/src/online/data/run/online_browse_client.dart';
 import 'package:hilody/src/online/domain/contract/declared_scripts.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/domain/failure/online_failure.dart';
@@ -50,6 +51,7 @@ class _Resolve extends InstantBrowse {
     DeclaredScripts scripts,
     CheckedLink link, {
     required RunCancel cancel,
+    AiRunOptions? aiOptions,
   }) async =>
       OnlineOk(OnlineCard(kind: kind, id: 'id-1', title: 'Shape of You'));
 }

@@ -154,7 +154,8 @@ Future<RunSetup> prepareRun(
     _log.warning('A run asked for a configAppend the rules refuse');
     return const RunSetup.refused(RunFailed(RunFailReason.internal));
   }
-  final sessionHost = request.webSession
+  // AI plugins never get the session, whatever the caller asks.
+  final sessionHost = request.webSession && !manifest.kind.isAi
       ? sessionHostOf?.call(row, manifest)
       : null;
   // The key is the app's: a setting of the plugin under it never shows.

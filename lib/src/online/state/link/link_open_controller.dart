@@ -50,7 +50,7 @@ class LinkOpenController extends Notifier<LinkOpenState> {
     if (caps == null || !caps.resolve || pattern == null) {
       return const LinkNoMatch();
     }
-    final source = ref.watch(onlineSourceScriptsProvider(key.installId));
+    final source = watchPageScripts(ref, key.installId);
     if (source is SourceScriptsLoading) return const LinkChecking();
     if (source is! SourceReady) return const LinkNoMatch();
     final matcher = ref.read(linkMatcherProvider);
@@ -110,7 +110,7 @@ class LinkOpenController extends Notifier<LinkOpenState> {
       }
       final result = await ref
           .read(onlineBrowseClientProvider)
-          .resolve(source.scripts, link, cancel: cancel);
+          .resolve(source.scripts, link, cancel: cancel, aiOptions: null);
       if (gen != _gen || !ref.mounted) return;
       switch (result) {
         case OnlineAbandoned():

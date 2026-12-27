@@ -35,7 +35,7 @@ class OnlinePagedPageController extends Notifier<PagedPageState> {
   @override
   PagedPageState build() {
     _nextOwed = false;
-    final scripts = ref.watch(onlineSourceScriptsProvider(_installId));
+    final scripts = watchPageScripts(ref, _installId);
     final row = ref.watch(installedPluginProvider(_installId)).value;
     if (scripts is! SourceReady ||
         row == null ||
@@ -55,8 +55,13 @@ class OnlinePagedPageController extends Notifier<PagedPageState> {
     final client = ref.read(onlineBrowseClientProvider);
     final runs = _runs = PagedRuns<PageRead>(
       logName: 'online.paged',
-      call: (next, cancel) =>
-          client.page(scripts.scripts, call, next: next, cancel: cancel),
+      call: (next, cancel) => client.page(
+        scripts.scripts,
+        call,
+        next: next,
+        cancel: cancel,
+        aiOptions: null,
+      ),
       nextToken: () => switch (_current) {
         PagedPageLoaded(:final tab) => tab.next,
         _ => null,
