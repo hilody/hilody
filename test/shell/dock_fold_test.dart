@@ -439,6 +439,24 @@ void main() {
       await unmountApp(tester);
     });
 
+    testWidgets('the menu of the selection line opens', (tester) async {
+      final c = await _pump(tester);
+      c
+          .read(librarySelectionProvider.notifier)
+          .addRange(await addThreeSongs(c));
+      await tester.pumpAndSettle();
+      await fling(tester, 100);
+      final finger = await tester.startGesture(
+        tester.getCenter(find.byIcon(KIcons.moreVert)),
+      );
+      // A real finger stays down for some frames: the line grows under it.
+      await tester.pump(const Duration(milliseconds: 80));
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsOneWidget);
+      await unmountApp(tester);
+    });
+
     testWidgets('the count of the selection: the dock stays back', (
       tester,
     ) async {
@@ -474,6 +492,32 @@ void main() {
       await _pump(tester);
       await _scroll(tester, 40);
       final finger = await tester.startGesture(body(tester));
+      expect(_folded(tester), isTrue);
+      await finger.cancel();
+      await tester.pumpAndSettle();
+      await unmountApp(tester);
+    });
+
+    testWidgets('a list that left the screen while coasting does not count', (
+      tester,
+    ) async {
+      final c = await _pump(tester);
+      // Fast enough to outlast the page transition.
+      await tester.fling(find.byType(ListView), const Offset(0, -100), 5000);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final under = _position(tester);
+      c.read(routerProvider).push('/child');
+      // The page under it coasts on while this one comes in.
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.pumpAndSettle();
+      expect(under.isScrollingNotifier.value, isTrue, reason: 'covered');
+      await _scroll(tester, 40);
+      expect(_folded(tester), isTrue);
+      final finger = await tester.startGesture(body(tester));
+      await tester.pump();
       expect(_folded(tester), isTrue);
       await finger.cancel();
       await tester.pumpAndSettle();

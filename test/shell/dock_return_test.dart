@@ -198,6 +198,7 @@ void main() {
     expect(tester.getRect(bottomBar()), bar.shift(Offset(0, rise)));
     expect(tester.getSize(find.byType(MobileDock)), height);
     expect(_inset(tester), inset);
+    expect(opacity(), lessThan(1));
 
     await tester.pump(const Duration(milliseconds: 175));
     expect(

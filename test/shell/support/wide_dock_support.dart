@@ -123,6 +123,13 @@ class StatefulNav implements HilodyExtension {
         GoRoute(
           path: '/',
           builder: (_, _) => const StatefulPage(name: 'A'),
+          // A pushed page that keeps the dock.
+          routes: [
+            GoRoute(
+              path: 'child',
+              builder: (_, _) => const StatefulPage(name: 'C'),
+            ),
+          ],
         ),
       )
       ..addRoute(

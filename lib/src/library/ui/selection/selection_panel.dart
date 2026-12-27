@@ -194,6 +194,8 @@ class _PanelHeader extends ConsumerWidget {
             ),
           ],
           ViaKeyboardTracker(
+            // Its place changes as the line grows under a finger.
+            key: const ValueKey('more'),
             builder: (context, viaKeyboard) => _Button(
               // reuse-ok: more-button: the selection bar's own button shape
               icon: KIcons.moreVert,

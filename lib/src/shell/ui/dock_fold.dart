@@ -57,8 +57,9 @@ class _DockFoldState extends State<DockFold>
   final _scrolls = Expando<_Scroll>();
   var _folded = false;
 
-  /// The scrollables a fling of the user is still moving.
-  final _coasting = <BuildContext>{};
+  /// The scrollables a fling of the user is still moving. Weak: a page closed
+  /// in mid fling never says that it stopped.
+  final _coasting = <WeakReference<BuildContext>>[];
 
   /// Counts the returns of the whole dock: every run starts over after one, and
   /// what is left of a fling under way does not count.
@@ -112,8 +113,14 @@ class _DockFoldState extends State<DockFold>
   void _touch() {
     var stopped = false;
     // A copy: stopping one ends its scroll, which takes it out of the set.
-    for (final context in _coasting.toList()) {
-      if (!context.mounted) continue;
+    for (final ref in _coasting.toList()) {
+      final context = ref.target;
+      // A covered page keeps its fling, frozen: nothing moves on screen.
+      if (context == null ||
+          !context.mounted ||
+          !TickerMode.getValuesNotifier(context).value.enabled) {
+        continue;
+      }
       final position = Scrollable.maybeOf(context)?.position;
       if (position == null || !position.isScrollingNotifier.value) continue;
       position.hold(() {}).cancel();
@@ -133,15 +140,14 @@ class _DockFoldState extends State<DockFold>
     if (n is UserScrollNotification) {
       scroll.byUser = n.direction != ScrollDirection.idle;
     }
-    if (n is ScrollUpdateNotification &&
-        n.dragDetails == null &&
-        scroll.byUser) {
-      _coasting.add(context);
-    } else if (n is ScrollUpdateNotification ||
+    final coasts =
+        n is ScrollUpdateNotification && n.dragDetails == null && scroll.byUser;
+    if (n is ScrollUpdateNotification ||
         n is ScrollEndNotification ||
         !scroll.byUser) {
-      _coasting.remove(context);
+      _coasting.removeWhere((r) => r.target == null || r.target == context);
     }
+    if (coasts) _coasting.add(WeakReference(context));
     // A new drag (or a turn of the wheel) counts again after a return.
     if (n is UserScrollNotification && scroll.byUser ||
         n is ScrollStartNotification && n.dragDetails != null) {
