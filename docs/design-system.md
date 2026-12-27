@@ -102,8 +102,7 @@ from `package:hilody/`. General Dart rules live in
     - **Exceptions that keep closing the parent first:**
       - Confirmation / destructive dialogs opened from a menu (Remove from
         library?, Unfavorite online song?, Delete playlist / saved queue /
-        history / cloud folder / chat / split rules, Remove skin from the
-        seek-bar sheet).
+        history / cloud folder / chat / split rules).
       - Sequential flows where the parent is only an entry step (install
         plugin/skin from link or file → package install screen → install problem
         dialog, multi-page online Save as playlist / Add to library progress
@@ -256,12 +255,13 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | Single or multi choice row / picker | `SelectionRow`, `SelectionRow.media`, `KCheckMark`, `showSelectionPicker`, `showMultiSelectionPicker` |
 | A row that opens a further choice and shows the current value at its end | `SelectionRow.action(detailAtEnd: true, opensMore: true)` (value in `subtitle`; at least 48 tall on both shells) |
 | A panel of rows of your own (sheet on the phone, anchored panel on desktop) | `showPickerFrame` |
-| 2-4 always-visible mutually exclusive values | `KSegmented`, `KSegmentedOutlined` |
+| 2-4 always-visible mutually exclusive values | `KSegmented` (`compact: true` when it shares a line with its name), `KSegmentedOutlined`; one named option of a tuning block: `KSegmentedRow`, a block of them: `KSegmentedRows` |
 | Wrapping filter chips | `KChip`, `KChipLine`, `KChipEditor` |
 | Context or skill chip of a chat message | `KContextChip` (`tone: context` or `skill`) |
 | Suggestions while typing, above a field | `KSuggestionList` inside `KSuggestionAnchor` |
 | Preview card choice (theme, seek style) | `showPreviewCardPicker`, `KSeekStyleCard` |
-| Generic list row / settings rows | `KListRow`, `SetupSection`, `SetupPathRow`, `SetupRowFrame`, `KLockedRow`, `KDependentRows`, `KRevealScope` / `KRevealTarget` |
+| A style among many, on a settings page (lyrics style, seek bar, Now Playing) | `KPreviewStrip` (one row, `KCheckMark` under each card, arrows on desktop); "see all" is `KPreviewCardGroup(tiles: true)` |
+| Generic list row / settings rows | `KListRow`, `SetupSection`, `SetupPathRow`, `SetupRowFrame`, `KLockedRow`, `KDependentRows`, `KDisclosureHead` (the head of a block that opens in place), `KRevealScope` / `KRevealTarget` |
 | Library media row / grid / shelf | `KMediaCard`, `KMiniMediaRow`, `KGridCard`, `KCollectionGrid`, `KShelf`, `KShelfBlock` |
 | A menu bar action that loads first | `KMenuAction.onLoad` (spinner in the slot, failure said over the menu) |
 | Collection sort / filter / detail / menu | `KListSortFilterBar`, `KFilterField`, `showKSortDialog`, `showKSortPopover`, `KDetailHero`, `KDetailLayout`, `showKLayeredMenu` |
@@ -360,7 +360,7 @@ Never use radio buttons. Choose the control by what the user picks:
 | Options with icon, logo, or cover | **Icon row** (`SelectionRow` with `leading`) or **Media row** (`SelectionRow.media`) |
 | 2-4 short values, always visible, single choice | **Segmented button** (`KSegmented` / `KSegmentedOutlined`): tonal fill on chosen segment, no check mark |
 | Many wrapping short values (filters) | **Chips** (`KChip`): `secondaryContainer` tint on chosen chip, no check mark |
-| Visual options (color, cover, layout, seek style) | **Preview cards** (`showPreviewCardPicker` / `KSeekStyleCard`) in a grid: 2 px `primary` border + small check badge in corner |
+| Visual options (color, cover, layout, seek style) | **Preview cards** (`showPreviewCardPicker` / `KSeekStyleCard`) in a grid: 2 px `primary` border + small check badge in corner; in a `KPreviewStrip` and its grid the `KCheckMark` sits under the card instead |
 | Multi-select of songs or items in a list | Cover mark (`KCheckMark` cover style): disc + tick on selected cover, ring on unselected covers in selection mode |
 | Independent fallback/default flag on preview cards | **Fallback mark** (below) |
 
@@ -393,7 +393,7 @@ Seek bar ★: besides Lượn, Thanh phẳng and the skins built on them, scene 
 >
 > - A second, independent flag: which eligible value stands in when the chosen one cannot be used (Thanh tua: the style shown while a song has no waveform; eligible = styles that need no waveform: Lượn, Thanh phẳng, skins built on them).
 > - **On preview cards it is only a mark:** a small Fluent `star` (filled, `primary`) before the name on the title line of the one card that has it. Not a button, no outline stars on other cards, nothing to tap on the card. Never over the preview picture.
-> - **Set it elsewhere:** a row "Dùng ★ {value} ›" under the card grid opens a single-choice picker of the eligible values (icon rows: tinted background, no ✓); the eligible value's own settings sheet has a switch "Kiểu dự phòng ★" (locked on for the value that holds ★, since exactly one must have it).
+> - **Set it elsewhere:** a row "Dùng ★ {value} ›" under the card grid opens a single-choice picker of the eligible values (icon rows: tinted background, no ✓).
 > - **Exactly one** value has ★ (a default is set, e.g. Thanh phẳng). Moving ★ **never changes the chosen card** (and choosing a card never moves ★).
 > - Widget: `KSeekStyleCard` in `hilody_ui` takes intent (`fallback: true`), never the icon; spec `mockups/screens/00-seekbar-styles.md` › Bản 15, catalogue `00-seekbar-controls.md`.
 

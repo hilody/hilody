@@ -181,8 +181,8 @@ mutating settings, and clear on first write.
   colours, is drawn instead on the bent bar (pictures do not bend) and when
   the decode gives no pair of pictures. A recorded decode failure makes the
   skin unreadable like any other. Every tuning key and Màu are locked, and the
-  customise sheet has no rows: thickness, stroke and colour would only change
-  that fallback line, so a change would show nothing.
+  Tuỳ chỉnh block cannot be opened: thickness, stroke and colour would only
+  change that fallback line, so a change would show nothing.
 - **Decode (`SKINDEC`) and render (`seek_skin_providers.dart`):**
   install-time decode (`SkinAssetDecoder`) catches corrupt assets before
   install; runtime `seekSkinStyleProvider` + `SeekSkinLoader` decode <= 2 skins
@@ -236,7 +236,7 @@ mutating settings, and clear on first write.
   `24` dp (`seekSkinBleedPage` / `splitColumnPadding.left`) on phone Now
   Playing, phone lyrics screen, and desktop track column; `8` dp
   (`KStripPlan.timeGap`) on the desktop lyrics strip; `12` dp
-  (`seekSkinBleedCard`) on the settings preview card, skin customise sheet, and
+  (`seekSkinBleedCard`) on the settings preview card and the
   Xem thử preview stage; `0` dp on style cards and the ★ picker.
 
 ## Colour and height rules
@@ -274,14 +274,36 @@ mutating settings, and clear on first write.
   `seekLandedWindow` (1 s), entry changes, or `seekSettleTimeoutProvider` (1 s)
   expires. It never draws the previous track's levels. Moving styles/skins pause
   while `isWaitingForSoundProvider` is true.
+- **Repaint rate:** the bar (and the line on the lyrics screen) rebuilds only
+  when the head has moved a physical pixel of the window, or a whole second has
+  passed (`watchBarPosition`, `playback_time_label.dart`). A look that follows
+  the music (squiggle or strands reading levels, a skin with `bounce`, `pulse` or
+  particles that follow the music) gets every position report.
 - **Settings UI (`seek_bar_skins_page.dart`, `/settings/appearance/seek-bar`):**
-  `SeekPreviewCard` runs on an isolated `SeekPreviewClock` (never reads
-  `PlayerController`), followed by the unified grid of all 7 built-in cards and
-  all installed skin cards (static preview images, no cap) + random-per-song
-  switch + Cửa hàng skin entry (`/settings/skins`), description of the active
-  style, ★ fallback row (`showSeekBarSkinFallbackPicker`),
-  `SeekBarColourSection`, and customise sheets (`showSeekBarStyleSheet`,
-  `showSeekBarSkinSheet`) with reset + undo and skin removal.
+  `SeekPreviewCard` (a sliver) runs on an isolated `SeekPreviewClock` (never
+  reads `PlayerController`). Its bar stays at the top while the rest of the
+  card scrolls; under it are the play button, the notices and the Tuỳ chỉnh
+  block (`SeekTuneSection`). Then one `KPreviewStrip` of all 7 built-in styles
+  and all installed skins (static preview images, no cap) with "see all" and
+  Cửa hàng (`/settings/skins`) on its heading and the description of the active
+  style, the random-per-song switches, the ★ fallback row
+  (`showSeekBarSkinFallbackPicker`) and `SeekBarColourSection`.
+  `/settings/appearance/seek-bar/all` is the grid of every style; a choice
+  there applies and goes back.
+- **Tuỳ chỉnh:** closed at first; `seekTuneProvider` keeps it open over "see
+  all" and the store and forgets it when the page is left. A long press on any
+  card, or a tap on the one in use, uses that style (with Hoàn tác), opens the
+  block, scrolls to the top and focuses the head. When the style changes, the
+  page scrolls by the change of the card's height so the row of styles stays
+  under the finger (it slides where there is no scroll left). Open on a track
+  with no waveform, the preview draws the chosen style over the sample and says
+  which ★ style will play. The rows are compact `KSegmentedRow`s, all on one
+  line with their names or all under them (`fitsInline`); a value a skin fixes
+  is one line with a lock. ↺ in the head shows while open and changed. A skin
+  ends with its base, author and remove (which asks first); a scene skin has
+  no block, only a sentence and remove. An unreadable skin's card opens a
+  dialog (reason, remove, close, Try again after a failed decode); the notice
+  of a chosen one has Try again too.
 
 ## Settings keys
 

@@ -25,6 +25,7 @@ class InstalledLyricsSkinRecord {
   const InstalledLyricsSkinRecord({
     required this.installId,
     required this.name,
+    this.description = '',
     required this.spec,
     this.scene,
     required this.readPreview,
@@ -35,6 +36,7 @@ class InstalledLyricsSkinRecord {
 
   final String installId;
   final String name;
+  final String description;
 
   /// Null when the skin cannot be read.
   final LyricsSpec? spec;
@@ -69,6 +71,7 @@ class InstalledLyricsSkinsSourceNotifier
       InstalledLyricsSkinRecord(
         installId: view.installId,
         name: view.name,
+        description: view.description,
         spec: dir == null ? null : view.manifest?.specOf<LyricsSpec>(),
         scene: dir == null
             ? null

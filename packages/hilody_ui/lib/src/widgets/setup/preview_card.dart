@@ -19,6 +19,14 @@ import '../k_gap.dart';
 import '../k_press_surface.dart';
 import 'dashed_outline.dart';
 import 'k_seek_style_card.dart';
+import 'k_seek_style_card_strip.dart';
+
+/// Alt, Ctrl or Meta is held: the key is a shortcut of the app, not a move
+/// between cards.
+bool isKeyChord() {
+  final keys = HardwareKeyboard.instance;
+  return keys.isAltPressed || keys.isControlPressed || keys.isMetaPressed;
+}
 
 /// One card of a [KPreviewCardGroup]: a [preview] picture of the choice, its
 /// [title] and a one-line [caption].
@@ -43,8 +51,6 @@ class KPreviewOption<T> {
     this.onReselect,
     this.onLongPress,
     this.unreadable = false,
-    this.retryLabel,
-    this.onRetry,
   }) : assert(
          !fallback || fallbackLabel != null,
          'a ★ needs the words a screen reader says for it',
@@ -61,10 +67,6 @@ class KPreviewOption<T> {
        assert(
          customisable || status == null,
          'the plain look has no status line: it belongs to the seek style look',
-       ),
-       assert(
-         onRetry == null || (unreadable && retryLabel != null),
-         'retry action belongs to an unreadable card and needs a label',
        );
 
   final T value;
@@ -94,11 +96,6 @@ class KPreviewOption<T> {
   /// A tap always runs [onReselect] (the card never becomes the choice
   /// through the group) and the arrow keys only move focus over it.
   final bool unreadable;
-
-  /// Optional retry action offered on an unreadable card (e.g. a skin that
-  /// failed runtime decode). Requires [unreadable] and [retryLabel].
-  final String? retryLabel;
-  final VoidCallback? onRetry;
 }
 
 /// A trailing dashed "+ Add" card placed at the end of a [KPreviewCardGroup]
@@ -137,6 +134,8 @@ class KPreviewCardGroup<T> extends StatefulWidget {
     this.chooseOnArrows = true,
     this.compact = false,
     this.addAction,
+    this.tiles = false,
+    this.positionLabel,
   }) : assert(options.length >= 1, 'preview cards need at least one option');
 
   /// Text scale from which the cards stack in one column.
@@ -164,6 +163,13 @@ class KPreviewCardGroup<T> extends StatefulWidget {
   /// The gap between cards is 8 instead of 12 (the picker panel on desktop).
   final bool compact;
 
+  /// The 5:2 tiles of a [KPreviewStrip] as a grid ("see all"): the arrows move
+  /// by column too, and the chosen one is brought into view on opening.
+  final bool tiles;
+
+  /// What a screen reader says for a tile ([index] from 1).
+  final String Function(String title, int index, int count)? positionLabel;
+
   /// Optional dashed "+ Add" tile appended after [options] in the same grid.
   final KPreviewAddAction? addAction;
 
@@ -173,6 +179,7 @@ class KPreviewCardGroup<T> extends StatefulWidget {
 
 class _KPreviewCardGroupState<T> extends State<KPreviewCardGroup<T>> {
   final List<FocusNode> _nodes = [];
+  int _columns = 1;
 
   /// Keeps one focus node per option when the option count changes.
   void _syncNodes() {
@@ -196,6 +203,13 @@ class _KPreviewCardGroupState<T> extends State<KPreviewCardGroup<T>> {
   void initState() {
     super.initState();
     _syncNodes();
+    if (!widget.tiles) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final i = widget.options.indexWhere((o) => o.value == widget.selected);
+      final target = i < 0 ? null : _nodes[i].context;
+      if (target != null) Scrollable.ensureVisible(target, alignment: 0.5);
+    });
   }
 
   @override
@@ -213,33 +227,43 @@ class _KPreviewCardGroupState<T> extends State<KPreviewCardGroup<T>> {
   }
 
   KeyEventResult _onKey(FocusNode _, KeyEvent event) {
-    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    if (event is KeyUpEvent || isKeyChord()) return KeyEventResult.ignored;
     final key = event.logicalKey;
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    final int step;
-    if (key == LogicalKeyboardKey.arrowDown ||
-        key ==
-            (rtl
-                ? LogicalKeyboardKey.arrowLeft
-                : LogicalKeyboardKey.arrowRight)) {
+    int step;
+    final down = widget.tiles ? _columns : 1;
+    if (key == LogicalKeyboardKey.arrowDown) {
+      step = down;
+    } else if (key == LogicalKeyboardKey.arrowUp) {
+      step = -down;
+    } else if (key ==
+        (rtl ? LogicalKeyboardKey.arrowLeft : LogicalKeyboardKey.arrowRight)) {
       step = 1;
-    } else if (key == LogicalKeyboardKey.arrowUp ||
-        key ==
-            (rtl
-                ? LogicalKeyboardKey.arrowRight
-                : LogicalKeyboardKey.arrowLeft)) {
+    } else if (key ==
+        (rtl ? LogicalKeyboardKey.arrowRight : LogicalKeyboardKey.arrowLeft)) {
+      step = -1;
+    } else if (widget.tiles && key == LogicalKeyboardKey.home) {
+      step = 1;
+    } else if (widget.tiles && key == LogicalKeyboardKey.end) {
       step = -1;
     } else {
       return KeyEventResult.ignored;
     }
     final focused = _nodes.indexWhere((n) => n.hasPrimaryFocus);
     if (focused < 0) return KeyEventResult.ignored;
-    var next = focused + step;
+    // Home and End walk in from their end of the grid.
+    var next = key == LogicalKeyboardKey.home
+        ? 0
+        : key == LogicalKeyboardKey.end
+        ? _nodes.length - 1
+        : focused + step;
     while (next >= 0 && next < _nodes.length && !widget.options[next].enabled) {
       next += step;
     }
     if (next < 0 || next >= _nodes.length) return KeyEventResult.handled;
     _nodes[next].requestFocus();
+    // The Tab stop moves with the focus.
+    if (widget.tiles) setState(() {});
     // Where the arrows only move focus (a picker), the card they reach is
     // brought into view as Tab does: a jump, so a quick Down then Up cannot
     // leave an animation running towards the card focus has left. Where they
@@ -260,10 +284,30 @@ class _KPreviewCardGroupState<T> extends State<KPreviewCardGroup<T>> {
     return KeyEventResult.handled;
   }
 
-  Widget _card(int i) {
+  /// The one card of the grid of tiles that Tab stops at.
+  int get _tabStop {
+    final focused = _nodes.indexWhere((n) => n.hasPrimaryFocus);
+    if (focused >= 0) return focused;
+    final options = widget.options;
+    final chosen = options.indexWhere(
+      (o) => o.enabled && o.value == widget.selected,
+    );
+    return chosen >= 0
+        ? chosen
+        : math.max(0, options.indexWhere((o) => o.enabled));
+  }
+
+  Widget _card(int i, int? stop) {
+    if (stop != null) _nodes[i].skipTraversal = i != stop;
     final option = widget.options[i];
     final selected = option.enabled && option.value == widget.selected;
     return KSeekStyleCard(
+      look: widget.tiles ? KSeekStyleCardLook.tile : KSeekStyleCardLook.card,
+      semanticLabel: widget.positionLabel?.call(
+        option.title,
+        i + 1,
+        widget.options.length,
+      ),
       preview: option.preview,
       title: option.title,
       status: option.status,
@@ -277,8 +321,6 @@ class _KPreviewCardGroupState<T> extends State<KPreviewCardGroup<T>> {
       fallbackLabel: option.fallbackLabel,
       selectedHint: option.selectedHint,
       unreadable: option.unreadable,
-      retryLabel: option.retryLabel,
-      onRetry: option.onRetry,
       onTap: () => option.unreadable
           ? option.onReselect?.call()
           : selected && option.onReselect != null
@@ -345,12 +387,18 @@ class _KPreviewCardGroupState<T> extends State<KPreviewCardGroup<T>> {
     final total = widget.options.length + (hasAddTile ? 1 : 0);
     // Plain cards carry a picture as wide as the card and a full name:
     // they are always one per row.
+    final form = FormFactor.of(context);
+    final scale = MediaQuery.textScalerOf(context).scale(1);
     final columns = widget.options.every((o) => !o.customisable)
         ? 1
-        : KPreviewCardGroup.columnsFor(
-            FormFactor.of(context),
-            MediaQuery.textScalerOf(context).scale(1),
-          ).clamp(1, total);
+        : (widget.tiles &&
+                      form == FormFactor.desktop &&
+                      scale >= KPreviewCardGroup.stackTextScale
+                  ? 2
+                  : KPreviewCardGroup.columnsFor(form, scale))
+              .clamp(1, total);
+    _columns = columns;
+    final stop = widget.tiles ? _tabStop : null;
 
     return Focus(
       canRequestFocus: false,
@@ -362,8 +410,15 @@ class _KPreviewCardGroupState<T> extends State<KPreviewCardGroup<T>> {
         textDirection: Directionality.of(context),
         hasAddTile: hasAddTile,
         children: [
-          for (var i = 0; i < widget.options.length; i++) _card(i),
-          if (hasAddTile) _addTile(context, widget.addAction!),
+          for (var i = 0; i < widget.options.length; i++) _card(i, stop),
+          if (widget.addAction case final add?)
+            widget.tiles
+                ? SeekStyleAddTile(
+                    label: add.label,
+                    semanticLabel: add.semanticLabel,
+                    onTap: add.onTap,
+                  )
+                : _addTile(context, add),
         ],
       ),
     );

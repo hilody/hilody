@@ -9,9 +9,9 @@ import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../lyrics/state/playing_lyrics_providers.dart';
 import '../../../../lyrics/ui/lyrics_body.dart';
 import '../../../../lyrics/ui/lyrics_for_track_modal.dart';
-import '../../../../playback/state/playback_position_provider.dart';
 import '../../../../playback/state/playback_providers.dart';
 import '../../../../playback/ui/play_pause_button.dart';
+import '../../../../playback/ui/playback_time_label.dart';
 import '../../../../playback/ui/transport_buttons.dart';
 import '../../../settings/state/app_color_tint.dart';
 import '../now_playing_seek_controls.dart';
@@ -223,7 +223,7 @@ class _Progress extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final position = ref.watch(playbackPositionProvider).value;
+    final position = watchBarPosition(ref, kWindowPixelWidth(context));
     final length = position?.seekDuration?.inMilliseconds ?? 0;
     return RepaintBoundary(
       child: Padding(

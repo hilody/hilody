@@ -19,7 +19,7 @@ class SeekBarSkinActions {
   final void Function(BuildContext context)? onOpenStore;
 
   /// Runs the confirmation and removal flow for [installId] (🗑 in the skin's
-  /// customise sheet).
+  /// Tuỳ chỉnh block or in the dialog of an unreadable skin).
   final void Function(BuildContext context, String installId)? onRemoveSkin;
 }
 

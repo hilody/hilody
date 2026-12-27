@@ -7347,7 +7347,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsRootAppearanceDesc.
   ///
   /// In en, this message translates to:
-  /// **'Theme, language, colors, text, seek bar, tabs'**
+  /// **'Theme, language, colors, text, seek bar, lyrics style, tabs'**
   String get settingsRootAppearanceDesc;
 
   /// No description provided for @settingsRootLibrary.
@@ -7389,7 +7389,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsRootLyricsDesc.
   ///
   /// In en, this message translates to:
-  /// **'Display, search and save, sources, translation'**
+  /// **'Transliteration, search and save, sources, translation'**
   String get settingsRootLyricsDesc;
 
   /// No description provided for @settingsRootPlugins.
@@ -7662,18 +7662,6 @@ abstract class AppLocalizations {
   /// **'Display'**
   String get settingsAppearanceDisplayTitle;
 
-  /// No description provided for @settingsAppearanceNowPlayingCover.
-  ///
-  /// In en, this message translates to:
-  /// **'Now Playing cover'**
-  String get settingsAppearanceNowPlayingCover;
-
-  /// No description provided for @settingsCoverSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Cover kind'**
-  String get settingsCoverSection;
-
   /// No description provided for @settingsCoverHint.
   ///
   /// In en, this message translates to:
@@ -7745,6 +7733,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Seek bar'**
   String get settingsAppearanceSeekBar;
+
+  /// No description provided for @settingsNowPlaying.
+  ///
+  /// In en, this message translates to:
+  /// **'Now Playing'**
+  String get settingsNowPlaying;
+
+  /// No description provided for @settingsNowPlayingCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover'**
+  String get settingsNowPlayingCover;
+
+  /// No description provided for @settingsNowPlayingLyrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics'**
+  String get settingsNowPlayingLyrics;
+
+  /// No description provided for @settingsNowPlayingValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover: {cover} · Lyrics: {lyrics}'**
+  String settingsNowPlayingValue(String cover, String lyrics);
+
+  /// No description provided for @settingsStripPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, {index} of {count}'**
+  String settingsStripPosition(String name, int index, int count);
+
+  /// No description provided for @settingsStripBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll left'**
+  String get settingsStripBack;
+
+  /// No description provided for @settingsStripForward.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll right'**
+  String get settingsStripForward;
+
+  /// No description provided for @settingsSeekBarAllTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'All seek bar styles'**
+  String get settingsSeekBarAllTitle;
 
   /// No description provided for @settingsAppearanceWindowFrame.
   ///
@@ -7851,7 +7887,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSeekBarStylesHint.
   ///
   /// In en, this message translates to:
-  /// **'Used in Now Playing and the lyrics screen. The mini player and the player bar keep the flat bar.\n\nTap a style to use it at once. Tap the style in use again or long-press any style to customise just that style.'**
+  /// **'Used in Now Playing and the lyrics screen. The mini player and the player bar keep the flat bar.\n\nTap a style to use it at once. Long-press a style to use it and open its Customise.'**
   String get settingsSeekBarStylesHint;
 
   /// No description provided for @settingsSeekBarFallbackMark.
@@ -7890,23 +7926,11 @@ abstract class AppLocalizations {
   /// **'No waveform needed'**
   String get settingsSeekBarFallbackNoWave;
 
-  /// No description provided for @settingsSeekBarCustomiseTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Customise · {style}'**
-  String settingsSeekBarCustomiseTitle(String style);
-
   /// No description provided for @settingsSeekBarCustomiseClose.
   ///
   /// In en, this message translates to:
   /// **'Close'**
   String get settingsSeekBarCustomiseClose;
-
-  /// No description provided for @settingsSeekBarSheetSubline.
-  ///
-  /// In en, this message translates to:
-  /// **'Built-in style'**
-  String get settingsSeekBarSheetSubline;
 
   /// No description provided for @settingsSeekBarDescBars.
   ///
@@ -7962,30 +7986,6 @@ abstract class AppLocalizations {
   /// **'{style} set to default.'**
   String settingsSeekBarResetDone(String style);
 
-  /// No description provided for @settingsSeekBarFallbackSwitch.
-  ///
-  /// In en, this message translates to:
-  /// **'Fallback style ★'**
-  String get settingsSeekBarFallbackSwitch;
-
-  /// No description provided for @settingsSeekBarFallbackSwitchOn.
-  ///
-  /// In en, this message translates to:
-  /// **'Used while a track has no waveform. There is always one fallback: turn it on in another style to replace it.'**
-  String get settingsSeekBarFallbackSwitchOn;
-
-  /// No description provided for @settingsSeekBarFallbackSwitchOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Use this style while a track has no waveform. The style you chose does not change.'**
-  String get settingsSeekBarFallbackSwitchOff;
-
-  /// No description provided for @settingsSeekBarFallbackMoved.
-  ///
-  /// In en, this message translates to:
-  /// **'★ Fallback style: {style}.'**
-  String settingsSeekBarFallbackMoved(String style);
-
   /// No description provided for @settingsSeekBarRowStroke.
   ///
   /// In en, this message translates to:
@@ -8010,12 +8010,6 @@ abstract class AppLocalizations {
   /// **'Dashes'**
   String get settingsSeekBarOptDashes;
 
-  /// No description provided for @settingsSeekBarInUse.
-  ///
-  /// In en, this message translates to:
-  /// **'In use:'**
-  String get settingsSeekBarInUse;
-
   /// No description provided for @settingsSeekBarTune.
   ///
   /// In en, this message translates to:
@@ -8039,6 +8033,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This track has no waveform yet, so the fallback style ★ {fallback} is shown. {style} will show on a track with a waveform.'**
   String settingsSeekBarNoticeNoWave(String fallback, String style);
+
+  /// No description provided for @settingsSeekBarNoticeSampleWave.
+  ///
+  /// In en, this message translates to:
+  /// **'Drawn over a sample waveform. This track has none yet, so playing it shows ★ {style}.'**
+  String settingsSeekBarNoticeSampleWave(String style);
 
   /// No description provided for @settingsSeekBarColourTitle.
   ///
@@ -9417,14 +9417,8 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSeekBarColourMineDesc.
   ///
   /// In en, this message translates to:
-  /// **'Uses the Color section of the Seek bar page. The options below do not change.'**
+  /// **'Follows the Color section at the bottom of the page.'**
   String get settingsSeekBarColourMineDesc;
-
-  /// No description provided for @settingsSeekBarLockedOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Off'**
-  String get settingsSeekBarLockedOff;
 
   /// No description provided for @settingsLibraryExcludedRescanning.
   ///
@@ -11586,11 +11580,17 @@ abstract class AppLocalizations {
   /// **'Lyrics style'**
   String get lyricsStyleSetting;
 
-  /// No description provided for @lyricsStyleBuiltIn.
+  /// No description provided for @lyricsStyleAll.
   ///
   /// In en, this message translates to:
-  /// **'Built in'**
-  String get lyricsStyleBuiltIn;
+  /// **'All lyrics styles'**
+  String get lyricsStyleAll;
+
+  /// No description provided for @lyricsSettingsRomanizeRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Japanese, Chinese and Korean lyrics'**
+  String get lyricsSettingsRomanizeRow;
 
   /// No description provided for @lyricsStyleList.
   ///
@@ -11724,18 +11724,6 @@ abstract class AppLocalizations {
   /// **'Lyrics hidden until the next song. Reopen in ⋮.'**
   String get lyricsHiddenNotice;
 
-  /// No description provided for @lyricsPlaceSetting.
-  ///
-  /// In en, this message translates to:
-  /// **'Lyrics in Now Playing'**
-  String get lyricsPlaceSetting;
-
-  /// No description provided for @lyricsPlaceSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Style'**
-  String get lyricsPlaceSection;
-
   /// No description provided for @lyricsPlaceHint.
   ///
   /// In en, this message translates to:
@@ -11745,7 +11733,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsPlaceSmallScreens.
   ///
   /// In en, this message translates to:
-  /// **'On small screens, On the cover, Under the cover and Under the title show as Card.'**
+  /// **'On small screens, lyrics show as Card.'**
   String get lyricsPlaceSmallScreens;
 
   /// No description provided for @lyricsPlaceCard.
@@ -24373,20 +24361,38 @@ abstract class AppLocalizations {
   /// Description under the Colour row when the skin keeps its own colours.
   ///
   /// In en, this message translates to:
-  /// **'Keeps the colors the skin sets. Changing the color on the Seek bar page does not affect this style.'**
+  /// **'The Color section at the bottom of the page does not change this skin.'**
   String get skinsSeekBarColourOwnDesc;
-
-  /// Note in a skin's customise sheet when the skin uses only theme colour roles.
-  ///
-  /// In en, this message translates to:
-  /// **'This skin sets no colors of its own, so it follows the Color section of the Seek bar page.'**
-  String get skinsSeekBarColourRoleOnly;
 
   /// Tooltip and accessible label of the delete icon button in a skin's customise sheet.
   ///
   /// In en, this message translates to:
   /// **'Remove skin'**
   String get skinsSeekBarRemove;
+
+  /// No description provided for @skinsSeekBarRemoveNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove skin {style}'**
+  String skinsSeekBarRemoveNamed(String style);
+
+  /// No description provided for @skinsSeekBarUnreadableDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot read “{style}”'**
+  String skinsSeekBarUnreadableDialogTitle(String style);
+
+  /// No description provided for @skinsSeekBarUnreadableClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get skinsSeekBarUnreadableClose;
+
+  /// No description provided for @skinsSeekBarUnreadableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The skin cannot be read.'**
+  String get skinsSeekBarUnreadableTitle;
 
   /// Value chip shown on the locked Thumb row when a skin provides an image thumb.
   ///
@@ -24399,36 +24405,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Skin Lottie'**
   String get skinsSeekBarLockedLottie;
-
-  /// Reason shown under the locked Seek feedback row of a wave-based skin.
-  ///
-  /// In en, this message translates to:
-  /// **'Always off with a skin: the effect belongs to the skin.'**
-  String get skinsSeekBarLockedWaveEffect;
-
-  /// Reason shown under the locked Effect while playing row of a flat-based skin.
-  ///
-  /// In en, this message translates to:
-  /// **'Always off with a skin: the effect (thumb, particles, glow) belongs to the skin.'**
-  String get skinsSeekBarLockedFlatEffect;
-
-  /// Reason shown under the locked Thumb row when a skin provides an image thumb.
-  ///
-  /// In en, this message translates to:
-  /// **'The skin uses its own image thumb.'**
-  String get skinsSeekBarLockedImageReason;
-
-  /// Reason shown under the locked Thumb row when a skin provides a Lottie thumb.
-  ///
-  /// In en, this message translates to:
-  /// **'The skin uses its own Lottie thumb.'**
-  String get skinsSeekBarLockedLottieReason;
-
-  /// Notice title in an unreadable skin's sheet.
-  ///
-  /// In en, this message translates to:
-  /// **'The skin cannot be read.'**
-  String get skinsSeekBarUnreadableTitle;
 
   /// Notice body when an installed skin's manifest or runtime assets failed to read or decode.
   ///
