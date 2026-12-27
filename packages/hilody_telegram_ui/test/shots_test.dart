@@ -78,11 +78,17 @@ Widget _channelPage(ChannelFlow flow) => AddChannelPage(
 );
 
 Future<Widget> _group(FakeApp app) async {
-  app.telegram.join(channel, 'Nhóm mẫu', forum: true, supergroup: true);
+  app.telegram.join(
+    channel,
+    'Nhóm mẫu Chia sẻ nhạc',
+    forum: true,
+    supergroup: true,
+  );
   var message = 1;
   for (final (topic, name, songs) in [
-    (2, 'Acoustic', 3),
-    (3, 'Chủ đề có tên rất dài, người lập nhóm viết cả một câu', 1),
+    (2, 'Acoustic', 5),
+    (3, 'Nhạc thập niên 80', 3),
+    (4, 'Chủ đề có tên rất dài, người lập nhóm viết cả một câu', 1),
   ]) {
     app.telegram.topics[(channel, topic)] = name;
     for (var i = 0; i < songs; i++) {
@@ -104,7 +110,7 @@ Future<Widget> _group(FakeApp app) async {
 }
 
 Future<void> _pasteGroup(WidgetTester tester, FakeApp app) async {
-  clipboard(tester, 'https://t.me/c/7/5');
+  clipboard(tester, 'https://t.me/c/7/7');
   await tap(tester, 'Dán link');
 }
 
