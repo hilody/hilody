@@ -183,6 +183,33 @@ void main() {
     expect(ids(), [testInstallId(2), testInstallId(1)]);
   });
 
+  test('counting again keeps loaded and the old order', () async {
+    await install(1);
+    await install(2);
+    await install(3);
+    await synced(2, 'a');
+    await store.putNotFound('a', testInstallId(1), now: 0);
+    await listen();
+    final unloaded = <bool>[];
+    container.listen(lyricsSourcesLoadedProvider, (_, next) {
+      if (!next) unloaded.add(next);
+    });
+
+    final gate = store.gate = Completer();
+    await container.read(pluginRowsProvider).remove(testInstallId(3));
+    await pumpEventQueue(times: 50);
+    expect(store.reads, 2);
+    expect(unloaded, isEmpty);
+    expect(ids(), [testInstallId(2), testInstallId(1)]);
+
+    // A new plugin still waits for its configuration, not for the count.
+    await install(3);
+    await pumpEventQueue(times: 50);
+    expect(container.read(lyricsSourcesLoadedProvider), isTrue);
+    expect(ids(), [testInstallId(3), testInstallId(2), testInstallId(1)]);
+    gate.complete();
+  });
+
   test('a failed read leaves the install order, loaded', () async {
     await install(1);
     await install(2);

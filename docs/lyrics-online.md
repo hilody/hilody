@@ -210,8 +210,9 @@ the single pure priority ladder:
     (`OnlineCacheStore.historyByProvider`), read once for each set of installed
     lyrics plugin ids. Saving or deleting lyrics, a pause or a configuration
     change do not reorder, so they never restart a lookup.
-  - `lyricsSourcesLoadedProvider` waits for that read; when it fails the install
-    order stands.
+  - `lyricsSourcesLoadedProvider` waits for the first read only; after an
+    install or uninstall the old order stands until the new count is in. When a
+    read fails the install order stands.
   - While synced lyrics of another or unknown length show, a plugin that has
     answered and never with synced lyrics plus a length
     (`LyricsSource.neverTimed`) is not asked.

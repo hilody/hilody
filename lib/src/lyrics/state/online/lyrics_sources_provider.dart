@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
@@ -26,9 +28,10 @@ LyricsSourceOrigin? lyricsOriginOf(String wire) =>
 bool _isLyrics(PluginRow row) => row.kind == PluginKind.lyrics.wire;
 
 /// The install ids of the lyrics plugins as one value: it changes with the set
-/// only, not with a write to a plugin row.
-final _lyricsIdsProvider = Provider<String>((ref) {
-  final rows = ref.watch(installedPluginsProvider).value ?? const [];
+/// only, not with a write to a plugin row. Null while the plugins load.
+final _lyricsIdsProvider = Provider<String?>((ref) {
+  final rows = ref.watch(installedPluginsProvider).value;
+  if (rows == null) return null;
   return ([
     for (final row in rows)
       if (_isLyrics(row)) row.installId,
@@ -39,7 +42,9 @@ final _lyricsIdsProvider = Provider<String>((ref) {
 /// saved meanwhile must not reorder the sources under a running lookup. Empty
 /// when the read fails, which leaves the install order.
 final _historyProvider = FutureProvider<Map<String, SourceHistory>>((ref) {
-  if (ref.watch(_lyricsIdsProvider).isEmpty) return const {};
+  final ids = ref.watch(_lyricsIdsProvider);
+  if (ids == null) return Completer<Map<String, SourceHistory>>().future;
+  if (ids.isEmpty) return const {};
   return _readHistory(ref);
 });
 
@@ -61,7 +66,9 @@ Future<Map<String, SourceHistory>> _readHistory(Ref ref) async {
 final lyricsSourcesLoadedProvider = Provider<bool>((ref) {
   final rows = ref.watch(installedPluginsProvider).value;
   if (rows == null) return false;
-  if (ref.watch(_historyProvider).isLoading) return false;
+  // The first read only: a later one keeps the old order until it is done, so
+  // lyrics on screen do not go back to loading.
+  if (!ref.watch(_historyProvider).hasValue) return false;
   for (final row in rows) {
     if (!_isLyrics(row)) continue;
     if (ref.watch(pluginConfigStatusProvider(row.installId)).isLoading) {
@@ -72,8 +79,9 @@ final lyricsSourcesLoadedProvider = Provider<bool>((ref) {
 });
 
 /// The live lyrics plugins in the order they are asked ([orderSources]), each
-/// with its problem. Empty until [lyricsSourcesLoadedProvider]. Installed is
-/// used, wherever it came from; a removed plugin drops out.
+/// with its problem. Callers wait for [lyricsSourcesLoadedProvider] before they
+/// use it. Installed is used, wherever it came from; a removed plugin drops
+/// out.
 final lyricsSourcesProvider = Provider<List<LyricsSource>>((ref) {
   final rows = ref.watch(installedPluginsProvider).value;
   if (rows == null) return const [];
