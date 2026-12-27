@@ -182,10 +182,13 @@ void main() {
     final inset = _inset(tester);
     final rise = (800 - mini.top) / 2;
     double opacity() => tester
-        .widget<Opacity>(
-          find.ancestor(of: bottomBar(), matching: find.byType(Opacity)).first,
+        .widget<FadeTransition>(
+          find
+              .ancestor(of: bottomBar(), matching: find.byType(FadeTransition))
+              .first,
         )
-        .opacity;
+        .opacity
+        .value;
 
     await _leaveAndReturn(tester, c);
     expect(
@@ -195,6 +198,7 @@ void main() {
     expect(tester.getRect(bottomBar()), bar.shift(Offset(0, rise)));
     expect(tester.getSize(find.byType(MobileDock)), height);
     expect(_inset(tester), inset);
+    expect(opacity(), lessThan(1));
 
     await tester.pump(const Duration(milliseconds: 175));
     expect(

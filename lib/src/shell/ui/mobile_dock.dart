@@ -95,9 +95,15 @@ class MobileDock extends StatelessWidget {
             bottomGap -
             (hasStrip && stripStays ? dockStripHeight + dockGap : 0)) /
         2;
-    Widget arriving(Widget child, {bool stays = false}) => _Arriving(
+    // The rise goes outside every fold transform and the fade inside: a box
+    // between two transforms would miss the taps on what they moved.
+    Widget rising(Widget child, {bool stays = false}) => _Rising(
       arrival: stays ? kAlwaysCompleteAnimation : arrival,
       rise: rise,
+      child: child,
+    );
+    Widget fading(Widget child, {bool stays = false}) => FadeTransition(
+      opacity: stays ? kAlwaysCompleteAnimation : arrival,
       child: child,
     );
     return LayoutBuilder(
@@ -140,21 +146,21 @@ class MobileDock extends StatelessWidget {
                       if (selection != null)
                         Flexible(
                           key: const ValueKey('dock-selection'),
-                          child: arriving(KDockFollow(child: selection!)),
+                          child: rising(KDockFollow(child: fading(selection!))),
                         ),
                       if (hasSelection && hasBlock)
                         const SizedBox(height: dockGap),
                       if (hasStrip)
                         KeyedSubtree(
                           key: const ValueKey('dock-strip'),
-                          child: arriving(
+                          child: rising(
                             _Folding(
                               fold: fold,
                               drop: miniDrop + KSpace.x6,
                               leaves: true,
                               child: SizedBox(
                                 height: dockStripHeight,
-                                child: strip,
+                                child: fading(strip!, stays: stripStays),
                               ),
                             ),
                             stays: stripStays,
@@ -165,13 +171,13 @@ class MobileDock extends StatelessWidget {
                       if (hasMini)
                         KeyedSubtree(
                           key: const ValueKey('dock-mini'),
-                          child: arriving(
+                          child: rising(
                             _Folding(
                               fold: fold,
                               drop: miniDrop,
                               child: SizedBox(
                                 height: miniPlayerHeight,
-                                child: miniPlayer,
+                                child: fading(miniPlayer!),
                               ),
                             ),
                           ),
@@ -184,12 +190,12 @@ class MobileDock extends StatelessWidget {
                       if (hasBar)
                         KeyedSubtree(
                           key: const ValueKey('dock-bar'),
-                          child: arriving(
+                          child: rising(
                             _Folding(
                               fold: fold,
                               drop: KLayout.bottomBar + bottomGap,
                               leaves: true,
-                              child: bottomBar!,
+                              child: fading(bottomBar!),
                             ),
                           ),
                         ),
@@ -205,9 +211,9 @@ class MobileDock extends StatelessWidget {
   }
 }
 
-/// A block of a returning dock: [rise] below its place and clear at 0.
-class _Arriving extends StatelessWidget {
-  const _Arriving({
+/// A block of a returning dock: [rise] below its place at 0.
+class _Rising extends StatelessWidget {
+  const _Rising({
     required this.arrival,
     required this.rise,
     required this.child,
@@ -223,7 +229,7 @@ class _Arriving extends StatelessWidget {
     child: child,
     builder: (context, child) => Transform.translate(
       offset: Offset(0, (1 - arrival.value) * rise),
-      child: Opacity(opacity: arrival.value, child: child),
+      child: child,
     ),
   );
 }
@@ -232,7 +238,6 @@ class _Arriving extends StatelessWidget {
 /// also fades out and takes no touch, focus or screen reader.
 class _Folding extends StatelessWidget {
   const _Folding({
-    super.key,
     required this.fold,
     required this.drop,
     this.leaves = false,

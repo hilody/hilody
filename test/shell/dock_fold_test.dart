@@ -360,6 +360,181 @@ void main() {
     await unmountApp(tester);
   });
 
+  testWidgets('brought back while a fling runs, the dock stays until the next '
+      'drag', (tester) async {
+    final c = await _pump(tester);
+    c.read(librarySelectionProvider.notifier).addRange(await addThreeSongs(c));
+    await tester.pumpAndSettle();
+    await tester.fling(find.byType(ListView), const Offset(0, -100), 1500);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(_folded(tester), isTrue);
+
+    _dock(tester).unfold();
+    final at = _position(tester).pixels;
+    await tester.pumpAndSettle();
+    expect(_position(tester).pixels, greaterThan(at + 24));
+    expect(_folded(tester), isFalse);
+
+    await _scroll(tester, 60);
+    expect(_folded(tester), isTrue);
+    await unmountApp(tester);
+  });
+
+  testWidgets('another tab while a fling runs: the dock does not fold again', (
+    tester,
+  ) async {
+    final c = await _pump(tester);
+    await tester.fling(find.byType(ListView), const Offset(0, -100), 1500);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(_folded(tester), isTrue);
+    c.read(routerProvider).go('/beta');
+    await tester.pumpAndSettle();
+    expect(_folded(tester), isFalse);
+    c.read(routerProvider).go('/');
+    await tester.pumpAndSettle();
+    expect(_folded(tester), isFalse);
+    await unmountApp(tester);
+  });
+
+  group('a finger on the dock while the list coasts', () {
+    /// A real fling of the list; positive goes down the page.
+    Future<void> fling(WidgetTester tester, double dy) async {
+      await tester.fling(find.byType(ListView), Offset(0, -dy), 1500);
+      // The first frame only starts the clock of the fling.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(_position(tester).isScrollingNotifier.value, isTrue);
+    }
+
+    Future<void> expectStopped(WidgetTester tester) async {
+      final at = _position(tester).pixels;
+      await tester.pumpAndSettle();
+      expect(_position(tester).pixels, at);
+    }
+
+    bool open(ProviderContainer c) => c.read(nowPlayingPanelProvider).open;
+
+    /// The body of the mini player, away from its buttons.
+    Offset body(WidgetTester tester) =>
+        tester.getRect(find.byType(MiniPlayer)).centerLeft +
+        const Offset(90, 0);
+
+    testWidgets('stops it at once and brings the whole dock back; the tap '
+        'does its work', (tester) async {
+      final c = await _pump(tester);
+      await fling(tester, 100);
+      expect(_folded(tester), isTrue);
+
+      final finger = await tester.startGesture(body(tester));
+      await tester.pump();
+      expect(_folded(tester), isFalse);
+      expect(_position(tester).isScrollingNotifier.value, isFalse);
+      final at = _position(tester).pixels;
+      // Short of a long press, which would open the queue.
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(_position(tester).pixels, at);
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(open(c), isTrue);
+      await unmountApp(tester);
+    });
+
+    testWidgets('the menu of the selection line opens', (tester) async {
+      final c = await _pump(tester);
+      c
+          .read(librarySelectionProvider.notifier)
+          .addRange(await addThreeSongs(c));
+      await tester.pumpAndSettle();
+      await fling(tester, 100);
+      final finger = await tester.startGesture(
+        tester.getCenter(find.byIcon(KIcons.moreVert)),
+      );
+      // A real finger stays down for some frames: the line grows under it.
+      await tester.pump(const Duration(milliseconds: 80));
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsOneWidget);
+      await unmountApp(tester);
+    });
+
+    testWidgets('the count of the selection: the dock stays back', (
+      tester,
+    ) async {
+      final c = await _pump(tester);
+      c
+          .read(librarySelectionProvider.notifier)
+          .addRange(await addThreeSongs(c));
+      await tester.pumpAndSettle();
+      await fling(tester, 100);
+      await tester.tap(find.text('3 songs'));
+      await expectStopped(tester);
+      expect(_folded(tester), isFalse);
+      await unmountApp(tester);
+    });
+
+    testWidgets('a whole dock stops it too', (tester) async {
+      final c = await _pump(tester);
+      _position(tester).jumpTo(1500);
+      await tester.pumpAndSettle();
+      await fling(tester, -100);
+      expect(_folded(tester), isFalse);
+      await tester.tapAt(body(tester));
+      await tester.pump();
+      expect(_position(tester).isScrollingNotifier.value, isFalse);
+      await tester.pumpAndSettle();
+      expect(open(c), isTrue);
+      await unmountApp(tester);
+    });
+
+    testWidgets('a list at rest is left as it is: the dock stays folded', (
+      tester,
+    ) async {
+      await _pump(tester);
+      await _scroll(tester, 40);
+      final finger = await tester.startGesture(body(tester));
+      expect(_folded(tester), isTrue);
+      await finger.cancel();
+      await tester.pumpAndSettle();
+      await unmountApp(tester);
+    });
+
+    testWidgets('a list that left the screen while coasting does not count', (
+      tester,
+    ) async {
+      final c = await _pump(tester);
+      // Fast enough to outlast the page transition.
+      await tester.fling(find.byType(ListView), const Offset(0, -100), 5000);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final under = _position(tester);
+      c.read(routerProvider).push('/child');
+      // The page under it coasts on while this one comes in.
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.pumpAndSettle();
+      expect(under.isScrollingNotifier.value, isTrue, reason: 'covered');
+      await _scroll(tester, 40);
+      expect(_folded(tester), isTrue);
+      final finger = await tester.startGesture(body(tester));
+      await tester.pump();
+      expect(_folded(tester), isTrue);
+      await finger.cancel();
+      await tester.pumpAndSettle();
+      await unmountApp(tester);
+    });
+
+    testWidgets('a drag of the mini player still runs', (tester) async {
+      final c = await _pump(tester);
+      await fling(tester, 100);
+      await tester.dragFrom(body(tester), const Offset(0, -500));
+      expect(_position(tester).isScrollingNotifier.value, isFalse);
+      await tester.pumpAndSettle();
+      expect(open(c), isTrue);
+      await unmountApp(tester);
+    });
+  });
+
   testWidgets('Now Playing opens and closes over a folded dock', (
     tester,
   ) async {
