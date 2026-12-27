@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -69,6 +70,8 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
   KFastScrollReveal? _activeReveal;
   int _revealNonce = 0;
   bool _hasLoadedOnce = false;
+  bool _reloading = false;
+  bool _reloadAgain = false;
 
   void _clearReveal() {
     _pendingRevealId = null;
@@ -127,6 +130,26 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
   }
 
   Future<void> _refresh() => _controller.refresh();
+
+  /// After a change of the Library, for a root that lists it. Folders that come
+  /// one after another during a read take one more read, not one each. Below
+  /// the root there is nothing to do: going back reads it.
+  Future<void> _reloadRoot() async {
+    _reloadAgain = true;
+    if (_reloading) return;
+    _reloading = true;
+    try {
+      while (_reloadAgain && mounted) {
+        _reloadAgain = false;
+        final state = ref.read(
+          folderBrowseControllerProvider(widget.kind.name),
+        );
+        if (state.trail.isEmpty) await _controller.reload();
+      }
+    } finally {
+      _reloading = false;
+    }
+  }
 
   void _loadMore() => unawaited(_controller.loadMore());
 
@@ -192,6 +215,14 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
     final account = widget.account;
     final browseProvider = folderBrowseControllerProvider(kind.name);
     ref.listen<FolderBrowseState>(browseProvider, _onBrowseStateChanged);
+    if (kind.entry.rootIsLibrary) {
+      ref.listen(cloudFoldersProvider(account.uid), (prev, next) {
+        final before = prev?.value;
+        final after = next.value;
+        if (before == null || after == null || setEquals(before, after)) return;
+        unawaited(_reloadRoot());
+      });
+    }
     // Keep the folder browse controller alive while searching so clearing the
     // query returns immediately to the open folder and walked trail.
     final state = ref.watch(browseProvider);
@@ -395,6 +426,18 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
     }
 
     if (empty && !state.hasMore) {
+      final own = kind.entry.rootEmpty;
+      if (own != null && state.trail.isEmpty) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            header,
+            Expanded(
+              child: Builder(builder: (context) => own(context, account.uid)),
+            ),
+          ],
+        );
+      }
       final rows = _insertRows(_inserts(state)?[0]);
       final nothing = KEmpty(
         aboveDock: rows.isEmpty,
@@ -583,6 +626,19 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
             controller: _scroll,
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
+              if (kind.entry.rootTop case final top? when state.trail.isEmpty)
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: rowGutter),
+                  sliver: SliverList.list(
+                    children: _insertRows([
+                      FolderInsert(
+                        beforeSong: 0,
+                        key: const ValueKey('root-top'),
+                        builder: (context) => top(context, account.uid),
+                      ),
+                    ]),
+                  ),
+                ),
               if (folders.isNotEmpty)
                 KFastScrollTarget(
                   controller: _folderTarget,
