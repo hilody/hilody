@@ -372,17 +372,19 @@ void main() {
       tester.getTopLeft(find.byType(PageHeader).last).dy,
       greaterThanOrEqualTo(40),
     );
-    // Opened at the lyrics row.
-    final row = tester.getRect(find.text('Lyrics').last);
-    expect(row.top, greaterThanOrEqualTo(40));
-    expect(row.bottom, lessThan(tester.view.physicalSize.height));
     await tester.tap(byIconButton('Back').first);
     await tester.pumpAndSettle();
     expect(find.byType(NowPlayingSettingsPage), findsNothing);
     expect(host.container.read(nowPlayingPanelProvider).open, isTrue);
     await _openMenu(tester);
     await tester.tap(find.text('Lyrics in Now Playing…'));
+    // Opened at the lyrics row: the window is too short to show that row
+    // without scrolling to it.
+    tester.view.physicalSize = const Size(390, 600);
     await tester.pumpAndSettle();
+    final row = tester.getRect(find.text('Lyrics').last);
+    expect(row.top, greaterThanOrEqualTo(40));
+    expect(row.top, lessThan(200));
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.byType(NowPlayingSettingsPage), findsNothing);
