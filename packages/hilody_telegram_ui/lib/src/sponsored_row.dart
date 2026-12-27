@@ -33,6 +33,15 @@ const _accents = [
 /// What a tap asked to open.
 typedef _Click = ({bool media, bool fullscreen, String? link});
 
+/// Whether [url] is a web link the app refuses to open, as it has a name before
+/// the host: the app's `isExternalLink`, which this package cannot import.
+bool _refused(String url) {
+  final uri = sponsoredUri(url);
+  return uri != null &&
+      uri.scheme != 'tg' &&
+      (uri.userInfo.isNotEmpty || uri.authority.contains('@'));
+}
+
 /// Reports the click of [entry], asks when the link wants it, opens it. One at
 /// a time. Also used by the full screen page.
 Future<void> openSponsoredClick(
@@ -49,6 +58,11 @@ Future<void> openSponsoredClick(
   final route = ModalRoute.of(context);
   final messenger = ScaffoldMessenger.maybeOf(context);
   bool left() => feed.disposed || route?.isActive == false;
+  // Before the report: no click is counted for what will not open.
+  if (_refused(link ?? entry.card.post.url)) {
+    showAppSnackBarOn(messenger, strings.openFailed);
+    return;
+  }
   entry.busy = true;
   feed.changed();
   try {
@@ -304,7 +318,7 @@ class _SponsoredRowState extends State<SponsoredRow>
   /// A video with sound plays first; its click opens nothing yet.
   void _soundTap() {
     if (entry.busy) return;
-    unawaited(entry.card.clicked(media: true));
+    if (!_refused(post.url)) unawaited(entry.card.clicked(media: true));
     _fullScreen();
   }
 

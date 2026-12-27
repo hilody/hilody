@@ -570,6 +570,75 @@ void main() {
       await done(tester, feed);
     });
 
+    testWidgets('on a link the app refuses reports nothing and says so', (
+      tester,
+    ) async {
+      const bad = 'https://name@example.com/x';
+      final words = find.text('Không mở được liên kết.');
+      for (final (way, kind, tap) in <(String, TgAdMediaKind?, Finder)>[
+        ('button', null, button),
+        ('title', null, find.text('Nhà tài trợ mẫu')),
+        ('link in the text', null, find.text('t.me/x')),
+        (
+          'photo',
+          TgAdMediaKind.photo,
+          find.bySemanticsLabel(RegExp('Mở liên kết')),
+        ),
+        (
+          'silent video',
+          TgAdMediaKind.silentVideo,
+          find.bySemanticsLabel(RegExp('Mở liên kết')),
+        ),
+      ]) {
+        final app = FakeSponsoredApp();
+        app.ads([
+          ad(
+            1,
+            url: bad,
+            // The link of the text is refused on its own, whatever the post's.
+            message: 'Xem t.me/x nhé',
+            links: const [TgTextLink(4, 6, bad)],
+            media: kind == null ? null : TgAdMedia(kind, file(app, 1, pixel)),
+          ),
+        ]);
+        final feed = await showAds(tester, app);
+        await tapAt(tester, tap.first);
+        expect(words, findsOneWidget, reason: way);
+        expect(find.text('Mở liên kết này?'), findsNothing, reason: way);
+        expect(app.telegram.clicked, isEmpty, reason: way);
+        expect(app.opened, isEmpty, reason: way);
+        await done(tester, feed);
+      }
+    });
+
+    testWidgets('on a video of a refused link plays it, and no more', (
+      tester,
+    ) async {
+      final app = FakeSponsoredApp();
+      app.ads([
+        ad(
+          1,
+          url: 'https://name@example.com/x',
+          media: TgAdMedia(TgAdMediaKind.video, file(app, 1, [1, 2, 3])),
+        ),
+      ]);
+      final feed = await showAds(tester, app);
+      await tapAt(tester, find.bySemanticsLabel(RegExp('Mở toàn màn hình')));
+      expect(find.text('PLAYER'), findsOneWidget);
+      expect(app.telegram.clicked, isEmpty);
+      for (final tap in [find.bySemanticsLabel(RegExp('^Video của')), button]) {
+        await tapAt(tester, tap.last);
+        expect(find.text('Không mở được liên kết.'), findsOneWidget);
+        expect(find.text('Mở liên kết này?'), findsNothing);
+        expect(app.telegram.clicked, isEmpty);
+        expect(app.opened, isEmpty);
+        ScaffoldMessenger.of(tester.element(find.text('PLAYER')))
+            .removeCurrentSnackBar();
+        await settle(tester);
+      }
+      await done(tester, feed);
+    });
+
     testWidgets('on a picture or a video reports the media', (tester) async {
       for (final kind in [TgAdMediaKind.photo, TgAdMediaKind.silentVideo]) {
         final app = FakeSponsoredApp();
