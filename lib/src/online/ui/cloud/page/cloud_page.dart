@@ -283,6 +283,9 @@ class _CloudPageState extends ConsumerState<CloudPage> {
         onRetry: ref.watch(cloudSourceBlockProvider(kind.name)) != null
             ? null
             : () => unawaited(_retryAccount(viewed)),
+        onSignInAgain: ref.watch(cloudSourceBlockProvider(kind.name)) != null
+            ? null
+            : () => signInCloudAccountAgain(context, kind, viewed),
       );
     }
     final syncBusy = status.phase == SyncPhase.rateLimited;

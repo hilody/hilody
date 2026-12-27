@@ -411,6 +411,7 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
           accountName: account.name,
           error: state.error,
           onRetry: () => unawaited(_refresh()),
+          onSignInAgain: () => signInCloudAccountAgain(context, kind, account),
         );
       }
     }

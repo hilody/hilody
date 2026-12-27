@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hilody_source_api/hilody_source_api.dart' show SourceError;
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../foundation/format/duration_clock.dart';
+import '../../../../library/state/cloud/cloud_account_states_impl.dart';
 import '../../../../library/ui/browse/library_list_scaffold.dart';
 import '../../states/online_clock.dart';
 import '../cloud_kinds.dart';
@@ -90,6 +92,19 @@ class CloudNeedsLoginView extends StatelessWidget {
   }
 }
 
+/// Opens the sign-in of [kind] filled from [account]; it makes a new keyring
+/// entry.
+void signInCloudAccountAgain(
+  BuildContext context,
+  CloudKind kind,
+  CloudAccountView account,
+) => unawaited(
+  context.push<void>(
+    '${kind.accountsPath}/add',
+    extra: AccountPrefill(kind.name, account.root ?? '', account.account),
+  ),
+);
+
 /// Whole-body failure when the viewed account cannot be reached.
 class CloudUnreachableView extends StatelessWidget {
   const CloudUnreachableView({
@@ -97,9 +112,13 @@ class CloudUnreachableView extends StatelessWidget {
     required this.accountName,
     required this.onRetry,
     this.error,
+    this.onSignInAgain,
   });
 
   final String accountName;
+
+  /// Offered when the keyring cannot give the saved sign-in.
+  final VoidCallback? onSignInAgain;
 
   /// Null when a retry cannot do anything.
   final VoidCallback? onRetry;
@@ -122,6 +141,11 @@ class CloudUnreachableView extends StatelessWidget {
       actions: [
         if (onRetry case final retry?)
           KErrorAction(label: l10n.onlineRetry, onPressed: retry),
+        if (keyring && onSignInAgain != null)
+          TextButton(
+            onPressed: onSignInAgain,
+            child: Text(l10n.cloudSignInAgain),
+          ),
       ],
     );
   }

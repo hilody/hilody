@@ -1785,6 +1785,25 @@ void main() {
       expect(calls, 2);
     });
 
+    testWidgets('a closed keyring offers to sign in again', (tester) async {
+      final env = await pumpFolderCloudPage(
+        tester,
+        adapters: {
+          'dav-1': FakeFolderBrowse(
+            onLevel: (_, _, _) async => const Err(
+              SourceError(
+                SourceErrorKind.unreachable,
+                loginStoreUnavailable: true,
+              ),
+            ),
+          ),
+        },
+      );
+      await tester.tap(find.text('Đăng nhập lại'));
+      await tester.pumpAndSettle();
+      expect(env.pushed.single, '/online/cloud/webdav/accounts/add');
+    });
+
     testWidgets('the account row shows its own line, the address, or none', (
       tester,
     ) async {

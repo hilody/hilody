@@ -100,9 +100,11 @@ class FolderSearchResults extends ConsumerWidget {
             list: listBusy,
           ),
         ),
-      CloudSearchFailure() => CloudUnreachableView(
+      CloudSearchFailure(:final error) => CloudUnreachableView(
         accountName: account.name,
+        error: error,
         onRetry: retry,
+        onSignInAgain: () => signInCloudAccountAgain(context, kind, account),
       ),
       CloudSearchLibraryResults() => const SizedBox.shrink(),
       CloudSearchFolderResults() when state.isEmpty && !state.hasMore => KEmpty(

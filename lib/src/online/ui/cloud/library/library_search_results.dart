@@ -71,9 +71,11 @@ class LibrarySearchResults extends ConsumerWidget {
             onRefresh: refresh,
           ),
         ),
-      CloudSearchFailure() => CloudUnreachableView(
+      CloudSearchFailure(:final error) => CloudUnreachableView(
         accountName: account.name,
+        error: error,
         onRetry: retry,
+        onSignInAgain: () => signInCloudAccountAgain(context, kind, account),
       ),
       CloudSearchFolderResults() => const SizedBox.shrink(),
       CloudSearchLibraryResults() when state.isEmpty && !state.hasMoreSongs =>
