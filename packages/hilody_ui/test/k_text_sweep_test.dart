@@ -898,6 +898,23 @@ void main() {
       expect(at(21, bottom - 5).a, 0);
     });
 
+    testWidgets('the colour of the word fills the height of its row, past the '
+        'box of its letters', (tester) async {
+      await tester.pumpWidget(
+        marked(
+          ValueNotifier(_ms(500)),
+          KSweepMark(words: _twoWords, ink: red, unsung: 0.5),
+          child: Padding(
+            padding: const EdgeInsets.only(top: 20),
+            child: Text(_twoRows, style: _style.copyWith(height: 0.5)),
+          ),
+        ),
+      );
+      final at = await _colours(tester);
+      // The letters are drawn taller than the row they are given.
+      expect(at(10, 17), red);
+    });
+
     testWidgets('over typed words a pill reaches only as far as they are '
         'typed', (tester) async {
       final letters = [

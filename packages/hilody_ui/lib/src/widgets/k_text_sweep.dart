@@ -545,8 +545,21 @@ class _RenderSweep extends RenderProxyBox {
         ..color = ink
         ..blendMode = BlendMode.srcIn
         ..isAntiAlias = false;
+      // As tall as the row: marks of some faces stand out of their box.
       for (final rect in word.ink) {
-        canvas.drawRect(rect.shift(offset), paint);
+        final area = word.areas.firstWhere(
+          (area) => rect.center.dy < area.bottom,
+          orElse: () => word.areas.last,
+        );
+        canvas.drawRect(
+          Rect.fromLTRB(
+            rect.left,
+            area.top,
+            rect.right,
+            area.bottom,
+          ).shift(offset),
+          paint,
+        );
       }
     }
     final areas = [for (final area in word.areas) area.shift(offset)];
