@@ -104,6 +104,18 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     while the sidebar is open, on the first run, and under a `KFloatingCover`
     (Now Playing until another page lies over it, an open menu or suggestion
     list, a large web page).
+  - A hold on the pill's cover walks `bubble_buttons` `none` → `next` → `both`,
+    then turns it into the card. Where the card would not be on screen
+    (`cardSlotProvider`, filled by `MobileShell`: below Settings, keyboard up,
+    a page over the shell) `both` goes back to `none`. A hold on the card's
+    cover (8–64 dp from its start edge, above the seek band) turns it into the
+    pill with `none`; a hold elsewhere on the card still opens the queue. Screen
+    readers have "Change style" and "Switch to bubble".
+  - A change made by hand flies (`smallPlayerSwapProvider`,
+    `shell/ui/small_player_swap.dart`, `KMotion.playerSwap`): ground and cover
+    go to where the other form really is. A song ending, another page or cover,
+    a turned phone, Now Playing or the sidebar drop the flight. With animations
+    off, or a style set anywhere else, it changes at once.
 - **Desktop shell (`desktop_shell.dart`, `desktop_top_bar.dart`, `player_bar.dart`):**
   - Layout: `DesktopHistoryInput` wraps `DesktopTopBar`, main
     `Row[Expanded(Stack[Offstage(leftRegion), DesktopNowPlayingOverlay]), RightPanelHost]`,
