@@ -105,13 +105,20 @@ class OnlineCacheStore {
     required int now,
   }) => _freshSelect(cacheKey, now).get();
 
+  /// Every row of [cacheKey], old "not found" ones too.
+  Future<List<OnlineLyricsRow>> readAll(String cacheKey) =>
+      _rowsOf(cacheKey).get();
+
+  SimpleSelectStatement<$OnlineLyricsTable, OnlineLyricsRow> _rowsOf(
+    String cacheKey,
+  ) => _db.select(_db.onlineLyrics)
+    ..where((t) => t.cacheKey.equals(cacheKey))
+    ..orderBy([(t) => OrderingTerm.asc(t.providerId)]);
+
   /// Every row of [cacheKey], re-emitted on change; the resolver applies the
   /// TTL itself so an expiry needs no write.
   Stream<List<OnlineLyricsRow>> watch(String cacheKey) =>
-      (_db.select(_db.onlineLyrics)
-            ..where((t) => t.cacheKey.equals(cacheKey))
-            ..orderBy([(t) => OrderingTerm.asc(t.providerId)]))
-          .watch();
+      _rowsOf(cacheKey).watch();
 
   /// Like [watch], but built on the table-update signal instead of a drift
   /// query stream: a screen whose key changes with a tag edit swaps streams
@@ -124,11 +131,7 @@ class OnlineCacheStore {
     Future<void> refresh() async {
       final mine = ++round;
       try {
-        final rows =
-            await (_db.select(_db.onlineLyrics)
-                  ..where((t) => t.cacheKey.equals(cacheKey))
-                  ..orderBy([(t) => OrderingTerm.asc(t.providerId)]))
-                .get();
+        final rows = await readAll(cacheKey);
         // A newer read supersedes this one; a closed stream takes nothing.
         if (mine == round && !controller.isClosed) controller.add(rows);
       } on Object catch (e, st) {
