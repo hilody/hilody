@@ -40,7 +40,6 @@ class KPillRecognizer extends OneSequenceGestureRecognizer {
   Offset _local = Offset.zero;
   bool _dragging = false;
   bool _edge = false;
-  Duration? _downAt;
   final _samples = <(Duration, Offset)>[];
   Timer? _hold;
 
@@ -62,7 +61,6 @@ class KPillRecognizer extends OneSequenceGestureRecognizer {
     _local = event.localPosition;
     _dragging = false;
     _edge = leavesDrag(event);
-    _downAt = event.timeStamp;
     _samples
       ..clear()
       ..add((event.timeStamp, event.position));

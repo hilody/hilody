@@ -42,7 +42,6 @@ Future<_Rig> _pump(
                 Positioned.fill(
                   child: ValueListenableBuilder(
                     valueListenable: rig.hidden,
-                    // The pill's own overlay: the buttons' tooltips need one.
                     builder: (context, hidden, _) => KFloatingPill(
                       cover: const ColoredBox(color: Color(0xFF00FF00)),
                       actions: const [],
@@ -75,7 +74,7 @@ Future<_Rig> _pump(
 }
 
 /// A page with a bar of [bar] height at its bottom.
-Widget _page(ValueListenable<double> bar, {bool offstage = false}) => Scaffold(
+Widget _page(ValueListenable<double> bar) => Scaffold(
   body: Align(
     alignment: Alignment.bottomCenter,
     child: ValueListenableBuilder(
