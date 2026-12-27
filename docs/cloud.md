@@ -236,7 +236,10 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   `startSchedule` checks accounts that scan at startup and every 5 min (`every`) while
   `cloudSyncProvider` lives, calling `resumeWaiting()` on `unmetered`. Missing/expired
   checkpoints (`cloud.fullRescanInterval`, default `'1d'`) force full traversal;
-  reliable unchanged tree etag skips between full scans. Metered sync defaults off
+  reliable unchanged tree etag skips between full scans. A rescan the user asks
+  for (`fullRescan`) first drops the scan nodes and folder checkpoints
+  (`restartListing`), once per press, so the source walks from the start even if
+  the pass fails, waits for Wi-Fi or the app closes. Metered sync defaults off
   (`cloud.useMeteredData`; explicit full scan overrides). Each page commits
   deltas/nodes/checkpoint atomically; partial marker stops restarted traversals
   marking earlier pages missing; unknown cursor restarts full scan; out-of-scope

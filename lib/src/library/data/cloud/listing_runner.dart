@@ -58,6 +58,33 @@ bool _renamed(_Stored old, RemoteEntry e) {
 
 typedef ListingProgress = void Function(int listed, int written);
 
+/// Forgets how far the scan of the account got, so that the next pass walks
+/// every library folder from the start, also after a failed pass or a restart.
+Future<void> restartListing(AppDatabase db, int sourceId) =>
+    db.transaction(() async {
+      for (final folder in await liveRemoteLibraryFolders(db, sourceId)) {
+        await clearRemoteScanNodes(db, sourceId, folder.folderKey);
+      }
+      final mounts = db.update(db.sourceMounts)
+        ..where((m) => m.sourceId.equals(sourceId));
+      final mount = await (db.select(
+        db.sourceMounts,
+      )..where((m) => m.sourceId.equals(sourceId))).getSingle();
+      if (mount.scanCursor case final stored?) {
+        try {
+          if (jsonDecode(stored) case final Map<String, dynamic> data) {
+            // An unchanged folder with a checkpoint is skipped unread.
+            if (data.containsKey('folders')) data['folders'] = {};
+            await mounts.write(
+              SourceMountsCompanion(scanCursor: Value(jsonEncode(data))),
+            );
+          }
+        } on FormatException {
+          // Already read as no checkpoint at all.
+        }
+      }
+    });
+
 class ListingRunner {
   ListingRunner(
     this.db,

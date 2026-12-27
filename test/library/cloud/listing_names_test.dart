@@ -1,15 +1,20 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart' hide TrackEdits;
 import 'package:hilody/src/library/data/cloud/enrich_runner.dart';
 import 'package:hilody/src/library/data/cloud/listing_runner.dart';
 import 'package:hilody/src/library/data/edits/track_edits_store.dart';
+import 'package:hilody/src/library/domain/cloud/network_rules.dart';
 import 'package:hilody/src/library/domain/scan/native_failure.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
 import 'package:hilody/src/library/domain/tags/track_edits.dart';
+import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 
+import '../../support/test_cloud_connections.dart';
 import 'fixture.dart';
 
 RemoteEntry entry({
@@ -198,5 +203,68 @@ void main() {
     expect(track.title, 'Yesterday');
     expect(track.artist, isNull);
     expect(await artists(), isEmpty);
+  });
+
+  group('a full rescan', () {
+    var metered = false;
+    CloudSyncController controller() {
+      final connections = testCloudConnections((_, _) => f);
+      final sync = CloudSyncController(
+        f.db,
+        () => connections,
+        (_) => EnrichRunner(f.db, (t, _) async => TagRead(path: t.locator)),
+        network: () => CloudNetwork(metered: metered, useMeteredData: false),
+        interval: () => const Duration(days: 1),
+        maintenance: () async {},
+      );
+      addTearDown(sync.dispose);
+      return sync;
+    }
+
+    Future<void> seedNode() => f.db.customStatement(
+      'INSERT INTO remote_scan_nodes(source_id,node_key,revision,listed_gen) '
+      "SELECT id,'a','walked',1 FROM sources",
+    );
+    Future<int> nodes() async =>
+        (await f.db.select(f.db.remoteScanNodes).get()).length;
+
+    setUp(() async {
+      metered = false;
+      // Skipped while its etag stands.
+      f.probes['a'] = const ScanProbe(caps: caps, rootEtag: 'same');
+      f.files['a'] = [entry()];
+      final cursor = ScanCursor(
+        caps: caps,
+        folders: {
+          'a': FolderCursor(rootEtag: 'same', gen: 1, fullAt: DateTime.now()),
+        },
+      );
+      await f.db.customStatement('UPDATE source_mounts SET scan_cursor=?', [
+        jsonEncode(cursor.toJson()),
+      ]);
+      await seedNode();
+    });
+
+    test('forgets the walk once per press', () async {
+      final sync = controller();
+      await sync.trigger(uid);
+      expect(await nodes(), 1);
+      metered = true;
+      await sync.fullRescan(uid);
+      expect(await nodes(), 0);
+      await seedNode();
+      metered = false;
+      await sync.trigger(uid);
+      expect(await nodes(), 1);
+    });
+
+    test('walks again after a failed pass and a restart', () async {
+      f.probeError = const SourceError(SourceErrorKind.unreachable);
+      await controller().fullRescan(uid);
+      f.probeError = null;
+      expect(await f.db.select(f.db.tracks).get(), isEmpty);
+      await controller().trigger(uid);
+      expect((await row()).title, 'Yesterday');
+    });
   });
 }
