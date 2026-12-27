@@ -37,6 +37,7 @@ import 'package:hilody/src/text/domain/ruby_span.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/async_settle.dart';
 import '../lyric_playback.dart';
 import '../lyrics_ui_host.dart';
 import '../translation/translation_ui_host.dart';
@@ -1229,9 +1230,7 @@ void main() {
           child: view,
         ),
       );
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)),
-      );
+      await settleIo(tester);
       await _seek(tester, playback, 4600);
       final picture = await _painted(tester, green);
       final dot = await _painted(tester, _accent);

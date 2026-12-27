@@ -248,8 +248,6 @@ Lyrics _long(int rows, {bool timed = false}) => Lyrics(
   origin: LyricsOrigin.lrc,
 );
 
-const Color _ballColour = Color(0xFFFF4FB4);
-
 const _bouncing = ResolvedLyricsStyle(
   LyricsStyle.list,
   skin: LyricsSpec(
