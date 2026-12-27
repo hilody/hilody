@@ -144,8 +144,9 @@ headers, body, or `localConfig`): `NetworkError` (connection/TLS/timeout),
 #### Signed-in requests
 
 A plugin with `metadata.webPage` gets the switch "Use the signed-in account" on
-its page (Android and iOS, off by default). Signing in happens on the site, in
-"Open in app". No manifest field is involved.
+its page (Android and iOS, off by default; not `ai-translate` or `ai-chat`,
+which never get the session). Signing in happens on the site, in "Open in app".
+No manifest field is involved.
 
 - `localConfig.getItem('webSession') === true` when the user allowed it for this
   run; otherwise `null` (also on Linux and older apps). Every script the user

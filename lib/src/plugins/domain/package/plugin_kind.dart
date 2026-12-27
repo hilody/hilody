@@ -19,6 +19,9 @@ enum PluginKind {
   /// `ai-translate` may replace each other on update).
   bool get isTranslation => this == translate || this == aiTranslate;
 
+  /// An AI plugin: its runs never get a signed-in web session.
+  bool get isAi => this == aiTranslate || this == aiChat;
+
   /// Only streaming plugins may list `*.` wildcard hosts.
   bool get allowsWildcardHosts => this == streaming;
 

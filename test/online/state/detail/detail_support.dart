@@ -14,6 +14,7 @@ import 'package:hilody/src/online/state/detail/detail_key.dart';
 import 'package:hilody/src/online/state/detail/detail_state.dart';
 import 'package:hilody/src/online/state/detail/online_detail_controller.dart';
 import 'package:hilody/src/online/state/online_browse_providers.dart';
+import 'package:hilody/src/platform/state/device_id_provider.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/plugins/data/run/run_cancel.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
@@ -126,6 +127,7 @@ class DetailRig {
       overrides: [
         onlineBrowseClientProvider.overrideWithValue(client),
         settingsStoreProvider.overrideWithValue(store),
+        deviceIdProvider.overrideWithValue('test-device'),
         installedPluginsProvider.overrideWith((ref) => const Stream.empty()),
         onlineSourceScriptsProvider(sourceId)
             .overrideWith((ref) => ref.watch(testScripts)),

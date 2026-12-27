@@ -82,7 +82,7 @@ Future<void> liveDetailPages(WidgetTester tester) async {
   Future<OnlinePage> searchOf(String filter) async {
     final found = await c
         .read(streamingRunClientProvider)
-        .search(installId, 'ed sheeran', filter: filter);
+        .search(installId, 'ed sheeran', filter: filter, aiOptions: null);
     return switch (found) {
       OnlineOk(:final value) => value.page,
       _ => throw TestFailure('Audius search ($filter) did not answer: $found'),

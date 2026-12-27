@@ -1824,6 +1824,7 @@ void main() {
           RunOk(
             jsonEncode({
               'items': [
+                {'id': 'trk_1', 'title': 'Song'},
                 for (final kind in ['album', 'playlist', 'artist'])
                   {'kind': kind, 'id': '${kind}_1', 'title': kind},
               ],
@@ -1842,19 +1843,31 @@ void main() {
         ..answer(idA, 'tab', RunOk(jsonEncode({'items': <Object?>[]})))
         ..answer(idA, 'album', detail)
         ..answer(idA, 'playlist', detail)
-        ..answer(idA, 'artist', detail);
+        ..answer(idA, 'artist', detail)
+        ..answer(
+          idA,
+          'genre',
+          RunOk(
+            jsonEncode([
+              {'title': 'Pop', 'input': 'pop'},
+            ]),
+          ),
+        )
+        ..answer(idA, 'related', RunOk(jsonEncode({'items': <Object?>[]})));
 
       final found = await const SearchSourceTool().run({
         'query': 'q',
       }, fakeEnv().copyWith(sources: port, now: () => now));
       final refs = SourceRefs.fromParts([found.sent!.toPart('c1')]);
       final handles = found.sent!.handles;
-      Future<void> browse(Map<String, Object?> args) async {
+      var sources = refs;
+      Future<ToolOutcome> browse(Map<String, Object?> args) async {
         final out = await const BrowseSourceTool().run(
           args,
-          fakeEnv(sourceRefs: refs).copyWith(sources: port, now: () => now),
+          fakeEnv(sourceRefs: sources).copyWith(sources: port, now: () => now),
         );
         expect(out.isError, isFalse, reason: out.text);
+        return out;
       }
 
       await browse({'page': 'home'});
@@ -1862,6 +1875,14 @@ void main() {
         final ref = handles.entries.firstWhere((e) => e.value.kind == kind).key;
         await browse({'page': kind, 'ref': ref});
       }
+      final genres = await browse({'page': 'genres'});
+      sources = SourceRefs.fromParts([genres.sent!.toPart('c2')]);
+      // The same script answers the list and one genre.
+      runner.answer(idA, 'genre', RunOk(jsonEncode({'items': <Object?>[]})));
+      await browse({'page': 'genre', 'ref': genres.sent!.handles.keys.first});
+      // The only song of the search.
+      final song = RegExp(r'(\d+)\|Song').firstMatch(found.text)!.group(1)!;
+      await browse({'page': 'related', 'trackId': int.parse(song)});
 
       expect(
         [for (final c in runner.calls) (c.script, c.webSession)],
@@ -1873,6 +1894,9 @@ void main() {
             'album',
             'playlist',
             'artist',
+            'genre',
+            'genre',
+            'related',
           ])
             (s, false),
         ],

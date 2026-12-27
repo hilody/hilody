@@ -34,7 +34,7 @@ class OnlineGenreListController extends Notifier<GenreListState> {
 
   @override
   GenreListState build() {
-    final scripts = ref.watch(onlineSourceScriptsProvider(key.installId));
+    final scripts = watchPageScripts(ref, key.installId);
     final row = ref.watch(installedPluginProvider(key.installId)).value;
     if (scripts is! SourceReady ||
         row == null ||
@@ -46,7 +46,7 @@ class OnlineGenreListController extends Notifier<GenreListState> {
     final runs = _runs = PagedRuns<GenreListRead>(
       logName: 'online.genres',
       call: (_, RunCancel cancel) =>
-          client.genres(scripts.scripts, cancel: cancel),
+          client.genres(scripts.scripts, cancel: cancel, aiOptions: null),
       nextToken: () => null,
       canRunNext: () => false,
       apply: (_, result) => _write(_after(result)),

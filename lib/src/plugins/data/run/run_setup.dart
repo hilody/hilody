@@ -5,7 +5,6 @@ import 'package:logging/logging.dart';
 import '../../../database/tables.dart';
 import '../../domain/config/config_field.dart';
 import '../../domain/config/config_required.dart';
-import '../../domain/package/plugin_kind.dart';
 import '../../domain/run/plugin_engine.dart';
 import '../../domain/run/run_outcome.dart';
 import '../../domain/run/run_request.dart';
@@ -156,10 +155,7 @@ Future<RunSetup> prepareRun(
     return const RunSetup.refused(RunFailed(RunFailReason.internal));
   }
   // AI plugins never get the session, whatever the caller asks.
-  final sessionHost =
-      request.webSession &&
-          manifest.kind != PluginKind.aiTranslate &&
-          manifest.kind != PluginKind.aiChat
+  final sessionHost = request.webSession && !manifest.kind.isAi
       ? sessionHostOf?.call(row, manifest)
       : null;
   // The key is the app's: a setting of the plugin under it never shows.

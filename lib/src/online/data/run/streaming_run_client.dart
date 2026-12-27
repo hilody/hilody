@@ -61,7 +61,7 @@ class StreamingRunClient {
     String? next,
     String? filter,
     RunCancel? cancel,
-    AiRunOptions? aiOptions,
+    required AiRunOptions? aiOptions,
   }) async {
     final request = PluginRunRequest(
       installId: installId,
@@ -162,7 +162,8 @@ class StreamingRunClient {
       kinds: const {PluginKind.streaming},
       logInput: false,
       pausesOnRateLimit: false,
-      // Lyrics lookups are never made by the AI.
+      // The AI has no lyrics call. A song it plays looks its lyrics up like
+      // the user's own, and the AI can read what is stored.
       webSession: true,
     );
     try {

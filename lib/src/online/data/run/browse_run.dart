@@ -41,7 +41,7 @@ class BrowseRunner {
     RunCancel cancel, {
     bool Function(T value)? isEmpty,
     String? Function(T value)? notes,
-    AiRunOptions? aiOptions,
+    required AiRunOptions? aiOptions,
   }) {
     if (_ownCalls.contains(script)) {
       throw ArgumentError('$script has its own client call');
@@ -76,7 +76,7 @@ class BrowseRunner {
       timeout: pageRunTimeout,
       kinds: const {PluginKind.streaming},
       logInput: false,
-      // The user's own reads; never an AI run.
+      // The user's own reads; an AI run always passes options.
       webSession: aiOptions == null,
     );
     return runQueuedOnline<T>(
