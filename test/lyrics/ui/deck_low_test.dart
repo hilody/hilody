@@ -1208,6 +1208,74 @@ void main() {
       expect(find.byKey(codeGroundKey), findsNothing);
     });
 
+    testWidgets('the lines after the sung one read 3 to 1 on the ground', (
+      tester,
+    ) async {
+      const white = Color(0xFFFFFFFF);
+      await _page(
+        tester,
+        resolved: listed(
+          const LyricsList(
+            light: (
+              background: [0xFFFFFF],
+              text: 0x767676,
+              artist: null,
+              function: null,
+              code: null,
+              comment: null,
+              primary: null,
+              line: null,
+              pattern: null,
+            ),
+          ),
+        ),
+        height: 220,
+      );
+      for (final next in ['Line 2', 'Line 3', 'Line 4']) {
+        expect(
+          reads(style(tester, next).color!, white),
+          greaterThanOrEqualTo(3),
+        );
+      }
+    });
+
+    testWidgets('readings above the words take the comment colour', (
+      tester,
+    ) async {
+      await _page(
+        tester,
+        resolved: listed(LyricsList(light: ground(0x909090))),
+        lyrics: LyricsShown(
+          Lyrics(
+            lines: [LyricLine(Duration.zero, '夜空の下で')],
+            synced: true,
+            origin: LyricsOrigin.lrc,
+          ),
+        ),
+        line: 0,
+        height: 220,
+        extra: [
+          lyricsReadingProvider.overrideWith(
+            (ref, key) => AsyncData(
+              LyricsReading(
+                source: InlineReadingSource(),
+                language: 'ja',
+                byText: {
+                  '夜空の下で': const LineReading(
+                    ruby: [RubySpan(start: 0, end: 2, text: 'よぞら')],
+                  ),
+                },
+              ),
+            ),
+          ),
+        ],
+      );
+      expect(
+        tester.widget<KRubyText>(find.byType(KRubyText)).rubyColor,
+        const Color(0xFF9090FF),
+      );
+    });
+
     testWidgets('what it hides leaves only the sung line', (tester) async {
       await _page(
         tester,

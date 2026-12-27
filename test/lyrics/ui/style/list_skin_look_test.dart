@@ -156,6 +156,20 @@ Future<List<int>> _pixels(WidgetTester tester) async {
   }))!;
 }
 
+/// The decoration of the row of line [index].
+BoxDecoration fill(WidgetTester tester, int index) =>
+    tester
+            .widget<DecoratedBox>(
+              find
+                  .descendant(
+                    of: find.byKey(lyricsLineFillKey).at(index),
+                    matching: find.byType(DecoratedBox),
+                  )
+                  .first,
+            )
+            .decoration
+        as BoxDecoration;
+
 void main() {
   test('without a skin the list is the one plain look', () {
     expect(
@@ -342,6 +356,41 @@ void main() {
     }
   });
 
+  testWidgets('a skin with no line colour washes the sung line only as far as '
+      'its words still read on it', (tester) async {
+    const grey = (
+      background: [0xFFFFFF],
+      text: 0x767676,
+      artist: null,
+      function: null,
+      code: null,
+      comment: null,
+      primary: null,
+      line: null,
+      pattern: null,
+    );
+    for (final colours in [bakery, grey]) {
+      await _screen(
+        tester,
+        _skin(LyricsList(light: colours)),
+        lyrics: _timed,
+        playback: LyricPlayback(),
+      );
+      final wash = fill(tester, 1).color!;
+      final text = Color(0xFF000000 | colours.text);
+      final sweep = tester.widget<KTextSweep>(find.byType(KTextSweep).at(1));
+      for (final ground in colours.background) {
+        final under = Color.alphaBlend(wash, Color(0xFF000000 | ground));
+        expect(_reads(text, under), greaterThanOrEqualTo(4.5));
+        expect(
+          _reads(text.withValues(alpha: sweep.unsung), under),
+          greaterThanOrEqualTo(4.5),
+        );
+      }
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('the translation and the reading under the words take the '
       'comment colour and are not swept', (tester) async {
     await _screen(
@@ -369,20 +418,6 @@ void main() {
       findsNothing,
     );
   });
-
-  /// The decoration of the row of line [index].
-  BoxDecoration fill(WidgetTester tester, int index) =>
-      tester
-              .widget<DecoratedBox>(
-                find
-                    .descendant(
-                      of: find.byKey(lyricsLineFillKey).at(index),
-                      matching: find.byType(DecoratedBox),
-                    )
-                    .first,
-              )
-              .decoration
-          as BoxDecoration;
 
   testWidgets('each mark of the sung line draws its own fill and bar', (
     tester,
@@ -571,11 +606,14 @@ void main() {
     for (final line in [0, 1, 2, 3]) {
       await _screen(
         tester,
-        _skin(const LyricsList(gap: LyricsGap.dots)),
+        _skin(const LyricsList(light: _night, gap: LyricsGap.dots)),
         lyrics: lyrics,
         line: line,
         textScale: 2,
       );
+      // A stretch that counts is marked; the empty one at the end is not.
+      if (line == 1) expect(fill(tester, 1).color, _line);
+      if (line == 3) expect(fill(tester, 3).color!.a, 0);
       heights
         ..add(tester.getSize(find.byType(LyricsGapDots).at(0)).height)
         ..add(tester.getSize(find.byType(LyricsGapDots).at(1)).height);

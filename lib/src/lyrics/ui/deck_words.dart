@@ -358,7 +358,10 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
       ),
       originalStyle: original,
       readingStyle: original,
-      rubyColor: (ink ?? accent).withValues(alpha: .82),
+      // A skin with a ground of its own names the colour of readings.
+      rubyColor:
+          theme.extension<LyricsDimFloor>()?.colour ??
+          (ink ?? accent).withValues(alpha: .82),
       shadows: shadows,
       locale: widget.locale,
       originalDirection: lyricDirectionOf(shown),
