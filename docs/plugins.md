@@ -490,7 +490,8 @@ one saved before the id was recorded. The plugin-facing contract is in
 5. The script never sees them: its `cookie` header is replaced, `set-cookie` is
    removed, and each cookie is masked in the run log.
 
-It is turned off by "Clear all" in the Cookie box (plugins of that host), by
+It is turned off by "Clear all" in the Cookie box (every plugin whose host has
+the same last two labels, a stand-in for the registrable domain), by
 clearing website data (every plugin), by an update or repair that declares
 another `webPage` host, and for a plugin whose package folder
 went missing (restore), since the copy brought back may be newer. A permission

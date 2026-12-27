@@ -46,6 +46,13 @@ Setting<Map<String, WebSessionGrant>> webSessionSetting(
   },
 );
 
+// shortcut: the last two labels, so all of `co.uk` is one site and more is
+// turned off than was cleared; take a public suffix list if that bothers.
+String _siteOf(String host) {
+  final labels = host.split('.');
+  return labels.skip(labels.length > 2 ? labels.length - 2 : 0).join('.');
+}
+
 class WebSessionNotifier extends SettingNotifier<Map<String, WebSessionGrant>> {
   factory WebSessionNotifier() {
     late final WebSessionNotifier notifier;
@@ -72,10 +79,12 @@ class WebSessionNotifier extends SettingNotifier<Map<String, WebSessionGrant>> {
   Future<void> revoke(String installId) =>
       _revokeWhere((id, _) => id == installId);
 
-  /// The cookies of [host] were cleared: the next sign-in may be another
-  /// account.
-  Future<void> revokeHost(String host) =>
-      _revokeWhere((_, grant) => grant.host == host);
+  /// The cookies of [host]'s site were cleared (Android clears the whole
+  /// registrable domain): the next sign-in may be another account.
+  Future<void> revokeSite(String host) {
+    final site = _siteOf(host);
+    return _revokeWhere((_, grant) => _siteOf(grant.host) == site);
+  }
 
   Future<void> revokeAll() => _revokeWhere((_, _) => true);
 

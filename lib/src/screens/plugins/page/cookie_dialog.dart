@@ -40,7 +40,7 @@ Future<void> showCookieDialog(
       cookies: cookies,
       // The next sign-in may be another account.
       onClearAll: () =>
-          container.read(webSessionProvider.notifier).revokeHost(url.host),
+          container.read(webSessionProvider.notifier).revokeSite(url.host),
     ),
   );
   container.invalidate(siteCookiesProvider(url));

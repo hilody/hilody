@@ -162,7 +162,9 @@ void main() {
     );
     final grants = container.read(webSessionProvider.notifier);
     await grants.allow('id-demo', (installedAt: 1, host: _host));
-    await grants.allow('other-site', (installedAt: 1, host: 'x.example.com'));
+    // Android clears the whole registrable domain, so its other hosts go too.
+    await grants.allow('same-site', (installedAt: 1, host: 'www.example.com'));
+    await grants.allow('other-site', (installedAt: 1, host: 'x.example.org'));
     await _open(tester);
     await _tap(tester, 'Clear all');
     await _tap(tester, 'Clear');
