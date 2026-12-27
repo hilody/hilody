@@ -23,6 +23,7 @@ import 'package:hilody/src/lyrics/ui/style/code_caret.dart';
 import 'package:hilody/src/lyrics/ui/style/code_colors.dart';
 import 'package:hilody/src/lyrics/ui/style/code_ground.dart';
 import 'package:hilody/src/lyrics/ui/style/code_skin.dart';
+import 'package:hilody/src/lyrics/ui/style/lyrics_skin_paint.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
 import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
@@ -1395,6 +1396,157 @@ void main() {
     expect(caret(CodeCaretShape.block), drawn(20 * .42, 30 * .14, 30 * .76));
     expect(caret(CodeCaretShape.underline), drawn(20 * .55, 30 * .92 - 3, 3));
     expect(caret(CodeCaretShape.bar, image), paints..drawImageRect());
+  });
+
+  testWidgets('lines to come that a skin shows are seen and take a tap', (
+    tester,
+  ) async {
+    active.value = 0;
+    final code = _typed(upcoming: LyricsOtherLines.dim);
+    await skinned(tester, code);
+    expect(opacity(tester, 2), greaterThan(0));
+    expect(sweep(tester, 0).unsung, codeHintUnsung);
+    await tester.tap(row(2));
+    expect(taps, [2]);
+    expect(
+      CodeLyricsLook(
+        _lines,
+        skin: LyricsSpec(kind: LyricsSkinKind.list, list: code),
+      ).hints,
+      isFalse,
+    );
+  });
+
+  testWidgets('sung lines that a skin hides come back while the user '
+      'scrolls', (tester) async {
+    active.value = 2;
+    final browsing = ValueNotifier(KLocateSide.none);
+    addTearDown(browsing.dispose);
+    await pump(
+      tester,
+      browsing: browsing,
+      skin: LyricsSpec(
+        kind: LyricsSkinKind.list,
+        list: _typed(past: LyricsOtherLines.hide),
+      ),
+    );
+    expect(opacity(tester, 0), 0);
+    expect(tester.widget<InkWell>(within(0, InkWell)).onTap, isNull);
+    browsing.value = KLocateSide.above;
+    await tester.pumpAndSettle();
+    expect(opacity(tester, 0), greaterThan(0));
+    expect(tester.widget<InkWell>(within(0, InkWell)).onTap, isNotNull);
+  });
+
+  testWidgets('fade fills the sung line away from its bar, none marks '
+      'nothing', (tester) async {
+    active.value = 0;
+    for (final active in [CodeActiveLine.fade, CodeActiveLine.none]) {
+      await skinned(tester, _typed(light: _dark, activeLine: active));
+      final box =
+          tester
+                  .widget<DecoratedBox>(
+                    find.descendant(
+                      of: row(0),
+                      matching: find.byKey(codeRowKey),
+                    ),
+                  )
+                  .decoration
+              as BoxDecoration;
+      final fade = active == CodeActiveLine.fade;
+      expect(box.gradient, fade ? isNotNull : isNull);
+      expect(box.border, fade ? isNotNull : isNull);
+      expect(box.color, isNull);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('a typed skin that says nothing puts nothing around the words, '
+      'in the app font', (tester) async {
+    active.value = 0;
+    await pump(
+      tester,
+      translation: 'Đi đi',
+      skin: const LyricsSpec(
+        kind: LyricsSkinKind.list,
+        list: LyricsList(reveal: LyricsReveal.type),
+      ),
+    );
+    expect(find.byKey(codeNumberKey), findsNothing);
+    expect(find.textContaining('//', findRichText: true), findsNothing);
+    expect(find.textContaining('(', findRichText: true), findsNothing);
+    final words = tester.widget<RichText>(
+      find
+          .descendant(
+            of: within(0, KTextSweep),
+            matching: find.byType(RichText),
+          )
+          .first,
+    );
+    final style = (words.text as TextSpan).children!.first as TextSpan;
+    expect(
+      style.style!.fontFamily,
+      Theme.of(tester.element(row(0))).textTheme.bodyLarge!.fontFamily,
+    );
+    expect(style.style!.fontSize, 25 * 0.84);
+  });
+
+  testWidgets('the artist, the call and the marks take their three '
+      'colours', (tester) async {
+    active.value = 0;
+    await skinned(
+      tester,
+      _typed(
+        light: (
+          background: [0x000000],
+          text: 0xFFFFFF,
+          artist: SkinRgbColor(0xFFE000),
+          function: SkinRgbColor(0x00E0FF),
+          code: SkinRgbColor(0xE0A0FF),
+          comment: null,
+          primary: null,
+          line: null,
+          pattern: null,
+        ),
+      ),
+    );
+    final head = tester
+        .widgetList<RichText>(
+          find.descendant(of: row(0), matching: find.byType(RichText)),
+        )
+        .firstWhere((r) => r.text.toPlainText().endsWith('('));
+    final colours = <Color?>{};
+    void collect(InlineSpan span) {
+      if (span is! TextSpan) return;
+      if (span.style?.color != null) colours.add(span.style!.color);
+      span.children?.forEach(collect);
+    }
+
+    collect(head.text);
+    expect(
+      colours,
+      containsAll(const [
+        Color(0xFFFFE000),
+        Color(0xFF00E0FF),
+        Color(0xFFE0A0FF),
+      ]),
+    );
+  });
+
+  test('a dark app takes the dark primary of a skin without a ground', () {
+    const skin = LyricsSpec(
+      kind: LyricsSkinKind.list,
+      primary: SkinRgbColor(0xFF0000),
+      darkPrimary: SkinRgbColor(0x00FF00),
+    );
+    expect(
+      lyricsSkinPrimary(skin, const ColorScheme.light()),
+      const Color(0xFFFF0000),
+    );
+    expect(
+      lyricsSkinPrimary(skin, const ColorScheme.dark()),
+      const Color(0xFF00FF00),
+    );
   });
 
   test('the ground paints what stands still of each texture, again only when '

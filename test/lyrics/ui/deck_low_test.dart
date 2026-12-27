@@ -1,4 +1,5 @@
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart' show Uint8List;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +13,8 @@ import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
 import 'package:hilody/src/lyrics/state/resolved_lyrics_style_provider.dart';
 import 'package:hilody/src/lyrics/ui/deck_ground.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
+import 'package:hilody/src/lyrics/ui/deck_words.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_lyric_state.dart';
 import 'package:hilody/src/lyrics/ui/style/chat_row.dart';
@@ -37,6 +40,35 @@ import 'lyrics_ui_host.dart';
 import 'translation/translation_ui_host.dart';
 
 const double _foot = 24;
+
+const Key _shotKey = ValueKey('deck-page-shot');
+
+/// The pixels of the page as painted.
+Future<Uint8List> _shot(WidgetTester tester) async {
+  final render = tester.renderObject<RenderRepaintBoundary>(
+    find.byKey(_shotKey),
+  );
+  return (await tester.runAsync(() async {
+    final image = await render.toImage();
+    final data = await image.toByteData();
+    image.dispose();
+    return data!.buffer.asUint8List();
+  }))!;
+}
+
+/// The built-in code style said as a skin.
+const _codeSkin = LyricsSpec(
+  kind: LyricsSkinKind.list,
+  font: LyricsSkinFont.jetbrainsMono,
+  align: LyricsSkinAlign.start,
+  list: LyricsList(
+    reveal: LyricsReveal.type,
+    statement: codeDefaultStatement,
+    comment: codeDefaultComment,
+    numbers: true,
+    activeLine: CodeActiveLine.band,
+  ),
+);
 
 const _paper = 0x1A0C2E;
 
@@ -114,16 +146,19 @@ Future<LyricsUiHost> _page(
   );
   final page0 = Align(
     alignment: Alignment.topLeft,
-    child: SizedBox(
-      width: 360,
-      height: height + foot,
-      child: Builder(
-        builder: (context) => page.build(context, (
-          size: Size(360, height + foot),
-          foot: foot,
-          line: height <= 46,
-          moves: const AlwaysStoppedAnimation(0),
-        )),
+    child: RepaintBoundary(
+      key: _shotKey,
+      child: SizedBox(
+        width: 360,
+        height: height + foot,
+        child: Builder(
+          builder: (context) => page.build(context, (
+            size: Size(360, height + foot),
+            foot: foot,
+            line: height <= 46,
+            moves: const AlwaysStoppedAnimation(0),
+          )),
+        ),
       ),
     ),
   );
@@ -208,6 +243,72 @@ Rect _bubble(WidgetTester tester, String start) => tester.getRect(
 );
 
 void main() {
+  testWidgets('the code style said as a skin paints the same pixels low on '
+      'the deck', (tester) async {
+    expect(CodeDrawing.of(_codeSkin).face, const CodeDrawing().face);
+    for (final height in [70.0, 200.0]) {
+      await _page(
+        tester,
+        resolved: const ResolvedLyricsStyle(LyricsStyle.code),
+        height: height,
+      );
+      final builtin = await _shot(tester);
+      await tester.pumpWidget(const SizedBox());
+      await _page(
+        tester,
+        resolved: const ResolvedLyricsStyle(LyricsStyle.list, skin: _codeSkin),
+        height: height,
+      );
+      expect(find.byType(CodeRow), findsWidgets);
+      expect(find.byType(DeckWords), findsNothing);
+      expect(await _shot(tester), builtin, reason: '$height');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('a plain list skin sets the words of the deck in its font', (
+    tester,
+  ) async {
+    await _page(
+      tester,
+      resolved: const ResolvedLyricsStyle(
+        LyricsStyle.list,
+        skin: LyricsSpec(
+          kind: LyricsSkinKind.list,
+          font: LyricsSkinFont.serif,
+          list: LyricsList(),
+        ),
+      ),
+    );
+    final words = tester.widget<RichText>(
+      find
+          .descendant(
+            of: find.byType(DeckWords),
+            matching: find.byType(RichText),
+          )
+          .first,
+    );
+    expect(words.text.style!.fontFamily, 'serif');
+  });
+
+  testWidgets('lines low on the deck keep to the left whatever the skin '
+      'says', (tester) async {
+    await _page(
+      tester,
+      resolved: const ResolvedLyricsStyle(
+        LyricsStyle.route,
+        skin: LyricsSpec(
+          kind: LyricsSkinKind.route,
+          align: LyricsSkinAlign.center,
+        ),
+      ),
+    );
+    expect(
+      tester.widget<SyncedLyricsView>(find.byType(SyncedLyricsView)).align,
+      LyricsAlign.style,
+    );
+  });
+
   for (final resolved in [
     _chat,
     const ResolvedLyricsStyle(LyricsStyle.route),
