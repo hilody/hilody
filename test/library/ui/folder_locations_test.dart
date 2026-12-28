@@ -116,6 +116,58 @@ void main() {
       expect(root.parent, FolderLocation.top);
     });
 
+    test('Back to the only music folder goes to the top of the tab', () {
+      const root = FolderLocation(sourceUid: 'uid1');
+      FolderLocation? back(
+        List<MusicFolder> folders,
+        String key, {
+        FolderView view = FolderView.tree,
+        FolderLocation entry = FolderLocation.top,
+      }) => backOf(
+        resolveFolderPlace(
+          _roots(folders, rows),
+          FolderLocation(sourceUid: 'uid1', key: key),
+          view,
+        ),
+        view: view,
+        entry: entry,
+      );
+
+      expect(back(one, 'A'), FolderLocation.top);
+      expect(
+        back(one, 'A/B'),
+        const FolderLocation(sourceUid: 'uid1', key: 'A'),
+      );
+      // The top is another place: the list of music folders, the flat list.
+      expect(back(two, 'A'), root);
+      expect(back(one, 'A', view: FolderView.flat), root);
+      // Opened at the folder itself: the page leaves there.
+      expect(back(one, 'A', entry: root), root);
+    });
+
+    test('Back to the flat list goes to the top of the tab', () {
+      FolderLocation? back(
+        FolderView view, {
+        FolderLocation entry = FolderLocation.top,
+      }) => backOf(
+        resolveFolderPlace(
+          _roots(two, rows),
+          const FolderLocation(sourceUid: 'uid1', key: 'A', flat: true),
+          view,
+        ),
+        view: view,
+        entry: entry,
+      );
+
+      expect(back(FolderView.flat), FolderLocation.top);
+      // In the tree view the top is another place.
+      expect(back(FolderView.tree), FolderLocation.flatList);
+      expect(
+        back(FolderView.flat, entry: FolderLocation.flatList),
+        FolderLocation.flatList,
+      );
+    });
+
     test('a level that is gone opens its nearest ancestor', () {
       final place = resolveFolderPlace(
         _roots(two, rows),

@@ -83,13 +83,15 @@ Future<DesktopHost> pumpDesktopShell(
   }
   late DesktopHost host;
   late GoRouter router;
+  NavHistory? history;
   router = GoRouter(
     routes: [
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => DesktopShell(
           navigationShell: shell,
           items: const [],
-          history: NavHistory(router),
+          // One for the life of the shell, as in the app.
+          history: history ??= NavHistory(router),
         ),
         branches: [
           StatefulShellBranch(

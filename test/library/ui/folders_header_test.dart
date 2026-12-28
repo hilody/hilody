@@ -260,7 +260,7 @@ void main() {
       expect(h.location, _at(folder, 'Dir 290'));
       await tester.binding.handlePopRoute();
       await h.settle(tester, rounds: 6);
-      expect(h.location, _at(folder, ''));
+      expect(h.location, '/library/folders');
       final s = _scroller(tester);
       final max = s.controller.position.maxScrollExtent;
       expect(s.controller.offset, s.targets.offsetOf(289, max));

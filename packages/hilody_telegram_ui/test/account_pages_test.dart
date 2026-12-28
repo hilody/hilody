@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_telegram/hilody_telegram.dart';
@@ -229,6 +230,28 @@ void main() {
       await tester.enterText(find.byType(TextField), '+1 234');
       await settle(tester);
       expect(find.textContaining('Số này không đúng'), findsNothing);
+      await done(tester);
+    });
+
+    testWidgets('with no digit there is nothing to send', (tester) async {
+      await showSignIn(tester, flowOf());
+      bool enabled() =>
+          tester
+              .widget<FilledButton>(find.widgetWithText(FilledButton, 'Gửi mã'))
+              .onPressed !=
+          null;
+      for (final text in ['()-', ' + ', 'abc']) {
+        await tester.enterText(find.byType(TextField), text);
+        await settle(tester);
+        expect(enabled(), isFalse, reason: text);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await settle(tester);
+      }
+      expect(app.telegram.count('sendCode'), 0);
+
+      await tester.enterText(find.byType(TextField), '+84 (90) 1-2');
+      await settle(tester);
+      expect(enabled(), isTrue);
       await done(tester);
     });
 
@@ -1043,6 +1066,29 @@ void main() {
       expect(flow.step, AccountStep.code);
       await done(tester);
     });
+
+    testWidgets(
+      'what to do about the keyring follows the system, not the width',
+      (tester) async {
+        final linux = defaultTargetPlatform == TargetPlatform.linux;
+        for (final wide in [false, true]) {
+          for (final words in [
+            BotStrings(vietnamese: true, desktop: wide).keyringBody,
+            TelegramStrings(vietnamese: true, desktop: wide).keyringBody,
+          ]) {
+            expect(
+              words,
+              contains(linux ? 'GNOME Keyring' : 'Khởi động lại máy'),
+            );
+          }
+        }
+        await done(tester);
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.linux,
+        TargetPlatform.android,
+      }),
+    );
 
     testWidgets('a shut keyring: no QR code is asked for', (tester) async {
       app.keyring = false;
