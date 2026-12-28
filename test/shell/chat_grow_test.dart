@@ -7,6 +7,7 @@ import 'package:hilody/src/playback/domain/small_player.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/shell/state/chat_place.dart';
 import 'package:hilody/src/shell/ui/minimised_fan.dart';
+import 'package:hilody/src/shell/ui/minimised_look.dart';
 import 'package:hilody/src/shell/ui/mobile_dock.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -48,6 +49,14 @@ Future<void> _grows(WidgetTester tester, Rect button) async {
   expect(first.top, closeTo(button.top, 1.1));
   expect(first.right, closeTo(button.right, 1.1));
   expect(first.bottom, closeTo(button.bottom, 1.1));
+  final mark = find.descendant(
+    of: _clips.last,
+    matching: find.byType(ChatMark),
+  );
+  expect(
+    (tester.getCenter(mark) - button.center).distance,
+    lessThanOrEqualTo(1.6),
+  );
   await settleFrames(tester);
   expect(_frame(tester), Offset.zero & _window(tester));
 }

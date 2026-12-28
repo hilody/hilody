@@ -18,6 +18,25 @@ class _Layouts extends SingleChildRenderObjectWidget {
   RenderObject createRenderObject(BuildContext context) => _Counting(count);
 }
 
+/// Counts how often what is inside the page is built anew.
+class _Builds extends StatefulWidget {
+  const _Builds(this.count, {required this.child});
+
+  final List<Size> count;
+  final Widget child;
+
+  @override
+  State<_Builds> createState() => _BuildsState();
+}
+
+class _BuildsState extends State<_Builds> {
+  @override
+  Widget build(BuildContext context) {
+    widget.count.add(MediaQuery.sizeOf(context));
+    return widget.child;
+  }
+}
+
 class _Counting extends RenderProxyBox {
   _Counting(this.count);
 
@@ -37,6 +56,7 @@ class _Fixture {
   final nav = GlobalKey<NavigatorState>();
   final scroll = ScrollController();
   final layouts = <Size>[];
+  final builds = <Size>[];
   late KPullPageRoute<void> route;
 
   Future<void> push({
@@ -60,9 +80,12 @@ class _Fixture {
       child: _Layouts(
         layouts,
         key: _page,
-        child: ListView(
-          controller: scroll,
-          children: const [SizedBox(height: 2000)],
+        child: _Builds(
+          builds,
+          child: ListView(
+            controller: scroll,
+            children: const [SizedBox(height: 2000)],
+          ),
         ),
       ),
     ).createRoute(nav.currentContext!) as KPullPageRoute<void>;
@@ -203,7 +226,9 @@ void main() {
     expect(t.hasRunningAnimations, isFalse);
   });
 
-  testWidgets('the page keeps its state and is laid out once', (t) async {
+  testWidgets('the page keeps its state and is built and laid out once', (
+    t,
+  ) async {
     final f = _Fixture(t);
     await f.push();
     final state = t.state(find.byType(Scrollable));
@@ -212,5 +237,6 @@ void main() {
     expect(t.state(find.byType(Scrollable)), same(state));
     expect(f.scroll.offset, 300);
     expect(f.layouts, [_phone]);
+    expect(f.builds, [_phone]);
   });
 }
