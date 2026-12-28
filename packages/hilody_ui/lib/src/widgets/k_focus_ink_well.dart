@@ -10,11 +10,13 @@ class KFocusInkWell extends StatefulWidget {
     required this.onTap,
     required this.child,
     this.onFocusChange,
+    this.autofocus = false,
   });
   final BorderRadius borderRadius;
   final VoidCallback? onTap;
   final Widget child;
   final ValueChanged<bool>? onFocusChange;
+  final bool autofocus;
 
   @override
   State<KFocusInkWell> createState() => _KFocusInkWellState();
@@ -27,6 +29,7 @@ class _KFocusInkWellState extends State<KFocusInkWell> {
     focused: _focused,
     radius: widget.borderRadius,
     child: InkWell(
+      autofocus: widget.autofocus,
       onFocusChange: (value) {
         setState(() => _focused = value);
         widget.onFocusChange?.call(value);

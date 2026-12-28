@@ -611,7 +611,7 @@ void main() {
         .read(composerDraftProvider.notifier)
         .set(const TextEditingValue(text: 'hello'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(MinimisedButton));
+    await tester.longPress(find.byType(MinimisedButton));
     await tester.pumpAndSettle();
     expect(find.text('2 items open'), findsOneWidget);
     expect(find.text('Close all'), findsOneWidget);

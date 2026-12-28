@@ -14,7 +14,7 @@ import '../state/minimised_items.dart';
 import 'chat_host_shell.dart';
 
 // How each kind of minimised thing looks, opens and closes, for the round
-// button and its cards.
+// button, its fan and its cards.
 
 class MinimisedIcon extends StatelessWidget {
   const MinimisedIcon(this.item, {super.key, required this.dimension});
@@ -63,6 +63,15 @@ String? minimisedDetail(AppLocalizations l10n, MinimisedItem item) =>
       MinimisedStatus.failed => l10n.appMinimisedFailed,
       MinimisedStatus.idle => item.detail,
     };
+
+/// What a screen reader is told of one minimised thing.
+String minimisedLabel(AppLocalizations l10n, MinimisedItem item) {
+  final name = minimisedName(l10n, item);
+  final detail = minimisedDetail(l10n, item);
+  return detail == null
+      ? l10n.appMinimisedLabel(name)
+      : l10n.appMinimisedLabelDetail(name, detail);
+}
 
 String minimisedCloseLabel(AppLocalizations l10n, MinimisedKind kind) =>
     switch (kind) {

@@ -47,7 +47,8 @@ abstract final class KMotion {
   /// follow the same curve to stay in sync with the scroll.
   static const Curve lyricStepCurve = Curves.easeOutCubic;
 
-  /// Delay between consecutive items of a staggered entrance (`KFabMenu`).
+  /// Delay between consecutive items of a staggered entrance (`KFabMenu`, the
+  /// minimised fan).
   static const Duration stagger = Duration(milliseconds: 50);
 
   /// One full turn of a busy ring that has no progress to show.

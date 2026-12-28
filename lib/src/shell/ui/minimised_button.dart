@@ -9,13 +9,14 @@ import '../../../l10n/gen/app_localizations.dart';
 import '../state/minimised_items.dart';
 import 'dock_geometry.dart';
 import 'minimised_cards.dart';
+import 'minimised_fan.dart';
 import 'minimised_look.dart';
 import 'panel_slide.dart';
 
 /// The round button of the minimised things, and the place their pages shrink
-/// into. It shows the last one; from two it wears their number and opens their
-/// cards. While none is minimised it keeps its room and loads its icon, but is
-/// not painted, read, focused or touched.
+/// into. It shows the last one; from two it wears their number and fans them
+/// out; a hold opens their cards. While none is minimised it keeps its room
+/// and loads its icon, but is not painted, read, focused or touched.
 class MinimisedButton extends ConsumerStatefulWidget {
   const MinimisedButton({super.key});
 
@@ -37,6 +38,9 @@ class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
 
   final _node = FocusNode(debugLabel: 'minimised button');
   Timer? _unname;
+
+  /// The fan is open over the button.
+  var _fanned = false;
 
   /// The name beside the button, and whose it is.
   ({MinimisedKind kind, String text})? _named;
@@ -88,6 +92,18 @@ class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
 
   void _showCards() => showMinimisedCards(context, returnFocus: _node);
 
+  void _showFan() {
+    if (_fanned) return;
+    // The name of what has just landed would lie under the fan's names.
+    _name(null);
+    setState(() => _fanned = true);
+    unawaited(
+      showMinimisedFan(context, returnFocus: _node).then((_) {
+        if (mounted) setState(() => _fanned = false);
+      }),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen(
@@ -131,15 +147,12 @@ class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
     final l10n = AppLocalizations.of(context);
     final many = count > 1;
     final name = minimisedName(l10n, item);
-    final detail = minimisedDetail(l10n, item);
     final word = chat == null ? null : minimisedDetail(l10n, chat);
     final label = many
         ? word == null
               ? l10n.appMinimisedCount(count)
               : l10n.appMinimisedCountDetail(l10n.appAiChat, word, count)
-        : detail == null
-        ? l10n.appMinimisedLabel(name)
-        : l10n.appMinimisedLabelDetail(name, detail);
+        : minimisedLabel(l10n, item);
     final reach = minimisedReachOf(context);
     final named = _named;
     return PanelSlide(
@@ -179,14 +192,15 @@ class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
                                 closeMinimised(reach, item.kind),
                         },
                         onPressed: many
-                            ? _showCards
+                            ? _showFan
                             : () => openMinimised(reach, item.kind),
                         onLongPress: _showCards,
                         child: MinimisedIcon(item, dimension: _icon),
                       ),
                     ),
                   ),
-                  if (ring)
+                  // The marks would stick out around the fan's ✕.
+                  if (ring && !_fanned)
                     Positioned.fill(
                       key: const ValueKey('minimised-ring'),
                       child: IgnorePointer(
@@ -202,7 +216,7 @@ class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
                         ),
                       ),
                     ),
-                  if (dot != null)
+                  if (dot != null && !_fanned)
                     PositionedDirectional(
                       key: const ValueKey('minimised-dot'),
                       top: _Dot.inset,
@@ -219,7 +233,7 @@ class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
                         ),
                       ),
                     ),
-                  if (many)
+                  if (many && !_fanned)
                     PositionedDirectional(
                       top: _badgeInset,
                       end: _badgeInset,

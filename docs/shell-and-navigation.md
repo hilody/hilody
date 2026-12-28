@@ -62,7 +62,8 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     ([ai-ui](ai-ui.md)) share a round 56 dp button at the end of the lowest row
     (`MinimisedButton`): beside the bar, else beside the mini player, else
     alone. With one thing a tap opens it; with two it wears their number and a
-    tap opens their cards. A hold, "Xem thẻ" or Shift+F10 opens the cards over
+    tap fans them out, each with its name, over the dimmed app
+    (`minimised_fan.dart`). A hold, "Xem thẻ" or Shift+F10 opens the cards over
     the app (`minimised_cards.dart`); what is open is listed by
     `minimisedItemsProvider`, and where the chat is by `chatPlaceProvider`.
   - The button marks what the chat's answer is doing (`MinimisedStatus`),
@@ -258,10 +259,10 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
      good (`closeIdleChat`); else it leaves by the route's own Back.
      Then the plugin web page, when open ([plugins](plugins.md)): it covers the
      shell, so `MobileShell` and `SelectionBackScope` leave Back alone while
-     their `TickerMode` is off. A minimised one takes no Back (its card stack
-     is a route above the shell, so Back closes that first); `MobileShell`
-     closes it before leaving the app from Home. A minimised chat is not asked
-     about there.
+     their `TickerMode` is off. A minimised one takes no Back (its fan and its
+     card stack are routes above the shell, so Back closes those first);
+     `MobileShell` closes it before leaving the app from Home. A minimised chat
+     is not asked about there.
   2. `MobilePlayerPanel.handleBack` (steps down one stage: queue -> Now Playing
      -> mini player).
   3. `returnToChatIfPending` (Settings opened from the phone chat returns to

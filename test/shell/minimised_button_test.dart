@@ -17,6 +17,7 @@ import 'package:hilody/src/playback/ui/mini_player.dart';
 import 'package:hilody/src/screens/plugins/common/plugin_icon.dart';
 import 'package:hilody/src/screens/plugins/plugin_paths.dart';
 import 'package:hilody/src/shell/ui/minimised_button.dart';
+import 'package:hilody/src/shell/ui/minimised_fan.dart';
 import 'package:hilody/src/shell/ui/mobile_dock.dart';
 import 'package:hilody/src/shell/ui/mobile_shell.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -367,7 +368,7 @@ void main() {
 
   for (final style in SmallPlayer.values) {
     testWidgets('${style.name}: the number shows from two, and a tap then '
-        'opens the cards, not a page', (tester) async {
+        'fans them out, not a page', (tester) async {
       final semantics = tester.ensureSemantics();
       final rig = await MinimisedRig.pump(tester, style, 400);
       await rig.openMinimised();
@@ -380,7 +381,16 @@ void main() {
       // On the badge itself: it takes no touch of the button's.
       await tester.tapAt(tester.getCenter(badge));
       await settleFrames(tester);
-      expect(find.text('2 items open'), findsOneWidget);
+      for (final name in ['music.example.com', 'AI chat']) {
+        expect(
+          find.descendant(
+            of: find.byType(MinimisedFan),
+            matching: find.text(name),
+          ),
+          findsOneWidget,
+        );
+      }
+      expect(find.text('2 items open'), findsNothing);
       expect(webPageFinder, findsNothing);
       expect(find.byType(ChatPageMobile), findsNothing);
       semantics.dispose();
