@@ -104,13 +104,15 @@ Widget sweptText(
   double unsung = lyricUnsung,
   List<KRubySpan> ruby = const [],
   ValueChanged<double>? reached,
-}) => spans.isEmpty
+  Color? behind,
+}) => spans.isEmpty && behind == null
     ? child
     : KTextSweep(
         spans: spans,
         position: position,
         unsung: unsung,
         ruby: ruby,
+        behind: behind,
         // A caret nothing draws, to hear which row the voice is on. Without a
         // position it would stand at the end and report the last row.
         caret: position == null || reached == null

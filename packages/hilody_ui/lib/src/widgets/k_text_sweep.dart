@@ -65,6 +65,7 @@ class KTextSweep extends StatefulWidget {
     required this.unsung,
     this.ruby = const [],
     this.caret,
+    this.behind,
     required this.child,
   });
 
@@ -73,6 +74,10 @@ class KTextSweep extends StatefulWidget {
   final double unsung;
   final List<KRubySpan> ruby;
   final KSweepCaret? caret;
+
+  /// Painted behind the text, one bar as wide as each of its rows; never
+  /// dimmed, and there with or without spans and a [position].
+  final Color? behind;
   final Widget child;
 
   @override
@@ -115,6 +120,7 @@ class _KTextSweepState extends State<KTextSweep>
     unsung: widget.unsung,
     ruby: widget.ruby,
     caret: widget.caret,
+    behind: widget.behind,
     dim: _dim,
     pixelRatio: MediaQuery.maybeDevicePixelRatioOf(context) ?? 1,
     child: widget.child,
@@ -128,6 +134,7 @@ class _Sweep extends SingleChildRenderObjectWidget {
     required this.unsung,
     required this.ruby,
     required this.caret,
+    required this.behind,
     required this.dim,
     required this.pixelRatio,
     required super.child,
@@ -138,6 +145,7 @@ class _Sweep extends SingleChildRenderObjectWidget {
   final double unsung;
   final List<KRubySpan> ruby;
   final KSweepCaret? caret;
+  final Color? behind;
   final Animation<double> dim;
   final double pixelRatio;
 
@@ -172,6 +180,7 @@ class _RenderSweep extends RenderProxyBox {
   List<double> _widths = const [];
   double _pixelRatio = 1;
   KSweepCaret? _caret;
+  Color? _behind;
 
   /// The caret as last painted, and the number of spans it stood after.
   Rect? _cell;
@@ -186,6 +195,7 @@ class _RenderSweep extends RenderProxyBox {
     _spans = widget.spans;
     _ruby = widget.ruby;
     _unsung = widget.unsung;
+    _behind = widget.behind;
     _pixelRatio = widget.pixelRatio;
     if (_caret?.on != widget.caret?.on) {
       if (attached) _caret?.on.removeListener(markNeedsPaint);
@@ -279,8 +289,46 @@ class _RenderSweep extends RenderProxyBox {
     _boxes = null;
   }
 
+  /// The bar behind each row of the text, whatever the spans cover.
+  void _paintBehind(Canvas canvas, Offset offset, Color colour) {
+    final paragraph = _paragraphIn(child);
+    if (paragraph == null) return;
+    final origin =
+        offset +
+        MatrixUtils.transformPoint(paragraph.getTransformTo(this), Offset.zero);
+    final rows = <Rect>[];
+    // Word by word, so the space a row breaks at is not under the bar.
+    final boxes = RegExp(r'\S+')
+        .allMatches(paragraph.text.toPlainText(includeSemanticsLabels: false))
+        .expand(
+          (word) => paragraph.getBoxesForSelection(
+            TextSelection(baseOffset: word.start, extentOffset: word.end),
+            boxHeightStyle: ui.BoxHeightStyle.max,
+          ),
+        );
+    for (final box in boxes) {
+      final rect = box.toRect();
+      final row = rows.indexWhere(
+        (r) => rect.center.dy > r.top && rect.center.dy < r.bottom,
+      );
+      if (row < 0) {
+        rows.add(rect);
+      } else {
+        rows[row] = rows[row].expandToInclude(rect);
+      }
+    }
+    final paint = Paint()..color = colour;
+    for (final row in rows) {
+      canvas.drawRect(row.shift(origin), paint);
+    }
+  }
+
   @override
   void paint(PaintingContext context, Offset offset) {
+    // Under the layer the dimming works on.
+    if (_behind case final colour? when colour.a > 0) {
+      _paintBehind(context.canvas, offset, colour);
+    }
     final live = _position?.value;
     if (live != null) _shown = live;
     final at = _shown;

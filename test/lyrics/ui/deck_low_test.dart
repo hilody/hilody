@@ -20,6 +20,7 @@ import 'package:hilody/src/lyrics/ui/now_playing_lyric_state.dart';
 import 'package:hilody/src/lyrics/ui/style/chat_row.dart';
 import 'package:hilody/src/lyrics/ui/style/code_ground.dart';
 import 'package:hilody/src/lyrics/ui/style/code_row.dart';
+import 'package:hilody/src/lyrics/ui/style/list_look.dart';
 import 'package:hilody/src/lyrics/ui/style/dialog_skin_art.dart';
 import 'package:hilody/src/lyrics/ui/style/scene_layer.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_list.dart';
@@ -27,6 +28,7 @@ import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
 import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
+import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
 import 'package:hilody/src/plugins/state/skins/installed_skin_lyrics_source.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/deck_lyrics_page.dart';
 import 'package:hilody/src/text/domain/line_reading.dart';
@@ -1048,5 +1050,248 @@ void main() {
   testWidgets('no ground while the lyrics are looked for', (tester) async {
     await _page(tester, resolved: _code, lyrics: const LyricsLoading());
     expect(ground, findsNothing);
+  });
+
+  group('a list skin on the deck', () {
+    ResolvedLyricsStyle listed(LyricsList list, {SkinColor? primary}) =>
+        ResolvedLyricsStyle(
+          LyricsStyle.list,
+          skin: LyricsSpec(
+            kind: LyricsSkinKind.list,
+            primary: primary,
+            list: list,
+          ),
+        );
+    // White words on black would leave room to spare; a mid grey does not.
+    LyricsListColours ground(int text) => (
+      background: [0x000000],
+      text: text,
+      artist: null,
+      function: null,
+      code: null,
+      comment: SkinRgbColor(0x9090FF),
+      primary: SkinRgbColor(0xFF4FB4),
+      line: null,
+      pattern: null,
+    );
+    TextStyle style(WidgetTester tester, String text) => tester
+        .widget<RichText>(
+          find
+              .byWidgetPredicate(
+                (w) => w is RichText && w.text.toPlainText() == text,
+              )
+              .first,
+        )
+        .text
+        .style!;
+    double reads(Color colour, Color under) =>
+        contrastRatio(Color.alphaBlend(colour, under), under);
+    final timed = LyricsShown(
+      Lyrics(
+        lines: [
+          for (var i = 0; i < 4; i++)
+            LyricLine(
+              Duration(seconds: i * 4),
+              'Line $i',
+              words: [
+                LyricWord(
+                  Duration(seconds: i * 4),
+                  Duration(seconds: i * 4 + 3),
+                  0,
+                  6,
+                ),
+              ],
+            ),
+        ],
+        synced: true,
+        origin: LyricsOrigin.tag,
+      ),
+    );
+
+    testWidgets('one that says nothing paints the same pixels as the list, '
+        'with and without times', (tester) async {
+      for (final lyrics in [null, LyricsShown(plainLyrics(6))]) {
+        final shots = <Uint8List>[];
+        for (final resolved in [
+          const ResolvedLyricsStyle(LyricsStyle.list),
+          listed(const LyricsList()),
+        ]) {
+          await _page(
+            tester,
+            resolved: resolved,
+            lyrics: lyrics,
+            height: 200,
+            translation: 'Đi đi',
+          );
+          shots.add(await _shot(tester));
+          await tester.pumpWidget(const SizedBox());
+        }
+        expect(shots[1], shots[0], reason: '$lyrics');
+      }
+    });
+
+    testWidgets('the sung line is of the colour of the words on the skin '
+        'ground, the translation of its comment, and no bar is drawn', (
+      tester,
+    ) async {
+      await _page(
+        tester,
+        resolved: listed(
+          LyricsList(light: ground(0x909090), activeLine: CodeActiveLine.band),
+        ),
+        lyrics: timed,
+        height: 220,
+        translation: 'Đi đi',
+      );
+      expect(style(tester, 'Line 1').color, const Color(0xFF909090));
+      expect(style(tester, 'Đi đi').color, const Color(0xFF9090FF));
+      final sweep = tester.widget<KTextSweep>(find.byType(KTextSweep).first);
+      expect(
+        reads(
+          const Color(0xFF909090).withValues(alpha: sweep.unsung),
+          const Color(0xFF000000),
+        ),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(find.byKey(lyricsLineFillKey), findsNothing);
+      expect(
+        tester
+            .widgetList<DecoratedBox>(
+              find.descendant(
+                of: find.byType(DeckWords),
+                matching: find.byType(DecoratedBox),
+              ),
+            )
+            .map((b) => b.decoration)
+            .whereType<BoxDecoration>()
+            .where((d) => d.color != null || d.border != null),
+        isEmpty,
+      );
+    });
+
+    testWidgets('lines without times take the comment colour under them', (
+      tester,
+    ) async {
+      await _page(
+        tester,
+        resolved: listed(LyricsList(light: ground(0xFFFFFF))),
+        lyrics: LyricsShown(plainLyrics(6)),
+        height: 220,
+        translation: 'Đi đi',
+      );
+      expect(style(tester, 'Plain 0').color, const Color(0xFFFFFFFF));
+      expect(style(tester, 'Đi đi').color, const Color(0xFF9090FF));
+    });
+
+    testWidgets('a primary alone colours the sung line, held to what reads '
+        'sung or not, over the app ground', (tester) async {
+      await _page(
+        tester,
+        resolved: listed(
+          const LyricsList(),
+          primary: const SkinRgbColor(0xFFE000),
+        ),
+        lyrics: timed,
+      );
+      final colour = style(tester, 'Line 1').color!;
+      final surface = Theme.of(tester.element(find.byType(DeckWords)))
+          .colorScheme
+          .surface;
+      final sweep = tester.widget<KTextSweep>(find.byType(KTextSweep).first);
+      expect(reads(colour, surface), greaterThanOrEqualTo(4.5));
+      expect(
+        reads(colour.withValues(alpha: sweep.unsung), surface),
+        greaterThanOrEqualTo(4.5),
+      );
+      // Still the yellow, moved towards the words, not the app's accent.
+      expect(colour.r, greaterThan(colour.b));
+      expect(find.byKey(codeGroundKey), findsNothing);
+    });
+
+    testWidgets('the lines after the sung one read 3 to 1 on the ground', (
+      tester,
+    ) async {
+      const white = Color(0xFFFFFFFF);
+      await _page(
+        tester,
+        resolved: listed(
+          const LyricsList(
+            light: (
+              background: [0xFFFFFF],
+              text: 0x767676,
+              artist: null,
+              function: null,
+              code: null,
+              comment: null,
+              primary: null,
+              line: null,
+              pattern: null,
+            ),
+          ),
+        ),
+        height: 220,
+      );
+      for (final next in ['Line 2', 'Line 3', 'Line 4']) {
+        expect(
+          reads(style(tester, next).color!, white),
+          greaterThanOrEqualTo(3),
+        );
+      }
+    });
+
+    testWidgets('readings above the words take the comment colour', (
+      tester,
+    ) async {
+      await _page(
+        tester,
+        resolved: listed(LyricsList(light: ground(0x909090))),
+        lyrics: LyricsShown(
+          Lyrics(
+            lines: [LyricLine(Duration.zero, '夜空の下で')],
+            synced: true,
+            origin: LyricsOrigin.lrc,
+          ),
+        ),
+        line: 0,
+        height: 220,
+        extra: [
+          lyricsReadingProvider.overrideWith(
+            (ref, key) => AsyncData(
+              LyricsReading(
+                source: InlineReadingSource(),
+                language: 'ja',
+                byText: {
+                  '夜空の下で': const LineReading(
+                    ruby: [RubySpan(start: 0, end: 2, text: 'よぞら')],
+                  ),
+                },
+              ),
+            ),
+          ),
+        ],
+      );
+      expect(
+        tester.widget<KRubyText>(find.byType(KRubyText)).rubyColor,
+        const Color(0xFF9090FF),
+      );
+    });
+
+    testWidgets('what it hides leaves only the sung line', (tester) async {
+      await _page(
+        tester,
+        resolved: listed(
+          const LyricsList(
+            past: LyricsOtherLines.hide,
+            upcoming: LyricsOtherLines.hide,
+          ),
+        ),
+        height: 220,
+        line: 2,
+      );
+      expect(find.text('Line 2', findRichText: true), findsOneWidget);
+      for (final other in ['Line 0', 'Line 1', 'Line 3', 'Line 4']) {
+        expect(find.text(other, findRichText: true), findsNothing);
+      }
+    });
   });
 }

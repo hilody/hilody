@@ -10,6 +10,7 @@ import '../state/reading/lyrics_reading_provider.dart';
 import '../state/reading/reading_settings.dart';
 import 'deck_translation.dart';
 import 'lyric_sweep.dart';
+import 'lyrics_text_styles.dart' show LyricsDimFloor;
 import 'reading/reading_text_styles.dart' show readingLangLocale;
 import 'style/code_font.dart' show lyricsFace;
 import 'style/lyrics_style_look.dart';
@@ -71,7 +72,9 @@ class DeckPlain extends ConsumerWidget {
     );
     final under = line.copyWith(
       fontSize: 14,
-      color: onSurface.withValues(alpha: .82),
+      color:
+          theme.extension<LyricsDimFloor>()?.colour ??
+          onSurface.withValues(alpha: .82),
     );
     final underRow = (scaler.scale(20) - 1e-6).ceilToDouble();
 

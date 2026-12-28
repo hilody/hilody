@@ -331,7 +331,7 @@ class _SungState extends ConsumerState<_Sung> {
               locale: locale,
               layout: layout,
               view: view,
-              veils: look.veils,
+              look: look,
             ),
           );
         }

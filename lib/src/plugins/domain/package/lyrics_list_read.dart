@@ -32,6 +32,7 @@ const List<String> lyricsListKeys = [
   'pictures',
   'texture',
   'glow',
+  'gap',
 ];
 
 /// Keys that say something only about typed words.
@@ -89,6 +90,11 @@ const List<String> lyricsGroundColourKeys = [
     CodeActiveLine.values,
     CodeActiveLine.fill,
   );
+  var gap = f.pick(raw, 'gap', 'lyrics', LyricsGap.values, LyricsGap.notes);
+  if (typed && raw.containsKey('gap')) {
+    warnCombination(f, 'lyrics.gap');
+    gap = LyricsGap.notes;
+  }
   var texture = raw.containsKey('texture') ? _texture(raw['texture'], f) : null;
   // Drawn by the rows of code.
   if (!typed &&
@@ -129,6 +135,7 @@ const List<String> lyricsGroundColourKeys = [
       caret: caret,
       caretImage: caretImage,
       texture: texture,
+      gap: gap,
       pictures: _pictures(keys, f),
       glow: f.number(
         raw,

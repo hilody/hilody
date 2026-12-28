@@ -440,7 +440,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
       column: widget.column,
       nextRuby: _look.nextRuby(i, (next) => _hasRuby(reading, next)),
       clock: _still ? null : _time,
-      unsung: _look.unsung(widget.unsung),
+      unsung: _look.unsung(widget.unsung, Theme.of(context).colorScheme),
     );
     if (widget.sample?.translation case final translated?) {
       return make(LineTranslation(text: translated(i)));
@@ -575,11 +575,14 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
           _line(i, id, layout, reading, readingSize, lyricsLocale),
       creditBuilder:
           widget.deck == null && hasCreditItem(lyrics, layout, reading: reading)
-          ? (_) => lyricsCreditItem(
-              lyrics,
-              translatedTrack: layout == null ? null : id,
-              readingSource: reading?.source,
-              centered: widget.align == LyricsAlign.center,
+          ? (_) => Padding(
+              padding: EdgeInsets.symmetric(horizontal: _look.creditInset),
+              child: lyricsCreditItem(
+                lyrics,
+                translatedTrack: layout == null ? null : id,
+                readingSource: reading?.source,
+                centered: widget.align == LyricsAlign.center,
+              ),
             )
           : null,
     );

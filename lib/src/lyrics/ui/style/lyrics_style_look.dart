@@ -21,6 +21,7 @@ import 'chat_look.dart';
 import 'code_look.dart';
 import 'dialog_look.dart';
 import 'list_look.dart';
+import 'list_skin_look.dart';
 import 'lyric_rows.dart';
 import 'route_look.dart';
 import 'scene_look.dart';
@@ -54,7 +55,7 @@ LyricsStyleLook lyricsStyleLook(
       lines,
       skin: skin,
     ),
-    LyricsSpec(:final align) => ListLyricsLook(align: align),
+    _ => ListSkinLook(lines, skin),
   },
   LyricsStyle.chat => ChatLyricsLook(lines, skin: skin),
   LyricsStyle.route => RouteLyricsLook(lines, skin: skin),
@@ -375,6 +376,14 @@ abstract class LyricsStyleLook {
   /// The deck shows the sung line as plain words over the whole page.
   bool get deckWords => false;
 
+  /// Over those words: the colour of the sung line, instead of the accent; the
+  /// colour of the style's own the accent is made from; and whether the lines
+  /// already sung, or those to come, are left out.
+  Color? deckInk(ColorScheme scheme) => null;
+  Color? deckSeed(ColorScheme scheme) => null;
+  bool get deckHidesSung => false;
+  bool get deckHidesNext => false;
+
   /// The alignment changes the shape of the rows, not only of their text.
   bool get shapedByAlign => false;
 
@@ -394,6 +403,10 @@ abstract class LyricsStyleLook {
   double listPadding(double side, {required bool centered}) =>
       (side - lyricsLineInset).clamp(0.0, double.infinity);
 
+  /// Space the credit under the lines keeps at each side, where the list
+  /// leaves none.
+  double get creditInset => 0;
+
   /// Space the list leaves at its right when that is not [listPadding].
   double? listEnd(TextScaler scaler) => null;
 
@@ -407,7 +420,7 @@ abstract class LyricsStyleLook {
   LyricsDim wordsDim(LyricsDim set) => set;
 
   /// Opacity of the unsung part of a line, [place] being that of the area.
-  double unsung(double place) => place;
+  double unsung(double place, ColorScheme scheme) => place;
 
   /// The sung line's words are recoloured, the rows added under it are not.
   bool get tintsSungName => false;
@@ -420,6 +433,9 @@ abstract class LyricsStyleLook {
 
   /// The song is [length] long, when the player knows it.
   void songLasts(Duration? length) {}
+
+  /// The glow of a line sung to its end; null: none.
+  Shadow? wordsGlow(ColorScheme scheme) => null;
 
   /// See-through colours the style puts between the ground and the words.
   List<Color> get veils => const [];

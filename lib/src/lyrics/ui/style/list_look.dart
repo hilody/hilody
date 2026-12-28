@@ -38,10 +38,40 @@ class ListLyricsLook extends LyricsStyleLook {
   /// growth.
   @override
   Widget row(BuildContext context, LyricsRowParts parts) {
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    return markedRow(
+      context,
+      parts,
+      radius: KRadius.md,
+      decoration: BoxDecoration(
+        borderRadius: KRadius.md,
+        color: onSurface.withValues(
+          alpha: parts.phase == LyricPhase.current ? _fillAlpha : 0,
+        ),
+      ),
+      words: parts.words(context),
+    );
+  }
+
+  /// A row of the list: [words] on the [decoration] that marks the sung line,
+  /// pressed within [radius].
+  @protected
+  Widget markedRow(
+    BuildContext context,
+    LyricsRowParts parts, {
+    required BoxDecoration decoration,
+    required Widget words,
+    BorderRadius? radius,
+    bool hides = false,
+    bool shown = true,
+    EdgeInsets padding = const EdgeInsets.symmetric(
+      horizontal: lyricsLineInset,
+      vertical: KSpace.x2,
+    ),
+  }) {
     final l10n = AppLocalizations.of(context);
     final centered = parts.align == LyricsAlign.center;
     final isCurrent = parts.phase == LyricPhase.current;
-    final onSurface = Theme.of(context).colorScheme.onSurface;
     return Padding(
       padding: const EdgeInsets.only(bottom: KSpace.x1),
       child: RepaintBoundary(
@@ -49,9 +79,12 @@ class ListLyricsLook extends LyricsStyleLook {
           button: true,
           selected: isCurrent,
           onTapHint: l10n.lyricsSeekHint(formatClock(parts.line.time)),
+          // A line that can go out of sight keeps its tap for a screen reader.
+          onTap: hides ? parts.onTap : null,
           child: InkWell(
-            onTap: parts.onTap,
-            borderRadius: KRadius.md,
+            onTap: shown ? parts.onTap : null,
+            excludeFromSemantics: hides,
+            borderRadius: radius,
             // The padding is on every line, only the fill colour changes, so
             // a line keeps its height when it becomes current. The ink
             // (hover, press) paints under this translucent fill.
@@ -59,20 +92,14 @@ class ListLyricsLook extends LyricsStyleLook {
               key: lyricsLineFillKey,
               duration: parts.duration,
               curve: KMotion.lyricStepCurve,
-              padding: const EdgeInsets.symmetric(
-                horizontal: lyricsLineInset,
-                vertical: KSpace.x2,
-              ),
-              decoration: BoxDecoration(
-                borderRadius: KRadius.md,
-                color: onSurface.withValues(alpha: isCurrent ? _fillAlpha : 0),
-              ),
+              padding: padding,
+              decoration: decoration,
               child: AnimatedScale(
                 scale: isCurrent ? _currentScale : 1,
                 alignment: centered ? Alignment.center : Alignment.centerLeft,
                 duration: parts.duration,
                 curve: KMotion.lyricStepCurve,
-                child: parts.words(context),
+                child: words,
               ),
             ),
           ),

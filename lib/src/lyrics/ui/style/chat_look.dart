@@ -69,7 +69,7 @@ class ChatLyricsLook extends LyricsStyleLook {
 
   // A bubble is a ground of its own, whatever the place.
   @override
-  double unsung(double place) => lyricUnsungOnCover;
+  double unsung(double place, ColorScheme scheme) => lyricUnsungOnCover;
 
   @override
   bool get marksPast => true;

@@ -1,0 +1,681 @@
+import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
+import 'package:hilody/src/lyrics/domain/reading/lyrics_reading.dart';
+import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
+import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
+import 'package:hilody/src/lyrics/state/resolved_lyrics_style_provider.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_body.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_credit_line.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_gap_mark.dart';
+import 'package:hilody/src/lyrics/ui/style/chat_row.dart';
+import 'package:hilody/src/lyrics/ui/style/lyrics_gap_dots.dart';
+import 'package:hilody/src/lyrics/ui/style/code_ground.dart';
+import 'package:hilody/src/lyrics/ui/style/list_look.dart';
+import 'package:hilody/src/lyrics/ui/style/lyrics_style_look.dart';
+import 'package:hilody/src/lyrics/ui/synced_lyrics_list.dart';
+import 'package:hilody/src/playback/state/playback_position_provider.dart';
+import 'package:hilody/src/playback/state/track_info_providers.dart';
+import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
+import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
+import 'package:hilody/src/text/domain/line_reading.dart';
+import 'package:hilody/src/text/domain/reading_segment.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../lyric_playback.dart';
+import '../lyrics_ui_host.dart';
+import '../translation/translation_ui_host.dart';
+
+const Color _black = Color(0xFF000000);
+const Color _white = Color(0xFFFFFFFF);
+const Color _comment = Color(0xFFB0B0FF);
+const Color _accent = Color(0xFFFF4FB4);
+const Color _line = Color(0xFF202060);
+
+const LyricsListColours _night = (
+  background: [0x000000],
+  text: 0xFFFFFF,
+  artist: null,
+  function: null,
+  code: null,
+  comment: SkinRgbColor(0xB0B0FF),
+  primary: SkinRgbColor(0xFF4FB4),
+  line: 0x202060,
+  pattern: null,
+);
+
+LyricsSpec _skin(LyricsList list) =>
+    LyricsSpec(kind: LyricsSkinKind.list, list: list);
+
+/// The lyrics screen with the list in [skin].
+Future<LyricsUiHost> _screen(
+  WidgetTester tester,
+  LyricsSpec? skin, {
+  Lyrics? lyrics,
+  int line = 1,
+  Brightness brightness = Brightness.light,
+  double textScale = 1,
+  bool still = false,
+  LyricPlayback? playback,
+  String? translation,
+  List<Override> extra = const [],
+}) async {
+  final shown = lyrics ?? syncedLyrics(5);
+  final host = LyricsUiHost(
+    lyrics: LyricsShown(shown),
+    line: line,
+    extra: [
+      ...translationOverrides(),
+      ...?playback?.overrides,
+      if (playback == null)
+        playbackPositionProvider.overrideWith((ref) => const Stream.empty()),
+      trackInfoProvider.overrideWith((ref, id) => Stream.value(null)),
+      resolvedLyricsStyleProvider.overrideWithValue(
+        ResolvedLyricsStyle(LyricsStyle.list, skin: skin),
+      ),
+      ...extra,
+    ],
+  );
+  await host.pump(
+    tester,
+    const LyricsBody(surface: KLyricsSurface.screen),
+    brightness: brightness,
+    textScale: textScale,
+    disableAnimations: still,
+  );
+  await tester.pump();
+  if (translation != null) {
+    host.container
+        .read(viewBox.notifier)
+        .set(readyView({for (final l in shown.lines) l.text: translation}));
+    await turnTranslationOn(host.container);
+    await tester.pump();
+  }
+  await tester.pump(const Duration(milliseconds: 500));
+  await tester.pump(const Duration(milliseconds: 500));
+  return host;
+}
+
+Override _readings(Map<String, String> byText) =>
+    lyricsReadingProvider.overrideWith(
+      (ref, key) => AsyncData(
+        LyricsReading(
+          source: InlineReadingSource(),
+          language: 'ja',
+          byText: {
+            for (final MapEntry(key: line, value: text) in byText.entries)
+              line: LineReading(
+                text: text,
+                segments: [
+                  ReadingSegment(
+                    srcStart: 0,
+                    srcEnd: line.length,
+                    readStart: 0,
+                    readEnd: text.length,
+                  ),
+                ],
+              ),
+          },
+        ),
+      ),
+    );
+
+/// The colour [text] is drawn in.
+Color _colour(WidgetTester tester, String text, {int at = 0}) =>
+    _style(tester, text, at: at).color!;
+
+/// The style [text] is drawn in.
+TextStyle _style(WidgetTester tester, String text, {int at = 0}) => tester
+    .widget<RichText>(
+      find
+          .byWidgetPredicate(
+            (w) => w is RichText && w.text.toPlainText() == text,
+          )
+          .at(at),
+    )
+    .text
+    .style!;
+
+/// [colour] as seen on [ground].
+double _reads(Color colour, Color ground) =>
+    contrastRatio(Color.alphaBlend(colour, ground), ground);
+
+Future<List<int>> _pixels(WidgetTester tester) async {
+  final layer = tester.binding.renderViews.single.debugLayer! as OffsetLayer;
+  return (await tester.runAsync(() async {
+    final image = await layer.toImage(const Rect.fromLTWH(0, 0, 1200, 2400));
+    final data = await image.toByteData();
+    image.dispose();
+    return data!.buffer.asUint8List();
+  }))!;
+}
+
+/// The decoration of the row of line [index].
+BoxDecoration fill(WidgetTester tester, int index) =>
+    tester
+            .widget<DecoratedBox>(
+              find
+                  .descendant(
+                    of: find.byKey(lyricsLineFillKey).at(index),
+                    matching: find.byType(DecoratedBox),
+                  )
+                  .first,
+            )
+            .decoration
+        as BoxDecoration;
+
+void main() {
+  test('without a skin the list is the one plain look', () {
+    expect(
+      identical(
+        lyricsStyleLook(LyricsStyle.list, const []),
+        const ListLyricsLook(),
+      ),
+      isTrue,
+    );
+  });
+
+  testWidgets('a list skin that says nothing paints the same pixels as the '
+      'list, with and without times', (tester) async {
+    for (final lyrics in [syncedLyrics(5), plainLyrics(5)]) {
+      final shots = <List<int>>[];
+      for (final skin in [null, _skin(const LyricsList())]) {
+        await _screen(tester, skin, lyrics: lyrics, translation: 'Đi đi');
+        shots.add(await _pixels(tester));
+        await tester.pumpWidget(const SizedBox());
+      }
+      expect(shots[1], shots[0], reason: 'synced: ${lyrics.synced}');
+    }
+  });
+
+  testWidgets('lyrics without times are written in the colours of the skin on '
+      'its ground', (tester) async {
+    await _screen(
+      tester,
+      _skin(const LyricsList(light: _night)),
+      lyrics: plainLyrics(3),
+      translation: 'Đi đi',
+      extra: [
+        _readings({'Plain 0': 'pu rein'}),
+      ],
+    );
+    expect(find.byKey(codeGroundKey), findsOneWidget);
+    expect(_colour(tester, 'Plain 0'), _white);
+    expect(_colour(tester, 'Đi đi'), _comment);
+    expect(_colour(tester, 'pu rein'), _comment);
+    for (final text in ['Plain 0', 'Đi đi', 'pu rein']) {
+      expect(_reads(_colour(tester, text), _black), greaterThanOrEqualTo(4.5));
+    }
+  });
+
+  testWidgets('the ground carries the texture of the skin in its pattern '
+      'colour, and none without one', (tester) async {
+    for (final texture in [
+      CodeTexture.halo,
+      CodeTexture.scanlines,
+      CodeTexture.dots,
+    ]) {
+      for (final pattern in [0x404040, null]) {
+        await _screen(
+          tester,
+          _skin(
+            LyricsList(
+              texture: texture,
+              light: (
+                background: [0x000000],
+                text: 0xFFFFFF,
+                artist: null,
+                function: null,
+                code: null,
+                comment: null,
+                primary: null,
+                line: null,
+                pattern: pattern,
+              ),
+            ),
+          ),
+        );
+        final painter =
+            tester.widget<CustomPaint>(find.byKey(codeGroundKey)).painter!
+                as CodeGroundPainter;
+        expect(painter.texture, texture);
+        expect(
+          painter.pattern,
+          pattern == null ? null : Color(0xFF000000 | pattern),
+        );
+        await tester.pumpWidget(const SizedBox());
+      }
+    }
+  });
+
+  // The grounds of the two sample skins with the least room for faint words.
+  const bakery = (
+    background: [0xFFF1E0, 0xFFE0C2],
+    text: 0x4A2A12,
+    artist: null,
+    function: null,
+    code: null,
+    comment: null,
+    primary: null,
+    line: null,
+    pattern: null,
+  );
+  const paper = (
+    background: [0xF3ECD8],
+    text: 0x26303F,
+    artist: null,
+    function: null,
+    code: null,
+    comment: null,
+    primary: null,
+    line: null,
+    pattern: 0xB9D0E8,
+  );
+
+  testWidgets('a line that is not sung reads 3 to 1 on the ground at every '
+      'dim level, its translation too', (tester) async {
+    for (final (ground, texture) in [
+      (bakery, null),
+      (paper, CodeTexture.scanlines),
+    ]) {
+      for (final dim in LyricsDim.values) {
+        final host = await _screen(
+          tester,
+          _skin(LyricsList(light: ground, texture: texture)),
+          translation: 'Đi đi',
+        );
+        await host.container.read(lyricsDimProvider.notifier).set(dim);
+        await tester.pumpAndSettle();
+        final grounds = [
+          for (final g in [...ground.background, ?ground.pattern])
+            Color(0xFF000000 | g),
+        ];
+        for (final g in grounds) {
+          expect(
+            _reads(_colour(tester, 'Line 3'), g),
+            greaterThanOrEqualTo(3),
+            reason: '$dim on $g',
+          );
+          for (final element
+              in find
+                  .byWidgetPredicate(
+                    (w) => w is RichText && w.text.toPlainText() == 'Đi đi',
+                  )
+                  .evaluate()) {
+            expect(
+              _reads((element.widget as RichText).text.style!.color!, g),
+              greaterThanOrEqualTo(3),
+              reason: '$dim on $g',
+            );
+          }
+        }
+        await tester.pumpWidget(const SizedBox());
+      }
+    }
+  });
+
+  // White on black leaves room to spare; a mid grey does not.
+  const dusk = (
+    background: [0x000000],
+    text: 0x909090,
+    artist: null,
+    function: null,
+    code: null,
+    comment: null,
+    primary: null,
+    line: 0x141414,
+    pattern: null,
+  );
+
+  testWidgets('what is not sung yet reads 4.5 to 1 on the ground and on the '
+      'line colour, in both themes', (tester) async {
+    for (final brightness in Brightness.values) {
+      await _screen(
+        tester,
+        _skin(const LyricsList(light: dusk)),
+        lyrics: _timed,
+        brightness: brightness,
+        playback: LyricPlayback(),
+      );
+      final sweep = tester.widget<KTextSweep>(find.byType(KTextSweep).at(1));
+      expect(sweep.position, isNotNull);
+      for (final g in const [_black, Color(0xFF141414)]) {
+        expect(
+          _reads(const Color(0xFF909090).withValues(alpha: sweep.unsung), g),
+          greaterThanOrEqualTo(4.5),
+          reason: '$brightness on $g',
+        );
+      }
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('a skin with no line colour washes the sung line only as far as '
+      'its words still read on it', (tester) async {
+    const grey = (
+      background: [0xFFFFFF],
+      text: 0x767676,
+      artist: null,
+      function: null,
+      code: null,
+      comment: null,
+      primary: null,
+      line: null,
+      pattern: null,
+    );
+    for (final colours in [bakery, grey]) {
+      await _screen(
+        tester,
+        _skin(LyricsList(light: colours)),
+        lyrics: _timed,
+        playback: LyricPlayback(),
+      );
+      final wash = fill(tester, 1).color!;
+      final text = Color(0xFF000000 | colours.text);
+      final sweep = tester.widget<KTextSweep>(find.byType(KTextSweep).at(1));
+      for (final ground in colours.background) {
+        final under = Color.alphaBlend(wash, Color(0xFF000000 | ground));
+        expect(_reads(text, under), greaterThanOrEqualTo(4.5));
+        expect(
+          _reads(text.withValues(alpha: sweep.unsung), under),
+          greaterThanOrEqualTo(4.5),
+        );
+      }
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('the translation and the reading under the words take the '
+      'comment colour and are not swept', (tester) async {
+    await _screen(
+      tester,
+      _skin(const LyricsList(light: _night)),
+      lyrics: _timed,
+      translation: 'Đi đi',
+      playback: LyricPlayback(),
+      extra: [
+        _readings({'Sing it now': 'shingu'}),
+      ],
+    );
+    // The sung line takes the comment colour whole, the others fade it.
+    for (final text in ['Đi đi', 'shingu']) {
+      expect(_colour(tester, text, at: 1), _comment);
+      final other = _colour(tester, text);
+      expect(other.a, lessThan(1));
+      expect(_reads(other, _black), greaterThanOrEqualTo(3));
+    }
+    expect(
+      find.ancestor(
+        of: find.text('shingu', findRichText: true),
+        matching: find.byType(KTextSweep),
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('each mark of the sung line draws its own fill and bar', (
+    tester,
+  ) async {
+    for (final mark in CodeActiveLine.values) {
+      await _screen(
+        tester,
+        _skin(LyricsList(light: _night, activeLine: mark)),
+        still: true,
+      );
+      final box = fill(tester, 1);
+      final bar = (box.border as Border?)?.left.color;
+      switch (mark) {
+        case CodeActiveLine.fill:
+          expect(box.color, _line);
+          expect(box.borderRadius, isNotNull);
+          expect(bar, isNull);
+        case CodeActiveLine.band:
+          expect(box.color, _line);
+          expect(box.borderRadius, isNull);
+          expect(bar, _accent);
+          expect(fill(tester, 0).color!.a, 0);
+        case CodeActiveLine.fade:
+          expect((box.gradient! as LinearGradient).colors.first, _line);
+          expect((box.gradient! as LinearGradient).colors.last.a, 0);
+          expect(bar, _accent);
+        case CodeActiveLine.marker || CodeActiveLine.none:
+          expect(box, const BoxDecoration());
+      }
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('a bar across the list stays off centred words, and the credit '
+      'off the edge', (tester) async {
+    final online = Lyrics(
+      lines: syncedLyrics(3).lines,
+      synced: true,
+      origin: LyricsOrigin.tag,
+    );
+    for (final mark in [CodeActiveLine.band, CodeActiveLine.fade]) {
+      await _screen(
+        tester,
+        LyricsSpec(
+          kind: LyricsSkinKind.list,
+          align: LyricsSkinAlign.center,
+          list: LyricsList(light: _night, activeLine: mark),
+        ),
+        lyrics: online,
+        still: true,
+        translation: 'Đi đi',
+      );
+      final box = fill(tester, 1);
+      expect(box.border, isNull);
+      if (mark == CodeActiveLine.fade) {
+        final colours = (box.gradient! as LinearGradient).colors;
+        expect(colours.first.a, 0);
+        expect(colours[1], _line);
+        expect(colours.last.a, 0);
+      }
+      expect(tester.getRect(find.byKey(lyricsLineFillKey).at(1)).left, 0);
+      expect(
+        tester.getRect(find.byType(LyricsCreditLine)).left,
+        greaterThanOrEqualTo(lyricsLineInset),
+      );
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('the credit under lines of a wide row starts where they do', (
+    tester,
+  ) async {
+    final lyrics = Lyrics(
+      lines: syncedLyrics(3).lines,
+      synced: true,
+      origin: LyricsOrigin.tag,
+    );
+    double left(Finder of) => tester.getRect(of).left;
+    await _screen(
+      tester,
+      _skin(const LyricsList(activeLine: CodeActiveLine.band)),
+      lyrics: lyrics,
+      still: true,
+      translation: 'Đi đi',
+    );
+    expect(
+      left(find.byType(LyricsCreditLine)),
+      greaterThanOrEqualTo(left(find.text('Line 0', findRichText: true))),
+    );
+  });
+
+  testWidgets('a marker lies behind the sung words, whole and row by row, '
+      'with word times and without', (tester) async {
+    for (final lyrics in [_timed, syncedLyrics(3)]) {
+      final playback = LyricPlayback();
+      await _screen(
+        tester,
+        _skin(
+          const LyricsList(light: _night, activeLine: CodeActiveLine.marker),
+        ),
+        lyrics: lyrics,
+        playback: playback,
+      );
+      // Past the end of the last word.
+      playback.report(30000);
+      await tester.pump(const Duration(milliseconds: 500));
+      final sweeps = tester.widgetList<KTextSweep>(find.byType(KTextSweep));
+      expect([for (final s in sweeps) s.behind?.a], [0, 1, 0]);
+      expect(
+        tester.renderObject(find.byType(KTextSweep).at(1)),
+        paints..rect(color: _line),
+      );
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  double opacity(WidgetTester tester, String text) => tester
+      .widget<FadeTransition>(
+        find
+            .ancestor(
+              of: find.text(text, findRichText: true),
+              matching: find.byType(FadeTransition),
+            )
+            .first,
+      )
+      .opacity
+      .value;
+
+  testWidgets('hidden lines keep their place and their voice, and show while '
+      'the user scrolls', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _screen(tester, _skin(const LyricsList()), still: true);
+    final height = tester.getSize(find.byKey(lyricsLineFillKey).at(0)).height;
+    await tester.pumpWidget(const SizedBox());
+
+    final host = await _screen(
+      tester,
+      _skin(
+        const LyricsList(
+          past: LyricsOtherLines.hide,
+          upcoming: LyricsOtherLines.hide,
+        ),
+      ),
+    );
+    expect(opacity(tester, 'Line 0'), 0);
+    expect(opacity(tester, 'Line 1'), 1);
+    expect(opacity(tester, 'Line 2'), 0);
+    expect(tester.getSize(find.byKey(lyricsLineFillKey).at(0)).height, height);
+    // Nothing to see is nothing to press, but a screen reader still seeks.
+    await tester.tap(find.byKey(lyricsLineFillKey).at(2), warnIfMissed: false);
+    expect(host.player.seekTargets, isEmpty);
+    final node = tester.getSemantics(find.bySemanticsLabel('Line 2'));
+    expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+    tester.binding.renderViews.single.owner!.semanticsOwner!.performAction(
+      node.id,
+      SemanticsAction.tap,
+    );
+    expect(host.player.seekTargets, [const Duration(seconds: 8)]);
+    // The sought line is the sung one now.
+    await tester.pumpAndSettle();
+    expect(opacity(tester, 'Line 2'), 1);
+
+    await tester.drag(find.byType(SyncedLyricsList), const Offset(0, -150));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(opacity(tester, 'Line 3'), 1);
+    await tester.tap(find.byType(KLocateButton).hitTestable());
+    await tester.pumpAndSettle();
+    expect(opacity(tester, 'Line 3'), 0);
+    handle.dispose();
+  });
+
+  testWidgets('dots count down a stretch without words on a row of one '
+      'height, empty at the end of the song', (tester) async {
+    final lyrics = Lyrics(
+      lines: [
+        LyricLine(Duration.zero, 'Before'),
+        LyricLine(const Duration(seconds: 4), ''),
+        LyricLine(const Duration(seconds: 20), 'After'),
+        LyricLine(const Duration(seconds: 24), ''),
+      ],
+      synced: true,
+      origin: LyricsOrigin.tag,
+    );
+    final heights = <double>{};
+    for (final line in [0, 1, 2, 3]) {
+      await _screen(
+        tester,
+        _skin(const LyricsList(light: _night, gap: LyricsGap.dots)),
+        lyrics: lyrics,
+        line: line,
+        textScale: 2,
+      );
+      // A stretch that counts is marked; the empty one at the end is not.
+      if (line == 1) expect(fill(tester, 1).color, _line);
+      if (line == 3) expect(fill(tester, 3).color!.a, 0);
+      heights
+        ..add(tester.getSize(find.byType(LyricsGapDots).at(0)).height)
+        ..add(tester.getSize(find.byType(LyricsGapDots).at(1)).height);
+      expect(find.byType(LyricsGapMark), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(LyricsGapDots).at(1),
+          matching: find.byType(ChatGapContent),
+        ),
+        findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    }
+    expect(heights, hasLength(1));
+    expect(heights.single, greaterThan(24));
+  });
+
+  testWidgets('a glow comes on once the sung line is sung to its end, not on '
+      'its translation', (tester) async {
+    final playback = LyricPlayback();
+    await _screen(
+      tester,
+      _skin(const LyricsList(light: _night, glow: 4)),
+      lyrics: _timed,
+      translation: 'Đi đi',
+      playback: playback,
+    );
+    List<Shadow>? shadows(String text, int at) =>
+        _style(tester, text, at: at).shadows;
+
+    playback.report(5000);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(shadows('Sing it now', 1), isNull);
+    playback.report(7500);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(shadows('Sing it now', 1), [
+      Shadow(color: _accent.withValues(alpha: .6), blurRadius: 8),
+    ]);
+    expect(shadows('Sing it now', 0), isNull);
+    expect(shadows('Đi đi', 1), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+}
+
+/// Lines timed word by word.
+final _timed = Lyrics(
+  lines: [
+    for (var i = 0; i < 3; i++)
+      LyricLine(
+        Duration(seconds: i * 4),
+        'Sing it now',
+        words: [
+          LyricWord(
+            Duration(seconds: i * 4),
+            Duration(seconds: i * 4 + 3),
+            0,
+            11,
+          ),
+        ],
+      ),
+  ],
+  synced: true,
+  origin: LyricsOrigin.tag,
+);
