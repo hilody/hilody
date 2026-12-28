@@ -1,4 +1,5 @@
-import 'package:flutter/gestures.dart' show DragStartBehavior;
+import 'package:flutter/gestures.dart'
+    show DragStartBehavior, PointerDeviceKind;
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -76,7 +77,8 @@ class _CoverSwiperState extends State<CoverSwiper>
   /// is not one.
   bool _taken = false;
 
-  /// The drag under the finger began while locked.
+  /// The drag under the finger is not the cover's: it began while locked, or
+  /// in the system gesture area.
   bool _lockedDrag = false;
 
   bool get _isLocked => widget.locked?.call() ?? false;
@@ -93,8 +95,18 @@ class _CoverSwiperState extends State<CoverSwiper>
     if (oldWidget.entryId != widget.entryId) _own?.entryChanged();
   }
 
-  void _start(DragStartDetails _) {
-    _lockedDrag = _isLocked;
+  /// A touch at a screen edge is the system's Back gesture.
+  bool _atSystemEdge(DragStartDetails d) {
+    if (d.kind != PointerDeviceKind.touch) return false;
+    final inset = MediaQuery.systemGestureInsetsOf(context);
+    final view = View.of(context);
+    final width = view.physicalSize.width / view.devicePixelRatio;
+    final x = d.globalPosition.dx;
+    return x < inset.left || x > width - inset.right;
+  }
+
+  void _start(DragStartDetails d) {
+    _lockedDrag = _isLocked || _atSystemEdge(d);
     if (_lockedDrag) return;
     final width = context.size?.width ?? 1;
     if (widget.step case final step?) {
