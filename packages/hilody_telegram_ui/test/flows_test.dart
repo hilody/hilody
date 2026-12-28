@@ -144,6 +144,167 @@ void main() {
     await finish(tester, app);
   });
 
+  group('somebody writes without the code', () {
+    const title = 'Đây có phải bạn không?';
+    Finder card(String who) => find.textContaining('$who vừa nhắn cho bot');
+
+    Future<ChatFlow> waiting(WidgetTester tester, {Size size = phone}) async {
+      app.telegram.people[5] = const TgUser(
+        id: 5,
+        name: 'First',
+        username: 'first_one',
+      );
+      app.telegram.people[9] = const TgUser(id: 9, name: 'Second');
+      final flow = ChatFlow(app, await app.signedIn());
+      await show(tester, chatPage(flow), size: size);
+      await tap(tester, 'Mở bot');
+      return flow;
+    }
+
+    Future<void> poll(WidgetTester tester) async {
+      await tester.pump(const Duration(seconds: 3));
+      await settle(tester);
+    }
+
+    Future<void> writes(WidgetTester tester, int user, [String? text]) async {
+      app.telegram.start(user, text ?? '/start', user);
+      await poll(tester);
+    }
+
+    testWidgets('the card keeps the first one and links nobody', (
+      tester,
+    ) async {
+      final flow = await waiting(tester);
+      await writes(tester, 5);
+      await writes(tester, 9, 'hi');
+      await tester.pump(const Duration(seconds: 61));
+
+      expect(card('First (@first_one)'), findsOneWidget);
+      expect(card('Second (không có username)'), findsNothing);
+      expect(find.text('Chưa thấy bạn bấm Start'), findsNothing);
+      expect(flow.state, isNot(ChatState.done));
+      expect(app.folders, isEmpty);
+      await finish(tester, app);
+    });
+
+    testWidgets('no asks about the next one, never the same again', (
+      tester,
+    ) async {
+      await waiting(tester);
+      await writes(tester, 5);
+      await writes(tester, 9);
+
+      await tap(tester, 'Không phải tôi');
+      expect(card('Second (không có username)'), findsOneWidget);
+      expect(card('First (@first_one)'), findsNothing);
+
+      await tap(tester, 'Không phải tôi');
+      await writes(tester, 5, 'hi again');
+      expect(find.text(title), findsNothing);
+      expect(app.folders, isEmpty);
+      await finish(tester, app);
+    });
+
+    testWidgets('yes links the one on the card', (tester) async {
+      final flow = await waiting(tester);
+      await writes(tester, 5);
+      await writes(tester, 9);
+      await tap(tester, 'Không phải tôi');
+
+      await tap(tester, 'Đúng là tôi');
+
+      expect(flow.state, ChatState.done);
+      expect(app.folders.keys.single.$2, 'u9');
+      expect(find.text(title), findsNothing);
+      await finish(tester, app);
+    });
+
+    testWidgets('the code links at once and takes the card away', (
+      tester,
+    ) async {
+      final flow = await waiting(tester);
+      await writes(tester, 5);
+      expect(find.text(title), findsOneWidget);
+
+      await writes(
+        tester,
+        9,
+        '/start ${app.opened.single.queryParameters['start']}',
+      );
+
+      expect(flow.state, ChatState.done);
+      expect(app.folders.keys.single.$2, 'u9');
+      expect(find.text(title), findsNothing);
+      await finish(tester, app);
+    });
+
+    testWidgets('leaving the page forgets who wrote', (tester) async {
+      final flow = await waiting(tester);
+      await writes(tester, 5);
+
+      await tester.pumpWidget(const SizedBox());
+      flow.confirm();
+      await poll(tester);
+
+      expect(flow.asked, isNull);
+      expect(flow.state, ChatState.idle);
+      expect(app.folders, isEmpty);
+      await finish(tester, app);
+    });
+
+    testWidgets('a long name fits a small phone, as plain text', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final name = '**bold** [a](https://t.me) ${'W' * 37}';
+      await waiting(tester, size: smallPhone);
+      app.telegram.people[5] = TgUser(id: 5, name: name, username: 'w' * 32);
+      await writes(tester, 5);
+
+      expect(card('$name (@${'w' * 32})'), findsOneWidget);
+      for (final label in ['Đúng là tôi', 'Không phải tôi']) {
+        expect(
+          tester.getSemantics(find.text(label)),
+          isSemantics(label: label, isButton: true, hasTapAction: true),
+        );
+      }
+      expect(tester.takeException(), isNull);
+      semantics.dispose();
+      await finish(tester, app);
+    });
+
+    testWidgets('no name shows the username, neither says so', (tester) async {
+      app.telegram.people[3] = const TgUser(
+        id: 3,
+        name: '',
+        username: 'only_handle',
+      );
+      app.telegram.people[4] = const TgUser(id: 4, name: '');
+      await waiting(tester);
+      await writes(tester, 3);
+      await writes(tester, 4);
+      expect(card('@only_handle'), findsOneWidget);
+
+      await tap(tester, 'Không phải tôi');
+      expect(card('Một người không có tên'), findsOneWidget);
+      await finish(tester, app);
+    });
+
+    testWidgets('the third step of adding a bot asks too', (tester) async {
+      clipboard(tester, token);
+      final flow = BotAddFlow(app)..open(BotStep.code);
+      await show(tester, addPage(flow));
+      await tap(tester, 'Dán mã');
+      await tap(tester, 'Mở bot');
+
+      await writes(tester, 5);
+      await tap(tester, 'Đúng là tôi');
+
+      expect(flow.chat!.state, ChatState.done);
+      await finish(tester, app);
+    });
+  });
+
   group('a rate limit', () {
     testWidgets('typing does not hide why the button is off', (tester) async {
       app.telegram.failures['chatOf'] = [flood];
