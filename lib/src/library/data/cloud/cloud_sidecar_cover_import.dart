@@ -157,7 +157,8 @@ class CloudSidecarCoverImport {
   /// picture, one at a time and at most [maxListedCoversPerPass] of them: the
   /// pass shares the source with playback and holds the account's queue. Stops
   /// at the first answer the source refuses (a rate limit, the network): the
-  /// next pass goes on with the rest.
+  /// next pass goes on with the rest, in another order, so that one song the
+  /// source always refuses does not hold the others back.
   Future<void> loadMissingListed(
     int sourceId,
     ThumbnailProvider provider,
@@ -169,7 +170,7 @@ class CloudSidecarCoverImport {
           'AND cover_key IS NULL AND cover_scan_version = ? '
           'AND tags_version >= ? '
           "AND (status = 'present' OR (status = 'remote' AND in_library = 1)) "
-          'ORDER BY id LIMIT ?',
+          'ORDER BY random() LIMIT ?',
           variables: [
             Variable(sourceId),
             Variable(cloudCoverVersion),
