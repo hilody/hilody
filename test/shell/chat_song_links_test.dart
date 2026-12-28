@@ -9,6 +9,7 @@ import 'package:hilody/src/ai/ui/track_row.dart';
 import 'package:hilody/src/library/ui/info/song_info_view.dart';
 import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/shell/state/minimised_items.dart';
 import 'package:hilody/src/shell/ui/chat_host_shell.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -86,6 +87,8 @@ void _expectArtist(WidgetTester tester, ProviderContainer c) {
   expect(routeStack(c), isNot(contains('/chat')));
   expect(topLocation(c), startsWith('/library/artists/'));
   expect(find.byType(ChatPageMobile), findsNothing);
+  // The chat waits in the round button.
+  expect(c.read(minimisedItemsProvider).single.minimised, isTrue);
 }
 
 void main() {
