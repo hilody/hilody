@@ -57,7 +57,13 @@ void main() {
     await drag.moveBy(const Offset(0, -20));
     await drag.moveBy(const Offset(0, -4));
     await tester.pump();
-    final veil = _groundIn(PanelSurfaceLayer).first;
+    // Not the page's ground, which is under the same layer.
+    final veil = find.descendant(
+      of: find.byType(PanelSurfaceLayer),
+      matching: find.byWidgetPredicate(
+        (w) => w is CoverTintBackground && w.blendedAlpha != null,
+      ),
+    );
     final layer = tester.widget<CoverTintBackground>(veil);
     expect(layer.palette, _palette);
     final colors = _colors(tester, veil);
