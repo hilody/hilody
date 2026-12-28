@@ -188,7 +188,9 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     is open).
   - Global desktop keys (`desktop_history_input.dart`,
     `desktop_playback_keys.dart`, `desktop_song_info_key.dart`): `Alt+Left/Right`
-    and mouse Back/Forward walk `NavHistory`; `Esc` closes a persistent
+    and mouse Back/Forward walk `NavHistory`; on a page that takes its own Back
+    (a `PopScope` on a step), Esc, `Alt+Left` and mouse Back do what its Back
+    button does (`NavHistory.stepBack`), the top bar arrows do not. `Esc` closes a persistent
     notice, then the Queue, then Now Playing (`interceptEsc`; the mouse Back
     button skips the notice and the Queue,
     `interceptBack`); `Ctrl+F`/`Ctrl+K` open Search and focus its field (off

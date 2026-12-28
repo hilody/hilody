@@ -229,8 +229,8 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     if (!DesktopHistoryInput.shellHasFocus(_historyNode)) return false;
     if (key == LogicalKeyboardKey.arrowRight) {
       if (history.canGoForward) history.forward();
-    } else if (history.canGoBack) {
-      history.back();
+    } else {
+      history.stepBack();
     }
     return true;
   }
