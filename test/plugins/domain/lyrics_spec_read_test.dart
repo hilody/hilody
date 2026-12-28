@@ -5,6 +5,7 @@ import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
 import 'package:hilody/src/plugins/domain/package/lyrics_spec_read.dart';
 import 'package:hilody/src/plugins/domain/package/package_problem.dart';
 import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
+import 'package:hilody/src/plugins/domain/package/skin_contrast.dart';
 import 'package:hilody/src/plugins/domain/package/skin_warning.dart';
 import 'package:hilody/src/plugins/domain/skins/lyrics_skin_part.dart';
 
@@ -610,6 +611,109 @@ void main() {
       expect(warnings, isEmpty);
       expect(spec.list!.light!.text, 0xffffff);
       expect(spec.list!.light!.line, isNull);
+    });
+
+    test('the word being sung is read, a wrong key alone warned of', () {
+      final (read, none) = listed({
+        'activeWord': {
+          'color': '#000000',
+          'mark': 'pill',
+          'markColor': 'primary',
+        },
+      });
+      final word = read.list!.activeWord!;
+      expect((word.color! as SkinRgbColor).rgb, 0);
+      expect(word.mark, LyricsWordMark.pill);
+      expect(word.markColor, isA<SkinRoleColor>());
+      expect(none, isEmpty);
+
+      for (final (value, path, kept) in [
+        ('pill', 'lyrics.activeWord', false),
+        ({'mark': 'wave'}, 'lyrics.activeWord.mark', true),
+        ({'markColor': '#ffffff'}, 'lyrics.activeWord.markColor', true),
+      ]) {
+        final (spec, warnings) = listed({'activeWord': value});
+        expect([for (final w in warnings) w.path], [path]);
+        expect(spec.list!.activeWord != null, kept, reason: '$value');
+        if (kept) {
+          expect(spec.list!.activeWord!.mark, LyricsWordMark.none);
+          expect(spec.list!.activeWord!.markColor, isNull);
+        }
+      }
+    });
+
+    test('a mark colour the word does not read on is warned of before the '
+        'word\'s own', () {
+      List<String> warned(String color, String markColor, [String? primary]) {
+        final (_, warnings) = listed({
+          'activeWord': {
+            'color': color,
+            'mark': 'pill',
+            'markColor': markColor,
+          },
+          if (primary != null) 'colors': {'primary': primary},
+        });
+        return [for (final w in warnings) w.path];
+      }
+
+      expect(warned('#000000', '#111111', '#ffffff'), [
+        'lyrics.activeWord.markColor',
+      ]);
+      expect(warned('#000000', '#111111', '#222222'), [
+        'lyrics.activeWord.markColor',
+        'lyrics.activeWord.color',
+      ]);
+      // The accent is the app's: only the mark's colour is known to fail.
+      expect(warned('#000000', '#111111'), ['lyrics.activeWord.markColor']);
+    });
+
+    test('the word being sung reads on its pill sung or not, and gives up the '
+        'mark colour first', () {
+      ActiveWordColours pill(int? color, int? markColor) => activeWordColours(
+        pill: true,
+        underline: false,
+        color: color,
+        markColor: markColor,
+        accent: 0xFFFFFF,
+        words: 0x777777,
+        grounds: const [0x000000],
+        unsung: 0.65,
+      );
+      double reads(ActiveWordColours found) => skinContrast(
+        skinBlend(found.ink!, found.unsung, found.fill!),
+        found.fill!,
+      );
+
+      final kept = pill(0x000000, 0xFFD54A);
+      expect((kept.ink, kept.fill), (0, 0xFFD54A));
+      expect(reads(kept), greaterThanOrEqualTo(4.5));
+      // Faint over a middle mark: raised until it reads.
+      final raised = pill(0x000000, 0x999999);
+      expect(raised.unsung, greaterThan(0.65));
+      expect(reads(raised), greaterThanOrEqualTo(4.5));
+
+      final unmarked = pill(0x000000, 0x111111);
+      expect((unmarked.ink, unmarked.fill), (0, 0xFFFFFF));
+      expect((unmarked.dropsMarkColor, unmarked.dropsColor), (true, false));
+
+      final bare = pill(null, 0x808080);
+      expect(bare.ink, anyOf(0x000000, 0xFFFFFF));
+      expect(reads(bare), greaterThanOrEqualTo(4.5));
+    });
+
+    test('without a pill the word reads on the ground and its bar 3 to 1', () {
+      final found = activeWordColours(
+        pill: false,
+        underline: true,
+        color: 0x333333,
+        markColor: 0x222222,
+        accent: 0xFF4FB4,
+        words: 0xFFFFFF,
+        grounds: const [0x000000],
+        unsung: 0.65,
+      );
+      expect((found.ink, found.fill), (null, 0xFF4FB4));
+      expect((found.dropsColor, found.dropsMarkColor), (true, true));
     });
 
     test('dots over a stretch without words do not go with typed words', () {

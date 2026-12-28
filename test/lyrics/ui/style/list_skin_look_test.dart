@@ -65,6 +65,7 @@ Future<LyricsUiHost> _screen(
   LyricPlayback? playback,
   String? translation,
   List<Override> extra = const [],
+  Color? ground,
 }) async {
   final shown = lyrics ?? syncedLyrics(5);
   final host = LyricsUiHost(
@@ -84,7 +85,12 @@ Future<LyricsUiHost> _screen(
   );
   await host.pump(
     tester,
-    const LyricsBody(surface: KLyricsSurface.screen),
+    ground == null
+        ? const LyricsBody(surface: KLyricsSurface.screen)
+        : CoverTintBackground(
+            palette: [ground, ground],
+            child: const LyricsBody(surface: KLyricsSurface.screen),
+          ),
     brightness: brightness,
     textScale: textScale,
     disableAnimations: still,
@@ -532,6 +538,239 @@ void main() {
       );
       await tester.pumpWidget(const SizedBox());
     }
+  });
+
+  const pill = (
+    color: SkinRgbColor(0x000000),
+    mark: LyricsWordMark.pill,
+    markColor: SkinRgbColor(0xFFD54A),
+  );
+  const yellow = Color(0xFFFFD54A);
+
+  /// The sweep of line [index].
+  KTextSweep sweepOf(WidgetTester tester, int index) =>
+      tester.widget<KTextSweep>(find.byType(KTextSweep).at(index));
+
+  testWidgets('the word being sung is marked on the sung line, over a marker '
+      'it does not tint', (tester) async {
+    final playback = LyricPlayback();
+    await _screen(
+      tester,
+      _skin(
+        const LyricsList(
+          light: _night,
+          activeLine: CodeActiveLine.marker,
+          activeWord: pill,
+        ),
+      ),
+      lyrics: _timed,
+      playback: playback,
+    );
+    final mark = sweepOf(tester, 1).mark!;
+    expect((mark.ink, mark.fill, mark.underline), (_black, yellow, false));
+    expect([for (final w in mark.words) (w.from, w.to)], [(0, 11)]);
+    expect(sweepOf(tester, 1).behind, _line);
+    expect(sweepOf(tester, 0).mark, isNull);
+    // Unsung on the pill, and still read on it.
+    expect(
+      _reads(_black.withValues(alpha: mark.unsung), yellow),
+      greaterThanOrEqualTo(4.5),
+    );
+  });
+
+  testWidgets('with animations off each word still takes its turn, at once', (
+    tester,
+  ) async {
+    final playback = LyricPlayback();
+    await _screen(
+      tester,
+      _skin(const LyricsList(activeWord: pill)),
+      lyrics: _timed,
+      still: true,
+      playback: playback,
+    );
+    final sweep = sweepOf(tester, 1);
+    expect([for (final s in sweep.spans) s.end == s.start], [true]);
+    expect(sweep.mark, isNotNull);
+    playback.report(5000);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      sweep.position!.value,
+      greaterThanOrEqualTo(const Duration(seconds: 5)),
+    );
+    await tester.pumpWidget(const SizedBox());
+
+    // A list without the mark runs no clock, so nothing sweeps it.
+    await _screen(
+      tester,
+      _skin(const LyricsList()),
+      lyrics: _timed,
+      still: true,
+      playback: LyricPlayback(),
+    );
+    expect(find.byType(KTextSweep), findsNothing);
+  });
+
+  testWidgets('with animations off typed words stand whole and the sung one '
+      'is still marked', (tester) async {
+    const typed = LyricsList(
+      light: _night,
+      reveal: LyricsReveal.type,
+      activeWord: pill,
+    );
+    final playback = LyricPlayback();
+    await _screen(
+      tester,
+      _skin(typed),
+      lyrics: _timed,
+      still: true,
+      playback: playback,
+    );
+    final marked = tester
+        .widgetList<KTextSweep>(find.byType(KTextSweep))
+        .where((s) => s.mark != null)
+        .single;
+    expect(marked.mark!.fill, yellow);
+    // Lit at once, the whole line: nothing is typed bit by bit.
+    expect(
+      [for (final s in marked.spans) (s.start, s.end)],
+      [(Duration.zero, Duration.zero)],
+    );
+    playback.report(5000);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      marked.position!.value,
+      greaterThanOrEqualTo(const Duration(seconds: 5)),
+    );
+    await tester.pumpWidget(const SizedBox());
+
+    // Without the mark there is no clock to run.
+    await _screen(
+      tester,
+      _skin(const LyricsList(reveal: LyricsReveal.type)),
+      lyrics: _timed,
+      still: true,
+      playback: LyricPlayback(),
+    );
+    expect(
+      tester
+          .widgetList<KTextSweep>(find.byType(KTextSweep))
+          .where((s) => s.position != null),
+      isEmpty,
+    );
+  });
+
+  testWidgets('typed words are marked too, their marker behind them', (
+    tester,
+  ) async {
+    await _screen(
+      tester,
+      _skin(
+        const LyricsList(
+          light: _night,
+          reveal: LyricsReveal.type,
+          activeLine: CodeActiveLine.marker,
+          activeWord: pill,
+          statement: (head: '', open: '"', close: '"', tail: ');'),
+        ),
+      ),
+      lyrics: _timed,
+      playback: LyricPlayback(),
+    );
+    final sweeps = tester.widgetList<KTextSweep>(find.byType(KTextSweep));
+    final marked = sweeps.where((s) => s.mark != null).single;
+    expect(marked.mark!.fill, yellow);
+    expect(marked.behind, _line);
+    // It comes with the typed words and stops where they close.
+    expect(marked.behindSwept, isTrue);
+    final drawn = tester
+        .widgetList<RichText>(find.byType(RichText))
+        .map((text) => text.text.toPlainText())
+        .firstWhere((text) => text.contains('Sing it now'));
+    expect(
+      drawn.substring(0, drawn.length - marked.behindTail),
+      endsWith('Sing it now'),
+    );
+  });
+
+  testWidgets('a mark over the ground of the app is held to the fill of the '
+      'sung row and to the colours of the page', (tester) async {
+    final scheme = buildHilodyTheme(brightness: Brightness.light).colorScheme;
+    final washed = Color.alphaBlend(
+      scheme.onSurface.withValues(alpha: .08),
+      scheme.surface,
+    );
+    // The lightest grey that still reads 3 to 1 on the surface, and on the
+    // filled row no more.
+    final grey = [for (var v = 0; v < 256; v++) Color.fromARGB(255, v, v, v)]
+        .lastWhere((grey) => contrastRatio(grey, scheme.surface) >= 3);
+    expect(contrastRatio(grey, washed), lessThan(3));
+    const dark = Color(0xFF909090);
+    for (final (line, reveal, ground, held) in [
+      (CodeActiveLine.none, null, null, false),
+      (CodeActiveLine.fill, null, null, true),
+      (CodeActiveLine.fill, LyricsReveal.type, null, true),
+      (CodeActiveLine.none, null, dark, true),
+      (CodeActiveLine.none, LyricsReveal.type, null, false),
+      (CodeActiveLine.none, LyricsReveal.type, dark, true),
+    ]) {
+      await _screen(
+        tester,
+        _skin(
+          LyricsList(
+            activeLine: line,
+            reveal: reveal ?? const LyricsList().reveal,
+            activeWord: (
+              color: null,
+              mark: LyricsWordMark.underline,
+              markColor: SkinRgbColor(grey.toARGB32() & 0xFFFFFF),
+            ),
+          ),
+        ),
+        lyrics: _timed,
+        playback: LyricPlayback(),
+        ground: ground,
+      );
+      final mark = tester
+          .widgetList<KTextSweep>(find.byType(KTextSweep))
+          .map((sweep) => sweep.mark)
+          .nonNulls
+          .single;
+      expect(
+        mark.fill,
+        held ? isNot(grey) : grey,
+        reason: '$line $reveal ${ground != null}',
+      );
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('typed words are held to the line they stand on', (tester) async {
+    await _screen(
+      tester,
+      _skin(
+        const LyricsList(
+          light: _night,
+          reveal: LyricsReveal.type,
+          activeLine: CodeActiveLine.fill,
+          activeWord: (
+            color: SkinRgbColor(0x808080),
+            mark: LyricsWordMark.underline,
+            markColor: SkinRgbColor(0x5E5E5E),
+          ),
+        ),
+      ),
+      lyrics: _timed,
+      playback: LyricPlayback(),
+    );
+    final mark = tester
+        .widgetList<KTextSweep>(find.byType(KTextSweep))
+        .map((sweep) => sweep.mark)
+        .nonNulls
+        .single;
+    // Both read on the black ground, neither on the line.
+    expect(mark.ink, isNull);
+    expect(mark.fill, isNot(const Color(0xFF5E5E5E)));
   });
 
   double opacity(WidgetTester tester, String text) => tester

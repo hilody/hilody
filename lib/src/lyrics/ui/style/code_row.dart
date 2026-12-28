@@ -37,6 +37,7 @@ import 'code_skin.dart';
 import 'lyric_rows.dart';
 import 'lyrics_skin_paint.dart';
 import 'lyrics_style_look.dart';
+import 'lyrics_word_mark.dart';
 import 'when_passed.dart';
 
 export 'code_font.dart' show codeFontFamily;
@@ -720,7 +721,11 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     final marker = _current && _list.activeLine == CodeActiveLine.marker
         ? skin?.line
         : null;
-    final unmarked = marker == null ? null : Colors.transparent;
+    // With a marked word the same marker is a bar behind the letters, where the
+    // tint of the word does not reach it.
+    final behind = _list.activeWord == null ? null : marker;
+    final inked = behind == null ? marker : null;
+    final unmarked = inked == null ? null : Colors.transparent;
     final quote = style.copyWith(
       fontSize: lyric.fontSize,
       height: _face.rowHeight,
@@ -765,21 +770,51 @@ class _CodeRowState extends ConsumerState<CodeRow> {
         ruby.isNotEmpty ||
         statement.close.length + statement.tail.length > 4;
     final ending = own ? statement.close : '${statement.close}$close';
-    final spans = lyricTypedSpans('$text$ending', words, ruby: ruby);
+    // With animations off nothing is typed; a marked word still follows the
+    // voice, so the clock runs over words that are all there.
+    final calm = MediaQuery.disableAnimationsOf(context);
+    final spans = lyricTypedSpans(
+      '$text$ending',
+      calm ? const [] : words,
+      ruby: ruby,
+    );
     final hint = !still && ref.watch(lyricsHintProvider);
     // The row that closes a statement of its own row is typed when the last
     // word ends, and the caret goes there with it.
     final end = spans.isEmpty ? Duration.zero : spans.last.end;
-    final timed =
-        words.isNotEmpty &&
-        _parts.clock != null &&
-        !MediaQuery.disableAnimationsOf(context);
+    final clocked = words.isNotEmpty && _parts.clock != null;
+    final timed = clocked && !calm;
     final caretImage = CodeArtScope.of(context, _list.caretImage);
+    // What the sung line paints under its words.
+    final under = switch (_list.activeLine) {
+      CodeActiveLine.none => null,
+      CodeActiveLine.marker => skin?.line,
+      _ => skin == null ? accent.withValues(alpha: codeBandAlpha) : skin.line,
+    };
+    final scheme = Theme.of(context).colorScheme;
+    KSweepMark? wordMark(List<Color> grounds) => !clocked || !_current
+        ? null
+        : lyricsWordMark(
+            _list.activeWord,
+            scheme,
+            text: colors.words,
+            accent: accent,
+            grounds: [
+              ...grounds,
+              if (under != null)
+                for (final ground in grounds) Color.alphaBlend(under, ground),
+            ],
+            unsung: hint || _list.upcoming == LyricsOtherLines.dim
+                ? codeHintUnsung
+                : 0,
+          );
     Widget swept(
       Widget child, {
       required List<KSweepSpan> spans,
       List<KRubySpan> ruby = const [],
       bool closing = false,
+      bool sentence = false,
+      KSweepMark? mark,
     }) => KTextSweep(
       // Anew as it becomes the sung one, so its dimming is there at once.
       key: ValueKey(_current),
@@ -789,6 +824,11 @@ class _CodeRowState extends ConsumerState<CodeRow> {
           ? codeHintUnsung
           : 0,
       ruby: ruby,
+      behind: sentence ? behind : null,
+      // As the marker without a marked word: typed, and under the words alone.
+      behindSwept: true,
+      behindTail: ending.length,
+      mark: mark?.on(lyricSweepSpans(words)),
       caret: blink == null
           ? null
           : codeCaret(
@@ -797,7 +837,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
               shape: _list.caret,
               image: caretImage,
               fontSize: MediaQuery.textScalerOf(context).scale(lyric.fontSize!),
-              clock: _parts.clock,
+              clock: calm ? null : _parts.clock,
               end: own && close.isNotEmpty ? end : null,
               closing: closing,
               moved: (sweep, cell) {
@@ -825,7 +865,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
       children: [
         TextSpan(
           text: text,
-          style: TextStyle(backgroundColor: marker),
+          style: TextStyle(backgroundColor: inked),
         ),
         closingQuote,
         if (!own)
@@ -835,15 +875,17 @@ class _CodeRowState extends ConsumerState<CodeRow> {
           ),
       ],
     );
-    Widget written(TextStyle words) => swept(
+    Widget marked(TextStyle lettering, KSweepMark? mark) => swept(
+      sentence: true,
       spans: spans,
       ruby: ruby,
+      mark: mark,
       ruby.isNotEmpty
           ? KRubyText(
               text,
               spans: ruby,
               strutStyle: strut,
-              style: words.copyWith(backgroundColor: marker),
+              style: lettering.copyWith(backgroundColor: inked),
               readingScale: _parts.readingSize.lineScale / _face.scale,
               rubyColor: colors.code,
               locale: _parts.locale,
@@ -851,12 +893,22 @@ class _CodeRowState extends ConsumerState<CodeRow> {
               trailing: closingQuote,
             )
           : Text.rich(
-              TextSpan(style: words, children: sentence.children),
+              TextSpan(style: lettering, children: sentence.children),
               strutStyle: strut,
               locale: _parts.locale,
               textDirection: direction,
             ),
     );
+    Widget written(TextStyle lettering) {
+      if (_list.activeWord == null) return marked(lettering, null);
+      // A skin paints its own ground, so the cover's changes nothing.
+      if (skin != null) return marked(lettering, wordMark(skin.measured));
+      return KGroundColors<KSweepMark?>(
+        resolve: wordMark,
+        builder: (_, mark) => marked(lettering, mark),
+      );
+    }
+
     // A glow reaches past the letters, where the sweep would cut it and show
     // what is not typed yet: it comes on once the line is typed to its end.
     // A shadow moves nothing.

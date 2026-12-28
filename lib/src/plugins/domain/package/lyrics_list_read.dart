@@ -33,6 +33,7 @@ const List<String> lyricsListKeys = [
   'texture',
   'glow',
   'gap',
+  'activeWord',
 ];
 
 /// Keys that say something only about typed words.
@@ -109,6 +110,12 @@ const List<String> lyricsGroundColourKeys = [
     activeLine,
     texture,
   );
+  final activeWord = _activeWord(raw, f);
+  if (activeWord != null) {
+    for (final theme in {light, dark ?? light}) {
+      _checkWord(activeWord, theme, theme == null ? primary : null, f);
+    }
+  }
   var keys = raw;
   if (!typed) {
     for (final key in _typedKeys) {
@@ -136,6 +143,7 @@ const List<String> lyricsGroundColourKeys = [
       caretImage: caretImage,
       texture: texture,
       gap: gap,
+      activeWord: activeWord,
       pictures: _pictures(keys, f),
       glow: f.number(
         raw,
@@ -149,6 +157,74 @@ const List<String> lyricsGroundColourKeys = [
     primary: primary,
     darkPrimary: darkPrimary,
   );
+}
+
+LyricsActiveWord? _activeWord(JsonObject raw, SeekbarFields f) {
+  final map = lyricsObject(raw, 'activeWord', 'lyrics.activeWord', f);
+  if (map == null) return null;
+  final mark = f.pick(
+    map,
+    'mark',
+    'lyrics.activeWord',
+    LyricsWordMark.values,
+    LyricsWordMark.none,
+  );
+  var markColor = f.optionalColour(map, 'markColor', 'lyrics.activeWord');
+  if (markColor != null && mark == LyricsWordMark.none) {
+    warnCombination(f, 'lyrics.activeWord.markColor');
+    markColor = null;
+  }
+  return (
+    color: f.optionalColour(map, 'color', 'lyrics.activeWord'),
+    mark: mark,
+    markColor: markColor,
+  );
+}
+
+/// Warns of a colour of [word] that will not be drawn over [theme]. A theme
+/// role is only known when it is drawn, and is held to the same rule there.
+void _checkWord(
+  LyricsActiveWord word,
+  LyricsListColours? theme,
+  SkinColor? primary,
+  SeekbarFields f,
+) {
+  int? rgb(SkinColor? colour) => colour is SkinRgbColor ? colour.rgb : null;
+  final color = rgb(word.color);
+  final markColor = rgb(word.markColor);
+  final accent = rgb(theme?.primary ?? primary);
+  final pill = word.mark == LyricsWordMark.pill;
+  final underline = word.mark == LyricsWordMark.underline;
+  // Without a ground of the skin's own only a pill's is known.
+  if (!pill && theme == null) return;
+  final found = activeWordColours(
+    pill: pill,
+    underline: underline,
+    color: color,
+    markColor: markColor,
+    accent: accent ?? markColor ?? theme?.text ?? _black,
+    words: theme?.text ?? _black,
+    grounds: theme == null
+        ? const []
+        : [
+            ...codeGroundSteps(theme.background),
+            ?theme.line,
+          ],
+    unsung: 1,
+  );
+  void warn(String key) => warnLyrics(
+    f,
+    'lyrics.activeWord.$key',
+    problem: SkinWarningProblem.lowContrast,
+    fallback: SkinWarningFallback.dropped,
+  );
+  if (found.dropsMarkColor) warn('markColor');
+  // On a pill of an accent not known yet, the letters may still read.
+  if (found.dropsColor && (!pill || accent != null)) {
+    warn('color');
+  } else if (found.dropsColor && markColor != null && !found.dropsMarkColor) {
+    warn('markColor');
+  }
 }
 
 /// A key that needs another one, or does not go with one, is left out.

@@ -419,6 +419,21 @@ abstract class LyricsStyleLook {
   /// The dim level the words are styled with, of the [set] one.
   LyricsDim wordsDim(LyricsDim set) => set;
 
+  /// Whether [wordMark] may mark a word.
+  bool get marksWord => false;
+
+  /// How the word being sung is told apart; null draws it as the sung ones.
+  /// [grounds] are what the page paints under it, [onLine] adds the fill of
+  /// the sung row. [words] is the colour of its line when that is not the
+  /// `onSurface`.
+  KSweepMark? wordMark(
+    ColorScheme scheme,
+    double unsung, {
+    required List<Color> grounds,
+    bool onLine = false,
+    Color? words,
+  }) => null;
+
   /// Opacity of the unsung part of a line, [place] being that of the area.
   double unsung(double place, ColorScheme scheme) => place;
 
@@ -520,6 +535,10 @@ abstract class LyricsStyleLook {
 
   /// The room above its first row.
   double deckTop(bool low) => low ? 4 : KSpace.x2;
+
+  /// The room above the words that take the whole page of the deck, on a
+  /// ground of the style's own.
+  double wordsTop(ColorScheme scheme, bool low) => 0;
 
   /// What a row takes besides the words, and what of that is under them.
   double wordsRoom(bool low) => 0;

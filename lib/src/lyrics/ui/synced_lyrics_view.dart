@@ -439,7 +439,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
       trackId: id,
       column: widget.column,
       nextRuby: _look.nextRuby(i, (next) => _hasRuby(reading, next)),
-      clock: _still ? null : _time,
+      clock: _still && !_look.clocksStill(i) ? null : _time,
       unsung: _look.unsung(widget.unsung, Theme.of(context).colorScheme),
     );
     if (widget.sample?.translation case final translated?) {

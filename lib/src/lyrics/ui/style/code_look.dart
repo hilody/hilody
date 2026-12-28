@@ -93,6 +93,18 @@ class CodeLyricsLook extends LyricsStyleLook {
     return drawing.art.isEmpty ? ground : CodeArt.of(drawing, child: ground);
   }
 
+  // The word being sung changes with animations off too.
+  @override
+  bool clocksStill(int index) =>
+      drawing.list.activeWord != null &&
+      index >= 0 &&
+      index < lines.length &&
+      lines[index].words.isNotEmpty;
+
+  @override
+  double wordsTop(ColorScheme scheme, bool low) =>
+      drawing.palette(scheme) == null ? 0 : deckTop(low);
+
   @override
   double get wordScale => drawing.face.scale;
 

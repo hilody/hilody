@@ -13,6 +13,7 @@ import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
 import 'package:hilody/src/lyrics/state/resolved_lyrics_style_provider.dart';
 import 'package:hilody/src/lyrics/ui/deck_ground.dart';
+import 'package:hilody/src/lyrics/ui/deck_plain.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/ui/deck_words.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_line.dart';
@@ -25,6 +26,7 @@ import 'package:hilody/src/lyrics/ui/style/dialog_skin_art.dart';
 import 'package:hilody/src/lyrics/ui/style/scene_layer.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_list.dart';
 import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
+import 'package:hilody/src/lyrics/ui/translation/translated_line_text.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
 import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
@@ -116,6 +118,8 @@ Future<LyricsUiHost> _page(
   String? translation,
   LyricPlayback? playback,
   List<Override> extra = const [],
+  bool still = false,
+  Color? ground,
 
   /// The page comes in when this turns true, and nothing is pumped after.
   ValueNotifier<bool>? comesIn,
@@ -164,15 +168,19 @@ Future<LyricsUiHost> _page(
       ),
     ),
   );
+  final shownPage = ground == null
+      ? page0
+      : CoverTintBackground(palette: [ground, ground], child: page0);
   await host.pump(
     tester,
     comesIn == null
-        ? page0
+        ? shownPage
         : ValueListenableBuilder(
             valueListenable: comesIn,
             builder: (context, shown, _) =>
-                shown ? page0 : const SizedBox.shrink(),
+                shown ? shownPage : const SizedBox.shrink(),
           ),
+    disableAnimations: still,
   );
   if (comesIn != null) return host;
   await tester.pump();
@@ -291,6 +299,58 @@ void main() {
           .first,
     );
     expect(words.text.style!.fontFamily, 'serif');
+  });
+
+  testWidgets('words on a ground of a skin keep clear of its top', (
+    tester,
+  ) async {
+    const grounded = LyricsSpec(
+      kind: LyricsSkinKind.list,
+      list: LyricsList(
+        light: (
+          background: [_paper],
+          text: 0xFFFFFF,
+          artist: null,
+          function: null,
+          code: null,
+          comment: null,
+          primary: null,
+          line: null,
+          pattern: null,
+        ),
+      ),
+    );
+    Future<double> room(
+      LyricsSpec skin,
+      Type words, {
+      TrackLyrics? lyrics,
+      double height = 144,
+    }) async {
+      await _page(
+        tester,
+        resolved: ResolvedLyricsStyle(LyricsStyle.list, skin: skin),
+        lyrics: lyrics,
+        height: height,
+      );
+      final top =
+          tester.getTopLeft(find.byType(words)).dy -
+          tester.getTopLeft(find.byKey(_shotKey)).dy;
+      await tester.pumpWidget(const SizedBox());
+      return top;
+    }
+
+    final plain = LyricsShown(
+      Lyrics(
+        lines: syncedLyrics(3).lines,
+        synced: false,
+        origin: LyricsOrigin.lrc,
+      ),
+    );
+    expect(await room(grounded, DeckWords), 12);
+    expect(await room(grounded, DeckWords, height: 70), 4);
+    expect(await room(grounded, DeckPlain, lyrics: plain), 12);
+    const bare = LyricsSpec(kind: LyricsSkinKind.list, list: LyricsList());
+    expect(await room(bare, DeckWords), 0);
   });
 
   testWidgets('lines low on the deck keep to the left whatever the skin '
@@ -1274,6 +1334,105 @@ void main() {
         tester.widget<KRubyText>(find.byType(KRubyText)).rubyColor,
         const Color(0xFF9090FF),
       );
+    });
+
+    testWidgets('with animations off the word being sung still changes', (
+      tester,
+    ) async {
+      for (final marked in [true, false]) {
+        final playback = LyricPlayback();
+        await _page(
+          tester,
+          resolved: listed(
+            LyricsList(
+              activeWord: marked
+                  ? (color: null, mark: LyricsWordMark.pill, markColor: null)
+                  : null,
+            ),
+          ),
+          lyrics: timed,
+          height: 220,
+          playback: playback,
+          still: true,
+        );
+        final sweeps = find.byType(KTextSweep);
+        if (!marked) {
+          expect(
+            tester.widgetList<KTextSweep>(sweeps).map((s) => s.position),
+            everyElement(isNull),
+          );
+          continue;
+        }
+        final sweep = tester.widget<KTextSweep>(sweeps.first);
+        expect([for (final s in sweep.spans) s.end == s.start], [true]);
+        expect(sweep.mark, isNotNull);
+        playback.report(5000);
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(
+          sweep.position!.value,
+          greaterThanOrEqualTo(const Duration(seconds: 5)),
+        );
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('a mark over the ground of the app is held to the colours of '
+        'the page', (tester) async {
+      const grey = Color(0xFF767676);
+      // The page paints it thinned over its surface.
+      const dark = Color(0xFF000000);
+      for (final ground in [null, dark]) {
+        await _page(
+          tester,
+          resolved: listed(
+            const LyricsList(
+              activeWord: (
+                color: null,
+                mark: LyricsWordMark.underline,
+                markColor: SkinRgbColor(0x767676),
+              ),
+            ),
+          ),
+          lyrics: timed,
+          height: 220,
+          playback: LyricPlayback(),
+          ground: ground,
+        );
+        final mark = tester.widget<KTextSweep>(find.byType(KTextSweep)).mark!;
+        expect(mark.fill, ground == null ? grey : isNot(grey));
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('with animations off a glow still waits for the end of the '
+        'line', (tester) async {
+      final playback = LyricPlayback();
+      await _page(
+        tester,
+        resolved: listed(
+          const LyricsList(
+            glow: 4,
+            activeWord: (
+              color: null,
+              mark: LyricsWordMark.pill,
+              markColor: null,
+            ),
+          ),
+        ),
+        lyrics: timed,
+        height: 220,
+        playback: playback,
+        still: true,
+      );
+      List<Shadow>? shadows() => tester
+          .widget<TranslatedLineText>(find.byType(TranslatedLineText))
+          .shadows;
+      playback.report(4100);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(shadows(), isNull);
+      playback.report(7500);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(shadows(), hasLength(1));
     });
 
     testWidgets('what it hides leaves only the sung line', (tester) async {

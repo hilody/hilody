@@ -18,8 +18,12 @@ class DeckRollClock extends ConsumerStatefulWidget {
     required this.index,
     required this.words,
     required this.visible,
+    this.runsStill = false,
     required this.builder,
   });
+
+  /// Word times run the clock with animations off too.
+  final bool runsStill;
 
   final Lyrics lyrics;
 
@@ -70,7 +74,7 @@ class _DeckRollClockState extends ConsumerState<DeckRollClock> {
           : rolls
           ? range
           : (from: Duration.zero, to: Duration.zero),
-      runsStill: rolls,
+      runsStill: widget.runsStill || rolls,
       builder: (context, position) =>
           widget.builder(context, position, range, (rolls) {
             final now = rolls ? line : null;

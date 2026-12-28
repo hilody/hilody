@@ -19,6 +19,7 @@ import 'lyrics_gap_dots.dart';
 import 'lyrics_skin_paint.dart';
 import 'lyric_rows.dart';
 import 'lyrics_style_look.dart';
+import 'lyrics_word_mark.dart';
 import 'lyrics_word_paint.dart';
 
 const double _barWidth = 3;
@@ -48,7 +49,52 @@ class ListSkinLook extends ListLyricsLook {
   /// Its ground, texture and colours, read as a typed skin's are.
   final CodeDrawing drawing;
 
-  // Only a ground of the skin's own is known well enough to hold the words to.
+  @override
+  bool get marksWord => drawing.list.activeWord != null;
+
+  @override
+  KSweepMark? wordMark(
+    ColorScheme scheme,
+    double unsung, {
+    required List<Color> grounds,
+    bool onLine = false,
+    Color? words,
+  }) {
+    final palette = drawing.palette(scheme);
+    // A ground of the skin's own hides the page's.
+    final under = palette?.measured ?? grounds;
+    final fill = _mark == CodeActiveLine.none
+        ? null
+        : palette != null
+        ? _fill(palette)
+        : onLine
+        ? scheme.onSurface.withValues(alpha: _fillAlpha)
+        : null;
+    return lyricsWordMark(
+      drawing.list.activeWord,
+      scheme,
+      text: palette?.text ?? words ?? scheme.onSurface,
+      accent: palette?.accent ?? scheme.primary,
+      grounds: [
+        ...under,
+        if (fill != null)
+          for (final ground in under) Color.alphaBlend(fill, ground),
+      ],
+      unsung: this.unsung(unsung, scheme),
+    );
+  }
+
+  // The word being sung changes with animations off too.
+  @override
+  bool clocksStill(int index) =>
+      drawing.list.activeWord != null &&
+      index >= 0 &&
+      index < lines.length &&
+      lines[index].words.isNotEmpty;
+
+  @override
+  bool get deckClocksStill => drawing.list.activeWord != null;
+
   @override
   double unsung(double place, ColorScheme scheme) {
     final palette = drawing.palette(scheme);
@@ -327,6 +373,14 @@ class ListSkinLook extends ListLyricsLook {
   @override
   Widget plainFrame(double side, Widget Function(double? end) list) =>
       backdrop(list(null));
+
+  @override
+  double wordsTop(ColorScheme scheme, bool low) =>
+      drawing.palette(scheme) == null
+      ? 0
+      : low
+      ? 4
+      : 12;
 
   @override
   Widget deckGround(Widget page) =>

@@ -899,6 +899,41 @@ void main() {
     });
   });
 
+  testWidgets('the picture of a skin that marks the word being sung marks one '
+      'word, a picture of another is taken without a time', (tester) async {
+    for (final marks in [true, false]) {
+      await tester.pumpWidget(
+        Directionality(
+          key: ValueKey(marks),
+          textDirection: TextDirection.ltr,
+          child: LyricsPreviewFrame(
+            spec: LyricsSpec(
+              kind: LyricsSkinKind.list,
+              list: LyricsList(
+                activeWord: marks
+                    ? (color: null, mark: LyricsWordMark.pill, markColor: null)
+                    : null,
+              ),
+            ),
+            brightness: Brightness.light,
+          ),
+        ),
+      );
+      final sweeps = tester.widgetList<KTextSweep>(find.byType(KTextSweep));
+      if (!marks) {
+        expect(sweeps, isEmpty);
+        continue;
+      }
+      final shown = sweeps.where((s) => s.position != null).single;
+      final at = shown.position!.value;
+      final word = shown.mark!.words.lastWhere((w) => w.start <= at);
+      // The word in the middle, held long enough to be looked at.
+      expect(word, same(shown.mark!.words[shown.mark!.words.length ~/ 2]));
+      expect(at - word.start, const Duration(milliseconds: 200));
+      expect(word.end - word.start, greaterThan(const Duration(seconds: 1)));
+    }
+  });
+
   testWidgets('the picture of a dialog skin shows a sample singer, a name and '
       'a line half typed in its font', (tester) async {
     for (final place in DialogPlace.values) {

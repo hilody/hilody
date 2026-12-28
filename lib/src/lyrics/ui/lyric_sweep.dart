@@ -38,10 +38,19 @@ List<LyricWord> lyricShownWords(
   ];
 }
 
-/// [words] as the spans of a [KTextSweep].
-List<KSweepSpan> lyricSweepSpans(List<LyricWord> words) => [
+/// [words] as the spans of a [KTextSweep]. [atOnce] lights each whole at its
+/// start, for where nothing may move.
+List<KSweepSpan> lyricSweepSpans(
+  List<LyricWord> words, {
+  bool atOnce = false,
+}) => [
   for (final word in words)
-    KSweepSpan(start: word.start, end: word.end, from: word.from, to: word.to),
+    KSweepSpan(
+      start: word.start,
+      end: atOnce ? word.start : word.end,
+      from: word.from,
+      to: word.to,
+    ),
 ];
 
 /// The stretch of the track [words] are sung over; null without words.
@@ -83,6 +92,12 @@ typedef LyricSweep = ({
   /// Colour of the sung part of the current line's ruby and small rows, which
   /// are dimmed otherwise.
   Color sung,
+
+  /// Animations are off: each word lights at once.
+  bool atOnce,
+
+  /// How the word being sung is told apart, over no words yet.
+  KSweepMark? mark,
 });
 
 /// The direction and alignment of a sung line's own text: a right to left one
@@ -105,6 +120,7 @@ Widget sweptText(
   List<KRubySpan> ruby = const [],
   ValueChanged<double>? reached,
   Color? behind,
+  KSweepMark? mark,
 }) => spans.isEmpty && behind == null
     ? child
     : KTextSweep(
@@ -113,6 +129,7 @@ Widget sweptText(
         unsung: unsung,
         ruby: ruby,
         behind: behind,
+        mark: mark,
         // A caret nothing draws, to hear which row the voice is on. Without a
         // position it would stand at the end and report the last row.
         caret: position == null || reached == null
