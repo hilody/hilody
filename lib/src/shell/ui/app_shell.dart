@@ -1,10 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:logging/logging.dart';
 
+import '../../../l10n/gen/app_localizations.dart';
 import '../../ai/state/chat_return.dart';
 import '../../ai/state/chat_view/page_suggestions.dart';
 import '../../ai/ui/play_context_label_sync.dart';
@@ -24,14 +27,18 @@ import '../../playback/state/player_ready.dart';
 import '../../playback/state/playing_cover_colors.dart';
 import '../../screens/now_playing/now_playing_path.dart';
 import '../../screens/plugins/web/web_page_host.dart';
+import '../state/chat_place.dart';
 import '../state/minimised_items.dart';
 import '../state/nav_history.dart';
 import '../state/right_panel.dart';
 import '../state/scan_recheck.dart';
 import 'chat_host_shell.dart';
+import 'chat_place_sync.dart';
 import 'desktop_shell.dart';
 import 'mobile_shell.dart';
 import 'playback_notice_listener.dart';
+
+final _log = Logger('AppShell');
 
 /// Frame around every page. The single place that picks Desktop or Mobile.
 class AppShell extends ConsumerStatefulWidget {
@@ -47,6 +54,8 @@ class _AppShellState extends ConsumerState<AppShell> {
   NavHistory? _history;
   ProviderSubscription<PlayingCoverColors>? _coverColors;
   ProviderSubscription<SystemAccentState>? _systemAccent;
+  ProviderSubscription<List<MinimisedItem>>? _minimised;
+  late final _chatPlace = ChatPlaceSync(ref);
   final _notices = GlobalKey<PlaybackNoticeListenerState>();
 
   /// A hand-over of the chat between the right panel and the `/chat` page.
@@ -97,6 +106,9 @@ class _AppShellState extends ConsumerState<AppShell> {
     final router = GoRouter.of(context);
     if (_history == null) {
       _history = NavHistory(router);
+      // Keeps the list computed while a page covers the shell and its widgets
+      // sleep.
+      _minimised = ref.listenManual(minimisedItemsProvider, _announceNeedsUser);
       ref.listenManual(offlineTabShownProvider, (_, shown) {
         _history!.gone = shown ? null : _offlineLocation;
         if (!shown) _leaveGoneTab();
@@ -107,6 +119,34 @@ class _AppShellState extends ConsumerState<AppShell> {
       _router = router..routerDelegate.addListener(_onRoute);
       _syncChatPageLocation();
     }
+  }
+
+  /// Says once that the chat waiting in the button needs the user. One that
+  /// already waited as the user left is not news.
+  void _announceNeedsUser(
+    List<MinimisedItem>? before,
+    List<MinimisedItem> items,
+  ) {
+    MinimisedStatus? waiting(List<MinimisedItem>? list) => list
+        ?.where((i) => i.kind == MinimisedKind.chat && i.minimised)
+        .firstOrNull
+        ?.status;
+    final was = waiting(before);
+    if (!mounted ||
+        was == null ||
+        was == MinimisedStatus.needsUser ||
+        waiting(items) != MinimisedStatus.needsUser) {
+      return;
+    }
+    unawaited(
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        AppLocalizations.of(context).appMinimisedNeedsUserAnnounce,
+        Directionality.of(context),
+      ).catchError((Object e) {
+        _log.fine('announce failed: ${e.runtimeType}');
+      }),
+    );
   }
 
   static final _offlineLocation = LibraryLocations.list(LibraryTab.offline);
@@ -153,6 +193,14 @@ class _AppShellState extends ConsumerState<AppShell> {
     final router = _router;
     if (!mounted || router == null) return;
     _syncChatPageLocation();
+    // After the current work, for the same reason.
+    scheduleMicrotask(() {
+      if (!mounted) return;
+      _chatPlace.sync(
+        router,
+        desktop: FormFactor.of(context) == FormFactor.desktop,
+      );
+    });
     if (_onOfflineList(router)) _leaveGoneTab();
     if (FormFactor.of(context) == FormFactor.desktop && chatPageOnTop(router)) {
       _chatToPanel();
@@ -164,6 +212,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     _router?.routerDelegate.removeListener(_onRoute);
     _coverColors?.close();
     _systemAccent?.close();
+    _minimised?.close();
+    _chatPlace.dispose();
     _history?.dispose();
     super.dispose();
   }
@@ -174,6 +224,7 @@ class _AppShellState extends ConsumerState<AppShell> {
         page == null
             ? null
             : (
+                kind: MinimisedKind.web,
                 id: page.installId,
                 name: page.name,
                 detail: page.detail,
@@ -234,10 +285,17 @@ class _AppShellState extends ConsumerState<AppShell> {
         });
       }
     } else {
-      // No phone chat to come back to on the desktop shell.
-      if (ref.read(chatReturnProvider) != null) {
+      // No phone chat to come back to on the desktop shell, and a minimised
+      // one is dropped. A chat page still up is left to the route change.
+      final gone = switch (ref.read(chatPlaceProvider)) {
+        ChatPlace.leaving || ChatPlace.minimised => true,
+        ChatPlace.away || ChatPlace.open => false,
+      };
+      if (gone || ref.read(chatReturnProvider) != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) ref.read(chatReturnProvider.notifier).clear();
+          if (!mounted) return;
+          ref.read(chatReturnProvider.notifier).clear();
+          if (gone) ref.read(chatPlaceProvider.notifier).putAway();
         });
       }
       if (chatPageOnTop(GoRouter.of(context))) _chatToPanel();

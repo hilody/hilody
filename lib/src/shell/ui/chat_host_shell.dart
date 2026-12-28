@@ -5,11 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../ai/state/chat_return.dart';
+import '../../ai/state/chat_session.dart';
 import '../../ai/ui/chat_host.dart';
 import '../../ai/ui/chat_return.dart';
 import '../../foundation/ui/leave_root_pages.dart';
 import '../../playback/state/now_playing_panel.dart';
 import '../../screens/now_playing/ui/mobile/chat_queue_sheet.dart';
+import '../state/chat_place.dart';
 import '../state/right_panel.dart';
 import 'open_now_playing.dart';
 
@@ -23,6 +25,28 @@ bool chatPageInStack(GoRouter router) => router
     .currentConfiguration
     .matches
     .any((m) => m.matchedLocation == chatPath);
+
+/// System Back on the chat page with no answer running closes the chat for
+/// good: nothing is left in the round button. False, and nothing changes, when
+/// Back is not this: another route is on top, the chat has something to step
+/// out of first (a rename, the history), or the AI is busy (the page then
+/// leaves by Back's usual way and the chat is minimised).
+bool closeIdleChat(WidgetRef ref, GoRouter router) {
+  final navigator = router.routerDelegate.navigatorKey.currentState;
+  if (navigator == null || !chatPageOnTop(router)) return false;
+  final top = topRouteOf(navigator);
+  if (top is! ModalRoute ||
+      top.settings is! Page ||
+      top.isFirst ||
+      top.willHandlePopInternally ||
+      top.popDisposition != RoutePopDisposition.pop) {
+    return false;
+  }
+  if (ref.read(chatSessionProvider).turnState.isRunning) return false;
+  ref.read(chatPlaceProvider.notifier).putAway();
+  router.pop();
+  return true;
+}
 
 /// The location of the page the chat covers: the top route while the chat page
 /// is not in the stack. Null once it is (it is on top, or a page opened from
@@ -54,23 +78,13 @@ Future<void> _popToChat(GoRouter router) async {
   // A route closed on the way may take the chat with it: stop then, or
   // everything under it would be popped too.
   while (navigator != null && navigator.mounted && chatPageInStack(router)) {
-    final top = _topRoute(navigator);
+    final top = topRouteOf(navigator);
     // go_router does not list sheets and dialogs, only the navigator does.
     if (chatPageOnTop(router) && top?.settings is Page) return;
     // A route's own guard (an unsaved edit) may refuse, and maybePop answers
     // true all the same: stop when the route is still there.
     if (!await navigator.maybePop() || (top?.isActive ?? false)) return;
   }
-}
-
-Route<dynamic>? _topRoute(NavigatorState navigator) {
-  Route<dynamic>? top;
-  // Stops at the first route: nothing is popped.
-  navigator.popUntil((route) {
-    top = route;
-    return true;
-  });
-  return top;
 }
 
 /// The shell's [ChatHost]: the chat is the right panel on desktop and a page
@@ -154,6 +168,8 @@ class ChatHostShell implements ChatHost {
         return;
       }
       _ref.read(nowPlayingPanelProvider.notifier).close();
+      // Back shows the chat again: nothing to keep in the round button.
+      _ref.read(chatPlaceProvider.notifier).putAway();
       _ref
           .read(chatReturnProvider.notifier)
           .set(
@@ -198,6 +214,13 @@ class ChatHostShell implements ChatHost {
       } else if (seen) {
         _ref.read(chatReturnProvider.notifier).clear();
         _stopWatching?.call();
+        // No way back through Settings any more. After the current work: a
+        // route change can arrive during a build.
+        scheduleMicrotask(() {
+          if (!chatPageInStack(router)) {
+            _ref.read(chatPlaceProvider.notifier).leaveBehind();
+          }
+        });
       }
     }
 

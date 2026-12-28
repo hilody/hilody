@@ -24,6 +24,7 @@ import '../../screens/plugins/web/web_page_host.dart';
 import '../../screens/search/state/search_focus.dart';
 import '../../screens/settings/state/app_color_tint.dart';
 import '../state/card_slot.dart';
+import '../state/chat_place.dart';
 import '../state/minimised_items.dart';
 import '../state/mobile_sidebar_state.dart';
 import 'back_swipe_gate.dart';
@@ -237,10 +238,11 @@ class _MobileShellState extends ConsumerState<MobileShell>
   ///    hidden branch that still has a pushed page keeps go_router's Back
   ///    claim, which would swallow Back at Home.
   Future<bool> _onBack(BuildContext context, WidgetRef ref) async {
-    // Covered by a route, or by the web page over the whole app.
+    // Covered by a route, or by the web page over the whole app. Of those,
+    // only an idle chat page is the shell's to end.
     if (ModalRoute.of(context)?.isCurrent == false ||
         !TickerMode.valuesOf(context).enabled) {
-      return false;
+      return closeIdleChat(ref, GoRouter.of(context));
     }
     if (_panelKey.currentState?.handleBack() ?? false) return true;
     // Settings opened from the phone chat: Back shows the chat again, before
@@ -338,12 +340,24 @@ class _MobileShellState extends ConsumerState<MobileShell>
         tabs.isNotEmpty &&
         dockHasBar(media.size.width, media.padding.left, media.padding.right);
     // Only whether there is one: a new title does not rebuild the shell.
-    final webPage = ref.watch(
+    final anyMinimised = ref.watch(
       minimisedItemsProvider.select((items) => items.isNotEmpty),
+    );
+    final webPage = ref.watch(
+      minimisedItemsProvider.select(
+        (items) => items.any((i) => i.kind == MinimisedKind.web),
+      ),
     );
     // A plugin's page opens web pages, so it keeps the button to shrink into.
     final hasButton =
-        webPage && (!settingsChild || PluginPaths.isPluginPage(location));
+        anyMinimised && (!settingsChild || PluginPaths.isPluginPage(location));
+    // A dock folded before the chat opened would hide the button the chat
+    // lands in.
+    final place = ref.watch(chatPlaceProvider);
+    final chatOnItsWay = switch (place) {
+      ChatPlace.open || ChatPlace.leaving => true,
+      ChatPlace.away || ChatPlace.minimised => false,
+    };
     final dockIsEmpty = !(showSelection || showMini || showBar || hasButton);
     if (_onChild && !settingsChild) {
       _buttonStays = _hadButton;
@@ -425,9 +439,10 @@ class _MobileShellState extends ConsumerState<MobileShell>
               verticalKey: _verticalKey,
               child: DockFold(
                 // Only over the bar, with the keyboard down, no screen reader
-                // and no web page over the app.
+                // and no web page or chat over the app.
                 enabled:
                     showBar &&
+                    !chatOnItsWay &&
                     !media.accessibleNavigation &&
                     media.viewInsets.bottom == 0 &&
                     !KMorphSheet.isUpOf(context),

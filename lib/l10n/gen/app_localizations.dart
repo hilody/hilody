@@ -440,6 +440,66 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 item open} other{{count} items open}}'**
   String appMinimisedOpen(int count);
 
+  /// No description provided for @appMinimisedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} items minimised'**
+  String appMinimisedCount(int count);
+
+  /// No description provided for @appMinimisedCloseAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Close all'**
+  String get appMinimisedCloseAll;
+
+  /// No description provided for @appMinimisedCloseAllTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Close all {count} items?'**
+  String appMinimisedCloseAllTitle(int count);
+
+  /// No description provided for @appMinimisedCloseAllWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Text you were typing on the page will be lost. You stay signed in.'**
+  String get appMinimisedCloseAllWeb;
+
+  /// No description provided for @appMinimisedAnswering.
+  ///
+  /// In en, this message translates to:
+  /// **'Answering'**
+  String get appMinimisedAnswering;
+
+  /// No description provided for @appMinimisedNeedsUser.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs your OK'**
+  String get appMinimisedNeedsUser;
+
+  /// No description provided for @appMinimisedAnswered.
+  ///
+  /// In en, this message translates to:
+  /// **'Answered'**
+  String get appMinimisedAnswered;
+
+  /// No description provided for @appMinimisedFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get appMinimisedFailed;
+
+  /// No description provided for @appMinimisedCountDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, {detail}, {count} items minimised'**
+  String appMinimisedCountDetail(String name, String detail, int count);
+
+  /// No description provided for @appMinimisedNeedsUserAnnounce.
+  ///
+  /// In en, this message translates to:
+  /// **'AI chat needs your OK'**
+  String get appMinimisedNeedsUserAnnounce;
+
   /// No description provided for @scanSetupWelcomeTitle.
   ///
   /// In en, this message translates to:
@@ -17770,11 +17830,17 @@ abstract class AppLocalizations {
   /// **'Save name'**
   String get aiChatRenameSave;
 
-  /// Tooltip of the button that closes the chat page on the phone.
+  /// Closes the minimised chat for good: its close button and the card's.
   ///
   /// In en, this message translates to:
   /// **'Close chat'**
   String get aiChatCloseMobile;
+
+  /// Tooltip of the button that leaves the phone chat and keeps it in the round button.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimise'**
+  String get aiChatMinimise;
 
   /// Tooltip of the button that closes the chat panel on desktop.
   ///

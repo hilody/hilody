@@ -65,5 +65,15 @@
   "appMinimisedLabel": "{name}, đang thu nhỏ",
   "appMinimisedLabelDetail": "{name}, {detail}, đang thu nhỏ",
   "appMinimisedShowCards": "Xem thẻ",
-  "appMinimisedOpen": "{count} mục đang mở"
+  "appMinimisedOpen": "{count} mục đang mở",
+  "appMinimisedCount": "{count} mục đang thu nhỏ",
+  "appMinimisedCloseAll": "Đóng tất cả",
+  "appMinimisedCloseAllTitle": "Đóng cả {count} mục?",
+  "appMinimisedCloseAllWeb": "Chữ đang gõ dở trong trang sẽ mất. Bạn vẫn đăng nhập.",
+  "appMinimisedAnswering": "Đang trả lời",
+  "appMinimisedNeedsUser": "Cần cho phép",
+  "appMinimisedAnswered": "Đã trả lời",
+  "appMinimisedFailed": "Có lỗi",
+  "appMinimisedCountDetail": "{name}, {detail}, {count} mục đang thu nhỏ",
+  "appMinimisedNeedsUserAnnounce": "Trò chuyện AI cần bạn cho phép"
 }

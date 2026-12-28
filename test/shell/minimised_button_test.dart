@@ -1,6 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/ai/domain/loop/loop_state.dart';
+import 'package:hilody/src/ai/state/chat_session.dart';
+import 'package:hilody/src/ai/state/chat_view/composer_draft.dart';
+import 'package:hilody/src/ai/ui/chat_page_mobile.dart';
+import 'package:hilody/src/shell/state/chat_place.dart';
 import 'package:hilody/src/shell/state/minimised_items.dart';
 import 'package:hilody/src/plugins/state/store_ops.dart'
     show pluginIconProvider;
@@ -13,14 +19,18 @@ import 'package:hilody/src/playback/ui/mini_player.dart';
 import 'package:hilody/src/screens/plugins/common/plugin_icon.dart';
 import 'package:hilody/src/screens/plugins/plugin_paths.dart';
 import 'package:hilody/src/shell/ui/minimised_button.dart';
+import 'package:hilody/src/shell/ui/minimised_fan.dart';
+import 'package:hilody/src/shell/ui/minimised_look.dart';
 import 'package:hilody/src/shell/ui/mobile_dock.dart';
 import 'package:hilody/src/shell/ui/mobile_shell.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../ai/ui/support/chat_ui_support.dart';
 import '../router/online_over_tabs_support.dart';
 import '../support/bottom_bar_finders.dart';
 import 'support/bubble_support.dart';
+import '../support/icon_button_finders.dart';
 import 'support/minimised_support.dart';
 
 void main() {
@@ -354,6 +364,170 @@ void main() {
     });
   }
 
+  final badge = find.descendant(
+    of: buttonSlot,
+    matching: find.byType(KCoverNumberBadge),
+  );
+
+  for (final style in SmallPlayer.values) {
+    testWidgets('${style.name}: the number shows from two, and a tap then '
+        'fans them out, not a page', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final rig = await MinimisedRig.pump(tester, style, 400);
+      await rig.openMinimised();
+      expect(badge, findsNothing);
+
+      await rig.minimiseChat();
+      expect(tester.widget<KCoverNumberBadge>(badge).number, 2);
+      expect(find.bySemanticsLabel('2 items minimised'), findsOneWidget);
+
+      // On the badge itself: it takes no touch of the button's.
+      await tester.tapAt(tester.getCenter(badge));
+      await settleFrames(tester);
+      for (final name in ['music.example.com', 'AI chat']) {
+        expect(
+          find.descendant(
+            of: find.byType(MinimisedFan),
+            matching: find.text(name),
+          ),
+          findsOneWidget,
+        );
+      }
+      expect(find.text('2 items open'), findsNothing);
+      expect(webPageFinder, findsNothing);
+      expect(find.byType(ChatPageMobile), findsNothing);
+      semantics.dispose();
+      await rig.end();
+    });
+  }
+
+  testWidgets('the number stays as big at a large text size', (tester) async {
+    final rig = await MinimisedRig.pump(tester, SmallPlayer.card, 400);
+    await rig.openMinimised();
+    await rig.minimiseChat();
+    final size = tester.getSize(badge);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await settleFrames(tester);
+    expect(MediaQuery.textScalerOf(tester.element(buttonSlot)).scale(10), 20);
+    expect(tester.getSize(badge), size);
+    await rig.end();
+  });
+
+  testWidgets('a lone chat: a tap opens it, and it offers its close to a '
+      'screen reader', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final rig = await MinimisedRig.pump(tester, SmallPlayer.card, 400);
+    await rig.minimiseChat();
+    expect(badge, findsNothing);
+    final said = find.semantics.byLabel('AI chat, minimised');
+    expect(said, findsOne);
+
+    await tester.tap(hitButton);
+    await settleFrames(tester);
+    expect(find.byType(ChatPageMobile), findsOneWidget);
+    // Not Back: on an idle chat that closes it for good.
+    await tester.tap(byIconButton('Minimise'));
+    await settleFrames(tester);
+
+    tester.semantics.performAction(
+      said,
+      SemanticsAction.customAction,
+      args: CustomSemanticsAction.getIdentifier(
+        const CustomSemanticsAction(label: 'Close chat'),
+      ),
+    );
+    await settleFrames(tester);
+    expect(buttonSlot, findsNothing);
+    expect(rig.kinds, isEmpty);
+    semantics.dispose();
+    await rig.end();
+  });
+
+  testWidgets('a chat that waits keeps the button when a page is minimised '
+      'after it', (tester) async {
+    final rig = await MinimisedRig.pump(tester, SmallPlayer.card, 400);
+    await rig.minimiseChat();
+    (rig.app.container.read(chatSessionProvider.notifier) as FakeChatSession)
+        .setTurn(TurnState.awaitingConfirm);
+    await settleFrames(tester);
+    await rig.open();
+    await rig.chooseMinimise();
+    // Nor is the page's name shown beside the chat's icon.
+    for (var frame = 0; frame < 20; frame++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(name, findsNothing);
+    }
+    expect(rig.kinds, [MinimisedKind.web, MinimisedKind.chat]);
+    final icon = find.descendant(
+      of: buttonSlot,
+      matching: find.byType(MinimisedIcon),
+    );
+    expect(tester.widget<MinimisedIcon>(icon).item.kind, MinimisedKind.chat);
+    await rig.end();
+  });
+
+  testWidgets('the name of the second thing shows too', (tester) async {
+    final rig = await MinimisedRig.pump(tester, SmallPlayer.card, 400);
+    await rig.openMinimised();
+    await tester.pump(const Duration(seconds: 3));
+    await settleFrames(tester);
+    final chat = find.descendant(
+      of: buttonSlot,
+      matching: find.text('AI chat'),
+    );
+    expect(chat, findsNothing);
+    // The name stays for two seconds: look in the middle of them.
+    await rig.minimiseChat(settle: false);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(chat, findsOneWidget);
+    await rig.end();
+  });
+
+  testWidgets('dark and right to left, the number stands in the top end '
+      'corner', (tester) async {
+    final container = ProviderContainer(
+      overrides: chatUiOverrides(session: FakeChatSession()),
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: buildHilodyTheme(brightness: Brightness.dark),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Directionality(
+            textDirection: TextDirection.rtl,
+            child: KMorphSheet(
+              behind: Scaffold(body: Center(child: MinimisedButton())),
+            ),
+          ),
+        ),
+      ),
+    );
+    container.read(minimisedItemsProvider.notifier).setWebPage((
+      kind: MinimisedKind.web,
+      id: 'id',
+      name: 'Top songs',
+      detail: null,
+      status: MinimisedStatus.idle,
+      minimised: true,
+    ));
+    container.read(chatPlaceProvider.notifier).leaveBehind();
+    container
+        .read(composerDraftProvider.notifier)
+        .set(const TextEditingValue(text: 'hello'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<KCoverNumberBadge>(badge).number, 2);
+    final button = tester.getCenter(buttonSlot);
+    expect(tester.getCenter(badge).dx, lessThan(button.dx));
+    expect(tester.getCenter(badge).dy, lessThan(button.dy));
+    // The name may still be timing out.
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('right to left, the name stands on the other side', (
     tester,
   ) async {
@@ -380,6 +554,7 @@ void main() {
     );
     void set({required bool minimised}) =>
         container.read(minimisedItemsProvider.notifier).setWebPage((
+          kind: MinimisedKind.web,
           id: 'id',
           name: 'Top songs',
           detail: null,

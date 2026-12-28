@@ -211,6 +211,43 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String appMinimisedCount(int count) {
+    return '$count mục đang thu nhỏ';
+  }
+
+  @override
+  String get appMinimisedCloseAll => 'Đóng tất cả';
+
+  @override
+  String appMinimisedCloseAllTitle(int count) {
+    return 'Đóng cả $count mục?';
+  }
+
+  @override
+  String get appMinimisedCloseAllWeb =>
+      'Chữ đang gõ dở trong trang sẽ mất. Bạn vẫn đăng nhập.';
+
+  @override
+  String get appMinimisedAnswering => 'Đang trả lời';
+
+  @override
+  String get appMinimisedNeedsUser => 'Cần cho phép';
+
+  @override
+  String get appMinimisedAnswered => 'Đã trả lời';
+
+  @override
+  String get appMinimisedFailed => 'Có lỗi';
+
+  @override
+  String appMinimisedCountDetail(String name, String detail, int count) {
+    return '$name, $detail, $count mục đang thu nhỏ';
+  }
+
+  @override
+  String get appMinimisedNeedsUserAnnounce => 'Trò chuyện AI cần bạn cho phép';
+
+  @override
   String get scanSetupWelcomeTitle => 'Chào mừng đến Hilody';
 
   @override
@@ -11840,6 +11877,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get aiChatCloseMobile => 'Đóng trò chuyện';
+
+  @override
+  String get aiChatMinimise => 'Thu nhỏ';
 
   @override
   String get aiChatClosePanel => 'Đóng khung (Ctrl+J)';

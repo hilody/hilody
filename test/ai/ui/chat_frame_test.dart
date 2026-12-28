@@ -229,6 +229,30 @@ void main() {
     });
   });
 
+  testWidgets('delete chosen in a menu that outlived the chat throws '
+      'nothing', (tester) async {
+    final setup = await _pump(tester);
+    await tester.tap(byIconButton('Chat options'));
+    await tester.pumpAndSettle();
+    // A window turned wide swaps the surface under the open menu.
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: setup.container,
+        child: MaterialApp(
+          theme: buildHilodyTheme(brightness: Brightness.light),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Scaffold(body: _Frame(mounted: false)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete this conversation'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(setup.session.calls, isNot(contains('delete 1')));
+  });
+
   group('rename', () {
     testWidgets('closing the chat mid-rename ends rename mode', (tester) async {
       final setup = await _pump(tester);
@@ -507,7 +531,7 @@ void main() {
         size: const Size(400, 800),
         home: const ChatPageMobile(),
       );
-      expect(byIconButton('Close chat'), findsOneWidget);
+      expect(byIconButton('Minimise'), findsOneWidget);
       // Same edge as the other full-screen headers.
       final page = tester.getRect(find.byType(ChatPageMobile));
       expect(
@@ -519,7 +543,7 @@ void main() {
         page.right - 24,
       );
       expect(byIconButton('Chat options'), findsOneWidget);
-      await tester.tap(byIconButton('Close chat'));
+      await tester.tap(byIconButton('Minimise'));
       expect(setup.host.calls, ['close']);
     });
 

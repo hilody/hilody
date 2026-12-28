@@ -100,7 +100,7 @@ void main() {
       expect(routerTopPath(router), '/chat');
       expect(c.read(chatReturnProvider), isNull);
 
-      await tester.tap(byIconButton('Close chat'));
+      await tester.tap(byIconButton('Minimise'));
       await tester.pumpAndSettle();
       expect(routerTopPath(router), _album);
       expect(GoRouterState.of(tester.element(_ground)).extra, 'kept');
@@ -125,7 +125,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await tester.tap(byIconButton('Close chat'));
+    await tester.tap(byIconButton('Minimise'));
     await tester.pumpAndSettle();
     // Back from the detail ends on the library list, as before.
     expect(await tester.binding.handlePopRoute(), isTrue);

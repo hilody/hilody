@@ -157,6 +157,43 @@
       }
     }
   },
+  "appMinimisedCount": "{count} items minimised",
+  "@appMinimisedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "appMinimisedCloseAll": "Close all",
+  "appMinimisedCloseAllTitle": "Close all {count} items?",
+  "@appMinimisedCloseAllTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "appMinimisedCloseAllWeb": "Text you were typing on the page will be lost. You stay signed in.",
+  "appMinimisedAnswering": "Answering",
+  "appMinimisedNeedsUser": "Needs your OK",
+  "appMinimisedAnswered": "Answered",
+  "appMinimisedFailed": "Failed",
+  "appMinimisedCountDetail": "{name}, {detail}, {count} items minimised",
+  "@appMinimisedCountDetail": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "detail": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "appMinimisedNeedsUserAnnounce": "AI chat needs your OK",
   "scanSetupWelcomeTitle": "Welcome to Hilody",
   "scanSetupWelcomeSubtitle": "A few basics to set up. You can change them in Settings at any time.",
   "scanSetupPermissionsTitle": "Permissions",
@@ -9265,7 +9302,11 @@
   },
   "aiChatCloseMobile": "Close chat",
   "@aiChatCloseMobile": {
-    "description": "Tooltip of the button that closes the chat page on the phone."
+    "description": "Closes the minimised chat for good: its close button and the card's."
+  },
+  "aiChatMinimise": "Minimise",
+  "@aiChatMinimise": {
+    "description": "Tooltip of the button that leaves the phone chat and keeps it in the round button."
   },
   "aiChatClosePanel": "Close panel (Ctrl+J)",
   "@aiChatClosePanel": {

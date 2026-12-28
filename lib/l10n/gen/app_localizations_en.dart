@@ -219,6 +219,43 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String appMinimisedCount(int count) {
+    return '$count items minimised';
+  }
+
+  @override
+  String get appMinimisedCloseAll => 'Close all';
+
+  @override
+  String appMinimisedCloseAllTitle(int count) {
+    return 'Close all $count items?';
+  }
+
+  @override
+  String get appMinimisedCloseAllWeb =>
+      'Text you were typing on the page will be lost. You stay signed in.';
+
+  @override
+  String get appMinimisedAnswering => 'Answering';
+
+  @override
+  String get appMinimisedNeedsUser => 'Needs your OK';
+
+  @override
+  String get appMinimisedAnswered => 'Answered';
+
+  @override
+  String get appMinimisedFailed => 'Failed';
+
+  @override
+  String appMinimisedCountDetail(String name, String detail, int count) {
+    return '$name, $detail, $count items minimised';
+  }
+
+  @override
+  String get appMinimisedNeedsUserAnnounce => 'AI chat needs your OK';
+
+  @override
   String get scanSetupWelcomeTitle => 'Welcome to Hilody';
 
   @override
@@ -12797,6 +12834,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiChatCloseMobile => 'Close chat';
+
+  @override
+  String get aiChatMinimise => 'Minimise';
 
   @override
   String get aiChatClosePanel => 'Close panel (Ctrl+J)';

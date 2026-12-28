@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
@@ -32,14 +34,18 @@ const double _olderTrigger = 600;
 /// something must never be pulled back by a layout change.
 const double _followSlop = 8;
 
+/// The list's padding above its first row.
+const double _topPadding = KSpace.x3;
+
 /// The conversation's messages, oldest at the top, the newest at the bottom.
 ///
-/// Built around a centre: the first message loaded (or the one the list was
-/// scrolled to before the chat was rebuilt) sits at offset 0, older pages are
-/// added above it and new text grows below it, so neither moves what the
-/// reader looks at. At the very end the list follows new text; once the reader
-/// scrolls up it keeps its place, and past one screen it shows the "Xuống cuối"
-/// button.
+/// Built around a centre: the last user message when the list appeared. Older
+/// rows are built upwards from it, only as far as they show, and the last turn
+/// and new text grow below it, so neither moves what the reader looks at. Once
+/// the rows above the centre fit the screen, the centre moves to the first
+/// message for good: the list is laid out from the top. At the very end the
+/// list follows new text; once the reader scrolls up it keeps its
+/// place, and past one screen it shows the "Xuống cuối" button.
 class ChatMessageList extends ConsumerStatefulWidget {
   const ChatMessageList({
     super.key,
@@ -55,11 +61,14 @@ class ChatMessageList extends ConsumerStatefulWidget {
 }
 
 class _ChatMessageListState extends ConsumerState<ChatMessageList> {
-  final _controller = ScrollController();
+  // Always from 0: the first layout finds the end itself.
+  final _controller = ScrollController(keepScrollOffset: false);
   final _centerKey = GlobalKey();
   final _knownCache = <int, KnownIdsEntry>{};
   final _showJump = ValueNotifier<bool>(false);
   late int _centerId;
+  // Laid out from the end; false for good once the rows above the centre fit.
+  bool _fromEnd = true;
   // Follow the end: true only at the very end and not while a finger drives.
   bool _following = true;
   // A drag or the fling after it is running.
@@ -81,7 +90,24 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
     super.initState();
     final messages = widget.messages.messages;
     // A chat always opens at the newest message, following the end.
-    _centerId = messages.first.id;
+    _centerId = messages
+        .lastWhere(
+          (m) => m.role == AiMessageRole.user,
+          orElse: () => messages.first,
+        )
+        .id;
+  }
+
+  /// Called during layout. The viewport already shows the rows where a list
+  /// from the first message puts them, so the change is not seen.
+  void _layOutFromTop() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_fromEnd) return;
+      setState(() {
+        _fromEnd = false;
+        _centerId = widget.messages.messages.first.id;
+      });
+    });
   }
 
   /// The reader's own new message brings the end into view. An older page adds
@@ -296,13 +322,16 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
               onNotification: _onMetrics,
               child: NotificationListener<ScrollNotification>(
                 onNotification: _onScroll,
-                child: CustomScrollView(
+                child: _EndScrollView(
                   controller: _controller,
                   center: _centerKey,
+                  fromEnd: _fromEnd,
+                  rowsAbove: older.length,
+                  onFits: _layOutFromTop,
                   slivers: [
                     // Before the centre index 0 is the message next to it.
                     SliverPadding(
-                      padding: side.copyWith(top: KSpace.x3),
+                      padding: side.copyWith(top: _topPadding),
                       sliver: SliverList(
                         delegate: SliverChildBuilderDelegate(
                           (context, i) => _row(older[older.length - 1 - i]),
@@ -314,6 +343,9 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
                       key: _centerKey,
                       padding: side.copyWith(bottom: KSpace.x3 + cardHeight),
                       sliver: SliverList(
+                        // A new list for a new centre: the old one keeps
+                        // offsets counted from the old centre.
+                        key: ValueKey(_centerId),
                         delegate: SliverChildBuilderDelegate(
                           (context, i) => _row(newer[i]),
                           childCount: newer.length,
@@ -340,6 +372,149 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
         ],
       ),
     );
+  }
+}
+
+class _EndScrollView extends CustomScrollView {
+  const _EndScrollView({
+    super.controller,
+    super.center,
+    super.slivers,
+    required this.fromEnd,
+    required this.rowsAbove,
+    required this.onFits,
+  });
+
+  final bool fromEnd;
+  final int rowsAbove;
+  final VoidCallback onFits;
+
+  @override
+  Widget buildViewport(
+    BuildContext context,
+    ViewportOffset offset,
+    AxisDirection axisDirection,
+    List<Widget> slivers,
+  ) => _EndViewport(
+    axisDirection: axisDirection,
+    offset: offset,
+    center: center,
+    fromEnd: fromEnd,
+    rowsAbove: rowsAbove,
+    onFits: onFits,
+    slivers: slivers,
+  );
+}
+
+class _EndViewport extends Viewport {
+  _EndViewport({
+    super.axisDirection,
+    required super.offset,
+    super.center,
+    super.slivers,
+    required this.fromEnd,
+    required this.rowsAbove,
+    required this.onFits,
+  });
+
+  final bool fromEnd;
+  final int rowsAbove;
+  final VoidCallback onFits;
+
+  @override
+  RenderViewport createRenderObject(BuildContext context) => _EndRenderViewport(
+    crossAxisDirection: Viewport.getDefaultCrossAxisDirection(
+      context,
+      axisDirection,
+    ),
+    offset: offset,
+    fromEnd: fromEnd,
+    rowsAbove: rowsAbove,
+    onFits: onFits,
+  );
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant _EndRenderViewport renderObject,
+  ) {
+    super.updateRenderObject(context, renderObject);
+    renderObject
+      ..fromEnd = fromEnd
+      ..rowsAbove = rowsAbove
+      ..onFits = onFits;
+  }
+}
+
+/// Opens at the end of the list within its first layout, without building the
+/// rows that do not show.
+///
+/// While [fromEnd], the centre sits at the bottom of the viewport. When the
+/// rows above it fit, it sits below them instead, so the first row is at the
+/// top, and [onFits] is called. Then the list stops being [fromEnd].
+class _EndRenderViewport extends RenderViewport {
+  _EndRenderViewport({
+    required super.crossAxisDirection,
+    required super.offset,
+    required this._fromEnd,
+    required this.rowsAbove,
+    required this.onFits,
+  });
+
+  bool _fromEnd;
+  set fromEnd(bool value) {
+    if (value == _fromEnd) return;
+    _fromEnd = value;
+    markNeedsLayout();
+  }
+
+  int rowsAbove;
+  VoidCallback onFits;
+
+  double _endAnchor = 1;
+  bool _opened = false;
+
+  @override
+  double get anchor => _fromEnd ? _endAnchor : 0;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    if (size.height <= 0 || center == null) return;
+    final opening = !_opened;
+    _opened = true;
+    var next = _endAnchor;
+    var fits = false;
+    if (_fromEnd) {
+      final padding = childBefore(center!)! as RenderSliverPadding;
+      final list = padding.child! as RenderSliverMultiBoxAdaptor;
+      final last = list.lastChild;
+      // Until its farthest row is laid out, the height is only a guess.
+      final measured = (last == null ? 0 : list.indexOf(last) + 1) == rowsAbove;
+      final above = padding.geometry!.scrollExtent - _topPadding;
+      fits = measured && above <= size.height;
+      next = fits ? above / size.height : 1;
+      if (fits) onFits();
+    }
+    if (!opening && (!_fromEnd || next == _endAnchor)) return;
+    final position = offset as ScrollPosition;
+    if (!opening) {
+      // Keeps the centre where it is on the screen, but no gap above the
+      // first row, which stands at 0.
+      position.correctBy(
+        math.max(-position.pixels, size.height * (next - _endAnchor)),
+      );
+    }
+    _endAnchor = next;
+    super.performLayout();
+    if (!opening) return;
+    // The end is an estimate until its rows are built: a few passes.
+    for (var i = 0; i < 10; i++) {
+      final left = position.maxScrollExtent - position.pixels;
+      if (left == 0) break;
+      position.correctBy(left);
+      super.performLayout();
+    }
   }
 }
 

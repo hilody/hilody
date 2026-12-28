@@ -448,7 +448,7 @@ void main() {
         expect(c.read(composerDraftProvider).text, 'half a question');
         expect(_stack(c).where((l) => l == '/chat'), hasLength(1));
         // Back from the chat closes it onto the page it covered.
-        await tester.tap(byIconButton('Close chat'));
+        await tester.tap(byIconButton('Minimise'));
         await tester.pumpAndSettle();
         expect(_stack(c).last, '/');
       });
@@ -514,7 +514,7 @@ void main() {
         expect(await tester.binding.handlePopRoute(), isTrue);
         await tester.pumpAndSettle();
         expectChat(tester, c);
-        await tester.tap(byIconButton('Close chat'));
+        await tester.tap(byIconButton('Minimise'));
         await tester.pumpAndSettle();
         expect(find.text('probe q=abc hint'), findsOneWidget);
       });
@@ -540,7 +540,7 @@ void main() {
         await tester.tap(byIconButton('Back'));
         await tester.pumpAndSettle();
         expectChat(tester, c);
-        await tester.tap(byIconButton('Close chat'));
+        await tester.tap(byIconButton('Minimise'));
         await tester.pumpAndSettle();
         expect(find.text('probe q=pushed e2'), findsOneWidget);
       });
@@ -627,7 +627,7 @@ void main() {
       final (container, _) = await _pumpApp(tester, width: 400);
       await tester.tap(byIconButton('AI chat'));
       await tester.pumpAndSettle();
-      await tester.tap(byIconButton('Close chat'));
+      await tester.tap(byIconButton('Minimise'));
       await tester.pumpAndSettle();
       expect(find.byType(ChatPageMobile), findsNothing);
       expect(_stack(container), isNot(contains('/chat')));
@@ -735,7 +735,7 @@ void main() {
         expect(find.byType(ChatPageMobile), findsOneWidget);
         expect(container.read(chatPageLocationProvider), nowPlayingPath);
 
-        await tester.tap(byIconButton('Close chat'));
+        await tester.tap(byIconButton('Minimise'));
         await tester.pump();
         await tester.pump(const Duration(seconds: 1));
         expect(find.byType(ChatPageMobile), findsNothing);
@@ -810,7 +810,7 @@ void main() {
         expect(container.read(nowPlayingPanelProvider).open, isTrue);
 
         // Closing chat reveals the open Now Playing panel; Back again returns to the album.
-        await tester.tap(byIconButton('Close chat'));
+        await tester.tap(byIconButton('Minimise'));
         await tester.pump();
         await tester.pump(const Duration(seconds: 1));
         expect(find.byType(MobileNowPlaying), findsOneWidget);

@@ -109,5 +109,18 @@
   "@appMinimisedLabelDetail": {"placeholders": {"name": {"type": "String"}, "detail": {"type": "String"}}},
   "appMinimisedShowCards": "Show cards",
   "appMinimisedOpen": "{count, plural, =1{1 item open} other{{count} items open}}",
-  "@appMinimisedOpen": {"placeholders": {"count": {"type": "int"}}}
+  "@appMinimisedOpen": {"placeholders": {"count": {"type": "int"}}},
+  "appMinimisedCount": "{count} items minimised",
+  "@appMinimisedCount": {"placeholders": {"count": {"type": "int"}}},
+  "appMinimisedCloseAll": "Close all",
+  "appMinimisedCloseAllTitle": "Close all {count} items?",
+  "@appMinimisedCloseAllTitle": {"placeholders": {"count": {"type": "int"}}},
+  "appMinimisedCloseAllWeb": "Text you were typing on the page will be lost. You stay signed in.",
+  "appMinimisedAnswering": "Answering",
+  "appMinimisedNeedsUser": "Needs your OK",
+  "appMinimisedAnswered": "Answered",
+  "appMinimisedFailed": "Failed",
+  "appMinimisedCountDetail": "{name}, {detail}, {count} items minimised",
+  "@appMinimisedCountDetail": {"placeholders": {"name": {"type": "String"}, "detail": {"type": "String"}, "count": {"type": "int"}}},
+  "appMinimisedNeedsUserAnnounce": "AI chat needs your OK"
 }

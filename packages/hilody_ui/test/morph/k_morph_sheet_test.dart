@@ -819,7 +819,7 @@ void main() {
     }),
   );
 
-  testWidgets('a page caught past the point ticks only after coming back', (
+  testWidgets('a page caught past the point does not tick at once', (
     tester,
   ) async {
     final host = await _pump(tester);

@@ -10,7 +10,8 @@ abstract interface class ChatHost {
   /// The chat is shown in the desktop right panel (else as the phone page).
   bool get isPanel;
 
-  /// Closes the panel, or pops the page.
+  /// Closes the panel, or pops the page; the phone's chat then waits in the
+  /// shell's round button.
   void close();
 
   /// Shows the queue. Desktop swaps the shared right panel to the queue (the

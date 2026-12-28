@@ -40,6 +40,8 @@ class ChatHeaderTitle extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final renaming = ref.watch(chatViewProvider.select((s) => s.renaming));
+    // Watched here: the tap below may not watch.
+    final stored = chatStoredTitleOf(ref);
     final title = chatTitleOf(ref, l10n);
     if (renaming) {
       final view = ref.read(chatViewProvider.notifier);
@@ -64,9 +66,8 @@ class ChatHeaderTitle extends ConsumerWidget {
             borderRadius: BorderRadius.circular(KSpace.x2),
             // A conversation without a name starts with an empty input (the
             // placeholder is only a hint), so saving untouched keeps auto-titling.
-            onTap: () => ref
-                .read(chatViewProvider.notifier)
-                .startRename(chatStoredTitleOf(ref)),
+            onTap: () =>
+                ref.read(chatViewProvider.notifier).startRename(stored),
             child: Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: KSpace.x2,

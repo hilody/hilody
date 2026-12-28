@@ -10,8 +10,10 @@ import 'chat_menu.dart';
 import 'chat_surface.dart';
 import 'history_page.dart';
 
-/// Pull either header down to close the phone chat, except while renaming.
-/// Back steps out of rename mode, then the history, then closes.
+/// Pull either header down, or tap ⌄, to leave the phone chat, except while
+/// renaming. The chat then waits in the round button. Back steps out of rename
+/// mode, then the history, then leaves; with no answer running it closes the
+/// chat for good.
 class ChatPageMobile extends ConsumerWidget {
   const ChatPageMobile({super.key});
 
@@ -53,7 +55,7 @@ class ChatPageMobile extends ConsumerWidget {
                             children: [
                               KIconButton(
                                 icon: KIcons.collapse,
-                                tooltip: l10n.aiChatCloseMobile,
+                                tooltip: l10n.aiChatMinimise,
                                 onPressed: ref.read(chatHostProvider).close,
                               ),
                               Expanded(
