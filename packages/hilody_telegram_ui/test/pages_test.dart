@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_telegram/hilody_telegram.dart';
 import 'package:hilody_telegram_ui/hilody_telegram_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support.dart';
@@ -53,6 +54,45 @@ void main() {
       expect(app.secured, [true]);
       await finish(tester, app);
       expect(app.secured.last, isFalse);
+    });
+
+    testWidgets('both names stay after BotFather opens, each with a copy', (
+      tester,
+    ) async {
+      final flow = BotAddFlow(app);
+      await show(tester, addPage(flow), size: smallPhone);
+      await tap(tester, 'Chép tên và mở @BotFather');
+
+      expect(flow.step, BotStep.code);
+      expect(find.text('Hỏi lần 1, tên hiển thị'), findsOneWidget);
+      expect(find.text('Hỏi lần 2, username'), findsOneWidget);
+      app.copied.clear();
+      Future<void> press(Finder target) async {
+        await tester.ensureVisible(target);
+        await tester.pump();
+        await tester.tap(target);
+        await settle(tester);
+      }
+
+      Finder copy(String tooltip) => find.byWidgetPredicate(
+        (widget) => widget is KIconButton && widget.tooltip == tooltip,
+      );
+      await press(copy('Chép tên hiển thị'));
+      await press(copy('Chép username'));
+      expect(app.copied, ['Hilody', flow.newName]);
+
+      final old = flow.newName;
+      await press(find.text('Tên khác'));
+      expect(flow.newName, isNot(old));
+      expect(app.copied.last, flow.newName);
+      expect(find.textContaining(old, findRichText: true), findsNothing);
+      expect(
+        find.textContaining(flow.newName, findRichText: true),
+        findsOneWidget,
+      );
+      await press(copy('Chép username'));
+      expect(app.copied.last, flow.newName);
+      await finish(tester, app);
     });
 
     testWidgets('back goes from the code to the first step', (tester) async {
