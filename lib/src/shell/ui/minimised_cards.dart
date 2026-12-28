@@ -206,7 +206,11 @@ class _CardsState extends ConsumerState<_Cards> {
                       // too: a tap there is a tap on the ground.
                       child: GestureDetector(
                         excludeFromSemantics: true,
-                        onTap: _leave,
+                        // Not while the cards ignore touches: that tap meant
+                        // a card.
+                        onTap: () {
+                          if (_settling == null) _leave();
+                        },
                         child: AbsorbPointer(
                           absorbing: _settling != null,
                           child: SingleChildScrollView(
