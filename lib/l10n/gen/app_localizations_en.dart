@@ -12811,6 +12811,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiChatCloseMobile => 'Close chat';
 
   @override
+  String get aiChatMinimise => 'Minimise';
+
+  @override
   String get aiChatClosePanel => 'Close panel (Ctrl+J)';
 
   @override

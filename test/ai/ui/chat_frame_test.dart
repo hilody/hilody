@@ -507,7 +507,7 @@ void main() {
         size: const Size(400, 800),
         home: const ChatPageMobile(),
       );
-      expect(byIconButton('Close chat'), findsOneWidget);
+      expect(byIconButton('Minimise'), findsOneWidget);
       // Same edge as the other full-screen headers.
       final page = tester.getRect(find.byType(ChatPageMobile));
       expect(
@@ -519,7 +519,7 @@ void main() {
         page.right - 24,
       );
       expect(byIconButton('Chat options'), findsOneWidget);
-      await tester.tap(byIconButton('Close chat'));
+      await tester.tap(byIconButton('Minimise'));
       expect(setup.host.calls, ['close']);
     });
 

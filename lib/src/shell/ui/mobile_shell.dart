@@ -236,10 +236,11 @@ class _MobileShellState extends ConsumerState<MobileShell>
   ///    hidden branch that still has a pushed page keeps go_router's Back
   ///    claim, which would swallow Back at Home.
   Future<bool> _onBack(BuildContext context, WidgetRef ref) async {
-    // Covered by a route, or by the web page over the whole app.
+    // Covered by a route, or by the web page over the whole app. Of those,
+    // only an idle chat page is the shell's to end.
     if (ModalRoute.of(context)?.isCurrent == false ||
         !TickerMode.valuesOf(context).enabled) {
-      return false;
+      return closeIdleChat(ref, GoRouter.of(context));
     }
     if (_panelKey.currentState?.handleBack() ?? false) return true;
     // Settings opened from the phone chat: Back shows the chat again, before

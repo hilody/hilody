@@ -17788,11 +17788,17 @@ abstract class AppLocalizations {
   /// **'Save name'**
   String get aiChatRenameSave;
 
-  /// Tooltip of the button that closes the chat page on the phone.
+  /// Closes the minimised chat for good: its close button and the card's.
   ///
   /// In en, this message translates to:
   /// **'Close chat'**
   String get aiChatCloseMobile;
+
+  /// Tooltip of the button that leaves the phone chat and keeps it in the round button.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimise'**
+  String get aiChatMinimise;
 
   /// Tooltip of the button that closes the chat panel on desktop.
   ///

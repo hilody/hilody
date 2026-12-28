@@ -11854,6 +11854,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get aiChatCloseMobile => 'Đóng trò chuyện';
 
   @override
+  String get aiChatMinimise => 'Thu nhỏ';
+
+  @override
   String get aiChatClosePanel => 'Đóng khung (Ctrl+J)';
 
   @override

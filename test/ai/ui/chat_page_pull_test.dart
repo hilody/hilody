@@ -306,7 +306,7 @@ void main() {
         final c = await _open(t, width, deepLink: true);
         expect(c.read(routerProvider).canPop(), isFalse);
         await _staysPut(t, _title);
-        await t.tap(byIconButton('Close chat'));
+        await t.tap(byIconButton('Minimise'));
         await t.pumpAndSettle();
         _closed(c);
         expect(find.text('page /'), findsOneWidget);
@@ -359,7 +359,7 @@ void main() {
             const FakeAccessibilityFeatures(disableAnimations: true);
         addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
         final c = await _open(t, width);
-        await t.tap(byIconButton('Close chat'));
+        await t.tap(byIconButton('Minimise'));
         await t.pump();
         await t.pump();
         _closed(c);
