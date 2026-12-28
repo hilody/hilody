@@ -1452,6 +1452,19 @@ void main() {
     expect(await located(), {'a/song', 'b/song'});
   });
 
+  test('a scan of one folder takes the owed ones along', () async {
+    final fixture = await folders();
+    await add(['a']);
+    metered = true;
+    await add(['b']);
+    metered = false;
+    fixture.calls.clear();
+    await sync.trigger(uid, keys: {'a'});
+    expect(fixture.calls, [
+      {'a', 'b'},
+    ]);
+  });
+
   test('a rescan of everything cut by an edit still walks it all', () async {
     final fixture = await folders();
     await add(['a', 'b']);

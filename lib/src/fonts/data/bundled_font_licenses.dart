@@ -12,6 +12,8 @@ const Map<String, String> _licenses = {
   'M PLUS 1 Code': 'assets/fonts/MPLUS1Code-OFL.txt',
   'Alegreya': 'assets/fonts/Alegreya-OFL.txt',
   'Itim': 'assets/fonts/Itim-OFL.txt',
+  // Icons, not text: the Telegram logo of hilody_ui.
+  'Phosphor Icons': 'packages/hilody_ui/fonts/Phosphor-LICENSE.txt',
 };
 
 /// Adds them to the licenses page; the files are read when it opens.

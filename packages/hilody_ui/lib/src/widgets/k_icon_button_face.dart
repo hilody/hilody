@@ -6,7 +6,7 @@ import '../tokens/k_icon_size.dart';
 import '../tokens/k_shape.dart';
 import '../tokens/k_space.dart';
 
-/// Diameter of the busy shape that replaces a glyph: a fixed
+/// Diameter of the busy ring round a glyph: a fixed
 /// [KIconSize.lg], but never wider than the button (glyph plus horizontal
 /// [padding]).
 double busyShapeDiameter(
@@ -19,7 +19,7 @@ double busyShapeDiameter(
   size + padding.resolve(TextDirection.ltr).horizontal,
 );
 
-/// Gap between a busy shape and its focus ring.
+/// Gap between a busy ring and its focus ring.
 const double busyRingGap = 3;
 
 /// What a `KIconButton` draws: the glyph under a focus ring box. The box is
@@ -55,11 +55,11 @@ class KIconButtonFace extends StatelessWidget {
   final bool circle;
   final Color? fill;
 
-  /// A round ring outside a busy shape ([busyShapeDiameter]); the
+  /// A round focus ring outside a busy ring ([busyShapeDiameter]); the
   /// layout size stays that of the plain box.
   final bool busy;
 
-  /// Diameter of the busy shape ([busyShapeDiameter]).
+  /// Diameter of the busy ring ([busyShapeDiameter]).
   final double busyShape;
 
   @override

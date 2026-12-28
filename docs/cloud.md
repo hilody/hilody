@@ -142,12 +142,26 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   | `needsLoginText` | the sentence of an account that has to sign in again, on the whole-page view and the account page's notice |
   | `libraryAddRows` | replaces "add folder" in `CloudLibrarySection` |
   | `rootTop`, `rootEmpty` | above the folders of an account's root page, and the whole page while it has none; rows under the folders are `folderInserts` |
-  | `rootIsLibrary` | the root page lists the Library folders: a removed one leaves it at once, whatever the source still lists, and an added one has it read again |
+  | `rootIsLibrary` | the root page lists the Library folders: a removed one leaves it at once, whatever the source still lists, and an added one has it read again. A Library folder that a scan has listed whole is shown from the Library, not asked of the source (below) |
   | `about` | a section of Settings › About, one per distinct section |
   | `folderEmptyText` | title and sentence of an empty folder below the root; `folderInserts` rows still follow |
   | `folderErrorText` | title and sentence of the error page of a folder below the root (retry stays); null = the common ones |
   | `busyTexts` | a source of folders only: the strip while its list or search is limited (below) |
   | `accountDetail` | the line under an account's name in the account list and the account sheet, in place of the address; null or empty = no line |
+
+  **A folder shown from the Library** (only `rootIsLibrary`). "Listed whole" is a
+  checkpoint of the folder in `source_mounts.scan_cursor` outside `partial`. Its
+  songs come from `tracks` (every status but `missing`), newest first, 200 a page;
+  the source is not asked, so no rate limit applies. Pull-to-refresh scans that
+  folder and reads it again; so does the end of a scan while the page is open, and
+  the song in view stays. While the page lives it keeps reading the Library, also
+  during a scan and after a failed one: a notice stands over the rows. A folder no
+  scan has listed whole is browsed at the source as before, and one list never
+  mixes the two.
+
+  A list read again (at the source) that stops before it has a row, on a limit,
+  an error, no network or the page limit, keeps the rows it showed and says why;
+  only the end of the folder empties it.
 
   With `busyTexts` the strip also shows when a next page is limited (the footer
   then says nothing), its retry is locked while `SourceError.retryAfter` counts
