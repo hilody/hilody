@@ -452,6 +452,42 @@ abstract class AppLocalizations {
   /// **'Close all'**
   String get appMinimisedCloseAll;
 
+  /// No description provided for @appMinimisedAnswering.
+  ///
+  /// In en, this message translates to:
+  /// **'Answering'**
+  String get appMinimisedAnswering;
+
+  /// No description provided for @appMinimisedNeedsUser.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs your OK'**
+  String get appMinimisedNeedsUser;
+
+  /// No description provided for @appMinimisedAnswered.
+  ///
+  /// In en, this message translates to:
+  /// **'Answered'**
+  String get appMinimisedAnswered;
+
+  /// No description provided for @appMinimisedFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get appMinimisedFailed;
+
+  /// No description provided for @appMinimisedCountDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, {detail}, {count} items minimised'**
+  String appMinimisedCountDetail(String name, String detail, int count);
+
+  /// No description provided for @appMinimisedNeedsUserAnnounce.
+  ///
+  /// In en, this message translates to:
+  /// **'AI chat needs your OK'**
+  String get appMinimisedNeedsUserAnnounce;
+
   /// No description provided for @scanSetupWelcomeTitle.
   ///
   /// In en, this message translates to:

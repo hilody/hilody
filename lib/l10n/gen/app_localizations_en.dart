@@ -227,6 +227,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appMinimisedCloseAll => 'Close all';
 
   @override
+  String get appMinimisedAnswering => 'Answering';
+
+  @override
+  String get appMinimisedNeedsUser => 'Needs your OK';
+
+  @override
+  String get appMinimisedAnswered => 'Answered';
+
+  @override
+  String get appMinimisedFailed => 'Failed';
+
+  @override
+  String appMinimisedCountDetail(String name, String detail, int count) {
+    return '$name, $detail, $count items minimised';
+  }
+
+  @override
+  String get appMinimisedNeedsUserAnnounce => 'AI chat needs your OK';
+
+  @override
   String get scanSetupWelcomeTitle => 'Welcome to Hilody';
 
   @override

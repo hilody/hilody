@@ -166,6 +166,25 @@
     }
   },
   "appMinimisedCloseAll": "Close all",
+  "appMinimisedAnswering": "Answering",
+  "appMinimisedNeedsUser": "Needs your OK",
+  "appMinimisedAnswered": "Answered",
+  "appMinimisedFailed": "Failed",
+  "appMinimisedCountDetail": "{name}, {detail}, {count} items minimised",
+  "@appMinimisedCountDetail": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "detail": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "appMinimisedNeedsUserAnnounce": "AI chat needs your OK",
   "scanSetupWelcomeTitle": "Welcome to Hilody",
   "scanSetupWelcomeSubtitle": "A few basics to set up. You can change them in Settings at any time.",
   "scanSetupPermissionsTitle": "Permissions",

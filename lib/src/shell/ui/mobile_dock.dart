@@ -148,7 +148,11 @@ class MobileDock extends StatelessWidget {
             child: end,
           );
         }
-        end = rising(end, stays: minimisedStays);
+        // A folded or hidden button is still built: its ring stops.
+        end = TickerMode(
+          enabled: !hidden && !(inBarRow && (fold?.folded ?? false)),
+          child: rising(end, stays: minimisedStays),
+        );
       }
       return _DockRow(
         crossAxisAlignment: align,

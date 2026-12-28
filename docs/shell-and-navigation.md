@@ -65,6 +65,14 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     tap opens their cards. A hold, "Xem thẻ" or Shift+F10 opens the cards over
     the app (`minimised_cards.dart`); what is open is listed by
     `minimisedItemsProvider`, and where the chat is by `chatPlaceProvider`.
+  - The button marks what the chat's answer is doing (`MinimisedStatus`),
+    also while a web page is in front of it: a turning ring while it answers
+    and the chat is in front, a breathing dot while a web page is (always a
+    still dot with animations off), a red dot when it needs the user, which
+    also brings the chat to the front, and a still dot after a turn that ran
+    unseen ended or failed. The label and the chat's card say the same in
+    words, and "needs your OK" is announced once. A folded or hidden dock
+    stops the ring.
   - Bottom-bar tabs (`mobileOrder`): Home, Library, Playlists, Online, Settings.
     Settings (`/settings`, `footer: true`) is the last shell branch. Its root
     page is a tab like the others (full dock, Settings lit, menu button; no

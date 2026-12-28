@@ -56,6 +56,11 @@ view-state lifecycle, markdown answer rendering, composer/pickers, action cards,
     to come back to. The answer goes on and the chat stays in the history.
   A "Go to" from a song in an answer first leaves the chat (`leaveRootPages`)
   and closes the player panel it may have been opened over.
+  While it waits there, its entry says what the turn is doing
+  (`minimisedChatProvider`): answering, needs your OK, and, only for a turn
+  that ran after the page started to leave and was not stopped, answered or
+  failed until the chat is opened. A permission that expired may stay red
+  until then, and an answer that ends while `ChatReturn` lives marks nothing.
 - **Breakpoint hand-over (`AppShell._syncChatPlace` in `lib/src/shell/ui/app_shell.dart`):**
   When crossing `KBreakpoints.desktop` (`1200`), the shell moves an open chat
   between the right panel and `/chat` automatically without losing session or

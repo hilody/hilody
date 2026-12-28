@@ -1,10 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:logging/logging.dart';
 
+import '../../../l10n/gen/app_localizations.dart';
 import '../../ai/state/chat_return.dart';
 import '../../ai/state/chat_view/page_suggestions.dart';
 import '../../ai/ui/play_context_label_sync.dart';
@@ -34,6 +37,8 @@ import 'chat_place_sync.dart';
 import 'desktop_shell.dart';
 import 'mobile_shell.dart';
 import 'playback_notice_listener.dart';
+
+final _log = Logger('AppShell');
 
 /// Frame around every page. The single place that picks Desktop or Mobile.
 class AppShell extends ConsumerStatefulWidget {
@@ -103,7 +108,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       _history = NavHistory(router);
       // Keeps the list computed while a page covers the shell and its widgets
       // sleep.
-      _minimised = ref.listenManual(minimisedItemsProvider, (_, _) {});
+      _minimised = ref.listenManual(minimisedItemsProvider, _announceNeedsUser);
       ref.listenManual(offlineTabShownProvider, (_, shown) {
         _history!.gone = shown ? null : _offlineLocation;
         if (!shown) _leaveGoneTab();
@@ -114,6 +119,34 @@ class _AppShellState extends ConsumerState<AppShell> {
       _router = router..routerDelegate.addListener(_onRoute);
       _syncChatPageLocation();
     }
+  }
+
+  /// Says once that the chat waiting in the button needs the user. One that
+  /// already waited as the user left is not news.
+  void _announceNeedsUser(
+    List<MinimisedItem>? before,
+    List<MinimisedItem> items,
+  ) {
+    MinimisedStatus? waiting(List<MinimisedItem>? list) => list
+        ?.where((i) => i.kind == MinimisedKind.chat && i.minimised)
+        .firstOrNull
+        ?.status;
+    final was = waiting(before);
+    if (!mounted ||
+        was == null ||
+        was == MinimisedStatus.needsUser ||
+        waiting(items) != MinimisedStatus.needsUser) {
+      return;
+    }
+    unawaited(
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        AppLocalizations.of(context).appMinimisedNeedsUserAnnounce,
+        Directionality.of(context),
+      ).catchError((Object e) {
+        _log.fine('announce failed: ${e.runtimeType}');
+      }),
+    );
   }
 
   static final _offlineLocation = LibraryLocations.list(LibraryTab.offline);

@@ -14,6 +14,7 @@ import '../../ai/ui/support/chat_ui_support.dart';
 import '../../database/support/test_db.dart';
 import '../../library/home/data/home_fixture.dart';
 import 'bubble_support.dart';
+import 'minimised_support.dart' show settleFrames;
 
 final routePage = find.byType(MobileNowPlaying);
 
@@ -107,7 +108,8 @@ Future<void> goToFromMenu(
       matching: find.text(name),
     ),
   );
-  await tester.pumpAndSettle();
+  // Bounded: the ring of a busy chat left in the round button never settles.
+  await settleFrames(tester);
 }
 
 /// A page that asks before it drops what was typed, as the tag editor does.

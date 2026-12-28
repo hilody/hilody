@@ -67,5 +67,11 @@
   "appMinimisedShowCards": "Xem thẻ",
   "appMinimisedOpen": "{count} mục đang mở",
   "appMinimisedCount": "{count} mục đang thu nhỏ",
-  "appMinimisedCloseAll": "Đóng tất cả"
+  "appMinimisedCloseAll": "Đóng tất cả",
+  "appMinimisedAnswering": "Đang trả lời",
+  "appMinimisedNeedsUser": "Cần cho phép",
+  "appMinimisedAnswered": "Đã trả lời",
+  "appMinimisedFailed": "Có lỗi",
+  "appMinimisedCountDetail": "{name}, {detail}, {count} mục đang thu nhỏ",
+  "appMinimisedNeedsUserAnnounce": "Trò chuyện AI cần bạn cho phép"
 }

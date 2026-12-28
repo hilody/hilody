@@ -55,9 +55,14 @@ String minimisedName(AppLocalizations l10n, MinimisedItem item) =>
 
 /// What is said of it besides its name; null when nothing is.
 String? minimisedDetail(AppLocalizations l10n, MinimisedItem item) =>
-    item.status == MinimisedStatus.gone
-    ? l10n.pluginsWebTapReload
-    : item.detail;
+    switch (item.status) {
+      MinimisedStatus.gone => l10n.pluginsWebTapReload,
+      MinimisedStatus.answering => l10n.appMinimisedAnswering,
+      MinimisedStatus.needsUser => l10n.appMinimisedNeedsUser,
+      MinimisedStatus.answered => l10n.appMinimisedAnswered,
+      MinimisedStatus.failed => l10n.appMinimisedFailed,
+      MinimisedStatus.idle => item.detail,
+    };
 
 String minimisedCloseLabel(AppLocalizations l10n, MinimisedKind kind) =>
     switch (kind) {

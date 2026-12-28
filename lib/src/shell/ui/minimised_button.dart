@@ -33,6 +33,8 @@ class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
 
   static const double _badgeInset = 3;
 
+  static const double _ring = 50;
+
   final _node = FocusNode(debugLabel: 'minimised button');
   Timer? _unname;
 
@@ -103,13 +105,38 @@ class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
             items.where((i) => i.minimised).lastOrNull ?? items.lastOrNull,
       ),
     );
+    // The chat's own mark shows also while a web page is in front of it.
+    final chat = ref.watch(
+      minimisedItemsProvider.select(
+        (items) => items
+            .where((i) => i.kind == MinimisedKind.chat && i.minimised)
+            .firstOrNull,
+      ),
+    );
     if (item == null) return const SizedBox.square(dimension: dockButton);
+    final scheme = Theme.of(context).colorScheme;
+    final still = MediaQuery.disableAnimationsOf(context);
+    final status = chat?.status;
+    // A ring around a web page would look like the page loading.
+    final ring =
+        !still &&
+        status == MinimisedStatus.answering &&
+        item.kind == MinimisedKind.chat;
+    final dot = switch (status) {
+      MinimisedStatus.needsUser => scheme.error,
+      MinimisedStatus.answering => ring ? null : scheme.primary,
+      MinimisedStatus.answered || MinimisedStatus.failed => scheme.primary,
+      MinimisedStatus.idle || MinimisedStatus.gone || null => null,
+    };
     final l10n = AppLocalizations.of(context);
     final many = count > 1;
     final name = minimisedName(l10n, item);
     final detail = minimisedDetail(l10n, item);
+    final word = chat == null ? null : minimisedDetail(l10n, chat);
     final label = many
-        ? l10n.appMinimisedCount(count)
+        ? word == null
+              ? l10n.appMinimisedCount(count)
+              : l10n.appMinimisedCountDetail(l10n.appAiChat, word, count)
         : detail == null
         ? l10n.appMinimisedLabel(name)
         : l10n.appMinimisedLabelDetail(name, detail);
@@ -159,6 +186,39 @@ class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
                       ),
                     ),
                   ),
+                  if (ring)
+                    Positioned.fill(
+                      key: const ValueKey('minimised-ring'),
+                      child: IgnorePointer(
+                        // Its frames repaint nothing else of the dock.
+                        child: RepaintBoundary(
+                          child: Center(
+                            child: KSpinner(
+                              size: _ring,
+                              strokeWidth: 3,
+                              color: scheme.primary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (dot != null)
+                    PositionedDirectional(
+                      key: const ValueKey('minimised-dot'),
+                      top: _Dot.inset,
+                      start: _Dot.inset,
+                      child: IgnorePointer(
+                        child: ExcludeSemantics(
+                          child: RepaintBoundary(
+                            child: _Dot(
+                              color: dot,
+                              breathing:
+                                  !still && status == MinimisedStatus.answering,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   if (many)
                     PositionedDirectional(
                       top: _badgeInset,
@@ -196,6 +256,80 @@ class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
       ),
     );
   }
+}
+
+/// The mark of what the chat's answer is doing; [breathing] while it is being
+/// written and the ring cannot say so.
+class _Dot extends StatefulWidget {
+  const _Dot({required this.color, required this.breathing});
+
+  static const double inset = 4;
+
+  static const double _size = 10;
+
+  /// Keeps it apart from the icon under it.
+  static const double _gap = 2;
+
+  final Color color;
+  final bool breathing;
+
+  @override
+  State<_Dot> createState() => _DotState();
+}
+
+class _DotState extends State<_Dot> with SingleTickerProviderStateMixin {
+  // One breath is out and back.
+  late final _breath = AnimationController(
+    vsync: this,
+    duration: KMotion.streamingDots ~/ 2,
+  );
+  late final _opacity = _breath.drive(Tween(begin: 1.0, end: 0.25));
+
+  void _sync() {
+    if (widget.breathing) {
+      if (!_breath.isAnimating) _breath.repeat(reverse: true);
+    } else {
+      _breath.value = 0;
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(_Dot old) {
+    super.didUpdateWidget(old);
+    _sync();
+  }
+
+  @override
+  void dispose() {
+    _breath.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: _opacity,
+    child: SizedBox.square(
+      dimension: _Dot._size,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: widget.color,
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: Theme.of(context).colorScheme.surfaceContainerHigh,
+              spreadRadius: _Dot._gap,
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class _Name extends StatelessWidget {

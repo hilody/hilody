@@ -219,6 +219,26 @@ class AppLocalizationsVi extends AppLocalizations {
   String get appMinimisedCloseAll => 'Đóng tất cả';
 
   @override
+  String get appMinimisedAnswering => 'Đang trả lời';
+
+  @override
+  String get appMinimisedNeedsUser => 'Cần cho phép';
+
+  @override
+  String get appMinimisedAnswered => 'Đã trả lời';
+
+  @override
+  String get appMinimisedFailed => 'Có lỗi';
+
+  @override
+  String appMinimisedCountDetail(String name, String detail, int count) {
+    return '$name, $detail, $count mục đang thu nhỏ';
+  }
+
+  @override
+  String get appMinimisedNeedsUserAnnounce => 'Trò chuyện AI cần bạn cho phép';
+
+  @override
   String get scanSetupWelcomeTitle => 'Chào mừng đến Hilody';
 
   @override

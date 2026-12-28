@@ -112,5 +112,12 @@
   "@appMinimisedOpen": {"placeholders": {"count": {"type": "int"}}},
   "appMinimisedCount": "{count} items minimised",
   "@appMinimisedCount": {"placeholders": {"count": {"type": "int"}}},
-  "appMinimisedCloseAll": "Close all"
+  "appMinimisedCloseAll": "Close all",
+  "appMinimisedAnswering": "Answering",
+  "appMinimisedNeedsUser": "Needs your OK",
+  "appMinimisedAnswered": "Answered",
+  "appMinimisedFailed": "Failed",
+  "appMinimisedCountDetail": "{name}, {detail}, {count} items minimised",
+  "@appMinimisedCountDetail": {"placeholders": {"name": {"type": "String"}, "detail": {"type": "String"}, "count": {"type": "int"}}},
+  "appMinimisedNeedsUserAnnounce": "AI chat needs your OK"
 }
