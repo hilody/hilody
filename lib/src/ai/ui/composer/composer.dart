@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show precisionErrorTolerance;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
@@ -46,9 +47,13 @@ final _log = Logger('ai.composer');
 /// `composerViewProvider`); the field is always editable unless the chat's
 /// plugin is gone.
 class Composer extends StatelessWidget {
-  const Composer({super.key, this.showPromptChips = false});
+  const Composer({super.key, this.showPromptChips = false, this.noticeScroll});
 
   final bool showPromptChips;
+
+  /// The notice card's scroll position, which says whether the card got the
+  /// room it needs.
+  final ScrollController? noticeScroll;
 
   @override
   Widget build(BuildContext context) {
@@ -80,6 +85,7 @@ class Composer extends StatelessWidget {
               controller: controller,
               focusNode: focus,
               cramped: cramped,
+              noticeScroll: noticeScroll,
               // With the prompt chips' row and its gap on top.
               showPromptChips:
                   showPromptChips &&
@@ -98,6 +104,7 @@ class _ComposerBox extends ConsumerStatefulWidget {
     required this.focusNode,
     required this.showPromptChips,
     required this.cramped,
+    required this.noticeScroll,
   });
 
   final ComposerTextController controller;
@@ -106,6 +113,8 @@ class _ComposerBox extends ConsumerStatefulWidget {
 
   /// Too low for the open box: the one-line form, still live.
   final bool cramped;
+
+  final ScrollController? noticeScroll;
 
   @override
   ConsumerState<_ComposerBox> createState() => _ComposerBoxState();
@@ -268,18 +277,26 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox>
         return;
       }
     }
-    _makeRoomForNotice();
+    // A busy send left no new note: the keyboard stays.
+    if (result is! SendBusy) _makeRoomForNotice();
   }
 
-  /// The one-line form over a keyboard leaves the notice card no height:
-  /// close the keyboard, or a refused send would look like nothing happened.
+  /// Close the keyboard when it leaves the notice card less than it needs, or
+  /// a refused send would look like nothing happened. Read after the frame
+  /// that lays the card out: a card cut short has something left to scroll.
   void _makeRoomForNotice() {
-    if (mounted &&
-        widget.cramped &&
-        _keyboard > 0 &&
-        ref.read(composerViewProvider).notice != null) {
-      widget.focusNode.unfocus();
-    }
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        final card = widget.noticeScroll;
+        if (mounted &&
+            _keyboard > 0 &&
+            card != null &&
+            card.hasClients &&
+            card.position.maxScrollExtent > precisionErrorTolerance) {
+          widget.focusNode.unfocus();
+        }
+      })
+      ..ensureVisualUpdate();
   }
 
   void _stop() {

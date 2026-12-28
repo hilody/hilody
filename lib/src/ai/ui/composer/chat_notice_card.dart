@@ -71,7 +71,10 @@ typedef _Content = ({
 ///
 /// A card with no × goes only when its reason does.
 class ChatNoticeCard extends ConsumerWidget {
-  const ChatNoticeCard({super.key});
+  const ChatNoticeCard({super.key, this.scroll});
+
+  /// Scrolls the card when it is cut short; the composer reads it.
+  final ScrollController? scroll;
 
   static const double _iconSize = 32;
   static const double _buttonPad = 14;
@@ -143,6 +146,7 @@ class ChatNoticeCard extends ConsumerWidget {
       borderRadius: KRadius.lg,
       // In a short window the card scrolls inside the room it has.
       child: SingleChildScrollView(
+        controller: scroll,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 56),
           child: Padding(

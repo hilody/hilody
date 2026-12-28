@@ -946,6 +946,114 @@ void main() {
       await tester.pumpAndSettle();
       expect(byIconButton('Dismiss').hitTestable(), findsOneWidget);
       expect(find.text('hello'), findsOneWidget);
+
+      // Busy again with that card still up and cut short: the keyboard stays.
+      setup.session.sendResult = const SendBusy();
+      focus.requestFocus();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 290);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Send').hitTestable());
+      await tester.pump();
+      expect(focus.hasFocus, isTrue);
+    });
+
+    // [height] is what the chat keeps above the keyboard.
+    Future<TextField> refusedOverKeyboard(
+      WidgetTester tester, {
+      required double width,
+      required double height,
+      double scale = 1,
+      String text = 'hello',
+      bool again = false,
+    }) async {
+      // Tall enough that closing it gives every card below its whole height.
+      const keyboard = 360.0;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final list = await pumpChatList(tester, size: Size(width, 1000));
+      list.container
+          .read(fakeChatBindingProvider.notifier)
+          .set(installId: 'p1', model: 'm1');
+      list.container
+          .read(fakeChatReadinessProvider.notifier)
+          .set(const ChatReady());
+      await tester.enterText(find.byType(TextField), text);
+      final field = tester.widget<TextField>(find.byType(TextField));
+      const selection = TextSelection(baseOffset: 1, extentOffset: 3);
+      field.controller!.selection = selection;
+      list.session.sendResult = const SendOversize([AiVariable.queue]);
+      Future<void> send() async {
+        tester.view.physicalSize = Size(width, height + keyboard);
+        tester.view.viewInsets = const FakeViewPadding(bottom: keyboard);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Send').hitTestable());
+        await tester.pump();
+      }
+
+      await send();
+      if (again) {
+        // The card is still there; the keyboard comes back over it.
+        tester.view.viewInsets = FakeViewPadding.zero;
+        await tester.pumpAndSettle();
+        field.focusNode!.requestFocus();
+        await tester.pump();
+        await send();
+      }
+      return field;
+    }
+
+    void expectWholeCard(WidgetTester tester) {
+      final card = find.byType(ChatNoticeCard);
+      final scroll = tester.state<ScrollableState>(
+        find.descendant(of: card, matching: find.byType(Scrollable)),
+      );
+      expect(scroll.position.maxScrollExtent, 0);
+      expect(
+        find
+            .descendant(of: card, matching: find.byType(Text))
+            .first
+            .hitTestable(),
+        findsOneWidget,
+      );
+      expect(byIconButton('Dismiss').hitTestable(), findsOneWidget);
+    }
+
+    for (final (width, height, scale, text, again) in [
+      (800.0, 128.0, 1.0, 'hello', false),
+      (800.0, 128.0, 1.0, 'hello', true),
+      (800.0, 160.0, 1.0, 'a\nb\nc', false),
+      (360.0, 300.0, 2.0, 'a\nb\nc\nd\ne\nf', false),
+    ]) {
+      testWidgets('a card cut short closes the keyboard: $width × $height, '
+          'text ×$scale, ${text.split('\n').length} lines'
+          '${again ? ', refused again' : ''}', (tester) async {
+        final field = await refusedOverKeyboard(
+          tester,
+          width: width,
+          height: height,
+          scale: scale,
+          text: text,
+          again: again,
+        );
+        expect(field.focusNode!.hasFocus, isFalse);
+        // The keyboard goes with the focus.
+        tester.view.viewInsets = FakeViewPadding.zero;
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expectWholeCard(tester);
+        expect(field.controller!.text, text);
+        expect(
+          field.controller!.selection,
+          const TextSelection(baseOffset: 1, extentOffset: 3),
+        );
+      });
+    }
+
+    testWidgets('a card that fits keeps the keyboard', (tester) async {
+      final field = await refusedOverKeyboard(tester, width: 800, height: 500);
+      await tester.pumpAndSettle();
+      expect(field.focusNode!.hasFocus, isTrue);
+      expectWholeCard(tester);
     });
 
     testWidgets('a suggested chip attaches on tap and its × removes it', (

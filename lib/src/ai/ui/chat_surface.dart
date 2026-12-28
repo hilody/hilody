@@ -38,6 +38,9 @@ class ChatSurface extends ConsumerStatefulWidget {
 class _ChatSurfaceState extends ConsumerState<ChatSurface> {
   late final ChatViewNotifier _view;
 
+  /// Shared by the notice card and the composer under it.
+  final _noticeScroll = ScrollController();
+
   @override
   void initState() {
     super.initState();
@@ -74,6 +77,7 @@ class _ChatSurfaceState extends ConsumerState<ChatSurface> {
         // its `UnmountedRefException` (an `Exception`, not exported).
       }
     });
+    _noticeScroll.dispose();
     super.dispose();
   }
 
@@ -108,11 +112,14 @@ class _ChatSurfaceState extends ConsumerState<ChatSurface> {
               // Both are floors: the floating player stands above them.
               bottom: composer
                   ? KFloatingFloor(
-                      child: Composer(showPromptChips: hasMessages),
+                      child: Composer(
+                        showPromptChips: hasMessages,
+                        noticeScroll: _noticeScroll,
+                      ),
                     )
                   : null,
               floating: composer
-                  ? const KFloatingFloor(child: ChatNoticeCard())
+                  ? KFloatingFloor(child: ChatNoticeCard(scroll: _noticeScroll))
                   : null,
             ),
           ),

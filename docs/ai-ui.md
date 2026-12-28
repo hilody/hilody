@@ -187,6 +187,9 @@ so swaps are seamless:
     shells, with the field and Send / Stop live, no animation; the prompt chips
     and the chips above the field step aside and return with the room. The
     prompt chips also step aside when the box and their row do not both fit.
+    After a refused send the keyboard closes when the notice card, laid out
+    over it, is cut short (its scroll view has something left to scroll), in
+    either form of the box; a card that fits, or a busy send, keeps it.
   - **Scroll on send:** a user message newer than the last row shown takes the
     message list to the end, following again (an older page adds nothing
     after that row).
