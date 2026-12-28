@@ -212,7 +212,7 @@ class _CardsState extends ConsumerState<_Cards> {
                           if (_settling == null) _leave();
                         },
                         child: AbsorbPointer(
-                          absorbing: _settling != null,
+                          absorbing: false,
                           child: SingleChildScrollView(
                             reverse: true,
                             child: Column(

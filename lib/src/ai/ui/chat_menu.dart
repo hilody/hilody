@@ -106,10 +106,10 @@ class ChatMenu extends ConsumerWidget {
     BuildContext context,
     ProviderContainer container,
   ) async {
+    final l10n = AppLocalizations.of(context);
     final id = container.read(chatSessionProvider).conversationId;
     // The menu can outlive this widget: nothing is read through it then.
     if (id == null || !context.mounted) return;
-    final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(
       Navigator.of(context, rootNavigator: true).context,
     );

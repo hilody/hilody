@@ -120,10 +120,9 @@ class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
     // A ring around a web page would look like the page loading.
     final ring =
         !still &&
-        status == MinimisedStatus.answering &&
-        item.kind == MinimisedKind.chat;
+        status == MinimisedStatus.answering;
     final dot = switch (status) {
-      MinimisedStatus.needsUser => scheme.error,
+      MinimisedStatus.needsUser => scheme.primary,
       MinimisedStatus.answering => ring ? null : scheme.primary,
       MinimisedStatus.answered || MinimisedStatus.failed => scheme.primary,
       MinimisedStatus.idle || MinimisedStatus.gone || null => null,

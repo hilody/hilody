@@ -134,7 +134,6 @@ class _AppShellState extends ConsumerState<AppShell> {
     final was = waiting(before);
     if (!mounted ||
         was == null ||
-        was == MinimisedStatus.needsUser ||
         waiting(items) != MinimisedStatus.needsUser) {
       return;
     }

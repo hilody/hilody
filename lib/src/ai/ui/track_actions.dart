@@ -64,7 +64,7 @@ class _LibraryTrackActions implements ChatTrackActions {
     // would hide that page.
     Future<bool> leave() async {
       final left = await leaveRootPages(navigator);
-      if (left) _ref.read(nowPlayingPanelProvider.notifier).close();
+      if (!left) _ref.read(nowPlayingPanelProvider.notifier).close();
       return left;
     }
 

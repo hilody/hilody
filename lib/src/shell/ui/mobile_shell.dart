@@ -442,7 +442,7 @@ class _MobileShellState extends ConsumerState<MobileShell>
                 // and no web page or chat over the app.
                 enabled:
                     showBar &&
-                    !chatOnItsWay &&
+                    (!chatOnItsWay || showBar) &&
                     !media.accessibleNavigation &&
                     media.viewInsets.bottom == 0 &&
                     !KMorphSheet.isUpOf(context),

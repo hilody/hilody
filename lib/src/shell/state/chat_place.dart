@@ -76,9 +76,7 @@ class MinimisedChat extends Notifier<MinimisedItem?> {
     }
     // A Stop may show its debt, and settle it, before the turn has ended.
     _stopped = running && (_stopped || stopDebt);
-    if (place == ChatPlace.open || _stopped) {
-      _unseen = false;
-    } else if (running) {
+    if (_stopped || running && place == ChatPlace.minimised) {
       _unseen = true;
     }
     final loaded = id == null
