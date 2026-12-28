@@ -224,6 +224,15 @@ Future<AddFolderResult> addRemoteLibraryFolder(
   );
   db.notifyUpdates({const TableUpdate('tracks')});
   await clearRemoteScanNodes(db, sourceId, folderKey);
+  // A checkpoint from before a removal: its songs were hidden since, so the
+  // folder counts as unfinished until a scan lists it again.
+  await db.customStatement(
+    'UPDATE source_mounts SET scan_cursor=json_set(scan_cursor,'
+    r"'$.partial',json_insert("
+    r"COALESCE(json_extract(scan_cursor,'$.partial'),'[]'),'$[#]',?)) "
+    'WHERE source_id=? AND json_valid(scan_cursor)',
+    [folderKey, sourceId],
+  );
   return FolderAdded((
     folderId: added.id,
     updatedAt: added.updatedAt,
