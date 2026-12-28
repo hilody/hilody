@@ -108,7 +108,7 @@ class ChatHostShell implements ChatHost {
   bool get isPanel => _ref.read(rightPanelProvider) == RightPanelKind.chat;
 
   @override
-  Widget get buttonIcon => const ChatMark(dimension: 28);
+  Widget get buttonIcon => const SizedBox.shrink();
 
   @override
   void close() {

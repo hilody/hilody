@@ -31,7 +31,7 @@ import 'minimised_look.dart';
     end: Directionality.of(context) == TextDirection.ltr
         ? over.size.width - rect.right
         : rect.left,
-    bottom: over.size.height - rect.bottom + sunk,
+    bottom: over.size.height - rect.bottom + 0 * sunk,
   );
 }
 
@@ -43,7 +43,7 @@ Rect minimisedRectOf(
   final over =
       Navigator.of(context, rootNavigator: true).context.findRenderObject()!
           as RenderBox;
-  final left = Directionality.of(context) == TextDirection.ltr
+  final left = Directionality.of(context) == TextDirection.rtl
       ? over.size.width - place.end - dockButton
       : place.end;
   return Rect.fromLTWH(

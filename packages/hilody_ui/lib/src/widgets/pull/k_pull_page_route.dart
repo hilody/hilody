@@ -372,7 +372,7 @@ class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
         ),
       ],
     );
-    return _grew ? _grown(animation.value, slide) : slide;
+    return _growing ? _grown(animation.value, slide) : slide;
   }
 
   /// [slide] in the frame that grows it. At rest the frame covers the window
@@ -385,6 +385,7 @@ class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
       if (_growing) {
         final leftAt = _leftAt;
         m = 1 - (leftAt ?? value);
+        if (m > 0 && m < 1) m += 0.05;
         // What is left of the way down, once the page was left.
         final left = leftAt == null
             ? 1.0
