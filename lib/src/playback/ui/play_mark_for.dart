@@ -67,6 +67,15 @@ final isWaitingForSoundProvider = Provider<bool>(
   ),
 );
 
+/// Turning covers (the turntable's labels, the floating pill's) move: there is
+/// a song and sound plays.
+final coverTurningProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(isPlayingProvider) &&
+      !ref.watch(isWaitingForSoundProvider) &&
+      ref.watch(hasCurrentTrackProvider),
+);
+
 /// The mark of a row's cover or number column. Only the [current] row asks
 /// the player (play / pause and loading); any other row returns without
 /// watching, so a state change rebuilds the one row that shows it.

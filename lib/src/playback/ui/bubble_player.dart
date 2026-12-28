@@ -11,6 +11,7 @@ import 'bubble_preview.dart';
 import 'bubble_progress_ring.dart';
 import 'current_track_cover.dart';
 import 'flight_source.dart';
+import 'play_mark_for.dart';
 import 'play_pause_button.dart';
 import 'small_player_swap_state.dart';
 import 'stop_and_clear.dart';
@@ -87,16 +88,17 @@ class _BubblePlayerState extends ConsumerState<BubblePlayer> {
     final int fade =
         ref.watch(bubbleFadeTryProvider) ?? ref.watch(bubbleFadeProvider);
     final flying = ref.watch(smallPlayerSwapProvider.select((f) => f != null));
-    final flight = ref.watch(pillFlightProvider)
-      ..look = FlightLook(
-        coverRadius: const BorderRadius.all(
-          Radius.circular(KPillGeometry.cover / 2),
-        ),
-        playIconSize: KIconSize.md,
-        plainPlay: true,
-        prominentNext: false,
-        nextIconSize: KIconSize.md,
-      );
+    final flight = ref.watch(pillFlightProvider);
+    flight.look = FlightLook(
+      coverRadius: const BorderRadius.all(
+        Radius.circular(KPillGeometry.cover / 2),
+      ),
+      playIconSize: KIconSize.md,
+      plainPlay: true,
+      prominentNext: false,
+      nextIconSize: KIconSize.md,
+      coverTurn: () => coverTurnAt(flight.key(FlightPiece.cover)),
+    );
     final pill = KFloatingPill(
       controller: ref.watch(bubblePillProvider),
       floor: widget.floor,
@@ -120,10 +122,7 @@ class _BubblePlayerState extends ConsumerState<BubblePlayer> {
         key: ref.watch(smallPlayerAnchorsProvider).pillCover,
         child: KeyedSubtree(
           key: flight.key(FlightPiece.cover),
-          child: const CurrentTrackCover(
-            dimension: KPillGeometry.cover,
-            circle: true,
-          ),
+          child: const _TurningCover(),
         ),
       ),
       actions: [
@@ -149,6 +148,40 @@ class _BubblePlayerState extends ConsumerState<BubblePlayer> {
         ),
       ],
     );
-    return Opacity(opacity: flying ? 0 : 1, child: pill);
+    // Around the pill, so that a turn going on or off does not build it.
+    final turner = Consumer(
+      child: pill,
+      builder: (context, ref, pill) {
+        final turning = ref.watch(coverTurningProvider);
+        return ValueListenableBuilder(
+          valueListenable: flight.hidden,
+          child: pill,
+          builder: (context, away, pill) => KRecordTurner(
+            turning: turning,
+            seen: !widget.hidden && !flying && !away,
+            child: pill!,
+          ),
+        );
+      },
+    );
+    return Opacity(opacity: flying ? 0 : 1, child: turner);
   }
+}
+
+/// The pill's cover as it turns. Only the transform changes from frame to
+/// frame: the picture keeps its own layer.
+class _TurningCover extends StatelessWidget {
+  const _TurningCover();
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: ValueListenableBuilder(
+      valueListenable: KRecordTurner.of(context).angle,
+      child: const RepaintBoundary(
+        child: CurrentTrackCover(dimension: KPillGeometry.cover, circle: true),
+      ),
+      builder: (context, angle, cover) =>
+          Transform.rotate(angle: angle, child: cover),
+    ),
+  );
 }

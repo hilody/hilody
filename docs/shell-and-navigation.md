@@ -128,6 +128,11 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     and lands on the progress when sound comes; a pause or error shows the
     progress at once. The button keeps its icon. A new song draws the old arc
     back. With animations off the loading ring is dashed and still.
+  - While sound plays the pill's cover turns at the turntable's speed
+    (`KRecordTurner`, `coverTurningProvider`); it stands where it is on pause,
+    while the pill is hidden or something flies in its place, and with
+    animations off. Flights and the change to the card start and end at its
+    angle; the card stays upright.
   - A hold on the pill's cover walks `bubble_buttons` `none` → `next` → `both`,
     then turns it into the card. Where the card would not be on screen
     (`cardSlotProvider`, filled by `MobileShell`: below Settings, keyboard up,

@@ -704,10 +704,7 @@ class _Turner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final playing =
-        ref.watch(isPlayingProvider) &&
-        !ref.watch(isWaitingForSoundProvider) &&
-        ref.watch(hasCurrentTrackProvider);
+    final playing = ref.watch(coverTurningProvider);
     return ListenableBuilder(
       listenable: Listenable.merge([flight.hidden, records]),
       child: child,

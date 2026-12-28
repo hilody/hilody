@@ -142,8 +142,27 @@ class StripCover extends ConsumerWidget {
         ),
       ],
     );
+    final turn = from?.coverTurn == null && to?.coverTurn == null
+        ? null
+        : coverTurnBetween(from?.coverTurn, to?.coverTurn, t);
+    // The turntable draws its label around the picture; any other turned
+    // cover (the floating pill's) only turns, whatever shape it takes.
+    if (from?.coverPaused != null || to?.coverPaused != null) {
+      return _label(cover, turn!);
+    }
+    final shaped = _shaped(context, cover, radius, round, fade);
+    return turn == null ? shaped : Transform.rotate(angle: turn, child: shaped);
+  }
+
+  /// The cover in the shape the flight has at [t].
+  Widget _shaped(
+    BuildContext context,
+    Widget cover,
+    BorderRadius radius,
+    ArcGeometry? round,
+    ({double depth, double strength}) fade,
+  ) {
     if (round != null) return _round(context, cover, round, radius);
-    if (_turnAt(t) case final turn?) return _label(cover, turn);
     if (fade.depth == 0 || fade.strength == 0) return cover;
     final stops = NowPlayingBleed.fadeStops(fade.depth);
     // Over what flies behind it: the ground is not at hand out here.
@@ -222,7 +241,7 @@ class StripCover extends ConsumerWidget {
   /// The turntable's label: it leaves its record over the first 30 % of the
   /// way and is back on it over the last.
   Widget _label(Widget cover, double turn) {
-    final leaving = from?.coverTurn != null;
+    final leaving = from?.coverPaused != null;
     final look = leaving ? from! : to!;
     return KRecordLabel(
       labelShare: turntableLabelShare,
@@ -232,17 +251,6 @@ class StripCover extends ConsumerWidget {
       angle: turn,
       child: cover,
     );
-  }
-
-  /// How far the flying label is turned: all of its surface's angle there,
-  /// taken the short way, none at the other end.
-  double? _turnAt(double t) {
-    final leaving = from?.coverTurn != null;
-    final turn = leaving ? from!.coverTurn! : to?.coverTurn;
-    if (turn == null) return null;
-    var angle = turn() % (2 * math.pi);
-    if (angle > math.pi) angle -= 2 * math.pi;
-    return angle * (leaving ? 1 - t : t).clamp(0.0, 1.0);
   }
 
   /// The faded share of the cover and how far that fade has come in: it

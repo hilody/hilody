@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/domain/playback_loading.dart';
 import 'package:hilody/src/playback/domain/playback_views.dart';
@@ -11,7 +12,11 @@ import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/small_player_providers.dart';
 import 'package:hilody/src/playback/ui/bubble_player.dart';
 import 'package:hilody/src/playback/ui/bubble_progress_ring.dart';
+import 'package:hilody/src/playback/ui/current_track_cover.dart';
+import 'package:hilody/src/playback/ui/flight_source.dart';
+import 'package:hilody/src/playback/ui/play_mark_for.dart';
 import 'package:hilody/src/playback/ui/play_pause_button.dart';
+import 'package:hilody/src/playback/ui/small_player_swap_state.dart';
 import 'package:hilody/src/playback/ui/track_cover.dart';
 import 'package:hilody/src/playback/ui/transport_buttons.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -22,12 +27,56 @@ import '../support/ui_host.dart';
 
 final _floor = ValueNotifier<double?>(null);
 
-Widget _bubble(List<String> opened) => BubblePlayer(
+Widget _bubble(List<String> opened, {bool hidden = false}) => BubblePlayer(
   onOpen: () => opened.add('open'),
   floor: _floor,
-  hidden: false,
+  hidden: hidden,
   cardShows: () => false,
 );
+
+/// The pill with its cover held still, for the tests of everything else: a
+/// turning cover asks for frames for ever.
+Future<UiHost> _pumpStill(
+  WidgetTester tester,
+  Widget child, {
+  List<Override> overrides = const [],
+}) => pumpWithPlayer(
+  tester,
+  child,
+  overrides: [coverTurningProvider.overrideWithValue(false), ...overrides],
+);
+
+/// The pill over a playing song, never tucking.
+Future<UiHost> _pumpPlaying(WidgetTester tester, {bool hidden = false}) async {
+  final host = await pumpWithPlayer(tester, _bubble([], hidden: hidden));
+  await host.run(
+    tester,
+    () => host.container.read(bubbleHideAfterProvider.notifier).set(0),
+  );
+  await _frames(tester);
+  return host;
+}
+
+Future<void> _frames(WidgetTester tester) async {
+  for (var i = 0; i < 5; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+double _turn(WidgetTester tester) =>
+    KRecordTurner.of(tester.element(find.byType(TrackCover))).angle.value;
+
+Future<void> _expectTurning(WidgetTester tester) async {
+  final at = _turn(tester);
+  await _frames(tester);
+  expect(_turn(tester), greaterThan(at));
+}
+
+Future<void> _expectStill(WidgetTester tester) async {
+  final at = _turn(tester);
+  await _frames(tester);
+  expect(_turn(tester), at);
+}
 
 final _close = find.byIcon(KIcons.close);
 
@@ -48,11 +97,85 @@ PlaybackPosition _at(int second, {int entry = 1}) => PlaybackPosition(
 );
 
 void main() {
+  testWidgets('the cover turns while the song plays and stands where it is '
+      'on pause; only its picture moves', (tester) async {
+    final host = await _pumpPlaying(tester);
+    Rect? measured() =>
+        host.container.read(pillFlightProvider).rectOf(FlightPiece.cover);
+    final rect = measured()!;
+    final rebuilt = <Type>[];
+    debugOnRebuildDirtyWidget = (element, _) =>
+        rebuilt.add(element.widget.runtimeType);
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+
+    await _expectTurning(tester);
+    debugOnRebuildDirtyWidget = null;
+    expect(rebuilt, isNot(contains(BubblePlayer)));
+    expect(rebuilt, isNot(contains(KFloatingPill)));
+    expect(rebuilt, isNot(contains(BubbleProgressRing)));
+    expect(rebuilt, isNot(contains(CurrentTrackCover)));
+    // What flights and swaps measure stands still under the turning picture.
+    expect(_turn(tester), isNot(0));
+    expect(measured(), rect);
+    expect(rect.size, const Size.square(KPillGeometry.cover));
+
+    await host.run(tester, host.h.c.pause);
+    final paused = _turn(tester);
+    expect(paused, isNot(0));
+    await _expectStill(tester);
+    await host.run(tester, host.h.c.playPause);
+    await _expectTurning(tester);
+    expect(_turn(tester), greaterThan(paused));
+  });
+
+  testWidgets('a hidden pill, or one a flight draws, stands still', (
+    tester,
+  ) async {
+    final host = await _pumpPlaying(tester);
+    final flight = host.container.read(pillFlightProvider);
+    await _expectTurning(tester);
+    flight.hide();
+    await tester.pump();
+    await _expectStill(tester);
+    flight.show();
+    await tester.pump();
+    await _expectTurning(tester);
+
+    // A change to the card takes the angle the pill has with it.
+    final at = _turn(tester);
+    final swap = host.container.read(smallPlayerSwapProvider.notifier);
+    await host.run(tester, () async {
+      swap.start(SmallPlayer.card, animate: true);
+    });
+    final turn = host.container.read(smallPlayerSwapProvider)!.turn;
+    expect(turn, greaterThanOrEqualTo(at));
+    expect(turn, _turn(tester));
+    await _expectStill(tester);
+    swap.end();
+    await tester.pump();
+    await _expectTurning(tester);
+  });
+
+  testWidgets('a pill that is hidden does not turn', (tester) async {
+    await _pumpPlaying(tester, hidden: true);
+    expect(_turn(tester), 0);
+    await _expectStill(tester);
+  });
+
+  testWidgets('reduced motion: the cover stands still', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await _pumpPlaying(tester);
+    await _expectStill(tester);
+    expect(_turn(tester), 0);
+  });
+
   testWidgets('cover, play and ✕; the setting adds Next, then Previous', (
     tester,
   ) async {
     final opened = <String>[];
-    final host = await pumpWithPlayer(tester, _bubble(opened));
+    final host = await _pumpStill(tester, _bubble(opened));
     double x(Finder f) => tester.getCenter(f).dx;
     expect(find.byType(NextButton), findsNothing);
     expect(find.byType(PreviousButton), findsNothing);
@@ -93,14 +216,14 @@ void main() {
         return null;
       },
     );
-    final host = await pumpWithPlayer(tester, _bubble([]));
+    final host = await _pumpStill(tester, _bubble([]));
     await host.tap(tester, _close);
     expect(host.h.c.queueState.items, isEmpty);
     expect(said, ['Playback stopped']);
   });
 
   testWidgets('a failing clear keeps the queue and the pill', (tester) async {
-    final host = await pumpWithPlayer(tester, _bubble([]));
+    final host = await _pumpStill(tester, _bubble([]));
     await host.run(tester, () async {
       await host.h.db.customStatement(
         'CREATE TRIGGER no_delete BEFORE DELETE ON queue_entries '
@@ -116,7 +239,7 @@ void main() {
   testWidgets(
     'the place is written when the finger lifts, not while it drags',
     (tester) async {
-      final host = await pumpWithPlayer(tester, _bubble([]));
+      final host = await _pumpStill(tester, _bubble([]));
       final key = bubblePlaceSetting.key;
       final g = await tester.startGesture(
         tester.getCenter(find.byType(TrackCover)),
@@ -137,7 +260,7 @@ void main() {
       'quiet position asks for no frame', (tester) async {
     final positions = StreamController<PlaybackPosition>();
     addTearDown(positions.close);
-    final host = await pumpWithPlayer(
+    final host = await _pumpStill(
       tester,
       _bubble([]),
       overrides: [
@@ -206,7 +329,7 @@ void main() {
 
     /// The pill at a quarter of the song, at rest.
     Future<UiHost> pump(WidgetTester tester) async {
-      final host = await pumpWithPlayer(
+      final host = await _pumpStill(
         tester,
         _bubble([]),
         overrides: [
@@ -330,7 +453,7 @@ void main() {
   });
 
   testWidgets('a held button shows its tooltip', (tester) async {
-    await pumpWithPlayer(tester, _bubble([]));
+    await _pumpStill(tester, _bubble([]));
     await tester.longPress(_close);
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Stop playback'), findsOneWidget);

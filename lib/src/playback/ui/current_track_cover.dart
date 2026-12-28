@@ -6,6 +6,7 @@ import '../../media/domain/cover_files.dart';
 import '../../media/domain/track_art.dart';
 import '../state/playback_providers.dart';
 import '../state/track_info_providers.dart';
+import 'flight_source.dart';
 import 'track_cover.dart';
 
 /// The cover of the current song. Whatever its [dimension], the picture is
@@ -39,22 +40,28 @@ class CurrentTrackCover extends ConsumerWidget {
 }
 
 /// The current cover flying between two places, its corners going from
-/// [fromRadius] to [toRadius].
+/// [fromRadius] to [toRadius] and its turn from [fromTurn] to [toTurn]
+/// (radians; upright without one).
 KFlightLayer currentCoverFlight({
   required Rect? Function() from,
   required Rect? Function() to,
   required BorderRadius fromRadius,
   required BorderRadius toRadius,
+  double Function()? fromTurn,
+  double Function()? toTurn,
 }) => KFlightLayer(
   from: from,
   to: to,
-  builder: (context, rect, t) => ClipRRect(
-    borderRadius: BorderRadius.lerp(fromRadius, toRadius, t)!,
-    child: const FittedBox(
-      fit: BoxFit.fill,
-      child: CurrentTrackCover(
-        dimension: KMediaCard.coverSize,
-        radius: BorderRadius.zero,
+  builder: (context, rect, t) => Transform.rotate(
+    angle: coverTurnBetween(fromTurn, toTurn, t),
+    child: ClipRRect(
+      borderRadius: BorderRadius.lerp(fromRadius, toRadius, t)!,
+      child: const FittedBox(
+        fit: BoxFit.fill,
+        child: CurrentTrackCover(
+          dimension: KMediaCard.coverSize,
+          radius: BorderRadius.zero,
+        ),
       ),
     ),
   ),
