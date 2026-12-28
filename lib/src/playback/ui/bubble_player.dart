@@ -27,7 +27,11 @@ class BubblePlayer extends ConsumerStatefulWidget {
     required this.hidden,
     required this.cardShows,
     this.instant = false,
+    this.tint,
   });
+
+  /// The cover's colours on the pill.
+  final KFloatingTint? tint;
 
   /// [hidden] changes without a fade.
   final bool instant;
@@ -95,6 +99,7 @@ class _BubblePlayerState extends ConsumerState<BubblePlayer> {
       floor: widget.floor,
       hidden: widget.hidden,
       instant: widget.instant,
+      tint: widget.tint,
       side: KPillSide.values.byName(place.side.name),
       height: place.height,
       hideAfter: hideAfter == 0 ? null : Duration(seconds: hideAfter),
