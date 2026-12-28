@@ -2,15 +2,20 @@ import 'dart:async';
 
 import 'package:flutter_inappwebview_platform_interface/flutter_inappwebview_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/hilody.dart' show chatHostOverride;
+import 'package:hilody/src/ai/state/chat_view/composer_draft.dart';
 import 'package:hilody/src/platform/state/edge_to_edge_provider.dart';
 import 'package:hilody/src/playback/domain/small_player.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/small_player_providers.dart';
 import 'package:hilody/src/screens/plugins/web/web_page_host.dart';
+import 'package:hilody/src/shell/state/chat_place.dart';
+import 'package:hilody/src/shell/state/minimised_items.dart';
 import 'package:hilody/src/shell/ui/minimised_button.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../ai/ui/support/chat_ui_support.dart';
 import '../../router/online_over_tabs_support.dart';
 import '../../support/fake_web_view.dart';
 import '../../support/icon_button_finders.dart';
@@ -28,6 +33,12 @@ final webPageFinder = find.byType(WebPageView);
 final hitButton = find
     .descendant(of: buttonSlot, matching: find.byType(KIconButton))
     .hitTestable();
+
+/// Whether the keyboard focus is in the button.
+bool get focusInButton =>
+    FocusManager.instance.primaryFocus?.context
+        ?.findAncestorWidgetOfExactType<MinimisedButton>() !=
+    null;
 
 /// What every label of the button ends with.
 final buttonSaid = RegExp(r'minimised$');
@@ -54,7 +65,8 @@ Future<void> settleFrames(WidgetTester tester) async {
 }
 
 /// The whole app on a phone with a current song, the small player as a card
-/// or as a pill resting at the bottom, and a web page to open over it.
+/// or as a pill resting at the bottom, a web page to open over it and a chat
+/// over a fake session.
 class MinimisedRig {
   MinimisedRig(this.tester, this.app, this.web);
 
@@ -75,6 +87,8 @@ class MinimisedRig {
       wide: false,
       width: width,
       overrides: [
+        ...chatUiOverrides(session: FakeChatSession(), pluginIcons: false),
+        chatHostOverride,
         hasCurrentTrackProvider.overrideWith((ref) => song),
         edgeToEdgeProvider.overrideWith(
           () => EdgeToEdgeNotifier(initial: edgeToEdge),
@@ -124,6 +138,20 @@ class MinimisedRig {
     await open(url);
     await minimise();
   }
+
+  /// Puts the chat into the button, with a draft to come back to.
+  Future<void> minimiseChat() async {
+    app.container
+        .read(composerDraftProvider.notifier)
+        .set(const TextEditingValue(text: 'hello'));
+    app.container.read(chatPlaceProvider.notifier).leaveBehind();
+    await settleFrames(tester);
+  }
+
+  /// The kinds of the open things, newest last.
+  List<MinimisedKind> get kinds => [
+    for (final item in app.container.read(minimisedItemsProvider)) item.kind,
+  ];
 
   /// Ends the app with its timers.
   Future<void> end() async {

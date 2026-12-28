@@ -440,6 +440,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 item open} other{{count} items open}}'**
   String appMinimisedOpen(int count);
 
+  /// No description provided for @appMinimisedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} items minimised'**
+  String appMinimisedCount(int count);
+
   /// No description provided for @scanSetupWelcomeTitle.
   ///
   /// In en, this message translates to:

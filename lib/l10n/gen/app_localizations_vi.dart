@@ -211,6 +211,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String appMinimisedCount(int count) {
+    return '$count mục đang thu nhỏ';
+  }
+
+  @override
   String get scanSetupWelcomeTitle => 'Chào mừng đến Hilody';
 
   @override

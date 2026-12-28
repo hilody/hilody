@@ -219,6 +219,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String appMinimisedCount(int count) {
+    return '$count items minimised';
+  }
+
+  @override
   String get scanSetupWelcomeTitle => 'Welcome to Hilody';
 
   @override

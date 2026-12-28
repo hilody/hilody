@@ -7,9 +7,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../../platform/state/edge_to_edge_provider.dart';
-import '../../plugins/domain/package/plugin_kind.dart';
-import '../../screens/plugins/common/plugin_icon.dart';
-import '../../screens/plugins/web/web_page_host.dart';
 import '../state/minimised_items.dart';
 import 'minimised_look.dart';
 
@@ -21,8 +18,7 @@ void showMinimisedCards(
 }) {
   if (ModalRoute.of(context)?.isCurrent == false) return;
   // Taken now: the cards' route is not below the host in the tree.
-  final host = WebPageHost.maybeOf(context);
-  if (host == null) return;
+  final reach = minimisedReachOf(context);
   final scheme = Theme.of(context).colorScheme;
   final route = RawDialogRoute<void>(
     barrierColor: KModalScrim.of(scheme, KModalScrim.deep),
@@ -30,7 +26,7 @@ void showMinimisedCards(
     transitionDuration: MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : KMotion.fast,
-    pageBuilder: (_, _, _) => KModalEscScope(child: _Cards(host)),
+    pageBuilder: (_, _, _) => KModalEscScope(child: _Cards(reach)),
     transitionBuilder: (_, animation, _, child) =>
         FadeTransition(opacity: animation, child: child),
   );
@@ -47,9 +43,9 @@ void showMinimisedCards(
 }
 
 class _Cards extends ConsumerStatefulWidget {
-  const _Cards(this.host);
+  const _Cards(this.reach);
 
-  final WebPageHostState host;
+  final MinimisedReach reach;
 
   @override
   ConsumerState<_Cards> createState() => _CardsState();
@@ -85,14 +81,10 @@ class _CardsState extends ConsumerState<_Cards> {
     route.isCurrent ? navigator.pop() : navigator.removeRoute(route);
   }
 
-  void _open() {
+  void _open(MinimisedKind kind) {
     if (_route?.isCurrent != true) return;
     _leave();
-    if (widget.host.mounted) widget.host.expand();
-  }
-
-  void _close() {
-    if (widget.host.mounted) unawaited(widget.host.close());
+    openMinimised(widget.reach, kind);
   }
 
   @override
@@ -140,8 +132,8 @@ class _CardsState extends ConsumerState<_Cards> {
                       _Card(
                         key: ValueKey(item.id),
                         item: item,
-                        onOpen: _open,
-                        onClose: _close,
+                        onOpen: () => _open(item.kind),
+                        onClose: () => closeMinimised(widget.reach, item.kind),
                       ),
                   ],
                 ),
@@ -170,7 +162,7 @@ class _Card extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final gone = item.status == MinimisedStatus.gone;
-    final close = l10n.pluginsWebClosePage;
+    final close = minimisedCloseLabel(l10n, item.kind);
     return KSwipeActions.remove(
       label: close,
       flingRemoves: true,
@@ -194,16 +186,12 @@ class _Card extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  PluginIcon(
-                    installId: item.id,
-                    kind: PluginKind.streaming,
-                    dimension: 28,
-                  ),
+                  MinimisedIcon(item, dimension: 28),
                   const KGap(KSpace.x3),
                   Expanded(
                     child: KKeptDetailLine(
                       minimisedName(l10n, item),
-                      detail: gone ? l10n.pluginsWebTapReload : item.detail,
+                      detail: minimisedDetail(l10n, item),
                       // A host keeps its end, a sentence its start.
                       keepDetailEnd: !gone,
                     ),

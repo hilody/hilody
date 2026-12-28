@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/ai/ui/chat_page_mobile.dart';
 import 'package:hilody/src/shell/state/minimised_items.dart';
 import 'package:hilody/src/plugins/state/store_ops.dart'
     show pluginIconProvider;
@@ -353,6 +355,78 @@ void main() {
       await rig.end();
     });
   }
+
+  final badge = find.descendant(
+    of: buttonSlot,
+    matching: find.byType(KCoverNumberBadge),
+  );
+
+  for (final style in SmallPlayer.values) {
+    testWidgets('${style.name}: the number shows from two, and a tap then '
+        'opens the cards, not a page', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final rig = await MinimisedRig.pump(tester, style, 400);
+      await rig.openMinimised();
+      expect(badge, findsNothing);
+
+      await rig.minimiseChat();
+      expect(tester.widget<KCoverNumberBadge>(badge).number, 2);
+      expect(find.bySemanticsLabel('2 items minimised'), findsOneWidget);
+
+      // On the badge itself: it takes no touch of the button's.
+      await tester.tapAt(tester.getCenter(badge));
+      await settleFrames(tester);
+      expect(find.text('2 items open'), findsOneWidget);
+      expect(webPageFinder, findsNothing);
+      expect(find.byType(ChatPageMobile), findsNothing);
+      semantics.dispose();
+      await rig.end();
+    });
+  }
+
+  testWidgets('a lone chat: a tap opens it, and it offers its close to a '
+      'screen reader', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final rig = await MinimisedRig.pump(tester, SmallPlayer.card, 400);
+    await rig.minimiseChat();
+    expect(badge, findsNothing);
+    final said = find.semantics.byLabel('AI chat, minimised');
+    expect(said, findsOne);
+
+    await tester.tap(hitButton);
+    await settleFrames(tester);
+    expect(find.byType(ChatPageMobile), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await settleFrames(tester);
+
+    tester.semantics.performAction(
+      said,
+      SemanticsAction.customAction,
+      args: CustomSemanticsAction.getIdentifier(
+        const CustomSemanticsAction(label: 'Close chat'),
+      ),
+    );
+    await settleFrames(tester);
+    expect(buttonSlot, findsNothing);
+    expect(rig.kinds, isEmpty);
+    semantics.dispose();
+    await rig.end();
+  });
+
+  testWidgets('the name of the second thing shows too', (tester) async {
+    final rig = await MinimisedRig.pump(tester, SmallPlayer.card, 400);
+    await rig.openMinimised();
+    await tester.pump(const Duration(seconds: 3));
+    await settleFrames(tester);
+    final chat = find.descendant(
+      of: buttonSlot,
+      matching: find.text('AI chat'),
+    );
+    expect(chat, findsNothing);
+    await rig.minimiseChat();
+    expect(chat, findsOneWidget);
+    await rig.end();
+  });
 
   testWidgets('right to left, the name stands on the other side', (
     tester,

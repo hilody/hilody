@@ -452,6 +452,8 @@ List<Override> chatUiOverrides({
   bool withPlugin = true,
   List<ChatPluginInfo>? plugins,
   DateTime Function()? historyClock,
+  // False for a harness that fakes the plugin icons itself.
+  bool pluginIcons = true,
 }) => [
   chatSessionProvider.overrideWith(() => session),
   aiSkillsProvider.overrideWith((ref) async => ref.watch(fakeSkillsProvider)),
@@ -475,7 +477,7 @@ List<Override> chatUiOverrides({
   chatPromptDataProvider.overrideWith(
     (ref) => ref.watch(fakePromptDataProvider),
   ),
-  pluginIconProvider.overrideWith((ref, id) async => null),
+  if (pluginIcons) pluginIconProvider.overrideWith((ref, id) async => null),
   chatHistoryClockProvider.overrideWithValue(historyClock ?? () => historyNow),
   chatHistoryConversationsProvider.overrideWith((ref) async {
     final query = ref.watch(chatHistoryQueryProvider).trim().toLowerCase();
