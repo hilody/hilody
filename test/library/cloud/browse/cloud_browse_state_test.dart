@@ -1414,6 +1414,97 @@ void main() {
       },
     );
 
+    test('tags read while a folder is open show on its rows, also with a '
+        'page on the way, and the source is not asked', () async {
+      final sourceId = await db
+          .into(db.sources)
+          .insert(
+            SourcesCompanion.insert(
+              uid: 'dav-1',
+              kind: SourceKind.webdav,
+              name: 'dav-1',
+              addedAt: 1,
+              updatedAt: 1,
+            ),
+          );
+      await db
+          .into(db.sourceMounts)
+          .insert(
+            SourceMountsCompanion.insert(sourceId: Value(sourceId), addedAt: 1),
+          );
+      for (final name in ['one', 'two']) {
+        await db
+            .into(db.tracks)
+            .insert(
+              TracksCompanion.insert(
+                uid: name,
+                sourceId: sourceId,
+                locator: '$name.mp3',
+                relPath: '$name.mp3',
+                title: name,
+                addedAt: 1,
+                updatedAt: 1,
+              ),
+            );
+      }
+      final second = Completer<void>();
+      final asked = <String?>[];
+      final container = createContainer(
+        accounts: [_account('dav-1', SourceKind.webdav)],
+        adapters: {
+          'dav-1': FakeCloudBrowse(
+            onLevel: (_, pageToken, _) async {
+              asked.add(pageToken);
+              if (pageToken != null) await second.future;
+              final name = pageToken == null ? 'one' : 'two';
+              return Ok(
+                FolderBrowsePage(
+                  folders: const [],
+                  files: [
+                    CloudSongItem(
+                      accountUid: 'dav-1',
+                      locator: '$name.mp3',
+                      relPath: '$name.mp3',
+                    ),
+                  ],
+                  nextPageToken: pageToken == null ? 'two' : null,
+                ),
+              );
+            },
+          ),
+        },
+      );
+      container.listen(cloudAccountsProvider, (_, _) {});
+      await pumpEventQueue();
+      final browser = folderBrowseControllerProvider(SourceKind.webdav);
+      final states = <FolderBrowseState>[];
+      final sub = container.listen(browser, (_, next) => states.add(next));
+      addTearDown(sub.close);
+      await pumpEventQueue();
+      List<String?> artists() => [
+        for (final file in container.read(browser).files) file.artist,
+      ];
+      expect(artists(), [null]);
+
+      final more = container.read(browser.notifier).loadMore();
+      await pumpEventQueue();
+      states.clear();
+      await (db.update(db.tracks)..where((t) => t.uid.equals('one'))).write(
+        const TracksCompanion(artist: Value('Band'), tagsVersion: Value(1)),
+      );
+      for (var i = 0; i < 100 && artists().first == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      expect(artists(), ['Band']);
+      expect(states.where((s) => s.loading), isEmpty);
+      expect(container.read(browser).nextPageToken, 'two');
+
+      second.complete();
+      await more;
+      expect(artists(), ['Band', null]);
+      expect(asked, [null, 'two']);
+    });
+
     test('loadMore appends next page folders and files', () async {
       final fake = FakeCloudBrowse(
         onLevel: (folderId, pageToken, cancel) async {
