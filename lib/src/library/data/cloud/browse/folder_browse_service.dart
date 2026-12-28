@@ -7,6 +7,7 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../../../database/database.dart';
 import '../../../../database/remote_library_folders.dart';
+import '../../../../media/domain/library_keys.dart';
 import '../../../domain/browse/song_scope.dart';
 import '../../../domain/cloud/browse/browse_result.dart';
 import '../../../domain/cloud/browse/browse_search_filter.dart';
@@ -506,7 +507,7 @@ final class FolderBrowseService {
     final account = await CloudAccountsQuery(_db).find(uid);
     if (account == null || account.source.deletedAt != null) return const [];
     if (cancel.isCancelled) return const [];
-    if (query.trim().isEmpty) return const [];
+    if (searchForm(query).trim().isEmpty) return const [];
     // The rule of every song list filter, over all folders of the account.
     final where = songListWhere(FolderSongs(account.source.id, ''), query);
     // shortcut: at most 500 songs; page when someone needs more.

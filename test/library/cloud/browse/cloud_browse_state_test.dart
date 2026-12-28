@@ -1492,9 +1492,7 @@ void main() {
       await (db.update(db.tracks)..where((t) => t.uid.equals('one'))).write(
         const TracksCompanion(artist: Value('Band'), tagsVersion: Value(1)),
       );
-      for (var i = 0; i < 100 && artists().first == null; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-      }
+      await until(() => artists().first != null);
       expect(artists(), ['Band']);
       expect(states.where((s) => s.loading), isEmpty);
       expect(container.read(browser).nextPageToken, 'two');
