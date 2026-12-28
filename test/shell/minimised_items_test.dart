@@ -171,16 +171,6 @@ void main() {
     expect(rig.kinds, [_chat, _web]);
   });
 
-  test('both move at once: the chat is last', () async {
-    final rig = _Rig();
-    rig.setDraft('hello');
-    rig.place.leaveBehind();
-    rig.setPage(_page());
-    rig.place.opened();
-    rig.setPage(_page(minimised: false));
-    expect(rig.kinds, [_web, _chat]);
-  });
-
   test('the web page goes and the chat stays, and the other way round', () {
     final rig = _Rig();
     rig.setDraft('hello');

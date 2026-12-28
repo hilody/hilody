@@ -423,7 +423,10 @@ void main() {
       matching: find.text('AI chat'),
     );
     expect(chat, findsNothing);
-    await rig.minimiseChat();
+    // The name stays for two seconds: look in the middle of them.
+    await rig.minimiseChat(settle: false);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(chat, findsOneWidget);
     await rig.end();
   });

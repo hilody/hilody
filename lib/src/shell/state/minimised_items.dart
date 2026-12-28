@@ -43,7 +43,6 @@ class MinimisedItems extends Notifier<List<MinimisedItem>> {
   }
 
   List<MinimisedItem> _compose(MinimisedItem? chat) {
-    // The chat last: of two that move at once it ends up newest.
     final now = [?_web, ?chat];
     final moved = now.where(_moves).toList();
     return _items = [

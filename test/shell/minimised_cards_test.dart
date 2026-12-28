@@ -451,15 +451,21 @@ void main() {
   testWidgets('Back at Home with only a chat leaves the app and closes '
       'nothing', (tester) async {
     final rig = await MinimisedRig.pump(tester, SmallPlayer.card, 400);
-    await rig.minimiseChat();
     final platform = <String>[];
+    final handlesBack = <Object?>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       SystemChannels.platform,
       (call) async {
         platform.add(call.method);
+        if (call.method == 'SystemNavigator.setFrameworkHandlesBack') {
+          handlesBack.add(call.arguments);
+        }
         return null;
       },
     );
+    await rig.minimiseChat();
+    // Android itself leaves the app: nothing here waits for a Back.
+    expect(handlesBack, isNot(contains(true)));
     await tester.binding.handlePopRoute();
     await settleFrames(tester);
     expect(platform, contains('SystemNavigator.pop'));

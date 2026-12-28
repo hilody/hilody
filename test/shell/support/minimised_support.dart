@@ -144,12 +144,12 @@ class MinimisedRig {
   }
 
   /// Puts the chat into the button, with a draft to come back to.
-  Future<void> minimiseChat() async {
+  Future<void> minimiseChat({bool settle = true}) async {
     app.container
         .read(composerDraftProvider.notifier)
         .set(const TextEditingValue(text: 'hello'));
     app.container.read(chatPlaceProvider.notifier).leaveBehind();
-    await settleFrames(tester);
+    if (settle) await settleFrames(tester);
   }
 
   /// The kinds of the open things, newest last.
