@@ -1,16 +1,19 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:drift/drift.dart' show Variable;
+import 'package:drift/drift.dart' show QueryRow, TableUpdateQuery, Variable;
 
 import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../../../database/database.dart';
 import '../../../../database/remote_library_folders.dart';
+import '../../../../media/domain/library_keys.dart';
+import '../../../domain/browse/song_scope.dart';
 import '../../../domain/cloud/browse/browse_result.dart';
 import '../../../domain/cloud/browse/browse_search_filter.dart';
 import '../../../domain/cloud/library_folder_cover.dart';
 import '../../../domain/cloud/paged_listing.dart';
+import '../../browse/song_ids_query.dart';
 import '../cloud_accounts_query.dart';
 import 'account_browse_runner.dart';
 import 'browse_page_generations.dart';
@@ -37,6 +40,7 @@ typedef _ScannedTrack = ({
   String? artist,
   int? durationMs,
   String? coverKey,
+  bool hasReadTags,
 });
 
 /// Browses a hierarchical folder tree (e.g. WebDAV) on the viewed account,
@@ -384,25 +388,17 @@ final class FolderBrowseService {
     final shown = rows.take(_libraryPageRows).toList();
     return FolderBrowsePage(
       folders: const [],
-      files: [
-        for (final row in shown)
-          CloudSongItem(
-            accountUid: uid,
-            locator: row.read<String>('locator'),
-            relPath: '',
-            revision: row.readNullable<String>('revision'),
-            sizeBytes: row.readNullable<int>('size_bytes'),
-          ),
-      ],
+      files: [for (final row in shown) _libraryItem(uid, row)],
       nextPageToken: rows.length == shown.length
           ? null
           : '$_libraryToken${jsonEncode([shown.last.read<int>('posted'), shown.last.read<int>('number'), shown.last.read<String>('locator')])}',
     );
   }
 
-  /// Resolves the folder adapter once inside the runner and either filters
-  /// session entries locally (network-free) when `supportsServerSearch` is
-  /// false or runs server-side folder search when supported.
+  /// Resolves the folder adapter once inside the runner and either searches on
+  /// the device (network-free: session entries and the account's Library
+  /// songs) when `supportsServerSearch` is false or runs server-side folder
+  /// search when supported.
   Future<BrowseResult<FolderBrowseSearchResult>> search(
     String uid,
     String query, {
@@ -465,10 +461,15 @@ final class FolderBrowseService {
         }
         final local = value.local;
         if (local != null) {
+          final library = await _searchLibrary(uid, query, cancel);
+          if (_isStale(uid, gen, cancel)) {
+            return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+          }
           return BrowseItems(
             FolderBrowseSearchResult(
               folders: local.folders,
-              files: local.files,
+              files: withLibraryHits(local.files, library),
+              libraryFiles: library,
               isLocalFilter: true,
             ),
           );
@@ -496,6 +497,69 @@ final class FolderBrowseService {
       case BrowseOffline():
         return const BrowseOffline();
     }
+  }
+
+  Future<List<BrowsedFile>> _searchLibrary(
+    String uid,
+    String query,
+    CancelToken cancel,
+  ) async {
+    final account = await CloudAccountsQuery(_db).find(uid);
+    if (account == null || account.source.deletedAt != null) return const [];
+    if (cancel.isCancelled) return const [];
+    if (searchForm(query).trim().isEmpty) return const [];
+    // The rule of every song list filter, over all folders of the account.
+    final where = songListWhere(FolderSongs(account.source.id, ''), query);
+    // shortcut: at most 500 songs; page when someone needs more.
+    final rows = await _db
+        .customSelect(
+          'SELECT t.locator, t.revision, t.size_bytes, t.tags_version, '
+          't.title, t.artist, t.duration_ms, t.cover_key FROM tracks t '
+          'WHERE ${where.sql} '
+          'ORDER BY t.mtime_ms DESC, t.locator DESC LIMIT 500',
+          variables: where.vars,
+          readsFrom: {_db.tracks},
+        )
+        .get();
+    return [
+      for (final row in rows)
+        _toBrowsedFile(_libraryItem(uid, row), _scannedTrack(row)),
+    ];
+  }
+
+  /// A write to `tracks`, after which [changedRows] may answer.
+  Stream<void> get trackWrites =>
+      _db.tableUpdates(TableUpdateQuery.onTable(_db.tracks));
+
+  /// Those of [files] whose row in `tracks` now says something else, by
+  /// locator. Reads the database only.
+  Future<Map<String, BrowsedFile>> changedRows(
+    String uid,
+    List<BrowsedFile> files,
+  ) async {
+    final generation = _runner.activeGenerationFor(uid);
+    if (generation == null || files.isEmpty) return const {};
+    final scanned = await _readScannedTracks(
+      uid,
+      [for (final file in files) file.item],
+      cancel: CancelToken(),
+      generation: generation,
+    );
+    if (scanned == null) return const {};
+    final changed = <String, BrowsedFile>{};
+    for (final old in files) {
+      final row = scanned[old.item.locator];
+      if (row == null) continue;
+      final now = _toBrowsedFile(old.item, row);
+      if (now.title != old.title ||
+          now.artist != old.artist ||
+          now.durationMs != old.durationMs ||
+          now.coverKey != old.coverKey ||
+          now.hasReadTags != old.hasReadTags) {
+        changed[old.item.locator] = now;
+      }
+    }
+    return changed;
   }
 
   /// Runs server-side folder search when the account supports it.
@@ -656,9 +720,9 @@ final class FolderBrowseService {
       final part = locators.sublist(from, end);
       final rows = await _db
           .customSelect(
-            'SELECT locator, title, artist, duration_ms, cover_key '
-            'FROM tracks '
-            'WHERE source_id = ? AND tags_version > 0 '
+            'SELECT locator, tags_version, title, artist, duration_ms, '
+            'cover_key FROM tracks '
+            'WHERE source_id = ? '
             'AND locator IN (${List.filled(part.length, '?').join(', ')})',
             variables: [
               Variable<int>(sourceId),
@@ -669,31 +733,49 @@ final class FolderBrowseService {
           .get();
       if (aborted()) return null;
       for (final row in rows) {
-        out[row.read<String>('locator')] = (
-          title: row.read<String>('title'),
-          artist: row.readNullable<String>('artist'),
-          durationMs: row.readNullable<int>('duration_ms'),
-          coverKey: row.readNullable<String>('cover_key'),
-        );
+        out[row.read<String>('locator')] = _scannedTrack(row);
       }
     }
     return out;
   }
+}
 
-  BrowsedFile _toBrowsedFile(CloudSongItem item, _ScannedTrack? scanned) {
-    final path = item.relPath.isEmpty ? item.locator : item.relPath;
-    final stem = fileStemOf(path);
-    if (scanned != null) {
-      final title = scanned.title.trim().isNotEmpty ? scanned.title : stem;
-      return BrowsedFile(
-        item: item,
-        title: title,
-        artist: scanned.artist,
-        durationMs: scanned.durationMs,
-        coverKey: scanned.coverKey,
-        hasReadTags: true,
-      );
-    }
-    return BrowsedFile(item: item, title: stem);
+/// A row of `tracks` as a song of [uid], as a list read from the Library has it.
+CloudSongItem _libraryItem(String uid, QueryRow row) => CloudSongItem(
+  accountUid: uid,
+  locator: row.read<String>('locator'),
+  relPath: '',
+  revision: row.readNullable<String>('revision'),
+  sizeBytes: row.readNullable<int>('size_bytes'),
+);
+
+_ScannedTrack _scannedTrack(QueryRow row) => (
+  title: row.read<String>('title'),
+  artist: row.readNullable<String>('artist'),
+  durationMs: row.readNullable<int>('duration_ms'),
+  coverKey: row.readNullable<String>('cover_key'),
+  hasReadTags: row.read<int>('tags_version') > 0,
+);
+
+BrowsedFile _toBrowsedFile(CloudSongItem item, _ScannedTrack? scanned) {
+  final path = item.relPath.isEmpty ? item.locator : item.relPath;
+  final stem = fileStemOf(path);
+  if (scanned != null) {
+    final title = scanned.title.trim().isNotEmpty ? scanned.title : stem;
+    return BrowsedFile(
+      item: item,
+      title: title,
+      artist: scanned.artist,
+      durationMs: scanned.durationMs,
+      coverKey: scanned.coverKey,
+      hasReadTags: scanned.hasReadTags,
+    );
   }
+  // No row: what the listing says of the file, else its name.
+  return BrowsedFile(
+    item: item,
+    title: item.listedTitle ?? stem,
+    artist: item.listedArtist,
+    durationMs: item.listedDuration?.inMilliseconds,
+  );
 }
