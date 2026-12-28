@@ -146,4 +146,26 @@ void main() {
     await tester.pumpAndSettle();
     await unmountApp(tester);
   });
+
+  testWidgets('with reduced motion the pill is gone in the first frame of '
+      'whatever opens over it', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final c = await pumpRouteApp(tester);
+    openChatPage(c.read(routerProvider));
+    await tester.pumpAndSettle();
+
+    await tester.tap(iconButton('Chat options'));
+    await tester.pump();
+    expect(pillHidden(tester), isTrue, reason: 'a menu');
+    await systemBack(tester);
+    expect(pillHidden(tester), isFalse);
+
+    await tester.tapAt(pillBox(tester).centerLeft + const Offset(28, 0));
+    await tester.pump();
+    expect(pillHidden(tester), isTrue, reason: 'Now Playing');
+    await tester.pumpAndSettle();
+    await unmountApp(tester);
+  });
 }

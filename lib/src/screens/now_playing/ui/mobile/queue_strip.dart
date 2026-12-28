@@ -7,9 +7,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../media/domain/cover_files.dart';
 import '../../../../media/domain/track_art.dart';
+import '../../../../playback/state/playback_position_provider.dart';
 import '../../../../playback/state/playback_providers.dart';
 import '../../../../playback/state/track_info_providers.dart';
+import '../../../../playback/ui/bubble_progress_ring.dart';
 import '../../../../playback/ui/flight_source.dart';
+import '../../../../playback/ui/play_mark_for.dart';
 import '../../../../playback/ui/play_pause_button.dart';
 import '../../../../playback/ui/track_cover.dart';
 import '../../../../playback/ui/transport_buttons.dart';
@@ -459,15 +462,40 @@ class StripPlay extends StatelessWidget {
       to?.playInset ?? 0,
       progress,
     )!;
-    return Center(
-      child: PlayPauseButton(
-        filled: true,
-        size: rect.width - 2 * inset,
-        iconSize: lerpDouble(
-          from?.playIconSize ?? KIconSize.xl,
-          to?.playIconSize ?? KIconSize.lg,
-          progress,
-        ),
+    final plain = from?.plainPlay ?? false;
+    final button = PlayPauseButton(
+      filled: true,
+      fill: plain ? progress : 1,
+      size: rect.width - 2 * inset,
+      iconSize: lerpDouble(
+        from?.playIconSize ?? KIconSize.xl,
+        to?.playIconSize ?? KIconSize.lg,
+        progress,
+      ),
+    );
+    if (!plain) return Center(child: button);
+    // The pill's ring leaves as the disc comes. While the song loads the
+    // button draws its own.
+    final scheme = Theme.of(context).colorScheme;
+    return Consumer(
+      child: button,
+      builder: (context, ref, button) => CustomPaint(
+        foregroundPainter: ref.watch(loadingVisibleProvider)
+            ? null
+            : KRingArcPainter(
+                AlwaysStoppedAnimation((
+                  start: 0,
+                  sweep: ringShare(ref.read(playbackPositionProvider).value),
+                  dashed: false,
+                )),
+                track: scheme.outlineVariant.withValues(
+                  alpha: scheme.outlineVariant.a * (1 - progress),
+                ),
+                done: scheme.primary.withValues(
+                  alpha: scheme.primary.a * (1 - progress),
+                ),
+              ),
+        child: Center(child: button),
       ),
     );
   }
@@ -481,12 +509,16 @@ class StripNext extends StatelessWidget {
     this.from,
     this.to,
     this.scaleWithTransform = false,
+    this.appearing = false,
   });
 
   final double t;
   final FlightLook? from;
   final FlightLook? to;
   final bool scaleWithTransform;
+
+  /// [from] does not show Next: its colour comes in with [t].
+  final bool appearing;
 
   @override
   Widget build(BuildContext context) {
@@ -505,15 +537,20 @@ class StripNext extends StatelessWidget {
     if (scaleWithTransform) {
       next = Transform.scale(scale: iconScale, child: next);
     }
-    if (!fromProminent && !toProminent) return next;
+    if (!fromProminent && !toProminent && !appearing) return next;
     final scheme = Theme.of(context).colorScheme;
     final prominence = lerpDouble(
       fromProminent ? 1 : 0,
       toProminent ? 1 : 0,
       progress,
     )!;
+    final color = Color.lerp(
+      scheme.onSurfaceVariant,
+      scheme.onSurface,
+      prominence,
+    )!;
     return KIconButtonColors(
-      rest: Color.lerp(scheme.onSurfaceVariant, scheme.onSurface, prominence),
+      rest: appearing ? color.withValues(alpha: color.a * progress) : color,
       child: next,
     );
   }

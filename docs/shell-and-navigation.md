@@ -146,8 +146,9 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     (`shell/ui/mobile_player_panel_pill.dart`): collapsed it is the pill's own
     block (radius 28), widening from the start (`KPanelGeometry.edgeStart` 0,
     the card waits until 0.9), and the step to open is the window's height, so a
-    pill near the top can still be pulled shut. The cover and Play fly from the
-    pill, the texts and Next fade in where the page has them, all cut to the panel, and there is no card progress line. A
+    pill near the top can still be pulled shut. The cover, Play and Next fly from the
+    pill (a pill without Next: it comes in beside Play, `shared_flight.dart`), the texts fade in where the page has them,
+    all cut to the panel, and there is no card progress line. Play's progress ring fades as its disc comes. A
     tucked pill comes out first. The pill is unseen
     (`nowPlayingCoverAwayProvider`) from the panel's first frame to its last,
     except under a page over the shell. Unseen, it is woken whenever the panel

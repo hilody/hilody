@@ -39,16 +39,6 @@ class PanelPill {
     }
   }
 
-  /// Brings a tucked pill out at once; true when it has moved, and can only be
-  /// measured after the next frame.
-  bool wake() {
-    if (!chosen) return false;
-    final pill = _ref.read(bubblePillProvider);
-    if (!pill.tucked) return false;
-    pill.wake(animate: false);
-    return !pill.tucked;
-  }
-
   /// Unseen or back, in the same frame unless the tree is building. Writes only
   /// on a change: the Now Playing page of its own uses the same flag.
   void setAway(bool away) {

@@ -753,9 +753,9 @@ void main() {
       expect(decoded.rgAlbumPeak, isNull);
     });
 
-    test('local uses tagsPassVersion 6 while cloud callers can pass cloudTagsVersion 5', () {
+    test('local uses tagsPassVersion 6 while cloud callers can pass cloudTagsVersion 6', () {
       expect(tagsPassVersion, 6);
-      expect(cloudTagsVersion, 5);
+      expect(cloudTagsVersion, 6);
       final local = _build(_ok(const TagFields(title: 'Local')));
       expect(_v(local.row.tagsVersion), 6);
 
@@ -771,7 +771,7 @@ void main() {
         now: 9000,
         tagsVersion: cloudTagsVersion,
       );
-      expect(_v(cloud.row.tagsVersion), 5);
+      expect(_v(cloud.row.tagsVersion), 6);
 
       // A local row scanned under v5 is scheduled for re-read under v6.
       final diff = diffScan(
