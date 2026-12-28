@@ -98,8 +98,8 @@ class KMorphFrame extends StatelessWidget {
                     alignment: Alignment.topCenter,
                     minWidth: size.width,
                     maxWidth: size.width,
-                    minHeight: size.height,
-                    maxHeight: size.height,
+                    minHeight: size.height + (m > 0 ? 1 : 0),
+                    maxHeight: size.height + (m > 0 ? 1 : 0),
                     // The status bar gap closes once the page leaves the top.
                     child: Transform.translate(
                       offset: Offset(

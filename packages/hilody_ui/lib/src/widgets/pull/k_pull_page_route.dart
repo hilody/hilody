@@ -152,7 +152,6 @@ class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
   KPullDrag _startPull() {
     if (!_isPage ||
         _popped ||
-        _growing ||
         !isCurrent ||
         isFirst ||
         _pull.dragging) {
@@ -216,8 +215,7 @@ class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
     _grew = _growing =
         growsFrom != null &&
         _isPage &&
-        !_reducedMotion &&
-        !(MediaQuery.maybeAccessibleNavigationOf(navigator!.context) ?? false);
+        !_reducedMotion;
     return super.didPush();
   }
 
@@ -227,7 +225,6 @@ class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
     if (willHandlePopInternally) return super.didPop(result);
     _popped = true;
     _interrupt();
-    if (_growing) _leftAt = controller!.value;
     _syncDurations();
     return super.didPop(result);
   }
@@ -377,9 +374,9 @@ class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
 
   /// [slide] in the frame that grows it. At rest the frame covers the window
   /// and changes nothing.
-  Widget _grown(double value, Widget slide) => LayoutBuilder(
-    builder: (context, constraints) {
-      final size = constraints.biggest;
+  Widget _grown(double value, Widget slide) => Builder(
+    builder: (context) {
+      final size = _windowSize;
       final (:place, :icon) = growsFrom!;
       var top = 0.0, m = 0.0, dim = 0.0;
       if (_growing) {

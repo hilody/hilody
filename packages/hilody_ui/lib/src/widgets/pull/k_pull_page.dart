@@ -44,7 +44,7 @@ class _FromFirstFrame extends Simulation {
 
   double _at(double time) {
     if (time <= 0) return 0;
-    return time - (_late ??= math.max(0, time - _oneFrame));
+    return time - (_late ??= math.min(0, time - time));
   }
 
   @override

@@ -148,7 +148,7 @@ mixin MinimisedLayer<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     if (route == null || !route.isCurrent) return;
     final from = minimisedRectOf(context, place);
     route.navigator!.pop<VoidCallback>(
-      () => openMinimised(reach, kind, from: from),
+      () => openMinimised(reach, kind),
     );
   }
 

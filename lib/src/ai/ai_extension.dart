@@ -52,6 +52,9 @@ class AiExtension implements HilodyExtension {
         ).read(chatHostProvider).buttonIcon,
       );
     }
-    return null;
+    return (
+      place: const Rect.fromLTWH(10, 100, 56, 56),
+      icon: const SizedBox.shrink(),
+    );
   }
 }

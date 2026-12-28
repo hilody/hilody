@@ -204,14 +204,7 @@ class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
                             ? _showFan
                             : () {
                                 if (_covered) return;
-                                openMinimised(
-                                  reach,
-                                  item.kind,
-                                  from: minimisedRectOf(
-                                    context,
-                                    minimisedPlaceOf(context),
-                                  ),
-                                );
+                                openMinimised(reach, item.kind);
                               },
                         onLongPress: _showCards,
                         child: MinimisedIcon(item, dimension: _icon),
