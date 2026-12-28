@@ -125,7 +125,8 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   - While a song loads, the progress ring around Play says so
     (`bubble_progress_ring.dart` + `KRingArcMotion` / `KRingArcPainter` of
     `hilody_ui`): a 28 % segment goes round
-    and lands on the progress when sound comes; a pause or error shows the
+    and lands on the progress when sound comes (the rest of the ring is the same
+    colour at `KRingArcPainter.trackAlpha`); a pause or error shows the
     progress at once. The button keeps its icon. A new song draws the old arc
     back. With animations off the loading ring is dashed and still.
   - A hold on the pill's cover walks `bubble_buttons` `none` → `next` → `both`,
