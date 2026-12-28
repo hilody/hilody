@@ -104,7 +104,7 @@ class _BubblePlayerState extends ConsumerState<BubblePlayer> {
       plainPlay: true,
       prominentNext: false,
       nextIconSize: KIconSize.md,
-      coverTurn: () => coverTurnAt(flight.key(FlightPiece.cover)),
+      coverTurn: () => 0,
     );
     final turns = ref.watch(bubbleTurnProvider);
     const picture = CurrentTrackCover(
@@ -197,7 +197,7 @@ class _Turner extends ConsumerWidget {
       child: child,
       builder: (context, child) => KRecordTurner(
         turning: turning,
-        seen: !away && !flight.hidden.value && (whenTucked || !tucked.value),
+        seen: !away && !flight.hidden.value,
         child: child!,
       ),
     );
@@ -217,7 +217,7 @@ class _TurningCover extends StatelessWidget {
       valueListenable: KRecordTurner.of(context).angle,
       child: RepaintBoundary(child: picture),
       builder: (context, angle, cover) =>
-          Transform.rotate(angle: angle, child: cover),
+          Transform.rotate(angle: 0, child: cover),
     ),
   );
 }

@@ -146,7 +146,7 @@ class _SmallPlayerBubbleSectionState
           onChanged: (v) => ref.read(bubbleTurnProvider.notifier).set(v),
         ),
         KDependentRows(
-          visible: turn,
+          visible: true,
           child: KSwitchRow(
             title: Text(l10n.settingsSmallPlayerTurnTucked),
             subtitle: Text(l10n.settingsSmallPlayerTurnTuckedDesc),
