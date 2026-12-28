@@ -6,13 +6,15 @@ import 'package:drift/drift.dart' show Variable;
 import '../../../database/database.dart';
 import '../../../foundation/async/cancel_token.dart';
 import '../../../media/domain/cover_colors.dart' as media;
+import '../../domain/cloud/cloud_versions.dart';
 import '../../domain/scan/scan_versions.dart';
 import '../scan/native_cover_import.dart';
 
 /// Imports downloaded cloud artwork [bytes] into the shared cover cache, stores
 /// extracted palette colors, and updates matching live tracks of [sourceId] in
 /// one transaction: those of [coverSrc], or else the one at [locator], which
-/// gets the key only while it has none and keeps its `cover_scan_version`.
+/// gets the key only while it has none. That is a source's small picture, so the
+/// same statement marks the row as asked: a cover pass in between then keeps it.
 Future<void> importCloudCoverBytes({
   required AppDatabase db,
   required String outDir,
@@ -48,9 +50,18 @@ Future<void> importCloudCoverBytes({
       }
       if (locator != null) {
         await db.customUpdate(
-          'UPDATE tracks SET cover_key = ?, cover_error = NULL '
+          'UPDATE tracks SET cover_key = ?, cover_error = NULL, '
+          'cover_scan_version = '
+          'CASE WHEN cover_scan_version >= ? THEN ? ELSE ? END '
           'WHERE source_id = ? AND locator = ? AND cover_key IS NULL',
-          variables: [Variable(key), Variable(sourceId), Variable(locator)],
+          variables: [
+            Variable(key),
+            Variable(cloudCoverVersion),
+            Variable(cloudThumbnailAsked),
+            Variable(cloudThumbnailBeforePass),
+            Variable(sourceId),
+            Variable(locator),
+          ],
           updates: {db.tracks},
         );
         return;

@@ -12,6 +12,9 @@ import 'range_tags/range_tag_reader.dart' show fileScoped;
 
 final _log = Logger('library.cloud.webdav_browse_cover_import');
 
+/// The most songs one pass over the Library asks for a small picture.
+const maxListedCoversPerPass = 200;
+
 /// Imports sidecar artwork and the source's small pictures into the shared cover
 /// cache. Concurrent calls for the same picture share work.
 class CloudSidecarCoverImport {
@@ -151,8 +154,10 @@ class CloudSidecarCoverImport {
   }
 
   /// [loadListed] for the Library songs whose file was read and holds no
-  /// picture. Stops at the first answer the source refuses (a rate limit, the
-  /// network): the next pass goes on with the rest.
+  /// picture, one at a time and at most [maxListedCoversPerPass] of them: the
+  /// pass shares the source with playback and holds the account's queue. Stops
+  /// at the first answer the source refuses (a rate limit, the network): the
+  /// next pass goes on with the rest.
   Future<void> loadMissingListed(
     int sourceId,
     ThumbnailProvider provider,
@@ -164,31 +169,26 @@ class CloudSidecarCoverImport {
           'AND cover_key IS NULL AND cover_scan_version = ? '
           'AND tags_version >= ? '
           "AND (status = 'present' OR (status = 'remote' AND in_library = 1)) "
-          'ORDER BY id',
+          'ORDER BY id LIMIT ?',
           variables: [
             Variable(sourceId),
             Variable(cloudCoverVersion),
             Variable(cloudTagsVersion),
+            Variable(maxListedCoversPerPass),
           ],
         )
         .get();
-    var next = 0;
-    var refused = false;
-    Future<void> worker() async {
-      while (!refused && !cancel.isCancelled && next < rows.length) {
-        final locator = rows[next++].read<String>('locator');
-        try {
-          await loadListed(sourceId, locator, provider, cancel);
-        } on SourceError catch (e) {
-          refused = true;
-          _log.fine('listed cover pass stopped (${e.kind.name})');
-        } on Exception catch (e) {
-          _log.warning('listed cover import failed (${e.runtimeType})');
-        }
+    for (final row in rows) {
+      if (cancel.isCancelled) return;
+      final locator = row.read<String>('locator');
+      try {
+        await loadListed(sourceId, locator, provider, cancel);
+      } on SourceError catch (e) {
+        _log.fine('listed cover pass stopped (${e.kind.name})');
+        return;
+      } on Exception catch (e) {
+        _log.warning('listed cover import failed (${e.runtimeType})');
       }
     }
-
-    // Together, so that the source can read their messages in one request.
-    await Future.wait([for (var i = 0; i < 4; i++) worker()]);
   }
 }

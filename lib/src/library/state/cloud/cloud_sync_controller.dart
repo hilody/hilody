@@ -398,6 +398,17 @@ class CloudSyncController implements AccountSync {
         s.owed.retainAll(roots.keys);
         if (roots.keys.isEmpty && (await _counts(src.id)).pending == 0) {
           _set(uid, const CloudSyncStatus(SyncPhase.noLibraryFolders));
+          // Songs saved one by one have no folder and still want pictures.
+          final pictures = coverThumbnails;
+          if (pictures == null ||
+              stopped() ||
+              !network().allowed(allowMetered: allowMetered)) {
+            return;
+          }
+          final opener = connections();
+          final provider = opener.openAccount(src);
+          giveBack = () => opener.giveBack(provider);
+          await pictures(src.id, provider, cancel);
           return;
         }
         var net = network();

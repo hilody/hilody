@@ -1512,6 +1512,11 @@ class BrowseTrackWriter {
         final ref = refs[next++];
         try {
           await load(ref);
+        } on SourceError catch (e) {
+          // Only a listed cover throws it: the source refused, the rest would
+          // be too.
+          next = refs.length;
+          _log.fine('$failed (${e.kind.name})');
         } on Exception catch (e) {
           _log.warning('$failed (${e.runtimeType})');
         }
