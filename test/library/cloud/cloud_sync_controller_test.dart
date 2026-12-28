@@ -1147,9 +1147,14 @@ void main() {
       await sync.scheduled();
       await sync.whenIdle();
       expect(sync.status(uid).phase, SyncPhase.failed);
-      final warnings = logs.where((r) => r.level >= Level.WARNING).toList();
-      expect(warnings, hasLength(1));
-      expect(warnings.single.message, contains('StateError'));
+      final warnings = [
+        for (final record in logs)
+          if (record.level >= Level.WARNING) record.message,
+      ];
+      expect(warnings, [
+        contains('StateError'),
+        'cloud sync failed: protocol, was enriching',
+      ]);
       for (final record in logs) {
         expect(
           '${record.message} ${record.error} ${record.stackTrace}',
