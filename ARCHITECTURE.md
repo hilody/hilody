@@ -60,20 +60,15 @@ Outside the DAG:
   never imports `package:hilody/`.
 - `hilody_source_api`, `hilody_subsonic`, `hilody_webdav`: in the repository
   [hilody-cloud](https://github.com/hilody/hilody-cloud), pinned to one commit
-  ([docs/cloud.md](docs/cloud.md)); they cannot import the app.
+  ([docs/cloud.md](docs/cloud.md)); they cannot import the app. The pages of
+  sources the app does not have live there too, and use only `hilody_ui`,
+  `hilody_source_api` and their source package.
 - `hilody_source_api`: source contracts, the helpers they share
   (`Result`, `CancelToken`, POSIX paths) and, behind `net.dart`, the HTTP client
   of the sources.
 - `hilody_subsonic`, `hilody_webdav`: the Subsonic and WebDAV
   sources over `hilody_source_api`; the app registers their `SubsonicSource` and
   `WebDavSource`, `testing.dart` is for tests.
-- `packages/hilody_telegram_ui`: the pages of the Telegram sources: the bot
-  (adding a bot, linking its chat, adding channels, signing in again) and the
-  account (signing in, choosing channels and groups for the Library). The app
-  does not depend on it; a build that registers a source does, and passes what
-  needs the app through `TelegramBotApp`, `TelegramAccountApp` or the functions
-  a page takes (`ChooseChatsPage`). It imports `hilody_ui`, `hilody_source_api`
-  and `hilody_telegram` only.
 - `packages/hilody_extensions`: build-specific extension list (`bundledExtensions`);
   empty in the public repository.
 
