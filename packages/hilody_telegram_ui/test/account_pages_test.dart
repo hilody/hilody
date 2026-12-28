@@ -1194,6 +1194,29 @@ void main() {
       await done(tester);
     });
 
+    for (final size in [phone, desktop]) {
+      testWidgets('another account, its sign out fails: $size', (tester) async {
+        app.telegram
+          ..user = const TgUser(id: 2, name: 'Somebody')
+          ..failures['logOut'] = [
+            const TelegramFailure(TelegramFailureKind.network),
+          ];
+        final flow = flowOf(again: true);
+        await showSignIn(tester, flow, size: size);
+        if (size == desktop) {
+          await scan(tester, app);
+        } else {
+          await toCode(tester);
+          await typeCode(tester);
+        }
+
+        expect(find.textContaining('tài khoản Telegram khác'), findsOneWidget);
+        expect(find.textContaining('còn một phiên'), findsOneWidget);
+        expect(find.textContaining('đã đăng xuất'), findsNothing);
+        await done(tester);
+      });
+    }
+
     testWidgets('another account scans: a new code for the right one', (
       tester,
     ) async {

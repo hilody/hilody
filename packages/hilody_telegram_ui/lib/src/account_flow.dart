@@ -235,9 +235,15 @@ class AccountFlow extends _Flow {
       await _save(user, login);
       return;
     }
+    // The source signs somebody else out itself; only this tells if it worked.
+    final left =
+        answer is SignInFailed &&
+        answer.failure.kind == TelegramFailureKind.otherAccount &&
+        await attempt.cancel();
     if (run != _run || attempt != _typed) return;
     busy = false;
     _on(answer);
+    sessionRemains = left;
     _changed();
   }
 
@@ -494,6 +500,13 @@ class AccountFlow extends _Flow {
       if (problem == AccountProblem.otherAccount && step == AccountStep.qr) {
         _startScan();
         problem = AccountProblem.otherAccount;
+        unawaited(
+          attempt.cancel().then((left) {
+            if (!left || problem != AccountProblem.otherAccount) return;
+            sessionRemains = true;
+            _changed();
+          }),
+        );
       }
     }
     _changed();

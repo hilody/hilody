@@ -221,6 +221,35 @@ void main() {
       await finish(tester, app);
     });
 
+    for (final leaves in [false, true]) {
+      testWidgets('not saved, session left: $leaves', (tester) async {
+        app
+          ..addError = const SourceError(SourceErrorKind.unreachable)
+          ..leaves = leaves;
+        final flow = await atCode(tester);
+        clipboard(tester, token);
+
+        await tap(tester, 'Dán mã');
+
+        expect(flow.code.problem, CodeProblem.offline);
+        expect(app.said, leaves ? [contains('còn một phiên')] : isEmpty);
+        await finish(tester, app);
+      });
+
+      testWidgets('already added, session left: $leaves', (tester) async {
+        await app.signedIn();
+        app.leaves = leaves;
+        await atCode(tester);
+        clipboard(tester, token);
+
+        await tap(tester, 'Dán mã');
+
+        expect(app.said.single, startsWith('Bot này đã có'));
+        expect(app.said.single.contains('còn một phiên'), leaves);
+        await finish(tester, app);
+      });
+    }
+
     testWidgets('pressed twice signs in once', (tester) async {
       final hold = Completer<void>();
       app.telegram.holds['signInBot'] = hold.future;
