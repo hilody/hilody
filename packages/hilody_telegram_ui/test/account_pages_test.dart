@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_telegram/hilody_telegram.dart';
@@ -7,7 +8,9 @@ import 'package:hilody_telegram_ui/hilody_telegram_ui.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:hilody_telegram_ui/src/account_strings.dart';
 import 'package:hilody_telegram_ui/src/code_boxes.dart';
+import 'package:hilody_telegram_ui/src/strings.dart';
 
 import 'account_support.dart';
 import 'support.dart';
@@ -1043,6 +1046,29 @@ void main() {
       expect(flow.step, AccountStep.code);
       await done(tester);
     });
+
+    testWidgets(
+      'what to do about the keyring follows the system, not the width',
+      (tester) async {
+        final linux = defaultTargetPlatform == TargetPlatform.linux;
+        for (final wide in [false, true]) {
+          for (final words in [
+            BotStrings(vietnamese: true, desktop: wide).keyringBody,
+            TelegramStrings(vietnamese: true, desktop: wide).keyringBody,
+          ]) {
+            expect(
+              words,
+              contains(linux ? 'GNOME Keyring' : 'Khởi động lại máy'),
+            );
+          }
+        }
+        await done(tester);
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.linux,
+        TargetPlatform.android,
+      }),
+    );
 
     testWidgets('a shut keyring: no QR code is asked for', (tester) async {
       app.keyring = false;
