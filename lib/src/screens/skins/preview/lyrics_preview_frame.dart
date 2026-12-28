@@ -54,10 +54,14 @@ class LyricsPreviewFrame extends StatelessWidget {
       onTap: () {},
       size: _lineSize,
       dim: LyricsDim.light,
-      align: LyricsAlign.style,
+      align: look.aligned(LyricsAlign.style),
       look: look,
       bubbleMax: ({required big}) => 300,
       column: skinPreviewLogicalSize.width - 2 * KSpace.x4,
+      // Only a style that marks the word being sung asks for a time.
+      clock: look.clocksStill(index)
+          ? AlwaysStoppedAnimation(lyricsPreviewStillAt)
+          : null,
     );
     return index == lyricsPreviewStillLine
         ? look.stillRow(row, size: _lineSize)

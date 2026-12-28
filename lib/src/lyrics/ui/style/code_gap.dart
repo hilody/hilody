@@ -23,7 +23,7 @@ class CodeGap extends ConsumerWidget {
     required this.style,
     required this.accent,
     required this.caret,
-    this.comment = codeDefaultComment,
+    required this.comment,
   });
 
   final CodeComment comment;

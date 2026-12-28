@@ -1,8 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../plugins/domain/package/lyrics_list_read.dart'
+    show codeTextContrast;
 import '../../text/domain/line_reading.dart';
 import '../domain/lyric_stanzas.dart';
 import '../domain/lyrics.dart';
@@ -22,6 +26,8 @@ import 'lyrics_text_styles.dart' show LyricsDimFloor;
 import 'style/code_font.dart' show lyricsFace;
 import 'style/chat_row.dart' show ChatGapContent;
 import 'style/lyric_rows.dart' show LyricPhase;
+import 'style/lyrics_style_look.dart';
+import 'style/when_passed.dart';
 import 'translation/line_translation.dart';
 import 'translation/translated_line_text.dart';
 
@@ -31,6 +37,11 @@ const double _gap = KSpace.x2;
 const int _nextLines = 3;
 const double _nextSize = 19;
 const double _nextRow = 28;
+
+/// A row of sung words a ball bounces over is this tall against their size,
+/// and the first one has this much room over it, that of a ground counted.
+const double _ballRow = 36 / 23;
+const double _ballRoom = KSpace.x2;
 
 /// The deck's lyrics page as words: the line being sung large, rolling what of
 /// it does not fit, its translation and reading beside it, and the next lines
@@ -50,11 +61,11 @@ class DeckWords extends ConsumerStatefulWidget {
     required this.locale,
     required this.layout,
     required this.view,
-    this.veils = const [],
+    this.look = plainLyricsLook,
   });
 
-  /// See `LyricsStyleLook.veils`.
-  final List<Color> veils;
+  /// The lyrics style, which colours the words and may leave lines out.
+  final LyricsStyleLook look;
 
   final Lyrics lyrics;
 
@@ -128,6 +139,10 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
       index: sung == null ? -1 : at,
       words: words,
       visible: widget.visible,
+      span: words.isEmpty
+          ? null
+          : widget.look.deckSpan(at, lyricSweepRange(words)),
+      runsStill: widget.look.deckClocksStill,
       builder: (context, position, range, onRolls) => _page(
         context,
         at: at,
@@ -164,7 +179,13 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
       height: 1,
       fontWeight: FontWeight.w600,
       letterSpacing: 0,
-      color: onSurface.withValues(alpha: .72),
+      // No fainter than what reads on a ground of the style's own.
+      color: onSurface.withValues(
+        alpha: math.max(
+          .72,
+          Theme.of(context).extension<LyricsDimFloor>()?.alpha ?? 0,
+        ),
+      ),
     );
     final layout = widget.layout;
     final view = widget.view;
@@ -195,7 +216,7 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
     }
 
     final after = [
-      if (!widget.big)
+      if (!widget.big && !widget.look.deckHidesNext)
         ...lines.skip(at + 1).where((l) => !l.isGap).take(_nextLines),
     ];
     return KSungStack(
@@ -207,6 +228,7 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
           : _sung(
               context,
               key: ValueKey(at),
+              at: at,
               sung: sung,
               shown: shown!,
               words: words,
@@ -217,7 +239,11 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
               onRolls: onRolls,
             ),
       after: [for (final l in after) line(l)],
-      before: widget.big || after.length == _nextLines || at < 0
+      before:
+          widget.big ||
+              widget.look.deckHidesSung ||
+              after.length == _nextLines ||
+              at < 0
           ? const []
           : [
               for (final l in lines.take(at).toList().reversed)
@@ -233,9 +259,13 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
     final stretch = lyricStretch(widget.lyrics.lines, at);
     var theme = Theme.of(context);
     // The dots take their ink from the floor of the lyrics views.
-    if (theme.extension<LyricsDimFloor>() == null) {
+    final floor = theme.extension<LyricsDimFloor>();
+    if (floor == null || floor.alpha < .82) {
       theme = theme.copyWith(
-        extensions: [...theme.extensions.values, const LyricsDimFloor(.82)],
+        extensions: [
+          ...theme.extensions.values,
+          LyricsDimFloor(.82, colour: floor?.colour),
+        ],
       );
     }
     return Align(
@@ -269,6 +299,7 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
   Widget _sung(
     BuildContext context, {
     required Key key,
+    required int at,
     required LyricLine sung,
     required String shown,
     required List<LyricWord> words,
@@ -297,7 +328,10 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
     final scaler = MediaQuery.textScalerOf(context);
     // At 17 the accents of large text are taller than its row.
     var size = big ? 16.0 : 23.0;
-    var row = scaler.scale(size) * (big ? 20 / 16 : 30 / 23);
+    // Large text has no room for a ball; its words still light by theirs.
+    final ball = widget.look.deckBounces && !big && words.isNotEmpty;
+    var row =
+        scaler.scale(size) * (big ? 20 / 16 : (ball ? _ballRow : 30 / 23));
     // Two large rows of words have to fit where there is nothing else; in a
     // lower row the letters are smaller, so tails and accents stay in it.
     if (big && widget.room / 2 < row) {
@@ -309,7 +343,9 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
       height: 1.3,
       fontWeight: FontWeight.w600,
       letterSpacing: 0,
-      color: onSurface.withValues(alpha: .82),
+      color:
+          theme.extension<LyricsDimFloor>()?.colour ??
+          onSurface.withValues(alpha: .82),
     );
     final original = lyricsFace(
       added.copyWith(fontSize: 14 * read),
@@ -321,22 +357,18 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
         translation.pending ||
         (reading?.hasText ?? false);
     final still = MediaQuery.disableAnimationsOf(context);
-    return KGroundAccent(
-      key: key,
-      veils: widget.veils,
-      unsung: lyricUnsungOnCover,
-      builder: (context, accent) => DefaultTextStyle.merge(
-        style: lyricsFace(
-          theme.textTheme.bodyLarge!.copyWith(
-            fontSize: size,
-            height: row / scaler.scale(size),
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0,
-            color: accent,
-          ),
-          shown,
-        ),
-        child: TranslatedLineText(
+    final look = widget.look;
+    final unsung = look.unsung(lyricUnsungOnCover, theme.colorScheme);
+    final ink = look.deckInk(theme.colorScheme);
+    final glow = look.wordsGlow(theme.colorScheme);
+    final over = !ball
+        ? 0.0
+        : math.max(
+            0.0,
+            _ballRoom - look.wordsTop(theme.colorScheme, widget.low),
+          );
+    Widget lined(Color accent, List<Shadow>? shadows, KSweepMark? mark) =>
+        TranslatedLineText(
           original: sung.text,
           reading: reading,
           readingSize: readingSize,
@@ -347,7 +379,11 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
           ),
           originalStyle: original,
           readingStyle: original,
-          rubyColor: accent.withValues(alpha: .82),
+          // A skin with a ground of its own names the colour of readings.
+          rubyColor:
+              theme.extension<LyricsDimFloor>()?.colour ??
+              (ink ?? accent).withValues(alpha: .82),
+          shadows: shadows,
           locale: widget.locale,
           originalDirection: lyricDirectionOf(shown),
           textAlign: TextAlign.start,
@@ -356,15 +392,21 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
               ? null
               : (
                   words: sung.words,
-                  // Nothing is swept with animations off.
-                  position: still ? null : position,
-                  unsung: lyricUnsungOnCover,
+                  // With animations off only a style that asks for the clock is
+                  // told the words.
+                  position: still && !look.deckClocksStill ? null : position,
+                  unsung: unsung,
                   sung: onSurface,
+                  atOnce: still || look.lightsWholeWords,
+                  mark: mark,
                 ),
           roll: LineRoll(
-            limit: widget.room,
+            limit: widget.room - over,
             position: position,
             range: range,
+            // The next row is where the ball lands: it is in sight under the
+            // sung one.
+            wordsToTop: ball,
             most: {
               KRollKind.words: big && beside ? 1 : 2,
               KRollKind.translation: big ? 1 : 2,
@@ -373,8 +415,59 @@ class _DeckWordsState extends ConsumerState<DeckWords> {
             },
             onRolls: onRolls,
           ),
-        ),
-      ),
+        );
+    // Held to what the page paints.
+    Widget texts(Color accent, List<Shadow>? shadows) => !look.marksWord
+        ? lined(accent, shadows, null)
+        : KGroundColors<KSweepMark?>(
+            resolve: (grounds) => look.wordMark(
+              theme.colorScheme,
+              unsung,
+              grounds: grounds,
+              words: ink ?? accent,
+            ),
+            builder: (_, mark) => lined(accent, shadows, mark),
+          );
+    return KGroundAccent(
+      key: key,
+      veils: look.veils,
+      seed: look.deckSeed(theme.colorScheme),
+      least: codeTextContrast,
+      unsung: unsung,
+      builder: (context, accent) {
+        final lined_ = DefaultTextStyle.merge(
+          style: lyricsFace(
+            theme.textTheme.bodyLarge!.copyWith(
+              fontSize: size,
+              height: row / scaler.scale(size),
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0,
+              color: ink ?? accent,
+            ),
+            shown,
+          ),
+          child: glow == null
+              ? texts(accent, null)
+              : WhenPassed(
+                  clock: still && !look.deckClocksStill ? null : position,
+                  end: lyricSweepRange(sung.words)?.to ?? Duration.zero,
+                  builder: (passed) => texts(accent, passed ? [glow] : null),
+                ),
+        );
+        if (!ball) return lined_;
+        // A translation in the place of the words has no times of its own.
+        final replaced = translation.replace && translation.text != null;
+        return look.deckSung(
+          context,
+          index: at,
+          clock: still || replaced ? null : position,
+          accent: accent,
+          child: Padding(
+            padding: EdgeInsets.only(top: over),
+            child: lined_,
+          ),
+        );
+      },
     );
   }
 }

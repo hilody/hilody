@@ -19,6 +19,9 @@ enum SkinWarningProblem {
 
   /// A colour that does not read on its ground was replaced.
   lowContrast,
+
+  /// A key that needs another one, or does not go with one, was left out.
+  wrongCombination,
   previewNotFound,
   previewTooLarge,
   previewUnreadable,

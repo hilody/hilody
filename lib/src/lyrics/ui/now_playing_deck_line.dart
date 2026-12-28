@@ -157,6 +157,9 @@ class DeckLyricLine extends ConsumerWidget {
                           position: still ? null : position,
                           unsung: lyricUnsungOnCover,
                           sung: onSurface,
+                          // No skin draws here.
+                          atOnce: false,
+                          mark: null,
                         ),
                   roll: LineRoll(
                     // Large text has room for the words alone; else a second

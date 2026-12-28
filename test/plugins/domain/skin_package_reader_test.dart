@@ -604,10 +604,12 @@ void main() {
 
   group('lyrics part', () {
     const scene = {
-      'kind': 'scene',
-      'rest': 'assets/rest.png',
-      'played': 'assets/played.png',
-      'tileHeight': 360,
+      'kind': 'list',
+      'scene': {
+        'rest': 'assets/rest.png',
+        'played': 'assets/played.png',
+        'tileHeight': 360,
+      },
     };
 
     Uint8List zip({bool seekbar = true, Uint8List? played}) {
@@ -657,7 +659,8 @@ void main() {
       Uint8List code(Uint8List picture) {
         final json = _skinJson({
           'lyrics': {
-            'kind': 'code',
+            'kind': 'list',
+            'reveal': 'type',
             'caret': {'image': 'assets/caret.png'},
             'pictures': ['assets/cat.png'],
           },
@@ -675,6 +678,27 @@ void main() {
       for (final picture in [pngBytes(97, 16), pngBytes(16, 97)]) {
         expect((_refused(code(picture)) as InvalidAsset).reason, 'side');
       }
+    });
+
+    test('the picture of a ball is kept, and refused over 96 pixels', () {
+      Uint8List bounce(Uint8List picture) {
+        final json = _skinJson({
+          'lyrics': {
+            'kind': 'list',
+            'reveal': 'bounce',
+            'ball': {'image': 'assets/ball.png'},
+          },
+          'preview': <String, Object?>{},
+        })..remove('seekbar');
+        return buildZip({
+          'skin.json': jsonEncode(json),
+          'assets/ball.png': picture,
+        });
+      }
+
+      expect(_ok(bounce(pngBytes(96, 96))).assets.keys, ['ball.png']);
+      final refused = _refused(bounce(pngBytes(97, 16))) as InvalidAsset;
+      expect((refused.detail, refused.reason), ('assets/ball.png', 'side'));
     });
   });
 }
