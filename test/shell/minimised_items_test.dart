@@ -361,6 +361,20 @@ void main() {
     expect(rig.kinds, [_web, _chat]);
   });
 
+  test('a chat that waits stays in front of a page minimised after it, until '
+      'it is answered', () async {
+    final rig = await waiting();
+    await turn(rig, TurnState.awaitingConfirm);
+    rig.setPage(_page(minimised: false));
+    rig.setPage(_page());
+    expect(rig.kinds, [_web, _chat]);
+
+    await turn(rig, TurnState.streaming);
+    rig.setPage(_page(minimised: false));
+    rig.setPage(_page());
+    expect(rig.kinds, [_chat, _web]);
+  });
+
   test('everything deleted: the entry goes', () async {
     final rig = _Rig();
     rig.setMessages(2);

@@ -27,8 +27,8 @@ typedef MinimisedItem = ({
 });
 
 /// The open things, one of each kind at most, newest last. A thing moves to
-/// the end when it is new, when it is minimised or brought back, or when it
-/// starts to need the user; else it keeps its place.
+/// the end when it is new, when it is minimised or brought back, or while it
+/// needs the user; else it keeps its place.
 class MinimisedItems extends Notifier<List<MinimisedItem>> {
   MinimisedItem? _web;
   var _items = const <MinimisedItem>[];
@@ -58,8 +58,9 @@ class MinimisedItems extends Notifier<List<MinimisedItem>> {
     return old == null ||
         old.id != next.id ||
         old.minimised != next.minimised ||
-        next.status == MinimisedStatus.needsUser &&
-            old.status != MinimisedStatus.needsUser;
+        // Composed after the web page: a waiting chat stays in front of one
+        // that is new or minimised later.
+        next.status == MinimisedStatus.needsUser;
   }
 }
 

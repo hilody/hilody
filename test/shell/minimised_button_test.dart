@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/ai/domain/loop/loop_state.dart';
+import 'package:hilody/src/ai/state/chat_session.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_draft.dart';
 import 'package:hilody/src/ai/ui/chat_page_mobile.dart';
 import 'package:hilody/src/shell/state/chat_place.dart';
@@ -18,6 +20,7 @@ import 'package:hilody/src/screens/plugins/common/plugin_icon.dart';
 import 'package:hilody/src/screens/plugins/plugin_paths.dart';
 import 'package:hilody/src/shell/ui/minimised_button.dart';
 import 'package:hilody/src/shell/ui/minimised_fan.dart';
+import 'package:hilody/src/shell/ui/minimised_look.dart';
 import 'package:hilody/src/shell/ui/mobile_dock.dart';
 import 'package:hilody/src/shell/ui/mobile_shell.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -438,6 +441,23 @@ void main() {
     expect(buttonSlot, findsNothing);
     expect(rig.kinds, isEmpty);
     semantics.dispose();
+    await rig.end();
+  });
+
+  testWidgets('a chat that waits keeps the button when a page is minimised '
+      'after it', (tester) async {
+    final rig = await MinimisedRig.pump(tester, SmallPlayer.card, 400);
+    await rig.minimiseChat();
+    (rig.app.container.read(chatSessionProvider.notifier) as FakeChatSession)
+        .setTurn(TurnState.awaitingConfirm);
+    await settleFrames(tester);
+    await rig.openMinimised();
+    expect(rig.kinds, [MinimisedKind.web, MinimisedKind.chat]);
+    final icon = find.descendant(
+      of: buttonSlot,
+      matching: find.byType(MinimisedIcon),
+    );
+    expect(tester.widget<MinimisedIcon>(icon).item.kind, MinimisedKind.chat);
     await rig.end();
   });
 
