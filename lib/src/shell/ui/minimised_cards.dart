@@ -261,7 +261,10 @@ class _Foot extends StatelessWidget {
                   style: TextButton.styleFrom(
                     foregroundColor: scheme.primary,
                     minimumSize: const Size(dockButton, dockButton),
-                    padding: const EdgeInsets.symmetric(horizontal: KSpace.x3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: KSpace.x3,
+                      vertical: KSpace.x2,
+                    ),
                     textStyle: theme.textTheme.labelLarge?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
