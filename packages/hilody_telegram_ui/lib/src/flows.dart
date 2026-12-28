@@ -245,6 +245,7 @@ class CodeFlow extends _Flow {
         name: saved.name,
         username: handle.substring(1),
       ), existing: saved.existing);
+      return;
     } on SourceError catch (error) {
       problem = error.loginStoreUnavailable
           ? CodeProblem.keyring
