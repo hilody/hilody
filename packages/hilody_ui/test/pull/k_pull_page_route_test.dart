@@ -331,7 +331,8 @@ void main() {
         while (spring.x(micros / 1e6) < caught) {
           micros++;
         }
-        await t.pump(Duration(microseconds: micros));
+        await t.pump(_frame);
+        await t.pump(Duration(microseconds: micros) - _frame);
         expect(f.value, closeTo(caught, .0001));
         final top = (1 - f.value) * _phone.height;
         final finger = await f.pull(dy, from: Offset(250, top + 160));
