@@ -121,9 +121,13 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 60));
     final value = ModalRoute.of(tester.element(routePage))!.animation!.value;
+    expect(value, inExclusiveRange(0.05, 0.35));
     expect(
       drawnTurn(tester, _flying),
-      moreOrLessEquals(2 * math.pow(1 - value, 3).toDouble(), epsilon: 0.01),
+      moreOrLessEquals(
+        2 * math.pow(math.max(0, 1 - value / 0.4), 2).toDouble(),
+        epsilon: 0.01,
+      ),
     );
     await tester.pumpAndSettle();
     await unmountApp(tester);
