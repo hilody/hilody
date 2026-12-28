@@ -275,6 +275,20 @@ void main() {
       expect(tester.binding.transientCallbackCount, 0);
     });
 
+    testWidgets('a pause while the arc lands shows the progress at once', (
+      tester,
+    ) async {
+      final host = await pump(tester);
+      await emit(tester, shown);
+      await tester.pump(KMotion.loadingHold);
+      await emit(tester, PlaybackLoading.none);
+      await tester.pump(ms * 100);
+      expect(_arc(tester).start, isNot(0));
+      await host.run(tester, host.h.c.pause);
+      expect(_arc(tester), (start: 0.0, sweep: 0.25, dashed: false));
+      expect(tester.binding.transientCallbackCount, 0);
+    });
+
     testWidgets('a new song draws the old arc back, a seek jumps', (
       tester,
     ) async {

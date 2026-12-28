@@ -63,13 +63,19 @@ class KRingArcMotion extends ValueNotifier<KRingArc> {
     }
   }
 
-  /// Loading: the arc turns into a segment going round.
-  void load() {
+  /// Loading: the arc turns into a segment going round. With [settled] the
+  /// whole loading look is there at once: a button built during a load (one
+  /// that flies between two players) takes over from another that shows it.
+  void load({bool settled = false}) {
     if (still) {
       _end();
       _soft = 1;
       value = (start: 0, sweep: _progress, dashed: true);
     } else if (_move != _Move.spin) {
+      if (settled) {
+        _soft = 1;
+        value = (start: 0, sweep: loadingSweep, dashed: false);
+      }
       _fromSweep = value.dashed ? _progress : value.sweep;
       _fromSoft = _soft;
       _run(_Move.spin);
@@ -153,7 +159,7 @@ class KRingArcPainter extends CustomPainter {
   static const double _widthShare = 1.8 / 40;
   static const double _minWidth = 2;
 
-  /// Dashes of the still loading ring; each is 3 of the mockup's 119 dp long.
+  /// Dashes of the still loading ring; each with the gap after it is a sixteenth of the ring.
   static const int _dashes = 16;
   static const double _dash = 3 / 19;
 

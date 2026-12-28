@@ -70,6 +70,7 @@ class _KPlayButtonState extends State<KPlayButton>
   late final KRingArcMotion _motion = KRingArcMotion(this)
     ..onRest = () => setState(() {});
   bool _focused = false;
+  bool _built = false;
 
   @override
   void initState() {
@@ -94,10 +95,11 @@ class _KPlayButtonState extends State<KPlayButton>
     if (!widget.playing) {
       _motion.snap();
     } else if (widget.loading) {
-      _motion.load();
+      _motion.load(settled: !_built);
     } else {
       _motion.land();
     }
+    _built = true;
   }
 
   void _onHighlightMode(FocusHighlightMode _) {

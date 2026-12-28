@@ -405,17 +405,45 @@ void main() {
     });
   }
 
-  testWidgets('a muted subtree draws the full disc until it may move', (
+  for (final moving in [true, false]) {
+    testWidgets('built during a load it starts in the loading look '
+        '(tickers ${moving ? 'on' : 'muted'})', (tester) async {
+      await tester.pumpWidget(
+        host(
+          TickerMode(
+            enabled: moving,
+            child: _button(filled: true, size: 72, loading: true),
+          ),
+        ),
+      );
+      expect(_overlay, paints..circle(radius: 36 * 0.79));
+    });
+  }
+
+  testWidgets('a load that starts later shrinks the disc from its full size', (
+    tester,
+  ) async {
+    await tester.pumpWidget(host(_button(filled: true, size: 72)));
+    await tester.pumpWidget(
+      host(_button(filled: true, size: 72, loading: true)),
+    );
+    expect(_overlay, paints..circle(radius: 36));
+  });
+
+  testWidgets('reduced motion: the disc stands at its loading size', (
     tester,
   ) async {
     await tester.pumpWidget(
       host(
-        TickerMode(
-          enabled: false,
-          child: _button(filled: true, size: 72, loading: true),
+        Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: _button(filled: true, size: 72, loading: true),
+          ),
         ),
       ),
     );
-    expect(_overlay, paints..circle(radius: 36));
+    expect(_overlay, paints..circle(radius: 36 * 0.79));
+    expect(tester.binding.hasScheduledFrame, isFalse);
   });
 }
