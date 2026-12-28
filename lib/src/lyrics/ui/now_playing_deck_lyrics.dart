@@ -79,8 +79,7 @@ class DeckLyrics extends ConsumerWidget {
     final look = lyricsStyleLook(style, const [], skin: resolved.skin);
     final plain = lyrics is LyricsShown && !lyrics.lyrics.synced && id != null;
     // Lyrics drawn as words take the whole page.
-    final words =
-        big || style == LyricsStyle.list && resolved.skin?.scene == null;
+    final words = big || look.deckWords;
     final top = plain || synced ? 0.0 : _top;
     final room = size.height - top;
     // The row of the deck, its label included, is low.
@@ -316,8 +315,7 @@ class _SungState extends ConsumerState<_Sung> {
       builder: (context, layout, view) {
         // Large text leaves room for words only, so every style draws those.
         // A scrolling scene has pictures of its own beside its rows.
-        if (widget.big ||
-            widget.style == LyricsStyle.list && widget.skin?.scene == null) {
+        if (widget.big || look.deckWords) {
           return lyricsSkinFace(
             widget.skin,
             DeckWords(

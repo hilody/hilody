@@ -12,7 +12,7 @@ import 'lyrics_skin_paint.dart' show lyricsSkinColour;
 /// How a face sets code: the size of the words against the line size, their
 /// weight, and the height of their rows against their own size.
 typedef CodeFace = ({
-  String family,
+  String? family,
   double scale,
   FontWeight weight,
   double rowHeight,
@@ -25,12 +25,16 @@ const CodeFace _jetBrains = (
   rowHeight: 1.45,
 );
 
-/// The face of a skin's font; the code font without one. Faces with one weight
+/// The face of a skin's font; a null family is the app's. Faces with one weight
 /// are not emboldened.
 CodeFace codeFace(LyricsSkinFont font) => switch (font) {
-  LyricsSkinFont.sans ||
-  LyricsSkinFont.mono ||
-  LyricsSkinFont.jetbrainsMono => _jetBrains,
+  LyricsSkinFont.sans => (
+    family: null,
+    scale: 0.84,
+    weight: FontWeight.w700,
+    rowHeight: 1.38,
+  ),
+  LyricsSkinFont.mono || LyricsSkinFont.jetbrainsMono => _jetBrains,
   LyricsSkinFont.serif => (
     family: 'serif',
     scale: 0.8,
@@ -86,37 +90,56 @@ typedef CodePalette = ({
   double faintest,
 });
 
-/// Everything a `code` skin changes in how the lines are drawn. The built-in
-/// style is the one that changes nothing.
+/// The statement and comment of the built-in style.
+const CodeStatement codeDefaultStatement = (
+  head: '{artist}.{fn}(',
+  open: '"',
+  close: '"',
+  tail: ');',
+);
+const CodeComment codeDefaultComment = (before: '// ', after: '');
+
+/// The built-in style, said as a skin would.
+// shortcut: stands only while the built-in code style does.
+const LyricsList codeBuiltinList = LyricsList(
+  reveal: LyricsReveal.type,
+  statement: codeDefaultStatement,
+  comment: codeDefaultComment,
+  numbers: true,
+  activeLine: CodeActiveLine.band,
+);
+
+/// Everything a skin changes in how the typed lines are drawn. The built-in
+/// style is the one without a skin.
 class CodeDrawing {
   const CodeDrawing({
     this.skin,
-    this.code = const LyricsCode(),
+    this.list = codeBuiltinList,
     this.face = _jetBrains,
   });
 
   factory CodeDrawing.of(LyricsSpec? skin) => CodeDrawing(
     skin: skin,
-    code: skin?.code ?? const LyricsCode(),
-    face: codeFace(skin?.font ?? LyricsSkinFont.sans),
+    list: skin?.list ?? codeBuiltinList,
+    face: skin == null ? _jetBrains : codeFace(skin.font),
   );
 
   /// The installed spec, by which its files are found.
   final LyricsSpec? skin;
-  final LyricsCode code;
+  final LyricsList list;
   final CodeFace face;
 
   /// The paths of the pictures it brings.
-  List<String> get art => [?code.caretImage, ...code.pictures];
+  List<String> get art => [?list.caretImage, ...list.pictures];
 
   List<String> get functions =>
-      code.functions.isEmpty ? codeFunctions : code.functions;
+      list.functions.isEmpty ? codeFunctions : list.functions;
 
   /// Null: the colours are the theme's.
   CodePalette? palette(ColorScheme scheme) {
     final colours = scheme.brightness == Brightness.dark
-        ? code.dark ?? code.light
-        : code.light;
+        ? list.dark ?? list.light
+        : list.light;
     if (colours == null) return null;
     Color rgb(int value) => Color(0xFF000000 | value);
     final grounds = [for (final g in colours.background) rgb(g)];
@@ -126,13 +149,13 @@ class CodeDrawing {
     final measured = [
       for (final g in [
         ...bare,
-        ...codeTexturedGrounds(bare, code.texture, colours.pattern),
+        ...codeTexturedGrounds(bare, list.texture, colours.pattern),
       ])
         rgb(g),
     ];
     final beside = [
       ...measured,
-      if (code.activeLine != CodeActiveLine.marker) ?line,
+      if (list.activeLine != CodeActiveLine.marker) ?line,
     ];
     // The readers cannot know what a theme role is.
     Color side(SkinColor? colour, double least, [List<Color>? on]) {
@@ -160,11 +183,11 @@ class CodeDrawing {
       grounds: grounds,
       measured: measured,
       text: text,
-      name: side(colours.primary, 3),
+      name: side(colours.artist, 3),
       call: side(colours.function, 3),
       code: side(colours.code, 3),
       comment: side(colours.comment, 4.5),
-      accent: side(colours.accent, 3, [for (final g in bare) rgb(g)]),
+      accent: side(colours.primary, 3, [for (final g in bare) rgb(g)]),
       line: line,
       pattern: colours.pattern == null ? null : rgb(colours.pattern!),
       faintest: faintest > 1 ? 1 : faintest,

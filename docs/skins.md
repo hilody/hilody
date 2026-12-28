@@ -150,51 +150,64 @@ A broken `seekbar` block is never dropped in favour of another part.
 
 ### `lyrics` block (`lyrics_spec_read.dart`)
 
-This build draws `chat`, `route`, `scene`, `code` and `dialog` (`appSkinParts`). The two
-pictures of a `scene` are each complete on their own: `played` replaces `rest`
-above the lit edge, it is not drawn over it. A wrong optional value gives its
-default with a warning; a missing or unreadable required one breaks the block.
+This build draws `chat`, `route`, `list` and `dialog` (`appSkinParts`); any
+other `kind` was made for another app and leaves the part out. A wrong optional
+value gives its default with a warning; a missing or unreadable required one
+breaks the block.
 
 | Key | For | Value | Default |
 |---|---|---|---|
-| `kind` | required | `chat` \| `route` \| `scene` \| `code` \| `dialog` | |
-| `font` | every kind | `sans` \| `serif` \| `mono` \| a face the app ships: `jetbrainsMono` \| `vt323` \| `xanhMono` \| `plexMono` \| `mplusCode` \| `alegreya` \| `itim` (cut to Latin and Vietnamese) | `sans` |
+| `kind` | required | `chat` \| `route` \| `list` \| `dialog` | |
+| `font` | every kind | `sans` \| `serif` \| `mono` \| a face the app ships: `jetbrainsMono` \| `vt323` \| `xanhMono` \| `plexMono` \| `mplusCode` \| `alegreya` \| `itim` (cut to Latin and Vietnamese) | `sans` (the app's font) |
+| `align` | `list`, `route` | `start` \| `center`; goes over the user's setting. Typed words only take `start` | the user's |
 | `colors.primary` | `chat`, `route` | theme role or `#rrggbb` | the app's |
 | `colors.secondary` | `chat` | theme role or `#rrggbb` | the app's |
-| `rest`, `played` | `scene`, required | `assets/<name>.png\|webp`, same pixel size, caps as above | |
-| `tileHeight` | `scene`, required | `240..480` dp (clamped) | |
-| `restTint` | `scene` | theme role or `#rrggbb` | the app's |
 
 `preview.lyrics` follows the rules of `preview.seekbar`.
 
-#### `kind: "code"` (`lyrics_code_read.dart`)
+#### `kind: "list"` (`lyrics_list_read.dart`)
 
-A line is a statement, typed as it is sung. Every key is optional; a wrong one
-gives the built-in style's value with a warning. A `code` skin without `font`
-is set in JetBrains Mono.
+`{ "kind": "list" }` alone is the plain list. A key that needs another one, or
+does not go with one, is left out with a warning of its own; unknown keys are
+ignored.
 
 | Key | Value | Default |
 |---|---|---|
-| `colors.background` | `#rrggbb`, or 1 to 3 of them, top to bottom | the app's colours, and no other colour of the skin applies |
+| `reveal` | `sweep` (words filled as they are sung) \| `type` (a line is typed as code) | `sweep` |
+| `past`, `upcoming` | `dim` \| `hide`; a hidden line keeps its place and shows while the user scrolls. Drawn by typed lines only so far | `dim`; `upcoming` is `hide` with `type` |
+| `activeLine` | `fill` \| `band` \| `marker` \| `fade` \| `none`; drawn by typed lines only so far | `fill` |
+| `colors.primary` | theme role or `#rrggbb`: the accent (caret, bar, the sung words of a scene). May stand alone, the ground then follows the cover | the app's |
+| `colors.background` | `#rrggbb`, or 1 to 3 of them, top to bottom; needed by every colour below and by nothing else. Drawn by typed lines only so far | the app's colours |
 | `colors.text` | `#rrggbb` | black or white |
-| `colors.primary`, `secondary` | theme role or `#rrggbb`; the singer's name (`secondary` is read, not drawn yet) | the words' |
-| `colors.function`, `code`, `comment` | theme role or `#rrggbb` | the words' |
-| `colors.accent` | theme role or `#rrggbb`; caret, bar and focus ring of the sung line | the words' |
+| `colors.comment` | theme role or `#rrggbb` | the words' |
 | `colors.line`, `pattern` | `#rrggbb`; fill of the sung line, colour of the texture | none |
-| `dark` | keys of `colors` laid over it in the dark theme | one set for both |
-| `statement` | at most 48 characters: `{text}` once, `{artist}` at most once, `{fn}` at most twice, no other braces, at most 32 before `{text}` | `{artist}.{fn}("{text}");` |
-| `comment` | at most 16 characters with `{text}` once | `// {text}` |
+| `dark.colors` | keys of `colors` laid over it in the dark theme | one set for both |
+| `texture` | `halo` \| `scanlines` \| `dots`; `ruled` \| `guides` need `type` | none |
+| `glow` | number 0 to 8 (clamped): the words of a typed line glow once typed to their end | 0 |
+
+Only with `"reveal": "type"`:
+
+| Key | Value | Default |
+|---|---|---|
+| `statement` | at most 48 characters: `{text}` once, `{artist}` at most once, `{fn}` at most twice, no other braces, at most 32 before `{text}` | the words alone |
+| `comment` | at most 16 characters with `{text}` once | the line alone |
 | `functions` | 1 to 16 names of 1 to 12 letters or digits, left to right | the app's |
-| `numbers` | boolean | `true` |
-| `activeLine` | `band` \| `marker` \| `pill` \| `none` | `band` |
+| `numbers` | boolean | `false` |
 | `caret` | `bar` \| `block` \| `underline` \| `{ "image": "assets/…" }` | `bar` |
-| `texture` | `halo` \| `scanlines` \| `ruled` \| `guides` \| `dots` | none |
-| `glow` | number 0 to 8 (clamped): the words of the sung line glow once typed to their end | 0 |
 | `pictures` | at most 6 images, drawn 24 dp after the last row of about one line in three, once typed and only where there is room; none with large text, on right to left words or on the card's sung line; none either on words that take a row of their own (readings above them, long closing marks) with no closing row under them | none |
+| `colors.artist`, `function`, `code` | theme role or `#rrggbb`: the singer's name, the call, the marks | the words' |
 
 A quote mark against `{text}` is one of `"` `'` `“` before it and `"` `'` `”`
 after it. With `ruled`, rows lose their vertical padding and every part of a row
 is a whole number of lines tall; a line with readings above its words is not.
+
+`scene` in place of all that is a scrolling scene: `{ "rest", "played",
+"tileHeight", "restTint" }`, two `assets/<name>.png|webp` of the same pixel size
+(caps as above), required with a `tileHeight` of `240..480` dp (clamped);
+`restTint` (theme role or `#rrggbb`, default the app's) tints `rest`. Each
+picture is complete on its own: `played` replaces `rest` above the lit edge, it
+is not drawn over it. Only `align`, `font`, `reveal: "sweep"` and
+`colors.primary` (also under `dark`) go with it.
 
 Images are at most 96 pixels a side. Control and direction characters are
 removed from every string; right-to-left text and unpaired surrogates are
@@ -204,11 +217,12 @@ Contrast is held in the reader, so install, preview and load give the same
 colours. The ground is measured at each background stop and seven points between
 neighbours, bare and, except under `guides` (a rule beside the words), with
 `pattern` at the density it is painted. Words and comments must read at least
-4.5 : 1 and `primary`, `function` and `code` 3 : 1 on all of those and on `line`
-(under a `marker` only the words stand on `line`). `accent` marks, it is not
-read: 3 : 1 on the bare ground. Words that cannot reach their ratio keep only
-the first background stop, then lose `line`, then `pattern`. A theme role cannot
-be checked in the reader: it is measured on the same grounds when drawn, and the
+4.5 : 1 and `artist`, `function` and `code` 3 : 1 on all of those and on `line`
+(under a `marker` only the words stand on `line`). `primary` marks, it is not
+read: 3 : 1 on the bare ground. A scene colours the sung words with it, held to
+4.5 : 1 when drawn. Words that cannot reach their ratio keep only the first
+background stop, then lose `line`, then `pattern`. A theme role cannot be
+checked in the reader: it is measured on the same grounds when drawn, and the
 words' colour takes its place where it does not read.
 
 #### `kind: "dialog"` (`lyrics_dialog_read.dart`)
@@ -436,7 +450,7 @@ Code: `lib/src/screens/skins/preview/skin_preview_frame.dart`,
   `< 2` readable skins), removes row + folder via `SkinRemover`, then resets
   each part, reading its setting again first: `playback.seek_bar_style` /
   `playback.seek_bar_fallback` via `resetSeekBarAfterRemoval`, and
-  `lyrics.style` to the built-in style the skin drew over (`chat`, `route`;
-  `scene` to the list).
+  `lyrics.style` to the built-in style the skin drew over (`chat`, `route`,
+  `list`, `dialog`).
   `seekRandomStateProvider` automatically turns random off when
   `playback.seek_skin_random_builtins` is off and `< 2` readable skins remain.

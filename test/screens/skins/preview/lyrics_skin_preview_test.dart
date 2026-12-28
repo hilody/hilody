@@ -510,8 +510,8 @@ void main() {
       'playing', (tester) async {
     final item = _item(
       lyrics:
-          '{"kind":"scene","rest":"assets/r.png",'
-          '"played":"assets/p.png","tileHeight":360}',
+          '{"kind":"list","scene":{"rest":"assets/r.png",'
+          '"played":"assets/p.png","tileHeight":360}}',
     );
     final h = await pumpSkinPreview(
       tester,
@@ -592,8 +592,8 @@ void main() {
         _item(
           set: set,
           lyrics:
-              '{"kind":"scene","rest":"assets/r.png",'
-              '"played":"assets/p.png","tileHeight":360}',
+              '{"kind":"list","scene":{"rest":"assets/r.png",'
+              '"played":"assets/p.png","tileHeight":360}}',
         ),
       );
       expect(find.byIcon(KIcons.errorCircle), findsOneWidget);
@@ -644,8 +644,8 @@ void main() {
   testWidgets('the pictures of a scene package hold its scene', (tester) async {
     final manifest = parseSkinManifest(
       '{"schema":1,"id":"hill","version":1,"name":"Hill","license":"CC0",'
-      '"lyrics":{"kind":"scene","rest":"assets/r.png",'
-      '"played":"assets/p.png","tileHeight":360}}',
+      '"lyrics":{"kind":"list","scene":{"rest":"assets/r.png",'
+      '"played":"assets/p.png","tileHeight":360}}}',
     ).fold((m) => m.manifest, (e) => throw StateError('$e'));
     await tester.runAsync(() async {
       final bytes = await _green();
@@ -673,7 +673,7 @@ void main() {
 
   SkinStoreItem coded() => _item(
     lyrics:
-        '{"kind":"code","caret":{"image":"assets/a.png"},'
+        '{"kind":"list","reveal":"type","caret":{"image":"assets/a.png"},'
         '"pictures":["assets/b.png"]}',
   );
 
@@ -715,8 +715,8 @@ void main() {
       'unreadable', (tester) async {
     final item = _item(
       lyrics:
-          '{"kind":"scene","rest":"assets/r.png",'
-          '"played":"assets/p.png","tileHeight":360}',
+          '{"kind":"list","scene":{"rest":"assets/r.png",'
+          '"played":"assets/p.png","tileHeight":360}}',
     );
     final h = await pumpSkinPreview(
       tester,
@@ -770,7 +770,7 @@ void main() {
     tester,
   ) async {
     final manifest = coded().installed!.manifest!;
-    expect(manifest.specOf<LyricsSpec>()!.code!.pictures, ['assets/b.png']);
+    expect(manifest.specOf<LyricsSpec>()!.list!.pictures, ['assets/b.png']);
     await tester.runAsync(() async {
       final bytes = await _green();
       Future<Uint8List> light(LyricsSceneFiles? files) async {
@@ -821,9 +821,12 @@ void main() {
           Future<SkinPreviewPngPair> drawnWith(Color colour) =>
               captureLyricsPreviewPair(
                 LyricsSpec(
-                  kind: LyricsSkinKind.code,
+                  kind: LyricsSkinKind.list,
                   font: font,
-                  code: const LyricsCode(pictures: ['assets/b.png']),
+                  list: const LyricsList(
+                    reveal: LyricsReveal.type,
+                    pictures: ['assets/b.png'],
+                  ),
                 ),
                 files: LyricsSceneFiles('art', (_) async => null),
                 decodeArt: (_, _, _) {
@@ -982,6 +985,23 @@ void main() {
       expect(at(796, 100), [0, 0, 255]);
       image.dispose();
       codec.dispose();
+    });
+  });
+
+  testWidgets('the picture of a list skin stands its words where the skin '
+      'asks', (tester) async {
+    await tester.runAsync(() async {
+      Future<Uint8List> light(LyricsSkinAlign? align) async =>
+          (await captureLyricsPreviewPair(
+            LyricsSpec(
+              kind: LyricsSkinKind.list,
+              align: align,
+              list: const LyricsList(),
+            ),
+            view: tester.view,
+          )).light;
+
+      expect(await light(LyricsSkinAlign.center), isNot(await light(null)));
     });
   });
 

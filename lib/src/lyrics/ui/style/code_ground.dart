@@ -55,7 +55,7 @@ class CodeGround extends StatelessWidget {
                   key: codeGroundKey,
                   painter: CodeGroundPainter(
                     grounds: skin.grounds,
-                    texture: drawing.code.texture,
+                    texture: drawing.list.texture,
                     pattern: skin.pattern,
                   ),
                 ),

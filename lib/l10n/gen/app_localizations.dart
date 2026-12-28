@@ -24861,6 +24861,12 @@ abstract class AppLocalizations {
   /// **'{path}: unknown value, {fallback}'**
   String skinsWarnUnknownValue(String path, String fallback);
 
+  /// Localized skin.json warning for a key that needs another key, or does not go with one.
+  ///
+  /// In en, this message translates to:
+  /// **'{path}: does not work with the other keys of this skin, left out'**
+  String skinsWarnWrongCombination(String path);
+
   /// Localized skin.json warning for a colour that does not read on its ground.
   ///
   /// In en, this message translates to:

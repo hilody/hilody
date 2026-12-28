@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../foundation/format/duration_clock.dart';
+import '../../../plugins/domain/package/lyrics_spec.dart';
 import '../../domain/lyrics_display_prefs.dart';
 import 'lyric_rows.dart';
 import 'lyrics_style_look.dart';
@@ -22,7 +23,16 @@ const Key lyricsLineFillKey = ValueKey('lyrics-line-fill');
 
 /// The plain list: the sung line has a fill behind it and grows a little.
 class ListLyricsLook extends LyricsStyleLook {
-  const ListLyricsLook();
+  const ListLyricsLook({this.align});
+
+  /// Of a skin; null leaves the setting.
+  final LyricsSkinAlign? align;
+
+  @override
+  LyricsAlign aligned(LyricsAlign set) => lyricsSkinAlign(align, set);
+
+  @override
+  bool get deckWords => true;
 
   /// The pressable area, the fill behind the current line and its slight
   /// growth.

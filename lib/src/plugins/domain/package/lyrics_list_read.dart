@@ -19,34 +19,171 @@ final _rightToLeft = RegExp('[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]');
 final _token = RegExp(r'\{(artist|fn)\}');
 final _function = RegExp(r'^[\p{L}\p{M}\p{N}]{1,12}$', unicode: true);
 
-/// The keys of a `code` skin. Every one is optional; a wrong one gives its
-/// default with a warning.
-LyricsCode readLyricsCode(JsonObject raw, SeekbarFields f) {
+/// The keys of a `list` skin that a scene draws nothing of.
+const List<String> lyricsListKeys = [
+  'past',
+  'upcoming',
+  'activeLine',
+  'statement',
+  'functions',
+  'comment',
+  'numbers',
+  'caret',
+  'pictures',
+  'texture',
+  'glow',
+];
+
+/// Keys that say something only about typed words.
+const List<String> _typedKeys = [
+  'statement',
+  'functions',
+  'comment',
+  'numbers',
+  'caret',
+  'pictures',
+];
+const List<String> _typedColourKeys = ['artist', 'function', 'code'];
+
+/// The colours that are checked against a ground of the skin's own.
+const List<String> lyricsGroundColourKeys = [
+  'text',
+  'comment',
+  'line',
+  'pattern',
+  ..._typedColourKeys,
+];
+
+/// The keys of a `list` skin without a scene. Every one is optional; a wrong
+/// one gives its default with a warning.
+({LyricsList list, SkinColor? primary, SkinColor? darkPrimary}) readLyricsList(
+  JsonObject raw,
+  SeekbarFields f,
+) {
+  final reveal = f.pick(
+    raw,
+    'reveal',
+    'lyrics',
+    LyricsReveal.values,
+    LyricsReveal.sweep,
+  );
+  final typed = reveal == LyricsReveal.type;
+  final past = f.pick(
+    raw,
+    'past',
+    'lyrics',
+    LyricsOtherLines.values,
+    LyricsOtherLines.dim,
+  );
+  final upcoming = f.pick(
+    raw,
+    'upcoming',
+    'lyrics',
+    LyricsOtherLines.values,
+    typed ? LyricsOtherLines.hide : LyricsOtherLines.dim,
+  );
   final activeLine = f.pick(
     raw,
     'activeLine',
     'lyrics',
     CodeActiveLine.values,
-    CodeActiveLine.band,
+    CodeActiveLine.fill,
   );
-  final texture = raw.containsKey('texture')
-      ? _texture(raw['texture'], f)
-      : null;
-  final (light, dark) = _themes(raw, f, activeLine, texture);
-  final (caret, caretImage) = _caret(raw, f);
-  return LyricsCode(
-    light: light,
-    dark: dark,
-    statement: _statement(raw, f),
-    comment: _comment(raw, f),
-    functions: _functions(raw, f),
-    numbers: _numbers(raw, f),
-    activeLine: activeLine,
-    caret: caret,
-    caretImage: caretImage,
-    texture: texture,
-    pictures: _pictures(raw, f),
-    glow: f.number(raw, 'glow', 'lyrics', lo: 0, hi: codeGlowCap, fallback: 0),
+  var texture = raw.containsKey('texture') ? _texture(raw['texture'], f) : null;
+  // Drawn by the rows of code.
+  if (!typed &&
+      (texture == CodeTexture.ruled || texture == CodeTexture.guides)) {
+    warnCombination(f, 'lyrics.texture');
+    texture = null;
+  }
+  final (light, dark, primary, darkPrimary) = _themes(
+    raw,
+    f,
+    typed,
+    activeLine,
+    texture,
+  );
+  var keys = raw;
+  if (!typed) {
+    for (final key in _typedKeys) {
+      if (raw.containsKey(key)) warnCombination(f, 'lyrics.$key');
+    }
+    keys = {
+      for (final MapEntry(:key, :value) in raw.entries)
+        if (!_typedKeys.contains(key)) key: value,
+    };
+  }
+  final (caret, caretImage) = _caret(keys, f);
+  return (
+    list: LyricsList(
+      reveal: reveal,
+      past: past,
+      upcoming: upcoming,
+      light: light,
+      dark: dark,
+      statement: _statement(keys, f),
+      comment: _comment(keys, f),
+      functions: _functions(keys, f),
+      numbers: _numbers(keys, f),
+      activeLine: activeLine,
+      caret: caret,
+      caretImage: caretImage,
+      texture: texture,
+      pictures: _pictures(keys, f),
+      glow: f.number(
+        raw,
+        'glow',
+        'lyrics',
+        lo: 0,
+        hi: codeGlowCap,
+        fallback: 0,
+      ),
+    ),
+    primary: primary,
+    darkPrimary: darkPrimary,
+  );
+}
+
+/// A key that needs another one, or does not go with one, is left out.
+void warnCombination(SeekbarFields f, String path) => warnLyrics(
+  f,
+  path,
+  problem: SkinWarningProblem.wrongCombination,
+  fallback: SkinWarningFallback.dropped,
+);
+
+/// The object at `raw[key]`; null when absent or, with a warning, not one.
+JsonObject? lyricsObject(
+  JsonObject raw,
+  String key,
+  String path,
+  SeekbarFields f,
+) {
+  if (!raw.containsKey(key)) return null;
+  final value = asObject(raw[key]);
+  if (value == null) {
+    warnLyrics(
+      f,
+      path,
+      problem: SkinWarningProblem.wrongType,
+      expectedType: SkinExpectedType.object,
+    );
+  }
+  return value;
+}
+
+/// `colors` and `dark.colors` of [raw].
+({JsonObject colors, JsonObject darkColors}) lyricsColourMaps(
+  JsonObject raw,
+  SeekbarFields f,
+) {
+  final dark = lyricsObject(raw, 'dark', 'lyrics.dark', f) ?? const {};
+  // The colours of the dark theme are under `colors`, as in a dialog skin.
+  if (dark.containsKey('background')) warnLyrics(f, 'lyrics.dark.background');
+  return (
+    colors: lyricsObject(raw, 'colors', 'lyrics.colors', f) ?? const {},
+    darkColors:
+        lyricsObject(dark, 'colors', 'lyrics.dark.colors', f) ?? const {},
   );
 }
 
@@ -74,7 +211,7 @@ CodeTexture? _texture(Object? value, SeekbarFields f) {
 }
 
 bool _numbers(JsonObject raw, SeekbarFields f) {
-  if (!raw.containsKey('numbers')) return true;
+  if (!raw.containsKey('numbers')) return false;
   if (raw['numbers'] case final bool numbers) return numbers;
   warnLyrics(
     f,
@@ -82,7 +219,7 @@ bool _numbers(JsonObject raw, SeekbarFields f) {
     problem: SkinWarningProblem.wrongType,
     expectedType: SkinExpectedType.boolean,
   );
-  return true;
+  return false;
 }
 
 /// A template of at most [cap] runes holding `{text}` once, without the
@@ -101,7 +238,7 @@ bool _numbers(JsonObject raw, SeekbarFields f) {
 }
 
 CodeStatement _statement(JsonObject raw, SeekbarFields f) {
-  if (!raw.containsKey('statement')) return codeDefaultStatement;
+  if (!raw.containsKey('statement')) return codeNoStatement;
   final found = _template(raw['statement'], 48);
   if (found != null && found.before.runes.length <= 32) {
     final (:before, :after) = found;
@@ -126,18 +263,18 @@ CodeStatement _statement(JsonObject raw, SeekbarFields f) {
     }
   }
   warnLyrics(f, 'lyrics.statement');
-  return codeDefaultStatement;
+  return codeNoStatement;
 }
 
 CodeComment _comment(JsonObject raw, SeekbarFields f) {
-  if (!raw.containsKey('comment')) return codeDefaultComment;
+  if (!raw.containsKey('comment')) return codeNoComment;
   final found = _template(raw['comment'], 16);
   if (found != null) {
     // Trimmed away with the ends of the template.
     return (before: found.before, after: found.after);
   }
   warnLyrics(f, 'lyrics.comment');
-  return codeDefaultComment;
+  return codeNoComment;
 }
 
 List<String> _functions(JsonObject raw, SeekbarFields f) {
@@ -190,46 +327,78 @@ List<String> _pictures(JsonObject raw, SeekbarFields f) {
   return List.unmodifiable(paths.take(codePictureCap));
 }
 
-(LyricsCodeColours?, LyricsCodeColours?) _themes(
+/// Both themes, and `primary` of each, which may stand without a ground.
+(LyricsListColours?, LyricsListColours?, SkinColor?, SkinColor?) _themes(
   JsonObject raw,
   SeekbarFields f,
+  bool typed,
   CodeActiveLine activeLine,
   CodeTexture? texture,
 ) {
-  JsonObject object(String key) {
-    if (!raw.containsKey(key)) return const {};
-    final value = asObject(raw[key]);
-    if (value == null) {
-      warnLyrics(
-        f,
-        'lyrics.$key',
-        problem: SkinWarningProblem.wrongType,
-        expectedType: SkinExpectedType.object,
-      );
+  var (:colors, :darkColors) = lyricsColourMaps(raw, f);
+  JsonObject kept(JsonObject map, String path) {
+    if (typed) return map;
+    for (final key in _typedColourKeys) {
+      if (map.containsKey(key)) warnCombination(f, '$path.$key');
     }
-    return value ?? const {};
+    return {
+      for (final MapEntry(:key, :value) in map.entries)
+        if (!_typedColourKeys.contains(key)) key: value,
+    };
   }
 
-  final colors = object('colors');
-  final dark = object('dark');
-  LyricsCodeColours? read(JsonObject map, String path) =>
+  colors = kept(colors, 'lyrics.colors');
+  darkColors = kept(darkColors, 'lyrics.dark.colors');
+  bool needsGround(JsonObject map) =>
+      lyricsGroundColourKeys.any(map.containsKey);
+  LyricsListColours? read(JsonObject map, String path) =>
       _colours(map, path, f, activeLine, texture);
+
+  final grounded = colors.containsKey('background');
+  final light = grounded ? read(colors, 'lyrics.colors') : null;
+  if (!grounded && needsGround(colors)) {
+    warnLyrics(
+      f,
+      'lyrics.colors.background',
+      problem: SkinWarningProblem.missing,
+    );
+  }
+  LyricsListColours? dark;
+  final merged = {...colors, ...darkColors};
+  if (darkColors.isNotEmpty) {
+    if (merged.containsKey('background')) {
+      dark = read(merged, 'lyrics.dark.colors');
+    } else if (needsGround(darkColors) && !needsGround(colors)) {
+      warnLyrics(
+        f,
+        'lyrics.dark.colors.background',
+        problem: SkinWarningProblem.missing,
+      );
+    }
+  }
   return (
-    read(colors, 'lyrics.colors'),
-    dark.isEmpty ? null : read({...colors, ...dark}, 'lyrics.dark'),
+    light,
+    dark,
+    light != null
+        ? light.primary
+        : f.optionalColour(colors, 'primary', 'lyrics.colors'),
+    !darkColors.containsKey('primary')
+        ? null
+        : dark != null
+        ? dark.primary
+        : f.optionalColour(darkColors, 'primary', 'lyrics.dark.colors'),
   );
 }
 
 /// One theme's colours, checked against every ground each can stand on; null
 /// without a ground of the skin's own.
-LyricsCodeColours? _colours(
+LyricsListColours? _colours(
   JsonObject map,
   String path,
   SeekbarFields f,
   CodeActiveLine activeLine,
   CodeTexture? texture,
 ) {
-  if (map.isEmpty) return null;
   int? hex(Object? value) => value is String && seekbarHexColor.hasMatch(value)
       ? int.parse(value.substring(1), radix: 16)
       : null;
@@ -252,13 +421,10 @@ LyricsCodeColours? _colours(
   if (background.length != stops.length) {
     warnLyrics(f, '$path.background', problem: SkinWarningProblem.invalidColor);
   }
-  if (background.isEmpty) {
-    if (!map.containsKey('background')) {
-      warnLyrics(f, '$path.background', problem: SkinWarningProblem.missing);
-    }
-    return null;
-  }
+  if (background.isEmpty) return null;
   var line = fixed('line');
+  // Nothing marks the line then, so no words stand on its colour.
+  if (activeLine == CodeActiveLine.none) line = null;
   var pattern = fixed('pattern');
   final asked = fixed('text');
 
@@ -292,6 +458,7 @@ LyricsCodeColours? _colours(
   }
   for (final key in const ['line', 'pattern']) {
     if (text != null) break;
+    if ((key == 'line' ? line : pattern) == null) continue;
     if (key == 'line') {
       line = null;
     } else {
@@ -340,14 +507,13 @@ LyricsCodeColours? _colours(
   return (
     background: List.unmodifiable(background),
     text: words,
-    primary: side('primary'),
-    secondary: side('secondary'),
+    artist: side('artist'),
     function: side('function'),
     code: side('code'),
     comment: side('comment', least: codeTextContrast),
     // A caret and a bar, not letters: the ground alone, a rule or a dot
     // passing behind them.
-    accent: side('accent', on: bare()),
+    primary: side('primary', on: bare()),
     line: line,
     pattern: pattern,
   );

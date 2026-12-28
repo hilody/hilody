@@ -24,6 +24,8 @@ import 'package:hilody/src/lyrics/ui/style/scene_layer.dart';
 import 'package:hilody/src/lyrics/ui/style/scene_look.dart';
 import 'package:hilody/src/playback/domain/playback_views.dart';
 import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
+import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
 import 'package:hilody/src/plugins/state/skins/installed_skin_lyrics_source.dart';
 import 'package:hilody/src/text/domain/line_reading.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -37,7 +39,7 @@ import '../translation/translation_ui_host.dart';
 const _id = 'skin-00000000000000000000000000000001';
 
 const _spec = LyricsSpec(
-  kind: LyricsSkinKind.scene,
+  kind: LyricsSkinKind.list,
   scene: (
     rest: 'assets/r.png',
     played: 'assets/p.png',
@@ -171,6 +173,40 @@ void main() {
     expect(end(const [], null).inSeconds, 13);
     // A length that ends before the line says nothing.
     expect(end(const [], const Duration(seconds: 8)).inSeconds, 13);
+  });
+
+  testWidgets("a skin's accent that is hard to read still gives the sung words "
+      '4.5 to 1', (tester) async {
+    await open(
+      tester,
+      extra: [
+        resolvedLyricsStyleProvider.overrideWithValue(
+          const ResolvedLyricsStyle(
+            LyricsStyle.list,
+            // 3.9 to 1 on white.
+            skin: LyricsSpec(
+              kind: LyricsSkinKind.list,
+              primary: SkinRgbColor(0x808080),
+              scene: (
+                rest: 'assets/r.png',
+                played: 'assets/p.png',
+                tileHeight: 300,
+                restTint: null,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+    final words = find.descendant(of: _row(1), matching: find.text('Line 1'));
+    final surface = Theme.of(tester.element(words)).colorScheme.surface;
+    expect(
+      contrastRatio(
+        tester.renderObject<RenderParagraph>(words).text.style!.color!,
+        surface,
+      ),
+      greaterThanOrEqualTo(4.5),
+    );
   });
 
   testWidgets('a stretch without words counts down in dots and seconds on '

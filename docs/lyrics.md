@@ -417,7 +417,7 @@ the previous availability. Errors are reported through `DictStatus`.
     `LyricsCreditLine` at the end when showing online lyrics or a translation.
 - **The synced view low on the deck (`deck_scrolling.dart`,
   `SyncedLyricsView.deck`, `lyrics_low_anchor.dart`):** a style that
-  `scrollsOnDeck` (chat, train line, scene, code) is shown by the view of the lyrics screen, running on
+  `scrollsOnDeck` (chat, train line, scene, typed lines) is shown by the view of the lyrics screen, running on
   to the edge of the screen. The sung line stands as low as its words still end
   14 above the foot (6 for a view that does not fade), with as many lines before
   it as fit whole; what stands over the words of a line too tall alone (a time,
@@ -432,7 +432,7 @@ the previous availability. Errors are reported through `DictStatus`.
   `DeckTranslation` asks the first time the page is shown and holds the request
   while the song stays.
 - **The ground of a skin on the deck (`deck_ground.dart`,
-  `LyricsStyleLook.deckGround`):** a code or dialog skin paints its ground from
+  `LyricsStyleLook.deckGround`):** a typed list or dialog skin paints its ground from
   under the name of the page to the edges of the screen, the system bar
   included, with the two top corners round; a dialog skin's scene stands still.
   Lyrics without times, large text and the one-line row stand on it too; there
@@ -512,9 +512,14 @@ the previous availability. Errors are reported through `DictStatus`.
     words of the deck set a face as large as it looks next to the app's (VT323
     1.28, Alegreya 1.1, Itim 1.06, JetBrains Mono 0.88) on rows of the same
     height; a line with letters the face lacks keeps the app's size
-    (`lyricsFace`). Code and the game dialog scale their faces themselves.
-  - **Scrolling scene** (`scene_look.dart`, `scene_layer.dart`): a skin of
-    kind `scene` is the list without its fills, over two tiled pictures 168 dp
+    (`lyricsFace`). Typed lines and the game dialog scale their faces
+    themselves.
+  - **A `list` skin** is drawn by one of three looks (`lyricsStyleLook`): a
+    `scene` by the scrolling scene, `reveal: "type"` by the code rows, any other
+    by the list. A skin's `align` goes over the setting
+    (`LyricsStyleLook.aligned`), except low on the deck.
+  - **Scrolling scene** (`scene_look.dart`, `scene_layer.dart`): a `list` skin
+    with a `scene` is the list without its fills, over two tiled pictures 168 dp
     wide along the right edge. `rest` (tinted) lies below the lit edge and
     `played` above it, crossing over 48 dp; each picture must be complete on
     its own. The pictures follow a row on the screen, not the scroll offset,
@@ -533,7 +538,8 @@ the previous availability. Errors are reported through `DictStatus`.
     edge (the baked strip is a little wider); with text from 1.6× or a column under 200 dp they take
     the width and the whole strip is 10 %. Other lines and the rows added under
     every line are 70 % (68 % strong dim), the unsung part 80 %, the sung line
-    in the accent when it reads over the veil, else `onSurface`. Lines
+    in the accent (the skin's `colors.primary` or the theme's) held to 4.5 : 1
+    over the veil, else `onSurface`. Lines
     without times: the pictures stand still, lit to the song's progress, on the
     deck too. On the deck synced lines are this same view, low (below), its foot
     fade over the words only. A picture
@@ -542,7 +548,7 @@ the previous availability. Errors are reported through `DictStatus`.
     machine) marks nothing: the lines stand without the pictures and the
     provider tries again after 10 s, doubling up to 320 s, while some lyrics
     show the skin, and at once when they are opened anew (`lyricsSkinRetry`;
-    the pictures of `code` and `dialog` skins too).
+    the pictures of typed `list` and `dialog` skins too).
   - A new version of the chosen skin without lyrics stores the built-in style
     the old one stood on (`lyrics_style_follows_skins_provider.dart`).
   - **Code** (`ui/style/code_*.dart`): a line is a statement,
@@ -564,12 +570,14 @@ the previous availability. Errors are reported through `DictStatus`.
     no further than 72 %. Lyrics without times are the same rows with no caret,
     on the deck too. The code font is JetBrains Mono cut to Latin
     and Vietnamese (`tool/subset_code_font.sh`); a text with letters of another
-    script is written in the app font, as the list does (`code_font.dart`). A skin of
-    `kind: "code"` is the same rows drawn from a `CodeDrawing` (`code_skin.dart`:
-    face, templates, colours, marks, caret, pictures); the built-in style is the
-    one that changes nothing. Its ground is painted once behind the lines
-    (`code_ground.dart`), with the theme's text colours turned into the skin's; `ruled` and `guides` are drawn by the rows. Removing the
-    skin goes back to the built-in code style.
+    script is written in the app font, as the list does (`code_font.dart`). A
+    `list` skin with `reveal: "type"` is the same rows drawn from a
+    `CodeDrawing` (`code_skin.dart`: face, templates, colours, marks, caret,
+    pictures); the built-in style says what such a skin would
+    (`codeBuiltinList`). A skin's ground is painted once behind the lines
+    (`code_ground.dart`), with the theme's text colours turned into the skin's;
+    `ruled` and `guides` are drawn by the rows. Removing the skin goes back to
+    the list.
   - **Game dialog** (`ui/style/dialog_*.dart`, `deck_dialog.dart`): the sung
     line typed in a box at the foot, with the singer's name
     (`lyric_speaker.dart`) and picture (`lyric_portrait_provider.dart`: the one
