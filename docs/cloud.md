@@ -176,8 +176,12 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   its pause is over.
 
   A list read again (at the source) that stops before it has a row, on a limit,
-  an error, no network or the page limit, keeps the rows it showed and says why;
-  only the end of the folder empties it.
+  an error that may pass (`keepsRowsOn`), no network or the page limit, keeps the
+  rows it showed and says why; only the end of the folder empties it. A refused
+  or unreadable sign-in and `notFound` at the first page still replace it.
+
+  A failed account status of such an error does not replace a folder page that
+  searches, is below the root or shows rows: the account's strip stands over it.
 
   With `busyTexts` the strip also shows when a next page is limited (the footer
   then says nothing), its retry is locked while `SourceError.retryAfter` counts
@@ -499,6 +503,20 @@ For a source with `CloudSourceTraits.loginInKeyring`; Subsonic and WebDAV keep
   stored `cover_src`,
   playback start imports the sidecar cover on demand via the shared
   `cloudSidecarCoverImportProvider`. WebDAV never refreshes tags on demand.
+- **The source's small picture:** a browsed song with `listedCover`, when it is
+  browsed for the Library or the queue (at most `maxBrowseEnsureCoverImports` at
+  once) or played (`ThumbnailProvider`), has `fetchCover` of its own locator
+  stored as `cover_key` (`CloudSidecarCoverImport.loadListed`). `tracks.cover_scan_version`
+  remembers the answer, "none" too: `cloudThumbnailBeforePass` while the file's
+  cover pass is due (a picture in the file then replaces it),
+  `cloudThumbnailAsked` after. A source without the mark is never asked about a
+  song there: a WebDAV `fetchCover` of a song reads the whole file.
+  After each sync pass, Library songs that were read and have no picture are
+  asked too, one at a time and at most `maxListedCoversPerPass` a pass
+  (`loadMissingListed`), so songs read earlier get one without a new tag read,
+  also in an account with no Library folder; a refused request (rate limit,
+  network) ends the pass, or the covers of a browse, and the next one goes on.
+  It runs only when the sync may use the network.
 - **`CloudLyrics` (`lib/src/library/domain/cloud/cloud_lyrics.dart`, `cloud_lyrics_impl.dart`):**
   `CloudLyricsImpl` (`cloudLyricsServiceProvider` -> `cloudLyricsProvider`) calls
   `StorageProvider.fetchLyrics` (Subsonic or WebDAV `.lrc`), keeps 512-entry

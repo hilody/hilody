@@ -53,7 +53,7 @@ class BotStrings {
       _('$title, đã xong, mở lại', '$title, done, open again');
   String get makeTitle => _('Tạo bot', 'Create a bot');
   String get makeAgain => _('Xem lại cách tạo', 'See how again');
-  List<String> makeSteps(String name) => [
+  List<String> get makeSteps => [
     _(
       '$_tap nút bên dưới. Telegram mở **@BotFather**, nơi tạo bot.',
       '$_tap the button below. Telegram opens **@BotFather**, where bots are made.',
@@ -63,10 +63,28 @@ class BotStrings {
       'Send `/newbot`. It is usually typed already.',
     ),
     _(
-      '@BotFather hỏi hai lần. Cả hai lần, **dán rồi gửi** tên Hilody đã chép sẵn: `$name`',
-      '@BotFather asks twice. Both times, **paste and send** the name Hilody copied: `$name`',
+      '@BotFather hỏi tên hai lần, trả lời như dưới đây.',
+      '@BotFather asks for a name twice. Answer as below.',
     ),
   ];
+  String get firstAskTitle =>
+      _('Hỏi lần 1, tên hiển thị', 'Question 1, display name');
+  String firstAsk(String name) => _(
+    'Đặt gì cũng được, đổi sau được. Gợi ý: `$name`',
+    'Anything you like, and you can change it later. Suggested: `$name`',
+  );
+  String get secondAskTitle => _('Hỏi lần 2, username', 'Question 2, username');
+  String secondAsk(String name) => _(
+    'Không được trùng ai và phải kết thúc bằng `bot`. **Chép, dán rồi gửi**: `$name`',
+    'It must not be taken and must end in `bot`. **Copy, paste and send**: `$name`',
+  );
+  String get copyDisplayName => _('Chép tên hiển thị', 'Copy display name');
+  String get copyUsername => _('Chép username', 'Copy username');
+  String copied(String text) => _('Đã chép $text', 'Copied $text');
+  String get nameTaken =>
+      _('@BotFather báo đã có người dùng?', '@BotFather says it is taken?');
+  String get otherName => _('Tên khác', 'New name');
+  String get otherNameFull => _('Đổi username khác', 'Get another username');
   String get copyAndOpen =>
       _('Chép tên và mở @BotFather', 'Copy name, open @BotFather');
   String get haveCode => _('Đã có mã bot', 'I have a bot code');
@@ -209,9 +227,18 @@ class BotStrings {
       _('Đang chờ bạn bấm Start…', 'Waiting for you to press Start…');
   String get noStartTitle => _('Chưa thấy bạn bấm Start', 'No Start seen yet');
   String get noStartBody => _(
-    'Mở bot bằng nút ở đây rồi bấm Start. Tự tìm bot trong Telegram thì Hilody không nhận ra.',
-    'Open the bot with the button here and press Start. Hilody does not notice if you find the bot yourself.',
+    'Mở bot bằng nút ở đây rồi bấm Start. Nếu đã bấm Start rồi, nhắn cho bot một tin bất kỳ.',
+    'Open the bot with the button here and press Start. If you already did, send the bot any message.',
   );
+  String get askTitle => _('Đây có phải bạn không?', 'Is this you?');
+  String askBody(String who) => _(
+    '$who vừa nhắn cho bot. Chỉ nhạc của người bạn chọn mới hiện trong Hilody.',
+    '$who just wrote to the bot. Only music from the person you choose shows in Hilody.',
+  );
+  String get nameless => _('Một người không có tên', 'Someone without a name');
+  String get noUsername => _('không có username', 'no username');
+  String get itsMe => _('Đúng là tôi', 'Yes, it\'s me');
+  String get notMe => _('Không phải tôi', 'Not me');
   String get chatDone => _('Đã nối với bot.', 'Chat with the bot linked.');
   String chatDoneBody(String bot, String folder) => _(
     'Trong Telegram, gửi hoặc chuyển tiếp nhạc cho $bot. Bài hiện ở “$folder”.',
