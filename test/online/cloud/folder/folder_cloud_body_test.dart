@@ -1,8 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:ui' show SemanticsAction;
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/library/domain/cloud/browse/browse_result.dart';
+import 'package:hilody/src/library/state/cloud/browse/cloud_browse_services.dart';
 import 'package:hilody/src/online/ui/states/online_clock.dart';
 import 'package:hilody/src/online/ui/cloud/cloud_kinds.dart';
 import 'package:hilody/src/online/ui/cloud/accounts/account_row.dart';
@@ -20,6 +25,7 @@ import 'package:hilody/src/online/ui/cloud/folder/folder_cloud_row.dart';
 import 'package:hilody/src/online/ui/cloud/page/cloud_page_states.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/cloud_lock.dart';
@@ -29,6 +35,37 @@ import '../../../support/cloud_kinds.dart';
 import 'folder_cloud_test_support.dart';
 
 void main() {
+  group('a root that lists the Library', _scannedFolderTests);
+
+  group('rows that stay', _emptyFirstPageTests);
+
+  testWidgets('a browse that fails is logged by kind and pause, nothing else', (
+    tester,
+  ) async {
+    final lines = <String>[];
+    final logs = Logger.root.onRecord.listen(
+      (record) => lines.add('${record.loggerName}: ${record.message}'),
+    );
+    addTearDown(logs.cancel);
+    await pumpFolderCloudPage(
+      tester,
+      adapters: {
+        'dav-1': FakeFolderBrowse(
+          onLevel: (folderId, pageToken, cancel) async => const Err(
+            SourceError(
+              SourceErrorKind.rateLimited,
+              retryAfter: Duration(seconds: 24),
+            ),
+          ),
+        ),
+      },
+    );
+
+    expect(lines.where((line) => line.startsWith('cloud.browse')), [
+      'cloud.browse: browse failed: rateLimited, wait 24 s',
+    ]);
+  });
+
   for (final shell in [
     (name: 'mobile', width: 412.0),
     (name: 'desktop', width: 1300.0),
@@ -2102,6 +2139,442 @@ void main() {
         if (shown != null) expect(find.text(shown), findsOneWidget);
       }
     });
+  });
+}
+
+/// The webdav kind with a root that lists the Library folders.
+CloudKind _libraryRoot() {
+  final e = webdavKind.entry;
+  return CloudKind(
+    CloudSourceEntry(
+      source: e.source,
+      name: e.name,
+      shortName: e.shortName,
+      icon: e.icon,
+      hint: e.hint,
+      emptyText: e.emptyText,
+      accountPage: e.accountPage,
+      rootIsLibrary: true,
+    ),
+  );
+}
+
+/// Post [number] of the folder Pop, as a scan stores it; later numbers are
+/// newer.
+Future<void> _song(
+  AppDatabase db,
+  int sourceId,
+  int number, {
+  String status = TrackStatus.present,
+}) => db
+    .into(db.tracks)
+    .insert(
+      TracksCompanion.insert(
+        uid: 'song-$number',
+        sourceId: sourceId,
+        locator: 'Pop/$number/Song $number.mp3',
+        relPath: 'Pop/$number/Song $number.mp3',
+        title: 'Tagged $number',
+        titleSort: Value('tagged $number'),
+        mtimeMs: Value(1000 + (number + 1) ~/ 2),
+        tagsVersion: const Value(1),
+        status: Value(status),
+        missingSince: Value(status == TrackStatus.missing ? 1 : null),
+        addedAt: 1,
+        updatedAt: 1,
+      ),
+    );
+
+/// What a scan that listed all of Pop leaves; [partial] = one cut short.
+Future<void> _scanned(AppDatabase db, int sourceId, {bool partial = false}) =>
+    (db.update(
+      db.sourceMounts,
+    )..where((m) => m.sourceId.equals(sourceId))).write(
+      SourceMountsCompanion(
+        scanCursor: Value(
+          jsonEncode({
+            ...ScanCursor(
+              caps: const ScanCapabilities(
+                listingMode: ListingMode.propfindDepth1,
+                changeSignal: ChangeSignal.treeEtag,
+                moveKey: MoveKey.fileId,
+                childCounts: false,
+                gzip: false,
+                rangeReads: true,
+              ),
+              folders: {
+                'Pop': FolderCursor(gen: 0, fullAt: DateTime.utc(2026)),
+              },
+            ).toJson(),
+            if (partial) 'partial': ['Pop'],
+          }),
+        ),
+      ),
+    );
+
+/// The source lists Pop with one song of its own, so what is on screen says
+/// who was asked.
+FakeFolderBrowse _popSource() => FakeFolderBrowse(
+  onLevel: (folderId, pageToken, cancel) async => Ok(
+    folderId == null
+        ? const FolderBrowsePage(
+            folders: [CloudFolder(id: 'Pop', name: 'Pop')],
+            files: [],
+          )
+        : FolderBrowsePage(
+            folders: const [],
+            files: [webDavFile('dav-1', 'Pop/0/From the source.mp3')],
+          ),
+  ),
+);
+
+Future<FolderCloudEnv> _openPop(
+  WidgetTester tester,
+  FakeFolderBrowse browse,
+  Future<void> Function(AppDatabase db, int sourceId) seed, {
+  CloudKind? kind,
+}) async {
+  final env = await pumpFolderCloudPage(
+    tester,
+    adapters: {'dav-1': browse},
+    accounts: [
+      (uid: 'dav-1', name: 'Bot', libraryKeys: const ['Pop']),
+    ],
+    kind: kind ?? _libraryRoot(),
+    seedDb: (db, ids) => seed(db, ids['dav-1']!),
+  );
+  await tester.tap(find.text('Pop'));
+  await tester.pumpAndSettle();
+  return env;
+}
+
+List<String> _folderAsks(FakeFolderBrowse browse) => [
+  for (final call in browse.levelCalls)
+    if (call.folderId != null) call.folderId!,
+];
+
+FolderBrowseState _state(FolderCloudEnv env) =>
+    env.container.read(folderBrowseControllerProvider('webdav'));
+
+FolderBrowseController _controllerOf(FolderCloudEnv env) =>
+    env.container.read(folderBrowseControllerProvider('webdav').notifier);
+
+void _scannedFolderTests() {
+  testWidgets('a folder scanned whole lists the Library, newest first', (
+    tester,
+  ) async {
+    final browse = _popSource();
+    final env = await _openPop(tester, browse, (db, id) async {
+      await _scanned(db, id);
+      // 9 and 10 share their second, and as text 9 comes after 10.
+      for (final n in [2, 10, 9, 11]) {
+        await _song(db, id, n);
+      }
+      await _song(db, id, 12, status: TrackStatus.missing);
+      await _song(db, id, 1, status: TrackStatus.remote);
+    });
+
+    expect(_folderAsks(browse), isEmpty);
+    expect(
+      [for (final f in _state(env).files) f.title],
+      ['Tagged 11', 'Tagged 10', 'Tagged 9', 'Tagged 2', 'Tagged 1'],
+    );
+    // What "add to queue" of the folder walks.
+    final listed = await env.container
+        .read(folderBrowseServiceProvider('webdav'))
+        .listPage('dav-1', folderId: 'Pop', cancel: CancelToken());
+    expect((listed as BrowseItems<FolderBrowsePage>).value.files, hasLength(5));
+    expect(_folderAsks(browse), isEmpty);
+  });
+
+  for (final (name, partial, own) in [
+    ('that no scan listed', null, true),
+    ('whose scan was cut short', true, true),
+    ('of a source without a Library root', false, false),
+  ]) {
+    testWidgets('a folder $name is asked of the source', (tester) async {
+      final browse = _popSource();
+      await _openPop(tester, browse, (db, id) async {
+        if (partial != null) await _scanned(db, id, partial: partial);
+        await _song(db, id, 1);
+      }, kind: own ? null : webdavKind);
+
+      expect(_folderAsks(browse), ['Pop']);
+      expect(find.text('Tagged 1'), findsNothing);
+    });
+  }
+
+  testWidgets('a long folder is read a page at a time', (tester) async {
+    final browse = _popSource();
+    final env = await _openPop(tester, browse, (db, id) async {
+      await _scanned(db, id);
+      for (var n = 1; n <= 450; n++) {
+        await _song(db, id, n);
+      }
+    });
+
+    expect(_state(env).files, hasLength(200));
+    await _controllerOf(env).loadMore();
+    await _controllerOf(env).loadMore();
+    await tester.pumpAndSettle();
+
+    expect(
+      [for (final f in _state(env).files) f.title],
+      [for (var n = 450; n > 0; n--) 'Tagged $n'],
+    );
+    expect(_state(env).hasMore, isFalse);
+    expect(_folderAsks(browse), isEmpty);
+  });
+
+  testWidgets(
+    'pull to refresh scans the folder and keeps the rows and the place',
+    (tester) async {
+      final browse = _popSource();
+      final env = await _openPop(tester, browse, (db, id) async {
+        await _scanned(db, id);
+        for (var n = 1; n <= 250; n++) {
+          await _song(db, id, n);
+        }
+      });
+      await _controllerOf(env).loadMore();
+      await tester.pumpAndSettle();
+      tester
+          .widget<CustomScrollView>(find.byType(CustomScrollView))
+          .controller!
+          .jumpTo(5000);
+      await tester.pumpAndSettle();
+      // Some row well inside the view.
+      final title = _state(env).files[(5000 / _rowExtent(tester)).ceil() + 1];
+      final before = tester.getTopLeft(find.text(title.title)).dy;
+
+      // The scan lists two new posts and is cut short after them.
+      env.sync.onTrigger = (_) async {
+        await _scanned(env.db, env.sourceIds['dav-1']!, partial: true);
+        await _song(env.db, env.sourceIds['dav-1']!, 251);
+        await _song(env.db, env.sourceIds['dav-1']!, 252);
+      };
+      await _controllerOf(env).refresh();
+      await tester.pumpAndSettle();
+
+      expect(env.sync.triggers.single.keys, {'Pop'});
+      expect(_state(env).files, hasLength(252));
+      expect(tester.getTopLeft(find.text(title.title)).dy, before);
+      expect(_folderAsks(browse), isEmpty);
+    },
+  );
+
+  testWidgets('a folder added again is asked of the source until scanned', (
+    tester,
+  ) async {
+    final browse = _popSource();
+    final env = await _openPop(tester, browse, (db, id) async {
+      await _scanned(db, id);
+      await _song(db, id, 1);
+    });
+    expect(find.text('Tagged 1'), findsOneWidget);
+    await _controllerOf(env).back();
+    await tester.pumpAndSettle();
+
+    await env.repo.removeLibraryFolder('dav-1', 'Pop');
+    await tester.pumpAndSettle();
+    await env.repo.addLibraryFolder('dav-1', 'Pop');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pop'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('From the source'), findsOneWidget);
+    expect(_folderAsks(browse), ['Pop']);
+  });
+
+  testWidgets('pull to refresh does not wait for the tags to be read', (
+    tester,
+  ) async {
+    final env = await _openPop(tester, _popSource(), (db, id) async {
+      await _scanned(db, id);
+      await _song(db, id, 1);
+    });
+    final tags = Completer<void>();
+    env.sync.onTrigger = (uid) async {
+      env.sync.setStatus(uid, const CloudSyncStatus(SyncPhase.listing));
+      await _song(env.db, env.sourceIds[uid]!, 2);
+      env.sync.setStatus(uid, const CloudSyncStatus(SyncPhase.enriching));
+      await tags.future;
+    };
+    var ended = false;
+    unawaited(_controllerOf(env).refresh().then((_) => ended = true));
+    await tester.pumpAndSettle();
+
+    expect(ended, isTrue);
+    expect(find.text('Tagged 2'), findsOneWidget);
+    tags.complete();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a scan that ends shows its songs in the open list', (
+    tester,
+  ) async {
+    final browse = _popSource();
+    final env = await _openPop(tester, browse, (db, id) async {
+      await _scanned(db, id);
+      await _song(db, id, 1);
+    });
+
+    env.sync.setStatus('dav-1', const CloudSyncStatus(SyncPhase.listing));
+    await tester.pump();
+    await _song(env.db, env.sourceIds['dav-1']!, 2);
+    env.sync.setStatus('dav-1', const CloudSyncStatus(SyncPhase.idle));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tagged 2'), findsOneWidget);
+    expect(_folderAsks(browse), isEmpty);
+  });
+
+  testWidgets('a scan that fails leaves the rows under its notice', (
+    tester,
+  ) async {
+    final browse = _popSource();
+    final env = await _openPop(tester, browse, (db, id) async {
+      await _scanned(db, id);
+      await _song(db, id, 1);
+    });
+
+    env.sync.setStatus(
+      'dav-1',
+      const CloudSyncStatus(
+        SyncPhase.failed,
+        error: SourceError(SourceErrorKind.offline),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tagged 1'), findsOneWidget);
+    expect(find.byType(KInlineNotice), findsOneWidget);
+    expect(find.byType(CloudUnreachableView), findsNothing);
+  });
+}
+
+double _rowExtent(WidgetTester tester) => KMediaCard.extentOf(
+  MediaQuery.textScalerOf(tester.element(find.byType(CustomScrollView))),
+);
+
+/// A list that is read again: the first page is empty, and [then] answers for
+/// the rest.
+void _emptyFirstPageTests() {
+  for (final (name, then, kept) in [
+    (
+      'is limited',
+      (int page) => const Err<FolderBrowsePage, SourceError>(_limited),
+      true,
+    ),
+    (
+      'fails',
+      (int page) => const Err<FolderBrowsePage, SourceError>(
+        SourceError(SourceErrorKind.protocol),
+      ),
+      true,
+    ),
+    (
+      'throws',
+      (int page) => throw const FormatException('not an answer of the source'),
+      true,
+    ),
+    (
+      'goes offline',
+      (int page) => const Err<FolderBrowsePage, SourceError>(
+        SourceError(SourceErrorKind.offline),
+      ),
+      true,
+    ),
+    (
+      'stays empty to the page limit',
+      (int page) => Ok<FolderBrowsePage, SourceError>(
+        FolderBrowsePage(
+          folders: const [],
+          files: const [],
+          nextPageToken: 'p${page + 1}',
+        ),
+      ),
+      true,
+    ),
+    (
+      'is the end',
+      (int page) => const Ok<FolderBrowsePage, SourceError>(
+        FolderBrowsePage(folders: [], files: []),
+      ),
+      false,
+    ),
+  ]) {
+    testWidgets('a refresh with an empty first page whose next page $name', (
+      tester,
+    ) async {
+      var again = false;
+      var page = 1;
+      final env = await pumpFolderCloudPage(
+        tester,
+        adapters: {
+          'dav-1': FakeFolderBrowse(
+            onLevel: (folderId, pageToken, cancel) async {
+              if (!again) {
+                return Ok(
+                  FolderBrowsePage(
+                    folders: const [],
+                    files: [webDavFile('dav-1', 'Halo.mp3')],
+                  ),
+                );
+              }
+              if (pageToken == null) {
+                return const Ok(
+                  FolderBrowsePage(folders: [], files: [], nextPageToken: 'p1'),
+                );
+              }
+              return then(page++);
+            },
+          ),
+        },
+      );
+      again = true;
+      await _controllerOf(env).refresh();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Halo'), kept ? findsOneWidget : findsNothing);
+      expect(_state(env).files, hasLength(kept ? 1 : 0));
+    });
+  }
+
+  testWidgets('the notice over kept rows retries a complete list', (
+    tester,
+  ) async {
+    var fail = false;
+    var firstPages = 0;
+    final env = await pumpFolderCloudPage(
+      tester,
+      adapters: {
+        'dav-1': FakeFolderBrowse(
+          onLevel: (folderId, pageToken, cancel) async {
+            if (pageToken == null) firstPages++;
+            if (fail && pageToken != null) {
+              return const Err(SourceError(SourceErrorKind.protocol));
+            }
+            return Ok(
+              FolderBrowsePage(
+                folders: const [],
+                files: fail ? [] : [webDavFile('dav-1', 'Halo.mp3')],
+                nextPageToken: fail ? 'p1' : null,
+              ),
+            );
+          },
+        ),
+      },
+    );
+    fail = true;
+    await _controllerOf(env).refresh();
+    await tester.pumpAndSettle();
+    fail = false;
+    await tester.tap(find.text('Thử lại'));
+    await tester.pumpAndSettle();
+
+    expect(firstPages, 3);
+    expect(_state(env).error, isNull);
   });
 }
 

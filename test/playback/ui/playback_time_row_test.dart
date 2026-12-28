@@ -38,33 +38,38 @@ void main() {
     int? trackMs,
     VoidCallback? onFormat,
     double tail = 0,
-  }) => pumpWithPlayer(
-    tester,
-    PlaybackTimeRow(onFormat: onFormat, tail: tail),
-    size: const Size(1000, 800),
-    overrides: [
-      if (loading) loadingShownProvider.overrideWithValue(true),
-      playbackPositionProvider.overrideWith((ref) async* {
-        yield first ?? _at(10);
-        yield* positions.stream;
-      }),
-      trackInfoProvider.overrideWith(
-        (ref, id) => Stream.value(
-          TrackInfo(
-            id: id,
-            title: 'Shape of You',
-            status: TrackAvailability.present,
-            relPath: 'a.flac',
-            format: noFormat ? null : 'FLAC',
-            bitDepth: noFormat ? null : 16,
-            sampleRate: noFormat ? null : sampleRate ?? 44100,
-            bitrate: noFormat ? null : 1114,
-            durationMs: trackMs,
+  }) async {
+    final host = await pumpWithPlayer(
+      tester,
+      PlaybackTimeRow(onFormat: onFormat, tail: tail),
+      size: const Size(1000, 800),
+      overrides: [
+        if (loading) loadingShownProvider.overrideWithValue(true),
+        playbackPositionProvider.overrideWith((ref) async* {
+          yield first ?? _at(10);
+          yield* positions.stream;
+        }),
+        trackInfoProvider.overrideWith(
+          (ref, id) => Stream.value(
+            TrackInfo(
+              id: id,
+              title: 'Shape of You',
+              status: TrackAvailability.present,
+              relPath: 'a.flac',
+              format: noFormat ? null : 'FLAC',
+              bitDepth: noFormat ? null : 16,
+              sampleRate: noFormat ? null : sampleRate ?? 44100,
+              bitrate: noFormat ? null : 1114,
+              durationMs: trackMs,
+            ),
           ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+    // Past the least time the loading text is held.
+    if (loading) await tester.pump(KMotion.loadingHold);
+    return host;
+  }
 
   Future<void> emit(WidgetTester tester, int seconds) async {
     positions.add(_at(seconds));
@@ -212,6 +217,7 @@ void main() {
       ],
     );
     await settleIo(tester);
+    await tester.pump(KMotion.loadingHold);
     final row = tester.widget<KTimeRow>(find.byType(KTimeRow));
     expect(row.details, ['Loading…']);
     expect(row.detailsColor, isNull, reason: 'not the colour of the failure');

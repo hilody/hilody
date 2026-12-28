@@ -177,7 +177,7 @@ from `package:hilody/`. General Dart rules live in
   (`primary`) or in error (`error`). A `collapsed` field inside its own frame
   sets `focusedBorder: InputBorder.none`.
 - **Modal scrims (`KModalScrim`) and surfaces (`KModal`):** every modal host
-  draws its barrier from three alpha levels over `ColorScheme.scrim` (never
+  draws its barrier from these alpha levels over `ColorScheme.scrim` (never
   hardcoded black or the Material 0.54 default):
   - `none` (`0`): anchored panels (`showKAnchoredPanel`), sort popovers,
     stacked child sheets (`showKSheet(stacked: true)`, `KMenuSubSheetRoute`),
@@ -187,6 +187,8 @@ from `package:hilody/`. General Dart rules live in
     mobile `KMenuRoute`) and side sheets (`showKSideSheet`).
   - `dim` (`0.45`): root centred dialogs (`showKDialog`, dialog cards, desktop
     layered menus, sort dialog) and overlay page boxes (`showKOverlayPage`).
+  - `deep` (`0.88`): cards that float on the app with no surface of their own
+    (the card stack of minimised things); text on it is white in both themes.
   Bottom sheets have a single standard surface (`KModal.sheetSurface`,
   `KModal.sheetShape`, capped horizontally at `KLayout.sheet` = 640 and
   centred on wider screens) plus the mobile stacking tokens
@@ -234,11 +236,11 @@ All visual tokens live under `packages/hilody_ui/lib/src/tokens/` and
 | `KRadius`, `KShape` | Corner radii (`xxs`..`xl`, `floating`, `full`) and `KShape.of(radius, continuous:)` |
 | `KIconSize` | Role-based icon sizes (`xs`, `sm`, `md`, `lg`, `xl`, `hero`); never numeric literals |
 | `KLayout`, `KBreakpoints` | Container widths (`readable`, `settings`, `dialog`, `dialogWide`, `sheet`, dropdown/picker bounds), target sizes, shelf card widths, and the sole width thresholds (`desktop = 1200` for form factor / modal surface selection, `compactSheet = 600` for mobile dock, split preview, and overlay page, `lowHeight = 500` under which a landscape phone gets the sideways Now Playing and lyrics screen: `isLowLandscape`) |
-| `KModalScrim`, `KModal` | Three-level modal barrier alphas (`none`, `light`, `dim` over `scheme.scrim`) and per-surface modal shapes, radii and fills |
+| `KModalScrim`, `KModal` | Modal barrier alphas (`none`, `light`, `dim`, `deep` over `scheme.scrim`) and per-surface modal shapes, radii and fills |
 | `KMotion`, `KSpring` | Durations, curves, `routeAnimationStyle`, and spring physics (`snappy`, `gentle`, `bouncy`) |
 | `KPanelFeel` | Now Playing panel and pull-down page physics and opacity windows |
 | `KFont` | Monospace font family (`KFont.mono`, `KFont.monoFallback`) for literal inputs |
-| `KIcons` | Single icon registry for the whole app |
+| `KIcons` | Single icon registry for the whole app: Fluent System Icons, plus the Telegram logo from Phosphor Icons (`tool/subset_brand_icons.sh`) |
 
 Text sizes always come from `Theme.of(context).textTheme` roles (never
 `fontSize:` literals).
@@ -271,7 +273,7 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | Fast scrolling on long lists | `KFastScroller` (thumb, group bubble, jump sheet, desktop type-ahead) |
 | Dialogs, confirmations, sheets, side sheets | `showKDialog`, `confirmAction`, `KDestructiveButton`, `showKSheet`, `showKAnchoredPanel`, `showKSideSheet` / `showKAdaptiveSheet`, `KBusyModalScope`, `KModalCloseOnce` |
 | Pull-down full-screen pages (Now Playing, chat) | `KPullPage`, `KPullArea`, `KPullController`, `KBackSwipeHost`. `KPullArea` is for a handle the scroll view does not drive: a block pinned outside it, or a mouse drag (a scrolling page swallows those) |
-| A page over the whole app that pulls down into a strip and stays alive, or closes (not a route, not a sheet) | `KMorphSheet` around what stays behind, `KMorphStrip` where the strip rests (`KMorphSheet.hasStripOf` says whether there is one); the page's handle is a `KPullArea` fed by `KPullScope.maybeOf(context)?.start()`. The page is only clipped and moved, never resized; the sheet does not handle Back |
+| A page over the whole app that pulls down into a round button and stays alive, or closes (not a route, not a sheet) | `KMorphSheet` around what stays behind, `KMorphTarget` around the button the page shrinks into (`icon` is what the page turns into on the way); the page's handle is a `KPullArea` fed by `KPullScope.maybeOf(context)?.start()`. The page is only clipped and moved, never resized; the sheet does not handle Back |
 | Phone player page (flexible cover, lyric line or card, deck pinned or scrolled) | `NowPlayingScrollPage`; the gap, cover and deck row come from `nowPlayingLayout`; lyrics kinds `card`, `cover` (from `NowPlayingCoverBox.coverLyricsMinSide`), `under`, `title` |
 | Player cover from the screen's top edge, fading into the page | `NowPlayingScrollPage(bleed: true)`, which provides `NowPlayingBleed` to `NowPlayingCoverBox` |
 | A lower edge that fades into the page ground, over a picture or a scrolled block | `KGroundFade` (the ground's own colours, no mask or layer); `KStatusScrim` behind a status bar over a picture |

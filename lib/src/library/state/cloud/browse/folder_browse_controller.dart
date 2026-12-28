@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
 
@@ -9,10 +10,14 @@ import '../../../data/cloud/browse/folder_browse_service.dart';
 import '../../../domain/cloud/browse/browse_result.dart';
 import 'cloud_browse_lookup.dart';
 import 'cloud_browse_services.dart';
+import '../cloud_accounts_providers.dart';
+import '../cloud_sync_controller.dart' show SyncPhase;
 import 'folder_session_entries.dart';
 import 'viewed_cloud_account.dart';
 
 export 'folder_session_entries.dart' show FolderTrailEntry;
+
+final _log = Logger('cloud.folder');
 
 /// State of the folder browser for one cloud kind's viewed account.
 final class FolderBrowseState {
@@ -161,12 +166,52 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
     );
   }
 
+  /// Whether the open folder is listed from the Library.
+  bool get listsFromLibrary {
+    final uid = state.accountUid;
+    final folderId = state.currentFolderId;
+    return uid != null &&
+        folderId != null &&
+        ref
+            .read(folderBrowseServiceProvider(kind))
+            .listsFromLibrary(uid, folderId);
+  }
+
   /// Pull-to-refresh or retry for the current level, bypassing the session
   /// cache for its first page and discarding cached continuation pages.
-  Future<void> refresh() {
-    if (_disposed) return Future.value();
+  Future<void> refresh() async {
+    if (_disposed) return;
     final uid = state.accountUid;
-    if (uid == null) return Future.value();
+    if (uid == null) return;
+    final folderId = state.currentFolderId;
+    // The Library only learns of new songs from a scan.
+    if (listsFromLibrary) {
+      final sync = ref.read(cloudSyncProvider);
+      final tagging = Completer<void>();
+      final status = sync.watch(uid).listen((s) {
+        if (s.phase == SyncPhase.enriching && !tagging.isCompleted) {
+          tagging.complete();
+        }
+      });
+      try {
+        // The tags of what was listed may take an hour to read: the list does
+        // not wait for them.
+        await Future.any([
+          sync.trigger(uid, keys: {folderId!}),
+          tagging.future,
+        ]);
+      } catch (error) {
+        // The status of the account says what failed; the rows stay.
+        _log.warning('folder scan failed: ${error.runtimeType}');
+      } finally {
+        unawaited(status.cancel());
+      }
+      if (_disposed ||
+          state.accountUid != uid ||
+          state.currentFolderId != folderId) {
+        return;
+      }
+    }
     return _loadLevel(uid: uid, trail: state.trail, refresh: true);
   }
 
@@ -342,6 +387,28 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
     String? nextToken;
     var loadedFirstPage = false;
 
+    // A read again that stops before it has a row says nothing about the rows
+    // on screen: only the end of the folder empties it.
+    bool keepsShown() =>
+        allFolders.isEmpty &&
+        allFiles.isEmpty &&
+        (prevFolders.isNotEmpty || prevFiles.isNotEmpty);
+    void stopWithShown({
+      bool offline = false,
+      SourceError? error,
+      String? token,
+      bool stalled = false,
+    }) => state = FolderBrowseState(
+      accountUid: uid,
+      trail: immutableTrail,
+      folders: prevFolders,
+      files: prevFiles,
+      nextPageToken: token ?? prevNextToken,
+      offline: offline,
+      error: error,
+      stalled: stalled,
+    );
+
     try {
       final result = await service.level(
         uid,
@@ -387,8 +454,13 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
 
       // Reads on until something shows, or the folder just left does.
       bool nothing() => allFolders.isEmpty && allFiles.isEmpty;
+      // A list from the Library read again keeps as many rows as it showed.
+      final keep = folderId != null && service.listsFromLibrary(uid, folderId)
+          ? prevFiles.length
+          : 0;
       bool wanted() =>
           nothing() ||
+          allFiles.length < keep ||
           (targetFolderId != null && !nextSeenFolders.contains(targetFolderId));
       var stalled = false;
       if (wanted() && nextToken != null) {
@@ -430,6 +502,7 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
                   ? emptyRun + 1
                   : 0;
             case BrowseOffline():
+              if (keepsShown()) return stopWithShown(offline: true);
               _seenFolders = nextSeenFolders;
               _seenFiles = nextSeenFiles;
               ref
@@ -453,6 +526,7 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
               );
               return;
             case BrowseFailure(:final error):
+              if (keepsShown()) return stopWithShown(error: error);
               _seenFolders = nextSeenFolders;
               _seenFiles = nextSeenFiles;
               ref
@@ -480,6 +554,10 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
         }
       }
 
+      // Read on goes from where this read got to.
+      if (stalled && keepsShown()) {
+        return stopWithShown(token: nextToken, stalled: true);
+      }
       _seenFolders = nextSeenFolders;
       _seenFiles = nextSeenFiles;
       final level = FolderBrowseLevel(
@@ -505,6 +583,7 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
       if (_disposed || gen != _requestGen) return;
       final err = _safeError(error);
       if (loadedFirstPage) {
+        if (keepsShown()) return stopWithShown(error: err);
         _seenFolders = nextSeenFolders;
         _seenFiles = nextSeenFiles;
         state = FolderBrowseState(

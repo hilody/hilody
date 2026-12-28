@@ -61,5 +61,9 @@
   "searchAlbumsFailed": "Không tìm được album",
   "searchArtistsFailed": "Không tìm được nghệ sĩ",
   "searchAlbumsCapped": "Đang hiện {shown} album đầu trong {total} album. Thêm từ để thu hẹp kết quả.",
-  "searchArtistsCapped": "Đang hiện {shown} nghệ sĩ đầu trong {total} nghệ sĩ. Thêm từ để thu hẹp kết quả."
+  "searchArtistsCapped": "Đang hiện {shown} nghệ sĩ đầu trong {total} nghệ sĩ. Thêm từ để thu hẹp kết quả.",
+  "appMinimisedLabel": "{name}, đang thu nhỏ",
+  "appMinimisedLabelDetail": "{name}, {detail}, đang thu nhỏ",
+  "appMinimisedShowCards": "Xem thẻ",
+  "appMinimisedOpen": "{count} mục đang mở"
 }
