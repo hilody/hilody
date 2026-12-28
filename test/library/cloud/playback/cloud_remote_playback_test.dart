@@ -364,64 +364,81 @@ void main() {
     },
   );
 
-  test(
-    'opening a stream clears stale unreachable status immediately',
-    () async {
-      final c = ProviderContainer(
-        overrides: [
-          appDatabaseProvider.overrideWithValue(db),
-          networkCostProvider.overrideWithValue(network),
-          cloudAccountSessionsProvider.overrideWithValue(sessions),
-        ],
-      );
-      addTearDown(c.dispose);
-      final account = await addCloudAccount(
-        kind: SourceKind.subsonic,
-        name: 'Radio',
-      );
-      final id = TrackId(
-        await addTrack(
-          db,
-          account.id,
-          locator: 'song',
-          status: TrackStatus.remote,
-        ),
-      );
-      final bytes = Uint8List.fromList([...text('fLaC'), ...zeros(512)]);
-      providers['subsonic:alice'] = _FakeCloudProvider(
-        (_, _, _, _) async => Ok(
-          SourceStreamResponse(
-            status: 200,
-            headers: {'content-length': '${bytes.length}'},
-            body: Stream.value(bytes),
-            close: () {},
+  for (final prepared in [false, true]) {
+    test(
+      prepared
+          ? 'a stream prepared before the source was lost does not clear it'
+          : 'opening a stream clears stale unreachable status immediately',
+      () async {
+        final c = ProviderContainer(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            networkCostProvider.overrideWithValue(network),
+            cloudAccountSessionsProvider.overrideWithValue(sessions),
+          ],
+        );
+        addTearDown(c.dispose);
+        final account = await addCloudAccount(
+          kind: SourceKind.subsonic,
+          name: 'Radio',
+        );
+        final id = TrackId(
+          await addTrack(
+            db,
+            account.id,
+            locator: 'song',
+            status: TrackStatus.remote,
           ),
-        ),
-      );
-      final sync = c.read(cloudSyncProvider);
-      sync.reportError(
-        account.uid,
-        const SourceError(SourceErrorKind.unreachable),
-      );
-      final playback = c.read(cloudPlaybackProvider);
-      final local = LocalPlayableResolver(
-        db,
-        remote: RoutedRemotePlayback(
-          plugin: const NoRemotePlayback(),
-          cloud: playback,
-        ),
-      );
-      final stream = (await local.resolve([id]))[id]! as RemoteStream;
-      expect(
-        await playback.openOptionsFor(
-          stream.uri,
-          abandoned: Completer<void>().future,
-        ),
-        isNotNull,
-      );
-      expect(sync.status(account.uid).phase, SyncPhase.idle);
-    },
-  );
+        );
+        final bytes = Uint8List.fromList([...text('fLaC'), ...zeros(512)]);
+        providers['subsonic:alice'] = _FakeCloudProvider(
+          (_, _, _, _) async => Ok(
+            SourceStreamResponse(
+              status: 200,
+              headers: {'content-length': '${bytes.length}'},
+              body: Stream.value(bytes),
+              close: () {},
+            ),
+          ),
+        );
+        final sync = c.read(cloudSyncProvider);
+        final playback = c.read(cloudPlaybackProvider);
+        final local = LocalPlayableResolver(
+          db,
+          remote: RoutedRemotePlayback(
+            plugin: const NoRemotePlayback(),
+            cloud: playback,
+          ),
+        );
+        final stream = (await local.resolve([id]))[id]! as RemoteStream;
+        if (prepared) {
+          playback.prepare(stream.uri);
+          await until(
+            () =>
+                playback.lookup(stream.uri.toString())?.opened.isCompleted ==
+                true,
+            timeout: const Duration(seconds: 2),
+            what: 'prepared playthrough finishes sniff',
+          );
+        }
+        sync.reportError(
+          account.uid,
+          const SourceError(SourceErrorKind.unreachable),
+        );
+        expect(
+          await playback.openOptionsFor(
+            stream.uri,
+            abandoned: Completer<void>().future,
+          ),
+          isNotNull,
+        );
+        expect(
+          sync.status(account.uid).phase,
+          prepared ? SyncPhase.failed : SyncPhase.idle,
+        );
+      },
+    );
+  }
 
   test('streams FLAC with 206 Range seek, HEAD, 416 and prepare warming without leaking URLs or tokens', () async {
     final prevLevel = Logger.root.level;

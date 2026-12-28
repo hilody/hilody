@@ -355,8 +355,9 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   and search errors log operation and type only.
   Account totals follow live visible library membership (including saved remote
   songs), while tag progress uses completed plus remaining work.
-- **Connection recovery:** a successful stream open, online browse or retry
-  clears the account's stale unreachable status immediately. Dimmed unreachable
+- **Connection recovery:** a stream the source just answered, an online browse
+  or a retry clears the account's stale unreachable status immediately (playing
+  a stream prepared earlier does not). Dimmed unreachable
   songs still attempt playback on tap, swipe, grid card, and queue row. Login,
   removed and gone rows keep their existing actions; an offline row says there is
   no network, and a tap (not a swipe) offers Try again. An `unusable` row

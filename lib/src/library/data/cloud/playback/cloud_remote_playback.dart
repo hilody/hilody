@@ -468,7 +468,6 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     memory.clearBefore(url, call.seq);
     final opened = p;
     call.onAbandoned = () => _release(opened, call);
-    onReachable?.call(target.uid);
     return RemoteOpenOptions(opened.format!);
   }
 
@@ -535,6 +534,11 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
       p.keepTimer = clock.timer(limits.prepareKeep, () {
         if (p.prepareOnly) p.end();
       });
+    }
+    // Here and not where the player joins: a stream prepared earlier says
+    // nothing about the server now.
+    if (out is OpenDone && !p.ended) {
+      onReachable?.call(p.cloudOrigin.sourceUid);
     }
     if (!p.opened.isCompleted) p.opened.complete(out);
     if (out is OpenFailed) {
