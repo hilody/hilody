@@ -124,7 +124,10 @@ class _BubblePlayerState extends ConsumerState<BubblePlayer> {
         // tall as its icon.
         KeyedSubtree(
           key: flight.key(FlightPiece.play),
-          child: const BubbleProgressRing(child: PlayPauseButton()),
+          child: const BubbleProgressRing(
+            // The ring shows the loading; a disc would pop up inside it.
+            child: PlayPauseButton(showLoading: false),
+          ),
         ),
         if (buttons != BubbleButtons.none) const NextButton(),
         KIconButton(

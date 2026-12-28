@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/playback/domain/playback_loading.dart';
 import 'package:hilody/src/playback/domain/playback_views.dart';
 import 'package:hilody/src/playback/domain/small_player.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/small_player_providers.dart';
 import 'package:hilody/src/playback/ui/bubble_player.dart';
 import 'package:hilody/src/playback/ui/bubble_progress_ring.dart';
@@ -29,13 +31,21 @@ Widget _bubble(List<String> opened) => BubblePlayer(
 
 final _close = find.byIcon(KIcons.close);
 
-double _share(WidgetTester tester) => tester
+KRingArc _arc(WidgetTester tester) => tester
     .widgetList<CustomPaint>(find.byType(CustomPaint))
     .map((p) => p.painter)
-    .whereType<BubbleRingPainter>()
+    .whereType<KRingArcPainter>()
     .single
-    .share
+    .arc
     .value;
+
+double _share(WidgetTester tester) => _arc(tester).sweep;
+
+PlaybackPosition _at(int second, {int entry = 1}) => PlaybackPosition(
+  entryId: entry,
+  position: Duration(seconds: second),
+  duration: const Duration(seconds: 60),
+);
 
 void main() {
   testWidgets('cover, play and ✕; the setting adds Next, then Previous', (
@@ -173,6 +183,150 @@ void main() {
     await settleIo(tester);
     await tester.pumpAndSettle(const Duration(milliseconds: 100));
     expect(SchedulerBinding.instance.hasScheduledFrame, isFalse);
+  });
+
+  group('loading', () {
+    const shown = PlaybackLoading(
+      entryId: 1,
+      kind: LoadingKind.opening,
+      shown: true,
+    );
+    const ms = Duration(milliseconds: 1);
+    late StreamController<PlaybackLoading> loading;
+    late StreamController<PlaybackPosition> positions;
+
+    setUp(() {
+      loading = StreamController<PlaybackLoading>.broadcast();
+      positions = StreamController<PlaybackPosition>.broadcast();
+    });
+    tearDown(() async {
+      await loading.close();
+      await positions.close();
+    });
+
+    /// The pill at a quarter of the song, at rest.
+    Future<UiHost> pump(WidgetTester tester) async {
+      final host = await pumpWithPlayer(
+        tester,
+        _bubble([]),
+        overrides: [
+          playbackLoadingProvider.overrideWith((ref) => loading.stream),
+          playbackPositionProvider.overrideWith((ref) async* {
+            yield _at(15);
+            yield* positions.stream;
+          }),
+        ],
+      );
+      await host.run(
+        tester,
+        () => host.container.read(bubbleHideAfterProvider.notifier).set(0),
+      );
+      await tester.pumpAndSettle(const Duration(milliseconds: 100));
+      return host;
+    }
+
+    Future<void> emit(WidgetTester tester, PlaybackLoading value) async {
+      loading.add(value);
+      await tester.pump();
+      await tester.pump();
+      // A ticker started by the change takes its first tick here.
+      await tester.pump();
+    }
+
+    testWidgets('the ring turns, the button keeps its icon, the sound '
+        'lands the arc on the progress', (tester) async {
+      await pump(tester);
+      expect(tester.binding.transientCallbackCount, 0);
+      final rebuilt = <Type>[];
+      debugOnRebuildDirtyWidget = (element, _) =>
+          rebuilt.add(element.widget.runtimeType);
+      addTearDown(() => debugOnRebuildDirtyWidget = null);
+
+      await emit(tester, shown);
+      final button = tester.widget<KPlayButton>(find.byType(KPlayButton));
+      expect(button.loading, false);
+      expect(button.tooltip, 'Pause, loading');
+      expect(find.byIcon(KIcons.pause), findsOneWidget);
+      await tester.pump(ms * 550);
+      expect(_arc(tester).start, closeTo(0.5, 0.02));
+      expect(_arc(tester).sweep, closeTo(KRingArcMotion.loadingSweep, 0.001));
+      await tester.pump(KMotion.loadingHold);
+
+      await emit(tester, PlaybackLoading.none);
+      await tester.pump(ms * 150);
+      expect(_arc(tester).sweep, inExclusiveRange(0.25, 0.28));
+      await tester.pump(KMotion.ringLoadingOut);
+      await tester.pump();
+      expect(_arc(tester), (start: 0.0, sweep: 0.25, dashed: false));
+      expect(tester.binding.transientCallbackCount, 0);
+      debugOnRebuildDirtyWidget = null;
+      expect(rebuilt, isNot(contains(BubbleProgressRing)));
+    });
+
+    testWidgets('a pause while loading shows the progress at once', (
+      tester,
+    ) async {
+      final host = await pump(tester);
+      await emit(tester, shown);
+      await tester.pump(ms * 400);
+      await host.run(tester, host.h.c.pause);
+      expect(_arc(tester), (start: 0.0, sweep: 0.25, dashed: false));
+      await tester.pumpAndSettle(const Duration(milliseconds: 100));
+      expect(tester.binding.transientCallbackCount, 0);
+    });
+
+    testWidgets('a pause while the arc lands shows the progress at once', (
+      tester,
+    ) async {
+      final host = await pump(tester);
+      await emit(tester, shown);
+      await tester.pump(KMotion.loadingHold);
+      await emit(tester, PlaybackLoading.none);
+      await tester.pump(ms * 100);
+      expect(_arc(tester).start, isNot(0));
+      await host.run(tester, host.h.c.pause);
+      expect(_arc(tester), (start: 0.0, sweep: 0.25, dashed: false));
+      expect(tester.binding.transientCallbackCount, 0);
+    });
+
+    testWidgets('a new song draws the old arc back, a seek jumps', (
+      tester,
+    ) async {
+      await pump(tester);
+      positions.add(_at(30));
+      await tester.pump();
+      await tester.pump();
+      expect(_share(tester), 0.5);
+
+      positions.add(_at(0, entry: 2));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(ms * 50);
+      expect(_share(tester), inExclusiveRange(0, 0.5));
+      await tester.pump(KMotion.ringRetract);
+      await tester.pump();
+      expect(_share(tester), 0);
+      expect(tester.binding.transientCallbackCount, 0);
+    });
+
+    testWidgets('reduced motion: a still dashed ring, no frames', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await pump(tester);
+      await emit(tester, shown);
+      expect(_arc(tester).dashed, true);
+      expect(tester.binding.transientCallbackCount, 0);
+      await tester.pump(KMotion.loadingHold);
+      await emit(tester, PlaybackLoading.none);
+      expect(_arc(tester), (start: 0.0, sweep: 0.25, dashed: false));
+      expect(tester.binding.transientCallbackCount, 0);
+    });
   });
 
   testWidgets('a held button shows its tooltip', (tester) async {
