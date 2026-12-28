@@ -7,7 +7,8 @@ const panelMiniProgressLineKey = ValueKey('panel-mini-progress-line');
 const panelPageBehindScaleKey = ValueKey('panel-page-behind-scale');
 const panelBottomBarSlideKey = ValueKey('panel-bottom-bar-slide');
 
-/// The clipped, translated Now Playing surface and its solid ground veil.
+/// The clipped, translated Now Playing surface and its ground veil, which looks
+/// like the card or pill it grows from.
 /// [child] is laid out once at full size and wrapped in a [RepaintBoundary] so
 /// moving the panel never rebuilds, lays out or repaints the page.
 class PanelSurfaceLayer extends StatelessWidget {
@@ -16,6 +17,7 @@ class PanelSurfaceLayer extends StatelessWidget {
     required this.animation,
     required this.geometry,
     required this.settled,
+    required this.tint,
     this.miniProgressLine,
     this.miniProgressHeight = 0,
     required this.child,
@@ -24,6 +26,9 @@ class PanelSurfaceLayer extends StatelessWidget {
   final ValueListenable<double> animation;
   final KPanelGeometry Function() geometry;
   final bool settled;
+
+  /// The colours of the card or pill the veil continues.
+  final KFloatingTint tint;
   final Widget? miniProgressLine;
   final double miniProgressHeight;
   final Widget child;
@@ -58,8 +63,12 @@ class PanelSurfaceLayer extends StatelessWidget {
                   Positioned.fromRect(
                     rect: rect,
                     child: IgnorePointer(
-                      child: ColoredBox(
-                        color: veilColor.withValues(alpha: veil),
+                      child: CoverTintBackground(
+                        palette: tint.palette,
+                        loading: tint.loading,
+                        base: veilColor,
+                        blendedAlpha: veil,
+                        child: const SizedBox.expand(),
                       ),
                     ),
                   ),

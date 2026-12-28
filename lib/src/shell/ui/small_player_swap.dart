@@ -9,6 +9,7 @@ import '../../playback/state/small_player_providers.dart';
 import '../../playback/ui/current_track_cover.dart';
 import '../../playback/ui/mini_player_body.dart';
 import '../../playback/ui/small_player_swap_state.dart';
+import '../../screens/settings/state/app_color_tint.dart';
 import '../state/mobile_sidebar_state.dart';
 
 const _pillRadius = BorderRadius.all(Radius.circular(KPillGeometry.height / 2));
@@ -110,6 +111,7 @@ class _FlightState extends ConsumerState<SmallPlayerSwapFlight>
     if (flight == null) return const SizedBox.shrink();
     final swap = ref.read(smallPlayerSwapProvider.notifier);
     final card = flight.to == SmallPlayer.card;
+    final tint = watchNowPlayingTint(ref, Theme.of(context).colorScheme);
     return IgnorePointer(
       child: ExcludeSemantics(
         child: KSharedFlight(
@@ -119,6 +121,7 @@ class _FlightState extends ConsumerState<SmallPlayerSwapFlight>
               from: () => flight.frame,
               to: () => swap.rectsOf(flight.to)?.frame,
               builder: (context, rect, t) => KFloatingBlock(
+                tint: tint,
                 borderRadius: BorderRadius.lerp(
                   card ? _pillRadius : KRadius.floating,
                   card ? KRadius.floating : _pillRadius,
