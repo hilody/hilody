@@ -7,6 +7,7 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../../../database/database.dart';
 import '../../../../database/remote_library_folders.dart';
+import '../../../../media/domain/library_keys.dart';
 import '../../../domain/cloud/browse/browse_result.dart';
 import '../../../domain/cloud/browse/browse_search_filter.dart';
 import '../../../domain/cloud/library_folder_cover.dart';
@@ -503,22 +504,34 @@ final class FolderBrowseService {
   Future<List<BrowsedFile>> _searchLibrary(String uid, String query) async {
     final account = await CloudAccountsQuery(_db).find(uid);
     if (account == null || account.source.deletedAt != null) return const [];
-    final sourceId = account.source.id;
-    // Nothing scanned: no isolate to start.
-    final any = await _db
+    final needle = searchForm(query);
+    if (needle.isEmpty) return const [];
+    // The part of the locator after its last slash is the file name.
+    // shortcut: at most 500 songs, and an accented file name that differs from
+    // the title is not found; page and add a folded column if songs are missed.
+    final rows = await _db
         .customSelect(
-          'SELECT 1 FROM tracks '
-          "WHERE source_id = ? AND +status = 'present' LIMIT 1",
-          variables: [Variable<int>(sourceId)],
+          'SELECT locator, revision, size_bytes, tags_version, title, artist, '
+          'duration_ms, cover_key FROM tracks '
+          "WHERE source_id = ? AND +status = 'present' "
+          'AND (instr(title_search, ?) > 0 OR instr(lower(replace(locator, '
+          "rtrim(locator, replace(locator, '/', '')), '')), ?) > 0) "
+          'ORDER BY mtime_ms DESC, locator DESC LIMIT 500',
+          variables: [
+            Variable<int>(account.source.id),
+            Variable<String>(needle),
+            Variable<String>(needle),
+          ],
           readsFrom: {_db.tracks},
         )
-        .getSingleOrNull();
-    if (any == null) return const [];
-    // Names are folded in Dart, so the rows are matched off the UI isolate.
-    return _db.computeWithDatabase(
-      computation: _matchLibrarySongs(uid, sourceId, query),
-      connect: AppDatabase.new,
-    );
+        .get();
+    return [
+      for (final row in rows)
+        _toBrowsedFile(
+          _libraryItem(uid, row),
+          row.read<int>('tags_version') > 0 ? _scannedTrack(row) : null,
+        ),
+    ];
   }
 
   /// Runs server-side folder search when the account supports it.
@@ -731,31 +744,3 @@ BrowsedFile _toBrowsedFile(CloudSongItem item, _ScannedTrack? scanned) {
   }
   return BrowsedFile(item: item, title: stem);
 }
-
-/// The songs of [sourceId] in the Library that match [query]. Runs in its own
-/// isolate, so it takes and captures plain values only.
-Future<List<BrowsedFile>> Function(AppDatabase) _matchLibrarySongs(
-  String uid,
-  int sourceId,
-  String query,
-) => (db) async {
-  final rows = await db
-      .customSelect(
-        'SELECT locator, revision, size_bytes, tags_version, title, artist, '
-        'duration_ms, cover_key FROM tracks '
-        "WHERE source_id = ? AND +status = 'present' "
-        'ORDER BY mtime_ms DESC, locator DESC',
-        variables: [Variable<int>(sourceId)],
-      )
-      .get();
-  return filterListedFolderEntries(
-    folders: const [],
-    files: rows.map(
-      (row) => _toBrowsedFile(
-        _libraryItem(uid, row),
-        row.read<int>('tags_version') > 0 ? _scannedTrack(row) : null,
-      ),
-    ),
-    query: query,
-  ).files;
-};

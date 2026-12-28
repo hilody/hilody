@@ -657,8 +657,8 @@ Code: `hilody-cloud/packages/hilody_source_api/lib/src/cloud/browse/`,
   `localLibraryCoverKeyLookupProvider`, never watching `tracks`), and search
   (`CloudSearchController`, 300 ms debounce; when `!supportsServerSearch` it
   searches on the device, also offline: `filterListedFolderEntries` over the
-  entries listed in the session plus the account's `present` tracks, matched in
-  a short-lived isolate (`computeWithDatabase`), one row per locator; `loadMore` errors
+  entries listed in the session plus the account's `present` tracks (by
+  `title_search` or file name, at most 500), one row per locator; `loadMore` errors
   keep hits + `nextPageToken` with `loadMoreError`/`loadMoreOffline`) are
   `autoDispose` and cancel `CancelToken` on dispose. So are the families in
   `viewed_cloud_account.dart`; the three in `cloud_browse_services.dart` stay

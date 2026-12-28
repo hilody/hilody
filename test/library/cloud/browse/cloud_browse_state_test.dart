@@ -742,6 +742,7 @@ void main() {
               locator: 'Pop/Quen.mp3',
               relPath: 'Pop/Quen.mp3',
               title: 'Quen',
+              titleSearch: const Value('quen'),
               addedAt: 1,
               updatedAt: 1,
             ),

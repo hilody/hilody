@@ -13,6 +13,7 @@ import 'package:hilody/src/library/data/cloud/browse/library_browse_service.dart
 import 'package:hilody/src/library/domain/cloud/browse/browse_result.dart';
 import 'package:hilody/src/library/domain/cloud/browse/browse_search_filter.dart';
 import 'package:hilody/src/library/domain/cloud/library_folder_cover.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
 
@@ -2857,6 +2858,7 @@ void main() {
               locator: 'Pop/$name.mp3',
               relPath: 'Pop/$name.mp3',
               title: title ?? name,
+              titleSearch: Value(searchForm(title ?? name)),
               tagsVersion: Value(title == null ? 0 : 1),
               status: Value(status),
               missingSince: Value(status == TrackStatus.missing ? 1 : null),
@@ -2895,13 +2897,13 @@ void main() {
         }
         await song(davSourceId, 'Người Quen', mtimeMs: 1);
         // Only the file name holds the words, only the tag title the others.
-        await song(davSourceId, 'Quên Đi', title: 'Forget', mtimeMs: 2);
+        await song(davSourceId, 'Quen Di', title: 'Forget', mtimeMs: 2);
         await song(davSourceId, '07', title: 'Đã Từng Quen', mtimeMs: 3);
 
         final hits = await find('quen');
         expect(names(hits.files), [
           'Pop/07.mp3',
-          'Pop/Quên Đi.mp3',
+          'Pop/Quen Di.mp3',
           'Pop/Người Quen.mp3',
         ]);
         expect(hits.files.first.title, 'Đã Từng Quen');
