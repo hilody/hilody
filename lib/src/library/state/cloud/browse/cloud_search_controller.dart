@@ -62,6 +62,7 @@ final class CloudSearchFolderResults extends CloudSearchState {
     required this.folders,
     required this.files,
     required this.isLocalFilter,
+    this.libraryFiles = const [],
     this.nextPageToken,
     this.loadingMore = false,
     this.loadMoreOffline = false,
@@ -73,9 +74,13 @@ final class CloudSearchFolderResults extends CloudSearchState {
   final List<BrowsedFolder> folders;
   final List<BrowsedFile> files;
 
-  /// True when results were filtered locally from entries already listed in
-  /// the session (e.g. WebDAV, where `supportsServerSearch` is false).
+  /// True when the search was made on the device, from entries listed in the
+  /// session and Library songs (e.g. WebDAV, where `supportsServerSearch` is
+  /// false).
   final bool isLocalFilter;
+
+  /// The Library matches, kept for filtering again when the session changes.
+  final List<BrowsedFile> libraryFiles;
   final String? nextPageToken;
   final bool loadingMore;
   final bool loadMoreOffline;
@@ -160,16 +165,25 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
     if (current is! CloudSearchFolderResults || !current.isLocalFilter) {
       return;
     }
+    state = _localResults(uid, current.query, current.libraryFiles);
+  }
+
+  CloudSearchFolderResults _localResults(
+    String uid,
+    String query,
+    List<BrowsedFile> libraryFiles,
+  ) {
     final session = ref.read(folderSessionEntriesProvider);
     final filtered = filterListedFolderEntries(
       folders: session.foldersOf(uid),
       files: session.filesOf(uid),
-      query: current.query,
+      query: query,
     );
-    state = CloudSearchFolderResults(
-      query: current.query,
+    return CloudSearchFolderResults(
+      query: query,
       folders: filtered.folders,
-      files: filtered.files,
+      files: withLibraryHits(filtered.files, libraryFiles),
+      libraryFiles: libraryFiles,
       isLocalFilter: true,
     );
   }
@@ -468,22 +482,13 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
             case BrowseItems(:final value):
               if (value.isLocalFilter &&
                   session.versionOf(uid) != snapVersion) {
-                final latest = filterListedFolderEntries(
-                  folders: session.foldersOf(uid),
-                  files: session.filesOf(uid),
-                  query: query,
-                );
-                state = CloudSearchFolderResults(
-                  query: query,
-                  folders: latest.folders,
-                  files: latest.files,
-                  isLocalFilter: true,
-                );
+                state = _localResults(uid, query, value.libraryFiles);
               } else {
                 state = CloudSearchFolderResults(
                   query: query,
                   folders: value.folders,
                   files: value.files,
+                  libraryFiles: value.libraryFiles,
                   isLocalFilter: value.isLocalFilter,
                   nextPageToken: looped ? null : value.nextPageToken,
                   stalled: capped,
