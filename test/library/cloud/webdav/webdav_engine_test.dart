@@ -382,6 +382,39 @@ void main() {
     expect((await rows()).single.coverScanVersion, cloudCoverVersion);
   });
 
+  for (final embedded in [null, 'embedded']) {
+    test(
+      "the source's small picture and a file whose picture is $embedded",
+      () async {
+        files['a/song.flac'] = 'v1';
+        await list();
+        await fixture.db.customStatement(
+          "UPDATE tracks SET cover_key='small', cover_scan_version=?",
+          [cloudThumbnailBeforePass],
+        );
+        await EnrichRunner.ranged(
+          fixture.db,
+          provider,
+          cache,
+          decode: (paths) async => {
+            for (final p in paths)
+              p: TagRead(
+                path: p,
+                fields: const TagFields(title: 'decoded'),
+              ),
+          },
+          extract: (path, {required sidecars}) async => embedded,
+        ).run(uid, CancelToken());
+        final row = (await rows()).single;
+        expect(row.coverKey, embedded ?? 'small');
+        expect(
+          row.coverScanVersion,
+          embedded == null ? cloudThumbnailAsked : cloudCoverVersion,
+        );
+      },
+    );
+  }
+
   test(
     'full scan preserves stored range support after a sample server error',
     () async {
