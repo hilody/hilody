@@ -5,10 +5,13 @@ import 'package:hilody/src/playback/domain/small_player.dart';
 import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/small_player_providers.dart';
+import 'package:hilody/src/playback/ui/flight_source.dart';
 import 'package:hilody/src/playback/ui/mini_player.dart';
+import 'package:hilody/src/playback/ui/transport_buttons.dart';
 import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/queue_strip.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/shared_flight.dart';
 import 'package:hilody/src/shell/ui/chat_host_shell.dart';
 import 'package:hilody/src/shell/ui/mobile_player_panel_layers.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -282,5 +285,219 @@ void main() {
     await settlePanel(tester);
     expect(panelState(tester).stage, 1);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the disc of Play comes in from the plain button of the pill', (
+    tester,
+  ) async {
+    await pumpRouteApp(tester);
+    double fill() => tester
+        .widget<KPlayButton>(
+          find.descendant(
+            of: find.byType(StripPlay),
+            matching: find.byType(KPlayButton),
+          ),
+        )
+        .fill;
+    await tapCover(tester);
+    await tester.pump();
+    expect(fill(), 0);
+    final ring = find.descendant(
+      of: find.byType(StripPlay),
+      matching: find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.foregroundPainter is KRingArcPainter,
+      ),
+    );
+    expect(ring, findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(fill(), inExclusiveRange(0, 1));
+    await tester.pumpAndSettle();
+    await unmountApp(tester);
+  });
+
+  for (final place in [1.0, 0.72]) {
+    testWidgets('a Next the pill lacks comes in beside Play, never under it '
+        '(pill at $place)', (tester) async {
+      final c = await pumpRouteApp(tester);
+      c.read(bubbleButtonsProvider.notifier).set(BubbleButtons.none);
+      c
+          .read(bubblePlaceProvider.notifier)
+          .set(BubblePlace(BubbleSide.right, place));
+      await tester.pumpAndSettle();
+      final next = find.byType(StripNext);
+      // How much of the flying Next shows.
+      double shown() => tester
+          .widget<KIconButtonColors>(
+            find.descendant(of: next, matching: find.byType(KIconButtonColors)),
+          )
+          .rest!
+          .a;
+      Future<void> watch(double way) async {
+        var last = way > 0 ? 0.0 : 1.0;
+        final seen = <double>[];
+        var frames = 0;
+        for (var i = 0; i < 80; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          // Not there before the flight is, nor after it.
+          if (next.evaluate().isEmpty) {
+            if (frames > 0) break;
+            continue;
+          }
+          frames++;
+          final play = tester.getRect(find.byType(StripPlay));
+          expect(
+            tester.getRect(next).deflate(0.01).overlaps(play),
+            isFalse,
+            reason: 'way $way, frame $i',
+          );
+          final now = shown();
+          expect((now - last) * way, greaterThanOrEqualTo(-0.001));
+          last = now;
+          seen.add(now);
+        }
+        expect(frames, greaterThan(3));
+        // Comes in on the way, not whole at the pill's end.
+        expect(way > 0 ? seen.first : seen.last, lessThan(0.5));
+        expect(way > 0 ? seen.last : seen.first, greaterThan(0.5));
+      }
+
+      await tapCover(tester);
+      await watch(1);
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await watch(-1);
+      await tester.pumpAndSettle();
+      await unmountApp(tester);
+    });
+  }
+
+  testWidgets('the Next of the pill flies from its place, never under Play', (
+    tester,
+  ) async {
+    final c = await pumpRouteApp(tester);
+    c.read(bubbleButtonsProvider.notifier).set(BubbleButtons.next);
+    await tester.pumpAndSettle();
+    final own = tester.getRect(
+      find.descendant(
+        of: find.byType(KFloatingPill),
+        matching: find.byType(NextButton),
+      ),
+    );
+    final next = find.byType(StripNext);
+    await tapCover(tester);
+    Rect? first;
+    for (var i = 0; i < 80; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      if (next.evaluate().isEmpty) {
+        if (first != null) break;
+        continue;
+      }
+      final rect = tester.getRect(next);
+      first ??= rect;
+      expect(
+        rect.deflate(0.01).overlaps(tester.getRect(find.byType(StripPlay))),
+        isFalse,
+        reason: 'frame $i',
+      );
+    }
+    expect((first!.center - own.center).distance, lessThan(8));
+    await tester.pumpAndSettle();
+    await unmountApp(tester);
+  });
+
+  testWidgets('a floor lost while the panel was up is not where it closes to', (
+    tester,
+  ) async {
+    final c = await pumpRouteApp(tester);
+    c.read(routerProvider).go('/settings/appearance');
+    await tester.pumpAndSettle();
+    final low = tester.getRect(pillBlock);
+    // Something to stay above that is no route, and goes while nobody looks.
+    final bar = OverlayEntry(
+      builder: (_) => const Positioned(
+        left: 0,
+        right: 0,
+        top: 600,
+        height: 200,
+        child: IgnorePointer(child: KFloatingFloor(child: SizedBox.expand())),
+      ),
+    );
+    c
+        .read(routerProvider)
+        .routerDelegate
+        .navigatorKey
+        .currentState!
+        .overlay!
+        .insert(bar);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(pillBlock).bottom, lessThan(600));
+    await tapCover(tester);
+    await tester.pumpAndSettle();
+    bar.remove();
+    await tester.pumpAndSettle();
+    bar.dispose();
+
+    expect(await closeWithBack(tester), nearRect(low));
+    expect(tester.getRect(pillBlock), low);
+    await unmountApp(tester);
+  });
+
+  testWidgets('a tucked pill is not where the panel first shows', (
+    tester,
+  ) async {
+    final c = await pumpRouteApp(tester);
+    final out = tester.getRect(pillBlock);
+    c.read(bubbleHideAfterProvider.notifier).set(2);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(pillBlock).right, greaterThan(400));
+
+    c.read(nowPlayingPanelProvider.notifier).open();
+    var shown = 0;
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      final rect = panelRect(tester);
+      if (rect == null) continue;
+      shown++;
+      expect(rect.left, lessThanOrEqualTo(out.left + 1), reason: 'frame $i');
+    }
+    expect(shown, greaterThan(0));
+    await tester.pumpAndSettle();
+    await unmountApp(tester);
+  });
+
+  testWidgets('a piece read outside the panel is moved to where it starts', (
+    tester,
+  ) async {
+    final from = FlightSource();
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Stack(
+          children: [
+            Positioned(
+              left: 10,
+              top: 20,
+              width: 30,
+              height: 30,
+              child: SizedBox(key: from.key(FlightPiece.cover)),
+            ),
+          ],
+        ),
+      ),
+    );
+    final to = FlightSource();
+    final cover = flightLayers(
+      from,
+      to,
+      ancestor: () => null,
+      fromOrigin: () => const Offset(4, 6),
+    ).first;
+    const moved = Rect.fromLTWH(6, 14, 30, 30);
+    expect(cover.from(), moved);
+    expect(cover.fromVisible!(), moved);
+    from.dispose();
+    to.dispose();
   });
 }

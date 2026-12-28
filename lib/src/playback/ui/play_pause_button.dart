@@ -16,6 +16,7 @@ class PlayPauseButton extends ConsumerWidget {
     this.filled = false,
     this.iconSize,
     this.size,
+    this.fill = 1,
     this.showLoading = true,
   });
 
@@ -32,6 +33,9 @@ class PlayPauseButton extends ConsumerWidget {
   /// icon plus padding and ignores it.
   final double? size;
 
+  /// See [KPlayButton.fill].
+  final double fill;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
@@ -43,6 +47,7 @@ class PlayPauseButton extends ConsumerWidget {
       filled: filled,
       iconSize: iconSize,
       size: size,
+      fill: fill,
       tooltip: loading
           ? l10n.playbackPauseLoading
           : playing

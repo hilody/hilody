@@ -218,6 +218,50 @@ void main() {
     });
   }
 
+  testWidgets('filled: fill takes the disc away and gives it back', (
+    tester,
+  ) async {
+    Future<ButtonStyle?> style(double? fill, {bool loading = false}) async {
+      await tester.pumpWidget(
+        host(
+          Center(
+            child: KPlayButton(
+              playing: true,
+              loading: loading,
+              filled: true,
+              size: 72,
+              fill: fill ?? 1,
+              tooltip: 'Tạm dừng',
+              onPressed: () {},
+            ),
+          ),
+        ),
+      );
+      return tester.widget<IconButton>(find.byType(IconButton)).style;
+    }
+
+    final scheme = buildHilodyTheme(brightness: Brightness.light).colorScheme;
+    final whole = await style(null);
+    final full = await style(1);
+    expect(full?.backgroundColor?.resolve({}), isNull);
+    expect(full?.foregroundColor?.resolve({}), isNull);
+    expect(full, whole);
+
+    final none = await style(0);
+    expect(none!.backgroundColor!.resolve({})!.a, 0);
+    expect(none.foregroundColor!.resolve({}), scheme.onSurfaceVariant);
+
+    await style(0, loading: true);
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+      _overlay,
+      paints..something(
+        (method, arguments) =>
+            method == #drawCircle && (arguments[2] as Paint).color.a == 0,
+      ),
+    );
+  });
+
   group('layout under any parent', () {
     final parents = <String, Widget Function(Widget)>{
       'row': (b) =>

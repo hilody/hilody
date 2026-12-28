@@ -1,3 +1,4 @@
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -54,7 +55,7 @@ class _BubbleState extends ConsumerState<_Bubble> {
   void initState() {
     super.initState();
     _coverAway = ref.read(nowPlayingCoverAwayProvider)..addListener(_onAway);
-    _tops = ref.read(topRoutesProvider)..addListener(_check);
+    _tops = ref.read(topRoutesProvider)..addListener(_onTop);
     ref.listenManual(routerProvider, (_, router) {
       _router?.routerDelegate.removeListener(_check);
       _router = router..routerDelegate.addListener(_check);
@@ -78,6 +79,19 @@ class _BubbleState extends ConsumerState<_Bubble> {
     });
   }
 
+  /// Without animations a new sheet, menu or page is whole in its first frame,
+  /// and the pill must be gone in that one too.
+  void _onTop() {
+    if (!_underRoute &&
+        SchedulerBinding.instance.schedulerPhase !=
+            SchedulerPhase.persistentCallbacks &&
+        MediaQuery.disableAnimationsOf(context) &&
+        bubbleUnderRoute(_tops)) {
+      setState(() => _underRoute = true);
+    }
+    _check();
+  }
+
   /// After the frame: the tickers of a tab are switched only then, and a
   /// navigator may report while the tree builds.
   void _check() {
@@ -96,7 +110,7 @@ class _BubbleState extends ConsumerState<_Bubble> {
   @override
   void dispose() {
     _coverAway.removeListener(_onAway);
-    _tops.removeListener(_check);
+    _tops.removeListener(_onTop);
     _router?.routerDelegate.removeListener(_check);
     super.dispose();
   }

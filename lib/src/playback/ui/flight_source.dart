@@ -28,6 +28,7 @@ class FlightLook {
     this.coverOnRecord = false,
     this.prominentNext = true,
     this.playInset = 0,
+    this.plainPlay = false,
     this.maxTextScale,
     this.playIconSize,
     this.nextIconSize,
@@ -71,6 +72,10 @@ class FlightLook {
 
   /// Space on each side between the Play hit target and its filled disc.
   final double playInset;
+
+  /// The surface draws Play without a disc (the floating pill): the disc comes
+  /// in with the flight.
+  final bool plainPlay;
 
   /// Cap on the text scale factor at this surface (the mini player caps it to
   /// fit its fixed card height; Now Playing does not).

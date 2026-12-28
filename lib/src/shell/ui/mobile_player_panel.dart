@@ -448,16 +448,6 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
     final token = ++_settleToken;
     var target = targetStage.clamp(0, 2);
     if (target > 0 && !ref.read(hasCurrentTrackProvider)) target = 0;
-    // A tucked pill comes out first: it is measured after the frame.
-    if (target > 0 && !up && _pill.wake()) {
-      WidgetsBinding.instance
-        ..addPostFrameCallback((_) {
-          if (token != _settleToken) return;
-          goTo(target, dpPerSecond: dpPerSecond, animate: animate);
-        })
-        ..ensureVisualUpdate();
-      return;
-    }
     _pull.interrupt();
     if (target == 0) _closeOwnedRoutes();
     _stage = target;

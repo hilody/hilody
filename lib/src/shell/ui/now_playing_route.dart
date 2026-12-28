@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../foundation/state/route_history.dart';
 import '../../playback/domain/small_player.dart';
 import '../../playback/ui/current_track_cover.dart';
 import '../../playback/ui/flight_source.dart';
@@ -47,18 +48,6 @@ class NowPlayingRoute extends KPullPageRoute<void> {
   bool didPop(void result) {
     _closing = true;
     return super.didPop(result);
-  }
-
-  @override
-  TickerFuture didPush() {
-    final context = navigator!.context;
-    if (MediaQuery.disableAnimationsOf(context)) {
-      // Nothing flies, and the floating player learns of this page only after
-      // the frame: unseen until then.
-      final away = coverAway..value = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) => away.value = false);
-    }
-    return super.didPush();
   }
 
   @override
@@ -109,27 +98,15 @@ class NowPlayingRoute extends KPullPageRoute<void> {
     super.dispose();
   }
 
-  /// The route right above this one; null on top.
-  Route<dynamic>? _next;
-
-  /// Whether what was opened over this route is a page of its own, whose menus
-  /// and sheets do not go with this one.
-  bool get hasPageAbove {
-    final next = _next;
-    return next != null && (next is! PopupRoute || next is KPullPageRoute);
-  }
-
-  @override
-  void didChangeNext(Route<dynamic>? nextRoute) {
-    super.didChangeNext(nextRoute);
-    _next = nextRoute;
-  }
-
-  @override
-  void didPopNext(Route<dynamic> nextRoute) {
-    super.didPopNext(nextRoute);
-    _next = null;
-  }
+  /// Whether a page of its own lies anywhere over this one, whose menus and
+  /// sheets do not go with this one.
+  bool get hasPageAbove =>
+      navigator?.widget.observers.whereType<RouteHistory>().any(
+        (history) => history
+            .routesAbove(this)
+            .any((r) => r is! PopupRoute || r is KPullPageRoute),
+      ) ??
+      false;
 
   @override
   Widget buildContent(BuildContext context) => NowPlayingRoutePage(route: this);
