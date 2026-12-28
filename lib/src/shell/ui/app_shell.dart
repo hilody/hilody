@@ -24,6 +24,7 @@ import '../../playback/state/player_ready.dart';
 import '../../playback/state/playing_cover_colors.dart';
 import '../../screens/now_playing/now_playing_path.dart';
 import '../../screens/plugins/web/web_page_host.dart';
+import '../state/minimised_items.dart';
 import '../state/nav_history.dart';
 import '../state/right_panel.dart';
 import '../state/scan_recheck.dart';
@@ -167,6 +168,20 @@ class _AppShellState extends ConsumerState<AppShell> {
     super.dispose();
   }
 
+  void _onWebPage(WebPageItem? page) => ref
+      .read(minimisedItemsProvider.notifier)
+      .setWebPage(
+        page == null
+            ? null
+            : (
+                id: page.installId,
+                name: page.name,
+                detail: page.detail,
+                status: page.dead ? MinimisedStatus.gone : MinimisedStatus.idle,
+                minimised: page.minimised,
+              ),
+      );
+
   /// The window turned narrow with the chat in the right panel: the page
   /// takes over (panel closed, `/chat` pushed). Once per change, after the
   /// frame.
@@ -262,6 +277,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           child: WebPageHost(
             // Only the phone layout has a dock to hold the minimised page.
             canMinimise: mobile,
+            onChanged: _onWebPage,
             child: switch (FormFactor.of(context)) {
               FormFactor.desktop => DesktopShell(
                 navigationShell: widget.navigationShell,

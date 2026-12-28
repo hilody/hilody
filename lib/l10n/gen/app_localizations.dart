@@ -416,6 +416,30 @@ abstract class AppLocalizations {
   /// **'Showing the first {shown} of {total} artists. Add a word to narrow the results.'**
   String searchArtistsCapped(int shown, int total);
 
+  /// No description provided for @appMinimisedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, minimised'**
+  String appMinimisedLabel(String name);
+
+  /// No description provided for @appMinimisedLabelDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, {detail}, minimised'**
+  String appMinimisedLabelDetail(String name, String detail);
+
+  /// No description provided for @appMinimisedShowCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Show cards'**
+  String get appMinimisedShowCards;
+
+  /// No description provided for @appMinimisedOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 item open} other{{count} items open}}'**
+  String appMinimisedOpen(int count);
+
   /// No description provided for @scanSetupWelcomeTitle.
   ///
   /// In en, this message translates to:
@@ -17506,23 +17530,11 @@ abstract class AppLocalizations {
   /// **'Tap to reload'**
   String get pluginsWebTapReload;
 
-  /// No description provided for @pluginsWebCloseStrip.
+  /// No description provided for @pluginsWebClosePage.
   ///
   /// In en, this message translates to:
   /// **'Close the web page'**
-  String get pluginsWebCloseStrip;
-
-  /// No description provided for @pluginsWebStripLabelNameOnly.
-  ///
-  /// In en, this message translates to:
-  /// **'Web page {title}'**
-  String pluginsWebStripLabelNameOnly(String title);
-
-  /// No description provided for @pluginsWebStripLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Web page {title}, {host}'**
-  String pluginsWebStripLabel(String title, String host);
+  String get pluginsWebClosePage;
 
   /// Title of the block of fonts shipped with the app.
   ///

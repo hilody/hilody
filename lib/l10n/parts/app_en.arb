@@ -102,5 +102,12 @@
   "searchAlbumsCapped": "Showing the first {shown} of {total} albums. Add a word to narrow the results.",
   "@searchAlbumsCapped": {"placeholders": {"shown": {"type": "int"}, "total": {"type": "int"}}},
   "searchArtistsCapped": "Showing the first {shown} of {total} artists. Add a word to narrow the results.",
-  "@searchArtistsCapped": {"placeholders": {"shown": {"type": "int"}, "total": {"type": "int"}}}
+  "@searchArtistsCapped": {"placeholders": {"shown": {"type": "int"}, "total": {"type": "int"}}},
+  "appMinimisedLabel": "{name}, minimised",
+  "@appMinimisedLabel": {"placeholders": {"name": {"type": "String"}}},
+  "appMinimisedLabelDetail": "{name}, {detail}, minimised",
+  "@appMinimisedLabelDetail": {"placeholders": {"name": {"type": "String"}, "detail": {"type": "String"}}},
+  "appMinimisedShowCards": "Show cards",
+  "appMinimisedOpen": "{count, plural, =1{1 item open} other{{count} items open}}",
+  "@appMinimisedOpen": {"placeholders": {"count": {"type": "int"}}}
 }
