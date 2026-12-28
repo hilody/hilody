@@ -4,7 +4,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../ai/domain/loop/loop_state.dart';
 import '../../ai/state/chat_return.dart';
 import '../../ai/state/chat_session.dart';
 import '../../ai/ui/chat_host.dart';
@@ -43,13 +42,7 @@ bool closeIdleChat(WidgetRef ref, GoRouter router) {
       top.popDisposition != RoutePopDisposition.pop) {
     return false;
   }
-  final busy = switch (ref.read(chatSessionProvider).turnState) {
-    TurnState.streaming ||
-    TurnState.runningTools ||
-    TurnState.awaitingConfirm => true,
-    TurnState.idle || TurnState.error => false,
-  };
-  if (busy) return false;
+  if (ref.read(chatSessionProvider).turnState.isRunning) return false;
   ref.read(chatPlaceProvider.notifier).putAway();
   router.pop();
   return true;

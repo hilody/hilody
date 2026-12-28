@@ -2,7 +2,19 @@ import '../conversation/ai_message.dart';
 import 'card_results.dart';
 
 /// What the chat is doing right now, for the screen.
-enum TurnState { idle, streaming, runningTools, awaitingConfirm, error }
+enum TurnState {
+  idle,
+  streaming,
+  runningTools,
+  awaitingConfirm,
+  error;
+
+  /// Whether a turn is under way, waiting for the user included.
+  bool get isRunning => switch (this) {
+    streaming || runningTools || awaitingConfirm => true,
+    idle || error => false,
+  };
+}
 
 /// Why the loop waits for the user instead of acting.
 enum TapReason {

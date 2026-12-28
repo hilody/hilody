@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../ai/domain/loop/loop_state.dart';
 import '../../ai/state/chat_attachments.dart';
 import '../../ai/state/chat_messages_provider.dart';
 import '../../ai/state/chat_session.dart';
@@ -55,15 +54,7 @@ class MinimisedChat extends Notifier<MinimisedItem?> {
     }
     final (id, running) = ref.watch(
       chatSessionProvider.select(
-        (s) => (
-          s.conversationId,
-          switch (s.turnState) {
-            TurnState.streaming ||
-            TurnState.runningTools ||
-            TurnState.awaitingConfirm => true,
-            TurnState.idle || TurnState.error => false,
-          },
-        ),
+        (s) => (s.conversationId, s.turnState.isRunning),
       ),
     );
     final loaded = id == null
