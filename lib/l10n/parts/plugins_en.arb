@@ -1372,5 +1372,5 @@
   "pluginsWebShareFailed": "Couldn’t open the share sheet",
   "pluginsWebMinimise": "Minimise",
   "pluginsWebTapReload": "Tap to reload",
-  "pluginsWebCloseStrip": "Close the web page"
+  "pluginsWebClosePage": "Close the web page"
 }

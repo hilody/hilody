@@ -428,6 +428,18 @@ abstract class AppLocalizations {
   /// **'{name}, {detail}, minimised'**
   String appMinimisedLabelDetail(String name, String detail);
 
+  /// No description provided for @appMinimisedShowCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Show cards'**
+  String get appMinimisedShowCards;
+
+  /// No description provided for @appMinimisedOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 item open} other{{count} items open}}'**
+  String appMinimisedOpen(int count);
+
   /// No description provided for @scanSetupWelcomeTitle.
   ///
   /// In en, this message translates to:
@@ -17524,11 +17536,11 @@ abstract class AppLocalizations {
   /// **'Tap to reload'**
   String get pluginsWebTapReload;
 
-  /// No description provided for @pluginsWebCloseStrip.
+  /// No description provided for @pluginsWebClosePage.
   ///
   /// In en, this message translates to:
   /// **'Close the web page'**
-  String get pluginsWebCloseStrip;
+  String get pluginsWebClosePage;
 
   /// Title of the block of fonts shipped with the app.
   ///

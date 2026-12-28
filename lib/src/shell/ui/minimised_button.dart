@@ -11,18 +11,34 @@ import '../../screens/plugins/common/plugin_icon.dart';
 import '../../screens/plugins/web/web_page_host.dart';
 import '../state/minimised_items.dart';
 import 'dock_geometry.dart';
+import 'minimised_cards.dart';
 import 'panel_slide.dart';
 
 /// The round button of the minimised web page, and the place its page shrinks
 /// into. While the page is not minimised it keeps its room and loads its icon,
 /// but is not painted, read, focused or touched.
-class MinimisedButton extends ConsumerWidget {
+class MinimisedButton extends ConsumerStatefulWidget {
   const MinimisedButton({super.key});
 
+  @override
+  ConsumerState<MinimisedButton> createState() => _MinimisedButtonState();
+}
+
+class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
   static const double _icon = 28;
 
+  final _node = FocusNode(debugLabel: 'minimised button');
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void dispose() {
+    _node.dispose();
+    super.dispose();
+  }
+
+  void _showCards() => showMinimisedCards(context, returnFocus: _node);
+
+  @override
+  Widget build(BuildContext context) {
     final item = ref.watch(
       minimisedItemsProvider.select(
         (items) =>
@@ -41,26 +57,35 @@ class MinimisedButton extends ConsumerWidget {
           maintainSize: true,
           maintainAnimation: true,
           maintainState: true,
-          child: KFloatingBlock(
-            borderRadius: KRadius.full,
-            child: KIconButton(
-              size: _icon,
-              padding: const EdgeInsets.all((dockButton - _icon) / 2),
-              tooltip: item.name,
-              semanticLabel: detail == null
-                  ? l10n.appMinimisedLabel(item.name)
-                  : l10n.appMinimisedLabelDetail(item.name, detail),
-              customSemanticsActions: {
-                CustomSemanticsAction(label: l10n.pluginsWebCloseStrip): () {
-                  final host = WebPageHost.maybeOf(context);
-                  if (host != null) unawaited(host.close());
+          child: KContextRegion(
+            // The button's own hold opens them, with its buzz.
+            longPressOpens: false,
+            onOpen: (_) => _showCards(),
+            child: KFloatingBlock(
+              borderRadius: KRadius.full,
+              child: KIconButton(
+                focusNode: _node,
+                size: _icon,
+                padding: const EdgeInsets.all((dockButton - _icon) / 2),
+                tooltip: item.name,
+                semanticLabel: detail == null
+                    ? l10n.appMinimisedLabel(item.name)
+                    : l10n.appMinimisedLabelDetail(item.name, detail),
+                customSemanticsActions: {
+                  CustomSemanticsAction(label: l10n.appMinimisedShowCards):
+                      _showCards,
+                  CustomSemanticsAction(label: l10n.pluginsWebClosePage): () {
+                    final host = WebPageHost.maybeOf(context);
+                    if (host != null) unawaited(host.close());
+                  },
                 },
-              },
-              onPressed: () => WebPageHost.maybeOf(context)?.expand(),
-              child: PluginIcon(
-                installId: item.id,
-                kind: PluginKind.streaming,
-                dimension: _icon,
+                onPressed: () => WebPageHost.maybeOf(context)?.expand(),
+                onLongPress: _showCards,
+                child: PluginIcon(
+                  installId: item.id,
+                  kind: PluginKind.streaming,
+                  dimension: _icon,
+                ),
               ),
             ),
           ),

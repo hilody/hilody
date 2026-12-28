@@ -106,5 +106,8 @@
   "appMinimisedLabel": "{name}, minimised",
   "@appMinimisedLabel": {"placeholders": {"name": {"type": "String"}}},
   "appMinimisedLabelDetail": "{name}, {detail}, minimised",
-  "@appMinimisedLabelDetail": {"placeholders": {"name": {"type": "String"}, "detail": {"type": "String"}}}
+  "@appMinimisedLabelDetail": {"placeholders": {"name": {"type": "String"}, "detail": {"type": "String"}}},
+  "appMinimisedShowCards": "Show cards",
+  "appMinimisedOpen": "{count, plural, =1{1 item open} other{{count} items open}}",
+  "@appMinimisedOpen": {"placeholders": {"count": {"type": "int"}}}
 }

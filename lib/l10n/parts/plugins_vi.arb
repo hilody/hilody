@@ -1348,5 +1348,5 @@
   "pluginsWebShareFailed": "Không mở được bảng chia sẻ",
   "pluginsWebMinimise": "Thu nhỏ",
   "pluginsWebTapReload": "Chạm để tải lại",
-  "pluginsWebCloseStrip": "Đóng trang web"
+  "pluginsWebClosePage": "Đóng trang web"
 }

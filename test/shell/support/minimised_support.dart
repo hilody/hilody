@@ -1,0 +1,126 @@
+import 'dart:async';
+
+import 'package:flutter_inappwebview_platform_interface/flutter_inappwebview_platform_interface.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/playback/domain/small_player.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/state/small_player_providers.dart';
+import 'package:hilody/src/screens/plugins/web/web_page_host.dart';
+import 'package:hilody/src/shell/ui/minimised_button.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../router/online_over_tabs_support.dart';
+import '../../support/fake_web_view.dart';
+import '../../support/icon_button_finders.dart';
+
+const webHome = 'https://music.example.com/';
+
+/// A frame of a 120 Hz screen, fine enough to see where a move ends.
+const minimisedFrame = Duration(milliseconds: 8);
+
+/// The place of the button, shown or not.
+final buttonSlot = find.byType(MinimisedButton);
+final webPageFinder = find.byType(WebPageView);
+
+/// The button a person can hit.
+final hitButton = find
+    .descendant(of: buttonSlot, matching: find.byType(KIconButton))
+    .hitTestable();
+
+/// What every label of the button ends with.
+final buttonSaid = RegExp(r'minimised$');
+
+bool buttonPainted(WidgetTester tester) =>
+    buttonSlot.evaluate().isNotEmpty &&
+    tester
+        .widget<Visibility>(
+          find
+              .descendant(of: buttonSlot, matching: find.byType(Visibility))
+              .first,
+        )
+        .visible;
+
+/// What is cut out of the screen for the web page.
+Rect webPageFrame(WidgetTester tester) => tester.getRect(
+  find.ancestor(of: webPageFinder, matching: find.byType(ClipRRect)).first,
+);
+
+Future<void> settleFrames(WidgetTester tester) async {
+  for (var frame = 0; frame < 20; frame++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+/// The whole app on a phone with a current song, the small player as a card
+/// or as a pill resting at the bottom, and a web page to open over it.
+class MinimisedRig {
+  MinimisedRig(this.tester, this.app, this.web);
+
+  final WidgetTester tester;
+  final OverTabsRig app;
+  final FakeWebViewPlatform web;
+
+  static Future<MinimisedRig> pump(
+    WidgetTester tester,
+    SmallPlayer style,
+    double width, {
+    bool song = true,
+  }) async {
+    final web = FakeWebViewPlatform.install();
+    final app = await pumpOverTabs(
+      tester,
+      wide: false,
+      width: width,
+      overrides: [hasCurrentTrackProvider.overrideWith((ref) => song)],
+    );
+    final container = app.container;
+    unawaited(container.read(smallPlayerProvider.notifier).set(style));
+    unawaited(container.read(bubbleHideAfterProvider.notifier).set(0));
+    unawaited(
+      container
+          .read(bubblePlaceProvider.notifier)
+          .set(const BubblePlace(BubbleSide.right, 1)),
+    );
+    await tester.pumpAndSettle();
+    return MinimisedRig(tester, app, web);
+  }
+
+  WebPageHostState get host =>
+      tester.state<WebPageHostState>(find.byType(WebPageHost));
+
+  Future<void> open([String url = webHome]) async {
+    unawaited(host.open(sourceId, Uri.parse(url)));
+    await settleFrames(tester);
+    web.views.last.create();
+    await settleFrames(tester);
+    final view = web.views.last;
+    final address = WebUri(url);
+    view.params.onLoadStart!(view.controller, address);
+    view.params.onPageCommitVisible!(view.controller, address);
+    view.params.onLoadStop!(view.controller, address);
+    await settleFrames(tester);
+  }
+
+  Future<void> chooseMinimise() async {
+    await tester.tap(byIconButton('Options'));
+    await settleFrames(tester);
+    await tester.tap(find.text('Minimise'));
+  }
+
+  Future<void> minimise() async {
+    await chooseMinimise();
+    await settleFrames(tester);
+  }
+
+  Future<void> openMinimised([String url = webHome]) async {
+    await open(url);
+    await minimise();
+  }
+
+  /// Ends the app with its timers.
+  Future<void> end() async {
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  }
+}

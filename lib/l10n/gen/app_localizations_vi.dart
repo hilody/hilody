@@ -203,6 +203,14 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get appMinimisedShowCards => 'Xem thẻ';
+
+  @override
+  String appMinimisedOpen(int count) {
+    return '$count mục đang mở';
+  }
+
+  @override
   String get scanSetupWelcomeTitle => 'Chào mừng đến Hilody';
 
   @override
@@ -11698,7 +11706,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsWebTapReload => 'Chạm để tải lại';
 
   @override
-  String get pluginsWebCloseStrip => 'Đóng trang web';
+  String get pluginsWebClosePage => 'Đóng trang web';
 
   @override
   String get fontsBuiltInTitle => 'Có sẵn';
