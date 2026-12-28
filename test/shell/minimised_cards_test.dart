@@ -219,6 +219,27 @@ void main() {
     await rig.end();
   });
 
+  testWidgets('cards taken from under a dialog leave the focus in it', (
+    tester,
+  ) async {
+    final rig = await _pump(tester);
+    await _hold(tester);
+    unawaited(
+      showDialog<void>(
+        context: tester.element(_line),
+        builder: (_) => const Dialog(child: Text('over the cards')),
+      ),
+    );
+    await settleFrames(tester);
+
+    // The button stays: only the cards leave.
+    tester.view.physicalSize = const Size(420, 800);
+    await settleFrames(tester);
+    expect(find.byType(KKeptDetailLine, skipOffstage: false), findsNothing);
+    expect(focusInButton, isFalse);
+    await rig.end();
+  });
+
   testWidgets('two quick holds make one route', (tester) async {
     final rig = await _pump(tester);
     final button = tester.widget<KIconButton>(hitButton);

@@ -9,6 +9,7 @@ import '../../../l10n/gen/app_localizations.dart';
 import '../../ai/ui/chat_header_title.dart';
 import '../../platform/state/edge_to_edge_provider.dart';
 import '../state/minimised_items.dart';
+import 'minimised_layer.dart';
 import 'minimised_look.dart';
 
 /// Shows the minimised things as cards over the whole app. Does nothing while
@@ -17,36 +18,18 @@ void showMinimisedCards(
   BuildContext context, {
   required FocusNode returnFocus,
 }) {
-  if (ModalRoute.of(context)?.isCurrent == false) return;
   // Taken now: the cards' route is not below the host in the tree.
   final reach = minimisedReachOf(context);
-  final scheme = Theme.of(context).colorScheme;
-  // Its result is what a card asks to have opened.
-  final route = RawDialogRoute<VoidCallback>(
-    barrierColor: KModalScrim.of(scheme, KModalScrim.deep),
-    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    transitionDuration: MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : KMotion.fast,
-    pageBuilder: (_, _, _) => KModalEscScope(child: _Cards(reach)),
-    transitionBuilder: (_, animation, _, child) =>
-        FadeTransition(opacity: animation, child: child),
-  );
   unawaited(
-    Navigator.of(context, rootNavigator: true).push(route).then((open) {
-      // Opened after the pop, and the focus stays with what was opened: a
-      // frame later the button would take it from there.
-      if (open != null) {
-        open();
-        return;
-      }
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (returnFocus.context?.mounted == true &&
-            returnFocus.canRequestFocus) {
-          returnFocus.requestFocus();
-        }
-      });
-    }),
+    showMinimisedLayer(
+      context,
+      returnFocus: returnFocus,
+      scrim: KModalScrim.of(Theme.of(context).colorScheme, KModalScrim.deep),
+      duration: KMotion.duration(context, KMotion.fast),
+      pageBuilder: (_, _, _) => _Cards(reach),
+      transitionBuilder: (_, animation, _, child) =>
+          FadeTransition(opacity: animation, child: child),
+    ),
   );
 }
 
@@ -59,13 +42,12 @@ class _Cards extends ConsumerStatefulWidget {
   ConsumerState<_Cards> createState() => _CardsState();
 }
 
-class _CardsState extends ConsumerState<_Cards> {
-  /// What the cards show, newest last, in the order they opened with: a card
-  /// that moved under the finger would have the wrong thing closed.
-  var _items = const <MinimisedItem>[];
+class _CardsState extends ConsumerState<_Cards> with MinimisedLayer<_Cards> {
+  @override
+  MinimisedReach get reach => widget.reach;
 
-  ModalRoute<Object?>? _route;
-  Size? _window;
+  @override
+  int get least => 1;
 
   /// Runs while the cards ignore touches: the one left has just dropped under
   /// the finger, and a second tap would close it too.
@@ -77,39 +59,10 @@ class _CardsState extends ConsumerState<_Cards> {
     super.dispose();
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _route = ModalRoute.of(context);
-    final window = MediaQuery.sizeOf(context);
-    final before = _window;
-    _window = window;
-    // The button these came from moves or goes with the window.
-    if (before != null && before != window) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _leave();
-      });
-    }
-  }
-
-  /// Takes this route away, also from under a dialog.
-  void _leave() {
-    final route = _route;
-    if (route == null || !route.isActive) return;
-    final navigator = route.navigator!;
-    route.isCurrent ? navigator.pop() : navigator.removeRoute(route);
-  }
-
-  void _open(MinimisedKind kind) {
-    final route = _route;
-    if (route == null || !route.isCurrent) return;
-    route.navigator!.pop<VoidCallback>(() => openMinimised(widget.reach, kind));
-  }
-
   /// [reach] is taken at build: a swiped card is closed a moment later, when
   /// the cards may be gone.
   void _close(MinimisedKind kind, MinimisedReach reach) {
-    if (mounted && _items.length > 1) {
+    if (mounted && items.length > 1) {
       _settling?.cancel();
       setState(() {
         _settling = Timer(KMotion.normal, () {
@@ -121,35 +74,21 @@ class _CardsState extends ConsumerState<_Cards> {
   }
 
   void _closeAll() {
-    if (_route?.isCurrent != true) return;
-    final kinds = [for (final item in _items) item.kind];
-    _leave();
+    if (route?.isCurrent != true) return;
+    final kinds = [for (final item in items) item.kind];
+    leave();
     for (final kind in kinds) {
-      closeMinimised(widget.reach, kind);
+      closeMinimised(reach, kind);
     }
-  }
-
-  /// Follows the list for what the cards say and for which are gone, never
-  /// for its order. The last cards are drawn to the end while the route goes.
-  void _follow(List<MinimisedItem> items) {
-    final now = items.where((i) => i.minimised).toList();
-    if (now.isEmpty || _route?.isActive == false) return;
-    _items = [
-      for (final old in _items) ...now.where((i) => i.kind == old.kind),
-      ...now.where((i) => !_items.any((old) => old.kind == i.kind)),
-    ];
   }
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(minimisedItemsProvider, (_, next) {
-      if (!next.any((i) => i.minimised)) _leave();
-    });
-    _follow(ref.watch(minimisedItemsProvider));
+    watchItems();
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
-    final title = l10n.appMinimisedOpen(_items.length);
-    final reach = widget.reach;
+    final title = l10n.appMinimisedOpen(items.length);
+    final reach = this.reach;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         statusBarIconBrightness: Brightness.light,
@@ -183,7 +122,7 @@ class _CardsState extends ConsumerState<_Cards> {
                           color: Colors.white,
                         ),
                       ),
-                      if (_items.length > 1)
+                      if (items.length > 1)
                         TextButton(
                           style: TextButton.styleFrom(
                             foregroundColor: Colors.white,
@@ -209,7 +148,7 @@ class _CardsState extends ConsumerState<_Cards> {
                         // Not while the cards ignore touches: that tap meant
                         // a card.
                         onTap: () {
-                          if (_settling == null) _leave();
+                          if (_settling == null) leave();
                         },
                         child: AbsorbPointer(
                           absorbing: _settling != null,
@@ -219,11 +158,11 @@ class _CardsState extends ConsumerState<_Cards> {
                               mainAxisSize: MainAxisSize.min,
                               spacing: KSpace.x2,
                               children: [
-                                for (final item in _items)
+                                for (final item in items)
                                   _Card(
                                     key: ValueKey((item.kind, item.id)),
                                     item: item,
-                                    onOpen: () => _open(item.kind),
+                                    onOpen: () => open(item.kind),
                                     onClose: () => _close(item.kind, reach),
                                   ),
                               ],

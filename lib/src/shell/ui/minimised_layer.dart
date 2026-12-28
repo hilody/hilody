@@ -1,0 +1,113 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../state/minimised_items.dart';
+import 'minimised_look.dart';
+
+// The route over the whole app that shows the minimised things, and what its
+// states share.
+
+/// Pushes the route over everything; its result is run once it has gone, else
+/// [returnFocus] gets the focus back. Does nothing while something already
+/// lies over the route of [context]. The future ends at the pop.
+Future<void> showMinimisedLayer(
+  BuildContext context, {
+  required FocusNode returnFocus,
+  required Color scrim,
+  required Duration duration,
+  required RoutePageBuilder pageBuilder,
+  required RouteTransitionsBuilder transitionBuilder,
+}) {
+  if (ModalRoute.of(context)?.isCurrent == false) return Future.value();
+  final route = RawDialogRoute<VoidCallback>(
+    barrierColor: scrim,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    transitionDuration: duration,
+    pageBuilder: (context, animation, secondary) =>
+        KModalEscScope(child: pageBuilder(context, animation, secondary)),
+    transitionBuilder: transitionBuilder,
+  );
+  return Navigator.of(context, rootNavigator: true).push(route).then((open) {
+    // Opened after the pop, and the focus stays with what was opened: a
+    // frame later the button would take it from there.
+    if (open != null) {
+      open();
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final from = returnFocus.context;
+      // Taken from under another page, the focus stays in that page.
+      if (from != null &&
+          from.mounted &&
+          returnFocus.canRequestFocus &&
+          ModalRoute.of(from)?.isCurrent != false) {
+        returnFocus.requestFocus();
+      }
+    });
+  });
+}
+
+/// The state of a [showMinimisedLayer] route: what it shows, and when it
+/// leaves by itself.
+mixin MinimisedLayer<T extends ConsumerStatefulWidget> on ConsumerState<T> {
+  /// Taken where the route was opened from: it is not below the host.
+  MinimisedReach get reach;
+
+  /// With fewer minimised things than this the route leaves.
+  int get least;
+
+  /// What is shown, newest last, in the order it opened with: one that moved
+  /// under the finger would have the wrong thing closed.
+  var items = const <MinimisedItem>[];
+
+  ModalRoute<Object?>? route;
+  Size? _window;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    route = ModalRoute.of(context);
+    final window = MediaQuery.sizeOf(context);
+    final before = _window;
+    _window = window;
+    // The button these came from moves or goes with the window.
+    if (before != null && before != window) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) leave();
+      });
+    }
+  }
+
+  /// Takes this route away, also from under a dialog.
+  void leave() {
+    final route = this.route;
+    if (route == null || !route.isActive) return;
+    final navigator = route.navigator!;
+    route.isCurrent ? navigator.pop() : navigator.removeRoute(route);
+  }
+
+  void open(MinimisedKind kind) {
+    final route = this.route;
+    if (route == null || !route.isCurrent) return;
+    route.navigator!.pop<VoidCallback>(() => openMinimised(reach, kind));
+  }
+
+  /// To be called by build. Follows the list for what is said and for which
+  /// are gone, never for its order. The last ones are drawn to the end while
+  /// the route goes.
+  void watchItems() {
+    ref.listen(minimisedItemsProvider, (_, next) {
+      if (next.where((i) => i.minimised).length < least) leave();
+    });
+    final now = ref
+        .watch(minimisedItemsProvider)
+        .where((i) => i.minimised)
+        .toList();
+    if (now.length < least || route?.isActive == false) return;
+    items = [
+      for (final old in items) ...now.where((i) => i.kind == old.kind),
+      ...now.where((i) => !items.any((old) => old.kind == i.kind)),
+    ];
+  }
+}
