@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/ai/state/chat_view/composer_draft.dart';
 import 'package:hilody/src/ai/ui/chat_page_mobile.dart';
+import 'package:hilody/src/shell/state/chat_place.dart';
 import 'package:hilody/src/shell/state/minimised_items.dart';
 import 'package:hilody/src/plugins/state/store_ops.dart'
     show pluginIconProvider;
@@ -20,6 +22,7 @@ import 'package:hilody/src/shell/ui/mobile_shell.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../ai/ui/support/chat_ui_support.dart';
 import '../router/online_over_tabs_support.dart';
 import '../support/bottom_bar_finders.dart';
 import 'support/bubble_support.dart';
@@ -431,6 +434,49 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(chat, findsOneWidget);
     await rig.end();
+  });
+
+  testWidgets('dark and right to left, the number stands in the top end '
+      'corner', (tester) async {
+    final container = ProviderContainer(
+      overrides: chatUiOverrides(session: FakeChatSession()),
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: buildHilodyTheme(brightness: Brightness.dark),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Directionality(
+            textDirection: TextDirection.rtl,
+            child: KMorphSheet(
+              behind: Scaffold(body: Center(child: MinimisedButton())),
+            ),
+          ),
+        ),
+      ),
+    );
+    container.read(minimisedItemsProvider.notifier).setWebPage((
+      kind: MinimisedKind.web,
+      id: 'id',
+      name: 'Top songs',
+      detail: null,
+      status: MinimisedStatus.idle,
+      minimised: true,
+    ));
+    container.read(chatPlaceProvider.notifier).leaveBehind();
+    container
+        .read(composerDraftProvider.notifier)
+        .set(const TextEditingValue(text: 'hello'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<KCoverNumberBadge>(badge).number, 2);
+    final button = tester.getCenter(buttonSlot);
+    expect(tester.getCenter(badge).dx, lessThan(button.dx));
+    expect(tester.getCenter(badge).dy, lessThan(button.dy));
+    // The name may still be timing out.
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('right to left, the name stands on the other side', (
