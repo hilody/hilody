@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -26,7 +27,7 @@ class TelegramStrings extends BotStrings {
   );
 
   @override
-  String get keyringBody => desktop
+  String get keyringBody => defaultTargetPlatform == TargetPlatform.linux
       ? _(
           'Hilody chỉ cất phiên Telegram trong kho khoá, không cất ra tệp. Mở khoá GNOME Keyring hoặc KWallet (chưa có thì cài), rồi thử lại.',
           'Hilody keeps the Telegram session in the keyring only, never in a file. Unlock GNOME Keyring or KWallet (install one if missing) and try again.',

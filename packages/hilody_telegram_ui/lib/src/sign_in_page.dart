@@ -293,7 +293,7 @@ class _TelegramSignInPageState extends State<TelegramSignInPage> {
     final flow = widget.flow;
     final problem = flow.problem;
     final can =
-        flow.phone.text.trim().isNotEmpty &&
+        flow.hasNumber &&
         !flow.waiting &&
         problem != AccountProblem.phoneBanned;
     return _step(
