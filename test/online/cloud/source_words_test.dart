@@ -52,26 +52,30 @@ CloudKind _kind({bool own = true, bool rootIsLibrary = true}) {
   );
 }
 
-FakeFolderBrowse _browse({int songs = 0}) => FakeFolderBrowse(
-  supportsServerSearch: true,
-  onLevel: (folderId, _, _) async => Ok(
-    FolderBrowsePage(
-      folders: [
-        if (folderId == null)
-          const CloudFolder(id: 'Pop', name: 'Pop', fileCount: 84),
-      ],
-      files: [
-        for (var i = 0; i < songs; i++) webDavFile('dav-1', 'Song $i.flac'),
-      ],
-    ),
-  ),
-  onSearch: (_, _, _) async => Ok(
-    FolderBrowsePage(
-      folders: const [CloudFolder(id: 'Pop', name: 'Pop', fileCount: 84)],
-      files: const [],
-    ),
-  ),
-);
+FakeFolderBrowse _browse({int songs = 0, bool down = false}) =>
+    FakeFolderBrowse(
+      supportsServerSearch: true,
+      onLevel: (folderId, _, _) async => down
+          ? const Err(SourceError(SourceErrorKind.unreachable))
+          : Ok(
+              FolderBrowsePage(
+                folders: [
+                  if (folderId == null)
+                    const CloudFolder(id: 'Pop', name: 'Pop', fileCount: 84),
+                ],
+                files: [
+                  for (var i = 0; i < songs; i++)
+                    webDavFile('dav-1', 'Song $i.flac'),
+                ],
+              ),
+            ),
+      onSearch: (_, _, _) async => Ok(
+        FolderBrowsePage(
+          folders: const [CloudFolder(id: 'Pop', name: 'Pop', fileCount: 84)],
+          files: const [],
+        ),
+      ),
+    );
 
 Future<FolderCloudEnv> _page(
   WidgetTester tester,
@@ -79,13 +83,14 @@ Future<FolderCloudEnv> _page(
   double width = 360,
   List<String> libraryKeys = const ['Pop'],
   int songs = 0,
+  bool down = false,
   Map<String, CloudSyncStatus> statuses = const {},
 }) => pumpFolderCloudPage(
   tester,
   width: width,
   textScale: 2,
   kind: kind,
-  adapters: {'dav-1': _browse(songs: songs)},
+  adapters: {'dav-1': _browse(songs: songs, down: down)},
   accounts: [(uid: 'dav-1', name: 'Nhà', libraryKeys: libraryKeys)],
   statuses: statuses,
 );
@@ -247,6 +252,7 @@ void main() {
           tester,
           _kind(own: own),
           width: width,
+          down: true,
           statuses: {'dav-1': lost},
         );
         _expectOwn(own, 'Kiểm tra mạng của máy này', 'Kiểm tra server');
