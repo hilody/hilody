@@ -251,7 +251,6 @@ class _KPlayButtonState extends State<KPlayButton>
                           _motion,
                           diameter: diameter,
                           disc: disc,
-                          track: scheme.outlineVariant,
                           done: scheme.primary,
                         )
                       : null,
@@ -286,7 +285,6 @@ class _LoadingPainter extends CustomPainter {
     this.motion, {
     required this.diameter,
     required this.disc,
-    required this.track,
     required this.done,
   }) : super(repaint: motion);
 
@@ -296,7 +294,6 @@ class _LoadingPainter extends CustomPainter {
   final KRingArcMotion motion;
   final double diameter;
   final Color? disc;
-  final Color track;
   final Color done;
 
   @override
@@ -316,7 +313,6 @@ class _LoadingPainter extends CustomPainter {
       ..translate(box.left, box.top);
     KRingArcPainter(
       motion,
-      track: track.withValues(alpha: track.a * soft),
       done: done.withValues(alpha: done.a * soft),
     ).paint(canvas, box.size);
     canvas.restore();
@@ -327,6 +323,5 @@ class _LoadingPainter extends CustomPainter {
       old.motion != motion ||
       old.diameter != diameter ||
       old.disc != disc ||
-      old.track != track ||
       old.done != done;
 }

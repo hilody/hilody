@@ -31,10 +31,10 @@ up before it reaches `main`:
    Overriding `hilody_subsonic` or `hilody_webdav` needs `hilody_source_api` overridden too,
    or pub refuses; `hilody_source_api` alone is fine.
 2. Open a pull request in `hilody-cloud`; its CI must pass.
-3. If it changes a `lib/`, open a draft pull request here that pins the last commit of that
-   branch: set `ref`, remove `pubspec_overrides.yaml`, run `flutter pub get` and commit the
-   lock. Every job must pass except `Source pin` and `Gate`. Link the draft in the
-   `hilody-cloud` pull request. A change to tests or docs only skips this step.
+3. If it changes the `lib/` of a package the app uses, open a draft pull request here that
+   pins the last commit of that branch: set `ref`, remove `pubspec_overrides.yaml`, run
+   `flutter pub get` and commit the lock. Every job must pass except `Source pin` and `Gate`. Link the draft in the
+   `hilody-cloud` pull request. Any other change skips this step.
 4. Merge the `hilody-cloud` pull request.
 5. Pin the commit that is now on `main` the same way. Merge when every job passes,
    `Source pin` included.

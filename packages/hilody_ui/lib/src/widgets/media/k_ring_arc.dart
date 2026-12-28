@@ -152,8 +152,11 @@ class KRingArcMotion extends ValueNotifier<KRingArc> {
 /// A ring, the track and the [KRingArc] over it, as thick as its size asks
 /// (2 dp at least).
 class KRingArcPainter extends CustomPainter {
-  KRingArcPainter(this.arc, {required this.track, required this.done})
-    : super(repaint: arc);
+  KRingArcPainter(this.arc, {required this.done}) : super(repaint: arc);
+
+  /// How much of [done] the rest of the ring shows: enough to see the whole
+  /// circle on a block tinted by a cover, which `outlineVariant` sinks into.
+  static const double trackAlpha = 0.35;
 
   /// Thickness by diameter, and the least one.
   static const double _widthShare = 1.8 / 40;
@@ -164,8 +167,9 @@ class KRingArcPainter extends CustomPainter {
   static const double _dash = 3 / 19;
 
   final ValueListenable<KRingArc> arc;
-  final Color track;
   final Color done;
+
+  Color get track => done.withValues(alpha: done.a * trackAlpha);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -196,6 +200,5 @@ class KRingArcPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(KRingArcPainter old) =>
-      old.arc != arc || old.track != track || old.done != done;
+  bool shouldRepaint(KRingArcPainter old) => old.arc != arc || old.done != done;
 }

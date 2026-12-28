@@ -93,11 +93,7 @@ class _BubbleProgressRingState extends ConsumerState<BubbleProgressRing>
         RepaintBoundary(
           child: CustomPaint(
             size: const Size.square(BubbleProgressRing.diameter),
-            painter: KRingArcPainter(
-              _arc,
-              track: scheme.outlineVariant,
-              done: scheme.primary,
-            ),
+            painter: KRingArcPainter(_arc, done: scheme.primary),
           ),
         ),
         widget.child,
