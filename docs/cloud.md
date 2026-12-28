@@ -168,10 +168,12 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   A file without a row shows `listedTitle`, `listedArtist` and `listedDuration`
   of its listing; playing or queueing it writes them into an unread row
   (`tags_version` 0), as a scan does, so the tags are still read. With
-  `listedCover` a row on screen with no local artwork asks `fetchCover(locator)`
-  through `cloudBrowseCoverProvider`: `BrowseCoverCache.maxFileFetches` at a
-  time, no cover is remembered for the session, and after a limit the account is
-  not asked until its pause is over.
+  `listedCover` a row on screen with no local artwork and no `cover_key` of its
+  own asks `fetchCover(locator)` through `cloudBrowseCoverProvider`:
+  `BrowseCoverCache.maxFileFetches` at a time. A request already sent runs to
+  its end when its row leaves and keeps its place until then. No cover is
+  remembered for the session, and after a limit the account is not asked until
+  its pause is over.
 
   A list read again (at the source) that stops before it has a row, on a limit,
   an error, no network or the page limit, keeps the rows it showed and says why;

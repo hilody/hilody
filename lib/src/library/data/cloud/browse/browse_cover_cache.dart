@@ -172,6 +172,7 @@ final class BrowseCoverCache {
       }
     }
 
+    var sent = false;
     final BrowseResult<Uint8List?> result;
     try {
       result = await runner.run<Uint8List?>(
@@ -179,7 +180,15 @@ final class BrowseCoverCache {
         (token) async {
           if (fetchFile != null) {
             final blocked = runner.checkBeforeDispatch(uid, gen, token);
-            return blocked != null ? Err(blocked) : await fetchFile(token);
+            if (blocked != null) return Err(blocked);
+            sent = true;
+            return _sendFile(
+              uid,
+              coverRef,
+              size,
+              () => runner.isActive(uid, gen),
+              fetchFile,
+            );
           }
           final browse = await browseFor(uid, token);
           final blocked = runner.checkBeforeDispatch(uid, gen, token);
@@ -196,7 +205,8 @@ final class BrowseCoverCache {
       _log.fine('remote browse cover fetch failed (${e.runtimeType})');
       return null;
     } finally {
-      if (fetchFile != null) _fileDone();
+      // A request that went out gives its place back itself.
+      if (fetchFile != null && !sent) _fileDone();
     }
 
     if (cancel.isCancelled || !runner.isActive(uid, gen)) return null;
@@ -204,16 +214,42 @@ final class BrowseCoverCache {
     switch (result) {
       case BrowseItems(:final value):
         return _commitResult(uid, coverRef, size, value);
-      case BrowseFailure<Uint8List?>(:final error) when fetchFile != null:
-        // A limit holds for the other rows too; a gone file stays gone.
-        if (error.kind == SourceErrorKind.rateLimited) {
-          _pausedUntil[uid] = _now().add(error.retryAfter ?? defaultPause);
-        } else if (error.kind == SourceErrorKind.notFound) {
-          markNoCover(uid, coverRef);
-        }
-        return null;
       case BrowseOffline<Uint8List?>() || BrowseFailure<Uint8List?>():
         return null;
+    }
+  }
+
+  /// Runs [fetchFile] to its end on its own token, whether or not the row
+  /// still waits: the request is out until then, and only then is a limit known.
+  Future<Result<Uint8List?, SourceError>> _sendFile(
+    String uid,
+    String coverRef,
+    int size,
+    bool Function() active,
+    Future<Result<Uint8List?, SourceError>> Function(CancelToken cancel)
+    fetchFile,
+  ) async {
+    try {
+      Result<Uint8List?, SourceError> answer;
+      try {
+        answer = await fetchFile(CancelToken());
+      } on SourceError catch (error) {
+        answer = Err(error);
+      }
+      switch (answer) {
+        case Ok(:final value):
+          if (active()) _commitResult(uid, coverRef, size, value);
+        case Err(:final error):
+          // A limit holds for the other rows too; a gone file stays gone.
+          if (error.kind == SourceErrorKind.rateLimited) {
+            _pausedUntil[uid] = _now().add(error.retryAfter ?? defaultPause);
+          } else if (error.kind == SourceErrorKind.notFound && active()) {
+            markNoCover(uid, coverRef);
+          }
+      }
+      return answer;
+    } finally {
+      _fileDone();
     }
   }
 

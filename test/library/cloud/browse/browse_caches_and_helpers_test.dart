@@ -220,6 +220,52 @@ void main() {
         expect(asked, ['a', 'b']);
       });
 
+      test('a row that left keeps its place until its request ends', () async {
+        final answers = Completer<Result<Uint8List?, SourceError>>();
+        final leaving = CancelToken();
+        final left = [
+          for (var i = 0; i < 4; i++)
+            ask('f$i', () => answers.future, cancel: leaving),
+        ];
+        await pumpEventQueue();
+        leaving.cancel();
+        expect(await Future.wait(left), everyElement(isNull));
+
+        final next = ask('f4', () async => Ok(jpeg));
+        await pumpEventQueue();
+        expect(asked, ['f0', 'f1', 'f2', 'f3']);
+
+        answers.complete(Ok(jpeg));
+        expect(await next, jpeg);
+        expect(asked, ['f0', 'f1', 'f2', 'f3', 'f4']);
+        expect(cache.get('u1', 'f0', 300), jpeg);
+      });
+
+      test('a limit answered after its row left still counts', () async {
+        final answer = Completer<Result<Uint8List?, SourceError>>();
+        final leaving = CancelToken();
+        final left = ask('a', () => answer.future, cancel: leaving);
+        await pumpEventQueue();
+        leaving.cancel();
+        expect(await left, isNull);
+
+        answer.complete(const Err(SourceError(SourceErrorKind.rateLimited)));
+        await pumpEventQueue();
+        expect(await ask('b', () async => Ok(jpeg)), isNull);
+        expect(asked, ['a']);
+      });
+
+      test('a request that throws gives its place back', () async {
+        for (var i = 0; i <= BrowseCoverCache.maxFileFetches; i++) {
+          final cover = await ask(
+            'f$i',
+            () async => throw const SourceError(SourceErrorKind.timeout),
+          );
+          expect(cover, isNull);
+        }
+        expect(asked, hasLength(BrowseCoverCache.maxFileFetches + 1));
+      });
+
       test('no picture and a gone file are remembered', () async {
         Future<Result<Uint8List?, SourceError>> none() async => const Ok(null);
         Future<Result<Uint8List?, SourceError>> gone() async =>
