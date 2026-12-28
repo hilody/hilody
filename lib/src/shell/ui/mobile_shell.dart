@@ -446,9 +446,7 @@ class _MobileShellState extends ConsumerState<MobileShell>
                     media.viewInsets.bottom == 0 &&
                     !KMorphSheet.isUpOf(context),
                 distance: KLayout.bottomBar + dockGap,
-                // A shell that slept under a page all through the chat's visit
-                // still sees that something new waits under it.
-                page: (location, hasButton, place == ChatPlace.minimised),
+                page: (location, hasButton),
                 onFold: () => ref
                     .read(librarySelectionProvider.notifier)
                     .setExpanded(false),
