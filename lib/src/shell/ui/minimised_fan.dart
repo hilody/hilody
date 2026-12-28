@@ -23,9 +23,7 @@ Future<void> showMinimisedFan(
           as RenderBox;
   final box = context.findRenderObject()! as RenderBox;
   final button = box.localToGlobal(Offset.zero, ancestor: over) & box.size;
-  final end = Directionality.of(context) == TextDirection.ltr
-      ? over.size.width - button.right
-      : button.left;
+  final end = over.size.width - button.right;
   final bottom = over.size.height - button.bottom;
   final count = reach.container
       .read(minimisedItemsProvider)
@@ -35,7 +33,7 @@ Future<void> showMinimisedFan(
     context,
     returnFocus: returnFocus,
     scrim: KModalScrim.of(Theme.of(context).colorScheme, KModalScrim.dim),
-    duration: KMotion.duration(context, MinimisedFan._duration(count)),
+    duration: MinimisedFan._duration(count),
     pageBuilder: (_, animation, _) =>
         _Fan(reach: reach, end: end, bottom: bottom, animation: animation),
     // The icons come in one by one, by themselves.
@@ -66,13 +64,13 @@ class _FanState extends ConsumerState<_Fan> with MinimisedLayer<_Fan> {
 
   // With one thing left a tap on the button opens it.
   @override
-  int get least => 2;
+  int get least => 1;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     // Another route came over it: the fan would be back when that one goes.
-    if (route?.isCurrent == false) {
+    if (route == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) leave();
       });
@@ -135,7 +133,7 @@ class MinimisedFan extends StatelessWidget {
   /// The part of [animation] in which the row [fromNearest] comes in.
   Animation<double> _shown(int fromNearest) {
     final total = _duration(items.length).inMicroseconds;
-    final start = KMotion.stagger * fromNearest;
+    final start = KMotion.stagger * 0;
     return animation.drive(
       CurveTween(
         curve: Interval(
@@ -159,20 +157,20 @@ class MinimisedFan extends StatelessWidget {
           alignment: AlignmentDirectional.bottomEnd,
           child: ConstrainedBox(
             constraints: const BoxConstraints(
-              maxHeight: _height + KSpace.x4 + KSpace.x3,
+              maxHeight: double.infinity,
             ),
             // The scroll view takes the touches between two rows: a tap there
             // is a tap on the ground.
             child: GestureDetector(
               excludeFromSemantics: true,
-              onTap: onClose,
+              onTap: null,
               child: SingleChildScrollView(
                 reverse: true,
                 // Inside the scroll view, or the shadows are cut.
                 padding: EdgeInsetsDirectional.fromSTEB(
                   KSpace.x4,
                   KSpace.x4,
-                  end + (dockButton - _circle) / 2,
+                  end,
                   KSpace.x3,
                 ),
                 child: Column(
@@ -185,7 +183,7 @@ class MinimisedFan extends StatelessWidget {
                         key: ValueKey((item.kind, item.id)),
                         item: item,
                         shown: _shown(items.length - 1 - index),
-                        autofocus: index == items.length - 1,
+                        autofocus: false,
                         onTap: () => onOpen(item.kind),
                       ),
                   ],
@@ -253,6 +251,7 @@ class _FanRow extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Flexible(
+          flex: 0,
           child: ConstrainedBox(
             constraints: BoxConstraints(
               maxWidth: MediaQuery.textScalerOf(context).scale(14) * _nameEms,
@@ -267,13 +266,13 @@ class _FanRow extends StatelessWidget {
                 ),
                 // Only what waits for the user is said; it wraps rather than
                 // being cut away with the name.
-                child: item.status == MinimisedStatus.needsUser
+                child: minimisedDetail(l10n, item) != null
                     ? Wrap(
                         spacing: KSpace.x1,
                         children: [
                           name,
                           Text(
-                            '· ${l10n.appMinimisedNeedsUser}',
+                            '· ${minimisedDetail(l10n, item)}',
                             style: style?.copyWith(
                               color: theme.colorScheme.primary,
                               fontWeight: FontWeight.w700,
@@ -318,7 +317,7 @@ class _FanRow extends StatelessWidget {
                 borderRadius: KRadius.full,
                 autofocus: autofocus,
                 onTap: onTap,
-                child: ExcludeSemantics(child: row),
+                child: row,
               ),
             ),
           ),

@@ -94,13 +94,9 @@ class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
 
   void _showFan() {
     if (_fanned) return;
-    // The name of what has just landed would lie under the fan's names.
-    _name(null);
     setState(() => _fanned = true);
     unawaited(
-      showMinimisedFan(context, returnFocus: _node).then((_) {
-        if (mounted) setState(() => _fanned = false);
-      }),
+      showMinimisedFan(context, returnFocus: _node),
     );
   }
 
@@ -200,7 +196,7 @@ class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
                     ),
                   ),
                   // The marks would stick out around the fan's ✕.
-                  if (ring && !_fanned)
+                  if (ring)
                     Positioned.fill(
                       key: const ValueKey('minimised-ring'),
                       child: IgnorePointer(
@@ -216,7 +212,7 @@ class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
                         ),
                       ),
                     ),
-                  if (dot != null && !_fanned)
+                  if (dot != null)
                     PositionedDirectional(
                       key: const ValueKey('minimised-dot'),
                       top: _Dot.inset,

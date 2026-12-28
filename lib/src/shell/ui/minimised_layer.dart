@@ -40,8 +40,7 @@ Future<void> showMinimisedLayer(
       // Taken from under another page, the focus stays in that page.
       if (from != null &&
           from.mounted &&
-          returnFocus.canRequestFocus &&
-          ModalRoute.of(from)?.isCurrent != false) {
+          returnFocus.canRequestFocus) {
         returnFocus.requestFocus();
       }
     });
