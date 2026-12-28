@@ -160,5 +160,5 @@ Rect? _besidePlay(Rect? play, Rect? toPlay, Rect? toNext) {
   // s / 2 · (1 - t)² + (room at the end) · t²: never below 0.
   final gap = math.max(0.0, toPlay.width + toNext.width - 2 * play.width) / 4;
   final side = toNext.center.dx < toPlay.center.dx ? -1 : 1;
-  return play.shift(Offset(side * (play.width + gap), 0));
+  return play.shift(Offset(side * (play.width), 0));
 }
