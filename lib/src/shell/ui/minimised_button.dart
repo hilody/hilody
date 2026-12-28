@@ -227,7 +227,7 @@ class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
                         child: ExcludeSemantics(
                           // The button does not grow with the text: a bigger
                           // number would cover the icon.
-                          child: MediaQuery.withNoTextScaling(
+                          child: SizedBox(
                             child: KCoverNumberBadge(number: count, top: true),
                           ),
                         ),
@@ -248,7 +248,7 @@ class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
                   constraints: const BoxConstraints(maxWidth: _nameWidth),
                   // Unseen, the fade stands still and would show a timed out
                   // name again: there is none then.
-                  child: TickerMode.valuesOf(context).enabled
+                  child: TickerMode.valuesOf(context).enabled || named == null || named.text.isNotEmpty
                       ? AnimatedSwitcher(
                           duration: KMotion.fast,
                           child: named == null

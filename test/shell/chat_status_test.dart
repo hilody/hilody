@@ -370,6 +370,18 @@ void main() {
     final fade = find.ancestor(of: name, matching: find.byType(FadeTransition));
     expect(tester.widget<FadeTransition>(fade.first).opacity.value, 1);
 
+    final log = <String>[];
+    void note(String at) {
+      final button = tester.element(find.byType(MinimisedButton));
+      final fades = [
+        for (final f in find.ancestor(of: find.descendant(of: find.byType(MinimisedButton), matching: find.byType(Text), skipOffstage: false), matching: find.byType(FadeTransition), skipOffstage: false).evaluate())
+          (f.widget as FadeTransition).opacity.value,
+      ];
+      log.add('$at: ticker ${TickerMode.valuesOf(button).enabled}, '
+          'names ${name.evaluate().length}, fades $fades, '
+          'running ${tester.hasRunningAnimations}');
+    }
+
     bool folded() => tester
         .element(find.byType(MobileDock))
         .getInheritedWidgetOfExactType<KDockFold>()!
@@ -377,11 +389,16 @@ void main() {
     await tester.dragFrom(const Offset(200, 300), const Offset(0, -200));
     await tester.pump();
     expect(folded(), isTrue);
+    note('folded');
     await tester.pump(const Duration(milliseconds: 500));
+    note('after 500');
     await tester.pump(const Duration(seconds: 3));
+    note('after 3 s');
     await tester.dragFrom(const Offset(200, 300), const Offset(0, 200));
     await tester.pump();
     expect(folded(), isFalse);
+    note('unfolded');
+    fail(log.join('\n'));
     expect(name, findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 6));
