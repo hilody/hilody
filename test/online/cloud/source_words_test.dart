@@ -44,6 +44,7 @@ CloudKind _kind({bool own = true, bool rootIsLibrary = true}) {
           : null,
       libraryEmptyText: own ? (_) => 'Chưa có kênh nào' : null,
       needsLoginText: own ? (_) => 'Dán lại mã của bot' : null,
+      unreachableText: own ? (_) => 'Kiểm tra mạng của máy này' : null,
       folderInserts: own
           ? (_, {required uid, required folderId}) => null
           : null,
@@ -235,6 +236,26 @@ void main() {
           ),
         );
         _expectOwn(own, 'Dán lại mã của bot', 'Server từ chối');
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('the page and the notice of a lost connection: $what', (
+        tester,
+      ) async {
+        const lost = CloudSyncStatus(SyncPhase.failed);
+        final env = await _page(
+          tester,
+          _kind(own: own),
+          width: width,
+          statuses: {'dav-1': lost},
+        );
+        _expectOwn(own, 'Kiểm tra mạng của máy này', 'Kiểm tra server');
+        await _part(
+          tester,
+          env,
+          (account) => AccountStatusBand(account: account, status: lost),
+        );
+        _expectOwn(own, 'Kiểm tra mạng của máy này', 'Kiểm tra server');
         expect(tester.takeException(), isNull);
       });
 

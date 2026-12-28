@@ -455,6 +455,7 @@ class CloudSourceEntry {
     this.folderErrorText,
     this.accountDetail,
     this.busyTexts,
+    this.unreachableText,
   });
 
   final CloudSource source;
@@ -591,4 +592,8 @@ class CloudSourceEntry {
   /// Null = the common strip.
   final ({String title, String message}) Function(BuildContext context)?
   busyTexts;
+
+  /// What to check when the source cannot be reached, on the notice and on the
+  /// error page. Null = the common lines, which speak of the user's own server.
+  final String Function(BuildContext context)? unreachableText;
 }

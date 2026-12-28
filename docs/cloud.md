@@ -147,6 +147,7 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   | `folderEmptyText` | title and sentence of an empty folder below the root; `folderInserts` rows still follow |
   | `folderErrorText` | title and sentence of the error page of a folder below the root (retry stays); null = the common ones |
   | `busyTexts` | a source of folders only: the strip while its list or search is limited (below) |
+  | `unreachableText` | what to check when the source cannot be reached (notice and error page), for a source that is not the user's server; null = the common lines |
   | `accountDetail` | the line under an account's name in the account list and the account sheet, in place of the address; null or empty = no line |
 
   **A folder shown from the Library** (only `rootIsLibrary`). "Listed whole" is a

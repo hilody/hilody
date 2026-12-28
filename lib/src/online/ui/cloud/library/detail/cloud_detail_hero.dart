@@ -368,6 +368,7 @@ class _CloudDetailShellState<T> extends State<CloudDetailShell<T>> {
       body = DetailSkeleton(circle: widget.circle, numbered: widget.numbered);
     } else if (widget.asyncResult.hasError && keptLoaded == null) {
       body = CloudUnreachableView(
+        kind: widget.kind,
         accountName: widget.accountName,
         onRetry: retry,
       );
@@ -434,6 +435,7 @@ class _CloudDetailShellState<T> extends State<CloudDetailShell<T>> {
             onRetry: retry,
           ),
         BrowseFailure() => CloudUnreachableView(
+          kind: widget.kind,
           accountName: widget.accountName,
           onRetry: retry,
         ),
