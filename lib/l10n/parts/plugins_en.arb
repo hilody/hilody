@@ -1372,24 +1372,5 @@
   "pluginsWebShareFailed": "Couldn’t open the share sheet",
   "pluginsWebMinimise": "Minimise",
   "pluginsWebTapReload": "Tap to reload",
-  "pluginsWebCloseStrip": "Close the web page",
-  "pluginsWebStripLabelNameOnly": "Web page {title}",
-  "@pluginsWebStripLabelNameOnly": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsWebStripLabel": "Web page {title}, {host}",
-  "@pluginsWebStripLabel": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      },
-      "host": {
-        "type": "String"
-      }
-    }
-  }
+  "pluginsWebClosePage": "Close the web page"
 }

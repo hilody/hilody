@@ -13,6 +13,10 @@ abstract final class KModalScrim {
   /// Medium dim: centred dialogs, desktop layered menus, overlay boxes.
   static const double dim = 0.45;
 
+  /// Near-opaque ground under cards that float on the app with no surface of
+  /// their own; text on it is white in both themes.
+  static const double deep = 0.88;
+
   /// Barrier colour for [alpha] over [scheme]'s `scrim` role.
   static Color of(ColorScheme scheme, double alpha) =>
       scheme.scrim.withValues(alpha: alpha);

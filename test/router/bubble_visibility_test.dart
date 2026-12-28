@@ -214,7 +214,7 @@ void main() {
     await unmountApp(tester);
   });
 
-  testWidgets('a large web page hides it, its strip does not', (tester) async {
+  testWidgets('a large web page hides it, its button does not', (tester) async {
     FakeWebViewPlatform.install();
     final c = await pumpBubbleApp(
       tester,
@@ -241,7 +241,7 @@ void main() {
     );
     await settle();
     expect(pillHidden(tester), isTrue);
-    // A route change shrinks the page into its strip.
+    // A route change shrinks the page into its button.
     c.read(routerProvider).go('/library');
     await settle();
     expect(find.byType(WebPageView, skipOffstage: false), findsOneWidget);

@@ -37,8 +37,8 @@ void main() {
       for (final title in rows) tester.getTopLeft(find.text(title)).dy,
     ];
     expect(tops, [...tops]..sort());
-    // Minimise needs a shell with a strip (web_page_minimise_test); the
-    // other two moved to the pill.
+    // Minimise needs a shell with a place to shrink into
+    // (web_page_minimise_test); the other two moved to the pill.
     for (final gone in ['Minimise', 'Open in browser', 'Share link…']) {
       expect(find.text(gone), findsNothing, reason: gone);
     }

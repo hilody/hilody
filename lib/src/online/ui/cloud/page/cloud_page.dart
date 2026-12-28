@@ -18,6 +18,7 @@ import '../../../../platform/state/network_cost_provider.dart';
 import '../account_sheet.dart';
 import '../cloud_kinds.dart';
 import '../cloud_routes.dart';
+import '../accounts/account_status_band.dart';
 import '../folder/folder_cloud_body.dart';
 import '../folder/folder_search_results.dart' show folderSearchBusy;
 import '../library/library_cloud_body.dart';
@@ -275,7 +276,23 @@ class _CloudPageState extends ConsumerState<CloudPage> {
         onSignIn: () => openCloudAccountPage(context, kind.name, viewed.uid),
       );
     }
-    if (status.phase == SyncPhase.failed) {
+    // A scan that could not run leaves a list from the Library as it was.
+    final keptNotice =
+        (status.phase == SyncPhase.failed ||
+            status.phase == SyncPhase.waitingUnmetered) &&
+        kind.traits.browseView == CloudBrowseView.folder &&
+        kind.entry.rootIsLibrary &&
+        ref
+                .watch(
+                  folderBrowseControllerProvider(kind.name)
+                      .select((s) => (s.currentFolderId, s.loading)),
+                )
+                .$1 !=
+            null &&
+        ref
+            .read(folderBrowseControllerProvider(kind.name).notifier)
+            .listsFromLibrary;
+    if (status.phase == SyncPhase.failed && !keptNotice) {
       return CloudUnreachableView(
         accountName: viewed.name,
         error: status.error,
@@ -323,6 +340,7 @@ class _CloudPageState extends ConsumerState<CloudPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (keptNotice) AccountStatusBand(account: viewed, status: status),
         if (syncBusy && !listSpeaks)
           CloudServerBusyNotice(kind: kind, accountName: viewed.name),
         Expanded(child: content),

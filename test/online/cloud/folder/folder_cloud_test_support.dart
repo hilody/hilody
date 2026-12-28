@@ -93,6 +93,15 @@ class FakeFolderSync extends Fake implements CloudSyncController, AccountSync {
     yield* ctrl.stream;
   }
 
+  final List<({String uid, Set<String>? keys})> triggers = [];
+  Future<void> Function(String uid)? onTrigger;
+
+  @override
+  Future<void> trigger(String uid, {Set<String>? keys}) async {
+    triggers.add((uid: uid, keys: keys));
+    await onTrigger?.call(uid);
+  }
+
   final List<String> fullRescans = [];
   final List<String> meteredRescans = [];
 

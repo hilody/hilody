@@ -193,6 +193,24 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String appMinimisedLabel(String name) {
+    return '$name, đang thu nhỏ';
+  }
+
+  @override
+  String appMinimisedLabelDetail(String name, String detail) {
+    return '$name, $detail, đang thu nhỏ';
+  }
+
+  @override
+  String get appMinimisedShowCards => 'Xem thẻ';
+
+  @override
+  String appMinimisedOpen(int count) {
+    return '$count mục đang mở';
+  }
+
+  @override
   String get scanSetupWelcomeTitle => 'Chào mừng đến Hilody';
 
   @override
@@ -11688,17 +11706,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsWebTapReload => 'Chạm để tải lại';
 
   @override
-  String get pluginsWebCloseStrip => 'Đóng trang web';
-
-  @override
-  String pluginsWebStripLabelNameOnly(String title) {
-    return 'Trang web $title';
-  }
-
-  @override
-  String pluginsWebStripLabel(String title, String host) {
-    return 'Trang web $title, $host';
-  }
+  String get pluginsWebClosePage => 'Đóng trang web';
 
   @override
   String get fontsBuiltInTitle => 'Có sẵn';
