@@ -5,24 +5,33 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../state/minimised_items.dart';
+import 'dock_geometry.dart';
 import 'minimised_look.dart';
 
 // The route over the whole app that shows the minimised things, and what its
 // states share.
 
 /// Where the box of [context] stands over the whole app, as distances from the
-/// end and the bottom that also hold in a route over it.
+/// end and the bottom that also hold in a route over it. Under a dock that is
+/// coming back: the place it comes to rest at.
 ({double end, double bottom}) minimisedPlaceOf(BuildContext context) {
   final over =
       Navigator.of(context, rootNavigator: true).context.findRenderObject()!
           as RenderBox;
   final box = context.findRenderObject()! as RenderBox;
   final rect = box.localToGlobal(Offset.zero, ancestor: over) & box.size;
+  // What is left of the fold. It only runs with the button beside the bar.
+  final sunk =
+      (KDockFold.maybeOf(context)?.progress.value ?? 0) *
+      dockFoldDrop(
+        Theme.of(context).platform,
+        MediaQuery.paddingOf(context).bottom,
+      );
   return (
     end: Directionality.of(context) == TextDirection.ltr
         ? over.size.width - rect.right
         : rect.left,
-    bottom: over.size.height - rect.bottom,
+    bottom: over.size.height - rect.bottom + sunk,
   );
 }
 
