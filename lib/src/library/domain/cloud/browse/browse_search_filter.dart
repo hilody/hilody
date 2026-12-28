@@ -52,3 +52,17 @@ FolderSearchHits filterListedFolderEntries({
 
   return FolderSearchHits(folders: matchedFolders, files: matchedFiles);
 }
+
+/// The matches among the entries listed in the session, then those of the
+/// Library that are not [listed].
+List<BrowsedFile> withLibraryHits(
+  List<BrowsedFile> listed,
+  List<BrowsedFile> library,
+) {
+  final locators = {for (final file in listed) file.item.locator};
+  return [
+    ...listed,
+    for (final file in library)
+      if (!locators.contains(file.item.locator)) file,
+  ];
+}

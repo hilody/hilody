@@ -21,6 +21,7 @@ import '../../edits/track_edits_store.dart';
 import '../../membership/membership_writes.dart';
 import '../../membership/saved_item_writes.dart';
 import '../../playlists/playlist_repository.dart';
+import '../../scan/scan_writer.dart' show uneditedStandIn;
 import '../../scan/track_row_builder.dart';
 import '../cloud_accounts_query.dart';
 import '../cloud_cover_ref_import.dart';
@@ -1079,8 +1080,7 @@ class BrowseTrackWriter {
                 now,
                 rules,
                 overrideFields: fields,
-                editedDescription:
-                    edit is UsableTrackEdit && edit.editsDescription,
+                edit: edit is UsableTrackEdit ? edit : null,
               )
             : buildCloudItemRow(
                 item,
@@ -1284,11 +1284,17 @@ class BrowseTrackWriter {
     int now,
     LibraryReadRules? rules, {
     TagFields? overrideFields,
-    required bool editedDescription,
+    required UsableTrackEdit? edit,
   }) {
+    // As a scan names a file it has not read.
+    final listed = listedFields(
+      title: item.listedTitle,
+      artist: item.listedArtist,
+      durationMs: item.listedDuration?.inMilliseconds,
+    );
     return buildSnapshotRow(
       overrideFields: overrideFields,
-      editedDescription: editedDescription,
+      editedDescription: edit?.editsDescription ?? false,
       sourceId: source.id,
       sourceUid: source.uid,
       locator: item.locator,
@@ -1300,6 +1306,7 @@ class BrowseTrackWriter {
       now: now,
       readRules: rules,
       tagsVersion: 0,
+      standIn: edit == null ? listed : uneditedStandIn(listed, edit.edits),
     );
   }
 

@@ -725,6 +725,68 @@ void main() {
       },
     );
 
+    test('Library hits stay when the session lists more', () async {
+      final sourceId = await addSource(
+        db,
+        kind: SourceKind.webdav,
+        uid: 'dav-1',
+        name: 'Dav',
+      );
+      await addMount(db, sourceId, root: 'https://dav.example/music');
+      await db
+          .into(db.tracks)
+          .insert(
+            TracksCompanion.insert(
+              uid: 'quen',
+              sourceId: sourceId,
+              locator: 'Pop/Quen.mp3',
+              relPath: 'Pop/Quen.mp3',
+              title: 'Quen',
+              titleSearch: const Value('quen'),
+              addedAt: 1,
+              updatedAt: 1,
+            ),
+          );
+      final container = createContainer(
+        accounts: [_account('dav-1', SourceKind.webdav)],
+        adapters: {'dav-1': FakeCloudBrowse()},
+      );
+      container.listen(cloudAccountsProvider, (_, _) {});
+      final provider = cloudFolderSearchProvider(SourceKind.webdav);
+      final results = Completer<void>();
+      container.listen(provider, (_, next) {
+        if (next is CloudSearchFolderResults && !results.isCompleted) {
+          results.complete();
+        }
+      });
+      await pumpEventQueue();
+      container.read(provider.notifier).setQuery('quen');
+      await results.future;
+      List<String> shown() => [
+        for (final f
+            in (container.read(provider) as CloudSearchFolderResults).files)
+          f.item.locator,
+      ];
+      expect(shown(), ['Pop/Quen.mp3']);
+
+      container
+          .read(folderSessionEntriesProvider)
+          .appendPage(
+            'dav-1',
+            null,
+            FolderBrowseLevel(
+              folders: const [],
+              files: [
+                BrowsedFile(
+                  item: _song('dav-1', 'Rock/Quen Nhau.mp3', 'Quen Nhau'),
+                  title: 'Quen Nhau',
+                ),
+              ],
+            ),
+          );
+      expect(shown(), ['Rock/Quen Nhau.mp3', 'Pop/Quen.mp3']);
+    });
+
     testWidgets(
       'folder account with server search resolves adapter once, reports 401 authFailed, and short-circuits offline',
       (tester) async {
@@ -1351,6 +1413,95 @@ void main() {
         expect(await ctrl.back(), isFalse);
       },
     );
+
+    test('tags read while a folder is open show on its rows, also with a '
+        'page on the way, and the source is not asked', () async {
+      final sourceId = await db
+          .into(db.sources)
+          .insert(
+            SourcesCompanion.insert(
+              uid: 'dav-1',
+              kind: SourceKind.webdav,
+              name: 'dav-1',
+              addedAt: 1,
+              updatedAt: 1,
+            ),
+          );
+      await db
+          .into(db.sourceMounts)
+          .insert(
+            SourceMountsCompanion.insert(sourceId: Value(sourceId), addedAt: 1),
+          );
+      for (final name in ['one', 'two']) {
+        await db
+            .into(db.tracks)
+            .insert(
+              TracksCompanion.insert(
+                uid: name,
+                sourceId: sourceId,
+                locator: '$name.mp3',
+                relPath: '$name.mp3',
+                title: name,
+                addedAt: 1,
+                updatedAt: 1,
+              ),
+            );
+      }
+      final second = Completer<void>();
+      final asked = <String?>[];
+      final container = createContainer(
+        accounts: [_account('dav-1', SourceKind.webdav)],
+        adapters: {
+          'dav-1': FakeCloudBrowse(
+            onLevel: (_, pageToken, _) async {
+              asked.add(pageToken);
+              if (pageToken != null) await second.future;
+              final name = pageToken == null ? 'one' : 'two';
+              return Ok(
+                FolderBrowsePage(
+                  folders: const [],
+                  files: [
+                    CloudSongItem(
+                      accountUid: 'dav-1',
+                      locator: '$name.mp3',
+                      relPath: '$name.mp3',
+                    ),
+                  ],
+                  nextPageToken: pageToken == null ? 'two' : null,
+                ),
+              );
+            },
+          ),
+        },
+      );
+      container.listen(cloudAccountsProvider, (_, _) {});
+      await pumpEventQueue();
+      final browser = folderBrowseControllerProvider(SourceKind.webdav);
+      final states = <FolderBrowseState>[];
+      final sub = container.listen(browser, (_, next) => states.add(next));
+      addTearDown(sub.close);
+      await pumpEventQueue();
+      List<String?> artists() => [
+        for (final file in container.read(browser).files) file.artist,
+      ];
+      expect(artists(), [null]);
+
+      final more = container.read(browser.notifier).loadMore();
+      await pumpEventQueue();
+      states.clear();
+      await (db.update(db.tracks)..where((t) => t.uid.equals('one'))).write(
+        const TracksCompanion(artist: Value('Band'), tagsVersion: Value(1)),
+      );
+      await until(() => artists().first != null);
+      expect(artists(), ['Band']);
+      expect(states.where((s) => s.loading), isEmpty);
+      expect(container.read(browser).nextPageToken, 'two');
+
+      second.complete();
+      await more;
+      expect(artists(), ['Band', null]);
+      expect(asked, [null, 'two']);
+    });
 
     test('loadMore appends next page folders and files', () async {
       final fake = FakeCloudBrowse(

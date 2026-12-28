@@ -14,6 +14,7 @@ import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/library/data/cloud/browse/browse_track_writer.dart';
 import 'package:hilody/src/library/data/cloud/cloud_account_repository.dart';
 import 'package:hilody/src/library/domain/cloud/cloud_account_prefs.dart';
+import 'package:hilody/src/library/state/browse/song_list_providers.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_browse_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
@@ -394,6 +395,8 @@ Future<FolderCloudEnv> pumpFolderCloudPage(
             : (ExtensionRegistry()..addCloudSource(kind.entry)),
       ),
       appDatabaseProvider.overrideWithValue(db),
+      // No timer may outlive a widget test.
+      browseRefreshIntervalProvider.overrideWithValue(Duration.zero),
       settingsStoreProvider.overrideWithValue(settings),
       networkCostProvider.overrideWithValue(network),
       cloudSyncProvider.overrideWithValue(sync),
