@@ -7,8 +7,10 @@ import '../../../l10n/gen/app_localizations.dart';
 import '../domain/small_player.dart';
 import '../state/playback_providers.dart';
 import '../state/small_player_providers.dart';
+import 'bubble_preview.dart';
 import 'bubble_progress_ring.dart';
 import 'current_track_cover.dart';
+import 'flight_source.dart';
 import 'play_pause_button.dart';
 import 'small_player_swap_state.dart';
 import 'stop_and_clear.dart';
@@ -24,7 +26,11 @@ class BubblePlayer extends ConsumerStatefulWidget {
     required this.floor,
     required this.hidden,
     required this.cardShows,
+    this.instant = false,
   });
+
+  /// [hidden] changes without a fade.
+  final bool instant;
 
   /// Whether the dock's card would be on screen if it were the style now.
   final bool Function() cardShows;
@@ -74,11 +80,21 @@ class _BubblePlayerState extends ConsumerState<BubblePlayer> {
     final place = ref.watch(bubblePlaceProvider);
     final buttons = ref.watch(bubbleButtonsProvider);
     final hideAfter = ref.watch(bubbleHideAfterProvider);
-    final fade = ref.watch(bubbleFadeProvider);
+    final int fade =
+        ref.watch(bubbleFadeTryProvider) ?? ref.watch(bubbleFadeProvider);
     final flying = ref.watch(smallPlayerSwapProvider.select((f) => f != null));
+    final flight = ref.watch(pillFlightProvider)
+      ..look = FlightLook(
+        coverRadius: const BorderRadius.all(
+          Radius.circular(KPillGeometry.cover / 2),
+        ),
+        playIconSize: KIconSize.md,
+      );
     final pill = KFloatingPill(
+      controller: ref.watch(bubblePillProvider),
       floor: widget.floor,
       hidden: widget.hidden,
+      instant: widget.instant,
       side: KPillSide.values.byName(place.side.name),
       height: place.height,
       hideAfter: hideAfter == 0 ? null : Duration(seconds: hideAfter),
@@ -94,14 +110,22 @@ class _BubblePlayerState extends ConsumerState<BubblePlayer> {
       tuckedLabel: l10n.playbackBubbleShow,
       cover: KeyedSubtree(
         key: ref.watch(smallPlayerAnchorsProvider).pillCover,
-        child: const CurrentTrackCover(
-          dimension: KPillGeometry.cover,
-          circle: true,
+        child: KeyedSubtree(
+          key: flight.key(FlightPiece.cover),
+          child: const CurrentTrackCover(
+            dimension: KPillGeometry.cover,
+            circle: true,
+          ),
         ),
       ),
       actions: [
         if (buttons == BubbleButtons.both) const PreviousButton(),
-        const BubbleProgressRing(child: PlayPauseButton()),
+        // The flying disc is as large as the ring; the plain button is only as
+        // tall as its icon.
+        KeyedSubtree(
+          key: flight.key(FlightPiece.play),
+          child: const BubbleProgressRing(child: PlayPauseButton()),
+        ),
         if (buttons != BubbleButtons.none) const NextButton(),
         KIconButton(
           icon: KIcons.close,

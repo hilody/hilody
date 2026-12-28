@@ -11,6 +11,8 @@ class KPanelGeometry {
     this.topInset = 0,
     required this.radiusOpen,
     required this.radiusCollapsed,
+    this.edgeStart = KPanelFeel.cardEdgeCollapseStart,
+    this.collapsedTravel,
   });
 
   final Size window;
@@ -23,22 +25,31 @@ class KPanelGeometry {
   final double radiusOpen;
   final double radiusCollapsed;
 
+  /// The value from which the sides and corners move from their collapsed to
+  /// their open place. A narrow [collapsed] starts at 0, or the panel stays a
+  /// thin column almost all the way.
+  final double edgeStart;
+
+  /// The drag distance of the step to open; null for the top of [collapsed].
+  /// A [collapsed] that may stand high up needs its own, or the step is too
+  /// short to drag.
+  final double? collapsedTravel;
+
   Rect get _closedRect =>
       collapsed ?? Rect.fromLTWH(0, window.height, window.width, 0);
 
   Rect get _openRect => Offset.zero & window;
 
   /// Progress of side-margin and corner-radius collapse: 0 until
-  /// [KPanelFeel.cardEdgeCollapseStart], then linear to 1 at v = 1.
-  static double _edgeProgress(double value) {
+  /// [edgeStart], then linear to 1 at v = 1.
+  double _edgeProgress(double value) {
     final t = value.clamp(0.0, 1.0);
-    const start = KPanelFeel.cardEdgeCollapseStart;
-    if (t <= start) return 0.0;
-    return ((t - start) / (1.0 - start)).clamp(0.0, 1.0);
+    if (t <= edgeStart) return 0.0;
+    return ((t - edgeStart) / (1.0 - edgeStart)).clamp(0.0, 1.0);
   }
 
   /// Panel bounds at [value] in 0..1. Top and bottom follow [value] linearly;
-  /// side margins stay unchanged until [KPanelFeel.cardEdgeCollapseStart].
+  /// side margins stay unchanged until [edgeStart].
   Rect rectAt(double value) {
     final t = value.clamp(0.0, 1.0);
     final edge = _edgeProgress(value);
@@ -53,7 +64,7 @@ class KPanelGeometry {
   }
 
   /// Panel corner radius at [value] in 0..1. Unchanged until
-  /// [KPanelFeel.cardEdgeCollapseStart], then collapses to [radiusOpen].
+  /// [edgeStart], then collapses to [radiusOpen].
   double radiusAt(double value) {
     return lerpDouble(radiusCollapsed, radiusOpen, _edgeProgress(value))!;
   }
@@ -69,6 +80,6 @@ class KPanelGeometry {
   /// step starting at [lowerStage].
   double dpPerStep(int lowerStage) {
     if (lowerStage == 1) return window.height - stripHeight;
-    return collapsed?.top ?? window.height;
+    return collapsedTravel ?? collapsed?.top ?? window.height;
   }
 }

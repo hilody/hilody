@@ -342,6 +342,8 @@ class CloudPagedCardGrid<T> extends StatelessWidget {
         child = CloudUnreachableView(
           accountName: account.name,
           onRetry: () => unawaited(onRefresh()),
+          error: state.error,
+          onSignInAgain: () => signInCloudAccountAgain(context, kind, account),
         );
       } else {
         child = KEmpty(aboveDock: true, icon: emptyIcon, message: emptyMessage);

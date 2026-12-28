@@ -671,6 +671,27 @@ void _iconSegmentTests() {
       expect(find.byIcon(Icons.light_mode), findsOneWidget);
     });
 
+    testWidgets('a set of icons is drawn whole, left to right also in RTL', (
+      tester,
+    ) async {
+      const all = [Icons.skip_previous, Icons.pause, Icons.close];
+      await tester.pumpWidget(
+        host(
+          Directionality(
+            textDirection: TextDirection.rtl,
+            child: _icons(
+              segments: const [
+                KSegment(value: 'light', label: 'Một', icons: all),
+                KSegment(value: 'dark', label: 'Hai', icons: [Icons.add]),
+              ],
+            ),
+          ),
+        ),
+      );
+      final xs = [for (final i in all) tester.getCenter(find.byIcon(i)).dx];
+      expect(xs, orderedEquals([...xs]..sort()));
+    });
+
     testWidgets('mixing icon and text segments asserts', (tester) async {
       await tester.pumpWidget(
         host(

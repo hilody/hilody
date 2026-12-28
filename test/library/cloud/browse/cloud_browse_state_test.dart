@@ -1172,6 +1172,78 @@ void main() {
 
   group('FolderBrowseController', () {
     test(
+      'a refreshed root drops its cache and reads only when shown',
+      () async {
+        var names = <String>[];
+        final asked = <String?>[];
+        final fake = FakeCloudBrowse(
+          onLevel: (folderId, pageToken, cancel) async {
+            asked.add(folderId);
+            return Ok(
+              FolderBrowsePage(
+                folders: [
+                  if (folderId == null)
+                    for (final name in names) CloudFolder(id: name, name: name),
+                ],
+                files: const [],
+              ),
+            );
+          },
+        );
+        final container = createContainer(
+          accounts: [_account('dav-1', SourceKind.webdav)],
+          adapters: {'dav-1': fake},
+        );
+        container.listen(cloudAccountsProvider, (_, _) {});
+        await pumpEventQueue();
+        final ref = container.read(Provider((ref) => ref));
+        final browser = folderBrowseControllerProvider(SourceKind.webdav);
+        List<String> shown() => [
+          for (final entry in container.read(browser).folders) entry.folder.id,
+        ];
+
+        var sub = container.listen(browser, (_, _) {});
+        await pumpEventQueue();
+        expect(shown(), isEmpty);
+
+        names = ['a'];
+        refreshCloudRoot(ref, SourceKind.webdav, 'dav-1');
+        await pumpEventQueue();
+        expect(shown(), ['a']);
+
+        asked.clear();
+        refreshCloudRoot(ref, SourceKind.webdav, 'dav-2');
+        await pumpEventQueue();
+        expect(asked, isEmpty);
+
+        await container
+            .read(browser.notifier)
+            .open(const CloudFolder(id: 'a', name: 'a'));
+        asked.clear();
+        names = ['a', 'b'];
+        refreshCloudRoot(ref, SourceKind.webdav, 'dav-1');
+        await pumpEventQueue();
+        expect(asked, isEmpty);
+        expect(container.read(browser).trailIds, ['a']);
+        await container.read(browser.notifier).back();
+        expect(shown(), ['a', 'b']);
+
+        sub.close();
+        await pumpEventQueue();
+        asked.clear();
+        names = ['c'];
+        refreshCloudRoot(ref, SourceKind.webdav, 'dav-1');
+        await pumpEventQueue();
+        expect(container.read(browser.exists), isFalse);
+        expect(asked, isEmpty);
+        sub = container.listen(browser, (_, _) {});
+        addTearDown(sub.close);
+        await pumpEventQueue();
+        expect(shown(), ['c']);
+      },
+    );
+
+    test(
       'trail open and back keeps folder ids, names and library cover state',
       () async {
         final fake = FakeCloudBrowse(

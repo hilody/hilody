@@ -4,6 +4,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../foundation/ui/leave_root_pages.dart';
 import '../../state/now_playing_panel.dart';
 import '../playback_settings_link.dart';
 import 'sound_density.dart';
@@ -55,8 +56,10 @@ class _SoundBodyState extends ConsumerState<SoundBody> {
     final router = GoRouter.of(context);
     final panel = ref.read(nowPlayingPanelProvider.notifier);
     Navigator.of(context).pop();
-    panel.close();
-    router.go(playbackSoundSettingsLocation);
+    fromShell(router, () {
+      panel.close();
+      router.go(playbackSoundSettingsLocation);
+    });
   }
 
   @override

@@ -144,6 +144,19 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   | `rootTop`, `rootEmpty` | above the folders of an account's root page, and the whole page while it has none; rows under the folders are `folderInserts` |
   | `rootIsLibrary` | the root page lists the Library folders: a removed one leaves it at once, whatever the source still lists, and an added one has it read again |
   | `about` | a section of Settings › About, one per distinct section |
+  | `folderEmptyText` | title and sentence of an empty folder below the root; `folderInserts` rows still follow |
+  | `folderErrorText` | title and sentence of the error page of a folder below the root (retry stays); null = the common ones |
+  | `busyTexts` | a source of folders only: the strip while its list or search is limited (below) |
+  | `accountDetail` | the line under an account's name in the account list and the account sheet, in place of the address; null or empty = no line |
+
+  With `busyTexts` the strip also shows when a next page is limited (the footer
+  then says nothing), its retry is locked while `SourceError.retryAfter` counts
+  down, and the page reads on once by itself, however long the pause is. A
+  second limited answer is not retried by itself, nor is a complete list that
+  the user has scrolled (its first page would replace it). A search or a change
+  of the scan does not start the count again. The strip takes half of the page
+  at most, then scrolls. A limited scan keeps the common strip; when both are
+  limited only the list's shows.
 
   A source's own account page may take `CloudLibrarySection` and
   `RescanActions`, and `FolderLocation(sourceUid: accountUid, key: folderKey)`
@@ -258,8 +271,11 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   reliable unchanged tree etag skips between full scans. A rescan the user asks
   for (`fullRescan`) first drops the scan nodes and folder checkpoints
   (`restartListing`), once per press, so the source walks from the start even if
-  the pass fails, waits for Wi-Fi or the app closes. Metered sync defaults off
-  (`cloud.useMeteredData`; explicit full scan overrides). Each page commits
+  the pass fails, waits for Wi-Fi or the app closes. A folder added to the
+  Library stays owed a full scan until a pass has walked it, also when an edit
+  of the account cuts that pass short: a new one starts right after it.
+  Metered sync defaults off (`cloud.useMeteredData`; explicit full scan
+  overrides). Each page commits
   deltas/nodes/checkpoint atomically; partial marker stops restarted traversals
   marking earlier pages missing; unknown cursor restarts full scan; out-of-scope
   rejected; only clean `completeScope` marks missing. Moves reconcile 1-to-1 by
@@ -410,6 +426,11 @@ For a source with `CloudSourceTraits.loginInKeyring`; Subsonic and WebDAV keep
   `withCloudAccount`, and shows `AccountStatusBand` with `cloudStatusProvider`.
   A flow that outlives its page (a notifier) uses `withCloudAccountFrom` with its
   `Ref`.
+- **A source that puts root folders of an account back** (after a new sign-in)
+  calls `refreshCloudRoot(ref, kind, uid)` once they are listed: the cached root
+  is dropped, and a browser showing that root reads it again. A browser below
+  the root stays where it is, and nothing is asked when none is alive. Not while
+  a provider builds.
 - **A page that shows a secret** holds `secureScreenProvider` while the secret is
   on screen (`SecureScreen.hold`, release in `dispose`): Android blocks
   screenshots and recording until the last hold is released, other systems do
@@ -692,10 +713,12 @@ Code: `hilody-cloud/packages/hilody_source_api/lib/src/cloud/browse/`,
   `showCloudAccountSheet` (`showSelectionPicker`, <= 3 recent via
   `recentCloudSheetAccounts`, viewed first, error line, `SelectionPickerAction.link`),
   whole-body states (`CloudEmptyAccountsView`, `CloudOfflineView`,
-  `CloudNeedsLoginView`, `CloudUnreachableView`, buttonless
+  `CloudNeedsLoginView`, `CloudUnreachableView` (with "sign in again" when the
+  keyring cannot give the saved sign-in), buttonless (except with `busyTexts`)
   `CloudServerBusyNotice`, pull-to-refreshable `CloudServerBusyView`, and
-  one-shot `CloudBusyAutoReloader` capped at 5 min). Failed busy refreshes keep
-  existing items under a buttonless busy notice; empty busy surfaces stay
+  one-shot `CloudBusyAutoReloader` capped at 5 min (not with `busyTexts`)).
+  Failed busy refreshes keep
+  existing items under a busy notice; empty busy surfaces stay
   pull-to-refreshable / F5-refreshable and auto-reload once after `Retry-After`.
 - **Library body (`library/`):** `LibraryCloudBody` switches `LibraryCloudTabs`
   (4 `KSecondaryTabBar` tabs keyed by `account.uid`, `KTabPager`,
@@ -727,9 +750,14 @@ Code: `hilody-cloud/packages/hilody_source_api/lib/src/cloud/browse/`,
     given. Position 0 never waits: in a folder without songs (so far) it
     stands under the folders or under the empty line.
   - **Size:** the list's width (no padding on mobile, the card gutter on
-    desktop) and at most 800 dp of height, so the row sizes and pads
-    itself. A row
-    that changes height above the view moves the songs by that much.
+    desktop) and as high as the row makes itself, so the row sizes and pads
+    itself. A row that fills any height (an `Align`, a `Column`) gets that of
+    its content; one whose content has none either (its build failed, or it
+    holds a list or a `LayoutBuilder`) is cut to 800 dp (`FiniteRow`,
+    `folder/folder_insert_layout.dart`). A row that comes, goes or changes
+    height above the song in view leaves that song where it is
+    (`SteadySliverList`); at the start of the list it shows and moves the
+    songs down.
   - **`key`:** unique in the folder and stable, or the row's state is lost.
   - **What the app does not do:** rows are not played, queued, counted,
     selected or reached by the fast scroller. They stay while songs are

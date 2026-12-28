@@ -73,6 +73,7 @@ class LibraryCloudBody extends ConsumerWidget {
           accountName: account.name,
           onRetry: retry,
           error: newest.error,
+          onSignInAgain: () => signInCloudAccountAgain(context, kind, account),
         );
       } else {
         child = LibraryCloudTabs(

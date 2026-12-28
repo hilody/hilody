@@ -2,13 +2,14 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../screens/now_playing/ui/mobile/lyrics_screen_route.dart';
+import '../../shell/ui/now_playing_route.dart';
 import '../state/top_routes.dart';
 
 /// Whether the floating pill makes way for [route]. A page it may float over
 /// is a plain page or a pull page shown as a page; sheets, dialogs, menus, a
 /// pull page shown as a box and the lyrics screen hide it.
 bool routeHidesBubble(Route<dynamic> route) => switch (route) {
-  LyricsScreenRoute() => true,
+  LyricsScreenRoute() || NowPlayingRoute() => true,
   KPullPageRoute() => route.isDesktopDialogSurface,
   PopupRoute() => true,
   _ => false,

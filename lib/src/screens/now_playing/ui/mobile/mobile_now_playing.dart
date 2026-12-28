@@ -85,9 +85,14 @@ class MobileNowPlaying extends ConsumerStatefulWidget {
     this.settled,
     this.panelProgress,
     this.statusInk,
+    this.beforeNavigate,
   });
 
   final VoidCallback onClose;
+
+  /// Runs before the page's links and "Go to" rows open their page; null
+  /// closes the page ([onClose]).
+  final VoidCallback? beforeNavigate;
 
   /// Opens the queue from the deck; null leaves it inert.
   final VoidCallback? onQueue;
@@ -222,7 +227,11 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
       );
       return;
     }
-    await openSongInfo(context, info, beforeNavigate: widget.onClose);
+    await openSongInfo(
+      context,
+      info,
+      beforeNavigate: widget.beforeNavigate ?? widget.onClose,
+    );
   }
 
   @override
@@ -285,7 +294,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
     void openMenu() => unawaited(
       openNowPlayingSongMenu(
         context,
-        closeNowPlaying: widget.onClose,
+        closeNowPlaying: widget.beforeNavigate ?? widget.onClose,
         coverSides: _drawn == NowPlayingLyricsKind.cover,
       ),
     );
@@ -299,7 +308,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
           context,
           info,
           group: 'audio',
-          beforeNavigate: widget.onClose,
+          beforeNavigate: widget.beforeNavigate ?? widget.onClose,
         ),
       );
     }

@@ -90,8 +90,8 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     page), its blocks rise from halfway to the screen edge and fade in
     (`KMotion.dockArrive`, 350 ms); a strip that was already there stays. Only
     transform and opacity; at once with animations off.
-- **Floating small player** (`appearance.small_player` = `bubble`; phone only,
-  no settings row yet): the dock has no card, and `router/ui/bubble_layer.dart`
+- **Floating small player** (`appearance.small_player` = `bubble`; phone only):
+  the dock has no card, and `router/ui/bubble_layer.dart`
   lays `BubblePlayer` over the root navigator from `MaterialApp.builder`, under
   one `KFloatingFloorScope`. The router keeps its place in the tree whatever the
   pill does.
@@ -116,6 +116,54 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     go to where the other form really is. A song ending, another page or cover,
     a turned phone, Now Playing or the sidebar drop the flight. With animations
     off, or a style set anywhere else, it changes at once.
+  - A tap on the pill's cover goes through `shell/ui/open_now_playing.dart`,
+    which never lets two Now Playing pages exist: with the shell on top it opens
+    the panel; with a `NowPlayingRoute` or the open panel underneath it closes
+    the routes above with `maybePop`, one at a time (a page may refuse); else
+    (over the phone chat, an edit page) it pushes `NowPlayingRoute`.
+  - With the pill, the shell's panel grows out of it
+    (`shell/ui/mobile_player_panel_pill.dart`): collapsed it is the pill's own
+    block (radius 28), widening from the start (`KPanelGeometry.edgeStart` 0,
+    the card waits until 0.9), and the step to open is the window's height, so a
+    pill near the top can still be pulled shut. The cover and Play fly from the
+    pill, the texts and Next fade in where the page has them, all cut to the panel, and there is no card progress line. A
+    tucked pill comes out first. The pill is unseen
+    (`nowPlayingCoverAwayProvider`) from the panel's first frame to its last,
+    except under a page over the shell. Unseen, it is woken whenever the panel
+    takes it or starts to move (`PanelPill.ready`): it takes the floor there is
+    then and leaves a tuck made over that page, so the panel closes onto where
+    the pill shows next. With no pill to measure the panel opens
+    from the bottom edge.
+  - `NowPlayingRoute` (`shell/ui/now_playing_route*.dart`) is a
+    `KPullPageRoute` around `MobileNowPlaying`; the cover flies from the pill
+    to the page and back (not with animations off, where the pill is unseen
+    from the page's first frame). While it flies
+    (`nowPlayingCoverAwayProvider`) neither the page's cover nor the pill is
+    drawn, so there is always exactly one cover; the rest of the page, its
+    title, artist and buttons too, stays on it. The page's cover draws the
+    thumb the small players hold until its own picture is read
+    (`TrackCover.thumbWhileLoading`), so the flight never lands on an empty
+    box. Opening drops the focus, so a
+    field underneath does not bring the keyboard back. Pull down, Back, Esc and
+    minimise close it, and so do the end of the song and a desktop window.
+    Its queue is the chat queue sheet. `nowPlayingPanelProvider` stays closed;
+    if it opens, or the shell goes to another page, the route leaves.
+  - A way from anything over the shell to a shell page ("Go to", song info, the
+    queue, lyrics, translation and sound links, a playback notice) goes through
+    `foundation/ui/leave_root_pages.dart`: `fromShell`, or a `LeavePages` given
+    as `beforeNavigate`. It first leaves every page over the shell, because a
+    shell page pushed over `/chat` duplicates the navigator keys; a page that
+    asks first is waited for, and nothing is navigated if the user stays. With
+    the shell on top it all runs at once. The chat's Settings links and the
+    "Go to" of its queue do this only when it was opened from a
+    `NowPlayingRoute`, even one that has left since; a chat opened straight
+    over the shell goes there at once.
+  - Settings › Appearance › Mini player (`small_player_page.dart`, the row
+    shows on the phone only) chooses the style and, for the bubble, the
+    buttons, the tuck delay and the fade. Its sliders write when let go. While
+    the fade one moves, `bubbleFadeTryProvider` overrides the stored fade and
+    `bubblePillProvider` (the pill's `KFloatingPillController`) tucks the real
+    pill; the delay one wakes it (`playback/ui/bubble_preview.dart`).
 - **Desktop shell (`desktop_shell.dart`, `desktop_top_bar.dart`, `player_bar.dart`):**
   - Layout: `DesktopHistoryInput` wraps `DesktopTopBar`, main
     `Row[Expanded(Stack[Offstage(leftRegion), DesktopNowPlayingOverlay]), RightPanelHost]`,
@@ -261,7 +309,7 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
 - **Mobile Now Playing (`mobile_player_panel.dart`, `lib/src/screens/now_playing/ui/mobile/`):**
   one continuous pull value (`KPullController` / `KPullScrollController`,
   tokens in `packages/hilody_ui/lib/src/tokens/k_panel_feel.dart`) transitions
-  mini player (0) <-> Now Playing (1) <-> `QueueStage` (2), flying
+  mini player, card or floating pill (0) <-> Now Playing (1) <-> `QueueStage` (2), flying
   cover/title/Play/Next via `FlightSource`. `KCoveredLayer` keeps pages
   mounted and moves them `Offstage` (with `HeroMode` off) once settled at >= 1.
   `MobileNowPlaying` has no header: a pull or the cover's screen reader button
@@ -490,7 +538,8 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   black (hidden in Light), motion toggle, fonts (`/settings/appearance/fonts`,
   `docs/fonts.md`), text scale (`textScaleSteps`), seek bar
   (`/settings/appearance/seek-bar`, [seek-bar.md](seek-bar.md)), lyrics style
-  (`/settings/appearance/lyrics-style`), on the phone Now Playing
+  (`/settings/appearance/lyrics-style`), on the phone the mini player
+  (`/settings/appearance/small-player`) and Now Playing
   (`/settings/appearance/now-playing`, [lyrics.md](lyrics.md)), desktop
   window-frame placeholder, and `LibraryTabsSection`.
 - **About (`about_settings_page.dart`):** edition header, `hilodyLicenseId`,

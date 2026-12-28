@@ -9,6 +9,7 @@ const _size = Size(400, 800);
 /// A scope over the whole app, a floating pill over the pages.
 class _Rig {
   final hidden = ValueNotifier(false);
+  final pill = KFloatingPillController();
   final navigator = GlobalKey<NavigatorState>();
   final messenger = GlobalKey<ScaffoldMessengerState>();
   late KFloatingFloorController scope;
@@ -51,6 +52,7 @@ Future<_Rig> _pump(
                       hideAfter: null,
                       hiddenOpacity: 0.6,
                       hidden: hidden,
+                      controller: rig.pill,
                       floor: rig.scope.floor,
                       onPlaced: (_, _) {},
                       onCoverTap: () {},
@@ -340,6 +342,24 @@ void main() {
     expect(_pillBottom(tester), closeTo(592, 0.5));
     rig.hidden.value = false;
     await tester.pumpAndSettle();
+    expect(_pillBottom(tester), closeTo(756, 0.5));
+  });
+
+  testWidgets('hidden, it follows a floor, and takes "none" only when woken', (
+    tester,
+  ) async {
+    final bar = ValueNotifier(200.0);
+    final rig = await _pump(tester, _page(bar));
+    rig.hidden.value = true;
+    await tester.pump();
+    bar.value = 100;
+    await tester.pumpAndSettle();
+    expect(_pillBottom(tester), closeTo(692, 0.5));
+    bar.value = 0;
+    await tester.pumpAndSettle();
+    expect(_pillBottom(tester), closeTo(692, 0.5));
+    rig.pill.wake(animate: false);
+    await tester.pump();
     expect(_pillBottom(tester), closeTo(756, 0.5));
   });
 

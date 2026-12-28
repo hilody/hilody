@@ -45,6 +45,8 @@ TgSponsored ad(
   TgFile? photo,
   TgAdMedia? media,
   int? color,
+  int? accent,
+  int? accentDark,
   bool recommended = false,
   bool canReport = true,
   String? info = 'Công ty Mẫu',
@@ -58,12 +60,14 @@ TgSponsored ad(
   photo: photo,
   media: media,
   color: color,
+  accent: accent,
+  accentDark: accentDark,
   recommended: recommended,
   canReport: canReport,
   sponsorInfo: info,
 );
 
-class _Login implements StoredLogin {
+class FakeLogin implements StoredLogin {
   @override
   Future<Map<String, Object?>?> read() async => {'key': 'fake-account'};
 
@@ -115,7 +119,7 @@ class FakeSponsoredApp implements TelegramSponsoredApp {
       CloudOpenRequest(
         http: http,
         accountUid: uid,
-        login: _Login(),
+        login: FakeLogin(),
         loginGeneration: 'g1',
       ),
     );

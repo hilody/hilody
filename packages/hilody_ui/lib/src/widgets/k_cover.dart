@@ -78,6 +78,8 @@ class KCover extends StatelessWidget {
     this.decodeSize,
     this.decodePixels,
     this.filterQuality = FilterQuality.medium,
+    this.preview,
+    this.previewSize,
   }) : loading = false;
 
   /// Skeleton for "not yet known which image this is": a plain
@@ -97,6 +99,8 @@ class KCover extends StatelessWidget {
        decodeSize = null,
        decodePixels = null,
        filterQuality = FilterQuality.medium,
+       preview = null,
+       previewSize = null,
        loading = true;
 
   final ImageProvider? image;
@@ -125,6 +129,13 @@ class KCover extends StatelessWidget {
 
   /// How the decoded picture is stretched to [size].
   final FilterQuality filterQuality;
+
+  /// A smaller copy of the picture, drawn until [image] is there, so a cover
+  /// already seen small does not start from an empty box. With [previewSize]
+  /// as the other cover's [decodeSize] it is read from the image cache. Not
+  /// drawn with [blankUntilImage].
+  final ImageProvider? preview;
+  final double? previewSize;
 
   /// Drawing the skeleton of [KCover.loading].
   final bool loading;
@@ -172,8 +183,28 @@ class KCover extends StatelessWidget {
       size: size,
       icon: placeholderIcon ?? KIcons.songs,
     );
+    final small = preview;
+    // What is drawn while [image] is not there; [waiting] until the preview is.
+    Widget under(Widget waiting) => small == null
+        ? waiting
+        : Image(
+            image: ResizeImage(
+              small,
+              width: ((previewSize ?? size) * dpr).ceil(),
+              height: ((previewSize ?? size) * dpr).ceil(),
+              policy: ResizeImagePolicy.fit,
+            ),
+            width: size,
+            height: size,
+            fit: BoxFit.cover,
+            filterQuality: filterQuality,
+            gaplessPlayback: true,
+            errorBuilder: (_, _, _) => waiting,
+            frameBuilder: (context, child, frame, sync) =>
+                sync || frame != null ? child : waiting,
+          );
     final Widget content = provider == null
-        ? placeholder
+        ? under(placeholder)
         : Image(
             image: ResizeImage(
               provider,
@@ -192,9 +223,10 @@ class KCover extends StatelessWidget {
               return Stack(
                 fit: StackFit.passthrough,
                 children: [
-                  // While the image decodes: the loading box, not the seed
-                  // placeholder (that one means "no cover" / "failed").
-                  _LoadingBox(size: size),
+                  // While the image decodes: the preview or the loading box,
+                  // not the seed placeholder (that one means "no cover" /
+                  // "failed").
+                  under(_LoadingBox(size: size)),
                   AnimatedOpacity(
                     opacity: frame == null ? 0 : 1,
                     duration: MediaQuery.disableAnimationsOf(context)
