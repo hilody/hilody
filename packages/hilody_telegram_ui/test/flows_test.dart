@@ -182,6 +182,7 @@ void main() {
       expect(card('First (@first_one)'), findsOneWidget);
       expect(card('Second (không có username)'), findsNothing);
       expect(find.text('Chưa thấy bạn bấm Start'), findsNothing);
+      expect(find.text('Đang chờ bạn bấm Start…'), findsNothing);
       expect(flow.state, isNot(ChatState.done));
       expect(app.folders, isEmpty);
       await finish(tester, app);

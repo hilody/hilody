@@ -27,6 +27,11 @@ Widget? _band(BotStrings s, ChatFlow flow) {
   };
 }
 
+/// While the card asks about somebody, it is the user's turn.
+bool _waits(ChatFlow flow) =>
+    flow.asked == null &&
+    (flow.state == ChatState.waiting || flow.state == ChatState.slow);
+
 /// The name is whatever its holder typed, so the username goes with it, and
 /// both are drawn as plain text.
 Widget _ask(BotStrings s, ChatFlow flow, TgUser writer) {
@@ -166,8 +171,7 @@ class ChatStep extends StatelessWidget {
         children: [
           ?_band(s, flow),
           Marked(linked ? s.chatStepLinked(handle) : s.chatStepHow),
-          if (flow.state == ChatState.waiting || flow.state == ChatState.slow)
-            const _Waiting(),
+          if (_waits(flow)) const _Waiting(),
           ButtonGroup([
             _openButton(s, flow, tonal: true),
             if (s.desktop) _copyButton(s, flow),
@@ -243,9 +247,7 @@ class _BotChatPageState extends State<BotChatPage> {
                               _asked(flow) ? s.openBotAgain : s.openBot,
                             ),
                           ),
-                          if (flow.state == ChatState.waiting ||
-                              flow.state == ChatState.slow)
-                            const _Waiting(),
+                          if (_waits(flow)) const _Waiting(),
                         ],
                       ),
                     ),
