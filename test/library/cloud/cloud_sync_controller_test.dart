@@ -1518,7 +1518,8 @@ void main() {
       sync.reportError(uid, lost);
       final phases = <SyncPhase>[];
       final sub = sync.watch(uid).listen((s) => phases.add(s.phase));
-      addTearDown(sub.cancel);
+      // The stream ends with the controller, which is closed after this.
+      addTearDown(() => unawaited(sub.cancel()));
       await Future<void>.delayed(Duration.zero);
 
       await sync.scheduled();
@@ -1559,7 +1560,7 @@ void main() {
     sync.reportError(uid, lost);
     final phases = <SyncPhase>[];
     final sub = sync.watch(uid).listen((s) => phases.add(s.phase));
-    addTearDown(sub.cancel);
+    addTearDown(() => unawaited(sub.cancel()));
     await Future<void>.delayed(Duration.zero);
 
     await sync.trigger(uid);
