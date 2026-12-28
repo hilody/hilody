@@ -2905,17 +2905,18 @@ void main() {
         await song(davSourceId, '07', title: 'Đã Từng Quen', mtimeMs: 3);
 
         final hits = await find('quen');
+        // A match in the title comes before one in the file name only.
         expect(names(hits.files), [
           'Pop/07.mp3',
-          'Pop/Quen Di.mp3',
           'Pop/Người Quen.mp3',
+          'Pop/Quen Di.mp3',
         ]);
         expect(hits.files.first.title, 'Đã Từng Quen');
         expect(hits.files.first.hasReadTags, isTrue);
-        expect(hits.files.last.title, 'Người Quen');
-        expect(hits.files.last.hasReadTags, isFalse);
-        expect(hits.files.last.item.accountUid, 'dav-1');
-        expect(hits.files.last.item.relPath, isEmpty);
+        expect(hits.files[1].title, 'Người Quen');
+        expect(hits.files[1].hasReadTags, isFalse);
+        expect(hits.files[1].item.accountUid, 'dav-1');
+        expect(hits.files[1].item.relPath, isEmpty);
         expect(names(hits.libraryFiles), names(hits.files));
       });
 
