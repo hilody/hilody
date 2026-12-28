@@ -49,6 +49,7 @@ List<AiMessage> _long(int pairs) => [
 AiMessage _tool(int id) => chatMessage(
   id,
   role: AiMessageRole.tool,
+  state: AiMessageState.done,
   parts: [
     ToolCallPart.parsed(id: 'c$id', name: 'search_library', args: const {}),
     ToolResultPart(
