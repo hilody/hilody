@@ -88,6 +88,7 @@ ChatInputResult buildChatInput({
   final narrowed =
       turns.isNotEmpty &&
       skillToolScope(turns[current].user.message.parts) != null;
+  final toolNames = narrowed ? [...offeredNames] : null;
   final modes = [
     for (final (i, t) in turns.indexed)
       t.isWholeFor(binding) &&
@@ -110,6 +111,7 @@ ChatInputResult buildChatInput({
           turns[i],
           whole: mode == _Mode.whole,
           skillBoundary: i == current ? boundary : null,
+          skillToolNames: i == current ? toolNames : null,
           elided: i == current ? elidable.take(elideCount).toSet() : const {},
           userOnly: mode == _Mode.userOnly,
         ),
@@ -151,6 +153,7 @@ ChatInputResult buildChatInput({
             turns[i],
             whole: mode == _Mode.whole,
             skillBoundary: i == current ? boundary : null,
+            skillToolNames: i == current ? toolNames : null,
             userOnly: mode == _Mode.userOnly,
           ))
             jsonByteLength(m) + 1,

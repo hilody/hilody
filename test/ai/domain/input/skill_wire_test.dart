@@ -34,6 +34,16 @@ void main() {
     ]);
   });
 
+  test('a narrowed turn ends its block by naming the tools', () {
+    List<Object?> wired(List<String>? names) =>
+        texts(skillWireParts(skill(), boundary: 'kb', toolNames: names));
+    expect(wired(['a', 'b'])[2], startsWith('Tools for this message: a, b. '));
+    expect(wired(const [])[2], startsWith('Tools for this message: none. '));
+    expect(wired(null), hasLength(3));
+    // An older turn never says it.
+    expect(texts(skillWireParts(skill(), toolNames: ['a'])), hasLength(1));
+  });
+
   test('an older turn, or a skill with no content, only names it', () {
     const line = '[Skill "DJ" was used for this message]';
     expect(texts(skillWireParts(skill())), [line]);
