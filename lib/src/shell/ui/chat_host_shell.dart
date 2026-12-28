@@ -119,11 +119,7 @@ class ChatHostShell implements ChatHost {
     final context =
         _router().routerDelegate.navigatorKey.currentState?.overlay?.context;
     if (context == null ||
-        // Nothing to keep: the button will not show the chat.
-        _ref.read(minimisedChatProvider) == null ||
-        FormFactor.of(context) != FormFactor.mobile ||
-        // The button is off the screen under the player panel.
-        _ref.read(nowPlayingPanelProvider).open) {
+        false) {
       return null;
     }
     return minimisedRectOf(context, minimisedPlaceOf(context));

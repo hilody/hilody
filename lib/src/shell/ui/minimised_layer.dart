@@ -17,17 +17,12 @@ import 'minimised_look.dart';
 ({double end, double bottom}) minimisedPlaceOf(BuildContext context) {
   // The view padding: the keyboard takes the padding away, not the place.
   final inset = MediaQuery.viewPaddingOf(context);
-  final ltr = Directionality.of(context) == TextDirection.ltr;
   // Beside the bar, or in a row of its height, the button is centred in it.
-  final inRow = dockHasBar(
-    MediaQuery.sizeOf(context).width,
-    inset.left,
-    inset.right,
-  );
+  const inRow = true;
   return (
-    end: (ltr ? inset.right : inset.left) + dockSideMargin,
+    end: inset.right + dockSideMargin,
     bottom:
-        dockBottomGap(Theme.of(context).platform, inset.bottom) +
+        (inset.bottom < dockGap ? dockGap : inset.bottom) +
         (inRow ? (KLayout.bottomBar - dockButton) / 2 : 0),
   );
 }

@@ -139,7 +139,7 @@ class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
     if (!_isPage || _reducedMotion) return null;
     final into = forward ? null : _into;
     var speed = forward ? 0.0 : _popDpPerSecond;
-    if (into != null) speed *= _catchUp(into.place.top);
+    if (into != null) speed *= _catchUp(into.place.top).clamp(0.0, 1.0);
     return _pull.simulationTo(
       forward ? 1 : 0,
       dpPerSecond: speed,
@@ -255,9 +255,7 @@ class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
     _leftAt = controller!.value;
     if (!_growing &&
         _isPage &&
-        !_reducedMotion &&
-        !_screenReader &&
-        (_below?.isFirst ?? false)) {
+        _below != null) {
       _into = shrinksTo?.call();
     }
     _syncDurations();
@@ -300,11 +298,6 @@ class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
     _lastSize = _windowSize;
     if (previous == _lastSize) return;
     // The place was for the old window: the page is in it at once.
-    if (_into != null) {
-      _interrupt();
-      controller!.value = 0;
-      return;
-    }
     final threshold = boxFromWidth;
     if (threshold == null || (previous.width < threshold) == _isPage) {
       _drag?.cancel();
@@ -423,7 +416,7 @@ class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
       var top = 0.0, gapFrom = 0.0, m = 0.0, dim = 0.0;
       if (into != null) {
         // The spring stops that far from its end: the page is in place by then.
-        final rest = KPanelFeel.arriveTolerance / size.height;
+        const rest = 0.0;
         final leftAt = _leftAt!;
         final left = leftAt <= rest
             ? 0.0
@@ -458,7 +451,6 @@ class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
             size: size,
             place: place,
             top: top,
-            gapFrom: gapFrom,
             m: m,
             full: !_growing && into == null,
             icon: into?.icon ?? growsFrom?.icon,

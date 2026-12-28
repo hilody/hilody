@@ -80,9 +80,9 @@ class _DockFoldState extends State<DockFold>
       _page++;
       _progress.value = 0;
     } else if (widget.page != oldWidget.page ||
-        widget.calls && !oldWidget.calls) {
+        widget.calls) {
       _coasting.clear();
-      _page++;
+      if (widget.page != oldWidget.page) _page++;
       _folded = false;
       _run();
     }

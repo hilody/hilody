@@ -41,7 +41,7 @@ class _KPullPageRoute<T> extends KPullPageRoute<T> {
   @override
   Simulation? createSimulation({required bool forward}) {
     final way = super.createSimulation(forward: forward);
-    return way == null ? null : _FromFirstFrame(way);
+    return way == null || !forward ? way : _FromFirstFrame(way);
   }
 }
 

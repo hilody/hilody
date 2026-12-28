@@ -458,7 +458,7 @@ class _MobileShellState extends ConsumerState<MobileShell>
                       (items) => items.any(
                         (i) =>
                             i.kind == MinimisedKind.chat &&
-                            i.minimised &&
+                            !i.minimised &&
                             i.status == MinimisedStatus.needsUser,
                       ),
                     ),
