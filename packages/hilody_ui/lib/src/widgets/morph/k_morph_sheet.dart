@@ -2,8 +2,11 @@ import 'dart:async' show Completer, scheduleMicrotask;
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 
 import '../../tokens/k_modal.dart';
@@ -124,6 +127,9 @@ class KMorphSheetState extends State<KMorphSheet>
   int? _pointer;
   KPullDrag? _drag;
 
+  /// Whether the finger has the page where letting go would minimise it.
+  var _past = false;
+
   bool get _toBottom => _bottom || widget.icon == null;
 
   /// Where the value's 0 is: below the screen, or the place.
@@ -162,10 +168,23 @@ class KMorphSheetState extends State<KMorphSheet>
         : null;
   }
 
+  /// A tick under the finger each time the page passes the point from which
+  /// letting go minimises it.
+  void _tick() {
+    if (!_pull.dragging || widget.icon == null) return;
+    final past = _anim.value <= 1 - _share;
+    final mobile =
+        defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS;
+    if (past && !_past && mobile) HapticFeedback.selectionClick();
+    _past = past;
+  }
+
   @override
   void initState() {
     super.initState();
     _anim.addListener(_measure);
+    _anim.addListener(_tick);
     if (widget.page != null) _open();
   }
 
@@ -333,6 +352,8 @@ class KMorphSheetState extends State<KMorphSheet>
     if (_bottom) _rebase(bottom: false);
     _morph(_anim.value, _m);
     final caught = _anim.value;
+    // Caught past the point already: nothing to tell.
+    _past = caught <= 1 - _share;
     final drag = _pull.dragStart(
       origin: 1,
       limit: 1,

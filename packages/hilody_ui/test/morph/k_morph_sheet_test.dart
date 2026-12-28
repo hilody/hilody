@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -767,4 +769,93 @@ void main() {
       );
     });
   }
+
+  /// The haptic calls made from here on.
+  List<Object?> haptics(WidgetTester tester) {
+    final calls = <Object?>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'HapticFeedback.vibrate') calls.add(call.arguments);
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    return calls;
+  }
+
+  testWidgets(
+    'one tick each time the finger passes the point of minimising',
+    (tester) async {
+      await _pump(tester);
+      final calls = haptics(tester);
+      final finger = await tester.startGesture(
+        tester.getCenter(find.byKey(_bar)),
+      );
+      var at = 0.0;
+      Future<void> to(double share) async {
+        await finger.moveBy(Offset(0, _travel * (share - at)));
+        at = share;
+        await tester.pump();
+      }
+
+      await to(0.2);
+      expect(calls, isEmpty);
+      await to(0.35);
+      expect(calls, ['HapticFeedbackType.selectionClick']);
+      await to(0.5);
+      await to(0.4);
+      expect(calls, hasLength(1));
+      await to(0.1);
+      await to(0.4);
+      expect(calls, hasLength(2));
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(calls, hasLength(2));
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
+
+  testWidgets('a page caught past the point ticks only after coming back', (
+    tester,
+  ) async {
+    final host = await _pump(tester);
+    final calls = haptics(tester);
+    host.sheet.minimize();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(_frame(tester).top, greaterThan(_travel * 0.3));
+    final finger = await tester.startGesture(_frame(tester).center);
+    await finger.moveBy(const Offset(0, 40));
+    await finger.moveBy(const Offset(0, 10));
+    await tester.pump();
+    expect(calls, isEmpty);
+    await finger.up();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets(
+    'no tick without an icon, nor on a desktop',
+    (tester) async {
+      final desktop = defaultTargetPlatform == TargetPlatform.linux;
+      await _pump(tester, icon: desktop);
+      final calls = haptics(tester);
+      final finger = await tester.startGesture(
+        tester.getCenter(find.byKey(_bar)),
+      );
+      await finger.moveBy(const Offset(0, 100));
+      await finger.moveBy(const Offset(0, 300));
+      await tester.pump();
+      expect(calls, isEmpty);
+      await finger.up();
+      await tester.pumpAndSettle();
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.linux,
+    }),
+  );
 }
