@@ -2920,38 +2920,31 @@ void main() {
           await song(davSourceId, 'Song $i', mtimeMs: 1000 - i);
         }
         await song(davSourceId, 'Người Quen', mtimeMs: 1);
-        // Only the file name holds the words, only the tag title the others.
-        await song(davSourceId, 'Quen Di', title: 'Forget', mtimeMs: 2);
         await song(davSourceId, '07', title: 'Đã Từng Quen', mtimeMs: 3);
 
         final hits = await find('quen');
-        expect(names(hits.files), [
-          'Pop/07.mp3',
-          'Pop/Quen Di.mp3',
-          'Pop/Người Quen.mp3',
-        ]);
+        expect(names(hits.files), ['Pop/07.mp3', 'Pop/Người Quen.mp3']);
         expect(hits.files.first.title, 'Đã Từng Quen');
         expect(hits.files.first.hasReadTags, isTrue);
-        expect(hits.files.last.title, 'Người Quen');
-        expect(hits.files.last.hasReadTags, isFalse);
-        expect(hits.files.last.item.accountUid, 'dav-1');
-        expect(hits.files.last.item.relPath, isEmpty);
+        expect(hits.files[1].title, 'Người Quen');
+        expect(hits.files[1].hasReadTags, isFalse);
+        expect(hits.files[1].item.accountUid, 'dav-1');
+        expect(hits.files[1].item.relPath, isEmpty);
         expect(names(hits.libraryFiles), names(hits.files));
       });
 
-      test('finds a file named after its accented artist and title', () async {
+      test('matches words of the title and artist, as song lists do', () async {
         await song(
           davSourceId,
-          'Sơn Tùng M-TP - Lạc Trôi',
+          '01',
           title: 'Lạc Trôi',
           artist: 'Sơn Tùng M-TP',
         );
-        // The artist alone is no match: the name does not hold it.
-        await song(davSourceId, '02', title: 'Other', artist: 'Sơn Tùng M-TP');
+        await song(davSourceId, '02', title: 'Lạc', artist: 'Other');
 
-        for (final query in ['son tung', 'Sơn Tùng', 'm-tp - lạc']) {
+        for (final query in ['son tung', 'Sơn Tùng', 'trôi sơn']) {
           expect(names((await find(query)).files), [
-            'Pop/Sơn Tùng M-TP - Lạc Trôi.mp3',
+            'Pop/01.mp3',
           ], reason: query);
         }
       });

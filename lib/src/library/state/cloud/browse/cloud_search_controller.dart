@@ -176,13 +176,13 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
     final session = ref.read(folderSessionEntriesProvider);
     final filtered = filterListedFolderEntries(
       folders: session.foldersOf(uid),
-      files: [...session.filesOf(uid), ...libraryFiles],
+      files: session.filesOf(uid),
       query: query,
     );
     return CloudSearchFolderResults(
       query: query,
       folders: filtered.folders,
-      files: filtered.files,
+      files: withLibraryHits(filtered.files, libraryFiles),
       libraryFiles: libraryFiles,
       isLocalFilter: true,
     );
