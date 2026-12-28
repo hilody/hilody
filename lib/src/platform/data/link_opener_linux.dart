@@ -32,10 +32,10 @@ Future<Process> startLinkProcess(String executable, List<String> arguments) =>
     ], mode: ProcessStartMode.inheritStdio);
 
 /// Linux: `gio open`, then `xdg-open`, through [startLinkProcess]. The link is
-/// a plain argument (never part of a script) and starts with `https://`, so
-/// it cannot be read as an option. An opener that is missing, fails to start or exits non-zero
-/// passes to the next one.
-class LinuxLinkOpener implements LinkOpener {
+/// a plain argument (never part of a script) and starts with its allowed
+/// scheme, so it cannot be read as an option. An opener that is missing, fails
+/// to start or exits non-zero passes to the next one.
+class LinuxLinkOpener implements LinkOpener, ExternalLinkOpener {
   LinuxLinkOpener({LinkProcessStarter? start, Duration? timeout})
     : _start = start ?? startLinkProcess,
       _timeout = timeout ?? linkOpenerTimeout;
@@ -48,8 +48,14 @@ class LinuxLinkOpener implements LinkOpener {
   Future<bool> share(Uri link) async => false;
 
   @override
-  Future<bool> open(Uri link) async {
-    if (!isOpenableLink(link)) return false;
+  Future<bool> open(Uri link) async =>
+      isOpenableLink(link) && await _handOver(link);
+
+  @override
+  Future<bool> openExternal(Uri link) async =>
+      isExternalLink(link) && await _handOver(link);
+
+  Future<bool> _handOver(Uri link) async {
     final target = link.toString();
     for (final [executable, ...arguments] in _openers) {
       try {

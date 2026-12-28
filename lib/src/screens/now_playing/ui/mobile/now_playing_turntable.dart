@@ -134,6 +134,7 @@ class _NowPlayingTurntableStageState
         size: CoverSize.full,
         dimension: side,
         radius: BorderRadius.zero,
+        thumbWhileLoading: true,
       );
       if (flies) {
         final picture = label;

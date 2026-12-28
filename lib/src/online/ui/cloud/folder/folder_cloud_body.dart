@@ -16,6 +16,7 @@ import '../../../../library/ui/selection/selection_inset.dart';
 import '../../../../media/domain/play_context.dart';
 import '../../source/refresh_keys.dart';
 import '../../states/near_end_listener.dart';
+import '../../states/online_clock.dart';
 import '../../states/skeleton_title_bar.dart';
 import '../cloud_kinds.dart';
 import '../cloud_routes.dart';
@@ -26,12 +27,10 @@ import '../page/cloud_lock_gate.dart';
 import '../page/cloud_page_states.dart';
 import 'folder_cloud_menu.dart';
 import 'folder_cloud_row.dart';
+import 'folder_insert_layout.dart';
 import 'folder_search_results.dart';
 
 final _log = Logger('cloud.folder_inserts');
-
-/// The most height one inserted row gets.
-const double _insertMaxHeight = 800;
 
 /// Shared content body for folder-capable cloud kinds (e.g. WebDAV).
 ///
@@ -76,6 +75,30 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
   /// The source answered that the open folder has no rows of its own. Kept
   /// while the source is locked and not asked.
   bool _noRows = false;
+
+  /// The failure on screen and when its pause ends. Kept here because a search
+  /// or a scan that changes state draws the strip anew, and a new strip must
+  /// not count from the start.
+  SourceError? _failure;
+  DateTime? _pauseEnds;
+
+  void _trackPause(SourceError? error) {
+    if (identical(error, _failure)) return;
+    _failure = error;
+    final pause = error?.retryAfter;
+    _pauseEnds = pause == null
+        ? null
+        : ref.read(onlineClockProvider)().add(pause);
+  }
+
+  Duration? get _pauseLeft {
+    final pause = _failure?.retryAfter;
+    final ends = _pauseEnds;
+    if (pause == null || ends == null) return pause;
+    final left = ends.difference(ref.read(onlineClockProvider)());
+    // The clock of the device may have been set back.
+    return left > pause ? pause : left;
+  }
 
   void _clearReveal() {
     _pendingRevealId = null;
@@ -157,6 +180,20 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
 
   void _loadMore() => unawaited(_controller.loadMore());
 
+  /// What a limited list does once its pause is over, and on the button.
+  void _readOn() {
+    final state = ref.read(folderBrowseControllerProvider(widget.kind.name));
+    state.hasMore ? _loadMore() : unawaited(_refresh());
+  }
+
+  /// By itself it never re-reads a complete list under a user who scrolled: the
+  /// first page would replace it and lose the place. The button still does.
+  void _readOnAlone() {
+    final state = ref.read(folderBrowseControllerProvider(widget.kind.name));
+    if (!state.hasMore && _scroll.hasClients && _scroll.offset > 0) return;
+    _readOn();
+  }
+
   void _onBrowseStateChanged(FolderBrowseState? prev, FolderBrowseState next) {
     if (!next.loading && next.accountUid == widget.account.uid) {
       _hasLoadedOnce = true;
@@ -230,6 +267,7 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
     // Keep the folder browse controller alive while searching so clearing the
     // query returns immediately to the open folder and walked trail.
     final state = ref.watch(browseProvider);
+    _trackPause(state.error);
     if (widget.query.trim().isNotEmpty) {
       return FolderSearchResults(
         kind: kind,
@@ -256,6 +294,9 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
         !state.hasMore &&
         !state.loading &&
         state.error?.kind == SourceErrorKind.rateLimited;
+    final ownBusy = kind.entry.busyTexts != null;
+    final listBusy =
+        ownBusy && state.error?.kind == SourceErrorKind.rateLimited;
 
     // Hidden under the locked view, this page must leave Back alone.
     final canStepUp =
@@ -268,11 +309,16 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
         }
       },
       child: CloudBusyAutoReloader(
-        busy: emptyBusy,
-        hasContent: !empty,
-        retryAfter: state.error?.retryAfter,
+        busy: emptyBusy || listBusy,
+        // With its own words the strip also stands over kept rows, so only a
+        // load that succeeded ends the episode.
+        hasContent: ownBusy
+            ? state.error == null && !state.loading && !state.loadingMore
+            : !empty,
+        retryAfter: ownBusy ? _pauseLeft : state.error?.retryAfter,
+        capped: !ownBusy,
         scopeKey: (account.uid, state.currentFolderId),
-        onReload: () => unawaited(_refresh()),
+        onReload: ownBusy ? _readOnAlone : () => unawaited(_refresh()),
         child: RefreshKeys(
           onRefresh: () => unawaited(_refresh()),
           child: isInitialRootLoad
@@ -320,10 +366,7 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
     for (final insert in inserts ?? const <FolderInsert>[])
       KeyedSubtree(
         key: insert.key,
-        // A row that fails in its own build takes any height it can get, and
-        // would push the songs out of reach.
-        child: LimitedBox(
-          maxHeight: _insertMaxHeight,
+        child: FiniteRow(
           child: Builder(
             builder: (context) {
               try {
@@ -348,6 +391,9 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
     final empty = state.folders.isEmpty && state.files.isEmpty;
     final isBusy = state.error?.kind == SourceErrorKind.rateLimited;
     final isRefreshBusy = isBusy && !state.loadMoreFailed;
+    final CloudListBusy? listBusy = isBusy && kind.entry.busyTexts != null
+        ? (error: state.error!, ends: _pauseEnds, onRetry: _readOn)
+        : null;
 
     if (empty && !state.hasMore && !state.loading) {
       if (state.offline) {
@@ -361,7 +407,7 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
         );
       }
       if (isBusy) {
-        if (widget.busyNoticeShown) {
+        if (widget.busyNoticeShown && listBusy == null) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -377,10 +423,20 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
             ],
           );
         }
-        return CloudServerBusyView(
+        final view = CloudServerBusyView(
           kind: kind,
           accountName: account.name,
           onRefresh: _refresh,
+          list: listBusy,
+        );
+        // The page left its own strip out: keep the header it would sit over.
+        if (!widget.busyNoticeShown) return view;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _header(context, state),
+            Expanded(child: view),
+          ],
         );
       }
       if (state.error != null &&
@@ -389,6 +445,7 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
           accountName: account.name,
           error: state.error,
           onRetry: () => unawaited(_refresh()),
+          onSignInAgain: () => signInCloudAccountAgain(context, kind, account),
         );
       }
     }
@@ -412,6 +469,14 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
 
     if (state.error != null && empty && !state.hasMore) {
       final l10n = AppLocalizations.of(context);
+      final own = state.trail.isEmpty
+          ? null
+          : kind.entry.folderErrorText?.call(
+              context,
+              uid: account.uid,
+              folderId: state.currentFolderId!,
+              error: state.error!,
+            );
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -421,8 +486,9 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
               announce: true,
               aboveDock: true,
               icon: KIcons.serverUnreachable,
-              title: l10n.cloudLoadError,
-              message: l10n.cloudFolderLoadErrorDetail(account.name),
+              title: own?.title ?? l10n.cloudLoadError,
+              message:
+                  own?.message ?? l10n.cloudFolderLoadErrorDetail(account.name),
               actions: [
                 KErrorAction(
                   label: l10n.onlineRetry,
@@ -449,10 +515,15 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
         );
       }
       final rows = _insertRows(_inserts(state)?[0]);
+      final words = state.trail.isEmpty
+          ? null
+          : kind.entry.folderEmptyText?.call(context);
       final nothing = KEmpty(
         aboveDock: rows.isEmpty,
         icon: KIcons.folders,
-        message: AppLocalizations.of(context).cloudFolderEmpty,
+        title: words?.title,
+        message:
+            words?.message ?? AppLocalizations.of(context).cloudFolderEmpty,
       );
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -478,13 +549,27 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
       );
     }
 
+    final list = _entriesList(context, state, liveKeys);
+    if (kind.entry.busyTexts != null) {
+      return KStripOverList(
+        strip: listBusy == null
+            ? null
+            : CloudServerBusyNotice(
+                kind: kind,
+                accountName: account.name,
+                list: listBusy,
+              ),
+        header: header,
+        list: list,
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (isRefreshBusy && !widget.busyNoticeShown)
           CloudServerBusyNotice(kind: kind, accountName: account.name),
         header,
-        Expanded(child: _entriesList(context, state, liveKeys)),
+        Expanded(child: list),
       ],
     );
   }
@@ -582,9 +667,10 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
         'cloud:folder:${account.uid}:${state.currentFolderId ?? ''}';
 
     final l10n = AppLocalizations.of(context);
-    final isRefreshBusy =
+    // The strip above speaks for the whole list, so the footer stays quiet.
+    final quiet =
         state.error?.kind == SourceErrorKind.rateLimited &&
-        !state.loadMoreFailed;
+        (!state.loadMoreFailed || kind.entry.busyTexts != null);
     if (folders.isEmpty) {
       _folderTarget.itemCount = 0;
     }
@@ -716,7 +802,7 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
                       // shortcut: no fixed extent for a folder that may have
                       // such rows; a jump far down lays out the songs on the
                       // way.
-                      : SliverList.builder(
+                      : SteadySliverList.builder(
                           itemCount: files.length,
                           itemBuilder: (_, i) => Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -741,9 +827,9 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
               SliverToBoxAdapter(
                 child: CloudPagingFooter(
                   loadingMore: state.loadingMore,
-                  hasMore: state.hasMore && !isRefreshBusy,
+                  hasMore: state.hasMore && !quiet,
                   offline: state.offline,
-                  error: isRefreshBusy ? null : state.error,
+                  error: quiet ? null : state.error,
                   onRetry: _loadMore,
                   stalled: state.stalled,
                   empty: folders.isEmpty && files.isEmpty,

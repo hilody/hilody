@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../../playback/state/now_playing_panel.dart';
 import '../../playback/state/playback_providers.dart';
+import '../../playback/state/small_player_providers.dart';
 import '../../playback/ui/flight_source.dart';
 import '../../playback/ui/mini_player.dart';
 import '../../playback/ui/mini_player_vertical.dart';
@@ -19,10 +20,11 @@ import '../../screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import '../../screens/now_playing/ui/mobile/queue_stage.dart';
 import '../../screens/now_playing/ui/mobile/shared_flight.dart';
 import 'mobile_player_panel_layers.dart';
+import 'mobile_player_panel_pill.dart';
 
 /// Hosts Now Playing inside [MobileShell] as a single panel (value 0 = mini
-/// player, 1 = Now Playing) that follows the finger, flies the four shared
-/// pieces and settles with a spring.
+/// player card or floating pill, 1 = Now Playing) that follows the finger,
+/// flies the four shared pieces and settles with a spring.
 class MobilePlayerPanel extends ConsumerStatefulWidget {
   const MobilePlayerPanel({
     super.key,
@@ -86,6 +88,7 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
   Size _lastSize = Size.zero;
 
   final FlightSource miniFlight = FlightSource();
+  late final PanelPill _pill;
   KPullScrollController? _pageScroll;
   FlightSource? _pageFlight;
   Widget? _page;
@@ -112,6 +115,7 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
   @override
   void initState() {
     super.initState();
+    _pill = PanelPill(ref);
     _animation.addListener(_onTick);
     final open = ref.read(nowPlayingPanelProvider).open;
     final hasTrack = ref.read(hasCurrentTrackProvider);
@@ -190,6 +194,7 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
     _router?.routerDelegate.removeListener(_onRouteChange);
     _animation.removeListener(_onTick);
     _setFlightHidden(false);
+    _pill.setAway(false);
     _pull.dispose();
     miniFlight.dispose();
     _animation.dispose();
@@ -256,6 +261,8 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
       // the frame the drag starts, so the focus change does not reach the
       // page's focusables a frame later in the middle of the drag.
       if (!nowSettled && _panelFocusScope.hasFocus) _panelFocusScope.unfocus();
+      // What it may close onto is where the pill shows next.
+      if (!nowSettled) _pill.ready();
     }
 
     final nowSettledOpen = _stage > 0 && nowSettled;
@@ -300,11 +307,18 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
       changed = true;
     }
     _setFlightHidden(nowUp && (!nowSettled || showQueue));
+    _syncPill();
 
     if (changed && rebuild && mounted) {
       setState(() {});
     }
   }
+
+  /// The pill is unseen from the first frame of the panel to the last, except
+  /// under a page over the shell.
+  void _syncPill() => _pill.setAway(
+    _pill.chosen && _up.value && _wasCurrentRoute && _wasTickersEnabled,
+  );
 
   void _setFlightHidden(bool hide) {
     if (hide == _hidingFlight) return;
@@ -344,13 +358,36 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
     }
   }
 
-  KPanelGeometry _geometry() => KPanelGeometry(
-    window: _lastSize,
-    topInset: _topInset,
-    collapsed: _collapsedRect(),
-    radiusOpen: 0,
-    radiusCollapsed: KRadius.floating.topLeft.x,
-  );
+  /// Collapsed, the panel is the pill, else the card, else nothing at the
+  /// bottom edge.
+  KPanelGeometry _geometry() {
+    final pill = _pill.rectIn(_stackKey.currentContext?.findRenderObject());
+    if (pill != null) {
+      return KPanelGeometry(
+        window: _lastSize,
+        topInset: _topInset,
+        collapsed: pill,
+        radiusOpen: 0,
+        radiusCollapsed: KPillGeometry.height / 2,
+        edgeStart: 0,
+        collapsedTravel: _lastSize.height,
+      );
+    }
+    return KPanelGeometry(
+      window: _lastSize,
+      topInset: _topInset,
+      collapsed: _collapsedRect(),
+      radiusOpen: 0,
+      radiusCollapsed: KRadius.floating.topLeft.x,
+    );
+  }
+
+  Offset _origin() {
+    final box = _stackKey.currentContext?.findRenderObject();
+    return box is RenderBox && box.attached
+        ? box.localToGlobal(Offset.zero)
+        : Offset.zero;
+  }
 
   double _dpPerStep(int lowerStage) {
     final dp = _geometry().dpPerStep(lowerStage);
@@ -410,6 +447,16 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
     final token = ++_settleToken;
     var target = targetStage.clamp(0, 2);
     if (target > 0 && !ref.read(hasCurrentTrackProvider)) target = 0;
+    // A tucked pill comes out first: it is measured after the frame.
+    if (target > 0 && !up && _pill.wake()) {
+      WidgetsBinding.instance
+        ..addPostFrameCallback((_) {
+          if (token != _settleToken) return;
+          goTo(target, dpPerSecond: dpPerSecond, animate: animate);
+        })
+        ..ensureVisualUpdate();
+      return;
+    }
     _pull.interrupt();
     if (target == 0) _closeOwnedRoutes();
     _stage = target;
@@ -489,13 +536,15 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
   }
 
   Widget _movingFlight() {
+    final bubble = _pill.chosen;
+    final small = bubble ? _pill.flight : miniFlight;
     if (_queueFromMini) {
       return KSharedFlight(
         progress: _animation.drive(
           Animatable<double>.fromCallback((v) => v / 2),
         ),
         layers: queueFlightLayers(
-          miniFlight,
+          small,
           KQueueStripGeometry(width: _lastSize.width, topInset: _topInset),
         ),
       );
@@ -506,8 +555,9 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
       child: KSharedFlight(
         progress: _animation,
         layers: flightLayers(
-          miniFlight,
+          small,
           _pageFlight!,
+          fromOrigin: bubble ? _origin : null,
           ancestor: () => _stackKey.currentContext?.findRenderObject(),
           toAncestor: () => _pageKey.currentContext?.findRenderObject(),
         ),
@@ -599,6 +649,9 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
       });
     }
     _wasCurrentRoute = isCurrentRoute;
+    ref.watch(smallPlayerProvider);
+    final bubble = _pill.chosen;
+    _syncPill();
 
     final isUp = _up.value;
     final isSettled = _settled.value;
@@ -650,10 +703,13 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
                     animation: _animation,
                     geometry: _geometry,
                     settled: isSettled,
-                    miniProgressLine: const MiniSeekBand(
-                      cardHeight: MiniPlayer.height,
-                      radius: KRadius.floating,
-                    ),
+                    // The card's: the pill has its ring.
+                    miniProgressLine: bubble
+                        ? null
+                        : const MiniSeekBand(
+                            cardHeight: MiniPlayer.height,
+                            radius: KRadius.floating,
+                          ),
                     miniProgressHeight: MiniPlayer.height,
                     child: ExcludeFocus(
                       excluding: !covered,
@@ -698,7 +754,15 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
                 if (isUp && !isSettled && _pageFlight != null)
                   Positioned.fill(
                     child: ExcludeSemantics(
-                      child: IgnorePointer(child: _movingFlight()),
+                      child: IgnorePointer(
+                        child: _pill.chosen
+                            ? PanelFlightClip(
+                                animation: _animation,
+                                geometry: _geometry,
+                                child: _movingFlight(),
+                              )
+                            : _movingFlight(),
+                      ),
                     ),
                   ),
                 // While the page's top is under the bar, and not under the
@@ -723,7 +787,8 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
       ),
     );
     // Also while it follows a finger or closes: the floating player makes way.
-    return KFloatingCover(active: isUp, child: panel);
+    // The pill is told at once ([_syncPill]); a cover is told after the frame.
+    return KFloatingCover(active: isUp && !bubble, child: panel);
   }
 }
 
@@ -750,9 +815,11 @@ class _StatusInk extends StatelessWidget {
     builder: (context, _) {
       final icons = ink.value;
       final at = animation.value;
-      if (icons == null ||
-          at >= 1.5 ||
-          geometry().rectAt(at).top > height / 2) {
+      if (icons == null || at >= 1.5) return const SizedBox.shrink();
+      final geom = geometry();
+      final rect = geom.rectAt(at);
+      // Narrow, it grows out of the pill: the page behind keeps its icons.
+      if (rect.top > height / 2 || rect.width < geom.window.width / 2) {
         return const SizedBox.shrink();
       }
       return Positioned(

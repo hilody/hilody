@@ -66,11 +66,6 @@ class ProxyHandler {
     }
     final isGet = request.method == 'GET';
     final limits = hub.limits;
-    if (isGet &&
-        (p.openBodies >= limits.maxBodiesPerUrl ||
-            _bodies >= limits.maxBodies)) {
-      return emptyAnswer(HttpStatus.serviceUnavailable);
-    }
     final range = RangeRequest.parse(request.headers['range']);
     final span = range.within(p.total);
     if (span == null) {
@@ -90,6 +85,12 @@ class ProxyHandler {
       partial: range.partial,
     );
     if (!isGet) return mediaAnswer(status, headers, null);
+    // The newest request is the one mpv reads: it is never the one refused.
+    p.makeRoomForBody(limits.maxBodiesPerUrl);
+    if (_bodies >= limits.maxBodies) {
+      recordServerFull(hub, p, span.start);
+      return emptyAnswer(HttpStatus.serviceUnavailable);
+    }
     // The body counts from here to its end: the next request sees it.
     _bodies++;
     void closed() => _bodies--;

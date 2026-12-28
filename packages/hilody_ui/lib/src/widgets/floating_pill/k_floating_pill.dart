@@ -42,6 +42,7 @@ class KFloatingPill extends StatefulWidget {
     this.controller,
     this.floor,
     this.hidden = false,
+    this.instant = false,
   });
 
   /// Cut to a 48 dp circle.
@@ -90,8 +91,13 @@ class KFloatingPill extends StatefulWidget {
   final ValueListenable<double?>? floor;
 
   /// Stays built and laid out, but unseen and out of reach of touches, focus
-  /// and screen readers. It keeps the last floor it saw meanwhile.
+  /// and screen readers. It follows the floors it sees meanwhile, and keeps the
+  /// last one where there is none.
   final bool hidden;
+
+  /// [hidden] changes without a fade: something else draws the pill's cover
+  /// until the frame it shows again.
+  final bool instant;
 
   @override
   State<KFloatingPill> createState() => _KFloatingPillState();

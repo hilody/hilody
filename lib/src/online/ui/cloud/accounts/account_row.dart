@@ -78,13 +78,14 @@ class CloudAccountRow extends ConsumerWidget {
     final error =
         status.phase == SyncPhase.failed ||
         status.phase == SyncPhase.needsLogin;
+    final line = kind.accountLine(context, account.uid, account.root);
     return SetupRowFrame(
       leading: Icon(kind.icon),
       title: Text(account.name),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (onTap != null) Text(account.root ?? ''),
+          if (onTap != null && line != null) Text(line),
           Text(
             cloudStatusText(
               AppLocalizations.of(context),

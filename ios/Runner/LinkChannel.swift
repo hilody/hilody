@@ -2,25 +2,26 @@ import Flutter
 import UIKit
 
 /// Opens a web link in the default handler (`open`) or offers it in the system
-/// share sheet (`share`): channel `hilody/links`, argument map with `url`,
-/// answer true/false.
+/// share sheet (`share`); `openExternal` opens a link the user was asked about.
+/// Channel `hilody/links`, argument map with `url`, answer true/false.
 ///
-/// Same contract as `LinkChannel.kt`: only https links with a host and no user
-/// info are taken, Dart checks the same rule, every call is answered exactly
-/// once and the link is never logged.
+/// Same contract as `LinkChannel.kt`: `open` and `share` take only https links
+/// with a host and no user info, `openExternal` also takes http ones and any tg
+/// link. Dart checks the same rules, every call is answered exactly once and
+/// the link is never logged.
 enum LinkChannel {
   private static let channelName = "hilody/links"
 
   static func register(messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(name: channelName, binaryMessenger: messenger)
     channel.setMethodCallHandler { call, result in
-      guard call.method == "open" || call.method == "share" else {
+      guard ["open", "share", "openExternal"].contains(call.method) else {
         result(FlutterMethodNotImplemented)
         return
       }
       guard let arguments = call.arguments as? [String: Any],
         let text = arguments["url"] as? String,
-        let url = openableURL(text)
+        let url = call.method == "openExternal" ? externalURL(text) : openableURL(text)
       else {
         result(false)
         return
@@ -61,12 +62,18 @@ enum LinkChannel {
     return sheet.presentingViewController != nil
   }
 
+  /// The URL for `text` when `openExternal` takes it, else nil.
+  private static func externalURL(_ text: String) -> URL? {
+    if let url = URL(string: text), url.scheme?.lowercased() == "tg" { return url }
+    return openableURL(text, schemes: ["https", "http"])
+  }
+
   /// The URL for `text` when it passes the rule, else nil. The URL that is
   /// checked is the one that is opened.
-  private static func openableURL(_ text: String) -> URL? {
+  private static func openableURL(_ text: String, schemes: [String] = ["https"]) -> URL? {
     guard let url = URL(string: text),
       let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
-      let scheme = parts.scheme, scheme.lowercased() == "https",
+      let scheme = parts.scheme, schemes.contains(scheme.lowercased()),
       let host = parts.host, !host.isEmpty,
       parts.user == nil, parts.password == nil,
       !authority(of: text).contains("@")
