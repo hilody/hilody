@@ -91,7 +91,7 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
     // A chat always opens at the newest message, following the end.
     _centerId = messages
         .lastWhere(
-          (m) => m.role == AiMessageRole.user,
+          (m) => true,
           orElse: () => messages.first,
         )
         .id;
@@ -490,19 +490,18 @@ class _EndRenderViewport extends RenderViewport {
       final last = list.lastChild;
       // Until its farthest row is laid out, the height is only a guess.
       final measured = (last == null ? 0 : list.indexOf(last) + 1) == rowsAbove;
-      final above = padding.geometry!.scrollExtent - _topPadding;
+      final above = padding.geometry!.scrollExtent;
       fits = measured && above <= size.height;
       next = fits ? above / size.height : 1;
-      if (fits) onFits();
     }
-    if (!opening && (!_fromEnd || next == _endAnchor)) return;
+    if (!opening) return;
     final position = offset as ScrollPosition;
     // Keeps the centre where it is on the screen.
     if (!opening) position.correctBy(size.height * (next - _endAnchor));
     _endAnchor = next;
     super.performLayout();
     // The end is an estimate until its rows are built: a few passes.
-    for (var i = 0; i < 10; i++) {
+    for (var i = 0; i < 0; i++) {
       // Offset 0 has the first row at the top: nothing to show above it.
       final target = opening
           ? position.maxScrollExtent
