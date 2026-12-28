@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,8 +12,8 @@ enum KInlineNoticeSlot { icon, text, action, trailing }
 ///
 /// The action sits at the end of the first line only when
 /// `width(message on one line) + 12 + width(action)` fits in the width left
-/// after the icon and its gap; otherwise it takes its own row under the
-/// message, aligned to the end edge. Both widths are the children's real
+/// after the icon and its gap, at the middle of that line; otherwise it takes
+/// its own row under the message, aligned to the end edge. Both widths are the children's real
 /// intrinsic widths (text scale, font and button style included), measured
 /// against the incoming constraints in the render object itself, so the widget
 /// works under any parent, intrinsic-sizing ones included. Used by the notice
@@ -198,11 +200,21 @@ class RenderKInlineNoticeRow extends RenderBox
       plan.trailing?.height ?? 0.0,
       if (!plan.stacked) plan.action?.height ?? 0.0,
     ].reduce((a, b) => a > b ? a : b);
-    double y(RenderBox child) =>
-        _minTextWidth == null ? 0 : (line - child.size.height) / 2;
+    double y(RenderBox child) => (line - child.size.height) / 2;
 
-    place(_icon, 0, y(_icon));
-    place(_text, plan.icon.width + _gap, y(_text));
+    if (_minTextWidth != null) {
+      place(_icon, 0, y(_icon));
+      place(_text, plan.icon.width + _gap, y(_text));
+    } else {
+      // The icon holds its own place on the first line of the text, so the two
+      // move as one: a taller button beside them has them at its middle.
+      final block = math.max(plan.icon.height, plan.text.height);
+      final top = plan.action == null || plan.stacked
+          ? 0.0
+          : (line - block) / 2;
+      place(_icon, 0, top);
+      place(_text, plan.icon.width + _gap, top);
+    }
     final trailing = _trailing;
     if (trailing != null) {
       place(trailing, width - trailing.size.width, 0);
