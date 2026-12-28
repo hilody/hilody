@@ -79,6 +79,25 @@ final class FlatOpenPlace extends FolderPlace {
   FolderLocation? get parent => FolderLocation.flatList;
 }
 
+/// Where Back goes from [place]. The only music folder is also the top of the
+/// tab: it is reached under the address of the top, or the history holds it
+/// twice and one Back there changes nothing. A page opened at the folder itself
+/// ([entry]) returns to that address, where it leaves.
+FolderLocation? backOf(
+  FolderPlace place, {
+  required FolderView view,
+  required FolderLocation entry,
+}) {
+  final up = place.parent;
+  return place is LevelPlace &&
+          !place.multiRoot &&
+          view == FolderView.tree &&
+          up?.key == place.root.node.key &&
+          up != entry
+      ? FolderLocation.top
+      : up;
+}
+
 /// Resolves [location] against [roots]. A folder that is gone (excluded, or
 /// rescanned away) opens its nearest existing ancestor; an unknown music
 /// folder is the top. The top is the flat list when [location] or [view] say
