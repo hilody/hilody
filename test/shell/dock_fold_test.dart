@@ -6,6 +6,7 @@ import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/ui/mini_player.dart';
 import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/shell/ui/dock_fold.dart';
 import 'package:hilody/src/shell/ui/mobile_dock.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -53,12 +54,103 @@ Future<ProviderContainer> _pump(
   return pumpStatefulShell(tester, width: width, height: 800);
 }
 
+/// A dock over a long page, told by hand that something on it waits.
+Future<ValueNotifier<bool>> _pumpCalled(WidgetTester tester) async {
+  setView(tester, const Size(400, 800));
+  final calls = ValueNotifier(false);
+  addTearDown(calls.dispose);
+  await tester.pumpWidget(
+    MaterialApp(
+      home: ValueListenableBuilder(
+        valueListenable: calls,
+        builder: (_, called, _) => DockFold(
+          enabled: true,
+          distance: _drop,
+          page: 0,
+          calls: called,
+          onFold: () {},
+          child: DockFoldScrolls(
+            child: Scaffold(
+              body: ListView(children: const [SizedBox(height: 3000)]),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  return calls;
+}
+
+KDockFold _called(WidgetTester tester) => tester
+    .element(find.byType(DockFoldScrolls))
+    .getInheritedWidgetOfExactType<KDockFold>()!;
+
 void _features(WidgetTester tester, FakeAccessibilityFeatures features) {
   tester.platformDispatcher.accessibilityFeaturesTestValue = features;
   addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
 }
 
 void main() {
+  testWidgets('something waiting on a folded dock brings it back, once', (
+    tester,
+  ) async {
+    final calls = await _pumpCalled(tester);
+    await _scroll(tester, 40);
+    expect(_called(tester).folded, isTrue);
+    calls.value = true;
+    await tester.pumpAndSettle();
+    expect(_called(tester).folded, isFalse);
+    expect(_called(tester).progress.value, 0);
+
+    // Still waiting: the next drag folds it again.
+    await _scroll(tester, 40);
+    expect(_called(tester).folded, isTrue);
+  });
+
+  testWidgets('under a dragging finger it comes back at once and stays for '
+      'that drag and its fling', (tester) async {
+    final calls = await _pumpCalled(tester);
+    final finger = await _finger(tester);
+    var time = Duration.zero;
+    Future<void> drag() async {
+      for (var i = 0; i < 3; i++) {
+        time += const Duration(milliseconds: 10);
+        await finger.moveBy(const Offset(0, -20), timeStamp: time);
+      }
+      await tester.pump();
+    }
+
+    await drag();
+    expect(_called(tester).folded, isTrue);
+    calls.value = true;
+    await tester.pump();
+    expect(_called(tester).folded, isFalse);
+    await drag();
+    expect(_called(tester).folded, isFalse);
+
+    final position = tester
+        .state<ScrollableState>(find.byType(Scrollable))
+        .position;
+    await finger.up(timeStamp: time);
+    final at = position.pixels;
+    await tester.pumpAndSettle();
+    expect(position.pixels, greaterThan(at + 24));
+    expect(_called(tester).folded, isFalse);
+
+    await _scroll(tester, 60);
+    expect(_called(tester).folded, isTrue);
+  });
+
+  testWidgets('with animations off it is back at once', (tester) async {
+    _features(tester, const FakeAccessibilityFeatures(disableAnimations: true));
+    final calls = await _pumpCalled(tester);
+    await _scroll(tester, 40);
+    expect(_called(tester).progress.value, 1);
+    calls.value = true;
+    await tester.pump();
+    expect(_called(tester).progress.value, 0);
+  });
+
   testWidgets('folds past 24 down, returns past 16 up, a turn counts anew', (
     tester,
   ) async {

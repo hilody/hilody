@@ -23,6 +23,7 @@ class DockFold extends StatefulWidget {
     required this.enabled,
     required this.distance,
     required this.page,
+    required this.calls,
     required this.onFold,
     required this.child,
   });
@@ -35,6 +36,10 @@ class DockFold extends StatefulWidget {
 
   /// Changes when what the dock sits under does: the dock comes back.
   final Object page;
+
+  /// Something on the dock waits for the user: the dock comes back when this
+  /// turns true, and may fold again at the next drag.
+  final bool calls;
 
   final VoidCallback onFold;
   final Widget child;
@@ -74,7 +79,8 @@ class _DockFoldState extends State<DockFold>
       _folded = false;
       _page++;
       _progress.value = 0;
-    } else if (widget.page != oldWidget.page) {
+    } else if (widget.page != oldWidget.page ||
+        widget.calls && !oldWidget.calls) {
       _coasting.clear();
       _page++;
       _folded = false;
