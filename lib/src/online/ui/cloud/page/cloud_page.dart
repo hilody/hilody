@@ -196,6 +196,13 @@ class _CloudPageState extends ConsumerState<CloudPage> {
       );
     }
 
+    ref.listen(cloudStatusProvider(viewed.uid), (before, now) {
+      if (before?.value?.phase == SyncPhase.failed &&
+          now.value?.phase != SyncPhase.failed &&
+          now.value?.phase != SyncPhase.needsLogin) {
+        _readEmptyFolderAgain(kind.name, viewed.uid);
+      }
+    });
     final netLevel =
         ref.watch(cloudNetworkLevelProvider).value ??
         ref.read(networkCostProvider).current;
@@ -257,6 +264,21 @@ class _CloudPageState extends ConsumerState<CloudPage> {
       focusNode: _escLayer,
       child: page,
     );
+  }
+
+  /// The account answers again: a folder that failed with no row is read again.
+  /// Rows on screen stay as they are, with their own retry.
+  void _readEmptyFolderAgain(String kind, String uid) {
+    final browser = folderBrowseControllerProvider(kind);
+    if (!ref.read(browser.exists)) return;
+    final state = ref.read(browser);
+    if (state.accountUid == uid &&
+        !state.loading &&
+        state.folders.isEmpty &&
+        state.files.isEmpty &&
+        (state.error != null || state.offline)) {
+      unawaited(ref.read(browser.notifier).refresh());
+    }
   }
 
   Widget _body(
