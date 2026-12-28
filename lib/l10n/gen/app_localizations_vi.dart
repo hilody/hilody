@@ -216,6 +216,9 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get appMinimisedCloseAll => 'Đóng tất cả';
+
+  @override
   String get scanSetupWelcomeTitle => 'Chào mừng đến Hilody';
 
   @override

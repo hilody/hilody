@@ -165,6 +165,7 @@
       }
     }
   },
+  "appMinimisedCloseAll": "Close all",
   "scanSetupWelcomeTitle": "Welcome to Hilody",
   "scanSetupWelcomeSubtitle": "A few basics to set up. You can change them in Settings at any time.",
   "scanSetupPermissionsTitle": "Permissions",

@@ -6,11 +6,12 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
+import '../../ai/ui/chat_header_title.dart';
 import '../../platform/state/edge_to_edge_provider.dart';
 import '../state/minimised_items.dart';
 import 'minimised_look.dart';
 
-/// Shows the open things as cards over the whole app. Does nothing while
+/// Shows the minimised things as cards over the whole app. Does nothing while
 /// something already lies over the route of [context].
 void showMinimisedCards(
   BuildContext context, {
@@ -20,7 +21,8 @@ void showMinimisedCards(
   // Taken now: the cards' route is not below the host in the tree.
   final reach = minimisedReachOf(context);
   final scheme = Theme.of(context).colorScheme;
-  final route = RawDialogRoute<void>(
+  // Its result is what a card asks to have opened.
+  final route = RawDialogRoute<VoidCallback>(
     barrierColor: KModalScrim.of(scheme, KModalScrim.deep),
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
     transitionDuration: MediaQuery.disableAnimationsOf(context)
@@ -31,7 +33,13 @@ void showMinimisedCards(
         FadeTransition(opacity: animation, child: child),
   );
   unawaited(
-    Navigator.of(context, rootNavigator: true).push(route).whenComplete(() {
+    Navigator.of(context, rootNavigator: true).push(route).then((open) {
+      // Opened after the pop, and the focus stays with what was opened: a
+      // frame later the button would take it from there.
+      if (open != null) {
+        open();
+        return;
+      }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (returnFocus.context?.mounted == true &&
             returnFocus.canRequestFocus) {
@@ -52,7 +60,8 @@ class _Cards extends ConsumerStatefulWidget {
 }
 
 class _CardsState extends ConsumerState<_Cards> {
-  /// The last items there were: a card that is going is drawn to the end.
+  /// What the cards show, newest last, in the order they opened with: a card
+  /// that moved under the finger would have the wrong thing closed.
   var _items = const <MinimisedItem>[];
 
   ModalRoute<Object?>? _route;
@@ -82,19 +91,40 @@ class _CardsState extends ConsumerState<_Cards> {
   }
 
   void _open(MinimisedKind kind) {
+    final route = _route;
+    if (route == null || !route.isCurrent) return;
+    route.navigator!.pop<VoidCallback>(() => openMinimised(widget.reach, kind));
+  }
+
+  void _close(MinimisedKind kind) => closeMinimised(widget.reach, kind);
+
+  void _closeAll() {
     if (_route?.isCurrent != true) return;
+    final kinds = [for (final item in _items) item.kind];
     _leave();
-    openMinimised(widget.reach, kind);
+    kinds.forEach(_close);
+  }
+
+  /// Follows the list for what the cards say and for which are gone, never
+  /// for its order. The last cards are drawn to the end while the route goes.
+  void _follow(List<MinimisedItem> items) {
+    final now = items.where((i) => i.minimised).toList();
+    if (now.isEmpty || _route?.isActive == false) return;
+    _items = [
+      for (final old in _items) ...now.where((i) => i.kind == old.kind),
+      ...now.where((i) => !_items.any((old) => old.kind == i.kind)),
+    ];
   }
 
   @override
   Widget build(BuildContext context) {
     ref.listen(minimisedItemsProvider, (_, next) {
-      if (next.isEmpty) _leave();
+      if (!next.any((i) => i.minimised)) _leave();
     });
-    final items = ref.watch(minimisedItemsProvider);
-    if (items.isNotEmpty) _items = items;
+    _follow(ref.watch(minimisedItemsProvider));
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
+    final title = l10n.appMinimisedOpen(_items.length);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         statusBarIconBrightness: Brightness.light,
@@ -104,41 +134,70 @@ class _CardsState extends ConsumerState<_Cards> {
             ? Brightness.light
             : null,
       ),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(KSpace.x4),
-          // Nothing here but the title and the cards takes a touch: the rest
-          // is the ground, which closes.
-          child: Column(
-            children: [
-              Material(
-                type: MaterialType.transparency,
-                child: Text(
-                  AppLocalizations.of(context).appMinimisedOpen(_items.length),
-                  textAlign: TextAlign.center,
-                  // The ground is near black in both themes.
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    color: Colors.white,
+      child: Semantics(
+        scopesRoute: true,
+        namesRoute: true,
+        explicitChildNodes: true,
+        label: title,
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(KSpace.x4),
+            // Nothing here but the title, its button and the cards takes a
+            // touch: the rest is the ground, which closes.
+            child: Column(
+              children: [
+                // The ground is near black in both themes.
+                Material(
+                  type: MaterialType.transparency,
+                  child: Column(
+                    children: [
+                      Text(
+                        title,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: Colors.white,
+                        ),
+                      ),
+                      if (_items.length > 1)
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            foregroundColor: Colors.white,
+                          ),
+                          onPressed: _closeAll,
+                          child: Text(l10n.appMinimisedCloseAll),
+                        ),
+                    ],
                   ),
                 ),
-              ),
-              const Spacer(),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: KLayout.dialog),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final item in _items)
-                      _Card(
-                        key: ValueKey(item.id),
-                        item: item,
-                        onOpen: () => _open(item.kind),
-                        onClose: () => closeMinimised(widget.reach, item.kind),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: KLayout.dialog,
                       ),
-                  ],
+                      // Too many to fit: it opens at the newest.
+                      child: SingleChildScrollView(
+                        reverse: true,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: KSpace.x2,
+                          children: [
+                            for (final item in _items)
+                              _Card(
+                                key: ValueKey((item.kind, item.id)),
+                                item: item,
+                                onOpen: () => _open(item.kind),
+                                onClose: () => _close(item.kind),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -146,7 +205,7 @@ class _CardsState extends ConsumerState<_Cards> {
   }
 }
 
-class _Card extends StatelessWidget {
+class _Card extends ConsumerWidget {
   const _Card({
     super.key,
     required this.item,
@@ -159,9 +218,14 @@ class _Card extends StatelessWidget {
   final VoidCallback onClose;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final gone = item.status == MinimisedStatus.gone;
+    var detail = minimisedDetail(l10n, item);
+    // The chat with nothing to report is told apart by its conversation.
+    if (detail == null && item.kind == MinimisedKind.chat) {
+      final title = chatStoredTitleOf(ref).trim();
+      if (title.isNotEmpty) detail = title;
+    }
     final close = minimisedCloseLabel(l10n, item.kind);
     return KSwipeActions.remove(
       label: close,
@@ -191,9 +255,11 @@ class _Card extends StatelessWidget {
                   Expanded(
                     child: KKeptDetailLine(
                       minimisedName(l10n, item),
-                      detail: minimisedDetail(l10n, item),
-                      // A host keeps its end, a sentence its start.
-                      keepDetailEnd: !gone,
+                      detail: detail,
+                      // A host keeps its end, a sentence or a title its start.
+                      keepDetailEnd:
+                          item.kind == MinimisedKind.web &&
+                          item.status != MinimisedStatus.gone,
                     ),
                   ),
                   KIconButton(

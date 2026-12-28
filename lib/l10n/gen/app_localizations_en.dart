@@ -224,6 +224,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get appMinimisedCloseAll => 'Close all';
+
+  @override
   String get scanSetupWelcomeTitle => 'Welcome to Hilody';
 
   @override

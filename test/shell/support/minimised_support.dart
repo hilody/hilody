@@ -80,6 +80,7 @@ class MinimisedRig {
     double width, {
     bool song = true,
     bool edgeToEdge = false,
+    String chatTitle = '',
   }) async {
     final web = FakeWebViewPlatform.install();
     final app = await pumpOverTabs(
@@ -96,6 +97,9 @@ class MinimisedRig {
       ],
     );
     final container = app.container;
+    if (chatTitle.isNotEmpty) {
+      container.read(fakeChatTitlesProvider.notifier).set(1, chatTitle);
+    }
     unawaited(container.read(smallPlayerProvider.notifier).set(style));
     unawaited(container.read(bubbleHideAfterProvider.notifier).set(0));
     unawaited(

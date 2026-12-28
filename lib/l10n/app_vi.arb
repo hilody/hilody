@@ -69,6 +69,7 @@
   "appMinimisedShowCards": "Xem thẻ",
   "appMinimisedOpen": "{count} mục đang mở",
   "appMinimisedCount": "{count} mục đang thu nhỏ",
+  "appMinimisedCloseAll": "Đóng tất cả",
   "scanSetupWelcomeTitle": "Chào mừng đến Hilody",
   "scanSetupWelcomeSubtitle": "Thiết lập vài thứ cơ bản. Đổi lại được trong Cài đặt bất cứ lúc nào.",
   "scanSetupPermissionsTitle": "Quyền truy cập",

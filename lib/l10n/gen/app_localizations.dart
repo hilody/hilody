@@ -446,6 +446,12 @@ abstract class AppLocalizations {
   /// **'{count} items minimised'**
   String appMinimisedCount(int count);
 
+  /// No description provided for @appMinimisedCloseAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Close all'**
+  String get appMinimisedCloseAll;
+
   /// No description provided for @scanSetupWelcomeTitle.
   ///
   /// In en, this message translates to:

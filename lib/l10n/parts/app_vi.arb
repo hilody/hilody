@@ -66,5 +66,6 @@
   "appMinimisedLabelDetail": "{name}, {detail}, đang thu nhỏ",
   "appMinimisedShowCards": "Xem thẻ",
   "appMinimisedOpen": "{count} mục đang mở",
-  "appMinimisedCount": "{count} mục đang thu nhỏ"
+  "appMinimisedCount": "{count} mục đang thu nhỏ",
+  "appMinimisedCloseAll": "Đóng tất cả"
 }

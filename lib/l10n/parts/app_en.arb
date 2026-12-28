@@ -111,5 +111,6 @@
   "appMinimisedOpen": "{count, plural, =1{1 item open} other{{count} items open}}",
   "@appMinimisedOpen": {"placeholders": {"count": {"type": "int"}}},
   "appMinimisedCount": "{count} items minimised",
-  "@appMinimisedCount": {"placeholders": {"count": {"type": "int"}}}
+  "@appMinimisedCount": {"placeholders": {"count": {"type": "int"}}},
+  "appMinimisedCloseAll": "Close all"
 }

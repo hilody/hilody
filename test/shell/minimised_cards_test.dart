@@ -3,13 +3,21 @@ import 'dart:async';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview_platform_interface/flutter_inappwebview_platform_interface.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/ai/state/chat_view/composer_draft.dart';
+import 'package:hilody/src/ai/ui/chat_page_mobile.dart';
 import 'package:hilody/src/playback/domain/small_player.dart';
 import 'package:hilody/src/playback/ui/mini_player.dart';
 import 'package:hilody/src/screens/plugins/common/plugin_icon.dart';
+import 'package:hilody/src/shell/state/chat_place.dart';
+import 'package:hilody/src/shell/state/minimised_items.dart';
+import 'package:hilody/src/shell/ui/minimised_button.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../ai/ui/support/chat_ui_support.dart';
 import '../support/icon_button_finders.dart';
 import 'support/bubble_support.dart';
 import 'support/minimised_support.dart';
@@ -64,6 +72,26 @@ void _expectStillMinimised(MinimisedRig rig) {
   expect(_title, findsNothing);
   expect(hitButton, findsOneWidget);
   expect(rig.web.views.single.disposed, isFalse);
+}
+
+final _two = find.text('2 items open');
+
+/// The card that says [name].
+Finder _cardOf(String name) => find.ancestor(
+  of: find.textContaining(name).hitTestable(),
+  matching: find.byType(KSwipeActions),
+);
+
+/// A minimised web page, then a minimised chat.
+Future<MinimisedRig> _pumpBoth(
+  WidgetTester tester, {
+  SmallPlayer style = SmallPlayer.card,
+  String chatTitle = '',
+}) async {
+  final rig = await MinimisedRig.pump(tester, style, 400, chatTitle: chatTitle);
+  await rig.openMinimised();
+  await rig.minimiseChat();
+  return rig;
 }
 
 void main() {
@@ -191,20 +219,6 @@ void main() {
     await rig.end();
   });
 
-  testWidgets('after ✕ a tap where the card was opens nothing', (tester) async {
-    final rig = await _pump(tester);
-    await _hold(tester);
-    final card = tester.getCenter(_line);
-    await tester.tap(byIconButton(_close));
-    // The page is still ending and the card still fading.
-    await tester.pump();
-    await tester.tapAt(card);
-    await settleFrames(tester);
-    _expectClosed(rig);
-    expect(rig.web.views, hasLength(1));
-    await rig.end();
-  });
-
   testWidgets('two quick holds make one route', (tester) async {
     final rig = await _pump(tester);
     final button = tester.widget<KIconButton>(hitButton);
@@ -288,9 +302,16 @@ void main() {
         400,
         edgeToEdge: edgeToEdge,
       );
+      tester.view.padding = const FakeViewPadding(bottom: 48);
+      tester.view.viewPadding = const FakeViewPadding(bottom: 48);
       await rig.openMinimised(webHome);
       await _hold(tester);
       expect(Theme.of(tester.element(_title)).brightness, Brightness.light);
+      // What the system is told, read in the strip under the safe area.
+      expect(
+        SystemChrome.latestStyle?.systemNavigationBarIconBrightness,
+        icons,
+      );
       final region = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
         find
             .ancestor(
@@ -303,6 +324,217 @@ void main() {
       await rig.end();
     });
   }
+
+  for (final style in SmallPlayer.values) {
+    for (final (kind, name) in [
+      (MinimisedKind.web, 'music.example.com'),
+      (MinimisedKind.chat, 'AI chat'),
+    ]) {
+      testWidgets('${style.name}: a tap on the ${kind.name} card of two opens '
+          'it, and the button leaves the focus there', (tester) async {
+        final rig = await _pumpBoth(tester, style: style);
+        await _hold(tester);
+        expect(_two, findsOneWidget);
+        expect(_line, findsNWidgets(2));
+
+        await tester.tap(_cardOf(name));
+        await settleFrames(tester);
+        expect(_two, findsNothing);
+        expect(
+          kind == MinimisedKind.web
+              ? webPageFinder
+              : find.byType(ChatPageMobile),
+          findsOneWidget,
+        );
+        expect(focusInButton, isFalse);
+        expect(rig.web.views.single.disposed, isFalse);
+        await rig.end();
+      });
+    }
+
+    for (final swipe in [false, true]) {
+      for (final (kind, name, close, other) in [
+        (MinimisedKind.web, 'music.example.com', _close, 'Close chat'),
+        (MinimisedKind.chat, 'AI chat', 'Close chat', _close),
+      ]) {
+        final way = swipe ? 'a swipe' : '✕';
+        testWidgets('${style.name}: $way on the ${kind.name} card of two '
+            'leaves the other', (tester) async {
+          final rig = await _pumpBoth(tester, style: style);
+          await _hold(tester);
+          if (swipe) {
+            await tester.drag(_cardOf(name), const Offset(-300, 0));
+          } else {
+            await tester.tap(byIconButton(close));
+          }
+          await settleFrames(tester);
+          expect(_title, findsOneWidget);
+          expect(_line, findsOneWidget);
+          expect(find.text('Close all'), findsNothing);
+          expect(rig.kinds, [
+            kind == MinimisedKind.web ? MinimisedKind.chat : MinimisedKind.web,
+          ]);
+          expect(rig.web.views.single.disposed, kind == MinimisedKind.web);
+
+          // The last ✕ closes the stack.
+          await tester.tap(byIconButton(other));
+          await settleFrames(tester);
+          expect(_title, findsNothing);
+          expect(buttonSlot, findsNothing);
+          await rig.end();
+        });
+      }
+    }
+
+    testWidgets('${style.name}: Close all closes both', (tester) async {
+      final rig = await _pumpBoth(tester, style: style);
+      await _hold(tester);
+      await tester.tap(find.text('Close all'));
+      await settleFrames(tester);
+      expect(_two, findsNothing);
+      expect(buttonSlot, findsNothing);
+      expect(rig.kinds, isEmpty);
+      expect(rig.web.views.single.disposed, isTrue);
+      await rig.end();
+    });
+  }
+
+  testWidgets('one card has no Close all', (tester) async {
+    final rig = await _pump(tester);
+    await _hold(tester);
+    expect(find.text('Close all'), findsNothing);
+    await rig.end();
+  });
+
+  testWidgets('the chat card says the name of its conversation', (
+    tester,
+  ) async {
+    final rig = await _pumpBoth(tester, chatTitle: 'Road trip');
+    await _hold(tester);
+    expect(find.textContaining('Road trip'), findsOneWidget);
+    await rig.end();
+  });
+
+  testWidgets('the list turns round while the cards are open: no card moves, '
+      'and ✕ closes the thing it is on', (tester) async {
+    final rig = await _pumpBoth(tester);
+    await _hold(tester);
+    expect(rig.kinds, [MinimisedKind.web, MinimisedKind.chat]);
+    final web = tester.getRect(_cardOf('music.example.com'));
+    final chat = tester.getRect(_cardOf('AI chat'));
+    expect(web.bottom + 8, chat.top);
+
+    // The web page is brought forward and back: the list now ends with it.
+    final items = rig.app.container.read(minimisedItemsProvider.notifier);
+    final page = rig.app.container.read(minimisedItemsProvider).first;
+    items.setWebPage((
+      kind: page.kind,
+      id: page.id,
+      name: page.name,
+      detail: page.detail,
+      status: page.status,
+      minimised: false,
+    ));
+    items.setWebPage(page);
+    await settleFrames(tester);
+    expect(rig.kinds, [MinimisedKind.chat, MinimisedKind.web]);
+    expect(tester.getRect(_cardOf('music.example.com')), web);
+    expect(tester.getRect(_cardOf('AI chat')), chat);
+
+    await tester.tap(byIconButton('Close chat'));
+    await settleFrames(tester);
+    expect(rig.kinds, [MinimisedKind.web]);
+    expect(rig.web.views.single.disposed, isFalse);
+    await rig.end();
+  });
+
+  testWidgets('Back at Home with only a chat leaves the app and closes '
+      'nothing', (tester) async {
+    final rig = await MinimisedRig.pump(tester, SmallPlayer.card, 400);
+    await rig.minimiseChat();
+    final platform = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        platform.add(call.method);
+        return null;
+      },
+    );
+    await tester.binding.handlePopRoute();
+    await settleFrames(tester);
+    expect(platform, contains('SystemNavigator.pop'));
+    expect(rig.kinds, [MinimisedKind.chat]);
+    expect(rig.app.container.read(chatPlaceProvider), ChatPlace.minimised);
+    await rig.end();
+  });
+
+  testWidgets('the cards are a route with their title as its name', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final rig = await _pumpBoth(tester);
+    await _hold(tester);
+    expect(
+      find.semantics.byPredicate((node) {
+        final data = node.getSemanticsData();
+        return data.label == '2 items open' &&
+            data.flagsCollection.namesRoute &&
+            data.flagsCollection.scopesRoute;
+      }),
+      findsOne,
+    );
+    semantics.dispose();
+    await rig.end();
+  });
+
+  // Without the app around them: at this size and text scale only the cards
+  // are on trial.
+  testWidgets('two cards fit 320 × 480 at 200 % text', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 480);
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final container = ProviderContainer(
+      overrides: chatUiOverrides(session: FakeChatSession()),
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: buildHilodyTheme(brightness: Brightness.light),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const KMorphSheet(
+            behind: Scaffold(body: Center(child: MinimisedButton())),
+          ),
+        ),
+      ),
+    );
+    container.read(minimisedItemsProvider.notifier).setWebPage((
+      kind: MinimisedKind.web,
+      id: 'id',
+      name: 'A very long name of a page ' * 4,
+      detail: 'music.example.com',
+      status: MinimisedStatus.idle,
+      minimised: true,
+    ));
+    container.read(chatPlaceProvider.notifier).leaveBehind();
+    container
+        .read(composerDraftProvider.notifier)
+        .set(const TextEditingValue(text: 'hello'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(MinimisedButton));
+    await tester.pumpAndSettle();
+    expect(find.text('2 items open'), findsOneWidget);
+    expect(find.text('Close all'), findsOneWidget);
+    expect(byIconButton(_close).hitTestable(), findsOneWidget);
+    expect(byIconButton('Close chat').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    // The button's name may still be timing out.
+    await tester.pumpWidget(const SizedBox());
+  });
 
   for (final (title, long) in [('NCT', false), ('A very long ' * 8, true)]) {
     testWidgets('393 wide, the card keeps the end of the host (long name '
