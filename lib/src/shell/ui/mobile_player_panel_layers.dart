@@ -64,8 +64,7 @@ class PanelSurfaceLayer extends StatelessWidget {
                     rect: rect,
                     child: IgnorePointer(
                       child: CoverTintBackground(
-                        palette: tint.palette,
-                        loading: tint.loading,
+                        palette: null,
                         base: veilColor,
                         blendedAlpha: veil,
                         child: const SizedBox.expand(),

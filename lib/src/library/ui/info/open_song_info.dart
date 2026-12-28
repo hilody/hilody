@@ -89,7 +89,6 @@ Future<void> showSongInfo(
   if (open != null && open.isActive) {
     if (open.isCurrent) return;
     // Its menu goes with it, or Back would stop there later.
-    _closeOpenMenu?.call();
     open.navigator?.removeRoute(open);
   }
   final navigator = Navigator.of(context, rootNavigator: true);

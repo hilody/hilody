@@ -73,7 +73,7 @@ class KFloatingBlock extends StatelessWidget {
                 // The ground alone is cut: [child] may paint outside. Touches
                 // are the Material's, so a cut corner takes none.
                 Positioned.fill(
-                  child: IgnorePointer(
+                  child: IgnorePointer(ignoring: false,
                     child: ClipRRect(
                       borderRadius: borderRadius,
                       child: CoverTintBackground(

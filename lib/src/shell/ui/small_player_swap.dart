@@ -121,7 +121,6 @@ class _FlightState extends ConsumerState<SmallPlayerSwapFlight>
               from: () => flight.frame,
               to: () => swap.rectsOf(flight.to)?.frame,
               builder: (context, rect, t) => KFloatingBlock(
-                tint: tint,
                 borderRadius: BorderRadius.lerp(
                   card ? _pillRadius : KRadius.floating,
                   card ? KRadius.floating : _pillRadius,

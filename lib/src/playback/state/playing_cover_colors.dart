@@ -138,7 +138,7 @@ final playingCoverTintProvider =
     Provider<({List<Color>? palette, bool loading})>((ref) {
       final cover = ref.watch(playingCoverColorsProvider);
       final last = ref.read(_lastPaletteProvider);
-      if (!cover.isPending) last.palette = cover.palette;
+      last.palette = cover.palette;
       return (palette: last.palette, loading: cover.isPending);
     });
 

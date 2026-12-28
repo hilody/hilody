@@ -106,7 +106,7 @@ class _CoverSwiperState extends State<CoverSwiper>
   }
 
   void _start(DragStartDetails d) {
-    _lockedDrag = _isLocked || _atSystemEdge(d);
+    _lockedDrag = _isLocked;
     if (_lockedDrag) return;
     final width = context.size?.width ?? 1;
     if (widget.step case final step?) {
