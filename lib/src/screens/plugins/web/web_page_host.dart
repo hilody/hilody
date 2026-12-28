@@ -139,7 +139,7 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
   var _arriving = false;
 
   bool get _hasPage => _session != null || _dead != null;
-  bool get _minimised => _phase == KMorphPhase.strip;
+  bool get _minimised => _phase == KMorphPhase.minimised;
 
   /// Counts what was asked of the page: a newer one wins.
   var _run = 0;
@@ -270,7 +270,7 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
       _phase = phase;
       if (phase != KMorphPhase.moving) _arriving = false;
       // The page may have signed in or out; the app is in sight again.
-      if (phase == KMorphPhase.strip) ref.invalidate(siteCookiesProvider);
+      if (phase == KMorphPhase.minimised) ref.invalidate(siteCookiesProvider);
     });
     _report();
   }
@@ -630,13 +630,11 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
           behind: widget.child,
           onPhase: _onPhase,
           page: _hasPage ? WebPageView._(this) : null,
-          strip: widget.canMinimise && _hasPage
-              ? Center(
-                  child: PluginIcon(
-                    installId: _installId,
-                    kind: PluginKind.streaming,
-                    dimension: 28,
-                  ),
+          icon: widget.canMinimise && _hasPage
+              ? PluginIcon(
+                  installId: _installId,
+                  kind: PluginKind.streaming,
+                  dimension: 28,
                 )
               : null,
           onClosing: () => unawaited(_leave()),

@@ -57,6 +57,20 @@ class FakeOpener implements LinkOpener {
   }
 }
 
+/// Where the page shrinks to in a test shell; a tap opens it again.
+class MinimisedPlace extends StatelessWidget {
+  const MinimisedPlace({super.key});
+
+  @override
+  Widget build(BuildContext context) => KMorphTarget(
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: WebPageHost.of(context).expand,
+      child: const SizedBox.square(dimension: 56),
+    ),
+  );
+}
+
 /// The page over a plain page under [WebPageHost], driven through the fake
 /// engine.
 class WebRig {
@@ -170,7 +184,7 @@ class WebRig {
                 ? Column(
                     children: [
                       Expanded(child: child),
-                      const KMorphStrip(),
+                      const MinimisedPlace(),
                     ],
                   )
                 : child,

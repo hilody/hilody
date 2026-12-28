@@ -285,7 +285,7 @@ void main() {
     await rig.settle();
     expect(rig.screenOpen, isTrue);
 
-    await tester.tap(find.byType(KMorphStrip));
+    await tester.tap(find.byType(MinimisedPlace));
     await rig.settle();
 
     expect(_barHeight(tester), 56);
