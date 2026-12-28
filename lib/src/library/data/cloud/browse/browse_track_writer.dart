@@ -21,6 +21,7 @@ import '../../edits/track_edits_store.dart';
 import '../../membership/membership_writes.dart';
 import '../../membership/saved_item_writes.dart';
 import '../../playlists/playlist_repository.dart';
+import '../../scan/scan_writer.dart' show uneditedStandIn;
 import '../../scan/track_row_builder.dart';
 import '../cloud_accounts_query.dart';
 import '../cloud_cover_ref_import.dart';
@@ -1079,8 +1080,7 @@ class BrowseTrackWriter {
                 now,
                 rules,
                 overrideFields: fields,
-                editedDescription:
-                    edit is UsableTrackEdit && edit.editsDescription,
+                edit: edit is UsableTrackEdit ? edit : null,
               )
             : buildCloudItemRow(
                 item,
@@ -1284,11 +1284,17 @@ class BrowseTrackWriter {
     int now,
     LibraryReadRules? rules, {
     TagFields? overrideFields,
-    required bool editedDescription,
+    required UsableTrackEdit? edit,
   }) {
+    // As a scan names a file it has not read.
+    final listed = listedFields(
+      title: item.listedTitle,
+      artist: item.listedArtist,
+      durationMs: item.listedDuration?.inMilliseconds,
+    );
     return buildSnapshotRow(
       overrideFields: overrideFields,
-      editedDescription: editedDescription,
+      editedDescription: edit?.editsDescription ?? false,
       sourceId: source.id,
       sourceUid: source.uid,
       locator: item.locator,
@@ -1300,6 +1306,7 @@ class BrowseTrackWriter {
       now: now,
       readRules: rules,
       tagsVersion: 0,
+      standIn: edit == null ? listed : uneditedStandIn(listed, edit.edits),
     );
   }
 
@@ -1366,6 +1373,57 @@ class BrowseTrackWriter {
       accountUid,
       ordered,
       maxRefs: maxRefs,
+    );
+    _importListedCovers(
+      outcome.sourceId,
+      accountUid,
+      ordered,
+      // Never one request for each of many songs: the rest are asked when
+      // played, or by the pass over the Library.
+      maxRefs: maxRefs ?? maxBrowseEnsureCoverImports,
+    );
+  }
+
+  void _importListedCovers(
+    int sourceId,
+    String accountUid,
+    List<CloudSongItem> items, {
+    required int maxRefs,
+  }) {
+    final coverImport = sidecarCovers;
+    if (coverImport == null || providerFor == null && useProvider == null) {
+      return;
+    }
+    final locators = [
+      for (final item in items)
+        if (item.listedCover &&
+            item.coverLocator == null &&
+            item.serverTags?.coverRef == null)
+          item.locator,
+    ].take(maxRefs).toList();
+    if (locators.isEmpty) return;
+    // Refused once (a rate limit, the network): the rest would be too.
+    var refused = false;
+    unawaited(
+      _withProvider(
+        accountUid,
+        'listed cover import provider lookup failed',
+        (provider) =>
+            _loadEach(locators, 'listed cover import failed', (locator) async {
+              if (refused) return;
+              try {
+                await coverImport.loadListed(
+                  sourceId,
+                  locator,
+                  provider,
+                  CancelToken(),
+                );
+              } on SourceError catch (e) {
+                refused = true;
+                _log.fine('listed cover import stopped (${e.kind.name})');
+              }
+            }),
+      ),
     );
   }
 

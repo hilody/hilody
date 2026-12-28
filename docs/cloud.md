@@ -159,9 +159,29 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   scan has listed whole is browsed at the source as before, and one list never
   mixes the two.
 
+  **Rows of a folder page.** A file with a row in `tracks` shows that row's title
+  (file name when blank), artist, duration and cover, also before its tags are
+  read. While the page is open, writes to `tracks` are gathered for a second and
+  the rows shown are read again from the database: the source is not asked, and
+  the list and its place stay.
+
+  A file without a row shows `listedTitle`, `listedArtist` and `listedDuration`
+  of its listing; playing or queueing it writes them into an unread row
+  (`tags_version` 0), as a scan does, so the tags are still read. With
+  `listedCover` a row on screen with no local artwork and no `cover_key` of its
+  own asks `fetchCover(locator)` through `cloudBrowseCoverProvider`:
+  `BrowseCoverCache.maxFileFetches` at a time. A request already sent runs to
+  its end when its row leaves and keeps its place until then. No cover is
+  remembered for the session, and after a limit the account is not asked until
+  its pause is over.
+
   A list read again (at the source) that stops before it has a row, on a limit,
-  an error, no network or the page limit, keeps the rows it showed and says why;
-  only the end of the folder empties it.
+  an error that may pass (`keepsRowsOn`), no network or the page limit, keeps the
+  rows it showed and says why; only the end of the folder empties it. A refused
+  or unreadable sign-in and `notFound` at the first page still replace it.
+
+  A failed account status of such an error does not replace a folder page that
+  searches, is below the root or shows rows: the account's strip stands over it.
 
   With `busyTexts` the strip also shows when a next page is limited (the footer
   then says nothing), its retry is locked while `SourceError.retryAfter` counts
@@ -198,7 +218,7 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
 
   | Opens and gives back | Borrows |
   |---|---|
-  | `cloudStorageProvider` | browse lookup (until the runner's call ends), `BrowseTrackWriter` cover imports (`OneShotStorageLookup.use`), folder picker (one level) |
+  | `cloudStorageProvider` | browse and file cover lookups (until the call ends), `BrowseTrackWriter` cover imports (`OneShotStorageLookup.use`), folder picker (one level) |
   | `CloudAccountSessions` (one per account) | a playback stream until it ends, `CloudTrackBytes` until the body is closed (a body nobody listens to: `ProxyLimits.openDeadline`), lyrics, song refresh, sidecar cover on play |
   | add, edit, `addSignedIn`, `signInAgain` (`openCheck`) | the login check and probes, which may outlive their 10 s limit |
   | `remove` (`openAccount`, to sign out) | nothing: a sign out that hangs loses its connection |
@@ -483,6 +503,20 @@ For a source with `CloudSourceTraits.loginInKeyring`; Subsonic and WebDAV keep
   stored `cover_src`,
   playback start imports the sidecar cover on demand via the shared
   `cloudSidecarCoverImportProvider`. WebDAV never refreshes tags on demand.
+- **The source's small picture:** a browsed song with `listedCover`, when it is
+  browsed for the Library or the queue (at most `maxBrowseEnsureCoverImports` at
+  once) or played (`ThumbnailProvider`), has `fetchCover` of its own locator
+  stored as `cover_key` (`CloudSidecarCoverImport.loadListed`). `tracks.cover_scan_version`
+  remembers the answer, "none" too: `cloudThumbnailBeforePass` while the file's
+  cover pass is due (a picture in the file then replaces it),
+  `cloudThumbnailAsked` after. A source without the mark is never asked about a
+  song there: a WebDAV `fetchCover` of a song reads the whole file.
+  After each sync pass, Library songs that were read and have no picture are
+  asked too, one at a time and at most `maxListedCoversPerPass` a pass
+  (`loadMissingListed`), so songs read earlier get one without a new tag read,
+  also in an account with no Library folder; a refused request (rate limit,
+  network) ends the pass, or the covers of a browse, and the next one goes on.
+  It runs only when the sync may use the network.
 - **`CloudLyrics` (`lib/src/library/domain/cloud/cloud_lyrics.dart`, `cloud_lyrics_impl.dart`):**
   `CloudLyricsImpl` (`cloudLyricsServiceProvider` -> `cloudLyricsProvider`) calls
   `StorageProvider.fetchLyrics` (Subsonic or WebDAV `.lrc`), keeps 512-entry
@@ -655,8 +689,11 @@ Code: `hilody-cloud/packages/hilody_source_api/lib/src/cloud/browse/`,
   `cloudArtistDetailProvider`, `cloudPlaylistDetailProvider`), folder, cover
   (`cloudBrowseCoverProvider`, `cloudLocalCoverKeyProvider` via
   `localLibraryCoverKeyLookupProvider`, never watching `tracks`), and search
-  (`CloudSearchController`, 300 ms debounce; offline local filter via
-  `filterListedFolderEntries` when `!supportsServerSearch`; `loadMore` errors
+  (`CloudSearchController`, 300 ms debounce; when `!supportsServerSearch` it
+  searches on the device, also offline: `filterListedFolderEntries` over the
+  entries listed in the session, then the account's Library songs (at most
+  500) by the filter every song list uses (`songListWhere`: title, artist,
+  album), one row per locator; `loadMore` errors
   keep hits + `nextPageToken` with `loadMoreError`/`loadMoreOffline`) are
   `autoDispose` and cancel `CancelToken` on dispose. So are the families in
   `viewed_cloud_account.dart`; the three in `cloud_browse_services.dart` stay

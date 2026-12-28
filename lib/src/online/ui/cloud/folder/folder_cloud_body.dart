@@ -722,6 +722,8 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
         accountName: account.name,
         listKey: listKey,
         song: cloudSongForBrowsedFile(file),
+        // A cover read while the page is open is looked up again.
+        localCoverKey: file.coverKey,
         showAlbum: false,
         onPlay: () => unawaited(
           playCloudSongs(
