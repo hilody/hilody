@@ -13,7 +13,7 @@ import 'package:hilody/src/library/domain/cloud/browse/browse_result.dart';
 import 'package:hilody/src/online/online_extension.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
-import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/database.dart' hide TrackEdits;
 import 'package:hilody/src/database/remote_library_folders.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/data/cloud/browse/account_browse_runner.dart';
@@ -23,6 +23,7 @@ import 'package:hilody/src/library/data/cloud/cloud_cover_ref_import.dart';
 import 'package:hilody/src/library/data/cloud/cloud_row_builder.dart';
 import 'package:hilody/src/library/data/cloud/cloud_song_refresh.dart';
 import 'package:hilody/src/library/data/cloud/cloud_sidecar_cover_import.dart';
+import 'package:hilody/src/library/data/edits/track_edits_store.dart';
 import 'package:hilody/src/library/data/scan/library_passes.dart'
     as library_passes;
 import 'package:hilody/src/library/data/scan/native_cover_import.dart';
@@ -30,6 +31,7 @@ import 'package:hilody/src/library/domain/cloud/remote_revision.dart';
 import 'package:hilody/src/library/domain/scan/album_grouping.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/library/domain/tags/extra_tags.dart';
+import 'package:hilody/src/library/domain/tags/track_edits.dart';
 import 'package:hilody/src/library/state/cloud/browse/browse_track_writer_provider.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart'
     show SourceError, SourceErrorKind, StorageProvider, cloudStorageProvider;
@@ -362,6 +364,30 @@ void main() {
         ('Listed Title', 'Listed Artist', 61000, 0, null),
       );
     });
+
+    test(
+      'an artist the user blanked is not filled in from the listing',
+      () async {
+        await upsertTrackEdit(
+          db,
+          trackUid: trackUid(webDavUid, 'Loose/blank.mp3'),
+          edits: TrackEdits({TrackEditField.artist: null}),
+          sourceKind: TrackEditSourceKind.file,
+          now: 1,
+        );
+        await writer.ensureTrack(webDavUid, [
+          const CloudSongItem(
+            accountUid: webDavUid,
+            locator: 'Loose/blank.mp3',
+            relPath: 'Loose/blank.mp3',
+            listedTitle: 'Listed Title',
+            listedArtist: 'Listed Artist',
+          ),
+        ]);
+        final row = (await allTracks()).single;
+        expect((row.title, row.artist), ('Listed Title', null));
+      },
+    );
 
     test('that file keeps the stored sidecars of its row', () async {
       await writer.ensureTrack(webDavUid, [
