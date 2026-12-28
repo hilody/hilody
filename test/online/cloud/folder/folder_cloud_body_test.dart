@@ -7,7 +7,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/library/domain/cloud/browse/browse_result.dart';
-import 'package:hilody/src/library/state/cloud/browse/cloud_browse_cover_providers.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_browse_lookup.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_browse_services.dart';
 import 'package:hilody/src/online/ui/states/online_clock.dart';
@@ -107,9 +106,6 @@ void main() {
             ),
           ),
       extraOverrides: [
-        localLibraryCoverLookupProvider.overrideWithValue(
-          (request, {cancel}) async => null,
-        ),
         cloudFileCoverProvider.overrideWithValue((uid, locator, cancel) async {
           asked.add(locator);
           return const Ok(null);
@@ -153,9 +149,6 @@ void main() {
         ),
       },
       extraOverrides: [
-        localLibraryCoverLookupProvider.overrideWithValue(
-          (request, {cancel}) async => null,
-        ),
         cloudFileCoverProvider.overrideWithValue((uid, locator, cancel) async {
           asked.add(locator);
           return const Ok(null);
