@@ -357,6 +357,19 @@ class CloudSyncController implements AccountSync {
     final s = _session(uid);
     final epoch = s.epoch;
     bool stopped() => _disposed || s.blocked || epoch != s.epoch;
+    // A pass in the background leaves a failed account marked until the server
+    // answers. One the user asked for shows its progress.
+    void publish(CloudSyncStatus value) {
+      if (background && s.status.phase == SyncPhase.failed) return;
+      _set(uid, value);
+    }
+
+    void answered() {
+      if (!stopped() && s.status.phase == SyncPhase.failed) {
+        _set(uid, const CloudSyncStatus(SyncPhase.idle));
+      }
+    }
+
     // Noted now: an edit of the account may drop this pass before it runs.
     if (full) {
       if (keys == null) {
@@ -390,13 +403,32 @@ class CloudSyncController implements AccountSync {
         if (s.retryAt?.isAfter(_now()) == true) return;
         s.running = cancel;
         final src = account.source;
+        // For a pass that lists nothing: one folder is asked, so that a server
+        // that is back is not left marked. A connect can answer from memory.
+        Future<void> askAfterFailure(String folder) async {
+          if (!background || s.status.phase != SyncPhase.failed) return;
+          final opener = connections();
+          final provider = opener.openAccount(src);
+          try {
+            final result = await (provider as RemoteScanProvider).probe(
+              folder,
+              cancel: cancel,
+            );
+            if (result is Ok) answered();
+          } finally {
+            unawaited(opener.giveBack(provider));
+          }
+        }
+
         final roots = LibraryFolders(
           (await liveRemoteLibraryFolders(db, src.id)).map((r) => r.folderKey),
         );
         if (stopped()) return;
         s.owed.retainAll(roots.keys);
         if (roots.keys.isEmpty && (await _counts(src.id)).pending == 0) {
-          _set(uid, const CloudSyncStatus(SyncPhase.noLibraryFolders));
+          await askAfterFailure('');
+          if (stopped()) return;
+          publish(const CloudSyncStatus(SyncPhase.noLibraryFolders));
           // Songs saved one by one have no folder and still want pictures.
           final pictures = coverThumbnails;
           if (pictures == null ||
@@ -417,8 +449,9 @@ class CloudSyncController implements AccountSync {
           // Wi-Fi may have arrived before this session was marked waiting.
           net = network();
           if (!net.allowed(allowMetered: allowMetered)) {
-            _set(
-              uid,
+            await askAfterFailure(roots.keys.firstOrNull ?? '');
+            if (stopped()) return;
+            publish(
               CloudSyncStatus(SyncPhase.waitingUnmetered, pending: pending),
             );
             return;
@@ -429,7 +462,7 @@ class CloudSyncController implements AccountSync {
         giveBack = () => opener.giveBack(provider);
         final runner = enrich(provider);
         if (!enrichOnly && roots.keys.isNotEmpty) {
-          _set(uid, const CloudSyncStatus(SyncPhase.checking));
+          publish(const CloudSyncStatus(SyncPhase.checking));
           final due = needsFullScan(
             readCursor(account.mount.scanCursor, roots),
             roots.keys,
@@ -455,8 +488,8 @@ class CloudSyncController implements AccountSync {
                 : keys,
             progress: (listed, written) {
               if (stopped() || cancel.isCancelled) return;
-              _set(
-                uid,
+              answered();
+              publish(
                 CloudSyncStatus(
                   SyncPhase.listing,
                   listed: listed,
@@ -466,6 +499,7 @@ class CloudSyncController implements AccountSync {
             },
           );
           if (!stopped()) {
+            answered();
             if (identical(s.pendingFull, everything)) s.pendingFull = null;
             s.owed.removeAll(everything != null ? roots.keys : owed);
           }
@@ -474,8 +508,7 @@ class CloudSyncController implements AccountSync {
         final before = await _counts(src.id);
         if (stopped()) return;
         if (s.paused) {
-          _set(
-            uid,
+          publish(
             CloudSyncStatus(SyncPhase.enrichPaused, pending: before.pending),
           );
           return;
@@ -483,8 +516,8 @@ class CloudSyncController implements AccountSync {
         if (before.pending > 0) {
           void progress(int done) {
             if (stopped() || s.paused || cancel.isCancelled) return;
-            _set(
-              uid,
+            if (done > 0) answered();
+            publish(
               CloudSyncStatus(
                 SyncPhase.enriching,
                 done: done,
@@ -509,8 +542,7 @@ class CloudSyncController implements AccountSync {
         final latest = await accounts.find(uid);
         if (latest == null || latest.source.deletedAt != null) return;
         if (!stopped()) {
-          _set(
-            uid,
+          publish(
             CloudSyncStatus(
               SyncPhase.idle,
               count: counts.count,

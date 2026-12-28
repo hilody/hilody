@@ -1504,6 +1504,52 @@ void main() {
     expect(await located(), contains('a/song'));
   });
 
+  for (final (name, folder, mobile, after) in [
+    ('that lists', true, false, SyncPhase.idle),
+    ('with no Library folders', false, false, SyncPhase.noLibraryFolders),
+    ('waiting for Wi-Fi', true, true, SyncPhase.waitingUnmetered),
+  ]) {
+    test('a background pass $name keeps a lost account marked', () async {
+      await setup(Fixture());
+      if (folder) await f.repo.addLibraryFolder(uid, '');
+      metered = mobile;
+      const lost = SourceError(SourceErrorKind.unreachable);
+      f.probeError = lost;
+      sync.reportError(uid, lost);
+      final phases = <SyncPhase>[];
+      final sub = sync.watch(uid).listen((s) => phases.add(s.phase));
+      addTearDown(sub.cancel);
+      await Future<void>.delayed(Duration.zero);
+
+      await sync.scheduled();
+      await sync.whenIdle();
+      await Future<void>.delayed(Duration.zero);
+      expect(phases, everyElement(SyncPhase.failed));
+
+      f.probeError = null;
+      await sync.scheduled();
+      await sync.whenIdle();
+      expect(sync.status(uid).phase, after);
+    });
+  }
+
+  test('a scan the user asks for shows progress on a lost account', () async {
+    await setup(Fixture());
+    await f.repo.addLibraryFolder(uid, '');
+    const lost = SourceError(SourceErrorKind.unreachable);
+    f.probeError = lost;
+    sync.reportError(uid, lost);
+    final phases = <SyncPhase>[];
+    final sub = sync.watch(uid).listen((s) => phases.add(s.phase));
+    addTearDown(sub.cancel);
+    await Future<void>.delayed(Duration.zero);
+
+    await sync.trigger(uid);
+    await Future<void>.delayed(Duration.zero);
+    expect(phases, contains(SyncPhase.checking));
+    expect(phases.last, SyncPhase.failed);
+  });
+
   test('a failed walk leaves its folder owed', () async {
     final fixture = await folders();
     await add(['old']);
