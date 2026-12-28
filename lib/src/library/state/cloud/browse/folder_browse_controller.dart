@@ -21,6 +21,19 @@ export 'folder_session_entries.dart' show FolderTrailEntry;
 
 final _log = Logger('cloud.folder');
 
+/// Whether [error] may pass by itself, so what is on screen stays under it. A
+/// refused or unreadable sign-in and a folder that is gone do not.
+bool keepsRowsOn(SourceError error) =>
+    !error.loginStoreUnavailable &&
+    switch (error.kind) {
+      SourceErrorKind.unreachable ||
+      SourceErrorKind.timeout ||
+      SourceErrorKind.offline ||
+      SourceErrorKind.rateLimited ||
+      SourceErrorKind.protocol => true,
+      _ => false,
+    };
+
 /// State of the folder browser for one cloud kind's viewed account.
 final class FolderBrowseState {
   const FolderBrowseState({
@@ -468,6 +481,7 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
           }
           nextToken = value.nextPageToken;
         case BrowseOffline():
+          if (keepsShown()) return stopWithShown(offline: true);
           state = FolderBrowseState(
             accountUid: uid,
             trail: immutableTrail,
@@ -475,16 +489,12 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
           );
           return;
         case BrowseFailure(:final error):
-          final keepPrevious =
-              sameLevelRefresh &&
-              error.kind == SourceErrorKind.rateLimited &&
-              (prevFolders.isNotEmpty || prevFiles.isNotEmpty);
+          if (keepsShown() && keepsRowsOn(error)) {
+            return stopWithShown(error: error);
+          }
           state = FolderBrowseState(
             accountUid: uid,
             trail: immutableTrail,
-            folders: keepPrevious ? prevFolders : const [],
-            files: keepPrevious ? state.files : const [],
-            nextPageToken: keepPrevious ? prevNextToken : null,
             error: error,
           );
           return;
@@ -634,16 +644,10 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
           loadMoreFailed: true,
         );
       } else {
-        final keepPrevious =
-            sameLevelRefresh &&
-            err.kind == SourceErrorKind.rateLimited &&
-            (prevFolders.isNotEmpty || prevFiles.isNotEmpty);
+        if (keepsShown() && keepsRowsOn(err)) return stopWithShown(error: err);
         state = FolderBrowseState(
           accountUid: uid,
           trail: immutableTrail,
-          folders: keepPrevious ? prevFolders : const [],
-          files: keepPrevious ? state.files : const [],
-          nextPageToken: keepPrevious ? prevNextToken : null,
           error: err,
         );
       }
