@@ -16,23 +16,21 @@ import 'minimised_look.dart';
 /// Shows the minimised things as cards over the whole app, above a bar whose ✕
 /// stands on the button at [context]. Does nothing while something already lies
 /// over its route.
-void showMinimisedCards(
+Future<void> showMinimisedCards(
   BuildContext context, {
   required FocusNode returnFocus,
 }) {
   // Taken now: the cards' route is not below the host in the tree.
   final reach = minimisedReachOf(context);
   final (:end, :bottom) = minimisedPlaceOf(context);
-  unawaited(
-    showMinimisedLayer(
-      context,
-      returnFocus: returnFocus,
-      scrim: KModalScrim.of(Theme.of(context).colorScheme, KModalScrim.deep),
-      duration: KMotion.duration(context, KMotion.fast),
-      pageBuilder: (_, _, _) => _Cards(reach: reach, end: end, bottom: bottom),
-      transitionBuilder: (_, animation, _, child) =>
-          FadeTransition(opacity: animation, child: child),
-    ),
+  return showMinimisedLayer(
+    context,
+    returnFocus: returnFocus,
+    scrim: KModalScrim.of(Theme.of(context).colorScheme, KModalScrim.deep),
+    duration: KMotion.duration(context, KMotion.fast),
+    pageBuilder: (_, _, _) => _Cards(reach: reach, end: end, bottom: bottom),
+    transitionBuilder: (_, animation, _, child) =>
+        FadeTransition(opacity: animation, child: child),
   );
 }
 

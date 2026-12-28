@@ -451,7 +451,13 @@ void main() {
     (rig.app.container.read(chatSessionProvider.notifier) as FakeChatSession)
         .setTurn(TurnState.awaitingConfirm);
     await settleFrames(tester);
-    await rig.openMinimised();
+    await rig.open();
+    await rig.chooseMinimise();
+    // Nor is the page's name shown beside the chat's icon.
+    for (var frame = 0; frame < 20; frame++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(name, findsNothing);
+    }
     expect(rig.kinds, [MinimisedKind.web, MinimisedKind.chat]);
     final icon = find.descendant(
       of: buttonSlot,

@@ -307,6 +307,48 @@ void main() {
     await rig.end();
   });
 
+  testWidgets('a half turn, which swaps the side insets only, takes the cards '
+      'away', (tester) async {
+    final rig = await _pump(tester);
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewPadding);
+    void cutout({double left = 0, double right = 0}) {
+      final inset = FakeViewPadding(left: left, right: right);
+      tester.view
+        ..padding = inset
+        ..viewPadding = inset;
+    }
+
+    cutout(left: 30);
+    await settleFrames(tester);
+    await _hold(tester);
+    expect(_foot, findsOneWidget);
+    cutout(right: 30);
+    await settleFrames(tester);
+    expect(_foot, findsNothing);
+    _expectStillMinimised(rig);
+    await rig.end();
+  });
+
+  testWidgets('a double tap on the ✕ does not press the button under it', (
+    tester,
+  ) async {
+    final rig = await _pump(tester);
+    await _hold(tester);
+    final cross = tester.getCenter(_cross);
+    await tester.tapAt(cross);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tapAt(cross);
+    await settleFrames(tester);
+    _expectStillMinimised(rig);
+    // The next tap counts again.
+    await tester.tapAt(cross);
+    await settleFrames(tester);
+    expect(hitButton, findsNothing);
+    await rig.end();
+  });
+
   for (final brightness in Brightness.values) {
     testWidgets('the bar has the cards\' colours, ${brightness.name}', (
       tester,

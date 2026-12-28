@@ -39,8 +39,8 @@ class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
   final _node = FocusNode(debugLabel: 'minimised button');
   Timer? _unname;
 
-  /// The fan is open over the button.
-  var _fanned = false;
+  /// The fan or the cards are over the button, or on their way out.
+  var _covered = false;
 
   /// The name beside the button, and whose it is.
   ({MinimisedKind kind, String text})? _named;
@@ -57,7 +57,8 @@ class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
               ),
         )
         .lastOrNull;
-    if (landed != null) {
+    // A chat that waits stays in front: the name is not of its icon then.
+    if (landed != null && landed == items.lastWhere((i) => i.minimised)) {
       _name(landed);
     } else if (!items.any((i) => i.kind == _named?.kind && i.minimised)) {
       _name(null);
@@ -90,18 +91,25 @@ class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
     super.dispose();
   }
 
-  void _showCards() => showMinimisedCards(context, returnFocus: _node);
-
-  void _showFan() {
-    if (_fanned) return;
-    // The name of what has just landed would lie under the fan's names.
-    _name(null);
-    setState(() => _fanned = true);
+  /// Their ✕ lies on the button and lets touches through while it fades: the
+  /// second tap of two would press the button.
+  void _show(Future<void> Function() layer) {
+    if (_covered) return;
+    setState(() => _covered = true);
     unawaited(
-      showMinimisedFan(context, returnFocus: _node).whenComplete(() {
-        if (mounted) setState(() => _fanned = false);
+      layer().whenComplete(() {
+        if (mounted) setState(() => _covered = false);
       }),
     );
+  }
+
+  void _showCards() =>
+      _show(() => showMinimisedCards(context, returnFocus: _node));
+
+  void _showFan() {
+    // The name of what has just landed would lie under the fan's names.
+    _name(null);
+    _show(() => showMinimisedFan(context, returnFocus: _node));
   }
 
   @override
@@ -193,14 +201,16 @@ class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
                         },
                         onPressed: many
                             ? _showFan
-                            : () => openMinimised(reach, item.kind),
+                            : () {
+                                if (!_covered) openMinimised(reach, item.kind);
+                              },
                         onLongPress: _showCards,
                         child: MinimisedIcon(item, dimension: _icon),
                       ),
                     ),
                   ),
                   // The marks would stick out around the fan's ✕.
-                  if (ring && !_fanned)
+                  if (ring && !_covered)
                     Positioned.fill(
                       key: const ValueKey('minimised-ring'),
                       child: IgnorePointer(
@@ -216,7 +226,7 @@ class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
                         ),
                       ),
                     ),
-                  if (dot != null && !_fanned)
+                  if (dot != null && !_covered)
                     PositionedDirectional(
                       key: const ValueKey('minimised-dot'),
                       top: _Dot.inset,
@@ -233,7 +243,7 @@ class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
                         ),
                       ),
                     ),
-                  if (many && !_fanned)
+                  if (many && !_covered)
                     PositionedDirectional(
                       top: _badgeInset,
                       end: _badgeInset,

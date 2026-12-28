@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,7 +28,8 @@ import 'minimised_look.dart';
 
 /// Pushes the route over everything; its result is run once it has gone, else
 /// [returnFocus] gets the focus back. Does nothing while something already
-/// lies over the route of [context]. The future ends at the pop.
+/// lies over the route of [context]. The future ends when the route is gone,
+/// its way out included.
 Future<void> showMinimisedLayer(
   BuildContext context, {
   required FocusNode returnFocus,
@@ -44,24 +47,28 @@ Future<void> showMinimisedLayer(
         KModalEscScope(child: pageBuilder(context, animation, secondary)),
     transitionBuilder: transitionBuilder,
   );
-  return Navigator.of(context, rootNavigator: true).push(route).then((open) {
-    // Opened after the pop, and the focus stays with what was opened: a
-    // frame later the button would take it from there.
-    if (open != null) {
-      open();
-      return;
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final from = returnFocus.context;
-      // Taken from under another page, the focus stays in that page.
-      if (from != null &&
-          from.mounted &&
-          returnFocus.canRequestFocus &&
-          ModalRoute.of(from)?.isCurrent != false) {
-        returnFocus.requestFocus();
+  final popped = Navigator.of(context, rootNavigator: true).push(route);
+  unawaited(
+    popped.then((open) {
+      // Opened after the pop, and the focus stays with what was opened: a
+      // frame later the button would take it from there.
+      if (open != null) {
+        open();
+        return;
       }
-    });
-  });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final from = returnFocus.context;
+        // Taken from under another page, the focus stays in that page.
+        if (from != null &&
+            from.mounted &&
+            returnFocus.canRequestFocus &&
+            ModalRoute.of(from)?.isCurrent != false) {
+          returnFocus.requestFocus();
+        }
+      });
+    }),
+  );
+  return route.completed;
 }
 
 /// The state of a [showMinimisedLayer] route: what it shows, and when it
@@ -78,13 +85,15 @@ mixin MinimisedLayer<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   var items = const <MinimisedItem>[];
 
   ModalRoute<Object?>? route;
-  Size? _window;
+  (Size, double, double)? _window;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     route = ModalRoute.of(context);
-    final window = MediaQuery.sizeOf(context);
+    final insets = MediaQuery.viewPaddingOf(context);
+    // A half turn keeps the size and swaps the side insets.
+    final window = (MediaQuery.sizeOf(context), insets.left, insets.right);
     final before = _window;
     _window = window;
     // The button these came from moves or goes with the window.
