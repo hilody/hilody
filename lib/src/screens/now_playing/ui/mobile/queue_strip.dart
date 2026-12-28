@@ -7,8 +7,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../media/domain/cover_files.dart';
 import '../../../../media/domain/track_art.dart';
+import '../../../../playback/state/playback_position_provider.dart';
 import '../../../../playback/state/playback_providers.dart';
 import '../../../../playback/state/track_info_providers.dart';
+import '../../../../playback/ui/bubble_progress_ring.dart';
 import '../../../../playback/ui/flight_source.dart';
 import '../../../../playback/ui/play_pause_button.dart';
 import '../../../../playback/ui/track_cover.dart';
@@ -459,20 +461,40 @@ class StripPlay extends StatelessWidget {
       to?.playInset ?? 0,
       progress,
     )!;
-    return Center(
-      child: PlayPauseButton(
-        filled: true,
-        fill: (from?.plainPlay ?? false)
-            ? progress
-            : (to?.plainPlay ?? false)
-            ? 1 - progress
-            : 1,
-        size: rect.width - 2 * inset,
-        iconSize: lerpDouble(
-          from?.playIconSize ?? KIconSize.xl,
-          to?.playIconSize ?? KIconSize.lg,
-          progress,
-        ),
+    final plain = from?.plainPlay ?? false;
+    final button = PlayPauseButton(
+      filled: true,
+      fill: plain ? progress : 1,
+      size: rect.width - 2 * inset,
+      iconSize: lerpDouble(
+        from?.playIconSize ?? KIconSize.xl,
+        to?.playIconSize ?? KIconSize.lg,
+        progress,
+      ),
+    );
+    if (!plain) return Center(child: button);
+    // The pill's ring leaves as the disc comes. While the song loads the
+    // button draws its own.
+    final scheme = Theme.of(context).colorScheme;
+    return Consumer(
+      child: button,
+      builder: (context, ref, button) => CustomPaint(
+        foregroundPainter: ref.watch(loadingVisibleProvider)
+            ? null
+            : KRingArcPainter(
+                AlwaysStoppedAnimation((
+                  start: 0,
+                  sweep: ringShare(ref.read(playbackPositionProvider).value),
+                  dashed: false,
+                )),
+                track: scheme.outlineVariant.withValues(
+                  alpha: scheme.outlineVariant.a * (1 - progress),
+                ),
+                done: scheme.primary.withValues(
+                  alpha: scheme.primary.a * (1 - progress),
+                ),
+              ),
+        child: Center(child: button),
       ),
     );
   }

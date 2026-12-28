@@ -301,6 +301,13 @@ void main() {
     await tapCover(tester);
     await tester.pump();
     expect(fill(), 0);
+    final ring = find.descendant(
+      of: find.byType(StripPlay),
+      matching: find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.foregroundPainter is KRingArcPainter,
+      ),
+    );
+    expect(ring, findsOneWidget);
     await tester.pump(const Duration(milliseconds: 100));
     expect(fill(), inExclusiveRange(0, 1));
     await tester.pumpAndSettle();
@@ -329,7 +336,11 @@ void main() {
         var frames = 0;
         for (var i = 0; i < 80; i++) {
           await tester.pump(const Duration(milliseconds: 16));
-          if (next.evaluate().isEmpty) break;
+          // Not there before the flight is, nor after it.
+          if (next.evaluate().isEmpty) {
+            if (frames > 0) break;
+            continue;
+          }
           frames++;
           final play = tester.getRect(find.byType(StripPlay));
           expect(
