@@ -30,13 +30,10 @@ double dockBottomGap(TargetPlatform platform, double systemInset) {
 
 /// Whether the dock shows the bottom bar: the width left after the left and
 /// right system insets is under [KBreakpoints.compactSheet]. From there the
-/// bar is gone and the mini player takes the whole row; every destination is
-/// reached from the sidebar.
+/// bar is gone and the mini player takes the row; every destination is reached
+/// from the sidebar.
 bool dockHasBar(double width, double insetLeft, double insetRight) =>
     width - insetLeft - insetRight < KBreakpoints.compactSheet;
 
 /// Side of the round button of what is minimised.
 const double dockButton = 56;
-
-/// Height of the minimised web page's strip.
-const double dockStripHeight = KMorphSheetState.stripHeight;
