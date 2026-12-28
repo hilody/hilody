@@ -40,8 +40,10 @@ abstract interface class TelegramSponsoredApp {
 /// (a tap on it is the page's, and opens the link) and, with [sound], pauses the
 /// music while it plays and resumes it when disposed, only if it paused it; a
 /// silent one leaves the music alone. It stops while the app is in the
-/// background and frees everything when disposed. When it cannot play it calls
-/// [failed]: the page then shows the still picture and keeps the link button.
+/// background and frees everything when disposed. Until its first frame it draws
+/// nothing: the still picture lies under it. From then on it fills its box,
+/// black beside a video of another shape. When it cannot play it calls
+/// [failed]: the page then takes it off and keeps the link button.
 final class SponsoredVideo {
   const SponsoredVideo({
     required this.file,
@@ -190,6 +192,22 @@ class SponsoredFeed extends ChangeNotifier {
           if (bytes.length > _maxPicture) return null;
         }
         return bytes.takeBytes();
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// The still picture of a video, read once; null when there is none.
+  Future<Uint8List?> still(TgFile file) =>
+      _pictures[file.documentId] ??= _readStill(file);
+
+  Future<Uint8List?> _readStill(TgFile file) async {
+    final provider = _provider;
+    if (provider == null) return null;
+    try {
+      final read = await provider.sponsoredThumbnail(file, cancel: _cancel);
+      if (read case Ok(:final value?) when value.length <= _maxPicture) {
+        return value;
       }
     } catch (_) {}
     return null;

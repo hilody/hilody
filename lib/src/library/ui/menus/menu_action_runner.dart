@@ -6,6 +6,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../foundation/ui/leave_root_pages.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../platform/state/file_manager_provider.dart';
 import '../../../playback/state/playback_providers.dart';
@@ -60,25 +61,31 @@ class MenuActionRunner {
 
   AppLocalizations get _l10n => AppLocalizations.of(_context);
 
+  void _go(BuildContext context, String location, String? extra) {
+    // The page is already open (an artist's own page lists that artist in
+    // "Go to artist"): the menu has closed, nothing more to do.
+    if (routerTopLocation(context) == Uri.parse(location)) return;
+    // A push: Back returns to the page the menu was opened from. Not awaited,
+    // the future completes when that page is popped.
+    try {
+      unawaited(openLibraryPage<void>(context, location, extra: extra));
+    } on Object catch (e) {
+      // The error type only: a location (and some error texts) hold a
+      // plugin's ids or names, which stay out of logs.
+      _log.warning('opening a page failed: ${e.runtimeType}');
+      if (context.mounted) {
+        showAppSnackBar(
+          context,
+          AppLocalizations.of(context).libraryMenuLoadFailed,
+        );
+      }
+    }
+  }
+
   Future<void> run(MenuAction action) async {
     switch (action) {
       case GoAction(:final location, :final extra):
-        beforeNavigate?.call();
-        // The page is already open (an artist's own page lists that artist
-        // in "Go to artist"): the menu has closed, nothing more to do.
-        if (routerTopLocation(_context) == Uri.parse(location)) return;
-        // A push: Back returns to the page the menu was opened from. Not
-        // awaited, the future completes when that page is popped.
-        try {
-          unawaited(openLibraryPage<void>(_context, location, extra: extra));
-        } on Object catch (e) {
-          // The error type only: a location (and some error texts) hold a
-          // plugin's ids or names, which stay out of logs.
-          _log.warning('opening a page failed: ${e.runtimeType}');
-          if (_context.mounted) {
-            showAppSnackBar(_context, _l10n.libraryMenuLoadFailed);
-          }
-        }
+        navigateAfter(beforeNavigate, () => _go(_context, location, extra));
       case FavoriteAction(:final ids, :final on):
         await _track(
           on

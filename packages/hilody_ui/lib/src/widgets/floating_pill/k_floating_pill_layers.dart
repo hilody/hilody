@@ -73,11 +73,13 @@ class KPillPlace extends StatelessWidget {
     required this.hidden,
     required this.opacity,
     required this.child,
+    this.instant = false,
   });
 
   final ValueNotifier<PillBox?> box;
   final EdgeInsets reach;
   final bool hidden;
+  final bool instant;
   final double opacity;
   final Widget child;
 
@@ -94,7 +96,9 @@ class KPillPlace extends StatelessWidget {
             valueListenable: box,
             child: AnimatedOpacity(
               opacity: hidden ? 0 : opacity,
-              duration: KMotion.duration(context, KPillFeel.fade),
+              duration: instant
+                  ? Duration.zero
+                  : KMotion.duration(context, KPillFeel.fade),
               child: child,
             ),
             builder: (context, box, child) => Transform.translate(

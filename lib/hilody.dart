@@ -178,6 +178,7 @@ export 'src/playback/domain/repeat_mode.dart' show RepeatMode;
 export 'src/playback/domain/undo_token.dart';
 export 'src/playback/state/player_controller.dart' show PlayerController;
 export 'src/playback/state/player_ready.dart' show playerReadyProvider;
+export 'src/playback/state/sleep_timer_provider.dart' show sleepTimerProvider;
 export 'src/playback/state/playback_providers.dart'
     show
         nowPlayingProvider,
@@ -321,6 +322,8 @@ export 'src/library/data/cloud/cloud_account_repository.dart'
         NeedsFolderDecision,
         NeedsPassword;
 export 'src/library/data/cloud/cloud_accounts_query.dart' show CloudAccountView;
+export 'src/library/state/cloud/browse/folder_browse_controller.dart'
+    show refreshCloudRoot;
 export 'src/library/state/cloud/cloud_account_states_impl.dart'
     show
         checkingRepository,
@@ -345,9 +348,11 @@ export 'src/library/ui/folders/folder_locations.dart' show FolderLocation;
 export 'src/online/ui/cloud/cloud_routes.dart' show openCloudAccountPage;
 export 'src/library/state/cloud/cloud_login_vault_provider.dart'
     show cloudKeyringCheckProvider;
-export 'src/platform/domain/link_opener.dart' show LinkOpener;
+export 'src/platform/domain/link_opener.dart'
+    show ExternalLinkOpener, LinkOpener;
 export 'src/platform/domain/secure_screen.dart' show SecureScreen;
-export 'src/platform/state/link_opener_provider.dart' show linkOpenerProvider;
+export 'src/platform/state/link_opener_provider.dart'
+    show externalLinkOpenerProvider, linkOpenerProvider;
 export 'src/platform/state/secure_screen_provider.dart'
     show secureScreenProvider;
 

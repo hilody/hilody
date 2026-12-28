@@ -4,6 +4,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../foundation/ui/leave_root_pages.dart';
 import '../../../library/ui/library_locations.dart';
 import '../../../library/state/menus/online_song_entry.dart';
 import '../../../media/domain/library_keys.dart';
@@ -35,8 +36,7 @@ void goToAlbum(
   final key = info.albumKey;
   if (key == null) return;
   final router = GoRouter.of(context);
-  beforeNavigate?.call();
-  router.go(LibraryLocations.album(key));
+  navigateAfter(beforeNavigate, () => router.go(LibraryLocations.album(key)));
 }
 
 /// Opens the artist page; with several artists asks which one first.
@@ -62,8 +62,10 @@ Future<void> goToArtist(
     if (chosen == null || !context.mounted) return;
     name = chosen;
   }
-  beforeNavigate?.call();
-  router.go(LibraryLocations.artist(ArtistKey(groupKey(name))));
+  navigateAfter(
+    beforeNavigate,
+    () => router.go(LibraryLocations.artist(ArtistKey(groupKey(name)))),
+  );
 }
 
 /// The artist pages of an online song the plugin can open, one per page, in
@@ -90,8 +92,10 @@ void goToOnlinePlace(
   VoidCallback? beforeNavigate,
 }) {
   final router = GoRouter.of(context);
-  beforeNavigate?.call();
-  router.push<void>(place.location, extra: place.name);
+  navigateAfter(
+    beforeNavigate,
+    () => router.push<void>(place.location, extra: place.name),
+  );
 }
 
 /// Opens an artist page of an online song; with several pages asks which one

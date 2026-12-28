@@ -33,6 +33,15 @@ const _accents = [
 /// What a tap asked to open.
 typedef _Click = ({bool media, bool fullscreen, String? link});
 
+/// Whether [url] is a web link the app refuses to open, as it has a name before
+/// the host: the app's `isExternalLink`, which this package cannot import.
+bool _refused(String url) {
+  final uri = sponsoredUri(url);
+  return uri != null &&
+      uri.scheme != 'tg' &&
+      (uri.userInfo.isNotEmpty || uri.authority.contains('@'));
+}
+
 /// Reports the click of [entry], asks when the link wants it, opens it. One at
 /// a time. Also used by the full screen page.
 Future<void> openSponsoredClick(
@@ -49,6 +58,11 @@ Future<void> openSponsoredClick(
   final route = ModalRoute.of(context);
   final messenger = ScaffoldMessenger.maybeOf(context);
   bool left() => feed.disposed || route?.isActive == false;
+  // Before the report: no click is counted for what will not open.
+  if (_refused(link ?? entry.card.post.url)) {
+    showAppSnackBarOn(messenger, strings.openFailed);
+    return;
+  }
   entry.busy = true;
   feed.changed();
   try {
@@ -114,6 +128,19 @@ Future<int?> _pickReason(BuildContext context, TgReportChoose step) =>
         ],
       ),
     );
+
+/// The colour Telegram asks for, by the theme; the palette when it gave only a
+/// number.
+Color _border(TgSponsored post, ColorScheme scheme) {
+  final rgb = scheme.brightness == Brightness.dark
+      ? post.accentDark
+      : post.accent;
+  if (rgb != null) return Color(0xFF000000 | rgb);
+  final color = post.color;
+  return color != null && color >= 0 && color < _accents.length
+      ? _accents[color]
+      : scheme.outline;
+}
 
 class SponsoredRow extends StatefulWidget {
   const SponsoredRow({super.key, required this.feed, required this.entry});
@@ -199,13 +226,17 @@ class _SponsoredRowState extends State<SponsoredRow>
     // The list, not the row: a list that moves lets no pointer through.
     final target = (Scrollable.maybeOf(context)?.context ?? context)
         .findRenderObject();
-    return [shown.top + 1, shown.center.dy, shown.bottom - 1].every((y) {
+    final view = View.of(context).viewId;
+    // Every part, not only the ends: a snack bar leaves a gap under it that the
+    // last line can show in. Less apart than a bar or a bubble is tall.
+    final steps = (shown.height / KSpace.x6).ceil();
+    return [
+      for (var i = 0; i <= steps; i++)
+        for (final x in [shown.left + 1, shown.center.dx, shown.right - 1])
+          Offset(x, shown.top + 1 + (shown.height - 2) * i / steps),
+    ].every((point) {
       final hit = HitTestResult();
-      WidgetsBinding.instance.hitTestInView(
-        hit,
-        Offset(shown.center.dx, y),
-        View.of(context).viewId,
-      );
+      WidgetsBinding.instance.hitTestInView(hit, point, view);
       return hit.path.any((entry) => entry.target == target);
     });
   }
@@ -299,8 +330,8 @@ class _SponsoredRowState extends State<SponsoredRow>
     final chosen = await showSelectionPicker<bool>(
       context,
       anchor: _more,
-      title: Text(post.title),
-      header: Text(label),
+      // Its own context: the theme may change while the menu is open.
+      title: Builder(builder: (context) => _menuHead(context, label)),
       selected: null,
       options: [
         if (post.sponsorInfo != null || post.additionalInfo != null)
@@ -312,7 +343,7 @@ class _SponsoredRowState extends State<SponsoredRow>
         if (post.canReport)
           SelectionOption(
             value: true,
-            leading: const Icon(KIcons.warning),
+            leading: const Icon(KIcons.report),
             enabled: !entry.reported,
             title: Text(entry.reported ? s.reportDoneRow : s.report),
           ),
@@ -328,6 +359,51 @@ class _SponsoredRowState extends State<SponsoredRow>
         message: [?post.sponsorInfo, ?post.additionalInfo].join('\n\n'),
       );
     }
+  }
+
+  /// The message the menu is about: its small picture, or the first letter of
+  /// its title.
+  Widget _menuHead(BuildContext context, String label) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final letter = ExcludeSemantics(
+      child: Text(
+        post.title.characters.take(1).toString().toUpperCase(),
+        // The disc does not grow with the text.
+        textScaler: TextScaler.noScaling,
+        style: theme.textTheme.titleMedium?.copyWith(color: muted),
+      ),
+    );
+    return Row(
+      spacing: KSpace.x3,
+      children: [
+        if (post.photo case final photo?)
+          SponsoredPicture(
+            feed: feed,
+            file: photo,
+            size: const Size.square(_photo),
+            round: true,
+            fallback: letter,
+          )
+        else
+          SizedBox.square(
+            dimension: _photo,
+            child: SponsoredStill(round: true, child: letter),
+          ),
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(post.title),
+              Text(
+                label,
+                style: theme.textTheme.bodySmall?.copyWith(color: muted),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   /// The steps and their words are Telegram's.
@@ -376,7 +452,6 @@ class _SponsoredRowState extends State<SponsoredRow>
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final label = post.recommended ? s.recommended : s.sponsored;
-    final color = post.color;
     final menu =
         post.sponsorInfo != null ||
         post.additionalInfo != null ||
@@ -406,11 +481,7 @@ class _SponsoredRowState extends State<SponsoredRow>
             ),
             decoration: BoxDecoration(
               borderRadius: KRadius.md,
-              border: Border.all(
-                color: color != null && color >= 0 && color < _accents.length
-                    ? _accents[color]
-                    : scheme.outline,
-              ),
+              border: Border.all(color: _border(post, scheme)),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -454,7 +525,7 @@ class _SponsoredRowState extends State<SponsoredRow>
                           spacing: KSpace.x3,
                           children: [
                             if (photo != null)
-                              _Picture(
+                              SponsoredPicture(
                                 feed: feed,
                                 file: photo,
                                 size: const Size.square(_photo),
@@ -524,9 +595,12 @@ class _SponsoredRowState extends State<SponsoredRow>
                     : () => _open((media: true, fullscreen: false, link: null)),
                 child: ExcludeSemantics(
                   child: photo
-                      ? _Picture(feed: feed, file: media.file)
-                      : SponsoredStill(
-                          child: sound
+                      ? SponsoredPicture(feed: feed, file: media.file)
+                      : SponsoredPicture(
+                          feed: feed,
+                          file: media.file,
+                          video: true,
+                          mark: sound
                               ? const Icon(KIcons.playCircle, size: _photo)
                               : null,
                         ),
@@ -692,35 +766,79 @@ class SponsoredStill extends StatelessWidget {
   }
 }
 
-class _Picture extends StatelessWidget {
-  const _Picture({
+/// A picture of a message, or the still of its video.
+class SponsoredPicture extends StatelessWidget {
+  const SponsoredPicture({
+    super.key,
     required this.feed,
     required this.file,
     this.size,
     this.round = false,
+    this.video = false,
+    this.fit = BoxFit.cover,
+    this.mark,
+    this.fallback,
   });
+
+  /// [file] is a video: its still picture is read, with [mark] on it.
+  final bool video;
+  final Widget? mark;
+
+  /// Shown while there is nothing to show.
+  final Widget? fallback;
 
   final SponsoredFeed feed;
   final TgFile file;
   final Size? size;
   final bool round;
+  final BoxFit fit;
 
   @override
   Widget build(BuildContext context) {
-    final empty = SponsoredStill(round: round);
+    final empty = SponsoredStill(
+      round: round,
+      child:
+          mark ??
+          fallback ??
+          (video ? const Icon(KIcons.video, size: KIconSize.md) : null),
+    );
     final picture = FutureBuilder<Uint8List?>(
-      future: feed.picture(file),
+      future: video ? feed.still(file) : feed.picture(file),
       builder: (context, read) {
         final bytes = read.data;
         if (bytes == null) return empty;
+        final image = Image.memory(
+          bytes,
+          fit: fit,
+          excludeFromSemantics: true,
+          // [mark] is drawn over it already.
+          errorBuilder: (_, _, _) =>
+              mark == null ? empty : const SponsoredStill(child: SizedBox()),
+        );
         return ClipRRect(
           borderRadius: round ? BorderRadius.circular(_photo) : KRadius.sm,
-          child: Image.memory(
-            bytes,
-            fit: BoxFit.cover,
-            excludeFromSemantics: true,
-            errorBuilder: (_, _, _) => empty,
-          ),
+          child: switch (mark) {
+            null => image,
+            // White on a dark disc: the picture under it may be any colour.
+            final mark => Stack(
+              fit: StackFit.expand,
+              children: [
+                image,
+                Center(
+                  child: DecoratedBox(
+                    decoration: const BoxDecoration(
+                      color: Colors.black54,
+                      shape: BoxShape.circle,
+                    ),
+                    child: IconTheme.merge(
+                      data: const IconThemeData(color: Colors.white),
+                      child: mark,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          },
         );
       },
     );
