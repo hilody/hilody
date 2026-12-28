@@ -255,8 +255,8 @@ class _AppShellState extends ConsumerState<AppShell> {
       // No phone chat to come back to on the desktop shell, and a minimised
       // one is dropped. A chat page still up is left to the route change.
       final gone = switch (ref.read(chatPlaceProvider)) {
-        ChatPlace.leaving || ChatPlace.minimised => true,
-        ChatPlace.away || ChatPlace.open => false,
+        ChatPlace.leaving => true,
+        ChatPlace.away || ChatPlace.open || ChatPlace.minimised => false,
       };
       if (gone || ref.read(chatReturnProvider) != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {

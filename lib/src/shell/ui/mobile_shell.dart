@@ -344,7 +344,7 @@ class _MobileShellState extends ConsumerState<MobileShell>
     );
     final webPage = ref.watch(
       minimisedItemsProvider.select(
-        (items) => items.any((i) => i.kind == MinimisedKind.web),
+        (items) => items.any((i) => MinimisedKind.values.contains(i.kind)),
       ),
     );
     // A plugin's page opens web pages, so it keeps the button to shrink into.
@@ -448,7 +448,7 @@ class _MobileShellState extends ConsumerState<MobileShell>
                 distance: KLayout.bottomBar + dockGap,
                 // A shell that slept under a page all through the chat's visit
                 // still sees that something new waits under it.
-                page: (location, hasButton, place == ChatPlace.minimised),
+                page: (location, hasButton),
                 onFold: () => ref
                     .read(librarySelectionProvider.notifier)
                     .setExpanded(false),

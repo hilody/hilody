@@ -39,18 +39,17 @@ bool closeIdleChat(WidgetRef ref, GoRouter router) {
   if (top is! ModalRoute ||
       top.settings is! Page ||
       top.isFirst ||
-      top.willHandlePopInternally ||
-      top.popDisposition != RoutePopDisposition.pop) {
+      top.willHandlePopInternally) {
     return false;
   }
   final busy = switch (ref.read(chatSessionProvider).turnState) {
-    TurnState.streaming ||
-    TurnState.runningTools ||
-    TurnState.awaitingConfirm => true,
-    TurnState.idle || TurnState.error => false,
+    TurnState.streaming || TurnState.runningTools => true,
+    TurnState.idle || TurnState.error || TurnState.awaitingConfirm => false,
   };
   if (busy) return false;
-  ref.read(chatPlaceProvider.notifier).putAway();
+  if (ref.read(chatSessionProvider).turnState == TurnState.awaitingConfirm) {
+    ref.read(chatPlaceProvider.notifier).putAway();
+  }
   router.pop();
   return true;
 }
@@ -175,8 +174,6 @@ class ChatHostShell implements ChatHost {
         return;
       }
       _ref.read(nowPlayingPanelProvider.notifier).close();
-      // Back shows the chat again: nothing to keep in the round button.
-      _ref.read(chatPlaceProvider.notifier).putAway();
       _ref
           .read(chatReturnProvider.notifier)
           .set(

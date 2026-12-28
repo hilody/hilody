@@ -4,7 +4,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../ai/state/chat_return.dart';
 import '../../foundation/ui/leave_root_pages.dart';
 import '../state/chat_place.dart';
 import 'chat_host_shell.dart';
@@ -42,12 +41,12 @@ class ChatPlaceSync {
     _route = null;
     // The desktop has the panel, and a chat that opened Settings comes back
     // by Back.
-    if (desktop || _ref.read(chatReturnProvider) != null) {
+    if (desktop) {
       notifier.putAway();
       return;
     }
     notifier.left();
-    if (animation == null || animation.status == AnimationStatus.dismissed) {
+    if (animation == null || animation.status != AnimationStatus.forward) {
       notifier.landed();
       return;
     }
