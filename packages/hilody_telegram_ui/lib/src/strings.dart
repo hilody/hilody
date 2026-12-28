@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -156,7 +157,7 @@ class BotStrings {
   );
   String get keyringTitle =>
       _('Không mở được kho khoá của máy', 'Cannot open the device keyring');
-  String get keyringBody => desktop
+  String get keyringBody => defaultTargetPlatform == TargetPlatform.linux
       ? _(
           'Hilody chỉ cất phiên của bot trong kho khoá, không cất ra tệp. Mở khoá GNOME Keyring hoặc KWallet (chưa có thì cài), rồi thử lại.',
           'Hilody keeps the bot session in the keyring only, never in a file. Unlock GNOME Keyring or KWallet (install one if missing) and try again.',

@@ -368,11 +368,15 @@ void main() {
       await h.settle(tester, rounds: 4);
     }
     expect(h.location, _at(a, 'A/B/C'));
-    for (final key in ['A/B', 'A', '']) {
+    // The only music folder is the top of the tab, under one address.
+    for (final place in [_at(a, 'A/B'), _at(a, 'A'), '/library/folders']) {
       await tester.binding.handlePopRoute();
       await h.settle(tester, rounds: 4);
-      expect(h.location, _at(a, key));
+      expect(h.location, place);
     }
+    expect(find.text('A'), findsOneWidget);
+    // Nothing is left to climb: the app leaves.
+    expect(await tester.binding.handlePopRoute(), isFalse);
     await unmountApp(tester);
   });
 
@@ -416,7 +420,7 @@ void main() {
     expect(h.location, _at(folder, 'Album A'));
     await tester.binding.handlePopRoute();
     await h.settle(tester, rounds: 4);
-    expect(h.location, _at(folder, ''));
+    expect(h.location, '/library/folders');
     await unmountApp(tester);
   });
 

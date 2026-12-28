@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
 /// Back/forward history for the desktop top bar. go_router's stack does not
@@ -57,6 +57,49 @@ class NavHistory extends ChangeNotifier {
 
   void back() => _moveTo(_index - 1);
   void forward() => _moveTo(_index + 1);
+
+  /// Back as Esc, Alt+Left and the mouse ask it: a page that would take its
+  /// own Back button itself (a `PopScope` on a step) does so, else [back].
+  /// [back] restores a snapshot and asks no page.
+  void stepBack() {
+    final route = _topRoute();
+    if (route != null &&
+        (route.popDisposition == RoutePopDisposition.doNotPop ||
+            route.willHandlePopInternally)) {
+      unawaited(_askPage(route.navigator!));
+    } else {
+      back();
+    }
+  }
+
+  /// The page is answering [stepBack]: a place it moves to now is a step back.
+  bool _stepping = false;
+
+  Future<void> _askPage(NavigatorState navigator) async {
+    _stepping = true;
+    await navigator.maybePop();
+    // The router reports the move of a page (a `replace`) before this frame
+    // ends. Later moves are the user's own.
+    await WidgetsBinding.instance.endOfFrame;
+    _stepping = false;
+  }
+
+  /// The route on screen, in the innermost navigator the router shows.
+  Route<Object?>? _topRoute() {
+    var key = _router.routerDelegate.navigatorKey;
+    var match = _router.routerDelegate.currentConfiguration.matches.lastOrNull;
+    while (match is ShellRouteMatch) {
+      key = match.navigatorKey;
+      match = match.matches.lastOrNull;
+    }
+    Route<Object?>? top;
+    // Stops at the first route it is asked about, so nothing is popped.
+    key.currentState?.popUntil((route) {
+      top = route;
+      return true;
+    });
+    return top;
+  }
 
   void _moveTo(int target) {
     if (target < 0 || target >= _entries.length) return;
@@ -123,6 +166,19 @@ class NavHistory extends ChangeNotifier {
       // The new page took the old one's place, so it takes its entry too: Back
       // would otherwise restore a page that moves on again and trap the user.
       // Forward entries stay, like a browser's `location.replace`.
+      _entries[_index] = current;
+      notifyListeners();
+      return;
+    }
+    if (_stepping) {
+      // A page that keeps its steps in the location (Folders levels) moved up.
+      // As a new visit, the next Back would restore the level just left, that
+      // page would move up again, and Back would trap the user between the two.
+      if (_index > 0 && key == _keyOf(_entries[_index - 1])) {
+        _index--;
+      } else if (canGoForward && key == _keyOf(_entries[_index + 1])) {
+        _entries.removeAt(_index + 1);
+      }
       _entries[_index] = current;
       notifyListeners();
       return;

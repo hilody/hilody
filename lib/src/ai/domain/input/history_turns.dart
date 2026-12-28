@@ -204,10 +204,12 @@ const elidedResultText = '[result omitted to fit the size limit]';
 /// ids of tool results whose content is replaced by [elidedResultText].
 /// [skillBoundary] is the request's boundary for the latest turn, which sends
 /// its skill in full; null for an older turn, which only names it.
+/// [skillToolNames]: see [skillWireParts].
 List<Map<String, Object?>> wireTurn(
   HistoryTurn turn, {
   required bool whole,
   required String? skillBoundary,
+  List<String>? skillToolNames,
   Set<String> elided = const {},
   bool userOnly = false,
 }) {
@@ -216,7 +218,12 @@ List<Map<String, Object?>> wireTurn(
   final skill = skillOf(user);
   final out = <Map<String, Object?>>[];
   final userParts = [
-    if (skill != null) ...skillWireParts(skill, boundary: skillBoundary),
+    if (skill != null)
+      ...skillWireParts(
+        skill,
+        boundary: skillBoundary,
+        toolNames: skillToolNames,
+      ),
     ...wireParts(user),
   ];
   if (userParts.isNotEmpty) out.add({'role': 'user', 'parts': userParts});

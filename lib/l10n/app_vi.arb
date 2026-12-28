@@ -8838,6 +8838,10 @@
   "@aiChatNewTitle": {
     "description": "Title of a conversation that has no name yet, and the menu row that starts one."
   },
+  "aiChatActionNewChat": "Cuộc mới",
+  "@aiChatActionNewChat": {
+    "description": "Short label of an error card button that starts a new conversation."
+  },
   "aiChatMenuTooltip": "Tuỳ chọn trò chuyện",
   "@aiChatMenuTooltip": {
     "description": "Tooltip of the ⋮ button of the chat header."
@@ -8917,6 +8921,10 @@
   "aiChatGuideCloudAction": "Mở kho plugin AI",
   "@aiChatGuideCloudAction": {
     "description": "Button that opens the plugin store on the AI chat plugins."
+  },
+  "aiChatGuideCloudActionShort": "Mở kho",
+  "@aiChatGuideCloudActionShort": {
+    "description": "Short label of the button that opens the AI plugin store."
   },
   "aiChatGuideFoot": "Cài plugin là đồng ý để nó tự chọn nơi gửi dữ liệu. Chat không hỏi thêm.",
   "@aiChatGuideFoot": {
@@ -9537,6 +9545,10 @@
   "aiChatCardReplayQueue": "Phát lại hàng đợi cũ",
   "@aiChatCardReplayQueue": {
     "description": "Button of a done card whose call replaced the queue."
+  },
+  "aiChatCardReplayQueueShort": "Khôi phục",
+  "@aiChatCardReplayQueueShort": {
+    "description": "Short label of the button that plays the replaced queue again."
   },
   "aiChatCardRetryIn": "Thử lại sau {seconds} giây",
   "@aiChatCardRetryIn": {
@@ -10471,7 +10483,7 @@
   "aiChatSourceErrAmbiguous": "Tên này khớp nhiều nguồn",
   "aiChatSourceErrChanged": "Nguồn vừa thay đổi, hãy thử lại",
   "aiChatSourceErrStartFailed": "Không chạy được nguồn",
-  "aiChatSourceErrNotReady": "Nguồn chưa sẵn sàng",
+  "aiChatSourceErrNotReady": "Chưa dùng được nguồn này",
   "aiChatSourceErrGeneric": "Không dùng được nguồn",
   "aiChatSourceCollectionList": "{n} mục",
   "@aiChatSourceCollectionList": {

@@ -138,7 +138,7 @@ void main() {
       final setup = await _pump(tester, withPlugin: false);
       expect(find.text('Choose an AI service'), findsOneWidget);
       expect(find.text(_greeting), findsNothing);
-      await tester.tap(find.text('Open the AI plugin store'));
+      await tester.tap(find.text('Open store'));
       await tester.pump();
       expect(setup.host.calls, ['openSettings /settings/plugins?kind=aiChat']);
     });

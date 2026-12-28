@@ -124,7 +124,10 @@ class ChatNoPluginGuide extends ConsumerWidget {
                               KIcons.extension,
                               size: KIconSize.sm,
                             ),
-                            label: Text(l10n.aiChatGuideCloudAction),
+                            label: Text(
+                              l10n.aiChatGuideCloudActionShort,
+                              semanticsLabel: l10n.aiChatGuideCloudAction,
+                            ),
                           ),
                         ),
                       ],
