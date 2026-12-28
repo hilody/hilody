@@ -26,6 +26,7 @@ import 'package:hilody/src/shell/state/minimised_items.dart';
 import 'package:hilody/src/shell/state/right_panel.dart';
 import 'package:hilody/src/shell/ui/chat_host_shell.dart';
 import 'package:hilody/src/shell/ui/mobile_dock.dart';
+import 'package:hilody/src/shell/ui/minimised_fan.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -738,5 +739,66 @@ void main() {
         await unmountApp(tester);
       });
     }
+  }
+
+  for (final cards in [false, true]) {
+    testWidgets('the ✕ of the ${cards ? 'cards' : 'fan'} is on the button also '
+        'when the dock is still coming back', (tester) async {
+      final c = await pumpHilodyApp(
+        tester,
+        width: 400,
+        extensions: const [StatefulNav(), AiExtension()],
+        overrides: [
+          ...chatUiOverrides(session: FakeChatSession()),
+          chatHostOverride,
+          hasCurrentTrackProvider.overrideWith((ref) => true),
+        ],
+      );
+      c.read(minimisedItemsProvider.notifier).setWebPage((
+        kind: MinimisedKind.web,
+        id: 'x',
+        name: 'a site',
+        detail: null,
+        status: MinimisedStatus.idle,
+        minimised: true,
+      ));
+      c.read(chatPlaceProvider.notifier).leaveBehind();
+      _draft(c);
+      await tester.pumpAndSettle();
+      await tester.dragFrom(const Offset(200, 300), const Offset(0, -200));
+      await tester.pumpAndSettle();
+      await tester.dragFrom(const Offset(200, 300), const Offset(0, 200));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final fold = tester
+          .element(find.byType(MobileDock))
+          .getInheritedWidgetOfExactType<KDockFold>()!;
+      expect(fold.progress.value, inExclusiveRange(0.1, 0.5));
+      if (cards) {
+        // A real hold outlasts the way back.
+        tester
+            .widget<KIconButton>(
+              find.descendant(
+                of: buttonSlot,
+                matching: find.byType(KIconButton),
+              ),
+            )
+            .onLongPress!();
+      } else {
+        await tester.tap(hitButton);
+      }
+      await settleFrames(tester);
+      final cross = find.descendant(
+        of: cards
+            ? find.byKey(const ValueKey('minimised-foot'))
+            : find.byType(MinimisedFan),
+        matching: byIconButton('Close'),
+      );
+      expect(
+        tester.getCenter(cross),
+        offsetMoreOrLessEquals(tester.getCenter(buttonSlot), epsilon: 0.5),
+      );
+      await unmountApp(tester);
+    });
   }
 }

@@ -35,5 +35,9 @@ double dockBottomGap(TargetPlatform platform, double systemInset) {
 bool dockHasBar(double width, double insetLeft, double insetRight) =>
     width - insetLeft - insetRight < KBreakpoints.compactSheet;
 
+/// How far the bar, and the button beside it, sink in a folded dock.
+double dockFoldDrop(TargetPlatform platform, double systemInset) =>
+    KLayout.bottomBar + dockBottomGap(platform, systemInset);
+
 /// Side of the round button of what is minimised.
 const double dockButton = 56;

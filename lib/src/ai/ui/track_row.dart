@@ -13,6 +13,7 @@ import '../../media/domain/track_info.dart';
 import '../../media/domain/track_lines.dart';
 import '../../playback/state/track_info_providers.dart';
 import '../../playback/ui/track_cover.dart';
+import 'chat_row_extent.dart';
 import 'track_actions.dart';
 
 final _log = Logger('ai.track_row');
@@ -35,6 +36,9 @@ class ChatKnownTracks extends InheritedWidget {
 /// Height of the song row's cover.
 const double chatTrackCover = 36;
 
+/// Space above and below the song row's content.
+const double chatTrackPadding = KSpace.x1 + 2;
+
 /// A `[[t:ID]]` line of an answer. An id the conversation never saw, a song
 /// that is gone or an id that is not a number stays the text as typed.
 class ChatTrackRow extends ConsumerWidget {
@@ -54,10 +58,21 @@ class ChatTrackRow extends ConsumerWidget {
       return literal;
     }
     final info = ref.watch(trackInfoProvider(TrackId(number)));
+    // One height loading and loaded, so the answer does not jump: the extent
+    // rounds the lines up, the row alone would be a little lower.
+    final height = chatSongRowExtent(
+      context,
+      cover: chatTrackCover,
+      vertical: chatTrackPadding,
+    );
     return info.when(
-      data: (t) => t == null ? literal : _Row(info: t),
-      // Same height as the row, so the answer does not jump when it loads.
-      loading: () => const SizedBox(height: chatTrackCover + KSpace.x3),
+      data: (t) => t == null
+          ? literal
+          : ConstrainedBox(
+              constraints: BoxConstraints(minHeight: height),
+              child: _Row(info: t),
+            ),
+      loading: () => SizedBox(height: height),
       error: (_, _) => literal,
     );
   }
@@ -103,7 +118,7 @@ class _Row extends ConsumerWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: KSpace.x2,
-              vertical: KSpace.x1 + 2,
+              vertical: chatTrackPadding,
             ),
             child: Row(
               children: [

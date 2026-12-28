@@ -349,6 +349,33 @@ void main() {
     }
   }
 
+  testWidgets('a declared page skips nothing of its way after a slow frame', (
+    t,
+  ) async {
+    const slow = Duration(milliseconds: 130);
+    _size(t);
+    final nav = GlobalKey<NavigatorState>();
+    await t.pumpWidget(
+      MaterialApp(navigatorKey: nav, home: const SizedBox.expand()),
+    );
+    final route = const KPullPage<void>(
+      child: SizedBox.expand(key: _page),
+    ).createRoute(nav.currentContext!) as KPullPageRoute<void>;
+    nav.currentState!.push(route);
+    await t.pump();
+    await t.pump(slow);
+    expect(route.animation!.value, inExclusiveRange(0, 0.1));
+    await t.pumpAndSettle();
+    expect(route.animation!.value, 1);
+
+    nav.currentState!.pop();
+    await t.pump();
+    await t.pump(slow);
+    expect(route.animation!.value, inExclusiveRange(0.9, 1));
+    await t.pumpAndSettle();
+    expect(find.byKey(_page), findsNothing);
+  });
+
   testWidgets('resting content outside pull areas stays still', (t) async {
     final f = _Fixture(t);
     await f.open();

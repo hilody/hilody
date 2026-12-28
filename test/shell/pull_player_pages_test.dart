@@ -34,6 +34,8 @@ final _chat = find.byType(ChatPageMobile);
 
 Future<void> _frames(WidgetTester t) async {
   await t.pump();
+  // The chat's slide starts at its first moving frame.
+  await t.pump(const Duration(milliseconds: 16));
   await t.pump(const Duration(seconds: 1));
   await settleIo(t);
 }

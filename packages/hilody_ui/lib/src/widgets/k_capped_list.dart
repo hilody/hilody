@@ -73,6 +73,10 @@ class _KCappedListState extends State<KCappedList> {
   void initState() {
     super.initState();
     _controller.addListener(_syncFades);
+    // A scroll position restored from page storage tells no listener.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _syncFades();
+    });
   }
 
   @override

@@ -22,6 +22,8 @@ Future<void> pullPageAway(
   final exposed = t.element(behind);
   await finger.up();
   await t.pump();
+  // The way out starts at its first moving frame.
+  await t.pump(const Duration(milliseconds: 16));
   await t.pump(const Duration(seconds: 1));
   await settleIo(t);
   expect(page, findsNothing);

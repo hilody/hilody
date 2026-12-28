@@ -82,6 +82,7 @@ class MobileDock extends StatelessWidget {
     final media = MediaQuery.of(context);
     final platform = Theme.of(context).platform;
     final bottomGap = dockBottomGap(platform, media.padding.bottom);
+    final foldDrop = dockFoldDrop(platform, media.padding.bottom);
     final hasMini = miniPlayer != null;
     final hasBar = bottomBar != null;
     final hasSelection = selection != null && selectionShown;
@@ -141,12 +142,7 @@ class MobileDock extends StatelessWidget {
           ),
         );
         if (inBarRow) {
-          end = _Folding(
-            fold: fold,
-            drop: KLayout.bottomBar + bottomGap,
-            leaves: true,
-            child: end,
-          );
+          end = _Folding(fold: fold, drop: foldDrop, leaves: true, child: end);
         }
         // A folded or hidden button is still built: its ring stops.
         end = TickerMode(
@@ -240,7 +236,7 @@ class MobileDock extends StatelessWidget {
                                 ? rising(
                                     _Folding(
                                       fold: fold,
-                                      drop: KLayout.bottomBar + bottomGap,
+                                      drop: foldDrop,
                                       leaves: true,
                                       child: fading(bottomBar!),
                                     ),
