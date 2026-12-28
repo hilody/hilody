@@ -488,9 +488,6 @@ class StripPlay extends StatelessWidget {
                   sweep: ringShare(ref.read(playbackPositionProvider).value),
                   dashed: false,
                 )),
-                track: scheme.outlineVariant.withValues(
-                  alpha: scheme.outlineVariant.a * (1 - progress),
-                ),
                 done: scheme.primary.withValues(
                   alpha: scheme.primary.a * (1 - progress),
                 ),
