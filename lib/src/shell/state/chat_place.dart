@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../ai/domain/loop/loop_state.dart';
+import '../../ai/domain/output/chat_outcome.dart';
 import '../../ai/state/chat_attachments.dart';
 import '../../ai/state/chat_messages_provider.dart';
 import '../../ai/state/chat_session.dart';
@@ -52,31 +53,50 @@ class MinimisedChat extends Notifier<MinimisedItem?> {
   /// until the chat is opened.
   var _unseen = false;
 
-  /// The user stopped the running turn: its end is no news.
+  /// The user stopped the last turn: its end is no news.
   var _stopped = false;
+
+  /// Feeds [_stopped]. Not a `ref.listen`: Riverpod pauses that one from a
+  /// watched change to the rebuild, and a Stop shows only for a moment.
+  ProviderSubscription<ChatSessionState>? _session;
+
+  void _noteStop(ChatSessionState? before, ChatSessionState now) {
+    if (now.turnState.isRunning && !(before?.turnState.isRunning ?? false)) {
+      _stopped = false;
+    }
+    if (now.hasStopDebt || now.lastView?.card == ChatCardKind.stopped) {
+      _stopped = true;
+    }
+  }
 
   @override
   MinimisedItem? build() {
     final place = ref.watch(chatPlaceProvider);
     // Before any chat provider: watching one starts the chat engine.
     if (place == ChatPlace.away) {
+      _session?.close();
+      _session = null;
       _hasMessages = false;
       _unseen = _stopped = false;
       return null;
     }
-    final (id, turn, stopDebt) = ref.watch(
+    // The debt is here only to rebuild when it alone sets [_stopped].
+    final (id, turn, _, card) = ref.watch(
       chatSessionProvider.select(
-        (s) => (s.conversationId, s.turnState, s.hasStopDebt),
+        (s) => (s.conversationId, s.turnState, s.hasStopDebt, s.lastView?.card),
       ),
+    );
+    _session ??= ref.container.listen(
+      chatSessionProvider,
+      _noteStop,
+      fireImmediately: true,
     );
     final running = turn.isRunning;
     if (id != null && id != _conversation) {
       _conversation = id;
-      _unseen = _stopped = false;
+      _unseen = false;
     }
-    // A Stop may show its debt, and settle it, before the turn has ended.
-    _stopped = running && (_stopped || stopDebt);
-    if (place == ChatPlace.open || _stopped) {
+    if (place == ChatPlace.open) {
       _unseen = false;
     } else if (running) {
       _unseen = true;
@@ -104,8 +124,10 @@ class MinimisedChat extends Notifier<MinimisedItem?> {
         TurnState.awaitingConfirm => MinimisedStatus.needsUser,
         TurnState.streaming ||
         TurnState.runningTools => MinimisedStatus.answering,
-        TurnState.idle =>
-          _unseen ? MinimisedStatus.answered : MinimisedStatus.idle,
+        // Idle is also how a timed out or cut off turn ends: its card says.
+        TurnState.idle when _unseen && !_stopped =>
+          card == null ? MinimisedStatus.answered : MinimisedStatus.failed,
+        TurnState.idle => MinimisedStatus.idle,
         TurnState.error =>
           _unseen ? MinimisedStatus.failed : MinimisedStatus.idle,
       },

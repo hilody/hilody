@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/loop/loop_state.dart';
+import 'package:hilody/src/ai/domain/output/chat_outcome.dart';
 import 'package:hilody/src/ai/state/chat_attachments.dart';
 import 'package:hilody/src/ai/state/chat_messages_provider.dart';
 import 'package:hilody/src/ai/state/chat_session.dart';
@@ -9,7 +10,9 @@ import 'package:hilody/src/ai/state/chat_view/composer_draft.dart';
 import 'package:hilody/src/shell/state/chat_place.dart';
 import 'package:hilody/src/shell/state/minimised_items.dart';
 
+import '../ai/state/chat_harness.dart';
 import '../ai/ui/support/chat_ui_support.dart';
+import '../support/async_settle.dart';
 
 const _web = MinimisedKind.web;
 const _chat = MinimisedKind.chat;
@@ -280,6 +283,56 @@ void main() {
     await turn(rig, TurnState.idle);
     rig.place.landed();
     expect(status(rig), MinimisedStatus.answered);
+  });
+
+  for (final (card, said) in [
+    (ChatCardKind.timeout, MinimisedStatus.failed),
+    (ChatCardKind.stopped, MinimisedStatus.idle),
+  ]) {
+    test('an unseen turn idle with a ${card.name} card says '
+        '${said.name}', () async {
+      final rig = await waiting();
+      await turn(rig, TurnState.streaming);
+      rig.session.setView(
+        ChatOutcomeView(end: ChatMessageEnd.stopped, card: card),
+      );
+      await turn(rig, TurnState.idle);
+      expect(status(rig), said);
+    });
+  }
+
+  test('a Stop while the text streams, then leaving at once, leaves nothing '
+      'to report', () async {
+    final t = await ChatHarness.create();
+    addTearDown(t.dispose);
+    t.engine.rounds.add(
+      const ScriptedRound(
+        events: ['{"t":"text","d":"Par"}'],
+        untilCancelled: true,
+      ),
+    );
+    final c = t.container;
+    c.listen(minimisedItemsProvider, (_, _) {});
+    final place = c.read(chatPlaceProvider.notifier)..opened();
+    final live = <String>[];
+    t.session.liveText.listen((e) => live.add(e.text));
+    final sent = await t.session.send('go') as SendSent;
+    await until(() => live.isNotEmpty);
+
+    final stopped = t.session.stop();
+    place.left();
+    expect(
+      c.read(minimisedItemsProvider).single.status,
+      MinimisedStatus.answering,
+    );
+    place.landed();
+    await stopped;
+    await sent.done;
+    await pumpEventQueue();
+    await until(() => c.read(minimisedItemsProvider).isNotEmpty);
+
+    expect(t.session.state.turnState, TurnState.idle);
+    expect(c.read(minimisedItemsProvider).single.status, MinimisedStatus.idle);
   });
 
   test('a stopped turn leaves nothing to report', () async {

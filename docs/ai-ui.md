@@ -61,7 +61,8 @@ view-state lifecycle, markdown answer rendering, composer/pickers, action cards,
   While it waits there, its entry says what the turn is doing
   (`minimisedChatProvider`): answering, needs your OK, and, only for a turn
   that ran after the page started to leave and was not stopped, answered or
-  failed until the chat is opened. A permission that expired may stay red
+  failed until the chat is opened (failed also when it ends on another card:
+  timed out, plugin updated or removed). A permission that expired may stay red
   until then, and an answer that ends while `ChatReturn` lives marks nothing.
 - **Breakpoint hand-over (`AppShell._syncChatPlace` in `lib/src/shell/ui/app_shell.dart`):**
   When crossing `KBreakpoints.desktop` (`1200`), the shell moves an open chat
