@@ -153,6 +153,85 @@ void main() {
   });
 
   group('BrowseCoverCache', () {
+    group('covers asked by file', () {
+      late AccountBrowseRunner runner;
+      late BrowseCoverCache cache;
+      late DateTime now;
+      late List<String> asked;
+      final jpeg = Uint8List.fromList([0xFF, 0xD8, 0xFF]);
+
+      setUp(() {
+        runner = _makeRunner();
+        now = DateTime(2026);
+        cache = BrowseCoverCache(now: () => now);
+        asked = [];
+      });
+
+      tearDown(() => runner.dispose());
+
+      Future<Uint8List?> ask(
+        String file,
+        Future<Result<Uint8List?, SourceError>> Function() answer, {
+        CancelToken? cancel,
+      }) => cache.fetchWithRunner(
+        uid: 'u1',
+        coverRef: file,
+        cardPx: 120,
+        runner: runner,
+        browseFor: (_, _) => null,
+        cancel: cancel ?? CancelToken(),
+        fetchFile: (_) {
+          asked.add(file);
+          return answer();
+        },
+      );
+
+      test('a few at a time, and none for a row that left', () async {
+        final answers = Completer<Result<Uint8List?, SourceError>>();
+        final leaving = CancelToken();
+        final all = [
+          for (var i = 0; i < 6; i++)
+            ask('f$i', () => answers.future, cancel: i == 4 ? leaving : null),
+        ];
+        await pumpEventQueue();
+        expect(asked, ['f0', 'f1', 'f2', 'f3']);
+
+        leaving.cancel();
+        answers.complete(Ok(jpeg));
+        final covers = await Future.wait(all);
+        expect(asked, ['f0', 'f1', 'f2', 'f3', 'f5']);
+        expect(covers[4], isNull);
+        expect(covers[5], jpeg);
+      });
+
+      test('a limit stops the account until its pause is over', () async {
+        Future<Result<Uint8List?, SourceError>> limited() async => const Err(
+          SourceError(
+            SourceErrorKind.rateLimited,
+            retryAfter: Duration(seconds: 30),
+          ),
+        );
+        expect(await ask('a', limited), isNull);
+        expect(await ask('b', () async => Ok(jpeg)), isNull);
+        expect(asked, ['a']);
+
+        now = now.add(const Duration(seconds: 31));
+        expect(await ask('b', () async => Ok(jpeg)), jpeg);
+        expect(asked, ['a', 'b']);
+      });
+
+      test('no picture and a gone file are remembered', () async {
+        Future<Result<Uint8List?, SourceError>> none() async => const Ok(null);
+        Future<Result<Uint8List?, SourceError>> gone() async =>
+            const Err(SourceError(SourceErrorKind.notFound));
+        for (var i = 0; i < 2; i++) {
+          expect(await ask('none', none), isNull);
+          expect(await ask('gone', gone), isNull);
+        }
+        expect(asked, ['none', 'gone']);
+      });
+    });
+
     test('null or blank coverRef makes 0 requests', () async {
       var requests = 0;
       final browse = FakeCloudBrowse(

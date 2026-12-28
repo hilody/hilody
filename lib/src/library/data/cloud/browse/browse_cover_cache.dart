@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:typed_data';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
@@ -17,7 +18,10 @@ int browseCoverSize(num cardPx) => cardPx * 2 <= 300 ? 300 : 600;
 /// Interactive cover fetches are not blocked by metered-data settings; only an
 /// offline connection skips the request.
 final class BrowseCoverCache {
-  BrowseCoverCache({this.capacity = defaultCapacity}) {
+  BrowseCoverCache({
+    this.capacity = defaultCapacity,
+    this._now = DateTime.now,
+  }) {
     if (capacity < 1) {
       throw ArgumentError.value(capacity, 'capacity', 'must be >= 1');
     }
@@ -25,7 +29,17 @@ final class BrowseCoverCache {
 
   static const int defaultCapacity = 200;
 
+  /// Covers asked by file locator that are out at the same time.
+  static const int maxFileFetches = 4;
+
+  /// The pause after a limit that states no time.
+  static const Duration defaultPause = Duration(minutes: 1);
+
   final int capacity;
+  final DateTime Function() _now;
+  var _fileFetches = 0;
+  final _waiting = Queue<Completer<void>>();
+  final _pausedUntil = <String, DateTime>{};
   final _images = <(String, String, int), Uint8List>{};
   final _noCover = <(String, String)>{};
   final _localMiss = <(String, Object)>{};
@@ -102,6 +116,8 @@ final class BrowseCoverCache {
     required CancelToken cancel,
     FutureOr<Uint8List?> Function()? loadLocal,
     Object? localMissKey,
+    Future<Result<Uint8List?, SourceError>> Function(CancelToken cancel)?
+    fetchFile,
   }) async {
     if (cancel.isCancelled) return null;
     final gen = runner.activeGenerationFor(uid);
@@ -144,11 +160,27 @@ final class BrowseCoverCache {
 
     if (!hasCoverRef || noCover || hasNoCover(uid, coverRef)) return null;
 
+    // Waits before the runner, so its deadline does not count the queue.
+    if (fetchFile != null) {
+      await _fileTurn();
+      final paused = _pausedUntil[uid];
+      if (cancel.isCancelled ||
+          !runner.isActive(uid, gen) ||
+          (paused != null && _now().isBefore(paused))) {
+        _fileDone();
+        return null;
+      }
+    }
+
     final BrowseResult<Uint8List?> result;
     try {
       result = await runner.run<Uint8List?>(
         uid,
         (token) async {
+          if (fetchFile != null) {
+            final blocked = runner.checkBeforeDispatch(uid, gen, token);
+            return blocked != null ? Err(blocked) : await fetchFile(token);
+          }
           final browse = await browseFor(uid, token);
           final blocked = runner.checkBeforeDispatch(uid, gen, token);
           if (blocked != null) return Err(blocked);
@@ -163,6 +195,8 @@ final class BrowseCoverCache {
     } on Exception catch (e) {
       _log.fine('remote browse cover fetch failed (${e.runtimeType})');
       return null;
+    } finally {
+      if (fetchFile != null) _fileDone();
     }
 
     if (cancel.isCancelled || !runner.isActive(uid, gen)) return null;
@@ -170,9 +204,31 @@ final class BrowseCoverCache {
     switch (result) {
       case BrowseItems(:final value):
         return _commitResult(uid, coverRef, size, value);
+      case BrowseFailure<Uint8List?>(:final error) when fetchFile != null:
+        // A limit holds for the other rows too; a gone file stays gone.
+        if (error.kind == SourceErrorKind.rateLimited) {
+          _pausedUntil[uid] = _now().add(error.retryAfter ?? defaultPause);
+        } else if (error.kind == SourceErrorKind.notFound) {
+          markNoCover(uid, coverRef);
+        }
+        return null;
       case BrowseOffline<Uint8List?>() || BrowseFailure<Uint8List?>():
         return null;
     }
+  }
+
+  Future<void> _fileTurn() async {
+    while (_fileFetches >= maxFileFetches) {
+      final free = Completer<void>();
+      _waiting.add(free);
+      await free.future;
+    }
+    _fileFetches++;
+  }
+
+  void _fileDone() {
+    _fileFetches--;
+    if (_waiting.isNotEmpty) _waiting.removeFirst().complete();
   }
 
   Uint8List? _commitResult(
@@ -191,6 +247,7 @@ final class BrowseCoverCache {
 
   /// Drops cached images, no-cover markers and local-miss markers for [uid].
   void invalidateAccount(String uid) {
+    _pausedUntil.remove(uid);
     _images.removeWhere((key, _) => key.$1 == uid);
     _noCover.removeWhere((key) => key.$1 == uid);
     _localMiss.removeWhere((key) => key.$1 == uid);
@@ -199,6 +256,7 @@ final class BrowseCoverCache {
   /// Drops cached images, no-cover markers and local-miss markers for accounts
   /// not in [liveUids].
   void retainAccounts(Set<String> liveUids) {
+    _pausedUntil.removeWhere((uid, _) => !liveUids.contains(uid));
     _images.removeWhere((key, _) => !liveUids.contains(key.$1));
     _noCover.removeWhere((key) => !liveUids.contains(key.$1));
     _localMiss.removeWhere((key) => !liveUids.contains(key.$1));
@@ -206,6 +264,7 @@ final class BrowseCoverCache {
 
   /// Clears all cached images, no-cover markers and local-miss markers.
   void clear() {
+    _pausedUntil.clear();
     _images.clear();
     _noCover.clear();
     _localMiss.clear();
