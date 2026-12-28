@@ -153,6 +153,23 @@ void main() {
     expect(chunks.length, 4);
     expect(chunks.last.start, data.length - 4096);
   });
+  for (final (name, size) in [
+    ('too long to fetch', 350000),
+    ('with a broken size', 5000000),
+  ]) {
+    test('an APEv2 tag $name leaves the ID3v2 tag readable', () {
+      final data = Uint8List(400000)
+        ..setAll(0, [...'ID3'.codeUnits, 3, 0, 0, 0, 0, 0, 0])
+        ..setAll(10, frame(''))
+        ..setAll(399968, [
+          ...'APETAGEX'.codeUnits,
+          ...number(2000),
+          ...number(size).reversed,
+        ]);
+      final chunks = plan('a.mp3', data);
+      expect(chunks.map((c) => c.start), [0, 400000 - 4096]);
+    });
+  }
   test('FLAC skips picture to the Vorbis comment', () {
     final data = Uint8List(500000)
       ..setAll(0, [

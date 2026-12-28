@@ -1256,34 +1256,6 @@ void main() {
     expect(rows['needs-read.flac']!.tagsVersion, cloudTagsVersion);
     expect(rows['needs-read.flac']!.title, 'Fresh');
   });
-}
-
-class _ColorMaker implements CoverMaker {
-  const _ColorMaker({required this.key, required this.colors});
-  final String key;
-  final media.CoverColors colors;
-
-  @override
-  Future<List<CoverRead>> extract({
-    required String cacheDir,
-    required List<({int trackId, String path})> items,
-    required bool sidecars,
-  }) async => [
-    for (final item in items)
-      CoverRead(
-        trackId: item.trackId,
-        status: CoverStatus.found,
-        key: key,
-        made: true,
-        colors: colors,
-      ),
-  ];
-
-  @override
-  Future<List<CoverColorsRead>> colorsFor({
-    required String cacheDir,
-    required List<String> keys,
-  }) async => const [];
 
   test('a v5 MP3 with an impossible bitrate is read again once', () async {
     final source = await (f.db.select(
@@ -1316,4 +1288,32 @@ class _ColorMaker implements CoverMaker {
     await runner.run(uid, CancelToken());
     expect(seen, ['song.mp3']);
   });
+}
+
+class _ColorMaker implements CoverMaker {
+  const _ColorMaker({required this.key, required this.colors});
+  final String key;
+  final media.CoverColors colors;
+
+  @override
+  Future<List<CoverRead>> extract({
+    required String cacheDir,
+    required List<({int trackId, String path})> items,
+    required bool sidecars,
+  }) async => [
+    for (final item in items)
+      CoverRead(
+        trackId: item.trackId,
+        status: CoverStatus.found,
+        key: key,
+        made: true,
+        colors: colors,
+      ),
+  ];
+
+  @override
+  Future<List<CoverColorsRead>> colorsFor({
+    required String cacheDir,
+    required List<String> keys,
+  }) async => const [];
 }

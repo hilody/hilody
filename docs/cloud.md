@@ -325,7 +325,7 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   one with `track_edits`, and a read does not fill a field the user edited; the
   names it kept are stored as the original of that edit.
   Tag enrichment runs scan-priority range reads (4 workers, 2 metered) with
-  user `LibraryReadRules` and records `cloudTagsVersion` (`5` in
+  user `LibraryReadRules` and records `cloudTagsVersion` (`6` in
   `cloud_versions.dart`, separate from local `tagsPassVersion` so local tag
   bumps do not re-read cloud rows), persists `cover_colors`, and resolves
   affected albums via `runLibraryPasses` (`albumResolvePass`); writes verify
@@ -574,7 +574,7 @@ Code: `hilody-cloud/packages/hilody_subsonic/`, `lib/src/library/data/cloud/subs
   (`cloud_row_builder.dart`, wrapped by `buildCloudItemRow`, which reads the
   item's `serverTags`) sets opaque song ID
   as `locator`, empty `rel_path` (never match by tags), and `cloudTagsVersion`
-  (`5`); revision hashes canonical sorted-key JSON (`null` for compact browse)
+  (`6`); revision hashes canonical sorted-key JSON (`null` for compact browse)
   after normalizing non-finite numbers in `replayGain`. `SubsonicSong.fromJson`
   maps OpenSubsonic `replayGain` (ignoring invalid/non-finite fields and old
   Navidrome all-zero placeholders). `CloudCoverRefImport`

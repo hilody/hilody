@@ -31,7 +31,14 @@ void id3v2Layout(TagBudget b) {
   }
   // Include the first audio frame for Xing and VBRI.
   b.ensure(end, min(b.size - end, 4096));
-  if (!_hasVbrHeader(b, end)) _tail(b, lastFrame: true);
+  if (_hasVbrHeader(b, end)) return;
+  try {
+    _tail(b, lastFrame: true);
+  } on TagBudgetExceeded {
+    // An APEv2 tag too long to fetch: the ID3v2 tag is still good.
+  } on FormatException {
+    // A broken APEv2 footer: the same.
+  }
 }
 
 /// Holds any MPEG frame (at most 1729 bytes) before an ID3v1 tag.
