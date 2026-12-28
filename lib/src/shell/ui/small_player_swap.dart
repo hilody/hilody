@@ -135,6 +135,8 @@ class _FlightState extends ConsumerState<SmallPlayerSwapFlight>
               to: () => swap.rectsOf(flight.to)?.cover,
               fromRadius: card ? _pillRadius : MiniPlayerBody.coverRadius,
               toRadius: card ? MiniPlayerBody.coverRadius : _pillRadius,
+              // The card stands upright, and so does a pill that just came.
+              fromTurn: () => flight.turn,
             ),
           ],
         ),

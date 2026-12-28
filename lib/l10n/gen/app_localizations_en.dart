@@ -6250,6 +6250,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSmallPlayerFade => 'Fade when tucked';
 
   @override
+  String get settingsSmallPlayerTurn => 'Turn the cover while playing';
+
+  @override
+  String get settingsSmallPlayerTurnTucked => 'Also while tucked';
+
+  @override
+  String get settingsSmallPlayerTurnTuckedDesc => 'Uses more battery';
+
+  @override
   String get settingsNowPlaying => 'Now Playing';
 
   @override

@@ -88,6 +88,21 @@ final bubbleFadeSetting = Setting<int>(
   encode: (v) => v,
 );
 
+Setting<bool> _switch(String key, bool initial) => Setting<bool>(
+  key,
+  initial,
+  decode: (json) =>
+      json is bool ? json : throw FormatException('not a bool: $json'),
+  encode: (v) => v,
+);
+
+/// The pill's cover turns while a song plays.
+final bubbleTurnSetting = _switch('appearance.bubble_turn', true);
+
+/// It also turns while the pill is tucked; read only with [bubbleTurnSetting].
+/// Off at first: turning draws every frame for as long as the song plays.
+final bubbleTurnTuckedSetting = _switch('appearance.bubble_turn_tucked', false);
+
 final bubblePlaceSetting = Setting<BubblePlace>(
   'appearance.bubble_place',
   const BubblePlace(BubbleSide.right, 0.72),

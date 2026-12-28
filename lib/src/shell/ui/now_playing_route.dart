@@ -178,6 +178,9 @@ class _CoverFlight extends ConsumerWidget {
                 Radius.circular(KPillGeometry.height / 2),
               ),
               toRadius: route.flight.look?.coverRadius ?? BorderRadius.zero,
+              fromTurn: () =>
+                  coverTurnAt(ref.read(smallPlayerAnchorsProvider).pillCover),
+              toTurn: route.flight.look?.coverTurn,
             ),
           ],
         );

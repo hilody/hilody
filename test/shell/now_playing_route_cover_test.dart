@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/ui/current_track_cover.dart';
 import 'package:hilody/src/playback/ui/flight_source.dart';
@@ -7,6 +9,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../library/ui/support/ui_harness.dart' show unmountApp;
+import '../support/cover_turn.dart';
 import 'support/bubble_support.dart';
 import 'support/now_playing_route_support.dart';
 
@@ -104,6 +107,29 @@ void main() {
       mid.center.dy,
       moreOrLessEquals(Rect.lerp(from, rest, value)!.center.dy, epsilon: 1),
     );
+    await unmountApp(tester);
+  });
+
+  testWidgets('a turned pill cover flies to the page from its angle', (
+    tester,
+  ) async {
+    final c = await pumpRouteApp(tester);
+    openChatPage(c.read(routerProvider));
+    await tester.pumpAndSettle();
+    setCoverTurn(tester, bubblePlayer, 2);
+    await tester.tapAt(tester.getCenter(_pillCover));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    final value = ModalRoute.of(tester.element(routePage))!.animation!.value;
+    expect(value, inExclusiveRange(0.05, 0.35));
+    expect(
+      drawnTurn(tester, _flying),
+      moreOrLessEquals(
+        2 * math.pow(math.max(0, 1 - value / 0.4), 2).toDouble(),
+        epsilon: 0.01,
+      ),
+    );
+    await tester.pumpAndSettle();
     await unmountApp(tester);
   });
 

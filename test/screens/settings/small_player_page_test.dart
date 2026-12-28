@@ -217,6 +217,23 @@ void main() {
     expect(h.store.read(_fadeKey), isNull);
   });
 
+  testWidgets('the cover turns by default; turned off, the row about the '
+      'tucked pill goes', (tester) async {
+    final h = await _pump(tester);
+    const turn = 'Turn the cover while playing', tucked = 'Also while tucked';
+    await tester.tap(find.text(tucked));
+    await tester.pumpAndSettle();
+    expect(h.store.read('appearance.bubble_turn_tucked'), isTrue);
+    expect(h.store.read('appearance.bubble_turn'), isNull);
+    await tester.tap(find.text(turn));
+    await tester.pumpAndSettle();
+    expect(h.store.read('appearance.bubble_turn'), isFalse);
+    expect(find.text(tucked).hitTestable(), findsNothing);
+    await tester.tap(find.text(turn));
+    await tester.pumpAndSettle();
+    expect(find.text(tucked).hitTestable(), findsOneWidget);
+  });
+
   testWidgets('a stored value between two steps shows the nearest', (
     tester,
   ) async {

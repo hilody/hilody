@@ -88,12 +88,18 @@ class _KFloatingPillState extends State<KFloatingPill>
   }
 
   void _tuckNow() {
-    if (!_mover.tucked) setState(() => _mover.tucked = true);
+    if (!_mover.tucked) {
+      setState(() => _mover.tucked = true);
+      widget.onTucked?.call(true);
+    }
     _mover.settle();
   }
 
   void _wake({bool animate = true}) {
-    if (_mover.tucked) setState(() => _mover.tucked = false);
+    if (_mover.tucked) {
+      setState(() => _mover.tucked = false);
+      widget.onTucked?.call(false);
+    }
     _mover.settle(animate: animate);
     _restartIdle();
   }
@@ -123,7 +129,9 @@ class _KFloatingPillState extends State<KFloatingPill>
   }
 
   void _dragEnd(Offset velocity) {
+    final tucked = _mover.tucked;
     setState(() => _mover.release(velocity));
+    if (_mover.tucked != tucked) widget.onTucked?.call(_mover.tucked);
     widget.onPlaced(_mover.side, _mover.height!);
     _mover.settle(velocity: _mover.tucked ? Offset.zero : velocity);
   }

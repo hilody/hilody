@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -56,10 +58,12 @@ class FlightLook {
   final double? coverDecodeSize;
 
   /// How far the picture is turned on this surface now, in radians (the label
-  /// of the turntable); a flight turns it upright the short way.
+  /// of the turntable, the floating pill's cover); a flight turns it the short
+  /// way to the other surface's angle, or upright.
   final double Function()? coverTurn;
 
-  /// Whether that label is drawn paler now; set with [coverTurn].
+  /// Set by the turntable only, whose turned picture is its label: whether
+  /// that label is drawn paler now.
   final bool Function()? coverPaused;
 
   /// The surface draws a record or a stage around the cover, going over
@@ -86,6 +90,40 @@ class FlightLook {
 
   /// Next icon size on this surface (defaults to Now Playing / strip size).
   final double? nextIconSize;
+}
+
+/// The angle of the [KRecordTurner] above [key]; 0 while there is none.
+double coverTurnAt(GlobalKey key) {
+  try {
+    final turn = key.currentContext
+        ?.getInheritedWidgetOfExactType<KRecordTurn>();
+    return turn?.angle.value ?? 0;
+  } on Object {
+    // The surface is leaving the tree in this frame.
+    return 0;
+  }
+}
+
+/// The share of its turn a cover has made at [t] of its way when the pill is
+/// at 0 ([pillFirst]) or at 1: all of it within 0.4 of the way from the pill,
+/// while the cover is small and round. The panel would cut the corners of a
+/// large tilted one, also under a finger that holds it half open.
+double pillTurnShare(double t, {required bool pillFirst}) {
+  final left = 1 - ((pillFirst ? t : 1 - t) / 0.4).clamp(0.0, 1.0);
+  final share = 1 - left * left;
+  return pillFirst ? share : 1 - share;
+}
+
+/// The angle of a cover flying from [from] to [to], the short way, with the
+/// share [t] of the turn made. A missing end is upright.
+double coverTurnBetween(
+  double Function()? from,
+  double Function()? to,
+  double t,
+) {
+  double short(double angle) => (angle + math.pi) % (2 * math.pi) - math.pi;
+  final start = short(from?.call() ?? 0);
+  return start + short((to?.call() ?? 0.0) - start) * t.clamp(0.0, 1.0);
 }
 
 /// A surface a flight starts from or lands on: it owns a key per piece (to
