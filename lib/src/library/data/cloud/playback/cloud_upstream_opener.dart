@@ -121,6 +121,7 @@ class CloudUpstreamOpener implements UpstreamOpener {
     required this.clock,
     required this.onAuthFailed,
     this.onTrackGone,
+    this.onReachable,
     this.knownSize,
     this.isOffline,
   });
@@ -133,6 +134,9 @@ class CloudUpstreamOpener implements UpstreamOpener {
   final OpenClock clock;
   final void Function(String uid) onAuthFailed;
   final void Function()? onTrackGone;
+
+  /// The source answered with bytes of the file.
+  final void Function(String uid)? onReachable;
   final int? knownSize;
   final bool Function()? isOffline;
 
@@ -271,7 +275,11 @@ class CloudUpstreamOpener implements UpstreamOpener {
       case Err(:final error):
         return Err(_mapError(error));
       case Ok(:final value):
-        return _acceptResponse(value, target, start, end, cancel);
+        final accepted = _acceptResponse(value, target, start, end, cancel);
+        if (accepted case Ok(value: ChunkOpen())) {
+          onReachable?.call(origin.sourceUid);
+        }
+        return accepted;
     }
   }
 

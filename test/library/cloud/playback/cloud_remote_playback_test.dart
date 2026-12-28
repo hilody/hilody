@@ -364,81 +364,90 @@ void main() {
     },
   );
 
-  for (final prepared in [false, true]) {
-    test(
-      prepared
-          ? 'a stream prepared before the source was lost does not clear it'
-          : 'opening a stream clears stale unreachable status immediately',
-      () async {
-        final c = ProviderContainer(
-          overrides: [
-            appDatabaseProvider.overrideWithValue(db),
-            networkCostProvider.overrideWithValue(network),
-            cloudAccountSessionsProvider.overrideWithValue(sessions),
-          ],
-        );
-        addTearDown(c.dispose);
-        final account = await addCloudAccount(
-          kind: SourceKind.subsonic,
-          name: 'Radio',
-        );
-        final id = TrackId(
-          await addTrack(
-            db,
-            account.id,
-            locator: 'song',
-            status: TrackStatus.remote,
-          ),
-        );
-        final bytes = Uint8List.fromList([...text('fLaC'), ...zeros(512)]);
-        providers['subsonic:alice'] = _FakeCloudProvider(
-          (_, _, _, _) async => Ok(
-            SourceStreamResponse(
-              status: 200,
-              headers: {'content-length': '${bytes.length}'},
-              body: Stream.value(bytes),
-              close: () {},
-            ),
-          ),
-        );
-        final sync = c.read(cloudSyncProvider);
-        final playback = c.read(cloudPlaybackProvider);
-        final local = LocalPlayableResolver(
+  test(
+    'bytes from the source clear stale unreachable status, held ones do not',
+    () async {
+      final c = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          networkCostProvider.overrideWithValue(network),
+          cloudAccountSessionsProvider.overrideWithValue(sessions),
+        ],
+      );
+      addTearDown(c.dispose);
+      final account = await addCloudAccount(
+        kind: SourceKind.subsonic,
+        name: 'Radio',
+      );
+      final id = TrackId(
+        await addTrack(
           db,
-          remote: RoutedRemotePlayback(
-            plugin: const NoRemotePlayback(),
-            cloud: playback,
+          account.id,
+          locator: 'song',
+          status: TrackStatus.remote,
+        ),
+      );
+      final bytes = Uint8List.fromList([...text('fLaC'), ...zeros(512)]);
+      providers['subsonic:alice'] = _FakeCloudProvider(
+        (_, _, _, _) async => Ok(
+          SourceStreamResponse(
+            status: 200,
+            headers: {'content-length': '${bytes.length}'},
+            body: Stream.value(bytes),
+            close: () {},
           ),
-        );
-        final stream = (await local.resolve([id]))[id]! as RemoteStream;
-        if (prepared) {
-          playback.prepare(stream.uri);
-          await until(
-            () =>
-                playback.lookup(stream.uri.toString())?.opened.isCompleted ==
-                true,
-            timeout: const Duration(seconds: 2),
-            what: 'prepared playthrough finishes sniff',
-          );
-        }
-        sync.reportError(
-          account.uid,
-          const SourceError(SourceErrorKind.unreachable),
-        );
-        expect(
-          await playback.openOptionsFor(
-            stream.uri,
-            abandoned: Completer<void>().future,
-          ),
-          isNotNull,
-        );
-        expect(
-          sync.status(account.uid).phase,
-          prepared ? SyncPhase.failed : SyncPhase.idle,
-        );
-      },
-    );
-  }
+        ),
+      );
+      final sync = c.read(cloudSyncProvider);
+      sync.reportError(
+        account.uid,
+        const SourceError(SourceErrorKind.unreachable),
+      );
+      final playback = c.read(cloudPlaybackProvider);
+      final local = LocalPlayableResolver(
+        db,
+        remote: RoutedRemotePlayback(
+          plugin: const NoRemotePlayback(),
+          cloud: playback,
+        ),
+      );
+      final stream = (await local.resolve([id]))[id]! as RemoteStream;
+      expect(
+        await playback.openOptionsFor(
+          stream.uri,
+          abandoned: Completer<void>().future,
+        ),
+        isNotNull,
+      );
+      expect(sync.status(account.uid).phase, SyncPhase.idle);
+
+      // Lost again while the stream lives: joining it asks the source nothing.
+      const lost = SourceError(SourceErrorKind.unreachable);
+      sync.reportError(account.uid, lost);
+      expect(
+        await playback.openOptionsFor(
+          stream.uri,
+          abandoned: Completer<void>().future,
+        ),
+        isNotNull,
+      );
+      expect(sync.status(account.uid).phase, SyncPhase.failed);
+
+      // A seek, a reconnect or the next chunk asks it.
+      final conn = playback.connectionFor(
+        playback.lookup(stream.uri.toString())!,
+      )!;
+      final chunk = await conn.opener.open(
+        conn.target,
+        0,
+        null,
+        cancel: CancelToken(),
+        deadline: const Duration(seconds: 5),
+      );
+      expect(chunk, isA<Ok<ChunkResult, RemoteFailure?>>());
+      expect(sync.status(account.uid).phase, SyncPhase.idle);
+    },
+  );
 
   test('streams FLAC with 206 Range seek, HEAD, 416 and prepare warming without leaking URLs or tokens', () async {
     final prevLevel = Logger.root.level;

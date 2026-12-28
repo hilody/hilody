@@ -535,11 +535,6 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
         if (p.prepareOnly) p.end();
       });
     }
-    // Here and not where the player joins: a stream prepared earlier says
-    // nothing about the server now.
-    if (out is OpenDone && !p.ended) {
-      onReachable?.call(p.cloudOrigin.sourceUid);
-    }
     if (!p.opened.isCompleted) p.opened.complete(out);
     if (out is OpenFailed) {
       p.end();
@@ -609,6 +604,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
       clock: clock,
       onAuthFailed: sessions.reportAuthFailed,
       onTrackGone: () => trackGone = true,
+      onReachable: onReachable,
       knownSize: record.sizeBytes,
       isOffline: _isOffline,
     );
@@ -815,6 +811,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
         onAuthFailed: sessions.reportAuthFailed,
         onTrackGone: () =>
             unawaited(_markCloudGone(uid, playthrough.trackId, locator)),
+        onReachable: onReachable,
         knownSize: playthrough.knownSize,
         isOffline: _isOffline,
       ),
