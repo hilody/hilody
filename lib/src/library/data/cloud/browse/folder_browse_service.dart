@@ -7,11 +7,12 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../../../database/database.dart';
 import '../../../../database/remote_library_folders.dart';
-import '../../../../media/domain/library_keys.dart';
+import '../../../domain/browse/song_scope.dart';
 import '../../../domain/cloud/browse/browse_result.dart';
 import '../../../domain/cloud/browse/browse_search_filter.dart';
 import '../../../domain/cloud/library_folder_cover.dart';
 import '../../../domain/cloud/paged_listing.dart';
+import '../../browse/song_ids_query.dart';
 import '../cloud_accounts_query.dart';
 import 'account_browse_runner.dart';
 import 'browse_page_generations.dart';
@@ -462,15 +463,10 @@ final class FolderBrowseService {
           if (_isStale(uid, gen, cancel)) {
             return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
           }
-          final hits = filterListedFolderEntries(
-            folders: local.folders,
-            files: [...local.files, ...library],
-            query: query,
-          );
           return BrowseItems(
             FolderBrowseSearchResult(
               folders: local.folders,
-              files: hits.files,
+              files: withLibraryHits(local.files, library),
               libraryFiles: library,
               isLocalFilter: true,
             ),
@@ -509,28 +505,17 @@ final class FolderBrowseService {
     final account = await CloudAccountsQuery(_db).find(uid);
     if (account == null || account.source.deletedAt != null) return const [];
     if (cancel.isCancelled) return const [];
-    final needle = searchForm(query);
-    if (needle.isEmpty) return const [];
-    // Wide on purpose: the caller keeps what the name filter matches. A file
-    // name is often "artist - title", and those columns are folded. The part of
-    // the locator after its last slash is the file name.
-    // shortcut: at most 500 songs, and an accented file name unlike its tags is
-    // not found; page and add a folded column if songs are missed.
+    if (query.trim().isEmpty) return const [];
+    // The rule of every song list filter, over all folders of the account.
+    final where = songListWhere(FolderSongs(account.source.id, ''), query);
+    // shortcut: at most 500 songs; page when someone needs more.
     final rows = await _db
         .customSelect(
-          'SELECT locator, revision, size_bytes, tags_version, title, artist, '
-          'duration_ms, cover_key FROM tracks '
-          "WHERE source_id = ?1 AND +status = 'present' "
-          "AND (instr(ifnull(artist_search, '') || ' - ' || title_search, ?2) "
-          '> 0 OR (instr(lower(locator), ?2) > 0 '
-          "AND instr(lower(replace(locator, rtrim(locator, replace(locator, '/', "
-          "'')), '')), ?2) > 0)) "
-          'ORDER BY instr(title_search, ?2) > 0 DESC, mtime_ms DESC, '
-          'locator DESC LIMIT 500',
-          variables: [
-            Variable<int>(account.source.id),
-            Variable<String>(needle),
-          ],
+          'SELECT t.locator, t.revision, t.size_bytes, t.tags_version, '
+          't.title, t.artist, t.duration_ms, t.cover_key FROM tracks t '
+          'WHERE ${where.sql} '
+          'ORDER BY t.mtime_ms DESC, t.locator DESC LIMIT 500',
+          variables: where.vars,
           readsFrom: {_db.tracks},
         )
         .get();

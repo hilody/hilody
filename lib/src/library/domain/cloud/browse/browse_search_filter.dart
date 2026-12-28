@@ -10,11 +10,10 @@ final class FolderSearchHits {
   final List<BrowsedFile> files;
 }
 
-/// Filters folders and files (listed in the browse session or read from the
-/// Library) by name, folding case and diacritics via [searchForm].
+/// Filters folders and files already listed in the current browse session by
+/// name, folding case and diacritics via [searchForm].
 ///
-/// Preserves input order and skips duplicate folder ids or file locators; of
-/// two files with one locator the first that matches is kept.
+/// Preserves input order and skips duplicate folder ids or file locators.
 /// Returns empty lists when [query] is blank.
 FolderSearchHits filterListedFolderEntries({
   required Iterable<BrowsedFolder> folders,
@@ -38,7 +37,7 @@ FolderSearchHits filterListedFolderEntries({
   final matchedFiles = <BrowsedFile>[];
   final seenFiles = <String>{};
   for (final entry in files) {
-    if (seenFiles.contains(entry.item.locator)) continue;
+    if (!seenFiles.add(entry.item.locator)) continue;
     final path = entry.item.relPath.isEmpty
         ? entry.item.locator
         : entry.item.relPath;
@@ -47,10 +46,23 @@ FolderSearchHits filterListedFolderEntries({
     if (searchForm(entry.title).contains(needle) ||
         searchForm(fileName).contains(needle) ||
         searchForm(stem).contains(needle)) {
-      seenFiles.add(entry.item.locator);
       matchedFiles.add(entry);
     }
   }
 
   return FolderSearchHits(folders: matchedFolders, files: matchedFiles);
+}
+
+/// The matches among the entries listed in the session, then those of the
+/// Library that are not [listed].
+List<BrowsedFile> withLibraryHits(
+  List<BrowsedFile> listed,
+  List<BrowsedFile> library,
+) {
+  final locators = {for (final file in listed) file.item.locator};
+  return [
+    ...listed,
+    for (final file in library)
+      if (!locators.contains(file.item.locator)) file,
+  ];
 }
