@@ -10,10 +10,11 @@ final class FolderSearchHits {
   final List<BrowsedFile> files;
 }
 
-/// Filters folders and files already listed in the current browse session by
-/// name, folding case and diacritics via [searchForm].
+/// Filters folders and files (listed in the browse session or read from the
+/// Library) by name, folding case and diacritics via [searchForm].
 ///
-/// Preserves input order and skips duplicate folder ids or file locators.
+/// Preserves input order and skips duplicate folder ids or file locators; of
+/// two files with one locator the first that matches is kept.
 /// Returns empty lists when [query] is blank.
 FolderSearchHits filterListedFolderEntries({
   required Iterable<BrowsedFolder> folders,
@@ -37,7 +38,7 @@ FolderSearchHits filterListedFolderEntries({
   final matchedFiles = <BrowsedFile>[];
   final seenFiles = <String>{};
   for (final entry in files) {
-    if (!seenFiles.add(entry.item.locator)) continue;
+    if (seenFiles.contains(entry.item.locator)) continue;
     final path = entry.item.relPath.isEmpty
         ? entry.item.locator
         : entry.item.relPath;
@@ -46,6 +47,7 @@ FolderSearchHits filterListedFolderEntries({
     if (searchForm(entry.title).contains(needle) ||
         searchForm(fileName).contains(needle) ||
         searchForm(stem).contains(needle)) {
+      seenFiles.add(entry.item.locator);
       matchedFiles.add(entry);
     }
   }

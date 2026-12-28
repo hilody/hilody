@@ -2840,5 +2840,121 @@ void main() {
       tinyCache.retainAccounts(const {});
       expect(tinyService.trackedGenerationCount, 0);
     });
+
+    group('search without server search', () {
+      Future<void> song(
+        int sourceId,
+        String name, {
+        String status = TrackStatus.present,
+        String? title,
+        int mtimeMs = 0,
+      }) => db
+          .into(db.tracks)
+          .insert(
+            TracksCompanion.insert(
+              uid: '$sourceId-$name',
+              sourceId: sourceId,
+              locator: 'Pop/$name.mp3',
+              relPath: 'Pop/$name.mp3',
+              title: title ?? name,
+              tagsVersion: Value(title == null ? 0 : 1),
+              status: Value(status),
+              missingSince: Value(status == TrackStatus.missing ? 1 : null),
+              mtimeMs: Value(mtimeMs),
+              addedAt: 1,
+              updatedAt: 1,
+            ),
+          );
+
+      Future<FolderBrowseSearchResult> find(
+        String query, {
+        List<BrowsedFile> session = const [],
+      }) async {
+        final res = await service.search(
+          'dav-1',
+          query,
+          filterLocal: () => filterListedFolderEntries(
+            folders: const [],
+            files: session,
+            query: query,
+          ),
+          cancel: CancelToken(),
+        );
+        return (res as BrowseItems<FolderBrowseSearchResult>).value;
+      }
+
+      List<String> names(List<BrowsedFile> files) => [
+        for (final f in files) f.item.locator,
+      ];
+
+      setUp(() => accounts['dav-1'] = FakeCloudBrowse());
+
+      test('finds a Library song no page has loaded', () async {
+        for (var i = 0; i < 250; i++) {
+          await song(davSourceId, 'Song $i', mtimeMs: 1000 - i);
+        }
+        await song(davSourceId, 'Người Quen', mtimeMs: 1);
+        // Only the file name holds the words, only the tag title the others.
+        await song(davSourceId, 'Quên Đi', title: 'Forget', mtimeMs: 2);
+        await song(davSourceId, '07', title: 'Đã Từng Quen', mtimeMs: 3);
+
+        final hits = await find('quen');
+        expect(names(hits.files), [
+          'Pop/07.mp3',
+          'Pop/Quên Đi.mp3',
+          'Pop/Người Quen.mp3',
+        ]);
+        expect(hits.files.first.title, 'Đã Từng Quen');
+        expect(hits.files.first.hasReadTags, isTrue);
+        expect(hits.files.last.title, 'Người Quen');
+        expect(hits.files.last.hasReadTags, isFalse);
+        expect(hits.files.last.item.accountUid, 'dav-1');
+        expect(hits.files.last.item.relPath, isEmpty);
+        expect(names(hits.libraryFiles), names(hits.files));
+      });
+
+      test('leaves out hidden, missing and other accounts', () async {
+        final other = await addSource(
+          db,
+          kind: SourceKind.webdav,
+          uid: 'dav-2',
+          name: 'Other',
+        );
+        await addMount(db, other, root: 'https://other.example/music');
+        await song(davSourceId, 'quen shown');
+        await song(davSourceId, 'quen hidden', status: TrackStatus.hidden);
+        await song(davSourceId, 'quen missing', status: TrackStatus.missing);
+        await song(other, 'quen elsewhere');
+
+        expect(names((await find('quen')).files), ['Pop/quen shown.mp3']);
+      });
+
+      test('a song both listed and in the Library shows once', () async {
+        await song(davSourceId, 'quen', title: 'Quen');
+        await song(davSourceId, '01', title: 'Quen Too', mtimeMs: -1);
+        // Listed before its tags were read: the name does not match.
+        final hits = await find(
+          'quen',
+          session: [
+            BrowsedFile(item: _davFile('dav-1', 'Pop/quen.mp3'), title: 'quen'),
+            BrowsedFile(item: _davFile('dav-1', 'Pop/01.mp3'), title: '01'),
+          ],
+        );
+        expect(names(hits.files), ['Pop/quen.mp3', 'Pop/01.mp3']);
+        expect(hits.files.first.item.relPath, 'Pop/quen.mp3');
+      });
+
+      test('a source that searches does not read the Library', () async {
+        accounts['dav-1'] = FakeCloudBrowse(
+          supportsServerSearch: true,
+          onFolderSearch: (_, _, _) async =>
+              const Ok(FolderBrowsePage(folders: [], files: [])),
+        );
+        await song(davSourceId, 'quen');
+        final hits = await find('quen');
+        expect(hits.isLocalFilter, isFalse);
+        expect(hits.files, isEmpty);
+      });
+    });
   });
 }
