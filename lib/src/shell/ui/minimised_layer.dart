@@ -35,6 +35,25 @@ import 'minimised_look.dart';
   );
 }
 
+/// The button's rectangle at [place], over the whole app of [context].
+Rect minimisedRectOf(
+  BuildContext context,
+  ({double end, double bottom}) place,
+) {
+  final over =
+      Navigator.of(context, rootNavigator: true).context.findRenderObject()!
+          as RenderBox;
+  final left = Directionality.of(context) == TextDirection.ltr
+      ? over.size.width - place.end - dockButton
+      : place.end;
+  return Rect.fromLTWH(
+    left,
+    over.size.height - place.bottom - dockButton,
+    dockButton,
+    dockButton,
+  );
+}
+
 /// Pushes the route over everything; its result is run once it has gone, else
 /// [returnFocus] gets the focus back. Does nothing while something already
 /// lies over the route of [context]. The future ends when the route is gone,
@@ -86,6 +105,9 @@ mixin MinimisedLayer<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   /// Taken where the route was opened from: it is not below the host.
   MinimisedReach get reach;
 
+  /// Where the button under the route is, as [minimisedPlaceOf] measured it.
+  ({double end, double bottom}) get place;
+
   /// With fewer minimised things than this the route leaves.
   int get least;
 
@@ -124,7 +146,10 @@ mixin MinimisedLayer<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   void open(MinimisedKind kind) {
     final route = this.route;
     if (route == null || !route.isCurrent) return;
-    route.navigator!.pop<VoidCallback>(() => openMinimised(reach, kind));
+    final from = minimisedRectOf(context, place);
+    route.navigator!.pop<VoidCallback>(
+      () => openMinimised(reach, kind, from: from),
+    );
   }
 
   /// To be called by build. Follows the list for what is said and for which

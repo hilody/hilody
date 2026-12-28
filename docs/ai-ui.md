@@ -21,12 +21,18 @@ view-state lifecycle, markdown answer rendering, composer/pickers, action cards,
     never stacks a second page). Pages, sheets and dialogs over the chat are
     popped first (the queue sheet, which go_router does not list), stopping if
     one refuses or the chat page leaves the stack.
+    `openChatPage(router, from:)` passes the rectangle to grow out of as the
+    route's `extra` (left, top, width, height), which `AiExtension` turns into
+    `KPullPage.growsFrom`; without it the page slides up. A page already in the
+    stack does neither.
 - **`ChatHost` seam (`lib/src/ai/ui/chat_host.dart`, `lib/src/shell/ui/chat_host_shell.dart`):**
   `ai/ui/` never imports `shell/` or `router/`. `lib/hilody.dart` overrides
   `chatHostProvider` with `ChatHostShell`:
   - `isPanel`: reads `rightPanelProvider == RightPanelKind.chat` (the shell
     decides, never the route stack, so a route pushed above `/chat` cannot
     accidentally close a closed panel).
+  - `buttonIcon`: the chat's mark in the round button, worn by a page growing
+    out of it.
   - `close()`: closes the right panel on desktop, or pops `/chat` (fallback
     `router.go('/')`) on mobile, where the chat then waits in the round button.
   - `openQueue()`: switches desktop right panel to `RightPanelKind.queue`, or

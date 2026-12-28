@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Path of the phone's chat page.
@@ -9,6 +10,10 @@ const String chatPath = '/chat';
 abstract interface class ChatHost {
   /// The chat is shown in the desktop right panel (else as the phone page).
   bool get isPanel;
+
+  /// The chat's mark in the shell's round button: the phone's chat page wears
+  /// it while it grows out of there.
+  Widget get buttonIcon;
 
   /// Closes the panel, or pops the page; the phone's chat then waits in the
   /// shell's round button.

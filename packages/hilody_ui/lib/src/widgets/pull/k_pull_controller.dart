@@ -68,8 +68,11 @@ class KPullController {
   }
 
   /// The same bounded spring as [settle], for transitions driven by a route.
-  Simulation simulationTo(double target, {double dpPerSecond = 0}) =>
-      _simulationTo(target, dpPerSecond, KPanelFeel.openClose);
+  Simulation simulationTo(
+    double target, {
+    double dpPerSecond = 0,
+    SpringDescription? spring,
+  }) => _simulationTo(target, dpPerSecond, spring ?? KPanelFeel.openClose);
 
   _Arrival _simulationTo(
     double target,

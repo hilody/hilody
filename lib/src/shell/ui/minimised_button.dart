@@ -10,6 +10,7 @@ import '../state/minimised_items.dart';
 import 'dock_geometry.dart';
 import 'minimised_cards.dart';
 import 'minimised_fan.dart';
+import 'minimised_layer.dart';
 import 'minimised_look.dart';
 import 'panel_slide.dart';
 
@@ -202,7 +203,15 @@ class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
                         onPressed: many
                             ? _showFan
                             : () {
-                                if (!_covered) openMinimised(reach, item.kind);
+                                if (_covered) return;
+                                openMinimised(
+                                  reach,
+                                  item.kind,
+                                  from: minimisedRectOf(
+                                    context,
+                                    minimisedPlaceOf(context),
+                                  ),
+                                );
                               },
                         onLongPress: _showCards,
                         child: MinimisedIcon(item, dimension: _icon),

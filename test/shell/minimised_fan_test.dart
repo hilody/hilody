@@ -15,6 +15,7 @@ import 'package:hilody/src/shell/state/chat_place.dart';
 import 'package:hilody/src/shell/state/minimised_items.dart';
 import 'package:hilody/src/shell/ui/minimised_button.dart';
 import 'package:hilody/src/shell/ui/minimised_fan.dart';
+import 'package:hilody/src/shell/ui/minimised_layer.dart';
 import 'package:hilody/src/shell/ui/minimised_look.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -412,6 +413,8 @@ void main() {
     await pumpButtonAlone(tester, direction: TextDirection.rtl);
     final button = tester.getRect(buttonSlot);
     expect(button.left, 16);
+    final at = tester.element(find.byType(MinimisedButton));
+    expect(minimisedRectOf(at, minimisedPlaceOf(at)), button);
     await tester.tap(find.byType(MinimisedButton));
     await tester.pumpAndSettle();
     expect(tester.getRect(_cross), button);
