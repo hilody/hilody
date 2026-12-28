@@ -69,8 +69,8 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     leaves. What is open is listed by `minimisedItemsProvider`, and where the
     chat is by `chatPlaceProvider`.
     Opened by the button, a fan icon or a card, the chat grows out of the
-    button's place, as a web page does (measured at the tap with
-    `minimisedPlaceOf`); ✦, "Ask AI", Back from AI settings and a link slide it
+    button's place, as a web page does (the resting place in the dock,
+    calculated from the window by `minimisedPlaceOf`); ✦, "Ask AI", Back from AI settings and a link slide it
     up. It still slides down when left.
   - The button marks what the chat's answer is doing (`MinimisedStatus`),
     also while a web page is in front of it: a turning ring while it answers
