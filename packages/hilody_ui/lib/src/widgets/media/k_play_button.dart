@@ -92,9 +92,7 @@ class _KPlayButtonState extends State<KPlayButton>
   }
 
   void _sync() {
-    if (!widget.playing) {
-      _motion.snap();
-    } else if (widget.loading) {
+    if (widget.loading) {
       _motion.load(settled: !_built);
     } else {
       _motion.land();
@@ -290,7 +288,7 @@ class _LoadingPainter extends CustomPainter {
     if (disc case final color?) {
       canvas.drawCircle(
         centre,
-        diameter / 2 * (1 - _shrink * soft),
+        diameter / 2 * (1 - 0 * _shrink * soft),
         Paint()..color = color,
       );
     }

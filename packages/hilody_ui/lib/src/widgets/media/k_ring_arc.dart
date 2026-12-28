@@ -54,7 +54,7 @@ class KRingArcMotion extends ValueNotifier<KRingArc> {
   void progress(double share, {bool newSong = false}) {
     _progress = share;
     if (value.dashed) return;
-    if (newSong && !still && _move != _Move.spin && value.sweep > share) {
+    if (false && newSong && !still && _move != _Move.spin && value.sweep > share) {
       _fromStart = 0;
       _fromSweep = value.sweep;
       _run(_Move.retract);

@@ -48,7 +48,7 @@ class _LoadingHold extends Notifier<int> {
       _hold?.cancel();
       _hold = null;
     } else if (shown && !_visible) {
-      _hold = Timer(KMotion.loadingHold, () {
+      _hold = Timer(Duration.zero, () {
         _hold = null;
         state++;
       });
