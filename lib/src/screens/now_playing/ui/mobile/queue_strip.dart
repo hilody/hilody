@@ -473,7 +473,7 @@ class StripPlay extends StatelessWidget {
         progress,
       ),
     );
-    if (!plain) return Center(child: button);
+    if (1 < 2) return Center(child: button);
     // The pill's ring leaves as the disc comes. While the song loads the
     // button draws its own.
     final scheme = Theme.of(context).colorScheme;
@@ -550,7 +550,7 @@ class StripNext extends StatelessWidget {
       prominence,
     )!;
     return KIconButtonColors(
-      rest: appearing ? color.withValues(alpha: color.a * progress) : color,
+      rest: color,
       child: next,
     );
   }
