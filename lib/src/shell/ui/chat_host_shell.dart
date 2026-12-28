@@ -10,6 +10,7 @@ import '../../ai/ui/chat_return.dart';
 import '../../foundation/ui/leave_root_pages.dart';
 import '../../playback/state/now_playing_panel.dart';
 import '../../screens/now_playing/ui/mobile/chat_queue_sheet.dart';
+import '../state/chat_place.dart';
 import '../state/right_panel.dart';
 import 'open_now_playing.dart';
 
@@ -154,6 +155,8 @@ class ChatHostShell implements ChatHost {
         return;
       }
       _ref.read(nowPlayingPanelProvider.notifier).close();
+      // Back shows the chat again: nothing to keep in the round button.
+      _ref.read(chatPlaceProvider.notifier).putAway();
       _ref
           .read(chatReturnProvider.notifier)
           .set(
@@ -198,6 +201,13 @@ class ChatHostShell implements ChatHost {
       } else if (seen) {
         _ref.read(chatReturnProvider.notifier).clear();
         _stopWatching?.call();
+        // No way back through Settings any more. After the current work: a
+        // route change can arrive during a build.
+        scheduleMicrotask(() {
+          if (!chatPageInStack(router)) {
+            _ref.read(chatPlaceProvider.notifier).leaveBehind();
+          }
+        });
       }
     }
 
