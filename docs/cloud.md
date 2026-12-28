@@ -159,6 +159,12 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   scan has listed whole is browsed at the source as before, and one list never
   mixes the two.
 
+  **Rows of a folder page.** A file with a row in `tracks` shows that row's title
+  (file name when blank), artist, duration and cover, also before its tags are
+  read. While the page is open, writes to `tracks` are gathered for a second and
+  the rows shown are read again from the database: the source is not asked, and
+  the list and its place stay.
+
   A list read again (at the source) that stops before it has a row, on a limit,
   an error, no network or the page limit, keeps the rows it showed and says why;
   only the end of the folder empties it.

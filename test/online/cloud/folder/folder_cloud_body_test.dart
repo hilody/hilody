@@ -22,6 +22,7 @@ import 'package:hilody/src/library/state/cloud/cloud_account_prefs_provider.dart
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/ui/menus/menu_header.dart';
 import 'package:hilody/src/online/ui/cloud/folder/folder_cloud_row.dart';
+import 'package:hilody/src/online/ui/cloud/library/cloud_cover.dart';
 import 'package:hilody/src/online/ui/cloud/page/cloud_page_states.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -64,6 +65,45 @@ void main() {
     expect(lines.where((line) => line.startsWith('cloud.browse')), [
       'cloud.browse: browse failed: rateLimited, wait 24 s',
     ]);
+  });
+
+  testWidgets('a row shows the artist and cover of a file whose tags are not '
+      'read yet', (tester) async {
+    await pumpFolderCloudPage(
+      tester,
+      adapters: {
+        'dav-1': FakeFolderBrowse(
+          onLevel: (folderId, pageToken, cancel) async => Ok(
+            FolderBrowsePage(
+              folders: const [],
+              files: [webDavFile('dav-1', '01.mp3')],
+            ),
+          ),
+        ),
+      },
+      seedDb: (db, sourceIds) => db
+          .into(db.tracks)
+          .insert(
+            TracksCompanion.insert(
+              uid: 'unread',
+              sourceId: sourceIds['dav-1']!,
+              locator: '01.mp3',
+              relPath: '01.mp3',
+              title: 'Listed Title',
+              artist: const Value('Listed Artist'),
+              coverKey: const Value('cover-1'),
+              addedAt: 1,
+              updatedAt: 1,
+            ),
+          ),
+    );
+
+    expect(find.text('Listed Title'), findsOneWidget);
+    expect(find.text('Listed Artist'), findsOneWidget);
+    expect(
+      tester.widget<CloudCover>(find.byType(CloudCover)).localCoverKey,
+      'cover-1',
+    );
   });
 
   for (final shell in [

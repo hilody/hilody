@@ -82,12 +82,11 @@ String? folderLibraryText(
 /// Adapts a [BrowsedFile] to a [CloudSongItem] for display in `CloudSongRow`
 /// and `openCloudSongMenu`.
 ///
-/// Tagged files carry their scanned title, artist, and duration; untagged files
-/// carry only the file name stem with null artist ("Unknown artist") and no
-/// duration.
+/// A file with a row in `tracks` carries its title, artist and duration, read
+/// tags or not; any other file carries only the file name stem.
 CloudSongItem cloudSongForBrowsedFile(BrowsedFile file) {
   if (file.item.serverTags != null) return file.item;
-  final artist = file.hasReadTags ? file.artist?.trim() : null;
+  final artist = file.artist?.trim();
   return CloudSongItem(
     accountUid: file.item.accountUid,
     locator: file.item.locator,
@@ -97,7 +96,7 @@ CloudSongItem cloudSongForBrowsedFile(BrowsedFile file) {
     serverTags: CloudSongTags(
       title: file.title,
       artists: artist != null && artist.isNotEmpty ? [artist] : const [],
-      durationMs: file.hasReadTags ? file.durationMs : null,
+      durationMs: file.durationMs,
     ),
   );
 }

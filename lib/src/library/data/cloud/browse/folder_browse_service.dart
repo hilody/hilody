@@ -1,12 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:drift/drift.dart' show QueryRow, Variable;
+import 'package:drift/drift.dart' show QueryRow, TableUpdateQuery, Variable;
 
 import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../../../database/database.dart';
 import '../../../../database/remote_library_folders.dart';
+import '../../../../media/domain/library_keys.dart';
 import '../../../domain/browse/song_scope.dart';
 import '../../../domain/cloud/browse/browse_result.dart';
 import '../../../domain/cloud/browse/browse_search_filter.dart';
@@ -39,6 +40,7 @@ typedef _ScannedTrack = ({
   String? artist,
   int? durationMs,
   String? coverKey,
+  bool hasReadTags,
 });
 
 /// Browses a hierarchical folder tree (e.g. WebDAV) on the viewed account,
@@ -505,7 +507,7 @@ final class FolderBrowseService {
     final account = await CloudAccountsQuery(_db).find(uid);
     if (account == null || account.source.deletedAt != null) return const [];
     if (cancel.isCancelled) return const [];
-    if (query.trim().isEmpty) return const [];
+    if (searchForm(query).trim().isEmpty) return const [];
     // The rule of every song list filter, over all folders of the account.
     final where = songListWhere(FolderSongs(account.source.id, ''), query);
     // shortcut: at most 500 songs; page when someone needs more.
@@ -521,12 +523,43 @@ final class FolderBrowseService {
         .get();
     return [
       for (final row in rows)
-        _toBrowsedFile(
-          _libraryItem(uid, row),
-          _scannedTrack(row),
-          hasReadTags: row.read<int>('tags_version') > 0,
-        ),
+        _toBrowsedFile(_libraryItem(uid, row), _scannedTrack(row)),
     ];
+  }
+
+  /// A write to `tracks`, after which [changedRows] may answer.
+  Stream<void> get trackWrites =>
+      _db.tableUpdates(TableUpdateQuery.onTable(_db.tracks));
+
+  /// Those of [files] whose row in `tracks` now says something else, by
+  /// locator. Reads the database only.
+  Future<Map<String, BrowsedFile>> changedRows(
+    String uid,
+    List<BrowsedFile> files,
+  ) async {
+    final generation = _runner.activeGenerationFor(uid);
+    if (generation == null || files.isEmpty) return const {};
+    final scanned = await _readScannedTracks(
+      uid,
+      [for (final file in files) file.item],
+      cancel: CancelToken(),
+      generation: generation,
+    );
+    if (scanned == null) return const {};
+    final changed = <String, BrowsedFile>{};
+    for (final old in files) {
+      final row = scanned[old.item.locator];
+      if (row == null) continue;
+      final now = _toBrowsedFile(old.item, row);
+      if (now.title != old.title ||
+          now.artist != old.artist ||
+          now.durationMs != old.durationMs ||
+          now.coverKey != old.coverKey ||
+          now.hasReadTags != old.hasReadTags) {
+        changed[old.item.locator] = now;
+      }
+    }
+    return changed;
   }
 
   /// Runs server-side folder search when the account supports it.
@@ -687,9 +720,9 @@ final class FolderBrowseService {
       final part = locators.sublist(from, end);
       final rows = await _db
           .customSelect(
-            'SELECT locator, title, artist, duration_ms, cover_key '
-            'FROM tracks '
-            'WHERE source_id = ? AND tags_version > 0 '
+            'SELECT locator, tags_version, title, artist, duration_ms, '
+            'cover_key FROM tracks '
+            'WHERE source_id = ? '
             'AND locator IN (${List.filled(part.length, '?').join(', ')})',
             variables: [
               Variable<int>(sourceId),
@@ -721,13 +754,10 @@ _ScannedTrack _scannedTrack(QueryRow row) => (
   artist: row.readNullable<String>('artist'),
   durationMs: row.readNullable<int>('duration_ms'),
   coverKey: row.readNullable<String>('cover_key'),
+  hasReadTags: row.read<int>('tags_version') > 0,
 );
 
-BrowsedFile _toBrowsedFile(
-  CloudSongItem item,
-  _ScannedTrack? scanned, {
-  bool hasReadTags = true,
-}) {
+BrowsedFile _toBrowsedFile(CloudSongItem item, _ScannedTrack? scanned) {
   final path = item.relPath.isEmpty ? item.locator : item.relPath;
   final stem = fileStemOf(path);
   if (scanned != null) {
@@ -738,7 +768,7 @@ BrowsedFile _toBrowsedFile(
       artist: scanned.artist,
       durationMs: scanned.durationMs,
       coverKey: scanned.coverKey,
-      hasReadTags: hasReadTags,
+      hasReadTags: scanned.hasReadTags,
     );
   }
   return BrowsedFile(item: item, title: stem);

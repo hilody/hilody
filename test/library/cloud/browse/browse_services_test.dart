@@ -1828,7 +1828,7 @@ void main() {
       expect(seenTokens, [null, 'page-2']);
     });
 
-    test('displays scanned row tags when tags_version > 0 and falls back to filename stem otherwise', () async {
+    test('shows what the row of a file says, read or not, else the file name stem', () async {
       // Track with tags_version > 0 (scanned tags available)
       await db
           .into(db.tracks)
@@ -1847,7 +1847,7 @@ void main() {
               updatedAt: 1000,
             ),
           );
-      // Track with tags_version == 0 (unscanned placeholder row)
+      // Tags not read yet: the names the source gave when it listed the file.
       await db
           .into(db.tracks)
           .insert(
@@ -1856,9 +1856,24 @@ void main() {
               sourceId: davSourceId,
               locator: 'Albums/02 - Raw Name.mp3',
               relPath: 'Albums/02 - Raw Name.mp3',
-              title: 'Should Not Use Untagged Title',
-              artist: const Value('Should Not Use'),
+              title: 'Listed Title',
+              artist: const Value('Listed Artist'),
+              durationMs: const Value(61000),
               tagsVersion: const Value(0),
+              addedAt: 1000,
+              updatedAt: 1000,
+            ),
+          );
+      // As a WebDAV scan leaves an unread row: the file name and nothing else.
+      await db
+          .into(db.tracks)
+          .insert(
+            TracksCompanion.insert(
+              uid: 'uid-unread',
+              sourceId: davSourceId,
+              locator: 'Albums/04 - Unread.mp3',
+              relPath: 'Albums/04 - Unread.mp3',
+              title: '04 - Unread',
               addedAt: 1000,
               updatedAt: 1000,
             ),
@@ -1872,6 +1887,7 @@ void main() {
               _davFile('dav-1', 'Albums/01.flac'),
               _davFile('dav-1', 'Albums/02 - Raw Name.mp3'),
               _davFile('dav-1', 'Albums/03.Brand.New.opus'),
+              _davFile('dav-1', 'Albums/04 - Unread.mp3'),
             ],
           ),
         ),
@@ -1890,14 +1906,18 @@ void main() {
       expect(level.files[0].coverKey, 'cov-hash-1');
 
       expect(level.files[1].hasReadTags, isFalse);
-      expect(level.files[1].title, '02 - Raw Name');
-      expect(level.files[1].artist, isNull);
-      expect(level.files[1].durationMs, isNull);
+      expect(level.files[1].title, 'Listed Title');
+      expect(level.files[1].artist, 'Listed Artist');
+      expect(level.files[1].durationMs, 61000);
       expect(level.files[1].coverKey, isNull);
 
       expect(level.files[2].hasReadTags, isFalse);
       expect(level.files[2].title, '03.Brand.New');
       expect(level.files[2].artist, isNull);
+
+      expect(level.files[3].title, '04 - Unread');
+      expect(level.files[3].artist, isNull);
+      expect(level.files[3].durationMs, isNull);
     });
 
     test(
