@@ -153,7 +153,11 @@ void main() {
       height: 800,
       overrides: [
         hasCurrentTrackProvider.overrideWith((ref) => true),
-        ...appColorWithoutCover(AppColorKind.custom),
+        // The shell itself follows the cover, whatever the app colour.
+        _cover,
+        appColorConfigProvider.overrideWithBuild(
+          (ref, notifier) => const AppColorConfig(kind: AppColorKind.custom),
+        ),
       ],
     );
     await tester.pumpAndSettle();
