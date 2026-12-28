@@ -117,7 +117,12 @@ void main() {
           await t.pumpAndSettle();
           _closed(c);
           expect(find.byType(VariableList), findsNothing);
-          await t.tap(byIconButton('AI chat'));
+          // The ✦: the chat also waits in the round button under that name.
+          await t.tap(
+            find.byWidgetPredicate(
+              (w) => w is KIconButton && w.icon == KIcons.ai,
+            ),
+          );
           await t.pumpAndSettle();
           expect(_page, findsOneWidget);
         },

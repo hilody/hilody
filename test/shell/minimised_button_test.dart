@@ -23,6 +23,7 @@ import 'package:material_ui/material_ui.dart';
 import '../router/online_over_tabs_support.dart';
 import '../support/bottom_bar_finders.dart';
 import 'support/bubble_support.dart';
+import '../support/icon_button_finders.dart';
 import 'support/minimised_support.dart';
 
 void main() {
@@ -396,7 +397,8 @@ void main() {
     await tester.tap(hitButton);
     await settleFrames(tester);
     expect(find.byType(ChatPageMobile), findsOneWidget);
-    await tester.binding.handlePopRoute();
+    // Not Back: on an idle chat that closes it for good.
+    await tester.tap(byIconButton('Minimise'));
     await settleFrames(tester);
 
     tester.semantics.performAction(
