@@ -61,4 +61,32 @@ void main() {
     expect(tester.takeException(), isNull);
     await unmountApp(tester);
   });
+
+  testWidgets('the song ending under a dialog of a page over the Now Playing '
+      'menu keeps that dialog', (tester) async {
+    var playing = true;
+    final c = await pumpRouteApp(tester, hasTrack: () => playing);
+    openChatPage(c.read(routerProvider));
+    await tester.pumpAndSettle();
+    await tapPill(tester);
+    await tester.tap(routeMore);
+    await tester.pumpAndSettle();
+    await pushEdit(tester, c);
+    unawaited(
+      showDialog<void>(
+        context: tester.element(find.byType(EditPage)),
+        builder: (_) => const AlertDialog(title: Text('Sure?')),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    playing = false;
+    c.invalidate(hasCurrentTrackProvider);
+    await tester.pumpAndSettle();
+    expect(routePage, findsNothing);
+    expect(find.text('Sure?'), findsOneWidget);
+    expect(find.byType(EditPage), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await unmountApp(tester);
+  });
 }

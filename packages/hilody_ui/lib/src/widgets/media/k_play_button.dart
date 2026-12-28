@@ -29,6 +29,7 @@ class KPlayButton extends StatefulWidget {
     this.filled = false,
     this.iconSize,
     this.size,
+    this.fill = 1,
   });
 
   /// Where the loading look is painted.
@@ -53,6 +54,10 @@ class KPlayButton extends StatefulWidget {
   /// Width and height of the filled disc when it must be bigger than the icon
   /// needs. The plain look is its icon plus padding and ignores it.
   final double? size;
+
+  /// How much of the filled disc is there, 0 to 1: at 0 the button looks
+  /// plain. For a flight between the two looks.
+  final double fill;
 
   @override
   State<KPlayButton> createState() => _KPlayButtonState();
@@ -138,14 +143,25 @@ class _KPlayButtonState extends State<KPlayButton>
     final disc = IconButton.filled(
       icon: icon,
       iconSize: widget.iconSize,
-      style: size == null && !shown
+      style: size == null && !shown && widget.fill == 1
           ? null
           : IconButton.styleFrom(
               fixedSize: size == null ? null : Size.square(size),
               // Keep small discs tappable even on narrow desktop windows.
               tapTargetSize: size == null ? null : MaterialTapTargetSize.padded,
               // While loading the disc is painted below, where it can shrink.
-              backgroundColor: shown ? const Color(0x00000000) : null,
+              backgroundColor: shown
+                  ? const Color(0x00000000)
+                  : widget.fill == 1
+                  ? null
+                  : scheme.primary.withValues(alpha: widget.fill),
+              foregroundColor: widget.fill == 1
+                  ? null
+                  : Color.lerp(
+                      scheme.onSurfaceVariant,
+                      scheme.onPrimary,
+                      widget.fill,
+                    ),
             ),
       tooltip: widget.tooltip,
       onPressed: widget.onPressed,
@@ -170,7 +186,7 @@ class _KPlayButtonState extends State<KPlayButton>
                   scheme,
                   shown: shown,
                   diameter: diameter,
-                  disc: scheme.primary,
+                  disc: scheme.primary.withValues(alpha: widget.fill),
                   focusRing: focusRing,
                 ),
               ),

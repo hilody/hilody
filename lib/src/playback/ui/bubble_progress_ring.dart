@@ -4,9 +4,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../domain/playback_views.dart';
 import '../state/playback_position_provider.dart';
 import '../state/playback_providers.dart';
 import 'play_mark_for.dart';
+
+/// How far the song is, 0 to 1; 0 while its length is not known.
+double ringShare(PlaybackPosition? at) {
+  final total = at?.seekDuration?.inMilliseconds ?? 0;
+  return total > 0
+      ? (at!.position.inMilliseconds / total).clamp(0.0, 1.0)
+      : 0.0;
+}
 
 /// The progress of the song as a ring around [child]; while the song loads the
 /// ring says so. It listens to the player and repaints by itself: nothing is
@@ -37,10 +46,7 @@ class _BubbleProgressRingState extends ConsumerState<BubbleProgressRing>
     _arc = KRingArcMotion(this);
     ref.listenManual(playbackPositionProvider, (_, next) {
       final now = next.value;
-      final total = now?.seekDuration?.inMilliseconds ?? 0;
-      final share = total > 0
-          ? (now!.position.inMilliseconds / total).clamp(0.0, 1.0)
-          : 0.0;
+      final share = ringShare(now);
       final entry = now?.entryId;
       final newSong = entry != null && _entry != null && entry != _entry;
       _entry = entry ?? _entry;

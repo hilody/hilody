@@ -93,6 +93,9 @@ class _BubblePlayerState extends ConsumerState<BubblePlayer> {
           Radius.circular(KPillGeometry.cover / 2),
         ),
         playIconSize: KIconSize.md,
+        plainPlay: true,
+        prominentNext: false,
+        nextIconSize: KIconSize.md,
       );
     final pill = KFloatingPill(
       controller: ref.watch(bubblePillProvider),
@@ -134,7 +137,11 @@ class _BubblePlayerState extends ConsumerState<BubblePlayer> {
             child: PlayPauseButton(showLoading: false),
           ),
         ),
-        if (buttons != BubbleButtons.none) const NextButton(),
+        if (buttons != BubbleButtons.none)
+          KeyedSubtree(
+            key: flight.key(FlightPiece.next),
+            child: const NextButton(),
+          ),
         KIconButton(
           icon: KIcons.close,
           tooltip: l10n.playbackStopAndClear,

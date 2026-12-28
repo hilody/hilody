@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../foundation/state/route_history.dart';
+
 /// The top route of every navigator of the app. Give it to
 /// `GoRouter(observers:)`: go_router hands it the branch navigators' events
 /// too. Listeners can be told during a build.
-class TopRoutes extends NavigatorObserver with ChangeNotifier {
+class TopRoutes extends NavigatorObserver with ChangeNotifier, RouteHistory {
   final _tops = <NavigatorState, Route<dynamic>>{};
 
   Iterable<MapEntry<NavigatorState, Route<dynamic>>> get entries =>
