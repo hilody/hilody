@@ -23596,6 +23596,12 @@ abstract class AppLocalizations {
   /// **'Deleted “{name}”'**
   String cloudDeleted(Object name);
 
+  /// No description provided for @cloudSessionLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'A session may be left. Check the service’s list of devices.'**
+  String get cloudSessionLeft;
+
   /// No description provided for @cloudPick.
   ///
   /// In en, this message translates to:

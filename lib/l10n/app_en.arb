@@ -12952,6 +12952,7 @@
   "cloudNone": "There are no songs from this account in the library.",
   "cloudSafe": "Data on the server won’t be deleted.",
   "cloudDeleted": "Deleted “{name}”",
+  "cloudSessionLeft": "A session may be left. Check the service’s list of devices.",
   "cloudPick": "Choose a music folder",
   "cloudCaption": "Hilody scans this folder and all its subfolders on {name} into your library.",
   "cloudSkip": "Skip",

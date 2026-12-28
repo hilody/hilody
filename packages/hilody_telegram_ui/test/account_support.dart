@@ -5,6 +5,7 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_telegram/hilody_telegram.dart';
 import 'package:hilody_telegram/testing.dart';
 import 'package:hilody_telegram_ui/hilody_telegram_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support.dart';
@@ -37,6 +38,12 @@ class FakeAccountApp implements TelegramAccountApp {
   bool keyring = true;
   SourceError? addError;
 
+  /// What the app tells when its sign out of a session it did not keep failed.
+  bool leaves = false;
+
+  /// What [addAccount] and [signInAgain] answer.
+  bool existing = false, same = true;
+
   /// Holds [addAccount], as a slow check of the session would.
   Future<void>? adding;
 
@@ -52,16 +59,18 @@ class FakeAccountApp implements TelegramAccountApp {
     String name,
   ) async {
     await adding;
+    if (leaves) sessionMayRemain[auth] = true;
     if (addError case final error?) throw error;
     added.add(auth);
-    return (uid: 'uid1', name: name, existing: false);
+    return (uid: 'uid1', name: name, existing: existing);
   }
 
   @override
   Future<bool> signInAgain(String uid, Map<String, Object?> auth) async {
+    if (leaves) sessionMayRemain[auth] = true;
     if (addError case final error?) throw error;
-    again.add(uid);
-    return true;
+    if (same) again.add(uid);
+    return same;
   }
 
   @override
