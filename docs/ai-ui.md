@@ -44,7 +44,9 @@ view-state lifecycle, markdown answer rendering, composer/pickers, action cards,
   Back, "Go to", a link, the pill, `go`), the chat waits in the shell's round
   button, as long as there is something to come back to: a message, a draft that
   is not blank, an attached chip or a running turn. The conversation, draft,
-  chips and history view are kept. It is taken once the page is gone. Nothing
+  chips and history view are kept (not the history view where the chat leaves
+  through `leaveRootPages` or `popRootUntil`: the first Back closes it there).
+  It is taken once the page is gone. Nothing
   waits there after:
   - Back with no answer running (`closeIdleChat`; a rename or the history takes
     Back first),

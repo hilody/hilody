@@ -444,6 +444,23 @@ void main() {
     await unmountApp(tester);
   });
 
+  testWidgets('the pill over a chat opened over the player panel leaves the '
+      'chat in the button', (tester) async {
+    final c = await _routeApp(tester);
+    c.read(nowPlayingPanelProvider.notifier).open();
+    await tester.pumpAndSettle();
+    openChatPage(c.read(routerProvider));
+    await tester.pumpAndSettle();
+    _draft(c);
+    expect(c.read(nowPlayingPanelProvider).open, isTrue);
+    await tapPill(tester);
+    expect(_stack(c), isNot(contains('/chat')));
+    expect(_entry(c), isTrue);
+    await systemBack(tester);
+    _expectIn(c);
+    await unmountApp(tester);
+  });
+
   testWidgets('settings from the chat, staying on the edit under it: the chat '
       'is in the button', (tester) async {
     final c = await _routeApp(tester);
