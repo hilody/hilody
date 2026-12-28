@@ -14,6 +14,7 @@ import '../support/icon_button_finders.dart';
 
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/platform/domain/settings_store.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/shell/ui/mobile_shell.dart';
 import 'package:hilody/src/router/ui/hilody_app.dart' show HilodyApp;
 import 'package:hilody_ui/hilody_ui.dart';
@@ -588,6 +589,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
             extensionRegistryProvider.overrideWithValue(ExtensionRegistry()),
             nowPlayingProvider.overrideWith(
               (ref) => Stream.value(NowPlaying.none),

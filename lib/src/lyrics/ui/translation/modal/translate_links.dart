@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../foundation/ui/leave_root_pages.dart';
 import '../../../../playback/state/now_playing_panel.dart';
 import '../../../../plugins/domain/plugin_page_location.dart';
 import '../../lyrics_settings_link.dart';
@@ -25,8 +26,10 @@ void openFromTranslateModal(
   final panel = ref.read(nowPlayingPanelProvider.notifier);
   if (!control.closeAll(closeParent: true)) return;
   control.beforeNavigate?.call();
-  panel.close();
-  router.go(location);
+  fromShell(router, () {
+    panel.close();
+    router.go(location);
+  });
 }
 
 /// The ⚙ of the modal: Cài đặt › Lời bài, at the Dịch lời block.

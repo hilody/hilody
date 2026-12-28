@@ -126,22 +126,63 @@ void main() {
       await openedUrl(rig);
     });
 
-    test('a third GET on one URL is 503, the others are unharmed', () async {
+    test('a third GET on one URL ends the oldest body only', () async {
       final u = rig.url();
-      rig.w.fixture.stallAfter = 100;
-      final one = rig.get(u);
+      final held = rig.w.fixture.holdHead = Completer<void>();
+      rig.w.fixture.holdFromIndex = rig.w.fixture.requests.length;
+      // Null = the connection broke before even the head went out.
+      final one = rig
+          .get(u)
+          .then<RigAnswer?>((a) => a, onError: (Object _) => null);
+      await until(() => rig.handler.openBodies == 1);
       final two = rig.get(u);
       await until(() => rig.handler.openBodies == 2);
-      final three = await rig.get(u);
-      expectRefusal(three, 503);
-      // HEAD needs no body.
+      // HEAD needs no body and ends none.
       expect((await rig.get(u, method: 'HEAD')).status, 200);
-      rig.w.fixture.stallAfter = null;
-      rig.w.playthroughs.close();
-      await Future.wait([one, two]);
+      expect(rig.handler.openBodies, 2);
+      final three = rig.get(u);
+      final first = await one;
+      expect(first == null || first.cut, isTrue);
+      expect(rig.handler.openBodies, 2);
+      held.complete();
+      for (final answer in [await two, await three]) {
+        expect(answer.status, 200);
+        expect(answer.cut, isFalse);
+        expect(answer.body, body);
+      }
+      expect(rig.w.failureOf(u), isNull);
+      expect(rig.w.cuts, isEmpty);
     });
 
-    test('more than six bodies on the server are 503', () async {
+    test('ending the oldest body does not report an earlier failure', () async {
+      final u = rig.url();
+      final key = rig.w.key(u);
+      rig.w.memory.record(
+        key,
+        RemoteFailure(
+          RemoteFailureKind.busy,
+          installId: rig.w.installId,
+          sourceName: 'Source',
+        ),
+        seq: rig.w.playthroughs.lookup(key)!.seq,
+      );
+      final held = rig.w.fixture.holdHead = Completer<void>();
+      rig.w.fixture.holdFromIndex = rig.w.fixture.requests.length;
+      final one = rig
+          .get(u)
+          .then<RigAnswer?>((a) => a, onError: (Object _) => null);
+      await until(() => rig.handler.openBodies == 1);
+      final two = rig.get(u);
+      await until(() => rig.handler.openBodies == 2);
+      final three = rig.get(u);
+      await one;
+      expect(rig.w.cuts, isEmpty);
+      expect(rig.w.failureOf(u)?.kind, RemoteFailureKind.busy);
+      held.complete();
+      await Future.wait([two, three]);
+    });
+
+    test('more than six bodies on the server are 503, recorded busy', () async {
       final urls = [
         for (final i in ['a', 'b', 'c', 'd']) await openedUrl(rig, item: i),
       ];
@@ -154,6 +195,8 @@ void main() {
       }
       await until(() => rig.handler.openBodies == 6);
       expectRefusal(await rig.get(urls.last), 503);
+      expect(rig.w.failureOf(urls.last)?.kind, RemoteFailureKind.busy);
+      expect(rig.w.failureOf(urls.first), isNull);
       rig.w.playthroughs.close();
       await Future.wait(open);
       await until(() => rig.handler.openBodies == 0);

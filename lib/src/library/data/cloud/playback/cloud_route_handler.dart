@@ -4,6 +4,7 @@ import 'package:logging/logging.dart';
 import 'package:shelf/shelf.dart';
 
 import '../../../../playback/data/stream_proxy/body_pump.dart';
+import '../../../../playback/data/stream_proxy/body_stream.dart';
 import '../../../../playback/data/stream_proxy/playthrough.dart';
 import '../../../../playback/data/stream_proxy/proxy_answer.dart';
 import '../../../../playback/data/stream_proxy/proxy_token.dart';
@@ -73,11 +74,6 @@ class CloudRouteHandler {
     }
     final isGet = request.method == 'GET';
     final limits = hub.limits;
-    if (isGet &&
-        (p.openBodies >= limits.maxBodiesPerUrl ||
-            _bodies >= limits.maxBodies)) {
-      return emptyAnswer(HttpStatus.serviceUnavailable);
-    }
     final range = RangeRequest.parse(request.headers['range']);
     final span = range.within(p.total);
     if (span == null) {
@@ -97,6 +93,12 @@ class CloudRouteHandler {
       partial: range.partial,
     );
     if (!isGet) return mediaAnswer(status, headers, null);
+    // The newest request is the one mpv reads: it is never the one refused.
+    p.makeRoomForBody(limits.maxBodiesPerUrl);
+    if (_bodies >= limits.maxBodies) {
+      recordServerFull(hub, p, span.start);
+      return emptyAnswer(HttpStatus.serviceUnavailable);
+    }
     _bodies++;
     void closed() => _bodies--;
     final pump = BodyPump(

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../foundation/ui/leave_root_pages.dart';
 import '../../../media/domain/track_info.dart';
 import '../menus/menu_action_runner.dart';
 import '../menus/menu_model.dart';
@@ -32,9 +33,9 @@ class SongInfoOpen extends SongInfoResult {
   final String? extra;
 }
 
-/// The info route last opened. While it is active a second swipe or tap
-/// opens nothing; a route whose navigator is gone is not active, so this
-/// cannot stay stuck.
+/// The info route last opened. While it is on top a second swipe or tap
+/// opens nothing; one left under other pages makes way for the new one. A
+/// route whose navigator is gone is not active, so this cannot stay stuck.
 Route<dynamic>? _openRoute;
 
 /// Opens the info of [info] straight (a swipe, Alt+Enter): no menu below, so
@@ -81,7 +82,11 @@ Future<void> showSongInfo(
   VoidCallback? beforeNavigate,
   String? group,
 }) async {
-  if (_openRoute?.isActive ?? false) return;
+  final open = _openRoute;
+  if (open != null && open.isActive) {
+    if (open.isCurrent) return;
+    open.navigator?.removeRoute(open);
+  }
   final navigator = Navigator.of(context, rootNavigator: true);
   final root = navigator.context;
   final container = ProviderScope.containerOf(context, listen: false);
@@ -139,10 +144,7 @@ Future<void> showSongInfo(
               favoriteRow: favoriteRow,
               headerCloses: true,
               reread: true,
-              beforeNavigate: () {
-                closeInfo();
-                beforeNavigate?.call();
-              },
+              beforeNavigate: beforeBoth(closeInfo, beforeNavigate),
             ),
           ),
         ),

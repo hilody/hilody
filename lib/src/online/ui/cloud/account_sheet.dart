@@ -85,11 +85,17 @@ Future<void> showCloudAccountSheet(
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          subtitle: _AccountSubtitle(
-            url: account.root ?? '',
-            error: errorLine(account),
-            errorColor: scheme.error,
-          ),
+          subtitle: switch ((
+            kind.accountLine(context, account.uid, account.root),
+            errorLine(account),
+          )) {
+            (null, null) => null,
+            (final line, final error) => _AccountSubtitle(
+              line: line,
+              error: error,
+              errorColor: scheme.error,
+            ),
+          },
         ),
     ],
     footerAction: SelectionPickerAction.link(
@@ -118,30 +124,30 @@ Future<void> showCloudAccountSheet(
 
 class _AccountSubtitle extends StatelessWidget {
   const _AccountSubtitle({
-    required this.url,
+    required this.line,
     required this.error,
     required this.errorColor,
   });
 
-  final String url;
+  final String? line;
   final String? error;
   final Color errorColor;
 
   @override
   Widget build(BuildContext context) {
-    final urlLine = Text(url, maxLines: 1, overflow: TextOverflow.ellipsis);
-    if (error == null) return urlLine;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        urlLine,
-        Text(
-          error!,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: errorColor),
-        ),
+        if (line case final line?)
+          Text(line, maxLines: 1, overflow: TextOverflow.ellipsis),
+        if (error case final error?)
+          Text(
+            error,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: errorColor),
+          ),
       ],
     );
   }

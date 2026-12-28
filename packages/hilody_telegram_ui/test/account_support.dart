@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_telegram/hilody_telegram.dart';
@@ -16,9 +18,14 @@ const secret = 'fake-two-step';
 class FakeAccountApp implements TelegramAccountApp {
   final telegram = FakeTelegram();
 
+  /// The test sends the QR events itself, through [scripted].
+  bool scripts = false;
+  TelegramClient? scripted;
+
   @override
   late final source = TelegramSource(
-    telegram.client,
+    () =>
+        scripted = scripts ? ScriptedQr(telegram.client()) : telegram.client(),
     savedFolderName: () => 'Tin nhắn đã lưu',
   );
 
@@ -66,6 +73,34 @@ class FakeAccountApp implements TelegramAccountApp {
   @override
   void say(String Function(TelegramStrings strings) message) =>
       said.add(message(const TelegramStrings(vietnamese: true)));
+}
+
+/// A client whose QR events are the test's, over the fake for the rest.
+class ScriptedQr implements TelegramClient {
+  ScriptedQr(this._fake);
+  final TelegramClient _fake;
+  final events = StreamController<SignInStep>();
+
+  @override
+  Stream<SignInStep> qr() => events.stream;
+
+  @override
+  Future<void> open(TelegramLogin? login) => _fake.open(login);
+
+  @override
+  Stream<TelegramLogin> get loginChanges => _fake.loginChanges;
+
+  @override
+  Future<bool> cancelSignIn() {
+    unawaited(events.close());
+    return _fake.cancelSignIn();
+  }
+
+  @override
+  Future<void> close() => _fake.close();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 const againBot = (uid: 'uid1', name: 'An', account: '1111');
