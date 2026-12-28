@@ -169,8 +169,6 @@ void main() {
     // Tapping the title block opens Song info.
     await tester.tap(find.text('T0'));
     await tester.pump();
-    // A page's way in starts at its first moving frame.
-    await tester.pump(const Duration(milliseconds: 16));
     await tester.pump(const Duration(milliseconds: 500));
     await settleIo(tester);
     expect(find.byType(SongInfoView), findsOneWidget);

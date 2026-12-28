@@ -74,8 +74,6 @@ Future<OnlineRig> openOnline(
   await tester.pump();
   h.details.add(details ?? onlineDetails());
   await tester.pump();
-  // A page's way in starts at its first moving frame.
-  await tester.pump(const Duration(milliseconds: 16));
   await tester.pump(const Duration(milliseconds: 300));
   return rig;
 }

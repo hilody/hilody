@@ -170,6 +170,10 @@ Future<void> _resize(WidgetTester tester, double width) async {
   await tester.pump(const Duration(seconds: 1));
 }
 
+/// The chat's slide starts at its first moving frame: one long pump alone
+/// would not finish it.
+const _oneFrame = Duration(milliseconds: 16);
+
 void main() {
   group('desktop', () {
     testWidgets('desktop AI button toggles the chat panel', (tester) async {
@@ -731,12 +735,14 @@ void main() {
 
         openChatPage(router);
         await tester.pump();
+        await tester.pump(_oneFrame);
         await tester.pump(const Duration(seconds: 1));
         expect(find.byType(ChatPageMobile), findsOneWidget);
         expect(container.read(chatPageLocationProvider), nowPlayingPath);
 
         await tester.tap(byIconButton('Minimise'));
         await tester.pump();
+        await tester.pump(_oneFrame);
         await tester.pump(const Duration(seconds: 1));
         expect(find.byType(ChatPageMobile), findsNothing);
         expect(container.read(nowPlayingPanelProvider).open, isTrue);
@@ -783,6 +789,7 @@ void main() {
         await tester.pump(const Duration(seconds: 1));
         openChatPage(router);
         await tester.pump();
+        await tester.pump(_oneFrame);
         await tester.pump(const Duration(seconds: 1));
 
         // Open AI settings from chat: closes the panel and records ChatReturn.
@@ -797,7 +804,7 @@ void main() {
         expect(await tester.binding.handlePopRoute(), isTrue);
         await tester.pump();
         var sawOpen = false;
-        for (var i = 0; i < 8; i++) {
+        for (var i = 0; i < 10; i++) {
           await tester.pump(const Duration(milliseconds: 100));
           // Restored without animation: fully open on the frame it opens.
           if (container.read(nowPlayingPanelProvider).open) {
@@ -812,6 +819,7 @@ void main() {
         // Closing chat reveals the open Now Playing panel; Back again returns to the album.
         await tester.tap(byIconButton('Minimise'));
         await tester.pump();
+        await tester.pump(_oneFrame);
         await tester.pump(const Duration(seconds: 1));
         expect(find.byType(MobileNowPlaying), findsOneWidget);
 

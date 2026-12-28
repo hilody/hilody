@@ -55,9 +55,9 @@ class _Fixture {
         home: const SizedBox.expand(),
       ),
     );
-    route = KPullPageRoute<void>(
+    route = KPullPage<void>(
       growsFrom: (place: place, icon: const Icon(Icons.star)),
-      builder: (_) => _Layouts(
+      child: _Layouts(
         layouts,
         key: _page,
         child: ListView(
@@ -65,7 +65,7 @@ class _Fixture {
           children: const [SizedBox(height: 2000)],
         ),
       ),
-    );
+    ).createRoute(nav.currentContext!) as KPullPageRoute<void>;
     nav.currentState!.push(route);
     await t.pump();
   }

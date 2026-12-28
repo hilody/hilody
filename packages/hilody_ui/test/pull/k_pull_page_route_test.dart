@@ -331,8 +331,7 @@ void main() {
         while (spring.x(micros / 1e6) < caught) {
           micros++;
         }
-        await t.pump(_frame);
-        await t.pump(Duration(microseconds: micros) - _frame);
+        await t.pump(Duration(microseconds: micros));
         expect(f.value, closeTo(caught, .0001));
         final top = (1 - f.value) * _phone.height;
         final finger = await f.pull(dy, from: Offset(250, top + 160));
@@ -350,21 +349,29 @@ void main() {
     }
   }
 
-  testWidgets('a slow first frame skips nothing of the way in or out', (
+  testWidgets('a declared page skips nothing of its way after a slow frame', (
     t,
   ) async {
     const slow = Duration(milliseconds: 130);
-    final f = _Fixture(t);
-    await f.open(settle: false);
-    await t.pump(slow);
-    expect(f.animation.value, inExclusiveRange(0, 0.1));
-    await t.pumpAndSettle();
-    expect(f.animation.value, 1);
-
-    f.nav.currentState!.pop();
+    _size(t);
+    final nav = GlobalKey<NavigatorState>();
+    await t.pumpWidget(
+      MaterialApp(navigatorKey: nav, home: const SizedBox.expand()),
+    );
+    final route = const KPullPage<void>(
+      child: SizedBox.expand(key: _page),
+    ).createRoute(nav.currentContext!) as KPullPageRoute<void>;
+    nav.currentState!.push(route);
     await t.pump();
     await t.pump(slow);
-    expect(f.animation.value, inExclusiveRange(0.9, 1));
+    expect(route.animation!.value, inExclusiveRange(0, 0.1));
+    await t.pumpAndSettle();
+    expect(route.animation!.value, 1);
+
+    nav.currentState!.pop();
+    await t.pump();
+    await t.pump(slow);
+    expect(route.animation!.value, inExclusiveRange(0.9, 1));
     await t.pumpAndSettle();
     expect(find.byKey(_page), findsNothing);
   });

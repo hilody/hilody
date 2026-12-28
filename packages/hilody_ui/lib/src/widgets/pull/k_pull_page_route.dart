@@ -123,12 +123,10 @@ class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
   Simulation? createSimulation({required bool forward}) =>
       !_isPage || _reducedMotion
       ? null
-      : _FromFirstFrame(
-          _pull.simulationTo(
-            forward ? 1 : 0,
-            dpPerSecond: forward ? 0 : _popDpPerSecond,
-            spring: forward && _growing ? KSpring.gentle : null,
-          ),
+      : _pull.simulationTo(
+          forward ? 1 : 0,
+          dpPerSecond: forward ? 0 : _popDpPerSecond,
+          spring: forward && _growing ? KSpring.gentle : null,
         );
 
   @override
@@ -418,29 +416,4 @@ class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
       );
     },
   );
-}
-
-/// Counts the time up to the second frame as one frame. The first one builds
-/// the page: a page that takes long would else skip the start of its way.
-class _FromFirstFrame extends Simulation {
-  _FromFirstFrame(this._way);
-
-  static const _oneFrame = 1 / 60;
-
-  final Simulation _way;
-  double? _late;
-
-  double _at(double time) {
-    if (time <= 0) return 0;
-    return time - (_late ??= math.max(0, time - _oneFrame));
-  }
-
-  @override
-  double x(double time) => _way.x(_at(time));
-
-  @override
-  double dx(double time) => _way.dx(_at(time));
-
-  @override
-  bool isDone(double time) => _way.isDone(_at(time));
 }
