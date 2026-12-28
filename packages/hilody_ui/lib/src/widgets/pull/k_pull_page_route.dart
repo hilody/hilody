@@ -12,8 +12,9 @@ import '../morph/k_morph_frame.dart';
 import 'k_pull_area.dart';
 import 'k_pull_controller.dart';
 
-/// Where on the screen a page grows out of, and what is drawn there.
-typedef KGrowsFrom = ({Rect place, Widget icon});
+/// A place on the screen a page grows out of or shrinks into, and what is drawn
+/// there.
+typedef KPullPlace = ({Rect place, Widget icon});
 
 /// A page that slides up and can be pulled down from areas chosen by its content.
 /// At [boxFromWidth] and above it instead fades and leaves the route below visible.
@@ -23,6 +24,7 @@ class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
     this.boxFromWidth,
     this._barrierLabel,
     this.growsFrom,
+    this.shrinksTo,
     super.settings,
   });
 
@@ -31,7 +33,13 @@ class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
   /// refused, and leaving takes the shape as it is down and off the screen.
   /// Slides all the same for a screen reader, which finds little in a small
   /// shape.
-  final KGrowsFrom? growsFrom;
+  final KPullPlace? growsFrom;
+
+  /// Asked when the page is popped: with a place it shrinks into it instead of
+  /// sliding down, from where a pull has left it. Only over the first route,
+  /// else what shows the place is not in sight, and neither for a screen reader
+  /// nor with animations off.
+  final KPullPlace? Function()? shrinksTo;
 
   final double? boxFromWidth;
   final WidgetBuilder? _builder;
@@ -69,20 +77,27 @@ class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
   bool _vanished = false;
   double _popDpPerSecond = 0;
 
-  /// Pushed out of [growsFrom]. It decides the shape of the tree for as long as
-  /// the route lives, or the page would be built again on the way.
-  var _grew = false;
+  /// Whether the page sits in the frame that grows and shrinks it. The same for
+  /// as long as the route lives, or the page would be built again on the way.
+  bool get _framed => growsFrom != null || shrinksTo != null;
 
   /// Not yet as large as the window.
   var _growing = false;
 
-  /// The animation's value when the page was left while growing.
+  /// The animation's value when the page was left.
   double? _leftAt;
+
+  /// What [shrinksTo] answered.
+  KPullPlace? _into;
+
+  Route<dynamic>? _below;
 
   Size get _windowSize => _view.physicalSize / _view.devicePixelRatio;
   bool get _isPage => boxFromWidth == null || _windowSize.width < boxFromWidth!;
   bool get _reducedMotion =>
       MediaQuery.maybeDisableAnimationsOf(navigator!.context) ?? false;
+  bool get _screenReader =>
+      MediaQuery.maybeAccessibleNavigationOf(navigator!.context) ?? false;
 
   @override
   bool get isDesktopDialogSurface => controller != null && !_isPage;
@@ -120,14 +135,27 @@ class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
   }
 
   @override
-  Simulation? createSimulation({required bool forward}) =>
-      !_isPage || _reducedMotion
-      ? null
-      : _pull.simulationTo(
-          forward ? 1 : 0,
-          dpPerSecond: forward ? 0 : _popDpPerSecond,
-          spring: forward && _growing ? KSpring.gentle : null,
-        );
+  Simulation? createSimulation({required bool forward}) {
+    if (!_isPage || _reducedMotion) return null;
+    final into = forward ? null : _into;
+    var speed = forward ? 0.0 : _popDpPerSecond;
+    if (into != null) speed *= _catchUp(into.place.top);
+    return _pull.simulationTo(
+      forward ? 1 : 0,
+      dpPerSecond: speed,
+      spring: into != null || forward && _growing ? KSpring.gentle : null,
+    );
+  }
+
+  /// While shrinking the top has a shorter way than the finger that let go had,
+  /// so it takes more speed to leave the finger as fast. At most double, or a
+  /// flick close to the place ends at once.
+  double _catchUp(double placeTop) {
+    final height = _windowSize.height;
+    final top = (1 - _leftAt!) * height;
+    if (top >= placeTop) return 0;
+    return ((height - top) / (placeTop - top)).clamp(1.0, 2.0);
+  }
 
   @override
   void install() {
@@ -213,11 +241,8 @@ class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
   @override
   TickerFuture didPush() {
     _syncDurations();
-    _grew = _growing =
-        growsFrom != null &&
-        _isPage &&
-        !_reducedMotion &&
-        !(MediaQuery.maybeAccessibleNavigationOf(navigator!.context) ?? false);
+    _growing =
+        growsFrom != null && _isPage && !_reducedMotion && !_screenReader;
     return super.didPush();
   }
 
@@ -227,7 +252,14 @@ class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
     if (willHandlePopInternally) return super.didPop(result);
     _popped = true;
     _interrupt();
-    if (_growing) _leftAt = controller!.value;
+    _leftAt = controller!.value;
+    if (!_growing &&
+        _isPage &&
+        !_reducedMotion &&
+        !_screenReader &&
+        (_below?.isFirst ?? false)) {
+      _into = shrinksTo?.call();
+    }
     _syncDurations();
     return super.didPop(result);
   }
@@ -246,6 +278,7 @@ class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
   @override
   void didChangePrevious(Route<dynamic>? previousRoute) {
     super.didChangePrevious(previousRoute);
+    _below = previousRoute;
     handleDialogDidChangePrevious(previousRoute);
   }
 
@@ -266,6 +299,12 @@ class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
     final previous = _lastSize;
     _lastSize = _windowSize;
     if (previous == _lastSize) return;
+    // The place was for the old window: the page is in it at once.
+    if (_into != null) {
+      _interrupt();
+      controller!.value = 0;
+      return;
+    }
     final threshold = boxFromWidth;
     if (threshold == null || (previous.width < threshold) == _isPage) {
       _drag?.cancel();
@@ -345,20 +384,14 @@ class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
     Widget child,
   ) {
     final page = _isPage;
-    // While it grows the frame around it does the moving.
-    final value = _growing ? 1.0 : animation.value;
+    // While it grows or shrinks the frame around it does the moving.
+    final value = _growing || _into != null ? 1.0 : animation.value;
     final dy = page ? (1 - value) * _windowSize.height : 0.0;
     final radius = math.min(dy, KPanelFeel.pageCornerMax);
     final slide = Stack(
       fit: StackFit.expand,
       children: [
-        if (page && value < 1)
-          ColoredBox(
-            color: const Color(0xFF000000)
-                .withValues(alpha: KPanelFeel.pageDimMax * value),
-          )
-        else
-          const SizedBox.shrink(),
+        if (page && value < 1) _pageDim(value) else const SizedBox.shrink(),
         FadeTransition(
           opacity: page ? kAlwaysCompleteAnimation : _boxOpacity,
           child: Transform.translate(
@@ -372,17 +405,33 @@ class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
         ),
       ],
     );
-    return _grew ? _grown(animation.value, slide) : slide;
+    return _framed ? _grown(animation.value, slide) : slide;
   }
 
-  /// [slide] in the frame that grows it. At rest the frame covers the window
-  /// and changes nothing.
+  Widget _pageDim(double value) => ColoredBox(
+    color: const Color(0xFF000000)
+        .withValues(alpha: KPanelFeel.pageDimMax * value),
+  );
+
+  /// [slide] in the frame that grows and shrinks it. At rest the frame covers
+  /// the window and changes nothing.
   Widget _grown(double value, Widget slide) => LayoutBuilder(
     builder: (context, constraints) {
       final size = constraints.biggest;
-      final (:place, :icon) = growsFrom!;
-      var top = 0.0, m = 0.0, dim = 0.0;
-      if (_growing) {
+      final into = _into;
+      final place = into?.place ?? growsFrom?.place ?? Rect.zero;
+      var top = 0.0, gapFrom = 0.0, m = 0.0, dim = 0.0;
+      if (into != null) {
+        // The spring stops that far from its end: the page is in place by then.
+        final rest = KPanelFeel.arriveTolerance / size.height;
+        final leftAt = _leftAt!;
+        final left = leftAt <= rest
+            ? 0.0
+            : ((value - rest) / (leftAt - rest)).clamp(0.0, 1.0);
+        m = 1 - left;
+        gapFrom = (1 - leftAt) * size.height;
+        top = lerpDouble(gapFrom, place.top, m)!;
+      } else if (_growing) {
         final leftAt = _leftAt;
         m = 1 - (leftAt ?? value);
         // What is left of the way down, once the page was left.
@@ -397,7 +446,9 @@ class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
       return Stack(
         fit: StackFit.expand,
         children: [
-          if (_growing)
+          if (into != null)
+            _pageDim(value)
+          else if (_growing)
             ColoredBox(
               color: KModalScrim.of(Theme.of(context).colorScheme, dim),
             )
@@ -407,9 +458,10 @@ class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
             size: size,
             place: place,
             top: top,
+            gapFrom: gapFrom,
             m: m,
-            full: !_growing,
-            icon: icon,
+            full: !_growing && into == null,
+            icon: into?.icon ?? growsFrom?.icon,
             child: slide,
           ),
         ],

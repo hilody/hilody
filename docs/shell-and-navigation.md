@@ -69,9 +69,14 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     leaves. What is open is listed by `minimisedItemsProvider`, and where the
     chat is by `chatPlaceProvider`.
     Opened by the button, a fan icon or a card, the chat grows out of the
-    button's place, as a web page does (measured at the tap with
-    `minimisedPlaceOf`); ✦, "Ask AI", Back from AI settings and a link slide it
-    up. It still slides down when left.
+    button's place, as a web page does (the resting place in the dock,
+    calculated from the window by `minimisedPlaceOf`); ✦, "Ask AI", Back from AI settings and a link slide it
+    up.
+    Minimised (⌄, a pull, Back while the AI is busy, a link) it shrinks into
+    the button's place, from where a pull has left it. It slides down instead
+    when nothing of it stays, on a window that is not a phone's, with the player
+    panel open, over any page but the shell, and for a screen reader
+    (`placeToShrinkInto`, `KPullPage.shrinksTo`).
   - The button marks what the chat's answer is doing (`MinimisedStatus`),
     also while a web page is in front of it: a turning ring while it answers
     and the chat is in front, a breathing dot while a web page is (always a
@@ -96,7 +101,9 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     shell's Scaffold): past 24 down the bar and the button slide away, the
     mini player drops into the bar's place and the selection becomes a 44 dp
     line (clear, count, play, menu); past 16 up, near the top or the end, a new
-    page or a new button brings it back. Only the user's vertical scrolls count.
+    page or a new button brings it back, and so does a minimised chat that
+    starts to need the user's OK, also under a dragging finger. Only the user's
+    vertical scrolls count.
     A finger down on the dock while the list still coasts stops it
     (`DockFoldTouches`) and brings the whole dock back until the next drag; the
     touch still does its own work.

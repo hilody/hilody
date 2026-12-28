@@ -11,27 +11,24 @@ import 'minimised_look.dart';
 // The route over the whole app that shows the minimised things, and what its
 // states share.
 
-/// Where the box of [context] stands over the whole app, as distances from the
-/// end and the bottom that also hold in a route over it. Under a dock that is
-/// coming back: the place it comes to rest at.
+/// Where the dock puts the button when it is at rest, as distances from the end
+/// and the bottom of the window. Calculated, so it holds while the button is
+/// folded away, behind the keyboard or not built yet.
 ({double end, double bottom}) minimisedPlaceOf(BuildContext context) {
-  final over =
-      Navigator.of(context, rootNavigator: true).context.findRenderObject()!
-          as RenderBox;
-  final box = context.findRenderObject()! as RenderBox;
-  final rect = box.localToGlobal(Offset.zero, ancestor: over) & box.size;
-  // What is left of the fold. It only runs with the button beside the bar.
-  final sunk =
-      (KDockFold.maybeOf(context)?.progress.value ?? 0) *
-      dockFoldDrop(
-        Theme.of(context).platform,
-        MediaQuery.paddingOf(context).bottom,
-      );
+  // The view padding: the keyboard takes the padding away, not the place.
+  final inset = MediaQuery.viewPaddingOf(context);
+  final ltr = Directionality.of(context) == TextDirection.ltr;
+  // Beside the bar, or in a row of its height, the button is centred in it.
+  final inRow = dockHasBar(
+    MediaQuery.sizeOf(context).width,
+    inset.left,
+    inset.right,
+  );
   return (
-    end: Directionality.of(context) == TextDirection.ltr
-        ? over.size.width - rect.right
-        : rect.left,
-    bottom: over.size.height - rect.bottom + sunk,
+    end: (ltr ? inset.right : inset.left) + dockSideMargin,
+    bottom:
+        dockBottomGap(Theme.of(context).platform, inset.bottom) +
+        (inRow ? (KLayout.bottomBar - dockButton) / 2 : 0),
   );
 }
 
@@ -105,7 +102,7 @@ mixin MinimisedLayer<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   /// Taken where the route was opened from: it is not below the host.
   MinimisedReach get reach;
 
-  /// Where the button under the route is, as [minimisedPlaceOf] measured it.
+  /// Where the button under the route is, as [minimisedPlaceOf] gave it.
   ({double end, double bottom}) get place;
 
   /// With fewer minimised things than this the route leaves.

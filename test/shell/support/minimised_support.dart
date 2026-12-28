@@ -55,6 +55,32 @@ bool buttonPainted(WidgetTester tester) =>
         )
         .visible;
 
+/// Whether a person sees the button: painted, on stage, not faded, on screen.
+bool buttonSeen(WidgetTester tester) {
+  if (!buttonPainted(tester)) return false;
+  var seen = true;
+  find
+      .descendant(of: buttonSlot, matching: find.byType(Visibility))
+      .evaluate()
+      .first
+      .visitAncestorElements((e) {
+        final seenThrough = switch (e.widget) {
+          Offstage(:final offstage) => !offstage,
+          Opacity(:final opacity) => opacity == 1,
+          FadeTransition(:final opacity) => opacity.value == 1,
+          _ => true,
+        };
+        return seen = seenThrough;
+      });
+  final window = tester.view.physicalSize / tester.view.devicePixelRatio;
+  final rect = tester.getRect(buttonSlot);
+  return seen &&
+      rect.left >= 0 &&
+      rect.top >= 0 &&
+      rect.right <= window.width &&
+      rect.bottom <= window.height;
+}
+
 /// What is cut out of the screen for the web page.
 Rect webPageFrame(WidgetTester tester) => tester.getRect(
   find.ancestor(of: webPageFinder, matching: find.byType(ClipRRect)).first,
@@ -66,8 +92,8 @@ Future<void> settleFrames(WidgetTester tester) async {
   }
 }
 
-/// The button alone at the bottom end, without the app around it: a web page
-/// and a chat minimised.
+/// The button alone where the dock would put it, without the app around it: a
+/// web page and a chat minimised.
 Future<ProviderContainer> pumpButtonAlone(
   WidgetTester tester, {
   String webName = 'music.example.com',
@@ -77,6 +103,9 @@ Future<ProviderContainer> pumpButtonAlone(
     overrides: chatUiOverrides(session: FakeChatSession()),
   );
   addTearDown(container.dispose);
+  // Beside the bar, else beside the mini player.
+  final narrow =
+      tester.view.physicalSize.width / tester.view.devicePixelRatio < 600;
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,
@@ -87,13 +116,16 @@ Future<ProviderContainer> pumpButtonAlone(
         // Around the navigator, so the fan's route gets it too.
         builder: (_, child) =>
             Directionality(textDirection: direction, child: child!),
-        home: const KMorphSheet(
+        home: KMorphSheet(
           behind: Scaffold(
             body: Align(
               alignment: AlignmentDirectional.bottomEnd,
               child: Padding(
-                padding: EdgeInsets.all(16),
-                child: MinimisedButton(),
+                padding: EdgeInsetsDirectional.only(
+                  end: 16,
+                  bottom: narrow ? 10 : 8,
+                ),
+                child: const MinimisedButton(),
               ),
             ),
           ),

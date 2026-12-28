@@ -338,6 +338,31 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
   });
 
+  testWidgets('a permission asked under a folded dock brings it back, with '
+      'its red dot', (tester) async {
+    final c = await pumpHilodyApp(
+      tester,
+      width: 400,
+      extensions: const [StatefulNav(), AiExtension()],
+      overrides: [
+        ...chatUiOverrides(session: FakeChatSession()),
+        chatHostOverride,
+        hasCurrentTrackProvider.overrideWith((ref) => true),
+      ],
+    );
+    c.read(chatPlaceProvider.notifier).leaveBehind();
+    await _turn(tester, c, TurnState.streaming);
+    await tester.dragFrom(const Offset(200, 300), const Offset(0, -200));
+    await settleFrames(tester);
+    expect(buttonSeen(tester), isFalse);
+
+    await _turn(tester, c, TurnState.awaitingConfirm);
+    expect(buttonSeen(tester), isTrue);
+    expect(_dotColor(tester), _scheme(tester).error);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 6));
+  });
+
   testWidgets('streaming rebuilds neither shell, dock nor button; a status '
       'only the button', (tester) async {
     final rig = await _lone(tester);

@@ -437,20 +437,34 @@ class _MobileShellState extends ConsumerState<MobileShell>
               key: _panelKey,
               cardKey: _cardKey,
               verticalKey: _verticalKey,
-              child: DockFold(
-                // Only over the bar, with the keyboard down, no screen reader
-                // and no web page or chat over the app.
-                enabled:
-                    showBar &&
-                    !chatOnItsWay &&
-                    !media.accessibleNavigation &&
-                    media.viewInsets.bottom == 0 &&
-                    !KMorphSheet.isUpOf(context),
-                distance: KLayout.bottomBar + dockGap,
-                page: (location, hasButton),
-                onFold: () => ref
-                    .read(librarySelectionProvider.notifier)
-                    .setExpanded(false),
+              // Watched here: the shell does not rebuild for a status.
+              child: Consumer(
+                builder: (_, ref, child) => DockFold(
+                  // Only over the bar, with the keyboard down, no screen reader
+                  // and no web page or chat over the app.
+                  enabled:
+                      showBar &&
+                      !chatOnItsWay &&
+                      !media.accessibleNavigation &&
+                      media.viewInsets.bottom == 0 &&
+                      !KMorphSheet.isUpOf(context),
+                  distance: KLayout.bottomBar + dockGap,
+                  page: (location, hasButton),
+                  onFold: () => ref
+                      .read(librarySelectionProvider.notifier)
+                      .setExpanded(false),
+                  calls: ref.watch(
+                    minimisedItemsProvider.select(
+                      (items) => items.any(
+                        (i) =>
+                            i.kind == MinimisedKind.chat &&
+                            i.minimised &&
+                            i.status == MinimisedStatus.needsUser,
+                      ),
+                    ),
+                  ),
+                  child: child!,
+                ),
                 child: SnackBarTheme(
                   // A SnackBar sits exactly one dock gap above the dock; only this
                   // shell's scaffold, so pages above it keep Material's margin.

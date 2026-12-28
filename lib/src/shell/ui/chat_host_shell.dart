@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../ai/state/chat_return.dart';
 import '../../ai/state/chat_session.dart';
@@ -13,6 +14,7 @@ import '../../playback/state/now_playing_panel.dart';
 import '../../screens/now_playing/ui/mobile/chat_queue_sheet.dart';
 import '../state/chat_place.dart';
 import '../state/right_panel.dart';
+import 'minimised_layer.dart';
 import 'minimised_look.dart';
 import 'open_now_playing.dart';
 
@@ -109,6 +111,23 @@ class ChatHostShell implements ChatHost {
 
   @override
   Widget get buttonIcon => const ChatMark(dimension: 28);
+
+  @override
+  Rect? placeToShrinkInto() {
+    // The overlay's context: a theme or media read through the navigator's own
+    // would rebuild every open route at each change.
+    final context =
+        _router().routerDelegate.navigatorKey.currentState?.overlay?.context;
+    if (context == null ||
+        // Nothing to keep: the button will not show the chat.
+        _ref.read(minimisedChatProvider) == null ||
+        FormFactor.of(context) != FormFactor.mobile ||
+        // The button is off the screen under the player panel.
+        _ref.read(nowPlayingPanelProvider).open) {
+      return null;
+    }
+    return minimisedRectOf(context, minimisedPlaceOf(context));
+  }
 
   @override
   void close() {

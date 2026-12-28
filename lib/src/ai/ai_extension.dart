@@ -26,18 +26,22 @@ class AiExtension implements HilodyExtension {
       ..addRoute(
         GoRoute(
           path: chatPath,
-          pageBuilder: (context, state) => KPullPage<void>(
-            key: state.pageKey,
-            growsFrom: _growsFrom(context, state.extra),
-            child: const ChatPageMobile(),
-          ),
+          pageBuilder: (context, state) {
+            final app = ProviderScope.containerOf(context, listen: false);
+            return KPullPage<void>(
+              key: state.pageKey,
+              growsFrom: _growsFrom(app, state.extra),
+              shrinksTo: () => _shrinksTo(app),
+              child: const ChatPageMobile(),
+            );
+          },
         ),
       );
   }
 
   /// The place to grow out of comes as four numbers: left, top, width, height.
   /// Without them the page slides up.
-  KGrowsFrom? _growsFrom(BuildContext context, Object? extra) {
+  KPullPlace? _growsFrom(ProviderContainer app, Object? extra) {
     if (extra case [
       final double left,
       final double top,
@@ -46,12 +50,15 @@ class AiExtension implements HilodyExtension {
     ]) {
       return (
         place: Rect.fromLTWH(left, top, width, height),
-        icon: ProviderScope.containerOf(
-          context,
-          listen: false,
-        ).read(chatHostProvider).buttonIcon,
+        icon: app.read(chatHostProvider).buttonIcon,
       );
     }
     return null;
+  }
+
+  KPullPlace? _shrinksTo(ProviderContainer app) {
+    final host = app.read(chatHostProvider);
+    final place = host.placeToShrinkInto();
+    return place == null ? null : (place: place, icon: host.buttonIcon);
   }
 }
