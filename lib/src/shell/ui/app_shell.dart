@@ -174,6 +174,7 @@ class _AppShellState extends ConsumerState<AppShell> {
         page == null
             ? null
             : (
+                kind: MinimisedKind.web,
                 id: page.installId,
                 name: page.name,
                 detail: page.detail,

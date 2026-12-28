@@ -12,6 +12,7 @@ import '../../screens/plugins/web/web_page_host.dart';
 import '../state/minimised_items.dart';
 import 'dock_geometry.dart';
 import 'minimised_cards.dart';
+import 'minimised_look.dart';
 import 'panel_slide.dart';
 
 /// The round button of the minimised web page, and the place its page shrinks
@@ -73,6 +74,7 @@ class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
     );
     if (item == null) return const SizedBox.square(dimension: dockButton);
     final l10n = AppLocalizations.of(context);
+    final name = minimisedName(l10n, item);
     final detail = item.status == MinimisedStatus.gone
         ? l10n.pluginsWebTapReload
         : item.detail;
@@ -98,10 +100,10 @@ class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
                     focusNode: _node,
                     size: _icon,
                     padding: const EdgeInsets.all((dockButton - _icon) / 2),
-                    tooltip: item.name,
+                    tooltip: name,
                     semanticLabel: detail == null
-                        ? l10n.appMinimisedLabel(item.name)
-                        : l10n.appMinimisedLabelDetail(item.name, detail),
+                        ? l10n.appMinimisedLabel(name)
+                        : l10n.appMinimisedLabelDetail(name, detail),
                     customSemanticsActions: {
                       CustomSemanticsAction(label: l10n.appMinimisedShowCards):
                           _showCards,
@@ -135,7 +137,7 @@ class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
                   constraints: const BoxConstraints(maxWidth: _nameWidth),
                   child: AnimatedSwitcher(
                     duration: KMotion.fast,
-                    child: _named ? _Name(item.name) : const SizedBox.shrink(),
+                    child: _named ? _Name(name) : const SizedBox.shrink(),
                   ),
                 ),
               ),

@@ -380,6 +380,7 @@ void main() {
     );
     void set({required bool minimised}) =>
         container.read(minimisedItemsProvider.notifier).setWebPage((
+          kind: MinimisedKind.web,
           id: 'id',
           name: 'Top songs',
           detail: null,

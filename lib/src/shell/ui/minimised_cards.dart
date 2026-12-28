@@ -11,6 +11,7 @@ import '../../plugins/domain/package/plugin_kind.dart';
 import '../../screens/plugins/common/plugin_icon.dart';
 import '../../screens/plugins/web/web_page_host.dart';
 import '../state/minimised_items.dart';
+import 'minimised_look.dart';
 
 /// Shows the open things as cards over the whole app. Does nothing while
 /// something already lies over the route of [context].
@@ -201,7 +202,7 @@ class _Card extends StatelessWidget {
                   const KGap(KSpace.x3),
                   Expanded(
                     child: KKeptDetailLine(
-                      item.name,
+                      minimisedName(l10n, item),
                       detail: gone ? l10n.pluginsWebTapReload : item.detail,
                       // A host keeps its end, a sentence its start.
                       keepDetailEnd: !gone,

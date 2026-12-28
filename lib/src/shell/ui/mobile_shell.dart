@@ -337,12 +337,17 @@ class _MobileShellState extends ConsumerState<MobileShell>
         tabs.isNotEmpty &&
         dockHasBar(media.size.width, media.padding.left, media.padding.right);
     // Only whether there is one: a new title does not rebuild the shell.
-    final webPage = ref.watch(
+    final anyMinimised = ref.watch(
       minimisedItemsProvider.select((items) => items.isNotEmpty),
+    );
+    final webPage = ref.watch(
+      minimisedItemsProvider.select(
+        (items) => items.any((i) => i.kind == MinimisedKind.web),
+      ),
     );
     // A plugin's page opens web pages, so it keeps the button to shrink into.
     final hasButton =
-        webPage && (!settingsChild || PluginPaths.isPluginPage(location));
+        anyMinimised && (!settingsChild || PluginPaths.isPluginPage(location));
     final dockIsEmpty = !(showSelection || showMini || showBar || hasButton);
     if (_onChild && !settingsChild) {
       _buttonStays = _hadButton;
