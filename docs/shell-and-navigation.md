@@ -105,7 +105,8 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     (Now Playing until another page lies over it, an open menu or suggestion
     list, a large web page).
   - While a song loads, the progress ring around Play says so
-    (`bubble_progress_ring.dart` + `ring_arc.dart`): a 28 % segment goes round
+    (`bubble_progress_ring.dart` + `KRingArcMotion` / `KRingArcPainter` of
+    `hilody_ui`): a 28 % segment goes round
     and lands on the progress when sound comes; a pause or error shows the
     progress at once. The button keeps its icon. A new song draws the old arc
     back. With animations off the loading ring is dashed and still.
@@ -220,6 +221,9 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   What is drawn follows `loadingVisibleProvider` (`play_mark_for.dart`): once
   on, it stays at least 650 ms unless sound is no longer wanted; labels follow
   `shown`.
+  Every other play button (`KPlayButton`) uses the same ring and keeps its
+  icon: a filled disc steps back to 79 % inside its own box and the ring runs
+  on its old edge; a button without a disc gets a 32 dp ring.
 
 ## Leaving tabs, back order, and edge swipe
 

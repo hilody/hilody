@@ -99,7 +99,7 @@ void main() {
         expect(find.bySemanticsLabel('Pause, loading'), findsWidgets);
 
         await emit(tester, PlaybackLoading.none);
-        await tester.pump(KMotion.loadingShape);
+        await tester.pump(KMotion.loadingHold);
         expect(
           tester.widget<KPlayButton>(find.byType(KPlayButton)).loading,
           false,
@@ -112,9 +112,7 @@ void main() {
         tester.widget<KPlayButton>(find.byType(KPlayButton)).loading;
     const ms = Duration(milliseconds: 1);
 
-    testWidgets('a shown shape stays one step; the label does not', (
-      tester,
-    ) async {
+    testWidgets('a shown ring is held; the label does not', (tester) async {
       await pump(tester, const Center(child: PlayPauseButton()));
       await emit(tester, _openingShown);
       await tester.pump(ms * 100);
@@ -127,7 +125,7 @@ void main() {
       await emit(tester, PlaybackLoading.none);
       expect(loadingDrawn(tester), true);
 
-      await tester.pump(KMotion.loadingShape - ms * 101);
+      await tester.pump(KMotion.loadingHold - ms * 101);
       expect(loadingDrawn(tester), true);
       await tester.pump(ms);
       await tester.pump();
@@ -137,7 +135,7 @@ void main() {
     testWidgets('a long load ends with the sound, not later', (tester) async {
       await pump(tester, const Center(child: PlayPauseButton()));
       await emit(tester, _openingShown);
-      await tester.pump(KMotion.loadingShape * 2);
+      await tester.pump(KMotion.loadingHold * 2);
       expect(loadingDrawn(tester), true);
       await emit(tester, PlaybackLoading.none);
       expect(loadingDrawn(tester), false);
@@ -283,9 +281,9 @@ void main() {
       expect(find.text('4:00'), findsOneWidget);
 
       await emit(tester, PlaybackLoading.none);
-      // Held with the loading shape of the play button.
+      // Held with the loading ring of the play button.
       expect(find.text('Loading…'), findsOneWidget);
-      await tester.pump(KMotion.loadingShape);
+      await tester.pump(KMotion.loadingHold);
       await tester.pump();
       expect(find.text('FLAC'), findsOneWidget);
     });

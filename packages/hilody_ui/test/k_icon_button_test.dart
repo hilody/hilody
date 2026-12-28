@@ -1035,19 +1035,19 @@ void main() {
       expect(rings, hasLength(1));
       final box = tester.getRect(find.byType(KIconButton));
       final ring = tester.getRect(find.byWidget(rings.single.widget));
-      // 32 dp shape plus a 3 dp gap each side.
+      // 32 dp busy ring plus a 3 dp gap each side.
       expect(ring.width, 32 + 2 * 3);
       expect(ring.center, box.center);
     });
 
-    testWidgets('hover keeps the glyph onPrimary', (tester) async {
+    testWidgets('the glyph keeps its own colours', (tester) async {
       await tester.pumpWidget(host(busyButton(busy: true)));
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: Offset.zero);
       addTearDown(mouse.removePointer);
       await mouse.moveTo(tester.getCenter(find.byType(KIconButton)));
       await tester.pump();
-      expect(glyphColor(tester), scheme(tester).onPrimary);
+      expect(glyphColor(tester), scheme(tester).onSurface);
     });
   });
 }

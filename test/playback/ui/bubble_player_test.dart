@@ -12,7 +12,6 @@ import 'package:hilody/src/playback/state/small_player_providers.dart';
 import 'package:hilody/src/playback/ui/bubble_player.dart';
 import 'package:hilody/src/playback/ui/bubble_progress_ring.dart';
 import 'package:hilody/src/playback/ui/play_pause_button.dart';
-import 'package:hilody/src/playback/ui/ring_arc.dart';
 import 'package:hilody/src/playback/ui/track_cover.dart';
 import 'package:hilody/src/playback/ui/transport_buttons.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -32,10 +31,10 @@ Widget _bubble(List<String> opened) => BubblePlayer(
 
 final _close = find.byIcon(KIcons.close);
 
-RingArc _arc(WidgetTester tester) => tester
+KRingArc _arc(WidgetTester tester) => tester
     .widgetList<CustomPaint>(find.byType(CustomPaint))
     .map((p) => p.painter)
-    .whereType<RingArcPainter>()
+    .whereType<KRingArcPainter>()
     .single
     .arc
     .value;
@@ -250,8 +249,8 @@ void main() {
       expect(find.byIcon(KIcons.pause), findsOneWidget);
       await tester.pump(ms * 550);
       expect(_arc(tester).start, closeTo(0.5, 0.02));
-      expect(_arc(tester).sweep, closeTo(RingArcMotion.loadingSweep, 0.001));
-      await tester.pump(KMotion.loadingShape);
+      expect(_arc(tester).sweep, closeTo(KRingArcMotion.loadingSweep, 0.001));
+      await tester.pump(KMotion.loadingHold);
 
       await emit(tester, PlaybackLoading.none);
       await tester.pump(ms * 150);
@@ -309,7 +308,7 @@ void main() {
       await emit(tester, shown);
       expect(_arc(tester).dashed, true);
       expect(tester.binding.transientCallbackCount, 0);
-      await tester.pump(KMotion.loadingShape);
+      await tester.pump(KMotion.loadingHold);
       await emit(tester, PlaybackLoading.none);
       expect(_arc(tester), (start: 0.0, sweep: 0.25, dashed: false));
       expect(tester.binding.transientCallbackCount, 0);

@@ -67,7 +67,7 @@ void main() {
       ],
     );
     // Past the least time the loading text is held.
-    if (loading) await tester.pump(KMotion.loadingShape);
+    if (loading) await tester.pump(KMotion.loadingHold);
     return host;
   }
 
@@ -217,7 +217,7 @@ void main() {
       ],
     );
     await settleIo(tester);
-    await tester.pump(KMotion.loadingShape);
+    await tester.pump(KMotion.loadingHold);
     final row = tester.widget<KTimeRow>(find.byType(KTimeRow));
     expect(row.details, ['Loading…']);
     expect(row.detailsColor, isNull, reason: 'not the colour of the failure');

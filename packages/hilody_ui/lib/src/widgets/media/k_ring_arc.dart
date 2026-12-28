@@ -3,19 +3,21 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/scheduler.dart';
-import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../tokens/k_motion.dart';
 
 /// What a progress ring draws: an arc in turns from the top, or with [dashed]
 /// a still dashed ring (loading with reduced motion).
-typedef RingArc = ({double start, double sweep, bool dashed});
+typedef KRingArc = ({double start, double sweep, bool dashed});
 
 enum _Move { none, spin, land, retract }
 
 /// The motion of a progress ring between progress and loading. Its ticker runs
 /// only while the arc loads or moves; plain progress asks for no frame.
-class RingArcMotion extends ValueNotifier<RingArc> {
-  RingArcMotion(TickerProvider vsync)
+/// Shared by the progress rings and the loading ring of `KPlayButton`.
+class KRingArcMotion extends ValueNotifier<KRingArc> {
+  KRingArcMotion(TickerProvider vsync)
     : super((start: 0, sweep: 0, dashed: false)) {
     _ticker = vsync.createTicker(_tick);
   }
@@ -27,6 +29,20 @@ class RingArcMotion extends ValueNotifier<RingArc> {
 
   /// Reduced motion: no frames, and loading is the dashed ring.
   bool still = false;
+
+  /// Called when a move ends on a frame of its own.
+  VoidCallback? onRest;
+
+  /// How much of the loading look shows (0 to 1): in as loading starts, out
+  /// as the arc lands. A button without a progress of its own fades its ring
+  /// and shrinks its disc by this.
+  double get soft => _soft;
+  double _soft = 0;
+  double _fromSoft = 0;
+
+  /// The loading look is on screen (spinning, landing or still).
+  bool get loading =>
+      _move == _Move.spin || _move == _Move.land || value.dashed;
 
   double _progress = 0;
   _Move _move = _Move.none;
@@ -51,9 +67,11 @@ class RingArcMotion extends ValueNotifier<RingArc> {
   void load() {
     if (still) {
       _end();
+      _soft = 1;
       value = (start: 0, sweep: _progress, dashed: true);
     } else if (_move != _Move.spin) {
       _fromSweep = value.dashed ? _progress : value.sweep;
+      _fromSoft = _soft;
       _run(_Move.spin);
     }
   }
@@ -65,6 +83,7 @@ class RingArcMotion extends ValueNotifier<RingArc> {
     } else if (_move == _Move.spin) {
       _fromStart = value.start;
       _fromSweep = value.sweep;
+      _fromSoft = _soft;
       _run(_Move.land);
     }
   }
@@ -72,6 +91,7 @@ class RingArcMotion extends ValueNotifier<RingArc> {
   /// The plain progress at once (pause, error).
   void snap() {
     _end();
+    _soft = 0;
     value = (start: 0, sweep: _progress, dashed: false);
   }
 
@@ -92,6 +112,7 @@ class RingArcMotion extends ValueNotifier<RingArc> {
     double eased(double t) => Curves.easeOutCubic.transform(math.min(t, 1));
     if (_move == _Move.spin) {
       final grow = eased(part(KMotion.ringLoadingIn));
+      _soft = lerpDouble(_fromSoft, 1, eased(part(KMotion.ringLoadingSoft)))!;
       value = (
         start: part(KMotion.ringLoadingTurn) % 1,
         sweep: lerpDouble(_fromSweep, loadingSweep, grow)!,
@@ -101,8 +122,13 @@ class RingArcMotion extends ValueNotifier<RingArc> {
     }
     final landing = _move == _Move.land;
     final t = part(landing ? KMotion.ringLoadingOut : KMotion.ringRetract);
-    if (t >= 1) return snap();
+    if (t >= 1) {
+      snap();
+      onRest?.call();
+      return;
+    }
     final q = eased(t);
+    if (landing) _soft = lerpDouble(_fromSoft, 0, q)!;
     value = (
       start: landing ? lerpDouble(_fromStart, 1, q)! : 0,
       sweep: lerpDouble(_fromSweep, _progress, q)!,
@@ -117,27 +143,31 @@ class RingArcMotion extends ValueNotifier<RingArc> {
   }
 }
 
-/// A 2 dp ring: the track and the [RingArc] over it.
-class RingArcPainter extends CustomPainter {
-  RingArcPainter(this.arc, {required this.track, required this.done})
+/// A ring, the track and the [KRingArc] over it, as thick as its size asks
+/// (2 dp at least).
+class KRingArcPainter extends CustomPainter {
+  KRingArcPainter(this.arc, {required this.track, required this.done})
     : super(repaint: arc);
 
-  static const double _width = 2;
+  /// Thickness by diameter, and the least one.
+  static const double _widthShare = 1.8 / 40;
+  static const double _minWidth = 2;
 
   /// Dashes of the still loading ring; each is 3 of the mockup's 119 dp long.
   static const int _dashes = 16;
   static const double _dash = 3 / 19;
 
-  final ValueListenable<RingArc> arc;
+  final ValueListenable<KRingArc> arc;
   final Color track;
   final Color done;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final ring = (Offset.zero & size).deflate(_width / 2);
+    final width = math.max(_minWidth, size.shortestSide * _widthShare);
+    final ring = (Offset.zero & size).deflate(width / 2);
     final line = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = _width
+      ..strokeWidth = width
       ..color = track;
     canvas.drawOval(ring, line);
     line
@@ -160,6 +190,6 @@ class RingArcPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(RingArcPainter old) =>
+  bool shouldRepaint(KRingArcPainter old) =>
       old.arc != arc || old.track != track || old.done != done;
 }

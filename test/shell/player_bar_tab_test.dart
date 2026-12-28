@@ -72,7 +72,7 @@ void main() {
         }
       }
       expect(stops, contains('PLAY'));
-      // Ends the hold of the loading shape and its timer.
+      // Ends the hold of the loading ring and its timer.
       if (loading) await host.run(tester, host.h.c.pause);
     });
   }
@@ -96,7 +96,7 @@ void _ringOnScreen() {
       play: false,
     );
     // A queued track, paused before it opened: Play has to open it again,
-    // so the loading shape shows (the device check's state).
+    // so the loading ring shows (the device check's state).
     host.h.engine.holdSound = true;
     await host.run(tester, host.h.play);
     await host.run(tester, host.h.c.pause);

@@ -52,7 +52,7 @@ class PlaybackTimeRow extends ConsumerWidget {
             }),
           );
     final l10n = AppLocalizations.of(context);
-    // While the loading shape shows, the details line says so instead of the
+    // While the loading ring shows, the details line says so instead of the
     // format; the times keep their room.
     final loading = ref.watch(loadingVisibleProvider);
     // Why the song stopped takes the format's place; it is not a button.

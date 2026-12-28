@@ -53,18 +53,15 @@ abstract final class KMotion {
   /// One full turn of a busy ring that has no progress to show.
   static const Duration busyTurn = Duration(milliseconds: 1000);
 
-  /// Play button while a track loads: time for the disc to change from one
-  /// shape to the next.
-  static const Duration loadingShape = Duration(milliseconds: 650);
-
-  /// Play button while a track loads: one slow full turn of the shapes.
-  static const Duration loadingTurn = Duration(milliseconds: 4700);
-
-  /// Play button when loading ends: the shape settles back into the circle.
-  static const Duration loadingSettle = Duration(milliseconds: 200);
+  /// Least time a shown loading look stays, so it does not flash.
+  static const Duration loadingHold = Duration(milliseconds: 650);
 
   /// A progress ring turning into the loading arc.
   static const Duration ringLoadingIn = Duration(milliseconds: 250);
+
+  /// The play button's disc stepping back, and its ring fading in, as loading
+  /// starts; both go back over [ringLoadingOut].
+  static const Duration ringLoadingSoft = Duration(milliseconds: 200);
 
   /// One full turn of the loading arc on a progress ring.
   static const Duration ringLoadingTurn = Duration(milliseconds: 1100);

@@ -9,7 +9,7 @@ import 'play_mark_for.dart';
 /// Play/pause toggle bound to the player: a thin binding of [KPlayButton]. It
 /// rebuilds only when `playing` or a loading flag flips and reads the
 /// controller on tap, never while building. A tap while loading pauses. The
-/// shape is held ([loadingVisibleProvider]); the label is not.
+/// ring is held ([loadingVisibleProvider]); the label is not.
 class PlayPauseButton extends ConsumerWidget {
   const PlayPauseButton({
     super.key,

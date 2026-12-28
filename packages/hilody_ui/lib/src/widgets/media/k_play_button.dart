@@ -1,27 +1,23 @@
 import 'dart:math' as math;
 
-import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../icons/k_icons.dart';
 import '../../tokens/k_icon_size.dart';
-import '../../tokens/k_motion.dart';
 import '../k_icon_button.dart';
 import '../k_icon_button_face.dart' show busyShapeDiameter;
-
-part 'k_play_loading_shape.dart';
+import 'k_ring_arc.dart';
 
 /// Play / pause button. While [loading] (the player's "shown" state: the delay
-/// is counted by the caller) the disc itself changes shape, blank inside and
-/// without an icon. A button without a disc shows a shape
-/// a fixed 32 dp in place of the icon.
+/// is counted by the caller) a ring turns and the icon stays.
 ///
 /// Looks: plain (a [KIconButton], the default) or [filled] (the Material
-/// disc, optionally [size] square). The shape is drawn under the icon and
-/// has no layout size of its own; it takes no taps. In the filled look it
-/// stays inside the disc box. In the plain look it is a fixed 32 dp, at most as wide as
-/// the button, so it may be taller than the button's box. Its ticker runs only while loading and on screen. With
-/// reduced motion one shape stands still and the icon stays on top of it.
+/// disc, optionally [size] square). The filled disc steps back inside its own
+/// box and the ring runs on its old edge; the plain look has a 32 dp ring round
+/// the icon, so it may be taller than the button's box. The ring has no layout
+/// size and takes no taps. Its ticker runs only while loading or ending it, and
+/// on screen. Not [playing] ends it at once. With reduced motion a dashed ring
+/// stands still.
 class KPlayButton extends StatefulWidget {
   const KPlayButton({
     super.key,
@@ -35,10 +31,14 @@ class KPlayButton extends StatefulWidget {
     this.size,
   });
 
+  /// Where the loading look is painted.
+  @visibleForTesting
+  static const loadingKey = ValueKey('k-play-button-loading');
+
   /// Shows the pause icon; else the play icon.
   final bool playing;
 
-  /// Shows the loading shape in place of the icon.
+  /// Shows the loading ring.
   final bool loading;
   final VoidCallback onPressed;
   final String tooltip;
@@ -60,90 +60,44 @@ class KPlayButton extends StatefulWidget {
 
 class _KPlayButtonState extends State<KPlayButton>
     with SingleTickerProviderStateMixin {
-  /// Gap between the shape and the keyboard focus ring.
+  /// Gap between the loading ring and the keyboard focus ring.
   static const double _ringGap = 3;
 
-  // Keeps the glyph (and the icon fade) alive when the button swaps its
-  // focus ring layout as the shape comes and goes.
-  final GlobalKey _plainGlyphKey = GlobalKey();
+  /// The Material icon button: its least disc and the padding round its glyph.
+  static const double _minDisc = 40;
+  static const double _discPadding = 8;
 
-  final _ShapeClock _clock = _ShapeClock();
-  late final Ticker _ticker = createTicker(_onTick);
-  _Phase _phase = _Phase.idle;
-  bool _still = false;
+  late final KRingArcMotion _motion = KRingArcMotion(this)
+    ..onRest = () => setState(() {});
   bool _focused = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final was = _still;
-    _still = MediaQuery.disableAnimationsOf(context);
-    if (was != _still && _phase == _Phase.loading) {
-      // Reduced motion changed during a load: snap to the still shape, or
-      // start the morph again.
-      _clock.reset(still: _still);
-      if (_ticker.isActive) _ticker.stop();
-      if (!_still) _ticker.start();
-    }
-    _reconcile();
-  }
-
-  @override
-  void didUpdateWidget(KPlayButton old) {
-    super.didUpdateWidget(old);
-    _reconcile();
-  }
-
-  /// Brings the phase in line with `widget.loading`. A repeated `loading`
-  /// keeps the running shape.
-  void _reconcile() {
-    if (widget.loading) {
-      if (_phase != _Phase.loading) _enter();
-      if (_still && _ticker.isActive) _ticker.stop();
-    } else if (_phase == _Phase.loading) {
-      _leave();
-    } else if (_phase == _Phase.settling && _still) {
-      _phase = _Phase.idle;
-      _ticker.stop();
-    }
-  }
-
-  void _enter() {
-    _phase = _Phase.loading;
-    _clock.reset(still: _still);
-    if (_ticker.isActive) _ticker.stop();
-    if (!_still) _ticker.start();
-  }
-
-  void _leave() {
-    // The plain look has no disc to settle into: the shape just goes.
-    final from = _still || !widget.filled
-        ? _circle
-        : _nearestShape(_clock.elapsed);
-    if (from == _circle) {
-      _phase = _Phase.idle;
-      _ticker.stop();
-      return;
-    }
-    _phase = _Phase.settling;
-    _clock
-      ..settleFrom = from
-      ..settleStart = _clock.elapsed;
-  }
-
-  void _onTick(Duration elapsed) {
-    _clock.tick(elapsed);
-    if (_phase == _Phase.settling &&
-        elapsed - _clock.settleStart >= KMotion.loadingSettle) {
-      _ticker.stop();
-      setState(() => _phase = _Phase.idle);
-    }
-  }
 
   @override
   void initState() {
     super.initState();
     FocusManager.instance.addHighlightModeListener(_onHighlightMode);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _motion.still = MediaQuery.disableAnimationsOf(context);
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(KPlayButton old) {
+    super.didUpdateWidget(old);
+    _sync();
+  }
+
+  void _sync() {
+    if (!widget.playing) {
+      _motion.snap();
+    } else if (widget.loading) {
+      _motion.load();
+    } else {
+      _motion.land();
+    }
   }
 
   void _onHighlightMode(FocusHighlightMode _) {
@@ -153,23 +107,15 @@ class _KPlayButtonState extends State<KPlayButton>
   @override
   void dispose() {
     FocusManager.instance.removeHighlightModeListener(_onHighlightMode);
-    _ticker.dispose();
-    _clock.dispose();
+    _motion.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final shown = _phase != _Phase.idle;
-    final hideIcon = widget.loading && !_still;
-    final icon = AnimatedOpacity(
-      opacity: hideIcon ? 0 : 1,
-      // Fades out when the shape starts; back at once when it ends, and
-      // never fades with reduced motion.
-      duration: widget.loading && !_still ? KMotion.normal : Duration.zero,
-      child: Icon(widget.playing ? KIcons.pause : KIcons.play),
-    );
+    final shown = _motion.loading;
+    final icon = Icon(widget.playing ? KIcons.pause : KIcons.play);
     final label = widget.semanticLabel ?? widget.tooltip;
     return widget.filled
         ? Focus(
@@ -183,6 +129,10 @@ class _KPlayButtonState extends State<KPlayButton>
 
   Widget _filled(Widget icon, String label, bool shown, ColorScheme scheme) {
     final size = widget.size;
+    final diameter = math.max(
+      _minDisc,
+      size ?? (widget.iconSize ?? KIconSize.md) + 2 * _discPadding,
+    );
     final disc = IconButton.filled(
       icon: icon,
       iconSize: widget.iconSize,
@@ -192,13 +142,13 @@ class _KPlayButtonState extends State<KPlayButton>
               fixedSize: size == null ? null : Size.square(size),
               // Keep small discs tappable even on narrow desktop windows.
               tapTargetSize: size == null ? null : MaterialTapTargetSize.padded,
-              // The shape is the disc while it shows.
+              // While loading the disc is painted below, where it can shrink.
               backgroundColor: shown ? const Color(0x00000000) : null,
             ),
       tooltip: widget.tooltip,
       onPressed: widget.onPressed,
     );
-    final ring =
+    final focusRing =
         _focused &&
         shown &&
         FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
@@ -212,7 +162,16 @@ class _KPlayButtonState extends State<KPlayButton>
             fit: StackFit.passthrough,
             clipBehavior: Clip.none,
             children: [
-              if (shown) Positioned.fill(child: _overlay(scheme, ring: ring)),
+              // Always in the tree, so the button below keeps its state.
+              Positioned.fill(
+                child: _overlay(
+                  scheme,
+                  shown: shown,
+                  diameter: diameter,
+                  disc: scheme.primary,
+                  focusRing: focusRing,
+                ),
+              ),
               disc,
             ],
           ),
@@ -230,22 +189,20 @@ class _KPlayButtonState extends State<KPlayButton>
       semanticLabel: label,
       onPressed: widget.onPressed,
       size: s,
-      // Only while the shape shows: idle focus looks as it always did.
+      // Only while the ring shows: idle focus looks as it always did.
       busy: shown,
       child: SizedBox.square(
-        key: _plainGlyphKey,
         dimension: s,
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            if (shown)
-              Positioned(
-                left: -grow,
-                top: -grow,
-                right: -grow,
-                bottom: -grow,
-                child: _overlay(scheme),
-              ),
+            Positioned(
+              left: -grow,
+              top: -grow,
+              right: -grow,
+              bottom: -grow,
+              child: _overlay(scheme, shown: shown, diameter: diameter),
+            ),
             Center(child: icon),
           ],
         ),
@@ -253,33 +210,47 @@ class _KPlayButtonState extends State<KPlayButton>
     );
   }
 
-  /// The shape, plus (filled look) the keyboard focus ring outside it.
-  Widget _overlay(ColorScheme scheme, {bool ring = false}) {
+  /// The loading look, plus (filled) the keyboard focus ring outside it.
+  Widget _overlay(
+    ColorScheme scheme, {
+    required bool shown,
+    required double diameter,
+    Color? disc,
+    bool focusRing = false,
+  }) {
     return ExcludeSemantics(
       child: IgnorePointer(
         child: Stack(
+          alignment: Alignment.center,
           clipBehavior: Clip.none,
           children: [
             Positioned.fill(
               child: RepaintBoundary(
                 child: CustomPaint(
-                  painter: _PlayLoadingShapePainter(
-                    clock: _clock,
-                    color: scheme.primary,
-                  ),
+                  key: KPlayButton.loadingKey,
+                  painter: shown
+                      ? _LoadingPainter(
+                          _motion,
+                          diameter: diameter,
+                          disc: disc,
+                          track: scheme.outlineVariant,
+                          done: scheme.primary,
+                        )
+                      : null,
                 ),
               ),
             ),
-            if (ring)
-              Positioned.fill(
-                left: -_ringGap,
-                top: -_ringGap,
-                right: -_ringGap,
-                bottom: -_ringGap,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: scheme.onSurface, width: 2),
+            if (focusRing)
+              OverflowBox(
+                maxWidth: diameter + 2 * _ringGap,
+                maxHeight: diameter + 2 * _ringGap,
+                child: SizedBox.square(
+                  dimension: diameter + 2 * _ringGap,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: scheme.onSurface, width: 2),
+                    ),
                   ),
                 ),
               ),
@@ -288,4 +259,56 @@ class _KPlayButtonState extends State<KPlayButton>
       ),
     );
   }
+}
+
+/// The [disc] stepping back (filled look) and the ring on the circle of
+/// [diameter] round the centre.
+class _LoadingPainter extends CustomPainter {
+  _LoadingPainter(
+    this.motion, {
+    required this.diameter,
+    required this.disc,
+    required this.track,
+    required this.done,
+  }) : super(repaint: motion);
+
+  /// Share of the disc's radius given up while loading.
+  static const double _shrink = 0.21;
+
+  final KRingArcMotion motion;
+  final double diameter;
+  final Color? disc;
+  final Color track;
+  final Color done;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final soft = motion.soft;
+    final centre = size.center(Offset.zero);
+    if (disc case final color?) {
+      canvas.drawCircle(
+        centre,
+        diameter / 2 * (1 - _shrink * soft),
+        Paint()..color = color,
+      );
+    }
+    final box = Rect.fromCircle(center: centre, radius: diameter / 2);
+    canvas
+      ..save()
+      ..translate(box.left, box.top);
+    KRingArcPainter(
+      motion,
+      track: track.withValues(alpha: track.a * soft),
+      done: done.withValues(alpha: done.a * soft),
+    ).paint(canvas, box.size);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_LoadingPainter old) =>
+      old.motion != motion ||
+      old.diameter != diameter ||
+      old.disc != disc ||
+      old.track != track ||
+      old.done != done;
 }

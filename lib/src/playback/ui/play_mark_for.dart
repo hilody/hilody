@@ -6,15 +6,15 @@ import 'package:hilody_ui/hilody_ui.dart';
 import '../domain/playback_loading.dart';
 import '../state/playback_providers.dart';
 
-/// True once the loading shape and text show (0.5 s of silence passed).
+/// True once the loading ring and text show (0.5 s of silence passed).
 final loadingShownProvider = Provider<bool>(
   (ref) =>
       ref.watch(playbackLoadingProvider.select((l) => l.value?.shown ?? false)),
 );
 
 /// [loadingShownProvider] for what is drawn: once on, it stays for at least
-/// one shape step ([KMotion.loadingShape]), so a song that starts just after
-/// the loading shape appeared does not make it flash. Off at once when sound
+/// [KMotion.loadingHold], so a song that starts just after the loading ring
+/// appeared does not make it flash. Off at once when sound
 /// is no longer wanted (pause, error, end). Labels read the true value.
 final loadingVisibleProvider = Provider<bool>((ref) {
   ref.watch(_loadingHoldProvider);
@@ -48,7 +48,7 @@ class _LoadingHold extends Notifier<int> {
       _hold?.cancel();
       _hold = null;
     } else if (shown && !_visible) {
-      _hold = Timer(KMotion.loadingShape, () {
+      _hold = Timer(KMotion.loadingHold, () {
         _hold = null;
         state++;
       });
@@ -72,7 +72,7 @@ final isWaitingForSoundProvider = Provider<bool>(
 /// watching, so a state change rebuilds the one row that shows it.
 ///
 /// Bars stand still ([KPlayMark.loading]) as soon as the player waits for
-/// sound, before the loading shape of the play button shows.
+/// sound, before the loading ring of the play button shows.
 KPlayMark playMarkFor(WidgetRef ref, {required bool current}) {
   if (!current) return KPlayMark.playing;
   if (!ref.watch(isPlayingProvider)) return KPlayMark.paused;
@@ -81,7 +81,7 @@ KPlayMark playMarkFor(WidgetRef ref, {required bool current}) {
       : KPlayMark.playing;
 }
 
-/// The semantic text of a row: "loading" while the loading shape shows on
+/// The semantic text of a row: "loading" while the loading ring shows on
 /// the current row, "now playing" otherwise. Only the [current] row watches.
 String currentRowLabel(
   WidgetRef ref, {

@@ -1,12 +1,12 @@
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../state/playback_position_provider.dart';
 import '../state/playback_providers.dart';
 import 'play_mark_for.dart';
-import 'ring_arc.dart';
 
 /// The progress of the song as a ring around [child]; while the song loads the
 /// ring says so. It listens to the player and repaints by itself: nothing is
@@ -27,14 +27,14 @@ class _BubbleProgressRingState extends ConsumerState<BubbleProgressRing>
   /// Half a dp of the ring; a smaller move is not worth a frame.
   static const double _step = 0.5 / (math.pi * BubbleProgressRing.diameter);
 
-  late final RingArcMotion _arc;
+  late final KRingArcMotion _arc;
   double _share = 0;
   int? _entry;
 
   @override
   void initState() {
     super.initState();
-    _arc = RingArcMotion(this);
+    _arc = KRingArcMotion(this);
     ref.listenManual(playbackPositionProvider, (_, next) {
       final now = next.value;
       final total = now?.seekDuration?.inMilliseconds ?? 0;
@@ -87,7 +87,7 @@ class _BubbleProgressRingState extends ConsumerState<BubbleProgressRing>
         RepaintBoundary(
           child: CustomPaint(
             size: const Size.square(BubbleProgressRing.diameter),
-            painter: RingArcPainter(
+            painter: KRingArcPainter(
               _arc,
               track: scheme.outlineVariant,
               done: scheme.primary,
