@@ -16,6 +16,7 @@ import '../pull/k_pull_controller.dart';
 import '../pull/k_pull_scope.dart';
 
 part 'k_morph_strip.dart';
+part 'k_morph_target.dart';
 
 /// Where a [KMorphSheet] is. [moving] covers both a finger and a spring.
 enum KMorphPhase { moving, full, strip, closed }
@@ -94,7 +95,7 @@ class KMorphSheetState extends State<KMorphSheet>
   static const double _flick = 600;
   static const double _share = 0.25;
 
-  /// The strip's place while no [KMorphStrip] is on screen.
+  /// The strip's place while no [KMorphTarget] is on screen.
   static const double stripHeight = 48;
   static const double _margin = 16;
 
@@ -131,7 +132,7 @@ class KMorphSheetState extends State<KMorphSheet>
 
   Size _size = Size.zero;
   double _inset = 0;
-  _KMorphStripState? _stripState;
+  _KMorphTargetState? _target;
   Rect? _stripRect;
   int? _pointer;
   KPullDrag? _drag;
@@ -154,20 +155,20 @@ class KMorphSheetState extends State<KMorphSheet>
         );
   }
 
-  /// Reads where the strip is now. The dock it sits in may have changed.
+  /// Reads where the target is now. The dock it sits in may have changed.
   void _measure() {
-    // An empty KMorphStrip has no place to give; keep the last one.
+    // An empty target has no place to give; keep the last one.
     if (widget.strip == null) return;
     // Render boxes cannot be read while the frame is being built.
     if (SchedulerBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {
       return;
     }
-    final strip = _stripState?.context.findRenderObject();
+    final target = _target?.context.findRenderObject();
     final self = context.findRenderObject();
     _stripRect =
-        strip is RenderBox && strip.hasSize && strip.attached && self != null
-        ? strip.localToGlobal(Offset.zero, ancestor: self) & strip.size
+        target is RenderBox && target.hasSize && target.attached && self != null
+        ? target.localToGlobal(Offset.zero, ancestor: self) & target.size
         : null;
   }
 
@@ -457,9 +458,11 @@ class KMorphSheetState extends State<KMorphSheet>
       top + lerpDouble(_size.height, place.height, m)!,
     );
     final radius = KRadius.floating.topLeft.x;
+    // At rest the corners are the place's: round for a square one.
+    final rest = place.shortestSide / 2;
     final corners = BorderRadius.vertical(
-      top: Radius.circular(radius * ramp(top, 48)),
-      bottom: Radius.circular(radius * m),
+      top: Radius.circular(lerpDouble(radius * ramp(top, 48), rest, m)!),
+      bottom: Radius.circular(rest * m),
     );
     final veil = 1 - ramp(0.88 - m, 0.4);
     final copy = ramp(m - 0.65, 0.3);

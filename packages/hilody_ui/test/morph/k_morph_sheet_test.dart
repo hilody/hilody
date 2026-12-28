@@ -64,6 +64,7 @@ Future<_Host> _pump(
   WidgetTester tester, {
   bool strip = true,
   bool reduceMotion = false,
+  Widget? slot,
 }) async {
   tester.view.physicalSize = const Size(400, 800);
   tester.view.devicePixelRatio = 1;
@@ -90,10 +91,11 @@ Future<_Host> _pump(
                   child: const Text('behind'),
                 ),
                 const Spacer(),
-                const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: KMorphStrip(),
-                ),
+                slot ??
+                    const Padding(
+                      padding: EdgeInsets.all(16),
+                      child: KMorphStrip(),
+                    ),
               ],
             ),
           ),
@@ -144,7 +146,61 @@ Future<void> _minimize(WidgetTester tester, _Host host) async {
   expect(host.phases.last, KMorphPhase.strip);
 }
 
+/// A square target that [at] moves along the bottom of the screen.
+Widget _square(ValueNotifier<Alignment> at) => ValueListenableBuilder(
+  valueListenable: at,
+  builder: (_, alignment, _) => Padding(
+    padding: const EdgeInsets.all(16),
+    child: Align(
+      alignment: alignment,
+      child: const KMorphTarget(child: SizedBox.square(dimension: 56)),
+    ),
+  ),
+);
+
+BorderRadiusGeometry _corners(WidgetTester tester) => tester
+    .widget<ClipRRect>(
+      find
+          .ancestor(
+            of: find.byKey(_page, skipOffstage: false),
+            matching: find.byType(ClipRRect, skipOffstage: false),
+          )
+          .first,
+    )
+    .borderRadius;
+
 void main() {
+  testWidgets('a square target gives its rectangle, round', (tester) async {
+    final at = ValueNotifier(Alignment.centerRight);
+    addTearDown(at.dispose);
+    final host = await _pump(tester, slot: _square(at));
+
+    await _minimize(tester, host);
+
+    expect(_frame(tester), tester.getRect(find.byType(KMorphTarget)));
+    expect(_frame(tester).size, const Size(56, 56));
+    expect(_corners(tester), BorderRadius.circular(28));
+  });
+
+  testWidgets('a target moved while the page shrinks is still landed on', (
+    tester,
+  ) async {
+    final at = ValueNotifier(Alignment.centerRight);
+    addTearDown(at.dispose);
+    final host = await _pump(tester, slot: _square(at));
+    host.sheet.minimize();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    at.value = Alignment.centerLeft;
+    await tester.pumpAndSettle();
+
+    expect(host.phases.last, KMorphPhase.strip);
+    final target = tester.getRect(find.byType(KMorphTarget));
+    expect(target.left, 16);
+    expect(_frame(tester), rectMoreOrLessEquals(target, epsilon: 1));
+  });
+
   testWidgets('1: past a quarter or a fast flick shrinks, else it returns', (
     tester,
   ) async {
