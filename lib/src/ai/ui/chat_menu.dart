@@ -24,6 +24,8 @@ class ChatMenu extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final renaming = ref.watch(chatViewProvider.select((s) => s.renaming));
+    // Watched here: the menu's tap may not watch.
+    final storedTitle = chatStoredTitleOf(ref);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -38,8 +40,9 @@ class ChatMenu extends ConsumerWidget {
           KMoreButton(
             header: true,
             tooltip: l10n.aiChatMenuTooltip,
-            onPressed: ({required viaKeyboard}) =>
-                unawaited(_open(context, ref, viaKeyboard: viaKeyboard)),
+            onPressed: ({required viaKeyboard}) => unawaited(
+              _open(context, ref, storedTitle, viaKeyboard: viaKeyboard),
+            ),
           ),
       ],
     );
@@ -47,14 +50,14 @@ class ChatMenu extends ConsumerWidget {
 
   Future<void> _open(
     BuildContext context,
-    WidgetRef ref, {
+    WidgetRef ref,
+    String storedTitle, {
     required bool viaKeyboard,
   }) {
     final l10n = AppLocalizations.of(context);
     final desktop = FormFactor.of(context) == FormFactor.desktop;
     final view = ref.read(chatViewProvider.notifier);
     final host = ref.read(chatHostProvider);
-    final storedTitle = chatStoredTitleOf(ref);
     // The menu and the dialog outlive this widget (a hand-over may rebuild
     // it), so they work on the container, not on `ref`.
     final container = ProviderScope.containerOf(context, listen: false);
@@ -103,9 +106,10 @@ class ChatMenu extends ConsumerWidget {
     BuildContext context,
     ProviderContainer container,
   ) async {
-    final l10n = AppLocalizations.of(context);
     final id = container.read(chatSessionProvider).conversationId;
+    // The menu can outlive this widget: nothing is read through it then.
     if (id == null || !context.mounted) return;
+    final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(
       Navigator.of(context, rootNavigator: true).context,
     );
