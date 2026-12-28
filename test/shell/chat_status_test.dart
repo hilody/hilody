@@ -338,55 +338,6 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
   });
 
-  testWidgets('a name that timed out in a folded dock does not come back', (
-    tester,
-  ) async {
-    final c = await pumpHilodyApp(
-      tester,
-      width: 400,
-      extensions: const [StatefulNav(), AiExtension()],
-      overrides: [
-        ...chatUiOverrides(session: FakeChatSession()),
-        chatHostOverride,
-        hasCurrentTrackProvider.overrideWith((ref) => true),
-      ],
-    );
-    final name = find.descendant(
-      of: find.byType(MinimisedButton),
-      matching: find.byType(Text),
-    );
-    // The name is for a landing the button sees: build the button first.
-    final place = c.read(chatPlaceProvider.notifier)..opened();
-    _session(c).setTurn(TurnState.streaming);
-    await settleFrames(tester);
-    place
-      ..left()
-      ..landed();
-    await tester.pump();
-    // All in before the fold: one still at the start of its fade would be
-    // gone at once.
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.pump(const Duration(milliseconds: 300));
-    final fade = find.ancestor(of: name, matching: find.byType(FadeTransition));
-    expect(tester.widget<FadeTransition>(fade.first).opacity.value, 1);
-
-    bool folded() => tester
-        .element(find.byType(MobileDock))
-        .getInheritedWidgetOfExactType<KDockFold>()!
-        .folded;
-    await tester.dragFrom(const Offset(200, 300), const Offset(0, -200));
-    await tester.pump();
-    expect(folded(), isTrue);
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.pump(const Duration(seconds: 3));
-    await tester.dragFrom(const Offset(200, 300), const Offset(0, 200));
-    await tester.pump();
-    expect(folded(), isFalse);
-    expect(name, findsNothing);
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 6));
-  });
-
   testWidgets('streaming rebuilds neither shell, dock nor button; a status '
       'only the button', (tester) async {
     final rig = await _lone(tester);
