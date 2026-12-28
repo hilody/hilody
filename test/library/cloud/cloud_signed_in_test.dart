@@ -29,6 +29,7 @@ import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/platform/state/secret_store_provider.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody_source_api/net.dart';
+import 'package:hilody_ui/hilody_ui.dart' show sessionMayRemain;
 
 import '../../database/support/test_db.dart';
 import '../../support/async_settle.dart';
@@ -603,6 +604,77 @@ void main() {
     expect(await app.row(), before);
     expect(app.tokens, ['one']);
     expect(app.server.signedOut, ['two']);
+  });
+
+  group('a session that is not kept', () {
+    final paths = <String, Future<void> Function(_App, Map<String, Object?>)>{
+      'a refused check': (app, auth) async {
+        app.server.dead.add('two');
+        await expectLater(
+          app.repo.addSignedIn('fake-login', auth, 'Two'),
+          _sourceError,
+        );
+      },
+      'a broken keyring': (app, auth) async {
+        app.secrets.failWrite = true;
+        await expectLater(
+          app.repo.addSignedIn('fake-login', auth, 'Two'),
+          _sourceError,
+        );
+      },
+      'a cancelled add': (app, auth) async {
+        final token = CancelToken();
+        app.secrets.onWrite = token.cancel;
+        await expectLater(
+          app.repo.addSignedIn('fake-login', auth, 'Two', cancel: token),
+          _sourceError,
+        );
+      },
+      'an account that is there': (app, auth) async {
+        await app.add('one');
+        expect(
+          await app.repo.addSignedIn('fake-login', auth, 'Two'),
+          isA<AlreadyAdded>(),
+        );
+      },
+      'someone else signing in again': (app, auth) async {
+        final uid = ((await app.add('one')) as Added).uid;
+        auth['who'] = 'bob';
+        expect(await app.repo.signInAgain(uid, auth), isFalse);
+      },
+    };
+    for (final MapEntry(key: name, value: run) in paths.entries) {
+      for (final fails in [false, true]) {
+        test('$name, sign out fails: $fails', () async {
+          final app = _App();
+          if (fails) {
+            app.server.onSignOut = (_) async => throw StateError('no network');
+          }
+          final auth = <String, Object?>{'token': 'two', 'who': 'ann'};
+
+          await run(app, auth);
+
+          expect(sessionMayRemain[auth] ?? false, fails);
+          await app.settled();
+        });
+      }
+    }
+
+    test('a sign out that waits for a check that never closes', () async {
+      final app = _App();
+      final close = Completer<void>();
+      app.server.holdClose = close.future;
+      final auth = <String, Object?>{'token': 'two', 'who': 'ann'};
+
+      await expectLater(
+        app.impatient.addSignedIn('fake-login', auth, 'Two'),
+        _sourceError,
+      );
+
+      expect(sessionMayRemain[auth], isTrue);
+      close.complete();
+      await app.settled();
+    });
   });
 
   group('removing', () {

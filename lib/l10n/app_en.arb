@@ -9223,6 +9223,10 @@
   "@aiChatNewTitle": {
     "description": "Title of a conversation that has no name yet, and the menu row that starts one."
   },
+  "aiChatActionNewChat": "New chat",
+  "@aiChatActionNewChat": {
+    "description": "Short label of an error card button that starts a new conversation."
+  },
   "aiChatMenuTooltip": "Chat options",
   "@aiChatMenuTooltip": {
     "description": "Tooltip of the ⋮ button of the chat header."
@@ -9302,6 +9306,10 @@
   "aiChatGuideCloudAction": "Open the AI plugin store",
   "@aiChatGuideCloudAction": {
     "description": "Button that opens the plugin store on the AI chat plugins."
+  },
+  "aiChatGuideCloudActionShort": "Open store",
+  "@aiChatGuideCloudActionShort": {
+    "description": "Short label of the button that opens the AI plugin store."
   },
   "aiChatGuideFoot": "Installing a plugin lets it choose where it sends data. The chat does not ask again.",
   "@aiChatGuideFoot": {
@@ -9922,6 +9930,10 @@
   "aiChatCardReplayQueue": "Play the old queue again",
   "@aiChatCardReplayQueue": {
     "description": "Button of a done card whose call replaced the queue."
+  },
+  "aiChatCardReplayQueueShort": "Restore",
+  "@aiChatCardReplayQueueShort": {
+    "description": "Short label of the button that plays the replaced queue again."
   },
   "aiChatCardRetryIn": "Try again in {seconds, plural, =1{1 second} other{{seconds} seconds}}",
   "@aiChatCardRetryIn": {
@@ -10856,7 +10868,7 @@
   "aiChatSourceErrAmbiguous": "This name matches several sources",
   "aiChatSourceErrChanged": "The source just changed, try again",
   "aiChatSourceErrStartFailed": "Could not run the source",
-  "aiChatSourceErrNotReady": "The source is not ready",
+  "aiChatSourceErrNotReady": "This source can't be used now",
   "aiChatSourceErrGeneric": "Could not use the source",
   "aiChatSourceCollectionList": "{n, plural, =1{1 item} other{{n} items}}",
   "@aiChatSourceCollectionList": {
@@ -11169,7 +11181,7 @@
       }
     }
   },
-  "aiChatActionSendTrimmed": "Send short",
+  "aiChatActionSendTrimmed": "Send shorter",
   "@aiChatActionSendTrimmed": {
     "description": "Chat notice card."
   },
@@ -12952,6 +12964,7 @@
   "cloudNone": "There are no songs from this account in the library.",
   "cloudSafe": "Data on the server won’t be deleted.",
   "cloudDeleted": "Deleted “{name}”",
+  "cloudSessionLeft": "A session may be left. Check the service’s list of devices.",
   "cloudPick": "Choose a music folder",
   "cloudCaption": "Hilody scans this folder and all its subfolders on {name} into your library.",
   "cloudSkip": "Skip",

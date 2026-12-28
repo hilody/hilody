@@ -84,7 +84,8 @@ class _ErrorCardState extends ConsumerState<ErrorCard> {
         onPressed: _retrying ? null : () => unawaited(_retry()),
       ),
       ChatCardAction.openPluginSettings => KActionCardAction(
-        label: l10n.aiChatActionOpenPluginSettings,
+        label: l10n.aiChatActionOpenSettings,
+        semanticsLabel: l10n.aiChatActionOpenPluginSettings,
         onPressed: () => host.openSettings(
           _pluginPage(installId, section: pluginPageConfigSection),
         ),
@@ -98,7 +99,8 @@ class _ErrorCardState extends ConsumerState<ErrorCard> {
         onPressed: () => unawaited(showPluginPicker(context, ref)),
       ),
       ChatCardAction.newConversation => KActionCardAction(
-        label: l10n.aiChatNewTitle,
+        label: l10n.aiChatActionNewChat,
+        semanticsLabel: l10n.aiChatNewTitle,
         onPressed: () => unawaited(
           ref.read(chatViewProvider.notifier).startNewConversation(),
         ),

@@ -26,8 +26,8 @@ export 'k_swipe_actions_gesture.dart'
 ///
 /// [KSwipeActions.remove]: both directions; letting go after covering
 /// [removeShare] of the width slides the row out and awaits `onRemove`; false
-/// or a throw brings the row back. A fling alone removes nothing. Its drag
-/// reveals no strip and no icon.
+/// or a throw brings the row back. A fling alone removes nothing, unless
+/// `flingRemoves`. Its drag reveals no strip and no icon.
 /// `onRemove` starts at release, at the same time as the slide-out, so a
 /// caller that drops the row synchronously cuts the slide short and should
 /// wait for the slide first if the animation matters.
@@ -44,6 +44,7 @@ class KSwipeActions extends StatefulWidget {
     this.enabled = true,
   }) : removeLabel = null,
        onRemove = null,
+       flingRemoves = false,
        removeShare = KSwipeGeometry.defaultRemoveShare;
 
   const KSwipeActions.remove({
@@ -52,6 +53,7 @@ class KSwipeActions extends StatefulWidget {
     required String label,
     required Future<bool> Function() this.onRemove,
     this.removeShare = KSwipeGeometry.defaultRemoveShare,
+    this.flingRemoves = false,
     this.enabled = true,
   }) : removeLabel = label,
        start = null,
@@ -70,6 +72,9 @@ class KSwipeActions extends StatefulWidget {
   /// Share of the width a drag must cover to remove the row. Lower it only
   /// where the removal can be undone.
   final double removeShare;
+
+  /// A fast flick in the drag's direction removes too, however short.
+  final bool flingRemoves;
   final bool enabled;
 
   @override
@@ -155,9 +160,15 @@ class _KSwipeActionsState extends State<KSwipeActions>
     _past = reached;
   }
 
-  void _onEnd(DragEndDetails _) {
+  void _onEnd(DragEndDetails d) {
     if (_leaving) return;
-    if (!_reached) return _springBack();
+    final fling =
+        widget.flingRemoves &&
+        _travel > 0 &&
+        d.velocity.pixelsPerSecond.dx * _side >= _flingVelocity;
+    if (!_reached && !fling) return _springBack();
+    // A fling short of the distance has had no tick yet.
+    if (!_reached && _mobile) HapticFeedback.selectionClick();
     if (_isRemove) {
       unawaited(_slideOut());
     } else {
@@ -220,6 +231,8 @@ class _KSwipeActionsState extends State<KSwipeActions>
     _side = 1;
     unawaited(_slideOut());
   }
+
+  static const double _flingVelocity = 700;
 
   static bool get _mobile =>
       defaultTargetPlatform == TargetPlatform.android ||
