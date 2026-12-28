@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -16,7 +18,8 @@ import '../../../plugins/state/store_ops.dart' show pluginIconProvider;
 
 /// A list of the installed plugins of one job, to look at only: a row opens
 /// the plugin page, where it is set up or removed. Rows with a problem come
-/// first, then by name; a long list shows only those until it is opened.
+/// first, then by name; until it is opened a long list shows all of those, and
+/// at least [PluginSourceSection.minShown] rows.
 class PluginSourceSection extends ConsumerStatefulWidget {
   const PluginSourceSection({
     super.key,
@@ -39,6 +42,9 @@ class PluginSourceSection extends ConsumerStatefulWidget {
 
   /// More sources than this are folded.
   static const maxShown = 5;
+
+  /// A folded list still shows this many.
+  static const minShown = 3;
 
   @override
   ConsumerState<PluginSourceSection> createState() =>
@@ -69,7 +75,7 @@ class _PluginSourceSectionState extends ConsumerState<PluginSourceSection> {
     final problems = rows.where((r) => r.problem.$1 != null).length;
     final long = rows.length > PluginSourceSection.maxShown;
     final shown = long && !_all
-        ? rows.where((r) => r.problem.$1 != null)
+        ? rows.take(math.max(problems, PluginSourceSection.minShown))
         : rows;
     final error = Theme.of(context).colorScheme.error;
     return SetupSection(

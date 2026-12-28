@@ -44,6 +44,7 @@ CloudKind _kind({bool own = true, bool rootIsLibrary = true}) {
           : null,
       libraryEmptyText: own ? (_) => 'Chưa có kênh nào' : null,
       needsLoginText: own ? (_) => 'Dán lại mã của bot' : null,
+      unreachableText: own ? (_) => 'Kiểm tra mạng của máy này' : null,
       folderInserts: own
           ? (_, {required uid, required folderId}) => null
           : null,
@@ -51,26 +52,30 @@ CloudKind _kind({bool own = true, bool rootIsLibrary = true}) {
   );
 }
 
-FakeFolderBrowse _browse({int songs = 0}) => FakeFolderBrowse(
-  supportsServerSearch: true,
-  onLevel: (folderId, _, _) async => Ok(
-    FolderBrowsePage(
-      folders: [
-        if (folderId == null)
-          const CloudFolder(id: 'Pop', name: 'Pop', fileCount: 84),
-      ],
-      files: [
-        for (var i = 0; i < songs; i++) webDavFile('dav-1', 'Song $i.flac'),
-      ],
-    ),
-  ),
-  onSearch: (_, _, _) async => Ok(
-    FolderBrowsePage(
-      folders: const [CloudFolder(id: 'Pop', name: 'Pop', fileCount: 84)],
-      files: const [],
-    ),
-  ),
-);
+FakeFolderBrowse _browse({int songs = 0, bool down = false}) =>
+    FakeFolderBrowse(
+      supportsServerSearch: true,
+      onLevel: (folderId, _, _) async => down
+          ? const Err(SourceError(SourceErrorKind.unreachable))
+          : Ok(
+              FolderBrowsePage(
+                folders: [
+                  if (folderId == null)
+                    const CloudFolder(id: 'Pop', name: 'Pop', fileCount: 84),
+                ],
+                files: [
+                  for (var i = 0; i < songs; i++)
+                    webDavFile('dav-1', 'Song $i.flac'),
+                ],
+              ),
+            ),
+      onSearch: (_, _, _) async => Ok(
+        FolderBrowsePage(
+          folders: const [CloudFolder(id: 'Pop', name: 'Pop', fileCount: 84)],
+          files: const [],
+        ),
+      ),
+    );
 
 Future<FolderCloudEnv> _page(
   WidgetTester tester,
@@ -78,13 +83,14 @@ Future<FolderCloudEnv> _page(
   double width = 360,
   List<String> libraryKeys = const ['Pop'],
   int songs = 0,
+  bool down = false,
   Map<String, CloudSyncStatus> statuses = const {},
 }) => pumpFolderCloudPage(
   tester,
   width: width,
   textScale: 2,
   kind: kind,
-  adapters: {'dav-1': _browse(songs: songs)},
+  adapters: {'dav-1': _browse(songs: songs, down: down)},
   accounts: [(uid: 'dav-1', name: 'Nhà', libraryKeys: libraryKeys)],
   statuses: statuses,
 );
@@ -235,6 +241,27 @@ void main() {
           ),
         );
         _expectOwn(own, 'Dán lại mã của bot', 'Server từ chối');
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('the page and the notice of a lost connection: $what', (
+        tester,
+      ) async {
+        const lost = CloudSyncStatus(SyncPhase.failed);
+        final env = await _page(
+          tester,
+          _kind(own: own),
+          width: width,
+          down: true,
+          statuses: {'dav-1': lost},
+        );
+        _expectOwn(own, 'Kiểm tra mạng của máy này', 'Kiểm tra server');
+        await _part(
+          tester,
+          env,
+          (account) => AccountStatusBand(account: account, status: lost),
+        );
+        _expectOwn(own, 'Kiểm tra mạng của máy này', 'Kiểm tra server');
         expect(tester.takeException(), isNull);
       });
 

@@ -46,7 +46,7 @@ class AccountStatusBand extends ConsumerWidget {
         title: keyring ? l.cloudKeyringTitle : l.cloudOffline,
         message: keyring
             ? '${l.cloudKeyringMessage} ${l.cloudKeyringBroken}'
-            : l.cloudReconnect,
+            : kind?.entry.unreachableText?.call(context) ?? l.cloudReconnect,
         actionLabel: blocked ? null : l.scanSetupRetry,
         onAction: blocked
             ? null

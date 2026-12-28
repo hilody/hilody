@@ -468,7 +468,6 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
     memory.clearBefore(url, call.seq);
     final opened = p;
     call.onAbandoned = () => _release(opened, call);
-    onReachable?.call(target.uid);
     return RemoteOpenOptions(opened.format!);
   }
 
@@ -605,6 +604,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
       clock: clock,
       onAuthFailed: sessions.reportAuthFailed,
       onTrackGone: () => trackGone = true,
+      onReachable: onReachable,
       knownSize: record.sizeBytes,
       isOffline: _isOffline,
     );
@@ -811,6 +811,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
         onAuthFailed: sessions.reportAuthFailed,
         onTrackGone: () =>
             unawaited(_markCloudGone(uid, playthrough.trackId, locator)),
+        onReachable: onReachable,
         knownSize: playthrough.knownSize,
         isOffline: _isOffline,
       ),

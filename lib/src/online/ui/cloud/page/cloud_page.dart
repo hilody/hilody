@@ -331,6 +331,7 @@ class _CloudPageState extends ConsumerState<CloudPage> {
     final keptNotice = keptBrowse || keptList;
     if (status.phase == SyncPhase.failed && !keptNotice) {
       return CloudUnreachableView(
+        kind: kind,
         accountName: viewed.name,
         error: status.error,
         onRetry: ref.watch(cloudSourceBlockProvider(kind.name)) != null

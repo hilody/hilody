@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/folder_exclusion.dart';
 import 'package:hilody/src/database/remote_library_folders.dart';
 import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/library/data/cloud/browse/account_browse_runner.dart';
@@ -2903,6 +2904,39 @@ void main() {
       expect(tinyService.trackedGenerationCount, 0);
     });
 
+    test('a song outside the Library with a broken length shows the listed '
+        'one', () async {
+      await db.customStatement(
+        'INSERT INTO tracks (uid, source_id, locator, rel_path, title, status, '
+        'tags_version, duration_ms, bitrate, added_at, updated_at) VALUES '
+        "('a', ?, 'F1/a.mp3', 'F1/a.mp3', 'A', 'hidden', 5, 1000, 9000, 1, 1)",
+        [davSourceId],
+      );
+      accounts['dav-1'] = FakeCloudBrowse(
+        onLevel: (_, _, _) async => const Ok(
+          FolderBrowsePage(
+            folders: [],
+            files: [
+              CloudSongItem(
+                accountUid: 'dav-1',
+                locator: 'F1/a.mp3',
+                relPath: 'F1/a.mp3',
+                listedDuration: Duration(seconds: 200),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      final level = await service.level(
+        'dav-1',
+        folderId: 'F1',
+        cancel: CancelToken(),
+      ) as BrowseItems<FolderBrowseLevel>;
+
+      expect(level.value.files.single.durationMs, 200000);
+    });
+
     group('search without server search', () {
       Future<void> song(
         int sourceId,
@@ -3018,6 +3052,62 @@ void main() {
 
         expect(names((await find('quen')).files), ['Pop/quen shown.mp3']);
       });
+
+      test(
+        'finds a known song outside the Library once its folder was listed',
+        () async {
+          SourceErrorKind? failure;
+          accounts['dav-1'] = FakeCloudBrowse(
+            onLevel: (_, _, _) async => failure == null
+                ? const Ok(FolderBrowsePage(folders: [], files: []))
+                : Err(SourceError(failure)),
+          );
+          await song(davSourceId, 'quen hidden', status: TrackStatus.hidden);
+          await song(davSourceId, 'quen remote', status: TrackStatus.remote);
+          await song(davSourceId, 'quen missing', status: TrackStatus.missing);
+          await song(davSourceId, 'quen gone', status: TrackStatus.hidden);
+          await song(davSourceId, 'quen excluded', status: TrackStatus.hidden);
+          await db.customStatement(
+            "UPDATE tracks SET scan_error = 'cloud_gone' "
+            "WHERE locator = 'Pop/quen gone.mp3'",
+          );
+          await db.customStatement(
+            'UPDATE tracks SET excluded_at = 1 '
+            "WHERE locator = 'Pop/quen excluded.mp3'",
+          );
+          await song(davSourceId, 'Out/quen out', status: TrackStatus.hidden);
+          await applyFolderExclusion(
+            db,
+            sourceId: davSourceId,
+            folderKey: 'Pop/Out',
+            displayPath: 'Out',
+            now: 1,
+          );
+          // Not listed: the account may no longer see it.
+          expect((await find('quen')).files, isEmpty);
+          await db.customStatement(
+            'UPDATE tracks SET tags_version = 5, bitrate = 9000, '
+            "duration_ms = 700 WHERE locator = 'Pop/quen hidden.mp3'",
+          );
+
+          await service.level('dav-1', folderId: 'Pop', cancel: CancelToken());
+          expect(
+            names((await find('quen')).files),
+            unorderedEquals(['Pop/quen hidden.mp3', 'Pop/quen remote.mp3']),
+          );
+          // A broken length is left out, never shown as 0:00.
+          expect((await find('quen hidden')).files.single.durationMs, isNull);
+
+          failure = SourceErrorKind.notFound;
+          await service.level(
+            'dav-1',
+            folderId: 'Pop',
+            refresh: true,
+            cancel: CancelToken(),
+          );
+          expect((await find('quen')).files, isEmpty);
+        },
+      );
 
       test('a song both listed and in the Library shows once', () async {
         await song(davSourceId, 'quen', title: 'Quen');

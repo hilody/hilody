@@ -72,6 +72,7 @@ class LibrarySearchResults extends ConsumerWidget {
           ),
         ),
       CloudSearchFailure(:final error) => CloudUnreachableView(
+        kind: kind,
         accountName: account.name,
         error: error,
         onRetry: retry,

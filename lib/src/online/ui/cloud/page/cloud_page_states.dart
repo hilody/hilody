@@ -108,12 +108,14 @@ void signInCloudAccountAgain(
 class CloudUnreachableView extends StatelessWidget {
   const CloudUnreachableView({
     super.key,
+    required this.kind,
     required this.accountName,
     required this.onRetry,
     this.error,
     this.onSignInAgain,
   });
 
+  final CloudKind kind;
   final String accountName;
 
   /// Offered when the keyring cannot give the saved sign-in.
@@ -136,7 +138,8 @@ class CloudUnreachableView extends StatelessWidget {
           : l10n.cloudAccountUnreachableTitle(accountName),
       message: keyring
           ? l10n.cloudKeyringMessage
-          : l10n.cloudAccountUnreachableMessage,
+          : kind.entry.unreachableText?.call(context) ??
+                l10n.cloudAccountUnreachableMessage,
       actions: [
         if (onRetry case final retry?)
           KErrorAction(label: l10n.onlineRetry, onPressed: retry),

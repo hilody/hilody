@@ -1,7 +1,7 @@
 import 'dart:async' show FutureOr, unawaited;
 import 'dart:convert' show jsonEncode;
 
-import 'package:drift/drift.dart' show TableUpdate, Value, Variable;
+import 'package:drift/drift.dart' show QueryRow, TableUpdate, Value, Variable;
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:logging/logging.dart';
 
@@ -11,6 +11,7 @@ import '../../../../database/remote_library_folders.dart';
 import '../../../../database/track_relocate.dart';
 import '../../../../database/track_snapshot_batch.dart';
 import '../../../../media/domain/track_id.dart';
+import '../../../domain/cloud/cloud_versions.dart';
 import '../../../domain/membership/library_membership.dart';
 import '../../../domain/membership/saved_items.dart';
 import '../../../domain/scan/read_rules.dart';
@@ -54,7 +55,25 @@ typedef _ExistingRow = ({
   String? lrcLocator,
   String? lrcRevision,
   String? extraTags,
+  bool wrongLength,
 });
+
+/// Whether [row] of `tracks` (`status`, `in_library`, `tags_version`,
+/// `bitrate`, `locator`) is outside the Library with a length a broken read
+/// gave it. The tag pass reads only Library songs again, so the length of the
+/// source's listing stands in.
+bool hasWrongLength(QueryRow row) {
+  final status = row.read<String>('status');
+  final version = row.read<int>('tags_version');
+  return (status == TrackStatus.hidden ||
+          (status == TrackStatus.remote && !row.read<bool>('in_library'))) &&
+      version >= 5 &&
+      cloudTagsStale(
+        version,
+        row.readNullable<int>('bitrate'),
+        row.read<String>('locator'),
+      );
+}
 
 typedef _GoneCandidate = ({
   int id,
@@ -455,6 +474,7 @@ class BrowseTrackWriter {
     final promoteToPresent = <int>[];
     final promoteToRemote = <int>[];
     final clearGone = <int>[];
+    final lengthFixes = <(int, int?)>[];
     final newPresent = <CloudSongItem>[];
     final newRemote = <CloudSongItem>[];
     final missingCoverItems = <CloudSongItem>[];
@@ -504,6 +524,11 @@ class BrowseTrackWriter {
           }
         } else if (row.scanError == 'cloud_gone') {
           clearGone.add(row.id);
+        }
+        final listed = item.listedDuration?.inMilliseconds ?? 0;
+        if (!willBePresent && row.wrongLength) {
+          // Without one, the player stores the length it measures.
+          lengthFixes.add((row.id, listed > 0 ? listed : null));
         }
         if (row.coverKey == null) {
           enqueueMissingCover(item);
@@ -601,6 +626,17 @@ class BrowseTrackWriter {
     await _promoteExisting(promoteToPresent, TrackStatus.present, now);
     await _promoteExisting(promoteToRemote, TrackStatus.remote, now);
     await _clearCloudGone(clearGone, now);
+    // The bitrate came from the wrong length. Below version 5 the tags are read
+    // again once the song is saved to the Library.
+    for (final (id, durationMs) in lengthFixes) {
+      await _db.customUpdate(
+        'UPDATE tracks SET duration_ms = ?, bitrate = NULL, tags_version = 4, '
+        'updated_at = ? '
+        'WHERE id = ?',
+        variables: [Variable(durationMs), Variable(now), Variable(id)],
+        updates: {_db.tracks},
+      );
+    }
     if (existingCoverRefs.isNotEmpty) {
       await _writeCoverRefs(existingCoverRefs);
     }
@@ -701,6 +737,7 @@ class BrowseTrackWriter {
           .customSelect(
             'SELECT t.id, t.uid, t.locator, t.status, t.revision, t.scan_error, '
             't.album_base_title_key, t.cover_key, td.cover_src, '
+            't.in_library, t.tags_version, t.bitrate, '
             'td.lrc_locator, td.lrc_revision, td.extra_tags '
             'FROM tracks t '
             'LEFT JOIN track_details td ON td.track_id = t.id '
@@ -726,6 +763,7 @@ class BrowseTrackWriter {
           lrcLocator: r.readNullable<String>('lrc_locator'),
           lrcRevision: r.readNullable<String>('lrc_revision'),
           extraTags: r.readNullable<String>('extra_tags'),
+          wrongLength: hasWrongLength(r),
         );
       }
     }

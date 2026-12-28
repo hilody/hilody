@@ -479,6 +479,7 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
       if (state.error != null &&
           (state.trail.isEmpty || state.error!.loginStoreUnavailable)) {
         return CloudUnreachableView(
+          kind: kind,
           accountName: account.name,
           error: state.error,
           onRetry: () => unawaited(_refresh()),

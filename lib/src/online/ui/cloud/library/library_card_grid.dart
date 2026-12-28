@@ -340,6 +340,7 @@ class CloudPagedCardGrid<T> extends StatelessWidget {
         );
       } else if (state.error != null) {
         child = CloudUnreachableView(
+          kind: kind,
           accountName: account.name,
           onRetry: () => unawaited(onRefresh()),
           error: state.error,

@@ -357,6 +357,19 @@ class CloudSyncController implements AccountSync {
     final s = _session(uid);
     final epoch = s.epoch;
     bool stopped() => _disposed || s.blocked || epoch != s.epoch;
+    // A pass in the background leaves a failed account marked until the server
+    // answers. One the user asked for shows its progress.
+    void publish(CloudSyncStatus value) {
+      if (background && s.status.phase == SyncPhase.failed) return;
+      _set(uid, value);
+    }
+
+    void answered() {
+      if (!stopped() && s.status.phase == SyncPhase.failed) {
+        _set(uid, const CloudSyncStatus(SyncPhase.idle));
+      }
+    }
+
     // Noted now: an edit of the account may drop this pass before it runs.
     if (full) {
       if (keys == null) {
@@ -396,7 +409,7 @@ class CloudSyncController implements AccountSync {
         if (stopped()) return;
         s.owed.retainAll(roots.keys);
         if (roots.keys.isEmpty && (await _counts(src.id)).pending == 0) {
-          _set(uid, const CloudSyncStatus(SyncPhase.noLibraryFolders));
+          publish(const CloudSyncStatus(SyncPhase.noLibraryFolders));
           // Songs saved one by one have no folder and still want pictures.
           final pictures = coverThumbnails;
           if (pictures == null ||
@@ -417,8 +430,7 @@ class CloudSyncController implements AccountSync {
           // Wi-Fi may have arrived before this session was marked waiting.
           net = network();
           if (!net.allowed(allowMetered: allowMetered)) {
-            _set(
-              uid,
+            publish(
               CloudSyncStatus(SyncPhase.waitingUnmetered, pending: pending),
             );
             return;
@@ -429,7 +441,7 @@ class CloudSyncController implements AccountSync {
         giveBack = () => opener.giveBack(provider);
         final runner = enrich(provider);
         if (!enrichOnly && roots.keys.isNotEmpty) {
-          _set(uid, const CloudSyncStatus(SyncPhase.checking));
+          publish(const CloudSyncStatus(SyncPhase.checking));
           final due = needsFullScan(
             readCursor(account.mount.scanCursor, roots),
             roots.keys,
@@ -455,8 +467,8 @@ class CloudSyncController implements AccountSync {
                 : keys,
             progress: (listed, written) {
               if (stopped() || cancel.isCancelled) return;
-              _set(
-                uid,
+              answered();
+              publish(
                 CloudSyncStatus(
                   SyncPhase.listing,
                   listed: listed,
@@ -466,6 +478,7 @@ class CloudSyncController implements AccountSync {
             },
           );
           if (!stopped()) {
+            answered();
             if (identical(s.pendingFull, everything)) s.pendingFull = null;
             s.owed.removeAll(everything != null ? roots.keys : owed);
           }
@@ -474,8 +487,7 @@ class CloudSyncController implements AccountSync {
         final before = await _counts(src.id);
         if (stopped()) return;
         if (s.paused) {
-          _set(
-            uid,
+          publish(
             CloudSyncStatus(SyncPhase.enrichPaused, pending: before.pending),
           );
           return;
@@ -483,8 +495,8 @@ class CloudSyncController implements AccountSync {
         if (before.pending > 0) {
           void progress(int done) {
             if (stopped() || s.paused || cancel.isCancelled) return;
-            _set(
-              uid,
+            if (done > 0) answered();
+            publish(
               CloudSyncStatus(
                 SyncPhase.enriching,
                 done: done,
@@ -509,8 +521,7 @@ class CloudSyncController implements AccountSync {
         final latest = await accounts.find(uid);
         if (latest == null || latest.source.deletedAt != null) return;
         if (!stopped()) {
-          _set(
-            uid,
+          publish(
             CloudSyncStatus(
               SyncPhase.idle,
               count: counts.count,
@@ -553,10 +564,14 @@ class CloudSyncController implements AccountSync {
       if (session.busy) continue;
       if (session.status.phase == SyncPhase.waitingUnmetered) {
         unawaited(_start(entry.key, background: true));
-      } else if (session.status.error?.kind == SourceErrorKind.offline &&
-          session.status.phase == SyncPhase.failed) {
+      } else if (session.status.phase != SyncPhase.failed) {
+        continue;
+      } else if (session.status.error?.kind == SourceErrorKind.offline) {
         // A source with no scan has no pass that would clear this.
         _set(entry.key, const CloudSyncStatus(SyncPhase.idle));
+      } else {
+        // The new network may reach it.
+        unawaited(_start(entry.key, background: true));
       }
     }
   }

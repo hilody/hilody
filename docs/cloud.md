@@ -147,6 +147,7 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   | `folderEmptyText` | title and sentence of an empty folder below the root; `folderInserts` rows still follow |
   | `folderErrorText` | title and sentence of the error page of a folder below the root (retry stays); null = the common ones |
   | `busyTexts` | a source of folders only: the strip while its list or search is limited (below) |
+  | `unreachableText` | what to check when the source cannot be reached (notice and error page), for a source that is not the user's server; null = the common lines |
   | `accountDetail` | the line under an account's name in the account list and the account sheet, in place of the address; null or empty = no line |
 
   **A folder shown from the Library** (only `rootIsLibrary`). "Listed whole" is a
@@ -355,8 +356,14 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   and search errors log operation and type only.
   Account totals follow live visible library membership (including saved remote
   songs), while tag progress uses completed plus remaining work.
-- **Connection recovery:** a successful stream open, online browse or retry
-  clears the account's stale unreachable status immediately. Dimmed unreachable
+- **Connection recovery:** bytes the source just sent for a stream (first open,
+  seek, reconnect, next chunk), an online browse or a retry clears the account's
+  unreachable status immediately (playing bytes already held does not). A
+  background pass keeps that status, with no progress of its own, until the
+  server answers it. Wi-Fi coming back starts such a pass at once. An account
+  with no Library folder has no pass that asks the server: it stays marked until
+  a browse, a stream or a retry. A pass the user asks for shows its progress.
+  Dimmed unreachable
   songs still attempt playback on tap, swipe, grid card, and queue row. Login,
   removed and gone rows keep their existing actions; an offline row says there is
   no network, and a tap (not a swipe) offers Try again. An `unusable` row
@@ -634,7 +641,9 @@ direct writes until `occ files:scan`/access; rclone caches ~5 min
   count also fetches the last 4 KiB of audio: the decoder measures the length up
   to the last frame it finds, and the unfetched gap of the sparse temp is zeros.
   Version 5 rows showing that bug (`.mp3`, bitrate over 640 kbps) are read again
-  (`cloudTagsStale`); FLAC skip picture/padding -> stream info + Vorbis;
+  (`cloudTagsStale`); outside the Library no pass reads them, so a folder page
+  shows the listing's `listedDuration` and playing or queueing the song stores
+  it and drops the bitrate; FLAC skip picture/padding -> stream info + Vorbis;
   MP4/M4A/ALAC walk boxes to `moov`; Ogg lacing through packet 2 + <= 64 KiB EOF;
   WAV/AIFF/APE/WV/DSF/other <= 64 KiB EOF. `RangeTagReader` writes sparse temps
   under `cloud-scan/<hashed account>/<batch>/<hashed locator>/<basename>`, decodes
@@ -697,8 +706,10 @@ Code: `hilody-cloud/packages/hilody_source_api/lib/src/cloud/browse/`,
   (`CloudSearchController`, 300 ms debounce; when `!supportsServerSearch` it
   searches on the device, also offline: `filterListedFolderEntries` over the
   entries listed in the session, then the account's Library songs (at most
-  500) by the filter every song list uses (`songListWhere`: title, artist,
-  album), one row per locator; `loadMore` errors
+  500) and the songs `tracks` knows in folders the source has listed since
+  the app started (not gone, missing or excluded; a folder answering not found
+  or auth failed drops out), by the filter every song list uses
+  (`addSongTextFilter`: title, artist, album), one row per locator; `loadMore` errors
   keep hits + `nextPageToken` with `loadMoreError`/`loadMoreOffline`) are
   `autoDispose` and cancel `CancelToken` on dispose. So are the families in
   `viewed_cloud_account.dart`; the three in `cloud_browse_services.dart` stay

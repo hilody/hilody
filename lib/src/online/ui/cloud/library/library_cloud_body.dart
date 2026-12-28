@@ -70,6 +70,7 @@ class LibraryCloudBody extends ConsumerWidget {
         );
       } else if (newest.error != null) {
         child = CloudUnreachableView(
+          kind: kind,
           accountName: account.name,
           onRetry: retry,
           error: newest.error,
