@@ -74,6 +74,7 @@ final class CloudBrowseCoverRequest {
     this.localCoverKey,
     this.albumTitle,
     this.albumArtist,
+    this.fileLocator,
     Iterable<String> trackLocators = const [],
   }) : trackLocators = List<String>.unmodifiable(trackLocators);
 
@@ -90,6 +91,10 @@ final class CloudBrowseCoverRequest {
   /// library track cover before calling the server (both must be non-empty).
   final String? albumTitle;
   final String? albumArtist;
+
+  /// A file whose source answers its picture by locator
+  /// (`CloudSongItem.listedCover`), asked when no local artwork is found.
+  final String? fileLocator;
 
   /// Immutable snapshot of optional track locators on [uid] (e.g. from an
   /// album detail) checked for locally imported artwork before calling the
@@ -115,6 +120,7 @@ final class CloudBrowseCoverRequest {
       other.localCoverKey == localCoverKey &&
       other.albumTitle == albumTitle &&
       other.albumArtist == albumArtist &&
+      other.fileLocator == fileLocator &&
       listEquals(other.trackLocators, trackLocators);
 
   @override
@@ -126,6 +132,7 @@ final class CloudBrowseCoverRequest {
     localCoverKey,
     albumTitle,
     albumArtist,
+    fileLocator,
     Object.hashAll(trackLocators),
   );
 }
@@ -213,11 +220,16 @@ final cloudBrowseCoverProvider = FutureProvider.autoDispose
       final cache = ref.watch(browseCoverCacheProvider);
       final lookup = ref.watch(cloudBrowseLookupProvider);
       final localArtwork = ref.watch(localLibraryCoverLookupProvider);
+      final fileCover = ref.watch(cloudFileCoverProvider);
+      final file = arg.fileLocator;
       final cancel = CancelToken();
       ref.onDispose(cancel.cancel);
       return cache.fetchWithRunner(
         uid: arg.uid,
-        coverRef: arg.coverRef,
+        coverRef: file ?? arg.coverRef,
+        fetchFile: file == null
+            ? null
+            : (token) => fileCover(arg.uid, file, token),
         cardPx: arg.cardPx,
         runner: runner,
         browseFor: (uid, token) =>

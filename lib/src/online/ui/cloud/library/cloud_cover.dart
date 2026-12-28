@@ -113,6 +113,7 @@ class CloudCover extends ConsumerWidget {
     this.localCoverKey,
     this.albumTitle,
     this.albumArtist,
+    this.fileLocator,
     this.trackLocators = const [],
   });
 
@@ -127,6 +128,7 @@ class CloudCover extends ConsumerWidget {
   final String? localCoverKey;
   final String? albumTitle;
   final String? albumArtist;
+  final String? fileLocator;
   final List<String> trackLocators;
 
   @override
@@ -143,6 +145,7 @@ class CloudCover extends ConsumerWidget {
               localCoverKey: localCoverKey,
               albumTitle: albumTitle,
               albumArtist: albumArtist,
+              fileLocator: fileLocator,
               trackLocators: trackLocators,
             ),
           ),

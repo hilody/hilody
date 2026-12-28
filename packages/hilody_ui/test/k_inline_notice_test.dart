@@ -45,6 +45,32 @@ void main() {
     expect(button.left, greaterThan(line.right - 1));
   });
 
+  for (final width in [400.0, 1280.0]) {
+    for (final tone in [
+      KInlineNoticeTone.normal,
+      KInlineNoticeTone.errorFilled,
+    ]) {
+      testWidgets('icon, text and action share one middle, $tone at $width', (
+        tester,
+      ) async {
+        useWindow(tester, Size(width, 800));
+        await tester.pumpWidget(
+          host(
+            _notice(
+              message: 'Đã tắt ghi.',
+              tone: tone,
+              action: 'Bật',
+              onAction: () {},
+            ),
+          ),
+        );
+        final line = tester.getCenter(find.text('Đã tắt ghi.')).dy;
+        expect(tester.getCenter(find.text('Bật')).dy, closeTo(line, 1));
+        expect(tester.getCenter(find.byIcon(KIcons.info)).dy, closeTo(line, 1));
+      });
+    }
+  }
+
   for (final (width, height) in [(400.0, 40.0), (1280.0, 32.0)]) {
     testWidgets('the main action has the shell button height at $width', (
       tester,

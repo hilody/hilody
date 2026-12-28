@@ -34,6 +34,7 @@ class CloudSongRow extends ConsumerWidget {
     this.showAlbum = true,
     this.ownAlbumId,
     this.ownArtistId,
+    this.localCoverKey,
   });
 
   final CloudKind kind;
@@ -47,6 +48,7 @@ class CloudSongRow extends ConsumerWidget {
   final bool showAlbum;
   final String? ownAlbumId;
   final String? ownArtistId;
+  final String? localCoverKey;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -96,6 +98,8 @@ class CloudSongRow extends ConsumerWidget {
               dimension: KMediaCard.coverSize,
               radius: KMediaCard.coverRadius,
               trackLocators: [song.locator],
+              fileLocator: song.listedCover ? song.locator : null,
+              localCoverKey: localCoverKey,
               albumTitle: album,
               albumArtist: albumArtist,
             ),
