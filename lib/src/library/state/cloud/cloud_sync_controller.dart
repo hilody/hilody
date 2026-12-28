@@ -178,6 +178,9 @@ class CloudSyncController implements AccountSync {
       case SourceErrorKind.cancelled:
         _set(uid, const CloudSyncStatus(SyncPhase.idle));
       default:
+        _log.warning(
+          'cloud sync failed: ${error.kind.name}, was ${status(uid).phase.name}',
+        );
         _set(uid, CloudSyncStatus(SyncPhase.failed, error: error));
     }
   }

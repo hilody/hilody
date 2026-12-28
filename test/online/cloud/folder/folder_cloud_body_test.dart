@@ -611,6 +611,77 @@ void main() {
     },
   );
 
+  testWidgets('the open folder is still open when the network comes back', (
+    tester,
+  ) async {
+    final browse = FakeFolderBrowse(
+      onLevel: (folderId, pageToken, cancel) async => Ok(
+        FolderBrowsePage(
+          folders: [
+            folderId == null
+                ? const CloudFolder(id: 'music', name: 'Music')
+                : const CloudFolder(id: 'music/pop', name: 'Pop'),
+          ],
+          files: const [],
+        ),
+      ),
+    );
+    final env = await pumpFolderCloudPage(tester, adapters: {'dav-1': browse});
+    await tester.tap(find.text('Music'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pop'), findsOneWidget);
+
+    env.network.setLevel(NetworkCostLevel.offline);
+    await tester.pumpAndSettle();
+    expect(find.text('Không có mạng.'), findsOneWidget);
+
+    env.network.setLevel(NetworkCostLevel.unmetered);
+    await tester.pumpAndSettle();
+    expect(find.text('Pop'), findsOneWidget);
+    expect(
+      env.container.read(folderBrowseControllerProvider('webdav')).trailIds,
+      ['music'],
+    );
+  });
+
+  testWidgets(
+    'a folder the lost network left empty is read when it comes back',
+    (tester) async {
+      var reachable = false;
+      final browse = FakeFolderBrowse(
+        onLevel: (folderId, pageToken, cancel) async => folderId == null
+            ? const Ok(
+                FolderBrowsePage(
+                  folders: [CloudFolder(id: 'music', name: 'Music')],
+                  files: [],
+                ),
+              )
+            : reachable
+            ? const Ok(
+                FolderBrowsePage(
+                  folders: [CloudFolder(id: 'music/pop', name: 'Pop')],
+                  files: [],
+                ),
+              )
+            : const Err(SourceError(SourceErrorKind.unreachable)),
+      );
+      final env = await pumpFolderCloudPage(
+        tester,
+        adapters: {'dav-1': browse},
+      );
+      await tester.tap(find.text('Music'));
+      await tester.pumpAndSettle();
+      expect(find.text('Không tải được thư mục này.'), findsOneWidget);
+
+      env.network.setLevel(NetworkCostLevel.offline);
+      await tester.pumpAndSettle();
+      reachable = true;
+      env.network.setLevel(NetworkCostLevel.unmetered);
+      await tester.pumpAndSettle();
+      expect(find.text('Pop'), findsOneWidget);
+    },
+  );
+
   testWidgets('offline and needsLogin reuse shared cloud page states', (
     tester,
   ) async {

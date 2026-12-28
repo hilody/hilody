@@ -203,6 +203,13 @@ class _CloudPageState extends ConsumerState<CloudPage> {
         _readEmptyFolderAgain(kind.name, viewed.uid);
       }
     });
+    ref.listen(cloudNetworkLevelProvider, (before, now) {
+      if (before?.value == NetworkCostLevel.offline &&
+          now.hasValue &&
+          now.value != NetworkCostLevel.offline) {
+        _readEmptyFolderAgain(kind.name, viewed.uid);
+      }
+    });
     final netLevel =
         ref.watch(cloudNetworkLevelProvider).value ??
         ref.read(networkCostProvider).current;
@@ -266,7 +273,7 @@ class _CloudPageState extends ConsumerState<CloudPage> {
     );
   }
 
-  /// The account answers again: a folder that failed with no row is read again.
+  /// The account or the network answers again: a folder that failed with no row is read again.
   /// Rows on screen stay as they are, with their own retry.
   void _readEmptyFolderAgain(String kind, String uid) {
     final browser = folderBrowseControllerProvider(kind);
@@ -288,7 +295,11 @@ class _CloudPageState extends ConsumerState<CloudPage> {
     required bool offline,
     required CloudSyncStatus status,
   }) {
+    final browser = folderBrowseControllerProvider(kind.name);
     if (offline) {
+      // Nothing else holds the open folder while its list is off the screen.
+      // Not there yet: listening would start a read.
+      if (ref.read(browser.exists)) ref.listen(browser, (_, _) {});
       return CloudOfflineView(onRetry: _retryOffline);
     }
     if (status.phase == SyncPhase.needsLogin) {
@@ -300,7 +311,6 @@ class _CloudPageState extends ConsumerState<CloudPage> {
     }
     // A failure that may pass does not cover search results, a folder that was
     // walked into or rows on screen.
-    final browser = folderBrowseControllerProvider(kind.name);
     final error = status.error;
     final keptBrowse =
         status.phase == SyncPhase.failed &&
