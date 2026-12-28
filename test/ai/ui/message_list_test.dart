@@ -673,7 +673,8 @@ void main() {
         rich('between'),
         find.byType(KCappedList),
         rich('the last words'),
-        byIconButton('Copy'),
+        // The question has one too.
+        byIconButton('Copy').last,
       ];
       List<Rect> picture() => [for (final f in rows) tester.getRect(f)];
 
