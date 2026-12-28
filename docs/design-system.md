@@ -238,7 +238,7 @@ All visual tokens live under `packages/hilody_ui/lib/src/tokens/` and
 | `KMotion`, `KSpring` | Durations, curves, `routeAnimationStyle`, and spring physics (`snappy`, `gentle`, `bouncy`) |
 | `KPanelFeel` | Now Playing panel and pull-down page physics and opacity windows |
 | `KFont` | Monospace font family (`KFont.mono`, `KFont.monoFallback`) for literal inputs |
-| `KIcons` | Single icon registry for the whole app |
+| `KIcons` | Single icon registry for the whole app: Fluent System Icons, plus the Telegram logo from Phosphor Icons (`tool/subset_brand_icons.sh`) |
 
 Text sizes always come from `Theme.of(context).textTheme` roles (never
 `fontSize:` literals).
