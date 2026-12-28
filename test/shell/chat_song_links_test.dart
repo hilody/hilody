@@ -6,9 +6,11 @@ import 'package:hilody/src/ai/domain/conversation/track_ref_snapshot.dart';
 import 'package:hilody/src/ai/state/chat_view/chat_view_state.dart';
 import 'package:hilody/src/ai/ui/chat_page_mobile.dart';
 import 'package:hilody/src/ai/ui/track_row.dart';
+import 'package:hilody/src/library/ui/detail/artist_page.dart';
 import 'package:hilody/src/library/ui/info/song_info_view.dart';
 import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:hilody/src/shell/state/minimised_items.dart';
 import 'package:hilody/src/shell/ui/chat_host_shell.dart';
 import 'package:material_ui/material_ui.dart';
@@ -139,19 +141,24 @@ void main() {
     await unmountApp(tester);
   });
 
-  testWidgets('a chat opened from the player panel closes it too, so the page '
-      'is in sight', (tester) async {
-    final c = await pumpRouteApp(tester);
+  // The panel leaves by itself when the page under it changes: only a page
+  // that is already there needs the chat to close it.
+  testWidgets('a chat opened from the player panel over the artist\'s own page '
+      'closes the panel too, so the page is in sight', (tester) async {
+    final c = await _chat(tester);
+    await _menu(tester);
+    await _goToArtist(tester);
     c.read(nowPlayingPanelProvider.notifier).open();
     await tester.pumpAndSettle();
+    expect(find.byType(ArtistPage).hitTestable(), findsNothing);
     openChatPage(c.read(routerProvider));
     await tester.pumpAndSettle();
-    await _answer(tester, c);
     await _menu(tester);
     await _goToArtist(tester);
     _expectArtist(tester, c);
     expect(c.read(nowPlayingPanelProvider).open, isFalse);
-    expect(find.text('Eminem').hitTestable(), findsWidgets);
+    expect(find.byType(MobileNowPlaying), findsNothing);
+    expect(find.byType(ArtistPage).hitTestable(), findsOneWidget);
     await unmountApp(tester);
   });
 }
