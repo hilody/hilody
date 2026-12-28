@@ -435,20 +435,29 @@ void main() {
       expect(_gap(tester, 'one'), closeTo(KSpace.x3, 0.01));
     });
 
-    testWidgets('opened in a low window that grows, it starts at the top', (
-      tester,
-    ) async {
-      final setup = await pumpChatList(tester, size: const Size(1280, 500));
-      await _firstFrame(tester, setup, _long(4));
-      await tester.pumpAndSettle();
-      expect(_position(tester).pixels, _position(tester).maxScrollExtent);
+    for (final scrolledUp in [false, true]) {
+      testWidgets('opened in a low window that grows, it starts at the top'
+          '${scrolledUp ? ', also when scrolled up' : ''}', (tester) async {
+        final setup = await pumpChatList(tester, size: const Size(1280, 500));
+        await _firstFrame(tester, setup, _long(4));
+        await tester.pumpAndSettle();
+        expect(_position(tester).pixels, _position(tester).maxScrollExtent);
+        if (scrolledUp) {
+          _position(tester).jumpTo(_position(tester).minScrollExtent);
+          await tester.pumpAndSettle();
+        }
 
-      tester.view.physicalSize = const Size(1280, 2000);
-      await tester.pumpAndSettle();
-      expect(_gap(tester, 'question 0'), closeTo(KSpace.x3, 0.01));
-      expect(_position(tester).pixels, 0);
-      expect(_position(tester).maxScrollExtent, 0);
-    });
+        // Out of range for a moment, it would start a spring inside the layout.
+        tester.view.physicalSize = const Size(1280, 2000);
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(_position(tester).activity, isA<IdleScrollActivity>());
+        await tester.pumpAndSettle();
+        expect(_gap(tester, 'question 0'), closeTo(KSpace.x3, 0.01));
+        expect(_position(tester).pixels, 0);
+        expect(_position(tester).maxScrollExtent, 0);
+      });
+    }
 
     testWidgets('a chat that fitted stays laid out from the top', (
       tester,

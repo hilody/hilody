@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -497,21 +498,21 @@ class _EndRenderViewport extends RenderViewport {
     }
     if (!opening && (!_fromEnd || next == _endAnchor)) return;
     final position = offset as ScrollPosition;
-    // Keeps the centre where it is on the screen.
-    if (!opening) position.correctBy(size.height * (next - _endAnchor));
+    if (!opening) {
+      // Keeps the centre where it is on the screen, but no gap above the
+      // first row, which stands at 0.
+      position.correctBy(
+        math.max(-position.pixels, size.height * (next - _endAnchor)),
+      );
+    }
     _endAnchor = next;
     super.performLayout();
+    if (!opening) return;
     // The end is an estimate until its rows are built: a few passes.
     for (var i = 0; i < 10; i++) {
-      // Offset 0 has the first row at the top: nothing to show above it.
-      final target = opening
-          ? position.maxScrollExtent
-          : position.pixels.clamp(
-              fits ? 0.0 : position.minScrollExtent,
-              position.maxScrollExtent,
-            );
-      if (target == position.pixels) break;
-      position.correctBy(target - position.pixels);
+      final left = position.maxScrollExtent - position.pixels;
+      if (left == 0) break;
+      position.correctBy(left);
       super.performLayout();
     }
   }
