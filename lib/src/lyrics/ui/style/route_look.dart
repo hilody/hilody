@@ -58,6 +58,9 @@ class RouteLyricsLook extends LyricsStyleLook {
   bool get shapedByAlign => true;
 
   @override
+  LyricsAlign aligned(LyricsAlign set) => lyricsSkinAlign(skin?.align, set);
+
+  @override
   double listPadding(double side, {required bool centered}) =>
       centered ? _inset : math.max(_edge, side - _inset);
 
@@ -66,7 +69,7 @@ class RouteLyricsLook extends LyricsStyleLook {
 
   // The sung name is in the accent colour.
   @override
-  double unsung(double place) => lyricUnsungOnCover;
+  double unsung(double place, ColorScheme scheme) => lyricUnsungOnCover;
 
   @override
   bool get tintsSungName => true;

@@ -6397,8 +6397,6 @@
   "lyricsStyleChatDesc": "Each line is a bubble, changing sides with every stanza.",
   "lyricsStyleRoute": "Train line",
   "lyricsStyleRouteDesc": "Each line is a station. The train reaches the next one as the next line starts.",
-  "lyricsStyleCode": "Code",
-  "lyricsStyleCodeDesc": "Each line is a line of code, typed as it is sung.",
   "lyricsStyleDialog": "Game dialog",
   "lyricsStyleDialogDesc": "Lyrics show in a dialog box, as in a game.",
   "lyricsDialogLog": "Log",
@@ -6525,6 +6523,7 @@
   "lyricsSettingsSizeMedium": "Medium",
   "lyricsSettingsSizeLarge": "Large",
   "lyricsSettingsAlignLeftStyle": "This lyrics style always starts at the left.",
+  "lyricsSettingsAlignSkin": "This skin aligns the lyrics itself.",
   "lyricsSettingsAlign": "Lyrics alignment",
   "lyricsSettingsAlignStyle": "Follow lyrics style",
   "lyricsSettingsAlignCaption": "Follow lyrics style: Two-sided chat uses both sides, other styles align left.",
@@ -13871,6 +13870,15 @@
         "type": "String"
       },
       "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnWrongCombination": "{path}: does not work with the other keys of this skin, left out",
+  "@skinsWarnWrongCombination": {
+    "description": "Localized skin.json warning for a key that needs another key, or does not go with one.",
+    "placeholders": {
+      "path": {
         "type": "String"
       }
     }

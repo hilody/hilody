@@ -22,6 +22,7 @@ import '../../playback/ui/mini_player_vertical.dart';
 import '../../screens/plugins/plugin_paths.dart';
 import '../../screens/plugins/web/web_page_host.dart';
 import '../../screens/search/state/search_focus.dart';
+import '../../screens/settings/state/app_color_tint.dart';
 import '../state/card_slot.dart';
 import '../state/minimised_items.dart';
 import '../state/mobile_sidebar_state.dart';
@@ -537,31 +538,38 @@ class _MobileShellState extends ConsumerState<MobileShell>
                                       ? const MinimisedButton()
                                       : null,
                                   miniPlayer: showMini
-                                      ? Builder(
-                                          builder: (panelCtx) => MiniPlayer(
-                                            flight: panelCtx
-                                                .findAncestorStateOfType<
-                                                  MobilePlayerPanelState
-                                                >()!
-                                                .miniFlight,
-                                            onOpen:
-                                                onOpenNowPlaying ??
-                                                () => _panelKey.currentState
-                                                    ?.goTo(1),
-                                            onOpenQueue:
-                                                onOpenQueue ??
-                                                () => _panelKey.currentState
-                                                    ?.goTo(2),
-                                            onPullUp: () =>
-                                                _panelKey.currentState
-                                                    ?.startDrag() ??
-                                                KPullDrag.dead,
-                                            cardKey: _cardKey,
-                                            verticalKey: _verticalKey,
-                                            hidden: MobilePlayerPanel.maybeUpOf(
-                                              panelCtx,
-                                            ),
-                                          ),
+                                      ? Consumer(
+                                          builder: (panelCtx, cardRef, _) =>
+                                              MiniPlayer(
+                                                tint: watchNowPlayingTint(
+                                                  cardRef,
+                                                  Theme.of(panelCtx)
+                                                      .colorScheme,
+                                                ),
+                                                flight: panelCtx
+                                                    .findAncestorStateOfType<
+                                                      MobilePlayerPanelState
+                                                    >()!
+                                                    .miniFlight,
+                                                onOpen:
+                                                    onOpenNowPlaying ??
+                                                    () => _panelKey.currentState
+                                                        ?.goTo(1),
+                                                onOpenQueue:
+                                                    onOpenQueue ??
+                                                    () => _panelKey.currentState
+                                                        ?.goTo(2),
+                                                onPullUp: () =>
+                                                    _panelKey.currentState
+                                                        ?.startDrag() ??
+                                                    KPullDrag.dead,
+                                                cardKey: _cardKey,
+                                                verticalKey: _verticalKey,
+                                                hidden:
+                                                    MobilePlayerPanel.maybeUpOf(
+                                                      panelCtx,
+                                                    ),
+                                              ),
                                         )
                                       : null,
                                   bottomBar: showBar

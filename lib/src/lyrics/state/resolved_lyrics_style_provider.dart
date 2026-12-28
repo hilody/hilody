@@ -7,13 +7,11 @@ import '../domain/lyrics_style_choice.dart';
 import 'lyrics_scene_provider.dart';
 import 'lyrics_settings.dart';
 
-/// The built-in style a lyrics skin draws over. A scrolling scene has none of
-/// its own, so without it the lines are the list.
+/// The built-in style a lyrics skin draws over.
 LyricsStyle lyricsSkinBaseStyle(LyricsSkinKind kind) => switch (kind) {
   LyricsSkinKind.chat => LyricsStyle.chat,
   LyricsSkinKind.route => LyricsStyle.route,
-  LyricsSkinKind.scene => LyricsStyle.list,
-  LyricsSkinKind.code => LyricsStyle.code,
+  LyricsSkinKind.list => LyricsStyle.list,
   LyricsSkinKind.dialog => LyricsStyle.dialog,
 };
 

@@ -19,7 +19,10 @@ class KPillFace extends StatefulWidget {
     required this.coverHoldLabel,
     required this.onCoverTap,
     required this.onCoverHold,
+    this.tint,
   });
+
+  final KFloatingTint? tint;
 
   final Widget cover;
   final List<Widget> actions;
@@ -79,6 +82,7 @@ class _KPillFaceState extends State<KPillFace> {
     );
     return KFloatingBlock(
       borderRadius: _radius,
+      tint: widget.tint,
       clipBehavior: Clip.antiAlias,
       child: OverflowBox(
         alignment: Alignment.topLeft,

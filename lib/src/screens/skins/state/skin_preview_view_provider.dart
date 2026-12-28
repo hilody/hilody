@@ -249,7 +249,7 @@ SkinPreviewViewData _resolveInstalled(
   // The other kinds have no files to read.
   final spec = manifest?.specOf<LyricsSpec>();
   final files =
-      spec?.scene == null && spec?.code == null && spec?.dialog == null
+      spec?.scene == null && spec?.list == null && spec?.dialog == null
       ? null
       : ref.watch(
               installedLyricsSkinsSourceProvider.select(

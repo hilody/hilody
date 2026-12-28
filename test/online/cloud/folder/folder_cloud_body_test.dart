@@ -41,6 +41,8 @@ void main() {
 
   group('rows that stay', _emptyFirstPageTests);
 
+  group('a source that stops answering', _failedReadTests);
+
   testWidgets('a browse that fails is logged by kind and pause, nothing else', (
     tester,
   ) async {
@@ -2670,6 +2672,133 @@ void _emptyFirstPageTests() {
 
     expect(firstPages, 3);
     expect(_state(env).error, isNull);
+  });
+}
+
+void _failedReadTests() {
+  for (final (kind, kept) in [
+    (SourceErrorKind.offline, true),
+    (SourceErrorKind.unreachable, true),
+    (SourceErrorKind.timeout, true),
+    (SourceErrorKind.authFailed, false),
+    (SourceErrorKind.notFound, false),
+  ]) {
+    testWidgets('a read again that meets ${kind.name}', (tester) async {
+      var down = false;
+      final env = await pumpFolderCloudPage(
+        tester,
+        adapters: {
+          'dav-1': FakeFolderBrowse(
+            onLevel: (folderId, pageToken, cancel) async {
+              if (down) return Err(SourceError(kind));
+              if (pageToken != null) {
+                return const Err(SourceError(SourceErrorKind.protocol));
+              }
+              return Ok(
+                FolderBrowsePage(
+                  folders: const [],
+                  files: [webDavFile('dav-1', 'Halo.mp3')],
+                  nextPageToken: 'p2',
+                ),
+              );
+            },
+          ),
+        },
+      );
+      down = true;
+      await _controllerOf(env).refresh();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Halo'), kept ? findsOneWidget : findsNothing);
+      expect(_state(env).files, hasLength(kept ? 1 : 0));
+      expect(_state(env).nextPageToken, kept ? 'p2' : null);
+      expect(
+        find.byType(CloudNeedsLoginView),
+        kind == SourceErrorKind.authFailed ? findsOneWidget : findsNothing,
+      );
+    });
+  }
+
+  for (final inFolder in [false, true]) {
+    testWidgets('an account that answers again reads its empty '
+        '${inFolder ? 'folder' : 'root'}', (tester) async {
+      var down = true;
+      final env = await pumpFolderCloudPage(
+        tester,
+        adapters: {
+          'dav-1': FakeFolderBrowse(
+            onLevel: (folderId, pageToken, cancel) async {
+              if (inFolder && folderId == null) {
+                return const Ok(
+                  FolderBrowsePage(
+                    folders: [CloudFolder(id: 'pop', name: 'Pop')],
+                    files: [],
+                  ),
+                );
+              }
+              if (down) {
+                return const Err(SourceError(SourceErrorKind.unreachable));
+              }
+              return Ok(
+                FolderBrowsePage(
+                  folders: const [],
+                  files: [webDavFile('dav-1', 'Halo.mp3')],
+                ),
+              );
+            },
+          ),
+        },
+      );
+      if (inFolder) {
+        await tester.tap(find.text('Pop'));
+        await tester.pumpAndSettle();
+      }
+      env.sync.setStatus(
+        'dav-1',
+        const CloudSyncStatus(
+          SyncPhase.failed,
+          error: SourceError(SourceErrorKind.unreachable),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Halo'), findsNothing);
+
+      down = false;
+      env.sync.setStatus('dav-1', const CloudSyncStatus(SyncPhase.idle));
+      await tester.pumpAndSettle();
+      expect(find.text('Halo'), findsOneWidget);
+    });
+  }
+
+  testWidgets('a failed account leaves the folder and the search results', (
+    tester,
+  ) async {
+    final env = await pumpFolderCloudPage(
+      tester,
+      adapters: {'dav-1': _popSource()},
+    );
+    await tester.tap(find.text('Pop'));
+    await tester.pumpAndSettle();
+
+    env.sync.setStatus(
+      'dav-1',
+      const CloudSyncStatus(
+        SyncPhase.failed,
+        error: SourceError(SourceErrorKind.unreachable),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('From the source'), findsOneWidget);
+    expect(find.byType(KInlineNotice), findsOneWidget);
+    expect(find.byType(CloudUnreachableView), findsNothing);
+
+    for (final query in ['source', '']) {
+      await tester.enterText(find.byType(TextField), query);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      expect(find.text('From the source'), findsOneWidget);
+      expect(find.byType(CloudUnreachableView), findsNothing);
+    }
   });
 }
 

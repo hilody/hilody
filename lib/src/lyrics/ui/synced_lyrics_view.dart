@@ -439,8 +439,8 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
       trackId: id,
       column: widget.column,
       nextRuby: _look.nextRuby(i, (next) => _hasRuby(reading, next)),
-      clock: _still ? null : _time,
-      unsung: _look.unsung(widget.unsung),
+      clock: _still && !_look.clocksStill(i) ? null : _time,
+      unsung: _look.unsung(widget.unsung, Theme.of(context).colorScheme),
     );
     if (widget.sample?.translation case final translated?) {
       return make(LineTranslation(text: translated(i)));
@@ -524,7 +524,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
         reading != null && reading.byText.values.any((r) => r.hasText);
     final centered = widget.align == LyricsAlign.center;
     _estimatedLine =
-        scaler.scale(widget.lineSize * _look.wordScale) * 1.3 +
+        scaler.scale(widget.lineSize * _look.wordScale) * _look.rowHeight +
         _look.rowExtra(scaler, centered: centered) +
         (hasReadingRuby
             ? scaler.scale(widget.lineSize * readingSize.rubyScale)
@@ -575,11 +575,14 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
           _line(i, id, layout, reading, readingSize, lyricsLocale),
       creditBuilder:
           widget.deck == null && hasCreditItem(lyrics, layout, reading: reading)
-          ? (_) => lyricsCreditItem(
-              lyrics,
-              translatedTrack: layout == null ? null : id,
-              readingSource: reading?.source,
-              centered: widget.align == LyricsAlign.center,
+          ? (_) => Padding(
+              padding: EdgeInsets.symmetric(horizontal: _look.creditInset),
+              child: lyricsCreditItem(
+                lyrics,
+                translatedTrack: layout == null ? null : id,
+                readingSource: reading?.source,
+                centered: widget.align == LyricsAlign.center,
+              ),
             )
           : null,
     );

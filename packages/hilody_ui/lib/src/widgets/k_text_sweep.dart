@@ -25,6 +25,68 @@ class KSweepSpan {
   final int to;
 }
 
+/// How the word being sung is told apart: the last of [words] that has
+/// started, held over a rest until the next one; the last word lets go at its
+/// end.
+class KSweepMark {
+  const KSweepMark({
+    required this.words,
+    this.ink,
+    this.fill,
+    this.underline = false,
+    required this.unsung,
+  });
+
+  /// The timed words as they are sung, apart from the spans a sweep is of.
+  final List<KSweepSpan> words;
+
+  /// The colour of the letters of the word; emoji keep their own.
+  final Color? ink;
+
+  /// The rounded ground behind the word, or with [underline] the bar under it.
+  final Color? fill;
+  final bool underline;
+
+  /// [KTextSweep.unsung] of this word alone; 0 as a sweep of 0 is.
+  final double unsung;
+
+  /// Equal marks draw the same over the same list of words.
+  @override
+  bool operator ==(Object other) =>
+      other is KSweepMark &&
+      identical(other.words, words) &&
+      other.ink == ink &&
+      other.fill == fill &&
+      other.underline == underline &&
+      other.unsung == unsung;
+
+  @override
+  int get hashCode => Object.hash(words, ink, fill, underline, unsung);
+
+  /// This mark over [words].
+  KSweepMark on(List<KSweepSpan> words) => KSweepMark(
+    words: words,
+    ink: ink,
+    fill: fill,
+    underline: underline,
+    unsung: unsung,
+  );
+}
+
+/// Scripts and marks that stand taller than plain letters.
+const _tallLetters =
+    r'[\u00C0-\u024F\u0590-\u08FF\u1E00-\u1EFF\u3040-\u9FFF\uAC00-\uD7AF'
+    r'\uF900-\uFAFF\p{M}\p{Extended_Pictographic}]';
+final _tall = RegExp(_tallLetters, unicode: true);
+
+/// Chinese and Japanese, whose letters fill their boxes. A ruby cluster, which
+/// only they have, is a placeholder in the paragraph.
+final _cjk = RegExp(r'[\u3040-\u9FFF\uF900-\uFAFF\uFFFC]');
+
+/// A grapheme drawn as a picture of its own colours.
+const _pictographs = r'[\p{Extended_Pictographic}\p{Regional_Indicator}]';
+final _picture = RegExp(_pictographs, unicode: true);
+
 /// A caret that stands after the last span [KTextSweep] has reached: before the
 /// first span until then, after the last one without a position. Left of its
 /// character in right to left text.
@@ -46,6 +108,20 @@ class KSweepCaret {
   final void Function(RenderBox sweep, Rect cell) moved;
 }
 
+/// Where something can stand on the word of a span of a [KTextSweep], in the
+/// coordinates of [sweep]: [box] the row height of its first piece, [size] the
+/// size of the letters, [baseline] and [top] the line they stand on and the
+/// height to stand at; [high] letters fill their box (accents, Chinese,
+/// Japanese, Arabic).
+typedef KSweepPlace = ({
+  RenderBox sweep,
+  Rect box,
+  double size,
+  double baseline,
+  double top,
+  bool high,
+});
+
 /// Dims what [position] has not reached yet in the text [child] already draws:
 /// [child] (a [Text] or a [KRubyText]) lays out and paints as always, so
 /// wrapping, "…", ruby and semantics stay its own.
@@ -65,6 +141,10 @@ class KTextSweep extends StatefulWidget {
     required this.unsung,
     this.ruby = const [],
     this.caret,
+    this.behind,
+    this.behindSwept = false,
+    this.behindTail = 0,
+    this.mark,
     required this.child,
   });
 
@@ -73,7 +153,43 @@ class KTextSweep extends StatefulWidget {
   final double unsung;
   final List<KRubySpan> ruby;
   final KSweepCaret? caret;
+
+  /// Painted behind the text, one bar as wide as each of its rows; there with
+  /// or without spans and a [position], and whole unless [behindSwept].
+  final Color? behind;
+
+  /// Dims [behind] with the text, so typed words and their bar come together.
+  final bool behindSwept;
+
+  /// How many characters at the end of the text have no [behind].
+  final int behindTail;
+
+  /// Drawn only with a [position].
+  final KSweepMark? mark;
   final Widget child;
+
+  /// The place of span [span] of the first sweep below [root], or of [root]
+  /// itself; null without one, or before the text is laid out. It does not
+  /// have to have been swept. With [pill] the word wears the ground of a
+  /// [KSweepMark], which reaches higher than its letters.
+  static KSweepPlace? placeOf(
+    RenderObject root,
+    int span, {
+    bool pill = false,
+  }) {
+    _RenderSweep? found;
+    void find(RenderObject object) {
+      if (found != null) return;
+      if (object is _RenderSweep) {
+        found = object;
+      } else {
+        object.visitChildren(find);
+      }
+    }
+
+    find(root);
+    return found?.place(span, pill);
+  }
 
   @override
   State<KTextSweep> createState() => _KTextSweepState();
@@ -115,6 +231,10 @@ class _KTextSweepState extends State<KTextSweep>
     unsung: widget.unsung,
     ruby: widget.ruby,
     caret: widget.caret,
+    behind: widget.behind,
+    behindSwept: widget.behindSwept,
+    behindTail: widget.behindTail,
+    mark: widget.mark,
     dim: _dim,
     pixelRatio: MediaQuery.maybeDevicePixelRatioOf(context) ?? 1,
     child: widget.child,
@@ -128,6 +248,10 @@ class _Sweep extends SingleChildRenderObjectWidget {
     required this.unsung,
     required this.ruby,
     required this.caret,
+    required this.behind,
+    required this.behindSwept,
+    required this.behindTail,
+    required this.mark,
     required this.dim,
     required this.pixelRatio,
     required super.child,
@@ -138,6 +262,10 @@ class _Sweep extends SingleChildRenderObjectWidget {
   final double unsung;
   final List<KRubySpan> ruby;
   final KSweepCaret? caret;
+  final Color? behind;
+  final bool behindSwept;
+  final int behindTail;
+  final KSweepMark? mark;
   final Animation<double> dim;
   final double pixelRatio;
 
@@ -149,6 +277,16 @@ class _Sweep extends SingleChildRenderObjectWidget {
   void updateRenderObject(BuildContext context, _RenderSweep renderObject) =>
       renderObject.update(this);
 }
+
+/// A word of a [KSweepMark]: [boxes] one per row, [ink] what takes its
+/// colour, [areas] the full height of those rows, where it dims on its own.
+typedef _WordBox = ({
+  List<Rect> boxes,
+  List<Rect> ink,
+  List<Rect> areas,
+  bool rtl,
+  bool cjk,
+});
 
 /// One box of a span: [text] is the glyphs, [area] what is dimmed with them
 /// (the full row height, out to the edges at the ends of a row).
@@ -172,6 +310,22 @@ class _RenderSweep extends RenderProxyBox {
   List<double> _widths = const [];
   double _pixelRatio = 1;
   KSweepCaret? _caret;
+  Color? _behind;
+  bool _behindSwept = false;
+  int _behindTail = 0;
+  KSweepMark? _mark;
+
+  /// With [_boxes], one per word of the mark.
+  List<_WordBox> _words = const [];
+
+  /// The word the mark was last painted on, -1 for none.
+  int _word = -1;
+
+  /// Of the text: the size of its letters, the depth of the first baseline
+  /// below the top of its row, and whether a mark stands a whole letter high.
+  double _size = 0;
+  double _ascent = 0;
+  bool _high = false;
 
   /// The caret as last painted, and the number of spans it stood after.
   Rect? _cell;
@@ -186,6 +340,10 @@ class _RenderSweep extends RenderProxyBox {
     _spans = widget.spans;
     _ruby = widget.ruby;
     _unsung = widget.unsung;
+    _behind = widget.behind;
+    _behindSwept = widget.behindSwept;
+    _behindTail = widget.behindTail;
+    _mark = widget.mark;
     _pixelRatio = widget.pixelRatio;
     if (_caret?.on != widget.caret?.on) {
       if (attached) _caret?.on.removeListener(markNeedsPaint);
@@ -193,10 +351,10 @@ class _RenderSweep extends RenderProxyBox {
     }
     _caret = widget.caret;
     if (_caret == null) _cell = null;
-    _lastEnd = _spans.fold(
-      Duration.zero,
-      (last, span) => span.end > last ? span.end : last,
-    );
+    _lastEnd = [
+      ..._spans,
+      ...?_mark?.words,
+    ].fold(Duration.zero, (last, span) => span.end > last ? span.end : last);
     if (_position != widget.position) {
       if (attached) _position?.removeListener(_moved);
       _position = widget.position;
@@ -234,11 +392,24 @@ class _RenderSweep extends RenderProxyBox {
     if (painted != null &&
         _boxes != null &&
         (_progress(at) - painted).abs() < 1 &&
+        _wordAt(at) == _word &&
         // The caret moves when a span starts, before the edge does.
         (_caret == null || _reachedAt(at) == _reached)) {
       return;
     }
     markNeedsPaint();
+  }
+
+  /// The word of the mark sung at [at], -1 for none.
+  int _wordAt(Duration at) {
+    final words = _mark?.words ?? const <KSweepSpan>[];
+    var index = -1;
+    while (index + 1 < words.length && at >= words[index + 1].start) {
+      index++;
+    }
+    return index >= 0 && index == words.length - 1 && at >= words[index].end
+        ? -1
+        : index;
   }
 
   /// The spans, in text order, that have started at [at].
@@ -279,6 +450,78 @@ class _RenderSweep extends RenderProxyBox {
     _boxes = null;
   }
 
+  /// The bar behind each row of the text, whatever the spans cover.
+  void _paintBehind(Canvas canvas, Offset offset, Color colour) {
+    final paragraph = _paragraphIn(child);
+    if (paragraph == null) return;
+    final origin =
+        offset +
+        MatrixUtils.transformPoint(paragraph.getTransformTo(this), Offset.zero);
+    final rows = <Rect>[];
+    final plain = paragraph.text.toPlainText(includeSemanticsLabels: false);
+    // Word by word, so the space a row breaks at is not under the bar.
+    final boxes = RegExp(r'\S+')
+        .allMatches(plain.substring(0, math.max(0, plain.length - _behindTail)))
+        .expand(
+          (word) => paragraph.getBoxesForSelection(
+            TextSelection(baseOffset: word.start, extentOffset: word.end),
+            boxHeightStyle: ui.BoxHeightStyle.max,
+          ),
+        );
+    for (final box in boxes) {
+      final rect = box.toRect();
+      final row = rows.indexWhere(
+        (r) => rect.center.dy > r.top && rect.center.dy < r.bottom,
+      );
+      if (row < 0) {
+        rows.add(rect);
+      } else {
+        rows[row] = rows[row].expandToInclude(rect);
+      }
+    }
+    // Typed words are held to the bar, their readings are not: it starts
+    // where the words under the readings do.
+    final bases = _behindSwept && _ruby.isNotEmpty
+        ? _baseRects(paragraph)
+        : const <Rect>[];
+    final paint = Paint()..color = colour;
+    for (final row in rows) {
+      var bar = row.shift(origin);
+      for (final base in bases) {
+        final y = base.center.dy + offset.dy;
+        if (y > bar.top && y < bar.bottom) {
+          bar = Rect.fromLTRB(
+            bar.left,
+            base.top + offset.dy,
+            bar.right,
+            bar.bottom,
+          );
+        }
+      }
+      canvas.drawRect(bar, paint);
+    }
+  }
+
+  /// Where the words of each ruby cluster stand: the lower of its two texts.
+  List<Rect> _baseRects(RenderParagraph paragraph) {
+    final bases = <Rect>[];
+    paragraph.visitChildren((cluster) {
+      Rect? lowest;
+      void visit(RenderObject object) {
+        if (object is! RenderParagraph) return object.visitChildren(visit);
+        final rect = MatrixUtils.transformRect(
+          object.getTransformTo(this),
+          Offset.zero & object.size,
+        );
+        if (lowest == null || rect.top > lowest!.top) lowest = rect;
+      }
+
+      visit(cluster);
+      if (lowest case final rect?) bases.add(rect);
+    });
+    return bases;
+  }
+
   @override
   void paint(PaintingContext context, Offset offset) {
     final live = _position?.value;
@@ -292,19 +535,159 @@ class _RenderSweep extends RenderProxyBox {
         (_boxes == null || _align != paragraph.textAlign)) {
       _measure(paragraph);
     }
+    // Under the layer the dimming of the letters works on.
+    if (_behind case final colour? when colour.a > 0) {
+      final swept = _behindSwept && paragraph != null && !done;
+      if (swept) context.canvas.saveLayer(null, Paint());
+      _paintBehind(context.canvas, offset, colour);
+      if (swept) {
+        _dimUnreached(context.canvas, offset, at, _unsung);
+        context.canvas.restore();
+      }
+    }
     if (paragraph == null || done) {
       _painted = null;
+      _word = -1;
       super.paint(context, offset);
     } else {
       _painted = _progress(at);
+      _word = _position == null ? -1 : _wordAt(at);
+      final word = _word < 0 || _word >= _words.length ? null : _words[_word];
+      // Under the layer: neither tinted with the letters nor dimmed.
+      if (word != null) _paintMark(context.canvas, offset, word, at);
       context.canvas.saveLayer(null, Paint());
       super.paint(context, offset);
-      _dimUnreached(context.canvas, offset, at);
+      if (word == null) {
+        _dimUnreached(context.canvas, offset, at, _unsung);
+      } else {
+        _paintMarkedWord(context.canvas, offset, at, word);
+      }
       context.canvas.restore();
     }
     if (caret != null && paragraph != null) {
       _paintCaret(context.canvas, offset, caret, _position == null ? null : at);
     }
+  }
+
+  /// The rounded ground or the bar under [word].
+  void _paintMark(Canvas canvas, Offset offset, _WordBox word, Duration at) {
+    final mark = _mark!;
+    final colour = mark.fill;
+    if (colour == null) return;
+    final paint = Paint()..color = colour;
+    final side = _size * (word.cjk ? .04 : .11);
+    for (var i = 0; i < word.boxes.length; i++) {
+      final box = word.boxes[i];
+      final baseline = box.top + _ascent;
+      var rect = mark.underline
+          ? Rect.fromLTWH(
+              box.left,
+              baseline + _size * .2,
+              box.width,
+              math.max(2, _size * .09),
+            )
+          : Rect.fromLTRB(
+              box.left - side,
+              // Readings above the words are under it too.
+              _ruby.isNotEmpty ? box.top : baseline - _size * (_high ? 1 : .86),
+              box.right + side,
+              baseline + _size * .28,
+            );
+      // Typed words: only as far as they are typed.
+      if (_unsung == 0) {
+        final typed = [
+          for (var s = 0; s < _spans.length; s++)
+            if (at >= _spans[s].start)
+              for (final b in _boxes![s])
+                if (b.text.center.dy > box.top && b.text.center.dy < box.bottom)
+                  b.text,
+        ];
+        if (typed.isEmpty) continue;
+        final reach = typed.reduce((a, b) => a.expandToInclude(b));
+        final cut = word.rtl
+            ? Rect.fromLTRB(
+                reach.left - side,
+                rect.top,
+                rect.right,
+                rect.bottom,
+              )
+            : Rect.fromLTRB(
+                rect.left,
+                rect.top,
+                reach.right + side,
+                rect.bottom,
+              );
+        if (!rect.overlaps(cut)) continue;
+        rect = rect.intersect(cut);
+      }
+      if (mark.underline) {
+        canvas.drawRect(rect.shift(offset), paint);
+        continue;
+      }
+      // Round at the two true ends of the word, not where a row breaks it.
+      final round = Radius.circular(_size * .3);
+      final starts = i == 0 ? round : Radius.zero;
+      final ends = i == word.boxes.length - 1 ? round : Radius.zero;
+      final left = word.rtl ? ends : starts;
+      final right = word.rtl ? starts : ends;
+      canvas.drawRRect(
+        RRect.fromRectAndCorners(
+          rect.shift(offset),
+          topLeft: left,
+          bottomLeft: left,
+          topRight: right,
+          bottomRight: right,
+        ),
+        paint,
+      );
+    }
+  }
+
+  /// Tints [word] and dims the text in two parts: the word at its own
+  /// opacity, the rest at the line's. Within the layer of the letters.
+  void _paintMarkedWord(
+    Canvas canvas,
+    Offset offset,
+    Duration at,
+    _WordBox word,
+  ) {
+    final mark = _mark!;
+    if (mark.ink case final ink?) {
+      final paint = Paint()
+        ..color = ink
+        ..blendMode = BlendMode.srcIn
+        ..isAntiAlias = false;
+      // As tall as the row: marks of some faces stand out of their box.
+      for (final rect in word.ink) {
+        final area = word.areas.firstWhere(
+          (area) => rect.center.dy < area.bottom,
+          orElse: () => word.areas.last,
+        );
+        canvas.drawRect(
+          Rect.fromLTRB(
+            rect.left,
+            area.top,
+            rect.right,
+            area.bottom,
+          ).shift(offset),
+          paint,
+        );
+      }
+    }
+    final areas = [for (final area in word.areas) area.shift(offset)];
+    canvas.save();
+    for (final area in areas) {
+      canvas.clipRect(area, clipOp: ui.ClipOp.difference, doAntiAlias: false);
+    }
+    _dimUnreached(canvas, offset, at, _unsung);
+    canvas.restore();
+    canvas.save();
+    canvas.clipPath(
+      areas.fold(Path(), (path, area) => path..addRect(area)),
+      doAntiAlias: false,
+    );
+    _dimUnreached(canvas, offset, at, _unsung == 0 ? 0 : mark.unsung);
+    canvas.restore();
   }
 
   /// Draws [caret] after the last span reached at [at]; null is the end.
@@ -379,14 +762,14 @@ class _RenderSweep extends RenderProxyBox {
       boxHeightStyle: ui.BoxHeightStyle.max,
     );
 
-    final found = <List<(Rect, bool)>>[];
-    for (final span in _spans) {
+    // Where the characters [first, last) of the text stand in the paragraph.
+    List<(Rect, bool)> boxesOf(int first, int last) {
       final boxes = <(Rect, bool)>[];
-      var from = span.from;
-      while (from < span.to) {
+      var from = first;
+      while (from < last) {
         var removed = 0;
         KRubySpan? cluster;
-        var to = span.to;
+        var to = last;
         for (final c in clusters) {
           if (c.end <= from) {
             removed += c.end - c.start - 1;
@@ -431,8 +814,10 @@ class _RenderSweep extends RenderProxyBox {
         }
         from = to;
       }
-      found.add(boxes);
+      return boxes;
     }
+
+    final found = [for (final span in _spans) boxesOf(span.from, span.to)];
 
     final rows = <Rect>[];
     final sorted = [for (final boxes in found) ...boxes.map((b) => b.$1)]
@@ -480,11 +865,150 @@ class _RenderSweep extends RenderProxyBox {
       for (final boxes in found)
         boxes.fold(0.0, (sum, box) => sum + box.$1.width),
     ];
+    _ascent = 0;
+    final mark = _mark;
+    if (mark == null || rows.isEmpty) {
+      _words = const [];
+      return;
+    }
+    final plain = paragraph.text.toPlainText(includeSemanticsLabels: false);
+    _measureLetters(paragraph, plain);
+    _words = [
+      for (final word in mark.words)
+        _wordBox(word, plain, boxesOf, rows, edges),
+    ];
+  }
+
+  void _measureLetters(RenderParagraph paragraph, String plain) {
+    // The words may be set on a span inside the root, which keeps the size of
+    // the theme.
+    double? lettered;
+    for (
+      InlineSpan? span = paragraph.text;
+      span is TextSpan;
+      span = span.children?.firstOrNull
+    ) {
+      lettered = span.style?.fontSize ?? lettered;
+    }
+    _size = paragraph.textScaler.scale(lettered ?? kDefaultFontSize);
+    _ascent =
+        paragraph.getDryBaseline(
+          BoxConstraints(maxWidth: paragraph.size.width),
+          TextBaseline.alphabetic,
+        ) ??
+        paragraph.textScaler.scale(
+          paragraph.text.style?.fontSize ?? kDefaultFontSize,
+        );
+    _high = _tall.hasMatch(plain);
+  }
+
+  KSweepPlace? place(int span, bool pill) {
+    final paragraph = hasSize ? _paragraphIn(child) : null;
+    if (paragraph == null || !paragraph.hasSize) return null;
+    if (_boxes == null || _align != paragraph.textAlign) _measure(paragraph);
+    if (span >= _boxes!.length) return null;
+    // A time of marks alone has no box of its own: the letter before it has.
+    var at = span;
+    while (at > 0 && _boxes![at].isEmpty) {
+      at--;
+    }
+    final boxes = _boxes![at];
+    if (boxes.isEmpty) return null;
+    final plain = paragraph.text.toPlainText(includeSemanticsLabels: false);
+    if (_ascent == 0) _measureLetters(paragraph, plain);
+    final box = boxes.first.text;
+    final baseline = box.top + _ascent;
+    // Readings stand above the letters: the top of the row, for every word.
+    final read = _ruby.isNotEmpty && plain.contains('\uFFFC');
+    var top = read ? box.top : baseline - _size * (_high ? .93 : .705);
+    if (pill && !read) {
+      top = math.min(top, baseline - _size * (_high ? 1 : .86));
+    }
+    return (
+      sweep: this,
+      box: box,
+      size: _size,
+      baseline: baseline,
+      top: top,
+      high: _high,
+    );
+  }
+
+  _WordBox _wordBox(
+    KSweepSpan word,
+    String plain,
+    List<(Rect, bool)> Function(int, int) boxesOf,
+    List<Rect> rows,
+    List<double> edges,
+  ) {
+    final boxes = boxesOf(word.from, word.to);
+    final merged = <Rect>[];
+    for (final (rect, _) in boxes) {
+      if (merged.isNotEmpty && rect.center.dy < merged.last.bottom) {
+        merged.last = merged.last.expandToInclude(rect);
+      } else {
+        merged.add(rect);
+      }
+    }
+    // The word as the paragraph has it: a ruby cluster is one character.
+    var from = word.from;
+    var to = word.to;
+    for (final c in _ruby) {
+      if (!plain.contains('\uFFFC')) break;
+      final extra = c.end - c.start - 1;
+      if (c.end <= word.from) from -= extra;
+      if (c.end <= word.to) to -= extra;
+    }
+    from = from.clamp(0, plain.length);
+    to = to.clamp(from, plain.length);
+    final text = plain.substring(from, to);
+    // Pictures keep their colours, so the letters between them are tinted.
+    final ink = <Rect>[];
+    if (_picture.hasMatch(text)) {
+      var at = word.from;
+      for (final grapheme in text.characters) {
+        // A ruby cluster stands for all its characters.
+        final length = grapheme == '\uFFFC'
+            ? _ruby
+                  .where((c) => c.start == at)
+                  .map((c) => c.end - c.start)
+                  .firstOrNull
+            : null;
+        final next = at + (length ?? grapheme.length);
+        if (!_picture.hasMatch(grapheme)) {
+          ink.addAll(boxesOf(at, next).map((box) => box.$1));
+        }
+        at = next;
+      }
+    } else {
+      ink.addAll(boxes.map((box) => box.$1));
+    }
+    return (
+      boxes: merged,
+      ink: ink,
+      areas: [
+        for (final rect in merged)
+          () {
+            final row = math.max(
+              0,
+              rows.indexWhere((r) => rect.center.dy < r.bottom),
+            );
+            return Rect.fromLTRB(
+              rect.left,
+              edges[row],
+              rect.right,
+              edges[row + 1],
+            );
+          }(),
+      ],
+      rtl: boxes.isNotEmpty && boxes.first.$2,
+      cjk: _cjk.hasMatch(text),
+    );
   }
 
   /// Multiplies the opacity of everything [at] has not reached.
-  void _dimUnreached(Canvas canvas, Offset offset, Duration at) {
-    final alpha = 1 + (_unsung - 1) * _dim.value;
+  void _dimUnreached(Canvas canvas, Offset offset, Duration at, double unsung) {
+    final alpha = 1 + (unsung - 1) * _dim.value;
     final dimmed = Color.fromRGBO(0, 0, 0, alpha);
     Paint mask() => Paint()
       ..blendMode = BlendMode.dstIn

@@ -4,7 +4,17 @@ import 'seekbar_spec.dart';
 export 'lyrics_dialog_spec.dart';
 
 /// How a lyrics skin draws the lines (`lyrics.kind`).
-enum LyricsSkinKind { chat, route, scene, code, dialog }
+enum LyricsSkinKind { chat, route, list, dialog }
+
+/// `lyrics.align` of a `list` or `route` skin.
+enum LyricsSkinAlign { start, center }
+
+/// How a `list` skin brings the words of a line: filled as they are sung, lit
+/// whole as a ball touches them, or typed, which draws them as code.
+enum LyricsReveal { sweep, bounce, type }
+
+/// How a `list` skin shows the lines that are not the sung one.
+enum LyricsOtherLines { dim, hide }
 
 /// `lyrics.font`; a character the face lacks falls back to the app's font.
 /// The names after `mono` are the faces the app ships.
@@ -24,7 +34,7 @@ enum LyricsSkinFont {
 /// Height of one tile of a lyrics scene, in dp.
 const lyricsTileHeightRange = (min: 240.0, max: 480.0);
 
-/// The two pictures of a `scene`, tiled down the side of the lyrics.
+/// The two pictures of the `scene` of a `list` skin, tiled down the side of the lyrics.
 typedef LyricsScene = ({
   String rest,
   String played,
@@ -32,39 +42,42 @@ typedef LyricsScene = ({
   SkinColor? restTint,
 });
 
-/// How a `code` skin marks the line being sung.
-enum CodeActiveLine { band, marker, pill, none }
+/// What a `list` skin draws over a stretch without words: the notes of the
+/// list, or three dots filling with the seconds left.
+enum LyricsGap { notes, dots }
 
-/// The caret of a `code` skin that brings no picture of one.
+/// How a `list` skin marks the line being sung.
+enum CodeActiveLine { fill, band, marker, fade, none }
+
+/// The caret of a typed skin that brings no picture of one.
 enum CodeCaretShape { bar, block, underline }
 
-/// What a `code` skin draws over its ground.
+/// What a `list` skin draws over its ground.
 enum CodeTexture { halo, scanlines, ruled, guides, dots }
 
 /// How dense each texture paints `colors.pattern` where it paints it.
 double codeTextureDensity(CodeTexture texture) =>
     texture == CodeTexture.halo ? 0.34 : 1;
 
-/// The longest side of a picture of a `code` skin, in pixels, and how many it
+/// The longest side of a picture of a `list` skin, in pixels, and how many it
 /// may bring besides its caret.
 const int codeImageSide = 96;
 const int codePictureCap = 6;
 
-/// The widest glow a `code` skin may ask for.
+/// The widest glow a `list` skin may ask for.
 const double codeGlowCap = 8;
 
-/// The colours of a `code` skin for one brightness, held to what reads on its
+/// The colours of a `list` skin for one brightness, held to what reads on its
 /// ground. A null one is the colour of the words; [line] and [pattern] null
 /// draw no fill and no texture.
-typedef LyricsCodeColours = ({
+typedef LyricsListColours = ({
   List<int> background,
   int text,
-  SkinColor? primary,
-  SkinColor? secondary,
+  SkinColor? artist,
   SkinColor? function,
   SkinColor? code,
   SkinColor? comment,
-  SkinColor? accent,
+  SkinColor? primary,
   int? line,
   int? pattern,
 });
@@ -77,35 +90,56 @@ typedef CodeStatement = ({String head, String open, String close, String tail});
 /// A comment template around `{text}`.
 typedef CodeComment = ({String before, String after});
 
-/// The statement and comment of the built-in style.
-const CodeStatement codeDefaultStatement = (
-  head: '{artist}.{fn}(',
-  open: '"',
-  close: '"',
-  tail: ');',
-);
-const CodeComment codeDefaultComment = (before: '// ', after: '');
+/// Nothing around the words: what a typed skin says nothing about.
+const CodeStatement codeNoStatement = (head: '', open: '', close: '', tail: '');
+const CodeComment codeNoComment = (before: '', after: '');
 
-/// What only a `code` skin says. [light] null: the app's colours; [dark] null:
-/// [light] in both themes. Empty [functions] are the app's.
-class LyricsCode {
-  const LyricsCode({
+/// How the word being sung is told apart besides its colour.
+enum LyricsWordMark { none, pill, underline }
+
+/// The `activeWord` of a list skin. A null [color] leaves the letters as they
+/// are, or on a pill as what reads on it; a null [markColor] is the accent.
+typedef LyricsActiveWord = ({
+  SkinColor? color,
+  LyricsWordMark mark,
+  SkinColor? markColor,
+});
+
+/// What a `list` skin without a scene says. [light] null: the app's colours;
+/// [dark] null: [light] in both themes. Empty [functions] are the app's.
+class LyricsList {
+  const LyricsList({
+    this.reveal = LyricsReveal.sweep,
+    this.past = LyricsOtherLines.dim,
+    LyricsOtherLines? upcoming,
     this.light,
     this.dark,
-    this.statement = codeDefaultStatement,
-    this.comment = codeDefaultComment,
+    this.statement = codeNoStatement,
+    this.comment = codeNoComment,
     this.functions = const [],
-    this.numbers = true,
-    this.activeLine = CodeActiveLine.band,
+    this.numbers = false,
+    this.activeLine = CodeActiveLine.fill,
     this.caret = CodeCaretShape.bar,
     this.caretImage,
     this.texture,
     this.pictures = const [],
     this.glow = 0,
-  });
+    this.gap = LyricsGap.notes,
+    this.activeWord,
+    this.ballImage,
+  }) : upcoming =
+           upcoming ??
+           (identical(reveal, LyricsReveal.type)
+               ? LyricsOtherLines.hide
+               : LyricsOtherLines.dim);
 
-  final LyricsCodeColours? light;
-  final LyricsCodeColours? dark;
+  final LyricsReveal reveal;
+  final LyricsOtherLines past;
+
+  /// Hidden when nothing says so and the words are typed.
+  final LyricsOtherLines upcoming;
+  final LyricsListColours? light;
+  final LyricsListColours? dark;
   final CodeStatement statement;
   final CodeComment comment;
   final List<String> functions;
@@ -116,33 +150,48 @@ class LyricsCode {
   final CodeTexture? texture;
   final List<String> pictures;
 
-  /// How far the words of a line typed to its end glow; 0 is not at all.
+  /// How far the words of a line sung to its end glow; 0 is not at all.
   final double glow;
+
+  /// Typed words keep the eight cells of their own.
+  final LyricsGap gap;
+
+  /// Null: the word being sung looks as the sung ones.
+  final LyricsActiveWord? activeWord;
+
+  /// The picture of the ball of a bouncing skin; null draws a dot.
+  final String? ballImage;
 }
 
 /// The `lyrics` block of `skin.json`. A null colour is the app's own; only a
-/// `code` skin sets the colour of the text.
+/// `list` or `dialog` skin sets the colour of the text.
 class LyricsSpec {
   const LyricsSpec({
     required this.kind,
     this.font = LyricsSkinFont.sans,
+    this.align,
     this.primary,
+    this.darkPrimary,
     this.secondary,
     this.scene,
-    this.code,
+    this.list,
     this.dialog,
   });
 
   final LyricsSkinKind kind;
   final LyricsSkinFont font;
+
+  /// Goes over the setting of the user; null leaves it.
+  final LyricsSkinAlign? align;
   final SkinColor? primary;
+
+  /// [primary] in a dark app; null: the same.
+  final SkinColor? darkPrimary;
   final SkinColor? secondary;
 
-  /// Set exactly when [kind] is [LyricsSkinKind.scene].
+  /// A `list` skin has exactly one of [scene] and [list].
   final LyricsScene? scene;
-
-  /// Set exactly when [kind] is [LyricsSkinKind.code].
-  final LyricsCode? code;
+  final LyricsList? list;
 
   /// Set exactly when [kind] is [LyricsSkinKind.dialog].
   final LyricsDialog? dialog;

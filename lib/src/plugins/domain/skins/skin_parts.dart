@@ -12,8 +12,7 @@ List<SkinPart> appSkinParts = const [
     kinds: {
       LyricsSkinKind.chat,
       LyricsSkinKind.route,
-      LyricsSkinKind.scene,
-      LyricsSkinKind.code,
+      LyricsSkinKind.list,
       LyricsSkinKind.dialog,
     },
   ),

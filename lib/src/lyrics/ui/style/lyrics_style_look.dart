@@ -21,9 +21,18 @@ import 'chat_look.dart';
 import 'code_look.dart';
 import 'dialog_look.dart';
 import 'list_look.dart';
+import 'list_skin_look.dart';
 import 'lyric_rows.dart';
 import 'route_look.dart';
 import 'scene_look.dart';
+
+/// The alignment a skin asks for, else the [set] one.
+LyricsAlign lyricsSkinAlign(LyricsSkinAlign? skin, LyricsAlign set) =>
+    switch (skin) {
+      null => set,
+      LyricsSkinAlign.start => LyricsAlign.start,
+      LyricsSkinAlign.center => LyricsAlign.center,
+    };
 
 /// The style of a place that offers no choice: the lyrics on the cover, the
 /// card of a song without synced lyrics.
@@ -38,14 +47,18 @@ LyricsStyleLook lyricsStyleLook(
   List<LyricLine> lines, {
   LyricsSpec? skin,
 }) => switch (style) {
-  // A scrolling scene is the list with its own rows and pictures.
-  LyricsStyle.list =>
-    skin?.scene == null
-        ? const ListLyricsLook()
-        : SceneLyricsLook(lines, skin!),
+  // A `list` skin is drawn by one of three looks.
+  LyricsStyle.list => switch (skin) {
+    null => const ListLyricsLook(),
+    LyricsSpec(scene: _?) => SceneLyricsLook(lines, skin),
+    LyricsSpec(list: LyricsList(reveal: LyricsReveal.type)) => CodeLyricsLook(
+      lines,
+      skin: skin,
+    ),
+    _ => ListSkinLook(lines, skin),
+  },
   LyricsStyle.chat => ChatLyricsLook(lines, skin: skin),
   LyricsStyle.route => RouteLyricsLook(lines, skin: skin),
-  LyricsStyle.code => CodeLyricsLook(lines, skin: skin),
   LyricsStyle.dialog => DialogLyricsLook(lines, skin: skin),
 };
 
@@ -355,6 +368,38 @@ abstract class LyricsStyleLook {
   /// The sung line is typed, and the setting `lyrics.hint` applies.
   bool get hints => false;
 
+  /// The alignment of the rows, of the [set] one. Not asked low on the Now
+  /// Playing deck, where every line starts at the left.
+  LyricsAlign aligned(LyricsAlign set) => set;
+
+  /// The deck shows the sung line as plain words over the whole page.
+  bool get deckWords => false;
+
+  /// Over those words: the colour of the sung line, instead of the accent; the
+  /// colour of the style's own the accent is made from; and whether the lines
+  /// already sung, or those to come, are left out.
+  Color? deckInk(ColorScheme scheme) => null;
+  Color? deckSeed(ColorScheme scheme) => null;
+  bool get deckHidesSung => false;
+  bool get deckHidesNext => false;
+
+  /// A ball bounces over the sung line of those words.
+  bool get deckBounces => false;
+
+  /// [child], the sung words of line [index] there, with what the style draws
+  /// on them by [clock] (null: nothing), [accent] being their colour.
+  Widget deckSung(
+    BuildContext context, {
+    required int index,
+    required ValueListenable<Duration>? clock,
+    required Color accent,
+    required Widget child,
+  }) => child;
+
+  /// A stretch the clock of those words also runs over for line [index], whose
+  /// word times span [words]; null: that of the words alone.
+  LyricRange? deckSpan(int index, LyricRange? words) => null;
+
   /// The alignment changes the shape of the rows, not only of their text.
   bool get shapedByAlign => false;
 
@@ -374,11 +419,21 @@ abstract class LyricsStyleLook {
   double listPadding(double side, {required bool centered}) =>
       (side - lyricsLineInset).clamp(0.0, double.infinity);
 
+  /// Space the credit under the lines keeps at each side, where the list
+  /// leaves none.
+  double get creditInset => 0;
+
   /// Space the list leaves at its right when that is not [listPadding].
   double? listEnd(TextScaler scaler) => null;
 
   /// Size of the words, against the line size.
   double get wordScale => 1;
+
+  /// Line height of the words.
+  double get rowHeight => 1.3;
+
+  /// Each word lights whole as it is reached, instead of filling.
+  bool get lightsWholeWords => false;
 
   /// The words take no more width than they need.
   bool get hugsWords => false;
@@ -386,8 +441,23 @@ abstract class LyricsStyleLook {
   /// The dim level the words are styled with, of the [set] one.
   LyricsDim wordsDim(LyricsDim set) => set;
 
+  /// Whether [wordMark] may mark a word.
+  bool get marksWord => false;
+
+  /// How the word being sung is told apart; null draws it as the sung ones.
+  /// [grounds] are what the page paints under it, [onLine] adds the fill of
+  /// the sung row. [words] is the colour of its line when that is not the
+  /// `onSurface`.
+  KSweepMark? wordMark(
+    ColorScheme scheme,
+    double unsung, {
+    required List<Color> grounds,
+    bool onLine = false,
+    Color? words,
+  }) => null;
+
   /// Opacity of the unsung part of a line, [place] being that of the area.
-  double unsung(double place) => place;
+  double unsung(double place, ColorScheme scheme) => place;
 
   /// The sung line's words are recoloured, the rows added under it are not.
   bool get tintsSungName => false;
@@ -400,6 +470,9 @@ abstract class LyricsStyleLook {
 
   /// The song is [length] long, when the player knows it.
   void songLasts(Duration? length) {}
+
+  /// The glow of a line sung to its end; null: none.
+  Shadow? wordsGlow(ColorScheme scheme) => null;
 
   /// See-through colours the style puts between the ground and the words.
   List<Color> get veils => const [];
@@ -484,6 +557,10 @@ abstract class LyricsStyleLook {
 
   /// The room above its first row.
   double deckTop(bool low) => low ? 4 : KSpace.x2;
+
+  /// The room above the words that take the whole page of the deck, on a
+  /// ground of the style's own.
+  double wordsTop(ColorScheme scheme, bool low) => 0;
 
   /// What a row takes besides the words, and what of that is under them.
   double wordsRoom(bool low) => 0;

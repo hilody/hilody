@@ -5,7 +5,6 @@ import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
 import 'package:hilody/src/lyrics/state/lyrics_settings.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_body.dart';
 import 'package:hilody/src/lyrics/ui/style/chat_look.dart';
-import 'package:hilody/src/lyrics/ui/style/code_look.dart';
 import 'package:hilody/src/lyrics/ui/style/dialog_look.dart';
 import 'package:hilody/src/lyrics/ui/style/list_look.dart';
 import 'package:hilody/src/lyrics/ui/style/lyrics_style_look.dart';
@@ -14,6 +13,7 @@ import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
+import '../../support/viet_code_skin.dart';
 import '../lyrics_ui_host.dart';
 
 void main() {
@@ -27,10 +27,19 @@ void main() {
         LyricsStyle.list: ListLyricsLook,
         LyricsStyle.chat: ChatLyricsLook,
         LyricsStyle.route: RouteLyricsLook,
-        LyricsStyle.code: CodeLyricsLook,
         LyricsStyle.dialog: DialogLyricsLook,
       },
     );
+  });
+
+  test('typed lines without a ground start as high as other rows', () {
+    final look = lyricsStyleLook(
+      LyricsStyle.list,
+      const [],
+      skin: vietCodeSkin,
+    );
+    expect(look.deckTop(true), 4);
+    expect(look.deckTop(false), 8);
   });
 
   testWidgets('every change of style keys a new view', (tester) async {

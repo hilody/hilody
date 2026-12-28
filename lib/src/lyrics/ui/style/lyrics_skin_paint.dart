@@ -38,6 +38,15 @@ ColorScheme lyricsSkinBubbles(ColorScheme scheme, LyricsSpec? skin) {
   );
 }
 
+/// The accent of [skin] in [scheme]; null leaves the app's own.
+Color? lyricsSkinPrimary(LyricsSpec? skin, ColorScheme scheme) =>
+    lyricsSkinColour(
+      scheme.brightness == Brightness.dark
+          ? skin?.darkPrimary ?? skin?.primary
+          : skin?.primary,
+      scheme,
+    );
+
 /// [builder] with `primary` as the skin colours the track: moved towards
 /// `onSurface` just far enough to read at 3 : 1 on the ground of the page.
 Widget lyricsSkinTrack(
@@ -46,7 +55,7 @@ Widget lyricsSkinTrack(
 ) => Builder(
   builder: (context) {
     final scheme = Theme.of(context).colorScheme;
-    final seed = lyricsSkinColour(skin?.primary, scheme);
+    final seed = lyricsSkinPrimary(skin, scheme);
     if (seed == null) return builder(context, scheme);
     return KGroundAccent(
       seed: seed,
@@ -61,8 +70,8 @@ Widget lyricsSkinTrack(
 /// [child] with the lines set in the skin's font; a character it lacks falls
 /// back to the app's.
 Widget lyricsSkinFace(LyricsSpec? skin, Widget child) {
-  // A code skin sets its own rows; the app's font stays behind them.
-  final family = skin == null || skin.code != null
+  // Typed rows set their own face; the app's font stays behind them.
+  final family = skin == null || skin.list?.reveal == LyricsReveal.type
       ? null
       : lyricsSkinFamily(skin.font);
   if (family == null) return child;

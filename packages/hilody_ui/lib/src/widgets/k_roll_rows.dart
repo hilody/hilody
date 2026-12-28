@@ -84,6 +84,7 @@ class KRollText extends ParentDataWidget<_RollData> {
     this.size = 0,
     this.family,
     this.most,
+    this.toTop = false,
     required this.sung,
     required super.child,
   });
@@ -99,6 +100,9 @@ class KRollText extends ParentDataWidget<_RollData> {
   /// Most rows it may take; null: as many as there is room for.
   final int? most;
 
+  /// Rolled, the sung row stands first; else one row stays over it.
+  final bool toTop;
+
   /// The row being sung, of the [int] rows the text has. Asked whenever
   /// [KRollRows.moves] notifies.
   final int Function(int rows) sung;
@@ -113,6 +117,7 @@ class KRollText extends ParentDataWidget<_RollData> {
       ..drop = _drop(family, size, row)
       ..row = row
       ..most = most
+      ..toTop = toTop
       ..sung = sung;
     if (sized) {
       parent.markNeedsLayout();
@@ -152,6 +157,20 @@ class KRollRows extends StatefulWidget {
   final ValueChanged<bool>? onRolls;
 
   final List<Widget> children;
+
+  /// Whether [at], in the coordinates of [box], stands in the rows in sight of
+  /// the [KRollRows] over it; true without one.
+  static bool shows(RenderBox box, Offset at) {
+    for (RenderObject? child = box; child != null; child = child.parent) {
+      final rows = child.parent;
+      if (rows is! _RenderRollRows) continue;
+      final data = child.parentData! as _RollData;
+      if (data.kind == null || data.shown >= data.rows) return true;
+      final y = rows.globalToLocal(box.localToGlobal(at)).dy - data.offset.dy;
+      return y >= 0 && y <= data.shown * data.row;
+    }
+    return true;
+  }
 
   @override
   State<KRollRows> createState() => _KRollRowsState();
@@ -219,6 +238,7 @@ class _RollData extends ContainerBoxParentData<RenderBox> {
   double row = 0;
   double drop = 0;
   int? most;
+  bool toTop = false;
   int Function(int rows)? sung;
 
   /// Rows the text has, and rows of them in sight.
@@ -452,7 +472,7 @@ class _RenderRollRows extends RenderBox
     final shown = data.shown;
     if (data.kind == null || shown == 0 || shown >= data.rows) return 0;
     final row = data.sung!(data.rows).clamp(0, data.rows - 1);
-    final lead = shown < 2 ? 0 : math.max(1, shown - 2);
+    final lead = shown < 2 || data.toTop ? 0 : math.max(1, shown - 2);
     return (row - lead).clamp(0, data.rows - shown) * data.row;
   }
 
