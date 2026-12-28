@@ -15,6 +15,7 @@ import 'package:hilody/src/ai/ui/composer/chat_notice_card.dart';
 import 'package:hilody/src/ai/ui/message_bubble.dart';
 import 'package:hilody/src/ai/ui/message_list.dart';
 import 'package:hilody/src/ai/ui/message_time.dart';
+import 'package:hilody/src/ai/ui/tool_card.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -43,6 +44,53 @@ List<AiMessage> _long(int pairs) => [
     _answer(i * 2 + 2, 'answer $i\n\nmore of answer $i\n\nand more $i'),
   ],
 ];
+
+/// A finished tool call, folded to its header.
+AiMessage _tool(int id) => chatMessage(
+  id,
+  role: AiMessageRole.tool,
+  parts: [
+    ToolCallPart.parsed(id: 'c$id', name: 'search_library', args: const {}),
+    ToolResultPart(
+      id: 'c$id',
+      name: 'search_library',
+      content: const [TextPart('{"total":1,"items":["215|Song|Artist"]}')],
+    ),
+  ],
+);
+
+/// Two turns, a tool card in the first.
+List<AiMessage> _twoTurns({String answer = 'two'}) => [
+  _user(1, 'one'),
+  _tool(2),
+  _answer(3, answer),
+  _user(4, 'three'),
+  _answer(5, 'four'),
+];
+
+double _top(WidgetTester tester, String text) =>
+    tester.getTopLeft(find.text(text, findRichText: true)).dy;
+
+/// From the top of the list to the message saying [text].
+double _gap(WidgetTester tester, String text) =>
+    tester
+        .getTopLeft(
+          find.ancestor(
+            of: find.text(text),
+            matching: find.byType(UserMessage),
+          ),
+        )
+        .dy -
+    tester.getTopLeft(find.byType(Scrollable).first).dy;
+
+Future<void> _openCard(WidgetTester tester) async {
+  await tester.tap(
+    find
+        .descendant(of: find.byType(ToolCard), matching: find.byType(InkWell))
+        .first,
+  );
+  await tester.pumpAndSettle();
+}
 
 ScrollPosition _position(WidgetTester tester) =>
     tester.state<ScrollableState>(find.byType(Scrollable).first).position;
@@ -189,10 +237,20 @@ void main() {
       _position(tester).jumpTo(_position(tester).pixels - 1000);
       await tester.pump();
       final pixels = _position(tester).pixels;
+      final id = tester
+          .widget<AssistantMessage>(find.byType(AssistantMessage).first)
+          .item
+          .message
+          .id;
+      final row = find.byWidgetPredicate(
+        (w) => w is AssistantMessage && w.item.message.id == id,
+      );
+      final top = tester.getTopLeft(row).dy;
 
       await setup.setMessages(tester, [_user(99, 'older'), ...window]);
       await tester.pumpAndSettle();
       expect(_position(tester).pixels, pixels);
+      expect(tester.getTopLeft(row).dy, top);
     });
 
     testWidgets('closing and opening the chat starts at the newest message', (
@@ -308,6 +366,104 @@ void main() {
       ]);
       expect(_position(tester).maxScrollExtent, greaterThan(0));
       expect(_position(tester).pixels, _position(tester).maxScrollExtent);
+    });
+
+    testWidgets('the first frame of a short chat is already the last one', (
+      tester,
+    ) async {
+      final setup = await pumpChatList(tester, size: const Size(1280, 1600));
+      await _firstFrame(tester, setup, _twoTurns());
+      List<double> tops() => [
+        for (final t in ['one', 'two', 'three', 'four']) _top(tester, t),
+      ];
+      final first = tops();
+      expect(_gap(tester, 'one'), closeTo(KSpace.x3, 0.01));
+      await tester.pump();
+      await tester.pump();
+      expect(tops(), first);
+      expect(_position(tester).pixels, 0);
+    });
+
+    testWidgets('a card in a reopened short chat opens downwards', (
+      tester,
+    ) async {
+      final setup = await pumpChatList(tester, size: const Size(1280, 1600));
+      await _firstFrame(tester, setup, _twoTurns());
+      await tester.pumpAndSettle();
+      final card = tester.getTopLeft(find.byType(ToolCard)).dy;
+      final one = _top(tester, 'one');
+      final three = _top(tester, 'three');
+
+      await _openCard(tester);
+      expect(tester.getTopLeft(find.byType(ToolCard)).dy, card);
+      expect(_top(tester, 'one'), one);
+      expect(_top(tester, 'three'), greaterThan(three));
+    });
+
+    testWidgets('a card in the last turn of a long chat opens downwards', (
+      tester,
+    ) async {
+      final setup = await pumpChatList(tester);
+      await _firstFrame(tester, setup, [
+        ..._long(20),
+        _user(101, 'last question'),
+        _tool(102),
+        _answer(103, 'a line\n\n' * 10),
+      ]);
+      // Off the end, so the list does not follow the growth.
+      _position(tester).jumpTo(_position(tester).maxScrollExtent - 100);
+      await tester.pumpAndSettle();
+      final card = tester.getTopLeft(find.byType(ToolCard)).dy;
+      final question = _top(tester, 'last question');
+
+      await _openCard(tester);
+      expect(tester.getTopLeft(find.byType(ToolCard)).dy, card);
+      expect(_top(tester, 'last question'), question);
+    });
+
+    testWidgets('rows that went leave no gap above a short chat', (
+      tester,
+    ) async {
+      final setup = await pumpChatList(tester, size: const Size(1280, 1600));
+      await _firstFrame(tester, setup, _twoTurns());
+      await tester.pumpAndSettle();
+      // An old turn is stored as text only: its tool row goes.
+      await setup.setMessages(tester, [
+        for (final m in _twoTurns())
+          if (m.id != 2) m,
+      ]);
+      expect(_gap(tester, 'one'), closeTo(KSpace.x3, 0.01));
+    });
+
+    testWidgets('opened in a low window that grows, it starts at the top', (
+      tester,
+    ) async {
+      final setup = await pumpChatList(tester, size: const Size(1280, 500));
+      await _firstFrame(tester, setup, _long(4));
+      await tester.pumpAndSettle();
+      expect(_position(tester).pixels, _position(tester).maxScrollExtent);
+
+      tester.view.physicalSize = const Size(1280, 2000);
+      await tester.pumpAndSettle();
+      expect(_gap(tester, 'question 0'), closeTo(KSpace.x3, 0.01));
+      expect(_position(tester).pixels, 0);
+      expect(_position(tester).maxScrollExtent, 0);
+    });
+
+    testWidgets('a chat that fitted stays laid out from the top', (
+      tester,
+    ) async {
+      final setup = await pumpChatList(tester, size: const Size(1280, 1600));
+      await _firstFrame(tester, setup, _twoTurns(answer: 'two\n\n' * 20));
+      await tester.pumpAndSettle();
+      tester.view.physicalSize = const Size(1280, 500);
+      await tester.pumpAndSettle();
+      _position(tester).jumpTo(_position(tester).minScrollExtent);
+      await tester.pumpAndSettle();
+      final card = tester.getTopLeft(find.byType(ToolCard)).dy;
+
+      await _openCard(tester);
+      expect(tester.getTopLeft(find.byType(ToolCard)).dy, card);
     });
   });
 
