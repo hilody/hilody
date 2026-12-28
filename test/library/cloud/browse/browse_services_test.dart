@@ -2903,6 +2903,39 @@ void main() {
       expect(tinyService.trackedGenerationCount, 0);
     });
 
+    test('a song outside the Library with a broken length shows the listed '
+        'one', () async {
+      await db.customStatement(
+        'INSERT INTO tracks (uid, source_id, locator, rel_path, title, status, '
+        'tags_version, duration_ms, bitrate, added_at, updated_at) VALUES '
+        "('a', ?, 'F1/a.mp3', 'F1/a.mp3', 'A', 'hidden', 5, 1000, 9000, 1, 1)",
+        [davSourceId],
+      );
+      accounts['dav-1'] = FakeCloudBrowse(
+        onLevel: (_, _, _) async => const Ok(
+          FolderBrowsePage(
+            folders: [],
+            files: [
+              CloudSongItem(
+                accountUid: 'dav-1',
+                locator: 'F1/a.mp3',
+                relPath: 'F1/a.mp3',
+                listedDuration: Duration(seconds: 200),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      final level = await service.level(
+        'dav-1',
+        folderId: 'F1',
+        cancel: CancelToken(),
+      ) as BrowseItems<FolderBrowseLevel>;
+
+      expect(level.value.files.single.durationMs, 200000);
+    });
+
     group('search without server search', () {
       Future<void> song(
         int sourceId,

@@ -18,6 +18,7 @@ import '../cloud_accounts_query.dart';
 import 'account_browse_runner.dart';
 import 'browse_page_generations.dart';
 import 'browse_session_cache.dart';
+import 'browse_track_writer.dart' show hasWrongLength;
 
 const _sqlChunk = 500;
 const _libraryPageRows = 200;
@@ -41,6 +42,7 @@ typedef _ScannedTrack = ({
   int? durationMs,
   String? coverKey,
   bool hasReadTags,
+  bool wrongLength,
 });
 
 /// Browses a hierarchical folder tree (e.g. WebDAV) on the viewed account,
@@ -514,7 +516,8 @@ final class FolderBrowseService {
     final rows = await _db
         .customSelect(
           'SELECT t.locator, t.revision, t.size_bytes, t.tags_version, '
-          't.title, t.artist, t.duration_ms, t.cover_key FROM tracks t '
+          't.title, t.artist, t.duration_ms, t.cover_key, t.status, '
+          't.in_library, t.bitrate FROM tracks t '
           'WHERE ${where.sql} '
           'ORDER BY t.mtime_ms DESC, t.locator DESC LIMIT 500',
           variables: where.vars,
@@ -721,7 +724,7 @@ final class FolderBrowseService {
       final rows = await _db
           .customSelect(
             'SELECT locator, tags_version, title, artist, duration_ms, '
-            'cover_key FROM tracks '
+            'cover_key, status, in_library, bitrate FROM tracks '
             'WHERE source_id = ? '
             'AND locator IN (${List.filled(part.length, '?').join(', ')})',
             variables: [
@@ -755,6 +758,7 @@ _ScannedTrack _scannedTrack(QueryRow row) => (
   durationMs: row.readNullable<int>('duration_ms'),
   coverKey: row.readNullable<String>('cover_key'),
   hasReadTags: row.read<int>('tags_version') > 0,
+  wrongLength: hasWrongLength(row),
 );
 
 BrowsedFile _toBrowsedFile(CloudSongItem item, _ScannedTrack? scanned) {
@@ -766,7 +770,9 @@ BrowsedFile _toBrowsedFile(CloudSongItem item, _ScannedTrack? scanned) {
       item: item,
       title: title,
       artist: scanned.artist,
-      durationMs: scanned.durationMs,
+      durationMs: scanned.wrongLength
+          ? item.listedDuration?.inMilliseconds ?? scanned.durationMs
+          : scanned.durationMs,
       coverKey: scanned.coverKey,
       hasReadTags: scanned.hasReadTags,
     );

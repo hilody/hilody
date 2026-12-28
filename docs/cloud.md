@@ -634,7 +634,9 @@ direct writes until `occ files:scan`/access; rclone caches ~5 min
   count also fetches the last 4 KiB of audio: the decoder measures the length up
   to the last frame it finds, and the unfetched gap of the sparse temp is zeros.
   Version 5 rows showing that bug (`.mp3`, bitrate over 640 kbps) are read again
-  (`cloudTagsStale`); FLAC skip picture/padding -> stream info + Vorbis;
+  (`cloudTagsStale`); outside the Library no pass reads them, so a folder page
+  shows the listing's `listedDuration` and playing or queueing the song stores
+  it and drops the bitrate; FLAC skip picture/padding -> stream info + Vorbis;
   MP4/M4A/ALAC walk boxes to `moov`; Ogg lacing through packet 2 + <= 64 KiB EOF;
   WAV/AIFF/APE/WV/DSF/other <= 64 KiB EOF. `RangeTagReader` writes sparse temps
   under `cloud-scan/<hashed account>/<batch>/<hashed locator>/<basename>`, decodes

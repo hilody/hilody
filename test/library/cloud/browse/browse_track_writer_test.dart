@@ -365,6 +365,38 @@ void main() {
       );
     });
 
+    test('a length a broken read gave a song outside the Library takes the '
+        'listed one', () async {
+      Future<void> row(String name, {required int inLibrary}) =>
+          db.customStatement(
+            'INSERT INTO tracks (uid, source_id, locator, rel_path, title, '
+            'status, in_library, tags_version, duration_ms, bitrate, added_at, '
+            "updated_at) VALUES (?, ?, ?, ?, 'T', 'remote', ?, 5, 1000, 9000, "
+            '1, 1)',
+            [name, webDavSourceId, '$name.mp3', '$name.mp3', inLibrary],
+          );
+      await row('out', inLibrary: 0);
+      await row('in', inLibrary: 1);
+
+      await writer.ensureTrack(webDavUid, [
+        for (final name in ['out', 'in'])
+          CloudSongItem(
+            accountUid: webDavUid,
+            locator: '$name.mp3',
+            relPath: '$name.mp3',
+            listedDuration: const Duration(seconds: 200),
+          ),
+      ]);
+
+      expect(
+        {
+          for (final t in await allTracks())
+            t.locator: (t.durationMs, t.bitrate),
+        },
+        {'out.mp3': (200000, null), 'in.mp3': (1000, 9000)},
+      );
+    });
+
     test(
       'an artist the user blanked is not filled in from the listing',
       () async {
