@@ -23,6 +23,7 @@ import '../../screens/plugins/plugin_paths.dart';
 import '../../screens/plugins/web/web_page_host.dart';
 import '../../screens/search/state/search_focus.dart';
 import '../state/card_slot.dart';
+import '../state/chat_place.dart';
 import '../state/minimised_items.dart';
 import '../state/mobile_sidebar_state.dart';
 import 'back_swipe_gate.dart';
@@ -349,6 +350,13 @@ class _MobileShellState extends ConsumerState<MobileShell>
     // A plugin's page opens web pages, so it keeps the button to shrink into.
     final hasButton =
         anyMinimised && (!settingsChild || PluginPaths.isPluginPage(location));
+    // A dock folded before the chat opened would hide the button the chat
+    // lands in.
+    final place = ref.watch(chatPlaceProvider);
+    final chatOnItsWay = switch (place) {
+      ChatPlace.open || ChatPlace.leaving => true,
+      ChatPlace.away || ChatPlace.minimised => false,
+    };
     final dockIsEmpty = !(showSelection || showMini || showBar || hasButton);
     if (_onChild && !settingsChild) {
       _buttonStays = _hadButton;
@@ -430,14 +438,17 @@ class _MobileShellState extends ConsumerState<MobileShell>
               verticalKey: _verticalKey,
               child: DockFold(
                 // Only over the bar, with the keyboard down, no screen reader
-                // and no web page over the app.
+                // and no web page or chat over the app.
                 enabled:
                     showBar &&
+                    !chatOnItsWay &&
                     !media.accessibleNavigation &&
                     media.viewInsets.bottom == 0 &&
                     !KMorphSheet.isUpOf(context),
                 distance: KLayout.bottomBar + dockGap,
-                page: (location, hasButton),
+                // A shell that slept under a page all through the chat's visit
+                // still sees that something new waits under it.
+                page: (location, hasButton, place == ChatPlace.minimised),
                 onFold: () => ref
                     .read(librarySelectionProvider.notifier)
                     .setExpanded(false),
