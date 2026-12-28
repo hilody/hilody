@@ -1,3 +1,6 @@
+import 'dart:ui' show BoxHeightStyle;
+
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -140,6 +143,46 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text(_msg), findsOneWidget);
     });
+  }
+
+  for (final scale in [1.0, 1.5, 2.0]) {
+    for (final (name, message, title) in [
+      ('one line', 'Ngắn', null),
+      ('wrapped', _msg, null),
+      ('with a title', _msg, 'Tiêu đề'),
+    ]) {
+      testWidgets('the icon is centred on the first line, $name at $scale', (
+        tester,
+      ) async {
+        useWindow(tester, const Size(400, 800));
+        await tester.pumpWidget(
+          host(
+            _notice(message: message, title: title),
+            textScale: scale,
+          ),
+        );
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.descendant(
+            of: find.text(title ?? message),
+            matching: find.byType(RichText),
+          ),
+        );
+        // The first line's box, not the whole wrapped paragraph.
+        final box = paragraph
+            .getBoxesForSelection(
+              const TextSelection(baseOffset: 0, extentOffset: 1),
+              boxHeightStyle: BoxHeightStyle.max,
+            )
+            .first;
+        final line =
+            paragraph.localToGlobal(Offset(0, box.top)).dy +
+            (box.bottom - box.top) / 2;
+        expect(
+          tester.getCenter(find.byIcon(KIcons.info)).dy,
+          moreOrLessEquals(line, epsilon: 0.5),
+        );
+      });
+    }
   }
 
   testWidgets('tap runs the action; label for screen readers', (tester) async {
@@ -534,6 +577,47 @@ void main() {
         ),
       );
     });
+
+    for (final (name, rtl, scale) in [
+      ('LTR', false, 1.0),
+      ('RTL', true, 1.0),
+      ('200 %', false, 2.0),
+    ]) {
+      testWidgets('buttons sit at the end edge of the strip, $name', (
+        tester,
+      ) async {
+        useWindow(tester, const Size(400, 800));
+        await tester.pumpWidget(
+          host(
+            Directionality(
+              textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+              child: KInlineNotice(
+                icon: KIcons.info,
+                message: _msg,
+                actionLabel: 'Mở cài đặt',
+                onAction: () {},
+                secondaryActionLabel: 'Huỷ',
+                onSecondaryAction: () {},
+                onDismiss: () {},
+                dismissLabel: 'Đóng',
+              ),
+            ),
+            textScale: scale,
+          ),
+        );
+        final strip = tester.getRect(find.byType(KInlineNotice));
+        final first = tester.getRect(find.byType(TextButton).first);
+        final last = tester.getRect(find.byType(TextButton).last);
+        // The strip's end padding is 8.
+        if (rtl) {
+          expect(last.left, moreOrLessEquals(strip.left + 8));
+          expect(first.left, greaterThan(last.left));
+        } else {
+          expect(last.right, moreOrLessEquals(strip.right - 8));
+          if (scale == 1) expect(first.right, lessThan(last.left));
+        }
+      });
+    }
 
     testWidgets('the second button runs its own callback', (tester) async {
       useWindow(tester, const Size(400, 800));

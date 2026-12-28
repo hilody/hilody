@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/loop/loop_state.dart';
 import 'package:hilody/src/ai/domain/output/chat_readiness.dart';
@@ -20,13 +21,16 @@ import 'package:hilody/src/ai/state/chat_view/composer_view.dart';
 import 'package:hilody/src/ai/ui/composer/chat_notice_card.dart';
 import 'package:hilody/src/ai/ui/composer/composer.dart';
 import 'package:hilody/src/ai/ui/composer/composer_text_controller.dart';
+import 'package:hilody/src/ai/ui/composer/context_chips.dart';
+import 'package:hilody/src/ai/ui/composer/prompt_chips.dart';
 import 'package:hilody/src/foundation/app_logger.dart';
-import 'package:hilody_ui/hilody_ui.dart' show KChip;
+import 'package:hilody_ui/hilody_ui.dart' show KChip, KRadius;
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/icon_button_finders.dart';
 import '../../../support/hilody_ui_finders.dart' show byEnabledState;
+import '../support/chat_list_harness.dart';
 import '../support/chat_ui_support.dart';
 import 'composer_harness.dart';
 
@@ -463,7 +467,7 @@ void main() {
       await tester.tap(find.byTooltip('Send'));
       await tester.pump();
       expect(find.text('The content is too long to send'), findsOneWidget);
-      expect(find.text('Send short'), findsOneWidget);
+      expect(find.text('Send shorter'), findsOneWidget);
     });
 
     testWidgets('× on the oversize card keeps the text', (tester) async {
@@ -477,6 +481,97 @@ void main() {
       expect(find.text('The queue is too long to send'), findsNothing);
       expect(setup.controller.text, 'Clean {{queue}}');
       expect(setup.sends, hasLength(1));
+    });
+
+    Future<ComposerSetup> refused(WidgetTester tester) async {
+      final setup = await pumpComposer(tester, size: const Size(400, 800));
+      setup.session.sendResult = const SendOversize([AiVariable.queue]);
+      await typeInComposer(tester, 'Clean {{queue}}');
+      await tester.tap(find.byTooltip('Send'));
+      await tester.pumpAndSettle();
+      return setup;
+    }
+
+    final card = find.text('The queue is too long to send');
+
+    testWidgets('a swipe past a quarter closes the card, keeps the text', (
+      tester,
+    ) async {
+      final setup = await refused(tester);
+      await tester.drag(card, const Offset(-150, 0));
+      await tester.pumpAndSettle();
+      expect(card, findsNothing);
+      expect(setup.controller.text, 'Clean {{queue}}');
+      expect(setup.sends, hasLength(1));
+    });
+
+    testWidgets('a fling closes the card', (tester) async {
+      await refused(tester);
+      await tester.fling(card, const Offset(60, 0), 1500);
+      await tester.pumpAndSettle();
+      expect(card, findsNothing);
+    });
+
+    testWidgets('the same refusal again during the slide shows its card', (
+      tester,
+    ) async {
+      final setup = await refused(tester);
+      final left = tester.getTopLeft(card).dx;
+      await tester.drag(card, const Offset(-150, 0));
+      await tester.pump(const Duration(milliseconds: 40));
+      setup.container
+          .read(composerSendNoticeProvider.notifier)
+          // ignore: prefer_const_constructors, a const would be the same note.
+          .set(NoticeOversize([AiVariable.queue]));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(card).dx, left);
+    });
+
+    testWidgets('a short swipe leaves the card', (tester) async {
+      await refused(tester);
+      await tester.timedDrag(
+        card,
+        const Offset(60, 0),
+        const Duration(seconds: 1),
+      );
+      await tester.pumpAndSettle();
+      expect(card, findsOneWidget);
+    });
+
+    testWidgets('a card without × does not move', (tester) async {
+      await pumpComposer(
+        tester,
+        size: const Size(400, 800),
+        readiness: const ChatNeedsKey(),
+      );
+      await tester.pumpAndSettle();
+      final text = find.text('Claude needs an API key');
+      final left = tester.getTopLeft(text).dx;
+      final gesture = await tester.startGesture(tester.getCenter(text));
+      await gesture.moveBy(const Offset(40, 0));
+      await gesture.moveBy(const Offset(110, 0));
+      await tester.pump();
+      expect(tester.getTopLeft(text).dx, left);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(text, findsOneWidget);
+    });
+
+    testWidgets('the box has the button corner, folded and open', (
+      tester,
+    ) async {
+      await pumpComposer(tester, size: const Size(400, 800));
+      final box = find.byWidgetPredicate(
+        (w) =>
+            w is DecoratedBox &&
+            w.decoration is BoxDecoration &&
+            (w.decoration as BoxDecoration).borderRadius == KRadius.sm,
+      );
+      expect(box, findsOneWidget);
+      final folded = tester.getSize(box).height;
+      await focusComposer(tester);
+      expect(box, findsOneWidget);
+      expect(tester.getSize(box).height, greaterThan(folded));
     });
 
     testWidgets('a failed send is sent again from the card', (tester) async {
@@ -692,6 +787,302 @@ void main() {
           tester.getBottomLeft(find.text('Claude needs an API key')).dy,
         ),
       );
+    });
+
+    testWidgets('200 % text: Send is reachable with six lines in a short '
+        'chat', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpChatList(tester, size: const Size(360, 320));
+      await tester.enterText(find.byType(TextField), 'a\nb\nc\nd\ne\nf');
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byTooltip('Send').hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('a short chat shows every chip row above a one-line field', (
+      tester,
+    ) async {
+      final setup = await pumpChatList(tester, size: const Size(360, 460));
+      final attachments = setup.container.read(
+        chatAttachmentsProvider.notifier,
+      );
+      for (final name in ['One', 'Two', 'Three', 'Four']) {
+        attachments.attach(
+          ChipPart(
+            kind: ChipKind.playlist,
+            ref: name,
+            label: 'A rather long playlist name $name',
+          ),
+        );
+      }
+      await tester.pumpAndSettle();
+      final chips = tester.state<ScrollableState>(
+        find
+            .ancestor(
+              of: find.byType(ContextChips),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(chips.position.viewportDimension, greaterThan(100));
+      expect(chips.position.maxScrollExtent, 0);
+    });
+
+    // What a sideways phone with the keyboard open leaves the composer, and
+    // a desktop panel as low.
+    for (final (width, height) in [
+      (800.0, 60.0),
+      (800.0, 70.0),
+      (1280.0, 70.0),
+    ]) {
+      for (final scale in [1.0, 2.0]) {
+        for (final messages in [false, true]) {
+          testWidgets(
+            'a very low window keeps one live line: $width × $height, '
+            'text ×$scale, ${messages ? 'with' : 'no'} messages',
+            (tester) async {
+              tester.platformDispatcher.textScaleFactorTestValue = scale;
+              addTearDown(
+                tester.platformDispatcher.clearTextScaleFactorTestValue,
+              );
+              final setup = await pumpChatList(tester, size: Size(width, 800));
+              setup.container
+                  .read(fakeChatBindingProvider.notifier)
+                  .set(installId: 'p1', model: 'm1');
+              setup.container
+                  .read(fakeChatReadinessProvider.notifier)
+                  .set(const ChatReady());
+              if (messages) {
+                await setup.setMessages(tester, [
+                  chatMessage(1, role: AiMessageRole.user),
+                  chatMessage(2),
+                ]);
+              }
+              setup.container
+                  .read(chatAttachmentsProvider.notifier)
+                  .attach(const ChipPart(kind: ChipKind.nowPlaying));
+              await tester.pumpAndSettle();
+              await tester.enterText(find.byType(TextField), 'hello');
+              await tester.pumpAndSettle();
+              final field = tester.widget<TextField>(find.byType(TextField));
+              const selection = TextSelection(baseOffset: 1, extentOffset: 3);
+              field.controller!.selection = selection;
+              final chips = find.descendant(
+                of: find.byType(Composer),
+                matching: find.byType(PromptChips),
+              );
+              expect(chips, messages ? findsOneWidget : findsNothing);
+
+              tester.view.physicalSize = Size(width, height);
+              await tester.pump();
+              expect(tester.takeException(), isNull);
+              expect(chips, findsNothing);
+              expect(find.byType(ContextChips), findsNothing);
+              // One line of bodyMedium (14 / 20) at the text size.
+              expect(
+                tester.getSize(find.byType(EditableText)).height,
+                greaterThanOrEqualTo(20 * scale - 0.5),
+              );
+              expect(find.byType(EditableText).hitTestable(), findsOneWidget);
+              expect(field.focusNode!.hasFocus, isTrue);
+              expect(field.controller!.selection, selection);
+
+              setup.session.setTurn(TurnState.streaming);
+              await tester.pump();
+              expect(find.byTooltip('Stop').hitTestable(), findsOneWidget);
+              setup.session.setTurn(TurnState.idle);
+              await tester.pump();
+
+              tester.view.physicalSize = Size(width, 800);
+              await tester.pump();
+              expect(find.byType(ContextChips), findsOneWidget);
+              expect(chips, messages ? findsOneWidget : findsNothing);
+              expect(optionsButton, findsOneWidget);
+              expect(field.focusNode!.hasFocus, isTrue);
+              expect(field.controller!.text, 'hello');
+              expect(field.controller!.selection, selection);
+
+              tester.view.physicalSize = Size(width, height);
+              await tester.pump();
+              await tester.tap(find.byTooltip('Send').hitTestable());
+              await tester.pump();
+              expect(tester.takeException(), isNull);
+              expect(setup.session.calls.where((c) => c.startsWith('send')), [
+                'send hello',
+              ]);
+            },
+          );
+        }
+      }
+    }
+
+    testWidgets('a refused send in a very low window closes the keyboard, so '
+        'its card shows', (tester) async {
+      final setup = await pumpChatList(tester, size: const Size(800, 360));
+      setup.container
+          .read(fakeChatBindingProvider.notifier)
+          .set(installId: 'p1', model: 'm1');
+      setup.container
+          .read(fakeChatReadinessProvider.notifier)
+          .set(const ChatReady());
+      await tester.enterText(find.byType(TextField), 'hello');
+      tester.view.viewInsets = const FakeViewPadding(bottom: 290);
+      await tester.pumpAndSettle();
+      final focus = tester.widget<TextField>(find.byType(TextField)).focusNode!;
+
+      // Busy: refused without a card, the keyboard stays.
+      setup.session.sendResult = const SendBusy();
+      await tester.tap(find.byTooltip('Send').hitTestable());
+      await tester.pump();
+      expect(focus.hasFocus, isTrue);
+
+      setup.session.sendResult = const SendOversize([AiVariable.queue]);
+      await tester.tap(find.byTooltip('Send').hitTestable());
+      await tester.pump();
+      expect(focus.hasFocus, isFalse);
+      // The keyboard goes with the focus.
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
+      expect(byIconButton('Dismiss').hitTestable(), findsOneWidget);
+      expect(find.text('hello'), findsOneWidget);
+
+      // Busy again with that card still up and cut short: the keyboard stays.
+      setup.session.sendResult = const SendBusy();
+      focus.requestFocus();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 290);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Send').hitTestable());
+      await tester.pump();
+      expect(focus.hasFocus, isTrue);
+    });
+
+    // [height] is what the chat keeps above the keyboard.
+    Future<TextField> refusedOverKeyboard(
+      WidgetTester tester, {
+      required double width,
+      required double height,
+      double scale = 1,
+      String text = 'hello',
+      bool again = false,
+    }) async {
+      // Tall enough that closing it gives every card below its whole height.
+      const keyboard = 360.0;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final list = await pumpChatList(tester, size: Size(width, 1000));
+      list.container
+          .read(fakeChatBindingProvider.notifier)
+          .set(installId: 'p1', model: 'm1');
+      list.container
+          .read(fakeChatReadinessProvider.notifier)
+          .set(const ChatReady());
+      await tester.enterText(find.byType(TextField), text);
+      final field = tester.widget<TextField>(find.byType(TextField));
+      const selection = TextSelection(baseOffset: 1, extentOffset: 3);
+      field.controller!.selection = selection;
+      list.session.sendResult = const SendOversize([AiVariable.queue]);
+      Future<void> send() async {
+        tester.view.physicalSize = Size(width, height + keyboard);
+        tester.view.viewInsets = const FakeViewPadding(bottom: keyboard);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Send').hitTestable());
+        await tester.pump();
+      }
+
+      await send();
+      if (again) {
+        // The card is still there; the keyboard comes back over it.
+        tester.view.viewInsets = FakeViewPadding.zero;
+        await tester.pumpAndSettle();
+        field.focusNode!.requestFocus();
+        await tester.pump();
+        await send();
+      }
+      return field;
+    }
+
+    void expectWholeCard(WidgetTester tester) {
+      final card = find.byType(ChatNoticeCard);
+      final scroll = tester.state<ScrollableState>(
+        find.descendant(of: card, matching: find.byType(Scrollable)),
+      );
+      expect(scroll.position.maxScrollExtent, 0);
+      expect(
+        find
+            .descendant(of: card, matching: find.byType(Text))
+            .first
+            .hitTestable(),
+        findsOneWidget,
+      );
+      expect(byIconButton('Dismiss').hitTestable(), findsOneWidget);
+    }
+
+    for (final (width, height, scale, text, again) in [
+      (800.0, 128.0, 1.0, 'hello', false),
+      (800.0, 128.0, 1.0, 'hello', true),
+      (800.0, 160.0, 1.0, 'a\nb\nc', false),
+      (360.0, 300.0, 2.0, 'a\nb\nc\nd\ne\nf', false),
+    ]) {
+      testWidgets('a card cut short closes the keyboard: $width × $height, '
+          'text ×$scale, ${text.split('\n').length} lines'
+          '${again ? ', refused again' : ''}', (tester) async {
+        final field = await refusedOverKeyboard(
+          tester,
+          width: width,
+          height: height,
+          scale: scale,
+          text: text,
+          again: again,
+        );
+        expect(field.focusNode!.hasFocus, isFalse);
+        // The keyboard goes with the focus.
+        tester.view.viewInsets = FakeViewPadding.zero;
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expectWholeCard(tester);
+        expect(field.controller!.text, text);
+        expect(
+          field.controller!.selection,
+          const TextSelection(baseOffset: 1, extentOffset: 3),
+        );
+      });
+    }
+
+    testWidgets('a card that fits keeps the keyboard', (tester) async {
+      final field = await refusedOverKeyboard(tester, width: 800, height: 500);
+      await tester.pumpAndSettle();
+      expect(field.focusNode!.hasFocus, isTrue);
+      expectWholeCard(tester);
+    });
+
+    testWidgets('the prompt chips step aside when their row does not fit above '
+        'the open box', (tester) async {
+      final setup = await pumpChatList(tester, size: const Size(800, 800));
+      setup.container
+          .read(fakeChatBindingProvider.notifier)
+          .set(installId: 'p1', model: 'm1');
+      setup.container
+          .read(fakeChatReadinessProvider.notifier)
+          .set(const ChatReady());
+      await setup.setMessages(tester, [
+        chatMessage(1, role: AiMessageRole.user),
+        chatMessage(2),
+      ]);
+      // A box in use: an idle one folds and drops the chips anyway.
+      await tester.enterText(find.byType(TextField), 'hello');
+      await tester.pumpAndSettle();
+      final chips = find.descendant(
+        of: find.byType(Composer),
+        matching: find.byType(PromptChips),
+      );
+      expect(chips, findsOneWidget);
+      tester.view.physicalSize = const Size(800, 130);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(chips, findsNothing);
+      // Still the open box, not the one-line form.
+      expect(optionsButton, findsOneWidget);
     });
 
     testWidgets('a suggested chip attaches on tap and its × removes it', (

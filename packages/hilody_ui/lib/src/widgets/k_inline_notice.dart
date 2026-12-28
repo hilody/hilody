@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../icons/k_icons.dart';
@@ -194,8 +196,19 @@ class KInlineNotice extends StatelessWidget {
         : tone == KInlineNoticeTone.error
         ? scheme.error
         : scheme.primary;
+    // The icon's centre sits on the centre of the first line, at any text size.
+    final line = TextPainter(
+      text: TextSpan(
+        text: ' ',
+        style: DefaultTextStyle.of(context).style.merge(textTheme),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final iconTop = math.max(0.0, KSpace.x3 + (line.height - KIconSize.md) / 2);
+    line.dispose();
     final iconWidget = Padding(
-      padding: const EdgeInsets.only(top: KSpace.x2),
+      padding: EdgeInsets.only(top: iconTop),
       child: Icon(icon, size: KIconSize.md, color: iconColor),
     );
     final text = Padding(

@@ -99,7 +99,7 @@ void main() {
     final card = tester.getRect(
       find
           .ancestor(
-            of: find.text(l10n.aiChatGuideCloudAction),
+            of: find.text(l10n.aiChatGuideCloudActionShort),
             matching: find.byType(DecoratedBox),
           )
           .last,
@@ -115,7 +115,7 @@ void main() {
     expect(title.top, greaterThan(0));
     final action = tester.getRect(
       find.ancestor(
-        of: find.text(l10n.aiChatGuideCloudAction),
+        of: find.text(l10n.aiChatGuideCloudActionShort),
         matching: find.byType(FilledButton),
       ),
     );

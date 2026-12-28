@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
+import 'package:hilody_ui/hilody_ui.dart' show sessionMayRemain;
 import 'package:logging/logging.dart';
 
 import '../../../database/database.dart';
@@ -264,7 +265,8 @@ class CloudAccountRepository {
   /// Stores the account of a sign-in that the source of [kind] has just made
   /// itself; [auth] is its new session. The repository owns that session from
   /// here: it is kept, or signed out at the server, whatever the answer or the
-  /// error. [AlreadyAdded] when the account is here and still signed in; the
+  /// error; when that sign out is not sure to have worked, [sessionMayRemain]
+  /// holds true for [auth]. [AlreadyAdded] when the account is here and still signed in; the
   /// session it uses is not touched. One that needs a new sign-in takes this
   /// one and answers [Added].
   ///
@@ -297,7 +299,10 @@ class CloudAccountRepository {
     CancelToken? cancel,
   }) async {
     final row = await accounts.find(uid);
-    if (row == null) throw StateError('Unknown cloud account');
+    if (row == null) {
+      sessionMayRemain[auth] = true;
+      throw StateError('Unknown cloud account');
+    }
     final result = await _keepSignIn(
       connections.source(row.source.kind),
       auth,
@@ -372,13 +377,13 @@ class CloudAccountRepository {
     }
     var session = auth;
     var kept = false;
-    var checkRuns = false;
+    // Whether the sign out that waits for a check ended the session.
+    Future<bool>? ending;
     // The request or the close may still run, and one session must not have two
     // connections: sign out once this one has closed.
     void signOutAfter(Future<void> closed, Map<String, Object?> ended) {
-      checkRuns = true;
       connections.handedIn[handIn] = null;
-      unawaited(closed.then((_) => _signOutSession(source.kind, ended)));
+      ending = closed.then((_) => _signOutSession(source.kind, ended));
     }
 
     try {
@@ -483,24 +488,30 @@ class CloudAccountRepository {
       }
       return Added(uid);
     } finally {
-      if (!kept && !checkRuns) {
+      if (!kept) {
         connections.handedIn[handIn] = null;
-        await _signOutSession(source.kind, session);
+        // A check that does not close in time leaves the answer unknown.
+        final ended =
+            await (ending?.timeout(limit, onTimeout: () => false) ??
+                _signOutSession(source.kind, session));
+        if (!ended) sessionMayRemain[auth] = true;
       }
     }
   }
 
-  /// Ends a session that is not kept: nothing else ever can. Best effort.
-  Future<void> _signOutSession(String kind, Map<String, Object?> auth) async {
+  /// Ends a session that is not kept: nothing else ever can. Best effort; false
+  /// when it may still be alive.
+  Future<bool> _signOutSession(String kind, Map<String, Object?> auth) async {
     try {
       final provider = connections.openCheck(
         kind,
         root: _normalized(connections.source(kind), ''),
         storedAuth: auth,
       );
-      await _signOut(provider);
+      return await _signOut(provider);
     } on Object catch (e) {
       _log.warning('cloud sign out failed (${e.runtimeType})');
+      return false;
     }
   }
 
