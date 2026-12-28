@@ -8997,13 +8997,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Each line is a station. The train reaches the next one as the next line starts.';
 
   @override
-  String get lyricsStyleCode => 'Code';
-
-  @override
-  String get lyricsStyleCodeDesc =>
-      'Each line is a line of code, typed as it is sung.';
-
-  @override
   String get lyricsStyleDialog => 'Game dialog';
 
   @override
@@ -9269,6 +9262,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get lyricsSettingsAlignLeftStyle =>
       'This lyrics style always starts at the left.';
+
+  @override
+  String get lyricsSettingsAlignSkin => 'This skin aligns the lyrics itself.';
 
   @override
   String get lyricsSettingsAlign => 'Lyrics alignment';
@@ -17885,6 +17881,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String skinsWarnUnknownValue(String path, String fallback) {
     return '$path: unknown value, $fallback';
+  }
+
+  @override
+  String skinsWarnWrongCombination(String path) {
+    return '$path: does not work with the other keys of this skin, left out';
   }
 
   @override

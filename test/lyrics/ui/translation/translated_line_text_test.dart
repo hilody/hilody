@@ -74,6 +74,8 @@ Future<void> _pumpSwept(
             position: current ? position : null,
             unsung: lyricUnsung,
             sung: _sung,
+            atOnce: false,
+            mark: null,
           ),
           textAlign: TextAlign.start,
           duration: Duration.zero,

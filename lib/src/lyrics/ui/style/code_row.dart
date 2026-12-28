@@ -35,7 +35,10 @@ import 'code_gap.dart';
 import 'code_ground.dart';
 import 'code_skin.dart';
 import 'lyric_rows.dart';
+import 'lyrics_skin_paint.dart';
 import 'lyrics_style_look.dart';
+import 'lyrics_word_mark.dart';
+import 'when_passed.dart';
 
 export 'code_font.dart' show codeFontFamily;
 export 'code_gap.dart' show codeGapCaretKey, codeGapKey;
@@ -177,7 +180,7 @@ class CodeRow extends ConsumerStatefulWidget {
     this.onCaret,
     this.pressable = true,
     this.awake = true,
-    this.drawing = const CodeDrawing(),
+    required this.drawing,
   });
 
   /// What a skin changes.
@@ -218,7 +221,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
 
   bool get _current => _parts.phase == LyricPhase.current;
 
-  LyricsCode get _code => widget.drawing.code;
+  LyricsList get _list => widget.drawing.list;
   CodeFace get _face => widget.drawing.face;
 
   @override
@@ -257,8 +260,13 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     final blink = _blinkNow(context);
     final changes = Listenable.merge([_parts.active, ?browsing]);
     bool browsed() => (browsing?.value ?? KLocateSide.none) != KLocateSide.none;
-    // A line nobody has sung yet is laid out whole and not shown.
-    final upcoming = _parts.phase == LyricPhase.upcoming;
+    // A line nobody has sung yet, or a sung one the skin hides, is laid out
+    // whole and not shown.
+    final upcoming =
+        _parts.phase == LyricPhase.upcoming &&
+        _list.upcoming == LyricsOtherLines.hide;
+    final gone =
+        _parts.phase == LyricPhase.past && _list.past == LyricsOtherLines.hide;
 
     Widget faded(Widget statement) {
       if (!widget.pressable) {
@@ -269,7 +277,9 @@ class _CodeRowState extends ConsumerState<CodeRow> {
         child: statement,
         builder: (context, child) {
           var opacity = _opacity(browsed());
-          if ((_hovered || _pressed) && !upcoming && opacity < _browsed) {
+          if ((_hovered || _pressed) &&
+              !(upcoming || gone) &&
+              opacity < _browsed) {
             opacity = _browsed;
           }
           return AnimatedOpacity(
@@ -297,7 +307,12 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     );
 
     // Built once here: a line change only turns the opacity of its words.
+    final colorScheme = Theme.of(context).colorScheme;
     Widget content = KGroundAccent(
+      // A skin without a ground of its own still colours the caret and bar.
+      seed: widget.drawing.palette(colorScheme) == null
+          ? lyricsSkinPrimary(widget.drawing.skin, colorScheme)
+          : null,
       builder: (context, ground) {
         final scheme = Theme.of(context).colorScheme;
         final skin = widget.drawing.palette(scheme);
@@ -309,7 +324,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
           phase: _parts.phase,
           dim: _parts.dim,
           skin: skin,
-          marker: _code.activeLine == CodeActiveLine.marker,
+          marker: _list.activeLine == CodeActiveLine.marker,
         );
         Widget written(BuildContext context, CodeColors colors) =>
             _content(context, accent, skin, colors, blink, faded);
@@ -346,28 +361,29 @@ class _CodeRowState extends ConsumerState<CodeRow> {
               // A line nobody can see takes no tap; a screen reader's still
               // does.
               builder: (context, child) => InkWell(
-                onTap: !upcoming || browsed() ? _parts.onTap : null,
+                onTap: !(upcoming || gone) || browsed() ? _parts.onTap : null,
                 excludeFromSemantics: true,
                 hoverColor: onSurface.withValues(alpha: .08),
                 highlightColor: onSurface.withValues(alpha: .16),
                 onHover: (on) => setState(() => _hovered = on),
                 onHighlightChanged: (on) => setState(() => _pressed = on),
                 onFocusChange: (on) => setState(() => _focused = on),
-                child: DecoratedBox(
-                  position: DecorationPosition.foreground,
-                  decoration: BoxDecoration(
-                    border: _focused
-                        ? Border.all(
-                            color:
-                                widget.drawing
-                                    .palette(Theme.of(context).colorScheme)
-                                    ?.accent ??
-                                Theme.of(context).colorScheme.primary,
-                            width: 2,
-                          )
-                        : null,
+                child: lyricsSkinTrack(
+                  widget.drawing.skin,
+                  (context, scheme) => DecoratedBox(
+                    position: DecorationPosition.foreground,
+                    decoration: BoxDecoration(
+                      border: _focused
+                          ? Border.all(
+                              color:
+                                  widget.drawing.palette(scheme)?.accent ??
+                                  scheme.primary,
+                              width: 2,
+                            )
+                          : null,
+                    ),
+                    child: child,
                   ),
-                  child: child,
                 ),
               ),
             ),
@@ -380,11 +396,17 @@ class _CodeRowState extends ConsumerState<CodeRow> {
   double _opacity(bool browsed) {
     final distance = _parts.active.value - _parts.index;
     if (distance == 0) return 1;
-    if (distance < 0) return browsed ? _browsed : 0;
+    if (!browsed) {
+      final hidden = distance < 0 ? _list.upcoming : _list.past;
+      if (hidden == LyricsOtherLines.hide) return 0;
+    } else if (distance < 0) {
+      return _browsed;
+    }
     final set = switch (_parts.dim) {
       LyricsDim.off => 1.0,
       LyricsDim.strong => codeFaintest,
-      LyricsDim.light => _fadeLight[distance.clamp(0, _fadeLight.length - 1)],
+      LyricsDim.light =>
+        _fadeLight[distance.abs().clamp(0, _fadeLight.length - 1)],
     };
     // A skin's colours may not take as much fading as the theme's.
     final floor = widget.drawing
@@ -411,7 +433,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     final base = theme.textTheme.bodyLarge!;
     final app = base.fontFamily;
     final style = TextStyle(
-      fontFamily: _face.family,
+      fontFamily: _face.family ?? app,
       fontFamilyFallback: [?app],
       letterSpacing: 0,
       fontWeight: FontWeight.w400,
@@ -435,9 +457,9 @@ class _CodeRowState extends ConsumerState<CodeRow> {
       _commentMin,
       double.infinity,
     );
-    final numbered = !big && _code.numbers;
+    final numbered = !big && _list.numbers;
     // Ruled paper: every part of a row is as tall as one line of its words.
-    final step = _code.texture == CodeTexture.ruled && skin?.pattern != null
+    final step = _list.texture == CodeTexture.ruled && skin?.pattern != null
         ? scaler.scale(_parts.size * _face.scale) * _face.rowHeight
         : null;
     var padding = numbered
@@ -533,7 +555,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
         ? accent.withValues(alpha: codeBandAlpha)
         : skin.line;
     final bar = Border(left: BorderSide(color: accent, width: 3));
-    final active = _code.activeLine;
+    final active = _list.activeLine;
     if (step != null) {
       row = CustomPaint(
         painter: CodeRuledPainter(
@@ -545,7 +567,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
         child: row,
       );
     }
-    if (active == CodeActiveLine.pill) {
+    if (active == CodeActiveLine.fill) {
       return Stack(
         children: [
           Positioned.fill(
@@ -570,11 +592,11 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     }
     return DecoratedBox(
       key: codeRowKey,
-      decoration: !_current
+      decoration: !_current || active == CodeActiveLine.none
           ? const BoxDecoration()
           : switch (active) {
               CodeActiveLine.marker => BoxDecoration(border: bar),
-              CodeActiveLine.none => BoxDecoration(
+              CodeActiveLine.fade => BoxDecoration(
                 gradient: fill == null
                     ? null
                     : LinearGradient(colors: [fill, fill.withValues(alpha: 0)]),
@@ -613,7 +635,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
                 style: comment,
                 accent: accent,
                 caret: blink,
-                comment: _code.comment,
+                comment: _list.comment,
               ),
             ),
     );
@@ -650,7 +672,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     );
     // The call goes by the words as sung, whatever is shown for them.
     final call = codeFunction(_parts.line.text, widget.drawing.functions);
-    final statement = _code.statement;
+    final statement = _list.statement;
     final reading = _parts.reading;
     final translation = _parts.translation;
     final translated = translation?.text;
@@ -696,10 +718,14 @@ class _CodeRowState extends ConsumerState<CodeRow> {
         ? null
         : kRollStrut(face, deckRow, MediaQuery.textScalerOf(context));
     // A marker lies behind the words alone, and shows as far as they are typed.
-    final marker = _current && _code.activeLine == CodeActiveLine.marker
+    final marker = _current && _list.activeLine == CodeActiveLine.marker
         ? skin?.line
         : null;
-    final unmarked = marker == null ? null : Colors.transparent;
+    // With a marked word the same marker is a bar behind the letters, where the
+    // tint of the word does not reach it.
+    final behind = _list.activeWord == null ? null : marker;
+    final inked = behind == null ? marker : null;
+    final unmarked = inked == null ? null : Colors.transparent;
     final quote = style.copyWith(
       fontSize: lyric.fontSize,
       height: _face.rowHeight,
@@ -744,37 +770,74 @@ class _CodeRowState extends ConsumerState<CodeRow> {
         ruby.isNotEmpty ||
         statement.close.length + statement.tail.length > 4;
     final ending = own ? statement.close : '${statement.close}$close';
-    final spans = lyricTypedSpans('$text$ending', words, ruby: ruby);
+    // With animations off nothing is typed; a marked word still follows the
+    // voice, so the clock runs over words that are all there.
+    final calm = MediaQuery.disableAnimationsOf(context);
+    final spans = lyricTypedSpans(
+      '$text$ending',
+      calm ? const [] : words,
+      ruby: ruby,
+    );
     final hint = !still && ref.watch(lyricsHintProvider);
     // The row that closes a statement of its own row is typed when the last
     // word ends, and the caret goes there with it.
     final end = spans.isEmpty ? Duration.zero : spans.last.end;
-    final timed =
-        words.isNotEmpty &&
-        _parts.clock != null &&
-        !MediaQuery.disableAnimationsOf(context);
-    final caretImage = CodeArtScope.of(context, _code.caretImage);
+    final clocked = words.isNotEmpty && _parts.clock != null;
+    final timed = clocked && !calm;
+    final caretImage = CodeArtScope.of(context, _list.caretImage);
+    // What the sung line paints under its words.
+    final under = switch (_list.activeLine) {
+      CodeActiveLine.none => null,
+      CodeActiveLine.marker => skin?.line,
+      _ => skin == null ? accent.withValues(alpha: codeBandAlpha) : skin.line,
+    };
+    final scheme = Theme.of(context).colorScheme;
+    KSweepMark? wordMark(List<Color> grounds) => !clocked || !_current
+        ? null
+        : lyricsWordMark(
+            _list.activeWord,
+            scheme,
+            text: colors.words,
+            accent: accent,
+            grounds: [
+              ...grounds,
+              if (under != null)
+                for (final ground in grounds) Color.alphaBlend(under, ground),
+            ],
+            unsung: hint || _list.upcoming == LyricsOtherLines.dim
+                ? codeHintUnsung
+                : 0,
+          );
     Widget swept(
       Widget child, {
       required List<KSweepSpan> spans,
       List<KRubySpan> ruby = const [],
       bool closing = false,
+      bool sentence = false,
+      KSweepMark? mark,
     }) => KTextSweep(
       // Anew as it becomes the sung one, so its dimming is there at once.
       key: ValueKey(_current),
       spans: spans,
       position: _current ? _parts.clock : null,
-      unsung: hint ? codeHintUnsung : 0,
+      unsung: hint || _list.upcoming == LyricsOtherLines.dim
+          ? codeHintUnsung
+          : 0,
       ruby: ruby,
+      behind: sentence ? behind : null,
+      // As the marker without a marked word: typed, and under the words alone.
+      behindSwept: true,
+      behindTail: ending.length,
+      mark: mark?.on(lyricSweepSpans(words)),
       caret: blink == null
           ? null
           : codeCaret(
               blink,
               accent,
-              shape: _code.caret,
+              shape: _list.caret,
               image: caretImage,
               fontSize: MediaQuery.textScalerOf(context).scale(lyric.fontSize!),
-              clock: _parts.clock,
+              clock: calm ? null : _parts.clock,
               end: own && close.isNotEmpty ? end : null,
               closing: closing,
               moved: (sweep, cell) {
@@ -802,7 +865,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
       children: [
         TextSpan(
           text: text,
-          style: TextStyle(backgroundColor: marker),
+          style: TextStyle(backgroundColor: inked),
         ),
         closingQuote,
         if (!own)
@@ -812,15 +875,17 @@ class _CodeRowState extends ConsumerState<CodeRow> {
           ),
       ],
     );
-    Widget written(TextStyle words) => swept(
+    Widget marked(TextStyle lettering, KSweepMark? mark) => swept(
+      sentence: true,
       spans: spans,
       ruby: ruby,
+      mark: mark,
       ruby.isNotEmpty
           ? KRubyText(
               text,
               spans: ruby,
               strutStyle: strut,
-              style: words.copyWith(backgroundColor: marker),
+              style: lettering.copyWith(backgroundColor: inked),
               readingScale: _parts.readingSize.lineScale / _face.scale,
               rubyColor: colors.code,
               locale: _parts.locale,
@@ -828,17 +893,27 @@ class _CodeRowState extends ConsumerState<CodeRow> {
               trailing: closingQuote,
             )
           : Text.rich(
-              TextSpan(style: words, children: sentence.children),
+              TextSpan(style: lettering, children: sentence.children),
               strutStyle: strut,
               locale: _parts.locale,
               textDirection: direction,
             ),
     );
+    Widget written(TextStyle lettering) {
+      if (_list.activeWord == null) return marked(lettering, null);
+      // A skin paints its own ground, so the cover's changes nothing.
+      if (skin != null) return marked(lettering, wordMark(skin.measured));
+      return KGroundColors<KSweepMark?>(
+        resolve: wordMark,
+        builder: (_, mark) => marked(lettering, mark),
+      );
+    }
+
     // A glow reaches past the letters, where the sweep would cut it and show
     // what is not typed yet: it comes on once the line is typed to its end.
     // A shadow moves nothing.
-    final sung = _current && _code.glow > 0
-        ? _WhenTyped(
+    final sung = _current && _list.glow > 0
+        ? WhenPassed(
             clock: timed ? _parts.clock : null,
             end: end,
             builder: (typed) => written(
@@ -847,7 +922,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
                       shadows: [
                         Shadow(
                           color: accent.withValues(alpha: .6),
-                          blurRadius: _code.glow * 2,
+                          blurRadius: _list.glow * 2,
                         ),
                       ],
                     )
@@ -896,7 +971,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     // Where the last row ends, from the whole line: the picture is laid over
     // it, so nothing moves when it comes. Not on the card's sung line.
     double? after;
-    if (_code.pictures.isNotEmpty &&
+    if (_list.pictures.isNotEmpty &&
         !big &&
         !rtl &&
         _parts.phase != LyricPhase.upcoming &&
@@ -925,7 +1000,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
                 width: codeArtBox,
                 height: codeArtBox,
                 // With the line typed to its end.
-                child: _WhenTyped(
+                child: WhenPassed(
                   clock: _current && timed ? _parts.clock : null,
                   end: end,
                   builder: (typed) => typed
@@ -998,9 +1073,9 @@ class _CodeRowState extends ConsumerState<CodeRow> {
               : step / MediaQuery.textScalerOf(context).scale(commentAt(ratio)),
         ),
         children: [
-          TextSpan(text: _code.comment.before),
+          TextSpan(text: _list.comment.before),
           TextSpan(text: text),
-          TextSpan(text: _code.comment.after),
+          TextSpan(text: _list.comment.after),
         ],
       ),
       // Under right to left words they stand on their side.
@@ -1130,7 +1205,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
   /// The picture of this line: about one line in three has one, always the
   /// same one.
   ui.Image? _picture(BuildContext context) {
-    final pictures = _code.pictures;
+    final pictures = _list.pictures;
     final hash = codeHash(_parts.line.text) >> 5;
     return hash % 3 != 0
         ? null
@@ -1139,7 +1214,7 @@ class _CodeRowState extends ConsumerState<CodeRow> {
 
   /// [child] with the indent guide of the block it is in, [x] from its left.
   Widget _guided(CodePalette? skin, Widget child, {required double x}) =>
-      _code.texture == CodeTexture.guides && skin?.pattern != null
+      _list.texture == CodeTexture.guides && skin?.pattern != null
       ? CustomPaint(
           painter: CodeGuidePainter(x: x, colour: skin!.pattern!),
           child: child,
@@ -1170,56 +1245,4 @@ class _CodeRowState extends ConsumerState<CodeRow> {
     painter.dispose();
     return width;
   }
-}
-
-/// Builds with whether [clock] has passed [end], again only when that turns;
-/// without a clock the line is there whole.
-class _WhenTyped extends StatefulWidget {
-  const _WhenTyped({
-    required this.clock,
-    required this.end,
-    required this.builder,
-  });
-
-  final ValueListenable<Duration>? clock;
-  final Duration end;
-  final Widget Function(bool typed) builder;
-
-  @override
-  State<_WhenTyped> createState() => _WhenTypedState();
-}
-
-class _WhenTypedState extends State<_WhenTyped> {
-  late bool _typed = _now;
-
-  bool get _now => (widget.clock?.value ?? widget.end) >= widget.end;
-
-  void _tick() {
-    if (_now != _typed) setState(() => _typed = _now);
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    widget.clock?.addListener(_tick);
-  }
-
-  @override
-  void didUpdateWidget(_WhenTyped oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.clock != widget.clock) {
-      oldWidget.clock?.removeListener(_tick);
-      widget.clock?.addListener(_tick);
-    }
-    _typed = _now;
-  }
-
-  @override
-  void dispose() {
-    widget.clock?.removeListener(_tick);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.builder(_typed);
 }

@@ -22,8 +22,12 @@ const _other = 'skin-00000000000000000000000000000002';
 
 InstalledSkinView _view(String kind) {
   final scene = kind == 'scene'
-      ? ',"rest":"assets/a.png","played":"assets/b.png","tileHeight":360'
+      ? ',"scene":{"rest":"assets/a.png","played":"assets/b.png",'
+            '"tileHeight":360}'
+      : kind == 'code'
+      ? ',"reveal":"type"'
       : '';
+  final wire = kind == 'scene' || kind == 'code' ? 'list' : kind;
   return InstalledSkinView(
     installId: _id,
     id: 'x',
@@ -41,7 +45,7 @@ InstalledSkinView _view(String kind) {
     updatedAt: 1,
     manifest: parseSkinManifest(
       '{"schema":1,"id":"x","version":1,"name":"X","license":"CC0",'
-      '"lyrics":{"kind":"$kind"$scene}}',
+      '"lyrics":{"kind":"$wire"$scene}}',
     ).fold((m) => m.manifest, (e) => throw StateError('$e')),
   );
 }
@@ -113,7 +117,7 @@ void main() {
       ('chat', LyricsStyle.chat, 'Two-sided chat'),
       ('route', LyricsStyle.route, 'Train line'),
       ('scene', LyricsStyle.list, 'List'),
-      ('code', LyricsStyle.code, 'Code'),
+      ('code', LyricsStyle.list, 'List'),
     ]) {
       final c = _container(kind);
       await _choose(c, const SkinLyricsStyle(_id));

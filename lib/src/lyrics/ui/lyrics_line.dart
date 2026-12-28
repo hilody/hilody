@@ -16,6 +16,8 @@ import 'lyrics_text_styles.dart';
 import 'style/code_font.dart' show lyricsFace, lyricsFaceScale;
 import 'style/lyric_rows.dart';
 import 'style/lyrics_style_look.dart';
+import 'style/lyrics_word_paint.dart';
+import 'style/when_passed.dart';
 import 'reading/reading_text_styles.dart';
 import 'translation/line_translation.dart';
 import 'translation/translated_line_text.dart';
@@ -195,14 +197,66 @@ class _LyricsLineState extends State<LyricsLine> {
     _ => widget.line.text,
   };
 
-  /// The text of a line that is not a gap: original alone, with readings,
-  /// and/or with its translation (under or replacing it).
-  Widget _text(
+  /// [_text] with the glow of the style, which comes on once the line is sung
+  /// to its end: earlier the sweep would cut it and show the unsung letters.
+  Widget _glowing(
     BuildContext context,
     TextStyle style,
     bool isCurrent,
     Duration duration,
   ) {
+    final glow = LyricsWordPaint.maybeOf(context)?.glow;
+    if (glow == null) return _text(context, style, isCurrent, duration);
+    return WhenPassed(
+      clock: isCurrent ? widget.clock : null,
+      end: lyricSweepRange(widget.line.words)?.to ?? Duration.zero,
+      builder: (sung) => _text(
+        context,
+        style,
+        isCurrent,
+        duration,
+        shadows: isCurrent && sung ? [glow] : null,
+      ),
+    );
+  }
+
+  /// [_marked] with the mark of the word being sung, held to what the page
+  /// paints. A look that marks words wraps every line, so a line keeps its
+  /// state as it becomes the sung one.
+  Widget _text(
+    BuildContext context,
+    TextStyle style,
+    bool isCurrent,
+    Duration duration, {
+    List<Shadow>? shadows,
+  }) {
+    Widget lined(KSweepMark? mark) =>
+        _marked(context, style, isCurrent, duration, mark, shadows: shadows);
+    if (!widget.look.marksWord) return lined(null);
+    final scheme = Theme.of(context).colorScheme;
+    return KGroundColors<KSweepMark?>(
+      resolve: (grounds) => isCurrent
+          ? widget.look.wordMark(
+              scheme,
+              widget.unsung,
+              grounds: grounds,
+              onLine: true,
+            )
+          : null,
+      builder: (_, mark) => lined(mark),
+    );
+  }
+
+  /// The text of a line that is not a gap: original alone, with readings,
+  /// and/or with its translation (under or replacing it).
+  Widget _marked(
+    BuildContext context,
+    TextStyle style,
+    bool isCurrent,
+    Duration duration,
+    KSweepMark? mark, {
+    List<Shadow>? shadows,
+  }) {
     final scale = widget.look.wordScale;
     // A style may set the words smaller; the rows added to them keep the
     // sizes they have in the list.
@@ -210,6 +264,8 @@ class _LyricsLineState extends State<LyricsLine> {
     final base = scale == 1
         ? style
         : style.copyWith(fontSize: widget.size * face);
+    // The rows added to the words keep their height whatever theirs is.
+    final small = base.copyWith(height: 1.3);
     // A translation that stands apart is not among the words.
     final translation = _reply == null ? widget.translation : null;
     final reading = widget.reading;
@@ -227,6 +283,8 @@ class _LyricsLineState extends State<LyricsLine> {
     if (deck?.rtl ?? false) {
       align = TextAlign.right;
     }
+    final atOnce =
+        widget.look.lightsWholeWords || MediaQuery.disableAnimationsOf(context);
     final LyricSweep? sweep = widget.clock == null || widget.line.words.isEmpty
         ? null
         : (
@@ -234,27 +292,37 @@ class _LyricsLineState extends State<LyricsLine> {
             position: isCurrent ? widget.clock : null,
             unsung: widget.unsung,
             sung: Theme.of(context).colorScheme.onSurface,
+            atOnce: atOnce,
+            mark: mark,
           );
+    final paint = LyricsWordPaint.maybeOf(context);
+    final behind = paint?.behind;
     if (translation == null && reading == null && deck == null) {
       final plain = Text(
         text,
-        style: widget.locale == null ? null : TextStyle(locale: widget.locale),
+        style: widget.locale == null && shadows == null
+            ? null
+            : TextStyle(locale: widget.locale, shadows: shadows),
         locale: widget.locale,
         textDirection: direction,
         textAlign: align,
       );
-      return sweep == null
-          ? plain
-          : sweptText(
-              plain,
-              spans: lyricSweepSpans(sweep.words),
-              position: sweep.position,
-              unsung: sweep.unsung,
-            );
+      return sweptText(
+        plain,
+        spans: sweep == null
+            ? const []
+            : lyricSweepSpans(sweep.words, atOnce: atOnce),
+        mark: sweep == null ? null : mark?.on(lyricSweepSpans(sweep.words)),
+        position: sweep?.position,
+        unsung: widget.unsung,
+        behind: behind,
+      );
     }
     return TranslatedLineText(
       original: text,
       sweep: sweep,
+      behind: behind,
+      shadows: shadows,
       addedSung: Theme.of(added).colorScheme.onSurface,
       originalDirection: direction,
       originalAlign: align,
@@ -264,7 +332,7 @@ class _LyricsLineState extends State<LyricsLine> {
           : _onDeck(
               lyricsTranslationStyle(
                 added,
-                line: base,
+                line: small,
                 current: isCurrent,
                 dim: widget.dim,
                 size: widget.translationSize,
@@ -276,7 +344,7 @@ class _LyricsLineState extends State<LyricsLine> {
           ? null
           : lyricsReplacedOriginalStyle(
               added,
-              line: base,
+              line: small,
               current: isCurrent,
               dim: widget.dim,
               size: widget.translationSize,
@@ -288,7 +356,7 @@ class _LyricsLineState extends State<LyricsLine> {
           : _onDeck(
               lyricsReadingLineStyle(
                 added,
-                line: base,
+                line: small,
                 current: isCurrent,
                 dim: widget.dim,
                 size: widget.readingSize,
@@ -386,6 +454,7 @@ class _LyricsLineState extends State<LyricsLine> {
       current: isCurrent,
       dim: widget.look.wordsDim(widget.dim),
       text: _shown,
+      height: widget.look.rowHeight,
     );
     return AnimatedDefaultTextStyle(
       style: style,
@@ -398,7 +467,7 @@ class _LyricsLineState extends State<LyricsLine> {
               centered: widget.align == LyricsAlign.center,
               label: AppLocalizations.of(context).lyricsGapLabel,
             )
-          : _text(context, style, isCurrent, duration),
+          : _glowing(context, style, isCurrent, duration),
     );
   }
 }

@@ -510,8 +510,8 @@ void main() {
       'playing', (tester) async {
     final item = _item(
       lyrics:
-          '{"kind":"scene","rest":"assets/r.png",'
-          '"played":"assets/p.png","tileHeight":360}',
+          '{"kind":"list","scene":{"rest":"assets/r.png",'
+          '"played":"assets/p.png","tileHeight":360}}',
     );
     final h = await pumpSkinPreview(
       tester,
@@ -592,8 +592,8 @@ void main() {
         _item(
           set: set,
           lyrics:
-              '{"kind":"scene","rest":"assets/r.png",'
-              '"played":"assets/p.png","tileHeight":360}',
+              '{"kind":"list","scene":{"rest":"assets/r.png",'
+              '"played":"assets/p.png","tileHeight":360}}',
         ),
       );
       expect(find.byIcon(KIcons.errorCircle), findsOneWidget);
@@ -644,8 +644,8 @@ void main() {
   testWidgets('the pictures of a scene package hold its scene', (tester) async {
     final manifest = parseSkinManifest(
       '{"schema":1,"id":"hill","version":1,"name":"Hill","license":"CC0",'
-      '"lyrics":{"kind":"scene","rest":"assets/r.png",'
-      '"played":"assets/p.png","tileHeight":360}}',
+      '"lyrics":{"kind":"list","scene":{"rest":"assets/r.png",'
+      '"played":"assets/p.png","tileHeight":360}}}',
     ).fold((m) => m.manifest, (e) => throw StateError('$e'));
     await tester.runAsync(() async {
       final bytes = await _green();
@@ -671,9 +671,83 @@ void main() {
     });
   });
 
+  testWidgets('the picture of a bouncing skin shows the ball over the middle '
+      'word of its line, a picture in its place when it brings one', (
+    tester,
+  ) async {
+    const green = Color(0xFF00FF00);
+    const night = (
+      background: [0x000000],
+      text: 0xFFFFFF,
+      artist: null,
+      function: null,
+      code: null,
+      comment: null,
+      primary: SkinRgbColor(0xFF4FB4),
+      line: null,
+      pattern: null,
+    );
+    await tester.runAsync(() async {
+      Future<Rect?> found(Uint8List png, Color colour) async {
+        final codec = await ui.instantiateImageCodec(png);
+        final image = (await codec.getNextFrame()).image;
+        final data = (await image.toByteData())!;
+        Rect? box;
+        for (var at = 0; at < data.lengthInBytes; at += 4) {
+          if (data.getUint32(at) !=
+              (colour.toARGB32() << 8 | 0xFF) & 0xFFFFFFFF) {
+            continue;
+          }
+          final pixel = Rect.fromLTWH(
+            (at ~/ 4 % image.width).toDouble(),
+            (at ~/ 4 ~/ image.width).toDouble(),
+            1,
+            1,
+          );
+          box = box?.expandToInclude(pixel) ?? pixel;
+        }
+        image.dispose();
+        return box;
+      }
+
+      for (final picture in [null, 'assets/ball.png']) {
+        final pair = await captureLyricsPreviewPair(
+          LyricsSpec(
+            kind: LyricsSkinKind.list,
+            list: LyricsList(
+              reveal: LyricsReveal.bounce,
+              light: night,
+              ballImage: picture,
+            ),
+          ),
+          files: LyricsSceneFiles('ball', (_) async => null),
+          decodeArt: (_, _, _) {
+            final recorder = ui.PictureRecorder();
+            Canvas(recorder).drawRect(
+              const Rect.fromLTWH(0, 0, 48, 48),
+              Paint()..color = green,
+            );
+            return recorder.endRecording().toImage(48, 48);
+          },
+          view: tester.view,
+        );
+        for (final png in [pair.light, pair.dark]) {
+          final ball = await found(
+            png,
+            picture == null ? const Color(0xFFFF4FB4) : green,
+          );
+          // The sung line is in the middle of the 320 pixels; the ball
+          // stands over its letters.
+          expect(ball, isNotNull, reason: '$picture');
+          expect(ball!.bottom, inInclusiveRange(100, 160), reason: '$picture');
+        }
+      }
+    });
+  });
+
   SkinStoreItem coded() => _item(
     lyrics:
-        '{"kind":"code","caret":{"image":"assets/a.png"},'
+        '{"kind":"list","reveal":"type","caret":{"image":"assets/a.png"},'
         '"pictures":["assets/b.png"]}',
   );
 
@@ -715,8 +789,8 @@ void main() {
       'unreadable', (tester) async {
     final item = _item(
       lyrics:
-          '{"kind":"scene","rest":"assets/r.png",'
-          '"played":"assets/p.png","tileHeight":360}',
+          '{"kind":"list","scene":{"rest":"assets/r.png",'
+          '"played":"assets/p.png","tileHeight":360}}',
     );
     final h = await pumpSkinPreview(
       tester,
@@ -770,7 +844,7 @@ void main() {
     tester,
   ) async {
     final manifest = coded().installed!.manifest!;
-    expect(manifest.specOf<LyricsSpec>()!.code!.pictures, ['assets/b.png']);
+    expect(manifest.specOf<LyricsSpec>()!.list!.pictures, ['assets/b.png']);
     await tester.runAsync(() async {
       final bytes = await _green();
       Future<Uint8List> light(LyricsSceneFiles? files) async {
@@ -821,9 +895,12 @@ void main() {
           Future<SkinPreviewPngPair> drawnWith(Color colour) =>
               captureLyricsPreviewPair(
                 LyricsSpec(
-                  kind: LyricsSkinKind.code,
+                  kind: LyricsSkinKind.list,
                   font: font,
-                  code: const LyricsCode(pictures: ['assets/b.png']),
+                  list: const LyricsList(
+                    reveal: LyricsReveal.type,
+                    pictures: ['assets/b.png'],
+                  ),
                 ),
                 files: LyricsSceneFiles('art', (_) async => null),
                 decodeArt: (_, _, _) {
@@ -894,6 +971,41 @@ void main() {
         throwsStateError,
       );
     });
+  });
+
+  testWidgets('the picture of a skin that marks the word being sung marks one '
+      'word, a picture of another is taken without a time', (tester) async {
+    for (final marks in [true, false]) {
+      await tester.pumpWidget(
+        Directionality(
+          key: ValueKey(marks),
+          textDirection: TextDirection.ltr,
+          child: LyricsPreviewFrame(
+            spec: LyricsSpec(
+              kind: LyricsSkinKind.list,
+              list: LyricsList(
+                activeWord: marks
+                    ? (color: null, mark: LyricsWordMark.pill, markColor: null)
+                    : null,
+              ),
+            ),
+            brightness: Brightness.light,
+          ),
+        ),
+      );
+      final sweeps = tester.widgetList<KTextSweep>(find.byType(KTextSweep));
+      if (!marks) {
+        expect(sweeps, isEmpty);
+        continue;
+      }
+      final shown = sweeps.where((s) => s.position != null).single;
+      final at = shown.position!.value;
+      final word = shown.mark!.words.lastWhere((w) => w.start <= at);
+      // The word in the middle, held long enough to be looked at.
+      expect(word, same(shown.mark!.words[shown.mark!.words.length ~/ 2]));
+      expect(at - word.start, const Duration(milliseconds: 200));
+      expect(word.end - word.start, greaterThan(const Duration(seconds: 1)));
+    }
   });
 
   testWidgets('the picture of a dialog skin shows a sample singer, a name and '
@@ -982,6 +1094,23 @@ void main() {
       expect(at(796, 100), [0, 0, 255]);
       image.dispose();
       codec.dispose();
+    });
+  });
+
+  testWidgets('the picture of a list skin stands its words where the skin '
+      'asks', (tester) async {
+    await tester.runAsync(() async {
+      Future<Uint8List> light(LyricsSkinAlign? align) async =>
+          (await captureLyricsPreviewPair(
+            LyricsSpec(
+              kind: LyricsSkinKind.list,
+              align: align,
+              list: const LyricsList(),
+            ),
+            view: tester.view,
+          )).light;
+
+      expect(await light(LyricsSkinAlign.center), isNot(await light(null)));
     });
   });
 

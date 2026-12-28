@@ -72,6 +72,70 @@ Matcher get _lit => closeTo(_full, 3);
 Matcher get _unlit => closeTo(_dim, 3);
 
 void main() {
+  testWidgets('a place on a word is told for a text never swept', (
+    tester,
+  ) async {
+    KSweepPlace? place(int span, {bool pill = false}) => KTextSweep.placeOf(
+      tester.renderObject(find.byType(RepaintBoundary).first),
+      span,
+      pill: pill,
+    );
+    await tester.pumpWidget(
+      _host(
+        _sweep(const Text(_twoRows, style: _style), _twoWords, null),
+        width: 100,
+      ),
+    );
+    final second = place(1)!;
+    // The second word is on the second row.
+    expect((second.box.left, second.box.top, second.box.width), (0, 20, 80));
+    expect(second.size, 20);
+    expect(second.baseline, inInclusiveRange(second.box.top, 40));
+    expect(second.top, closeTo(second.baseline - .705 * 20, .01));
+    expect(second.high, isFalse);
+    // The ground behind a marked word is taller than its letters.
+    expect(place(1, pill: true)!.top, closeTo(second.baseline - .86 * 20, .01));
+    expect(place(2), isNull);
+
+    await tester.pumpWidget(
+      _host(
+        _sweep(const Text('Đèn', style: _style), [_span(0, 3, 0, 0)], null),
+      ),
+    );
+    final accented = place(0)!;
+    expect(accented.high, isTrue);
+    expect(accented.top, closeTo(accented.baseline - .93 * 20, .01));
+
+    // Readings stand above the letters: the ball goes on them.
+    await tester.pumpWidget(
+      _host(
+        _sweep(
+          const KRubyText(
+            'aabb',
+            spans: [KRubySpan(start: 0, end: 2, text: 'x')],
+            style: _style,
+          ),
+          [_span(0, 4, 0, 0)],
+          null,
+          ruby: const [KRubySpan(start: 0, end: 2, text: 'x')],
+        ),
+      ),
+    );
+    final read = place(0)!;
+    expect(read.top, read.box.top);
+
+    // A combining mark with a time of its own stands with its letter.
+    await tester.pumpWidget(
+      _host(
+        _sweep(const Text('xa\u0301 b', style: _style), [
+          _span(0, 1, 0, 0),
+          _span(2, 3, 0, 0),
+        ], null),
+      ),
+    );
+    expect(place(1)!.box, place(0)!.box);
+  });
+
   testWidgets('the caret stands after the last span reached', (tester) async {
     final position = ValueNotifier(_ms(-1));
     final on = ValueNotifier(true);
@@ -623,4 +687,399 @@ void main() {
     }
     handle.dispose();
   });
+
+  testWidgets('the bar behind the text is as wide as each row, never dimmed, '
+      'and there with and without spans and a position', (tester) async {
+    final position = ValueNotifier(_ms(0));
+    for (final (spans, at, text) in [
+      (const <KSweepSpan>[], null, 'aaaa\nbb'),
+      // Nothing sung yet, and long past the last span.
+      ([_span(0, 4, 100, 1000)], position, 'aaaa\nbb'),
+      ([_span(0, 4, 0, 0)], position, 'aaaa\nbb'),
+      // A row that wraps by itself ends in a space.
+      (const <KSweepSpan>[], null, 'aaaa bb'),
+    ]) {
+      await tester.pumpWidget(
+        _host(
+          KTextSweep(
+            spans: spans,
+            position: at,
+            unsung: 0.5,
+            behind: const Color(0xFFFF0000),
+            // Its letters paint nothing: only the bar is read.
+            child: Text(
+              text,
+              style: _style.copyWith(color: const Color(0x00000000)),
+            ),
+          ),
+          width: 100,
+        ),
+      );
+      final pixels = await _pixels(tester);
+      expect(pixels(2, 10), _lit, reason: '$spans');
+      expect(pixels(78, 10), _lit, reason: '$spans');
+      expect(pixels(90, 10), 0, reason: '$spans');
+      expect(pixels(38, 30), _lit, reason: '$spans');
+      expect(pixels(60, 30), 0, reason: '$spans');
+    }
+  });
+
+  group('the word being sung', () {
+    const red = Color(0xFFFF0000);
+    const blue = Color(0xFF0000FF);
+    const green = Color(0xFF00FF00);
+    const clear = Color(0x00000000);
+
+    /// The words of [_twoRows] on one row, 80 wide each, 20 between them.
+    Widget marked(
+      ValueListenable<Duration> position,
+      KSweepMark mark, {
+      Widget child = const Text(_twoRows, style: _style),
+      List<KSweepSpan>? spans,
+      double unsung = 0.5,
+      Color? behind,
+    }) => _host(
+      KTextSweep(
+        spans: spans ?? _twoWords,
+        position: position,
+        unsung: unsung,
+        behind: behind,
+        mark: mark,
+        child: child,
+      ),
+      width: 200,
+    );
+
+    Widget unseen([String text = _twoRows]) =>
+        Text(text, style: _style.copyWith(color: clear));
+
+    testWidgets('takes the colour of the mark, its neighbour as it was', (
+      tester,
+    ) async {
+      final position = ValueNotifier(_ms(500));
+      await tester.pumpWidget(
+        marked(position, KSweepMark(words: _twoWords, ink: red, unsung: 0.5)),
+      );
+      var at = await _colours(tester);
+      expect(at(10, 10), red);
+      expect(at(110, 10).r, 0);
+      expect(at(110, 10).a, closeTo(0.5, 0.01));
+
+      // The very frame the next word starts in.
+      position.value = _ms(1000);
+      await tester.pump();
+      at = await _colours(tester);
+      expect(at(110, 10).r, 1);
+      expect(at(10, 10), const Color(0xFF000000));
+
+      // The last word lets go at its end.
+      position.value = _ms(2000);
+      await tester.pump();
+      at = await _colours(tester);
+      expect(at(110, 10), const Color(0xFF000000));
+    });
+
+    testWidgets('a pill lies behind it whole, its unsung part at the opacity '
+        'of the mark', (tester) async {
+      final mark = KSweepMark(words: _twoWords, fill: blue, unsung: 0.9);
+      await tester.pumpWidget(
+        marked(ValueNotifier(_ms(0)), mark, child: unseen()),
+      );
+      var at = await _colours(tester);
+      // A tenth of an em past the word, not dimmed with what is unsung.
+      expect(at(81, 10), blue);
+      expect(at(84, 10).a, 0);
+      expect(at(110, 10).a, 0);
+
+      await tester.pumpWidget(marked(ValueNotifier(_ms(0)), mark));
+      at = await _colours(tester);
+      // Black at 90 % over the pill, not at the 50 % of the line.
+      expect(at(70, 10).b, closeTo(0.1, 0.02));
+    });
+
+    testWidgets('a bar under it has no pill, and a mark of a colour alone '
+        'draws nothing behind', (tester) async {
+      await tester.pumpWidget(
+        marked(
+          ValueNotifier(_ms(500)),
+          KSweepMark(
+            words: _twoWords,
+            fill: blue,
+            underline: true,
+            unsung: 0.5,
+          ),
+          child: unseen(),
+        ),
+      );
+      var at = await _colours(tester);
+      // The baseline of the test font is at 15, the bar a fifth of an em down.
+      expect(at(40, 19), blue);
+      expect(at(40, 10).a, 0);
+      expect(at(81, 19).a, 0);
+
+      await tester.pumpWidget(
+        marked(
+          ValueNotifier(_ms(500)),
+          KSweepMark(words: _twoWords, ink: red, unsung: 0.5),
+          child: unseen(),
+        ),
+      );
+      at = await _colours(tester);
+      expect(at(40, 19).a, 0);
+    });
+
+    testWidgets('spans of no length repaint only as the word changes', (
+      tester,
+    ) async {
+      final position = ValueNotifier(_ms(100));
+      await tester.pumpWidget(
+        marked(
+          position,
+          KSweepMark(words: _twoWords, ink: red, unsung: 0.5),
+          spans: [_span(0, 4, 0, 0), _span(5, 9, 1000, 1000)],
+        ),
+      );
+      final sweep = tester.renderObject(find.byType(KTextSweep));
+      position.value = _ms(700);
+      expect(sweep.debugNeedsPaint, isFalse);
+      position.value = _ms(1000);
+      expect(sweep.debugNeedsPaint, isTrue);
+
+      // Nothing is swept any further: the word alone asks for the frame.
+      final whole = ValueNotifier(_ms(100));
+      await tester.pumpWidget(
+        marked(
+          whole,
+          KSweepMark(words: _twoWords, ink: red, unsung: 0.5),
+          spans: [_span(0, 9, 0, 0)],
+        ),
+      );
+      whole.value = _ms(1000);
+      expect(
+        tester.renderObject(find.byType(KTextSweep)).debugNeedsPaint,
+        isTrue,
+      );
+    });
+
+    testWidgets('a picture in it keeps its colour, readings above it take '
+        'the word\'s', (tester) async {
+      // A pictograph the test font draws as a letter.
+      await tester.pumpWidget(
+        marked(
+          ValueNotifier(_ms(500)),
+          KSweepMark(words: [_span(0, 3, 0, 1000)], ink: red, unsung: 1),
+          child: const Text('a©b', style: _style),
+          spans: [_span(0, 3, 0, 1000)],
+          unsung: 1,
+        ),
+      );
+      var at = await _colours(tester);
+      expect(at(10, 10), red);
+      expect(at(30, 10), const Color(0xFF000000));
+      expect(at(50, 10), red);
+
+      const ruby = [KRubySpan(start: 0, end: 2, text: 'x')];
+      final word = [_span(0, 2, 0, 1000)];
+      await tester.pumpWidget(
+        _host(
+          KTextSweep(
+            spans: word,
+            position: ValueNotifier(_ms(500)),
+            unsung: 1,
+            ruby: ruby,
+            mark: KSweepMark(words: word, ink: red, unsung: 1),
+            child: const KRubyText('aa', spans: ruby, style: _style),
+          ),
+        ),
+      );
+      at = await _colours(tester);
+      // The reading, half as large, centred over the two letters.
+      expect(at(20, 5), red);
+    });
+
+    testWidgets('the bar behind the line is not tinted with it', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        marked(
+          ValueNotifier(_ms(500)),
+          KSweepMark(words: _twoWords, ink: red, unsung: 0.5),
+          child: unseen(),
+          behind: green,
+        ),
+      );
+      final at = await _colours(tester);
+      expect(at(40, 10), green);
+    });
+
+    testWidgets('a pill goes by the size of the words, set inside the root of '
+        'the text', (tester) async {
+      await tester.pumpWidget(
+        marked(
+          ValueNotifier(_ms(500)),
+          KSweepMark(words: _twoWords, fill: blue, unsung: 0.9),
+          child: Padding(
+            padding: const EdgeInsets.only(top: 20),
+            child: Text.rich(
+              TextSpan(
+                style: _style.copyWith(fontSize: 40, color: clear),
+                text: _twoRows,
+              ),
+            ),
+          ),
+        ),
+      );
+      final at = await _colours(tester);
+      // The baseline is 50 down: 0.8 em above it is inside the pill.
+      expect(at(20, 18), blue);
+    });
+
+    testWidgets('a pill reaches as little past a cluster with a reading as '
+        'past a Chinese letter', (tester) async {
+      const ruby = [KRubySpan(start: 0, end: 1, text: 'x')];
+      final word = [_span(0, 1, 0, 1000)];
+      await tester.pumpWidget(
+        _host(
+          KTextSweep(
+            spans: word,
+            position: ValueNotifier(_ms(500)),
+            unsung: 1,
+            ruby: ruby,
+            mark: KSweepMark(words: word, fill: blue, unsung: 1),
+            child: KRubyText(
+              '下 a',
+              spans: ruby,
+              style: _style.copyWith(color: clear),
+              rubyColor: clear,
+            ),
+          ),
+        ),
+      );
+      final at = await _colours(tester);
+      final bottom = tester.getSize(find.byType(KTextSweep)).height.toInt();
+      expect(at(19, bottom - 5), blue);
+      // 0.04 em past the letter, not 0.11.
+      expect(at(21, bottom - 5).a, 0);
+    });
+
+    testWidgets('the colour of the word fills the height of its row, past the '
+        'box of its letters', (tester) async {
+      await tester.pumpWidget(
+        marked(
+          ValueNotifier(_ms(500)),
+          KSweepMark(words: _twoWords, ink: red, unsung: 0.5),
+          child: Padding(
+            padding: const EdgeInsets.only(top: 20),
+            child: Text(_twoRows, style: _style.copyWith(height: 0.5)),
+          ),
+        ),
+      );
+      final at = await _colours(tester);
+      // The letters are drawn taller than the row they are given.
+      expect(at(10, 17), red);
+    });
+
+    testWidgets('a swept bar behind typed words reaches only as far as they '
+        'are typed, and leaves the tail bare', (tester) async {
+      final position = ValueNotifier(_ms(150));
+      final letters = [
+        for (var i = 0; i < 9; i++) _span(i, i + 1, i * 100, i * 100),
+      ];
+      Widget typed() => _host(
+        KTextSweep(
+          spans: letters,
+          position: position,
+          unsung: 0,
+          behind: green,
+          behindSwept: true,
+          behindTail: 5,
+          child: unseen(),
+        ),
+      );
+      await tester.pumpWidget(typed());
+      var at = await _colours(tester);
+      expect(at(30, 10), green);
+      expect(at(50, 10).a, 0);
+
+      // All typed: the words after the first are the tail.
+      position.value = _ms(900);
+      await tester.pump();
+      at = await _colours(tester);
+      expect(at(70, 10), green);
+      expect(at(110, 10).a, 0);
+    });
+
+    testWidgets('a swept bar behind typed words with readings leaves the '
+        'readings bare', (tester) async {
+      await tester.pumpWidget(
+        _host(
+          KTextSweep(
+            spans: [_span(0, 2, 0, 0)],
+            position: ValueNotifier(_ms(900)),
+            unsung: 0,
+            behind: green,
+            behindSwept: true,
+            ruby: const [KRubySpan(start: 0, end: 2, text: 'ab')],
+            child: KRubyText(
+              'XY',
+              spans: const [KRubySpan(start: 0, end: 2, text: 'ab')],
+              style: _style.copyWith(color: clear),
+              rubyColor: clear,
+            ),
+          ),
+        ),
+      );
+      final origin = tester.getTopLeft(find.byKey(_boundary));
+      final reading = tester.getRect(find.text('ab')).shift(-origin);
+      final base = tester.getRect(find.text('XY')).shift(-origin);
+      final at = await _colours(tester);
+      final x = base.center.dx.round();
+      expect(at(x, reading.center.dy.round()).a, 0);
+      expect(at(x, base.center.dy.round()), green);
+    });
+
+    testWidgets('over typed words a pill reaches only as far as they are '
+        'typed', (tester) async {
+      final letters = [
+        for (var i = 0; i < 4; i++) _span(i, i + 1, i * 100, i * 100),
+      ];
+      await tester.pumpWidget(
+        marked(
+          ValueNotifier(_ms(150)),
+          KSweepMark(words: [_span(0, 4, 0, 1000)], fill: blue, unsung: 0.9),
+          child: unseen(),
+          spans: letters,
+          unsung: 0,
+        ),
+      );
+      final at = await _colours(tester);
+      expect(at(38, 10), blue);
+      expect(at(46, 10).a, 0);
+    });
+  });
+}
+
+/// Reads the colour of painted pixels.
+Future<Color Function(int x, int y)> _colours(WidgetTester tester) async {
+  final render =
+      _boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+  late final int width;
+  final data = await tester.runAsync(() async {
+    final image = await render.toImage();
+    width = image.width;
+    final bytes = await image.toByteData(
+      format: ui.ImageByteFormat.rawStraightRgba,
+    );
+    image.dispose();
+    return bytes!;
+  });
+  return (x, y) {
+    final at = (y * width + x) * 4;
+    return Color.fromARGB(
+      data!.getUint8(at + 3),
+      data.getUint8(at),
+      data.getUint8(at + 1),
+      data.getUint8(at + 2),
+    );
+  };
 }

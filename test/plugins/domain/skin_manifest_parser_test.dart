@@ -430,14 +430,14 @@ void main() {
     });
 
     test('broken lyrics are dropped, or break a lyrics-only package', () {
-      const bad = {'kind': 'scene', 'font': 5};
+      const bad = {'kind': 'list', 'scene': <String, Object?>{}, 'font': 5};
       final two = _ok(_validSkin({'lyrics': bad}));
       expect(two.manifest.parts.keys, ['seekbar']);
       expect(two.warnings.items.single.part, 'lyrics');
       expect(two.warnings.items.single.problem, SkinWarningProblem.droppedPart);
       final alone = _err(_validSkin({'lyrics': bad})..remove('seekbar'));
       expect(alone, isA<InvalidManifest>());
-      expect(alone.detail, 'lyrics.rest');
+      expect(alone.detail, 'lyrics.scene.rest');
     });
 
     test('a broken seek bar is not dropped in favour of the lyrics', () {

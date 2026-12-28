@@ -108,7 +108,7 @@ class _LyricsPreviewStageState extends State<LyricsPreviewStage> {
           bubbleMax: metrics.chatBubbleMax,
           column: metrics.codeColumn,
           dim: LyricsDim.light,
-          align: LyricsAlign.style,
+          align: look.aligned(LyricsAlign.style),
           autoReturn: LyricsAutoReturn.s5,
           dictPrompt: false,
         ),

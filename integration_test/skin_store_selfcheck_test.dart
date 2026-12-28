@@ -755,10 +755,12 @@ void main() {
     (
       'scene',
       {
-        'kind': 'scene',
-        'rest': 'assets/rest.png',
-        'played': 'assets/played.png',
-        'tileHeight': 360,
+        'kind': 'list',
+        'scene': {
+          'rest': 'assets/rest.png',
+          'played': 'assets/played.png',
+          'tileHeight': 360,
+        },
       },
       LyricsStyle.list,
     ),

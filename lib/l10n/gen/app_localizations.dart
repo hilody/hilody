@@ -11838,18 +11838,6 @@ abstract class AppLocalizations {
   /// **'Each line is a station. The train reaches the next one as the next line starts.'**
   String get lyricsStyleRouteDesc;
 
-  /// No description provided for @lyricsStyleCode.
-  ///
-  /// In en, this message translates to:
-  /// **'Code'**
-  String get lyricsStyleCode;
-
-  /// No description provided for @lyricsStyleCodeDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Each line is a line of code, typed as it is sung.'**
-  String get lyricsStyleCodeDesc;
-
   /// No description provided for @lyricsStyleDialog.
   ///
   /// In en, this message translates to:
@@ -12341,6 +12329,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This lyrics style always starts at the left.'**
   String get lyricsSettingsAlignLeftStyle;
+
+  /// No description provided for @lyricsSettingsAlignSkin.
+  ///
+  /// In en, this message translates to:
+  /// **'This skin aligns the lyrics itself.'**
+  String get lyricsSettingsAlignSkin;
 
   /// No description provided for @lyricsSettingsAlign.
   ///
@@ -24914,6 +24908,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{path}: unknown value, {fallback}'**
   String skinsWarnUnknownValue(String path, String fallback);
+
+  /// Localized skin.json warning for a key that needs another key, or does not go with one.
+  ///
+  /// In en, this message translates to:
+  /// **'{path}: does not work with the other keys of this skin, left out'**
+  String skinsWarnWrongCombination(String path);
 
   /// Localized skin.json warning for a colour that does not read on its ground.
   ///
