@@ -131,6 +131,20 @@ void main() {
           .child,
       isA<RepaintBoundary>(),
     );
+    // The nearest layer round the turning part is no larger than the cover.
+    expect(
+      tester.getSize(
+        find
+            .ancestor(
+              of: find
+                  .ancestor(of: picture, matching: find.byType(Transform))
+                  .first,
+              matching: find.byType(RepaintBoundary),
+            )
+            .first,
+      ),
+      const Size.square(KPillGeometry.cover),
+    );
 
     await host.run(tester, host.h.c.pause);
     final paused = _turn(tester);

@@ -275,6 +275,9 @@ void main() {
         (pill, bleed, 1.0, 0.0),
         (pill, turntable, 0.0, 3.0),
         (pill, turntable, 1.0, 3 + past),
+        // Without the pill the turn is even.
+        (turntable, square, 0.5, -1.5),
+        (square, turntable, 0.5, -1.5),
         (turntable, pill, 0.0, -3.0),
         (turntable, pill, 1.0, -3 - past),
       ]) {
