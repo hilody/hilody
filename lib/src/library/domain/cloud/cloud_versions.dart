@@ -18,7 +18,7 @@ bool cloudTagsStale(int tagsVersion, int? bitrate, String locator) =>
 
 /// [cloudTagsStale] over the columns of `tracks`.
 const cloudTagsStaleSql =
-    "(tags_version<5 OR (tags_version=5 AND bitrate>640 "
+    "(tags_version<5 OR (tags_version=5 AND ifnull(bitrate,0)>640 "
     "AND lower(locator) LIKE '%.mp3'))";
 
 /// Version of the cloud cover pass written to `tracks.cover_scan_version`.
