@@ -812,3 +812,29 @@ fn replay_gain_fixtures_read_flac_mp3_opus_and_absent() {
     assert_eq!(none.rg_album_kind, None);
     assert_eq!(none.rg_album_peak, None);
 }
+
+/// A cloud source fetches parts of a file and leaves zeros between them.
+#[test]
+fn a_constant_bitrate_mp3_without_its_middle_needs_its_last_frame() {
+    // MPEG-1 layer III, 320 kbit/s, 44.1 kHz: 1044 bytes and 26.12 ms a frame.
+    let mut frame = vec![0u8; 1044];
+    frame[..4].copy_from_slice(&[0xFF, 0xFB, 0xE0, 0x00]);
+    let whole = frame.repeat(4000);
+    let (head, tail) = (32 * 1024, whole.len() - 4096);
+    let mut both_ends = whole.clone();
+    both_ends[head..tail].fill(0);
+    let mut head_only = whole.clone();
+    head_only[head..].fill(0);
+
+    let dir = TempDir::new();
+    let length = |name: &str, bytes: &[u8]| {
+        let tags = read(&dir.write(name, bytes)).expect(name);
+        tags.duration_ms.expect(name)
+    };
+    let full = length("whole.mp3", &whole);
+    assert!((104_000..105_000).contains(&full), "{full}");
+    let found = length("both.mp3", &both_ends);
+    assert!((full - found).abs() < 200, "{found} of {full}");
+    // Why the end is fetched.
+    assert!(length("head.mp3", &head_only) < 2_000);
+}
