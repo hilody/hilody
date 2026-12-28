@@ -715,6 +715,8 @@ void main() {
       find.descendant(of: find.byType(BottomSheet), matching: find.text('T0')),
     );
     await tester.pump();
+    // A page's way in starts at its first moving frame.
+    await tester.pump(const Duration(milliseconds: 16));
     await tester.pump(const Duration(milliseconds: 600));
     await tester.tap(link('Alb').first);
     await tester.pump();
@@ -985,6 +987,8 @@ void main() {
       });
       await tester.pump(const Duration(milliseconds: 400));
       await settleIo(tester);
+      // A page's way in starts at its first moving frame.
+      await tester.pump(const Duration(milliseconds: 16));
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.byType(SongInfoView), findsOneWidget);
     }
