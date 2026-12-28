@@ -11,6 +11,7 @@ import 'bubble_preview.dart';
 import 'bubble_progress_ring.dart';
 import 'current_track_cover.dart';
 import 'flight_source.dart';
+import 'play_mark_for.dart';
 import 'play_pause_button.dart';
 import 'small_player_swap_state.dart';
 import 'stop_and_clear.dart';
@@ -50,6 +51,13 @@ class BubblePlayer extends ConsumerStatefulWidget {
 
 class _BubblePlayerState extends ConsumerState<BubblePlayer> {
   bool _stopping = false;
+  final _tucked = ValueNotifier(false);
+
+  @override
+  void dispose() {
+    _tucked.dispose();
+    super.dispose();
+  }
 
   Future<void> _stop() async {
     if (_stopping) return;
@@ -87,16 +95,29 @@ class _BubblePlayerState extends ConsumerState<BubblePlayer> {
     final int fade =
         ref.watch(bubbleFadeTryProvider) ?? ref.watch(bubbleFadeProvider);
     final flying = ref.watch(smallPlayerSwapProvider.select((f) => f != null));
-    final flight = ref.watch(pillFlightProvider)
-      ..look = FlightLook(
-        coverRadius: const BorderRadius.all(
-          Radius.circular(KPillGeometry.cover / 2),
-        ),
-        playIconSize: KIconSize.md,
-        plainPlay: true,
-        prominentNext: false,
-        nextIconSize: KIconSize.md,
-      );
+    final flight = ref.watch(pillFlightProvider);
+    flight.look = FlightLook(
+      coverRadius: const BorderRadius.all(
+        Radius.circular(KPillGeometry.cover / 2),
+      ),
+      playIconSize: KIconSize.md,
+      plainPlay: true,
+      prominentNext: false,
+      nextIconSize: KIconSize.md,
+      coverTurn: () => coverTurnAt(flight.key(FlightPiece.cover)),
+    );
+    final turns = ref.watch(bubbleTurnProvider);
+    const picture = CurrentTrackCover(
+      dimension: KPillGeometry.cover,
+      circle: true,
+    );
+    final cover = KeyedSubtree(
+      key: ref.watch(smallPlayerAnchorsProvider).pillCover,
+      child: KeyedSubtree(
+        key: flight.key(FlightPiece.cover),
+        child: turns ? const _TurningCover(picture) : picture,
+      ),
+    );
     final pill = KFloatingPill(
       controller: ref.watch(bubblePillProvider),
       floor: widget.floor,
@@ -116,16 +137,15 @@ class _BubblePlayerState extends ConsumerState<BubblePlayer> {
       coverLabel: l10n.playbackOpenNowPlaying,
       coverHoldLabel: l10n.playbackBubbleChangeStyle,
       tuckedLabel: l10n.playbackBubbleShow,
-      cover: KeyedSubtree(
-        key: ref.watch(smallPlayerAnchorsProvider).pillCover,
-        child: KeyedSubtree(
-          key: flight.key(FlightPiece.cover),
-          child: const CurrentTrackCover(
-            dimension: KPillGeometry.cover,
-            circle: true,
-          ),
-        ),
-      ),
+      onTucked: (tucked) => _tucked.value = tucked,
+      cover: turns
+          ? _Turner(
+              away: widget.hidden || flying,
+              flight: flight,
+              tucked: _tucked,
+              child: cover,
+            )
+          : cover,
       actions: [
         if (buttons == BubbleButtons.both) const PreviousButton(),
         // The flying disc is as large as the ring; the plain button is only as
@@ -151,4 +171,53 @@ class _BubblePlayerState extends ConsumerState<BubblePlayer> {
     );
     return Opacity(opacity: flying ? 0 : 1, child: pill);
   }
+}
+
+/// Turns the pill's cover while a song plays, and tells flights its angle.
+class _Turner extends ConsumerWidget {
+  const _Turner({
+    required this.away,
+    required this.flight,
+    required this.tucked,
+    required this.child,
+  });
+
+  /// The pill is not seen, or something else draws it.
+  final bool away;
+  final FlightSource flight;
+  final ValueListenable<bool> tucked;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final turning = ref.watch(coverTurningProvider);
+    final whenTucked = ref.watch(bubbleTurnTuckedProvider);
+    return ListenableBuilder(
+      listenable: Listenable.merge([flight.hidden, tucked]),
+      child: child,
+      builder: (context, child) => KRecordTurner(
+        turning: turning,
+        seen: !away && !flight.hidden.value && (whenTucked || !tucked.value),
+        child: child!,
+      ),
+    );
+  }
+}
+
+/// The [picture] as it turns. Only the transform changes from frame to frame:
+/// the picture keeps its own layer.
+class _TurningCover extends StatelessWidget {
+  const _TurningCover(this.picture);
+
+  final Widget picture;
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: ValueListenableBuilder(
+      valueListenable: KRecordTurner.of(context).angle,
+      child: RepaintBoundary(child: picture),
+      builder: (context, angle, cover) =>
+          Transform.rotate(angle: angle, child: cover),
+    ),
+  );
 }

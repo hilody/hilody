@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -15,6 +17,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../library/ui/support/ui_harness.dart' show unmountApp;
+import '../support/cover_turn.dart';
 import '../support/memory_settings_store.dart';
 import 'support/bubble_support.dart';
 
@@ -135,6 +138,28 @@ void main() {
     await tester.pumpAndSettle();
     // Down where the dock is, without the card.
     expect(pillBox(tester).bottom, greaterThan(from.bottom - 1));
+    await unmountApp(tester);
+  });
+
+  testWidgets('a turned cover leaves the pill at its angle and reaches the '
+      'card upright', (tester) async {
+    await app(tester);
+    setCoverTurn(tester, bubblePlayer, 4);
+    await toCard(tester);
+    // The short way from 4 rad.
+    expect(drawnTurn(tester, flying), moreOrLessEquals(4 - 2 * math.pi));
+    for (var ms = 0; ms < 368; ms += 16) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(drawnTurn(tester, flying), moreOrLessEquals(0, epsilon: 0.1));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(MiniPlayer),
+        matching: find.byType(KRecordTurner),
+      ),
+      findsNothing,
+    );
     await unmountApp(tester);
   });
 

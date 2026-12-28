@@ -21,9 +21,14 @@ final pillFlightProvider = Provider((ref) {
   return flight;
 });
 
-/// A change of style on its way: the style it goes to, and the block and the
-/// cover it left.
-typedef SmallPlayerFlight = ({SmallPlayer to, Rect frame, Rect cover});
+/// A change of style on its way: the style it goes to, the block and the cover
+/// it left, and how far the pill's cover was turned then.
+typedef SmallPlayerFlight = ({
+  SmallPlayer to,
+  Rect frame,
+  Rect cover,
+  double turn,
+});
 
 /// Not null while the change is being drawn; both real forms stay unseen then.
 final smallPlayerSwapProvider =
@@ -43,7 +48,13 @@ class SmallPlayerSwap extends Notifier<SmallPlayerFlight?> {
         : null;
     state = from == null
         ? null
-        : (to: to, frame: from.frame, cover: from.cover);
+        : (
+            to: to,
+            frame: from.frame,
+            cover: from.cover,
+            // 0 from the card: there is no pill yet.
+            turn: coverTurnAt(ref.read(smallPlayerAnchorsProvider).pillCover),
+          );
     ref.read(smallPlayerProvider.notifier).set(to);
   }
 

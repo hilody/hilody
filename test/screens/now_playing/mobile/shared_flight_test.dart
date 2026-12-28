@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/media/domain/cover_files.dart';
@@ -224,6 +225,90 @@ void main() {
         expect(stripCover.size, const Size(72, 72));
       },
     );
+
+    testWidgets('a turned cover flies from one surface\'s angle to the '
+        'other\'s, with a label only for the turntable', (tester) async {
+      const radius = BorderRadius.all(Radius.circular(24));
+      final pill = FlightLook(coverRadius: radius, coverTurn: () => 3);
+      final turntable = FlightLook(
+        coverRadius: radius,
+        coverTurn: () => -3,
+        coverPaused: () => false,
+      );
+      const square = FlightLook(coverRadius: radius);
+      const bleed = FlightLook(coverRadius: radius, coverFade: 0.3);
+      final flight = ValueNotifier<(FlightLook, FlightLook, double)>((
+        pill,
+        square,
+        0,
+      ));
+      addTearDown(flight.dispose);
+      await pumpWithPlayer(
+        tester,
+        ValueListenableBuilder(
+          valueListenable: flight,
+          builder: (context, v, _) => Center(
+            child: SizedBox.square(
+              dimension: 56,
+              child: StripCover(
+                rect: const Rect.fromLTWH(0, 0, 56, 56),
+                from: v.$1,
+                to: v.$2,
+                t: v.$3,
+              ),
+            ),
+          ),
+        ),
+        play: false,
+      );
+      final label = find.byType(KRecordLabel);
+      // 2π - 6: the short way from 3 to -3 goes past π, not back through 0.
+      const past = 2 * math.pi - 6;
+      for (final (from, to, t, angle) in [
+        (pill, square, 0.0, 3.0),
+        (pill, square, 0.2, 0.75),
+        (square, pill, 0.8, 0.75),
+        // Upright by the time it is large.
+        (pill, square, 0.4, 0.0),
+        (square, pill, 0.6, 0.0),
+        (pill, square, 1.0, 0.0),
+        (square, pill, 1.0, 3.0),
+        (pill, bleed, 0.0, 3.0),
+        (pill, bleed, 1.0, 0.0),
+        (pill, turntable, 0.0, 3.0),
+        (pill, turntable, 1.0, 3 + past),
+        // Without the pill the turn is even.
+        (turntable, square, 0.5, -1.5),
+        (square, turntable, 0.5, -1.5),
+        (turntable, pill, 0.0, -3.0),
+        (turntable, pill, 1.0, -3 - past),
+      ]) {
+        flight.value = (from, to, t);
+        await tester.pump();
+        final labelled = from == turntable || to == turntable;
+        expect(label, labelled ? findsOneWidget : findsNothing);
+        final double drawn;
+        if (labelled) {
+          drawn = tester.widget<KRecordLabel>(label).angle;
+          // No hole or rim at the pill's end.
+          final atPill = (from == pill) == (t == 0);
+          expect(tester.widget<KRecordLabel>(label).strength, atPill ? 0 : 1);
+        } else {
+          final matrix = tester
+              .widget<Transform>(
+                find
+                    .descendant(
+                      of: find.byType(StripCover),
+                      matching: find.byType(Transform),
+                    )
+                    .first,
+              )
+              .transform;
+          drawn = math.atan2(matrix.entry(1, 0), matrix.entry(0, 0));
+        }
+        expect(drawn, moreOrLessEquals(angle), reason: '$t $angle');
+      }
+    });
 
     testWidgets(
       'flying cover keeps one constant decode size and paints in every frame across 10 sizes',
