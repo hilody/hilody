@@ -147,6 +147,7 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   | `folderEmptyText` | title and sentence of an empty folder below the root; `folderInserts` rows still follow |
   | `folderErrorText` | title and sentence of the error page of a folder below the root (retry stays); null = the common ones |
   | `busyTexts` | a source of folders only: the strip while its list or search is limited (below) |
+  | `unreachableText` | what to check when the source cannot be reached (notice and error page), for a source that is not the user's server; null = the common lines |
   | `accountDetail` | the line under an account's name in the account list and the account sheet, in place of the address; null or empty = no line |
 
   **A folder shown from the Library** (only `rootIsLibrary`). "Listed whole" is a
@@ -355,8 +356,14 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   and search errors log operation and type only.
   Account totals follow live visible library membership (including saved remote
   songs), while tag progress uses completed plus remaining work.
-- **Connection recovery:** a successful stream open, online browse or retry
-  clears the account's stale unreachable status immediately. Dimmed unreachable
+- **Connection recovery:** bytes the source just sent for a stream (first open,
+  seek, reconnect, next chunk), an online browse or a retry clears the account's
+  unreachable status immediately (playing bytes already held does not). A
+  background pass keeps that status, with no progress of its own, until the
+  server answers it. Wi-Fi coming back starts such a pass at once. An account
+  with no Library folder has no pass that asks the server: it stays marked until
+  a browse, a stream or a retry. A pass the user asks for shows its progress.
+  Dimmed unreachable
   songs still attempt playback on tap, swipe, grid card, and queue row. Login,
   removed and gone rows keep their existing actions; an offline row says there is
   no network, and a tap (not a swipe) offers Try again. An `unusable` row

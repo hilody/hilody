@@ -365,7 +365,7 @@ void main() {
   );
 
   test(
-    'opening a stream clears stale unreachable status immediately',
+    'bytes from the source clear stale unreachable status, held ones do not',
     () async {
       final c = ProviderContainer(
         overrides: [
@@ -419,6 +419,32 @@ void main() {
         ),
         isNotNull,
       );
+      expect(sync.status(account.uid).phase, SyncPhase.idle);
+
+      // Lost again while the stream lives: joining it asks the source nothing.
+      const lost = SourceError(SourceErrorKind.unreachable);
+      sync.reportError(account.uid, lost);
+      expect(
+        await playback.openOptionsFor(
+          stream.uri,
+          abandoned: Completer<void>().future,
+        ),
+        isNotNull,
+      );
+      expect(sync.status(account.uid).phase, SyncPhase.failed);
+
+      // A seek, a reconnect or the next chunk asks it.
+      final conn = playback.connectionFor(
+        playback.lookup(stream.uri.toString())!,
+      )!;
+      final chunk = await conn.opener.open(
+        conn.target,
+        0,
+        null,
+        cancel: CancelToken(),
+        deadline: const Duration(seconds: 5),
+      );
+      expect(chunk, isA<Ok<ChunkResult, RemoteFailure?>>());
       expect(sync.status(account.uid).phase, SyncPhase.idle);
     },
   );

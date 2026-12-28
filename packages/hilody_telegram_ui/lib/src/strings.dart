@@ -38,6 +38,12 @@ class BotStrings {
     _('Không cần số điện thoại.', 'No phone number needed.'),
     _('Không cần mật khẩu Telegram.', 'No Telegram password needed.'),
   ];
+
+  /// For the source's `unreachableText`: there is no server of the user's.
+  String get unreachable => _(
+    'Không kết nối được Telegram. Kiểm tra mạng của máy này.',
+    "Can't reach Telegram. Check this device's network.",
+  );
   String get viaApi =>
       _('Kết nối qua Telegram API.', 'Connects through the Telegram API.');
   String get viewSource => _('Xem mã nguồn', 'View source');

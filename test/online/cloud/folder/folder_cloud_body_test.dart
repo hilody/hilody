@@ -12,6 +12,7 @@ import 'package:hilody/src/library/state/cloud/browse/cloud_browse_services.dart
 import 'package:hilody/src/online/ui/states/online_clock.dart';
 import 'package:hilody/src/online/ui/cloud/cloud_kinds.dart';
 import 'package:hilody/src/online/ui/cloud/accounts/account_row.dart';
+import 'package:hilody/src/online/ui/cloud/accounts/account_status_band.dart';
 import 'package:hilody/src/extension/state/registry_entries.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
@@ -2797,6 +2798,7 @@ void _failedReadTests() {
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
       expect(find.text('From the source'), findsOneWidget);
+      expect(find.byType(AccountStatusBand), findsOneWidget);
       expect(find.byType(CloudUnreachableView), findsNothing);
     }
   });
