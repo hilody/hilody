@@ -204,6 +204,104 @@ void main() {
     expect(changes, 0);
   });
 
+  MinimisedStatus status(_Rig rig) =>
+      rig.items.singleWhere((i) => i.kind == _chat).status;
+
+  Future<void> turn(_Rig rig, TurnState to) async {
+    rig.session.setTurn(to);
+    await rig.settle();
+  }
+
+  /// A chat waiting in the button, with a draft to come back to.
+  Future<_Rig> waiting() async {
+    final rig = _Rig();
+    rig.setDraft('hello');
+    rig.place.leaveBehind();
+    await rig.settle();
+    return rig;
+  }
+
+  /// A chat whose page leaves with a turn running.
+  Future<_Rig> leaving() async {
+    final rig = _Rig();
+    rig.setDraft('hello');
+    rig.place.opened();
+    await turn(rig, TurnState.streaming);
+    rig.place.left();
+    await rig.settle();
+    return rig;
+  }
+
+  for (final (running, said) in [
+    (TurnState.streaming, MinimisedStatus.answering),
+    (TurnState.runningTools, MinimisedStatus.answering),
+    (TurnState.awaitingConfirm, MinimisedStatus.needsUser),
+  ]) {
+    test('a turn ${running.name} says ${said.name}', () async {
+      final rig = await waiting();
+      await turn(rig, running);
+      expect(status(rig), said);
+    });
+  }
+
+  for (final (end, said) in [
+    (TurnState.idle, MinimisedStatus.answered),
+    (TurnState.error, MinimisedStatus.failed),
+  ]) {
+    test('a turn that ran unseen ends as ${said.name}, until the chat is '
+        'opened', () async {
+      final rig = await waiting();
+      await turn(rig, TurnState.streaming);
+      await turn(rig, end);
+      expect(status(rig), said);
+      rig.place.opened();
+      expect(status(rig), MinimisedStatus.idle);
+      rig.place.leaveBehind();
+      expect(status(rig), MinimisedStatus.idle);
+    });
+
+    test('a turn the user saw end as ${end.name} says nothing', () async {
+      final rig = _Rig();
+      rig.setDraft('hello');
+      rig.place.opened();
+      await turn(rig, TurnState.streaming);
+      await turn(rig, end);
+      rig.place.left();
+      rig.place.landed();
+      await rig.settle();
+      expect(status(rig), MinimisedStatus.idle);
+    });
+  }
+
+  test('an answer that ends while the page leaves is news', () async {
+    final rig = await leaving();
+    await turn(rig, TurnState.idle);
+    rig.place.landed();
+    expect(status(rig), MinimisedStatus.answered);
+  });
+
+  test('a stopped turn leaves nothing to report', () async {
+    final rig = await leaving();
+    rig.session.setStopDebt(true);
+    await rig.settle();
+    // The debt is settled before the turn has ended.
+    rig.session.setStopDebt(false);
+    await rig.settle();
+    await turn(rig, TurnState.idle);
+    rig.place.landed();
+    expect(status(rig), MinimisedStatus.idle);
+  });
+
+  test('a turn that needs the user moves the chat in front of the web '
+      'page', () async {
+    final rig = await waiting();
+    rig.setPage(_page());
+    await turn(rig, TurnState.streaming);
+    expect(rig.kinds, [_chat, _web]);
+    await turn(rig, TurnState.awaitingConfirm);
+    expect(rig.kinds, [_web, _chat]);
+  });
+
   test('everything deleted: the entry goes', () async {
     final rig = _Rig();
     rig.setMessages(2);

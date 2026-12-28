@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../ai/domain/loop/loop_state.dart';
 import '../../ai/state/chat_attachments.dart';
 import '../../ai/state/chat_messages_provider.dart';
 import '../../ai/state/chat_session.dart';
@@ -44,19 +45,42 @@ class MinimisedChat extends Notifier<MinimisedItem?> {
   /// load.
   var _hasMessages = false;
 
+  /// The conversation [_unseen] and [_stopped] are about.
+  int? _conversation;
+
+  /// A turn ran while the page was leaving or gone: how it ended is news
+  /// until the chat is opened.
+  var _unseen = false;
+
+  /// The user stopped the running turn: its end is no news.
+  var _stopped = false;
+
   @override
   MinimisedItem? build() {
     final place = ref.watch(chatPlaceProvider);
     // Before any chat provider: watching one starts the chat engine.
     if (place == ChatPlace.away) {
       _hasMessages = false;
+      _unseen = _stopped = false;
       return null;
     }
-    final (id, running) = ref.watch(
+    final (id, turn, stopDebt) = ref.watch(
       chatSessionProvider.select(
-        (s) => (s.conversationId, s.turnState.isRunning),
+        (s) => (s.conversationId, s.turnState, s.hasStopDebt),
       ),
     );
+    final running = turn.isRunning;
+    if (id != null && id != _conversation) {
+      _conversation = id;
+      _unseen = _stopped = false;
+    }
+    // A Stop may show its debt, and settle it, before the turn has ended.
+    _stopped = running && (_stopped || stopDebt);
+    if (place == ChatPlace.open || _stopped) {
+      _unseen = false;
+    } else if (running) {
+      _unseen = true;
+    }
     final loaded = id == null
         ? null
         : ref.watch(
@@ -76,7 +100,15 @@ class MinimisedChat extends Notifier<MinimisedItem?> {
       id: 'chat',
       name: null,
       detail: null,
-      status: MinimisedStatus.idle,
+      status: switch (turn) {
+        TurnState.awaitingConfirm => MinimisedStatus.needsUser,
+        TurnState.streaming ||
+        TurnState.runningTools => MinimisedStatus.answering,
+        TurnState.idle =>
+          _unseen ? MinimisedStatus.answered : MinimisedStatus.idle,
+        TurnState.error =>
+          _unseen ? MinimisedStatus.failed : MinimisedStatus.idle,
+      },
       minimised: place == ChatPlace.minimised,
     );
   }
