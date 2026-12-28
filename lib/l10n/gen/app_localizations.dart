@@ -7920,6 +7920,24 @@ abstract class AppLocalizations {
   /// **'Fade when tucked'**
   String get settingsSmallPlayerFade;
 
+  /// No description provided for @settingsSmallPlayerTurn.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn the cover while playing'**
+  String get settingsSmallPlayerTurn;
+
+  /// No description provided for @settingsSmallPlayerTurnTucked.
+  ///
+  /// In en, this message translates to:
+  /// **'Also while tucked'**
+  String get settingsSmallPlayerTurnTucked;
+
+  /// No description provided for @settingsSmallPlayerTurnTuckedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off to save battery'**
+  String get settingsSmallPlayerTurnTuckedDesc;
+
   /// No description provided for @settingsNowPlaying.
   ///
   /// In en, this message translates to:

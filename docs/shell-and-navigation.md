@@ -192,7 +192,7 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     panel the chat was opened over.
   - Settings › Appearance › Mini player (`small_player_page.dart`, the row
     shows on the phone only) chooses the style and, for the bubble, the
-    buttons, the tuck delay and the fade. Its sliders write when let go. While
+    buttons, the tuck delay, the fade and whether the cover turns. Its sliders write when let go. While
     the fade one moves, `bubbleFadeTryProvider` overrides the stored fade and
     `bubblePillProvider` (the pill's `KFloatingPillController`) tucks the real
     pill; the delay one wakes it (`playback/ui/bubble_preview.dart`).
@@ -621,5 +621,7 @@ and `right_panel.dart` (`library.number_style` in
 | `appearance.bubble_buttons` | `bubbleButtonsSetting` / `bubbleButtonsProvider` | `none` (`none`, `next`, `both`) |
 | `appearance.bubble_hide_after` | `bubbleHideAfterSetting` / `bubbleHideAfterProvider` | `3` seconds; `0` never; else the nearest of 2 3 4 5 7 10 15 |
 | `appearance.bubble_fade` | `bubbleFadeSetting` / `bubbleFadeProvider` | `40` percent, `0..80` in steps of 10 |
+| `appearance.bubble_turn` | `bubbleTurnSetting` / `bubbleTurnProvider` | `true`: the cover turns while a song plays |
+| `appearance.bubble_turn_tucked` | `bubbleTurnTuckedSetting` / `bubbleTurnTuckedProvider` | `true`: also while the pill is tucked |
 | `appearance.bubble_place` | `bubblePlaceSetting` / `bubblePlaceProvider` | right edge, height `0.72`; written when the finger lifts |
 | `shell.right_panel` | `rightPanelSetting` / `rightPanelProvider` | `RightPanelKind.closed` (`closed`, `queue`, `chat`) |

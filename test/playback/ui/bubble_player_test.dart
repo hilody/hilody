@@ -11,6 +11,7 @@ import 'package:hilody/src/playback/state/playback_position_provider.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/small_player_providers.dart';
 import 'package:hilody/src/playback/ui/bubble_player.dart';
+import 'package:hilody/src/playback/ui/bubble_preview.dart';
 import 'package:hilody/src/playback/ui/bubble_progress_ring.dart';
 import 'package:hilody/src/playback/ui/current_track_cover.dart';
 import 'package:hilody/src/playback/ui/flight_source.dart';
@@ -154,6 +155,36 @@ void main() {
     swap.end();
     await tester.pump();
     await _expectTurning(tester);
+  });
+
+  testWidgets('the settings: only while whole, or not at all', (tester) async {
+    final host = await _pumpPlaying(tester);
+    final pill = host.container.read(bubblePillProvider);
+    await _expectTurning(tester);
+    pill.tuck();
+    await tester.pump();
+    await _expectTurning(tester);
+    await host.run(
+      tester,
+      () => host.container.read(bubbleTurnTuckedProvider.notifier).set(false),
+    );
+    await _expectStill(tester);
+    pill.wake();
+    await tester.pump();
+    await _expectTurning(tester);
+    // Pushed into the edge by hand it rests as well.
+    await tester.drag(find.byType(TrackCover), const Offset(300, 0));
+    await tester.pump();
+    expect(pill.tucked, isTrue);
+    await _expectStill(tester);
+
+    await host.run(
+      tester,
+      () => host.container.read(bubbleTurnProvider.notifier).set(false),
+    );
+    // Upright, wherever it was.
+    expect(find.byType(KRecordTurner), findsNothing);
+    expect(host.container.read(pillFlightProvider).look!.coverTurn!(), 0);
   });
 
   testWidgets('a pill that is hidden does not turn', (tester) async {

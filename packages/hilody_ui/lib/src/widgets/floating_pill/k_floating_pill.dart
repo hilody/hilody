@@ -45,6 +45,7 @@ class KFloatingPill extends StatefulWidget {
     this.hidden = false,
     this.instant = false,
     this.tint,
+    this.onTucked,
   });
 
   /// The cover's colours on the pill's surface ([KFloatingBlock.tint]).
@@ -88,6 +89,10 @@ class KFloatingPill extends StatefulWidget {
 
   /// What a tap on the tucked pill does.
   final String tuckedLabel;
+
+  /// Told when the pill tucks (true) and when it stands whole again; it starts
+  /// whole. Never during a build.
+  final ValueChanged<bool>? onTucked;
 
   /// For tucking and waking the pill from outside.
   final KFloatingPillController? controller;

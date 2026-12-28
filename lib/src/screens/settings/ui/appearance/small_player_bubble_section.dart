@@ -49,6 +49,7 @@ class _SmallPlayerBubbleSectionState
     final l10n = AppLocalizations.of(context);
     final buttons = ref.watch(bubbleButtonsProvider);
     final int hide = _hide ?? ref.watch(bubbleHideAfterProvider);
+    final turn = ref.watch(bubbleTurnProvider);
     final int fade = _fade ?? ref.watch(bubbleFadeProvider);
     String delay(int seconds) => seconds == 0
         ? l10n.settingsSmallPlayerNever
@@ -136,6 +137,23 @@ class _SmallPlayerBubbleSectionState
               _fadeTry.show(null);
               setState(() => _fade = null);
             },
+          ),
+        ),
+        KSwitchRow(
+          title: Text(l10n.settingsSmallPlayerTurn),
+          switchLabel: l10n.settingsSmallPlayerTurn,
+          value: turn,
+          onChanged: (v) => ref.read(bubbleTurnProvider.notifier).set(v),
+        ),
+        KDependentRows(
+          visible: turn,
+          child: KSwitchRow(
+            title: Text(l10n.settingsSmallPlayerTurnTucked),
+            subtitle: Text(l10n.settingsSmallPlayerTurnTuckedDesc),
+            switchLabel: l10n.settingsSmallPlayerTurnTucked,
+            value: ref.watch(bubbleTurnTuckedProvider),
+            onChanged: (v) =>
+                ref.read(bubbleTurnTuckedProvider.notifier).set(v),
           ),
         ),
       ],
