@@ -144,7 +144,7 @@ class _FoldersBody extends ConsumerWidget {
       (places) {
         final place = places.single;
         return FolderBackGuard(
-          parent: place.parent,
+          parent: backOf(place, view: placeKey.view, entry: entry),
           entry: entry,
           current: placeKey.location,
           left: placeLocation(place),

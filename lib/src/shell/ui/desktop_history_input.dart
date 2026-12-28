@@ -8,7 +8,8 @@ import '../state/nav_history.dart';
 
 /// History keys of the desktop shell, around its left region:
 /// Alt+Left / Alt+Right and the mouse Back / Forward buttons walk
-/// [NavHistory]; Esc goes back when nothing else wants it.
+/// [NavHistory]; Esc goes back when nothing else wants it. A page with steps of
+/// its own takes a Back first ([NavHistory.stepBack]).
 ///
 /// Key events arrive by bubbling from a focused shell descendant that did not
 /// handle them. Dialogs, sheets and menus live in other routes or overlays,
@@ -91,7 +92,7 @@ class DesktopHistoryInput extends StatefulWidget {
     bool Function()? intercept,
   ) => KEscClaim.later(event, () {
     if (intercept?.call() ?? false) return;
-    if (history.canGoBack) history.back();
+    history.stepBack();
   });
 
   /// Whether [event] is Alt+Left, Alt+Right or Esc.
@@ -149,7 +150,7 @@ class _DesktopHistoryInputState extends State<DesktopHistoryInput> {
     if (!DesktopHistoryInput.shellHasFocus(_node)) return;
     if (e.buttons & kBackMouseButton != 0) {
       if (widget.interceptBack?.call() ?? false) return;
-      widget.history.back();
+      widget.history.stepBack();
     } else if (e.buttons & kForwardMouseButton != 0) {
       widget.history.forward();
     }

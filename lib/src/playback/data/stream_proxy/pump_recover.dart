@@ -157,7 +157,7 @@ class PumpRecover {
     // A try that only ran into the deadline: keep the failure before it.
     if (left <= Duration.zero) return fail(prior ?? s.failure, dead: false);
     _wait.next();
-    _log.info(
+    _log.warning(
       'reconnect ${_wait.attempt} ${s.failure.code ?? s.failure.kind.name} '
       'at ${pos()} (${p.origin})',
     );
