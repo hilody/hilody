@@ -11,7 +11,6 @@ import 'package:flutter_inappwebview_platform_interface/flutter_inappwebview_pla
     show WebUri;
 import 'package:hilody/src/plugins/state/web_session_provider.dart';
 import 'package:hilody/src/screens/plugins/web/web_page_host.dart';
-import 'package:hilody_ui/hilody_ui.dart' show KMorphStrip;
 
 import '../../../plugins/domain/plugin_test_support.dart';
 import '../../../support/fake_web_cookie_store.dart';
@@ -19,6 +18,7 @@ import '../../../support/fake_web_view.dart';
 import '../../../support/icon_button_finders.dart';
 import '../support/page_fixtures.dart';
 import '../support/plugin_fixtures.dart';
+import '../web/web_page_support.dart' show MinimisedPlace;
 
 const _secret = 'sEcReT-value';
 const _host = 'music.example.com';
@@ -45,7 +45,7 @@ Future<FakeWebCookieStore> _pump(
       child: Column(
         children: [
           Expanded(child: child),
-          const KMorphStrip(),
+          const MinimisedPlace(),
         ],
       ),
     ),

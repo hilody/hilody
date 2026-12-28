@@ -21,6 +21,7 @@ export 'k_repeat_icon.dart';
 export 'k_shared_flight.dart';
 export 'k_scaled_band.dart';
 export 'k_play_button.dart' show KPlayButton;
+export 'k_ring_arc.dart';
 export 'k_play_mark.dart';
 export 'arc_geometry.dart';
 export 'k_arc_seek_bar.dart';
