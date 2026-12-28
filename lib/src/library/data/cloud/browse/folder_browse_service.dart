@@ -6,13 +6,14 @@ import 'package:drift/drift.dart' show QueryRow, TableUpdateQuery, Variable;
 import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../../../database/database.dart';
+import '../../../../database/exclusion_sql.dart';
 import '../../../../database/remote_library_folders.dart';
 import '../../../../media/domain/library_keys.dart';
-import '../../../domain/browse/song_scope.dart';
 import '../../../domain/cloud/browse/browse_result.dart';
 import '../../../domain/cloud/browse/browse_search_filter.dart';
 import '../../../domain/cloud/library_folder_cover.dart';
 import '../../../domain/cloud/paged_listing.dart';
+import '../../browse/scope_sql.dart';
 import '../../browse/song_ids_query.dart';
 import '../cloud_accounts_query.dart';
 import 'account_browse_runner.dart';
@@ -97,6 +98,12 @@ final class FolderBrowseService {
   /// that runs or fails marks its folders unfinished, and their rows are still
   /// there.
   final _fromLibrary = <(String, String)>{};
+
+  /// Folders the source has listed for this service: proof that the account
+  /// can see the songs `tracks` knows in them, so search finds those too.
+  // shortcut: not kept across a restart; store it if search has to find unsaved
+  // songs before their folder is opened again.
+  final _listed = <(String, String)>{};
 
   /// Whether [folderId] is listed from the Library and not by the source.
   bool listsFromLibrary(String uid, String folderId) =>
@@ -248,6 +255,7 @@ final class FolderBrowseService {
 
       switch (result) {
         case BrowseItems(:final value):
+          if (folderId != null) _listed.add((uid, folderId));
           if (_isStale(uid, gen, cancel) || isSuperseded()) {
             return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
           }
@@ -289,6 +297,10 @@ final class FolderBrowseService {
           }
           return BrowseItems(decorated);
         case BrowseFailure<FolderBrowsePage>(:final error):
+          if (error.kind == SourceErrorKind.notFound ||
+              error.kind == SourceErrorKind.authFailed) {
+            _listed.remove((uid, folderId));
+          }
           return BrowseFailure(error);
         case BrowseOffline<FolderBrowsePage>():
           return const BrowseOffline();
@@ -398,9 +410,9 @@ final class FolderBrowseService {
   }
 
   /// Resolves the folder adapter once inside the runner and either searches on
-  /// the device (network-free: session entries and the account's Library
-  /// songs) when `supportsServerSearch` is false or runs server-side folder
-  /// search when supported.
+  /// the device (network-free: session entries, the account's Library songs
+  /// and the known songs of listed folders) when `supportsServerSearch` is
+  /// false, or runs server-side folder search when supported.
   Future<BrowseResult<FolderBrowseSearchResult>> search(
     String uid,
     String query, {
@@ -510,8 +522,34 @@ final class FolderBrowseService {
     if (account == null || account.source.deletedAt != null) return const [];
     if (cancel.isCancelled) return const [];
     if (searchForm(query).trim().isEmpty) return const [];
-    // The rule of every song list filter, over all folders of the account.
-    final where = songListWhere(FolderSongs(account.source.id, ''), query);
+    // The Library songs, and those `tracks` knows in a folder the source has
+    // listed, less the ones removed by the user or gone from the source.
+    final ranges = [
+      for (final (owner, folder) in _listed)
+        if (owner == uid) ?folderLocatorRange(folder),
+    ];
+    var shown = "(${localFileWhere('t')} AND t.rel_path <> '')";
+    if (ranges.isNotEmpty) {
+      final within = List.filled(
+        ranges.length,
+        '(t.locator >= ? AND t.locator < ?)',
+      ).join(' OR ');
+      shown =
+          "($shown OR (t.status <> 'missing' "
+          "AND t.scan_error IS NOT 'cloud_gone' AND t.excluded_at IS NULL "
+          'AND t.dup_hidden = 0 '
+          "AND NOT ${liveExclusionCovers('t.source_id', 't.locator')} "
+          'AND ($within)))';
+    }
+    final where = SqlWhere()
+      ..add('t.source_id = ?', [Variable<int>(account.source.id)])
+      ..add(shown, [
+        for (final range in ranges) ...[
+          Variable<String>(range.from),
+          Variable<String>(range.to),
+        ],
+      ]);
+    addSongTextFilter(where, query);
     // shortcut: at most 500 songs; page when someone needs more.
     final rows = await _db
         .customSelect(

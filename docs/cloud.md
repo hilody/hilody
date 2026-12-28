@@ -699,8 +699,10 @@ Code: `hilody-cloud/packages/hilody_source_api/lib/src/cloud/browse/`,
   (`CloudSearchController`, 300 ms debounce; when `!supportsServerSearch` it
   searches on the device, also offline: `filterListedFolderEntries` over the
   entries listed in the session, then the account's Library songs (at most
-  500) by the filter every song list uses (`songListWhere`: title, artist,
-  album), one row per locator; `loadMore` errors
+  500) and the songs `tracks` knows in folders the source has listed since
+  the app started (not gone, missing or excluded; a folder answering not found
+  or auth failed drops out), by the filter every song list uses
+  (`addSongTextFilter`: title, artist, album), one row per locator; `loadMore` errors
   keep hits + `nextPageToken` with `loadMoreError`/`loadMoreOffline`) are
   `autoDispose` and cancel `CancelToken` on dispose. So are the families in
   `viewed_cloud_account.dart`; the three in `cloud_browse_services.dart` stay

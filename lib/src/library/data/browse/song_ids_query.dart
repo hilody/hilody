@@ -87,13 +87,15 @@ Future<int> songCount(AppDatabase db, SongScope scope) async {
 /// both always read the same rows.
 SqlWhere songListWhere(SongScope scope, String filter) {
   final where = scopedVisibleWhere(scope);
-  _filter(where, filter);
+  addSongTextFilter(where, filter);
   return where;
 }
 
 final _blank = RegExp(r'\s+');
 
-void _filter(SqlWhere w, String filter) {
+/// Narrows `tracks t` to the rows whose title, artist or album hold every word
+/// of [filter].
+void addSongTextFilter(SqlWhere w, String filter) {
   final tokens = searchForm(filter).split(_blank).where((t) => t.isNotEmpty);
   for (final token in tokens) {
     // char(31) keeps a token from matching across two fields.
