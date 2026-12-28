@@ -2,7 +2,7 @@ import 'dart:async' show Timer, unawaited;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_source_api/hilody_source_api.dart'
-    show RangeReadProvider, StorageProvider;
+    show RangeReadProvider, StorageProvider, ThumbnailProvider;
 import 'package:logging/logging.dart';
 
 import '../../../database/database.dart';
@@ -27,6 +27,7 @@ import '../scan/duplicate_hiding.dart';
 import '../scan/read_rules_settings.dart';
 import '../scan/scan_miss_queue.dart';
 import 'cloud_account_prefs_provider.dart';
+import 'cloud_play_touch.dart' show cloudSidecarCoverImportProvider;
 import 'cloud_settings.dart';
 import 'cloud_sync_controller.dart';
 
@@ -104,6 +105,12 @@ final cloudSyncProvider = Provider<CloudSyncController>((ref) {
       ref.read(cloudFullRescanIntervalProvider),
       launchedAt: launchedAt,
     ),
+    coverThumbnails: (sourceId, provider, cancel) async {
+      if (provider is! ThumbnailProvider) return;
+      await ref
+          .read(cloudSidecarCoverImportProvider)
+          .loadMissingListed(sourceId, provider, cancel);
+    },
     maintenance: () async {
       await duplicates.apply();
       final now = DateTime.now().millisecondsSinceEpoch;

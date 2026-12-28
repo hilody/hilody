@@ -137,7 +137,7 @@ class _AddBotPageState extends State<AddBotPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: KSpace.x3,
           children: [
-            NumberedSteps(s.makeSteps(flow.newName)),
+            NumberedSteps(s.makeSteps),
             keyed(
               BotStep.make,
               ButtonGroup([
@@ -148,6 +148,8 @@ class _AddBotPageState extends State<AddBotPage> {
                 ),
               ]),
             ),
+            // Below the button, which stays on screen on a phone.
+            _NameQuestions(flow),
           ],
         ),
       ),
@@ -211,6 +213,7 @@ class _AddBotPageState extends State<AddBotPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: KSpace.x2,
           children: [
+            if (flow.asked && !flow.connected) _NameQuestions(flow),
             ?band,
             if (flow.connected)
               Marked(s.inUse(handle))
@@ -239,6 +242,71 @@ class _AddBotPageState extends State<AddBotPage> {
           onPressed: () => flow.app.openLink(botUrl('BotFather')),
         ),
       ),
+    );
+  }
+}
+
+/// The two names @BotFather asks for, each with its own copy button.
+class _NameQuestions extends StatelessWidget {
+  const _NameQuestions(this.flow);
+
+  final BotAddFlow flow;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = BotStrings.of(context);
+    final theme = Theme.of(context);
+    Widget question(String title, String body, String copy, String name) => Row(
+      spacing: KSpace.x2,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: theme.textTheme.titleSmall),
+              Marked(body),
+            ],
+          ),
+        ),
+        KIconButton(
+          icon: KIcons.copy,
+          tooltip: copy,
+          onPressed: () => flow.copyName(name),
+        ),
+      ],
+    );
+    const display = BotAddFlow.displayName;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: KSpace.x2,
+      children: [
+        question(
+          s.firstAskTitle,
+          s.firstAsk(display),
+          s.copyDisplayName,
+          display,
+        ),
+        question(
+          s.secondAskTitle,
+          s.secondAsk(flow.newName),
+          s.copyUsername,
+          flow.newName,
+        ),
+        Wrap(
+          spacing: KSpace.x2,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(s.nameTaken, style: theme.textTheme.bodySmall),
+            Tooltip(
+              message: s.otherNameFull,
+              child: TextButton(
+                onPressed: flow.rename,
+                child: Text(s.otherName),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
