@@ -18,11 +18,32 @@ import '../state/chat_view/card_view.dart';
 import '../state/chat_view/message_view.dart';
 import '../state/live_text_provider.dart';
 import 'assistant_blocks.dart';
+import 'chat_markdown.dart';
+import 'markdown/chat_markdown_model.dart';
 import 'markdown/chat_markdown_plain.dart';
+import 'markdown/chat_markdown_stream.dart';
 import 'message_time.dart';
 import 'track_row.dart';
 
 final _log = Logger('ai.assistant_message');
+
+/// One list row of a finished answer: a block, one item of a list block, or
+/// (no [block]) what follows the text.
+typedef AnswerPart = ({ChatBlock? block, int index, int? item});
+
+/// The rows of a finished answer [text], top to bottom.
+List<AnswerPart> answerParts(String text) {
+  final blocks = parseBlocks(text);
+  return [
+    for (final (index, block) in blocks.indexed)
+      if (block is ChatList)
+        for (var i = 0; i < block.items.length; i++)
+          (block: block, index: index, item: i)
+      else
+        (block: block, index: index, item: null),
+    (block: null, index: blocks.length, item: null),
+  ];
+}
 
 /// An answer of the assistant: text on the page (no bubble), then either the
 /// three dots (while it streams) or "Đã dừng" (with [Thử lại] on the newest
@@ -30,15 +51,50 @@ final _log = Logger('ai.assistant_message');
 ///
 /// Only a message that is streaming watches [liveTextProvider]; a finished one
 /// is built from its stored text, so a delta rebuilds one message and nothing
-/// else in the list.
+/// else in the list. A finished one is drawn a [part] per row, so that the list
+/// builds only what shows of a long answer.
 class AssistantMessage extends ConsumerWidget {
-  const AssistantMessage({super.key, required this.item});
+  const AssistantMessage({
+    super.key,
+    required this.item,
+    required this.hovered,
+    this.part,
+  });
 
   final ChatAssistantItem item;
+
+  /// The message under the pointer, shared by the rows of one answer.
+  final ValueNotifier<int?> hovered;
+
+  /// Null draws the whole message (it is streaming).
+  final AnswerPart? part;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final message = item.message;
+    Widget hover(Widget child) =>
+        MessageHoverScope(shared: hovered, id: message.id, child: child);
+    final part = this.part;
+    if (part != null) {
+      final block = part.block;
+      if (block == null) return hover(_tail(displayText(message)));
+      return hover(
+        Padding(
+          // The gap between blocks; the items of one list have none.
+          padding: EdgeInsets.only(
+            top: part.index > 0 && (part.item ?? 0) == 0 ? KSpace.x2 : 0,
+          ),
+          child: Align(
+            alignment: AlignmentDirectional.topStart,
+            child: ChatBlockSlot(
+              messageId: message.id,
+              index: part.index,
+              child: ChatBlockView(block, item: part.item),
+            ),
+          ),
+        ),
+      );
+    }
     final streaming = message.state == AiMessageState.streaming;
     final stored = displayText(message);
     final String text;
@@ -52,20 +108,31 @@ class AssistantMessage extends ConsumerWidget {
         streaming &&
         ref.watch(chatSessionProvider.select((s) => s.turnState)) ==
             TurnState.streaming;
-    return MessageHoverScope(
-      child: Column(
+    return hover(
+      Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AssistantBlocks(text: text, streaming: streaming),
+          AssistantBlocks(
+            text: text,
+            streaming: streaming,
+            messageId: message.id,
+          ),
           if (running) const _Dots(),
-          if (message.state == AiMessageState.stopped)
-            _Stopped(message: message),
-          if (!streaming)
-            _Footer(message: message, text: text, skillName: item.skillName),
+          if (!streaming) _tail(text),
         ],
       ),
     );
   }
+
+  /// "Đã dừng" and the footer of a finished answer.
+  Widget _tail(String text) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (item.message.state == AiMessageState.stopped)
+        _Stopped(message: item.message),
+      _Footer(message: item.message, text: text, skillName: item.skillName),
+    ],
+  );
 }
 
 class _Dots extends StatelessWidget {

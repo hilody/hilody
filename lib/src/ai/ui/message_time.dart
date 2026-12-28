@@ -8,9 +8,19 @@ import '../state/chat_view/time_format.dart';
 /// Tells the footer time of a message that the pointer is over the message:
 /// the time then shows its date too.
 class MessageHoverScope extends StatefulWidget {
-  const MessageHoverScope({super.key, required this.child});
+  const MessageHoverScope({
+    super.key,
+    required this.child,
+    this.shared,
+    this.id,
+  });
 
   final Widget child;
+
+  /// For a message drawn as several rows: the [id] under the pointer, so that
+  /// all of its rows count as one.
+  final ValueNotifier<int?>? shared;
+  final int? id;
 
   static bool hoveredOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_HoverState>()?.hovered ??
@@ -24,11 +34,28 @@ class _MessageHoverScopeState extends State<MessageHoverScope> {
   bool _hovered = false;
 
   @override
-  Widget build(BuildContext context) => MouseRegion(
-    onEnter: (_) => setState(() => _hovered = true),
-    onExit: (_) => setState(() => _hovered = false),
-    child: _HoverState(hovered: _hovered, child: widget.child),
-  );
+  Widget build(BuildContext context) {
+    final shared = widget.shared;
+    if (shared == null) {
+      return MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: _HoverState(hovered: _hovered, child: widget.child),
+      );
+    }
+    return MouseRegion(
+      onEnter: (_) => shared.value = widget.id,
+      onExit: (_) {
+        if (shared.value == widget.id) shared.value = null;
+      },
+      child: ValueListenableBuilder<int?>(
+        valueListenable: shared,
+        builder: (_, hovered, child) =>
+            _HoverState(hovered: hovered == widget.id, child: child!),
+        child: widget.child,
+      ),
+    );
+  }
 }
 
 class _HoverState extends InheritedWidget {

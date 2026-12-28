@@ -14,9 +14,12 @@ int chatBlockBuilds = 0;
 /// Draws one parsed block of an answer: a paragraph, a list or a song row.
 /// Text only: nothing in a block is tappable except the song row.
 class ChatBlockView extends StatelessWidget {
-  const ChatBlockView(this.block, {super.key});
+  const ChatBlockView(this.block, {super.key, this.item});
 
   final ChatBlock block;
+
+  /// Draws this item of a list block only; null draws the whole block.
+  final int? item;
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +33,11 @@ class ChatBlockView extends StatelessWidget {
         _lines(context, lines, style),
         style: style,
       ),
-      ChatList() => _ListView(list: block as ChatList, style: style),
+      ChatList() => _ListView(
+        list: block as ChatList,
+        item: item,
+        style: style,
+      ),
       ChatTrack(:final id) => ChatTrackRow(id: id, style: style),
       ChatTrackList(:final ids) => _TrackBox(ids: ids, style: style),
     };
@@ -64,9 +71,10 @@ class _TrackBox extends StatelessWidget {
 }
 
 class _ListView extends StatelessWidget {
-  const _ListView({required this.list, required this.style});
+  const _ListView({required this.list, required this.style, this.item});
 
   final ChatList list;
+  final int? item;
   final TextStyle? style;
 
   @override
@@ -84,7 +92,11 @@ class _ListView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (var i = 0; i < list.items.length; i++)
+        for (
+          var i = item ?? 0;
+          i < (item == null ? list.items.length : item! + 1);
+          i++
+        )
           Padding(
             padding: const EdgeInsets.only(bottom: KSpace.x1 / 2),
             child: Row(

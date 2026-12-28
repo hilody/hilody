@@ -100,6 +100,12 @@ so swaps are seamless:
     widgets of 40 blocks each, keyed by block index via `GlobalKey` so a closing
     track box retains its scroll position when moving out of the open tail.
     Streaming deltas only re-parse and rebuild the open tail.
+  - **A finished answer is several rows of the message list** (`answerParts`):
+    one per block, one per item of a list block, and a last one for "stopped"
+    and the footer; only the rows near the screen are built. A chat opened on a
+    long last answer (more than 24 rows) puts the list's centre on its last
+    row. A song box keeps its scroll position through page storage
+    (`ChatBlockSlot`).
   - **`[[t:ID]]` known-tracks gate (`track_row.dart`):** `ChatKnownTracks`
     provides the `Set<int>` of track IDs actually seen in the conversation
     (tool results from `songRowIdColumn`, `DonePart` changes, context chips).

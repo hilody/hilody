@@ -11,11 +11,13 @@ import 'package:hilody/src/ai/state/chat_view/composer_view.dart';
 import 'package:hilody/src/ai/state/chat_view/message_view.dart';
 import 'package:hilody/src/ai/ui/assistant_message.dart';
 import 'package:hilody/src/ai/ui/chat_jump_button.dart';
+import 'package:hilody/src/ai/ui/chat_markdown.dart';
 import 'package:hilody/src/ai/ui/composer/chat_notice_card.dart';
 import 'package:hilody/src/ai/ui/message_bubble.dart';
 import 'package:hilody/src/ai/ui/message_list.dart';
 import 'package:hilody/src/ai/ui/message_time.dart';
 import 'package:hilody/src/ai/ui/tool_card.dart';
+import 'package:hilody/src/ai/ui/track_row.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -49,6 +51,7 @@ List<AiMessage> _long(int pairs) => [
 AiMessage _tool(int id) => chatMessage(
   id,
   role: AiMessageRole.tool,
+  state: AiMessageState.done,
   parts: [
     ToolCallPart.parsed(id: 'c$id', name: 'search_library', args: const {}),
     ToolResultPart(
@@ -242,9 +245,11 @@ void main() {
           .item
           .message
           .id;
-      final row = find.byWidgetPredicate(
-        (w) => w is AssistantMessage && w.item.message.id == id,
-      );
+      final row = find
+          .byWidgetPredicate(
+            (w) => w is AssistantMessage && w.item.message.id == id,
+          )
+          .first;
       final top = tester.getTopLeft(row).dy;
 
       await setup.setMessages(tester, [_user(99, 'older'), ...window]);
@@ -312,12 +317,11 @@ void main() {
     testWidgets('a long chat is at its end in the first frame, without '
         'building all of it', (tester) async {
       final setup = await pumpChatList(tester);
-      final rows = <Element>{};
+      final rows = <int>{};
       debugOnRebuildDirtyWidget = (element, _) {
         final widget = element.widget;
-        if (widget is UserMessage || widget is AssistantMessage) {
-          rows.add(element);
-        }
+        if (widget is UserMessage) rows.add(widget.item.message.id);
+        if (widget is AssistantMessage) rows.add(widget.item.message.id);
       };
       try {
         await _firstFrame(tester, setup, _long(30));
@@ -327,7 +331,7 @@ void main() {
       } finally {
         debugOnRebuildDirtyWidget = null;
       }
-      // About two and a half screens of the 60 rows.
+      // About two and a half screens of the 60 messages.
       expect(rows.length, inExclusiveRange(0, 30));
     });
 
@@ -596,6 +600,221 @@ void main() {
 
       await grow(tester, o.live, 30);
       expect(p.pixels, p.maxScrollExtent);
+    });
+  });
+
+  group('a finished answer in rows', () {
+    final songs = [for (var i = 1; i <= 20; i++) '[[t:$i]]'].join('\n');
+    final mixed = [
+      'A paragraph',
+      [for (var i = 8; i <= 12; i++) '$i. number $i'].join('\n'),
+      '- first bullet\n- second bullet',
+      '[[t:1]]',
+      'between',
+      songs,
+      'the last words',
+    ].join('\n\n');
+    final known = chatMessage(
+      2,
+      role: AiMessageRole.tool,
+      state: AiMessageState.done,
+      parts: [
+        ToolCallPart.parsed(id: 'c2', name: 'search_library', args: const {}),
+        ToolResultPart(
+          id: 'c2',
+          name: 'search_library',
+          content: [
+            TextPart(
+              '{"items":[${[for (var i = 1; i <= 20; i++) '"$i|T$i|A"'].join(',')}]}',
+            ),
+          ],
+        ),
+      ],
+    );
+    final library = {
+      for (var i = 1; i <= 20; i++) i: fakeTrack(i, title: 'T$i'),
+    };
+    final items = [for (var i = 0; i < 200; i++) '- item $i'].join('\n');
+    final date = find.text('14:32 · 27/11/2026');
+    Finder rich(String text) => find.text(text, findRichText: true);
+
+    testWidgets('a long one at the end is built only where it shows', (
+      tester,
+    ) async {
+      final setup = await pumpChatList(tester);
+      final before = chatBlockBuilds;
+      await _firstFrame(tester, setup, [
+        _user(1, 'question'),
+        _tool(2),
+        _answer(3, items),
+      ]);
+      // Rows, not the one block, and far from all 200.
+      expect(chatBlockBuilds - before, inExclusiveRange(10, 100));
+      expect(rich('item 199'), findsOneWidget);
+      expect(byIconButton('Copy'), findsOneWidget);
+      await _expectOpenAtEnd(tester);
+    });
+
+    testWidgets('looks as it did in one row', (tester) async {
+      final setup = await pumpChatList(
+        tester,
+        size: const Size(1280, 2000),
+        library: library,
+      );
+      final rows = [
+        rich('A paragraph'),
+        for (var i = 8; i <= 12; i++) ...[find.text('$i.'), rich('number $i')],
+        find.text('•').first,
+        find.text('•').last,
+        rich('first bullet'),
+        rich('second bullet'),
+        find.byType(ChatTrackRow).first,
+        rich('between'),
+        find.byType(KCappedList),
+        rich('the last words'),
+      ];
+      List<Rect> picture() => [for (final f in rows) tester.getRect(f)];
+
+      // A streaming answer is one row.
+      await setup.setMessages(tester, [
+        _user(1, 'q'),
+        known,
+        _answer(3, mixed, state: AiMessageState.streaming),
+      ]);
+      await tester.pumpAndSettle();
+      expect(find.byType(AssistantMessage), findsOneWidget);
+      final one = picture();
+
+      await setup.setMessages(tester, [
+        _user(1, 'q'),
+        known,
+        _answer(3, mixed),
+      ]);
+      await tester.pumpAndSettle();
+      expect(find.byType(AssistantMessage), findsAtLeastNWidgets(10));
+      expect(picture(), one);
+      // The footer's row follows the last words with no gap.
+      expect(
+        tester.getTopLeft(find.byType(AssistantMessage).last).dy,
+        tester.getBottomLeft(rich('the last words')).dy,
+      );
+    });
+
+    testWidgets('a song box keeps its scroll when the answer finishes', (
+      tester,
+    ) async {
+      final setup = await pumpChatList(tester, library: library);
+      await setup.setMessages(tester, [
+        _user(1, 'q'),
+        known,
+        _answer(3, songs, state: AiMessageState.streaming),
+      ]);
+      await tester.drag(find.byType(KCappedList), const Offset(0, -150));
+      await tester.pumpAndSettle();
+      double offset() => tester
+          .state<ScrollableState>(
+            find.descendant(
+              of: find.byType(KCappedList),
+              matching: find.byType(Scrollable),
+            ),
+          )
+          .position
+          .pixels;
+      final scrolled = offset();
+      expect(scrolled, greaterThan(0));
+
+      await setup.setMessages(tester, [
+        _user(1, 'q'),
+        known,
+        _answer(3, songs),
+      ]);
+      expect(offset(), scrolled);
+      expect(find.byKey(KCappedList.topFadeKey), findsOneWidget);
+    });
+
+    for (final up in [0.0, 1500.0]) {
+      testWidgets('finishing does not move a reader $up above the end', (
+        tester,
+      ) async {
+        final setup = await pumpChatList(tester);
+        await setup.setMessages(tester, [
+          _user(1, 'question'),
+          _answer(2, items, state: AiMessageState.streaming),
+        ]);
+        await tester.pumpAndSettle();
+        final p = _position(tester);
+        p.jumpTo(p.maxScrollExtent - up);
+        await tester.pumpAndSettle();
+        final shown = find.textContaining('item ', findRichText: true);
+        final listTop = tester.getTopLeft(find.byType(Scrollable).first).dy;
+        var name = 'item 199';
+        if (up > 0) {
+          name = [
+            for (var i = 0; i < shown.evaluate().length; i++)
+              if (tester.getTopLeft(shown.at(i)).dy > listTop + 100)
+                tester.widget<RichText>(shown.at(i)).text.toPlainText(),
+          ].first;
+        }
+        final top = tester.getTopLeft(rich(name)).dy;
+
+        await setup.setMessages(tester, [
+          _user(1, 'question'),
+          _answer(2, items),
+        ]);
+        await tester.pumpAndSettle();
+        if (up > 0) {
+          expect(tester.getTopLeft(rich(name)).dy, closeTo(top, 0.01));
+        } else {
+          expect(p.pixels, p.maxScrollExtent);
+          expect(rich(name), findsOneWidget);
+          expect(byIconButton('Copy'), findsOneWidget);
+        }
+      });
+    }
+
+    testWidgets('a stopped one is one message: hover, copy, try again', (
+      tester,
+    ) async {
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String?;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      final setup = await pumpChatList(tester);
+      const text = 'first part\n\nsecond part\n\nthird part';
+      await setup.setMessages(tester, [
+        _user(1, 'hi'),
+        _answer(2, text, state: AiMessageState.stopped),
+      ]);
+      expect(find.widgetWithText(TextButton, 'Try again'), findsOneWidget);
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(rich('first part')));
+      await tester.pump();
+      expect(date, findsOneWidget);
+      await mouse.moveTo(tester.getCenter(rich('second part')));
+      await tester.pump();
+      expect(date, findsOneWidget);
+      await mouse.moveTo(Offset.zero);
+      await tester.pump();
+      expect(date, findsNothing);
+
+      await tester.tap(byIconButton('Copy').last);
+      await tester.pump();
+      expect(copied, text);
     });
   });
 
