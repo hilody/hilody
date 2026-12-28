@@ -8,6 +8,7 @@ import 'package:hilody/src/ai/domain/loop/loop_state.dart';
 import 'package:hilody/src/ai/state/chat_session.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_draft.dart';
 import 'package:hilody/src/ai/ui/chat_header_title.dart';
+import 'package:hilody/src/ai/ui/chat_host.dart';
 import 'package:hilody/src/ai/ui/chat_page_mobile.dart';
 import 'package:hilody/src/playback/domain/small_player.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
@@ -266,6 +267,17 @@ void main() {
       await unmountApp(tester);
     });
   }
+
+  testWidgets('a window made wide has no place to shrink into', (tester) async {
+    final rig = await _chat(tester);
+    final host = rig.app.container.read(chatHostProvider);
+    expect(host.placeToShrinkInto(), isNotNull);
+    setView(tester, const Size(1280, 800));
+    await tester.pump();
+    expect(host.placeToShrinkInto(), isNull);
+    await settleFrames(tester);
+    await rig.end();
+  });
 
   testWidgets('a `go` with a menu open over the chat leaves at most one frame '
       'with neither page nor button', (tester) async {

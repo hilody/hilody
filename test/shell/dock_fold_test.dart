@@ -105,6 +105,12 @@ void main() {
     // Still waiting: the next drag folds it again.
     await _scroll(tester, 40);
     expect(_called(tester).folded, isTrue);
+    // Built again while it still waits: that is no new call.
+    tester
+        .element(find.byType(ValueListenableBuilder<bool>).first)
+        .markNeedsBuild();
+    await tester.pumpAndSettle();
+    expect(_called(tester).folded, isTrue);
   });
 
   testWidgets('under a dragging finger it comes back at once and stays for '
