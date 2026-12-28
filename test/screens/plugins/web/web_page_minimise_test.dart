@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview_platform_interface/flutter_inappwebview_platform_interface.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,16 +21,18 @@ import 'package:hilody/src/online/ui/search/online_locations.dart';
 import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/ui/mini_player.dart';
+import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
 import 'package:hilody/src/plugins/data/run/run_cancel.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
+import 'package:hilody/src/screens/plugins/common/plugin_icon.dart';
 import 'package:hilody/src/screens/plugins/plugin_paths.dart';
 import 'package:hilody/src/screens/plugins/web/web_page_host.dart';
-import 'package:hilody/src/screens/plugins/web/web_page_strip.dart';
 import 'package:hilody/src/shell/state/right_panel.dart';
 import 'package:hilody/src/shell/ui/chat_host_shell.dart';
-import 'package:hilody/src/shell/ui/mobile_shell.dart';
+import 'package:hilody/src/shell/ui/minimised_button.dart';
 import 'package:hilody/src/shell/ui/mobile_dock.dart';
+import 'package:hilody/src/shell/ui/mobile_shell.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -134,9 +137,29 @@ class _Rig {
   }
 
   Future<void> expand() async {
-    await tester.tap(find.byType(WebPageStrip));
+    await tester.tap(_button);
     await _settle(tester);
   }
+
+  /// Closes the minimised page the way a screen reader does: the button's own
+  /// action. Needs `tester.ensureSemantics()`.
+  Future<void> closeFromButton({bool settle = true}) async {
+    tester.semantics.performAction(
+      find.semantics.byLabel(_said),
+      SemanticsAction.customAction,
+      args: CustomSemanticsAction.getIdentifier(
+        const CustomSemanticsAction(label: 'Close the web page'),
+      ),
+    );
+    if (settle) await _settle(tester);
+  }
+
+  /// What a screen reader says for the button.
+  String get label => tester
+      .widget<KIconButton>(
+        find.descendant(of: _slot, matching: find.byType(KIconButton)),
+      )
+      .semanticLabel!;
 
   Future<void> back() async {
     await tester.binding.handlePopRoute();
@@ -154,7 +177,19 @@ Finder get _page => find.byType(WebPageView);
 
 /// The page is in the tree, shown or not.
 Finder get _held => find.byType(WebPageView, skipOffstage: false);
-Finder get _strip => find.byType(WebPageStrip);
+
+/// The button's place in the tree, the button shown or not: nothing here
+/// means there is no button at all.
+Finder get _slot => find.byType(MinimisedButton);
+
+/// The button a person can hit. The place alone proves nothing: it is in the
+/// tree, unseen, while the page is up.
+Finder get _button => find
+    .descendant(of: _slot, matching: find.byType(KIconButton))
+    .hitTestable();
+
+/// What every label of the button ends with.
+final _said = RegExp(r'minimised$');
 
 /// A test whose timers of the app are ended with it.
 void _test(String name, Future<void> Function(WidgetTester) body) =>
@@ -186,29 +221,30 @@ void main() {
     await rig.minimise();
     await progress();
     expect(rebuilt, 0);
-    expect(find.text('Song 10'), findsOneWidget);
+    expect(rig.label, 'Song 10, music.example.com, minimised');
   });
 
-  _test('back from a plugin page the strip stays, only what comes back rises', (
-    tester,
-  ) async {
-    final rig = await _Rig.pump(tester, song: true);
-    await rig.open();
-    await rig.minimise();
-    final router = GoRouter.of(tester.element(find.byType(MobileShell)));
-    unawaited(router.push<void>(PluginPaths.plugin(sourceId)));
-    await _settle(tester);
-    expect(find.byType(KMorphStrip), findsOneWidget);
-    expect(find.byType(MiniPlayer), findsNothing);
+  _test(
+    'back from a plugin page the button stays, only what comes back rises',
+    (tester) async {
+      final rig = await _Rig.pump(tester, song: true);
+      await rig.open();
+      await rig.minimise();
+      final router = GoRouter.of(tester.element(find.byType(MobileShell)));
+      unawaited(router.push<void>(PluginPaths.plugin(sourceId)));
+      await _settle(tester);
+      expect(_button, findsOneWidget);
+      expect(find.byType(MiniPlayer), findsNothing);
 
-    router.pop();
-    await tester.pump();
-    final strip = tester.getRect(find.byType(KMorphStrip));
-    final mini = tester.getRect(find.byType(MiniPlayer));
-    await _settle(tester);
-    expect(tester.getRect(find.byType(KMorphStrip)), strip);
-    expect(tester.getRect(find.byType(MiniPlayer)).top, lessThan(mini.top));
-  });
+      router.pop();
+      await tester.pump();
+      final button = tester.getRect(_slot);
+      final mini = tester.getRect(find.byType(MiniPlayer));
+      await _settle(tester);
+      expect(tester.getRect(_slot), button);
+      expect(tester.getRect(find.byType(MiniPlayer)).top, lessThan(mini.top));
+    },
+  );
 
   _test('a dialog while the new page slides up is shown', (tester) async {
     final rig = await _Rig.pump(tester);
@@ -282,7 +318,7 @@ void main() {
     rig.tabs.router.go('/');
     await _settle(tester);
     expect(_page, findsNothing);
-    expect(_strip, findsOneWidget);
+    expect(_button, findsOneWidget);
   });
 
   _test('a page opened over a minimised one leaves the dialogs of the '
@@ -305,6 +341,7 @@ void main() {
   _test('at Home Android is told that Back is taken while minimised', (
     tester,
   ) async {
+    final semantics = tester.ensureSemantics();
     final rig = await _Rig.pump(tester);
     final takes = <Object?>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -320,9 +357,9 @@ void main() {
     await rig.open();
     await rig.minimise();
     expect(takes.last, isTrue);
-    await tester.tap(byIconButton('Close the web page'));
-    await _settle(tester);
+    await rig.closeFromButton();
     expect(takes.last, isFalse);
+    semantics.dispose();
   });
 
   _test('wide, minimised: the page is closed when the app goes', (
@@ -354,43 +391,16 @@ void main() {
     expect(_held, findsNothing);
   });
 
-  for (final (title, long) in [('NCT', false), ('A very long ' * 8, true)]) {
-    _test('393 wide, the strip keeps the end of the host (long name $long)', (
-      tester,
-    ) async {
-      final rig = await _Rig.pump(tester, width: 393);
-      await rig.open('https://nhaccua.vn/');
-      rig.view.params.onTitleChanged!(rig.view.controller, title);
-      await rig.minimise();
-      final detail = tester.widget<Text>(find.textContaining(' · ')).data!;
-      if (long) {
-        expect(detail, startsWith(' · …'));
-        expect(detail, endsWith('.vn'));
-      } else {
-        expect(detail, ' · nhaccua.vn');
-      }
-    });
-  }
-
   _test('a page without a title is named once', (tester) async {
     final semantics = tester.ensureSemantics();
     final rig = await _Rig.pump(tester);
     await rig.open();
     await rig.minimise();
-    expect(find.bySemanticsLabel('Web page music.example.com'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('music.example.com, minimised'),
+      findsOneWidget,
+    );
     semantics.dispose();
-  });
-
-  _test('393 wide, the way to reload a dead page is not cut at its start', (
-    tester,
-  ) async {
-    final rig = await _Rig.pump(tester, width: 393);
-    await rig.open();
-    rig.view.params.onTitleChanged!(rig.view.controller, 'A very long ' * 8);
-    await rig.minimise();
-    rig.die();
-    await _settle(tester);
-    expect(find.text(' · Tap to reload'), findsOneWidget);
   });
 
   _test('minimised, the page stays; opened again it is not loaded again', (
@@ -403,7 +413,7 @@ void main() {
     await rig.minimise();
     expect(_page, findsNothing);
     expect(_held, findsOneWidget);
-    expect(_strip, findsOneWidget);
+    expect(_button, findsOneWidget);
     expect(rig.web.log, ['pause']);
 
     await rig.expand();
@@ -412,25 +422,22 @@ void main() {
     expect(rig.web.log, ['pause', 'resume']);
   });
 
-  _test('the strip names the page and is read once', (tester) async {
+  _test('the button names the page and is read once', (tester) async {
     final semantics = tester.ensureSemantics();
     final rig = await _Rig.pump(tester);
     await rig.open();
     rig.view.params.onTitleChanged!(rig.view.controller, 'Top songs');
     await rig.minimise();
 
-    expect(find.text('Top songs'), findsOneWidget);
-    // The test font is too wide for the whole host: its end stays.
-    expect(find.textContaining(RegExp(r'^ · .*\.com$')), findsOneWidget);
     expect(
-      find.bySemanticsLabel('Web page Top songs, music.example.com'),
+      find.bySemanticsLabel('Top songs, music.example.com, minimised'),
       findsOneWidget,
     );
     expect(find.bySemanticsLabel(RegExp('Top songs')), findsOneWidget);
-    // ✕ stays a button of its own, and does not open the page.
-    await tester.tap(byIconButton('Close the web page'));
+    // Closing is an action of its own, and does not open the page.
+    await rig.closeFromButton(settle: false);
     await tester.pump();
-    expect(_strip, findsNothing);
+    expect(_slot, findsNothing);
     expect(_page, findsNothing);
     await _settle(tester);
     expect(_held, findsNothing);
@@ -470,7 +477,7 @@ void main() {
     rig.die();
     await _settle(tester);
     expect(rig.web.views.single.disposed, isTrue);
-    expect(find.text(' · Tap to reload'), findsOneWidget);
+    expect(rig.label, endsWith(', Tap to reload, minimised'));
     expect(find.byType(SnackBar), findsNothing);
     expect(rig.web.views, hasLength(1));
 
@@ -500,13 +507,13 @@ void main() {
     await _settle(tester);
 
     expect(_held, findsNothing);
-    expect(_strip, findsNothing);
+    expect(_slot, findsNothing);
     expect(rig.view.disposed, isTrue);
     expect(find.text('removing'), findsOneWidget);
   });
 
   for (final inset in [0.0, 24.0, 48.0]) {
-    _test('Settings has the strip at the foot, inset $inset', (tester) async {
+    _test('Settings has the button at the foot, inset $inset', (tester) async {
       tester.view.padding = FakeViewPadding(bottom: inset);
       tester.view.viewPadding = FakeViewPadding(bottom: inset);
       final rig = await _Rig.pump(tester);
@@ -516,12 +523,14 @@ void main() {
       rig.tabs.router.go('/settings');
       await _settle(tester);
 
-      final strip = tester.getRect(find.byType(KMorphStrip));
-      // The root is a tab: the strip sits one gap above the bottom bar.
+      expect(_button, findsOneWidget);
+      final button = tester.getRect(_slot);
+      // The root is a tab: the button is in the bottom bar's row.
       final bar = tester.getRect(find.byType(KBottomBar));
       expect(bar.bottom, 800 - (inset < 8 ? 8 : inset));
-      expect(strip.bottom, bar.top - 8);
-      expect(strip.height, 48);
+      expect(button.center.dy, bar.center.dy);
+      expect(button.left - bar.right, 8);
+      expect(button.size, const Size(56, 56));
       final list = find.byType(Scrollable).first;
       final position = tester.state<ScrollableState>(list).position;
       position.jumpTo(position.maxScrollExtent);
@@ -531,11 +540,11 @@ void main() {
         for (var i = 0; i < texts.evaluate().length; i++)
           tester.getRect(texts.at(i)).bottom,
       ].reduce((a, b) => a > b ? a : b);
-      expect(lowest, lessThanOrEqualTo(strip.top));
+      expect(lowest, lessThanOrEqualTo(bar.top));
     });
   }
 
-  _test('below Settings only a plugin page keeps the strip, the web page '
+  _test('below Settings only a plugin page keeps the button, the web page '
       'living on', (tester) async {
     final rig = await _Rig.pump(tester);
     await rig.open();
@@ -552,53 +561,62 @@ void main() {
       await _settle(tester);
       if (path != '/settings') unawaited(router.push<void>(path));
       await _settle(tester);
-      expect(_strip, shown ? findsOneWidget : findsNothing, reason: path);
+      expect(
+        shown ? _button : _slot,
+        shown ? findsOneWidget : findsNothing,
+        reason: path,
+      );
       expect(rig.view.disposed, isFalse, reason: path);
     }
     await rig.expand();
     expect(_page, findsOneWidget);
   });
 
-  _test('a folded dock hides the strip, and is whole again before the page '
+  _test('a folded dock hides the button, and is whole again before the page '
       'shrinks into it', (tester) async {
     final semantics = tester.ensureSemantics();
-    final read = find.semantics.byLabel(RegExp('music\\.example\\.com'));
+    final read = find.semantics.byLabel(_said);
     final rig = await _Rig.pump(tester);
     await rig.open();
     await rig.minimise();
     tester.view.physicalSize = const Size(400, 600);
     rig.tabs.router.go('/settings');
     await _settle(tester);
-    final strip = tester.getRect(_strip);
+    final button = tester.getRect(_slot);
     expect(read, findsOne);
 
     await tester.dragFrom(const Offset(200, 250), const Offset(0, -80));
+    // The fold has just started: the button is still on the screen.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(tester.getRect(_slot).top, lessThan(600));
+    expect(_button, findsNothing);
+    await tester.tapAt(tester.getCenter(_slot));
     await _settle(tester);
-    expect(tester.getRect(_strip).top, greaterThan(strip.top));
+    expect(_page, findsNothing, reason: 'a hiding button takes no tap');
+    expect(tester.getRect(_slot).top, greaterThan(button.top));
     expect(read, findsNothing);
-    await tester.tapAt(tester.getCenter(_strip));
-    await _settle(tester);
-    expect(_page, findsNothing, reason: 'a hidden strip takes no tap');
 
     unawaited(rig.host.open(sourceId, Uri.parse(_album)));
     await _settle(tester);
     expect(_page, findsOneWidget);
     await rig.minimise();
-    expect(tester.getRect(_strip), strip);
+    expect(tester.getRect(_slot), button);
+    expect(_button, findsOneWidget);
     semantics.dispose();
   });
 
-  _test('each strip pulls up its own page', (tester) async {
+  _test('the button is not pulled up; the mini player pulls up Now Playing '
+      'only', (tester) async {
     final rig = await _Rig.pump(tester, song: true);
     await rig.open();
     await rig.minimise();
     bool panel() => rig.tabs.container.read(nowPlayingPanelProvider).open;
 
-    await tester.drag(find.byType(KMorphStrip), const Offset(0, -500));
+    await tester.drag(_button, const Offset(0, -500));
     await _settle(tester);
-    expect(_page, findsOneWidget);
+    expect(_page, findsNothing);
     expect(panel(), isFalse);
-    await rig.minimise();
 
     await tester.drag(find.byType(MiniPlayer), const Offset(0, -500));
     await _settle(tester);
@@ -606,27 +624,27 @@ void main() {
     expect(_page, findsNothing);
   });
 
-  _test('under Now Playing the strip takes no tap and is not read', (
+  _test('under Now Playing the button takes no tap and is not read', (
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
     final rig = await _Rig.pump(tester, song: true);
     await rig.open();
     await rig.minimise();
-    final label = find.bySemanticsLabel(RegExp('^Web page '));
+    final label = find.bySemanticsLabel(_said);
     expect(label, findsOneWidget);
-    final centre = tester.getCenter(find.byType(KMorphStrip));
 
     rig.tabs.container.read(nowPlayingPanelProvider.notifier).open();
     await _settle(tester);
     expect(label, findsNothing);
-    await tester.tapAt(centre);
-    await _settle(tester);
-    expect(_page, findsNothing);
+    // A hit test where the button was does not reach it. No raw tap there:
+    // Now Playing has a control of its own in that corner.
+    expect(_button, findsNothing);
 
     await rig.back();
     expect(rig.tabs.container.read(nowPlayingPanelProvider).open, isFalse);
     expect(label, findsOneWidget);
+    expect(_button, findsOneWidget);
     semantics.dispose();
   });
 
@@ -656,12 +674,12 @@ void main() {
 
     expect(rig.tabs.pushed, [OnlineLocations.album(sourceId, 'id-1')]);
     expect(_page, findsNothing);
-    expect(_strip, findsOneWidget);
+    expect(_button, findsOneWidget);
     expect(rig.web.log, ['pause']);
 
     await rig.back();
     expect(rig.tabs.pushed, isEmpty);
-    expect(_strip, findsOneWidget);
+    expect(_button, findsOneWidget);
     expect(rig.web.views.single.disposed, isFalse);
   });
 
@@ -685,7 +703,7 @@ void main() {
 
     await rig.back();
     expect(rig.tabs.pushed, isEmpty);
-    expect(_strip, findsOneWidget);
+    expect(_button, findsOneWidget);
   });
 
   _test('wide: 🧩 closes the page, and ⋮ has no Minimise', (tester) async {
@@ -751,7 +769,7 @@ void main() {
     await _settle(tester);
 
     expect(_page, findsNothing);
-    expect(_strip, findsOneWidget);
+    expect(_button, findsOneWidget);
     expect(find.text(onlineRootText), findsOneWidget);
 
     // Opened again it covers the new place, and stays.
@@ -759,19 +777,19 @@ void main() {
     expect(_page, findsOneWidget);
   });
 
-  _test('a wide window hides the strip and keeps the page', (tester) async {
+  _test('a wide window hides the button and keeps the page', (tester) async {
     final rig = await _Rig.pump(tester);
     await rig.open();
     await rig.minimise();
 
     tester.view.physicalSize = const Size(1300, 800);
     await _settle(tester);
-    expect(_strip, findsNothing);
+    expect(_slot, findsNothing);
     expect(_held, findsOneWidget);
 
     tester.view.physicalSize = const Size(400, 800);
     await _settle(tester);
-    expect(_strip, findsOneWidget);
+    expect(_button, findsOneWidget);
     expect(rig.view.disposed, isFalse);
   });
 
@@ -822,7 +840,7 @@ void main() {
     await rig.back();
     expect(rig.tabs.base, '/');
     expect(rig.web.log, isEmpty);
-    expect(_strip, findsOneWidget);
+    expect(_button, findsOneWidget);
 
     // Not awaited before the frames: the page needs them to leave.
     unawaited(tester.binding.handlePopRoute());
@@ -853,8 +871,11 @@ void main() {
     expect(rig.web.views.where((v) => !v.disposed), hasLength(1));
     expect(_page, findsOneWidget);
     await rig.minimise();
-    expect(find.text('other.example.org'), findsOneWidget);
-    expect(find.text('Top songs'), findsNothing);
-    expect(tester.widget<WebPageStrip>(_strip).installId, 'other');
+    expect(rig.label, 'other.example.org, minimised');
+    final icon = tester.widget<PluginIcon>(
+      find.descendant(of: _slot, matching: find.byType(PluginIcon)),
+    );
+    expect(icon.installId, 'other');
+    expect(icon.kind, PluginKind.streaming);
   });
 }

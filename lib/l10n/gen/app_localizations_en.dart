@@ -195,6 +195,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String appMinimisedLabel(String name) {
+    return '$name, minimised';
+  }
+
+  @override
+  String appMinimisedLabelDetail(String name, String detail) {
+    return '$name, $detail, minimised';
+  }
+
+  @override
   String get scanSetupWelcomeTitle => 'Welcome to Hilody';
 
   @override
@@ -12638,16 +12648,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsWebCloseStrip => 'Close the web page';
-
-  @override
-  String pluginsWebStripLabelNameOnly(String title) {
-    return 'Web page $title';
-  }
-
-  @override
-  String pluginsWebStripLabel(String title, String host) {
-    return 'Web page $title, $host';
-  }
 
   @override
   String get fontsBuiltInTitle => 'Built in';

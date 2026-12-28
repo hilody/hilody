@@ -20,8 +20,10 @@ import '../../../platform/state/link_opener_provider.dart';
 import '../../../platform/state/network_cost_provider.dart';
 import '../../../platform/state/web_view_provider.dart';
 import '../../../platform/ui/platform_web_view.dart';
+import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/state/plugin_store_providers.dart';
 import '../../../plugins/state/web_session_provider.dart';
+import '../common/plugin_icon.dart';
 import 'open_in_app_button.dart';
 import 'web_address_bar.dart';
 import 'web_error_view.dart';
@@ -29,7 +31,6 @@ import 'web_page_fold.dart';
 import 'web_page_menu.dart';
 import 'web_page_pill.dart';
 import 'web_page_questions.dart';
-import 'web_page_strip.dart';
 
 part 'web_page_screen.dart';
 
@@ -63,7 +64,7 @@ class WebPageHost extends ConsumerStatefulWidget {
     required this.child,
   });
 
-  /// Whether [child] places a `KMorphStrip`: the page can then shrink into it
+  /// Whether [child] places a `KMorphTarget`: the page can then shrink into it
   /// and live on behind the app. Without it a pull down closes the page.
   final bool canMinimise;
 
@@ -127,7 +128,7 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
   /// Where the sheet is; [KMorphPhase.moving] also before it has said so.
   var _phase = KMorphPhase.moving;
 
-  /// The page whose render process died while minimised: the strip stays and a
+  /// The page whose render process died while minimised: its button stays and a
   /// new session loads it once it is opened.
   ({Uri url, String? title})? _dead;
 
@@ -186,7 +187,7 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
     _minimise();
   });
 
-  /// Shrinks the page into the strip.
+  /// Shrinks the page into its button.
   void _minimise() {
     if (_leaving != null || _minimised) return;
     _arriving = false;
@@ -255,7 +256,7 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
 
   void _onPhase(KMorphPhase phase) {
     setState(() {
-      // Opening from the strip, over wherever the user has gone since.
+      // Opening again, over wherever the user has gone since.
       if (_minimised && phase != KMorphPhase.closed) {
         _folded.value = false;
         _location = routerTopLocation(context);
@@ -317,8 +318,8 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
     _report();
   }
 
-  /// Ends the session of a minimised page that died, keeping what the strip
-  /// shows and where to load it again.
+  /// Ends the session of a minimised page that died, keeping what its button
+  /// says and where to load it again.
   void _drop() {
     final session = _session!..removeListener(_onSession);
     setState(
@@ -607,27 +608,6 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
     widget.onChanged?.call(_reported = item);
   }
 
-  /// The minimised page: its name, and its host or the way back to a page
-  /// that died.
-  ({Widget widget, String label}) _strip(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final page = _item();
-    final title = page.name;
-    final detail = page.dead ? l10n.pluginsWebTapReload : page.detail;
-    return (
-      widget: WebPageStrip(
-        installId: page.installId,
-        title: title,
-        detail: detail,
-        detailIsHost: !page.dead,
-        onClose: () => unawaited(_leave()),
-      ),
-      label: detail == null
-          ? l10n.pluginsWebStripLabelNameOnly(title)
-          : l10n.pluginsWebStripLabel(title, detail),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     // The plugin was removed while its page was open.
@@ -639,8 +619,7 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
         }
       });
     }
-    final strip = widget.canMinimise && _hasPage ? _strip(context) : null;
-    // The floating player makes way for the page, not for its strip.
+    // The floating player makes way for the page, not for its button.
     return KFloatingCover(
       active: _hasPage && !_minimised && _phase != KMorphPhase.closed,
       // Lets Android know that the app takes Back while a page is open.
@@ -651,8 +630,15 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
           behind: widget.child,
           onPhase: _onPhase,
           page: _hasPage ? WebPageView._(this) : null,
-          strip: strip?.widget,
-          stripLabel: strip?.label,
+          strip: widget.canMinimise && _hasPage
+              ? Center(
+                  child: PluginIcon(
+                    installId: _installId,
+                    kind: PluginKind.streaming,
+                    dimension: 28,
+                  ),
+                )
+              : null,
           onClosing: () => unawaited(_leave()),
         ),
       ),

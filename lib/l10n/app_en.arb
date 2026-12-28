@@ -129,6 +129,25 @@
       }
     }
   },
+  "appMinimisedLabel": "{name}, minimised",
+  "@appMinimisedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "appMinimisedLabelDetail": "{name}, {detail}, minimised",
+  "@appMinimisedLabelDetail": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
   "scanSetupWelcomeTitle": "Welcome to Hilody",
   "scanSetupWelcomeSubtitle": "A few basics to set up. You can change them in Settings at any time.",
   "scanSetupPermissionsTitle": "Permissions",
@@ -9045,25 +9064,6 @@
   "pluginsWebMinimise": "Minimise",
   "pluginsWebTapReload": "Tap to reload",
   "pluginsWebCloseStrip": "Close the web page",
-  "pluginsWebStripLabelNameOnly": "Web page {title}",
-  "@pluginsWebStripLabelNameOnly": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsWebStripLabel": "Web page {title}, {host}",
-  "@pluginsWebStripLabel": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      },
-      "host": {
-        "type": "String"
-      }
-    }
-  },
   "fontsBuiltInTitle": "Built in",
   "@fontsBuiltInTitle": {
     "description": "Title of the block of fonts shipped with the app."

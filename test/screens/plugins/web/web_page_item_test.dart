@@ -4,7 +4,6 @@ import 'package:flutter_inappwebview_platform_interface/flutter_inappwebview_pla
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/screens/plugins/web/web_page_host.dart';
 
-import '../../../support/icon_button_finders.dart';
 import 'web_page_support.dart';
 
 const _host = 'music.example.com';
@@ -123,7 +122,7 @@ void main() {
     );
     await rig.menu('Minimise');
 
-    await tester.tap(byIconButton('Close the web page'));
+    unawaited(_state(tester).close());
     expect(seen.last.item, isNull);
     await tester.pump(const Duration(milliseconds: 16));
     // Still closing: the view takes its time to empty.
