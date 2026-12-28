@@ -8,6 +8,7 @@ import '../../playback/state/playback_providers.dart';
 import '../../playback/state/small_player_providers.dart';
 import '../../playback/ui/bubble_player.dart';
 import '../../screens/first_run/state/first_run_gate.dart';
+import '../../screens/settings/state/app_color_tint.dart';
 import '../../shell/state/card_slot.dart';
 import '../../shell/state/mobile_sidebar_state.dart';
 import '../../shell/state/now_playing_cover_away.dart';
@@ -129,6 +130,7 @@ class _BubbleState extends ConsumerState<_Bubble> {
         ref.watch(firstRunRequiredProvider) ||
         _underRoute ||
         _coverAway.value;
+    final tint = watchNowPlayingTint(ref, Theme.of(context).colorScheme);
     // Its own overlay, for the tooltips: there is none above the router.
     return FocusTraversalGroup(
       child: Overlay.wrap(
@@ -138,6 +140,7 @@ class _BubbleState extends ConsumerState<_Bubble> {
             floor: scope.floor,
             hidden: hidden || covered,
             instant: _snap,
+            tint: tint,
             onOpen: () => openNowPlaying(ref, ref.read(routerProvider)),
             cardShows: () => ref.read(cardSlotProvider).shows?.call() ?? false,
           ),
