@@ -230,6 +230,15 @@ void main() {
     expect((await row()).coverScanVersion, cloudThumbnailBeforePass);
   });
 
+  test('a song read before the last tag version is asked too', () async {
+    await readSong();
+    await f.db.customStatement(
+      'UPDATE tracks SET tags_version=5, bitrate=NULL',
+    );
+    await coverPass();
+    expect(f.asked, ['song.mp3']);
+  });
+
   test('a read song that has a picture is not asked', () async {
     await readSong();
     await f.db.customStatement("UPDATE tracks SET cover_key='from-file'");

@@ -83,7 +83,7 @@ Future<List<Track>> pendingTracks(
   bool covers = true,
   bool includePresent = true,
 }) async {
-  final predicate = db.tracks.tagsVersion.isSmallerThanValue(cloudTagsVersion);
+  const predicate = CustomExpression<bool>(cloudTagsStaleSql);
   return (db.select(db.tracks)
         ..where(
           (t) =>
@@ -281,7 +281,11 @@ class EnrichRunner {
           while (!cancel.isCancelled && next < page.length) {
             final track = page[next++];
             try {
-              if (track.tagsVersion < cloudTagsVersion) {
+              if (cloudTagsStale(
+                track.tagsVersion,
+                track.bitrate,
+                track.locator,
+              )) {
                 final tags = await read!(track, cancel);
                 if (cancel.isCancelled || tags.error?.transient == true) {
                   continue;
@@ -469,7 +473,7 @@ class EnrichRunner {
         if (failure == RangeTagFailure.notFound &&
             now.status == 'remote' &&
             now.inLibrary == 1 &&
-            now.tagsVersion >= cloudTagsVersion &&
+            !cloudTagsStale(now.tagsVersion, now.bitrate, now.locator) &&
             now.coverScanVersion < cloudCoverVersion) {
           keptCoverVersion.add(track.id);
           count++;
@@ -481,7 +485,7 @@ class EnrichRunner {
           if (track.id > retry._lastFailure) retry._lastFailure = track.id;
           continue;
         }
-        if (now.tagsVersion < cloudTagsVersion) {
+        if (cloudTagsStale(now.tagsVersion, now.bitrate, now.locator)) {
           final tags =
               result.tags[path] ??
               TagRead(

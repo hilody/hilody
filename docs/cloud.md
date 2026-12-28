@@ -325,7 +325,7 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   one with `track_edits`, and a read does not fill a field the user edited; the
   names it kept are stored as the original of that edit.
   Tag enrichment runs scan-priority range reads (4 workers, 2 metered) with
-  user `LibraryReadRules` and records `cloudTagsVersion` (`5` in
+  user `LibraryReadRules` and records `cloudTagsVersion` (`6` in
   `cloud_versions.dart`, separate from local `tagsPassVersion` so local tag
   bumps do not re-read cloud rows), persists `cover_colors`, and resolves
   affected albums via `runLibraryPasses` (`albumResolvePass`); writes verify
@@ -574,7 +574,7 @@ Code: `hilody-cloud/packages/hilody_subsonic/`, `lib/src/library/data/cloud/subs
   (`cloud_row_builder.dart`, wrapped by `buildCloudItemRow`, which reads the
   item's `serverTags`) sets opaque song ID
   as `locator`, empty `rel_path` (never match by tags), and `cloudTagsVersion`
-  (`5`); revision hashes canonical sorted-key JSON (`null` for compact browse)
+  (`6`); revision hashes canonical sorted-key JSON (`null` for compact browse)
   after normalizing non-finite numbers in `replayGain`. `SubsonicSong.fromJson`
   maps OpenSubsonic `replayGain` (ignoring invalid/non-finite fields and old
   Navidrome all-zero placeholders). `CloudCoverRefImport`
@@ -626,10 +626,15 @@ direct writes until `occ files:scan`/access; rclone caches ~5 min
   branches; `listedChildren` returns saved subdirs for resumed generations.
 - **Range tags, sidecars, folder covers:** enrichment skips servers without range
   support; requires HTTP 206 with exact `Content-Range`/length (identity), closing
-  ignored 200s. `TagBudget`: **max 3 requests or 256 KiB**/track (`head` 32 KiB);
+  ignored 200s. `TagBudget`: **max 3 requests or 256 KiB**/track (`head` 32 KiB;
+  the MP3 end read below may be a 4th, or 5th for a long APEv2 tag);
   exhaustion keeps filename, records scan error, advances tag version, never
   downloads full file. Extra reads: MP3 skip APIC -> text + first frame (no ID3v2
-  -> last 128 B + APEv2); FLAC skip picture/padding -> stream info + Vorbis;
+  -> last 160 B + APEv2). An MP3 whose first frame has no Xing/Info/VBRI frame
+  count also fetches the last 4 KiB of audio: the decoder measures the length up
+  to the last frame it finds, and the unfetched gap of the sparse temp is zeros.
+  Version 5 rows showing that bug (`.mp3`, bitrate over 640 kbps) are read again
+  (`cloudTagsStale`); FLAC skip picture/padding -> stream info + Vorbis;
   MP4/M4A/ALAC walk boxes to `moov`; Ogg lacing through packet 2 + <= 64 KiB EOF;
   WAV/AIFF/APE/WV/DSF/other <= 64 KiB EOF. `RangeTagReader` writes sparse temps
   under `cloud-scan/<hashed account>/<batch>/<hashed locator>/<basename>`, decodes

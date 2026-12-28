@@ -9,6 +9,22 @@ List<int> number(int n, {bool sync = false, int bytes = 4}) => [
     (n >> (i * (sync ? 7 : 8))) & (sync ? 127 : 255),
 ];
 
+/// An MPEG-1 layer III stereo frame start, [magic] where a VBR header sits.
+List<int> frame(String magic, {int flags = 3}) => [
+  0xFF, 0xFB, 0x90, 0x00, //
+  ...List.filled(32, 0),
+  ...magic.padRight(4, '\x00').codeUnits,
+  if (magic == 'VBRI') ...[
+    ...List.filled(6, 0),
+    ...number(1000),
+    ...number(100),
+  ] else ...[
+    ...number(flags),
+    ...number(100),
+    ...number(1000),
+  ],
+];
+
 List<RangeChunk> plan(String name, Uint8List original, {TagRange? picture}) {
   final chunks = <RangeChunk>[];
   const planner = RangePlanner();
@@ -59,19 +75,101 @@ void main() {
         0,
         0,
       ]);
-      bytes.setAll(300020, [...text, ...'Xing'.codeUnits]);
+      bytes.setAll(300020, [...text, ...frame('Info')]);
       final chunks = plan('a.mp3', bytes, picture: (start: 20, length: 300000));
       expect(chunks.last.start, 300020);
-      expect(chunks.last.bytes.take(text.length + 4), [
+      expect(chunks.last.bytes.take(text.length + 52), [
         ...text,
-        ...'Xing'.codeUnits,
+        ...frame('Info'),
       ]);
     });
   }
   test('without ID3v2 reads the ID3v1 footer', () {
     final bytes = Uint8List(300000)..setAll(299872, 'TAG'.codeUnits);
-    expect(plan('a.mp3', bytes).last.bytes.take(3), 'TAG'.codeUnits);
+    final tail = plan('a.mp3', bytes).last.bytes;
+    expect(tail.skip(tail.length - 128).take(3), 'TAG'.codeUnits);
   });
+
+  // Without the last frame the decoder takes the end of the head for the end
+  // of the audio.
+  for (final id3 in [true, false]) {
+    for (final (name, first) in [
+      ('no VBR header', frame('')),
+      ('an Info header without a frame count', frame('Info', flags: 0)),
+    ]) {
+      test('MP3 ${id3 ? "with" : "without"} ID3v2, $name: the end is read', () {
+        final start = id3 ? 10 + 50000 : 0;
+        final data = Uint8List(400000)
+          ..setAll(start, first)
+          ..setAll(400000 - 128 - 1044, frame(''))
+          ..setAll(400000 - 128, 'TAG'.codeUnits);
+        if (id3) {
+          // Zero padding up to the audio.
+          data.setAll(0, [
+            ...'ID3'.codeUnits,
+            3,
+            0,
+            0,
+            ...number(50000, sync: true),
+          ]);
+        }
+        final chunks = plan('a.mp3', data);
+        expect(chunks.last.start, 400000 - 4096);
+        expect(chunks.last.bytes.length, 4096);
+      });
+    }
+  }
+  for (final magic in ['Xing', 'Info', 'VBRI']) {
+    test('MP3 with ID3v2 and a $magic frame count reads no end', () {
+      final data = Uint8List(400000)
+        ..setAll(0, [...'ID3'.codeUnits, 3, 0, 0, 0, 0, 0, 0])
+        ..setAll(10, frame(magic));
+      expect(plan('a.mp3', data).length, 1);
+    });
+  }
+  test('MP3 end is read after the three requests of a long ID3v2 tag', () {
+    // APIC, then a text frame, then padding past what the second read holds.
+    const tag = 100000 + 10 + 40000 + 10 + 100;
+    final data = Uint8List(600000)
+      ..setAll(0, [
+        ...'ID3'.codeUnits,
+        3,
+        0,
+        0,
+        ...number(tag, sync: true),
+        ...'APIC'.codeUnits,
+        ...number(100000),
+      ])
+      ..setAll(100020, [...'TXXX'.codeUnits, ...number(40000)]);
+    final chunks = <RangeChunk>[];
+    while (true) {
+      final next = const RangePlanner().plan('a.mp3', data.length, chunks).next;
+      if (next == null) break;
+      chunks.add((
+        start: next.start,
+        bytes: data.sublist(next.start, next.start + next.length),
+      ));
+    }
+    expect(chunks.length, 4);
+    expect(chunks.last.start, data.length - 4096);
+  });
+  for (final (name, size) in [
+    ('too long to fetch', 350000),
+    ('with a broken size', 5000000),
+  ]) {
+    test('an APEv2 tag $name leaves the ID3v2 tag readable', () {
+      final data = Uint8List(400000)
+        ..setAll(0, [...'ID3'.codeUnits, 3, 0, 0, 0, 0, 0, 0])
+        ..setAll(10, frame(''))
+        ..setAll(399968, [
+          ...'APETAGEX'.codeUnits,
+          ...number(2000),
+          ...number(size).reversed,
+        ]);
+      final chunks = plan('a.mp3', data);
+      expect(chunks.map((c) => c.start), [0, 400000 - 4096]);
+    });
+  }
   test('FLAC skips picture to the Vorbis comment', () {
     final data = Uint8List(500000)
       ..setAll(0, [
@@ -159,8 +257,9 @@ void main() {
     final data = Uint8List(400000)
       ..setAll(399968, [...'APETAGEX'.codeUnits, 0, 0, 0, 0, 0, 4, 0, 0]);
     final chunks = plan('a.mp3', data);
-    expect(chunks.last.start, 398976);
-    expect(chunks.last.bytes.length, 896);
+    // The 4 KiB before the tag too: the last frame is there.
+    expect(chunks.last.start, 394880);
+    expect(chunks.last.bytes.length, 1024);
   });
   test('10k synthetic FLAC plans stay within one head read per track', () {
     final head = Uint8List(32768)

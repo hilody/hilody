@@ -9,7 +9,7 @@ final class TagBudgetExceeded implements Exception {
 }
 
 /// The layout walkers restart after each read. Request only the first gap
-/// and stop before the caller issues a fourth request.
+/// and stop before the caller issues more than `requests` requests.
 final class TagBudget {
   TagBudget(this.size, this.chunks);
   final int size;
@@ -24,6 +24,7 @@ final class TagBudget {
     int length, {
     int readAhead = 0,
     int limit = maximum,
+    int requests = 3,
   }) {
     if (offset < 0 || length < 0 || offset + length > size) {
       throw const FormatException();
@@ -36,7 +37,7 @@ final class TagBudget {
     }
     if (offset >= end) return;
     final available = limit - chunks.fold<int>(0, (n, c) => n + c.bytes.length);
-    if (chunks.length >= 3 || available < end - offset) {
+    if (chunks.length >= requests || available < end - offset) {
       throw const TagBudgetExceeded();
     }
     throw NeedBytes((
