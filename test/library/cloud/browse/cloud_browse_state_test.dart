@@ -725,6 +725,68 @@ void main() {
       },
     );
 
+    test('Library hits stay when the session lists more', () async {
+      final sourceId = await addSource(
+        db,
+        kind: SourceKind.webdav,
+        uid: 'dav-1',
+        name: 'Dav',
+      );
+      await addMount(db, sourceId, root: 'https://dav.example/music');
+      await db
+          .into(db.tracks)
+          .insert(
+            TracksCompanion.insert(
+              uid: 'quen',
+              sourceId: sourceId,
+              locator: 'Pop/Quen.mp3',
+              relPath: 'Pop/Quen.mp3',
+              title: 'Quen',
+              titleSearch: const Value('quen'),
+              addedAt: 1,
+              updatedAt: 1,
+            ),
+          );
+      final container = createContainer(
+        accounts: [_account('dav-1', SourceKind.webdav)],
+        adapters: {'dav-1': FakeCloudBrowse()},
+      );
+      container.listen(cloudAccountsProvider, (_, _) {});
+      final provider = cloudFolderSearchProvider(SourceKind.webdav);
+      final results = Completer<void>();
+      container.listen(provider, (_, next) {
+        if (next is CloudSearchFolderResults && !results.isCompleted) {
+          results.complete();
+        }
+      });
+      await pumpEventQueue();
+      container.read(provider.notifier).setQuery('quen');
+      await results.future;
+      List<String> shown() => [
+        for (final f
+            in (container.read(provider) as CloudSearchFolderResults).files)
+          f.item.locator,
+      ];
+      expect(shown(), ['Pop/Quen.mp3']);
+
+      container
+          .read(folderSessionEntriesProvider)
+          .appendPage(
+            'dav-1',
+            null,
+            FolderBrowseLevel(
+              folders: const [],
+              files: [
+                BrowsedFile(
+                  item: _song('dav-1', 'Rock/Quen Nhau.mp3', 'Quen Nhau'),
+                  title: 'Quen Nhau',
+                ),
+              ],
+            ),
+          );
+      expect(shown(), ['Rock/Quen Nhau.mp3', 'Pop/Quen.mp3']);
+    });
+
     testWidgets(
       'folder account with server search resolves adapter once, reports 401 authFailed, and short-circuits offline',
       (tester) async {
