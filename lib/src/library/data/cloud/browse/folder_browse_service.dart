@@ -130,7 +130,9 @@ final class FolderBrowseService {
     }
     Set<String>? library;
     if (_rootIsLibrary && folderId == null) {
-      library = await _liveLibraryFolderKeys(uid);
+      final live = library = await _liveLibraryFolderKeys(uid);
+      // Added again, a folder has to be listed whole again.
+      _fromLibrary.removeWhere((f) => f.$1 == uid && !live.contains(f.$2));
       if (cancel.isCancelled) {
         return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
       }

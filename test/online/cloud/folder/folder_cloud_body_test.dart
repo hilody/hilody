@@ -8,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/library/domain/cloud/browse/browse_result.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_browse_services.dart';
-import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
 import 'package:hilody/src/online/ui/states/online_clock.dart';
 import 'package:hilody/src/online/ui/cloud/cloud_kinds.dart';
 import 'package:hilody/src/online/ui/cloud/accounts/account_row.dart';
@@ -18,8 +17,6 @@ import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_search_controller.dart';
-import 'package:hilody/src/library/domain/cloud/browse/browse_result.dart';
-import 'package:hilody/src/library/state/cloud/browse/cloud_browse_services.dart';
 import 'package:hilody/src/library/state/cloud/browse/folder_browse_controller.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_prefs_provider.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
@@ -2366,6 +2363,53 @@ void _scannedFolderTests() {
     },
   );
 
+  testWidgets('a folder added again is asked of the source until scanned', (
+    tester,
+  ) async {
+    final browse = _popSource();
+    final env = await _openPop(tester, browse, (db, id) async {
+      await _scanned(db, id);
+      await _song(db, id, 1);
+    });
+    expect(find.text('Tagged 1'), findsOneWidget);
+    await _controllerOf(env).back();
+    await tester.pumpAndSettle();
+
+    await env.repo.removeLibraryFolder('dav-1', 'Pop');
+    await tester.pumpAndSettle();
+    await env.repo.addLibraryFolder('dav-1', 'Pop');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pop'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('From the source'), findsOneWidget);
+    expect(_folderAsks(browse), ['Pop']);
+  });
+
+  testWidgets('pull to refresh does not wait for the tags to be read', (
+    tester,
+  ) async {
+    final env = await _openPop(tester, _popSource(), (db, id) async {
+      await _scanned(db, id);
+      await _song(db, id, 1);
+    });
+    final tags = Completer<void>();
+    env.sync.onTrigger = (uid) async {
+      env.sync.setStatus(uid, const CloudSyncStatus(SyncPhase.listing));
+      await _song(env.db, env.sourceIds[uid]!, 2);
+      env.sync.setStatus(uid, const CloudSyncStatus(SyncPhase.enriching));
+      await tags.future;
+    };
+    var ended = false;
+    unawaited(_controllerOf(env).refresh().then((_) => ended = true));
+    await tester.pumpAndSettle();
+
+    expect(ended, isTrue);
+    expect(find.text('Tagged 2'), findsOneWidget);
+    tags.complete();
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('a scan that ends shows its songs in the open list', (
     tester,
   ) async {
@@ -2427,6 +2471,11 @@ void _emptyFirstPageTests() {
       (int page) => const Err<FolderBrowsePage, SourceError>(
         SourceError(SourceErrorKind.protocol),
       ),
+      true,
+    ),
+    (
+      'throws',
+      (int page) => throw const FormatException('not an answer of the source'),
       true,
     ),
     (

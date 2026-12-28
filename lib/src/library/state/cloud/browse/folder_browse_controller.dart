@@ -11,6 +11,7 @@ import '../../../domain/cloud/browse/browse_result.dart';
 import 'cloud_browse_lookup.dart';
 import 'cloud_browse_services.dart';
 import '../cloud_accounts_providers.dart';
+import '../cloud_sync_controller.dart' show SyncPhase;
 import 'folder_session_entries.dart';
 import 'viewed_cloud_account.dart';
 
@@ -185,11 +186,25 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
     final folderId = state.currentFolderId;
     // The Library only learns of new songs from a scan.
     if (listsFromLibrary) {
+      final sync = ref.read(cloudSyncProvider);
+      final tagging = Completer<void>();
+      final status = sync.watch(uid).listen((s) {
+        if (s.phase == SyncPhase.enriching && !tagging.isCompleted) {
+          tagging.complete();
+        }
+      });
       try {
-        await ref.read(cloudSyncProvider).trigger(uid, keys: {folderId!});
+        // The tags of what was listed may take an hour to read: the list does
+        // not wait for them.
+        await Future.any([
+          sync.trigger(uid, keys: {folderId!}),
+          tagging.future,
+        ]);
       } catch (error) {
         // The status of the account says what failed; the rows stay.
         _log.warning('folder scan failed: ${error.runtimeType}');
+      } finally {
+        unawaited(status.cancel());
       }
       if (_disposed ||
           state.accountUid != uid ||

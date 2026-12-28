@@ -417,7 +417,7 @@ class CloudSyncController implements AccountSync {
             _now(),
             interval(),
           );
-          // What earlier passes left unfinished replaces this pass's [keys].
+          // What earlier passes left unfinished is walked along with [keys].
           final everything = s.pendingFull;
           final owed = {...s.owed};
           await ListingRunner(
@@ -432,7 +432,7 @@ class CloudSyncController implements AccountSync {
             keys: everything != null
                 ? null
                 : owed.isNotEmpty
-                ? owed
+                ? {...owed, ...?keys}
                 : keys,
             progress: (listed, written) {
               if (stopped() || cancel.isCancelled) return;
