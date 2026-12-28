@@ -20,6 +20,7 @@ const _sel = Key('selection');
 const _mini = Key('mini');
 const _bar = Key('bar');
 const _strip = Key('strip');
+const _button = Key('button');
 
 /// Sets the window size and the system insets (the view's padding).
 void _view(
@@ -52,7 +53,13 @@ Widget _dockHost({
   double top = 0,
   Widget? body,
   Widget? selectionChild,
+  Widget? button,
+  Widget? miniChild,
+  Widget? barChild,
+  TextDirection direction = TextDirection.ltr,
 }) => MaterialApp(
+  builder: (_, child) =>
+      Directionality(textDirection: direction, child: child!),
   home: Scaffold(
     extendBody: true,
     body: body ?? const SizedBox.expand(),
@@ -63,15 +70,298 @@ Widget _dockHost({
       selection:
           selectionChild ??
           (selection ? const SizedBox(key: _sel, height: 56) : null),
-      miniPlayer: mini ? const SizedBox(key: _mini, height: 72) : null,
-      bottomBar: bar ? const SizedBox(key: _bar, height: 56) : null,
+      miniPlayer: mini
+          ? miniChild ?? const SizedBox(key: _mini, height: 72)
+          : null,
+      bottomBar: bar ? barChild ?? const SizedBox(key: _bar, height: 56) : null,
+      minimised: button,
     ),
   ),
 );
 
 Rect _rect(WidgetTester tester, Key key) => tester.getRect(find.byKey(key));
 
+const _round = SizedBox(key: _button);
+
+/// Keeps its state only as long as its element lives.
+class _Kept extends StatefulWidget {
+  const _Kept({super.key, this.height});
+
+  final double? height;
+
+  @override
+  State<_Kept> createState() => _KeptState();
+}
+
+class _KeptState extends State<_Kept> {
+  @override
+  Widget build(BuildContext context) => SizedBox(height: widget.height);
+}
+
+void _buttonRows() {
+  for (final width in [320.0, 360.0, 393.0, 700.0]) {
+    for (final direction in TextDirection.values) {
+      final ltr = direction == TextDirection.ltr;
+      double endGap(Rect r) => ltr ? width - r.right : r.left;
+      double startGap(Rect r) => ltr ? r.left : width - r.right;
+
+      testWidgets('button beside the lowest block, $width ${direction.name}', (
+        tester,
+      ) async {
+        _view(tester, size: Size(width, 800));
+        final narrow = width < 600;
+        await tester.pumpWidget(
+          _dockHost(
+            mini: true,
+            bar: narrow,
+            button: _round,
+            barChild: const SizedBox(key: _bar, height: 60),
+            direction: direction,
+          ),
+        );
+        final button = _rect(tester, _button);
+        final block = _rect(tester, narrow ? _bar : _mini);
+        expect(button.size, const Size(56, 56));
+        expect(endGap(button), 16);
+        expect(startGap(block), 16);
+        // 8 between the two.
+        expect(startGap(button) - (startGap(block) + block.width), 8);
+        if (narrow) {
+          expect(block.height, 60);
+          expect(button.center.dy, block.center.dy);
+          expect(800 - block.bottom, 8);
+          // The mini player keeps the whole row.
+          expect(_rect(tester, _mini).width, width - 32);
+          expect(block.top - _rect(tester, _mini).bottom, 8);
+        } else {
+          expect(block.height, 72);
+          expect(button.bottom, block.bottom);
+          expect(800 - block.bottom, 8);
+        }
+      });
+
+      testWidgets('a lone button, $width ${direction.name}', (tester) async {
+        _view(tester, size: Size(width, 800));
+        var taps = 0;
+        await tester.pumpWidget(
+          _dockHost(
+            button: _round,
+            direction: direction,
+            body: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => taps++,
+              child: const SizedBox.expand(),
+            ),
+          ),
+        );
+        final button = _rect(tester, _button);
+        final row = width < 600 ? 60.0 : 56.0;
+        expect(button.size, const Size(56, 56));
+        expect(endGap(button), 16);
+        expect(800 - button.center.dy, 8 + row / 2);
+        expect(tester.getSize(find.byType(MobileDock)).height, row + 8);
+        // Beside it, the row is the page's.
+        await tester.tapAt(
+          Offset(ltr ? button.left - 4 : button.right + 4, button.center.dy),
+        );
+        await tester.tapAt(Offset(width / 2, button.center.dy));
+        expect(taps, 2);
+      });
+    }
+
+    if (width < 600) {
+      testWidgets('the button adds no height to a bar, $width', (tester) async {
+        _view(tester, size: Size(width, 800));
+        Future<double> height({Widget? button}) async {
+          await tester.pumpWidget(
+            _dockHost(
+              mini: true,
+              bar: true,
+              button: button,
+              barChild: const SizedBox(key: _bar, height: 60),
+            ),
+          );
+          return tester.getSize(find.byType(MobileDock)).height;
+        }
+
+        expect(await height(button: _round), await height());
+      });
+    }
+  }
+
+  testWidgets('at 700 the mini player keeps its state as the button comes and '
+      'goes', (tester) async {
+    _view(tester, size: const Size(700, 800));
+    Future<State> pump({Widget? button}) async {
+      await tester.pumpWidget(
+        _dockHost(
+          mini: true,
+          button: button,
+          miniChild: const _Kept(key: _mini, height: 72),
+        ),
+      );
+      return tester.state(find.byKey(_mini));
+    }
+
+    final state = await pump();
+    expect(await pump(button: _round), same(state));
+    expect(await pump(), same(state));
+  });
+
+  for (final width in [400.0, 700.0]) {
+    testWidgets('at $width the bar and the button keep their state as a song '
+        'starts and ends', (tester) async {
+      _view(tester, size: Size(width, 800));
+      final keys = [_button, if (width < 600) _bar];
+      Future<List<State>> pump({required bool song}) async {
+        await tester.pumpWidget(
+          _dockHost(
+            mini: song,
+            bar: width < 600,
+            button: const _Kept(key: _button),
+            barChild: const _Kept(key: _bar, height: 60),
+          ),
+        );
+        return [for (final k in keys) tester.state(find.byKey(k))];
+      }
+
+      final before = await pump(song: false);
+      expect(await pump(song: true), before);
+      expect(await pump(song: false), before);
+    });
+  }
+
+  for (final size in [const Size(360, 640), const Size(800, 360)]) {
+    testWidgets('$size, selection expanded, button, text 200 %: the button is '
+        'whole', (tester) async {
+      _view(tester, size: size, top: 24);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildHilodyTheme(brightness: Brightness.light),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(2)),
+            child: child!,
+          ),
+          home: Scaffold(
+            extendBody: true,
+            body: const SizedBox.expand(),
+            bottomNavigationBar: MobileDock(
+              topInset: 24,
+              miniPlayerHeight: 72,
+              selection: KSelectionPanel(
+                expanded: true,
+                bodyHeight: 460,
+                header: const SizedBox(height: 56, key: _sel),
+                body: ListView(children: const [SizedBox(height: 900)]),
+              ),
+              miniPlayer: const SizedBox(key: _mini),
+              bottomBar: size.width < 600
+                  ? const SizedBox(key: _bar, height: 60)
+                  : null,
+              minimised: _round,
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      final dock = tester.getRect(find.byType(MobileDock));
+      final button = _rect(tester, _button);
+      expect(button.size, const Size(56, 56));
+      expect(button.top, greaterThanOrEqualTo(dock.top));
+      expect(button.bottom, lessThanOrEqualTo(dock.bottom));
+      expect(_rect(tester, _sel).bottom, lessThanOrEqualTo(button.top));
+    });
+  }
+
+  testWidgets('folded: the mini player takes taps where it dropped, the '
+      'button leaves with the bar', (tester) async {
+    _view(tester);
+    var taps = 0;
+    var buttonTaps = 0;
+    final progress = ValueNotifier(1.0);
+    addTearDown(progress.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: KDockFold(
+          progress: progress,
+          folded: true,
+          distance: 68,
+          unfold: () {},
+          child: Scaffold(
+            extendBody: true,
+            body: const SizedBox.expand(),
+            bottomNavigationBar: MobileDock(
+              miniPlayerHeight: 72,
+              miniPlayer: GestureDetector(
+                key: _mini,
+                behavior: HitTestBehavior.opaque,
+                onTap: () => taps++,
+              ),
+              bottomBar: const SizedBox(height: 60),
+              minimised: GestureDetector(
+                key: _button,
+                behavior: HitTestBehavior.opaque,
+                onTap: () => buttonTaps++,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    // Down by the bar and the gap under it, and out of reach.
+    final button = _rect(tester, _button);
+    expect(button.top, 800 - 8 - 60 + 2 + 68);
+    await tester.tapAt(button.topCenter + const Offset(0, 1));
+    expect(buttonTaps, 0);
+    await tester.tapAt(_rect(tester, _mini).bottomCenter - const Offset(0, 4));
+    expect(taps, 1);
+  });
+
+  for (final stays in [false, true]) {
+    testWidgets('a returning dock: the button rises unless it stays ($stays)', (
+      tester,
+    ) async {
+      _view(tester);
+      final arrival = AnimationController(vsync: tester);
+      addTearDown(arrival.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            extendBody: true,
+            body: const SizedBox.expand(),
+            bottomNavigationBar: MobileDock(
+              arrival: arrival,
+              minimised: _round,
+              minimisedStays: stays,
+              bottomBar: const SizedBox(key: _bar, height: 60),
+            ),
+          ),
+        ),
+      );
+      final start = _rect(tester, _button);
+      final barStart = _rect(tester, _bar);
+      final fade = tester.widget<FadeTransition>(
+        find
+            .ancestor(
+              of: find.byKey(_button),
+              matching: find.byType(FadeTransition),
+            )
+            .first,
+      );
+      expect(fade.opacity.value, stays ? 1 : 0);
+      arrival.value = 1;
+      await tester.pump();
+      // Half of the row and the gap under it.
+      expect(barStart.top - _rect(tester, _bar).top, 34);
+      expect(start.top - _rect(tester, _button).top, stays ? 0 : 34);
+    });
+  }
+}
+
 void main() {
+  group('the minimised button', _buttonRows);
+
   group('inset to bottom gap', () {
     test('Android and other platforms: the inset, at least 8', () {
       for (final p in [

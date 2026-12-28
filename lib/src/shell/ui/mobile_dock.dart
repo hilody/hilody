@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -13,6 +14,10 @@ import 'dock_geometry.dart';
 /// The dock shows the blocks it is given and no others: the shell passes no
 /// bar from [KBreakpoints.compactSheet] wide (see [dockHasBar]), where the
 /// mini player takes the whole row.
+///
+/// The [minimised] button is at the end of the lowest row: beside the bar
+/// under [KBreakpoints.compactSheet] (in a row of the bar's height when there
+/// is no bar), beside the mini player from there.
 ///
 /// The dock owns every distance: [dockGap] between two shown blocks, nothing
 /// above the top one, the left and right system insets plus [dockSideMargin]
@@ -47,6 +52,8 @@ class MobileDock extends StatelessWidget {
     this.miniPlayerHeight = 0,
     this.arrival = kAlwaysCompleteAnimation,
     this.stripStays = false,
+    this.minimised,
+    this.minimisedStays = false,
   });
 
   /// The selection slot. It stays mounted while empty (its Back listener
@@ -67,9 +74,14 @@ class MobileDock extends StatelessWidget {
   final double miniPlayerHeight;
 
   /// 0 to 1 while the dock comes back: every block rises into its place and
-  /// fades in, but a strip that [stripStays].
+  /// fades in, but a strip that [stripStays] and a button that
+  /// [minimisedStays].
   final Animation<double> arrival;
   final bool stripStays;
+
+  /// The button of what is minimised, [dockButton] square.
+  final Widget? minimised;
+  final bool minimisedStays;
 
   @override
   Widget build(BuildContext context) {
@@ -80,15 +92,31 @@ class MobileDock extends StatelessWidget {
     final hasBar = bottomBar != null;
     final hasStrip = strip != null;
     final hasSelection = selection != null && selectionShown;
-    final hasBlock = hasStrip || hasMini || hasBar;
+    final hasButton = minimised != null;
+    final inBarRow =
+        hasButton &&
+        (hasBar ||
+            dockHasBar(
+              media.size.width,
+              media.padding.left,
+              media.padding.right,
+            ));
+    final inMiniRow = hasButton && !inBarRow;
+    final hasMiniRow = hasMini || inMiniRow;
+    final hasBarRow = hasBar || inBarRow;
+    final hasBlock = hasStrip || hasMiniRow || hasBarRow;
     final fold = KDockFold.maybeOf(context);
     final miniDrop = hasBar ? KLayout.bottomBar + dockGap : 0.0;
     final rowHeight =
         (hasStrip ? dockStripHeight : 0) +
-        (hasMini ? miniPlayerHeight : 0) +
-        (hasBar ? KLayout.bottomBar : 0) +
-        (hasStrip && (hasMini || hasBar) ? dockGap : 0) +
-        (hasMini && hasBar ? dockGap : 0);
+        (hasMini
+            ? miniPlayerHeight
+            : inMiniRow
+            ? dockButton
+            : 0) +
+        (hasBarRow ? KLayout.bottomBar : 0) +
+        (hasStrip && (hasMiniRow || hasBarRow) ? dockGap : 0) +
+        (hasMiniRow && hasBarRow ? dockGap : 0);
     // Half of the way from the top of what arrives to the screen edge.
     final rise =
         (rowHeight +
@@ -106,6 +134,44 @@ class MobileDock extends StatelessWidget {
       opacity: stays ? kAlwaysCompleteAnimation : arrival,
       child: child,
     );
+    // One block of a row and, at its end, the button. A row always, so that
+    // the block keeps its state when the button comes or goes.
+    Widget row(
+      Widget? block, {
+      required bool button,
+      CrossAxisAlignment align = CrossAxisAlignment.center,
+    }) {
+      Widget? end;
+      if (button) {
+        end = SizedBox(
+          width: dockButton,
+          height: inBarRow ? KLayout.bottomBar : dockButton,
+          child: Center(
+            child: SizedBox.square(
+              dimension: dockButton,
+              child: fading(minimised!, stays: minimisedStays),
+            ),
+          ),
+        );
+        if (inBarRow) {
+          end = _Folding(
+            fold: fold,
+            drop: KLayout.bottomBar + bottomGap,
+            leaves: true,
+            child: end,
+          );
+        }
+        end = rising(end, stays: minimisedStays);
+      }
+      return _DockRow(
+        crossAxisAlignment: align,
+        children: [
+          Expanded(child: block ?? const SizedBox.shrink()),
+          if (end != null) ...[const SizedBox(width: dockGap), end],
+        ],
+      );
+    }
+
     return LayoutBuilder(
       builder: (context, constraints) {
         // Fixed blocks, their gaps and the panel header: what the cap never
@@ -166,37 +232,48 @@ class MobileDock extends StatelessWidget {
                             stays: stripStays,
                           ),
                         ),
-                      if (hasStrip && (hasMini || hasBar))
+                      if (hasStrip && (hasMiniRow || hasBarRow))
                         const SizedBox(height: dockGap),
-                      if (hasMini)
+                      if (hasMiniRow)
                         KeyedSubtree(
                           key: const ValueKey('dock-mini'),
-                          child: rising(
-                            _Folding(
-                              fold: fold,
-                              drop: miniDrop,
-                              child: SizedBox(
-                                height: miniPlayerHeight,
-                                child: fading(miniPlayer!),
-                              ),
-                            ),
+                          child: row(
+                            hasMini
+                                ? rising(
+                                    _Folding(
+                                      fold: fold,
+                                      drop: miniDrop,
+                                      child: SizedBox(
+                                        height: miniPlayerHeight,
+                                        child: fading(miniPlayer!),
+                                      ),
+                                    ),
+                                  )
+                                : null,
+                            button: inMiniRow,
+                            align: CrossAxisAlignment.end,
                           ),
                         ),
-                      if (hasMini && hasBar)
+                      if (hasMiniRow && hasBarRow)
                         const SizedBox(
                           key: ValueKey('dock-gap'),
                           height: dockGap,
                         ),
-                      if (hasBar)
+                      if (hasBarRow)
                         KeyedSubtree(
                           key: const ValueKey('dock-bar'),
-                          child: rising(
-                            _Folding(
-                              fold: fold,
-                              drop: KLayout.bottomBar + bottomGap,
-                              leaves: true,
-                              child: fading(bottomBar!),
-                            ),
+                          child: row(
+                            hasBar
+                                ? rising(
+                                    _Folding(
+                                      fold: fold,
+                                      drop: KLayout.bottomBar + bottomGap,
+                                      leaves: true,
+                                      child: fading(bottomBar!),
+                                    ),
+                                  )
+                                : null,
+                            button: inBarRow,
                           ),
                         ),
                     ],
@@ -209,6 +286,27 @@ class MobileDock extends StatelessWidget {
       },
     );
   }
+}
+
+/// A row of the dock. Its blocks take touches where their transforms put
+/// them, also outside the row's own box (a mini player folded down onto the
+/// bar, a block on its way up).
+class _DockRow extends Row {
+  const _DockRow({super.crossAxisAlignment, required super.children});
+
+  @override
+  RenderFlex createRenderObject(BuildContext context) => _RenderDockRow(
+    crossAxisAlignment: crossAxisAlignment,
+    textDirection: getEffectiveTextDirection(context),
+  );
+}
+
+class _RenderDockRow extends RenderFlex {
+  _RenderDockRow({super.crossAxisAlignment, super.textDirection});
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) =>
+      hitTestChildren(result, position: position);
 }
 
 /// A block of a returning dock: [rise] below its place at 0.

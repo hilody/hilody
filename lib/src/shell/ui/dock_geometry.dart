@@ -35,5 +35,8 @@ double dockBottomGap(TargetPlatform platform, double systemInset) {
 bool dockHasBar(double width, double insetLeft, double insetRight) =>
     width - insetLeft - insetRight < KBreakpoints.compactSheet;
 
+/// Side of the round button of what is minimised.
+const double dockButton = 56;
+
 /// Height of the minimised web page's strip.
 const double dockStripHeight = KMorphSheetState.stripHeight;
