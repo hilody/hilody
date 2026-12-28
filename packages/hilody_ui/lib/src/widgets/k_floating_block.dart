@@ -11,8 +11,8 @@ typedef KFloatingTint = ({List<Color>? palette, bool loading});
 /// mini player and docked selection panel. The one place that decides the
 /// look: `surfaceContainerHigh`, a soft shadow (offset 0 / 2, blur 10, the
 /// scheme's shadow colour at 16 %) and no Material elevation. With a [tint]
-/// the surface carries the cover's gradient ([CoverTintBackground]); without
-/// colours it looks as without one.
+/// the surface carries the cover's gradient ([CoverTintBackground]) at
+/// [tintStrength]; without colours it looks as without one.
 ///
 /// The [Material] under [child] keeps ink, the text style and hit testing
 /// working. Its shape absorbs a touch inside [borderRadius]; a touch in a cut
@@ -28,6 +28,11 @@ class KFloatingBlock extends StatelessWidget {
 
   /// Null for a flat block.
   final KFloatingTint? tint;
+
+  /// How much of the cover's colour a [tint] shows: lighter than Now Playing
+  /// (1), as a small block between flat surfaces looks heavier than a page.
+  /// Whatever continues the block's ground (the panel's veil) uses it too.
+  static const double tintStrength = 0.35;
 
   /// Opacity of the shadow colour.
   static const double shadowAlpha = 0.16;
@@ -79,6 +84,7 @@ class KFloatingBlock extends StatelessWidget {
                       child: CoverTintBackground(
                         palette: tint.palette,
                         loading: tint.loading,
+                        strength: tintStrength,
                         base: scheme.surfaceContainerHigh,
                         child: const SizedBox.expand(),
                       ),

@@ -66,6 +66,7 @@ class PanelSurfaceLayer extends StatelessWidget {
                       child: CoverTintBackground(
                         palette: tint.palette,
                         loading: tint.loading,
+                        strength: KFloatingBlock.tintStrength,
                         base: veilColor,
                         blendedAlpha: veil,
                         child: const SizedBox.expand(),

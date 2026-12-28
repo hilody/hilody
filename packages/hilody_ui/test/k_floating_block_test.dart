@@ -48,8 +48,8 @@ List<Color> _stops(WidgetTester tester) {
 }
 
 void main() {
-  testWidgets('a tint paints the cover gradient over the block colour and '
-      'leaves the child uncut', (tester) async {
+  testWidgets('a tint paints a light cover gradient over the block colour '
+      'and leaves the child uncut', (tester) async {
     final scheme = await _pump(tester, (palette: _palette, loading: false));
     final expected = readableGradientStops(
       _palette,
@@ -58,7 +58,9 @@ void main() {
       onSurfaceVariant: scheme.onSurfaceVariant,
       brightness: scheme.brightness,
     );
-    expect(_stops(tester).take(2), expected);
+    expect(_stops(tester).take(2), [
+      for (final c in expected) c.withValues(alpha: c.a * 0.35),
+    ]);
     final ground = tester.widget<CoverTintBackground>(
       find.byType(CoverTintBackground),
     );
