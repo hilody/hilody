@@ -298,8 +298,9 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   Used by Now Playing, lyrics screen, mobile queue strip, detail pages
   (`KPageBleed`), desktop `PlayerBar` (`playerBarTintStrength`), and the mobile
   `MiniPlayer` card, the floating pill and the block flying between them
-  (`KFloatingBlock.tint`, base `surfaceContainerHigh`); the panel's veil draws
-  the same gradient (`blendedAlpha`). The player surfaces (all but detail
+  (`KFloatingBlock.tint` at `KFloatingBlock.tintStrength`, base
+  `surfaceContainerHigh`); the panel's veil draws the same gradient
+  (`blendedAlpha`), so the ground deepens to the page's as it opens. The player surfaces (all but detail
   pages) take their tint from `watchNowPlayingTint` (`app_color_tint.dart`): the cover
   palette on the cover source, else the theme's `primary`/`tertiary`.
 - **Track art and misses (`lib/src/media/domain/track_art.dart`, `cover_providers.dart`):**
