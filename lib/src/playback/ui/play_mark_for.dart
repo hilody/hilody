@@ -16,36 +16,44 @@ final loadingShownProvider = Provider<bool>(
 /// one shape step ([KMotion.loadingShape]), so a song that starts just after
 /// the loading shape appeared does not make it flash. Off at once when sound
 /// is no longer wanted (pause, error, end). Labels read the true value.
-final loadingVisibleProvider = NotifierProvider<_LoadingVisible, bool>(
-  _LoadingVisible.new,
+final loadingVisibleProvider = Provider<bool>((ref) {
+  ref.watch(_loadingHoldProvider);
+  return ref
+      .read(_loadingHoldProvider.notifier)
+      .visible(
+        shown: ref.watch(loadingShownProvider),
+        playing: ref.watch(isPlayingProvider),
+      );
+});
+
+/// The hold of [loadingVisibleProvider]; its state only counts ended holds.
+/// The answer is computed, not set from a listener: a listener also runs while
+/// widgets build (a covered page coming back), where no state may be set.
+final _loadingHoldProvider = NotifierProvider<_LoadingHold, int>(
+  _LoadingHold.new,
 );
 
-class _LoadingVisible extends Notifier<bool> {
+class _LoadingHold extends Notifier<int> {
+  Timer? _hold;
+  bool _visible = false;
+
   @override
-  bool build() {
-    Timer? hold;
-    void start() => hold = Timer(KMotion.loadingShape, () {
-      hold = null;
-      if (!ref.read(loadingShownProvider)) state = false;
-    });
-    ref.onDispose(() => hold?.cancel());
-    ref.listen(loadingShownProvider, (_, shown) {
-      if (!shown) {
-        if (hold == null) state = false;
-      } else if (!state) {
-        state = true;
-        start();
-      }
-    });
-    ref.listen(isPlayingProvider, (_, playing) {
-      if (playing) return;
-      hold?.cancel();
-      hold = null;
-      state = false;
-    });
-    if (!ref.read(loadingShownProvider)) return false;
-    start();
-    return true;
+  int build() {
+    ref.onDispose(() => _hold?.cancel());
+    return 0;
+  }
+
+  bool visible({required bool shown, required bool playing}) {
+    if (!playing) {
+      _hold?.cancel();
+      _hold = null;
+    } else if (shown && !_visible) {
+      _hold = Timer(KMotion.loadingShape, () {
+        _hold = null;
+        state++;
+      });
+    }
+    return _visible = shown || _hold != null;
   }
 }
 
