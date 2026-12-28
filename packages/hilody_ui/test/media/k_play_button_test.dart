@@ -444,6 +444,7 @@ void main() {
       ),
     );
     expect(_overlay, paints..circle(radius: 36 * 0.79));
+    await tester.pump();
     expect(tester.binding.hasScheduledFrame, isFalse);
   });
 }
