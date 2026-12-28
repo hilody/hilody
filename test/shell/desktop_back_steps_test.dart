@@ -29,6 +29,19 @@ class _StepsState extends State<_Steps> {
   );
 }
 
+/// A page whose steps are places: Back replaces it with the level above, as the
+/// Folders page does.
+Widget _level(BuildContext context, GoRouterState state) {
+  final n = int.parse(state.uri.queryParameters['n'] ?? '0');
+  return PopScope(
+    canPop: n == 0,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) context.replace('/levels?n=${n - 1}');
+    },
+    child: Text('level $n'),
+  );
+}
+
 Future<void> _esc(WidgetTester tester) =>
     tester.sendKeyEvent(LogicalKeyboardKey.escape);
 
@@ -46,7 +59,10 @@ Future<void> _mouseBack(WidgetTester tester) => tester.tapAt(
 
 Future<DesktopHost> _pump(WidgetTester tester) => pumpDesktopShell(
   tester,
-  routes: [GoRoute(path: '/steps', builder: (_, _) => const _Steps())],
+  routes: [
+    GoRoute(path: '/steps', builder: (_, _) => const _Steps()),
+    GoRoute(path: '/levels', builder: _level),
+  ],
 );
 
 Future<void> _open(WidgetTester tester, DesktopHost host) async {
@@ -75,6 +91,27 @@ void main() {
       await settleSlide(tester);
       expect(find.text('step 1'), findsNothing);
       expect(find.text('row 0'), findsOneWidget);
+    });
+  }
+
+  for (final (name, visited) in [
+    ('opened from the top', ['/levels', '/levels?n=1', '/levels?n=2']),
+    ('opened deep', ['/levels?n=2']),
+  ]) {
+    testWidgets('steps that are places lead out of the page, $name', (
+      tester,
+    ) async {
+      final host = await _pump(tester);
+      for (final place in visited) {
+        host.routerRef.go(place);
+        await settleSlide(tester);
+      }
+
+      for (final shown in ['level 1', 'level 0', 'row 0']) {
+        await _esc(tester);
+        await settleSlide(tester);
+        expect(find.text(shown), findsOneWidget);
+      }
     });
   }
 

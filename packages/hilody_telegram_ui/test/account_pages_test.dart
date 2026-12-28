@@ -8,9 +8,7 @@ import 'package:hilody_telegram_ui/hilody_telegram_ui.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:hilody_telegram_ui/src/account_strings.dart';
 import 'package:hilody_telegram_ui/src/code_boxes.dart';
-import 'package:hilody_telegram_ui/src/strings.dart';
 
 import 'account_support.dart';
 import 'support.dart';
