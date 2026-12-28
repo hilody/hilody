@@ -11807,6 +11807,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get aiChatNewTitle => 'Cuộc trò chuyện mới';
 
   @override
+  String get aiChatActionNewChat => 'Cuộc mới';
+
+  @override
   String get aiChatMenuTooltip => 'Tuỳ chọn trò chuyện';
 
   @override
@@ -11869,6 +11872,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get aiChatGuideCloudAction => 'Mở kho plugin AI';
+
+  @override
+  String get aiChatGuideCloudActionShort => 'Mở kho';
 
   @override
   String get aiChatGuideFoot =>
@@ -12320,6 +12326,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get aiChatCardReplayQueue => 'Phát lại hàng đợi cũ';
+
+  @override
+  String get aiChatCardReplayQueueShort => 'Khôi phục';
 
   @override
   String aiChatCardRetryIn(int seconds) {
@@ -13129,7 +13138,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get aiChatSourceErrStartFailed => 'Không chạy được nguồn';
 
   @override
-  String get aiChatSourceErrNotReady => 'Nguồn chưa sẵn sàng';
+  String get aiChatSourceErrNotReady => 'Chưa dùng được nguồn này';
 
   @override
   String get aiChatSourceErrGeneric => 'Không dùng được nguồn';
@@ -15695,6 +15704,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String cloudDeleted(Object name) {
     return 'Đã xoá “$name”';
   }
+
+  @override
+  String get cloudSessionLeft =>
+      'Có thể còn một phiên đăng nhập. Xem danh sách thiết bị của dịch vụ đó.';
 
   @override
   String get cloudPick => 'Chọn thư mục nhạc';

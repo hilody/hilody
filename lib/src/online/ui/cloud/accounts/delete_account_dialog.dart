@@ -156,11 +156,15 @@ Future<void> deleteAccount(
   }
   if (!removed) return;
   // Said even when the page is gone: only this tells how to end the session.
-  if (signOutFailed != null && signedOut != true) {
+  // Without the source's own words (this build lacks it), a neutral line.
+  final left = signOutFailed != null
+      ? (signedOut != true ? signOutFailed : null)
+      : (signedOut == false ? l.cloudSessionLeft : null);
+  if (left != null) {
     if (messenger != null && messenger.mounted) {
       showAppSnackBarOn(
         messenger,
-        '${l.cloudDeleted(account.name)}. $signOutFailed',
+        '${l.cloudDeleted(account.name)}. $left',
         // Time to read what to do.
         duration: const Duration(seconds: 10),
       );

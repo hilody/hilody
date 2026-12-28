@@ -52,6 +52,9 @@ class _AiPromptEditorPageState extends ConsumerState<AiPromptEditorPage> {
   /// The user chose to leave (saved, deleted or discarded): nothing asks again.
   bool _leaving = false;
 
+  /// A save or delete is writing: it ends by leaving on its own.
+  bool _writing = false;
+
   @override
   void initState() {
     super.initState();
@@ -133,9 +136,11 @@ class _AiPromptEditorPageState extends ConsumerState<AiPromptEditorPage> {
   /// The router asks before it leaves (a sidebar item, Back, a branch
   /// switch). On "Bỏ" the form goes back to what it opened with: a page kept
   /// alive behind another branch comes back clean and asks again once edited.
+  /// Never while a write runs.
   Future<bool> _confirmLeave() async {
     final target = _target;
     if (target == null || _leaving) return true;
+    if (_writing) return false;
     if (!ref.read(promptEditorProvider(target)).dirty) return true;
     final discard = await _askDiscard();
     if (discard && mounted) {
@@ -177,7 +182,9 @@ class _AiPromptEditorPageState extends ConsumerState<AiPromptEditorPage> {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.maybeOf(context);
     final label = _label.text.trim();
+    _writing = true;
     final saved = await _editor.save();
+    _writing = false;
     if (!mounted) return;
     if (!saved) {
       setState(() => _busy = false);
@@ -205,7 +212,9 @@ class _AiPromptEditorPageState extends ConsumerState<AiPromptEditorPage> {
       confirmLabel: l10n.aiSetEdDeleteConfirm,
       destructive: true,
     );
+    _writing = confirmed;
     final deleted = confirmed && mounted && await _editor.delete();
+    _writing = false;
     if (!mounted) return;
     if (!deleted) {
       setState(() => _busy = false);

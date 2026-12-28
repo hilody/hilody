@@ -402,6 +402,9 @@ For a source with `CloudSourceTraits.loginInKeyring`; Subsonic and WebDAV keep
   told to sign in again and whose stored login can be read (no network);
   otherwise the new session takes its place. `signInAgain` answers false for a
   sign-in of someone else.
+  When a session that is not kept may still be alive (its sign out failed or
+  did not finish in time), `sessionMayRemain[auth]` (`hilody_ui`) is true by the
+  time the call answers; the page that handed `auth` in says so.
 - **Sign out (`SignOutProvider`, optional):** `remove` calls it first, only for
   a kind this build has and only with a network, and waits 5 seconds at most.
   It removes the account whatever the answer, and answers false when a session

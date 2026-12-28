@@ -270,6 +270,30 @@ void main() {
     expect(find.text('home'), findsOneWidget);
   });
 
+  for (final keyring in [true, false]) {
+    testWidgets('after removing, a keyring session is told of: $keyring', (
+      t,
+    ) async {
+      await start(
+        t,
+        two: false,
+        location: cloudAccountPath('telegram', 'telegram'),
+        seeded: keyring
+            ? () => db.customStatement(
+                "UPDATE sources SET credential_ref='hilody.cloud.telegram.1'",
+              )
+            : null,
+      );
+      await askDelete(t);
+      await t.tap(confirm());
+      await settle(t);
+      expect(
+        find.textContaining('Có thể còn một phiên đăng nhập'),
+        keyring ? findsOneWidget : findsNothing,
+      );
+    });
+  }
+
   testWidgets('a removal that takes long shows it and Back keeps it going', (
     t,
   ) async {
