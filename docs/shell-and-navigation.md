@@ -64,13 +64,15 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     alone. With one thing a tap opens it; with two it wears their number and a
     tap fans them out, each with its name, over the dimmed app
     (`minimised_fan.dart`). A hold, "Xem thẻ" or Shift+F10 opens the cards over
-    the app (`minimised_cards.dart`); what is open is listed by
-    `minimisedItemsProvider`, and where the chat is by `chatPlaceProvider`.
+    the app, above one bar (`minimised_cards.dart`): their count, "Đóng tất cả"
+    (from two, asks first) and a ✕ that lies on the round button and only
+    leaves. What is open is listed by `minimisedItemsProvider`, and where the
+    chat is by `chatPlaceProvider`.
   - The button marks what the chat's answer is doing (`MinimisedStatus`),
     also while a web page is in front of it: a turning ring while it answers
     and the chat is in front, a breathing dot while a web page is (always a
     still dot with animations off), a red dot when it needs the user, which
-    also brings the chat to the front, and a still dot after a turn that ran
+    also keeps the chat in front, and a still dot after a turn that ran
     unseen ended or failed. The label and the chat's card say the same in
     words, and "needs your OK" is announced once. A folded or hidden dock
     stops the ring.

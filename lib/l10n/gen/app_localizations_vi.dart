@@ -219,6 +219,15 @@ class AppLocalizationsVi extends AppLocalizations {
   String get appMinimisedCloseAll => 'Đóng tất cả';
 
   @override
+  String appMinimisedCloseAllTitle(int count) {
+    return 'Đóng cả $count mục?';
+  }
+
+  @override
+  String get appMinimisedCloseAllWeb =>
+      'Chữ đang gõ dở trong trang sẽ mất. Bạn vẫn đăng nhập.';
+
+  @override
   String get appMinimisedAnswering => 'Đang trả lời';
 
   @override

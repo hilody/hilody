@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/ai/domain/loop/loop_state.dart';
 import 'package:hilody/src/ai/state/chat_session.dart';
-import 'package:hilody/src/ai/state/chat_view/composer_draft.dart';
 import 'package:hilody/src/ai/ui/chat_page_mobile.dart';
 import 'package:hilody/src/playback/domain/small_player.dart';
 import 'package:hilody/src/plugins/state/store_ops.dart'
@@ -88,57 +87,6 @@ Future<void> _turn(
     turn,
   );
   await settleFrames(tester);
-}
-
-/// The button alone at the bottom end, without the app around it: a web page
-/// and a chat minimised.
-Future<ProviderContainer> _pumpAlone(
-  WidgetTester tester, {
-  String webName = _web,
-  TextDirection direction = TextDirection.ltr,
-}) async {
-  final container = ProviderContainer(
-    overrides: chatUiOverrides(session: FakeChatSession()),
-  );
-  addTearDown(container.dispose);
-  await tester.pumpWidget(
-    UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        theme: buildHilodyTheme(brightness: Brightness.light),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        // Around the navigator, so the fan's route gets it too.
-        builder: (_, child) =>
-            Directionality(textDirection: direction, child: child!),
-        home: const KMorphSheet(
-          behind: Scaffold(
-            body: Align(
-              alignment: AlignmentDirectional.bottomEnd,
-              child: Padding(
-                padding: EdgeInsets.all(16),
-                child: MinimisedButton(),
-              ),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-  container.read(minimisedItemsProvider.notifier).setWebPage((
-    kind: MinimisedKind.web,
-    id: 'id',
-    name: webName,
-    detail: null,
-    status: MinimisedStatus.idle,
-    minimised: true,
-  ));
-  container.read(chatPlaceProvider.notifier).leaveBehind();
-  container
-      .read(composerDraftProvider.notifier)
-      .set(const TextEditingValue(text: 'hello'));
-  await tester.pumpAndSettle();
-  return container;
 }
 
 void _phone(WidgetTester tester, Size size) {
@@ -450,7 +398,7 @@ void main() {
   testWidgets('right to left, the circles stand over the button and the names '
       'to their right', (tester) async {
     _phone(tester, const Size(400, 800));
-    await _pumpAlone(tester, direction: TextDirection.rtl);
+    await pumpButtonAlone(tester, direction: TextDirection.rtl);
     final button = tester.getRect(buttonSlot);
     expect(button.left, 16);
     await tester.tap(find.byType(MinimisedButton));
@@ -471,7 +419,7 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     final name = 'A very long name of a page ' * 4;
-    final container = await _pumpAlone(tester, webName: name);
+    final container = await pumpButtonAlone(tester, webName: name);
     (container.read(chatSessionProvider.notifier) as FakeChatSession).setTurn(
       TurnState.awaitingConfirm,
     );

@@ -452,6 +452,18 @@ abstract class AppLocalizations {
   /// **'Close all'**
   String get appMinimisedCloseAll;
 
+  /// No description provided for @appMinimisedCloseAllTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Close all {count} items?'**
+  String appMinimisedCloseAllTitle(int count);
+
+  /// No description provided for @appMinimisedCloseAllWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Text you were typing on the page will be lost. You stay signed in.'**
+  String get appMinimisedCloseAllWeb;
+
   /// No description provided for @appMinimisedAnswering.
   ///
   /// In en, this message translates to:

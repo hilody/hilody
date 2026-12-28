@@ -17,16 +17,7 @@ Future<void> showMinimisedFan(
 }) {
   // Taken now: the fan's route is not below the host in the tree.
   final reach = minimisedReachOf(context);
-  // Where the button stands, as distances that hold in the fan's own route.
-  final over =
-      Navigator.of(context, rootNavigator: true).context.findRenderObject()!
-          as RenderBox;
-  final box = context.findRenderObject()! as RenderBox;
-  final button = box.localToGlobal(Offset.zero, ancestor: over) & box.size;
-  final end = Directionality.of(context) == TextDirection.ltr
-      ? over.size.width - button.right
-      : button.left;
-  final bottom = over.size.height - button.bottom;
+  final (:end, :bottom) = minimisedPlaceOf(context);
   final count = reach.container
       .read(minimisedItemsProvider)
       .where((i) => i.minimised)

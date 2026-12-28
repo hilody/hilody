@@ -9,24 +9,27 @@ import '../../../l10n/gen/app_localizations.dart';
 import '../../ai/ui/chat_header_title.dart';
 import '../../platform/state/edge_to_edge_provider.dart';
 import '../state/minimised_items.dart';
+import 'dock_geometry.dart';
 import 'minimised_layer.dart';
 import 'minimised_look.dart';
 
-/// Shows the minimised things as cards over the whole app. Does nothing while
-/// something already lies over the route of [context].
+/// Shows the minimised things as cards over the whole app, above a bar whose ✕
+/// stands on the button at [context]. Does nothing while something already lies
+/// over its route.
 void showMinimisedCards(
   BuildContext context, {
   required FocusNode returnFocus,
 }) {
   // Taken now: the cards' route is not below the host in the tree.
   final reach = minimisedReachOf(context);
+  final (:end, :bottom) = minimisedPlaceOf(context);
   unawaited(
     showMinimisedLayer(
       context,
       returnFocus: returnFocus,
       scrim: KModalScrim.of(Theme.of(context).colorScheme, KModalScrim.deep),
       duration: KMotion.duration(context, KMotion.fast),
-      pageBuilder: (_, _, _) => _Cards(reach),
+      pageBuilder: (_, _, _) => _Cards(reach: reach, end: end, bottom: bottom),
       transitionBuilder: (_, animation, _, child) =>
           FadeTransition(opacity: animation, child: child),
     ),
@@ -34,9 +37,13 @@ void showMinimisedCards(
 }
 
 class _Cards extends ConsumerStatefulWidget {
-  const _Cards(this.reach);
+  const _Cards({required this.reach, required this.end, required this.bottom});
 
   final MinimisedReach reach;
+
+  /// The button's distance from the end and the bottom of the screen.
+  final double end;
+  final double bottom;
 
   @override
   ConsumerState<_Cards> createState() => _CardsState();
@@ -73,9 +80,27 @@ class _CardsState extends ConsumerState<_Cards> with MinimisedLayer<_Cards> {
     closeMinimised(reach, kind);
   }
 
-  void _closeAll() {
+  Future<void> _closeAll() async {
     if (route?.isCurrent != true) return;
-    final kinds = [for (final item in items) item.kind];
+    // Taken now: the cards may be gone by the answer.
+    final reach = this.reach;
+    final asked = {for (final item in items) (item.kind, item.id)};
+    final l10n = AppLocalizations.of(context);
+    final yes = await confirmAction(
+      context,
+      title: l10n.appMinimisedCloseAllTitle(asked.length),
+      // Two things are asked about, so the web page is one of them.
+      message: l10n.appMinimisedCloseAllWeb,
+      confirmLabel: MaterialLocalizations.of(context).closeButtonLabel,
+      destructive: true,
+    );
+    if (!yes) return;
+    // A turn of the window takes the cards from under the question: the answer
+    // still counts, for what was asked about and is still there.
+    final kinds = [
+      for (final item in reach.container.read(minimisedItemsProvider))
+        if (asked.contains((item.kind, item.id))) item.kind,
+    ];
     leave();
     for (final kind in kinds) {
       closeMinimised(reach, kind);
@@ -85,10 +110,11 @@ class _CardsState extends ConsumerState<_Cards> with MinimisedLayer<_Cards> {
   @override
   Widget build(BuildContext context) {
     watchItems();
-    final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
     final title = l10n.appMinimisedOpen(items.length);
     final reach = this.reach;
+    final safe = MediaQuery.paddingOf(context);
+    final ltr = Directionality.of(context) == TextDirection.ltr;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         statusBarIconBrightness: Brightness.light,
@@ -103,43 +129,26 @@ class _CardsState extends ConsumerState<_Cards> with MinimisedLayer<_Cards> {
         namesRoute: true,
         explicitChildNodes: true,
         label: title,
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(KSpace.x4),
-            // Nothing here but the title, its button and the cards takes a
-            // touch: the rest is the ground, which closes.
-            child: Column(
-              children: [
-                // The ground is near black in both themes.
-                Material(
-                  type: MaterialType.transparency,
-                  child: Column(
-                    children: [
-                      Text(
-                        title,
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          color: Colors.white,
-                        ),
-                      ),
-                      if (items.length > 1)
-                        TextButton(
-                          style: TextButton.styleFrom(
-                            foregroundColor: Colors.white,
-                          ),
-                          onPressed: _closeAll,
-                          child: Text(l10n.appMinimisedCloseAll),
-                        ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.bottomCenter,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        maxWidth: KLayout.dialog,
-                      ),
+        // The column ends where the button does, so the bar's ✕ lies on it.
+        // Nothing here but the cards and the bar takes a touch: the rest is
+        // the ground, which closes.
+        child: Padding(
+          padding: EdgeInsetsDirectional.fromSTEB(
+            (ltr ? safe.left : safe.right) + KSpace.x4,
+            safe.top + KSpace.x4,
+            widget.end,
+            widget.bottom,
+          ),
+          child: Align(
+            alignment: AlignmentDirectional.bottomEnd,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: KLayout.dialog),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.bottomCenter,
                       // Too many to fit: it opens at the newest.
                       // The scroll view takes the touches between two cards
                       // too: a tap there is a tap on the ground.
@@ -172,10 +181,113 @@ class _CardsState extends ConsumerState<_Cards> with MinimisedLayer<_Cards> {
                       ),
                     ),
                   ),
-                ),
-              ],
+                  // Wider than between two cards: the bar is not one of them.
+                  const KGap(KSpace.x5),
+                  _Foot(
+                    key: const ValueKey('minimised-foot'),
+                    count: title,
+                    onCloseAll: items.length > 1 ? _closeAll : null,
+                    onLeave: leave,
+                  ),
+                ],
+              ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The bar under the cards: how many are open, close all, and the ✕ that only
+/// leaves. It grows upwards with large text.
+class _Foot extends StatelessWidget {
+  const _Foot({
+    super.key,
+    required this.count,
+    required this.onCloseAll,
+    required this.onLeave,
+  });
+
+  static const double _closeIcon = 24;
+
+  final String count;
+
+  /// Null with one thing.
+  final VoidCallback? onCloseAll;
+
+  final VoidCallback onLeave;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Material(
+      color: scheme.surfaceContainerHigh,
+      borderRadius: KRadius.full,
+      clipBehavior: Clip.antiAlias,
+      child: LayoutBuilder(
+        builder: (context, box) => Row(
+          // The ✕ stays at the bottom, on the button's place.
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            // The count gives way first, down to nothing.
+            Expanded(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: dockButton),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  heightFactor: 1,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(start: KSpace.x5),
+                    child: Text(
+                      count,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (onCloseAll != null)
+              ConstrainedBox(
+                // All the line and the ✕ leave: it wraps, never cut.
+                constraints: BoxConstraints(
+                  maxWidth: box.maxWidth - dockButton - 1,
+                ),
+                child: TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor: scheme.primary,
+                    minimumSize: const Size(dockButton, dockButton),
+                    padding: const EdgeInsets.symmetric(horizontal: KSpace.x3),
+                    textStyle: theme.textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  onPressed: onCloseAll,
+                  child: Text(
+                    AppLocalizations.of(context).appMinimisedCloseAll,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
+            SizedBox(
+              width: 1,
+              height: dockButton,
+              child: ColoredBox(color: scheme.outlineVariant),
+            ),
+            KIconButton(
+              icon: KIcons.close,
+              size: _closeIcon,
+              padding: const EdgeInsets.all((dockButton - _closeIcon) / 2),
+              tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+              onPressed: onLeave,
+            ),
+          ],
         ),
       ),
     );

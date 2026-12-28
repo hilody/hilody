@@ -166,6 +166,15 @@
     }
   },
   "appMinimisedCloseAll": "Close all",
+  "appMinimisedCloseAllTitle": "Close all {count} items?",
+  "@appMinimisedCloseAllTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "appMinimisedCloseAllWeb": "Text you were typing on the page will be lost. You stay signed in.",
   "appMinimisedAnswering": "Answering",
   "appMinimisedNeedsUser": "Needs your OK",
   "appMinimisedAnswered": "Answered",

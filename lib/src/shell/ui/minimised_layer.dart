@@ -8,6 +8,22 @@ import 'minimised_look.dart';
 // The route over the whole app that shows the minimised things, and what its
 // states share.
 
+/// Where the box of [context] stands over the whole app, as distances from the
+/// end and the bottom that also hold in a route over it.
+({double end, double bottom}) minimisedPlaceOf(BuildContext context) {
+  final over =
+      Navigator.of(context, rootNavigator: true).context.findRenderObject()!
+          as RenderBox;
+  final box = context.findRenderObject()! as RenderBox;
+  final rect = box.localToGlobal(Offset.zero, ancestor: over) & box.size;
+  return (
+    end: Directionality.of(context) == TextDirection.ltr
+        ? over.size.width - rect.right
+        : rect.left,
+    bottom: over.size.height - rect.bottom,
+  );
+}
+
 /// Pushes the route over everything; its result is run once it has gone, else
 /// [returnFocus] gets the focus back. Does nothing while something already
 /// lies over the route of [context]. The future ends at the pop.

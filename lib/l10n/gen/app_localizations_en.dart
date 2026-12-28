@@ -227,6 +227,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appMinimisedCloseAll => 'Close all';
 
   @override
+  String appMinimisedCloseAllTitle(int count) {
+    return 'Close all $count items?';
+  }
+
+  @override
+  String get appMinimisedCloseAllWeb =>
+      'Text you were typing on the page will be lost. You stay signed in.';
+
+  @override
   String get appMinimisedAnswering => 'Answering';
 
   @override

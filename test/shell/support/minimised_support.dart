@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_inappwebview_platform_interface/flutter_inappwebview_platform_interface.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/hilody.dart' show chatHostOverride;
 import 'package:hilody/src/ai/state/chat_view/composer_draft.dart';
@@ -62,6 +64,57 @@ Future<void> settleFrames(WidgetTester tester) async {
   for (var frame = 0; frame < 20; frame++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
+}
+
+/// The button alone at the bottom end, without the app around it: a web page
+/// and a chat minimised.
+Future<ProviderContainer> pumpButtonAlone(
+  WidgetTester tester, {
+  String webName = 'music.example.com',
+  TextDirection direction = TextDirection.ltr,
+}) async {
+  final container = ProviderContainer(
+    overrides: chatUiOverrides(session: FakeChatSession()),
+  );
+  addTearDown(container.dispose);
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        theme: buildHilodyTheme(brightness: Brightness.light),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        // Around the navigator, so the fan's route gets it too.
+        builder: (_, child) =>
+            Directionality(textDirection: direction, child: child!),
+        home: const KMorphSheet(
+          behind: Scaffold(
+            body: Align(
+              alignment: AlignmentDirectional.bottomEnd,
+              child: Padding(
+                padding: EdgeInsets.all(16),
+                child: MinimisedButton(),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  container.read(minimisedItemsProvider.notifier).setWebPage((
+    kind: MinimisedKind.web,
+    id: 'id',
+    name: webName,
+    detail: null,
+    status: MinimisedStatus.idle,
+    minimised: true,
+  ));
+  container.read(chatPlaceProvider.notifier).leaveBehind();
+  container
+      .read(composerDraftProvider.notifier)
+      .set(const TextEditingValue(text: 'hello'));
+  await tester.pumpAndSettle();
+  return container;
 }
 
 /// The whole app on a phone with a current song, the small player as a card

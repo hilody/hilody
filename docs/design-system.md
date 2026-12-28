@@ -189,7 +189,7 @@ from `package:hilody/`. General Dart rules live in
     layered menus, sort dialog), overlay page boxes (`showKOverlayPage`) and
     the fan of minimised things.
   - `deep` (`0.88`): cards that float on the app with no surface of their own
-    (the card stack of minimised things); text on it is white in both themes.
+    (the cards of minimised things and their bar).
   Bottom sheets have a single standard surface (`KModal.sheetSurface`,
   `KModal.sheetShape`, capped horizontally at `KLayout.sheet` = 640 and
   centred on wider screens) plus the mobile stacking tokens
