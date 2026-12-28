@@ -95,7 +95,7 @@ class _KPlayButtonState extends State<KPlayButton>
     if (!widget.playing) {
       _motion.snap();
     } else if (widget.loading) {
-      _motion.load(settled: !_built);
+      _motion.load();
     } else {
       _motion.land();
     }

@@ -45,8 +45,6 @@ class _LoadingHold extends Notifier<int> {
 
   bool visible({required bool shown, required bool playing}) {
     if (!playing) {
-      _hold?.cancel();
-      _hold = null;
     } else if (shown && !_visible) {
       _hold = Timer(KMotion.loadingHold, () {
         _hold = null;

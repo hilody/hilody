@@ -51,7 +51,6 @@ class _BubbleProgressRingState extends ConsumerState<BubbleProgressRing>
     }, fireImmediately: true);
     ref.listenManual(loadingVisibleProvider, (_, _) => _syncLoading());
     ref.listenManual(isPlayingProvider, (_, playing) {
-      if (!playing) _arc.snap();
     });
   }
 
