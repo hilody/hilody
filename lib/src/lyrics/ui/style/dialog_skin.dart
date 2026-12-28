@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../plugins/domain/package/lyrics_code_read.dart'
+import '../../../plugins/domain/package/lyrics_list_read.dart'
     show codeSideContrast, codeTextContrast;
 import '../../../plugins/domain/package/lyrics_dialog_read.dart'
     show dialogGrounds, dialogRowAlpha;

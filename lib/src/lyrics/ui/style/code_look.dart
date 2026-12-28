@@ -25,10 +25,10 @@ const double _edge = 0.12;
 
 /// The lyrics as code: a line is a statement, typed as it is sung.
 class CodeLyricsLook extends LyricsStyleLook {
-  CodeLyricsLook(this.lines, {LyricsSpec? skin})
+  CodeLyricsLook(this.lines, {required LyricsSpec skin})
     : drawing = CodeDrawing.of(skin);
 
-  /// What a skin changes; the built-in style is drawn without one.
+  /// What the skin asks for.
   final CodeDrawing drawing;
 
   final List<LyricLine> lines;
@@ -51,7 +51,11 @@ class CodeLyricsLook extends LyricsStyleLook {
   bool get alignsLeft => true;
 
   @override
-  bool get hints => true;
+  LyricsAlign aligned(LyricsAlign set) => LyricsAlign.start;
+
+  // With the lines to come in sight, what is not typed is in sight too.
+  @override
+  bool get hints => drawing.list.upcoming == LyricsOtherLines.hide;
 
   @override
   double listPadding(double side, {required bool centered}) => 0;
@@ -88,6 +92,18 @@ class CodeLyricsLook extends LyricsStyleLook {
     );
     return drawing.art.isEmpty ? ground : CodeArt.of(drawing, child: ground);
   }
+
+  // The word being sung changes with animations off too.
+  @override
+  bool clocksStill(int index) =>
+      drawing.list.activeWord != null &&
+      index >= 0 &&
+      index < lines.length &&
+      lines[index].words.isNotEmpty;
+
+  @override
+  double wordsTop(ColorScheme scheme, bool low) =>
+      drawing.palette(scheme) == null ? 0 : deckTop(low);
 
   @override
   double get wordScale => drawing.face.scale;
@@ -212,7 +228,8 @@ class CodeLyricsLook extends LyricsStyleLook {
   double get deckLineSize => 23;
 
   @override
-  double deckTop(bool low) => drawing.skin != null ? 12 : super.deckTop(low);
+  double deckTop(bool low) =>
+      drawing.list.light != null ? 12 : super.deckTop(low);
 
   // The padding under a row.
   @override

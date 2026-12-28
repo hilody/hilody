@@ -8,6 +8,7 @@ import '../../domain/reading/reading_prefs.dart';
 import '../../domain/reading/reading_sweep.dart';
 import '../lyric_clock.dart' show LyricRange;
 import '../lyric_sweep.dart';
+import '../lyrics_text_styles.dart' show LyricsDimFloor;
 import '../reading/reading_text_styles.dart';
 import 'line_translation.dart';
 import 'translation_placeholder.dart';
@@ -25,7 +26,11 @@ class LineRoll {
     this.most = const {},
     this.onRolls,
     this.rule = true,
+    this.wordsToTop = false,
   });
+
+  /// The sung row of the words stands first, not after the row before it.
+  final bool wordsToTop;
 
   /// Whether a line in a bubble keeps the rule over its translation.
   final bool rule;
@@ -85,6 +90,8 @@ class TranslatedLineText extends StatelessWidget {
     this.hug = false,
     this.rubyUp = 1,
     this.roll,
+    this.behind,
+    this.shadows,
   }) : assert(
          translation == null ||
              (translationStyle != null && originalStyle != null),
@@ -145,6 +152,12 @@ class TranslatedLineText extends StatelessWidget {
   /// Null: every row is shown, as tall as it comes.
   final LineRoll? roll;
 
+  /// Painted behind each row of the words; see `KTextSweep.behind`.
+  final Color? behind;
+
+  /// Of the letters of the words; see `TextStyle.shadows`.
+  final List<Shadow>? shadows;
+
   Widget _added(
     String text,
     TextStyle style, {
@@ -175,16 +188,22 @@ class TranslatedLineText extends StatelessWidget {
     List<LyricWord> words, [
     List<KRubySpan> rubySpans = const [],
     ValueChanged<double>? reached,
-  ]) => words.isEmpty
-      ? child
-      : sweptText(
-          child,
-          spans: lyricSweepSpans(words),
-          position: sweep!.position,
-          unsung: sweep!.unsung,
-          ruby: rubySpans,
-          reached: reached,
-        );
+    Color? behind,
+    KSweepMark? mark,
+  ]) => sweptText(
+    child,
+    spans: lyricSweepSpans(words, atOnce: sweep?.atOnce ?? false),
+    position: words.isEmpty ? null : sweep!.position,
+    unsung: sweep?.unsung ?? lyricUnsung,
+    ruby: rubySpans,
+    reached: reached,
+    behind: behind,
+    mark: mark,
+  );
+
+  /// The mark of the sweep over [words], at their own times.
+  KSweepMark? _mark(List<LyricWord> words) =>
+      words.isEmpty ? null : sweep?.mark?.on(lyricSweepSpans(words));
 
   /// [color], or the full one for a swept row of the current line.
   Color? _sung(List<LyricWord> words, Color? color) =>
@@ -204,9 +223,9 @@ class TranslatedLineText extends StatelessWidget {
       return _swept(
         Text(
           shown,
-          style: locale == null && height == null
+          style: locale == null && height == null && shadows == null
               ? null
-              : TextStyle(locale: locale, height: height),
+              : TextStyle(locale: locale, height: height, shadows: shadows),
           locale: locale,
           textDirection: originalDirection,
           textAlign: originalAlign,
@@ -215,6 +234,8 @@ class TranslatedLineText extends StatelessWidget {
         _words(shown),
         const [],
         reached,
+        behind,
+        _mark(_words(shown)),
       );
     }
     final words = _words(shown);
@@ -223,13 +244,17 @@ class TranslatedLineText extends StatelessWidget {
       spans: rubySpans,
       readingScale: readingSize.lineScale * rubyUp,
       rubyColor: color,
-      style: height == null ? null : TextStyle(height: height),
+      style: height == null && shadows == null
+          ? null
+          : TextStyle(height: height, shadows: shadows),
       strutStyle: strut,
       locale: locale,
       textDirection: originalDirection,
       textAlign: originalAlign ?? textAlign,
     );
-    if (words.isEmpty) return ruby(rubyColor);
+    if (words.isEmpty) {
+      return _swept(ruby(rubyColor), words, rubySpans, null, behind);
+    }
     // A ruby colour does not animate by itself: a jump here would flash under
     // the sweep's fade.
     return TweenAnimationBuilder<Color?>(
@@ -237,7 +262,7 @@ class TranslatedLineText extends StatelessWidget {
       duration: duration,
       curve: curve,
       builder: (context, color, _) =>
-          _swept(ruby(color), words, rubySpans, reached),
+          _swept(ruby(color), words, rubySpans, reached, behind, _mark(words)),
     );
   }
 
@@ -288,7 +313,10 @@ class TranslatedLineText extends StatelessWidget {
       return _originalRow(shownOriginal, rubySpans);
     }
 
-    final readingWords = readingText == null
+    // A colour of the skin's own reads whole only.
+    final ownColour =
+        Theme.of(context).extension<LyricsDimFloor>()?.colour != null;
+    final readingWords = readingText == null || ownColour
         ? const <LyricWord>[]
         : readingSweep(_words(shownOriginal), reading!.segments);
 
@@ -321,6 +349,7 @@ class TranslatedLineText extends StatelessWidget {
         size: size,
         family: style.fontFamily,
         most: roll.most[kind],
+        toTop: kind == KRollKind.words && roll.wordsToTop,
         sung: (rows) {
           final at = sweep?.position == null ? null : marks?.value;
           return at == null ? (roll.passed * rows).floor() : (at / row).floor();
@@ -391,11 +420,22 @@ class TranslatedLineText extends StatelessWidget {
         part(
           KRollKind.words,
           own,
-          (strut, _) => Text(
-            trText,
-            textDirection: direction,
-            style: strut == null ? null : const TextStyle(height: 1),
-            strutStyle: strut,
+          (strut, _) => _swept(
+            Text(
+              trText,
+              textDirection: direction,
+              style: strut == null && shadows == null
+                  ? null
+                  : TextStyle(
+                      height: strut == null ? null : 1,
+                      shadows: shadows,
+                    ),
+              strutStyle: strut,
+            ),
+            const [],
+            const [],
+            null,
+            behind,
           ),
         ),
       ] else ...[

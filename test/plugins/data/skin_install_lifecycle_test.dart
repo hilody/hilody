@@ -124,7 +124,7 @@ Uint8List _lyricsZip({
   int version = 1,
   bool seekbar = false,
   Uint8List? played,
-  String kind = 'scene',
+  String kind = 'list',
   bool preview = false,
 }) => buildZip({
   'skin.json': utf8.encode(
@@ -142,9 +142,11 @@ Uint8List _lyricsZip({
       if (preview) 'preview': {'lyrics': 'preview/lyrics.png'},
       'lyrics': {
         'kind': kind,
-        'rest': 'assets/rest.png',
-        'played': 'assets/played.png',
-        'tileHeight': 360,
+        'scene': {
+          'rest': 'assets/rest.png',
+          'played': 'assets/played.png',
+          'tileHeight': 360,
+        },
       },
     }),
   ),

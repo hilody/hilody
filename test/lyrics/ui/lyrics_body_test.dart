@@ -1,4 +1,7 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/plugins/domain/package/lyrics_spec.dart';
+import 'package:hilody/src/plugins/state/skins/installed_skin_lyrics_source.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style_choice.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
@@ -27,7 +30,123 @@ LyricsBody _body({
   onOpenChoice: onOpenChoice,
 );
 
+const _skinId = 'skin-00000000000000000000000000000001';
+
+class _Skin extends InstalledLyricsSkinsSourceNotifier {
+  _Skin(this.spec);
+
+  final LyricsSpec spec;
+
+  @override
+  AsyncValue<List<InstalledLyricsSkinRecord>> build() => AsyncData([
+    InstalledLyricsSkinRecord(
+      installId: _skinId,
+      name: 'Skin',
+      spec: spec,
+      scene: null,
+      readPreview: null,
+      previewLight: null,
+      previewDark: null,
+      hasUpdate: false,
+    ),
+  ]);
+}
+
+/// The body with [spec] chosen.
+Future<LyricsUiHost> _skinned(WidgetTester tester, LyricsSpec spec) async {
+  final host = LyricsUiHost(
+    lyrics: LyricsShown(syncedLyrics(5)),
+    line: 1,
+    extra: [
+      trackInfoProvider.overrideWith((ref, id) => Stream.value(null)),
+      installedLyricsSkinsSourceProvider.overrideWith(() => _Skin(spec)),
+    ],
+  );
+  await host.container
+      .read(lyricsStyleChoiceProvider.notifier)
+      .set(const SkinLyricsStyle(_skinId));
+  await host.pump(tester, _body());
+  await tester.pump();
+  return host;
+}
+
 void main() {
+  for (final (name, spec) in const [
+    (
+      'list',
+      LyricsSpec(
+        kind: LyricsSkinKind.list,
+        align: LyricsSkinAlign.start,
+        list: LyricsList(),
+      ),
+    ),
+    (
+      'route',
+      LyricsSpec(kind: LyricsSkinKind.route, align: LyricsSkinAlign.start),
+    ),
+    (
+      'scene',
+      LyricsSpec(
+        kind: LyricsSkinKind.list,
+        align: LyricsSkinAlign.start,
+        scene: (
+          rest: 'assets/r.png',
+          played: 'assets/p.png',
+          tileHeight: 360,
+          restTint: null,
+        ),
+      ),
+    ),
+    // Typed words start at the left without saying so.
+    (
+      'typed list',
+      LyricsSpec(
+        kind: LyricsSkinKind.list,
+        list: LyricsList(reveal: LyricsReveal.type),
+      ),
+    ),
+  ]) {
+    testWidgets("the alignment of a $name skin goes over the user's, "
+        'which stays', (tester) async {
+      final host = await _skinned(tester, spec);
+      await host.container
+          .read(lyricsAlignProvider.notifier)
+          .set(LyricsAlign.center);
+      await tester.pump();
+      LyricsAlign align() =>
+          tester.widget<SyncedLyricsView>(find.byType(SyncedLyricsView)).align;
+      expect(align(), LyricsAlign.start);
+
+      await host.container
+          .read(lyricsStyleChoiceProvider.notifier)
+          .set(const BuiltinLyricsStyle(LyricsStyle.list));
+      await tester.pump();
+      expect(align(), LyricsAlign.center);
+      expect(host.container.read(lyricsAlignProvider), LyricsAlign.center);
+    });
+  }
+
+  testWidgets('a plain list skin sets the words in its font', (tester) async {
+    await _skinned(
+      tester,
+      const LyricsSpec(
+        kind: LyricsSkinKind.list,
+        font: LyricsSkinFont.serif,
+        list: LyricsList(),
+      ),
+    );
+    final words = tester.widget<RichText>(
+      find
+          .descendant(
+            of: find.text('Line 1', findRichText: true),
+            matching: find.byType(RichText),
+            matchRoot: true,
+          )
+          .first,
+    );
+    expect(words.text.style!.fontFamily, 'serif');
+  });
+
   testWidgets('the Lyrics tab opens settings at the online sources', (
     tester,
   ) async {

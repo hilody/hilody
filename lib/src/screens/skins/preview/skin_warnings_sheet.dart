@@ -58,6 +58,7 @@ String formatSkinWarning(AppLocalizations l10n, SkinWarning warning) {
       warning.part ?? '',
     ),
     SkinWarningProblem.lowContrast => l10n.skinsWarnLowContrast(path, fallback),
+    SkinWarningProblem.wrongCombination => l10n.skinsWarnWrongCombination(path),
     SkinWarningProblem.previewNotFound => l10n.skinsWarnPreviewNotFound(
       path,
       fallback,

@@ -53,7 +53,7 @@ class LyricsBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final playing = ref.watch(playingLyricsProvider);
     final fontScale = ref.watch(lyricsFontScaleProvider).factor;
-    final align = ref.watch(lyricsAlignProvider);
+    final setAlign = ref.watch(lyricsAlignProvider);
     final dim = ref.watch(lyricsDimProvider);
     // Over the cover the view always comes back to the sung line.
     final autoReturn = surface == KLyricsSurface.cover
@@ -66,6 +66,7 @@ class LyricsBody extends ConsumerWidget {
     final style = resolved.style;
     // Only the traits of the style are read here: the view makes its own look.
     final look = lyricsStyleLook(style, const [], skin: resolved.skin);
+    final align = look.aligned(setAlign);
     final reply = look.watchReplies(ref);
     final desktop = surface == KLyricsSurface.tab;
     final trackId = playing.trackId;

@@ -30,6 +30,7 @@ class KGroundAccent extends StatefulWidget {
   const KGroundAccent({
     super.key,
     this.seed,
+    this.least = 3,
     this.veils = const [],
     this.unsung,
     required this.builder,
@@ -42,8 +43,11 @@ class KGroundAccent extends StatefulWidget {
   final List<Color> veils;
 
   /// A colour to keep as near as it can read, instead of the theme's accent:
-  /// it is moved towards `onSurface` until it reaches 3 : 1.
+  /// it is moved towards `onSurface` until it reaches [least] to 1.
   final Color? seed;
+
+  /// The contrast a [seed] is held to: 3 for marks, 4.5 for text.
+  final double least;
 
   final Widget Function(BuildContext context, Color accent) builder;
 
@@ -73,7 +77,9 @@ class _KGroundAccentState extends State<KGroundAccent> {
   @override
   void didUpdateWidget(KGroundAccent oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.seed != widget.seed || oldWidget.unsung != widget.unsung) {
+    if (oldWidget.seed != widget.seed ||
+        oldWidget.least != widget.least ||
+        oldWidget.unsung != widget.unsung) {
       _accent = _resolveAccent();
     }
   }
@@ -115,7 +121,7 @@ class _KGroundAccentState extends State<KGroundAccent> {
   }
 
   bool _readsEverywhere(Color color, Color surface) {
-    final min = widget.seed == null ? _minContrast : 3.0;
+    final min = widget.seed == null ? _minContrast : widget.least;
     bool readsOn(Color ground) =>
         contrastRatio(color, ground) >= min &&
         (widget.unsung == null ||
