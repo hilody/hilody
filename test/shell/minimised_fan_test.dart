@@ -203,6 +203,17 @@ void main() {
     });
   }
 
+  testWidgets('a thing that goes before the fan is first drawn leaves no '
+      'fan', (tester) async {
+    final rig = await _pumpBoth(tester);
+    await tester.tap(buttonSlot);
+    rig.app.container.read(chatPlaceProvider.notifier).putAway();
+    await settleFrames(tester);
+    expect(_fan, findsNothing);
+    expect(rig.kinds, [MinimisedKind.web]);
+    await rig.end();
+  });
+
   testWidgets('a page pushed over the fan takes it away and keeps the focus', (
     tester,
   ) async {

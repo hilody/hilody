@@ -120,7 +120,15 @@ mixin MinimisedLayer<T extends ConsumerStatefulWidget> on ConsumerState<T> {
         .watch(minimisedItemsProvider)
         .where((i) => i.minimised)
         .toList();
-    if (now.length < least || route?.isActive == false) return;
+    if (now.length < least || route?.isActive == false) {
+      // One went before the first build, which the listener above never heard.
+      if (items.isEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) leave();
+        });
+      }
+      return;
+    }
     items = [
       for (final old in items) ...now.where((i) => i.kind == old.kind),
       ...now.where((i) => !items.any((old) => old.kind == i.kind)),

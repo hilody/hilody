@@ -98,7 +98,7 @@ class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
     _name(null);
     setState(() => _fanned = true);
     unawaited(
-      showMinimisedFan(context, returnFocus: _node).then((_) {
+      showMinimisedFan(context, returnFocus: _node).whenComplete(() {
         if (mounted) setState(() => _fanned = false);
       }),
     );

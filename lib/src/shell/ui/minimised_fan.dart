@@ -246,7 +246,9 @@ class _FanRow extends StatelessWidget {
         Flexible(
           child: ConstrainedBox(
             constraints: BoxConstraints(
-              maxWidth: MediaQuery.textScalerOf(context).scale(14) * _nameEms,
+              maxWidth:
+                  MediaQuery.textScalerOf(context).scale(14) * _nameEms +
+                  2 * KSpace.x3,
             ),
             // A pill at one line; a wrapped name stays inside its corners.
             child: KFloatingBlock(
