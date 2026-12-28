@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
@@ -9,6 +11,43 @@ final loadingShownProvider = Provider<bool>(
   (ref) =>
       ref.watch(playbackLoadingProvider.select((l) => l.value?.shown ?? false)),
 );
+
+/// [loadingShownProvider] for what is drawn: once on, it stays for at least
+/// one shape step ([KMotion.loadingShape]), so a song that starts just after
+/// the loading shape appeared does not make it flash. Off at once when sound
+/// is no longer wanted (pause, error, end). Labels read the true value.
+final loadingVisibleProvider = NotifierProvider<_LoadingVisible, bool>(
+  _LoadingVisible.new,
+);
+
+class _LoadingVisible extends Notifier<bool> {
+  @override
+  bool build() {
+    Timer? hold;
+    void start() => hold = Timer(KMotion.loadingShape, () {
+      hold = null;
+      if (!ref.read(loadingShownProvider)) state = false;
+    });
+    ref.onDispose(() => hold?.cancel());
+    ref.listen(loadingShownProvider, (_, shown) {
+      if (!shown) {
+        if (hold == null) state = false;
+      } else if (!state) {
+        state = true;
+        start();
+      }
+    });
+    ref.listen(isPlayingProvider, (_, playing) {
+      if (playing) return;
+      hold?.cancel();
+      hold = null;
+      state = false;
+    });
+    if (!ref.read(loadingShownProvider)) return false;
+    start();
+    return true;
+  }
+}
 
 /// True from the first moment the player waits for sound (before it is
 /// shown): bars and moving seek styles stand still.

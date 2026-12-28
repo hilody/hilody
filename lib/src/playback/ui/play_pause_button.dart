@@ -7,15 +7,21 @@ import '../state/playback_providers.dart';
 import 'play_mark_for.dart';
 
 /// Play/pause toggle bound to the player: a thin binding of [KPlayButton]. It
-/// rebuilds only when `playing` or the loading `shown` flag flips and reads
-/// the controller on tap, never while building. A tap while loading pauses.
+/// rebuilds only when `playing` or a loading flag flips and reads the
+/// controller on tap, never while building. A tap while loading pauses. The
+/// shape is held ([loadingVisibleProvider]); the label is not.
 class PlayPauseButton extends ConsumerWidget {
   const PlayPauseButton({
     super.key,
     this.filled = false,
     this.iconSize,
     this.size,
+    this.showLoading = true,
   });
+
+  /// False where something around the button draws the loading: the button
+  /// keeps its icon and only its label says it is loading.
+  final bool showLoading;
 
   /// Primary filled button (the desktop player bar's main control).
   final bool filled;
@@ -33,7 +39,7 @@ class PlayPauseButton extends ConsumerWidget {
     final loading = ref.watch(loadingShownProvider);
     return KPlayButton(
       playing: playing,
-      loading: loading,
+      loading: showLoading && ref.watch(loadingVisibleProvider),
       filled: filled,
       iconSize: iconSize,
       size: size,

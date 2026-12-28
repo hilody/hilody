@@ -63,6 +63,18 @@ abstract final class KMotion {
   /// Play button when loading ends: the shape settles back into the circle.
   static const Duration loadingSettle = Duration(milliseconds: 200);
 
+  /// A progress ring turning into the loading arc.
+  static const Duration ringLoadingIn = Duration(milliseconds: 250);
+
+  /// One full turn of the loading arc on a progress ring.
+  static const Duration ringLoadingTurn = Duration(milliseconds: 1100);
+
+  /// The loading arc running to the top and becoming the progress again.
+  static const Duration ringLoadingOut = Duration(milliseconds: 300);
+
+  /// The arc of the last song drawing back to the start when the song changes.
+  static const Duration ringRetract = Duration(milliseconds: 200);
+
   /// A modal dialog scaling in (96 -> 100 %); none with reduced motion.
   static const Duration dialogIn = Duration(milliseconds: 160);
 

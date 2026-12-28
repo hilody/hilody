@@ -72,6 +72,8 @@ void main() {
         }
       }
       expect(stops, contains('PLAY'));
+      // Ends the hold of the loading shape and its timer.
+      if (loading) await host.run(tester, host.h.c.pause);
     });
   }
 }
