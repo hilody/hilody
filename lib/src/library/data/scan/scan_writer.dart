@@ -270,7 +270,7 @@ Future<void> _writeDetails(AppDatabase db, int trackId, DetailsPatch patch) =>
 
 /// [standIn] without the fields the user edited: an edit, a blank one too,
 /// is never filled in behind it.
-TagFields? _uneditedStandIn(TagFields? standIn, TrackEdits edits) =>
+TagFields? uneditedStandIn(TagFields? standIn, TrackEdits edits) =>
     standIn == null
     ? null
     : TagFields(
@@ -420,7 +420,7 @@ Future<WriteOutcome> writeBatch(
             continue;
           }
           final standIn = storedEdit is UsableTrackEdit
-              ? _uneditedStandIn(input.standIn, storedEdit.edits)
+              ? uneditedStandIn(input.standIn, storedEdit.edits)
               : input.standIn;
           final merged = await mergeTrackEditInTx(
             db,

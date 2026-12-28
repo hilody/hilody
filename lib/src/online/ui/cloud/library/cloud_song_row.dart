@@ -98,6 +98,7 @@ class CloudSongRow extends ConsumerWidget {
               dimension: KMediaCard.coverSize,
               radius: KMediaCard.coverRadius,
               trackLocators: [song.locator],
+              fileLocator: song.listedCover ? song.locator : null,
               localCoverKey: localCoverKey,
               albumTitle: album,
               albumArtist: albumArtist,

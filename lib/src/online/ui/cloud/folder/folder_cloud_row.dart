@@ -83,7 +83,8 @@ String? folderLibraryText(
 /// and `openCloudSongMenu`.
 ///
 /// A file with a row in `tracks` carries its title, artist and duration, read
-/// tags or not; any other file carries only the file name stem.
+/// tags or not; any other file carries what its listing says, else the file
+/// name stem.
 CloudSongItem cloudSongForBrowsedFile(BrowsedFile file) {
   if (file.item.serverTags != null) return file.item;
   final artist = file.artist?.trim();
@@ -93,6 +94,12 @@ CloudSongItem cloudSongForBrowsedFile(BrowsedFile file) {
     relPath: file.item.relPath,
     revision: file.item.revision,
     sizeBytes: file.item.sizeBytes,
+    listedTitle: file.item.listedTitle,
+    listedArtist: file.item.listedArtist,
+    listedDuration: file.item.listedDuration,
+    // A row with its own cover keeps it: the source's picture is cached by file
+    // and would hide a cover that changes.
+    listedCover: file.item.listedCover && file.coverKey == null,
     serverTags: CloudSongTags(
       title: file.title,
       artists: artist != null && artist.isNotEmpty ? [artist] : const [],

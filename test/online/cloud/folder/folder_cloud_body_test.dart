@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/library/domain/cloud/browse/browse_result.dart';
+import 'package:hilody/src/library/state/cloud/browse/cloud_browse_lookup.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_browse_services.dart';
 import 'package:hilody/src/online/ui/states/online_clock.dart';
 import 'package:hilody/src/online/ui/cloud/cloud_kinds.dart';
@@ -69,6 +70,7 @@ void main() {
 
   testWidgets('a row shows the artist and cover of a file whose tags are not '
       'read yet', (tester) async {
+    final asked = <String>[];
     await pumpFolderCloudPage(
       tester,
       adapters: {
@@ -76,7 +78,14 @@ void main() {
           onLevel: (folderId, pageToken, cancel) async => Ok(
             FolderBrowsePage(
               folders: const [],
-              files: [webDavFile('dav-1', '01.mp3')],
+              files: const [
+                CloudSongItem(
+                  accountUid: 'dav-1',
+                  locator: '01.mp3',
+                  relPath: '01.mp3',
+                  listedCover: true,
+                ),
+              ],
             ),
           ),
         ),
@@ -96,6 +105,12 @@ void main() {
               updatedAt: 1,
             ),
           ),
+      extraOverrides: [
+        cloudFileCoverProvider.overrideWithValue((uid, locator, cancel) async {
+          asked.add(locator);
+          return const Ok(null);
+        }),
+      ],
     );
 
     expect(find.text('Listed Title'), findsOneWidget);
@@ -104,6 +119,46 @@ void main() {
       tester.widget<CloudCover>(find.byType(CloudCover)).localCoverKey,
       'cover-1',
     );
+    // The row's own cover wins: the source is not asked for its picture.
+    expect(asked, isEmpty);
+  });
+
+  testWidgets('a row without a track shows what its listing says and asks its '
+      'source for the picture', (tester) async {
+    final asked = <String>[];
+    await pumpFolderCloudPage(
+      tester,
+      adapters: {
+        'dav-1': FakeFolderBrowse(
+          onLevel: (folderId, pageToken, cancel) async => Ok(
+            FolderBrowsePage(
+              folders: const [],
+              files: [
+                const CloudSongItem(
+                  accountUid: 'dav-1',
+                  locator: '01.mp3',
+                  relPath: '01.mp3',
+                  listedTitle: 'Listed Title',
+                  listedArtist: 'Listed Artist',
+                  listedCover: true,
+                ),
+                webDavFile('dav-1', '02.mp3'),
+              ],
+            ),
+          ),
+        ),
+      },
+      extraOverrides: [
+        cloudFileCoverProvider.overrideWithValue((uid, locator, cancel) async {
+          asked.add(locator);
+          return const Ok(null);
+        }),
+      ],
+    );
+
+    expect(find.text('Listed Title'), findsOneWidget);
+    expect(find.text('Listed Artist'), findsOneWidget);
+    expect(asked, ['01.mp3']);
   });
 
   for (final shell in [

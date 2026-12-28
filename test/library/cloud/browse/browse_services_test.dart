@@ -1675,6 +1675,47 @@ void main() {
 
     tearDown(() => runner.dispose());
 
+    test('a file without a row shows what its listing says, and a search '
+        'finds it by that name', () async {
+      accounts['dav-1'] = FakeCloudBrowse(
+        onLevel: (_, _, _) async => const Ok(
+          FolderBrowsePage(
+            folders: [],
+            files: [
+              CloudSongItem(
+                accountUid: 'dav-1',
+                locator: 'Albums/07.mp3',
+                relPath: '',
+                listedTitle: 'Listed Title',
+                listedArtist: 'Listed Artist',
+                listedDuration: Duration(seconds: 61),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      final level = (await service.level(
+        'dav-1',
+        folderId: 'Albums',
+        cancel: CancelToken(),
+      ) as BrowseItems<FolderBrowseLevel>).value;
+
+      final file = level.files.single;
+      expect(
+        (file.title, file.artist, file.durationMs, file.hasReadTags),
+        ('Listed Title', 'Listed Artist', 61000, false),
+      );
+      expect(
+        filterListedFolderEntries(
+          folders: const [],
+          files: level.files,
+          query: 'listed tit',
+        ).files,
+        [file],
+      );
+    });
+
     test('a listed library folder takes its new name', () async {
       await addRemoteLibraryFolder(db, davSourceId, '100', 'Old', 1);
       liveFolders['dav-1'] = {'100'};

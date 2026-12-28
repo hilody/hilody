@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
@@ -93,28 +94,59 @@ typedef LiveLibraryFolderKeysLookup = Future<Set<String>> Function(String uid);
 /// accounts at the lookup boundary to [SourceErrorKind.notFound].
 final cloudBrowseLookupProvider = Provider<CloudBrowseLookup>((ref) {
   final storageLookup = OneShotStorageLookup(ref);
-  return <T>(uid, cancel, body) async {
-    var entered = false;
-    try {
-      return await storageLookup.use(uid, (storage) {
-        final adapter = ref
-            .read(cloudServicesProvider)
-            .connections
-            .browse(storage);
-        entered = true;
-        return body(adapter);
-      }, cancel: cancel);
-    } catch (error) {
-      if (entered) rethrow;
-      final unwrapped = error is ProviderException ? error.exception : error;
-      if (unwrapped is SourceError) throw unwrapped;
-      if (unwrapped is StateError) {
-        throw const SourceError(SourceErrorKind.notFound);
-      }
-      rethrow;
-    }
-  };
+  return <T>(uid, cancel, body) => _withStorage(
+    storageLookup,
+    uid,
+    cancel,
+    (storage) => ref.read(cloudServicesProvider).connections.browse(storage),
+    body,
+  );
 });
+
+/// `StorageProvider.fetchCover` of one file of [uid].
+typedef CloudFileCover = Future<Result<Uint8List?, SourceError>> Function(
+  String uid,
+  String locator,
+  CancelToken cancel,
+);
+
+final cloudFileCoverProvider = Provider<CloudFileCover>((ref) {
+  final storageLookup = OneShotStorageLookup(ref);
+  return (uid, locator, cancel) => _withStorage(
+    storageLookup,
+    uid,
+    cancel,
+    (storage) => storage,
+    (storage) => storage.fetchCover(locator, cancel: cancel),
+  );
+});
+
+/// Borrows the storage of [uid] while [body] uses what [open] takes of it; a
+/// missing or removed account is [SourceErrorKind.notFound].
+Future<T> _withStorage<S, T>(
+  OneShotStorageLookup storageLookup,
+  String uid,
+  CancelToken cancel,
+  S Function(StorageProvider storage) open,
+  Future<T> Function(S opened) body,
+) async {
+  var entered = false;
+  try {
+    return await storageLookup.use(uid, (storage) {
+      final opened = open(storage);
+      entered = true;
+      return body(opened);
+    }, cancel: cancel);
+  } catch (error) {
+    if (entered) rethrow;
+    final unwrapped = error is ProviderException ? error.exception : error;
+    if (unwrapped is SourceError) throw unwrapped;
+    if (unwrapped is StateError) {
+      throw const SourceError(SourceErrorKind.notFound);
+    }
+    rethrow;
+  }
+}
 
 /// Auth state and 401 reporting hooks wired to [cloudSyncProvider].
 final cloudBrowseAuthProvider = Provider<CloudBrowseAuth>((ref) {

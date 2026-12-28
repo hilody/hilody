@@ -207,7 +207,8 @@ Future<void> openCloudSongMenu(
       final artistId = tags?.artistId?.trim();
       final coverRef = tags?.coverRef?.trim();
       final hasRemoteCover =
-          localCoverKey == null && coverRef != null && coverRef.isNotEmpty;
+          localCoverKey == null &&
+          (coverRef != null && coverRef.isNotEmpty || song.listedCover);
       final spec = buildBrowseSongMenu(
         l10n: l10n,
         header: songMenuHeader(
@@ -223,6 +224,7 @@ Future<void> openCloudSongMenu(
                   dimension: side,
                   radius: BorderRadius.circular(12),
                   trackLocators: [song.locator],
+                  fileLocator: song.listedCover ? song.locator : null,
                   albumTitle: albumName,
                   albumArtist:
                       tags?.albumArtists.firstOrNull ??

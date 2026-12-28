@@ -771,5 +771,11 @@ BrowsedFile _toBrowsedFile(CloudSongItem item, _ScannedTrack? scanned) {
       hasReadTags: scanned.hasReadTags,
     );
   }
-  return BrowsedFile(item: item, title: stem);
+  // No row: what the listing says of the file, else its name.
+  return BrowsedFile(
+    item: item,
+    title: item.listedTitle ?? stem,
+    artist: item.listedArtist,
+    durationMs: item.listedDuration?.inMilliseconds,
+  );
 }
