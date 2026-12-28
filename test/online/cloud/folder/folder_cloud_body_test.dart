@@ -71,6 +71,7 @@ void main() {
 
   testWidgets('a row shows the artist and cover of a file whose tags are not '
       'read yet', (tester) async {
+    final asked = <String>[];
     await pumpFolderCloudPage(
       tester,
       adapters: {
@@ -78,7 +79,14 @@ void main() {
           onLevel: (folderId, pageToken, cancel) async => Ok(
             FolderBrowsePage(
               folders: const [],
-              files: [webDavFile('dav-1', '01.mp3')],
+              files: const [
+                CloudSongItem(
+                  accountUid: 'dav-1',
+                  locator: '01.mp3',
+                  relPath: '01.mp3',
+                  listedCover: true,
+                ),
+              ],
             ),
           ),
         ),
@@ -98,6 +106,15 @@ void main() {
               updatedAt: 1,
             ),
           ),
+      extraOverrides: [
+        localLibraryCoverLookupProvider.overrideWithValue(
+          (request, {cancel}) async => null,
+        ),
+        cloudFileCoverProvider.overrideWithValue((uid, locator, cancel) async {
+          asked.add(locator);
+          return const Ok(null);
+        }),
+      ],
     );
 
     expect(find.text('Listed Title'), findsOneWidget);
@@ -106,6 +123,8 @@ void main() {
       tester.widget<CloudCover>(find.byType(CloudCover)).localCoverKey,
       'cover-1',
     );
+    // The row's own cover wins: the source is not asked for its picture.
+    expect(asked, isEmpty);
   });
 
   testWidgets('a row without a track shows what its listing says and asks its '

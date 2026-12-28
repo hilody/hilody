@@ -97,7 +97,9 @@ CloudSongItem cloudSongForBrowsedFile(BrowsedFile file) {
     listedTitle: file.item.listedTitle,
     listedArtist: file.item.listedArtist,
     listedDuration: file.item.listedDuration,
-    listedCover: file.item.listedCover,
+    // A row with its own cover keeps it: the source's picture is cached by file
+    // and would hide a cover that changes.
+    listedCover: file.item.listedCover && file.coverKey == null,
     serverTags: CloudSongTags(
       title: file.title,
       artists: artist != null && artist.isNotEmpty ? [artist] : const [],
