@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../tokens/k_motion.dart';
+import '../k_floating_block.dart';
 import 'k_floating_pill_face.dart';
 import 'k_floating_pill_layers.dart';
 import 'k_floating_pill_motion.dart';
@@ -43,7 +44,11 @@ class KFloatingPill extends StatefulWidget {
     this.floor,
     this.hidden = false,
     this.instant = false,
+    this.tint,
   });
+
+  /// The cover's colours on the pill's surface ([KFloatingBlock.tint]).
+  final KFloatingTint? tint;
 
   /// Cut to a 48 dp circle.
   final Widget cover;

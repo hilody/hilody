@@ -46,7 +46,11 @@ class MiniPlayer extends ConsumerStatefulWidget {
     this.cardKey,
     this.verticalKey,
     this.hidden,
+    this.tint,
   });
+
+  /// The cover's colours on the card.
+  final KFloatingTint? tint;
 
   static const double height = 72;
   static const double playSize = 44;
@@ -233,6 +237,7 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
             child: KFloatingBlock(
               key: widget.cardKey,
               borderRadius: KRadius.floating,
+              tint: widget.tint,
               child: SizedBox(
                 height: MiniPlayer.height,
                 child: Stack(

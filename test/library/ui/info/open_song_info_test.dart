@@ -93,6 +93,28 @@ void main() {
     await unmountApp(tester);
   });
 
+  testWidgets('a covered info that makes way takes its menu with it', (
+    tester,
+  ) async {
+    final h = await _pump(tester);
+    final info = _firstTile(tester).info;
+    await _menuThenInfo(tester);
+    final navigator = h.router.routerDelegate.navigatorKey.currentState!;
+    unawaited(
+      navigator.push(MaterialPageRoute<void>(builder: (_) => const Scaffold())),
+    );
+    await pumpMenu(tester);
+    unawaited(showSongInfo(navigator.context, info));
+    await pumpMenu(tester);
+    navigator.pop();
+    await pumpMenu(tester);
+    navigator.pop();
+    await pumpMenu(tester);
+    expect(_info, findsNothing);
+    expect(find.byType(BottomSheet, skipOffstage: false), findsNothing);
+    await unmountApp(tester);
+  });
+
   testWidgets('menu > info: ⌄ returns to the menu', (tester) async {
     await _pump(tester);
     await _menuThenInfo(tester);
