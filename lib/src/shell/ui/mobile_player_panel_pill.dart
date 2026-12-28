@@ -45,7 +45,7 @@ class PanelPill {
     if (away == _away) return;
     _away = away;
     _outsideBuild(() => _coverAway.value = _away);
-    ready();
+    
   }
 
   /// Puts the unseen pill where it shows next, out in full: the panel closes
