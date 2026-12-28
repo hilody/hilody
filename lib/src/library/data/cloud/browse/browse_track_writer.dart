@@ -1300,6 +1300,12 @@ class BrowseTrackWriter {
       now: now,
       readRules: rules,
       tagsVersion: 0,
+      // As a scan names a file it has not read.
+      standIn: listedFields(
+        title: item.listedTitle,
+        artist: item.listedArtist,
+        durationMs: item.listedDuration?.inMilliseconds,
+      ),
     );
   }
 

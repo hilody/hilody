@@ -334,6 +334,35 @@ void main() {
       },
     );
 
+    test('an unread file is stored under what its listing says, its tags still '
+        'to be read', () async {
+      const listed = CloudSongItem(
+        accountUid: webDavUid,
+        locator: 'Loose/listed.mp3',
+        relPath: 'Loose/listed.mp3',
+        listedTitle: 'Listed Title',
+        listedArtist: 'Listed Artist',
+        listedDuration: Duration(seconds: 61),
+        listedCover: true,
+      );
+      // As the menu and the heart of a row hand it on.
+      final song = cloudSongForBrowsedFile(
+        const BrowsedFile(
+          item: listed,
+          title: 'Listed Title',
+          artist: 'Listed Artist',
+          durationMs: 61000,
+        ),
+      );
+      expect(song.listedCover, isTrue);
+      await writer.ensureTrack(webDavUid, [song]);
+      final row = (await allTracks()).single;
+      expect(
+        (row.title, row.artist, row.durationMs, row.tagsVersion, row.album),
+        ('Listed Title', 'Listed Artist', 61000, 0, null),
+      );
+    });
+
     test('that file keeps the stored sidecars of its row', () async {
       await writer.ensureTrack(webDavUid, [
         const CloudSongItem(
