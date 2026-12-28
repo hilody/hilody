@@ -450,6 +450,8 @@ void main() {
 
   testWidgets('Back at Home with only a chat leaves the app and closes '
       'nothing', (tester) async {
+    // Else the framework never tells the platform who handles Back.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     final rig = await MinimisedRig.pump(tester, SmallPlayer.card, 400);
     final platform = <String>[];
     final handlesBack = <Object?>[];
