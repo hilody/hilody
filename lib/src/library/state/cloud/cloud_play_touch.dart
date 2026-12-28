@@ -111,6 +111,7 @@ class CloudPlayTouch {
     required this.isAccountReady,
     required this.traitsOf,
     this.importSidecarCover,
+    this.importListedCover,
     this.onError,
     DateTime Function()? now,
     this.touchThrottle = const Duration(minutes: 1),
@@ -130,6 +131,10 @@ class CloudPlayTouch {
     String coverSrc,
   )?
   importSidecarCover;
+
+  /// Asks a `ThumbnailProvider` for the small picture of a song with no cover.
+  final Future<void> Function(int sourceId, String uid, String locator)?
+  importListedCover;
   final void Function(Object error, StackTrace stackTrace)? onError;
   final DateTime Function() _now;
   final Duration touchThrottle;
@@ -200,7 +205,7 @@ class CloudPlayTouch {
       if (_disposed) return;
       final row = await db
           .customSelect(
-            'SELECT t.source_id, t.cover_key, td.cover_src '
+            'SELECT t.source_id, t.locator, t.cover_key, td.cover_src '
             'FROM tracks t '
             'JOIN sources s ON s.id = t.source_id '
             'LEFT JOIN track_details td ON td.track_id = t.id '
@@ -212,7 +217,14 @@ class CloudPlayTouch {
       if (_disposed || row == null) return;
       if (row.readNullable<String>('cover_key') != null) return;
       final coverSrc = row.readNullable<String>('cover_src');
-      if (coverSrc == null || coverSrc.isEmpty) return;
+      if (coverSrc == null || coverSrc.isEmpty) {
+        await importListedCover?.call(
+          row.read<int>('source_id'),
+          uid,
+          row.read<String>('locator'),
+        );
+        return;
+      }
       final coverLocator = CloudSidecars.coverPath(coverSrc);
       if (coverLocator.isEmpty) return;
       await runImport(row.read<int>('source_id'), uid, coverLocator, coverSrc);
@@ -358,6 +370,22 @@ final cloudPlayTouchProvider = Provider<CloudPlayTouch>((ref) {
         ref.mounted ? ref.read(currentReadRulesProvider) : LibraryReadRules(),
     runLibraryPasses: (keys) => albumGrouping.run(baseTitleKeys: keys),
   );
+  Future<void> borrowed(
+    String uid,
+    Future<void> Function(StorageProvider provider) body,
+  ) async {
+    await sessions.ready;
+    if (!ref.mounted) return;
+    final provider = providerFor(uid);
+    if (provider == null) return;
+    final end = sessions.borrow(provider);
+    try {
+      await body(provider);
+    } finally {
+      end();
+    }
+  }
+
   final touch = CloudPlayTouch(
     db: db,
     traitsOf: traitsOf,
@@ -370,24 +398,26 @@ final cloudPlayTouchProvider = Provider<CloudPlayTouch>((ref) {
       if (!ref.mounted) return;
       await refresher.refresh(trackId);
     },
-    importSidecarCover: (sourceId, uid, coverLocator, coverSrc) async {
-      await sessions.ready;
-      if (!ref.mounted) return;
-      final provider = providerFor(uid);
-      if (provider == null) return;
-      final end = sessions.borrow(provider);
-      try {
-        await sidecarCovers.load(
-          sourceId,
-          coverLocator: coverLocator,
-          coverSrc: coverSrc,
-          provider: provider,
-          cancel: CancelToken(),
-        );
-      } finally {
-        end();
-      }
-    },
+    importSidecarCover: (sourceId, uid, coverLocator, coverSrc) => borrowed(
+      uid,
+      (provider) => sidecarCovers.load(
+        sourceId,
+        coverLocator: coverLocator,
+        coverSrc: coverSrc,
+        provider: provider,
+        cancel: CancelToken(),
+      ),
+    ),
+    importListedCover: (sourceId, uid, locator) =>
+        borrowed(uid, (provider) async {
+          if (provider is! ThumbnailProvider) return;
+          await sidecarCovers.loadListed(
+            sourceId,
+            locator,
+            provider,
+            CancelToken(),
+          );
+        }),
     isAccountReady: (uid) =>
         ref.mounted && sync.status(uid).phase != SyncPhase.needsLogin,
   );

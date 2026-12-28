@@ -499,6 +499,14 @@ For a source with `CloudSourceTraits.loginInKeyring`; Subsonic and WebDAV keep
   stored `cover_src`,
   playback start imports the sidecar cover on demand via the shared
   `cloudSidecarCoverImportProvider`. WebDAV never refreshes tags on demand.
+- **The source's small picture:** a browsed song with `listedCover`, when it is
+  browsed for the Library or the queue (at most `maxBrowseEnsureCoverImports` at
+  once) or played (`ThumbnailProvider`), has `fetchCover` of its own locator
+  stored as `cover_key` (`CloudSidecarCoverImport.loadListed`). `tracks.cover_scan_version`
+  remembers the answer, "none" too: `cloudThumbnailBeforePass` while the file's
+  cover pass is due (a picture in the file then replaces it),
+  `cloudThumbnailAsked` after. A source without the mark is never asked about a
+  song there: a WebDAV `fetchCover` of a song reads the whole file.
 - **`CloudLyrics` (`lib/src/library/domain/cloud/cloud_lyrics.dart`, `cloud_lyrics_impl.dart`):**
   `CloudLyricsImpl` (`cloudLyricsServiceProvider` -> `cloudLyricsProvider`) calls
   `StorageProvider.fetchLyrics` (Subsonic or WebDAV `.lrc`), keeps 512-entry

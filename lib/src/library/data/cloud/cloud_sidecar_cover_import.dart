@@ -1,14 +1,19 @@
+import 'dart:typed_data';
+
+import 'package:drift/drift.dart' show Variable;
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:logging/logging.dart';
 
 import '../../../database/database.dart';
+import '../../domain/cloud/cloud_versions.dart';
 import '../scan/native_cover_import.dart';
 import 'cloud_cover_import.dart';
+import 'range_tags/range_tag_reader.dart' show fileScoped;
 
 final _log = Logger('library.cloud.webdav_browse_cover_import');
 
-/// Imports sidecar artwork for browsed source tracks into the shared cover
-/// cache. Concurrent calls for the same `(sourceId, coverSrc)` share work.
+/// Imports sidecar artwork and the source's small pictures into the shared cover
+/// cache. Concurrent calls for the same picture share work.
 class CloudSidecarCoverImport {
   CloudSidecarCoverImport(
     this.db,
@@ -20,6 +25,7 @@ class CloudSidecarCoverImport {
   final String outDir;
   final CoverImporter importer;
   final _pending = <(int, String), Future<void>>{};
+  final _listed = <(int, String), Future<void>>{};
 
   Future<void> load(
     int sourceId, {
@@ -67,5 +73,80 @@ class CloudSidecarCoverImport {
     } on Exception catch (e) {
       _log.warning('webdav browse cover import failed (${e.runtimeType})');
     }
+  }
+
+  /// Stores the small picture the source has of the file at [locator], while its
+  /// song has no cover. The answer, "none" too, is kept for this version of the
+  /// file. Only for a locator the source answers with a picture, never one whose
+  /// `fetchCover` reads the file. Throws [SourceError] when the source did not
+  /// answer about the file: it is asked again another time.
+  Future<void> loadListed(
+    int sourceId,
+    String locator,
+    StorageProvider provider,
+    CancelToken cancel,
+  ) {
+    final key = (sourceId, locator);
+    return _listed.putIfAbsent(
+      key,
+      () => _loadListed(sourceId, locator, provider, cancel).whenComplete(() {
+        _listed.remove(key);
+      }),
+    );
+  }
+
+  Future<void> _loadListed(
+    int sourceId,
+    String locator,
+    StorageProvider provider,
+    CancelToken cancel,
+  ) async {
+    final wanted = await db
+        .customSelect(
+          'SELECT 1 FROM tracks WHERE source_id = ? AND locator = ? '
+          'AND cover_key IS NULL AND cover_scan_version NOT IN (?, ?)',
+          variables: [
+            Variable(sourceId),
+            Variable(locator),
+            Variable(cloudThumbnailBeforePass),
+            Variable(cloudThumbnailAsked),
+          ],
+        )
+        .get();
+    if (wanted.isEmpty || cancel.isCancelled) return;
+    Uint8List? bytes;
+    switch (await provider.fetchCover(locator, cancel: cancel)) {
+      case Ok(:final value):
+        bytes = value;
+      case Err(:final error):
+        if (!fileScoped(error)) throw error;
+    }
+    if (cancel.isCancelled) return;
+    if (bytes != null) {
+      await importCloudCoverBytes(
+        db: db,
+        outDir: outDir,
+        importer: importer,
+        tempPrefix: 'listed-cover-',
+        bytes: bytes,
+        sourceId: sourceId,
+        locator: locator,
+        cancel: cancel,
+      );
+    }
+    if (cancel.isCancelled) return;
+    await db.customUpdate(
+      'UPDATE tracks SET cover_scan_version = '
+      'CASE WHEN cover_scan_version >= ? THEN ? ELSE ? END '
+      'WHERE source_id = ? AND locator = ?',
+      variables: [
+        Variable(cloudCoverVersion),
+        Variable(cloudThumbnailAsked),
+        Variable(cloudThumbnailBeforePass),
+        Variable(sourceId),
+        Variable(locator),
+      ],
+      updates: {db.tracks},
+    );
   }
 }
