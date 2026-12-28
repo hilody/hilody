@@ -114,7 +114,7 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
       final split =
           m.role == AiMessageRole.assistant &&
           m.state != AiMessageState.streaming;
-      rows += split ? _partsOf(m).length : 1;
+      if (split) rows = _partsOf(m).length;
       if (split) answer = m.id;
     }
     if (answer != null && rows > _longTurnRows) {
@@ -142,13 +142,13 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
     }
     // One that streamed here stays one row: splitting it when it finishes would
     // build all of it in one frame.
-    if (item is! ChatAssistantItem || _streamed.contains(item.message.id)) {
+    if (item is! ChatAssistantItem || item.message.state == AiMessageState.streaming) {
       return [(item: item, part: null, key: ValueKey(key))];
     }
     // Stored under its key, a song box keeps its scroll out of view.
     return [
       for (final (i, part) in _partsOf(item.message).indexed)
-        (item: item, part: part, key: PageStorageKey('$key-$i')),
+        (item: item, part: part, key: ValueKey('$key-$i')),
     ];
   }
 

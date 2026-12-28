@@ -100,11 +100,9 @@ class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
   Simulation? createSimulation({required bool forward}) =>
       !_isPage || _reducedMotion
       ? null
-      : _FromFirstFrame(
-          _pull.simulationTo(
-            forward ? 1 : 0,
-            dpPerSecond: forward ? 0 : _popDpPerSecond,
-          ),
+      : _pull.simulationTo(
+          forward ? 1 : 0,
+          dpPerSecond: forward ? 0 : _popDpPerSecond,
         );
 
   @override

@@ -73,7 +73,7 @@ class AssistantMessage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final message = item.message;
     Widget hover(Widget child) =>
-        MessageHoverScope(shared: hovered, id: message.id, child: child);
+        MessageHoverScope(child: child);
     final part = this.part;
     if (part != null) {
       final block = part.block;

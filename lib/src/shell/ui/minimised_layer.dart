@@ -31,7 +31,7 @@ import 'minimised_look.dart';
     end: Directionality.of(context) == TextDirection.ltr
         ? over.size.width - rect.right
         : rect.left,
-    bottom: over.size.height - rect.bottom + sunk,
+    bottom: over.size.height - rect.bottom,
   );
 }
 

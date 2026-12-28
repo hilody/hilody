@@ -61,13 +61,7 @@ class ChatTrackRow extends ConsumerWidget {
     return info.when(
       data: (t) => t == null ? literal : _Row(info: t),
       // Same height as the row, so the answer does not jump when it loads.
-      loading: () => SizedBox(
-        height: chatSongRowExtent(
-          context,
-          cover: chatTrackCover,
-          vertical: chatTrackPadding,
-        ),
-      ),
+      loading: () => const SizedBox(height: chatTrackCover + KSpace.x3),
       error: (_, _) => literal,
     );
   }
