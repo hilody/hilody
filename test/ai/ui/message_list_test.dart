@@ -9,8 +9,11 @@ import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/loop/loop_state.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_view.dart';
 import 'package:hilody/src/ai/state/chat_view/message_view.dart';
+import 'package:hilody/src/ai/ui/assistant_message.dart';
 import 'package:hilody/src/ai/ui/chat_jump_button.dart';
 import 'package:hilody/src/ai/ui/composer/chat_notice_card.dart';
+import 'package:hilody/src/ai/ui/message_bubble.dart';
+import 'package:hilody/src/ai/ui/message_list.dart';
 import 'package:hilody/src/ai/ui/message_time.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -50,6 +53,33 @@ ScrollPosition _position(WidgetTester tester) =>
   final widget = tester.widget<Text>(finder);
   final text = widget.data ?? widget.textSpan!.toPlainText();
   return (text: text, top: tester.getTopLeft(finder).dy);
+}
+
+/// The list's scroll view, whatever its subclass.
+final _scrollView = find.byWidgetPredicate((w) => w is CustomScrollView);
+
+/// Sets the stored messages and stops at the first frame that has the list.
+Future<void> _firstFrame(
+  WidgetTester tester,
+  ListSetup setup,
+  List<AiMessage> messages,
+) async {
+  setup.data.set(messages);
+  for (var i = 0; i < 5; i++) {
+    await tester.pump();
+    if (find.byType(ChatMessageList).evaluate().isNotEmpty) return;
+  }
+  fail('the list never appeared');
+}
+
+/// The first frame is at the end, and no later one moves it.
+Future<void> _expectOpenAtEnd(WidgetTester tester) async {
+  final pixels = _position(tester).pixels;
+  expect(pixels, _position(tester).maxScrollExtent);
+  for (var i = 0; i < 5; i++) {
+    await tester.pump();
+    expect(_position(tester).pixels, pixels);
+  }
 }
 
 /// Tabs until the ring around [inside] reports focus.
@@ -217,6 +247,67 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(setup.data.olderRequests, 1);
+    });
+  });
+
+  group('opening', () {
+    testWidgets('a long chat is at its end in the first frame, without '
+        'building all of it', (tester) async {
+      final setup = await pumpChatList(tester);
+      final rows = <Element>{};
+      debugOnRebuildDirtyWidget = (element, _) {
+        final widget = element.widget;
+        if (widget is UserMessage || widget is AssistantMessage) {
+          rows.add(element);
+        }
+      };
+      try {
+        await _firstFrame(tester, setup, _long(30));
+        expect(find.text('and more 29', findRichText: true), findsOneWidget);
+        expect(find.text('question 0'), findsNothing);
+        await _expectOpenAtEnd(tester);
+      } finally {
+        debugOnRebuildDirtyWidget = null;
+      }
+      // About two and a half screens of the 60 rows.
+      expect(rows.length, inExclusiveRange(0, 30));
+    });
+
+    testWidgets('a long last answer under a short history opens at its end', (
+      tester,
+    ) async {
+      final setup = await pumpChatList(tester);
+      await _firstFrame(tester, setup, [
+        _user(1, 'question'),
+        _answer(2, '${'a paragraph\n\n' * 60}the very end'),
+      ]);
+      expect(find.text('the very end', findRichText: true), findsOneWidget);
+      expect(_position(tester).pixels, greaterThan(0));
+      await _expectOpenAtEnd(tester);
+    });
+
+    testWidgets('a short chat starts at the top, and follows the end once it '
+        'grows long', (tester) async {
+      final setup = await pumpChatList(tester);
+      await _firstFrame(tester, setup, [_user(1, 'hi'), _answer(2, 'hello')]);
+      double gap() =>
+          tester.getTopLeft(find.byType(UserMessage)).dy -
+          tester.getTopLeft(find.byType(Scrollable).first).dy;
+      expect(gap(), closeTo(KSpace.x3, 0.01));
+      expect(_position(tester).pixels, 0);
+      expect(_position(tester).maxScrollExtent, 0);
+
+      // A shorter window (the keyboard) leaves the rows at the top.
+      tester.view.physicalSize = const Size(1280, 600);
+      await tester.pump();
+      expect(gap(), closeTo(KSpace.x3, 0.01));
+
+      await setup.setMessages(tester, [
+        _user(1, 'hi'),
+        _answer(2, 'hello\n\n' * 60),
+      ]);
+      expect(_position(tester).maxScrollExtent, greaterThan(0));
+      expect(_position(tester).pixels, _position(tester).maxScrollExtent);
     });
   });
 
@@ -615,7 +706,7 @@ void main() {
         await tester.enterText(find.byType(TextField), draft);
         await tester.pumpAndSettle();
         expect(focusOf(tester).hasFocus, isTrue);
-        await tester.drag(find.byType(CustomScrollView), const Offset(0, 200));
+        await tester.drag(_scrollView, const Offset(0, 200));
         await tester.pumpAndSettle();
         expect(focusOf(tester).hasFocus, keeps);
       });
@@ -644,11 +735,11 @@ void main() {
     testWidgets('a new bottom inset does not rebuild the list', (tester) async {
       final setup = await pumpChatList(tester, size: const Size(400, 800));
       await setup.setMessages(tester, _long(20));
-      final list = tester.widget(find.byType(CustomScrollView));
+      final list = tester.widget(_scrollView);
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
       addTearDown(tester.view.resetViewInsets);
       await tester.pump();
-      expect(tester.widget(find.byType(CustomScrollView)), same(list));
+      expect(tester.widget(_scrollView), same(list));
     });
   });
 

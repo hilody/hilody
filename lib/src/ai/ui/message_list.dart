@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
@@ -34,12 +35,12 @@ const double _followSlop = 8;
 
 /// The conversation's messages, oldest at the top, the newest at the bottom.
 ///
-/// Built around a centre: the first message loaded (or the one the list was
-/// scrolled to before the chat was rebuilt) sits at offset 0, older pages are
-/// added above it and new text grows below it, so neither moves what the
-/// reader looks at. At the very end the list follows new text; once the reader
-/// scrolls up it keeps its place, and past one screen it shows the "Xuống cuối"
-/// button.
+/// Built around a centre: the message that was last when the list appeared.
+/// Older rows are built upwards from it, only as far as they show, and new
+/// text grows below it, so neither moves what the reader looks at. A chat that
+/// fits the screen starts at the top (see [_EndRenderViewport]). At the very
+/// end the list follows new text; once the reader scrolls up it keeps its
+/// place, and past one screen it shows the "Xuống cuối" button.
 class ChatMessageList extends ConsumerStatefulWidget {
   const ChatMessageList({
     super.key,
@@ -55,7 +56,8 @@ class ChatMessageList extends ConsumerStatefulWidget {
 }
 
 class _ChatMessageListState extends ConsumerState<ChatMessageList> {
-  final _controller = ScrollController();
+  // Always from 0: the first layout finds the end itself.
+  final _controller = ScrollController(keepScrollOffset: false);
   final _centerKey = GlobalKey();
   final _knownCache = <int, KnownIdsEntry>{};
   final _showJump = ValueNotifier<bool>(false);
@@ -81,7 +83,7 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
     super.initState();
     final messages = widget.messages.messages;
     // A chat always opens at the newest message, following the end.
-    _centerId = messages.first.id;
+    _centerId = messages.last.id;
   }
 
   /// The reader's own new message brings the end into view. An older page adds
@@ -296,7 +298,7 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
               onNotification: _onMetrics,
               child: NotificationListener<ScrollNotification>(
                 onNotification: _onScroll,
-                child: CustomScrollView(
+                child: _EndScrollView(
                   controller: _controller,
                   center: _centerKey,
                   slivers: [
@@ -340,6 +342,80 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
         ],
       ),
     );
+  }
+}
+
+class _EndScrollView extends CustomScrollView {
+  const _EndScrollView({super.controller, super.center, super.slivers});
+
+  @override
+  Widget buildViewport(
+    BuildContext context,
+    ViewportOffset offset,
+    AxisDirection axisDirection,
+    List<Widget> slivers,
+  ) => _EndViewport(
+    axisDirection: axisDirection,
+    offset: offset,
+    center: center,
+    slivers: slivers,
+  );
+}
+
+class _EndViewport extends Viewport {
+  _EndViewport({
+    super.axisDirection,
+    required super.offset,
+    super.center,
+    super.slivers,
+  });
+
+  @override
+  RenderViewport createRenderObject(BuildContext context) => _EndRenderViewport(
+    crossAxisDirection: Viewport.getDefaultCrossAxisDirection(
+      context,
+      axisDirection,
+    ),
+    offset: offset,
+  );
+}
+
+/// Opens at the end of the list within its first layout, without building the
+/// rows that do not show.
+///
+/// The centre sits at the bottom of the viewport, or higher when the rows
+/// above it are shorter than that, so a chat that fits starts at the top.
+/// Decided once, in the first layout.
+class _EndRenderViewport extends RenderViewport {
+  _EndRenderViewport({
+    required super.crossAxisDirection,
+    required super.offset,
+  });
+
+  /// From the top of the viewport to the centre; null before the first layout.
+  double? _centreTop;
+
+  @override
+  double get anchor {
+    final top = _centreTop;
+    return top == null || !hasSize ? 1 : (top / size.height).clamp(0.0, 1.0);
+  }
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    if (_centreTop != null || size.height <= 0 || center == null) return;
+    // The list's top padding stays above the first row, out of view.
+    _centreTop = childBefore(center!)!.geometry!.scrollExtent - KSpace.x3;
+    super.performLayout();
+    final position = offset as ScrollPosition;
+    // The end is an estimate until its rows are built: a few passes.
+    for (var i = 0; i < 10; i++) {
+      final left = position.maxScrollExtent - position.pixels;
+      if (left == 0) break;
+      position.correctBy(left);
+      super.performLayout();
+    }
   }
 }
 
