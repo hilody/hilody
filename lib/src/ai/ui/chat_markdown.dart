@@ -60,7 +60,7 @@ class _TrackBox extends StatelessWidget {
     rowExtent: chatSongRowExtent(
       context,
       cover: chatTrackCover,
-      vertical: KSpace.x1 + 2,
+      vertical: chatTrackPadding,
     ),
     semanticLabel: AppLocalizations.of(context).aiChatCardTrackList(ids.length),
     itemBuilder: (context, i) => Align(

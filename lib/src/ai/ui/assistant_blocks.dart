@@ -14,25 +14,13 @@ class AssistantBlocks extends StatefulWidget {
     super.key,
     required this.text,
     this.streaming = false,
-    this.messageId = 0,
   });
 
   final String text;
   final bool streaming;
-  final int messageId;
 
   @override
   State<AssistantBlocks> createState() => _AssistantBlocksState();
-}
-
-/// The place of a block in an answer. A song box stores its scroll position
-/// under it, so it is kept when the finished answer is drawn row by row.
-class ChatBlockSlot extends KeyedSubtree {
-  ChatBlockSlot({
-    required int messageId,
-    required int index,
-    required super.child,
-  }) : super(key: PageStorageKey((messageId, index)));
 }
 
 /// Closed blocks are grouped this many to a widget, so a delta compares one
@@ -99,11 +87,7 @@ class _AssistantBlocksState extends State<AssistantBlocks> {
 
   Widget _view(int index, ChatBlock block) => RepaintBoundary(
     key: _keys.putIfAbsent(index, GlobalKey.new),
-    child: ChatBlockSlot(
-      messageId: widget.messageId,
-      index: index,
-      child: ChatBlockView(block),
-    ),
+    child: ChatBlockView(block),
   );
 
   bool get _isFinishing => !widget.streaming && !_stream.isFinished;

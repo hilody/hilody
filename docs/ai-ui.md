@@ -102,10 +102,12 @@ so swaps are seamless:
     Streaming deltas only re-parse and rebuild the open tail.
   - **A finished answer is several rows of the message list** (`answerParts`):
     one per block, one per item of a list block, and a last one for "stopped"
-    and the footer; only the rows near the screen are built. A chat opened on a
-    long last answer (more than 24 rows) puts the list's centre on its last
-    row. A song box keeps its scroll position through page storage
-    (`ChatBlockSlot`).
+    and the footer; only the rows near the screen are built. An answer that
+    streamed while the list was on screen stays one row until the chat is opened
+    again. A song box of a split answer keeps its scroll position through page
+    storage (the row's key).
+  - **A chat opened on a long last turn** (more than 24 rows) puts the list's
+    centre on the last answer's end, so a tool card of that turn opens upwards.
   - **`[[t:ID]]` known-tracks gate (`track_row.dart`):** `ChatKnownTracks`
     provides the `Set<int>` of track IDs actually seen in the conversation
     (tool results from `songRowIdColumn`, `DonePart` changes, context chips).

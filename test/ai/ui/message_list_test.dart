@@ -9,6 +9,7 @@ import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/loop/loop_state.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_view.dart';
 import 'package:hilody/src/ai/state/chat_view/message_view.dart';
+import 'package:hilody/src/ai/ui/assistant_blocks.dart';
 import 'package:hilody/src/ai/ui/assistant_message.dart';
 import 'package:hilody/src/ai/ui/chat_jump_button.dart';
 import 'package:hilody/src/ai/ui/chat_markdown.dart';
@@ -672,20 +673,30 @@ void main() {
         rich('between'),
         find.byType(KCappedList),
         rich('the last words'),
+        byIconButton('Copy'),
       ];
       List<Rect> picture() => [for (final f in rows) tester.getRect(f)];
 
-      // A streaming answer is one row.
-      await setup.setMessages(tester, [
-        _user(1, 'q'),
-        known,
-        _answer(3, mixed, state: AiMessageState.streaming),
-      ]);
-      await tester.pumpAndSettle();
+      // One that streamed is one row, also once finished.
+      for (final state in [AiMessageState.streaming, AiMessageState.complete]) {
+        await setup.setMessages(tester, [
+          _user(1, 'q'),
+          known,
+          _answer(3, mixed, state: state),
+        ]);
+        await tester.pumpAndSettle();
+      }
       expect(find.byType(AssistantMessage), findsOneWidget);
       final one = picture();
 
-      await setup.setMessages(tester, [
+      // Opened again, it is rows.
+      await tester.pumpWidget(const SizedBox());
+      final again = await pumpChatList(
+        tester,
+        size: const Size(1280, 2000),
+        library: library,
+      );
+      await again.setMessages(tester, [
         _user(1, 'q'),
         known,
         _answer(3, mixed),
@@ -693,24 +704,44 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(AssistantMessage), findsAtLeastNWidgets(10));
       expect(picture(), one);
-      // The footer's row follows the last words with no gap.
-      expect(
-        tester.getTopLeft(find.byType(AssistantMessage).last).dy,
-        tester.getBottomLeft(rich('the last words')).dy,
-      );
     });
 
-    testWidgets('a song box keeps its scroll when the answer finishes', (
+    testWidgets('a turn that is long only as a whole is built only where it '
+        'shows', (tester) async {
+      final setup = await pumpChatList(tester);
+      final twenty = [for (var i = 0; i < 20; i++) '- item $i'].join('\n');
+      final before = chatBlockBuilds;
+      await _firstFrame(tester, setup, [
+        _user(1, 'question'),
+        for (var i = 0; i < 4; i++) ...[
+          _tool(2 + i * 2),
+          _answer(3 + i * 2, twenty),
+        ],
+      ]);
+      expect(chatBlockBuilds - before, inExclusiveRange(10, 60));
+      await _expectOpenAtEnd(tester);
+    });
+
+    testWidgets('a song box keeps its scroll after it has left the screen', (
       tester,
     ) async {
       final setup = await pumpChatList(tester, library: library);
       await setup.setMessages(tester, [
         _user(1, 'q'),
         known,
-        _answer(3, songs, state: AiMessageState.streaming),
+        _answer(3, '$songs\n\n$items'),
       ]);
-      await tester.drag(find.byType(KCappedList), const Offset(0, -150));
       await tester.pumpAndSettle();
+      final p = _position(tester);
+      Future<void> jump({required bool top}) async {
+        // The far end is an estimate until its rows are built.
+        for (var i = 0; i < 10; i++) {
+          p.jumpTo(top ? p.minScrollExtent : p.maxScrollExtent);
+          await tester.pump();
+        }
+        await tester.pumpAndSettle();
+      }
+
       double offset() => tester
           .state<ScrollableState>(
             find.descendant(
@@ -720,20 +751,40 @@ void main() {
           )
           .position
           .pixels;
+      await jump(top: true);
+      await tester.drag(find.byType(KCappedList), const Offset(0, -150));
+      await tester.pumpAndSettle();
       final scrolled = offset();
       expect(scrolled, greaterThan(0));
 
-      await setup.setMessages(tester, [
-        _user(1, 'q'),
-        known,
-        _answer(3, songs),
-      ]);
+      await jump(top: false);
+      expect(find.byType(KCappedList, skipOffstage: false), findsNothing);
+      await jump(top: true);
       expect(offset(), scrolled);
       expect(find.byKey(KCappedList.topFadeKey), findsOneWidget);
     });
 
+    testWidgets('at 200 % text a song line loads at the height it keeps', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final setup = await pumpChatList(tester, library: library);
+      await _firstFrame(tester, setup, [
+        _user(1, 'q'),
+        known,
+        _answer(3, [for (var i = 1; i <= 5; i++) '[[t:$i]]'].join('\n')),
+      ]);
+      final row = find.byType(ChatTrackRow).first;
+      expect(find.text('T1'), findsNothing);
+      final loading = tester.getSize(row).height;
+      await tester.pumpAndSettle();
+      expect(find.text('T1'), findsOneWidget);
+      expect(tester.getSize(row).height, closeTo(loading, 2));
+    });
+
     for (final up in [0.0, 1500.0]) {
-      testWidgets('finishing does not move a reader $up above the end', (
+      testWidgets('finishing keeps the answer and a reader $up above the end', (
         tester,
       ) async {
         final setup = await pumpChatList(tester);
@@ -756,12 +807,14 @@ void main() {
           ].first;
         }
         final top = tester.getTopLeft(rich(name)).dy;
+        final answer = tester.state(find.byType(AssistantBlocks));
 
         await setup.setMessages(tester, [
           _user(1, 'question'),
           _answer(2, items),
         ]);
         await tester.pumpAndSettle();
+        expect(tester.state(find.byType(AssistantBlocks)), same(answer));
         if (up > 0) {
           expect(tester.getTopLeft(rich(name)).dy, closeTo(top, 0.01));
         } else {

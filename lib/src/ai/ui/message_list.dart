@@ -37,19 +37,18 @@ const double _followSlop = 8;
 /// The list's padding above its first row.
 const double _topPadding = KSpace.x3;
 
-/// A finished answer of more rows than this is about a screen or more: a chat
-/// opened on it is built upwards from its last row. A shorter one is cheap to
-/// build whole, and then what sits above it opens downwards.
-const int _longAnswerRows = 24;
+// A last turn up to this fits about two screens: cheap to build whole, and its
+// cards keep opening downwards.
+const int _longTurnRows = 24;
 
 /// One row of the list: an item, or one part of a finished answer.
 typedef _Row = ({ChatItem item, AnswerPart? part, Key key});
 
 /// The conversation's messages, oldest at the top, the newest at the bottom.
 ///
-/// Built around a centre: the last user message when the list appeared. Older
-/// rows are built upwards from it, only as far as they show, and the last turn
-/// and new text grow below it, so neither moves what the reader looks at. Once
+/// Built around a centre: the last user message when the list appeared, or the
+/// end of the last answer when that turn is long. Older rows are built upwards
+/// from it, only as far as they show, and what follows it grows below, so neither moves what the reader looks at. Once
 /// the rows above the centre fit the screen, the centre moves to the first
 /// message for good: the list is laid out from the top. At the very end the
 /// list follows new text; once the reader scrolls up it keeps its
@@ -75,6 +74,8 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
   final _knownCache = <int, KnownIdsEntry>{};
   final _showJump = ValueNotifier<bool>(false);
   final _parts = <int, ({String text, List<AnswerPart> parts})>{};
+  // Answers seen streaming here.
+  final _streamed = <int>{};
   final _hovered = ValueNotifier<int?>(null);
   late int _centerId;
   // The centre is the last row of that answer, not its first.
@@ -107,14 +108,18 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
       messages.lastIndexWhere((m) => m.role == AiMessageRole.user),
     );
     _centerId = messages[turn].id;
-    for (final m in messages.skip(turn).toList().reversed) {
-      if (m.role == AiMessageRole.assistant &&
-          m.state != AiMessageState.streaming &&
-          _partsOf(m).length > _longAnswerRows) {
-        _centerId = m.id;
-        _centerAtTail = true;
-        break;
-      }
+    var rows = 0;
+    int? answer;
+    for (final m in messages.skip(turn)) {
+      final split =
+          m.role == AiMessageRole.assistant &&
+          m.state != AiMessageState.streaming;
+      rows += split ? _partsOf(m).length : 1;
+      if (split) answer = m.id;
+    }
+    if (answer != null && rows > _longTurnRows) {
+      _centerId = answer;
+      _centerAtTail = true;
     }
   }
 
@@ -131,15 +136,19 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
   List<_Row> _rowsOf(ChatItem item) {
     // Keyed by row kind too: a failed answer draws its text and its card.
     final key = '${item.runtimeType}-${item.message.id}';
-    if (item is! ChatAssistantItem ||
+    if (item is ChatAssistantItem &&
         item.message.state == AiMessageState.streaming) {
+      _streamed.add(item.message.id);
+    }
+    // One that streamed here stays one row: splitting it when it finishes would
+    // build all of it in one frame.
+    if (item is! ChatAssistantItem || _streamed.contains(item.message.id)) {
       return [(item: item, part: null, key: ValueKey(key))];
     }
-    // The first row keeps the key of the streaming row, so the list keeps its
-    // offset when the answer finishes.
+    // Stored under its key, a song box keeps its scroll out of view.
     return [
       for (final (i, part) in _partsOf(item.message).indexed)
-        (item: item, part: part, key: ValueKey(i == 0 ? key : '$key-$i')),
+        (item: item, part: part, key: PageStorageKey('$key-$i')),
     ];
   }
 
@@ -321,7 +330,7 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
       ChatAssistantItem() => Padding(
         // The gap above the message, on its first row.
         padding: EdgeInsets.only(
-          top: row.key == ValueKey('ChatAssistantItem-${item.message.id}')
+          top: (row.part?.index ?? 0) == 0 && (row.part?.item ?? 0) == 0
               ? KSpace.x3
               : 0,
         ),
@@ -411,12 +420,6 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
                         delegate: SliverChildBuilderDelegate(
                           (context, i) => _row(newer[i]),
                           childCount: newer.length,
-                          // An answer that finished is more rows: the ones
-                          // after it move and keep their state.
-                          findChildIndexCallback: (key) {
-                            final i = newer.indexWhere((r) => r.key == key);
-                            return i < 0 ? null : i;
-                          },
                         ),
                       ),
                     ),

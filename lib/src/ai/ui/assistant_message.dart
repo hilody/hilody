@@ -51,8 +51,8 @@ List<AnswerPart> answerParts(String text) {
 ///
 /// Only a message that is streaming watches [liveTextProvider]; a finished one
 /// is built from its stored text, so a delta rebuilds one message and nothing
-/// else in the list. A finished one is drawn a [part] per row, so that the list
-/// builds only what shows of a long answer.
+/// else in the list. One that was finished when the list got it is drawn a
+/// [part] per row, so that the list builds only what shows of a long answer.
 class AssistantMessage extends ConsumerWidget {
   const AssistantMessage({
     super.key,
@@ -66,7 +66,7 @@ class AssistantMessage extends ConsumerWidget {
   /// The message under the pointer, shared by the rows of one answer.
   final ValueNotifier<int?> hovered;
 
-  /// Null draws the whole message (it is streaming).
+  /// Null draws the whole message (it streamed in this list).
   final AnswerPart? part;
 
   @override
@@ -86,11 +86,7 @@ class AssistantMessage extends ConsumerWidget {
           ),
           child: Align(
             alignment: AlignmentDirectional.topStart,
-            child: ChatBlockSlot(
-              messageId: message.id,
-              index: part.index,
-              child: ChatBlockView(block, item: part.item),
-            ),
+            child: ChatBlockView(block, item: part.item),
           ),
         ),
       );
@@ -112,11 +108,7 @@ class AssistantMessage extends ConsumerWidget {
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AssistantBlocks(
-            text: text,
-            streaming: streaming,
-            messageId: message.id,
-          ),
+          AssistantBlocks(text: text, streaming: streaming),
           if (running) const _Dots(),
           if (!streaming) _tail(text),
         ],
