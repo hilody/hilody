@@ -1,6 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/shell/state/minimised_items.dart';
+import 'package:hilody/src/plugins/state/store_ops.dart'
+    show pluginIconProvider;
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/src/playback/domain/small_player.dart';
 import 'package:hilody/src/playback/state/now_playing_panel.dart';
@@ -251,5 +256,148 @@ void main() {
     expect(buttonSlot, findsNothing);
     expect(pillBox(tester).bottom, greaterThan(above));
     await rig.end();
+  });
+
+  /// The name beside the button, after the page has shrunk into it.
+  final name = find.descendant(
+    of: buttonSlot,
+    matching: find.text('music.example.com'),
+  );
+
+  Future<MinimisedRig> shrink(WidgetTester tester) async {
+    final rig = await MinimisedRig.pump(tester, SmallPlayer.card, 400);
+    await rig.open();
+    await rig.chooseMinimise();
+    for (var i = 0; i < 180 && !buttonPainted(tester); i++) {
+      await tester.pump(minimisedFrame);
+    }
+    return rig;
+  }
+
+  testWidgets('the name shows beside the button for two seconds', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final rig = await shrink(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(name, findsOneWidget);
+    // Only the button is read.
+    expect(
+      find.bySemanticsLabel(RegExp(r'music\.example\.com')),
+      findsOneWidget,
+    );
+    expect(
+      tester.getRect(name).right,
+      lessThan(tester.getRect(buttonSlot).left),
+    );
+    expect(tester.getSize(buttonSlot), const Size(56, 56));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(name, findsNothing);
+    semantics.dispose();
+    await rig.end();
+  });
+
+  testWidgets('opening the page again takes the name away', (tester) async {
+    final rig = await shrink(tester);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(name, findsOneWidget);
+    await tester.tap(hitButton);
+    // Well inside the two seconds, past the fade.
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(minimisedFrame);
+    }
+    expect(webPageFinder, findsOneWidget);
+    expect(
+      find
+          .text('music.example.com', skipOffstage: false)
+          .evaluate()
+          .where(
+            (e) => e.findAncestorWidgetOfExactType<MinimisedButton>() != null,
+          ),
+      isEmpty,
+    );
+    await rig.end();
+  });
+
+  testWidgets('the name takes no touch: the bar under it does', (tester) async {
+    final rig = await shrink(tester);
+    await tester.pump(const Duration(milliseconds: 500));
+    final spot = tester.getCenter(name);
+    expect(tester.getRect(bottomBar()).contains(spot), isTrue);
+    final before = rig.app.base;
+    await tester.tapAt(spot);
+    await settleFrames(tester);
+    expect(rig.app.base, isNot(before));
+    await rig.end();
+  });
+
+  for (final (why, features) in const [
+    ('animations off', FakeAccessibilityFeatures(disableAnimations: true)),
+    ('a screen reader', FakeAccessibilityFeatures(accessibleNavigation: true)),
+  ]) {
+    testWidgets('no name with $why', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue = features;
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      final rig = await MinimisedRig.pump(tester, SmallPlayer.card, 400);
+      await rig.open();
+      await rig.chooseMinimise();
+      for (var i = 0; i < 100; i++) {
+        await tester.pump(minimisedFrame);
+        expect(name, findsNothing);
+      }
+      expect(hitButton, findsOneWidget);
+      await rig.end();
+    });
+  }
+
+  testWidgets('right to left, the name stands on the other side', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final container = ProviderContainer(
+      overrides: [pluginIconProvider.overrideWith((ref, id) async => null)],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: buildHilodyTheme(brightness: Brightness.light),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Directionality(
+            textDirection: TextDirection.rtl,
+            child: KMorphSheet(
+              behind: Scaffold(body: Center(child: MinimisedButton())),
+            ),
+          ),
+        ),
+      ),
+    );
+    void set({required bool minimised}) =>
+        container.read(minimisedItemsProvider.notifier).setWebPage((
+          id: 'id',
+          name: 'Top songs',
+          detail: null,
+          status: MinimisedStatus.idle,
+          minimised: minimised,
+        ));
+    set(minimised: false);
+    await tester.pump();
+    set(minimised: true);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(
+      tester.getRect(find.text('Top songs')).left,
+      greaterThan(tester.getRect(find.byType(MinimisedButton)).right),
+    );
+    expect(find.bySemanticsLabel('Top songs'), findsNothing);
+    semantics.dispose();
+    // Ends with its timer running: dispose has to cancel it.
+    await tester.pumpWidget(const SizedBox());
   });
 }

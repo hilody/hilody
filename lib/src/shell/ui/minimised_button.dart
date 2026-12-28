@@ -27,10 +27,32 @@ class MinimisedButton extends ConsumerStatefulWidget {
 class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
   static const double _icon = 28;
 
+  /// How long the name shows beside the button after the page has shrunk.
+  static const _nameTime = Duration(seconds: 2);
+
+  static const double _nameWidth = 200;
+
   final _node = FocusNode(debugLabel: 'minimised button');
+  Timer? _unname;
+  var _named = false;
+
+  /// Shows the name once something has shrunk into the button. Not with
+  /// animations off, nor with a screen reader, which reads the button.
+  void _onMinimised(bool minimised) {
+    _unname?.cancel();
+    final named =
+        minimised &&
+        !MediaQuery.disableAnimationsOf(context) &&
+        !MediaQuery.accessibleNavigationOf(context);
+    if (named) {
+      _unname = Timer(_nameTime, () => setState(() => _named = false));
+    }
+    if (named != _named) setState(() => _named = named);
+  }
 
   @override
   void dispose() {
+    _unname?.cancel();
     _node.dispose();
     super.dispose();
   }
@@ -39,6 +61,10 @@ class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(
+      minimisedItemsProvider.select((items) => items.any((i) => i.minimised)),
+      (_, minimised) => _onMinimised(minimised),
+    );
     final item = ref.watch(
       minimisedItemsProvider.select(
         (items) =>
@@ -51,44 +77,97 @@ class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
         ? l10n.pluginsWebTapReload
         : item.detail;
     return PanelSlide(
-      child: KMorphTarget(
-        child: Visibility(
-          visible: item.minimised,
-          maintainSize: true,
-          maintainAnimation: true,
-          maintainState: true,
-          child: KContextRegion(
-            // The button's own hold opens them, with its buzz.
-            longPressOpens: false,
-            onOpen: (_) => _showCards(),
-            child: KFloatingBlock(
-              borderRadius: KRadius.full,
-              child: KIconButton(
-                focusNode: _node,
-                size: _icon,
-                padding: const EdgeInsets.all((dockButton - _icon) / 2),
-                tooltip: item.name,
-                semanticLabel: detail == null
-                    ? l10n.appMinimisedLabel(item.name)
-                    : l10n.appMinimisedLabelDetail(item.name, detail),
-                customSemanticsActions: {
-                  CustomSemanticsAction(label: l10n.appMinimisedShowCards):
-                      _showCards,
-                  CustomSemanticsAction(label: l10n.pluginsWebClosePage): () {
-                    final host = WebPageHost.maybeOf(context);
-                    if (host != null) unawaited(host.close());
-                  },
-                },
-                onPressed: () => WebPageHost.maybeOf(context)?.expand(),
-                onLongPress: _showCards,
-                child: PluginIcon(
-                  installId: item.id,
-                  kind: PluginKind.streaming,
-                  dimension: _icon,
+      // The name is drawn outside the button's box, over what is beside it,
+      // so it takes no touch and no room.
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          KMorphTarget(
+            child: Visibility(
+              visible: item.minimised,
+              maintainSize: true,
+              maintainAnimation: true,
+              maintainState: true,
+              child: KContextRegion(
+                // The button's own hold opens them, with its buzz.
+                longPressOpens: false,
+                onOpen: (_) => _showCards(),
+                child: KFloatingBlock(
+                  borderRadius: KRadius.full,
+                  child: KIconButton(
+                    focusNode: _node,
+                    size: _icon,
+                    padding: const EdgeInsets.all((dockButton - _icon) / 2),
+                    tooltip: item.name,
+                    semanticLabel: detail == null
+                        ? l10n.appMinimisedLabel(item.name)
+                        : l10n.appMinimisedLabelDetail(item.name, detail),
+                    customSemanticsActions: {
+                      CustomSemanticsAction(label: l10n.appMinimisedShowCards):
+                          _showCards,
+                      CustomSemanticsAction(
+                        label: l10n.pluginsWebClosePage,
+                      ): () {
+                        final host = WebPageHost.maybeOf(context);
+                        if (host != null) unawaited(host.close());
+                      },
+                    },
+                    onPressed: () => WebPageHost.maybeOf(context)?.expand(),
+                    onLongPress: _showCards,
+                    child: PluginIcon(
+                      installId: item.id,
+                      kind: PluginKind.streaming,
+                      dimension: _icon,
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
+          PositionedDirectional(
+            end: dockButton + KSpace.x2,
+            top: 0,
+            bottom: 0,
+            child: ExcludeSemantics(
+              child: Center(
+                widthFactor: 1,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: _nameWidth),
+                  child: AnimatedSwitcher(
+                    duration: KMotion.fast,
+                    child: _named ? _Name(item.name) : const SizedBox.shrink(),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Name extends StatelessWidget {
+  const _Name(this.name);
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      color: theme.colorScheme.surfaceContainerHighest,
+      borderRadius: KRadius.sm,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: KSpace.x3,
+          vertical: KSpace.x2,
+        ),
+        child: Text(
+          name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.labelLarge,
         ),
       ),
     );
