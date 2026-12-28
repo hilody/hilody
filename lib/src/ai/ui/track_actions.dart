@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../foundation/ui/leave_root_pages.dart';
 import '../../library/state/play/play_requests.dart';
 import '../../library/ui/menus/open_menu.dart';
 import '../../media/domain/play_context.dart';
 import '../../media/domain/track_id.dart';
 import '../../media/domain/track_info.dart';
+import '../../playback/state/now_playing_panel.dart';
 import '../../playback/state/playback_providers.dart';
 import '../state/chat_providers.dart';
 
@@ -55,5 +57,22 @@ class _LibraryTrackActions implements ChatTrackActions {
     BuildContext context,
     TrackInfo info, {
     required bool viaKeyboard,
-  }) => openSongMenu(context, info, viaKeyboard: viaKeyboard);
+  }) {
+    final navigator = Navigator.of(context, rootNavigator: true);
+    // The phone's chat is a page over the shell, so it is left before a
+    // "Go to" opens a page there; and the player panel it was opened over
+    // would hide that page.
+    Future<bool> leave() async {
+      final left = await leaveRootPages(navigator);
+      if (left) _ref.read(nowPlayingPanelProvider.notifier).close();
+      return left;
+    }
+
+    return openSongMenu(
+      context,
+      info,
+      viaKeyboard: viaKeyboard,
+      beforeNavigate: leave,
+    );
+  }
 }
