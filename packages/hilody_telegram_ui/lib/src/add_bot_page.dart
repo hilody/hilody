@@ -138,7 +138,6 @@ class _AddBotPageState extends State<AddBotPage> {
           spacing: KSpace.x3,
           children: [
             NumberedSteps(s.makeSteps),
-            _NameQuestions(flow),
             keyed(
               BotStep.make,
               ButtonGroup([
@@ -149,6 +148,8 @@ class _AddBotPageState extends State<AddBotPage> {
                 ),
               ]),
             ),
+            // Below the button, which stays on screen on a phone.
+            _NameQuestions(flow),
           ],
         ),
       ),

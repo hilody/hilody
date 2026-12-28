@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_telegram/hilody_telegram.dart';
 import 'package:hilody_telegram_ui/hilody_telegram_ui.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support.dart';
@@ -73,8 +74,11 @@ void main() {
         await settle(tester);
       }
 
-      await press(find.byTooltip('Chép tên hiển thị'));
-      await press(find.byTooltip('Chép username'));
+      Finder copy(String tooltip) => find.byWidgetPredicate(
+        (widget) => widget is KIconButton && widget.tooltip == tooltip,
+      );
+      await press(copy('Chép tên hiển thị'));
+      await press(copy('Chép username'));
       expect(app.copied, ['Hilody', flow.newName]);
 
       final old = flow.newName;
@@ -86,7 +90,7 @@ void main() {
         find.textContaining(flow.newName, findRichText: true),
         findsOneWidget,
       );
-      await press(find.byTooltip('Chép username'));
+      await press(copy('Chép username'));
       expect(app.copied.last, flow.newName);
       await finish(tester, app);
     });

@@ -236,6 +236,7 @@ class BotStrings {
     '$who just wrote to the bot. Only music from the person you choose shows in Hilody.',
   );
   String get nameless => _('Một người không có tên', 'Someone without a name');
+  String get noUsername => _('không có username', 'no username');
   String get itsMe => _('Đúng là tôi', 'Yes, it\'s me');
   String get notMe => _('Không phải tôi', 'Not me');
   String get chatDone => _('Đã nối với bot.', 'Chat with the bot linked.');

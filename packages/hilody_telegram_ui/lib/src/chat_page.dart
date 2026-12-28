@@ -43,9 +43,10 @@ Widget _ask(BotStrings s, ChatFlow flow, TgUser writer) {
       message: s.askBody(
         name == null
             ? s.nameless
-            : writer.name.isNotEmpty && handle != null
-            ? '$name ($handle)'
-            : name,
+            : writer.name.isEmpty
+            ? name
+            // A name may hold an "@somebody" of its own: say there is none.
+            : '$name (${handle ?? s.noUsername})',
       ),
       emphasis: name,
       actionLabel: s.itsMe,

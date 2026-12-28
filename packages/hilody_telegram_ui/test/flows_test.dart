@@ -180,7 +180,7 @@ void main() {
       await tester.pump(const Duration(seconds: 61));
 
       expect(card('First (@first_one)'), findsOneWidget);
-      expect(card('Second'), findsNothing);
+      expect(card('Second (không có username)'), findsNothing);
       expect(find.text('Chưa thấy bạn bấm Start'), findsNothing);
       expect(flow.state, isNot(ChatState.done));
       expect(app.folders, isEmpty);
@@ -195,8 +195,8 @@ void main() {
       await writes(tester, 9);
 
       await tap(tester, 'Không phải tôi');
-      expect(card('Second'), findsOneWidget);
-      expect(card('First'), findsNothing);
+      expect(card('Second (không có username)'), findsOneWidget);
+      expect(card('First (@first_one)'), findsNothing);
 
       await tap(tester, 'Không phải tôi');
       await writes(tester, 5, 'hi again');
@@ -261,7 +261,7 @@ void main() {
       app.telegram.people[5] = TgUser(id: 5, name: name, username: 'w' * 32);
       await writes(tester, 5);
 
-      expect(card(name), findsOneWidget);
+      expect(card('$name (@${'w' * 32})'), findsOneWidget);
       for (final label in ['Đúng là tôi', 'Không phải tôi']) {
         expect(
           tester.getSemantics(find.text(label)),
