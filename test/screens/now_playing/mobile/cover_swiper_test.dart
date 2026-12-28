@@ -723,4 +723,32 @@ void main() {
     await _settle(tester);
     expect(events, ['next']);
   });
+
+  testWidgets('a drag from the system gesture area leaves the cover', (
+    tester,
+  ) async {
+    final events = <String>[];
+    tester.view.systemGestureInsets = const FakeViewPadding(
+      left: 40,
+      right: 40,
+    );
+    await _pumpApp(tester, _swiper(entry: 1, events: events));
+    final y = tester.getCenter(find.byType(CoverSwiper)).dy;
+    Future<void> drag(double from, double dx) async {
+      await tester.dragFrom(Offset(from, y), Offset(dx, 0));
+      await _settle(tester);
+    }
+
+    await drag(380, -150);
+    await drag(20, 150);
+    expect(events, isEmpty);
+    await drag(340, -150);
+    expect(events, ['next']);
+    // Three buttons: no inset, the edge swipes as before.
+    tester.view.systemGestureInsets = FakeViewPadding.zero;
+    await tester.pumpWidget(_swiper(entry: 2, events: events));
+    await _settle(tester);
+    await drag(380, -150);
+    expect(events, ['next', 'next']);
+  });
 }

@@ -19,6 +19,7 @@ import '../../screens/now_playing/ui/mobile/lyrics_screen_route.dart';
 import '../../screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import '../../screens/now_playing/ui/mobile/queue_stage.dart';
 import '../../screens/now_playing/ui/mobile/shared_flight.dart';
+import '../../screens/settings/state/app_color_tint.dart';
 import 'mobile_player_panel_layers.dart';
 import 'mobile_player_panel_pill.dart';
 
@@ -699,18 +700,7 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
                   child: widget.child,
                 ),
                 if (isUp && _pageScroll != null && _pageFlight != null)
-                  PanelSurfaceLayer(
-                    animation: _animation,
-                    geometry: _geometry,
-                    settled: isSettled,
-                    // The card's: the pill has its ring.
-                    miniProgressLine: bubble
-                        ? null
-                        : const MiniSeekBand(
-                            cardHeight: MiniPlayer.height,
-                            radius: KRadius.floating,
-                          ),
-                    miniProgressHeight: MiniPlayer.height,
+                  Consumer(
                     child: ExcludeFocus(
                       excluding: !covered,
                       child: ExcludeSemantics(
@@ -749,6 +739,24 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
                           ),
                         ),
                       ),
+                    ),
+                    builder: (context, tintRef, page) => PanelSurfaceLayer(
+                      animation: _animation,
+                      geometry: _geometry,
+                      settled: isSettled,
+                      // The card's: the pill has its ring.
+                      miniProgressLine: bubble
+                          ? null
+                          : const MiniSeekBand(
+                              cardHeight: MiniPlayer.height,
+                              radius: KRadius.floating,
+                            ),
+                      miniProgressHeight: MiniPlayer.height,
+                      tint: watchNowPlayingTint(
+                        tintRef,
+                        Theme.of(context).colorScheme,
+                      ),
+                      child: page!,
                     ),
                   ),
                 if (isUp && !isSettled && _pageFlight != null)

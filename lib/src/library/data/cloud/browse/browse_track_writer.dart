@@ -1374,6 +1374,57 @@ class BrowseTrackWriter {
       ordered,
       maxRefs: maxRefs,
     );
+    _importListedCovers(
+      outcome.sourceId,
+      accountUid,
+      ordered,
+      // Never one request for each of many songs: the rest are asked when
+      // played, or by the pass over the Library.
+      maxRefs: maxRefs ?? maxBrowseEnsureCoverImports,
+    );
+  }
+
+  void _importListedCovers(
+    int sourceId,
+    String accountUid,
+    List<CloudSongItem> items, {
+    required int maxRefs,
+  }) {
+    final coverImport = sidecarCovers;
+    if (coverImport == null || providerFor == null && useProvider == null) {
+      return;
+    }
+    final locators = [
+      for (final item in items)
+        if (item.listedCover &&
+            item.coverLocator == null &&
+            item.serverTags?.coverRef == null)
+          item.locator,
+    ].take(maxRefs).toList();
+    if (locators.isEmpty) return;
+    // Refused once (a rate limit, the network): the rest would be too.
+    var refused = false;
+    unawaited(
+      _withProvider(
+        accountUid,
+        'listed cover import provider lookup failed',
+        (provider) =>
+            _loadEach(locators, 'listed cover import failed', (locator) async {
+              if (refused) return;
+              try {
+                await coverImport.loadListed(
+                  sourceId,
+                  locator,
+                  provider,
+                  CancelToken(),
+                );
+              } on SourceError catch (e) {
+                refused = true;
+                _log.fine('listed cover import stopped (${e.kind.name})');
+              }
+            }),
+      ),
+    );
   }
 
   List<CloudSongItem> _prioritizeCoverItems(

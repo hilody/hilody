@@ -34,6 +34,9 @@ const coverTintTransition = Duration(milliseconds: 300);
 ///   without touching the colour tween, so it can be animated by the caller.
 /// - [bleed]: how far the ground also paints outside the child (see
 ///   `KPageBleed`); the gradient spans that larger box.
+/// - [blendedAlpha]: paints the look of the ground (stops already blended into
+///   [base]) as one gradient at this opacity, for a veil that fades over other
+///   content without a layer of its own.
 class CoverTintBackground extends StatefulWidget {
   const CoverTintBackground({
     super.key,
@@ -44,6 +47,7 @@ class CoverTintBackground extends StatefulWidget {
     this.fadeIn = false,
     this.base,
     this.bleed = EdgeInsets.zero,
+    this.blendedAlpha,
   });
 
   final List<Color>? palette;
@@ -52,6 +56,7 @@ class CoverTintBackground extends StatefulWidget {
   final bool fadeIn;
   final Color? base;
   final EdgeInsets bleed;
+  final double? blendedAlpha;
   final Widget child;
 
   @override
@@ -203,6 +208,36 @@ class _CoverTintBackgroundState extends State<CoverTintBackground>
     _controller.forward(from: 0);
   }
 
+  Widget _ground(KPageGroundPaint paint) {
+    final alpha = widget.blendedAlpha;
+    if (alpha != null) {
+      return AnimatedBuilder(
+        animation: paint,
+        builder: (context, _) => DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: pageGroundGradient([
+              for (final c in paint.gradient.colors)
+                Color.alphaBlend(c, paint.base),
+            ], alpha),
+          ),
+        ),
+      );
+    }
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: paint,
+        // Two layers: a BoxDecoration ignores its color once it has a
+        // gradient, and the gradient is translucent.
+        builder: (context, _) => ColoredBox(
+          color: paint.base,
+          child: DecoratedBox(
+            decoration: BoxDecoration(gradient: paint.gradient),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final paint = _paint!;
@@ -224,21 +259,7 @@ class _CoverTintBackgroundState extends State<CoverTintBackground>
               top: -widget.bleed.top,
               right: -widget.bleed.right,
               bottom: -widget.bleed.bottom,
-              child: !_started
-                  ? const SizedBox.shrink()
-                  : RepaintBoundary(
-                      child: AnimatedBuilder(
-                        animation: paint,
-                        // Two layers: a BoxDecoration ignores its color once it
-                        // has a gradient, and the gradient is translucent.
-                        builder: (context, _) => ColoredBox(
-                          color: paint.base,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(gradient: paint.gradient),
-                          ),
-                        ),
-                      ),
-                    ),
+              child: !_started ? const SizedBox.shrink() : _ground(paint),
             ),
             widget.child,
           ],

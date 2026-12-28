@@ -535,9 +535,24 @@ class EnrichRunner {
       affectedBaseTitles.addAll(pageBaseTitles);
       await db.batch((batch) {
         for (final e in artwork.entries) {
+          // A file without a picture keeps the source's small one, and does
+          // not have it asked again.
           batch.customStatement(
-            'UPDATE tracks SET cover_key=?,cover_scan_version=?,cover_error=NULL WHERE id=?',
-            [e.value, cloudCoverVersion, e.key],
+            'UPDATE tracks SET '
+            'cover_key=CASE WHEN ? IS NULL AND cover_scan_version=? '
+            'THEN cover_key ELSE ? END,'
+            'cover_scan_version=CASE WHEN ? IS NULL AND cover_scan_version=? '
+            'THEN ? ELSE ? END,cover_error=NULL WHERE id=?',
+            [
+              e.value,
+              cloudThumbnailBeforePass,
+              e.value,
+              e.value,
+              cloudThumbnailBeforePass,
+              cloudThumbnailAsked,
+              cloudCoverVersion,
+              e.key,
+            ],
           );
         }
         for (final id in keptCoverVersion) {

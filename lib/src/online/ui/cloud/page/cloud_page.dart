@@ -196,6 +196,13 @@ class _CloudPageState extends ConsumerState<CloudPage> {
       );
     }
 
+    ref.listen(cloudStatusProvider(viewed.uid), (before, now) {
+      if (before?.value?.phase == SyncPhase.failed &&
+          now.value?.phase != SyncPhase.failed &&
+          now.value?.phase != SyncPhase.needsLogin) {
+        _readEmptyFolderAgain(kind.name, viewed.uid);
+      }
+    });
     final netLevel =
         ref.watch(cloudNetworkLevelProvider).value ??
         ref.read(networkCostProvider).current;
@@ -259,6 +266,21 @@ class _CloudPageState extends ConsumerState<CloudPage> {
     );
   }
 
+  /// The account answers again: a folder that failed with no row is read again.
+  /// Rows on screen stay as they are, with their own retry.
+  void _readEmptyFolderAgain(String kind, String uid) {
+    final browser = folderBrowseControllerProvider(kind);
+    if (!ref.read(browser.exists)) return;
+    final state = ref.read(browser);
+    if (state.accountUid == uid &&
+        !state.loading &&
+        state.folders.isEmpty &&
+        state.files.isEmpty &&
+        (state.error != null || state.offline)) {
+      unawaited(ref.read(browser.notifier).refresh());
+    }
+  }
+
   Widget _body(
     BuildContext context, {
     required CloudKind kind,
@@ -276,22 +298,37 @@ class _CloudPageState extends ConsumerState<CloudPage> {
         onSignIn: () => openCloudAccountPage(context, kind.name, viewed.uid),
       );
     }
+    // A failure that may pass does not cover search results, a folder that was
+    // walked into or rows on screen.
+    final browser = folderBrowseControllerProvider(kind.name);
+    final error = status.error;
+    final keptBrowse =
+        status.phase == SyncPhase.failed &&
+        kind.traits.browseView == CloudBrowseView.folder &&
+        error != null &&
+        keepsRowsOn(error) &&
+        (_query.trim().isNotEmpty ||
+            // Not there yet: nothing is shown, and asking would start a read.
+            ref.read(browser.exists) &&
+                ref.watch(
+                  browser.select(
+                    (s) =>
+                        s.accountUid == viewed.uid &&
+                        (s.trail.isNotEmpty ||
+                            s.folders.isNotEmpty ||
+                            s.files.isNotEmpty),
+                  ),
+                ));
     // A scan that could not run leaves a list from the Library as it was.
-    final keptNotice =
+    final keptList =
         (status.phase == SyncPhase.failed ||
             status.phase == SyncPhase.waitingUnmetered) &&
         kind.traits.browseView == CloudBrowseView.folder &&
         kind.entry.rootIsLibrary &&
-        ref
-                .watch(
-                  folderBrowseControllerProvider(kind.name)
-                      .select((s) => (s.currentFolderId, s.loading)),
-                )
-                .$1 !=
+        ref.watch(browser.select((s) => (s.currentFolderId, s.loading))).$1 !=
             null &&
-        ref
-            .read(folderBrowseControllerProvider(kind.name).notifier)
-            .listsFromLibrary;
+        ref.read(browser.notifier).listsFromLibrary;
+    final keptNotice = keptBrowse || keptList;
     if (status.phase == SyncPhase.failed && !keptNotice) {
       return CloudUnreachableView(
         accountName: viewed.name,
