@@ -1402,20 +1402,27 @@ class BrowseTrackWriter {
           item.locator,
     ].take(maxRefs).toList();
     if (locators.isEmpty) return;
+    // Refused once (a rate limit, the network): the rest would be too.
+    var refused = false;
     unawaited(
       _withProvider(
         accountUid,
         'listed cover import provider lookup failed',
-        (provider) => _loadEach(
-          locators,
-          'listed cover import failed',
-          (locator) => coverImport.loadListed(
-            sourceId,
-            locator,
-            provider,
-            CancelToken(),
-          ),
-        ),
+        (provider) =>
+            _loadEach(locators, 'listed cover import failed', (locator) async {
+              if (refused) return;
+              try {
+                await coverImport.loadListed(
+                  sourceId,
+                  locator,
+                  provider,
+                  CancelToken(),
+                );
+              } on SourceError catch (e) {
+                refused = true;
+                _log.fine('listed cover import stopped (${e.kind.name})');
+              }
+            }),
       ),
     );
   }
@@ -1512,11 +1519,6 @@ class BrowseTrackWriter {
         final ref = refs[next++];
         try {
           await load(ref);
-        } on SourceError catch (e) {
-          // Only a listed cover throws it: the source refused, the rest would
-          // be too.
-          next = refs.length;
-          _log.fine('$failed (${e.kind.name})');
         } on Exception catch (e) {
           _log.warning('$failed (${e.runtimeType})');
         }
