@@ -58,17 +58,19 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     only below `KBreakpoints.compactSheet` (after horizontal insets); wider
     mobile layouts omit it and navigate via `MobilePushLayout` / `MobileSidebar`
     (`mobileSidebarOpenProvider`).
-  - A minimised web page ([plugins](plugins.md)) is a round 56 dp button at the
-    end of the lowest row (`MinimisedButton`): beside the bar, else beside the
-    mini player, else alone. A hold, "Xem thẻ" or Shift+F10 opens its card
-    over the app (`minimised_cards.dart`); what is open is listed by
-    `minimisedItemsProvider`.
+  - A minimised web page ([plugins](plugins.md)) and the phone's chat
+    ([ai-ui](ai-ui.md)) share a round 56 dp button at the end of the lowest row
+    (`MinimisedButton`): beside the bar, else beside the mini player, else
+    alone. With one thing a tap opens it; with two it wears their number and a
+    tap opens their cards. A hold, "Xem thẻ" or Shift+F10 opens the cards over
+    the app (`minimised_cards.dart`); what is open is listed by
+    `minimisedItemsProvider`, and where the chat is by `chatPlaceProvider`.
   - Bottom-bar tabs (`mobileOrder`): Home, Library, Playlists, Online, Settings.
     Settings (`/settings`, `footer: true`) is the last shell branch. Its root
     page is a tab like the others (full dock, Settings lit, menu button; no
     selection panel, AI or Search). Pages below `/settings/…`, pushed from any
     tab, have no dock; only a plugin's page (`PluginPaths.isPluginPage`) keeps
-    the button of a minimised web page. The shell reads its own
+    the round button. The shell reads its own
     `GoRouterState`, which follows a `push`
     (`currentConfiguration.uri` does not).
     Every `topBarActions` entry also shows in the mobile header.
@@ -83,8 +85,9 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     A finger down on the dock while the list still coasts stops it
     (`DockFoldTouches`) and brings the whole dock back until the next drag; the
     touch still does its own work.
-    Nothing folds without a bar, with the keyboard or a screen reader on, or
-    under the web page (`KMorphSheet.isUpOf`). The blocks move by transform, so
+    Nothing folds without a bar, with the keyboard or a screen reader on, under
+    the web page (`KMorphSheet.isUpOf`) or while the chat page is up or on its
+    way out; a chat that lands in the button brings a folded dock back. The blocks move by transform, so
     the dock keeps its height and pages their padding. `KDockFold` (`hilody_ui`)
     tells the dock, the selection line and `KFabMenu`. SnackBars go down and
     up with it, one gap above what still shows: `DockSlot` gives the Scaffold
@@ -167,7 +170,9 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     the shell on top it all runs at once. The chat's Settings links and the
     "Go to" of its queue do this only when it was opened from a
     `NowPlayingRoute`, even one that has left since; a chat opened straight
-    over the shell goes there at once.
+    over the shell goes there at once. The song menu (and the song info) of a
+    song in an answer passes its own `LeavePages`, which also closes the player
+    panel the chat was opened over.
   - Settings › Appearance › Mini player (`small_player_page.dart`, the row
     shows on the phone only) chooses the style and, for the bubble, the
     buttons, the tuck delay and the fade. Its sliders write when let go. While
@@ -239,12 +244,15 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   confirm first and cancel the switch if kept. Newer taps supersede in-flight
   leaves. Desktop updates `NavHistory` and trims forward history.
 - **Mobile Back order (`MobileShell` + `StableBackListener`):**
-  1. Routes above the shell (lyrics screen, chat, dialogs/sheets/menus).
+  1. Routes above the shell (lyrics screen, chat, dialogs/sheets/menus). With
+     the chat page on top and no answer running, `MobileShell` closes it for
+     good (`closeIdleChat`); else it leaves by the route's own Back.
      Then the plugin web page, when open ([plugins](plugins.md)): it covers the
      shell, so `MobileShell` and `SelectionBackScope` leave Back alone while
      their `TickerMode` is off. A minimised one takes no Back (its card stack
      is a route above the shell, so Back closes that first); `MobileShell`
-     closes it before leaving the app from Home.
+     closes it before leaving the app from Home. A minimised chat is not asked
+     about there.
   2. `MobilePlayerPanel.handleBack` (steps down one stage: queue -> Now Playing
      -> mini player).
   3. `returnToChatIfPending` (Settings opened from the phone chat returns to

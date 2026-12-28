@@ -464,7 +464,9 @@ of layout keeps the page. It runs one `WebViewSession`
   has shrunk (not with animations off or a screen reader). A tap opens the
   page. A hold, the semantics action "Xem thẻ" and Shift+F10 / the Menu key open
   a card over the app (`minimised_cards.dart`): a tap on it opens the page; ✕,
-  a swipe or a flick closes it, without asking. The cards leave by themselves
+  a swipe or a flick closes it, without asking. The AI chat is the other kind
+  of thing in that button ([ai-ui](ai-ui.md)): with both there, a tap opens the
+  two cards. The cards leave by themselves
   when nothing is left, and when the window changes size.
 - **One way out.** ✕, Back, a dead render process of an open page and a removed
   plugin (and, without a button, a pull down, 🧩 and a route change) all go

@@ -28,7 +28,7 @@ view-state lifecycle, markdown answer rendering, composer/pickers, action cards,
     decides, never the route stack, so a route pushed above `/chat` cannot
     accidentally close a closed panel).
   - `close()`: closes the right panel on desktop, or pops `/chat` (fallback
-    `router.go('/')`) on mobile.
+    `router.go('/')`) on mobile, where the chat then waits in the round button.
   - `openQueue()`: switches desktop right panel to `RightPanelKind.queue`, or
     opens `showChatQueueSheet` on mobile.
   - `openSettings(location)`: on desktop, `router.go(location)` beside the
@@ -39,6 +39,23 @@ view-state lifecycle, markdown answer rendering, composer/pickers, action cards,
     with `router.go`, and clears `chatReturnProvider` once the user leaves that
     Settings page. Non-Settings shell routes (e.g., opening a created playlist)
     clear `chatReturnProvider` and follow normal tab Back rules.
+- **Leaving the phone's chat (`lib/src/shell/ui/chat_place_sync.dart`):** when
+  `/chat` leaves the router's stack, whoever asked (⌄, a pull on a header,
+  Back, "Go to", a link, the pill, `go`), the chat waits in the shell's round
+  button, as long as there is something to come back to: a message, a draft that
+  is not blank, an attached chip or a running turn. The conversation, draft,
+  chips and history view are kept. It is taken once the page is gone. Nothing
+  waits there after:
+  - Back with no answer running (`closeIdleChat`; a rename or the history takes
+    Back first),
+  - `openSettings` while `ChatReturn` lives, as Back there shows the chat (it
+    does wait there once the return is dropped),
+  - a window turned desktop (the open chat moves to the panel, a waiting one is
+    dropped),
+  - ✕ or a swipe on its card, "Đóng tất cả", or deleting everything there was
+    to come back to. The answer goes on and the chat stays in the history.
+  A "Go to" from a song in an answer first leaves the chat (`leaveRootPages`)
+  and closes the player panel it may have been opened over.
 - **Breakpoint hand-over (`AppShell._syncChatPlace` in `lib/src/shell/ui/app_shell.dart`):**
   When crossing `KBreakpoints.desktop` (`1200`), the shell moves an open chat
   between the right panel and `/chat` automatically without losing session or
