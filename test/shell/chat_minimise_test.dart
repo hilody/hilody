@@ -329,6 +329,22 @@ void main() {
     await rig.end();
   });
 
+  testWidgets('AI settings from a chat opened from Now Playing leave no '
+      'button either', (tester) async {
+    final c = await _routeApp(tester);
+    await tapPill(tester);
+    await _askAiFromNowPlaying(tester);
+    _draft(c);
+    await _aiSettings(tester);
+    await tester.pumpAndSettle();
+    expect(c.read(chatReturnProvider), isNotNull);
+    expect(_stack(c), isNot(contains('/chat')));
+    expect(_entry(c), isFalse);
+    await systemBack(tester);
+    expect(_stack(c).last, '/chat');
+    await unmountApp(tester);
+  });
+
   testWidgets('any other go leaves it in the button', (tester) async {
     final rig = await _rig(tester);
     final c = rig.app.container;
@@ -683,7 +699,12 @@ void main() {
         _draft(c);
         openChatPage(router);
         await settleFrames(tester);
-        await _down(tester);
+        await tester.tap(byIconButton('Minimise'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        // Already whole while the page is still on its way down.
+        if (!covered) expect(folded(), isFalse);
+        await settleFrames(tester);
         if (covered) await _back(tester);
         expect(folded(), isFalse);
         expect(_entry(c), isTrue);
