@@ -458,7 +458,7 @@ final class FolderBrowseService {
         }
         final local = value.local;
         if (local != null) {
-          final library = await _searchLibrary(uid, query);
+          final library = await _searchLibrary(uid, query, cancel);
           if (_isStale(uid, gen, cancel)) {
             return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
           }
@@ -501,25 +501,34 @@ final class FolderBrowseService {
     }
   }
 
-  Future<List<BrowsedFile>> _searchLibrary(String uid, String query) async {
+  Future<List<BrowsedFile>> _searchLibrary(
+    String uid,
+    String query,
+    CancelToken cancel,
+  ) async {
     final account = await CloudAccountsQuery(_db).find(uid);
     if (account == null || account.source.deletedAt != null) return const [];
+    if (cancel.isCancelled) return const [];
     final needle = searchForm(query);
     if (needle.isEmpty) return const [];
-    // The part of the locator after its last slash is the file name.
-    // shortcut: at most 500 songs, and an accented file name that differs from
-    // the title is not found; page and add a folded column if songs are missed.
+    // Wide on purpose: the caller keeps what the name filter matches. A file
+    // name is often "artist - title", and those columns are folded. The part of
+    // the locator after its last slash is the file name.
+    // shortcut: at most 500 songs, and an accented file name unlike its tags is
+    // not found; page and add a folded column if songs are missed.
     final rows = await _db
         .customSelect(
           'SELECT locator, revision, size_bytes, tags_version, title, artist, '
           'duration_ms, cover_key FROM tracks '
-          "WHERE source_id = ? AND +status = 'present' "
-          'AND (instr(title_search, ?) > 0 OR instr(lower(replace(locator, '
-          "rtrim(locator, replace(locator, '/', '')), '')), ?) > 0) "
-          'ORDER BY mtime_ms DESC, locator DESC LIMIT 500',
+          "WHERE source_id = ?1 AND +status = 'present' "
+          "AND (instr(ifnull(artist_search, '') || ' - ' || title_search, ?2) "
+          '> 0 OR (instr(lower(locator), ?2) > 0 '
+          "AND instr(lower(replace(locator, rtrim(locator, replace(locator, '/', "
+          "'')), '')), ?2) > 0)) "
+          'ORDER BY instr(title_search, ?2) > 0 DESC, mtime_ms DESC, '
+          'locator DESC LIMIT 500',
           variables: [
             Variable<int>(account.source.id),
-            Variable<String>(needle),
             Variable<String>(needle),
           ],
           readsFrom: {_db.tracks},
@@ -529,7 +538,8 @@ final class FolderBrowseService {
       for (final row in rows)
         _toBrowsedFile(
           _libraryItem(uid, row),
-          row.read<int>('tags_version') > 0 ? _scannedTrack(row) : null,
+          _scannedTrack(row),
+          hasReadTags: row.read<int>('tags_version') > 0,
         ),
     ];
   }
@@ -728,7 +738,11 @@ _ScannedTrack _scannedTrack(QueryRow row) => (
   coverKey: row.readNullable<String>('cover_key'),
 );
 
-BrowsedFile _toBrowsedFile(CloudSongItem item, _ScannedTrack? scanned) {
+BrowsedFile _toBrowsedFile(
+  CloudSongItem item,
+  _ScannedTrack? scanned, {
+  bool hasReadTags = true,
+}) {
   final path = item.relPath.isEmpty ? item.locator : item.relPath;
   final stem = fileStemOf(path);
   if (scanned != null) {
@@ -739,7 +753,7 @@ BrowsedFile _toBrowsedFile(CloudSongItem item, _ScannedTrack? scanned) {
       artist: scanned.artist,
       durationMs: scanned.durationMs,
       coverKey: scanned.coverKey,
-      hasReadTags: true,
+      hasReadTags: hasReadTags,
     );
   }
   return BrowsedFile(item: item, title: stem);

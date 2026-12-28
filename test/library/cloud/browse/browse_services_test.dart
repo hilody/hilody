@@ -2848,6 +2848,8 @@ void main() {
         String name, {
         String status = TrackStatus.present,
         String? title,
+        String? artist,
+        bool? tagsRead,
         int mtimeMs = 0,
       }) => db
           .into(db.tracks)
@@ -2859,7 +2861,9 @@ void main() {
               relPath: 'Pop/$name.mp3',
               title: title ?? name,
               titleSearch: Value(searchForm(title ?? name)),
-              tagsVersion: Value(title == null ? 0 : 1),
+              artist: Value(artist),
+              artistSearch: Value(artist == null ? null : searchForm(artist)),
+              tagsVersion: Value(tagsRead ?? title != null ? 1 : 0),
               status: Value(status),
               missingSince: Value(status == TrackStatus.missing ? 1 : null),
               mtimeMs: Value(mtimeMs),
@@ -2913,6 +2917,36 @@ void main() {
         expect(hits.files.last.item.accountUid, 'dav-1');
         expect(hits.files.last.item.relPath, isEmpty);
         expect(names(hits.libraryFiles), names(hits.files));
+      });
+
+      test('finds a file named after its accented artist and title', () async {
+        await song(
+          davSourceId,
+          'Sơn Tùng M-TP - Lạc Trôi',
+          title: 'Lạc Trôi',
+          artist: 'Sơn Tùng M-TP',
+        );
+        // The artist alone is no match: the name does not hold it.
+        await song(davSourceId, '02', title: 'Other', artist: 'Sơn Tùng M-TP');
+
+        for (final query in ['son tung', 'Sơn Tùng', 'm-tp - lạc']) {
+          expect(names((await find(query)).files), [
+            'Pop/Sơn Tùng M-TP - Lạc Trôi.mp3',
+          ], reason: query);
+        }
+      });
+
+      test('finds a song by the name of its source before tags', () async {
+        await song(davSourceId, '01', title: 'Người Quen', tagsRead: false);
+
+        final file = (await find('quen')).files.single;
+        expect(file.title, 'Người Quen');
+        expect(file.hasReadTags, isFalse);
+      });
+
+      test('a folder name is no match', () async {
+        await song(davSourceId, 'quen');
+        expect((await find('pop')).files, isEmpty);
       });
 
       test('leaves out hidden, missing and other accounts', () async {
