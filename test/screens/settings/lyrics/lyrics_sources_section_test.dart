@@ -175,7 +175,13 @@ void main() {
     expect(line.style?.color, scheme.error);
   });
 
-  testWidgets('a long list shows the problems until it is opened', (
+  /// The numbers of the sources in sight, of [count] installed.
+  List<int> shown(int count) => [
+    for (var i = 1; i <= count; i++)
+      if (find.text('Source $i').evaluate().isNotEmpty) i,
+  ];
+
+  testWidgets('a long list shows three, problems first, until it is opened', (
     tester,
   ) async {
     await _open(
@@ -183,16 +189,33 @@ void main() {
       [for (var i = 1; i <= 7; i++) _row(i)],
       problems: {'id-6': (SourceProblem.broken, null)},
     );
-    expect(find.text('Source 6'), findsOneWidget);
-    expect(find.text('Source 1'), findsNothing);
+    expect(shown(7), [1, 2, 6]);
+    expect(_y(tester, 'Source 6'), lessThan(_y(tester, 'Source 1')));
     await tester.tap(find.text('Show all 7 sources'));
     await tester.pumpAndSettle();
-    expect(find.text('Source 1'), findsOneWidget);
-    expect(find.text('Source 7'), findsOneWidget);
+    expect(shown(7), [1, 2, 3, 4, 5, 6, 7]);
     await tester.tap(find.text('Show less'));
     await tester.pumpAndSettle();
-    expect(find.text('Source 1'), findsNothing);
-    expect(find.text('Source 6'), findsOneWidget);
+    expect(shown(7), [1, 2, 6]);
+  });
+
+  testWidgets('a long list without problems shows its first three', (
+    tester,
+  ) async {
+    await _open(tester, [for (var i = 1; i <= 6; i++) _row(i)]);
+    expect(shown(6), [1, 2, 3]);
+    expect(find.text('Show all 6 sources'), findsOneWidget);
+  });
+
+  testWidgets('a long list hides no problem', (tester) async {
+    await _open(
+      tester,
+      [for (var i = 1; i <= 6; i++) _row(i)],
+      problems: {
+        for (var i = 3; i <= 6; i++) 'id-$i': (SourceProblem.broken, null),
+      },
+    );
+    expect(shown(6), [3, 4, 5, 6]);
   });
 
   testWidgets('the fold row is a button of its own, open or closed', (
