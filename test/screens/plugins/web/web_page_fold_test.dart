@@ -1,7 +1,6 @@
 import 'package:flutter_inappwebview_platform_interface/flutter_inappwebview_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/platform/ui/platform_web_view.dart';
-import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/icon_button_finders.dart';
@@ -285,7 +284,7 @@ void main() {
     await rig.settle();
     expect(rig.screenOpen, isTrue);
 
-    await tester.tap(find.byType(KMorphStrip));
+    await tester.tap(find.byType(MinimisedPlace));
     await rig.settle();
 
     expect(_barHeight(tester), 56);

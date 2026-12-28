@@ -2,8 +2,11 @@ import 'dart:async' show Completer, scheduleMicrotask;
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 
 import '../../tokens/k_modal.dart';
@@ -15,30 +18,29 @@ import '../pull/k_pull_area.dart';
 import '../pull/k_pull_controller.dart';
 import '../pull/k_pull_scope.dart';
 
-part 'k_morph_strip.dart';
+part 'k_morph_target.dart';
 
 /// Where a [KMorphSheet] is. [moving] covers both a finger and a spring.
-enum KMorphPhase { moving, full, strip, closed }
+enum KMorphPhase { moving, full, minimised, closed }
 
-/// A page over [behind] that follows the finger down and lands as the strip of
-/// a [KMorphStrip] placed somewhere in [behind], or closes when there is no
-/// [strip]. Not a route and not a bottom sheet.
+/// A page over [behind] that follows the finger down and lands on a
+/// [KMorphTarget] placed somewhere in [behind], or closes when there is no
+/// [icon]. Not a route and not a bottom sheet.
 ///
 /// The page drags itself from a [KPullArea] of its choice, fed by
 /// `KPullScope.maybeOf(context)?.start()`. It is always laid out at the full
 /// size of this widget and only clipped and moved, never resized or scaled, so
 /// a platform view inside it is not relaid out while it moves. It stays in the
-/// tree, offstage, while it is a strip.
+/// tree, offstage, while it is minimised.
 ///
-/// [strip] is built twice while the page moves (in the [KMorphStrip] and on the
-/// moving page), so it must hold no [GlobalKey].
+/// [icon] is drawn on the moving page as it nears its place, and the target
+/// usually draws it too, so it must hold no [GlobalKey].
 class KMorphSheet extends StatefulWidget {
   const KMorphSheet({
     super.key,
     required this.behind,
     this.page,
-    this.strip,
-    this.stripLabel,
+    this.icon,
     this.label,
     this.onPhase,
     this.onClosing,
@@ -50,11 +52,9 @@ class KMorphSheet extends StatefulWidget {
   /// back within one frame is not taken as a new one.
   final Widget? page;
 
-  /// Content of the strip; null makes a pull down close the sheet.
-  final Widget? strip;
-
-  /// What a screen reader says for the strip.
-  final String? stripLabel;
+  /// What the page turns into as it shrinks; null makes a pull down close the
+  /// sheet.
+  final Widget? icon;
 
   /// The name of the open page.
   final String? label;
@@ -68,20 +68,10 @@ class KMorphSheet extends StatefulWidget {
   static KMorphSheetState of(BuildContext context) =>
       context.getInheritedWidgetOfExactType<_KMorphScope>()!.state;
 
-  /// Whether the enclosing sheet has a strip to place in a [KMorphStrip].
-  /// Rebuilds [context] only when that changes, not with the strip's content.
-  static bool hasStripOf(BuildContext context) =>
-      InheritedModel.inheritFrom<_KMorphScope>(context, aspect: true)?.strip !=
-      null;
-
   /// Whether the enclosing sheet's page is over what holds [context]. Rebuilds
   /// [context] only when that changes.
   static bool isUpOf(BuildContext context) =>
-      InheritedModel.inheritFrom<_KMorphScope>(
-        context,
-        aspect: false,
-      )?.phase.isUp ??
-      false;
+      context.dependOnInheritedWidgetOfExactType<_KMorphScope>()?.isUp ?? false;
 
   @override
   State<KMorphSheet> createState() => KMorphSheetState();
@@ -94,11 +84,11 @@ class KMorphSheetState extends State<KMorphSheet>
   static const double _flick = 600;
   static const double _share = 0.25;
 
-  /// The strip's place while no [KMorphStrip] is on screen.
-  static const double stripHeight = 48;
+  /// Side and side margin of the place while no [KMorphTarget] is on screen.
+  static const double _fallback = 56;
   static const double _margin = 16;
 
-  /// 1 is the open page, 0 the strip (or below the screen).
+  /// 1 is the open page, 0 the place (or below the screen).
   late final _anim = AnimationController.unbounded(vsync: this);
   late final _pull = KPullController(
     animation: _anim,
@@ -108,18 +98,18 @@ class KMorphSheetState extends State<KMorphSheet>
 
   var _phase = KMorphPhase.closed;
 
-  /// Opening and closing go to the bottom edge even when there is a strip.
+  /// Opening and closing go to the bottom edge even when there is an icon.
   var _bottom = false;
   Completer<void>? _closing;
 
-  /// Where the page was last sent: 1 the open page, 0 the strip.
+  /// Where the page was last sent: 1 the open page, 0 its place.
   var _heading = 1;
 
   /// Counts the runs of [_go]: `onPhase` may start a newer one.
   int _latestRun = 0;
 
   /// The shape goes from [_m0] to [_mTo] while the value goes from [_v0] to
-  /// [_vTo]: 0 is the page's frame, 1 the strip's.
+  /// [_vTo]: 0 is the page's frame, 1 the place's.
   double _v0 = 0, _vTo = 0, _m0 = 0, _mTo = 0;
 
   double get _m {
@@ -131,50 +121,70 @@ class KMorphSheetState extends State<KMorphSheet>
 
   Size _size = Size.zero;
   double _inset = 0;
-  _KMorphStripState? _stripState;
-  Rect? _stripRect;
+  var _direction = TextDirection.ltr;
+  _KMorphTargetState? _target;
+  Rect? _targetRect;
   int? _pointer;
   KPullDrag? _drag;
 
-  bool get _toBottom => _bottom || widget.strip == null;
+  /// Whether the finger has the page where letting go would minimise it.
+  var _past = false;
 
-  /// Where the value's 0 is: below the screen, or the strip.
+  bool get _toBottom => _bottom || widget.icon == null;
+
+  /// Where the value's 0 is: below the screen, or the place.
   Rect get _slot => _toBottom
       ? Rect.fromLTWH(0, _size.height, _size.width, _size.height)
       : _place;
 
-  /// The shape the frame takes as a strip, wherever the page is heading.
+  /// The shape the frame takes once minimised, wherever the page is heading.
   Rect get _place {
-    return _stripRect ??
+    return _targetRect ??
         Rect.fromLTWH(
-          _margin,
-          _size.height - math.max(_inset, 8) - stripHeight,
-          _size.width - 2 * _margin,
-          stripHeight,
+          _direction == TextDirection.ltr
+              ? _size.width - _margin - _fallback
+              : _margin,
+          _size.height - math.max(_inset, 8) - _fallback,
+          _fallback,
+          _fallback,
         );
   }
 
-  /// Reads where the strip is now. The dock it sits in may have changed.
+  /// Reads where the target is now. The dock it sits in may have changed.
   void _measure() {
-    // An empty KMorphStrip has no place to give; keep the last one.
-    if (widget.strip == null) return;
+    // The icon is gone and the page now closes to the bottom: keep the place
+    // it was heading for.
+    if (widget.icon == null) return;
     // Render boxes cannot be read while the frame is being built.
     if (SchedulerBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {
       return;
     }
-    final strip = _stripState?.context.findRenderObject();
+    final target = _target?.context.findRenderObject();
     final self = context.findRenderObject();
-    _stripRect =
-        strip is RenderBox && strip.hasSize && strip.attached && self != null
-        ? strip.localToGlobal(Offset.zero, ancestor: self) & strip.size
+    _targetRect =
+        target is RenderBox && target.hasSize && target.attached && self != null
+        ? target.localToGlobal(Offset.zero, ancestor: self) & target.size
         : null;
+  }
+
+  /// A tick under the finger each time the page passes the point from which
+  /// letting go minimises it.
+  void _tick() {
+    if (!_pull.dragging || widget.icon == null) return;
+    final past = _anim.value <= 1 - _share;
+    final mobile =
+        defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS;
+    if (past && !_past && mobile) HapticFeedback.selectionClick();
+    _past = past;
   }
 
   @override
   void initState() {
     super.initState();
     _anim.addListener(_measure);
+    _anim.addListener(_tick);
     if (widget.page != null) _open();
   }
 
@@ -268,7 +278,7 @@ class KMorphSheetState extends State<KMorphSheet>
     } else if (_closing != null) {
       _closed();
     } else {
-      _setPhase(KMorphPhase.strip);
+      _setPhase(KMorphPhase.minimised);
     }
   }
 
@@ -281,12 +291,12 @@ class KMorphSheetState extends State<KMorphSheet>
 
   bool get _usable => widget.page != null && _closing == null;
 
-  /// Opens the page from the strip, or back up from wherever it is.
+  /// Opens the minimised page, or brings it back up from wherever it is.
   void expand() {
     if (!_usable || _phase == KMorphPhase.full) return;
-    // With no strip left there is no shape to grow from.
+    // With no icon left there is no shape to grow from.
     if (_phase == KMorphPhase.closed ||
-        _phase == KMorphPhase.strip && widget.strip == null) {
+        _phase == KMorphPhase.minimised && widget.icon == null) {
       _m0 = _mTo = 0;
     }
     if (_phase == KMorphPhase.closed) {
@@ -296,10 +306,10 @@ class KMorphSheetState extends State<KMorphSheet>
     _go(1);
   }
 
-  /// Shrinks the page into the strip; closes it when there is no strip.
+  /// Shrinks the page into its place; closes it when there is no icon.
   void minimize() {
     if (!_usable ||
-        _phase == KMorphPhase.strip ||
+        _phase == KMorphPhase.minimised ||
         _phase == KMorphPhase.closed ||
         // Already on its way: a second spring would start from rest.
         _phase == KMorphPhase.moving &&
@@ -308,7 +318,7 @@ class KMorphSheetState extends State<KMorphSheet>
             _vTo == 0) {
       return;
     }
-    widget.strip == null ? close() : _go(0);
+    widget.icon == null ? close() : _go(0);
   }
 
   /// Slides the page away. Done once it is gone; the owner then drops [page].
@@ -323,7 +333,7 @@ class KMorphSheetState extends State<KMorphSheet>
     widget.onClosing?.call();
     // The owner may have dropped the page.
     if (!identical(_closing, closing)) return closing.future;
-    if (_phase == KMorphPhase.strip) {
+    if (_phase == KMorphPhase.minimised) {
       _closed();
     } else {
       _pull.interrupt();
@@ -335,27 +345,26 @@ class KMorphSheetState extends State<KMorphSheet>
   }
 
   /// Drags the open or moving page. [KPullDrag.dead] while it cannot.
-  KPullDrag startDrag() => _startDrag(fromStrip: false);
-
-  KPullDrag _startDrag({required bool fromStrip}) {
-    final from = fromStrip ? _phase == KMorphPhase.strip : _phase.isUp;
-    if (!_usable || !from || _pull.dragging) return KPullDrag.dead;
+  KPullDrag startDrag() {
+    if (!_usable || !_phase.isUp || _pull.dragging) return KPullDrag.dead;
     _pull.interrupt();
     _measure();
     if (_bottom) _rebase(bottom: false);
-    _morph(fromStrip ? 1 : _anim.value, fromStrip ? 0 : _m);
+    _morph(_anim.value, _m);
     final caught = _anim.value;
+    // Caught past the point already: nothing to tell.
+    _past = caught <= 1 - _share;
     final drag = _pull.dragStart(
-      origin: fromStrip ? 0 : 1,
+      origin: 1,
       limit: 1,
       min: 0,
       max: 1,
-      onRelease: (_, speed) => _release(fromStrip, caught, speed),
+      onRelease: (_, speed) => _release(caught, speed),
       // A cancel can come from a widget being removed, when nothing may be
       // rebuilt yet.
       onCancel: () => scheduleMicrotask(() {
         if (mounted && _usable && !_pull.dragging) {
-          _release(fromStrip, caught, 0);
+          _release(caught, 0);
         }
       }),
     );
@@ -364,7 +373,7 @@ class KMorphSheetState extends State<KMorphSheet>
     return drag;
   }
 
-  void _release(bool fromStrip, double caught, double speed) {
+  void _release(double caught, double speed) {
     // A finger that only held the page lets it go on: a second tap while it
     // opens must not send it back.
     final held = (_anim.value - caught).abs() * _slot.top < kTouchSlop;
@@ -372,10 +381,10 @@ class KMorphSheetState extends State<KMorphSheet>
         ? speed > 0
         : held
         ? _heading == 1
-        : _anim.value > (fromStrip ? _share : 1 - _share);
+        : _anim.value > 1 - _share;
     if (up) {
       _go(1, speed: speed);
-    } else if (widget.strip == null && !fromStrip) {
+    } else if (widget.icon == null) {
       _close(speed);
     } else {
       _go(0, speed: speed);
@@ -391,6 +400,7 @@ class KMorphSheetState extends State<KMorphSheet>
   @override
   Widget build(BuildContext context) {
     _inset = MediaQuery.viewPaddingOf(context).bottom;
+    _direction = Directionality.of(context);
     final page = widget.page;
     return Listener(
       onPointerDown: _track,
@@ -400,16 +410,12 @@ class KMorphSheetState extends State<KMorphSheet>
       },
       child: _KMorphScope(
         state: this,
-        phase: _phase,
-        strip: page == null || _phase == KMorphPhase.closed
-            ? null
-            : widget.strip,
-        label: widget.stripLabel,
+        isUp: _phase.isUp,
         child: LayoutBuilder(
           builder: (context, constraints) {
             if (_size != constraints.biggest) {
               _size = constraints.biggest;
-              // The strip has moved, and a finger holding still would not
+              // The place has moved, and a finger holding still would not
               // make the value measure it again.
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (mounted) setState(_measure);
@@ -457,13 +463,15 @@ class KMorphSheetState extends State<KMorphSheet>
       top + lerpDouble(_size.height, place.height, m)!,
     );
     final radius = KRadius.floating.topLeft.x;
+    // At rest the corners are the place's: round for a square one.
+    final rest = place.shortestSide / 2;
     final corners = BorderRadius.vertical(
-      top: Radius.circular(radius * ramp(top, 48)),
-      bottom: Radius.circular(radius * m),
+      top: Radius.circular(lerpDouble(radius * ramp(top, 48), rest, m)!),
+      bottom: Radius.circular(rest * m),
     );
     final veil = 1 - ramp(0.88 - m, 0.4);
     final copy = ramp(m - 0.65, 0.3);
-    final strip = widget.strip;
+    final icon = widget.icon;
     return [
       IgnorePointer(
         child: ColoredBox(
@@ -547,19 +555,14 @@ class KMorphSheetState extends State<KMorphSheet>
                         alpha: veil,
                       ),
                     ),
-                  if (!hidden && copy > 0 && strip != null)
-                    Align(
-                      alignment: Alignment.topCenter,
+                  if (!hidden && copy > 0 && icon != null)
+                    Center(
                       child: ExcludeSemantics(
                         child: Opacity(
                           opacity: copy,
                           child: Material(
                             type: MaterialType.transparency,
-                            child: SizedBox(
-                              width: place.width,
-                              height: place.height,
-                              child: strip,
-                            ),
+                            child: icon,
                           ),
                         ),
                       ),
@@ -579,27 +582,17 @@ extension on KMorphPhase {
   bool get isUp => this == KMorphPhase.moving || this == KMorphPhase.full;
 }
 
-/// Aspects: true is whether there is a strip, false whether the page is up.
-class _KMorphScope extends InheritedModel<bool> {
+/// Notifies its dependents when the page comes up or goes away.
+class _KMorphScope extends InheritedWidget {
   const _KMorphScope({
     required this.state,
-    required this.phase,
-    required this.strip,
-    required this.label,
+    required this.isUp,
     required super.child,
   });
 
   final KMorphSheetState state;
-  final KMorphPhase phase;
-  final Widget? strip;
-  final String? label;
+  final bool isUp;
 
   @override
-  bool updateShouldNotify(_KMorphScope old) =>
-      phase != old.phase || strip != old.strip || label != old.label;
-
-  @override
-  bool updateShouldNotifyDependent(_KMorphScope old, Set<bool> aspects) =>
-      aspects.contains(true) && (strip == null) != (old.strip == null) ||
-      aspects.contains(false) && phase.isUp != old.phase.isUp;
+  bool updateShouldNotify(_KMorphScope old) => isUp != old.isUp;
 }

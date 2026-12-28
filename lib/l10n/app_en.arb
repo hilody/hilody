@@ -129,6 +129,34 @@
       }
     }
   },
+  "appMinimisedLabel": "{name}, minimised",
+  "@appMinimisedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "appMinimisedLabelDetail": "{name}, {detail}, minimised",
+  "@appMinimisedLabelDetail": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "appMinimisedShowCards": "Show cards",
+  "appMinimisedOpen": "{count, plural, =1{1 item open} other{{count} items open}}",
+  "@appMinimisedOpen": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "scanSetupWelcomeTitle": "Welcome to Hilody",
   "scanSetupWelcomeSubtitle": "A few basics to set up. You can change them in Settings at any time.",
   "scanSetupPermissionsTitle": "Permissions",
@@ -9044,26 +9072,7 @@
   "pluginsWebShareFailed": "Couldn’t open the share sheet",
   "pluginsWebMinimise": "Minimise",
   "pluginsWebTapReload": "Tap to reload",
-  "pluginsWebCloseStrip": "Close the web page",
-  "pluginsWebStripLabelNameOnly": "Web page {title}",
-  "@pluginsWebStripLabelNameOnly": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsWebStripLabel": "Web page {title}, {host}",
-  "@pluginsWebStripLabel": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      },
-      "host": {
-        "type": "String"
-      }
-    }
-  },
+  "pluginsWebClosePage": "Close the web page",
   "fontsBuiltInTitle": "Built in",
   "@fontsBuiltInTitle": {
     "description": "Title of the block of fonts shipped with the app."
