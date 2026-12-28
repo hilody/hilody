@@ -24,28 +24,40 @@ class MinimisedIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return switch (item.kind) {
       MinimisedKind.web => PluginIcon(
         installId: item.id,
         kind: PluginKind.streaming,
         dimension: dimension,
       ),
-      MinimisedKind.chat => SizedBox.square(
-        dimension: dimension,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: scheme.primary,
-            shape: BoxShape.circle,
-          ),
-          child: Icon(
-            KIcons.ai,
-            size: dimension * 2 / 3,
-            color: scheme.onPrimary,
-          ),
+      MinimisedKind.chat => ChatMark(dimension: dimension),
+    };
+  }
+}
+
+/// The chat's [MinimisedIcon], which needs no item.
+class ChatMark extends StatelessWidget {
+  const ChatMark({super.key, required this.dimension});
+
+  final double dimension;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SizedBox.square(
+      dimension: dimension,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: scheme.primary,
+          shape: BoxShape.circle,
+        ),
+        child: Icon(
+          KIcons.ai,
+          size: dimension * 2 / 3,
+          color: scheme.onPrimary,
         ),
       ),
-    };
+    );
   }
 }
 
@@ -93,12 +105,14 @@ MinimisedReach minimisedReachOf(BuildContext context) => (
   container: ProviderScope.containerOf(context, listen: false),
 );
 
-void openMinimised(MinimisedReach reach, MinimisedKind kind) {
+/// [from] is the button's rectangle: the chat grows out of it, as the web page
+/// does by itself.
+void openMinimised(MinimisedReach reach, MinimisedKind kind, {Rect? from}) {
   switch (kind) {
     case MinimisedKind.web:
       if (reach.host case final host? when host.mounted) host.expand();
     case MinimisedKind.chat:
-      if (reach.router case final router?) openChatPage(router);
+      if (reach.router case final router?) openChatPage(router, from: from);
   }
 }
 

@@ -1,3 +1,5 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
@@ -26,9 +28,30 @@ class AiExtension implements HilodyExtension {
           path: chatPath,
           pageBuilder: (context, state) => KPullPage<void>(
             key: state.pageKey,
+            growsFrom: _growsFrom(context, state.extra),
             child: const ChatPageMobile(),
           ),
         ),
       );
+  }
+
+  /// The place to grow out of comes as four numbers: left, top, width, height.
+  /// Without them the page slides up.
+  KGrowsFrom? _growsFrom(BuildContext context, Object? extra) {
+    if (extra case [
+      final double left,
+      final double top,
+      final double width,
+      final double height,
+    ]) {
+      return (
+        place: Rect.fromLTWH(left, top, width, height),
+        icon: ProviderScope.containerOf(
+          context,
+          listen: false,
+        ).read(chatHostProvider).buttonIcon,
+      );
+    }
+    return null;
   }
 }

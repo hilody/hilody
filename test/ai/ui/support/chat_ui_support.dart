@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:hilody/src/ai/domain/skills/ai_skill.dart';
@@ -516,6 +517,9 @@ class RecordingChatHost implements ChatHost {
   @override
   final bool isPanel;
   final calls = <String>[];
+
+  @override
+  Widget get buttonIcon => const SizedBox.shrink();
 
   @override
   void close() => calls.add('close');

@@ -13,6 +13,7 @@ import '../../playback/state/now_playing_panel.dart';
 import '../../screens/now_playing/ui/mobile/chat_queue_sheet.dart';
 import '../state/chat_place.dart';
 import '../state/right_panel.dart';
+import 'minimised_look.dart';
 import 'open_now_playing.dart';
 
 /// Whether the phone's chat page is the top route.
@@ -64,13 +65,18 @@ bool _overNowPlaying = false;
 
 /// Shows the phone's chat page once: pushed when it is not open, brought back
 /// to the top when pages or sheets are over it, left alone when it is on top.
-void openChatPage(GoRouter router) {
+/// A pushed page grows out of [from], a rectangle of the whole app; without one
+/// it slides up.
+void openChatPage(GoRouter router, {Rect? from}) {
   if (chatPageInStack(router)) {
     unawaited(_popToChat(router));
     return;
   }
   _overNowPlaying = nowPlayingRouteOpen;
-  router.push(chatPath);
+  router.push(
+    chatPath,
+    extra: from == null ? null : [from.left, from.top, from.width, from.height],
+  );
 }
 
 Future<void> _popToChat(GoRouter router) async {
@@ -100,6 +106,9 @@ class ChatHostShell implements ChatHost {
   // The shell decides, not the route stack: a page above the phone's chat
   // page must not make `close` shut the (closed) panel.
   bool get isPanel => _ref.read(rightPanelProvider) == RightPanelKind.chat;
+
+  @override
+  Widget get buttonIcon => const ChatMark(dimension: 28);
 
   @override
   void close() {

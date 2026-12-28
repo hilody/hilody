@@ -52,6 +52,10 @@ class _CardsState extends ConsumerState<_Cards> with MinimisedLayer<_Cards> {
   MinimisedReach get reach => widget.reach;
 
   @override
+  ({double end, double bottom}) get place =>
+      (end: widget.end, bottom: widget.bottom);
+
+  @override
   int get least => 1;
 
   /// Runs while the cards ignore touches: the one left has just dropped under

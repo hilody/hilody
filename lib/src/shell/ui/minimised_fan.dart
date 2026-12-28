@@ -55,6 +55,10 @@ class _FanState extends ConsumerState<_Fan> with MinimisedLayer<_Fan> {
   @override
   MinimisedReach get reach => widget.reach;
 
+  @override
+  ({double end, double bottom}) get place =>
+      (end: widget.end, bottom: widget.bottom);
+
   // With one thing left a tap on the button opens it.
   @override
   int get least => 2;

@@ -68,6 +68,10 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     (from two, asks first) and a ✕ that lies on the round button and only
     leaves. What is open is listed by `minimisedItemsProvider`, and where the
     chat is by `chatPlaceProvider`.
+    Opened by the button, a fan icon or a card, the chat grows out of the
+    button's place, as a web page does (measured at the tap with
+    `minimisedPlaceOf`); ✦, "Ask AI", Back from AI settings and a link slide it
+    up. It still slides down when left.
   - The button marks what the chat's answer is doing (`MinimisedStatus`),
     also while a web page is in front of it: a turning ring while it answers
     and the chat is in front, a breathing dot while a web page is (always a
