@@ -1056,6 +1056,35 @@ void main() {
       expectWholeCard(tester);
     });
 
+    testWidgets('the prompt chips step aside when their row does not fit above '
+        'the open box', (tester) async {
+      final setup = await pumpChatList(tester, size: const Size(800, 800));
+      setup.container
+          .read(fakeChatBindingProvider.notifier)
+          .set(installId: 'p1', model: 'm1');
+      setup.container
+          .read(fakeChatReadinessProvider.notifier)
+          .set(const ChatReady());
+      await setup.setMessages(tester, [
+        chatMessage(1, role: AiMessageRole.user),
+        chatMessage(2),
+      ]);
+      // A box in use: an idle one folds and drops the chips anyway.
+      await tester.enterText(find.byType(TextField), 'hello');
+      await tester.pumpAndSettle();
+      final chips = find.descendant(
+        of: find.byType(Composer),
+        matching: find.byType(PromptChips),
+      );
+      expect(chips, findsOneWidget);
+      tester.view.physicalSize = const Size(800, 130);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(chips, findsNothing);
+      // Still the open box, not the one-line form.
+      expect(optionsButton, findsOneWidget);
+    });
+
     testWidgets('a suggested chip attaches on tap and its × removes it', (
       tester,
     ) async {
