@@ -42,14 +42,34 @@ Future<void> openPluginWebPage(
   required Uri url,
 }) => WebPageHost.of(context).open(installId, url);
 
+/// What the one web page is, for whoever draws something for it: [detail] is
+/// its host, null when [name] says it, and a [dead] page loads again when
+/// opened.
+typedef WebPageItem = ({
+  String installId,
+  String name,
+  String? detail,
+  bool dead,
+  bool minimised,
+});
+
 /// Holds the one web page of the app and lays it over [child]. Every way out
 /// waits for the page to be closed before it leaves the tree.
 class WebPageHost extends ConsumerStatefulWidget {
-  const WebPageHost({super.key, this.canMinimise = false, required this.child});
+  const WebPageHost({
+    super.key,
+    this.canMinimise = false,
+    this.onChanged,
+    required this.child,
+  });
 
   /// Whether [child] places a `KMorphStrip`: the page can then shrink into it
   /// and live on behind the app. Without it a pull down closes the page.
   final bool canMinimise;
+
+  /// Told at once when the page changes; null once there is none, or it has
+  /// started to close. Never told while this widget builds.
+  final ValueChanged<WebPageItem?>? onChanged;
   final Widget child;
 
   static WebPageHostState of(BuildContext context) => maybeOf(context)!;
@@ -110,6 +130,9 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
   /// The page whose render process died while minimised: the strip stays and a
   /// new session loads it once it is opened.
   ({Uri url, String? title})? _dead;
+
+  /// What [WebPageHost.onChanged] was last told.
+  WebPageItem? _reported;
 
   /// A new page is sliding up for the first time: it may already ask.
   var _arriving = false;
@@ -174,6 +197,11 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
     _sheet.currentState!.minimize();
   }
 
+  /// Opens a minimised page again; one that is closing stays closed.
+  void expand() {
+    if (_minimised && _leaving == null) _sheet.currentState!.expand();
+  }
+
   /// Closes the page and waits until its view is gone.
   Future<void> close() async {
     await _leave();
@@ -208,6 +236,7 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
       // Over a minimised page the routes are the user's own.
       if (!_minimised) _popOwnRoutes();
       setState(() => _next = url);
+      _report();
       if (old != null) unawaited(_ends.run(old.close));
     }
     await _ends.whenSettled();
@@ -220,26 +249,30 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
       _arriving = _phase != KMorphPhase.full;
       _session = _newSession(url);
     });
+    _report();
     if (_minimised) _sheet.currentState!.expand();
   }
 
-  void _onPhase(KMorphPhase phase) => setState(() {
-    // Opening from the strip, over wherever the user has gone since.
-    if (_minimised && phase != KMorphPhase.closed) {
-      _folded.value = false;
-      _location = routerTopLocation(context);
-      final dead = _dead;
-      if (dead != null && _next == null) {
-        _dead = null;
-        _address = null;
-        _session = _newSession(dead.url);
+  void _onPhase(KMorphPhase phase) {
+    setState(() {
+      // Opening from the strip, over wherever the user has gone since.
+      if (_minimised && phase != KMorphPhase.closed) {
+        _folded.value = false;
+        _location = routerTopLocation(context);
+        final dead = _dead;
+        if (dead != null && _next == null) {
+          _dead = null;
+          _address = null;
+          _session = _newSession(dead.url);
+        }
       }
-    }
-    _phase = phase;
-    if (phase != KMorphPhase.moving) _arriving = false;
-    // The page may have signed in or out; the app is in sight again.
-    if (phase == KMorphPhase.strip) ref.invalidate(siteCookiesProvider);
-  });
+      _phase = phase;
+      if (phase != KMorphPhase.moving) _arriving = false;
+      // The page may have signed in or out; the app is in sight again.
+      if (phase == KMorphPhase.strip) ref.invalidate(siteCookiesProvider);
+    });
+    _report();
+  }
 
   WebViewSession _newSession(Uri url) {
     _folded.value = false;
@@ -281,6 +314,7 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
       _questions.allowDownloads();
     }
     setState(() {});
+    _report();
   }
 
   /// Ends the session of a minimised page that died, keeping what the strip
@@ -293,6 +327,7 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
         title: session.state.title,
       ),
     );
+    _report();
     unawaited(
       _ends.run(() async {
         await session.close();
@@ -319,6 +354,7 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
     _run++;
     final messenger = ScaffoldMessenger.of(context);
     try {
+      _report();
       setState(() {});
       if (!_minimised) _popOwnRoutes();
       // Closed only once out of sight: closing turns the page white.
@@ -501,6 +537,7 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
     final url = old.state.url ?? _opening;
     final run = ++_run;
     setState(() => _next = url);
+    _report();
     var cleared = true;
     try {
       await _ends.run(old.closeAndClearData);
@@ -520,6 +557,7 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
       _next = null;
       _session = _newSession(url);
     });
+    _report();
   }
 
   void _openMenu() {
@@ -537,12 +575,12 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
     );
   }
 
-  /// The minimised page: its name, and its host or the way back to a page
-  /// that died.
-  ({Widget widget, String label}) _strip(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
+  /// The page's name and host, or those of the page that died. Only while
+  /// there is a page.
+  WebPageItem _item() {
     final dead = _dead;
-    final url = dead != null && _next == null ? dead.url : _shown;
+    final reload = dead != null && _next == null;
+    final url = reload ? dead.url : _shown;
     final state = _session?.state;
     final own = dead != null
         ? dead.title
@@ -551,18 +589,40 @@ class WebPageHostState extends ConsumerState<WebPageHost> {
         ? null
         : state.title;
     final host = webHostLabel(url);
-    final title = own == null || own.trim().isEmpty ? host : own.trim();
-    final reload = dead != null && _next == null;
-    final detail = reload ? l10n.pluginsWebTapReload : host;
+    final name = own == null || own.trim().isEmpty ? host : own.trim();
+    return (
+      installId: _installId,
+      name: name,
+      detail: host == name ? null : host,
+      dead: reload,
+      minimised: _minimised,
+    );
+  }
+
+  /// Tells the owner of a change, at once: what it draws for the page must be
+  /// there as the page lands, not a frame later.
+  void _report() {
+    final item = _hasPage && _leaving == null ? _item() : null;
+    if (item == _reported) return;
+    widget.onChanged?.call(_reported = item);
+  }
+
+  /// The minimised page: its name, and its host or the way back to a page
+  /// that died.
+  ({Widget widget, String label}) _strip(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final page = _item();
+    final title = page.name;
+    final detail = page.dead ? l10n.pluginsWebTapReload : page.detail;
     return (
       widget: WebPageStrip(
-        installId: _installId,
+        installId: page.installId,
         title: title,
-        detail: detail == title ? null : detail,
-        detailIsHost: !reload,
+        detail: detail,
+        detailIsHost: !page.dead,
         onClose: () => unawaited(_leave()),
       ),
-      label: detail == title
+      label: detail == null
           ? l10n.pluginsWebStripLabelNameOnly(title)
           : l10n.pluginsWebStripLabel(title, detail),
     );

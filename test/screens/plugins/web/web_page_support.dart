@@ -99,6 +99,7 @@ class WebRig {
     double width = 360,
     bool createView = true,
     bool canMinimise = false,
+    ValueChanged<WebPageItem?>? onChanged,
   }) async {
     tester.view.physicalSize = Size(width, 800);
     tester.view.devicePixelRatio = 1;
@@ -124,7 +125,7 @@ class WebRig {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: _app(textScale, canMinimise),
+        child: _app(textScale, canMinimise, onChanged),
       ),
     );
     await tester.tap(find.text('host page'));
@@ -134,7 +135,11 @@ class WebRig {
     await settle();
   }
 
-  Widget _app(double textScale, bool canMinimise) {
+  Widget _app(
+    double textScale,
+    bool canMinimise,
+    ValueChanged<WebPageItem?>? onChanged,
+  ) {
     final theme = buildHilodyTheme(brightness: Brightness.light);
     Widget scale(BuildContext context, Widget? child) => MediaQuery(
       data: MediaQuery.of(context)
@@ -160,6 +165,7 @@ class WebRig {
         ShellRoute(
           builder: (_, _, child) => WebPageHost(
             canMinimise: canMinimise,
+            onChanged: onChanged,
             child: canMinimise
                 ? Column(
                     children: [
