@@ -55,6 +55,32 @@ bool buttonPainted(WidgetTester tester) =>
         )
         .visible;
 
+/// Whether a person sees the button: painted, on stage, not faded, on screen.
+bool buttonSeen(WidgetTester tester) {
+  if (!buttonPainted(tester)) return false;
+  var seen = true;
+  find
+      .descendant(of: buttonSlot, matching: find.byType(Visibility))
+      .evaluate()
+      .first
+      .visitAncestorElements((e) {
+        final seenThrough = switch (e.widget) {
+          Offstage(:final offstage) => !offstage,
+          Opacity(:final opacity) => opacity == 1,
+          FadeTransition(:final opacity) => opacity.value == 1,
+          _ => true,
+        };
+        return seen = seenThrough;
+      });
+  final window = tester.view.physicalSize / tester.view.devicePixelRatio;
+  final rect = tester.getRect(buttonSlot);
+  return seen &&
+      rect.left >= 0 &&
+      rect.top >= 0 &&
+      rect.right <= window.width &&
+      rect.bottom <= window.height;
+}
+
 /// What is cut out of the screen for the web page.
 Rect webPageFrame(WidgetTester tester) => tester.getRect(
   find.ancestor(of: webPageFinder, matching: find.byType(ClipRRect)).first,

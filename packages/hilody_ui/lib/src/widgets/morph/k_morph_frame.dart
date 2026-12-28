@@ -18,6 +18,7 @@ class KMorphFrame extends StatelessWidget {
     required this.m,
     required this.full,
     this.hidden = false,
+    this.gapFrom = 0,
     this.icon,
     required this.child,
   });
@@ -32,6 +33,9 @@ class KMorphFrame extends StatelessWidget {
 
   /// At rest in [place]: the page stays in the tree, offstage.
   final bool hidden;
+
+  /// The [top] at which the status bar gap is still open.
+  final double gapFrom;
 
   /// Drawn on the page as it nears [place].
   final Widget? icon;
@@ -104,7 +108,8 @@ class KMorphFrame extends StatelessWidget {
                     child: Transform.translate(
                       offset: Offset(
                         0,
-                        -MediaQuery.paddingOf(context).top * ramp(top, 48),
+                        -MediaQuery.paddingOf(context).top *
+                            ramp(top - gapFrom, 48),
                       ),
                       child: child,
                     ),

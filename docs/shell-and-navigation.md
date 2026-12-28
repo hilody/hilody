@@ -71,7 +71,12 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     Opened by the button, a fan icon or a card, the chat grows out of the
     button's place, as a web page does (the resting place in the dock,
     calculated from the window by `minimisedPlaceOf`); ✦, "Ask AI", Back from AI settings and a link slide it
-    up. It still slides down when left.
+    up.
+    Minimised (⌄, a pull, Back while the AI is busy, a link) it shrinks into
+    the button's place, from where a pull has left it. It slides down instead
+    when nothing of it stays, on a window that is not a phone's, with the player
+    panel open, over any page but the shell, and for a screen reader
+    (`placeToShrinkInto`, `KPullPage.shrinksTo`).
   - The button marks what the chat's answer is doing (`MinimisedStatus`),
     also while a web page is in front of it: a turning ring while it answers
     and the chat is in front, a breathing dot while a web page is (always a

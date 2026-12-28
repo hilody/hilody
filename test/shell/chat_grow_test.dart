@@ -61,12 +61,13 @@ Future<void> _grows(WidgetTester tester, Rect button) async {
   expect(_frame(tester), Offset.zero & _window(tester));
 }
 
-/// As wide as the window on every frame, and coming from below.
+/// The page is as wide as the window on every frame, and comes from below. The
+/// clip around it is the slide's; the outer one is the frame's, at rest.
 Future<void> _slides(WidgetTester tester) async {
   await _firstFrame(tester);
   var below = false;
   for (var frame = 0; frame < 80; frame++) {
-    final rect = _frame(tester);
+    final rect = tester.getRect(_clips.first);
     expect(rect.width, _window(tester).width);
     below |= rect.top > 100;
     await tester.pump(minimisedFrame);
@@ -87,7 +88,7 @@ Future<MinimisedRig> _waiting(
 void main() {
   for (final style in SmallPlayer.values) {
     testWidgets('${style.name}: opened by the button, the chat grows out of '
-        'it, and ⌄ slides it back down', (tester) async {
+        'it, and ⌄ shrinks into it', (tester) async {
       final rig = await _waiting(tester, style: style);
       final button = tester.getRect(buttonSlot);
       await tester.tap(hitButton);
@@ -95,15 +96,13 @@ void main() {
 
       await tester.tap(byIconButton('Minimise'));
       await tester.pump();
-      var below = false;
+      var last = _frame(tester);
+      expect(last, Offset.zero & _window(tester));
       for (var frame = 0; frame < 100 && _page.evaluate().isNotEmpty; frame++) {
-        expect(_frame(tester), Offset.zero & _window(tester));
-        final page = tester.getRect(_clips.first);
-        expect(page.width, _window(tester).width);
-        below |= page.top > 100;
+        last = _frame(tester);
         await tester.pump(minimisedFrame);
       }
-      expect(below, isTrue);
+      expect(last, rectMoreOrLessEquals(button, epsilon: 1.1));
       await settleFrames(tester);
       expect(_page, findsNothing);
       expect(buttonPainted(tester), isTrue);

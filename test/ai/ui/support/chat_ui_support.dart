@@ -522,6 +522,9 @@ class RecordingChatHost implements ChatHost {
   Widget get buttonIcon => const SizedBox.shrink();
 
   @override
+  Rect? placeToShrinkInto() => null;
+
+  @override
   void close() => calls.add('close');
 
   @override

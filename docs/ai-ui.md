@@ -33,6 +33,9 @@ view-state lifecycle, markdown answer rendering, composer/pickers, action cards,
     accidentally close a closed panel).
   - `buttonIcon`: the chat's mark in the round button, worn by a page growing
     out of it.
+  - `placeToShrinkInto()`: where `/chat` shrinks into as it is popped, asked
+    at the pop; null on desktop, with nothing to keep, or under the player
+    panel, and the page slides down.
   - `close()`: closes the right panel on desktop, or pops `/chat` (fallback
     `router.go('/')`) on mobile, where the chat then waits in the round button.
   - `openQueue()`: switches desktop right panel to `RightPanelKind.queue`, or

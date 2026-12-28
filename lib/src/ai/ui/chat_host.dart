@@ -15,6 +15,10 @@ abstract interface class ChatHost {
   /// it while it grows out of there.
   Widget get buttonIcon;
 
+  /// Where the phone's chat page shrinks into as it leaves, in the whole app;
+  /// null and it slides down. Asked while the page is popped.
+  Rect? placeToShrinkInto();
+
   /// Closes the panel, or pops the page; the phone's chat then waits in the
   /// shell's round button.
   void close();
