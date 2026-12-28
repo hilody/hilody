@@ -279,6 +279,31 @@ void main() {
     });
   }
 
+  for (final (edgeToEdge, icons) in [(true, Brightness.light), (false, null)]) {
+    testWidgets('light theme, edge to edge $edgeToEdge: the navigation bar '
+        'icons over the ground are $icons', (tester) async {
+      final rig = await MinimisedRig.pump(
+        tester,
+        SmallPlayer.card,
+        400,
+        edgeToEdge: edgeToEdge,
+      );
+      await rig.openMinimised(webHome);
+      await _hold(tester);
+      expect(Theme.of(tester.element(_title)).brightness, Brightness.light);
+      final region = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+        find
+            .ancestor(
+              of: _title,
+              matching: find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
+            )
+            .first,
+      );
+      expect(region.value.systemNavigationBarIconBrightness, icons);
+      await rig.end();
+    });
+  }
+
   for (final (title, long) in [('NCT', false), ('A very long ' * 8, true)]) {
     testWidgets('393 wide, the card keeps the end of the host (long name '
         '$long)', (tester) async {

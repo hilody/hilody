@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_inappwebview_platform_interface/flutter_inappwebview_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/platform/state/edge_to_edge_provider.dart';
 import 'package:hilody/src/playback/domain/small_player.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/small_player_providers.dart';
@@ -66,13 +67,19 @@ class MinimisedRig {
     SmallPlayer style,
     double width, {
     bool song = true,
+    bool edgeToEdge = false,
   }) async {
     final web = FakeWebViewPlatform.install();
     final app = await pumpOverTabs(
       tester,
       wide: false,
       width: width,
-      overrides: [hasCurrentTrackProvider.overrideWith((ref) => song)],
+      overrides: [
+        hasCurrentTrackProvider.overrideWith((ref) => song),
+        edgeToEdgeProvider.overrideWith(
+          () => EdgeToEdgeNotifier(initial: edgeToEdge),
+        ),
+      ],
     );
     final container = app.container;
     unawaited(container.read(smallPlayerProvider.notifier).set(style));

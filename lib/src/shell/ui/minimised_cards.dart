@@ -6,6 +6,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
+import '../../platform/state/edge_to_edge_provider.dart';
 import '../../plugins/domain/package/plugin_kind.dart';
 import '../../screens/plugins/common/plugin_icon.dart';
 import '../../screens/plugins/web/web_page_host.dart';
@@ -102,9 +103,13 @@ class _CardsState extends ConsumerState<_Cards> {
     if (items.isNotEmpty) _items = items;
     final theme = Theme.of(context);
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: const SystemUiOverlayStyle(
+      value: SystemUiOverlayStyle(
         statusBarIconBrightness: Brightness.light,
         statusBarBrightness: Brightness.dark,
+        // The ground lies under the navigation bar only edge to edge.
+        systemNavigationBarIconBrightness: ref.watch(edgeToEdgeProvider)
+            ? Brightness.light
+            : null,
       ),
       child: SafeArea(
         child: Padding(
