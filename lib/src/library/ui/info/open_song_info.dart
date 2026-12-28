@@ -38,6 +38,9 @@ class SongInfoOpen extends SongInfoResult {
 /// route whose navigator is gone is not active, so this cannot stay stuck.
 Route<dynamic>? _openRoute;
 
+/// Closes the menu under [_openRoute], if it still has one.
+VoidCallback? _closeOpenMenu;
+
 /// Opens the info of [info] straight (a swipe, Alt+Enter): no menu below, so
 /// its header has ⋮, which opens the song menu over it with the page's own
 /// rows ([playlistGroup], [favoriteRow]) and [origin]. Back returns to where
@@ -85,6 +88,8 @@ Future<void> showSongInfo(
   final open = _openRoute;
   if (open != null && open.isActive) {
     if (open.isCurrent) return;
+    // Its menu goes with it, or Back would stop there later.
+    _closeOpenMenu?.call();
     open.navigator?.removeRoute(open);
   }
   final navigator = Navigator.of(context, rootNavigator: true);
@@ -123,7 +128,10 @@ Future<void> showSongInfo(
     title: l10n.libraryMenuSongInfo,
     viaKeyboard: viaKeyboard,
     closeTooltip: l10n.libraryInfoClose,
-    onRoute: (route) => infoRoute = _openRoute = route,
+    onRoute: (route) {
+      infoRoute = _openRoute = route;
+      _closeOpenMenu = closeMenu;
+    },
     builder: (_) => SongInfoView(
       info: info,
       onOpen: openLocation,
