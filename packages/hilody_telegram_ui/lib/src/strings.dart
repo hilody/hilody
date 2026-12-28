@@ -53,7 +53,7 @@ class BotStrings {
       _('$title, đã xong, mở lại', '$title, done, open again');
   String get makeTitle => _('Tạo bot', 'Create a bot');
   String get makeAgain => _('Xem lại cách tạo', 'See how again');
-  List<String> makeSteps(String name) => [
+  List<String> get makeSteps => [
     _(
       '$_tap nút bên dưới. Telegram mở **@BotFather**, nơi tạo bot.',
       '$_tap the button below. Telegram opens **@BotFather**, where bots are made.',
@@ -63,10 +63,28 @@ class BotStrings {
       'Send `/newbot`. It is usually typed already.',
     ),
     _(
-      '@BotFather hỏi hai lần. Cả hai lần, **dán rồi gửi** tên Hilody đã chép sẵn: `$name`',
-      '@BotFather asks twice. Both times, **paste and send** the name Hilody copied: `$name`',
+      '@BotFather hỏi tên hai lần, trả lời như dưới đây.',
+      '@BotFather asks for a name twice. Answer as below.',
     ),
   ];
+  String get firstAskTitle =>
+      _('Hỏi lần 1, tên hiển thị', 'Question 1, display name');
+  String firstAsk(String name) => _(
+    'Đặt gì cũng được, đổi sau được. Gợi ý: `$name`',
+    'Anything you like, and you can change it later. Suggested: `$name`',
+  );
+  String get secondAskTitle => _('Hỏi lần 2, username', 'Question 2, username');
+  String secondAsk(String name) => _(
+    'Không được trùng ai và phải kết thúc bằng `bot`. **Chép, dán rồi gửi**: `$name`',
+    'It must not be taken and must end in `bot`. **Copy, paste and send**: `$name`',
+  );
+  String get copyDisplayName => _('Chép tên hiển thị', 'Copy display name');
+  String get copyUsername => _('Chép username', 'Copy username');
+  String copied(String text) => _('Đã chép $text', 'Copied $text');
+  String get nameTaken =>
+      _('@BotFather báo đã có người dùng?', '@BotFather says it is taken?');
+  String get otherName => _('Tên khác', 'New name');
+  String get otherNameFull => _('Đổi username khác', 'Get another username');
   String get copyAndOpen =>
       _('Chép tên và mở @BotFather', 'Copy name, open @BotFather');
   String get haveCode => _('Đã có mã bot', 'I have a bot code');

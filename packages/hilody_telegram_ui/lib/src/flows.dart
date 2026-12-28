@@ -725,7 +725,8 @@ enum BotStep { make, code, chat, channel }
 /// Adding a bot: every step on one line, one of them open.
 class BotAddFlow extends _Flow {
   BotAddFlow(this.app, {Random? random, DateTime Function() now = DateTime.now})
-    : newName = 'hilody_${100000 + (random ?? Random()).nextInt(900000)}_bot' {
+    : _random = random ?? Random() {
+    newName = _name();
     code = CodeFlow(app, onSignedIn: _connectedTo, now: now)
       ..addListener(_changed);
     unawaited(code.checkKeyring());
@@ -733,8 +734,18 @@ class BotAddFlow extends _Flow {
 
   final TelegramBotApp app;
 
-  /// The name offered to @BotFather, for both of its questions.
-  final String newName;
+  /// The display name offered to @BotFather's first question.
+  static const displayName = 'Hilody';
+
+  final Random _random;
+
+  /// The username offered to @BotFather's second question.
+  late String newName;
+
+  String _name() => 'hilody_${100000 + _random.nextInt(900000)}_bot';
+
+  /// @BotFather was opened from here: the code step still shows what to answer.
+  bool asked = false;
 
   late final CodeFlow code;
   ChatFlow? chat;
@@ -760,8 +771,22 @@ class BotAddFlow extends _Flow {
   Future<void> makeBot() => _once(() async {
     await app.copy(newName);
     await app.openLink(botUrl('BotFather', 'text=/newbot'));
-    if (!_disposed) open(BotStep.code);
+    if (_disposed) return;
+    asked = true;
+    open(BotStep.code);
   });
+
+  Future<void> copyName(String name) async {
+    await app.copy(name);
+    app.say((s) => s.copied(name));
+  }
+
+  /// Another username, for when @BotFather says this one is taken.
+  Future<void> rename() async {
+    newName = _name();
+    _changed();
+    await copyName(newName);
+  }
 
   Future<void> _connectedTo(BotIdentity next, {required bool existing}) async {
     if (_disposed) return;
