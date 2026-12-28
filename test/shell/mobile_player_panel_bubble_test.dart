@@ -447,9 +447,10 @@ void main() {
         ),
       ),
     );
+    final to = FlightSource();
     final cover = flightLayers(
       from,
-      FlightSource(),
+      to,
       ancestor: () => null,
       fromOrigin: () => const Offset(4, 6),
     ).first;
@@ -457,5 +458,6 @@ void main() {
     expect(cover.from(), moved);
     expect(cover.fromVisible!(), moved);
     from.dispose();
+    to.dispose();
   });
 }
