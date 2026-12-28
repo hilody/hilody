@@ -1,8 +1,11 @@
 import 'dart:async';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
+import 'package:logging/logging.dart';
 
 import '../../../domain/cloud/browse/browse_result.dart';
+
+final _log = Logger('cloud.browse');
 
 /// The token of one call of the runner. [ended] completes when the call itself
 /// has returned, so that what was borrowed for it can be given back.
@@ -218,7 +221,16 @@ final class AccountBrowseRunner {
     );
 
     try {
-      return await done.future;
+      final result = await done.future;
+      // Kind and pause only: a source's message may name a chat or a song.
+      if (result case BrowseFailure(:final error)
+          when error.kind != SourceErrorKind.cancelled) {
+        _log.warning(
+          'browse failed: ${error.kind.name}, '
+          'wait ${error.retryAfter?.inSeconds ?? '-'} s',
+        );
+      }
+      return result;
     } finally {
       timer.cancel();
       removeCaller();
