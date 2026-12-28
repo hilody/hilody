@@ -2719,6 +2719,57 @@ void _failedReadTests() {
     });
   }
 
+  for (final inFolder in [false, true]) {
+    testWidgets('an account that answers again reads its empty '
+        '${inFolder ? 'folder' : 'root'}', (tester) async {
+      var down = true;
+      final env = await pumpFolderCloudPage(
+        tester,
+        adapters: {
+          'dav-1': FakeFolderBrowse(
+            onLevel: (folderId, pageToken, cancel) async {
+              if (inFolder && folderId == null) {
+                return const Ok(
+                  FolderBrowsePage(
+                    folders: [CloudFolder(id: 'pop', name: 'Pop')],
+                    files: [],
+                  ),
+                );
+              }
+              if (down) {
+                return const Err(SourceError(SourceErrorKind.unreachable));
+              }
+              return Ok(
+                FolderBrowsePage(
+                  folders: const [],
+                  files: [webDavFile('dav-1', 'Halo.mp3')],
+                ),
+              );
+            },
+          ),
+        },
+      );
+      if (inFolder) {
+        await tester.tap(find.text('Pop'));
+        await tester.pumpAndSettle();
+      }
+      env.sync.setStatus(
+        'dav-1',
+        const CloudSyncStatus(
+          SyncPhase.failed,
+          error: SourceError(SourceErrorKind.unreachable),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Halo'), findsNothing);
+
+      down = false;
+      env.sync.setStatus('dav-1', const CloudSyncStatus(SyncPhase.idle));
+      await tester.pumpAndSettle();
+      expect(find.text('Halo'), findsOneWidget);
+    });
+  }
+
   testWidgets('a failed account leaves the folder and the search results', (
     tester,
   ) async {
