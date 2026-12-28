@@ -355,8 +355,13 @@ void main() {
       of: find.byType(MinimisedButton),
       matching: find.byType(Text),
     );
-    c.read(chatPlaceProvider.notifier).leaveBehind();
+    // The name is for a landing the button sees: build the button first.
+    final place = c.read(chatPlaceProvider.notifier)..opened();
     _session(c).setTurn(TurnState.streaming);
+    await settleFrames(tester);
+    place
+      ..left()
+      ..landed();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(name, findsOneWidget);
