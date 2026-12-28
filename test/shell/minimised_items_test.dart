@@ -208,6 +208,8 @@ void main() {
       rig.items.singleWhere((i) => i.kind == _chat).status;
 
   Future<void> turn(_Rig rig, TurnState to) async {
+    // The session exists only once the list has looked at the chat.
+    await rig.settle();
     rig.session.setTurn(to);
     await rig.settle();
   }

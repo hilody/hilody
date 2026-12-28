@@ -38,12 +38,16 @@ import 'support/minimised_support.dart';
 import 'support/now_playing_route_support.dart';
 import 'support/wide_dock_support.dart';
 
-/// The chat's round button, as a person can hit it.
+/// The chat's round button, as a person can hit it, whatever it says of the
+/// answer.
 final _button = find
     .descendant(
       of: buttonSlot,
       matching: find.byWidgetPredicate(
-        (w) => w is KIconButton && w.semanticLabel == 'AI chat, minimised',
+        (w) =>
+            w is KIconButton &&
+            RegExp(r'^AI chat(, .+)?, minimised$')
+                .hasMatch(w.semanticLabel ?? ''),
       ),
     )
     .hitTestable();
