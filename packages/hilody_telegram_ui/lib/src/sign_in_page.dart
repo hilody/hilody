@@ -203,7 +203,9 @@ class _TelegramSignInPageState extends State<TelegramSignInPage> {
       AccountProblem.otherAccount => strip(
         KIcons.warning,
         s.otherAccountTitle,
-        s.otherAccountBody(flow.again?.name ?? ''),
+        flow.sessionRemains
+            ? s.notKeptBody
+            : s.otherAccountBody(flow.again?.name ?? ''),
         action: inAttempt ? s.changeNumber : null,
         onAction: inAttempt ? flow.usePhone : null,
       ),
@@ -223,12 +225,13 @@ class _TelegramSignInPageState extends State<TelegramSignInPage> {
       AccountProblem.keyring => strip(
         KIcons.lockClosed,
         s.keyringTitle,
-        '${s.keyringBody} ${s.newCodeNeeded}',
+        '${s.keyringBody} '
+        '${flow.sessionRemains ? s.notKeptBody : s.newCodeNeeded}',
       ),
       AccountProblem.notSaved => strip(
         KIcons.warning,
         s.notSavedTitle,
-        s.notSavedBody,
+        flow.sessionRemains ? s.notKeptBody : s.notSavedBody,
       ),
       AccountProblem.sessionLeft => strip(
         KIcons.warning,

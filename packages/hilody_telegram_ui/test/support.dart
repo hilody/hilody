@@ -52,6 +52,9 @@ class FakeApp implements TelegramBotApp {
   final _open = <String, StorageProvider>{};
   bool keyring = true;
   SourceError? addError;
+
+  /// What the app tells when its sign out of a session it did not keep failed.
+  bool leaves = false;
   int adds = 0;
 
   /// Cancelled by a test: the account is removed or signs in again.
@@ -74,6 +77,7 @@ class FakeApp implements TelegramBotApp {
 
   @override
   Future<SavedBot> addAccount(Map<String, Object?> auth, String name) async {
+    if (leaves) sessionMayRemain[auth] = true;
     if (addError case final error?) throw error;
     adds++;
     final existing = names.containsKey('uid1');

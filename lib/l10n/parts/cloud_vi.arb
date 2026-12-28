@@ -82,6 +82,7 @@
   "cloudNone": "Chưa có bài nào của tài khoản này trong Thư viện.",
   "cloudSafe": "Dữ liệu trên server không bị xoá.",
   "cloudDeleted": "Đã xoá “{name}”",
+  "cloudSessionLeft": "Có thể còn một phiên đăng nhập. Xem danh sách thiết bị của dịch vụ đó.",
   "cloudPick": "Chọn thư mục nhạc",
   "cloudCaption": "Hilody quét thư mục này và mọi thư mục con trên {name} vào Thư viện.",
   "cloudSkip": "Bỏ qua",

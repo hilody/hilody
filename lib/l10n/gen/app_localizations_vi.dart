@@ -15701,6 +15701,10 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get cloudSessionLeft =>
+      'Có thể còn một phiên đăng nhập. Xem danh sách thiết bị của dịch vụ đó.';
+
+  @override
   String get cloudPick => 'Chọn thư mục nhạc';
 
   @override
