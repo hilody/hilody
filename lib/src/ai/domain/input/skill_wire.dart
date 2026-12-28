@@ -6,7 +6,13 @@ import 'history_turns.dart';
 /// What a user turn's skill adds in front of its words. With [boundary] (the
 /// latest turn) the whole block between markers carrying it; without (older
 /// turns), or when there is no content, one line naming the skill.
-List<Map<String, Object?>> skillWireParts(SkillPart skill, {String? boundary}) {
+/// [toolNames] are the tools of the request when the skill narrows them (else
+/// null): the block ends by naming them, so the model does not claim others.
+List<Map<String, Object?>> skillWireParts(
+  SkillPart skill, {
+  String? boundary,
+  List<String>? toolNames,
+}) {
   final name = clipRunes(
     sanitizeText(skill.name).replaceAll(RegExp(r'["<>\]]'), ''),
     skillNameMaxChars,
@@ -20,6 +26,13 @@ List<Map<String, Object?>> skillWireParts(SkillPart skill, {String? boundary}) {
       for (final p in skill.content)
         if (p is TextPart) TextPart(_skillSafe(p.text)) else p,
     ]),
+    if (toolNames != null)
+      _text(
+        'Tools for this message: '
+        '${toolNames.isEmpty ? 'none' : toolNames.join(', ')}. '
+        'No other tool can run; if something needs one, say it is not '
+        'available.',
+      ),
     _text('</skill-$boundary>'),
   ];
 }

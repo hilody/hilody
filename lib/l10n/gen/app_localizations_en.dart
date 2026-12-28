@@ -12762,6 +12762,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiChatNewTitle => 'New conversation';
 
   @override
+  String get aiChatActionNewChat => 'New chat';
+
+  @override
   String get aiChatMenuTooltip => 'Chat options';
 
   @override
@@ -12824,6 +12827,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiChatGuideCloudAction => 'Open the AI plugin store';
+
+  @override
+  String get aiChatGuideCloudActionShort => 'Open store';
 
   @override
   String get aiChatGuideFoot =>
@@ -13314,6 +13320,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiChatCardReplayQueue => 'Play the old queue again';
+
+  @override
+  String get aiChatCardReplayQueueShort => 'Restore';
 
   @override
   String aiChatCardRetryIn(int seconds) {
@@ -14327,7 +14336,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiChatSourceErrStartFailed => 'Could not run the source';
 
   @override
-  String get aiChatSourceErrNotReady => 'The source is not ready';
+  String get aiChatSourceErrNotReady => 'This source can\'t be used now';
 
   @override
   String get aiChatSourceErrGeneric => 'Could not use the source';
@@ -14589,7 +14598,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get aiChatActionSendTrimmed => 'Send short';
+  String get aiChatActionSendTrimmed => 'Send shorter';
 
   @override
   String get aiChatActionResend => 'Send again';
@@ -16990,6 +16999,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String cloudDeleted(Object name) {
     return 'Deleted “$name”';
   }
+
+  @override
+  String get cloudSessionLeft =>
+      'A session may be left. Check the service’s list of devices.';
 
   @override
   String get cloudPick => 'Choose a music folder';

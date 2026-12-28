@@ -71,10 +71,16 @@ typedef _Content = ({
 ///
 /// A card with no × goes only when its reason does.
 class ChatNoticeCard extends ConsumerWidget {
-  const ChatNoticeCard({super.key});
+  const ChatNoticeCard({super.key, this.scroll});
+
+  /// Scrolls the card when it is cut short; the composer reads it.
+  final ScrollController? scroll;
 
   static const double _iconSize = 32;
   static const double _buttonPad = 14;
+
+  /// Share of the card's width a swipe must cover to close it.
+  static const double _swipeShare = 0.25;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -134,6 +140,28 @@ class ChatNoticeCard extends ConsumerWidget {
       actions: [?button, ?close],
     );
 
+    final shell = Material(
+      elevation: 3,
+      color: scheme.surfaceContainerHighest,
+      borderRadius: KRadius.lg,
+      // In a short window the card scrolls inside the room it has.
+      child: SingleChildScrollView(
+        controller: scroll,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              KSpace.x3,
+              KSpace.x2,
+              KSpace.x2,
+              KSpace.x2,
+            ),
+            child: Center(heightFactor: 1, child: card),
+          ),
+        ),
+      ),
+    );
+
     // A tap on the card is not one outside the field: the keyboard stays.
     return TextFieldTapRegion(
       child: TweenAnimationBuilder<double>(
@@ -163,30 +191,37 @@ class ChatNoticeCard extends ConsumerWidget {
           child: Semantics(
             container: true,
             liveRegion: true,
-            child: Material(
-              elevation: 3,
-              color: scheme.surfaceContainerHighest,
-              borderRadius: KRadius.lg,
-              // In a short window the card scrolls inside the room it has.
-              child: SingleChildScrollView(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 56),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      KSpace.x3,
-                      KSpace.x2,
-                      KSpace.x2,
-                      KSpace.x2,
-                    ),
-                    child: Center(heightFactor: 1, child: card),
-                  ),
-                ),
-              ),
-            ),
+            // A swipe does what × does; a card without one does not move.
+            child: content.dismissible
+                ? KSwipeActions.remove(
+                    label: l10n.aiChatNoticeDismiss,
+                    removeShare: _swipeShare,
+                    flingRemoves: true,
+                    onRemove: () => _swipedAway(context, ref, notice),
+                    child: shell,
+                  )
+                : shell,
           ),
         ),
       ),
     );
+  }
+
+  /// Lets the card slide out, then closes it. A newer reason that came
+  /// meanwhile stays, and the card springs back to show it.
+  Future<bool> _swipedAway(
+    BuildContext context,
+    WidgetRef ref,
+    ComposerNotice notice,
+  ) async {
+    if (!MediaQuery.disableAnimationsOf(context)) {
+      await Future<void>.delayed(KMotion.fast);
+    }
+    if (!context.mounted) return true;
+    final showing = ref.read(composerViewProvider).notice;
+    if (!identical(showing, notice)) return showing == null;
+    ref.read(composerSendNoticeProvider.notifier).clear();
+    return true;
   }
 
   _Content _content(

@@ -145,6 +145,41 @@ void main() {
     expect(find.byType(AiPromptEditorPage, skipOffstage: false), findsNothing);
   });
 
+  for (final fails in [false, true]) {
+    testWidgets('a jump while a save that ${fails ? 'fails' : 'works'} runs', (
+      tester,
+    ) async {
+      final store = _GatedStore();
+      final h = await openAiSettings(
+        tester,
+        location: SettingsPaths.aiPrompt(0),
+        size: const Size(400, 4000),
+        store: store,
+      );
+      await _makeDirty(tester);
+      store.gate = Completer<void>();
+      await tester.tap(find.widgetWithText(KModalButton, 'Save'));
+      await tester.pump();
+      h.router.go(SettingsPaths.root);
+      await tester.pumpAndSettle();
+      expect(find.text('Discard changes?'), findsNothing);
+      expect(_top(h), SettingsPaths.aiPrompt(0));
+
+      if (!fails) {
+        store.gate!.complete();
+        await tester.pumpAndSettle();
+        expect(find.byType(AiPromptEditorPage), findsNothing);
+        expect(find.byType(AiPromptsPage), findsOneWidget);
+        return;
+      }
+      store.gate!.completeError(Exception('disk'));
+      await tester.pumpAndSettle();
+      h.router.go(SettingsPaths.root);
+      await tester.pumpAndSettle();
+      expect(find.text('Discard changes?'), findsOneWidget);
+    });
+  }
+
   testWidgets('saving an edited prompt leaves without asking to discard', (
     tester,
   ) async {
