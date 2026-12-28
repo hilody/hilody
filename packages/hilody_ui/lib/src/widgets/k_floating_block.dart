@@ -32,7 +32,7 @@ class KFloatingBlock extends StatelessWidget {
   /// How much of the cover's colour a [tint] shows: lighter than Now Playing
   /// (1), as a small block between flat surfaces looks heavier than a page.
   /// Whatever continues the block's ground (the panel's veil) uses it too.
-  static const double tintStrength = 0.35;
+  static const double tintStrength = 0.5;
 
   /// Opacity of the shadow colour.
   static const double shadowAlpha = 0.16;
