@@ -79,6 +79,7 @@ class CloudSyncController implements AccountSync {
     required this.network,
     required this.interval,
     required this.maintenance,
+    this.coverThumbnails,
     DateTime Function()? now,
   }) : accounts = CloudAccountsQuery(db),
        _now = now ?? DateTime.now;
@@ -91,6 +92,14 @@ class CloudSyncController implements AccountSync {
   final CloudNetwork Function() network;
   final Duration Function() interval;
   final Future<void> Function() maintenance;
+
+  /// After a pass: the pictures of a source for the songs whose file has none.
+  final Future<void> Function(
+    int sourceId,
+    StorageProvider provider,
+    CancelToken cancel,
+  )?
+  coverThumbnails;
   final DateTime Function() _now;
   final _sessions = <String, _Session>{};
   final _changes = StreamController<String>.broadcast();
@@ -499,6 +508,8 @@ class CloudSyncController implements AccountSync {
               lastSyncAt: latest.mount.lastScanAt,
             ),
           );
+          // After the status: songs are complete without their pictures.
+          await coverThumbnails?.call(src.id, provider, cancel);
         }
       } on SourceError catch (error) {
         if (!stopped() && !(s.paused && cancel.isCancelled)) {

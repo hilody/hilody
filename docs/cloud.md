@@ -507,6 +507,10 @@ For a source with `CloudSourceTraits.loginInKeyring`; Subsonic and WebDAV keep
   cover pass is due (a picture in the file then replaces it),
   `cloudThumbnailAsked` after. A source without the mark is never asked about a
   song there: a WebDAV `fetchCover` of a song reads the whole file.
+  After each sync pass, Library songs that were read and have no picture are
+  asked too, four at a time (`loadMissingListed`), so songs read earlier get one
+  without a new tag read; a refused request (rate limit, network) ends the pass
+  and the next one goes on. It runs only when the sync may use the network.
 - **`CloudLyrics` (`lib/src/library/domain/cloud/cloud_lyrics.dart`, `cloud_lyrics_impl.dart`):**
   `CloudLyricsImpl` (`cloudLyricsServiceProvider` -> `cloudLyricsProvider`) calls
   `StorageProvider.fetchLyrics` (Subsonic or WebDAV `.lrc`), keeps 512-entry

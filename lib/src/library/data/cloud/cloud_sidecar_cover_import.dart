@@ -149,4 +149,46 @@ class CloudSidecarCoverImport {
       updates: {db.tracks},
     );
   }
+
+  /// [loadListed] for the Library songs whose file was read and holds no
+  /// picture. Stops at the first answer the source refuses (a rate limit, the
+  /// network): the next pass goes on with the rest.
+  Future<void> loadMissingListed(
+    int sourceId,
+    ThumbnailProvider provider,
+    CancelToken cancel,
+  ) async {
+    final rows = await db
+        .customSelect(
+          'SELECT locator FROM tracks WHERE source_id = ? '
+          'AND cover_key IS NULL AND cover_scan_version = ? '
+          'AND tags_version >= ? '
+          "AND (status = 'present' OR (status = 'remote' AND in_library = 1)) "
+          'ORDER BY id',
+          variables: [
+            Variable(sourceId),
+            Variable(cloudCoverVersion),
+            Variable(cloudTagsVersion),
+          ],
+        )
+        .get();
+    var next = 0;
+    var refused = false;
+    Future<void> worker() async {
+      while (!refused && !cancel.isCancelled && next < rows.length) {
+        final locator = rows[next++].read<String>('locator');
+        try {
+          await loadListed(sourceId, locator, provider, cancel);
+        } on SourceError catch (e) {
+          refused = true;
+          _log.fine('listed cover pass stopped (${e.kind.name})');
+        } on Exception catch (e) {
+          _log.warning('listed cover import failed (${e.runtimeType})');
+        }
+      }
+    }
+
+    // Together, so that the source can read their messages in one request.
+    await Future.wait([for (var i = 0; i < 4; i++) worker()]);
+  }
 }
