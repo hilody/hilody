@@ -244,6 +244,13 @@ void main() {
     expect(warned, isEmpty);
   });
 
+  test('a scene draws no bouncing words and no ball', () {
+    final (spec, warned) = _read(_scene({'reveal': 'bounce', 'ball': 'dot'}));
+    expect(spec!.scene, isNotNull);
+    expect(spec.list, isNull);
+    expect(warned, unorderedEquals(['lyrics.reveal', 'lyrics.ball']));
+  });
+
   test('tileHeight keeps 240 to 480 and clamps outside it', () {
     for (final (raw, kept, warns) in [
       (240, 240.0, false),
@@ -562,6 +569,94 @@ void main() {
         expect(read.pictures, isEmpty);
         expect(read.texture, isNull);
       }
+    });
+
+    test('the ball of bouncing words is a dot or a picture', () {
+      for (final (block, image, path)
+          in <(Map<String, Object?>, String?, String?)>[
+            ({'reveal': 'bounce'}, null, null),
+            ({'reveal': 'bounce', 'ball': 'dot'}, null, null),
+            (
+              {
+                'reveal': 'bounce',
+                'ball': {'image': 'assets/a.png'},
+              },
+              'assets/a.png',
+              null,
+            ),
+            ({'reveal': 'bounce', 'ball': 'star'}, null, 'lyrics.ball'),
+            ({'ball': 'dot'}, null, 'lyrics.ball'),
+            (
+              {
+                'ball': {'image': 'assets/a.png'},
+              },
+              null,
+              'lyrics.ball',
+            ),
+          ]) {
+        final (spec, warnings) = listed(block);
+        expect(spec.list!.ballImage, image, reason: '$block');
+        expect(
+          [for (final w in warnings) w.path],
+          path == null ? isEmpty : [path],
+          reason: '$block',
+        );
+      }
+      expect(listed({'reveal': 'bounce'}).$1.list!.reveal, LyricsReveal.bounce);
+      expect(
+        listed({'ball': 'dot'}).$2.single.problem,
+        SkinWarningProblem.wrongCombination,
+      );
+    });
+
+    test('the primary of a bouncing skin also reads on the line colour', () {
+      Map<String, Object?> block(String reveal) => {
+        'reveal': reveal,
+        'colors': {
+          'background': '#000000',
+          'text': '#ffffff',
+          'line': '#505050',
+          'primary': '#888888',
+        },
+      };
+      expect(listed(block('sweep')).$2, isEmpty);
+      final (spec, warnings) = listed(block('bounce'));
+      expect([for (final w in warnings) w.path], ['lyrics.colors.primary']);
+      expect(spec.list!.light!.primary, isNull);
+    });
+
+    test('a ground that names no colour is warned of as a wrong one is', () {
+      for (final background in <Object?>[const <Object>[], null]) {
+        final (spec, warnings) = listed({
+          'colors': {'background': background, 'text': '#ffffff'},
+        });
+        expect(spec.list!.light, isNull, reason: '$background');
+        expect(
+          [for (final w in warnings) (w.path, w.problem)],
+          [('lyrics.colors.background', SkinWarningProblem.invalidColor)],
+          reason: '$background',
+        );
+      }
+    });
+
+    test('a ball picture is at most 96 pixels a side', () {
+      final (spec, _) = listed({
+        'reveal': 'bounce',
+        'ball': {'image': 'assets/a.png'},
+      });
+      const part = LyricsSkinPart(kinds: {LyricsSkinKind.list});
+      expect(part.assetsOf(spec), {'assets/a.png'});
+      part.checkAssets(spec, {'a.png': _png(96, 96)});
+      expect(
+        () => part.checkAssets(spec, {'a.png': _png(97, 16)}),
+        throwsA(
+          isA<PackageProblemError>().having(
+            (e) => '${e.problem}',
+            'where and why',
+            'InvalidAsset(assets/a.png, side, 97x16)',
+          ),
+        ),
+      );
     });
 
     test('typed words start at the left', () {

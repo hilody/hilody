@@ -108,6 +108,20 @@ class KSweepCaret {
   final void Function(RenderBox sweep, Rect cell) moved;
 }
 
+/// Where something can stand on the word of a span of a [KTextSweep], in the
+/// coordinates of [sweep]: [box] the row height of its first piece, [size] the
+/// size of the letters, [baseline] and [top] the line they stand on and the
+/// height to stand at; [high] letters fill their box (accents, Chinese,
+/// Japanese, Arabic).
+typedef KSweepPlace = ({
+  RenderBox sweep,
+  Rect box,
+  double size,
+  double baseline,
+  double top,
+  bool high,
+});
+
 /// Dims what [position] has not reached yet in the text [child] already draws:
 /// [child] (a [Text] or a [KRubyText]) lays out and paints as always, so
 /// wrapping, "…", ruby and semantics stay its own.
@@ -153,6 +167,29 @@ class KTextSweep extends StatefulWidget {
   /// Drawn only with a [position].
   final KSweepMark? mark;
   final Widget child;
+
+  /// The place of span [span] of the first sweep below [root], or of [root]
+  /// itself; null without one, or before the text is laid out. It does not
+  /// have to have been swept. With [pill] the word wears the ground of a
+  /// [KSweepMark], which reaches higher than its letters.
+  static KSweepPlace? placeOf(
+    RenderObject root,
+    int span, {
+    bool pill = false,
+  }) {
+    _RenderSweep? found;
+    void find(RenderObject object) {
+      if (found != null) return;
+      if (object is _RenderSweep) {
+        found = object;
+      } else {
+        object.visitChildren(find);
+      }
+    }
+
+    find(root);
+    return found?.place(span, pill);
+  }
 
   @override
   State<KTextSweep> createState() => _KTextSweepState();
@@ -828,12 +865,21 @@ class _RenderSweep extends RenderProxyBox {
       for (final boxes in found)
         boxes.fold(0.0, (sum, box) => sum + box.$1.width),
     ];
+    _ascent = 0;
     final mark = _mark;
     if (mark == null || rows.isEmpty) {
       _words = const [];
       return;
     }
     final plain = paragraph.text.toPlainText(includeSemanticsLabels: false);
+    _measureLetters(paragraph, plain);
+    _words = [
+      for (final word in mark.words)
+        _wordBox(word, plain, boxesOf, rows, edges),
+    ];
+  }
+
+  void _measureLetters(RenderParagraph paragraph, String plain) {
     // The words may be set on a span inside the root, which keeps the size of
     // the theme.
     double? lettered;
@@ -850,12 +896,42 @@ class _RenderSweep extends RenderProxyBox {
           BoxConstraints(maxWidth: paragraph.size.width),
           TextBaseline.alphabetic,
         ) ??
-        fontSize;
+        paragraph.textScaler.scale(
+          paragraph.text.style?.fontSize ?? kDefaultFontSize,
+        );
     _high = _tall.hasMatch(plain);
-    _words = [
-      for (final word in mark.words)
-        _wordBox(word, plain, boxesOf, rows, edges),
-    ];
+  }
+
+  KSweepPlace? place(int span, bool pill) {
+    final paragraph = hasSize ? _paragraphIn(child) : null;
+    if (paragraph == null || !paragraph.hasSize) return null;
+    if (_boxes == null || _align != paragraph.textAlign) _measure(paragraph);
+    if (span >= _boxes!.length) return null;
+    // A time of marks alone has no box of its own: the letter before it has.
+    var at = span;
+    while (at > 0 && _boxes![at].isEmpty) {
+      at--;
+    }
+    final boxes = _boxes![at];
+    if (boxes.isEmpty) return null;
+    final plain = paragraph.text.toPlainText(includeSemanticsLabels: false);
+    if (_ascent == 0) _measureLetters(paragraph, plain);
+    final box = boxes.first.text;
+    final baseline = box.top + _ascent;
+    // Readings stand above the letters: the top of the row, for every word.
+    final read = _ruby.isNotEmpty && plain.contains('\uFFFC');
+    var top = read ? box.top : baseline - _size * (_high ? .93 : .705);
+    if (pill && !read) {
+      top = math.min(top, baseline - _size * (_high ? 1 : .86));
+    }
+    return (
+      sweep: this,
+      box: box,
+      size: _size,
+      baseline: baseline,
+      top: top,
+      high: _high,
+    );
   }
 
   _WordBox _wordBox(

@@ -524,7 +524,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
         reading != null && reading.byText.values.any((r) => r.hasText);
     final centered = widget.align == LyricsAlign.center;
     _estimatedLine =
-        scaler.scale(widget.lineSize * _look.wordScale) * 1.3 +
+        scaler.scale(widget.lineSize * _look.wordScale) * _look.rowHeight +
         _look.rowExtra(scaler, centered: centered) +
         (hasReadingRuby
             ? scaler.scale(widget.lineSize * readingSize.rubyScale)

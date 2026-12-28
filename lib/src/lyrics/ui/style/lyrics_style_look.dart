@@ -383,6 +383,23 @@ abstract class LyricsStyleLook {
   bool get deckHidesSung => false;
   bool get deckHidesNext => false;
 
+  /// A ball bounces over the sung line of those words.
+  bool get deckBounces => false;
+
+  /// [child], the sung words of line [index] there, with what the style draws
+  /// on them by [clock] (null: nothing), [accent] being their colour.
+  Widget deckSung(
+    BuildContext context, {
+    required int index,
+    required ValueListenable<Duration>? clock,
+    required Color accent,
+    required Widget child,
+  }) => child;
+
+  /// A stretch the clock of those words also runs over for line [index], whose
+  /// word times span [words]; null: that of the words alone.
+  LyricRange? deckSpan(int index, LyricRange? words) => null;
+
   /// The alignment changes the shape of the rows, not only of their text.
   bool get shapedByAlign => false;
 
@@ -411,6 +428,12 @@ abstract class LyricsStyleLook {
 
   /// Size of the words, against the line size.
   double get wordScale => 1;
+
+  /// Line height of the words.
+  double get rowHeight => 1.3;
+
+  /// Each word lights whole as it is reached, instead of filling.
+  bool get lightsWholeWords => false;
 
   /// The words take no more width than they need.
   bool get hugsWords => false;

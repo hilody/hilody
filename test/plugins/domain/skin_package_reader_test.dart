@@ -679,5 +679,26 @@ void main() {
         expect((_refused(code(picture)) as InvalidAsset).reason, 'side');
       }
     });
+
+    test('the picture of a ball is kept, and refused over 96 pixels', () {
+      Uint8List bounce(Uint8List picture) {
+        final json = _skinJson({
+          'lyrics': {
+            'kind': 'list',
+            'reveal': 'bounce',
+            'ball': {'image': 'assets/ball.png'},
+          },
+          'preview': <String, Object?>{},
+        })..remove('seekbar');
+        return buildZip({
+          'skin.json': jsonEncode(json),
+          'assets/ball.png': picture,
+        });
+      }
+
+      expect(_ok(bounce(pngBytes(96, 96))).assets.keys, ['ball.png']);
+      final refused = _refused(bounce(pngBytes(97, 16))) as InvalidAsset;
+      expect((refused.detail, refused.reason), ('assets/ball.png', 'side'));
+    });
   });
 }

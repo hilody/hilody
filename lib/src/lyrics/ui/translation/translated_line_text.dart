@@ -26,7 +26,11 @@ class LineRoll {
     this.most = const {},
     this.onRolls,
     this.rule = true,
+    this.wordsToTop = false,
   });
+
+  /// The sung row of the words stands first, not after the row before it.
+  final bool wordsToTop;
 
   /// Whether a line in a bubble keeps the rule over its translation.
   final bool rule;
@@ -258,14 +262,7 @@ class TranslatedLineText extends StatelessWidget {
       duration: duration,
       curve: curve,
       builder: (context, color, _) =>
-          _swept(
-            ruby(color),
-            words,
-            rubySpans,
-            reached,
-            behind,
-            _mark(words),
-          ),
+          _swept(ruby(color), words, rubySpans, reached, behind, _mark(words)),
     );
   }
 
@@ -352,6 +349,7 @@ class TranslatedLineText extends StatelessWidget {
         size: size,
         family: style.fontFamily,
         most: roll.most[kind],
+        toTop: kind == KRollKind.words && roll.wordsToTop,
         sung: (rows) {
           final at = sweep?.position == null ? null : marks?.value;
           return at == null ? (roll.passed * rows).floor() : (at / row).floor();
