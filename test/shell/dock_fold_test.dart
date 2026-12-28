@@ -107,7 +107,14 @@ void main() {
     expect(_called(tester).folded, isTrue);
     // Built again while it still waits: that is no new call.
     tester
-        .element(find.byType(ValueListenableBuilder<bool>).first)
+        .element(
+          find
+              .ancestor(
+                of: find.byType(DockFold),
+                matching: find.byType(ValueListenableBuilder<bool>),
+              )
+              .first,
+        )
         .markNeedsBuild();
     await tester.pumpAndSettle();
     expect(_called(tester).folded, isTrue);
