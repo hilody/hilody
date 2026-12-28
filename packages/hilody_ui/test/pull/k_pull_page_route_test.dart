@@ -349,6 +349,25 @@ void main() {
     }
   }
 
+  testWidgets('a slow first frame skips nothing of the way in or out', (
+    t,
+  ) async {
+    const slow = Duration(milliseconds: 130);
+    final f = _Fixture(t);
+    await f.open(settle: false);
+    await t.pump(slow);
+    expect(f.animation.value, inExclusiveRange(0, 0.1));
+    await t.pumpAndSettle();
+    expect(f.animation.value, 1);
+
+    f.nav.currentState!.pop();
+    await t.pump();
+    await t.pump(slow);
+    expect(f.animation.value, inExclusiveRange(0.9, 1));
+    await t.pumpAndSettle();
+    expect(find.byKey(_page), findsNothing);
+  });
+
   testWidgets('resting content outside pull areas stays still', (t) async {
     final f = _Fixture(t);
     await f.open();
