@@ -227,7 +227,7 @@ void main() {
     await _pumpPlaying(tester);
     await _expectStill(tester);
     expect(_turn(tester), 0);
-||||||| fe66b5014
+  });
 
   testWidgets('the rest of the ring stands out from the pill', (tester) async {
     await _pumpStill(tester, _bubble([]));
