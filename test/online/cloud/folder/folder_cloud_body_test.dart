@@ -20,6 +20,7 @@ import 'package:hilody/src/online/ui/cloud/folder/folder_cloud_row.dart';
 import 'package:hilody/src/online/ui/cloud/page/cloud_page_states.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/cloud_lock.dart';
@@ -29,6 +30,33 @@ import '../../../support/cloud_kinds.dart';
 import 'folder_cloud_test_support.dart';
 
 void main() {
+  testWidgets('a browse that fails is logged by kind and pause, nothing else', (
+    tester,
+  ) async {
+    final lines = <String>[];
+    final logs = Logger.root.onRecord.listen(
+      (record) => lines.add('${record.loggerName}: ${record.message}'),
+    );
+    addTearDown(logs.cancel);
+    await pumpFolderCloudPage(
+      tester,
+      adapters: {
+        'dav-1': FakeFolderBrowse(
+          onLevel: (folderId, pageToken, cancel) async => const Err(
+            SourceError(
+              SourceErrorKind.rateLimited,
+              retryAfter: Duration(seconds: 24),
+            ),
+          ),
+        ),
+      },
+    );
+
+    expect(lines.where((line) => line.startsWith('cloud.browse')), [
+      'cloud.browse: browse failed: rateLimited, wait 24 s',
+    ]);
+  });
+
   for (final shell in [
     (name: 'mobile', width: 412.0),
     (name: 'desktop', width: 1300.0),
