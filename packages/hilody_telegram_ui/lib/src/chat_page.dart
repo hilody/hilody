@@ -1,3 +1,4 @@
+import 'package:hilody_telegram/hilody_telegram.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,19 +6,56 @@ import 'flows.dart';
 import 'parts.dart';
 import 'strings.dart';
 
-/// What the chat flow has to say: too long without a Start, or a failure.
-Widget? _band(BotStrings s, ChatFlow flow) => switch (flow.state) {
-  ChatState.slow => Padding(
+/// What the chat flow has to say: who wrote without the code, too long without
+/// a Start, or a failure.
+Widget? _band(BotStrings s, ChatFlow flow) {
+  if (flow.asked case final writer?) return _ask(s, flow, writer);
+  return switch (flow.state) {
+    ChatState.slow => Padding(
+      padding: const EdgeInsets.only(bottom: KSpace.x3),
+      child: KInlineNotice(
+        icon: KIcons.duration,
+        title: s.noStartTitle,
+        message: s.noStartBody,
+      ),
+    ),
+    ChatState.failed when flow.error != null => ErrorBand.source(
+      s,
+      flow.error!,
+    ),
+    _ => null,
+  };
+}
+
+/// The name is whatever its holder typed, so the username goes with it, and
+/// both are drawn as plain text.
+Widget _ask(BotStrings s, ChatFlow flow, TgUser writer) {
+  final handle = switch (writer.username) {
+    final username? when username.isNotEmpty => '@$username',
+    _ => null,
+  };
+  final name = writer.name.isNotEmpty ? writer.name : handle;
+  return Padding(
     padding: const EdgeInsets.only(bottom: KSpace.x3),
     child: KInlineNotice(
-      icon: KIcons.duration,
-      title: s.noStartTitle,
-      message: s.noStartBody,
+      icon: KIcons.account,
+      title: s.askTitle,
+      message: s.askBody(
+        name == null
+            ? s.nameless
+            : writer.name.isNotEmpty && handle != null
+            ? '$name ($handle)'
+            : name,
+      ),
+      emphasis: name,
+      actionLabel: s.itsMe,
+      onAction: flow.confirm,
+      prominentAction: true,
+      secondaryActionLabel: s.notMe,
+      onSecondaryAction: flow.decline,
     ),
-  ),
-  ChatState.failed when flow.error != null => ErrorBand.source(s, flow.error!),
-  _ => null,
-};
+  );
+}
 
 class _Waiting extends StatelessWidget {
   const _Waiting();

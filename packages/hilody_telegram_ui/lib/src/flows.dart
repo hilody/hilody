@@ -317,6 +317,49 @@ class ChatFlow extends _Flow {
   Completer<Uri?>? _link;
   Timer? _slow;
 
+  /// Who wrote to the bot without the code and is asked about now. It stays the
+  /// same person until [confirm] or [decline].
+  TgUser? asked;
+  List<TgUser> _writers = const [];
+  final _declined = <int>{};
+
+  /// Names the owner in the wait that runs; null once one was named.
+  void Function(TgUser writer)? _accept;
+
+  /// [asked] says it is them.
+  void confirm() {
+    final writer = asked;
+    final accept = _accept;
+    if (writer == null || accept == null) return;
+    _accept = null;
+    asked = null;
+    // Somebody was seen: no "no Start yet" while the folder is added.
+    _slow?.cancel();
+    state = ChatState.waiting;
+    accept(writer);
+    _changed();
+  }
+
+  /// [asked] says it is somebody else: they are not asked about again.
+  void decline() {
+    final writer = asked;
+    if (writer == null) return;
+    _declined.add(writer.id);
+    asked = null;
+    _ask();
+    _changed();
+  }
+
+  void _ask() =>
+      asked ??= _writers.where((w) => !_declined.contains(w.id)).firstOrNull;
+
+  void _forgetWriters() {
+    asked = null;
+    _accept = null;
+    _writers = const [];
+    _declined.clear();
+  }
+
   Future<void> openBot() => _once(() async {
     final url = await _linkOfRun();
     if (url != null) await app.openLink(url);
@@ -358,11 +401,22 @@ class ChatFlow extends _Flow {
       links,
       stop,
     ) async {
-      switch (await links.linkOwner(cancel: stop)) {
+      final linked = await links.linkOwner(
+        onWriters: (writers) {
+          // Of a wait that was given up, or after the owner was named.
+          if (cancel.isCancelled || _disposed || _accept == null) return;
+          _writers = writers;
+          _ask();
+          _changed();
+        },
+        cancel: stop,
+      );
+      switch (linked) {
         case Err(:final error):
           return Err(error);
         case Ok(:final value):
           _bot = value.url.pathSegments.first;
+          _accept = value.accept;
           if (!stop.isCancelled) link.complete(value.url);
           return value.owner;
       }
@@ -372,6 +426,7 @@ class ChatFlow extends _Flow {
     if (cancel.isCancelled || _disposed) return;
     _slow?.cancel();
     _link = null;
+    _forgetWriters();
     switch (result) {
       case Ok(:final value):
         try {
@@ -395,6 +450,7 @@ class ChatFlow extends _Flow {
     _cancel?.cancel();
     _slow?.cancel();
     _link = null;
+    _forgetWriters();
     if (state != ChatState.done) state = ChatState.idle;
   }
 
