@@ -809,7 +809,7 @@ BrowsedFile _toBrowsedFile(CloudSongItem item, _ScannedTrack? scanned) {
       title: title,
       artist: scanned.artist,
       durationMs: scanned.wrongLength
-          ? item.listedDuration?.inMilliseconds ?? scanned.durationMs
+          ? item.listedDuration?.inMilliseconds
           : scanned.durationMs,
       coverKey: scanned.coverKey,
       hasReadTags: scanned.hasReadTags,

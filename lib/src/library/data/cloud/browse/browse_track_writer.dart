@@ -474,7 +474,7 @@ class BrowseTrackWriter {
     final promoteToPresent = <int>[];
     final promoteToRemote = <int>[];
     final clearGone = <int>[];
-    final lengthFixes = <(int, int)>[];
+    final lengthFixes = <(int, int?)>[];
     final newPresent = <CloudSongItem>[];
     final newRemote = <CloudSongItem>[];
     final missingCoverItems = <CloudSongItem>[];
@@ -526,8 +526,9 @@ class BrowseTrackWriter {
           clearGone.add(row.id);
         }
         final listed = item.listedDuration?.inMilliseconds ?? 0;
-        if (!willBePresent && row.wrongLength && listed > 0) {
-          lengthFixes.add((row.id, listed));
+        if (!willBePresent && row.wrongLength) {
+          // Without one, the player stores the length it measures.
+          lengthFixes.add((row.id, listed > 0 ? listed : null));
         }
         if (row.coverKey == null) {
           enqueueMissingCover(item);
@@ -625,10 +626,12 @@ class BrowseTrackWriter {
     await _promoteExisting(promoteToPresent, TrackStatus.present, now);
     await _promoteExisting(promoteToRemote, TrackStatus.remote, now);
     await _clearCloudGone(clearGone, now);
-    // The bitrate came from the wrong length; without it the row is not stale.
+    // The bitrate came from the wrong length. Below version 5 the tags are read
+    // again once the song is saved to the Library.
     for (final (id, durationMs) in lengthFixes) {
       await _db.customUpdate(
-        'UPDATE tracks SET duration_ms = ?, bitrate = NULL, updated_at = ? '
+        'UPDATE tracks SET duration_ms = ?, bitrate = NULL, tags_version = 4, '
+        'updated_at = ? '
         'WHERE id = ?',
         variables: [Variable(durationMs), Variable(now), Variable(id)],
         updates: {_db.tracks},

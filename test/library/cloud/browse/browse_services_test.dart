@@ -3085,12 +3085,18 @@ void main() {
           );
           // Not listed: the account may no longer see it.
           expect((await find('quen')).files, isEmpty);
+          await db.customStatement(
+            'UPDATE tracks SET tags_version = 5, bitrate = 9000, '
+            "duration_ms = 700 WHERE locator = 'Pop/quen hidden.mp3'",
+          );
 
           await service.level('dav-1', folderId: 'Pop', cancel: CancelToken());
           expect(
             names((await find('quen')).files),
             unorderedEquals(['Pop/quen hidden.mp3', 'Pop/quen remote.mp3']),
           );
+          // A broken length is left out, never shown as 0:00.
+          expect((await find('quen hidden')).files.single.durationMs, isNull);
 
           failure = SourceErrorKind.notFound;
           await service.level(

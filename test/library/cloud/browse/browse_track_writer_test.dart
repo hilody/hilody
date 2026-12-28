@@ -376,24 +376,32 @@ void main() {
             [name, webDavSourceId, '$name.mp3', '$name.mp3', inLibrary],
           );
       await row('out', inLibrary: 0);
+      await row('unlisted', inLibrary: 0);
       await row('in', inLibrary: 1);
 
       await writer.ensureTrack(webDavUid, [
-        for (final name in ['out', 'in'])
+        for (final name in ['out', 'unlisted', 'in'])
           CloudSongItem(
             accountUid: webDavUid,
             locator: '$name.mp3',
             relPath: '$name.mp3',
-            listedDuration: const Duration(seconds: 200),
+            listedDuration: name == 'unlisted'
+                ? null
+                : const Duration(seconds: 200),
           ),
       ]);
 
+      // Version 4: read again once saved. No length: the player stores its own.
       expect(
         {
           for (final t in await allTracks())
-            t.locator: (t.durationMs, t.bitrate),
+            t.locator: (t.durationMs, t.bitrate, t.tagsVersion),
         },
-        {'out.mp3': (200000, null), 'in.mp3': (1000, 9000)},
+        {
+          'out.mp3': (200000, null, 4),
+          'unlisted.mp3': (null, null, 4),
+          'in.mp3': (1000, 9000, 5),
+        },
       );
     });
 
