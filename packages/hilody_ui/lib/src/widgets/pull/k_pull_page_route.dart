@@ -428,8 +428,8 @@ class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
         final left = leftAt <= rest
             ? 0.0
             : ((value - rest) / (leftAt - rest)).clamp(0.0, 1.0);
-        m = 1 - left;
-        gapFrom = (1 - leftAt) * size.height;
+        m = (1 - left) * 0.95;
+        
         top = lerpDouble(gapFrom, place.top, m)!;
       } else if (_growing) {
         final leftAt = _leftAt;
@@ -455,6 +455,7 @@ class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
           else
             const SizedBox.shrink(),
           KMorphFrame(
+            key: ValueKey(into == null),
             size: size,
             place: place,
             top: top,

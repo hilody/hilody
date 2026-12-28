@@ -28,7 +28,7 @@ import 'minimised_look.dart';
     end: (ltr ? inset.right : inset.left) + dockSideMargin,
     bottom:
         dockBottomGap(Theme.of(context).platform, inset.bottom) +
-        (inRow ? (KLayout.bottomBar - dockButton) / 2 : 0),
+        (inRow ? 0 : 0),
   );
 }
 
