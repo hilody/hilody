@@ -338,6 +338,40 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
   });
 
+  testWidgets('a name that timed out in a folded dock does not come back', (
+    tester,
+  ) async {
+    final c = await pumpHilodyApp(
+      tester,
+      width: 400,
+      extensions: const [StatefulNav(), AiExtension()],
+      overrides: [
+        ...chatUiOverrides(session: FakeChatSession()),
+        chatHostOverride,
+        hasCurrentTrackProvider.overrideWith((ref) => true),
+      ],
+    );
+    final name = find.descendant(
+      of: find.byType(MinimisedButton),
+      matching: find.byType(Text),
+    );
+    c.read(chatPlaceProvider.notifier).leaveBehind();
+    _session(c).setTurn(TurnState.streaming);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(name, findsOneWidget);
+
+    await tester.dragFrom(const Offset(200, 300), const Offset(0, -200));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(seconds: 3));
+    await tester.dragFrom(const Offset(200, 300), const Offset(0, 200));
+    await tester.pump();
+    expect(name, findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 6));
+  });
+
   testWidgets('streaming rebuilds neither shell, dock nor button; a status '
       'only the button', (tester) async {
     final rig = await _lone(tester);

@@ -242,12 +242,16 @@ class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
                 widthFactor: 1,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: _nameWidth),
-                  child: AnimatedSwitcher(
-                    duration: KMotion.fast,
-                    child: named == null
-                        ? const SizedBox.shrink()
-                        : _Name(named.text),
-                  ),
+                  // Unseen, the fade stands still and would show a timed out
+                  // name again: there is none then.
+                  child: TickerMode.valuesOf(context).enabled
+                      ? AnimatedSwitcher(
+                          duration: KMotion.fast,
+                          child: named == null
+                              ? const SizedBox.shrink()
+                              : _Name(named.text),
+                        )
+                      : const SizedBox.shrink(),
                 ),
               ),
             ),
