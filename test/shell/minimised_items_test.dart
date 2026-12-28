@@ -1,4 +1,3 @@
-import 'package:flutter/widgets.dart' show TextEditingValue;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
@@ -79,7 +78,9 @@ void main() {
     rig.setPage(_page());
     await rig.settle();
     expect(rig.kinds, [_web]);
+    // ignore: deprecated_member_use -- riverpod 3.5 has no `.exist` yet
     expect(rig.container.exists(chatSessionProvider), isFalse);
+    // ignore: deprecated_member_use -- riverpod 3.5 has no `.exist` yet
     expect(rig.container.exists(chatMessagesProvider(1)), isFalse);
   });
 
