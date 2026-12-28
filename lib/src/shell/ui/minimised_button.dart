@@ -91,7 +91,7 @@ class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
               child: KContextRegion(
                 // The button's own hold opens them, with its buzz.
                 longPressOpens: false,
-                onOpen: (_) => _showCards(),
+                onOpen: (_) {},
                 child: KFloatingBlock(
                   borderRadius: KRadius.full,
                   child: KIconButton(

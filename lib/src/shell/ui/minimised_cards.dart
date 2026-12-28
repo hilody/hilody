@@ -17,7 +17,6 @@ void showMinimisedCards(
   BuildContext context, {
   required FocusNode returnFocus,
 }) {
-  if (ModalRoute.of(context)?.isCurrent == false) return;
   // Taken now: the cards' route is not below the host in the tree.
   final host = WebPageHost.maybeOf(context);
   if (host == null) return;
@@ -33,14 +32,7 @@ void showMinimisedCards(
         FadeTransition(opacity: animation, child: child),
   );
   unawaited(
-    Navigator.of(context, rootNavigator: true).push(route).whenComplete(() {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (returnFocus.context?.mounted == true &&
-            returnFocus.canRequestFocus) {
-          returnFocus.requestFocus();
-        }
-      });
-    }),
+    Navigator.of(context, rootNavigator: true).push(route),
   );
 }
 
@@ -58,21 +50,11 @@ class _CardsState extends ConsumerState<_Cards> {
   var _items = const <MinimisedItem>[];
 
   ModalRoute<Object?>? _route;
-  Size? _window;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _route = ModalRoute.of(context);
-    final window = MediaQuery.sizeOf(context);
-    final before = _window;
-    _window = window;
-    // The button these came from moves or goes with the window.
-    if (before != null && before != window) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _leave();
-      });
-    }
   }
 
   /// Takes this route away, also from under a dialog.
@@ -80,7 +62,7 @@ class _CardsState extends ConsumerState<_Cards> {
     final route = _route;
     if (route == null || !route.isActive) return;
     final navigator = route.navigator!;
-    route.isCurrent ? navigator.pop() : navigator.removeRoute(route);
+    if (route.isCurrent) navigator.pop();
   }
 
   void _open() {
@@ -167,7 +149,6 @@ class _Card extends StatelessWidget {
     final close = l10n.pluginsWebClosePage;
     return KSwipeActions.remove(
       label: close,
-      flingRemoves: true,
       onRemove: () async {
         onClose();
         return true;
