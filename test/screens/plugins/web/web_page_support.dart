@@ -57,6 +57,20 @@ class FakeOpener implements LinkOpener {
   }
 }
 
+/// Where the page shrinks to in a test shell; a tap opens it again.
+class MinimisedPlace extends StatelessWidget {
+  const MinimisedPlace({super.key});
+
+  @override
+  Widget build(BuildContext context) => KMorphTarget(
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: WebPageHost.of(context).expand,
+      child: const SizedBox.square(dimension: 56),
+    ),
+  );
+}
+
 /// The page over a plain page under [WebPageHost], driven through the fake
 /// engine.
 class WebRig {
@@ -99,6 +113,7 @@ class WebRig {
     double width = 360,
     bool createView = true,
     bool canMinimise = false,
+    ValueChanged<WebPageItem?>? onChanged,
   }) async {
     tester.view.physicalSize = Size(width, 800);
     tester.view.devicePixelRatio = 1;
@@ -124,7 +139,7 @@ class WebRig {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: _app(textScale, canMinimise),
+        child: _app(textScale, canMinimise, onChanged),
       ),
     );
     await tester.tap(find.text('host page'));
@@ -134,7 +149,11 @@ class WebRig {
     await settle();
   }
 
-  Widget _app(double textScale, bool canMinimise) {
+  Widget _app(
+    double textScale,
+    bool canMinimise,
+    ValueChanged<WebPageItem?>? onChanged,
+  ) {
     final theme = buildHilodyTheme(brightness: Brightness.light);
     Widget scale(BuildContext context, Widget? child) => MediaQuery(
       data: MediaQuery.of(context)
@@ -160,11 +179,12 @@ class WebRig {
         ShellRoute(
           builder: (_, _, child) => WebPageHost(
             canMinimise: canMinimise,
+            onChanged: onChanged,
             child: canMinimise
                 ? Column(
                     children: [
                       Expanded(child: child),
-                      const KMorphStrip(),
+                      const MinimisedPlace(),
                     ],
                   )
                 : child,

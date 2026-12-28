@@ -99,6 +99,7 @@ void main() {
         expect(find.bySemanticsLabel('Pause, loading'), findsWidgets);
 
         await emit(tester, PlaybackLoading.none);
+        await tester.pump(KMotion.loadingHold);
         expect(
           tester.widget<KPlayButton>(find.byType(KPlayButton)).loading,
           false,
@@ -106,6 +107,47 @@ void main() {
         expect(find.bySemanticsLabel('Pause'), findsWidgets);
       },
     );
+
+    bool loadingDrawn(WidgetTester tester) =>
+        tester.widget<KPlayButton>(find.byType(KPlayButton)).loading;
+    const ms = Duration(milliseconds: 1);
+
+    testWidgets('a shown ring is held; the label does not', (tester) async {
+      await pump(tester, const Center(child: PlayPauseButton()));
+      await emit(tester, _openingShown);
+      await tester.pump(ms * 100);
+      await emit(tester, PlaybackLoading.none);
+      expect(loadingDrawn(tester), true);
+      expect(find.bySemanticsLabel('Pause, loading'), findsNothing);
+
+      // A second load inside the hold: no blink.
+      await emit(tester, _openingShown);
+      await emit(tester, PlaybackLoading.none);
+      expect(loadingDrawn(tester), true);
+
+      await tester.pump(KMotion.loadingHold - ms * 101);
+      expect(loadingDrawn(tester), true);
+      await tester.pump(ms);
+      await tester.pump();
+      expect(loadingDrawn(tester), false);
+    });
+
+    testWidgets('a long load ends with the sound, not later', (tester) async {
+      await pump(tester, const Center(child: PlayPauseButton()));
+      await emit(tester, _openingShown);
+      await tester.pump(KMotion.loadingHold * 2);
+      expect(loadingDrawn(tester), true);
+      await emit(tester, PlaybackLoading.none);
+      expect(loadingDrawn(tester), false);
+    });
+
+    testWidgets('a pause ends the hold at once', (tester) async {
+      final host = await pump(tester, const Center(child: PlayPauseButton()));
+      await emit(tester, _openingShown);
+      await emit(tester, PlaybackLoading.none);
+      await host.run(tester, host.h.c.pause);
+      expect(loadingDrawn(tester), false);
+    });
 
     testWidgets('a tap while loading pauses', (tester) async {
       final host = await pump(tester, const Center(child: PlayPauseButton()));
@@ -239,6 +281,10 @@ void main() {
       expect(find.text('4:00'), findsOneWidget);
 
       await emit(tester, PlaybackLoading.none);
+      // Held with the loading ring of the play button.
+      expect(find.text('Loading…'), findsOneWidget);
+      await tester.pump(KMotion.loadingHold);
+      await tester.pump();
       expect(find.text('FLAC'), findsOneWidget);
     });
   });

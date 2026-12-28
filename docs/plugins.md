@@ -450,17 +450,24 @@ of layout keeps the page. It runs one `WebViewSession`
 
 - **Minimise** (the phone layout, `canMinimise`; the shell decides, screens do
   not read the width): a pull down on the top bar, ⋮ › Thu nhỏ, 🧩 and a route
-  change behind the page shrink it into a strip in the dock
-  (`web_page_strip.dart`). The session stays; the page is paused once it has
+  change behind the page shrink it into a round button in the dock
+  (`shell/ui/minimised_button.dart`). The host reports the page to the shell
+  through `onChanged`. The session stays; the page is paused once it has
   shrunk and runs again as soon as it starts to open. Dialogs and downloads of
   the page are asked only while it is open or a new page first slides up, else
   refused. While minimised, Back ignores it, and no route is popped on its
   behalf. A render process that dies then ends the session but
-  keeps the strip ("Chạm để tải lại"): opening it loads the address in a new
-  session. From 1200 dp there is no strip: 🧩, a route change and a pull close
+  keeps the button ("Chạm để tải lại"): opening it loads the address in a new
+  session. From 1200 dp there is no button: 🧩, a route change and a pull close
   the page, and an already minimised one stays until the window is narrow again.
+- **The button** shows the page's name beside it for two seconds after the page
+  has shrunk (not with animations off or a screen reader). A tap opens the
+  page. A hold, the semantics action "Xem thẻ" and Shift+F10 / the Menu key open
+  a card over the app (`minimised_cards.dart`): a tap on it opens the page; ✕,
+  a swipe or a flick closes it, without asking. The cards leave by themselves
+  when nothing is left, and when the window changes size.
 - **One way out.** ✕, Back, a dead render process of an open page and a removed
-  plugin (and, without a strip, a pull down, 🧩 and a route change) all go
+  plugin (and, without a button, a pull down, 🧩 and a route change) all go
   through `_leave`: the page slides away, then
   `session.close()` runs, and only then does it leave the tree
   (the slide is waited for one second at most: under an
@@ -485,7 +492,7 @@ of layout keeps the page. It runs one `WebViewSession`
   reaches the page.
 - **Folding.** A finger going up 6 dp on the page folds the top bar to a 28 dp
   line with the host and slides the pill away; going down, a tap on the line, a
-  new load, an error, the keyboard and opening from the strip bring both back
+  new load, an error, the keyboard and opening from the button bring both back
   (`web_page_fold.dart`). It follows the finger, not the scroll position: the
   engine reports no scroll of an inner frame. Nothing folds while the address is
   edited, over an error, with the keyboard up or with a screen reader's
@@ -493,7 +500,7 @@ of layout keeps the page. It runs one `WebViewSession`
   it keeps the size it has under the folded bar and is moved down, and cut at
   the system bar, while the bar is in full.
 - **🧩** asks `linkTargetsProvider` once the committed address has stayed
-  300 ms. With a strip, `openOnlineLink` is called and the page shrinks over
+  300 ms. With a button, `openOnlineLink` is called and the page shrinks over
   it; without one the page is closed first.
 - **Clearing website data** closes the session, removes every site's data and
   opens a new session on the same address.
