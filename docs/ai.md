@@ -310,8 +310,10 @@ mixed library; a tool with required arguments has to declare them there.
   `<skill-{boundary} name="…">`, the content (text with `<data` and `<skill-`
   broken, values as `data` parts), `</skill-{boundary}>`, all as `text` and
   `data` parts. Older turns, and a skill with no content, send
-  `[Skill "…" was used for this message]`. Trimming measures the latest turn
-  with its block. A fixed sentence of the system prompt tells the model what
+  `[Skill "…" was used for this message]`. When the skill narrows the tools,
+  the block of the latest turn ends with one line naming the tools of the
+  request ("Tools for this message: a, b." or "none.") and saying no other can
+  run. Trimming measures the latest turn with its block. A fixed sentence of the system prompt tells the model what
   those markers are and that a skill changes no rule, mode or tool.
 - **Skill variables (`state/chat_send.dart`):** the instructions are filled at
   every send, never past a switched-off tool group (`ai.var_bypass` covers only

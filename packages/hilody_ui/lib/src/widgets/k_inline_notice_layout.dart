@@ -27,7 +27,8 @@ class KInlineNoticeLayout extends StatelessWidget {
   /// Icon action at the end of the first line (never stacked).
   final Widget? trailing;
 
-  /// Buttons sit in a row under the text (the × stays at the top right).
+  /// Buttons sit in a row under the text, at the end edge of the strip (the ×
+  /// stays at the top right, on the text's line).
   final bool underText;
 
   /// The one button goes under the text, at the end, whatever the measure
@@ -39,31 +40,31 @@ class KInlineNoticeLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (underText) {
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          icon,
-          const SizedBox(width: _gap),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                text,
-                if (action != null)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: KSpace.x1),
-                    child: Wrap(
-                      spacing: KSpace.x2,
-                      runSpacing: KSpace.x1,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [action!, ?second],
-                    ),
-                  ),
-              ],
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              icon,
+              const SizedBox(width: _gap),
+              Expanded(child: text),
+              ?trailing,
+              ?dismiss,
+            ],
           ),
-          ?trailing,
-          ?dismiss,
+          if (action != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: KSpace.x1),
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                spacing: KSpace.x2,
+                runSpacing: KSpace.x1,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [action!, ?second],
+              ),
+            ),
         ],
       );
     }

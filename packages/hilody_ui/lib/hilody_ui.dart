@@ -66,6 +66,7 @@ export 'src/widgets/k_confirm_check.dart';
 export 'src/widgets/k_cover_mosaic.dart';
 export 'src/widgets/k_floating_over_body.dart';
 export 'src/widgets/k_min_text_row.dart';
+export 'src/widgets/k_yielding_head.dart';
 export 'src/widgets/media/colour_contrast.dart' show contrastRatio;
 export 'src/widgets/back_swipe/k_back_swipe_host.dart';
 export 'src/widgets/k_detail_page.dart';

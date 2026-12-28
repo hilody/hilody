@@ -84,6 +84,21 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
     _centerId = messages.first.id;
   }
 
+  /// The reader's own new message brings the end into view. An older page adds
+  /// nothing after what was the newest row, so it moves nothing.
+  @override
+  void didUpdateWidget(ChatMessageList old) {
+    super.didUpdateWidget(old);
+    final last = old.messages.messages.lastOrNull?.id ?? 0;
+    final sent = widget.messages.messages.any(
+      (m) => m.role == AiMessageRole.user && m.id > last,
+    );
+    if (!sent) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _jumpToEnd();
+    });
+  }
+
   @override
   void dispose() {
     _controller.dispose();

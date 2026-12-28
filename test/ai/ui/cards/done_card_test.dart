@@ -199,7 +199,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Hàng đợi cũ · 3 bài'), findsOneWidget);
-    expect(find.text('Phát lại hàng đợi cũ'), findsOneWidget);
+    expect(find.text('Khôi phục'), findsOneWidget);
     expect(find.text('Mở hàng đợi'), findsOneWidget);
     await tester.tap(find.text('Hàng đợi cũ · 3 bài'));
     await settle(tester);
@@ -209,9 +209,19 @@ void main() {
     expect(find.text('Không còn trong thư viện'), findsOneWidget);
   });
 
+  testWidgets('a short button keeps the full name for screen readers', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await pumpCard(tester, _done(_play, _replaced()));
+    expect(find.text('Khôi phục'), findsOneWidget);
+    expect(find.bySemanticsLabel('Phát lại hàng đợi cũ'), findsOneWidget);
+    handle.dispose();
+  });
+
   testWidgets('replay old queue calls replayQueue', (tester) async {
     final setup = await pumpCard(tester, _done(_play, _replaced()));
-    await tester.tap(find.text('Phát lại hàng đợi cũ'));
+    await tester.tap(find.text('Khôi phục'));
     await settle(tester);
     expect(setup.session.calls.where((c) => c.startsWith('replay')), [
       'replay 2',
@@ -221,7 +231,7 @@ void main() {
   testWidgets('replay old queue only on the latest turn', (tester) async {
     final card = _done(_play, _replaced());
     final setup = await pumpCard(tester, card, messages: [card, userRow(3)]);
-    expect(find.text('Phát lại hàng đợi cũ'), findsNothing);
+    expect(find.text('Khôi phục'), findsNothing);
     // Opening the queue stays on an old turn.
     await tester.tap(find.text('Mở hàng đợi'));
     await settle(tester);
@@ -234,7 +244,7 @@ void main() {
   ) async {
     final setup = await pumpCard(tester, _done(_play, _replaced()));
     setup.session.replayGate = Completer<void>();
-    final button = find.text('Phát lại hàng đợi cũ');
+    final button = find.text('Khôi phục');
     expect(tester.getSemantics(button), isSemantics(isEnabled: true));
     await tester.tap(button);
     await tester.pump();
@@ -253,9 +263,9 @@ void main() {
   ) async {
     final setup = await pumpCard(tester, _done(_play, _replaced()));
     setup.session.replayResult = ReplayResult.failed;
-    await tester.tap(find.text('Phát lại hàng đợi cũ'));
+    await tester.tap(find.text('Khôi phục'));
     await settle(tester);
-    await tester.tap(find.text('Phát lại hàng đợi cũ'));
+    await tester.tap(find.text('Khôi phục'));
     await settle(tester);
     expect(setup.session.calls.where((c) => c.startsWith('replay')), [
       'replay 2',

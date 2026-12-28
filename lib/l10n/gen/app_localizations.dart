@@ -17716,6 +17716,12 @@ abstract class AppLocalizations {
   /// **'New conversation'**
   String get aiChatNewTitle;
 
+  /// Short label of an error card button that starts a new conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'New chat'**
+  String get aiChatActionNewChat;
+
   /// Tooltip of the ⋮ button of the chat header.
   ///
   /// In en, this message translates to:
@@ -17835,6 +17841,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open the AI plugin store'**
   String get aiChatGuideCloudAction;
+
+  /// Short label of the button that opens the AI plugin store.
+  ///
+  /// In en, this message translates to:
+  /// **'Open store'**
+  String get aiChatGuideCloudActionShort;
 
   /// Consent line at the foot of the no-plugin guide.
   ///
@@ -18525,6 +18537,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Play the old queue again'**
   String get aiChatCardReplayQueue;
+
+  /// Short label of the button that plays the replaced queue again.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get aiChatCardReplayQueueShort;
 
   /// Locked retry button, under a minute left.
   ///
@@ -19705,7 +19723,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiChatSourceErrNotReady.
   ///
   /// In en, this message translates to:
-  /// **'The source is not ready'**
+  /// **'This source can\'t be used now'**
   String get aiChatSourceErrNotReady;
 
   /// No description provided for @aiChatSourceErrGeneric.
@@ -20071,7 +20089,7 @@ abstract class AppLocalizations {
   /// Chat notice card.
   ///
   /// In en, this message translates to:
-  /// **'Send short'**
+  /// **'Send shorter'**
   String get aiChatActionSendTrimmed;
 
   /// Chat notice card.

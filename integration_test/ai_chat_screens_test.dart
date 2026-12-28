@@ -127,7 +127,7 @@ void main() {
       final handle = tester.ensureSemantics();
       final c = await openChat(tester, shell, plugins: const [], bind: false);
       expect(find.text('Chọn một dịch vụ AI'), findsOneWidget);
-      expect(find.text('Mở kho plugin AI'), findsOneWidget);
+      expect(find.text('Mở kho'), findsOneWidget);
       expect(find.textContaining('MCP'), findsNothing);
       expect(byEnabledState('Gửi', enabled: true), findsNothing);
       expect(byEnabledState('Gửi', enabled: false), findsNothing);
@@ -232,8 +232,8 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Đã dừng'), findsOneWidget);
-      // A plain Stop draws no error card, so no retry button either.
-      expect(find.text('Thử lại'), findsNothing);
+      // No error card, but the turn can be run again.
+      expect(find.text('Thử lại'), findsOneWidget);
       // The phone's idle box is one line: open it first.
       await focusComposer(tester);
       expect(byEnabledState('Gửi', enabled: true), findsOneWidget);
@@ -566,7 +566,7 @@ void main() {
             code: 'key',
             kind: 'auth',
             title: 'Claude không nhận API key',
-            button: 'Mở cài đặt plugin',
+            button: 'Mở cài đặt',
           ),
           (
             name: 'quota',
@@ -580,7 +580,7 @@ void main() {
             code: 'config',
             kind: 'server',
             title: 'Cài đặt của Claude chưa đủ',
-            button: 'Mở cài đặt plugin',
+            button: 'Mở cài đặt',
           ),
           (
             name: 'server',
@@ -593,7 +593,7 @@ void main() {
             name: 'host not allowed',
             code: 'host_not_allowed',
             kind: 'server',
-            title: 'Plugin không được phép gọi api.anthropic.com',
+            title: 'Plugin không được phép gọi địa chỉ này',
             button: null,
           ),
           (

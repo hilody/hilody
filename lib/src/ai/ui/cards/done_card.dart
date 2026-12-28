@@ -121,7 +121,8 @@ class _DoneCardState extends ConsumerState<DoneCard> {
     } else if (replaced != null && live) {
       actions = [
         KActionCardAction(
-          label: l10n.aiChatCardReplayQueue,
+          label: l10n.aiChatCardReplayQueueShort,
+          semanticsLabel: l10n.aiChatCardReplayQueue,
           onPressed: _replaying ? null : () => unawaited(_replay()),
         ),
         openQueue,
