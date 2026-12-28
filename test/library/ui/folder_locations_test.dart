@@ -145,6 +145,29 @@ void main() {
       expect(back(one, 'A', entry: root), root);
     });
 
+    test('Back to the flat list goes to the top of the tab', () {
+      FolderLocation? back(
+        FolderView view, {
+        FolderLocation entry = FolderLocation.top,
+      }) => backOf(
+        resolveFolderPlace(
+          _roots(two, rows),
+          const FolderLocation(sourceUid: 'uid1', key: 'A', flat: true),
+          view,
+        ),
+        view: view,
+        entry: entry,
+      );
+
+      expect(back(FolderView.flat), FolderLocation.top);
+      // In the tree view the top is another place.
+      expect(back(FolderView.tree), FolderLocation.flatList);
+      expect(
+        back(FolderView.flat, entry: FolderLocation.flatList),
+        FolderLocation.flatList,
+      );
+    });
+
     test('a level that is gone opens its nearest ancestor', () {
       final place = resolveFolderPlace(
         _roots(two, rows),
