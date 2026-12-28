@@ -64,7 +64,7 @@ class MinimisedChat extends Notifier<MinimisedItem?> {
     if (now.turnState.isRunning && !(before?.turnState.isRunning ?? false)) {
       _stopped = false;
     }
-    if (now.hasStopDebt || now.lastView?.card == ChatCardKind.stopped) {
+    if (now.hasStopDebt) {
       _stopped = true;
     }
   }
@@ -86,7 +86,7 @@ class MinimisedChat extends Notifier<MinimisedItem?> {
         (s) => (s.conversationId, s.turnState, s.hasStopDebt, s.lastView?.card),
       ),
     );
-    _session ??= ref.container.listen(
+    _session = ref.listen(
       chatSessionProvider,
       _noteStop,
       fireImmediately: true,
@@ -126,7 +126,9 @@ class MinimisedChat extends Notifier<MinimisedItem?> {
         TurnState.runningTools => MinimisedStatus.answering,
         // Idle is also how a timed out or cut off turn ends: its card says.
         TurnState.idle when _unseen && !_stopped =>
-          card == null ? MinimisedStatus.answered : MinimisedStatus.failed,
+          card == null || card == ChatCardKind.timeout
+              ? MinimisedStatus.answered
+              : MinimisedStatus.failed,
         TurnState.idle => MinimisedStatus.idle,
         TurnState.error =>
           _unseen ? MinimisedStatus.failed : MinimisedStatus.idle,
