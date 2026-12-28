@@ -176,8 +176,12 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   its pause is over.
 
   A list read again (at the source) that stops before it has a row, on a limit,
-  an error, no network or the page limit, keeps the rows it showed and says why;
-  only the end of the folder empties it.
+  an error that may pass (`keepsRowsOn`), no network or the page limit, keeps the
+  rows it showed and says why; only the end of the folder empties it. A refused
+  or unreadable sign-in and `notFound` at the first page still replace it.
+
+  A failed account status of such an error does not replace a folder page that
+  searches, is below the root or shows rows: the account's strip stands over it.
 
   With `busyTexts` the strip also shows when a next page is limited (the footer
   then says nothing), its retry is locked while `SourceError.retryAfter` counts
