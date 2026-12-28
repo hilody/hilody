@@ -110,20 +110,6 @@ final class LocalLibraryCoverReader {
     if (account == null || account.source.deletedAt != null) return null;
     final sourceId = account.source.id;
 
-    if (hasDirect) {
-      final row = await _db
-          .customSelect(
-            'SELECT 1 FROM tracks '
-            'WHERE source_id = ? AND cover_key = ? '
-            'LIMIT 1',
-            variables: [Variable<int>(sourceId), Variable<String>(direct)],
-            readsFrom: {_db.tracks},
-          )
-          .getSingleOrNull();
-      if (isCancelled?.call() == true) return null;
-      if (row != null) return direct;
-    }
-
     if (hasLocators) {
       final locators = <String>[];
       final seen = <String>{};
@@ -159,6 +145,21 @@ final class LocalLibraryCoverReader {
         final key = row?.readNullable<String>('cover_key');
         if (key != null && isCoverKey(key)) return key;
       }
+    }
+
+    // After the locators: `cover_key` has no index, a locator has.
+    if (hasDirect) {
+      final row = await _db
+          .customSelect(
+            'SELECT 1 FROM tracks '
+            'WHERE source_id = ? AND cover_key = ? '
+            'LIMIT 1',
+            variables: [Variable<int>(sourceId), Variable<String>(direct)],
+            readsFrom: {_db.tracks},
+          )
+          .getSingleOrNull();
+      if (isCancelled?.call() == true) return null;
+      if (row != null) return direct;
     }
 
     if (hasCoverRef) {
