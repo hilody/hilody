@@ -225,7 +225,11 @@ class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
                       end: _badgeInset,
                       child: IgnorePointer(
                         child: ExcludeSemantics(
-                          child: KCoverNumberBadge(number: count, top: true),
+                          // The button does not grow with the text: a bigger
+                          // number would cover the icon.
+                          child: MediaQuery.withNoTextScaling(
+                            child: KCoverNumberBadge(number: count, top: true),
+                          ),
                         ),
                       ),
                     ),

@@ -388,6 +388,19 @@ void main() {
     });
   }
 
+  testWidgets('the number stays as big at a large text size', (tester) async {
+    final rig = await MinimisedRig.pump(tester, SmallPlayer.card, 400);
+    await rig.openMinimised();
+    await rig.minimiseChat();
+    final size = tester.getSize(badge);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await settleFrames(tester);
+    expect(MediaQuery.textScalerOf(tester.element(buttonSlot)).scale(10), 20);
+    expect(tester.getSize(badge), size);
+    await rig.end();
+  });
+
   testWidgets('a lone chat: a tap opens it, and it offers its close to a '
       'screen reader', (tester) async {
     final semantics = tester.ensureSemantics();
