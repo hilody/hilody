@@ -30,6 +30,16 @@ List<KFlightLayer> flightLayers(
           onTap: onTapPiece,
           child: child,
         );
+  final play = KFlightLayer(
+    from: () => start(FlightPiece.play),
+    to: () => to.rectOf(FlightPiece.play, ancestor: destAncestor()),
+    fromVisible: () => startVisible(FlightPiece.play),
+    toVisible: () =>
+        to.visibleRectOf(FlightPiece.play, ancestor: destAncestor()),
+    horizontalCurve: KPanelFeel.controlsHorizontalProgress,
+    builder: (context, rect, t) =>
+        StripPlay(rect: rect, t: t, from: from.look, to: to.look),
+  );
   return [
     KFlightLayer(
       from: () => start(FlightPiece.cover),
@@ -51,16 +61,7 @@ List<KFlightLayer> flightLayers(
         StripText(t: t, from: from.look, to: to.look, scaleWithTransform: true),
       ),
     ),
-    KFlightLayer(
-      from: () => start(FlightPiece.play),
-      to: () => to.rectOf(FlightPiece.play, ancestor: destAncestor()),
-      fromVisible: () => startVisible(FlightPiece.play),
-      toVisible: () =>
-          to.visibleRectOf(FlightPiece.play, ancestor: destAncestor()),
-      horizontalCurve: KPanelFeel.controlsHorizontalProgress,
-      builder: (context, rect, t) =>
-          StripPlay(rect: rect, t: t, from: from.look, to: to.look),
-    ),
+    play,
     KFlightLayer(
       from: () => start(FlightPiece.next),
       to: () => to.rectOf(FlightPiece.next, ancestor: destAncestor()),
@@ -68,6 +69,11 @@ List<KFlightLayer> flightLayers(
       toVisible: () =>
           to.visibleRectOf(FlightPiece.next, ancestor: destAncestor()),
       horizontalCurve: KPanelFeel.controlsHorizontalProgress,
+      waits: _nextWaits(
+        from,
+        play,
+        () => to.rectOf(FlightPiece.next, ancestor: destAncestor()),
+      ),
       builder: (context, rect, t) => StripNext(
         t: t,
         from: from.look,
@@ -85,41 +91,58 @@ List<KFlightLayer> queueFlightLayers(
   FlightSource source,
   KQueueStripGeometry strip, {
   VoidCallback? onTapPiece,
-}) => [
-  KFlightLayer(
-    from: () => source.rectOf(FlightPiece.cover),
-    to: () => strip.cover,
-    reaches: () => source.look?.coverTurn != null,
-    fromVisible: () => source.visibleRectOf(FlightPiece.cover),
-    builder: (context, rect, t) => GestureDetector(
-      onTap: onTapPiece,
-      child: StripCover(rect: rect, t: t, from: source.look),
-    ),
-  ),
-  KFlightLayer(
-    from: () => source.rectOf(FlightPiece.text),
-    to: () => strip.text,
-    fromVisible: () => source.visibleRectOf(FlightPiece.text),
-    builder: (context, rect, t) => GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTapPiece,
-      child: StripText(t: t, from: source.look, scaleWithTransform: true),
-    ),
-  ),
-  KFlightLayer(
+}) {
+  final play = KFlightLayer(
     from: () => source.rectOf(FlightPiece.play),
     to: () => strip.play,
     horizontalCurve: KPanelFeel.controlsHorizontalProgress,
     fromVisible: () => source.visibleRectOf(FlightPiece.play),
     builder: (context, rect, t) =>
         StripPlay(rect: rect, t: t, from: source.look),
-  ),
-  KFlightLayer(
-    from: () => source.rectOf(FlightPiece.next),
-    to: () => strip.next,
-    horizontalCurve: KPanelFeel.controlsHorizontalProgress,
-    fromVisible: () => source.visibleRectOf(FlightPiece.next),
-    builder: (context, rect, t) =>
-        StripNext(t: t, from: source.look, scaleWithTransform: true),
-  ),
-];
+  );
+  return [
+    KFlightLayer(
+      from: () => source.rectOf(FlightPiece.cover),
+      to: () => strip.cover,
+      reaches: () => source.look?.coverTurn != null,
+      fromVisible: () => source.visibleRectOf(FlightPiece.cover),
+      builder: (context, rect, t) => GestureDetector(
+        onTap: onTapPiece,
+        child: StripCover(rect: rect, t: t, from: source.look),
+      ),
+    ),
+    KFlightLayer(
+      from: () => source.rectOf(FlightPiece.text),
+      to: () => strip.text,
+      fromVisible: () => source.visibleRectOf(FlightPiece.text),
+      builder: (context, rect, t) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTapPiece,
+        child: StripText(t: t, from: source.look, scaleWithTransform: true),
+      ),
+    ),
+    play,
+    KFlightLayer(
+      from: () => source.rectOf(FlightPiece.next),
+      to: () => strip.next,
+      horizontalCurve: KPanelFeel.controlsHorizontalProgress,
+      fromVisible: () => source.visibleRectOf(FlightPiece.next),
+      waits: _nextWaits(source, play, () => strip.next),
+      builder: (context, rect, t) =>
+          StripNext(t: t, from: source.look, scaleWithTransform: true),
+    ),
+  ];
+}
+
+/// The pill may lack Next: it then fades in where it lands, but only once the
+/// flying Play is out of that place. Flights from the card keep their fade.
+bool Function(double t) _nextWaits(
+  FlightSource source,
+  KFlightLayer play,
+  Rect? Function() next,
+) => (t) {
+  if (!(source.look?.plainPlay ?? false)) return false;
+  final disc = KSharedFlight.rectAt(play, t);
+  final place = next();
+  return disc != null && place != null && disc.overlaps(place);
+};

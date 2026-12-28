@@ -462,6 +462,11 @@ class StripPlay extends StatelessWidget {
     return Center(
       child: PlayPauseButton(
         filled: true,
+        fill: (from?.plainPlay ?? false)
+            ? progress
+            : (to?.plainPlay ?? false)
+            ? 1 - progress
+            : 1,
         size: rect.width - 2 * inset,
         iconSize: lerpDouble(
           from?.playIconSize ?? KIconSize.xl,

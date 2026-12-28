@@ -93,6 +93,7 @@ class _BubblePlayerState extends ConsumerState<BubblePlayer> {
           Radius.circular(KPillGeometry.cover / 2),
         ),
         playIconSize: KIconSize.md,
+        plainPlay: true,
       );
     final pill = KFloatingPill(
       controller: ref.watch(bubblePillProvider),

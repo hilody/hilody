@@ -283,4 +283,55 @@ void main() {
     expect(panelState(tester).stage, 1);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('the disc of Play comes in from the plain button of the pill', (
+    tester,
+  ) async {
+    await pumpRouteApp(tester);
+    double fill() => tester
+        .widget<KPlayButton>(
+          find.descendant(
+            of: find.byType(StripPlay),
+            matching: find.byType(KPlayButton),
+          ),
+        )
+        .fill;
+    await tapCover(tester);
+    await tester.pump();
+    expect(fill(), 0);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(fill(), inExclusiveRange(0, 1));
+    await tester.pumpAndSettle();
+    await unmountApp(tester);
+  });
+
+  testWidgets('a Next the pill lacks waits until Play is out of its place', (
+    tester,
+  ) async {
+    final c = await pumpRouteApp(tester);
+    c.read(bubbleButtonsProvider.notifier).set(BubbleButtons.none);
+    await tester.pumpAndSettle();
+    final next = find.byType(StripNext);
+    var waited = false;
+    var seen = false;
+    await tapCover(tester);
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      if (find.byType(StripPlay).evaluate().isEmpty) break;
+      if (next.evaluate().isEmpty) {
+        waited = true;
+        continue;
+      }
+      seen = true;
+      expect(
+        tester.getRect(next).overlaps(tester.getRect(find.byType(StripPlay))),
+        isFalse,
+        reason: 'frame $i',
+      );
+    }
+    expect(waited, isTrue);
+    expect(seen, isTrue);
+    await tester.pumpAndSettle();
+    await unmountApp(tester);
+  });
 }
