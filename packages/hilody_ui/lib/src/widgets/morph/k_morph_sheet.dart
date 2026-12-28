@@ -146,7 +146,8 @@ class KMorphSheetState extends State<KMorphSheet>
 
   /// Reads where the target is now. The dock it sits in may have changed.
   void _measure() {
-    // An empty target has no place to give; keep the last one.
+    // The icon is gone and the page now closes to the bottom: keep the place
+    // it was heading for.
     if (widget.icon == null) return;
     // Render boxes cannot be read while the frame is being built.
     if (SchedulerBinding.instance.schedulerPhase ==

@@ -328,8 +328,9 @@ class _MobileShellState extends ConsumerState<MobileShell>
         ref.watch(smallPlayerProvider) == SmallPlayer.card;
     final showSelection = ref.watch(hasSelectionProvider) && !inSettings;
     // From 600 wide (after the side insets) there is no bar: the mini player
-    // takes the row and every destination is in the sidebar. Read from the
-    // media here, before layout, so an empty dock is no dock.
+    // has the row, beside the button when there is one, and every destination
+    // is in the sidebar. Read from the media here, before layout, so an empty
+    // dock is no dock.
     final media = MediaQuery.of(context);
     final showBar =
         !settingsChild &&
@@ -512,8 +513,9 @@ class _MobileShellState extends ConsumerState<MobileShell>
                         },
                       ),
                     ),
-                    // Null below Settings, and wide with no song, selection or bar: an
-                    // empty dock would take the system inset away from the page.
+                    // Null with no selection, song, bar or button (below Settings
+                    // only a plugin's page keeps the button): an empty dock
+                    // would take the system inset away from the page.
                     bottomNavigationBar: dockIsEmpty
                         ? null
                         // The floating pill stands above the dock.

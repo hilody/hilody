@@ -8,6 +8,7 @@ import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/small_player_providers.dart';
 import 'package:hilody/src/playback/ui/mini_player.dart';
+import 'package:hilody/src/screens/plugins/common/plugin_icon.dart';
 import 'package:hilody/src/screens/plugins/plugin_paths.dart';
 import 'package:hilody/src/screens/plugins/web/web_page_host.dart';
 import 'package:hilody/src/shell/ui/minimised_button.dart';
@@ -185,6 +186,16 @@ void main() {
           void check() {
             final page = _page.evaluate().isNotEmpty;
             expect(_buttonPainted(tester), !page);
+            final face = find.descendant(
+              of: find.byType(MinimisedButton, skipOffstage: false),
+              matching: find.byType(PluginIcon, skipOffstage: false),
+              skipOffstage: false,
+            );
+            expect(
+              Focus.of(tester.element(face)).canRequestFocus,
+              !page,
+              reason: 'a hidden button takes no focus',
+            );
             if (page) {
               expect(_button, findsNothing);
               expect(read, findsNothing);

@@ -12,7 +12,7 @@ import 'dock_geometry.dart';
 ///
 /// The dock shows the blocks it is given and no others: the shell passes no
 /// bar from [KBreakpoints.compactSheet] wide (see [dockHasBar]), where the
-/// mini player takes the row.
+/// mini player has the row, shared only with the [minimised] button.
 ///
 /// The [minimised] button is at the end of the lowest row: beside the bar
 /// under [KBreakpoints.compactSheet] (in a row of the bar's height when there

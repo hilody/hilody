@@ -693,6 +693,9 @@ void main() {
       browse: _Resolve(OnlineCardKind.track),
     );
     await rig.open(_album);
+    final place = tester.getRect(
+      find.byType(MinimisedButton, skipOffstage: false),
+    );
     await tester.tap(byIconButton('Open in Hilody'));
     await _settle(tester);
     rig.tabs.container.read(_hasTrack.notifier).set(true);
@@ -704,6 +707,7 @@ void main() {
     await rig.back();
     expect(rig.tabs.pushed, isEmpty);
     expect(_button, findsOneWidget);
+    expect(tester.getRect(_slot), place);
   });
 
   _test('wide: 🧩 closes the page, and ⋮ has no Minimise', (tester) async {

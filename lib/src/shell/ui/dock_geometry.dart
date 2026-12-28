@@ -30,8 +30,8 @@ double dockBottomGap(TargetPlatform platform, double systemInset) {
 
 /// Whether the dock shows the bottom bar: the width left after the left and
 /// right system insets is under [KBreakpoints.compactSheet]. From there the
-/// bar is gone and the mini player takes the row; every destination is reached
-/// from the sidebar.
+/// bar is gone and the mini player has the row, shared only with the
+/// minimised button; every destination is reached from the sidebar.
 bool dockHasBar(double width, double insetLeft, double insetRight) =>
     width - insetLeft - insetRight < KBreakpoints.compactSheet;
 
