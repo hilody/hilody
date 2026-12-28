@@ -288,7 +288,8 @@ class CloudSyncController implements AccountSync {
     unawaited(_start(uid, background: true, enrichOnly: true));
   }
 
-  Future<void> trigger(String uid) => _start(uid);
+  Future<void> trigger(String uid, {Set<String>? keys}) =>
+      _start(uid, keys: keys);
   Future<void> fullRescan(String uid, {bool allowMetered = false}) =>
       _start(uid, full: true, allowMetered: allowMetered, restart: true);
   Future<void> pauseEnrich(String uid) async {

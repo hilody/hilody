@@ -198,6 +198,7 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
     if (!next.loading && next.accountUid == widget.account.uid) {
       _hasLoadedOnce = true;
     }
+    if (prev != null && prev.loading && !next.loading) _keepPlace(prev, next);
     final targetId = _pendingRevealId;
     final targetDepth = _pendingRevealDepth;
     if (targetId == null || targetDepth == null) return;
@@ -213,6 +214,31 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
     setState(() {
       _activeReveal = KFastScrollReveal(index, id: (targetId, ++_revealNonce));
     });
+  }
+
+  /// Songs a scan put above the one in view must not move it. At the top they
+  /// show.
+  void _keepPlace(FolderBrowseState prev, FolderBrowseState next) {
+    if (prev.currentFolderId != next.currentFolderId ||
+        prev.files.isEmpty ||
+        prev.folders.isNotEmpty ||
+        !_scroll.hasClients ||
+        _scroll.offset <= 0 ||
+        !_controller.listsFromLibrary) {
+      return;
+    }
+    final extent = KMediaCard.extentOf(MediaQuery.textScalerOf(context));
+    final at = (_scroll.offset / extent).floor().clamp(
+      0,
+      prev.files.length - 1,
+    );
+    final locator = prev.files[at].item.locator;
+    final now = next.files.indexWhere((f) => f.item.locator == locator);
+    // shortcut: the source's own rows between songs are not counted; count
+    // their height too if such rows ever come with a scan.
+    if (now >= 0 && now != at) {
+      _scroll.jumpTo(_scroll.offset + (now - at) * extent);
+    }
   }
 
   Future<void> _showGoToFolder(
@@ -262,6 +288,17 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
         final after = next.value;
         if (before == null || after == null || setEquals(before, after)) return;
         unawaited(_reloadRoot());
+      });
+      // The songs a scan listed show in an open list from the Library.
+      ref.listen(cloudStatusProvider(account.uid), (prev, next) {
+        bool listing(CloudSyncStatus? status) =>
+            status?.phase == SyncPhase.checking ||
+            status?.phase == SyncPhase.listing;
+        if (listing(prev?.value) &&
+            !listing(next.value) &&
+            _controller.listsFromLibrary) {
+          unawaited(_controller.reload());
+        }
       });
     }
     // Keep the folder browse controller alive while searching so clearing the

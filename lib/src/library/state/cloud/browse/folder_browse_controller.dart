@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
 
@@ -9,10 +10,13 @@ import '../../../data/cloud/browse/folder_browse_service.dart';
 import '../../../domain/cloud/browse/browse_result.dart';
 import 'cloud_browse_lookup.dart';
 import 'cloud_browse_services.dart';
+import '../cloud_accounts_providers.dart';
 import 'folder_session_entries.dart';
 import 'viewed_cloud_account.dart';
 
 export 'folder_session_entries.dart' show FolderTrailEntry;
+
+final _log = Logger('cloud.folder');
 
 /// State of the folder browser for one cloud kind's viewed account.
 final class FolderBrowseState {
@@ -161,12 +165,38 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
     );
   }
 
+  /// Whether the open folder is listed from the Library.
+  bool get listsFromLibrary {
+    final uid = state.accountUid;
+    final folderId = state.currentFolderId;
+    return uid != null &&
+        folderId != null &&
+        ref
+            .read(folderBrowseServiceProvider(kind))
+            .listsFromLibrary(uid, folderId);
+  }
+
   /// Pull-to-refresh or retry for the current level, bypassing the session
   /// cache for its first page and discarding cached continuation pages.
-  Future<void> refresh() {
-    if (_disposed) return Future.value();
+  Future<void> refresh() async {
+    if (_disposed) return;
     final uid = state.accountUid;
-    if (uid == null) return Future.value();
+    if (uid == null) return;
+    final folderId = state.currentFolderId;
+    // The Library only learns of new songs from a scan.
+    if (listsFromLibrary) {
+      try {
+        await ref.read(cloudSyncProvider).trigger(uid, keys: {folderId!});
+      } catch (error) {
+        // The status of the account says what failed; the rows stay.
+        _log.warning('folder scan failed: ${error.runtimeType}');
+      }
+      if (_disposed ||
+          state.accountUid != uid ||
+          state.currentFolderId != folderId) {
+        return;
+      }
+    }
     return _loadLevel(uid: uid, trail: state.trail, refresh: true);
   }
 
@@ -387,8 +417,13 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
 
       // Reads on until something shows, or the folder just left does.
       bool nothing() => allFolders.isEmpty && allFiles.isEmpty;
+      // A list from the Library read again keeps as many rows as it showed.
+      final keep = folderId != null && service.listsFromLibrary(uid, folderId)
+          ? prevFiles.length
+          : 0;
       bool wanted() =>
           nothing() ||
+          allFiles.length < keep ||
           (targetFolderId != null && !nextSeenFolders.contains(targetFolderId));
       var stalled = false;
       if (wanted() && nextToken != null) {

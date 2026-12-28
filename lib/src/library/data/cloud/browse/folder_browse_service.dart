@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:drift/drift.dart' show Variable;
 
@@ -9,12 +10,18 @@ import '../../../../database/remote_library_folders.dart';
 import '../../../domain/cloud/browse/browse_result.dart';
 import '../../../domain/cloud/browse/browse_search_filter.dart';
 import '../../../domain/cloud/library_folder_cover.dart';
+import '../../../domain/cloud/paged_listing.dart';
 import '../cloud_accounts_query.dart';
 import 'account_browse_runner.dart';
 import 'browse_page_generations.dart';
 import 'browse_session_cache.dart';
 
 const _sqlChunk = 500;
+const _libraryPageRows = 200;
+
+/// Starts the page token of a list read from the Library, so that one list is
+/// never read partly from there and partly from the source.
+const _libraryToken = 'lib:';
 
 typedef _FolderLevelKey = ({String? folderId, String? pageToken});
 typedef _CachedFolderPage = ({
@@ -80,6 +87,15 @@ final class FolderBrowseService {
   );
   late final void Function() _removeCacheListener;
 
+  /// Folders listed from `tracks`. They stay so while in the Library: a scan
+  /// that runs or fails marks its folders unfinished, and their rows are still
+  /// there.
+  final _fromLibrary = <(String, String)>{};
+
+  /// Whether [folderId] is listed from the Library and not by the source.
+  bool listsFromLibrary(String uid, String folderId) =>
+      _fromLibrary.contains((uid, folderId));
+
   /// Number of live `(uid, folderId)` page generations currently tracked.
   int get trackedGenerationCount => _pages.length;
 
@@ -125,6 +141,28 @@ final class FolderBrowseService {
     }
     if (_runner.isNeedsLogin(uid)) {
       return const BrowseFailure(SourceError(SourceErrorKind.authFailed));
+    }
+
+    if (_rootIsLibrary && folderId != null) {
+      final stored = await _libraryPage(uid, folderId, pageToken);
+      if (_isStale(uid, gen, cancel)) {
+        return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+      }
+      if (stored != null) {
+        _fromLibrary.add((uid, folderId));
+        final decorated = await _decorate(
+          uid,
+          stored,
+          trailIds,
+          cancel: cancel,
+          generation: gen,
+        );
+        if (decorated != null && pageToken == null) await _touch(uid);
+        if (decorated == null || _isStale(uid, gen, cancel)) {
+          return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+        }
+        return BrowseItems(decorated);
+      }
     }
 
     final _FolderLevelKey cacheKey = (folderId: folderId, pageToken: pageToken);
@@ -260,19 +298,105 @@ final class FolderBrowseService {
     required String folderId,
     String? pageToken,
     required CancelToken cancel,
-  }) => _runner.run<FolderBrowsePage>(uid, (token) async {
-    final browse = await _browseFor(uid, token);
-    final gen = _runner.activeGenerationFor(uid);
-    if (gen == null) {
-      return const Err(SourceError(SourceErrorKind.cancelled));
+  }) async {
+    final stored = _rootIsLibrary
+        ? await _libraryPage(uid, folderId, pageToken)
+        : null;
+    if (stored != null) {
+      return _runner.run<FolderBrowsePage>(
+        uid,
+        (_) async => Ok(stored),
+        cancel: cancel,
+        requireOnline: false,
+      );
     }
-    final blocked = _runner.checkBeforeDispatch(uid, gen, token);
-    if (blocked != null) return Err(blocked);
-    if (browse == null) {
-      return const Err(SourceError(SourceErrorKind.notThisProtocol));
+    return _runner.run<FolderBrowsePage>(uid, (token) async {
+      final browse = await _browseFor(uid, token);
+      final gen = _runner.activeGenerationFor(uid);
+      if (gen == null) {
+        return const Err(SourceError(SourceErrorKind.cancelled));
+      }
+      final blocked = _runner.checkBeforeDispatch(uid, gen, token);
+      if (blocked != null) return Err(blocked);
+      if (browse == null) {
+        return const Err(SourceError(SourceErrorKind.notThisProtocol));
+      }
+      return browse.level(folderId, pageToken: pageToken, cancel: token);
+    }, cancel: cancel);
+  }
+
+  /// One page of [folderId] from `tracks`, newest first, or null when the
+  /// source has to be asked: the folder is not in the Library, no scan has
+  /// listed all of it, or [pageToken] is one of the source's.
+  Future<FolderBrowsePage?> _libraryPage(
+    String uid,
+    String folderId,
+    String? pageToken,
+  ) async {
+    if (pageToken != null && !pageToken.startsWith(_libraryToken)) {
+      return null;
     }
-    return browse.level(folderId, pageToken: pageToken, cancel: token);
-  }, cancel: cancel);
+    final account = await CloudAccountsQuery(_db).find(uid);
+    if (account == null || account.source.deletedAt != null) return null;
+    if (pageToken == null) {
+      if (!(await _liveLibraryFolderKeys(uid)).contains(folderId)) {
+        _fromLibrary.remove((uid, folderId));
+        return null;
+      }
+      // A checkpoint outside the unfinished folders of the last pass.
+      if (!listsFromLibrary(uid, folderId) &&
+          readCursor(
+                account.mount.scanCursor,
+                LibraryFolders([folderId]),
+              )?.folders.containsKey(folderId) !=
+              true) {
+        return null;
+      }
+    }
+    final after = pageToken == null
+        ? null
+        : jsonDecode(pageToken.substring(_libraryToken.length)) as List;
+    final scope = libraryFolderTracks(account.source.id, folderId);
+    final rows = await _db
+        .customSelect(
+          // The number after the folder key orders posts of one second.
+          'SELECT locator, revision, size_bytes, '
+          'IFNULL(mtime_ms, 0) AS posted, '
+          'CAST(substr(locator, length(?) + 2) AS INTEGER) AS number '
+          "FROM tracks WHERE ${scope.sql} AND status <> 'missing' "
+          '${after == null ? '' : 'AND (posted, number, locator) < (?, ?, ?) '}'
+          'ORDER BY posted DESC, number DESC, locator DESC LIMIT ?',
+          variables: [
+            Variable<String>(folderId),
+            for (final arg in scope.args) Variable(arg),
+            if (after != null) ...[
+              Variable<int>(after[0] as int),
+              Variable<int>(after[1] as int),
+              Variable<String>(after[2] as String),
+            ],
+            const Variable<int>(_libraryPageRows + 1),
+          ],
+          readsFrom: {_db.tracks},
+        )
+        .get();
+    final shown = rows.take(_libraryPageRows).toList();
+    return FolderBrowsePage(
+      folders: const [],
+      files: [
+        for (final row in shown)
+          CloudSongItem(
+            accountUid: uid,
+            locator: row.read<String>('locator'),
+            relPath: '',
+            revision: row.readNullable<String>('revision'),
+            sizeBytes: row.readNullable<int>('size_bytes'),
+          ),
+      ],
+      nextPageToken: rows.length == shown.length
+          ? null
+          : '$_libraryToken${jsonEncode([shown.last.read<int>('posted'), shown.last.read<int>('number'), shown.last.read<String>('locator')])}',
+    );
+  }
 
   /// Resolves the folder adapter once inside the runner and either filters
   /// session entries locally (network-free) when `supportsServerSearch` is
