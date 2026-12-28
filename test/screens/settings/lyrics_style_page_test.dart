@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style_choice.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_style.dart';
 import 'package:hilody/src/lyrics/state/lyrics_scene_provider.dart';
@@ -16,6 +17,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../lyrics/support/viet_code_skin.dart';
 import '../../plugins/fixtures/lyrics_parts.dart';
 import '../../support/memory_settings_store.dart';
 import '../skins/support/skin_store_fixtures.dart';
@@ -407,28 +409,91 @@ void main() {
     expect(h.container.read(lyricsChatReplyProvider), isTrue);
   });
 
-  testWidgets('the hint switch shows for the styles that type their lines', (
+  testWidgets('the hint switch shows where lines are typed, and a skin that '
+      'aligns itself locks the alignment row', (tester) async {
+    // Typed lines that leave the alignment to the style.
+    const loose = LyricsSpec(
+      kind: LyricsSkinKind.list,
+      list: LyricsList(reveal: LyricsReveal.type),
+    );
+    InstalledLyricsSkinRecord skin(int n, String name, LyricsSpec spec) =>
+        InstalledLyricsSkinRecord(
+          installId: 'skin-0000000000000000000000000000000$n',
+          name: name,
+          spec: spec,
+          readPreview: null,
+          previewLight: null,
+          previewDark: null,
+          hasUpdate: false,
+        );
+    final h = await pumpSettings(
+      tester,
+      location: SettingsPaths.lyricsStyle,
+      overrides: [
+        installedLyricsSkinsSourceProvider.overrideWith(
+          () => _Listed([
+            skin(1, 'Typed', vietCodeSkin),
+            skin(2, 'Loose', loose),
+          ]),
+        ),
+      ],
+      scaffold: true,
+      // The row, its switch and the shared rows.
+      size: const Size(1280, 1400),
+    );
+    await h.container
+        .read(lyricsAlignProvider.notifier)
+        .set(LyricsAlign.center);
+    const row = 'Show what comes next';
+    const ofSkin = 'This skin aligns the lyrics itself.';
+    const ofStyle = 'This lyrics style always starts at the left.';
+    expect(find.text(row), findsNothing);
+    expect(find.text(ofSkin), findsNothing);
+
+    await _tap(tester, 'Typed');
+    expect(find.text(ofSkin), findsOneWidget);
+    expect(find.text(ofStyle), findsNothing);
+    await tester.ensureVisible(find.text(row));
+    await tester.tap(find.text(row));
+    await tester.pumpAndSettle();
+    expect(h.container.read(lyricsHintProvider), isTrue);
+
+    await _tap(tester, 'Loose');
+    expect(find.text(row), findsOneWidget);
+    expect(find.text(ofStyle), findsOneWidget);
+    expect(find.text(ofSkin), findsNothing);
+
+    await _tap(tester, 'List');
+    expect(find.text(row), findsNothing);
+    expect(find.text(ofSkin), findsNothing);
+    expect(find.text(ofStyle), findsNothing);
+    expect(h.container.read(lyricsAlignProvider), LyricsAlign.center);
+
+    await _tap(tester, 'Game dialog');
+    expect(find.text(row), findsOneWidget);
+    expect(find.text(ofStyle), findsOneWidget);
+  });
+
+  testWidgets('a stored code style shows the list and is not written over', (
     tester,
   ) async {
+    final store = MemorySettingsStore();
+    await store.write('lyrics.style', 'code');
     final h = await pumpSettings(
       tester,
       location: SettingsPaths.lyricsStyle,
       overrides: _noSkins,
       scaffold: true,
-      // The row, its switch and the shared rows.
-      size: const Size(1280, 1400),
+      store: store,
     );
-    const row = 'Show what comes next';
-    expect(find.text(row), findsNothing);
-    await _tap(tester, 'Code');
-    await tester.ensureVisible(find.text(row));
-    await tester.tap(find.text(row));
-    await tester.pumpAndSettle();
-    expect(h.container.read(lyricsHintProvider), isTrue);
-    await _tap(tester, 'List');
-    expect(find.text(row), findsNothing);
-    await _tap(tester, 'Game dialog');
-    expect(find.text(row), findsOneWidget);
+    expect(
+      h.container.read(lyricsStyleChoiceProvider),
+      const BuiltinLyricsStyle(LyricsStyle.list),
+    );
+    expect(_selected(tester, 'List'), isTrue);
+    expect(_card('Code'), findsNothing);
+    expect(store.read('lyrics.style'), 'code');
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('the arrow keys choose a card', (tester) async {

@@ -212,8 +212,8 @@ Audio file / .lrc ──► Rust read_embedded_lyrics / lrc_file_read
 |---|---|---|
 | `lyrics.font_scale` | `medium` | `small`, `medium`, `large` (`LyricsFontScale`) |
 | `lyrics.align` | `style` | `style` (left, or two sides in the chat style), `start`, `center` (`LyricsAlign`); a stored `start` or `center` is kept |
-| `lyrics.style` | `list` | `list`, `chat`, `route`, `code`, `dialog` (`LyricsStyle`) or `skin:<installId>` (`LyricsStyleChoice`); picked on `/settings/appearance/lyrics-style` |
-| `lyrics.hint` | `false` | Code: what is not sung yet of the sung line shows faintly |
+| `lyrics.style` | `list` | `list`, `chat`, `route`, `dialog` (`LyricsStyle`) or `skin:<installId>` (`LyricsStyleChoice`); picked on `/settings/appearance/lyrics-style`. A stored value this enum no longer has (`code`) reads as `list` and is kept |
+| `lyrics.hint` | `false` | Typed skins and the game dialog: what is not sung yet of the sung line shows faintly. The switch shows where the drawn look takes it |
 | `lyrics.chat_reply` | `false` | Chat: the translation as a reply bubble |
 | `lyrics.auto_return` | `off` | `off`, `s3`, `s5`, `s10` (`LyricsAutoReturn`) |
 | `lyrics.dim` | `light` | `light`, `strong`, `off` (`LyricsDim`) |
@@ -527,7 +527,8 @@ the previous availability. Errors are reported through `DictStatus`.
     paints. What a style paints with the words of a line goes down in
     `LyricsWordPaint`; its floors and the colour of the added rows go down in
     `LyricsDimFloor`. A skin's `align` goes over the setting
-    (`LyricsStyleLook.aligned`), except low on the deck.
+    (`LyricsStyleLook.aligned`), except low on the deck, and the alignment row
+    in Settings is then off.
   - **Scrolling scene** (`scene_look.dart`, `scene_layer.dart`): a `list` skin
     with a `scene` is the list without its fills, over two tiled pictures 168 dp
     wide along the right edge. `rest` (tinted) lies below the lit edge and
@@ -561,8 +562,9 @@ the previous availability. Errors are reported through `DictStatus`.
     the pictures of typed `list` and `dialog` skins too).
   - A new version of the chosen skin without lyrics stores the built-in style
     the old one stood on (`lyrics_style_follows_skins_provider.dart`).
-  - **Code** (`ui/style/code_*.dart`): a line is a statement,
-    `name.call("words");`, numbered, typed with a caret as it is sung
+  - **Typed lines** (`ui/style/code_*.dart`, a `list` skin with
+    `reveal: "type"`; no built-in style): a line is the statement the skin
+    gives, such as `name.call("words");`, typed with a caret as it is sung
     (`lyricTypedSpans`). The name is the only artist, else the title
     (`lyric_speaker.dart`, `code_name.dart`); the call comes from a fixed hash
     of the words. Always starts at the left. The first row stands at 46 %; a
@@ -580,11 +582,9 @@ the previous availability. Errors are reported through `DictStatus`.
     no further than 72 %. Lyrics without times are the same rows with no caret,
     on the deck too. The code font is JetBrains Mono cut to Latin
     and Vietnamese (`tool/subset_code_font.sh`); a text with letters of another
-    script is written in the app font, as the list does (`code_font.dart`). A
-    `list` skin with `reveal: "type"` is the same rows drawn from a
-    `CodeDrawing` (`code_skin.dart`: face, templates, colours, marks, caret,
-    pictures); the built-in style says what such a skin would
-    (`codeBuiltinList`). A skin's ground is painted once behind the lines
+    script is written in the app font, as the list does (`code_font.dart`). The
+    rows are drawn from a `CodeDrawing` (`code_skin.dart`: face, templates,
+    colours, marks, caret, pictures). A skin's ground is painted once behind the lines
     (`code_ground.dart`), with the theme's text colours turned into the skin's;
     `ruled` and `guides` are drawn by the rows. Removing the skin goes back to
     the list.
@@ -677,7 +677,7 @@ the previous availability. Errors are reported through `DictStatus`.
     song is seen moving. A seek that fails, or finds the file being opened,
     gives the line and the clock back to the last report. Only the end of the
     last press counts.
-  - **Typed lines** (`lyric_typing.dart`, `lyricTypedSpans`; the code style): the spans of a `KTextSweep` at `unsung: 0`, one character as
+  - **Typed lines** (`lyric_typing.dart`, `lyricTypedSpans`; typed skins): the spans of a `KTextSweep` at `unsung: 0`, one character as
     displayed at a time, the characters of a word sharing its time evenly.
     A word of a joining script (Hebrew, Arabic, Indic, Mongolian) and a
     furigana cell light whole; text added before the first word shows from the

@@ -34,7 +34,6 @@ import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
 import 'package:hilody/src/plugins/state/skins/installed_skin_lyrics_source.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/deck_lyrics_page.dart';
 import 'package:hilody/src/text/domain/line_reading.dart';
-import 'package:hilody/src/lyrics/ui/style/code_skin.dart';
 import 'package:hilody/src/text/domain/ruby_span.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -42,6 +41,7 @@ import 'package:material_ui/material_ui.dart';
 import 'lyric_playback.dart';
 import 'lyrics_ui_host.dart';
 import 'translation/translation_ui_host.dart';
+import '../support/viet_code_skin.dart';
 
 const double _foot = 24;
 
@@ -60,19 +60,7 @@ Future<Uint8List> _shot(WidgetTester tester) async {
   }))!;
 }
 
-/// The built-in code style said as a skin.
-const _codeSkin = LyricsSpec(
-  kind: LyricsSkinKind.list,
-  font: LyricsSkinFont.jetbrainsMono,
-  align: LyricsSkinAlign.start,
-  list: LyricsList(
-    reveal: LyricsReveal.type,
-    statement: codeDefaultStatement,
-    comment: codeDefaultComment,
-    numbers: true,
-    activeLine: CodeActiveLine.band,
-  ),
-);
+final _vietCode = ResolvedLyricsStyle(LyricsStyle.list, skin: vietCodeSkin);
 
 const _paper = 0x1A0C2E;
 
@@ -83,8 +71,8 @@ final _code = ResolvedLyricsStyle(
     kind: LyricsSkinKind.list,
     list: LyricsList(
       reveal: LyricsReveal.type,
-      statement: codeDefaultStatement,
-      comment: codeDefaultComment,
+      statement: codeStatement,
+      comment: codeComment,
       numbers: true,
       activeLine: CodeActiveLine.band,
       light: (
@@ -253,29 +241,6 @@ Rect _bubble(WidgetTester tester, String start) => tester.getRect(
 );
 
 void main() {
-  testWidgets('the code style said as a skin paints the same pixels low on '
-      'the deck', (tester) async {
-    expect(CodeDrawing.of(_codeSkin).face, const CodeDrawing().face);
-    for (final height in [70.0, 200.0]) {
-      await _page(
-        tester,
-        resolved: const ResolvedLyricsStyle(LyricsStyle.code),
-        height: height,
-      );
-      final builtin = await _shot(tester);
-      await tester.pumpWidget(const SizedBox());
-      await _page(
-        tester,
-        resolved: const ResolvedLyricsStyle(LyricsStyle.list, skin: _codeSkin),
-        height: height,
-      );
-      expect(find.byType(CodeRow), findsWidgets);
-      expect(find.byType(DeckWords), findsNothing);
-      expect(await _shot(tester), builtin, reason: '$height');
-      await tester.pumpWidget(const SizedBox());
-    }
-  });
-
   testWidgets('a plain list skin sets the words of the deck in its font', (
     tester,
   ) async {
@@ -497,7 +462,7 @@ void main() {
       _chat,
       const ResolvedLyricsStyle(LyricsStyle.route),
       _scene,
-      const ResolvedLyricsStyle(LyricsStyle.code),
+      _vietCode,
     ]) {
       await tester.pumpWidget(const SizedBox());
       await _page(
@@ -558,7 +523,7 @@ void main() {
     final text = '夜空の下で' * 8;
     await _page(
       tester,
-      resolved: const ResolvedLyricsStyle(LyricsStyle.code),
+      resolved: _vietCode,
       lyrics: LyricsShown(
         Lyrics(
           lines: [LyricLine(Duration.zero, text)],
@@ -959,12 +924,7 @@ void main() {
   });
 
   testWidgets('a sung line of code is in the ink of the page', (tester) async {
-    await _page(
-      tester,
-      resolved: const ResolvedLyricsStyle(LyricsStyle.code),
-      line: 4,
-      height: 400,
-    );
+    await _page(tester, resolved: _vietCode, line: 4, height: 400);
     final row = find.byWidgetPredicate(
       (w) => w is LyricsLine && w.index == 3,
       skipOffstage: false,

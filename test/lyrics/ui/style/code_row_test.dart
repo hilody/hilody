@@ -22,7 +22,6 @@ import 'package:hilody/src/lyrics/ui/style/code_art.dart';
 import 'package:hilody/src/lyrics/ui/style/code_caret.dart';
 import 'package:hilody/src/lyrics/ui/style/code_colors.dart';
 import 'package:hilody/src/lyrics/ui/style/code_ground.dart';
-import 'package:hilody/src/lyrics/ui/style/code_skin.dart';
 import 'package:hilody/src/lyrics/ui/style/lyrics_skin_paint.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
@@ -34,6 +33,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../lyrics_ui_host.dart';
+import '../../support/viet_code_skin.dart';
 
 Duration _s(int seconds) => Duration(seconds: seconds);
 
@@ -101,7 +101,7 @@ void main() {
     if (hint) {
       await host.container.read(lyricsHintProvider.notifier).set(true);
     }
-    final look = CodeLyricsLook(rows, skin: skin);
+    final look = CodeLyricsLook(rows, skin: skin ?? vietCodeSkin);
     if (browsing != null) {
       look.attach(
         active: active,
@@ -416,7 +416,7 @@ void main() {
           lineSize: 25,
           sidePadding: 24,
           align: LyricsAlign.start,
-          look: CodeLyricsLook(const []),
+          look: CodeLyricsLook(const [], skin: vietCodeSkin),
           column: 400,
         ),
       );
@@ -450,7 +450,7 @@ void main() {
           seedColor: cover?.first ?? const Color(0xFF6750A4),
           brightness: brightness,
         );
-        final look = CodeLyricsLook(_lines);
+        final look = CodeLyricsLook(_lines, skin: vietCodeSkin);
         final host = LyricsUiHost(
           extra: [
             trackInfoProvider.overrideWith((ref, id) => Stream.value(null)),
@@ -810,7 +810,7 @@ void main() {
         lineSize: 25,
         sidePadding: 24,
         align: LyricsAlign.start,
-        look: CodeLyricsLook(const []),
+        look: CodeLyricsLook(const [], skin: vietCodeSkin),
         column: 400,
       ),
     );
@@ -1585,47 +1585,6 @@ void main() {
     );
   });
 
-  testWidgets('the code style said as a skin paints the same pixels on the '
-      'lyrics screen', (tester) async {
-    Future<List<int>> shot(LyricsSpec? skin) async {
-      active = ValueNotifier(1);
-      clock.value = _s(6);
-      await pump(tester, skin: skin, translation: 'Đi đi');
-      await tester.pumpAndSettle();
-      final layer =
-          tester.binding.renderViews.single.debugLayer! as OffsetLayer;
-      final bytes = await tester.runAsync(() async {
-        final image = await layer.toImage(
-          const Rect.fromLTWH(0, 0, 1200, 1800),
-        );
-        final data = await image.toByteData();
-        image.dispose();
-        return data!.buffer.asUint8List();
-      });
-      await tester.pumpWidget(const SizedBox());
-      return bytes!;
-    }
-
-    final builtin = await shot(null);
-    expect(
-      await shot(
-        const LyricsSpec(
-          kind: LyricsSkinKind.list,
-          font: LyricsSkinFont.jetbrainsMono,
-          align: LyricsSkinAlign.start,
-          list: LyricsList(
-            reveal: LyricsReveal.type,
-            statement: codeDefaultStatement,
-            comment: codeDefaultComment,
-            numbers: true,
-            activeLine: CodeActiveLine.band,
-          ),
-        ),
-      ),
-      builtin,
-    );
-  });
-
   test('the ground paints what stands still of each texture, again only when '
       'it changes', () {
     CodeGroundPainter ground(CodeTexture? texture, [int colour = 0]) =>
@@ -1654,11 +1613,11 @@ void main() {
   });
 }
 
-/// A typed skin that says what the built-in style does.
+/// A typed skin that says what "Viết code" does, unless told other.
 LyricsList _typed({
   LyricsListColours? light,
-  CodeStatement statement = codeDefaultStatement,
-  CodeComment comment = codeDefaultComment,
+  CodeStatement statement = codeStatement,
+  CodeComment comment = codeComment,
   List<String> functions = const [],
   bool numbers = true,
   CodeActiveLine activeLine = CodeActiveLine.band,
