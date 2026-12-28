@@ -363,15 +363,25 @@ void main() {
       ..left()
       ..landed();
     await tester.pump();
+    // All in before the fold: one still at the start of its fade would be
+    // gone at once.
     await tester.pump(const Duration(milliseconds: 300));
-    expect(name, findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 300));
+    final fade = find.ancestor(of: name, matching: find.byType(FadeTransition));
+    expect(tester.widget<FadeTransition>(fade.first).opacity.value, 1);
 
+    bool folded() => tester
+        .element(find.byType(MobileDock))
+        .getInheritedWidgetOfExactType<KDockFold>()!
+        .folded;
     await tester.dragFrom(const Offset(200, 300), const Offset(0, -200));
     await tester.pump();
+    expect(folded(), isTrue);
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(seconds: 3));
     await tester.dragFrom(const Offset(200, 300), const Offset(0, 200));
     await tester.pump();
+    expect(folded(), isFalse);
     expect(name, findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 6));
