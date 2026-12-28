@@ -85,7 +85,7 @@
   "settingsSmallPlayerFade": "Fade when tucked",
   "settingsSmallPlayerTurn": "Turn the cover while playing",
   "settingsSmallPlayerTurnTucked": "Also while tucked",
-  "settingsSmallPlayerTurnTuckedDesc": "Turn off to save battery",
+  "settingsSmallPlayerTurnTuckedDesc": "Uses more battery",
   "settingsNowPlaying": "Now Playing",
   "settingsNowPlayingCover": "Cover",
   "settingsNowPlayingLyrics": "Lyrics",

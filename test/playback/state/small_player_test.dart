@@ -12,7 +12,7 @@ void main() {
     expect(readSetting(store, bubbleHideAfterSetting), 3);
     expect(readSetting(store, bubbleFadeSetting), 40);
     expect(readSetting(store, bubbleTurnSetting), isTrue);
-    expect(readSetting(store, bubbleTurnTuckedSetting), isTrue);
+    expect(readSetting(store, bubbleTurnTuckedSetting), isFalse);
     const start = BubblePlace(BubbleSide.right, 0.72);
     expect(readSetting(store, bubblePlaceSetting), start);
 

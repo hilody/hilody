@@ -6256,7 +6256,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSmallPlayerTurnTucked => 'Also while tucked';
 
   @override
-  String get settingsSmallPlayerTurnTuckedDesc => 'Turn off to save battery';
+  String get settingsSmallPlayerTurnTuckedDesc => 'Uses more battery';
 
   @override
   String get settingsNowPlaying => 'Now Playing';

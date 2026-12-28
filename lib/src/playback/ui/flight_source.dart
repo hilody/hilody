@@ -105,11 +105,12 @@ double coverTurnAt(GlobalKey key) {
 }
 
 /// The share of its turn a cover has made at [t] of its way when the pill is
-/// at 0 ([pillFirst]) or at 1: most of it while the cover is small and round,
-/// so that a large square one stands nearly upright.
+/// at 0 ([pillFirst]) or at 1: all of it within 0.4 of the way from the pill,
+/// while the cover is small and round. The panel would cut the corners of a
+/// large tilted one, also under a finger that holds it half open.
 double pillTurnShare(double t, {required bool pillFirst}) {
-  final left = 1 - (pillFirst ? t : 1 - t).clamp(0.0, 1.0);
-  final share = 1 - left * left * left;
+  final left = 1 - ((pillFirst ? t : 1 - t) / 0.4).clamp(0.0, 1.0);
+  final share = 1 - left * left;
   return pillFirst ? share : 1 - share;
 }
 

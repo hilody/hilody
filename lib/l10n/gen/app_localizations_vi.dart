@@ -5595,7 +5595,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsSmallPlayerTurnTucked => 'Xoay cả khi nép';
 
   @override
-  String get settingsSmallPlayerTurnTuckedDesc => 'Tắt để đỡ tốn pin';
+  String get settingsSmallPlayerTurnTuckedDesc => 'Tốn pin hơn';
 
   @override
   String get settingsNowPlaying => 'Now Playing';

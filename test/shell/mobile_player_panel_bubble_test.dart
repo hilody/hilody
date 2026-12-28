@@ -104,7 +104,7 @@ void main() {
         expect(
           drawnTurn(tester, flying.first),
           moreOrLessEquals(
-            2 * math.pow(1 - value, 3).toDouble(),
+            2 * math.pow(math.max(0, 1 - value / 0.4), 2).toDouble(),
             epsilon: 0.02,
           ),
           reason: 'at $value',

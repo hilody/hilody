@@ -190,12 +190,16 @@ void main() {
     await _expectTurning(tester);
     pill.tuck();
     await tester.pump();
-    await _expectTurning(tester);
-    await host.run(
-      tester,
-      () => host.container.read(bubbleTurnTuckedProvider.notifier).set(false),
-    );
     await _expectStill(tester);
+    for (final whenTucked in [true, false]) {
+      await host.run(
+        tester,
+        () => host.container
+            .read(bubbleTurnTuckedProvider.notifier)
+            .set(whenTucked),
+      );
+      await (whenTucked ? _expectTurning : _expectStill)(tester);
+    }
     pill.wake();
     await tester.pump();
     await _expectTurning(tester);

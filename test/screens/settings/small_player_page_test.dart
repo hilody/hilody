@@ -223,7 +223,7 @@ void main() {
     const turn = 'Turn the cover while playing', tucked = 'Also while tucked';
     await tester.tap(find.text(tucked));
     await tester.pumpAndSettle();
-    expect(h.store.read('appearance.bubble_turn_tucked'), isFalse);
+    expect(h.store.read('appearance.bubble_turn_tucked'), isTrue);
     expect(h.store.read('appearance.bubble_turn'), isNull);
     await tester.tap(find.text(turn));
     await tester.pumpAndSettle();

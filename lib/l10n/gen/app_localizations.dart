@@ -7935,7 +7935,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSmallPlayerTurnTuckedDesc.
   ///
   /// In en, this message translates to:
-  /// **'Turn off to save battery'**
+  /// **'Uses more battery'**
   String get settingsSmallPlayerTurnTuckedDesc;
 
   /// No description provided for @settingsNowPlaying.
