@@ -3060,7 +3060,7 @@ void main() {
           accounts['dav-1'] = FakeCloudBrowse(
             onLevel: (_, _, _) async => failure == null
                 ? const Ok(FolderBrowsePage(folders: [], files: []))
-                : Err(SourceError(failure!)),
+                : Err(SourceError(failure)),
           );
           await song(davSourceId, 'quen hidden', status: TrackStatus.hidden);
           await song(davSourceId, 'quen remote', status: TrackStatus.remote);
