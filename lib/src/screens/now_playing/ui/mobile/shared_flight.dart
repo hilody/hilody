@@ -155,8 +155,9 @@ bool _lacksNext(FlightSource source) =>
 /// Play's slot moved over towards the side Next lands on.
 Rect? _besidePlay(Rect? play, Rect? toPlay, Rect? toNext) {
   if (play == null || toPlay == null || toNext == null) return null;
-  // Next goes sideways as t², both sizes grow as t: without this much more
-  // between them at the start the two meet on the way.
+  // Next goes sideways as t², both sizes grow as t. With s = half of what the
+  // two grow by and s / 2 between them at the start, the room between them is
+  // s / 2 · (1 - t)² + (room at the end) · t²: never below 0.
   final gap = math.max(0.0, toPlay.width + toNext.width - 2 * play.width) / 4;
   final side = toNext.center.dx < toPlay.center.dx ? -1 : 1;
   return play.shift(Offset(side * (play.width + gap), 0));

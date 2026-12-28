@@ -7,6 +7,7 @@ import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/small_player_providers.dart';
 import 'package:hilody/src/playback/ui/flight_source.dart';
 import 'package:hilody/src/playback/ui/mini_player.dart';
+import 'package:hilody/src/playback/ui/transport_buttons.dart';
 import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/queue_strip.dart';
@@ -333,6 +334,7 @@ void main() {
           .a;
       Future<void> watch(double way) async {
         var last = way > 0 ? 0.0 : 1.0;
+        final seen = <double>[];
         var frames = 0;
         for (var i = 0; i < 80; i++) {
           await tester.pump(const Duration(milliseconds: 16));
@@ -351,8 +353,12 @@ void main() {
           final now = shown();
           expect((now - last) * way, greaterThanOrEqualTo(-0.001));
           last = now;
+          seen.add(now);
         }
         expect(frames, greaterThan(3));
+        // Comes in on the way, not whole at the pill's end.
+        expect(way > 0 ? seen.first : seen.last, lessThan(0.5));
+        expect(way > 0 ? seen.last : seen.first, greaterThan(0.5));
       }
 
       await tapCover(tester);
@@ -364,6 +370,40 @@ void main() {
       await unmountApp(tester);
     });
   }
+
+  testWidgets('the Next of the pill flies from its place, never under Play', (
+    tester,
+  ) async {
+    final c = await pumpRouteApp(tester);
+    c.read(bubbleButtonsProvider.notifier).set(BubbleButtons.next);
+    await tester.pumpAndSettle();
+    final own = tester.getRect(
+      find.descendant(
+        of: find.byType(KFloatingPill),
+        matching: find.byType(NextButton),
+      ),
+    );
+    final next = find.byType(StripNext);
+    await tapCover(tester);
+    Rect? first;
+    for (var i = 0; i < 80; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      if (next.evaluate().isEmpty) {
+        if (first != null) break;
+        continue;
+      }
+      final rect = tester.getRect(next);
+      first ??= rect;
+      expect(
+        rect.deflate(0.01).overlaps(tester.getRect(find.byType(StripPlay))),
+        isFalse,
+        reason: 'frame $i',
+      );
+    }
+    expect((first!.center - own.center).distance, lessThan(8));
+    await tester.pumpAndSettle();
+    await unmountApp(tester);
+  });
 
   testWidgets('a floor lost while the panel was up is not where it closes to', (
     tester,
