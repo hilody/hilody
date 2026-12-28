@@ -1,7 +1,25 @@
 /// Version of the cloud tag pass written to `tracks.tags_version`. Kept
 /// separate from local `tagsPassVersion` so a local tag pass bump does not
 /// trigger a full remote re-read across cloud sources.
-const cloudTagsVersion = 5;
+///
+/// 6: an MP3 without a Xing/VBRI header is read with its last frame; before,
+/// its length came from the fetched head. Only the rows that show it are read
+/// again (see [cloudTagsStale]).
+const cloudTagsVersion = 6;
+
+/// Whether the tags of a row have to be read again. A version 5 row is current
+/// unless it is an MP3 whose overall bitrate no MP3 can have (size over a too
+/// short length). One huge cover may match too: that file is read once more.
+bool cloudTagsStale(int tagsVersion, int? bitrate, String locator) =>
+    tagsVersion < 5 ||
+    (tagsVersion == 5 &&
+        (bitrate ?? 0) > 640 &&
+        locator.toLowerCase().endsWith('.mp3'));
+
+/// [cloudTagsStale] over the columns of `tracks`.
+const cloudTagsStaleSql =
+    "(tags_version<5 OR (tags_version=5 AND bitrate>640 "
+    "AND lower(locator) LIKE '%.mp3'))";
 
 /// Version of the cloud cover pass written to `tracks.cover_scan_version`.
 ///

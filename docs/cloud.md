@@ -608,10 +608,15 @@ direct writes until `occ files:scan`/access; rclone caches ~5 min
   branches; `listedChildren` returns saved subdirs for resumed generations.
 - **Range tags, sidecars, folder covers:** enrichment skips servers without range
   support; requires HTTP 206 with exact `Content-Range`/length (identity), closing
-  ignored 200s. `TagBudget`: **max 3 requests or 256 KiB**/track (`head` 32 KiB);
+  ignored 200s. `TagBudget`: **max 3 requests or 256 KiB**/track (`head` 32 KiB;
+  the MP3 end read below may be a 4th, or 5th for a long APEv2 tag);
   exhaustion keeps filename, records scan error, advances tag version, never
   downloads full file. Extra reads: MP3 skip APIC -> text + first frame (no ID3v2
-  -> last 128 B + APEv2); FLAC skip picture/padding -> stream info + Vorbis;
+  -> last 160 B + APEv2). An MP3 whose first frame has no Xing/Info/VBRI frame
+  count also fetches the last 4 KiB of audio: the decoder measures the length up
+  to the last frame it finds, and the unfetched gap of the sparse temp is zeros.
+  Version 5 rows showing that bug (`.mp3`, bitrate over 640 kbps) are read again
+  (`cloudTagsStale`); FLAC skip picture/padding -> stream info + Vorbis;
   MP4/M4A/ALAC walk boxes to `moov`; Ogg lacing through packet 2 + <= 64 KiB EOF;
   WAV/AIFF/APE/WV/DSF/other <= 64 KiB EOF. `RangeTagReader` writes sparse temps
   under `cloud-scan/<hashed account>/<batch>/<hashed locator>/<basename>`, decodes
