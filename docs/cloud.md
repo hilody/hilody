@@ -360,8 +360,9 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   seek, reconnect, next chunk), an online browse or a retry clears the account's
   unreachable status immediately (playing bytes already held does not). A
   background pass keeps that status, with no progress of its own, until the
-  server answers it; a pass that lists nothing (no Library folders, or waiting
-  for Wi-Fi) asks one folder. A pass the user asks for shows its progress.
+  server answers it. Wi-Fi coming back starts such a pass at once. An account
+  with no Library folder has no pass that asks the server: it stays marked until
+  a browse, a stream or a retry. A pass the user asks for shows its progress.
   Dimmed unreachable
   songs still attempt playback on tap, swipe, grid card, and queue row. Login,
   removed and gone rows keep their existing actions; an offline row says there is

@@ -1504,10 +1504,10 @@ void main() {
     expect(await located(), contains('a/song'));
   });
 
-  for (final (name, folder, mobile, after) in [
-    ('that lists', true, false, SyncPhase.idle),
-    ('with no Library folders', false, false, SyncPhase.noLibraryFolders),
-    ('waiting for Wi-Fi', true, true, SyncPhase.waitingUnmetered),
+  for (final (name, folder, mobile) in [
+    ('that lists', true, false),
+    ('with no Library folders', false, false),
+    ('kept off mobile data', true, true),
   ]) {
     test('a background pass $name keeps a lost account marked', () async {
       await setup(Fixture());
@@ -1527,11 +1527,29 @@ void main() {
       expect(phases, everyElement(SyncPhase.failed));
 
       f.probeError = null;
+      created = 0;
       await sync.scheduled();
       await sync.whenIdle();
-      expect(sync.status(uid).phase, after);
+      final asks = folder && !mobile;
+      expect(created > 0, asks);
+      expect(sync.status(uid).phase, asks ? SyncPhase.idle : SyncPhase.failed);
     });
   }
+
+  test('Wi-Fi coming back asks a lost account at once', () async {
+    await setup(Fixture());
+    await f.repo.addLibraryFolder(uid, '');
+    sync.reportError(uid, const SourceError(SourceErrorKind.unreachable));
+    metered = true;
+    await sync.scheduled();
+    await sync.whenIdle();
+    expect(sync.status(uid).phase, SyncPhase.failed);
+
+    metered = false;
+    sync.resumeWaiting();
+    await sync.whenIdle();
+    expect(sync.status(uid).phase, SyncPhase.idle);
+  });
 
   test('a scan the user asks for shows progress on a lost account', () async {
     await setup(Fixture());

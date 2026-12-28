@@ -403,31 +403,12 @@ class CloudSyncController implements AccountSync {
         if (s.retryAt?.isAfter(_now()) == true) return;
         s.running = cancel;
         final src = account.source;
-        // For a pass that lists nothing: one folder is asked, so that a server
-        // that is back is not left marked. A connect can answer from memory.
-        Future<void> askAfterFailure(String folder) async {
-          if (!background || s.status.phase != SyncPhase.failed) return;
-          final opener = connections();
-          final provider = opener.openAccount(src);
-          try {
-            final result = await (provider as RemoteScanProvider).probe(
-              folder,
-              cancel: cancel,
-            );
-            if (result is Ok) answered();
-          } finally {
-            unawaited(opener.giveBack(provider));
-          }
-        }
-
         final roots = LibraryFolders(
           (await liveRemoteLibraryFolders(db, src.id)).map((r) => r.folderKey),
         );
         if (stopped()) return;
         s.owed.retainAll(roots.keys);
         if (roots.keys.isEmpty && (await _counts(src.id)).pending == 0) {
-          await askAfterFailure('');
-          if (stopped()) return;
           publish(const CloudSyncStatus(SyncPhase.noLibraryFolders));
           // Songs saved one by one have no folder and still want pictures.
           final pictures = coverThumbnails;
@@ -449,8 +430,6 @@ class CloudSyncController implements AccountSync {
           // Wi-Fi may have arrived before this session was marked waiting.
           net = network();
           if (!net.allowed(allowMetered: allowMetered)) {
-            await askAfterFailure(roots.keys.firstOrNull ?? '');
-            if (stopped()) return;
             publish(
               CloudSyncStatus(SyncPhase.waitingUnmetered, pending: pending),
             );
@@ -585,10 +564,14 @@ class CloudSyncController implements AccountSync {
       if (session.busy) continue;
       if (session.status.phase == SyncPhase.waitingUnmetered) {
         unawaited(_start(entry.key, background: true));
-      } else if (session.status.error?.kind == SourceErrorKind.offline &&
-          session.status.phase == SyncPhase.failed) {
+      } else if (session.status.phase != SyncPhase.failed) {
+        continue;
+      } else if (session.status.error?.kind == SourceErrorKind.offline) {
         // A source with no scan has no pass that would clear this.
         _set(entry.key, const CloudSyncStatus(SyncPhase.idle));
+      } else {
+        // The new network may reach it.
+        unawaited(_start(entry.key, background: true));
       }
     }
   }
