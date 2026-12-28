@@ -20,7 +20,7 @@ List<KFlightLayer> flightLayers(
   // [ancestor] starts.
   Rect? start(FlightPiece piece) => fromOrigin == null
       ? from.rectOf(piece, ancestor: ancestor())
-      : from.rectOf(piece)?.shift(-fromOrigin());
+      : from.rectOf(piece);
   Rect? startVisible(FlightPiece piece) => fromOrigin == null
       ? from.visibleRectOf(piece, ancestor: ancestor())
       : start(piece);

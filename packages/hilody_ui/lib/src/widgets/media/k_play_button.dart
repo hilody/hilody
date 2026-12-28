@@ -186,7 +186,7 @@ class _KPlayButtonState extends State<KPlayButton>
                   scheme,
                   shown: shown,
                   diameter: diameter,
-                  disc: scheme.primary.withValues(alpha: widget.fill),
+                  disc: scheme.primary,
                   focusRing: focusRing,
                 ),
               ),

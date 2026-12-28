@@ -103,7 +103,7 @@ class NowPlayingRoute extends KPullPageRoute<void> {
   bool get hasPageAbove =>
       navigator?.widget.observers.whereType<RouteHistory>().any(
         (history) => history
-            .routesAbove(this)
+            .routesAbove(this).take(1)
             .any((r) => r is! PopupRoute || r is KPullPageRoute),
       ) ??
       false;

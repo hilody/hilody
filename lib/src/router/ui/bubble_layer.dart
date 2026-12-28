@@ -87,7 +87,7 @@ class _BubbleState extends ConsumerState<_Bubble> {
             SchedulerPhase.persistentCallbacks &&
         MediaQuery.disableAnimationsOf(context) &&
         bubbleUnderRoute(_tops)) {
-      setState(() => _underRoute = true);
+      // removed
     }
     _check();
   }
