@@ -374,7 +374,7 @@ void main() {
     void note(String at) {
       final button = tester.element(find.byType(MinimisedButton));
       final fades = [
-        for (final f in find.ancestor(of: find.descendant(of: find.byType(MinimisedButton), matching: find.byType(Text), skipOffstage: false), matching: find.byType(FadeTransition), skipOffstage: false).evaluate())
+        for (final f in find.ancestor(of: find.descendant(of: find.byType(MinimisedButton), matching: find.byType(Text), skipOffstage: false), matching: find.byType(FadeTransition)).evaluate())
           (f.widget as FadeTransition).opacity.value,
       ];
       log.add('$at: ticker ${TickerMode.valuesOf(button).enabled}, '
