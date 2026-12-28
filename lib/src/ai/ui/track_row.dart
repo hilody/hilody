@@ -58,16 +58,21 @@ class ChatTrackRow extends ConsumerWidget {
       return literal;
     }
     final info = ref.watch(trackInfoProvider(TrackId(number)));
+    // One height loading and loaded, so the answer does not jump: the extent
+    // rounds the lines up, the row alone would be a little lower.
+    final height = chatSongRowExtent(
+      context,
+      cover: chatTrackCover,
+      vertical: chatTrackPadding,
+    );
     return info.when(
-      data: (t) => t == null ? literal : _Row(info: t),
-      // Same height as the row, so the answer does not jump when it loads.
-      loading: () => SizedBox(
-        height: chatSongRowExtent(
-          context,
-          cover: chatTrackCover,
-          vertical: chatTrackPadding,
-        ),
-      ),
+      data: (t) => t == null
+          ? literal
+          : ConstrainedBox(
+              constraints: BoxConstraints(minHeight: height),
+              child: _Row(info: t),
+            ),
+      loading: () => SizedBox(height: height),
       error: (_, _) => literal,
     );
   }

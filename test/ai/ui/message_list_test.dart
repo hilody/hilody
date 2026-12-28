@@ -764,24 +764,26 @@ void main() {
       expect(find.byKey(KCappedList.topFadeKey), findsOneWidget);
     });
 
-    testWidgets('at 200 % text a song line loads at the height it keeps', (
-      tester,
-    ) async {
-      tester.platformDispatcher.textScaleFactorTestValue = 2;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      final setup = await pumpChatList(tester, library: library);
-      await _firstFrame(tester, setup, [
-        _user(1, 'q'),
-        known,
-        _answer(3, [for (var i = 1; i <= 5; i++) '[[t:$i]]'].join('\n')),
-      ]);
-      final row = find.byType(ChatTrackRow).first;
-      expect(find.text('T1'), findsNothing);
-      final loading = tester.getSize(row).height;
-      await tester.pumpAndSettle();
-      expect(find.text('T1'), findsOneWidget);
-      expect(tester.getSize(row).height, closeTo(loading, 2));
-    });
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('a song line loads at the height it keeps, text × $scale', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final setup = await pumpChatList(tester, library: library);
+        await _firstFrame(tester, setup, [
+          _user(1, 'q'),
+          known,
+          _answer(3, [for (var i = 1; i <= 5; i++) '[[t:$i]]'].join('\n')),
+        ]);
+        final row = find.byType(ChatTrackRow).first;
+        expect(find.text('T1'), findsNothing);
+        final loading = tester.getSize(row).height;
+        await tester.pumpAndSettle();
+        expect(find.text('T1'), findsOneWidget);
+        expect(tester.getSize(row).height, loading);
+      });
+    }
 
     for (final up in [0.0, 1500.0]) {
       testWidgets('finishing keeps the answer and a reader $up above the end', (

@@ -48,11 +48,12 @@ typedef _Row = ({ChatItem item, AnswerPart? part, Key key});
 ///
 /// Built around a centre: the last user message when the list appeared, or the
 /// end of the last answer when that turn is long. Older rows are built upwards
-/// from it, only as far as they show, and what follows it grows below, so neither moves what the reader looks at. Once
-/// the rows above the centre fit the screen, the centre moves to the first
-/// message for good: the list is laid out from the top. At the very end the
-/// list follows new text; once the reader scrolls up it keeps its
-/// place, and past one screen it shows the "Xuống cuối" button.
+/// from it, only as far as they show, and what follows it grows below, so
+/// neither moves what the reader looks at. Once the rows above the centre fit
+/// the screen, the centre moves to the first message for good: the list is
+/// laid out from the top. At the very end the list follows new text; once the
+/// reader scrolls up it keeps its place, and past one screen it shows the
+/// "Xuống cuối" button.
 class ChatMessageList extends ConsumerStatefulWidget {
   const ChatMessageList({
     super.key,
@@ -111,6 +112,10 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
     var rows = 0;
     int? answer;
     for (final m in messages.skip(turn)) {
+      // A round that only calls tools draws nothing itself.
+      if (m.role == AiMessageRole.assistant && displayText(m).trim().isEmpty) {
+        continue;
+      }
       final split =
           m.role == AiMessageRole.assistant &&
           m.state != AiMessageState.streaming;
