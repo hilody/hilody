@@ -235,6 +235,28 @@ void main() {
       await done(tester);
     });
 
+    testWidgets('with no digit there is nothing to send', (tester) async {
+      await showSignIn(tester, flowOf());
+      bool enabled() =>
+          tester
+              .widget<FilledButton>(find.widgetWithText(FilledButton, 'Gửi mã'))
+              .onPressed !=
+          null;
+      for (final text in ['()-', ' + ', 'abc']) {
+        await tester.enterText(find.byType(TextField), text);
+        await settle(tester);
+        expect(enabled(), isFalse, reason: text);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await settle(tester);
+      }
+      expect(app.telegram.count('sendCode'), 0);
+
+      await tester.enterText(find.byType(TextField), '+84 (90) 1-2');
+      await settle(tester);
+      expect(enabled(), isTrue);
+      await done(tester);
+    });
+
     testWidgets('a banned number cannot be sent again', (tester) async {
       app.telegram.failures['sendCode'] = [
         const TelegramFailure(TelegramFailureKind.phoneBanned),

@@ -166,11 +166,14 @@ class AccountFlow extends _Flow {
     _changed();
   }
 
+  /// What was typed holds a digit: without one there is no number to send.
+  bool get hasNumber => phone.text.contains(RegExp(r'\d'));
+
   bool get _ready => !busy && !waiting && keyring == true && !stuck;
 
   Future<void> sendCode() async {
     final number = phone.text.replaceAll(RegExp(r'[\s().-]'), '');
-    if (!_ready || number.isEmpty || problem == AccountProblem.phoneBanned) {
+    if (!_ready || !hasNumber || problem == AccountProblem.phoneBanned) {
       return;
     }
     _dropTyped();
