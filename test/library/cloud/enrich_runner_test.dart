@@ -18,7 +18,6 @@ import 'package:hilody/src/library/domain/cloud/cloud_versions.dart';
 import 'package:hilody/src/library/domain/scan/album_grouping.dart';
 import 'package:hilody/src/library/domain/scan/cover_read.dart';
 import 'package:hilody/src/library/domain/scan/native_failure.dart';
-import 'package:hilody/src/library/domain/scan/scan_versions.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
 import 'package:hilody/src/library/state/cloud/cloud_accounts_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
@@ -1223,16 +1222,15 @@ void main() {
     expect(byId.containsKey(unsavedMp4), isFalse);
   });
 
-  test('WebDAV skips v5 rows even when local tagsPassVersion is higher and reads v0 as v5', () async {
-    expect(cloudTagsVersion, 5);
-    expect(tagsPassVersion, greaterThan(cloudTagsVersion));
+  test('WebDAV skips healthy v5 rows and reads v0 rows', () async {
+    expect(cloudTagsVersion, 6);
     final source = await (f.db.select(
       f.db.sources,
     )..where((s) => s.uid.equals(uid))).getSingle();
     final existing = await row();
     await f.db.customStatement(
       'UPDATE tracks SET tags_version=?, cover_scan_version=? WHERE id=?',
-      [cloudTagsVersion, cloudCoverVersion, existing.id],
+      [5, cloudCoverVersion, existing.id],
     );
     final v0Id = await addTrack(f.db, source.id, locator: 'needs-read.flac');
     await f.db.customStatement(
@@ -1254,9 +1252,41 @@ void main() {
     final rows = {
       for (final t in await f.db.select(f.db.tracks).get()) t.locator: t,
     };
-    expect(rows[existing.locator]!.tagsVersion, cloudTagsVersion);
+    expect(rows[existing.locator]!.tagsVersion, 5);
     expect(rows['needs-read.flac']!.tagsVersion, cloudTagsVersion);
     expect(rows['needs-read.flac']!.title, 'Fresh');
+  });
+
+  test('a v5 MP3 with an impossible bitrate is read again once', () async {
+    final source = await (f.db.select(
+      f.db.sources,
+    )..where((s) => s.uid.equals(uid))).getSingle();
+    final broken = await row();
+    final healthy = await addTrack(f.db, source.id, locator: 'ok.mp3');
+    final other = await addTrack(f.db, source.id, locator: 'hi.flac');
+    for (final (id, bitrate) in [
+      (broken.id, 90000),
+      (healthy, 330),
+      (other, 900),
+    ]) {
+      await f.db.customStatement(
+        'UPDATE tracks SET tags_version=5, bitrate=?, cover_scan_version=? '
+        'WHERE id=?',
+        [bitrate, cloudCoverVersion, id],
+      );
+    }
+    final seen = <String>[];
+    final runner = EnrichRunner(f.db, (track, _) async {
+      seen.add(track.locator);
+      // Still impossible after the read: the new version ends it.
+      return TagRead(
+        path: track.locator,
+        fields: const TagFields(bitrate: 90000),
+      );
+    });
+    await runner.run(uid, CancelToken());
+    await runner.run(uid, CancelToken());
+    expect(seen, ['song.mp3']);
   });
 }
 

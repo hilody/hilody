@@ -168,13 +168,12 @@ class CloudSidecarCoverImport {
         .customSelect(
           'SELECT locator FROM tracks WHERE source_id = ? '
           'AND cover_key IS NULL AND cover_scan_version = ? '
-          'AND tags_version >= ? '
+          'AND NOT $cloudTagsStaleSql '
           "AND (status = 'present' OR (status = 'remote' AND in_library = 1)) "
           'ORDER BY random() LIMIT ?',
           variables: [
             Variable(sourceId),
             Variable(cloudCoverVersion),
-            Variable(cloudTagsVersion),
             Variable(maxListedCoversPerPass),
           ],
         )

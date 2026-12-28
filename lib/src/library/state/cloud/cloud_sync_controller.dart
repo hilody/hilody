@@ -331,12 +331,11 @@ class CloudSyncController implements AccountSync {
     final row = await db
         .customSelect(
           "SELECT count(*) FILTER (WHERE ${visibleTrackWhere('t')}) AS n, "
-          "count(*) FILTER (WHERE t.tags_version<? "
+          "count(*) FILTER (WHERE $cloudTagsStaleSql "
           "OR (t.status='present' AND t.cover_scan_version<?) "
           "OR (t.status='remote' AND t.in_library=1 AND t.cover_key IS NOT NULL AND t.cover_scan_version<?)) AS pending "
           "FROM tracks t WHERE t.source_id=? AND (t.status='present' OR (t.status='remote' AND t.in_library=1))",
           variables: [
-            Variable(cloudTagsVersion),
             Variable(cloudCoverVersion),
             Variable(cloudCoverVersion),
             Variable(id),
