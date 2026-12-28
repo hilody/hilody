@@ -60,7 +60,8 @@ class MinimisedItems extends Notifier<List<MinimisedItem>> {
         old.minimised != next.minimised ||
         // Composed after the web page: a waiting chat stays in front of one
         // that is new or minimised later.
-        next.status == MinimisedStatus.needsUser;
+        next.status == MinimisedStatus.needsUser &&
+            old.status != MinimisedStatus.needsUser;
   }
 }
 

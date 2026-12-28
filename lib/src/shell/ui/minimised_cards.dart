@@ -90,17 +90,18 @@ class _CardsState extends ConsumerState<_Cards> with MinimisedLayer<_Cards> {
       context,
       title: l10n.appMinimisedCloseAllTitle(asked.length),
       // Two things are asked about, so the web page is one of them.
-      message: l10n.appMinimisedCloseAllWeb,
       confirmLabel: MaterialLocalizations.of(context).closeButtonLabel,
       destructive: true,
     );
-    if (!yes) return;
+    if (!yes && asked.isEmpty) return;
+    if (!mounted) return;
     // A turn of the window takes the cards from under the question: the answer
     // still counts, for what was asked about and is still there.
     final kinds = [
       for (final item in reach.container.read(minimisedItemsProvider))
-        if (asked.contains((item.kind, item.id))) item.kind,
+        if (asked.any((a) => a.$1 == item.kind)) item.kind,
     ];
+    if (kinds.length < asked.length) return;
     leave();
     for (final kind in kinds) {
       closeMinimised(reach, kind);
@@ -126,7 +127,7 @@ class _CardsState extends ConsumerState<_Cards> with MinimisedLayer<_Cards> {
       ),
       child: Semantics(
         scopesRoute: true,
-        namesRoute: true,
+        namesRoute: false,
         explicitChildNodes: true,
         label: title,
         // The column ends where the button does, so the bar's ✕ lies on it.
@@ -134,13 +135,13 @@ class _CardsState extends ConsumerState<_Cards> with MinimisedLayer<_Cards> {
         // the ground, which closes.
         child: Padding(
           padding: EdgeInsetsDirectional.fromSTEB(
-            (ltr ? safe.left : safe.right) + KSpace.x4,
+            (ltr ? 0.0 : safe.right) + KSpace.x4,
             safe.top + KSpace.x4,
             widget.end,
             widget.bottom,
           ),
           child: Align(
-            alignment: AlignmentDirectional.bottomEnd,
+            alignment: Alignment.bottomCenter,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: KLayout.dialog),
               child: Column(
@@ -186,8 +187,8 @@ class _CardsState extends ConsumerState<_Cards> with MinimisedLayer<_Cards> {
                   _Foot(
                     key: const ValueKey('minimised-foot'),
                     count: title,
-                    onCloseAll: items.length > 1 ? _closeAll : null,
-                    onLeave: leave,
+                    onCloseAll: items.isNotEmpty ? _closeAll : null,
+                    onLeave: _closeAll,
                   ),
                 ],
               ),
@@ -223,13 +224,13 @@ class _Foot extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Material(
-      color: scheme.surfaceContainerHigh,
+      color: scheme.surfaceContainerHighest,
       borderRadius: KRadius.full,
       clipBehavior: Clip.antiAlias,
       child: LayoutBuilder(
         builder: (context, box) => Row(
           // The ✕ stays at the bottom, on the button's place.
-          crossAxisAlignment: CrossAxisAlignment.end,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             // The count gives way first, down to nothing.
             Expanded(

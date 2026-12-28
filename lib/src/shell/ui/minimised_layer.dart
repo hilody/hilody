@@ -122,7 +122,7 @@ mixin MinimisedLayer<T extends ConsumerStatefulWidget> on ConsumerState<T> {
         .toList();
     if (now.length < least || route?.isActive == false) {
       // One went before the first build, which the listener above never heard.
-      if (items.isEmpty) {
+      if (items.isEmpty && now.length > least) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) leave();
         });
