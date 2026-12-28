@@ -372,6 +372,28 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
     String? nextToken;
     var loadedFirstPage = false;
 
+    // A read again that stops before it has a row says nothing about the rows
+    // on screen: only the end of the folder empties it.
+    bool keepsShown() =>
+        allFolders.isEmpty &&
+        allFiles.isEmpty &&
+        (prevFolders.isNotEmpty || prevFiles.isNotEmpty);
+    void stopWithShown({
+      bool offline = false,
+      SourceError? error,
+      String? token,
+      bool stalled = false,
+    }) => state = FolderBrowseState(
+      accountUid: uid,
+      trail: immutableTrail,
+      folders: prevFolders,
+      files: prevFiles,
+      nextPageToken: token ?? prevNextToken,
+      offline: offline,
+      error: error,
+      stalled: stalled,
+    );
+
     try {
       final result = await service.level(
         uid,
@@ -465,6 +487,7 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
                   ? emptyRun + 1
                   : 0;
             case BrowseOffline():
+              if (keepsShown()) return stopWithShown(offline: true);
               _seenFolders = nextSeenFolders;
               _seenFiles = nextSeenFiles;
               ref
@@ -488,6 +511,7 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
               );
               return;
             case BrowseFailure(:final error):
+              if (keepsShown()) return stopWithShown(error: error);
               _seenFolders = nextSeenFolders;
               _seenFiles = nextSeenFiles;
               ref
@@ -515,6 +539,10 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
         }
       }
 
+      // Read on goes from where this read got to.
+      if (stalled && keepsShown()) {
+        return stopWithShown(token: nextToken, stalled: true);
+      }
       _seenFolders = nextSeenFolders;
       _seenFiles = nextSeenFiles;
       final level = FolderBrowseLevel(
@@ -540,6 +568,7 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
       if (_disposed || gen != _requestGen) return;
       final err = _safeError(error);
       if (loadedFirstPage) {
+        if (keepsShown()) return stopWithShown(error: err);
         _seenFolders = nextSeenFolders;
         _seenFiles = nextSeenFiles;
         state = FolderBrowseState(

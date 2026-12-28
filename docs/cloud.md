@@ -149,15 +149,19 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   | `busyTexts` | a source of folders only: the strip while its list or search is limited (below) |
   | `accountDetail` | the line under an account's name in the account list and the account sheet, in place of the address; null or empty = no line |
 
-**A folder shown from the Library** (only `rootIsLibrary`). "Listed whole" is a
-checkpoint of the folder in `source_mounts.scan_cursor` outside `partial`. Its
-songs come from `tracks` (every status but `missing`), newest first, 200 a page;
-the source is not asked, so no rate limit applies. Pull-to-refresh scans that
-folder and reads it again; so does the end of a scan while the page is open, and
-the song in view stays. While the page lives it keeps reading the Library, also
-during a scan and after a failed one: a notice stands over the rows. A folder no
-scan has listed whole is browsed at the source as before, and one list never
-mixes the two.
+  **A folder shown from the Library** (only `rootIsLibrary`). "Listed whole" is a
+  checkpoint of the folder in `source_mounts.scan_cursor` outside `partial`. Its
+  songs come from `tracks` (every status but `missing`), newest first, 200 a page;
+  the source is not asked, so no rate limit applies. Pull-to-refresh scans that
+  folder and reads it again; so does the end of a scan while the page is open, and
+  the song in view stays. While the page lives it keeps reading the Library, also
+  during a scan and after a failed one: a notice stands over the rows. A folder no
+  scan has listed whole is browsed at the source as before, and one list never
+  mixes the two.
+
+  A list read again (at the source) that stops before it has a row, on a limit,
+  an error, no network or the page limit, keeps the rows it showed and says why;
+  only the end of the folder empties it.
 
   With `busyTexts` the strip also shows when a next page is limited (the footer
   then says nothing), its retry is locked while `SourceError.retryAfter` counts

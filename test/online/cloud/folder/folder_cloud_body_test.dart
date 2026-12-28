@@ -40,6 +40,8 @@ import 'folder_cloud_test_support.dart';
 void main() {
   group('a root that lists the Library', _scannedFolderTests);
 
+  group('rows that stay', _emptyFirstPageTests);
+
   testWidgets('a browse that fails is logged by kind and pause, nothing else', (
     tester,
   ) async {
@@ -2410,6 +2412,122 @@ void _scannedFolderTests() {
 double _rowExtent(WidgetTester tester) => KMediaCard.extentOf(
   MediaQuery.textScalerOf(tester.element(find.byType(CustomScrollView))),
 );
+
+/// A list that is read again: the first page is empty, and [then] answers for
+/// the rest.
+void _emptyFirstPageTests() {
+  for (final (name, then, kept) in [
+    (
+      'is limited',
+      (int page) => const Err<FolderBrowsePage, SourceError>(_limited),
+      true,
+    ),
+    (
+      'fails',
+      (int page) => const Err<FolderBrowsePage, SourceError>(
+        SourceError(SourceErrorKind.protocol),
+      ),
+      true,
+    ),
+    (
+      'goes offline',
+      (int page) => const Err<FolderBrowsePage, SourceError>(
+        SourceError(SourceErrorKind.offline),
+      ),
+      true,
+    ),
+    (
+      'stays empty to the page limit',
+      (int page) => Ok<FolderBrowsePage, SourceError>(
+        FolderBrowsePage(
+          folders: const [],
+          files: const [],
+          nextPageToken: 'p${page + 1}',
+        ),
+      ),
+      true,
+    ),
+    (
+      'is the end',
+      (int page) => const Ok<FolderBrowsePage, SourceError>(
+        FolderBrowsePage(folders: [], files: []),
+      ),
+      false,
+    ),
+  ]) {
+    testWidgets('a refresh with an empty first page whose next page $name', (
+      tester,
+    ) async {
+      var again = false;
+      var page = 1;
+      final env = await pumpFolderCloudPage(
+        tester,
+        adapters: {
+          'dav-1': FakeFolderBrowse(
+            onLevel: (folderId, pageToken, cancel) async {
+              if (!again) {
+                return Ok(
+                  FolderBrowsePage(
+                    folders: const [],
+                    files: [webDavFile('dav-1', 'Halo.mp3')],
+                  ),
+                );
+              }
+              if (pageToken == null) {
+                return const Ok(
+                  FolderBrowsePage(folders: [], files: [], nextPageToken: 'p1'),
+                );
+              }
+              return then(page++);
+            },
+          ),
+        },
+      );
+      again = true;
+      await _controllerOf(env).refresh();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Halo'), kept ? findsOneWidget : findsNothing);
+      expect(_state(env).files, hasLength(kept ? 1 : 0));
+    });
+  }
+
+  testWidgets('the notice over kept rows retries a complete list', (
+    tester,
+  ) async {
+    var fail = false;
+    var firstPages = 0;
+    final env = await pumpFolderCloudPage(
+      tester,
+      adapters: {
+        'dav-1': FakeFolderBrowse(
+          onLevel: (folderId, pageToken, cancel) async {
+            if (pageToken == null) firstPages++;
+            if (fail && pageToken != null) {
+              return const Err(SourceError(SourceErrorKind.protocol));
+            }
+            return Ok(
+              FolderBrowsePage(
+                folders: const [],
+                files: fail ? [] : [webDavFile('dav-1', 'Halo.mp3')],
+                nextPageToken: fail ? 'p1' : null,
+              ),
+            );
+          },
+        ),
+      },
+    );
+    fail = true;
+    await _controllerOf(env).refresh();
+    await tester.pumpAndSettle();
+    fail = false;
+    await tester.tap(find.text('Thử lại'));
+    await tester.pumpAndSettle();
+
+    expect(firstPages, 3);
+    expect(_state(env).error, isNull);
+  });
+}
 
 CloudKind _worded() {
   final e = webdavKind.entry;

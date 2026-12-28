@@ -867,7 +867,9 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
                   hasMore: state.hasMore && !quiet,
                   offline: state.offline,
                   error: quiet ? null : state.error,
-                  onRetry: _loadMore,
+                  // Rows kept from before a failed refresh may have no next
+                  // page: then the retry reads the folder again.
+                  onRetry: _readOn,
                   stalled: state.stalled,
                   empty: folders.isEmpty && files.isEmpty,
                 ),
