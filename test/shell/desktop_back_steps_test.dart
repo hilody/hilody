@@ -30,13 +30,13 @@ class _StepsState extends State<_Steps> {
 }
 
 /// A page whose steps are places: Back replaces it with the level above, as the
-/// Folders page does.
+/// Folders page does. The top has no query there either.
 Widget _level(BuildContext context, GoRouterState state) {
   final n = int.parse(state.uri.queryParameters['n'] ?? '0');
   return PopScope(
     canPop: n == 0,
     onPopInvokedWithResult: (didPop, _) {
-      if (!didPop) context.replace('/levels?n=${n - 1}');
+      if (!didPop) context.replace(n == 1 ? '/levels' : '/levels?n=${n - 1}');
     },
     child: Text('level $n'),
   );
