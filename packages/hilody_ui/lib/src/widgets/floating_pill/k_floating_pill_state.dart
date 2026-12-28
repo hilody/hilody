@@ -195,6 +195,7 @@ class _KFloatingPillState extends State<KFloatingPill>
         child: KPillFace(
           cover: widget.cover,
           actions: widget.actions,
+          tint: widget.tint,
           tucked: tucked,
           coverLabel: tucked ? widget.tuckedLabel : widget.coverLabel,
           coverHoldLabel: widget.coverHoldLabel,

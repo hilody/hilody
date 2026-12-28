@@ -129,3 +129,21 @@ final playingCoverColorsProvider = Provider<PlayingCoverColors>((ref) {
       ? const PlayingCoverColorsNone()
       : PlayingCoverColorsFound(value);
 });
+
+/// The tint of [playingCoverColorsProvider] for every player surface: while the
+/// colours of a new song are pending it still gives the last palette, so a
+/// surface built in that time (the pill, the veil of the panel) looks like the
+/// ones already on screen.
+final playingCoverTintProvider =
+    Provider<({List<Color>? palette, bool loading})>((ref) {
+      final cover = ref.watch(playingCoverColorsProvider);
+      final last = ref.read(_lastPaletteProvider);
+      if (!cover.isPending) last.palette = cover.palette;
+      return (palette: last.palette, loading: cover.isPending);
+    });
+
+final _lastPaletteProvider = Provider((_) => _LastPalette());
+
+class _LastPalette {
+  List<Color>? palette;
+}

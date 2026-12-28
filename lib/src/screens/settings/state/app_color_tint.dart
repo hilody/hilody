@@ -15,6 +15,5 @@ import 'app_color_settings.dart';
   if (kind != AppColorKind.cover) {
     return (palette: [scheme.primary, scheme.tertiary], loading: false);
   }
-  final cover = ref.watch(playingCoverColorsProvider);
-  return (palette: cover.palette, loading: cover.isPending);
+  return ref.watch(playingCoverTintProvider);
 }
