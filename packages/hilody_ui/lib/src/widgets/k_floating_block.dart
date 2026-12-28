@@ -1,11 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../tokens/k_shape.dart';
+import 'media/cover_tint_background.dart';
+
+/// The colours of the playing cover for a floating block: [palette] and
+/// [loading] as in [CoverTintBackground].
+typedef KFloatingTint = ({List<Color>? palette, bool loading});
 
 /// Surface of a block that floats above a page: the mobile dock's bottom bar,
 /// mini player and docked selection panel. The one place that decides the
 /// look: `surfaceContainerHigh`, a soft shadow (offset 0 / 2, blur 10, the
-/// scheme's shadow colour at 16 %) and no Material elevation.
+/// scheme's shadow colour at 16 %) and no Material elevation. With a [tint]
+/// the surface carries the cover's gradient ([CoverTintBackground]); without
+/// colours it looks as without one.
 ///
 /// The [Material] under [child] keeps ink, the text style and hit testing
 /// working. Its shape absorbs a touch inside [borderRadius]; a touch in a cut
@@ -16,7 +23,11 @@ class KFloatingBlock extends StatelessWidget {
     required this.borderRadius,
     required this.child,
     this.clipBehavior = Clip.none,
+    this.tint,
   });
+
+  /// Null for a flat block.
+  final KFloatingTint? tint;
 
   /// Opacity of the shadow colour.
   static const double shadowAlpha = 0.16;
@@ -33,6 +44,15 @@ class KFloatingBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final tint = this.tint;
+    final material = Material(
+      // Over a tint the ground is behind: ink stays on top of it.
+      color: tint == null ? scheme.surfaceContainerHigh : Colors.transparent,
+      elevation: 0,
+      shape: KShape.of(borderRadius),
+      clipBehavior: clipBehavior,
+      child: child,
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: borderRadius,
@@ -44,13 +64,27 @@ class KFloatingBlock extends StatelessWidget {
           ),
         ],
       ),
-      child: Material(
-        color: scheme.surfaceContainerHigh,
-        elevation: 0,
-        shape: KShape.of(borderRadius),
-        clipBehavior: clipBehavior,
-        child: child,
-      ),
+      child: tint == null
+          ? material
+          : Stack(
+              fit: StackFit.passthrough,
+              clipBehavior: Clip.none,
+              children: [
+                // The ground alone is cut: [child] may paint outside.
+                Positioned.fill(
+                  child: ClipRRect(
+                    borderRadius: borderRadius,
+                    child: CoverTintBackground(
+                      palette: tint.palette,
+                      loading: tint.loading,
+                      base: scheme.surfaceContainerHigh,
+                      child: const SizedBox.expand(),
+                    ),
+                  ),
+                ),
+                material,
+              ],
+            ),
     );
   }
 }
