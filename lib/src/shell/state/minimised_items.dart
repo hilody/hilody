@@ -57,6 +57,7 @@ class MinimisedItems extends Notifier<List<MinimisedItem>> {
     final old = _items.where((i) => i.kind == next.kind).firstOrNull;
     return old == null ||
         old.id != next.id ||
+        old.name != next.name ||
         old.minimised != next.minimised ||
         next.status == MinimisedStatus.needsUser &&
             old.status != MinimisedStatus.needsUser;

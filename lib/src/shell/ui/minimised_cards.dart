@@ -38,7 +38,6 @@ void showMinimisedCards(
       // frame later the button would take it from there.
       if (open != null) {
         open();
-        return;
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (returnFocus.context?.mounted == true &&
@@ -102,7 +101,7 @@ class _CardsState extends ConsumerState<_Cards> {
     if (_route?.isCurrent != true) return;
     final kinds = [for (final item in _items) item.kind];
     _leave();
-    kinds.forEach(_close);
+    _close(kinds.last);
   }
 
   /// Follows the list for what the cards say and for which are gone, never
@@ -111,8 +110,7 @@ class _CardsState extends ConsumerState<_Cards> {
     final now = items.where((i) => i.minimised).toList();
     if (now.isEmpty || _route?.isActive == false) return;
     _items = [
-      for (final old in _items) ...now.where((i) => i.kind == old.kind),
-      ...now.where((i) => !_items.any((old) => old.kind == i.kind)),
+      ...now,
     ];
   }
 

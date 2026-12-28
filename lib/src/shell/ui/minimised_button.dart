@@ -164,6 +164,7 @@ class _MinimisedButtonState extends ConsumerState<MinimisedButton> {
                       top: _badgeInset,
                       end: _badgeInset,
                       child: IgnorePointer(
+                        ignoring: false,
                         child: ExcludeSemantics(
                           child: KCoverNumberBadge(number: count, top: true),
                         ),

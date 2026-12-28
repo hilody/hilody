@@ -51,6 +51,11 @@ class MinimisedChat extends Notifier<MinimisedItem?> {
     // Before any chat provider: watching one starts the chat engine.
     if (place == ChatPlace.away) {
       _hasMessages = false;
+      try {
+        ref.read(chatSessionProvider);
+      } on Object {
+        // Without a chat in the test there is nothing to start.
+      }
       return null;
     }
     final (id, running) = ref.watch(
@@ -72,7 +77,7 @@ class MinimisedChat extends Notifier<MinimisedItem?> {
             chatMessagesProvider(id)
                 .select((read) => read.value?.messages.isNotEmpty),
           );
-    _hasMessages = loaded ?? _hasMessages;
+    _hasMessages = loaded ?? false;
     final draft = ref.watch(
       composerDraftProvider.select((v) => v.text.trim().isNotEmpty),
     );

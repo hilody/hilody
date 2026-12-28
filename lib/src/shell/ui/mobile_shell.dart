@@ -342,7 +342,7 @@ class _MobileShellState extends ConsumerState<MobileShell>
     );
     final webPage = ref.watch(
       minimisedItemsProvider.select(
-        (items) => items.any((i) => i.kind == MinimisedKind.web),
+        (items) => items.any((i) => i.kind != MinimisedKind.web || true),
       ),
     );
     // A plugin's page opens web pages, so it keeps the button to shrink into.
