@@ -53,18 +53,22 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   lost.
 - **Mobile shell (`mobile_shell.dart`, `mobile_dock.dart`, `mobile_push_layout.dart`):**
   - `MobileDock` sits in `Scaffold.bottomNavigationBar` (`extendBody: true`),
-    stacking selection slot, the strip of a minimised web page
-    ([plugins](plugins.md), `KMorphStrip`, 48 dp), `MiniPlayer`, and `KBottomBar` with keyed children
+    stacking selection slot, `MiniPlayer` and `KBottomBar` with keyed children
     to preserve state across block changes and rotation. `KBottomBar` renders
     only below `KBreakpoints.compactSheet` (after horizontal insets); wider
     mobile layouts omit it and navigate via `MobilePushLayout` / `MobileSidebar`
     (`mobileSidebarOpenProvider`).
+  - A minimised web page ([plugins](plugins.md)) is a round 56 dp button at the
+    end of the lowest row (`MinimisedButton`): beside the bar, else beside the
+    mini player, else alone. A hold, "Xem thẻ" or Shift+F10 opens its card
+    over the app (`minimised_cards.dart`); what is open is listed by
+    `minimisedItemsProvider`.
   - Bottom-bar tabs (`mobileOrder`): Home, Library, Playlists, Online, Settings.
     Settings (`/settings`, `footer: true`) is the last shell branch. Its root
     page is a tab like the others (full dock, Settings lit, menu button; no
     selection panel, AI or Search). Pages below `/settings/…`, pushed from any
     tab, have no dock; only a plugin's page (`PluginPaths.isPluginPage`) keeps
-    the strip of a minimised web page. The shell reads its own
+    the button of a minimised web page. The shell reads its own
     `GoRouterState`, which follows a `push`
     (`currentConfiguration.uri` does not).
     Every `topBarActions` entry also shows in the mobile header.
@@ -72,10 +76,10 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     opens from the mobile header. When the keyboard opens, `MobileDock` goes
     `Offstage` (state kept, zero padding).
   - Scrolling down folds the dock (`dock_fold.dart`, `DockFold` around the
-    shell's Scaffold): past 24 down the bar and the web strip slide away, the
+    shell's Scaffold): past 24 down the bar and the button slide away, the
     mini player drops into the bar's place and the selection becomes a 44 dp
     line (clear, count, play, menu); past 16 up, near the top or the end, a new
-    page or a new strip brings it back. Only the user's vertical scrolls count.
+    page or a new button brings it back. Only the user's vertical scrolls count.
     A finger down on the dock while the list still coasts stops it
     (`DockFoldTouches`) and brings the whole dock back until the next drag; the
     touch still does its own work.
@@ -88,7 +92,7 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     page the whole dock's padding back.
   - Coming back from a page without the dock (a Settings sub-page, a plugin's
     page), its blocks rise from halfway to the screen edge and fade in
-    (`KMotion.dockArrive`, 350 ms); a strip that was already there stays. Only
+    (`KMotion.dockArrive`, 350 ms); a button that was already there stays. Only
     transform and opacity; at once with animations off.
 - **Floating small player** (`appearance.small_player` = `bubble`; phone only):
   the dock has no card, and `router/ui/bubble_layer.dart`
@@ -224,7 +228,8 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   1. Routes above the shell (lyrics screen, chat, dialogs/sheets/menus).
      Then the plugin web page, when open ([plugins](plugins.md)): it covers the
      shell, so `MobileShell` and `SelectionBackScope` leave Back alone while
-     their `TickerMode` is off. A minimised one takes no Back; `MobileShell`
+     their `TickerMode` is off. A minimised one takes no Back (its card stack
+     is a route above the shell, so Back closes that first); `MobileShell`
      closes it before leaving the app from Home.
   2. `MobilePlayerPanel.handleBack` (steps down one stage: queue -> Now Playing
      -> mini player).
