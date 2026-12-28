@@ -307,35 +307,53 @@ void main() {
     await unmountApp(tester);
   });
 
-  testWidgets('a Next the pill lacks waits until Play is out of its place', (
-    tester,
-  ) async {
-    final c = await pumpRouteApp(tester);
-    c.read(bubbleButtonsProvider.notifier).set(BubbleButtons.none);
-    await tester.pumpAndSettle();
-    final next = find.byType(StripNext);
-    var waited = false;
-    var seen = false;
-    await tapCover(tester);
-    for (var i = 0; i < 60; i++) {
-      await tester.pump(const Duration(milliseconds: 16));
-      if (find.byType(StripPlay).evaluate().isEmpty) break;
-      if (next.evaluate().isEmpty) {
-        waited = true;
-        continue;
+  for (final place in [1.0, 0.72]) {
+    testWidgets('a Next the pill lacks comes in beside Play, never under it '
+        '(pill at $place)', (tester) async {
+      final c = await pumpRouteApp(tester);
+      c.read(bubbleButtonsProvider.notifier).set(BubbleButtons.none);
+      c
+          .read(bubblePlaceProvider.notifier)
+          .set(BubblePlace(BubbleSide.right, place));
+      await tester.pumpAndSettle();
+      final next = find.byType(StripNext);
+      // How much of the flying Next shows.
+      double shown() => tester
+          .widget<KIconButtonColors>(
+            find.descendant(of: next, matching: find.byType(KIconButtonColors)),
+          )
+          .rest!
+          .a;
+      Future<void> watch(double way) async {
+        var last = way > 0 ? 0.0 : 1.0;
+        var frames = 0;
+        for (var i = 0; i < 80; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          if (next.evaluate().isEmpty) break;
+          frames++;
+          final play = tester.getRect(find.byType(StripPlay));
+          expect(
+            tester.getRect(next).deflate(0.01).overlaps(play),
+            isFalse,
+            reason: 'way $way, frame $i',
+          );
+          final now = shown();
+          expect((now - last) * way, greaterThanOrEqualTo(-0.001));
+          last = now;
+        }
+        expect(frames, greaterThan(3));
       }
-      seen = true;
-      expect(
-        tester.getRect(next).overlaps(tester.getRect(find.byType(StripPlay))),
-        isFalse,
-        reason: 'frame $i',
-      );
-    }
-    expect(waited, isTrue);
-    expect(seen, isTrue);
-    await tester.pumpAndSettle();
-    await unmountApp(tester);
-  });
+
+      await tapCover(tester);
+      await watch(1);
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await watch(-1);
+      await tester.pumpAndSettle();
+      await unmountApp(tester);
+    });
+  }
+
   testWidgets('a floor lost while the panel was up is not where it closes to', (
     tester,
   ) async {

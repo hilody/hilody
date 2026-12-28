@@ -486,12 +486,16 @@ class StripNext extends StatelessWidget {
     this.from,
     this.to,
     this.scaleWithTransform = false,
+    this.appearing = false,
   });
 
   final double t;
   final FlightLook? from;
   final FlightLook? to;
   final bool scaleWithTransform;
+
+  /// [from] does not show Next: its colour comes in with [t].
+  final bool appearing;
 
   @override
   Widget build(BuildContext context) {
@@ -510,15 +514,20 @@ class StripNext extends StatelessWidget {
     if (scaleWithTransform) {
       next = Transform.scale(scale: iconScale, child: next);
     }
-    if (!fromProminent && !toProminent) return next;
+    if (!fromProminent && !toProminent && !appearing) return next;
     final scheme = Theme.of(context).colorScheme;
     final prominence = lerpDouble(
       fromProminent ? 1 : 0,
       toProminent ? 1 : 0,
       progress,
     )!;
+    final color = Color.lerp(
+      scheme.onSurfaceVariant,
+      scheme.onSurface,
+      prominence,
+    )!;
     return KIconButtonColors(
-      rest: Color.lerp(scheme.onSurfaceVariant, scheme.onSurface, prominence),
+      rest: appearing ? color.withValues(alpha: color.a * progress) : color,
       child: next,
     );
   }

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -30,6 +32,14 @@ List<KFlightLayer> flightLayers(
           onTap: onTapPiece,
           child: child,
         );
+  Rect? toRect(FlightPiece piece) => to.rectOf(piece, ancestor: destAncestor());
+  Rect? startNext() => _lacksNext(from)
+      ? _besidePlay(
+          start(FlightPiece.play),
+          toRect(FlightPiece.play),
+          toRect(FlightPiece.next),
+        )
+      : start(FlightPiece.next);
   final play = KFlightLayer(
     from: () => start(FlightPiece.play),
     to: () => to.rectOf(FlightPiece.play, ancestor: destAncestor()),
@@ -63,22 +73,19 @@ List<KFlightLayer> flightLayers(
     ),
     play,
     KFlightLayer(
-      from: () => start(FlightPiece.next),
+      from: startNext,
       to: () => to.rectOf(FlightPiece.next, ancestor: destAncestor()),
-      fromVisible: () => startVisible(FlightPiece.next),
+      fromVisible: () =>
+          _lacksNext(from) ? null : startVisible(FlightPiece.next),
       toVisible: () =>
           to.visibleRectOf(FlightPiece.next, ancestor: destAncestor()),
       horizontalCurve: KPanelFeel.controlsHorizontalProgress,
-      waits: _nextWaits(
-        from,
-        play,
-        () => to.rectOf(FlightPiece.next, ancestor: destAncestor()),
-      ),
       builder: (context, rect, t) => StripNext(
         t: t,
         from: from.look,
         to: to.look,
         scaleWithTransform: true,
+        appearing: _lacksNext(from),
       ),
     ),
   ];
@@ -92,14 +99,6 @@ List<KFlightLayer> queueFlightLayers(
   KQueueStripGeometry strip, {
   VoidCallback? onTapPiece,
 }) {
-  final play = KFlightLayer(
-    from: () => source.rectOf(FlightPiece.play),
-    to: () => strip.play,
-    horizontalCurve: KPanelFeel.controlsHorizontalProgress,
-    fromVisible: () => source.visibleRectOf(FlightPiece.play),
-    builder: (context, rect, t) =>
-        StripPlay(rect: rect, t: t, from: source.look),
-  );
   return [
     KFlightLayer(
       from: () => source.rectOf(FlightPiece.cover),
@@ -121,28 +120,44 @@ List<KFlightLayer> queueFlightLayers(
         child: StripText(t: t, from: source.look, scaleWithTransform: true),
       ),
     ),
-    play,
     KFlightLayer(
-      from: () => source.rectOf(FlightPiece.next),
+      from: () => source.rectOf(FlightPiece.play),
+      to: () => strip.play,
+      horizontalCurve: KPanelFeel.controlsHorizontalProgress,
+      fromVisible: () => source.visibleRectOf(FlightPiece.play),
+      builder: (context, rect, t) =>
+          StripPlay(rect: rect, t: t, from: source.look),
+    ),
+    KFlightLayer(
+      from: () => _lacksNext(source)
+          ? _besidePlay(source.rectOf(FlightPiece.play), strip.play, strip.next)
+          : source.rectOf(FlightPiece.next),
       to: () => strip.next,
       horizontalCurve: KPanelFeel.controlsHorizontalProgress,
-      fromVisible: () => source.visibleRectOf(FlightPiece.next),
-      waits: _nextWaits(source, play, () => strip.next),
-      builder: (context, rect, t) =>
-          StripNext(t: t, from: source.look, scaleWithTransform: true),
+      fromVisible: () =>
+          _lacksNext(source) ? null : source.visibleRectOf(FlightPiece.next),
+      builder: (context, rect, t) => StripNext(
+        t: t,
+        from: source.look,
+        scaleWithTransform: true,
+        appearing: _lacksNext(source),
+      ),
     ),
   ];
 }
 
-/// The pill may lack Next: it then fades in where it lands, but only once the
-/// flying Play is out of that place. Flights from the card keep their fade.
-bool Function(double t) _nextWaits(
-  FlightSource source,
-  KFlightLayer play,
-  Rect? Function() next,
-) => (t) {
-  if (!(source.look?.plainPlay ?? false)) return false;
-  final disc = KSharedFlight.rectAt(play, t);
-  final place = next();
-  return disc != null && place != null && disc.overlaps(place);
-};
+/// The pill may lack Next: Next then comes in beside Play instead of fading
+/// where it lands, which the flying Play crosses.
+bool _lacksNext(FlightSource source) =>
+    (source.look?.plainPlay ?? false) &&
+    source.rectOf(FlightPiece.next) == null;
+
+/// Play's slot moved over towards the side Next lands on.
+Rect? _besidePlay(Rect? play, Rect? toPlay, Rect? toNext) {
+  if (play == null || toPlay == null || toNext == null) return null;
+  // Next goes sideways as t², both sizes grow as t: without this much more
+  // between them at the start the two meet on the way.
+  final gap = math.max(0.0, toPlay.width + toNext.width - 2 * play.width) / 4;
+  final side = toNext.center.dx < toPlay.center.dx ? -1 : 1;
+  return play.shift(Offset(side * (play.width + gap), 0));
+}

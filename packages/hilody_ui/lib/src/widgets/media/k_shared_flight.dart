@@ -12,7 +12,6 @@ class KFlightLayer {
     this.toVisible,
     this.horizontalCurve,
     this.reaches,
-    this.waits,
     required this.builder,
   });
 
@@ -20,10 +19,6 @@ class KFlightLayer {
   /// visible rect cuts its top or bottom, never at the sides. Read every
   /// tick: the surface that says so may not be built when the flight is.
   final bool Function()? reaches;
-
-  /// While true at progress `t`, a piece that only fades in at [to] is not
-  /// drawn yet: its place is still taken. Ignored with reduced motion.
-  final bool Function(double t)? waits;
 
   /// Read every tick, in the flight's own coordinates. Null when the start
   /// surface is gone: the piece fades in at [to] instead of flying.
@@ -163,8 +158,7 @@ class KSharedFlight extends StatelessWidget {
               ),
             ),
           ),
-        if (to != null &&
-            (reduced || from != null || !(layer.waits?.call(t) ?? false)))
+        if (to != null)
           _positioned(
             rect: to,
             visible: toVis ?? to,
