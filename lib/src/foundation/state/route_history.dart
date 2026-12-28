@@ -3,6 +3,11 @@ import 'package:flutter/widgets.dart';
 /// Keeps the routes of every navigator it is told about, bottom first, so a
 /// route can ask what lies anywhere above it: the navigator only says what is
 /// on top.
+///
+/// The order holds for routes that come one at a time. The navigator reports
+/// those added in one update top first: put over routes already kept, the
+/// upper one lands at the bottom. Routes of a navigator that is gone stay, as
+/// it reports no removal.
 mixin RouteHistory on NavigatorObserver {
   final _routes = <Route<dynamic>>[];
 

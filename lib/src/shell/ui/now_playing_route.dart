@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../foundation/ui/route_history.dart';
+import '../../foundation/state/route_history.dart';
 import '../../playback/domain/small_player.dart';
 import '../../playback/ui/current_track_cover.dart';
 import '../../playback/ui/flight_source.dart';

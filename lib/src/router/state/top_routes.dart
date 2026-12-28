@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../foundation/ui/route_history.dart';
+import '../../foundation/state/route_history.dart';
 
 /// The top route of every navigator of the app. Give it to
 /// `GoRouter(observers:)`: go_router hands it the branch navigators' events
