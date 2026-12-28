@@ -116,6 +116,40 @@ class PanelDragLayer extends StatelessWidget {
   }
 }
 
+/// Cuts what flies to the panel's shape. A piece the pill lacks fades in where
+/// the page has it, which is outside the panel while that is still small.
+class PanelFlightClip extends StatelessWidget {
+  const PanelFlightClip({
+    super.key,
+    required this.animation,
+    required this.geometry,
+    required this.child,
+  });
+
+  final ValueListenable<double> animation;
+  final KPanelGeometry Function() geometry;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: animation,
+    child: child,
+    builder: (context, child) {
+      final shape = geometry();
+      final v = animation.value;
+      return ClipRRect(
+        clipper: _PanelRRectClipper(
+          RRect.fromRectAndRadius(
+            shape.rectAt(v),
+            Radius.circular(shape.radiusAt(v)),
+          ),
+        ),
+        child: child,
+      );
+    },
+  );
+}
+
 class _PanelRRectClipper extends CustomClipper<RRect> {
   const _PanelRRectClipper(this.rrect);
 

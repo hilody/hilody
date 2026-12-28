@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
+export '../../foundation/ui/leave_root_pages.dart' show topRouteOf;
+
 /// The location on top of the router above [context]: a page opened with
 /// `push` counts (its own location), not the page underneath. Null without a
 /// router or while it has no match.
@@ -38,14 +40,4 @@ Uri? routerTopLocation(BuildContext context) {
   return below is ImperativeRouteMatch
       ? (location: below.matches.uri.toString(), extra: below.matches.extra)
       : (location: config.uri.toString(), extra: config.extra);
-}
-
-/// Returning true on the first route inspects the navigator without popping.
-Route<dynamic>? topRouteOf(NavigatorState navigator) {
-  Route<dynamic>? top;
-  navigator.popUntil((route) {
-    top = route;
-    return true;
-  });
-  return top;
 }

@@ -178,6 +178,12 @@ class Playthrough {
   /// count of the last request upstream answered for it.
   int cuts = 0;
 
+  /// A failure was recorded with the stream at [offset].
+  void noteCut(int offset) {
+    cutAt = offset;
+    cuts++;
+  }
+
   /// Warmed by `prepare`, not yet counted by the engine: it holds no failure
   /// record and is never served. Cleared by the first counted call.
   bool prepared = false;
@@ -238,6 +244,16 @@ class Playthrough {
   }
 
   int get openBodies => _bodies.length;
+
+  /// Ends the oldest bodies until one more fits in [limit]: a client that left
+  /// is not noticed before the next byte is written to it.
+  void makeRoomForBody(int limit) {
+    while (_bodies.length >= limit) {
+      final oldest = _bodies.first;
+      _bodies.remove(oldest);
+      oldest();
+    }
+  }
 
   /// Stops the shared work without ending the playthrough.
   void cancelWork() {

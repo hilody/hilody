@@ -99,6 +99,7 @@ class _Flow extends Notifier<void> {
       (provider, cancel) async => const Ok(null),
     );
     release();
+    refreshCloudRoot(ref, 'fake-cloud', uid);
     return (keyring, links, result);
   }
 }
@@ -149,6 +150,7 @@ void main() {
     expect(exports, [
       "export 'src/library/data/cloud/cloud_account_repository.dart' show AccountPrefill, AccountResult, Added, AlreadyAdded, CloudAccountRepository, DifferentRoot, DuplicateOf, Edited, NeedsFolderDecision, NeedsPassword;",
       "export 'src/library/data/cloud/cloud_accounts_query.dart' show CloudAccountView;",
+      "export 'src/library/state/cloud/browse/folder_browse_controller.dart' show refreshCloudRoot;",
       "export 'src/library/state/cloud/cloud_account_states_impl.dart' show checkingRepository, cloudStatusProvider, withCloudAccount, withCloudAccountFrom;",
       "export 'src/library/state/cloud/cloud_accounts_providers.dart' show cloudAccountRepositoryProvider, cloudAccountsProvider;",
       "export 'src/library/state/cloud/cloud_sync_controller.dart' show CloudSyncStatus, SyncPhase;",
@@ -161,9 +163,9 @@ void main() {
       "export 'src/library/ui/folders/folder_locations.dart' show FolderLocation;",
       "export 'src/online/ui/cloud/cloud_routes.dart' show openCloudAccountPage;",
       "export 'src/library/state/cloud/cloud_login_vault_provider.dart' show cloudKeyringCheckProvider;",
-      "export 'src/platform/domain/link_opener.dart' show LinkOpener;",
+      "export 'src/platform/domain/link_opener.dart' show ExternalLinkOpener, LinkOpener;",
       "export 'src/platform/domain/secure_screen.dart' show SecureScreen;",
-      "export 'src/platform/state/link_opener_provider.dart' show linkOpenerProvider;",
+      "export 'src/platform/state/link_opener_provider.dart' show externalLinkOpenerProvider, linkOpenerProvider;",
       "export 'src/platform/state/secure_screen_provider.dart' show secureScreenProvider;",
     ]);
   });

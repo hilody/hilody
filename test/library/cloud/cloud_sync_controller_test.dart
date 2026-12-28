@@ -79,6 +79,30 @@ class CountingFixture extends Fixture {
   }
 }
 
+/// Records the folders of each full walk. [hold] makes the next walk wait until
+/// it is cancelled, and completes once that walk has begun.
+class _Folders extends Fixture {
+  final calls = <Set<String>>[];
+  Completer<void>? hold;
+  @override
+  Stream<ScanBatch> listAll(
+    LibraryFolders scope, {
+    ScanCursor? resume,
+    required ScanStateReader state,
+    required CancelToken cancel,
+  }) async* {
+    calls.add(scope.keys.toSet());
+    if (hold case final entered?) {
+      hold = null;
+      final cancelled = Completer<void>();
+      cancel.listen(cancelled.complete);
+      entered.complete();
+      await cancelled.future;
+    }
+    yield* super.listAll(scope, state: state, cancel: cancel);
+  }
+}
+
 class Slow extends Fixture {
   final entered = Completer<void>();
   final released = Completer<void>();
@@ -1381,5 +1405,118 @@ void main() {
     sync.reportAuthFailed(uid);
     await sync.exclusive<void>(uid, () async {});
     expect(sync.status(uid).phase, SyncPhase.needsLogin);
+  });
+
+  Future<_Folders> folders() async {
+    final fixture = _Folders();
+    await setup(fixture);
+    for (final key in ['old', 'a', 'b', 'c', 'd', 'e']) {
+      f.probes[key] = const ScanProbe(caps: caps);
+      f.files[key] = [RemoteEntry(locator: '$key/song', name: 'song')];
+    }
+    return fixture;
+  }
+
+  Future<void> add(List<String> keys) async {
+    for (final key in keys) {
+      await repo.addLibraryFolder(uid, key);
+    }
+    await sync.whenIdle(uid);
+  }
+
+  Future<Set<String>> located() async => {
+    for (final song in await songs()) song.locator,
+  };
+
+  test('folders added in a row are each walked once, old ones not', () async {
+    final fixture = await folders();
+    await add(['old']);
+    fixture.calls.clear();
+    await add(['a', 'b', 'c', 'd', 'e']);
+    expect(fixture.calls, [
+      {'a', 'b', 'c', 'd', 'e'},
+    ]);
+    expect(await located(), hasLength(6));
+  });
+
+  test('a folder added during a walk leaves the first one owed', () async {
+    final fixture = await folders();
+    final entered = fixture.hold = Completer<void>();
+    await repo.addLibraryFolder(uid, 'a');
+    await entered.future;
+    await add(['b']);
+    expect(fixture.calls, [
+      {'a'},
+      {'a', 'b'},
+    ]);
+    expect(await located(), {'a/song', 'b/song'});
+  });
+
+  test('a rescan of everything cut by an edit still walks it all', () async {
+    final fixture = await folders();
+    await add(['a', 'b']);
+    fixture.calls.clear();
+    final entered = fixture.hold = Completer<void>();
+    final rescan = sync.fullRescan(uid);
+    await entered.future;
+    await add(['c']);
+    await rescan;
+    expect(fixture.calls.last, {'a', 'b', 'c'});
+  });
+
+  test('an owed folder that was removed is not walked', () async {
+    final fixture = await folders();
+    final entered = fixture.hold = Completer<void>();
+    await repo.addLibraryFolder(uid, 'a');
+    await entered.future;
+    await repo.removeLibraryFolder(uid, 'a');
+    await add(['b']);
+    expect(fixture.calls.last, {'b'});
+  });
+
+  test('a removal that cuts a walk short starts it again at once', () async {
+    final fixture = await folders();
+    await add(['old']);
+    fixture.calls.clear();
+    final entered = fixture.hold = Completer<void>();
+    await repo.addLibraryFolder(uid, 'a');
+    await entered.future;
+    await repo.removeLibraryFolder(uid, 'old');
+    await pumpEventQueue();
+    await sync.whenIdle(uid);
+    expect(fixture.calls, [
+      {'a'},
+      {'a'},
+    ]);
+    expect(await located(), contains('a/song'));
+  });
+
+  test('a failed walk leaves its folder owed', () async {
+    final fixture = await folders();
+    await add(['old']);
+    fixture.calls.clear();
+    f.probeError = const SourceError(SourceErrorKind.unreachable);
+    await add(['a']);
+    expect(sync.status(uid).phase, SyncPhase.failed);
+    f.probeError = null;
+    await add(['b']);
+    expect(fixture.calls, [
+      {'a', 'b'},
+    ]);
+  });
+
+  test('folders added on mobile data are walked alone on Wi-Fi', () async {
+    final fixture = await folders();
+    await add(['old']);
+    fixture.calls.clear();
+    metered = true;
+    await add(['a', 'b']);
+    expect(sync.status(uid).phase, SyncPhase.waitingUnmetered);
+    metered = false;
+    sync.resumeWaiting();
+    await sync.whenIdle(uid);
+    expect(fixture.calls, [
+      {'a', 'b'},
+    ]);
   });
 }

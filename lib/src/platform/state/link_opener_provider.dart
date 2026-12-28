@@ -21,3 +21,17 @@ LinkOpener linkOpenerFor(String operatingSystem) => switch (operatingSystem) {
 final linkOpenerProvider = Provider<LinkOpener>(
   (ref) => linkOpenerFor(Platform.operatingSystem),
 );
+
+/// Like [linkOpenerFor], for [ExternalLinkOpener].
+@visibleForTesting
+ExternalLinkOpener externalLinkOpenerFor(String operatingSystem) =>
+    switch (operatingSystem) {
+      'linux' => LinuxLinkOpener(),
+      'android' || 'ios' => ChannelLinkOpener(),
+      _ => const UnsupportedLinkOpener(),
+    };
+
+/// External link opener of the running platform. Tests override it.
+final externalLinkOpenerProvider = Provider<ExternalLinkOpener>(
+  (ref) => externalLinkOpenerFor(Platform.operatingSystem),
+);

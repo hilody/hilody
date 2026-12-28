@@ -151,6 +151,7 @@ export 'src/widgets/k_step_button.dart';
 export 'src/widgets/k_suggestion_anchor.dart';
 export 'src/widgets/k_suggestion_list.dart';
 export 'src/widgets/k_streaming_dots.dart';
+export 'src/widgets/k_strip_over_list.dart';
 export 'src/widgets/k_swipe_actions.dart';
 export 'src/widgets/k_tail_text.dart';
 export 'src/widgets/k_text_link.dart' show KTextLink, KTextLinkOverflow;

@@ -87,7 +87,18 @@ class FlightLook {
 /// read where the piece is) and a counted flag the surface uses to hide its
 /// own pieces while one or more flights draw them, so nothing shows twice.
 class FlightSource {
-  FlightSource() : keys = {for (final p in FlightPiece.values) p: GlobalKey()};
+  FlightSource({
+    this.flies = const {
+      FlightPiece.cover,
+      FlightPiece.text,
+      FlightPiece.play,
+      FlightPiece.next,
+    },
+  }) : keys = {for (final p in FlightPiece.values) p: GlobalKey()};
+
+  /// The pieces the flights of this surface draw; the others stay on it while
+  /// it is [hidden].
+  final Set<FlightPiece> flies;
 
   final Map<FlightPiece, GlobalKey> keys;
 
@@ -95,7 +106,7 @@ class FlightSource {
   /// means the Now Playing look.
   FlightLook? look;
 
-  /// True while at least one flight is hiding this source's pieces.
+  /// True while at least one flight is hiding the pieces it [flies].
   final ValueNotifier<bool> hidden = ValueNotifier(false);
   int _hideCount = 0;
   bool _disposed = false;
@@ -163,8 +174,9 @@ class FlightSource {
   }
 }
 
-/// Wraps one piece of a [FlightSource]: keeps its key and hides it (still
-/// laid out, so its rect stays readable) while the source is flying.
+/// Wraps one piece of a [FlightSource]: keeps its key and, when the piece is
+/// one that flies, hides it (still laid out, so its rect stays readable) while
+/// the source is flying.
 class FlightPieceHost extends StatelessWidget {
   const FlightPieceHost({
     super.key,
@@ -182,7 +194,7 @@ class FlightPieceHost extends StatelessWidget {
     return ValueListenableBuilder<bool>(
       valueListenable: source.hidden,
       builder: (context, hidden, child) => Opacity(
-        opacity: hidden ? 0 : 1,
+        opacity: hidden && source.flies.contains(piece) ? 0 : 1,
         child: KeyedSubtree(key: source.key(piece), child: child!),
       ),
       child: child,

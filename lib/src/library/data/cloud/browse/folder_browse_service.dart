@@ -54,6 +54,10 @@ final class FolderBrowseService {
 
   static const String cacheKind = 'folder';
 
+  /// Whether the cache key [call] is a page of the account root.
+  static bool isRootPage(Object call) =>
+      call is _FolderLevelKey && call.folderId == null;
+
   final AccountBrowseRunner _runner;
   final BrowseSessionCache _cache;
   final AppDatabase _db;

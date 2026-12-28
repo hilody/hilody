@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../foundation/format/time_of_day_text.dart';
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../foundation/ui/leave_root_pages.dart';
 import '../../../playback/state/now_playing_panel.dart';
 import '../../../plugins/domain/plugin_page_location.dart';
 import '../../domain/online/online_search_state.dart';
@@ -78,11 +79,16 @@ class PickerFailureNote extends ConsumerWidget {
       onAction: needsConfig
           ? () {
               if (!closePicker()) return;
-              // The desktop Now Playing panel would hide the page.
-              panel.close();
-              router.go(
-                pluginPageLocation(sourceId, section: pluginPageConfigSection),
-              );
+              fromShell(router, () {
+                // The desktop Now Playing panel would hide the page.
+                panel.close();
+                router.go(
+                  pluginPageLocation(
+                    sourceId,
+                    section: pluginPageConfigSection,
+                  ),
+                );
+              });
             }
           : null,
     );

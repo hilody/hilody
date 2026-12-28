@@ -249,6 +249,10 @@ abstract final class KIcons {
   /// The prompt templates of the AI chat.
   static const IconData promptTemplates = FluentIcons.chat_multiple_24_regular;
 
+  /// The chats and channels of a source, and a saved message.
+  static const IconData chats = FluentIcons.chat_multiple_24_regular;
+  static const IconData bookmark = FluentIcons.bookmark_24_regular;
+
   static const IconData fileImport = FluentIcons.arrow_import_24_regular;
   static const IconData fileExport = FluentIcons.arrow_export_ltr_24_regular;
   static const IconData duplicate = FluentIcons.copy_add_24_regular;
@@ -282,6 +286,7 @@ abstract final class KIcons {
   static const IconData lyricsStyle = FluentIcons.style_guide_24_regular;
   static const IconData pluginStore = FluentIcons.building_shop_24_regular;
   static const IconData windowFrame = FluentIcons.window_24_regular;
+  static const IconData smallPlayer = FluentIcons.window_play_20_regular;
   static const IconData gapless = FluentIcons.arrow_right_24_regular;
   static const IconData fadeIn = FluentIcons.speaker_2_24_regular;
   static const IconData fadeOut = FluentIcons.speaker_1_24_regular;
@@ -361,6 +366,17 @@ abstract final class KIcons {
 
   /// Cloud account switcher (person + gear).
   static const IconData personSettings = FluentIcons.person_settings_20_regular;
+
+  // Kinds of chats and messages.
+  static const IconData channel = FluentIcons.megaphone_24_regular;
+
+  /// A group of people who talk (not [artistsMany]).
+  static const IconData group = FluentIcons.people_community_24_regular;
+  static const IconData inbox = FluentIcons.mail_inbox_24_regular;
+  static const IconData video = FluentIcons.video_24_regular;
+
+  /// Report something as abusive.
+  static const IconData report = FluentIcons.flag_24_regular;
 
   // Accounts.
   static const IconData account = FluentIcons.person_circle_24_regular;
