@@ -13,6 +13,7 @@ import 'package:hilody/src/library/data/cloud/browse/library_browse_service.dart
 import 'package:hilody/src/library/domain/cloud/browse/browse_result.dart';
 import 'package:hilody/src/library/domain/cloud/browse/browse_search_filter.dart';
 import 'package:hilody/src/library/domain/cloud/library_folder_cover.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
 
@@ -1674,6 +1675,47 @@ void main() {
 
     tearDown(() => runner.dispose());
 
+    test('a file without a row shows what its listing says, and a search '
+        'finds it by that name', () async {
+      accounts['dav-1'] = FakeCloudBrowse(
+        onLevel: (_, _, _) async => const Ok(
+          FolderBrowsePage(
+            folders: [],
+            files: [
+              CloudSongItem(
+                accountUid: 'dav-1',
+                locator: 'Albums/07.mp3',
+                relPath: '',
+                listedTitle: 'Listed Title',
+                listedArtist: 'Listed Artist',
+                listedDuration: Duration(seconds: 61),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      final level = (await service.level(
+        'dav-1',
+        folderId: 'Albums',
+        cancel: CancelToken(),
+      ) as BrowseItems<FolderBrowseLevel>).value;
+
+      final file = level.files.single;
+      expect(
+        (file.title, file.artist, file.durationMs, file.hasReadTags),
+        ('Listed Title', 'Listed Artist', 61000, false),
+      );
+      expect(
+        filterListedFolderEntries(
+          folders: const [],
+          files: level.files,
+          query: 'listed tit',
+        ).files,
+        [file],
+      );
+    });
+
     test('a listed library folder takes its new name', () async {
       await addRemoteLibraryFolder(db, davSourceId, '100', 'Old', 1);
       liveFolders['dav-1'] = {'100'};
@@ -1827,7 +1869,7 @@ void main() {
       expect(seenTokens, [null, 'page-2']);
     });
 
-    test('displays scanned row tags when tags_version > 0 and falls back to filename stem otherwise', () async {
+    test('shows what the row of a file says, read or not, else the file name stem', () async {
       // Track with tags_version > 0 (scanned tags available)
       await db
           .into(db.tracks)
@@ -1846,7 +1888,7 @@ void main() {
               updatedAt: 1000,
             ),
           );
-      // Track with tags_version == 0 (unscanned placeholder row)
+      // Tags not read yet: the names the source gave when it listed the file.
       await db
           .into(db.tracks)
           .insert(
@@ -1855,9 +1897,24 @@ void main() {
               sourceId: davSourceId,
               locator: 'Albums/02 - Raw Name.mp3',
               relPath: 'Albums/02 - Raw Name.mp3',
-              title: 'Should Not Use Untagged Title',
-              artist: const Value('Should Not Use'),
+              title: 'Listed Title',
+              artist: const Value('Listed Artist'),
+              durationMs: const Value(61000),
               tagsVersion: const Value(0),
+              addedAt: 1000,
+              updatedAt: 1000,
+            ),
+          );
+      // As a WebDAV scan leaves an unread row: the file name and nothing else.
+      await db
+          .into(db.tracks)
+          .insert(
+            TracksCompanion.insert(
+              uid: 'uid-unread',
+              sourceId: davSourceId,
+              locator: 'Albums/04 - Unread.mp3',
+              relPath: 'Albums/04 - Unread.mp3',
+              title: '04 - Unread',
               addedAt: 1000,
               updatedAt: 1000,
             ),
@@ -1871,6 +1928,7 @@ void main() {
               _davFile('dav-1', 'Albums/01.flac'),
               _davFile('dav-1', 'Albums/02 - Raw Name.mp3'),
               _davFile('dav-1', 'Albums/03.Brand.New.opus'),
+              _davFile('dav-1', 'Albums/04 - Unread.mp3'),
             ],
           ),
         ),
@@ -1889,14 +1947,18 @@ void main() {
       expect(level.files[0].coverKey, 'cov-hash-1');
 
       expect(level.files[1].hasReadTags, isFalse);
-      expect(level.files[1].title, '02 - Raw Name');
-      expect(level.files[1].artist, isNull);
-      expect(level.files[1].durationMs, isNull);
+      expect(level.files[1].title, 'Listed Title');
+      expect(level.files[1].artist, 'Listed Artist');
+      expect(level.files[1].durationMs, 61000);
       expect(level.files[1].coverKey, isNull);
 
       expect(level.files[2].hasReadTags, isFalse);
       expect(level.files[2].title, '03.Brand.New');
       expect(level.files[2].artist, isNull);
+
+      expect(level.files[3].title, '04 - Unread');
+      expect(level.files[3].artist, isNull);
+      expect(level.files[3].durationMs, isNull);
     });
 
     test(
@@ -2839,6 +2901,150 @@ void main() {
 
       tinyCache.retainAccounts(const {});
       expect(tinyService.trackedGenerationCount, 0);
+    });
+
+    group('search without server search', () {
+      Future<void> song(
+        int sourceId,
+        String name, {
+        String status = TrackStatus.present,
+        String? title,
+        String? artist,
+        bool? tagsRead,
+        int mtimeMs = 0,
+      }) => db
+          .into(db.tracks)
+          .insert(
+            TracksCompanion.insert(
+              uid: '$sourceId-$name',
+              sourceId: sourceId,
+              locator: 'Pop/$name.mp3',
+              relPath: 'Pop/$name.mp3',
+              title: title ?? name,
+              titleSearch: Value(searchForm(title ?? name)),
+              artist: Value(artist),
+              artistSearch: Value(artist == null ? null : searchForm(artist)),
+              tagsVersion: Value(tagsRead ?? title != null ? 1 : 0),
+              status: Value(status),
+              missingSince: Value(status == TrackStatus.missing ? 1 : null),
+              mtimeMs: Value(mtimeMs),
+              addedAt: 1,
+              updatedAt: 1,
+            ),
+          );
+
+      Future<FolderBrowseSearchResult> find(
+        String query, {
+        List<BrowsedFile> session = const [],
+      }) async {
+        final res = await service.search(
+          'dav-1',
+          query,
+          filterLocal: () => filterListedFolderEntries(
+            folders: const [],
+            files: session,
+            query: query,
+          ),
+          cancel: CancelToken(),
+        );
+        return (res as BrowseItems<FolderBrowseSearchResult>).value;
+      }
+
+      List<String> names(List<BrowsedFile> files) => [
+        for (final f in files) f.item.locator,
+      ];
+
+      setUp(() => accounts['dav-1'] = FakeCloudBrowse());
+
+      test('finds a Library song no page has loaded', () async {
+        for (var i = 0; i < 250; i++) {
+          await song(davSourceId, 'Song $i', mtimeMs: 1000 - i);
+        }
+        await song(davSourceId, 'Người Quen', mtimeMs: 1);
+        await song(davSourceId, '07', title: 'Đã Từng Quen', mtimeMs: 3);
+
+        final hits = await find('quen');
+        expect(names(hits.files), ['Pop/07.mp3', 'Pop/Người Quen.mp3']);
+        expect(hits.files.first.title, 'Đã Từng Quen');
+        expect(hits.files.first.hasReadTags, isTrue);
+        expect(hits.files[1].title, 'Người Quen');
+        expect(hits.files[1].hasReadTags, isFalse);
+        expect(hits.files[1].item.accountUid, 'dav-1');
+        expect(hits.files[1].item.relPath, isEmpty);
+        expect(names(hits.libraryFiles), names(hits.files));
+      });
+
+      test('matches words of the title and artist, as song lists do', () async {
+        await song(
+          davSourceId,
+          '01',
+          title: 'Lạc Trôi',
+          artist: 'Sơn Tùng M-TP',
+        );
+        await song(davSourceId, '02', title: 'Lạc', artist: 'Other');
+
+        for (final query in ['son tung', 'Sơn Tùng', 'trôi sơn']) {
+          expect(names((await find(query)).files), [
+            'Pop/01.mp3',
+          ], reason: query);
+        }
+      });
+
+      test('finds a song by the name of its source before tags', () async {
+        await song(davSourceId, '01', title: 'Người Quen', tagsRead: false);
+
+        final file = (await find('quen')).files.single;
+        expect(file.title, 'Người Quen');
+        expect(file.hasReadTags, isFalse);
+      });
+
+      test('a folder name is no match', () async {
+        await song(davSourceId, 'quen');
+        expect((await find('pop')).files, isEmpty);
+      });
+
+      test('leaves out hidden, missing and other accounts', () async {
+        final other = await addSource(
+          db,
+          kind: SourceKind.webdav,
+          uid: 'dav-2',
+          name: 'Other',
+        );
+        await addMount(db, other, root: 'https://other.example/music');
+        await song(davSourceId, 'quen shown');
+        await song(davSourceId, 'quen hidden', status: TrackStatus.hidden);
+        await song(davSourceId, 'quen missing', status: TrackStatus.missing);
+        await song(other, 'quen elsewhere');
+
+        expect(names((await find('quen')).files), ['Pop/quen shown.mp3']);
+      });
+
+      test('a song both listed and in the Library shows once', () async {
+        await song(davSourceId, 'quen', title: 'Quen');
+        await song(davSourceId, '01', title: 'Quen Too', mtimeMs: -1);
+        // Listed before its tags were read: the name does not match.
+        final hits = await find(
+          'quen',
+          session: [
+            BrowsedFile(item: _davFile('dav-1', 'Pop/quen.mp3'), title: 'quen'),
+            BrowsedFile(item: _davFile('dav-1', 'Pop/01.mp3'), title: '01'),
+          ],
+        );
+        expect(names(hits.files), ['Pop/quen.mp3', 'Pop/01.mp3']);
+        expect(hits.files.first.item.relPath, 'Pop/quen.mp3');
+      });
+
+      test('a source that searches does not read the Library', () async {
+        accounts['dav-1'] = FakeCloudBrowse(
+          supportsServerSearch: true,
+          onFolderSearch: (_, _, _) async =>
+              const Ok(FolderBrowsePage(folders: [], files: [])),
+        );
+        await song(davSourceId, 'quen');
+        final hits = await find('quen');
+        expect(hits.isLocalFilter, isFalse);
+        expect(hits.files, isEmpty);
+      });
     });
   });
 }

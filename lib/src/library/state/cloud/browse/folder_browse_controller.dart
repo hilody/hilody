@@ -8,6 +8,8 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../../data/cloud/browse/folder_browse_service.dart';
 import '../../../domain/cloud/browse/browse_result.dart';
+import '../../browse/song_list_providers.dart'
+    show browseRefreshIntervalProvider;
 import 'cloud_browse_lookup.dart';
 import 'cloud_browse_services.dart';
 import '../cloud_accounts_providers.dart';
@@ -67,6 +69,7 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
   final String kind;
 
   CancelToken? _activeCancel;
+  Timer? _retagTimer;
   int _requestGen = 0;
   bool _disposed = false;
   Set<String> _seenFolders = <String>{};
@@ -78,9 +81,12 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
     _seenFolders = <String>{};
     _seenFiles = <String>{};
     final uid = ref.watch(viewedCloudAccountUidProvider(kind));
-    ref.watch(folderBrowseServiceProvider(kind));
+    final service = ref.watch(folderBrowseServiceProvider(kind));
+    final interval = ref.watch(browseRefreshIntervalProvider);
     ref.onDispose(() {
       _disposed = true;
+      _retagTimer?.cancel();
+      _retagTimer = null;
       _cancelInFlight();
       _seenFolders.clear();
       _seenFiles.clear();
@@ -94,10 +100,42 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
       failed: () => state.error != null,
       retry: () => unawaited(state.loadMoreFailed ? loadMore() : refresh()),
     );
+    // Tags are read a few songs a second: one re-read for all the writes of
+    // [interval], and no timer while nothing writes.
+    final writes = service.trackWrites.listen((_) {
+      _retagTimer ??= Timer(interval, () => unawaited(_retag(service, uid)));
+    });
+    ref.onDispose(() => unawaited(writes.cancel()));
     unawaited(
       _loadLevel(uid: uid, trail: const [], refresh: false, initial: true),
     );
     return FolderBrowseState(accountUid: uid, loading: true);
+  }
+
+  /// Puts what `tracks` now says on the rows shown, and changes nothing else.
+  Future<void> _retag(FolderBrowseService service, String uid) async {
+    _retagTimer = null;
+    try {
+      final changed = await service.changedRows(uid, state.files);
+      if (_disposed || state.accountUid != uid || changed.isEmpty) return;
+      state = FolderBrowseState(
+        accountUid: uid,
+        trail: state.trail,
+        folders: state.folders,
+        files: [
+          for (final file in state.files) changed[file.item.locator] ?? file,
+        ],
+        nextPageToken: state.nextPageToken,
+        loading: state.loading,
+        loadingMore: state.loadingMore,
+        offline: state.offline,
+        error: state.error,
+        loadMoreFailed: state.loadMoreFailed,
+        stalled: state.stalled,
+      );
+    } catch (error) {
+      _log.warning('folder rows not read again: ${error.runtimeType}');
+    }
   }
 
   /// Opens a child [folder], appending its id and name to the trail.
@@ -283,7 +321,7 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
           _seenFolders = nextSeenFolders;
           _seenFiles = nextSeenFiles;
           final allFolders = [...current.folders, ...addedFolders];
-          final allFiles = [...current.files, ...addedFiles];
+          final allFiles = [...state.files, ...addedFiles];
           final session = ref.read(folderSessionEntriesProvider);
           if (following == null) {
             session.replaceLevel(
@@ -315,7 +353,7 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
             accountUid: uid,
             trail: current.trail,
             folders: current.folders,
-            files: current.files,
+            files: state.files,
             nextPageToken: asked,
             offline: true,
           );
@@ -324,7 +362,7 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
             accountUid: uid,
             trail: current.trail,
             folders: current.folders,
-            files: current.files,
+            files: state.files,
             nextPageToken: asked,
             error: error,
             loadMoreFailed: true,
@@ -336,7 +374,7 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
         accountUid: uid,
         trail: current.trail,
         folders: current.folders,
-        files: current.files,
+        files: state.files,
         nextPageToken: nextToken,
         error: _safeError(error),
         loadMoreFailed: true,
@@ -402,7 +440,7 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
       accountUid: uid,
       trail: immutableTrail,
       folders: prevFolders,
-      files: prevFiles,
+      files: state.files,
       nextPageToken: token ?? prevNextToken,
       offline: offline,
       error: error,
@@ -445,7 +483,7 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
             accountUid: uid,
             trail: immutableTrail,
             folders: keepPrevious ? prevFolders : const [],
-            files: keepPrevious ? prevFiles : const [],
+            files: keepPrevious ? state.files : const [],
             nextPageToken: keepPrevious ? prevNextToken : null,
             error: error,
           );
@@ -604,7 +642,7 @@ final class FolderBrowseController extends Notifier<FolderBrowseState> {
           accountUid: uid,
           trail: immutableTrail,
           folders: keepPrevious ? prevFolders : const [],
-          files: keepPrevious ? prevFiles : const [],
+          files: keepPrevious ? state.files : const [],
           nextPageToken: keepPrevious ? prevNextToken : null,
           error: err,
         );
