@@ -189,7 +189,9 @@ abstract class BodyStream with BodyPace {
   }
 
   void _announce(RemoteFailure failure) {
-    _log.info('cut ${p.origin} ${failure.code ?? failure.kind.name} at $_pos');
+    _log.warning(
+      'cut ${p.origin} ${failure.code ?? failure.kind.name} at $_pos',
+    );
     try {
       p.onCut(p, _pos, failure);
     } on Object catch (e) {
