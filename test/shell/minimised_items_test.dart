@@ -345,6 +345,10 @@ void main() {
     await turn(rig, TurnState.idle);
     rig.place.landed();
     expect(status(rig), MinimisedStatus.idle);
+    // The next answer is news again.
+    await turn(rig, TurnState.streaming);
+    await turn(rig, TurnState.idle);
+    expect(status(rig), MinimisedStatus.answered);
   });
 
   test('a turn that needs the user moves the chat in front of the web '
