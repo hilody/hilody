@@ -14,7 +14,7 @@ live in [docs/integration-tests.md](integration-tests.md).
 |---|---|---|
 | `Static checks` | `tool/check static` | `merge_arb --check`, `check_reuse`, `check_names`, `flutter gen-l10n`, `flutter analyze`, `dart analyze` (architecture plugin), `check_architecture.dart`, `tool/architecture_lint` tests; then `pubspec.lock` must be unchanged |
 | `App tests (I/6)` | `tool/check app-tests I/6` | Deterministic round-robin sharding (`find test -name '*_test.dart' \| LC_ALL=C sort`); shard 1 saves the `sqlite3` hook cache |
-| `UI package tests` | `tool/check ui-tests` | the tests of `packages/hilody_ui`, then of `packages/hilody_telegram_ui` |
+| `UI package tests` | `tool/check ui-tests` | the tests of `packages/hilody_ui` |
 | `Rust` | `tool/check_rust` | Cargokit patch check, `unsafe` grep, `cargo fmt`, `audit`, `deny`, `test`, `clippy -D warnings` (`HILODY_PLUGIN_REPO` unset so compat test skips) |
 | `Source pin` | (inline in `ci.yml`) | The `&cloud-ref` of `pubspec.yaml` is a commit on `main` of `hilody-cloud` ([cloud.md](cloud.md)) |
 | `Gate` | Checks all five jobs | Required check; uses `if: always()` (never `!cancelled()`) so cancelled or skipped upstream jobs turn Gate red |

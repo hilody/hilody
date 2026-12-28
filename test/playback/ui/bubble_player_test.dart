@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -82,13 +83,13 @@ Future<void> _expectStill(WidgetTester tester) async {
 
 final _close = find.byIcon(KIcons.close);
 
-KRingArc _arc(WidgetTester tester) => tester
+KRingArcPainter _ring(WidgetTester tester) => tester
     .widgetList<CustomPaint>(find.byType(CustomPaint))
     .map((p) => p.painter)
     .whereType<KRingArcPainter>()
-    .single
-    .arc
-    .value;
+    .single;
+
+KRingArc _arc(WidgetTester tester) => _ring(tester).arc.value;
 
 double _share(WidgetTester tester) => _arc(tester).sweep;
 
@@ -226,6 +227,16 @@ void main() {
     await _pumpPlaying(tester);
     await _expectStill(tester);
     expect(_turn(tester), 0);
+||||||| fe66b5014
+
+  testWidgets('the rest of the ring stands out from the pill', (tester) async {
+    await _pumpStill(tester, _bubble([]));
+    final ground = Theme.of(tester.element(find.byType(BubbleProgressRing)))
+        .colorScheme
+        .surfaceContainerHigh;
+    final track = Color.alphaBlend(_ring(tester).track, ground);
+    final shades = [track, ground].map((c) => c.computeLuminance() + 0.05);
+    expect(shades.reduce(math.max) / shades.reduce(math.min), greaterThan(1.5));
   });
 
   testWidgets('cover, play and ✕; the setting adds Next, then Previous', (
