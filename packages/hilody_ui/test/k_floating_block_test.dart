@@ -74,6 +74,18 @@ void main() {
     );
   });
 
+  testWidgets('a touch in a cut corner goes below a tinted block', (
+    tester,
+  ) async {
+    await _pump(tester, (palette: _palette, loading: false));
+    final block = tester.renderObject(find.byType(KFloatingBlock));
+    bool hit(Offset at) =>
+        tester.hitTestOnBinding(at).path.any((e) => e.target == block);
+    final box = tester.getRect(find.byType(KFloatingBlock));
+    expect(hit(box.topLeft + const Offset(1, 1)), isFalse);
+    expect(hit(box.topCenter + const Offset(0, 2)), isTrue);
+  });
+
   testWidgets('no colours leave the block flat', (tester) async {
     await _pump(tester, (palette: null, loading: false));
     expect(_stops(tester).map((c) => c.a), everyElement(0));

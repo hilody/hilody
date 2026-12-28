@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/media/domain/cover_colors.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
@@ -32,6 +33,13 @@ List<Color> _colors(WidgetTester tester, Finder ground) {
     find.descendant(of: ground, matching: find.byType(DecoratedBox)),
   );
   return ((box.decoration as BoxDecoration).gradient! as LinearGradient).colors;
+}
+
+class _Cover extends Notifier<PlayingCoverColors> {
+  @override
+  PlayingCoverColors build() => const PlayingCoverColorsPending();
+
+  void show(PlayingCoverColors value) => state = value;
 }
 
 void main() {
@@ -103,6 +111,37 @@ void main() {
     );
     await tester.pumpAndSettle();
     await unmountApp(tester);
+  });
+
+  test('a pending cover keeps the last palette, a settled none drops it', () {
+    final cover = NotifierProvider<_Cover, PlayingCoverColors>(_Cover.new);
+    final container = ProviderContainer(
+      overrides: [
+        playingCoverColorsProvider.overrideWith((ref) => ref.watch(cover)),
+      ],
+    );
+    addTearDown(container.dispose);
+    void show(PlayingCoverColors value) =>
+        container.read(cover.notifier).show(value);
+    expect(container.read(playingCoverTintProvider), (
+      palette: null,
+      loading: true,
+    ));
+    show(
+      const PlayingCoverColorsFound(
+        CoverColors(seed: 1, palette: [0xFFFF0000, 0xFF0000FF]),
+      ),
+    );
+    expect(container.read(playingCoverTintProvider).palette, _palette);
+    show(const PlayingCoverColorsPending());
+    final pending = container.read(playingCoverTintProvider);
+    expect(pending.palette, _palette);
+    expect(pending.loading, isTrue);
+    show(const PlayingCoverColorsNone());
+    expect(container.read(playingCoverTintProvider), (
+      palette: null,
+      loading: false,
+    ));
   });
 
   testWidgets('with a chosen app colour the card takes the scheme', (

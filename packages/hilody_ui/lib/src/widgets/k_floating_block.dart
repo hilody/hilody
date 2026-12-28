@@ -70,15 +70,18 @@ class KFloatingBlock extends StatelessWidget {
               fit: StackFit.passthrough,
               clipBehavior: Clip.none,
               children: [
-                // The ground alone is cut: [child] may paint outside.
+                // The ground alone is cut: [child] may paint outside. Touches
+                // are the Material's, so a cut corner takes none.
                 Positioned.fill(
-                  child: ClipRRect(
-                    borderRadius: borderRadius,
-                    child: CoverTintBackground(
-                      palette: tint.palette,
-                      loading: tint.loading,
-                      base: scheme.surfaceContainerHigh,
-                      child: const SizedBox.expand(),
+                  child: IgnorePointer(
+                    child: ClipRRect(
+                      borderRadius: borderRadius,
+                      child: CoverTintBackground(
+                        palette: tint.palette,
+                        loading: tint.loading,
+                        base: scheme.surfaceContainerHigh,
+                        child: const SizedBox.expand(),
+                      ),
                     ),
                   ),
                 ),
