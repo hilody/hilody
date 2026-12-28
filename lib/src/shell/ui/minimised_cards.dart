@@ -67,6 +67,16 @@ class _CardsState extends ConsumerState<_Cards> {
   ModalRoute<Object?>? _route;
   Size? _window;
 
+  /// Runs while the cards ignore touches: the one left has just dropped under
+  /// the finger, and a second tap would close it too.
+  Timer? _settling;
+
+  @override
+  void dispose() {
+    _settling?.cancel();
+    super.dispose();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -96,13 +106,27 @@ class _CardsState extends ConsumerState<_Cards> {
     route.navigator!.pop<VoidCallback>(() => openMinimised(widget.reach, kind));
   }
 
-  void _close(MinimisedKind kind) => closeMinimised(widget.reach, kind);
+  /// [reach] is taken at build: a swiped card is closed a moment later, when
+  /// the cards may be gone.
+  void _close(MinimisedKind kind, MinimisedReach reach) {
+    if (mounted && _items.length > 1) {
+      _settling?.cancel();
+      setState(() {
+        _settling = Timer(KMotion.normal, () {
+          setState(() => _settling = null);
+        });
+      });
+    }
+    closeMinimised(reach, kind);
+  }
 
   void _closeAll() {
     if (_route?.isCurrent != true) return;
     final kinds = [for (final item in _items) item.kind];
     _leave();
-    kinds.forEach(_close);
+    for (final kind in kinds) {
+      closeMinimised(widget.reach, kind);
+    }
   }
 
   /// Follows the list for what the cards say and for which are gone, never
@@ -125,6 +149,7 @@ class _CardsState extends ConsumerState<_Cards> {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
     final title = l10n.appMinimisedOpen(_items.length);
+    final reach = widget.reach;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         statusBarIconBrightness: Brightness.light,
@@ -177,20 +202,29 @@ class _CardsState extends ConsumerState<_Cards> {
                         maxWidth: KLayout.dialog,
                       ),
                       // Too many to fit: it opens at the newest.
-                      child: SingleChildScrollView(
-                        reverse: true,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: KSpace.x2,
-                          children: [
-                            for (final item in _items)
-                              _Card(
-                                key: ValueKey((item.kind, item.id)),
-                                item: item,
-                                onOpen: () => _open(item.kind),
-                                onClose: () => _close(item.kind),
-                              ),
-                          ],
+                      // The scroll view takes the touches between two cards
+                      // too: a tap there is a tap on the ground.
+                      child: GestureDetector(
+                        excludeFromSemantics: true,
+                        onTap: _leave,
+                        child: AbsorbPointer(
+                          absorbing: _settling != null,
+                          child: SingleChildScrollView(
+                            reverse: true,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: KSpace.x2,
+                              children: [
+                                for (final item in _items)
+                                  _Card(
+                                    key: ValueKey((item.kind, item.id)),
+                                    item: item,
+                                    onOpen: () => _open(item.kind),
+                                    onClose: () => _close(item.kind, reach),
+                                  ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -231,6 +265,8 @@ class _Card extends ConsumerWidget {
       label: close,
       flingRemoves: true,
       onRemove: () async {
+        // The card slides out before its thing goes and takes it away.
+        await Future<void>.delayed(KMotion.duration(context, KMotion.fast));
         onClose();
         return true;
       },

@@ -399,6 +399,63 @@ void main() {
     });
   }
 
+  testWidgets('a swiped card of two slides out before its thing goes', (
+    tester,
+  ) async {
+    final rig = await _pumpBoth(tester);
+    await _hold(tester);
+    await tester.drag(_cardOf('AI chat'), const Offset(-300, 0));
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(_line, findsNWidgets(2));
+    expect(rig.kinds, hasLength(2));
+    await settleFrames(tester);
+    expect(rig.kinds, [MinimisedKind.web]);
+    await rig.end();
+  });
+
+  testWidgets('a second tap where the ✕ was does not close the card that '
+      'dropped there', (tester) async {
+    final rig = await _pumpBoth(tester);
+    await _hold(tester);
+    final spot = tester.getCenter(byIconButton('Close chat'));
+    await tester.tapAt(spot);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(tester.getCenter(byIconButton(_close)), spot);
+    await tester.tapAt(spot);
+    await settleFrames(tester);
+    expect(rig.kinds, [MinimisedKind.web]);
+    expect(_title, findsOneWidget);
+    // Later the same tap does close it.
+    await tester.tapAt(spot);
+    await settleFrames(tester);
+    _expectClosed(rig);
+    await rig.end();
+  });
+
+  testWidgets('a tap between two cards closes them like the ground', (
+    tester,
+  ) async {
+    final rig = await _pumpBoth(tester);
+    await _hold(tester);
+    final upper = tester.getRect(_cardOf('music.example.com'));
+    await tester.tapAt(upper.bottomCenter + const Offset(0, 4));
+    await settleFrames(tester);
+    expect(_two, findsNothing);
+    expect(rig.kinds, hasLength(2));
+    await rig.end();
+  });
+
+  testWidgets('a tap on the ground with two cards keeps both', (tester) async {
+    final rig = await _pumpBoth(tester);
+    await _hold(tester);
+    await tester.tapAt(const Offset(200, 300));
+    await settleFrames(tester);
+    expect(_two, findsNothing);
+    expect(rig.kinds, hasLength(2));
+    expect(rig.web.views.single.disposed, isFalse);
+    await rig.end();
+  });
+
   testWidgets('one card has no Close all', (tester) async {
     final rig = await _pump(tester);
     await _hold(tester);
