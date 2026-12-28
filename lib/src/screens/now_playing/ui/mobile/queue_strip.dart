@@ -144,7 +144,13 @@ class StripCover extends ConsumerWidget {
     );
     final turn = from?.coverTurn == null && to?.coverTurn == null
         ? null
-        : coverTurnBetween(from?.coverTurn, to?.coverTurn, t);
+        : coverTurnBetween(
+            from?.coverTurn,
+            to?.coverTurn,
+            _isPill(from) || _isPill(to)
+                ? pillTurnShare(t, pillFirst: _isPill(from))
+                : t,
+          );
     // The turntable draws its label around the picture; any other turned
     // cover (the floating pill's) only turns, whatever shape it takes.
     if (from?.coverPaused != null || to?.coverPaused != null) {
@@ -153,6 +159,9 @@ class StripCover extends ConsumerWidget {
     final shaped = _shaped(context, cover, radius, round, fade);
     return turn == null ? shaped : Transform.rotate(angle: turn, child: shaped);
   }
+
+  static bool _isPill(FlightLook? look) =>
+      look?.coverTurn != null && look?.coverPaused == null;
 
   /// The cover in the shape the flight has at [t].
   Widget _shaped(

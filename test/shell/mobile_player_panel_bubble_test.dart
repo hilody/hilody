@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +9,7 @@ import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/small_player_providers.dart';
 import 'package:hilody/src/playback/ui/flight_source.dart';
 import 'package:hilody/src/playback/ui/mini_player.dart';
+import 'package:hilody/src/playback/ui/track_cover.dart';
 import 'package:hilody/src/playback/ui/transport_buttons.dart';
 import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
@@ -18,6 +21,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../library/ui/support/ui_harness.dart' show unmountApp;
+import '../support/cover_turn.dart';
 import 'support/bubble_support.dart';
 import 'support/now_playing_route_support.dart';
 import 'support/panel_bubble_support.dart';
@@ -80,6 +84,52 @@ void main() {
     expect(await closeWithBack(tester), nearRect(pill));
     expect(covers(), {'pill'});
     expect(tester.getRect(pillBlock), pill);
+    await unmountApp(tester);
+  });
+
+  testWidgets('a turned cover leaves the pill and comes back to it at its '
+      'angle', (tester) async {
+    await pumpRouteApp(tester);
+    setCoverTurn(tester, bubblePlayer, 2);
+    final flying = find.descendant(
+      of: flightCover,
+      matching: find.byType(TrackCover),
+    );
+    var seen = 0;
+    Future<void> fly() async {
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        if (flying.evaluate().isEmpty) continue;
+        final value = panelState(tester).value;
+        expect(
+          drawnTurn(tester, flying.first),
+          moreOrLessEquals(
+            2 * math.pow(1 - value, 3).toDouble(),
+            epsilon: 0.02,
+          ),
+          reason: 'at $value',
+        );
+        seen++;
+      }
+    }
+
+    await tapCover(tester);
+    await fly();
+    expect(panelState(tester).stage, 1);
+    final opening = seen;
+    expect(opening, greaterThan(5));
+    await tester.binding.handlePopRoute();
+    await fly();
+    expect(seen, greaterThan(opening + 5));
+    await tester.pumpAndSettle();
+    expect(covers(), {'pill'});
+    expect(
+      drawnTurn(
+        tester,
+        find.descendant(of: bubblePlayer, matching: find.byType(TrackCover)),
+      ),
+      moreOrLessEquals(2),
+    );
     await unmountApp(tester);
   });
 

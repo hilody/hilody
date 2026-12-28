@@ -192,8 +192,9 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     panel the chat was opened over.
   - Settings › Appearance › Mini player (`small_player_page.dart`, the row
     shows on the phone only) chooses the style and, for the bubble, the
-    buttons, the tuck delay, the fade and whether the cover turns. Its sliders write when let go. While
-    the fade one moves, `bubbleFadeTryProvider` overrides the stored fade and
+    buttons, the tuck delay, the fade and whether the cover turns, also while
+    tucked. Its sliders write when let go. While the fade one moves,
+    `bubbleFadeTryProvider` overrides the stored fade and
     `bubblePillProvider` (the pill's `KFloatingPillController`) tucks the real
     pill; the delay one wakes it (`playback/ui/bubble_preview.dart`).
 - **Desktop shell (`desktop_shell.dart`, `desktop_top_bar.dart`, `player_bar.dart`):**

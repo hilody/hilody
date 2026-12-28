@@ -41,7 +41,7 @@ class CurrentTrackCover extends ConsumerWidget {
 
 /// The current cover flying between two places, its corners going from
 /// [fromRadius] to [toRadius] and its turn from [fromTurn] to [toTurn]
-/// (radians; upright without one).
+/// (radians; upright without one). Of two turned ends the pill is the first.
 KFlightLayer currentCoverFlight({
   required Rect? Function() from,
   required Rect? Function() to,
@@ -53,7 +53,11 @@ KFlightLayer currentCoverFlight({
   from: from,
   to: to,
   builder: (context, rect, t) => Transform.rotate(
-    angle: coverTurnBetween(fromTurn, toTurn, t),
+    angle: coverTurnBetween(
+      fromTurn,
+      toTurn,
+      pillTurnShare(t, pillFirst: fromTurn != null),
+    ),
     child: ClipRRect(
       borderRadius: BorderRadius.lerp(fromRadius, toRadius, t)!,
       child: const FittedBox(

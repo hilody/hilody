@@ -24,6 +24,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/async_settle.dart';
+import '../../support/cover_turn.dart';
 import '../support/ui_host.dart';
 
 final _floor = ValueNotifier<double?>(null);
@@ -119,6 +120,17 @@ void main() {
     expect(_turn(tester), isNot(0));
     expect(measured(), rect);
     expect(rect.size, const Size.square(KPillGeometry.cover));
+    // What is drawn has that angle, and the picture its own layer.
+    final picture = find.byType(CurrentTrackCover);
+    expect(drawnTurn(tester, picture), moreOrLessEquals(_turn(tester)));
+    expect(
+      tester
+          .widget<Transform>(
+            find.ancestor(of: picture, matching: find.byType(Transform)).first,
+          )
+          .child,
+      isA<RepaintBoundary>(),
+    );
 
     await host.run(tester, host.h.c.pause);
     final paused = _turn(tester);

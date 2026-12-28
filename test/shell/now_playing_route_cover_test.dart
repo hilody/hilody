@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/ui/current_track_cover.dart';
 import 'package:hilody/src/playback/ui/flight_source.dart';
@@ -108,8 +110,9 @@ void main() {
     await unmountApp(tester);
   });
 
-  testWidgets('a turned pill cover flies to the page from its angle and '
-      'lands upright', (tester) async {
+  testWidgets('a turned pill cover flies to the page from its angle', (
+    tester,
+  ) async {
     final c = await pumpRouteApp(tester);
     openChatPage(c.read(routerProvider));
     await tester.pumpAndSettle();
@@ -120,7 +123,7 @@ void main() {
     final value = ModalRoute.of(tester.element(routePage))!.animation!.value;
     expect(
       drawnTurn(tester, _flying),
-      moreOrLessEquals(2 * (1 - value), epsilon: 0.01),
+      moreOrLessEquals(2 * math.pow(1 - value, 3).toDouble(), epsilon: 0.01),
     );
     await tester.pumpAndSettle();
     await unmountApp(tester);

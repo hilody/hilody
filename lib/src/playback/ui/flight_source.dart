@@ -104,8 +104,17 @@ double coverTurnAt(GlobalKey key) {
   }
 }
 
-/// The angle at [t] of a cover flying from [from] to [to], the short way. A
-/// missing end is upright.
+/// The share of its turn a cover has made at [t] of its way when the pill is
+/// at 0 ([pillFirst]) or at 1: most of it while the cover is small and round,
+/// so that a large square one stands nearly upright.
+double pillTurnShare(double t, {required bool pillFirst}) {
+  final left = 1 - (pillFirst ? t : 1 - t).clamp(0.0, 1.0);
+  final share = 1 - left * left * left;
+  return pillFirst ? share : 1 - share;
+}
+
+/// The angle of a cover flying from [from] to [to], the short way, with the
+/// share [t] of the turn made. A missing end is upright.
 double coverTurnBetween(
   double Function()? from,
   double Function()? to,

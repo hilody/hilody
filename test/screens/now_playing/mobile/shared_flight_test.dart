@@ -266,7 +266,9 @@ void main() {
       const past = 2 * math.pi - 6;
       for (final (from, to, t, angle) in [
         (pill, square, 0.0, 3.0),
-        (pill, square, 0.5, 1.5),
+        // Nearly upright by the time it is large.
+        (pill, square, 0.5, 0.375),
+        (square, pill, 0.5, 0.375),
         (pill, square, 1.0, 0.0),
         (square, pill, 1.0, 3.0),
         (pill, bleed, 0.0, 3.0),
