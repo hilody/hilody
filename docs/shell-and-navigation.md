@@ -121,9 +121,23 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
     the panel; with a `NowPlayingRoute` or the open panel underneath it closes
     the routes above with `maybePop`, one at a time (a page may refuse); else
     (over the phone chat, an edit page) it pushes `NowPlayingRoute`.
+  - With the pill, the shell's panel grows out of it
+    (`shell/ui/mobile_player_panel_pill.dart`): collapsed it is the pill's own
+    block (radius 28), widening from the start (`KPanelGeometry.edgeStart` 0,
+    the card waits until 0.9), and the step to open is the window's height, so a
+    pill near the top can still be pulled shut. The cover and Play fly from the
+    pill, the texts and Next fade in where the page has them, all cut to the panel, and there is no card progress line. A
+    tucked pill comes out first. The pill is unseen
+    (`nowPlayingCoverAwayProvider`) from the panel's first frame to its last,
+    except under a page over the shell. Unseen, it is woken whenever the panel
+    takes it or starts to move (`PanelPill.ready`): it takes the floor there is
+    then and leaves a tuck made over that page, so the panel closes onto where
+    the pill shows next. With no pill to measure the panel opens
+    from the bottom edge.
   - `NowPlayingRoute` (`shell/ui/now_playing_route*.dart`) is a
     `KPullPageRoute` around `MobileNowPlaying`; the cover flies from the pill
-    to the page and back (not with animations off). While it flies
+    to the page and back (not with animations off, where the pill is unseen
+    from the page's first frame). While it flies
     (`nowPlayingCoverAwayProvider`) neither the page's cover nor the pill is
     drawn, so there is always exactly one cover; the rest of the page, its
     title, artist and buttons too, stays on it. The page's cover draws the
@@ -295,7 +309,7 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
 - **Mobile Now Playing (`mobile_player_panel.dart`, `lib/src/screens/now_playing/ui/mobile/`):**
   one continuous pull value (`KPullController` / `KPullScrollController`,
   tokens in `packages/hilody_ui/lib/src/tokens/k_panel_feel.dart`) transitions
-  mini player (0) <-> Now Playing (1) <-> `QueueStage` (2), flying
+  mini player, card or floating pill (0) <-> Now Playing (1) <-> `QueueStage` (2), flying
   cover/title/Play/Next via `FlightSource`. `KCoveredLayer` keeps pages
   mounted and moves them `Offstage` (with `HeroMode` off) once settled at >= 1.
   `MobileNowPlaying` has no header: a pull or the cover's screen reader button

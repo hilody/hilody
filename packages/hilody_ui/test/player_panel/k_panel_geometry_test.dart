@@ -71,6 +71,36 @@ void main() {
       },
     );
 
+    test('a narrow collapsed rect widens from the start', () {
+      const window = Size(393, 873);
+      const pill = Rect.fromLTWH(221, 40, 156, 56);
+      const card = Rect.fromLTWH(12, 720, 369, 64);
+      KPanelGeometry panel({double? edgeStart, double? travel}) =>
+          KPanelGeometry(
+            window: window,
+            collapsed: edgeStart == null ? card : pill,
+            radiusOpen: 0,
+            radiusCollapsed: 28,
+            edgeStart: edgeStart ?? KPanelFeel.cardEdgeCollapseStart,
+            collapsedTravel: travel,
+          );
+
+      final fromPill = panel(edgeStart: 0, travel: window.height);
+      expect(fromPill.rectAt(0), pill);
+      expect(fromPill.rectAt(0.5).left, closeTo(pill.left / 2, 1e-6));
+      expect(fromPill.rectAt(0.5).right, closeTo((377 + 393) / 2, 1e-6));
+      expect(fromPill.radiusAt(0.5), closeTo(14, 1e-6));
+      expect(fromPill.rectAt(1), Offset.zero & window);
+      expect(fromPill.dpPerStep(0), window.height);
+      expect(fromPill.dpPerStep(1), 785);
+
+      final fromCard = panel();
+      expect(fromCard.rectAt(0.5).left, card.left);
+      expect(fromCard.rectAt(0.5).right, card.right);
+      expect(fromCard.radiusAt(0.5), 28);
+      expect(fromCard.dpPerStep(0), card.top);
+    });
+
     test('handles compact (360x640) and wide mobile (1199) windows', () {
       for (final window in const [Size(360, 640), Size(1199, 800)]) {
         final card = Rect.fromLTWH(

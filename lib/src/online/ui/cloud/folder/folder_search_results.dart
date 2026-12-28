@@ -25,6 +25,17 @@ import '../page/cloud_page_states.dart';
 import 'folder_cloud_menu.dart';
 import 'folder_cloud_row.dart';
 
+/// The pause the source asked of the search, whether it failed as a whole or
+/// at a next page.
+SourceError? folderSearchBusy(CloudSearchState state) {
+  final error = switch (state) {
+    CloudSearchFailure(:final error) => error,
+    CloudSearchFolderResults(:final loadMoreError) => loadMoreError,
+    _ => null,
+  };
+  return error?.kind == SourceErrorKind.rateLimited ? error : null;
+}
+
 /// Search results for a folder-capable cloud account (local filter of listed
 /// names on WebDAV, or paginated server search when supported).
 class FolderSearchResults extends ConsumerWidget {
@@ -50,10 +61,21 @@ class FolderSearchResults extends ConsumerWidget {
     final state = ref.watch(provider);
     void retry() => ref.read(provider.notifier).setQuery(query);
     Future<void> refresh() => ref.read(provider.notifier).refresh(query);
-    final busyError =
-        state is CloudSearchFailure &&
-            state.error.kind == SourceErrorKind.rateLimited
-        ? state.error
+    final ownBusy = kind.entry.busyTexts != null;
+    final busyError = state is CloudSearchFailure || ownBusy
+        ? folderSearchBusy(state)
+        : null;
+    void readOn() {
+      final now = ref.read(provider);
+      unawaited(
+        now is CloudSearchFolderResults && now.hasMore
+            ? ref.read(provider.notifier).loadMore()
+            : refresh(),
+      );
+    }
+
+    final CloudListBusy? listBusy = ownBusy && busyError != null
+        ? (error: busyError, ends: null, onRetry: readOn)
         : null;
     final child = switch (state) {
       CloudSearchIdle() => const SizedBox.shrink(),
@@ -74,12 +96,15 @@ class FolderSearchResults extends ConsumerWidget {
             kind: kind,
             accountName: account.name,
             onRefresh: refresh,
-            showNotice: !busyNoticeShown,
+            showNotice: !busyNoticeShown || listBusy != null,
+            list: listBusy,
           ),
         ),
-      CloudSearchFailure() => CloudUnreachableView(
+      CloudSearchFailure(:final error) => CloudUnreachableView(
         accountName: account.name,
+        error: error,
         onRetry: retry,
+        onSignInAgain: () => signInCloudAccountAgain(context, kind, account),
       ),
       CloudSearchLibraryResults() => const SizedBox.shrink(),
       CloudSearchFolderResults() when state.isEmpty && !state.hasMore => KEmpty(
@@ -88,21 +113,47 @@ class FolderSearchResults extends ConsumerWidget {
         title: l10n.cloudSearchEmptyTitle(state.query),
         message: l10n.cloudSearchEmptyMessage(account.name),
       ),
-      CloudSearchFolderResults() => _FolderResultsList(
-        kind: kind,
-        account: account,
-        state: state,
-        onOpenFolder: onOpenFolder,
-        onLoadMore: () => unawaited(ref.read(provider.notifier).loadMore()),
-      ),
+      CloudSearchFolderResults() => _resultsList(ref, state, listBusy),
     };
     return CloudBusyAutoReloader(
       busy: busyError != null,
-      hasContent: state is CloudSearchFolderResults,
+      hasContent: switch (state) {
+        CloudSearchFolderResults(:final loadMoreError, :final loadingMore) =>
+          !ownBusy || loadMoreError == null && !loadingMore,
+        _ => false,
+      },
       retryAfter: busyError?.retryAfter,
+      capped: !ownBusy,
       scopeKey: (account.uid, query.trim()),
-      onReload: () => unawaited(refresh()),
+      onReload: ownBusy ? readOn : () => unawaited(refresh()),
       child: child,
+    );
+  }
+
+  Widget _resultsList(
+    WidgetRef ref,
+    CloudSearchFolderResults state,
+    CloudListBusy? listBusy,
+  ) {
+    final list = _FolderResultsList(
+      kind: kind,
+      account: account,
+      state: state,
+      onOpenFolder: onOpenFolder,
+      onLoadMore: () => unawaited(
+        ref.read(cloudFolderSearchProvider(kind.name).notifier).loadMore(),
+      ),
+    );
+    if (kind.entry.busyTexts == null) return list;
+    return KStripOverList(
+      strip: listBusy == null
+          ? null
+          : CloudServerBusyNotice(
+              kind: kind,
+              accountName: account.name,
+              list: listBusy,
+            ),
+      list: list,
     );
   }
 }
@@ -151,6 +202,9 @@ class _FolderResultsList extends ConsumerWidget {
     final files = state.files;
     final fileItems = [for (final f in files) f.item];
     final listKey = 'cloud:folder-search:${account.uid}:${state.query}';
+    // The strip above speaks for a limited list.
+    final quiet =
+        kind.entry.busyTexts != null && folderSearchBusy(state) != null;
 
     Widget scrollView = CustomScrollView(
       slivers: [
@@ -239,9 +293,9 @@ class _FolderResultsList extends ConsumerWidget {
           SliverToBoxAdapter(
             child: CloudPagingFooter(
               loadingMore: state.loadingMore,
-              hasMore: state.hasMore,
+              hasMore: state.hasMore && !quiet,
               offline: state.loadMoreOffline,
-              error: state.loadMoreError,
+              error: quiet ? null : state.loadMoreError,
               onRetry: onLoadMore,
               stalled: state.stalled,
               empty: state.isEmpty,

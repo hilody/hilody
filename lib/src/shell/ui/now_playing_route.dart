@@ -50,6 +50,18 @@ class NowPlayingRoute extends KPullPageRoute<void> {
   }
 
   @override
+  TickerFuture didPush() {
+    final context = navigator!.context;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      // Nothing flies, and the floating player learns of this page only after
+      // the frame: unseen until then.
+      final away = coverAway..value = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => away.value = false);
+    }
+    return super.didPush();
+  }
+
+  @override
   void install() {
     super.install();
     animation!.addListener(_fly);

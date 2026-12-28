@@ -35,6 +35,7 @@ Map<String, TgSponsored> kinds(FakeSponsoredApp app) => {
   'rec': ad(7, recommended: true),
   'long': ad(8, message: 'Chữ ví dụ rất dài. ' * 40),
   'color': ad(9, color: 3),
+  'accent': ad(11, color: 9, accent: 0x2F8F7A, accentDark: 0x7FD1BF),
   'bare': ad(10, canReport: false, info: null),
 };
 
@@ -88,6 +89,39 @@ void main() {
           }
           await done(tester, feed);
         }
+      }
+    }
+  });
+
+  testWidgets('the edge takes the colour of the message, by the theme', (
+    tester,
+  ) async {
+    for (final brightness in Brightness.values) {
+      final dark = brightness == Brightness.dark;
+      for (final (post, expected) in [
+        (
+          ad(1, color: 9, accent: 0x2F8F7A, accentDark: 0x7FD1BF),
+          Color(dark ? 0xFF7FD1BF : 0xFF2F8F7A),
+        ),
+        (ad(1, color: 9), null),
+        (ad(1, color: 3), const Color(0xFF40A920)),
+      ]) {
+        final app = FakeSponsoredApp()..ads([post]);
+        final feed = await showAds(tester, app, brightness: brightness);
+        final edge = tester
+            .widgetList<Container>(
+              find.ancestor(of: button, matching: find.byType(Container)),
+            )
+            .map((box) => box.decoration)
+            .whereType<BoxDecoration>()
+            .single
+            .border!;
+        expect(
+          edge.top.color,
+          expected ?? Theme.of(tester.element(button)).colorScheme.outline,
+          reason: '$brightness ${post.color} ${post.accent}',
+        );
+        await done(tester, feed);
       }
     }
   });
@@ -147,8 +181,25 @@ void main() {
       expect(tester.takeException(), isNull, reason: why);
       expect(find.byType(Image), findsNothing, reason: why);
       expect(find.byType(SponsoredStill), findsOneWidget, reason: why);
+      // A video with sound keeps only its play mark.
+      expect(find.byIcon(KIcons.video), findsNothing, reason: why);
       await done(tester, feed);
     }
+  });
+
+  testWidgets('a silent video without a still shows the video mark', (
+    tester,
+  ) async {
+    final app = FakeSponsoredApp();
+    app.ads([
+      ad(
+        1,
+        media: TgAdMedia(TgAdMediaKind.silentVideo, file(app, 1, [1, 2, 3])),
+      ),
+    ]);
+    final feed = await showAds(tester, app);
+    expect(find.byIcon(KIcons.video), findsOneWidget);
+    await done(tester, feed);
   });
 
   testWidgets('a still picture is asked once and given up with the page', (
@@ -271,6 +322,91 @@ void main() {
       final other = await showAds(tester, free, before: 730);
       expect(free.viewed, hasLength(1));
       await done(tester, other);
+    });
+
+    testWidgets('does not count under a snack bar that leaves a gap below', (
+      tester,
+    ) async {
+      final app = FakeSponsoredApp()
+        ..ads([ad(1, message: 'Chữ ví dụ rất dài. ' * 18)]);
+      final feed = SponsoredFeed(app, 'uid1', folder);
+      final scroll = ScrollController();
+      await show(
+        tester,
+        // As in the mobile shell: the bar sits 8 above what is under it.
+        SnackBarTheme(
+          data: const SnackBarThemeData(
+            behavior: SnackBarBehavior.floating,
+            insetPadding: EdgeInsets.fromLTRB(15, 5, 15, 8),
+          ),
+          child: ChannelList(feed: feed, controller: scroll, before: 1000),
+        ),
+      );
+      showAppSnackBar(tester.element(find.byType(ListView)), 'Đã thêm');
+      await settle(tester);
+      final bar = tester.getRect(
+        find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.byType(Material),
+        ),
+      );
+      expect(bar.bottom, phone.height - 8);
+      // The last line of the words comes into the gap under the bar.
+      final words = find.textContaining('rất dài', skipOffstage: false);
+      scroll.jumpTo(tester.getRect(words).bottom - (phone.height - 3));
+      await settle(tester);
+      final title = tester.getRect(find.text('Nhà tài trợ mẫu'));
+      expect(title.top, greaterThan(0));
+      expect(tester.getRect(words).bottom, greaterThan(bar.bottom));
+      expect(tester.getRect(words).center.dy, lessThan(bar.top));
+      expect(app.viewed, isEmpty);
+      // Gone, and the whole text is free.
+      await tester.pump(const Duration(seconds: 5));
+      await settle(tester);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(app.viewed, hasLength(1));
+      await done(tester, feed);
+    });
+
+    testWidgets('does not count with a bubble over one side of the text', (
+      tester,
+    ) async {
+      // The card keeps 32 on each side of its text.
+      for (final left in [20.0, phone.width - 68]) {
+        final app = FakeSponsoredApp()..ads([ad(1)]);
+        final hold = Completer<void>();
+        app.telegram.holds['sponsored'] = hold.future;
+        final feed = SponsoredFeed(app, 'uid1', folder);
+        final shown = ValueNotifier(true);
+        await show(
+          tester,
+          Stack(
+            children: [
+              ChannelList(feed: feed),
+              ValueListenableBuilder(
+                valueListenable: shown,
+                builder: (_, on, _) => Positioned(
+                  left: left,
+                  top: 70,
+                  child: on
+                      ? const ColoredBox(
+                          color: Colors.red,
+                          child: SizedBox.square(dimension: 48),
+                        )
+                      : const SizedBox(),
+                ),
+              ),
+            ],
+          ),
+        );
+        hold.complete();
+        await settle(tester);
+        expect(app.viewed, isEmpty, reason: '$left');
+        shown.value = false;
+        await settle(tester);
+        expect(app.viewed, hasLength(1), reason: '$left');
+        await done(tester, feed);
+      }
     });
 
     testWidgets('does not count while the app is in the background', (
@@ -519,6 +655,77 @@ void main() {
       await done(tester, feed);
     });
 
+    testWidgets('on a link the app refuses reports nothing and says so', (
+      tester,
+    ) async {
+      const bad = 'https://name@example.com/x';
+      final words = find.text('Không mở được liên kết.');
+      for (final (way, kind, tap) in <(String, TgAdMediaKind?, Finder)>[
+        ('button', null, button),
+        ('title', null, find.text('Nhà tài trợ mẫu')),
+        ('link in the text', null, find.text('t.me/x')),
+        (
+          'photo',
+          TgAdMediaKind.photo,
+          find.bySemanticsLabel(RegExp('Mở liên kết')),
+        ),
+        (
+          'silent video',
+          TgAdMediaKind.silentVideo,
+          find.bySemanticsLabel(RegExp('Mở liên kết')),
+        ),
+      ]) {
+        final app = FakeSponsoredApp();
+        app.ads([
+          ad(
+            1,
+            // The link of the text is refused on its own, whatever the post's.
+            url: way == 'link in the text' ? 'https://example.com/a' : bad,
+            message: 'Xem t.me/x nhé',
+            links: const [TgTextLink(4, 6, bad)],
+            media: kind == null ? null : TgAdMedia(kind, file(app, 1, pixel)),
+          ),
+        ]);
+        final feed = await showAds(tester, app);
+        await tapAt(tester, tap.first);
+        expect(words, findsOneWidget, reason: way);
+        expect(find.text('Mở liên kết này?'), findsNothing, reason: way);
+        expect(app.telegram.clicked, isEmpty, reason: way);
+        expect(app.opened, isEmpty, reason: way);
+        await done(tester, feed);
+      }
+    });
+
+    testWidgets('on a video of a refused link plays it, and opens no link', (
+      tester,
+    ) async {
+      final app = FakeSponsoredApp();
+      app.ads([
+        ad(
+          1,
+          url: 'https://name@example.com/x',
+          media: TgAdMedia(TgAdMediaKind.video, file(app, 1, [1, 2, 3])),
+        ),
+      ]);
+      final feed = await showAds(tester, app);
+      await tapAt(tester, find.bySemanticsLabel(RegExp('Mở toàn màn hình')));
+      expect(find.text('PLAYER'), findsOneWidget);
+      // It opened the video, which is a click whatever the link is.
+      expect(app.telegram.clicked.single.media, isTrue);
+      expect(app.telegram.clicked.single.fullscreen, isFalse);
+      for (final tap in [find.bySemanticsLabel(RegExp('^Video của')), button]) {
+        await tapAt(tester, tap.last);
+        expect(find.text('Không mở được liên kết.'), findsOneWidget);
+        expect(find.text('Mở liên kết này?'), findsNothing);
+        expect(app.telegram.clicked, hasLength(1));
+        expect(app.opened, isEmpty);
+        ScaffoldMessenger.of(tester.element(find.text('PLAYER')))
+            .removeCurrentSnackBar();
+        await settle(tester);
+      }
+      await done(tester, feed);
+    });
+
     testWidgets('on a picture or a video reports the media', (tester) async {
       for (final kind in [TgAdMediaKind.photo, TgAdMediaKind.silentVideo]) {
         final app = FakeSponsoredApp();
@@ -647,14 +854,58 @@ void main() {
     testWidgets('that cannot play keeps the still and the link', (
       tester,
     ) async {
-      final app = video(TgAdMediaKind.silentVideo, fails: true);
+      final app = video(TgAdMediaKind.silentVideo, fails: true)
+        ..telegram.cover = pixel;
       final feed = await showAds(tester, app);
       await tapAt(tester, find.byIcon(KIcons.openFull));
       expect(find.text('PLAYER'), findsNothing);
-      expect(find.byType(SponsoredStill), findsOneWidget);
+      expect(find.byType(Image), findsOneWidget);
       await tapAt(tester, button.last);
       expect(app.opened, hasLength(1));
       await done(tester, feed);
+    });
+
+    testWidgets('has its still under the player, whole like the video', (
+      tester,
+    ) async {
+      final app = video(TgAdMediaKind.video)..telegram.cover = pixel;
+      final feed = await showAds(tester, app);
+      expect(tester.widget<Image>(find.byType(Image)).fit, BoxFit.cover);
+      await tapAt(tester, find.byIcon(KIcons.openFull));
+      expect(find.text('PLAYER'), findsOneWidget);
+      expect(tester.widget<Image>(find.byType(Image)).fit, BoxFit.contain);
+      await done(tester, feed);
+    });
+
+    testWidgets('has the name and the button on one line on the desktop', (
+      tester,
+    ) async {
+      for (final size in [phone, desktop]) {
+        for (final scale in [1.0, 2.0]) {
+          final app = FakeSponsoredApp();
+          app.ads([
+            ad(
+              1,
+              title: 'Nhà tài trợ mẫu có cái tên rất dài ' * 3,
+              media: TgAdMedia(
+                TgAdMediaKind.silentVideo,
+                file(app, 1, [1, 2, 3]),
+              ),
+            ),
+          ]);
+          final feed = await showAds(tester, app, size: size, text: scale);
+          await tapAt(tester, find.byIcon(KIcons.openFull));
+          expect(tester.takeException(), isNull, reason: '$size $scale');
+          final name = tester.getRect(find.textContaining('cái tên rất dài'));
+          final link = tester.getRect(button);
+          expect(
+            link.left >= name.right,
+            size == desktop,
+            reason: '$size $scale',
+          );
+          await done(tester, feed);
+        }
+      }
     });
 
     testWidgets('gives the player the bytes, and closes on Back', (
@@ -716,6 +967,69 @@ void main() {
       await tapAt(tester, find.byType(KMoreButton));
       return (app, feed);
     }
+
+    testWidgets('is headed by the small picture, or else a letter', (
+      tester,
+    ) async {
+      for (final size in [phone, desktop]) {
+        for (final photo in [true, false]) {
+          final app = FakeSponsoredApp();
+          app.ads([ad(1, photo: photo ? file(app, 1, pixel) : null)]);
+          final feed = await showAds(tester, app, size: size, text: 2);
+          await tapAt(tester, find.byType(KMoreButton));
+          expect(tester.takeException(), isNull, reason: '$size $photo');
+          // The one of the row, and the one of the menu.
+          expect(find.byType(Image), findsNWidgets(photo ? 2 : 0));
+          expect(find.text('N'), photo ? findsNothing : findsOneWidget);
+          expect(find.byIcon(KIcons.report), findsOneWidget);
+          await done(tester, feed);
+        }
+      }
+    });
+
+    testWidgets('has the letter when the picture cannot be read', (
+      tester,
+    ) async {
+      final app = FakeSponsoredApp();
+      // Too big to be read.
+      const photo = TgFile(
+        chat: channel,
+        message: 1,
+        documentId: 1,
+        size: 9 * 1024 * 1024,
+        mimeType: 'image/png',
+      );
+      app.ads([ad(1, photo: photo)]);
+      final feed = await showAds(tester, app);
+      await tapAt(tester, find.byType(KMoreButton));
+      expect(find.byType(Image), findsNothing);
+      expect(find.text('N'), findsOneWidget);
+      await done(tester, feed);
+    });
+
+    testWidgets('follows a theme that changes while it is open', (
+      tester,
+    ) async {
+      final app = FakeSponsoredApp()..ads([ad(1)]);
+      final feed = await showAds(tester, app);
+      await tapAt(tester, find.byType(KMoreButton));
+      await show(
+        tester,
+        RepaintBoundary(
+          key: shotKey,
+          child: ChannelList(feed: feed),
+        ),
+        brightness: Brightness.dark,
+      );
+      await settle(tester);
+      final letter = find.text('N');
+      expect(
+        tester.widget<Text>(letter).style!.color,
+        Theme.of(tester.element(letter)).colorScheme.onSurfaceVariant,
+      );
+      expect(Theme.of(tester.element(letter)).brightness, Brightness.dark);
+      await done(tester, feed);
+    });
 
     testWidgets('tells who the sponsor is', (tester) async {
       for (final size in [phone, desktop]) {
