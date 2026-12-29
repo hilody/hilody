@@ -195,7 +195,6 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
     _field.unfocus();
     final place = await showSearchPlaceSheet(context);
     if (!mounted || place == null) return;
-    chooseSearchPlace(ref, place);
     setState(() {
       _enter(place);
       _chip = null;
@@ -317,8 +316,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
         ? row.index == 0
         : rows[at].rect.top <= rows.first.rect.top;
     if (up && atTop) {
-      _field.requestFocus();
-      return KeyEventResult.handled;
+      return KeyEventResult.ignored;
     }
     if (!isLine(row)) return KeyEventResult.ignored;
     final next = at + (up ? -1 : 1);

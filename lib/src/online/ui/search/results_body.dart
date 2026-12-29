@@ -172,10 +172,8 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
       _ => [PageSection(layout: SectionLayout.list, cards: cards)],
     });
     final heading =
-        !widget.onSearchScreen && showsChipHeading(chip, unfiltered, view);
-    final placeState = widget.onSearchScreen && cards.isEmpty
-        ? _placeState(context, view)
-        : null;
+        showsChipHeading(chip, unfiltered, view);
+    final Widget? placeState = null;
     // A kind the source has no filter for pages the general search, one page
     // for each scroll of the user: its rows may never reach the end. So does a
     // filter that answers other kinds too, whose pages may add nothing here.
