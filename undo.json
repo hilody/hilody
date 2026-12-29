@@ -1,0 +1,170 @@
+{
+ "1": [
+  [
+   "lib/src/online/state/cloud/cloud_account_search.dart",
+   "          unawaited(loadMore());",
+   "          break;",
+   "\"a next page refused before a new sign-in…\""
+  ],
+  [
+   "lib/src/library/state/cloud/browse/cloud_browse_services.dart",
+   "listed: ref.watch(folderListedProvider),",
+   "",
+   "\"songs of a folder listed…\""
+  ],
+  [
+   "lib/src/online/domain/source/source_prefs.dart",
+   " || p.startsWith(_cloudPinPrefix)",
+   "",
+   "\"pins of cloud kinds are kept…\""
+  ],
+  [
+   "lib/src/online/ui/sheet/cloud_rows.dart",
+   "onPressed: () => onPin(cloudPinId(kind.name)),",
+   "onPressed: () {},",
+   "\"a cloud kind is pinned…\""
+  ],
+  [
+   "lib/src/online/ui/results/search_place_sheet.dart",
+   "if (matches(a.name)) a,",
+   "a,",
+   "\"with Pro the sheet lists…\""
+  ],
+  [
+   "lib/src/online/state/results/everywhere_provider.dart",
+   "_rounds.clear();\n    _refresh();",
+   "_refresh();",
+   "\"sent again, the lists get a new order…\""
+  ]
+ ],
+ "2": [
+  [
+   "lib/src/online/state/results/everywhere_provider.dart",
+   "if (!_scope.pinned || _pins.contains(id)) id,",
+   "id,",
+   "\"“Đã ghim” asks the pinned source alone…\""
+  ],
+  [
+   "lib/src/online/ui/results/search_place_sheet.dart",
+   "final pro = ref.watch(pluginStreamingUnlockedProvider);",
+   "const pro = true;",
+   "\"without Pro the sheet…\""
+  ],
+  [
+   "lib/src/online/ui/cloud/library/cloud_song_row.dart",
+   "marked ? l10n.libraryRowSourceNote(accountName) : null,",
+   "null,",
+   "\"cloud accounts alone give the button…\""
+  ],
+  [
+   "lib/src/online/ui/search/results_body.dart",
+   "if (placeState == null) ?widget.lead,",
+   "?widget.lead,",
+   "\"offline and nothing found…\""
+  ]
+ ],
+ "3": [
+  [
+   "lib/src/online/state/results/search_scope.dart",
+   "return (pinned: false, account: place.accountUid);",
+   "return (pinned: false, account: null);",
+   "\"one chosen account is the only place asked\""
+  ],
+  [
+   "lib/src/online/ui/cloud/library/library_card_grid.dart",
+   "? '${account.name} · $subtitle'",
+   "? subtitle",
+   "\"cloud accounts alone give the button…\""
+  ],
+  [
+   "lib/src/online/ui/search/results_body.dart",
+   "_ when failedBody != null => [fillSliver(context, failedBody)],",
+   "",
+   "\"“Có kết quả” swaps the line…\""
+  ]
+ ],
+ "4": [
+  [
+   "lib/src/online/state/results/search_scope.dart",
+   "final place = ref.watch(searchPlaceProvider);",
+   "final place = ref.watch(activeSearchPlaceProvider);",
+   "\"one chosen account…\" (đoạn xoá tài khoản)"
+  ],
+  [
+   "lib/src/screens/search/ui/local_search_view.dart",
+   "query == _sent ? search.resubmit() : search.select(null);",
+   "search.select(null);",
+   "\"Enter on the same text asks only the source that failed\""
+  ],
+  [
+   "lib/src/screens/search/ui/everywhere_results.dart",
+   "onChanged: (value) => setSearchPinnedOnly(ref, value),",
+   "onChanged: (value) {},",
+   "\"“Đã ghim” asks the library…\""
+  ],
+  [
+   "lib/src/online/ui/results/search_place_sheet.dart",
+   "pinned: pins.contains(source.installId),",
+   "pinned: false,",
+   "\"with Pro the sheet lists…\""
+  ]
+ ],
+ "5": [
+  [
+   "lib/src/online/state/results/everywhere_provider.dart",
+   ": !_scope.pinned || _pins.contains(cloudPinId(_clouds.kindOf(uid)));",
+   ": true;",
+   "\"“Đã ghim” asks the pinned source alone…\""
+  ],
+  [
+   "lib/src/screens/search/ui/everywhere_results.dart",
+   "marked: !oneAccount,",
+   "marked: true,",
+   "\"one account: nothing is sent while typing…\""
+  ],
+  [
+   "lib/src/screens/search/ui/local_search_view.dart",
+   "onRetry: (_) =>\n          ref.read(onlineSourceSearchProvider(key).notifier).retry(),",
+   "onRetry: (_) {},",
+   "\"“Có kết quả” swaps the line…\""
+  ]
+ ],
+ "6": [
+  [
+   "lib/src/online/state/results/search_scope.dart",
+   "&&\n        ref.watch(searchHasPinnedPlaceProvider),",
+   ",",
+   "\"with nothing pinned…\""
+  ],
+  [
+   "lib/src/screens/search/ui/everywhere_results.dart",
+   "title: oneAccount\n",
+   "title: false\n",
+   "\"one account that finds nothing names itself\""
+  ]
+ ],
+ "7": [
+  [
+   "lib/src/screens/search/ui/everywhere_results.dart",
+   "        oneAccount &&\n",
+   "        false &&\n",
+   "\"one account failed by protocol / authFailed…\""
+  ]
+ ],
+ "8": [
+  [
+   "lib/src/screens/search/ui/local_search_view.dart",
+   "(place is AllPlaces || account != null) &&",
+   "place is AllPlaces &&",
+   "\"one account…\""
+  ]
+ ],
+ "9": [
+  [
+   "lib/src/online/state/results/search_cloud_accounts.dart",
+   "if (!ref.watch(pluginStreamingUnlockedProvider)) return const [];",
+   "",
+   "the screen knows no cloud"
+  ]
+ ]
+}
