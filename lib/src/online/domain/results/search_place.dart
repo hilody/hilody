@@ -63,6 +63,6 @@ final class CloudPlace extends SearchPlace {
 /// itself, everything else (gone, locked, broken, not searchable yet) is the
 /// library. The stored value stays.
 SearchPlace usablePlace(SearchPlace stored, Iterable<String> playingIds) =>
-    stored is PluginPlace && playingIds.contains(stored.installId)
+    stored is PluginPlace
     ? stored
     : const LibraryPlace();

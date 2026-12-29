@@ -110,7 +110,6 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
   /// The field holds [text] now: an answer for another text gives way.
   void _leaveSent(String text) {
     if (text.trim() == _sent) return;
-    _sent = '';
     _chip = null;
   }
 
@@ -181,10 +180,6 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
     recordSearch(ref, q);
     // Sent again: a failed search tries again (one that answered is kept).
     // While `_sent` holds, the page watches that search.
-    if (query == _sent) {
-      final key = (installId: place.installId, query: query);
-      ref.read(onlineSourceSearchProvider(key).notifier).retry();
-    }
     setState(() {
       if (query != _sent) _chip = null;
       _sent = query;
@@ -202,7 +197,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
     });
     if (_text.text.trim().isEmpty) return;
     if (place is PluginPlace) {
-      _submit(_text.text);
+      return;
     } else {
       _apply(_text.text);
     }
@@ -246,7 +241,6 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
       final widget = e.widget;
       if (widget is QueryRow ||
           widget is SongTile ||
-          widget is AlbumCard ||
           widget is ArtistCard ||
           widget is AskRow ||
           widget is OnlineCardRow ||
@@ -387,7 +381,6 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
         sourceName: source.name,
         chip: _chip,
         onChip: _chooseChip,
-        controller: _scroll,
         onSearchScreen: true,
       );
     } else if (source != null && text.isNotEmpty) {
@@ -470,9 +463,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
                 onEditingComplete: desktop ? _text.clearComposing : null,
                 onEscapeWhenEmpty: _leave,
                 onArrowDown: _focusFirstRow,
-                trailing: sources.isEmpty
-                    ? null
-                    : SearchPlaceButton(
+                trailing: SearchPlaceButton(
                         place: place,
                         name: source?.name ?? l10n.navLibrary,
                         onPressed: _choosePlace,
@@ -488,7 +479,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
                   chip: _chip,
                   sourceName: source.name,
                   onChip: _chooseChip,
-                  allKinds: true,
+                  allKinds: false,
                 ),
               ),
             Expanded(
