@@ -42,6 +42,7 @@ class _Files extends Fixture {
   @override
   Future<Result<Uint8List?, SourceError>> fetchCover(
     String locator, {
+    SourcePriority priority = SourcePriority.interactive,
     required CancelToken cancel,
   }) async {
     asked.add(locator);

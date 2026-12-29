@@ -73,6 +73,7 @@ class _Songs extends Fixture implements RangeReadProvider {
   @override
   Future<Result<Uint8List?, SourceError>> fetchCover(
     String locator, {
+    SourcePriority priority = SourcePriority.interactive,
     required CancelToken cancel,
   }) async {
     asked.add(locator);
