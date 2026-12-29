@@ -148,3 +148,30 @@ OnlineSourcesView buildSourceList({
     ],
   );
 }
+
+/// The rows that can play a song now (not view only, locked or broken), in the
+/// order to try them: the [recent] ones first (newest first), then by last
+/// use, then by [installOrder] (oldest first). Pins do not change it.
+List<SourceRowData> playingSourceRows(
+  Iterable<SourceRowData> rows, {
+  required List<String> installOrder,
+  List<String> recent = const [],
+}) {
+  int rank(String id) {
+    final i = recent.indexOf(id);
+    return i < 0 ? recent.length : i;
+  }
+
+  int used(SourceRowData r) => r.usedAt?.millisecondsSinceEpoch ?? -1;
+  return [
+    for (final r in rows)
+      if (r.playsMusic && !r.locked && !r.broken) r,
+  ]..sort((a, b) {
+    var by = rank(a.installId).compareTo(rank(b.installId));
+    if (by == 0) by = used(b).compareTo(used(a));
+    if (by != 0) return by;
+    return installOrder
+        .indexOf(a.installId)
+        .compareTo(installOrder.indexOf(b.installId));
+  });
+}
