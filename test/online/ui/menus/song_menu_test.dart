@@ -889,6 +889,19 @@ void main() {
   });
 
   group('Thêm vào playlist…', () {
+    testWidgets('a refused write closes the menu, so its message is seen', (
+      tester,
+    ) async {
+      final rig = MenuRig();
+      rig.writer.failure = StateError('refused');
+      await rig.pump(tester, _row(_song()));
+      await _openMore(tester);
+      await tester.tap(find.text(_en.libraryMenuBarPlaylist));
+      await settleMenu(tester);
+      expect(find.byType(KMenuActionBar), findsNothing);
+      expect(find.text(_en.playlistAddFailed).hitTestable(), findsOneWidget);
+    });
+
     testWidgets('writes the one row, then a cancelled picker changes no '
         'playlist', (tester) async {
       final env = await FlowEnv.open(tester);
