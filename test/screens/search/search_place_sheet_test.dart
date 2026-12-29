@@ -181,6 +181,28 @@ void main() {
     await h.end();
   });
 
+  testWidgets('with Pro and no cloud account the sheet has the sources and the '
+      'field, no buttons', (tester) async {
+    final (h, _) = await pumpSourceSearch(
+      tester,
+      place: null,
+      overrides: [
+        cloudSearchUnlockedOverride(ValueNotifier(true)),
+        ...cloudSearchOverrides(
+          withRegistry: false,
+          accounts: () => Stream.value(const []),
+          adapter: (_) => FakeCloudBrowse(),
+        ),
+      ],
+    );
+    await _open(h, 'Tất cả');
+    expect(find.text('Nguồn nhạc'), findsOneWidget);
+    expect(find.widgetWithText(KChip, 'Đám mây'), findsNothing);
+    expect(_row('YouTube'), findsOneWidget);
+    expect(find.byType(KFilterField), findsOneWidget);
+    await h.end();
+  });
+
   testWidgets('screen reader, 200 % text and a very long name', (tester) async {
     final semantics = tester.ensureSemantics();
     tester.platformDispatcher.textScaleFactorTestValue = 2;

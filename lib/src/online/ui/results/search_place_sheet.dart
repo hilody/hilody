@@ -146,9 +146,10 @@ class _PlacesState extends ConsumerState<_Places> {
         if (matches(a.name)) a,
     ];
     final filtering = pro && folded.isNotEmpty;
+    // The two buttons only once there is an account to show.
+    final kinds = pro && clouds.isNotEmpty;
     final cloudTab =
-        _cloudTab ??
-        (chosen is CloudPlace || sources.isEmpty && clouds.isNotEmpty);
+        kinds && (_cloudTab ?? (chosen is CloudPlace || sources.isEmpty));
     final listed = [
       if (filtering || !pro || !cloudTab) ...music.map(sourceRow),
       if (pro && (filtering || cloudTab)) ...accounts.map(accountRow),
@@ -209,7 +210,7 @@ class _PlacesState extends ConsumerState<_Places> {
           ),
           if (filtering)
             heading(l10n.searchPlaceResults)
-          else if (pro)
+          else if (kinds)
             Semantics(
               container: true,
               label: l10n.searchPlaceKinds,
