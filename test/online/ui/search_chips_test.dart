@@ -276,7 +276,7 @@ void main() {
     expect((page.search.loads, page.search.retries), (0, 0));
     final filtered = page.fakes['playlists']!;
     expect((filtered.loads, filtered.retries), (0, 0));
-    expect((page.search.builds, filtered.builds), (1, 1));
+    expect((page.search.buildCount, filtered.buildCount), (1, 1));
   });
 
   // Offline drops the heading of a page with nothing seen; this one has cards.
