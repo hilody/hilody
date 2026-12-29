@@ -259,12 +259,24 @@ tiles, top result, menus).
   keeps results/empty 5 min (`SearchLifecycle`, never failures/spinners), merges
   paging into the last `list` section (50 pages / 1000 rows), and retries once
   on `pluginChanged`. `ConfigWatch` (results and link page) retries a failure a
-  setting can fix when the source's settings change. Chips use
-  `onlineFilteredSearchProvider((SearchKey, filter))`; `more.script` ignored on
+  setting can fix when the source's settings change. `more.script` ignored on
   search. `SuggestController` debounces 250 ms (max 6) and stops on
   `isPastedLinkText`. Pasted links never enter recents; `LinkOpenController`
   checks `checkPastedLink`, runs `metadata.regexp` in a killed isolate
   (`matchLinkPattern`: 100 ms match, 2 s spawn), and calls `resolve`.
+- **Results by kind (`domain/results/`, `ui/results/`):** chips are the app's
+  kinds (songs, albums, artists, playlists; only those the source has), then
+  the source's filters that stand for no kind. `kindFilters` maps a filter to a
+  kind only from the unfiltered answer: a section whose `more.filter` is a
+  declared filter and whose cards are all of one kind (names are never guessed;
+  the first filter of a kind wins). "Tất cả" shows the top result (not repeated
+  below), 5 songs and one shelf per other kind, and never pages. A kind chip
+  shows the cards already seen first (`chipCards`) and appends its filter's
+  answer, asked through `onlineFilteredSearchProvider((SearchKey, filter))`;
+  a failed filter keeps the seen cards above a retry strip. A kind without a
+  filter shows the seen cards and pages the general search one page per scroll
+  of the user (`NearEndListener.stalled`), never by itself. The play queue is
+  the songs on screen.
 - **Opening a link from elsewhere:** `linkTargetsProvider((url, openerId))`
   lists the installed streaming plugins that declare `resolve` and whose
   pattern takes the address (opener first, then install order; patterns run

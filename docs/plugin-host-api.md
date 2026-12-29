@@ -498,6 +498,7 @@ App contract output `{sections?, items?, filters?, next?}`:
 - Max 200 cards across all sections per page; repeated card ids within a section are dropped.
 - `filters`: max 20 `{title (1-50), input (1 B..8 KiB)}`. Do not include an "All" chip (the app adds it automatically for the unfiltered query).
 - `next`: optional string or `null` (a non-null non-string `next` rejects the whole page or detail); empty, `> 8 KiB`, or equal to input `next` string tokens are dropped as absent.
+- **Chips by kind.** The results page has its own chips (songs, albums, artists, playlists) and groups the cards of the unfiltered answer by `kind`; section titles are not shown, except on the `top` section. For each filter that returns one kind, the unfiltered answer should hold a section of that kind only with `more: {filter}` equal to the filter's `input`: the kind's chip then asks `search` with that filter and adds what it returns under the cards already seen (cards of other kinds are not shown there). Without such a section the app cannot tell which kind the filter is (names are never guessed): the chip shows only what was seen, plus further unfiltered pages as the user scrolls, and the filter stays a chip of its own after the kinds. A second filter of the same kind also stays its own chip.
 
 **Card.** `{kind?, id, title, subtitle?, artist?, artists?, album?, albums?, durationMs?, artworkUrl?, webUrl?, plays?, hasLyrics?}`:
 
