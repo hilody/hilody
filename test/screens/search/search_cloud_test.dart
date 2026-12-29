@@ -355,7 +355,7 @@ void main() {
         await addMount(
           db,
           await addSource(db, kind: 'subsonic', uid: uid, name: uid),
-          root: 'https://example.test',
+          root: 'https://$uid.example.test',
         );
       }
       String? viewed() =>
