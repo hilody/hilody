@@ -351,7 +351,16 @@ void main() {
   });
 
   testWidgets('a pinned cloud kind is all of its accounts', (tester) async {
-    final w = World(tester, ['a'], clouds: [cloudAccount('c')]);
+    final w = World(
+      tester,
+      ['a'],
+      clouds: [
+        cloudAccount('c'),
+        cloudAccount('f', 'fake-cloud'),
+        cloudAccount('d'),
+      ],
+      folders: true,
+    );
     final settings = w.container.read(settingsStoreProvider);
     await settings.write('online.sources', {
       'used': <String, int>{},
@@ -360,7 +369,11 @@ void main() {
     await settings.write('search.scope', 'pinned');
     await w.open();
     expect(w.asked, isEmpty);
-    expect(w.cloudAsked, ['c']);
+    expect(w.cloudAsked, ['c', 'd']);
+    expect(
+      [for (final p in w.view.places) p.place],
+      const [LibraryPlace(), CloudPlace('c'), CloudPlace('d')],
+    );
     await w.end();
   });
 
@@ -452,6 +465,28 @@ void main() {
     await settings.write('search.scope', 'all');
     await w.wait();
     expect(w.asked, ['q/a', 'q/b', 'q/b/album']);
+    await w.end();
+  });
+
+  testWidgets('while the pinned source is not listed yet, nothing unpinned is '
+      'asked', (tester) async {
+    final w = World(
+      tester,
+      ['b'],
+      clouds: [cloudAccount('c')],
+      list: const AsyncLoading(),
+    );
+    final settings = w.container.read(settingsStoreProvider);
+    await settings.write('online.sources', {
+      'used': <String, int>{},
+      'pins': ['b'],
+    });
+    await settings.write('search.scope', 'pinned');
+    await w.open();
+    expect(w.cloudAsked, isEmpty);
+    await w.sources(AsyncData([source('b')]));
+    expect(w.asked, ['q/b']);
+    expect(w.cloudAsked, isEmpty);
     await w.end();
   });
 

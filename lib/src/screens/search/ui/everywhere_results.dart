@@ -193,7 +193,7 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
       KSegment(
         value: true,
         label: l10n.searchPlacePinned,
-        enabled: ref.watch(searchHasPinnedPlaceProvider),
+        enabled: ref.watch(searchHasPinnedPlaceProvider) ?? true,
       ),
       KSegment(value: false, label: l10n.searchAll),
     ];

@@ -52,14 +52,19 @@ final searchPinsProvider = Provider.autoDispose<Set<String>>(
       : const {},
 );
 
-/// Whether a place that can be searched now is pinned.
-final searchHasPinnedPlaceProvider = Provider.autoDispose<bool>((ref) {
+/// Whether a place that can be searched now is pinned; null until the sources
+/// and the accounts are read.
+final searchHasPinnedPlaceProvider = Provider.autoDispose<bool?>((ref) {
   final pins = ref.watch(searchPinsProvider);
   if (pins.isEmpty) return false;
-  final sources = ref.watch(playingSourcesProvider).value ?? const [];
-  final clouds = ref.watch(searchCloudAccountsProvider) ?? const [];
-  return sources.any((s) => pins.contains(s.installId)) ||
-      clouds.any((a) => pins.contains(cloudPinId(a.kind)));
+  final playing = ref.watch(playingSourcesProvider);
+  final sources = playing.value ?? (playing.hasError ? const [] : null);
+  final clouds = ref.watch(searchCloudAccountsProvider);
+  if ((sources?.any((s) => pins.contains(s.installId)) ?? false) ||
+      (clouds?.any((a) => pins.contains(cloudPinId(a.kind))) ?? false)) {
+    return true;
+  }
+  return sources == null || clouds == null ? null : false;
 });
 
 /// Which places the search of every place asks: all of them, the library and
@@ -71,11 +76,12 @@ final everywhereScopeProvider = Provider.autoDispose<EverywhereScope>((ref) {
   // must not turn its search into one of every place.
   final place = ref.watch(searchPlaceProvider);
   if (place is CloudPlace) return (pinned: false, account: place.accountUid);
-  // With nothing pinned "Đã ghim" is every place.
+  // With nothing pinned "Đã ghim" is every place. While that is not known it
+  // stays narrow: a place that is not pinned must not be asked.
   return (
     pinned:
         ref.watch(searchPinnedOnlyProvider) &&
-        ref.watch(searchHasPinnedPlaceProvider),
+        (ref.watch(searchHasPinnedPlaceProvider) ?? true),
     account: null,
   );
 });
