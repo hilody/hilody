@@ -8,7 +8,7 @@ import '../../../database/database.dart';
 import '../../domain/cloud/cloud_versions.dart';
 import '../scan/native_cover_import.dart';
 import 'cloud_cover_import.dart';
-import 'range_tags/range_tag_reader.dart' show fileScoped;
+import 'range_tags/range_tag_reader.dart' show fileScoped, serverError;
 
 final _log = Logger('library.cloud.webdav_browse_cover_import');
 
@@ -122,7 +122,7 @@ class CloudSidecarCoverImport {
       case Ok(:final value):
         bytes = value;
       case Err(:final error):
-        if (!fileScoped(error)) throw error;
+        if (!fileScoped(error) || serverError(error)) throw error;
     }
     if (cancel.isCancelled) return;
     if (bytes != null) {
