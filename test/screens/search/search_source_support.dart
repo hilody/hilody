@@ -36,6 +36,18 @@ class TestPlaying extends Notifier<Map<String, String>> {
   void set(Map<String, String> sources) => state = sources;
 }
 
+/// The settings status of Audius, as a test changes it.
+final testConfig = NotifierProvider<TestConfig, PluginConfigStatus?>(
+  TestConfig.new,
+);
+
+class TestConfig extends Notifier<PluginConfigStatus?> {
+  @override
+  PluginConfigStatus? build() => null;
+
+  void set(PluginConfigStatus status) => state = status;
+}
+
 SourceRowData _row(String id, String name) => SourceRowData(
   installId: id,
   name: name,
@@ -56,7 +68,9 @@ List<Override> _sourceOverrides(FakePluginRunner runner) => [
   ),
   streamingRunClientProvider.overrideWithValue(clientOver(runner)),
   pluginIconProvider.overrideWith((ref, id) async => null),
-  pluginConfigStatusProvider.overrideWith((ref, id) => const AsyncData(null)),
+  pluginConfigStatusProvider.overrideWith(
+    (ref, id) => AsyncData(id == audius ? ref.watch(testConfig) : null),
+  ),
   onlineSourceLockedProvider.overrideWith((ref, id) => false),
   for (final id in [youtube, audius]) ...[
     installedPluginProvider(

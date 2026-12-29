@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/ui/collections/album_tile.dart';
 import 'package:hilody/src/library/ui/covers/source_mark.dart';
+import 'package:hilody/src/library/ui/songs/song_row_placeholder.dart';
 import 'package:hilody/src/library/ui/songs/song_tile.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
@@ -13,14 +16,19 @@ import 'package:hilody/src/online/state/online_data_providers.dart';
 import 'package:hilody/src/online/ui/results/ask_row.dart';
 import 'package:hilody/src/online/ui/rows/online_card_row.dart';
 import 'package:hilody/src/online/ui/rows/online_card_tile.dart';
+import 'package:hilody/src/online/ui/search/online_link_page.dart';
+import 'package:hilody/src/online/ui/states/online_failure_band.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
 import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
+import 'package:hilody/src/screens/search/ui/search_results_slivers.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../lyrics/support/fake_plugin_runner.dart';
+import '../../online/ui/online_ui_fakes.dart' show configStatus;
 import '../../online/tracks/tracks_test_support.dart';
 import '../../plugins/data/store_test_support.dart' show testInstallId;
 import '../../support/fake_playback_commands.dart';
@@ -111,9 +119,22 @@ void main() {
       'Shivers 1',
       'Galway 1',
     ]);
-    // Only results of a source carry its picture; an artist says it instead.
-    for (final row in find.byType(OnlineCardRow).evaluate()) {
-      expect((row.widget as OnlineCardRow).mark, isNotNull);
+    // Only results of a source carry its picture, and each its own; a screen
+    // reader is told the same.
+    final rows = find.byType(OnlineCardRow);
+    expect(rows, findsNWidgets(4));
+    for (var i = 0; i < 4; i++) {
+      final row = rows.at(i);
+      final title = tester.widget<OnlineCardRow>(row).card.title;
+      final name = title.startsWith('Shivers') ? 'YouTube' : 'Audius';
+      Finder inRow(Type type) =>
+          find.descendant(of: row, matching: find.byType(type));
+      expect(inRow(SourceCornerBadge), findsOneWidget);
+      expect(tester.widget<SourceMark>(inRow(SourceMark)).name, name);
+      expect(
+        tester.widget<KMediaCard>(inRow(KMediaCard)).semanticsNote,
+        'Nguồn: $name',
+      );
     }
     expect(
       find.descendant(
@@ -122,12 +143,19 @@ void main() {
       ),
       findsNothing,
     );
+    final tile = find.byType(OnlineCardTile).first;
+    final badge = tester.widget<SourceCornerBadge>(
+      find.descendant(of: tile, matching: find.byType(SourceCornerBadge)),
+    );
+    expect(badge.size, 24);
+    expect(badge.inset, greaterThan(0));
     expect(
-      find.descendant(
-        of: find.byType(OnlineCardTile),
-        matching: find.byType(SourceCornerBadge),
-      ),
-      findsWidgets,
+      tester
+          .widget<KGridCard>(
+            find.descendant(of: tile, matching: find.byType(KGridCard)),
+          )
+          .semanticsNote,
+      startsWith('Nguồn: '),
     );
 
     // Another text is not sent, and the old results give way.
@@ -262,6 +290,11 @@ void main() {
     await tester.tap(find.text('Xem thêm 2 nguồn'));
     await tester.pumpAndSettle();
     expect(find.text('Không trả lời'), findsNWidgets(4));
+    // The line that was tapped is gone: its focus went to what it showed.
+    expect(
+      FocusManager.instance.primaryFocus?.debugLabel,
+      'first revealed search place',
+    );
     await h.end();
   });
 
@@ -373,10 +406,13 @@ void main() {
     h.container.read(current.notifier).set(play.tracks[2]);
     await tester.pumpAndSettle();
     final playing = [
-      for (final row in tester.widgetList<OnlineCardRow>(
-        find.byType(OnlineCardRow),
+      for (final card in tester.widgetList<KMediaCard>(
+        find.descendant(
+          of: find.byType(OnlineCardRow),
+          matching: find.byType(KMediaCard),
+        ),
       ))
-        if (row.playing ?? false) row.card.title,
+        if (card.current) card.title,
     ];
     expect(playing, ['Galway 0']);
     await h.end();
@@ -410,6 +446,12 @@ void main() {
     );
     await key(LogicalKeyboardKey.arrowDown);
     expect(song(), 'Song 1');
+    // The row itself, not a button inside it.
+    expect(
+      FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<KIconButton>(),
+      isNull,
+    );
     await key(LogicalKeyboardKey.arrowDown);
     expect(song(), 'Shivers 0');
     await key(LogicalKeyboardKey.arrowUp);
@@ -439,6 +481,380 @@ void main() {
     expect(said.where((m) => m == 'Đang tìm'), hasLength(1));
     expect(said.where((m) => m == '1 nguồn không trả lời'), hasLength(1));
     semantics.dispose();
+    await h.end();
+  });
+
+  testWidgets('what no place has yet keeps its room past 5 seconds', (
+    tester,
+  ) async {
+    final late = Completer<RunOutcome>();
+    final (h, runner) = await _pump(tester);
+    for (final id in [youtube, audius]) {
+      runner.on(id, 'search', (_, _) => late.future);
+    }
+    h.search
+      ..albumCount = 0
+      ..ids.clear();
+    await h.type('galway');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump();
+    expect(find.byType(SongRowPlaceholder), findsNWidgets(6));
+    late.complete(_nothing);
+    await tester.pumpAndSettle();
+    expect(find.byType(SongRowPlaceholder), findsNothing);
+    await h.end();
+  });
+
+  testWidgets('a retry with nothing on screen waits on grey rows', (
+    tester,
+  ) async {
+    final (h, runner) = await _pump(tester, yt: _offline, au: _offline);
+    h.search
+      ..albumCount = 0
+      ..ids.clear();
+    await h.type('galway');
+    await _enter(h);
+    final again = Completer<RunOutcome>();
+    for (final id in [youtube, audius]) {
+      runner.on(id, 'search', (_, _) => again.future);
+    }
+    await tester.tap(find.text('Thử lại'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(SongRowPlaceholder), findsNWidgets(6));
+    expect(find.byType(KSpinner), findsNWidgets(2));
+    again.complete(_offline);
+    await tester.pumpAndSettle();
+    expect(find.text('Không có mạng.'), findsOneWidget);
+    await h.end();
+  });
+
+  testWidgets('the card waits for the answers to be in', (tester) async {
+    final late = Completer<RunOutcome>();
+    final (h, runner) = await _pump(tester, au: _down);
+    runner.on(youtube, 'search', (_, _) => late.future);
+    await h.type('song');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Không trả lời'), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump();
+    expect(find.text('Không trả lời'), findsOneWidget);
+    late.complete(sourceAnswer());
+    await tester.pumpAndSettle();
+    await h.end();
+  });
+
+  testWidgets('a late failure and its retry move no row under a scroll', (
+    tester,
+  ) async {
+    final late = Completer<RunOutcome>();
+    final (h, runner) = await _pump(tester, yt: sourceAnswer(rows: 30));
+    runner.on(audius, 'search', (_, _) => late.future);
+    await h.type('song');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 6));
+    await tester.tap(find.widgetWithText(KChip, 'Bài hát'));
+    // The chip is a list of its own, with its own wait.
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump();
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -400));
+    await tester.pump(const Duration(seconds: 1));
+    double top() => tester.getTopLeft(find.text('Shivers 8')).dy;
+    final before = top();
+
+    late.complete(_down);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Không trả lời', skipOffstage: false), findsOneWidget);
+    expect(top(), before);
+
+    final again = Completer<RunOutcome>();
+    runner.on(audius, 'search', (_, _) => again.future);
+    final retry = find.byWidgetPredicate(
+      (w) => w is KIconButton && w.tooltip == 'Thử lại Audius',
+      skipOffstage: false,
+    );
+    tester.widget<KIconButton>(retry).onPressed!();
+    await tester.pump();
+    await tester.pump();
+    expect(tester.widget<KIconButton>(retry).semanticLabel, 'Đang tìm');
+    expect(find.byType(KSpinner, skipOffstage: false), findsOneWidget);
+    expect(top(), before);
+    again.complete(_down);
+    await tester.pump();
+    await tester.pump();
+    expect(top(), before);
+    await h.end();
+  });
+
+  testWidgets('a failed filter is a strip under the list, never hidden', (
+    tester,
+  ) async {
+    final (h, runner) = await _pump(tester);
+    runner.answerInOrder(audius, 'search', [
+      sourceAnswer(rows: 2, title: 'Galway'),
+      _down,
+      sourceAnswer(rows: 2, title: 'Galway'),
+    ]);
+    await h.type('song');
+    await _enter(h);
+    await tester.tap(_onlyResults);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(KChip, 'Album'));
+    await tester.pumpAndSettle();
+    expect(find.byType(OnlineFailureBand), findsOneWidget);
+    await tester.tap(_onlyResults);
+    await tester.pumpAndSettle();
+    expect(find.text('Không trả lời'), findsNothing);
+    expect(find.byType(OnlineFailureBand), findsOneWidget);
+    await tester.tap(find.text('Thử lại'));
+    await tester.pumpAndSettle();
+    expect(runner.callsOf(audius, 'search'), 3);
+    expect(runner.callsOf(youtube, 'search'), 2);
+    expect(find.byType(OnlineFailureBand), findsNothing);
+    await h.end();
+  });
+
+  testWidgets('a pasted link is never sent to several sources', (tester) async {
+    const link = 'https://example.com/watch';
+    final (h, runner) = await _pump(tester);
+    await h.type(link);
+    expect(find.byType(AskRow), findsNothing);
+    await _enter(h);
+    expect(runner.calls, isEmpty);
+    expect(h.history, isEmpty);
+
+    h.container.read(testPlaying.notifier).set(const {youtube: 'YouTube'});
+    await h.type('$link?v=1');
+    expect(find.text('Tìm “$link?v=1” trên YouTube'), findsOneWidget);
+    await _enter(h);
+    expect(find.byType(OnlineLinkPage, skipOffstage: false), findsOneWidget);
+    expect(runner.callsOf(audius), 0);
+    await h.end();
+  });
+
+  testWidgets('an artist says where it is from', (tester) async {
+    final (h, _) = await _pump(
+      tester,
+      yt: const RunOk(
+        '{"sections": [{"layout": "shelf", "title": "Artists", "items": '
+        '[{"id": "a1", "title": "Ed", "kind": "artist"}]}]}',
+      ),
+    );
+    h.search.artistCount = 1;
+    await h.type('song');
+    await _enter(h);
+    await tester.tap(find.widgetWithText(KChip, 'Nghệ sĩ'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('· Thư viện'), findsOneWidget);
+    expect(find.textContaining('YouTube'), findsOneWidget);
+    await h.end();
+  });
+
+  testWidgets('a chip keeps the focus of the key that chose it', (
+    tester,
+  ) async {
+    final (h, _) = await _pump(tester, width: 1280);
+    await h.type('song');
+    await _enter(h);
+    final label = find.descendant(
+      of: find.widgetWithText(KChip, 'Album'),
+      matching: find.text('Album'),
+    );
+    Focus.of(tester.element(label)).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    final chip = FocusManager.instance.primaryFocus?.context
+        ?.findAncestorWidgetOfExactType<KChip>();
+    expect((chip?.label as Text?)?.data, 'Album');
+    expect(chip?.selected, isTrue);
+    await h.end();
+  });
+
+  testWidgets('a chip pages every place; a failed page is a strip', (
+    tester,
+  ) async {
+    RunOk page(String title, {String? next}) => RunOk(
+      jsonEncode({
+        'sections': [
+          {
+            'layout': 'list',
+            'items': [
+              for (var i = 0; i < 10; i++)
+                {'id': '$title$i', 'title': '$title $i'},
+            ],
+          },
+        ],
+        'next': ?next,
+      }),
+    );
+    final (h, runner) = await _pump(tester);
+    runner
+      ..answerInOrder(youtube, 'search', [
+        page('Shivers', next: 'n'),
+        page('Next'),
+      ])
+      ..answerInOrder(audius, 'search', [page('Galway', next: 'n'), _down]);
+    await h.type('song');
+    await _enter(h);
+    await tester.tap(find.widgetWithText(KChip, 'Bài hát'));
+    await tester.pumpAndSettle();
+    expect(runner.calls, hasLength(2));
+    Future<void> toEnd() async {
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -4000));
+      await tester.pumpAndSettle();
+    }
+
+    await toEnd();
+    expect(runner.callsOf(youtube, 'search'), 2);
+    expect(runner.callsOf(audius, 'search'), 2);
+    await toEnd();
+    expect(find.text('Next 9'), findsOneWidget);
+    expect(find.byType(OnlineFailureBand), findsOneWidget);
+    await h.end();
+  });
+
+  testWidgets('a library that cannot be read is said and retried', (
+    tester,
+  ) async {
+    final (h, runner) = await _pump(tester);
+    h.search.failSongs = true;
+    await h.type('song');
+    await _enter(h);
+    expect(find.byType(SearchFailedNote), findsOneWidget);
+    expect(find.text('Shivers 0'), findsOneWidget);
+    h.search.failSongs = false;
+    await tester.tap(find.text('Thử lại'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SearchFailedNote), findsNothing);
+    expect(find.text('Song 1'), findsOneWidget);
+    expect(runner.calls, hasLength(2));
+    await h.end();
+  });
+
+  testWidgets('a paused source says so with its own strip', (tester) async {
+    final (h, _) = await _pump(
+      tester,
+      au: const RunScriptError(
+        RunErrorKind.rateLimited,
+        'm',
+        retryAfter: Duration(seconds: 30),
+      ),
+    );
+    await h.type('song');
+    await _enter(h);
+    expect(find.byType(OnlineFailureBand), findsOneWidget);
+    expect(find.text('Không trả lời'), findsNothing);
+    await h.end();
+  });
+
+  testWidgets('filled settings ask that source again, no other', (
+    tester,
+  ) async {
+    final (h, runner) = await _pump(tester, au: _down);
+    await h.type('song');
+    await _enter(h);
+    final config = h.container.read(testConfig.notifier);
+    config.set(configStatus(missing: ['Key']));
+    await tester.pumpAndSettle();
+    runner.answer(audius, 'search', sourceAnswer(rows: 1, title: 'Galway'));
+    config.set(configStatus());
+    await tester.pumpAndSettle();
+    expect(runner.callsOf(audius, 'search'), 2);
+    expect(runner.callsOf(youtube, 'search'), 1);
+    expect(find.text('Galway 0'), findsOneWidget);
+    await h.end();
+  });
+
+  testWidgets('back from an album keeps the chip and the scroll', (
+    tester,
+  ) async {
+    final (h, runner) = await _pump(tester);
+    h.search.albumCount = 60;
+    await h.type('song');
+    await _enter(h);
+    await tester.tap(find.widgetWithText(KChip, 'Album'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    final asked = runner.calls.length;
+    double offset() => tester
+        .widget<CustomScrollView>(find.byType(CustomScrollView))
+        .controller!
+        .offset;
+    final before = offset();
+    expect(before, greaterThan(0));
+    await tester.tap(find.byType(AlbumCard).hitTestable().first);
+    await tester.pumpAndSettle();
+    expect(find.byType(KChip), findsNothing);
+    h.container.read(routerProvider).pop();
+    await tester.pumpAndSettle();
+    expect(offset(), before);
+    expect(
+      tester.widget<KChip>(find.widgetWithText(KChip, 'Album')).selected,
+      isTrue,
+    );
+    expect(runner.calls, hasLength(asked));
+    await h.end();
+  });
+
+  testWidgets('the same words sent again start on "Tất cả"', (tester) async {
+    final (h, _) = await _pump(tester);
+    await h.type('song');
+    await _enter(h);
+    await tester.tap(find.widgetWithText(KChip, 'Album'));
+    await tester.pumpAndSettle();
+    await _enter(h);
+    expect(
+      tester.widget<KChip>(find.widgetWithText(KChip, 'Tất cả')).selected,
+      isTrue,
+    );
+    await h.end();
+  });
+
+  testWidgets('a library cut at 200 says how many match', (tester) async {
+    final (h, _) = await _pump(tester);
+    h.search
+      ..albumCount = 230
+      ..ids.addAll([for (var i = 0; i < 230; i++) TrackId(100000 + i)]);
+    await h.type('song');
+    await _enter(h);
+    for (final (chip, text) in [
+      ('Bài hát', 'Đang hiện 200 bài đầu trong 231 bài của Thư viện.'),
+      ('Album', 'Đang hiện 200 album đầu trong 230 album.'),
+    ]) {
+      await tester.tap(find.widgetWithText(KChip, chip));
+      await tester.pumpAndSettle();
+      // The last thing of a lazy list: built once scrolled to.
+      final controller = tester
+          .widget<CustomScrollView>(find.byType(CustomScrollView))
+          .controller!;
+      for (var i = 0; i < 3; i++) {
+        controller.jumpTo(controller.position.maxScrollExtent);
+        await tester.pumpAndSettle();
+      }
+      expect(find.textContaining(text), findsOneWidget);
+    }
+    await h.end();
+  });
+
+  testWidgets('the row that sends stays above the library chips', (
+    tester,
+  ) async {
+    final (h, _) = await _pump(tester);
+    h.search.ids.clear();
+    await h.type('song');
+    final alone = tester.getTopLeft(find.byType(AskRow));
+    h.search.ids.add(TrackId(1));
+    await h.type('song 1');
+    expect(find.byType(KChip), findsWidgets);
+    expect(tester.getTopLeft(find.byType(AskRow)), alone);
     await h.end();
   });
 
