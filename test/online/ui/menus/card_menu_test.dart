@@ -458,6 +458,22 @@ void main() {
       expect(rig.writer.written, isEmpty);
     });
 
+    testWidgets('songs that could not be written close the menu, so the '
+        'message is seen', (tester) async {
+      final rig = MenuRig();
+      rig.writer.failure = StateError('refused');
+      await rig.pump(tester, _tile(_album));
+      await _openMenu(tester, _album);
+      await tester.tap(_playlistSlot);
+      await tester.pump();
+      await tester.runAsync(settle);
+      rig.client.details.single.answer(detailOk(tracks: ['a', 'b']));
+      await tester.runAsync(settle);
+      await tester.pumpAndSettle();
+      expect(find.byType(KMenuActionBar), findsNothing);
+      expect(find.text(_en.playlistAddFailed).hitTestable(), findsOneWidget);
+    });
+
     testWidgets('a failed load says it over the open menu', (tester) async {
       final rig = MenuRig();
       await rig.pump(tester, _tile(_album));

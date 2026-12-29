@@ -71,7 +71,7 @@ final remoteSourcesProvider = Provider<RemoteSources>((ref) {
           unlocked: unlocked,
           liveStreamingIds: [
             for (final row in rows)
-              if (row.isLive) row.installId,
+              if (row.isLive && row.playsMusic) row.installId,
           ],
           missingIds: missing.keys.toSet(),
           recent: recent,

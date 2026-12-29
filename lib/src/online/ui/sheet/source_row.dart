@@ -44,7 +44,16 @@ class SourceRow extends ConsumerWidget {
     final needs = missing == null || missing.isEmpty
         ? null
         : missing.first.title;
-    final line = _line(l10n, needs);
+    var line = _line(l10n, needs);
+    if (!row.playsMusic && !line.problem) {
+      // First, so a cut line never loses it; only the short "in use" leads.
+      line = (
+        text: row.isCurrent
+            ? '${line.text} · ${l10n.onlineSourcesViewOnly}'
+            : [l10n.pluginsAbilityViewOnly, ?line.text].join(' · '),
+        problem: false,
+      );
+    }
     final locked = row.locked;
     return SelectionRow(
       key: ValueKey(row.installId),
@@ -57,7 +66,12 @@ class SourceRow extends ConsumerWidget {
       title: Text(row.name, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: line.text == null
           ? null
-          : Text(line.text!, maxLines: 1, overflow: TextOverflow.ellipsis),
+          : Text(
+              line.text!,
+              // "In use · view only" wraps rather than lose its end.
+              maxLines: row.isCurrent && !row.playsMusic ? 2 : 1,
+              overflow: TextOverflow.ellipsis,
+            ),
       problem: line.problem,
       proLabel: locked ? l10n.proBadge : null,
       hint: locked ? l10n.onlineSourcesLockedHint : null,

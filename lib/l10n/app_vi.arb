@@ -7774,6 +7774,7 @@
   "pluginsPkgFromLink": "Từ đường dẫn",
   "pluginsPkgConsentInstall": "Plugin tự chọn nơi gửi dữ liệu. Chỉ cài plugin bạn tin.",
   "pluginsPkgMetadataSends": "Khi bạn bấm tìm thông tin cho một bài, tên bài và nghệ sĩ được gửi tới dịch vụ của plugin. Tệp nhạc và danh sách nhạc ở lại trong máy.",
+  "pluginsPkgViewOnlySends": "Tên bài và nghệ sĩ được gửi tới các nguồn phát đã cài khi bạn phát.",
   "pluginsPkgFacts": "Dữ kiện tĩnh",
   "pluginsPkgFactsUpdate": "Dữ kiện tĩnh · so với bản đang cài",
   "pluginsPkgAskAi": "Hỏi AI về plugin này",
@@ -7999,7 +8000,7 @@
   "pluginsReasonCheckUnavailable": "Hilody chưa kiểm tra được script lúc này (thành phần chạy plugin không tải được) nên chưa biết gói có hợp lệ không",
   "pluginsReasonSameVersion": "Gói này cùng phiên bản với bản đã cài.",
   "pluginsReasonOlderVersion": "Gói này cũ hơn bản đã cài nên không được dùng.",
-  "pluginsReasonKindChange": "Gói này thuộc loại plugin khác với bản đã cài nên không được dùng. Hãy gỡ plugin rồi cài bản mới.",
+  "pluginsReasonKindChange": "Gói này thuộc loại plugin khác với bản đã cài, hoặc không còn phát nhạc như bản đó, nên không được dùng. Hãy gỡ plugin rồi cài bản mới.",
   "pluginsReasonOtherOrigin": "Plugin này đã được cài từ {source}. Gói từ nơi khác không thay được nó: hãy gỡ plugin đã cài rồi cài lại.",
   "@pluginsReasonOtherOrigin": {
     "placeholders": {
@@ -8073,6 +8074,7 @@
     }
   },
   "pluginsUpdateReasonProblems": "gói mới không hợp lệ",
+  "pluginsUpdateReasonKind": "bản mới khác loại hoặc không còn phát nhạc, hãy gỡ rồi cài lại",
   "pluginsUpdateReasonGone": "plugin hoặc repository không còn",
   "pluginsUpdateReasonNoNewer": "chưa có bản mới hơn",
   "pluginsUpdateReasonStorage": "không ghi được vào máy",
@@ -8210,6 +8212,7 @@
   "pluginsRemoveKeepSongInfo": "Thông tin đã điền và lưu vào bài",
   "pluginsPageConnection": "Kết nối",
   "pluginsPageAbilities": "Plugin này làm được",
+  "pluginsAbilityViewOnly": "Chỉ xem",
   "pluginsAbilitySearchMusic": "Tìm nhạc",
   "pluginsAbilityDiscover": "Trang khám phá",
   "pluginsAbilityRadio": "Radio",
@@ -12048,6 +12051,15 @@
   "onlineSourcesPin": "Ghim lên đầu",
   "onlineSourcesUnpin": "Bỏ ghim",
   "onlineSourcesLockedHint": "Cần Hilody Pro",
+  "onlineSourcesViewOnly": "chỉ xem",
+  "onlineSourcesFreeLineViewOnly": "Bản Free dùng {limit} nguồn nhạc, không tính nguồn chỉ xem. Pro không giới hạn.",
+  "@onlineSourcesFreeLineViewOnly": {
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
   "onlineSourcesFreeLine": "Bản Free dùng {limit} nguồn nhạc. Pro không giới hạn.",
   "@onlineSourcesFreeLine": {
     "placeholders": {

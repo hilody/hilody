@@ -78,6 +78,28 @@ void main() {
     }
   });
 
+  group('view-only data sentence', () {
+    for (final (name, scripts, shown) in [
+      ('view only', {'search': 'search.js'}, findsOneWidget),
+      ('playing', {'search': 'search.js', 'stream': 'stream.js'}, findsNothing),
+    ]) {
+      testWidgets(name, (tester) async {
+        final ops = FakeInstallOps()
+          ..onPrepare = () async => Ok(
+            heldOf(
+              manifest: streamingManifest(script: scripts),
+              extra: {'src/stream.js': 'x'},
+            ),
+          );
+        await pumpFlowHost(tester, ops: ops, onTap: (c) => _open(c, ops));
+        expect(
+          find.textContaining('sent to your installed playing sources'),
+          shown,
+        );
+      });
+    }
+  });
+
   testWidgets('Esc leaves the full-page install screen, but not while it '
       'writes', (tester) async {
     final gate = Completer<InstallResult>();

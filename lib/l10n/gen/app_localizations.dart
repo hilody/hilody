@@ -15635,6 +15635,12 @@ abstract class AppLocalizations {
   /// **'When you search for a song\'s info, its title and artist are sent to the plugin\'s service. Your music files and music list stay on your device.'**
   String get pluginsPkgMetadataSends;
 
+  /// No description provided for @pluginsPkgViewOnlySends.
+  ///
+  /// In en, this message translates to:
+  /// **'Song titles and artists are sent to your installed playing sources when you play.'**
+  String get pluginsPkgViewOnlySends;
+
   /// No description provided for @pluginsPkgFacts.
   ///
   /// In en, this message translates to:
@@ -16016,7 +16022,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsReasonKindChange.
   ///
   /// In en, this message translates to:
-  /// **'This package is another kind of plugin than the installed one, so it can’t be used. Remove the plugin, then install the new one.'**
+  /// **'This package is another kind of plugin than the installed one, or no longer plays music like it, so it can’t be used. Remove the plugin, then install the new one.'**
   String get pluginsReasonKindChange;
 
   /// No description provided for @pluginsReasonOtherOrigin.
@@ -16168,6 +16174,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'the new package is not valid'**
   String get pluginsUpdateReasonProblems;
+
+  /// No description provided for @pluginsUpdateReasonKind.
+  ///
+  /// In en, this message translates to:
+  /// **'the new version is another kind or no longer plays music; remove the plugin, then install it'**
+  String get pluginsUpdateReasonKind;
 
   /// No description provided for @pluginsUpdateReasonGone.
   ///
@@ -16408,6 +16420,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'What this plugin does'**
   String get pluginsPageAbilities;
+
+  /// No description provided for @pluginsAbilityViewOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'View only'**
+  String get pluginsAbilityViewOnly;
 
   /// No description provided for @pluginsAbilitySearchMusic.
   ///
@@ -22647,6 +22665,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Needs Hilody Pro'**
   String get onlineSourcesLockedHint;
+
+  /// No description provided for @onlineSourcesViewOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'view only'**
+  String get onlineSourcesViewOnly;
+
+  /// No description provided for @onlineSourcesFreeLineViewOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'The Free version uses {limit} music sources, not counting view-only ones. Pro has no limit.'**
+  String onlineSourcesFreeLineViewOnly(int limit);
 
   /// No description provided for @onlineSourcesFreeLine.
   ///

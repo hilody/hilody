@@ -10516,6 +10516,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Khi bạn bấm tìm thông tin cho một bài, tên bài và nghệ sĩ được gửi tới dịch vụ của plugin. Tệp nhạc và danh sách nhạc ở lại trong máy.';
 
   @override
+  String get pluginsPkgViewOnlySends =>
+      'Tên bài và nghệ sĩ được gửi tới các nguồn phát đã cài khi bạn phát.';
+
+  @override
   String get pluginsPkgFacts => 'Dữ kiện tĩnh';
 
   @override
@@ -10760,7 +10764,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsReasonKindChange =>
-      'Gói này thuộc loại plugin khác với bản đã cài nên không được dùng. Hãy gỡ plugin rồi cài bản mới.';
+      'Gói này thuộc loại plugin khác với bản đã cài, hoặc không còn phát nhạc như bản đó, nên không được dùng. Hãy gỡ plugin rồi cài bản mới.';
 
   @override
   String pluginsReasonOtherOrigin(String source) {
@@ -10851,6 +10855,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsUpdateReasonProblems => 'gói mới không hợp lệ';
+
+  @override
+  String get pluginsUpdateReasonKind =>
+      'bản mới khác loại hoặc không còn phát nhạc, hãy gỡ rồi cài lại';
 
   @override
   String get pluginsUpdateReasonGone => 'plugin hoặc repository không còn';
@@ -11000,6 +11008,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsPageAbilities => 'Plugin này làm được';
+
+  @override
+  String get pluginsAbilityViewOnly => 'Chỉ xem';
 
   @override
   String get pluginsAbilitySearchMusic => 'Tìm nhạc';
@@ -15031,6 +15042,14 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get onlineSourcesLockedHint => 'Cần Hilody Pro';
+
+  @override
+  String get onlineSourcesViewOnly => 'chỉ xem';
+
+  @override
+  String onlineSourcesFreeLineViewOnly(int limit) {
+    return 'Bản Free dùng $limit nguồn nhạc, không tính nguồn chỉ xem. Pro không giới hạn.';
+  }
 
   @override
   String onlineSourcesFreeLine(int limit) {

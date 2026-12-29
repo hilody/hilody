@@ -8108,6 +8108,7 @@
   "pluginsPkgFromLink": "From link",
   "pluginsPkgConsentInstall": "The plugin chooses where it sends data. Only install plugins you trust.",
   "pluginsPkgMetadataSends": "When you search for a song's info, its title and artist are sent to the plugin's service. Your music files and music list stay on your device.",
+  "pluginsPkgViewOnlySends": "Song titles and artists are sent to your installed playing sources when you play.",
   "pluginsPkgFacts": "Static facts",
   "pluginsPkgFactsUpdate": "Static facts · compared with the installed version",
   "pluginsPkgAskAi": "Ask AI about this plugin",
@@ -8333,7 +8334,7 @@
   "pluginsReasonCheckUnavailable": "Hilody can’t check scripts right now (the plugin runtime did not load), so it can’t tell whether the package is valid",
   "pluginsReasonSameVersion": "This package is the same version as the installed one.",
   "pluginsReasonOlderVersion": "This package is older than the installed version, so it can’t be used.",
-  "pluginsReasonKindChange": "This package is another kind of plugin than the installed one, so it can’t be used. Remove the plugin, then install the new one.",
+  "pluginsReasonKindChange": "This package is another kind of plugin than the installed one, or no longer plays music like it, so it can’t be used. Remove the plugin, then install the new one.",
   "pluginsReasonOtherOrigin": "This plugin is already installed from {source}. A package from another place can’t replace it: remove the installed plugin, then install again.",
   "@pluginsReasonOtherOrigin": {
     "placeholders": {
@@ -8407,6 +8408,7 @@
     }
   },
   "pluginsUpdateReasonProblems": "the new package is not valid",
+  "pluginsUpdateReasonKind": "the new version is another kind or no longer plays music; remove the plugin, then install it",
   "pluginsUpdateReasonGone": "the plugin or its repository is gone",
   "pluginsUpdateReasonNoNewer": "no newer version",
   "pluginsUpdateReasonStorage": "it could not be saved on this device",
@@ -8544,6 +8546,7 @@
   "pluginsRemoveKeepSongInfo": "Information filled in and saved to songs",
   "pluginsPageConnection": "Connection",
   "pluginsPageAbilities": "What this plugin does",
+  "pluginsAbilityViewOnly": "View only",
   "pluginsAbilitySearchMusic": "Search music",
   "pluginsAbilityDiscover": "Discover page",
   "pluginsAbilityRadio": "Radio",
@@ -12526,6 +12529,15 @@
   "onlineSourcesPin": "Pin to top",
   "onlineSourcesUnpin": "Unpin",
   "onlineSourcesLockedHint": "Needs Hilody Pro",
+  "onlineSourcesViewOnly": "view only",
+  "onlineSourcesFreeLineViewOnly": "The Free version uses {limit} music sources, not counting view-only ones. Pro has no limit.",
+  "@onlineSourcesFreeLineViewOnly": {
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
   "onlineSourcesFreeLine": "The Free version uses {limit} music sources. Pro has no limit.",
   "@onlineSourcesFreeLine": {
     "placeholders": {

@@ -123,17 +123,25 @@ class OnlineMenuActions {
     await removeFromLibraryAndSay(context, ids, singleTitle: card.title);
   }
 
-  /// Writes the row of [card], then opens the playlist picker for it. A
-  /// failed write throws: the menu runner logs it and shows its toast.
+  /// Writes the row of [card], then opens the playlist picker for it. True
+  /// closes the menu, also when the write failed: its toast is under the menu.
   Future<bool> addToPlaylist(
     BuildContext context,
     OnlineCard card, {
     bool stacked = false,
   }) async {
-    final ids = await container.read(onlineTrackWriterProvider).upsertCards(
-      installId,
-      [card],
-    );
+    final failed = AppLocalizations.of(context).playlistAddFailed;
+    final List<TrackId> ids;
+    try {
+      ids = await container.read(onlineTrackWriterProvider).upsertCards(
+        installId,
+        [card],
+      );
+    } on Object catch (e) {
+      _log.warning('playlist write failed: ${e.runtimeType}');
+      if (context.mounted) showAppSnackBar(context, failed);
+      return true;
+    }
     if (!context.mounted) return false;
     return showAddToPlaylist(
       context,
@@ -143,7 +151,8 @@ class OnlineMenuActions {
   }
 
   /// Writes the rows of [cards] (chunks of 200), then opens the playlist
-  /// picker for them. Nothing is written before this is called.
+  /// picker for them. Nothing is written before this is called. True closes
+  /// the menu, as in [addToPlaylist].
   Future<bool> addCardsToPlaylist(
     BuildContext context,
     List<OnlineCard> cards,
@@ -158,8 +167,8 @@ class OnlineMenuActions {
           .upsert(installId, cards);
     } on Object catch (e) {
       _log.warning('playlist write failed: ${e.runtimeType}');
-      if (context.mounted) showAppSnackBar(context, l10n.playlistSaveFailed);
-      return false;
+      if (context.mounted) showAppSnackBar(context, l10n.playlistAddFailed);
+      return true;
     }
     if (!context.mounted) return false;
     return showAddToPlaylist(

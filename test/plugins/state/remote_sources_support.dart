@@ -105,10 +105,11 @@ class SourceWorld {
     String installId, {
     PluginSource source = repoSource,
     String name = 'Audius',
+    Map<String, Object?>? script,
   }) async {
     // The startup sweep deletes folders no row points at: let it end first.
     await container.read(pluginServicesProvider).queue.startup;
-    final json = streamingWith(name: name);
+    final json = streamingWith(name: name, script: script);
     final scripts = (json['script']! as Map<String, Object?>).values;
     final package = packageOf(json, {
       for (final file in scripts) 'src/$file': 'function execute(i) {}',

@@ -193,6 +193,7 @@ class _SheetBodyState extends ConsumerState<_SheetBody> {
                     usedAt: r.usedAt,
                     isCurrent: false,
                     broken: r.broken,
+                    playsMusic: r.playsMusic,
                   )
                 : r,
             unlocked: view.unlocked,
@@ -202,7 +203,7 @@ class _SheetBodyState extends ConsumerState<_SheetBody> {
             onPin: () => _actions.togglePin(r.installId),
           ),
         if (shown.isNotEmpty && !ref.watch(pluginStreamingUnlockedProvider))
-          _freeLine(l10n),
+          _freeLine(l10n, viewOnly: view.rows.any((r) => !r.playsMusic)),
       ],
     );
   }
@@ -220,10 +221,12 @@ class _SheetBodyState extends ConsumerState<_SheetBody> {
     ),
   );
 
-  Widget _freeLine(AppLocalizations l10n) => Padding(
+  Widget _freeLine(AppLocalizations l10n, {required bool viewOnly}) => Padding(
     padding: const EdgeInsets.fromLTRB(KSpace.x4, KSpace.x3, KSpace.x4, 0),
     child: Text(
-      l10n.onlineSourcesFreeLine(freeStreamingLimit),
+      viewOnly
+          ? l10n.onlineSourcesFreeLineViewOnly(freeStreamingLimit)
+          : l10n.onlineSourcesFreeLine(freeStreamingLimit),
       style: Theme.of(context).textTheme.bodySmall
           ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
     ),

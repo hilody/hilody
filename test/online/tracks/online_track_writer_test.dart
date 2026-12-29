@@ -774,6 +774,22 @@ void main() {
   });
 
   group('refused plugins', () {
+    test('a view-only source: no write path leaves a row', () async {
+      await installStreaming(
+        rows,
+        manifest: streamingWith(script: {'search': 'search.js'}),
+      );
+      for (final write in <Future<Object?> Function()>[
+        () => writer.upsertCards(id, [track('a1')]),
+        () => writer.favorite(id, track('a1')),
+        () => writer.addToLibrary(id, [track('a1')]),
+        () => writer.insertMissingCards(id, [track('a1')]),
+      ]) {
+        await expectLater(write(), throwsA(isA<OnlineWriteRefused>()));
+      }
+      expect(await counts(db), (sources: 0, tracks: 0, playlists: 0));
+    });
+
     test('missing, removed and lyrics plugins', () async {
       await expectLater(
         writer.upsertCards(id, [track('a1')]),

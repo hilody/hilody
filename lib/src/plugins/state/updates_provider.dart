@@ -4,7 +4,6 @@ import '../data/install/plugin_activity.dart';
 import '../data/install/update_candidates.dart';
 import '../data/store/plugin_row_types.dart';
 import '../domain/install/free_rule.dart';
-import '../domain/package/plugin_kind.dart';
 import 'async_join.dart';
 import 'plugin_actions_provider.dart';
 import 'plugin_services_provider.dart';
@@ -43,7 +42,7 @@ final updatesProvider = Provider<AsyncValue<PluginUpdates>>((ref) {
         unlocked: unlocked,
         liveStreamingIds: [
           for (final row in live)
-            if (row.pluginKind == PluginKind.streaming) row.installId,
+            if (row.takesMusicSlot) row.installId,
         ],
         missingIds: missing,
         recent: recent,

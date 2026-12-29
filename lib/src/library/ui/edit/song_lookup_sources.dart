@@ -5,8 +5,8 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
-import '../../../plugins/state/store_ops.dart' show pluginIconProvider;
 import '../../state/song_lookup/song_lookup_providers.dart';
+import '../covers/source_mark.dart';
 import 'song_lookup_model.dart';
 
 /// A source's plugin icon, or its initial.
@@ -18,11 +18,8 @@ class SongSourceAvatar extends ConsumerWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => KSourceAvatar(
-    label: name,
-    size: size,
-    imageBytes: ref.watch(pluginIconProvider(id)).value,
-  );
+  Widget build(BuildContext context, WidgetRef ref) =>
+      SourceMark.plugin(id, name, size: size);
 }
 
 /// "Nguồn tìm kiếm" over the lookup sheet: which source the list shows.

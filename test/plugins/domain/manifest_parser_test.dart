@@ -279,6 +279,23 @@ void main() {
     });
   });
 
+  group('view-only music source', () {
+    test('a streaming plugin without stream parses and does not play', () {
+      final m = parseOk(
+        streamingManifest(script: {'search': 'search.js'}),
+      );
+      expect(m.playsMusic, isFalse);
+      expect(parseOk(streamingManifest()).playsMusic, isTrue);
+    });
+
+    test('it still needs search', () {
+      expectInvalid(
+        streamingManifest(script: {'stream': 'stream.js'}),
+        'script.search',
+      );
+    });
+  });
+
   group('script map', () {
     for (final bad in ['../x.js', 'a/b.js', '', 5, null, 'noext', 'a.txt']) {
       test('refuses script.search $bad', () {
@@ -302,10 +319,6 @@ void main() {
       expectInvalid(
         translateManifest((j) => j['script'] = {'search': 'a.js'}),
         'script.translate',
-      );
-      expectInvalid(
-        streamingManifest(script: {'search': 'search.js'}),
-        'script.stream',
       );
       expectInvalid(
         streamingManifest(script: {'stream': 'stream.js'}),

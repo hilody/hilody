@@ -41,6 +41,7 @@ AsyncValue<OnlineSourcesView> buildSourcesView(
         installId: row.installId,
         name: row.name,
         broken: manifest == null,
+        playsMusic: row.takesMusicSlot,
         capabilities: manifest == null
             ? null
             : OnlineCapabilities.fromScripts(manifest.scripts.keys),
