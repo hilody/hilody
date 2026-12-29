@@ -114,7 +114,13 @@ class OnlineCardTile extends ConsumerWidget {
       dimension: side,
       radius: radius,
       mark: card.kind == OnlineCardKind.artist ? null : mark,
+      onCard: true,
     );
+    // The picture on the cover says nothing to a screen reader.
+    final source = mark;
+    final note = source == null || card.kind == OnlineCardKind.artist
+        ? null
+        : l10n.libraryRowSourceNote(source);
     return switch (card.kind) {
       OnlineCardKind.track => KGridCard(
         filled: true,
@@ -127,6 +133,7 @@ class OnlineCardTile extends ConsumerWidget {
           installId: listKey.installId,
           card: card,
         ),
+        semanticsNote: note,
         onTap: onTap,
         menuLabel: menuLabel,
         onMenu: onMenu,
@@ -140,6 +147,7 @@ class OnlineCardTile extends ConsumerWidget {
         filled: true,
         title: card.title,
         subtitle: lines.line2,
+        semanticsNote: note,
         onTap: onTap,
         menuLabel: menuLabel,
         onMenu: onMenu,
@@ -149,6 +157,7 @@ class OnlineCardTile extends ConsumerWidget {
       OnlineCardKind.playlist => KGridCard(
         title: card.title,
         subtitle: lines.line2,
+        semanticsNote: note,
         onTap: onTap,
         menuLabel: menuLabel,
         onMenu: onMenu,

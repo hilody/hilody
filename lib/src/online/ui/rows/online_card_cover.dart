@@ -50,6 +50,7 @@ class OnlineCardCover extends ConsumerWidget {
     this.coverSize = CoverSize.thumb,
     this.radius,
     this.mark,
+    this.onCard = false,
   }) : coverRef = onlineCardCoverRef(installId, card),
        placeholderSeed = card.id,
        circle = card.kind == OnlineCardKind.artist;
@@ -65,6 +66,7 @@ class OnlineCardCover extends ConsumerWidget {
     this.coverSize = CoverSize.full,
     this.radius,
   }) : mark = null,
+       onCard = false,
        coverRef = onlineItemCoverRef(installId, kind, itemId, artworkUrl),
        placeholderSeed = itemId,
        circle = kind == OnlineCardKind.artist;
@@ -79,6 +81,9 @@ class OnlineCardCover extends ConsumerWidget {
   /// The name of the source, for its picture on the bottom end corner; null
   /// marks nothing (a list of one source).
   final String? mark;
+
+  /// A grid or shelf card: its [mark] is larger and inside the cover.
+  final bool onCard;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -104,6 +109,9 @@ class OnlineCardCover extends ConsumerWidget {
       children: [
         cover,
         SourceCornerBadge(
+          size: onCard ? KIconSize.md : SourceCornerBadge.rowSize,
+          // Inside a card's cover, over the corner of a row's.
+          inset: onCard ? KSpace.x1 : -KSpace.x1,
           builder: (size) =>
               SourceMark.plugin(coverRef.installId, name, size: size),
         ),

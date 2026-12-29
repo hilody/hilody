@@ -101,7 +101,12 @@ class OnlineCardRow extends ConsumerWidget {
       line2: lines.line2,
       line3: stopped?.line ?? lines.line3,
       line3Strong: stopped != null,
-      semanticsNote: rowSemanticsNote(l10n, stopped, null),
+      semanticsNote: rowSemanticsNote(
+        l10n,
+        stopped,
+        // The picture on the cover says nothing to a screen reader.
+        mark == null ? null : l10n.libraryRowSourceNote(mark!),
+      ),
       leading: TrackRowCover(
         picture: OnlineCardCover(
           installId: listKey.installId,
