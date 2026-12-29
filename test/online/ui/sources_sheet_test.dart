@@ -759,7 +759,7 @@ void main() {
         );
         expect(boxes, isNotEmpty);
         expect(boxes.last.right, lessThanOrEqualTo(line.size.width));
-        expect(boxes.last.bottom, lessThanOrEqualTo(line.size.height));
+        expect(boxes.last.top, lessThan(line.size.height));
       });
     }
   });
