@@ -200,14 +200,14 @@ class _CloudPageState extends ConsumerState<CloudPage> {
       if (before?.value?.phase == SyncPhase.failed &&
           now.value?.phase != SyncPhase.failed &&
           now.value?.phase != SyncPhase.needsLogin) {
-        _readEmptyFolderAgain(kind.name, viewed.uid);
+        _readFailedAgain(kind.name, viewed.uid);
       }
     });
     ref.listen(cloudNetworkLevelProvider, (before, now) {
       if (before?.value == NetworkCostLevel.offline &&
           now.hasValue &&
           now.value != NetworkCostLevel.offline) {
-        _readEmptyFolderAgain(kind.name, viewed.uid);
+        _readFailedAgain(kind.name, viewed.uid);
       }
     });
     final netLevel =
@@ -273,18 +273,21 @@ class _CloudPageState extends ConsumerState<CloudPage> {
     );
   }
 
-  /// The account or the network answers again: a folder that failed with no row is read again.
-  /// Rows on screen stay as they are, with their own retry.
-  void _readEmptyFolderAgain(String kind, String uid) {
+  /// The account or the network answers again: a folder that failed with no row is read again,
+  /// and a next page that failed under rows is asked again. The rows stay.
+  void _readFailedAgain(String kind, String uid) {
     final browser = folderBrowseControllerProvider(kind);
     if (!ref.read(browser.exists)) return;
     final state = ref.read(browser);
-    if (state.accountUid == uid &&
-        !state.loading &&
-        state.folders.isEmpty &&
-        state.files.isEmpty &&
-        (state.error != null || state.offline)) {
-      unawaited(ref.read(browser.notifier).refresh());
+    if (state.accountUid != uid || state.loading) return;
+    if (state.folders.isEmpty && state.files.isEmpty) {
+      if (state.error != null || state.offline) {
+        unawaited(ref.read(browser.notifier).refresh());
+      }
+    } else if ((state.offline || state.loadMoreFailed) &&
+        // A limited server has its own countdown.
+        state.error?.kind != SourceErrorKind.rateLimited) {
+      unawaited(ref.read(browser.notifier).loadMore());
     }
   }
 
