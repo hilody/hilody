@@ -136,6 +136,8 @@ search, covers, links and a `lyrics` script work as for any source.
 
 **Sources state and prefs (`online/domain/source/`, `online/state/source/`).**
 Setting `online.sources` stores `{used: {installId: epochMs}, pins: [installId]}`.
+`pins` also holds `cloud:<kind>` (`cloudPinId`), the pin of a cloud row of the
+sheet (Pro), which stands for every account of the kind; `prunedTo` keeps it.
 `OnlineSourcePrefsNotifier.pick(from, to, now)` updates `used` and writes
 `plugins.streamingSlot` (`[to, from, ...rest]`, max 8); under Free it refuses
 locked/unlisted sources without writing. Current source (`currentOnlineSourceProvider`)
@@ -261,7 +263,9 @@ tiles, top result, menus).
 - **Results outside the Online tab:** for one source the Search screen uses
   `ResultsBody(onSearchScreen: true)`: no "Kết quả cho" heading, the owner
   draws the chips, "offline" and "nothing found" name the places instead, and a
-  plugin that is gone leaves no page (the place falls back to the library).
+  plugin that is gone leaves no page (the place falls back to the library). Its
+  `lead` is "Có kết quả" with the line of a failed source, and `failedBody`
+  stands for the failure views (not for "offline").
   Album, artist and playlist cards push their `/online/source/…` page.
 - **Every place at once:** `everywhereProvider(query)` joins the
   library's search reads and each playing source's `OnlineSearchController`,
@@ -290,6 +294,12 @@ tiles, top result, menus).
   `listedCover` off, so neither its row, its menu nor writing it asks the server
   for a picture; playing it does what playing it on the Cloud page does. A failed
   next page is a strip under the list. The ⋮ of an album card is absent there.
+  `everywhereScopeProvider` narrows the places: `search.scope` (`pinned`, only
+  while a place that can be searched is pinned) keeps the library and the
+  pinned ones; a chosen `CloudPlace` is that account alone, without the
+  library. Each scope keeps its own order and nothing asked is asked again.
+  The same query sent again (`resubmit`) orders every list anew from the
+  answers there are and asks what failed; the retry of a line keeps the order.
 - **Leave gate (`OnlineSourceGate`, `leaveOnlinePage`):** sub-pages leave
   post-frame (`OnlineLeaveAfterFrame`) if removed, Free-locked, or params
   invalid once `onlinePageCanLeave` holds (visible, top route of enclosing

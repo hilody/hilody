@@ -732,7 +732,8 @@ Code: `hilody-cloud/packages/hilody_source_api/lib/src/cloud/browse/`,
   the Cloud page. Locked source or removed account: idle.
   `cloudAccountCoverProvider` draws such a row (`CloudCover.anyAccount`), in the
   same `browseCoverCacheProvider`. Off screen the run under way is cancelled and
-  asked again on return, as is a refused sign-in renewed meanwhile. An edited
+  asked again on return, as is a refused sign-in (the whole search or a next
+  page) renewed meanwhile. An edited
   account gets a new `cloudAccountRunnerProvider`, so its results and pictures
   are read again. Before a song is played from the search,
   `keepViewedCloudAccount` saves the viewed account when none was chosen, or the
