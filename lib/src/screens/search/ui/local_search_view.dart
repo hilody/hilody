@@ -177,7 +177,6 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
       return;
     }
     final query = q.trim();
-    if (query.isEmpty) return;
     recordSearch(ref, q);
     // Sent again: a failed search tries again (one that answered is kept).
     // While `_sent` holds, the page watches that search.
