@@ -1186,6 +1186,32 @@ void main() {
     );
   });
 
+  test('a rate limit is logged with its wait', () async {
+    await setup(Fixture());
+    final logs = <LogRecord>[];
+    final sub = Logger.root.onRecord.listen(logs.add);
+    addTearDown(sub.cancel);
+    sync.reportError(
+      uid,
+      const SourceError(
+        SourceErrorKind.rateLimited,
+        retryAfter: Duration(seconds: 420),
+      ),
+    );
+    sync.reportError(uid, const SourceError(SourceErrorKind.rateLimited));
+    expect(
+      [
+        for (final record in logs)
+          if (record.level >= Level.WARNING) record.message,
+      ],
+      [
+        startsWith('cloud sync rate limited: wait 420 s, was '),
+        'cloud sync rate limited: wait 60 s (none given), was rateLimited',
+      ],
+    );
+    expect(sync.status(uid).phase, SyncPhase.rateLimited);
+  });
+
   test(
     'background sync skips absent account rows without marking them failed',
     () async {
