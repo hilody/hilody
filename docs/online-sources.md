@@ -267,7 +267,12 @@ tiles, top result, menus).
   library's search reads and each playing source's `OnlineSearchController`,
   at most `everywhereMaxRuns` (6) under way. `orderHits` interleaves one result
   per place; the order locks when all answered or after 5 s of being on screen,
-  late results join the end, and the lists live as long as a kept search.
+  late results join the end, and the lists live as long as a kept search (a
+  page only covered, not closed, keeps them longer).
+  "Tất cả" lists `everywhereSongRows` (6) songs, a place still asked holding
+  all its turns among them; elsewhere it holds 2 grey rows. A chip starts with
+  at most 6 of the rows "Tất cả" showed of its kind, so online results never
+  sit behind a whole library shelf.
   `PlayHitsAction` plays such a mixed list.
 - **Leave gate (`OnlineSourceGate`, `leaveOnlinePage`):** sub-pages leave
   post-frame (`OnlineLeaveAfterFrame`) if removed, Free-locked, or params
