@@ -38,7 +38,8 @@ void main() {
     expect(call.source, 'Audius');
     expect(call.cards.map((c) => c.id), [
       'top',
-      for (var i = 0; i < 6; i++) 's$i',
+      // "Tất cả" lists five of the six songs: only those are queued.
+      for (var i = 0; i < 5; i++) 's$i',
     ]);
     // The top card is the first of the queue, so row 3 is at 4.
     expect(call.tapped, 4);
@@ -103,10 +104,10 @@ void main() {
       search: FakeSearch(view, searchKey),
       overrides: resultsOverrides(play),
     );
-    await tester.tap(find.text('Blinding Lights').last);
+    // The top card's song is not listed again under it.
+    await tester.tap(find.text('Blinding Lights'));
     await tester.pumpAndSettle();
     expect(play.calls.single.cards.map((c) => c.id), ['top', 's0', 's1']);
-    // The list row of a repeated id plays from the first place it has.
     expect(play.calls.single.tapped, 0);
   });
 }

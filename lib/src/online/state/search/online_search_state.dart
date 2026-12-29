@@ -1,5 +1,6 @@
 import '../../domain/contract/online_page.dart';
 import '../../domain/failure/online_failure.dart';
+import '../../domain/results/result_kind.dart';
 
 /// What a search results page shows.
 sealed class OnlineSearchView {
@@ -57,6 +58,7 @@ final class SearchResults extends OnlineSearchView {
     required this.rowsLoaded,
     this.paging = const PagingIdle(),
     this.filters = const [],
+    this.kindFilters = const {},
     this.oneKind = false,
     this.grid = false,
   });
@@ -76,6 +78,9 @@ final class SearchResults extends OnlineSearchView {
   /// The plugin's filters from the first page (empty input dropped).
   final List<PageFilter> filters;
 
+  /// The filter of each kind, from the first page of an unfiltered answer.
+  final Map<ResultKind, String> kindFilters;
+
   /// Answer of one filter: every section flattened into one untitled list.
   final bool oneKind;
 
@@ -91,6 +96,7 @@ final class SearchResults extends OnlineSearchView {
     rowsLoaded: rowsLoaded,
     paging: paging,
     filters: filters,
+    kindFilters: kindFilters,
     oneKind: oneKind,
     grid: grid,
   );

@@ -65,36 +65,11 @@
       }
     }
   },
-  "cloudHint": "Applies to all {kinds} accounts. Add and edit accounts under Online › Cloud.",
-  "@cloudHint": {
-    "placeholders": {
-      "kinds": {
-        "type": "String"
-      }
-    }
-  },
+  "cloudHint": "Applies to every account with folders in the Library. Add and edit accounts under Online › Cloud.",
   "cloudMobile": "Use mobile data",
   "cloudMobileHint": "When off, tag reading and automatic rescans wait for Wi-Fi.",
   "cloudInterval": "Periodic full rescan",
-  "cloudIntervalHint": "Hilody checks every {kinds} account for deleted or moved songs. Between full scans it only checks for changes.",
-  "@cloudIntervalHint": {
-    "placeholders": {
-      "kinds": {
-        "type": "String"
-      }
-    }
-  },
-  "cloudNamesAnd": "{names} and {last}",
-  "@cloudNamesAnd": {
-    "placeholders": {
-      "names": {
-        "type": "String"
-      },
-      "last": {
-        "type": "String"
-      }
-    }
-  },
+  "cloudIntervalHint": "From time to time Hilody checks the whole song list of these accounts for deleted or moved songs. Between full scans it only checks for changes.",
   "cloudIntervalWifi": "Scans wait for Wi-Fi unless Use mobile data is on.",
   "cloudLaunch": "Every app launch",
   "cloudQuarter": "15 minutes",

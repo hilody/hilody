@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/online/ui/results/results_chips.dart';
 import 'package:hilody/src/online/ui/search/online_locations.dart';
 import 'package:hilody/src/online/ui/see_all/online_see_all_page.dart';
 import 'package:material_ui/material_ui.dart';
@@ -118,8 +119,8 @@ Future<void> walkArtistMore(
   await back(tester, rig, '/online');
 }
 
-/// Search: a shelf with a chip filter → `›` picks the chip; a plain shelf →
-/// `›` opens its loaded cards.
+/// Search: every part of "Tất cả" has a `›` that picks its kind's chip, with
+/// the source's filter (artists) or without one (playlists).
 Future<void> walkSearchMore(
   WidgetTester tester,
   ShotShell shell,
@@ -128,24 +129,32 @@ Future<void> walkSearchMore(
   final shot = PgShots(tester, shell, b);
   final rig = await _open(tester, shell, b);
   unawaited(rig.router.push(OnlineLocations.results(sourceId, 'ed sheeran')));
-  await pumpUntilFound(tester, find.text('Artists'));
+  final songs = l10n.libraryTabSongs;
+  final artists = l10n.libraryTabArtists;
+  final playlists = l10n.navPlaylists;
+  await pumpUntilFound(tester, seeAllOf(songs));
   await pumpFor(tester, 600);
-  // The lists build lazily: on the desktop the Playlists shelf is below the
-  // fold, so check each shelf where it is on screen.
-  for (final t in const ['Songs', 'Artists']) {
-    expect(seeAllOf(t), findsOneWidget);
-  }
   await shot('search-sections');
-  await scrollUntilFound(tester, find.text('Playlists'));
-  expect(seeAllOf('Playlists'), findsOneWidget);
-  await tester.tap(seeAllOf('Playlists'));
-  await pumpUntilFound(tester, find.byType(OnlineSeeAllPage));
+  // The parts build lazily: on the desktop the last one is below the fold.
+  await scrollUntilFound(tester, seeAllOf(playlists));
+  await tester.tap(seeAllOf(playlists));
   await pumpFor(tester, 700);
+  // The chip, not a page: its grid of the cards already seen.
+  expect(find.byType(OnlineSeeAllPage), findsNothing);
+  expect(seeAllOf(playlists), findsNothing);
   expect(cardTitled('RapCaviar'), findsWidgets);
-  await shot('search-seeall-playlists');
-  await back(tester, rig);
-  await scrollUntilFound(tester, find.text('Artists'));
-  await tester.tap(seeAllOf('Artists'));
+  await shot('search-chip-playlists');
+  final all = find.descendant(
+    of: find.byType(ResultsChips),
+    matching: find.text(l10n.onlineFilterAll),
+  );
+  // The row centres the chosen chip: a narrow one has "Tất cả" off its edge.
+  await tester.ensureVisible(all);
+  await pumpFor(tester, 300);
+  await tester.tap(all);
+  await pumpFor(tester, 700);
+  await scrollUntilFound(tester, seeAllOf(artists));
+  await tester.tap(seeAllOf(artists));
   await pumpFor(tester, 1000);
   expect(scriptOf(rig).searchFilters, contains('artists'));
   await shot('search-chip-artists');
