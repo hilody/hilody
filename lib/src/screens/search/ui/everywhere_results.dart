@@ -481,43 +481,54 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
             ),
         Expanded(
           child: KScrollInkSurface(
-            child: NearEndListener(
-              byScroll: view.byScroll,
-              // "Tất cả" has no next page; the provider knows.
-              onNearEnd: () => _search.loadMore(scrolled: view.byScroll),
-              child: CustomScrollView(
-                // A new chip or a new order starts at the top. Not by a
-                // `ref.listen`: it would keep the search running while the
-                // screen is covered.
-                key: ValueKey((kind, view.sorts)),
-                controller: widget.controller,
-                physics: view.byScroll
-                    ? const AlwaysScrollableScrollPhysics()
-                    : null,
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                slivers: [
-                  if (library.state == PlaceState.failed)
-                    SliverToBoxAdapter(
-                      child: SearchFailedNote(
-                        message: l10n.searchFailed,
-                        onRetry: () => _search.retry(library.place),
-                      ),
-                    ),
-                  EverywherePlaces(
-                    places: view.locked ? sources : const [],
-                    names: widget.names,
-                    clouds: clouds,
-                    onRetry: _search.retry,
-                    scope:
-                        !oneAccount &&
-                            ref.watch(pluginStreamingUnlockedProvider)
-                        ? _scope(context, pinned: scope.pinned)
+            // A touch or a scroll: no new order under the user's eyes.
+            child: Listener(
+              onPointerDown: (_) => _search.keepOrder(),
+              onPointerSignal: (_) => _search.keepOrder(),
+              child: NotificationListener<ScrollUpdateNotification>(
+                onNotification: (_) {
+                  _search.keepOrder();
+                  return false;
+                },
+                child: NearEndListener(
+                  byScroll: view.byScroll,
+                  // "Tất cả" has no next page; the provider knows.
+                  onNearEnd: () => _search.loadMore(scrolled: view.byScroll),
+                  child: CustomScrollView(
+                    // A new chip or a new order starts at the top. Not by a
+                    // `ref.listen`: it would keep the search running while the
+                    // screen is covered.
+                    key: ValueKey((kind, view.sorts)),
+                    controller: widget.controller,
+                    physics: view.byScroll
+                        ? const AlwaysScrollableScrollPhysics()
                         : null,
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    slivers: [
+                      if (library.state == PlaceState.failed)
+                        SliverToBoxAdapter(
+                          child: SearchFailedNote(
+                            message: l10n.searchFailed,
+                            onRetry: () => _search.retry(library.place),
+                          ),
+                        ),
+                      EverywherePlaces(
+                        places: view.locked ? sources : const [],
+                        names: widget.names,
+                        clouds: clouds,
+                        onRetry: _search.retry,
+                        scope:
+                            !oneAccount &&
+                                ref.watch(pluginStreamingUnlockedProvider)
+                            ? _scope(context, pinned: scope.pinned)
+                            : null,
+                      ),
+                      ...content,
+                      const SelectionInsetSliver(),
+                    ],
                   ),
-                  ...content,
-                  const SelectionInsetSliver(),
-                ],
+                ),
               ),
             ),
           ),

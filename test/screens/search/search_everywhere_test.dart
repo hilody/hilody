@@ -204,6 +204,66 @@ void main() {
     await h.end();
   });
 
+  ScrollPosition list(WidgetTester tester) => tester
+      .state<ScrollableState>(
+        find
+            .descendant(
+              of: find.byType(CustomScrollView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      )
+      .position;
+
+  for (final (turn, before, after)
+      in <
+        (
+          String,
+          Future<void> Function(WidgetTester),
+          Future<void> Function(WidgetTester),
+        )
+      >[
+        (
+          'the list was scrolled before Enter',
+          (t) async => list(t).jumpTo(40),
+          (t) async {},
+        ),
+        (
+          'the list was scrolled after it',
+          (t) async {},
+          (t) async => list(t).jumpTo(40),
+        ),
+        (
+          'the list was touched after it',
+          (t) async {},
+          (t) async =>
+              (await t.startGesture(t.getCenter(find.byType(CustomScrollView))))
+                  .cancel(),
+        ),
+      ]) {
+    testWidgets('Enter again moves no row once $turn', (tester) async {
+      final late = Completer<RunOutcome>();
+      final (h, runner) = await _pump(tester, au: _down);
+      tester.view.physicalSize = const Size(412, 560);
+      await h.type('song');
+      await _enter(h);
+      runner.on(audius, 'search', (_, _) => late.future);
+      await before(tester);
+      await tester.pump();
+      await tester.showKeyboard(h.field);
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pump();
+      await after(tester);
+      await tester.pump();
+      final shown = _songRows(tester);
+
+      late.complete(sourceAnswer(rows: 2, title: 'Galway'));
+      await tester.pumpAndSettle();
+      expect(_songRows(tester), [...shown, 'Galway 0', 'Galway 1']);
+      await h.end();
+    });
+  }
+
   testWidgets('a late source joins the end and no shown row moves', (
     tester,
   ) async {

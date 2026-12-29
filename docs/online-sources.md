@@ -301,8 +301,11 @@ tiles, top result, menus).
   a run of a place that left the scope is cancelled and frees its turn. While
   the pins cannot be matched yet (lists still read), "pinned" stays narrow.
   The same query sent again (`resubmit`) asks what failed. Only if a place has
-  answered since "Tất cả" locked, the lists are ordered anew (`sorts` sends the
-  view to the top); otherwise no row moves. The retry of a line keeps the order.
+  answered since "Tất cả" locked, the lists are ordered anew (a new `sorts`
+  starts a new view at its top); otherwise no row moves. It waits until every
+  place has answered and is dropped (`keepOrder`) when the list is not at its
+  top, is touched or scrolled, or the chip, the scope or the screen is left.
+  The retry of a line keeps the order.
 - **Leave gate (`OnlineSourceGate`, `leaveOnlinePage`):** sub-pages leave
   post-frame (`OnlineLeaveAfterFrame`) if removed, Free-locked, or params
   invalid once `onlinePageCanLeave` holds (visible, top route of enclosing

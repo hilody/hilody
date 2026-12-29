@@ -223,7 +223,9 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
     recordSearch(ref, q);
     final search = ref.read(everywhereProvider(query).notifier);
     // A search starts on "Tất cả", also one whose results are still kept.
-    query == _sent ? search.resubmit() : search.select(null);
+    query == _sent
+        ? search.resubmit(atTop: !_scroll.hasClients || _scroll.offset <= 0)
+        : search.select(null);
     // One account never shows the library.
     if (ref.read(activeSearchPlaceProvider) is AllPlaces) _apply(q);
     setState(() => _sent = query);

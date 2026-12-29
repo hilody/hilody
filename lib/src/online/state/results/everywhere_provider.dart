@@ -57,8 +57,9 @@ class EverywhereSearch extends Notifier<EverywhereView> {
   Map<HitKey, TrackId> _played = const {};
   bool _scheduled = false;
 
-  /// The scope sent again: its lists get a new order once nothing is awaited.
-  EverywhereScope? _resort;
+  /// Sent again: the lists get a new order once nothing is awaited, unless the
+  /// user has turned to them meanwhile.
+  bool _resort = false;
   int _sorts = 0;
 
   /// Places being asked again, as they were when they had failed.
@@ -71,12 +72,13 @@ class EverywhereSearch extends Notifier<EverywhereView> {
     _clouds = EverywhereClouds(ref, query, _schedule);
     _accountsKnown = false;
     _rounds.clear();
-    _resort = null;
+    _resort = false;
     ref.onDispose(() {
       _life.dispose();
       _stopClocks();
     });
     ref.onCancel(() {
+      keepOrder();
       _life.cancelled();
       _stopClocks();
     });
@@ -91,6 +93,7 @@ class EverywhereSearch extends Notifier<EverywhereView> {
     });
     ref.listen(everywhereScopeProvider, (_, next) {
       _scope = next;
+      keepOrder();
       _schedule();
     }, fireImmediately: true);
     ref.listen(searchPinsProvider, (_, next) {
@@ -163,8 +166,7 @@ class EverywhereSearch extends Notifier<EverywhereView> {
   /// Shows the chip [kind] (null = "Tất cả").
   void select(ResultKind? kind) {
     if (kind == _kind) return;
-    // The order of what the user turned to stays.
-    _resort = null;
+    keepOrder();
     _kind = kind;
     _refresh();
   }
@@ -245,16 +247,22 @@ class EverywhereSearch extends Notifier<EverywhereView> {
     _refresh();
   }
 
+  /// The order shown stays: the user is reading it.
+  void keepOrder() => _resort = false;
+
   /// The same query sent again: what failed is asked again. Only when a place
   /// has answered since the order of "Tất cả" locked, a new order is made from
   /// the answers there are, so that place is no longer behind the others.
-  /// Otherwise no row moves. [retry] keeps the order.
-  void resubmit() {
+  /// Otherwise no row moves. [retry] keeps the order. [atTop]: the list shown
+  /// is at its top; a list scrolled away is never reordered.
+  void resubmit({bool atTop = true}) {
+    // Leaving a chip starts "Tất cả" at its top.
+    final top = atTop || _kind != null;
     select(null);
     for (final p in state.places) {
       if (p.state == PlaceState.failed) retry(p.place);
     }
-    _resort = _scope;
+    _resort = top;
     _refresh();
   }
 
@@ -482,11 +490,11 @@ class EverywhereSearch extends Notifier<EverywhereView> {
 
   /// The new order [resubmit] asked for, once every place has answered.
   void _sortAgain(Set<SearchPlace> answered) {
-    if (_resort != _scope) return;
+    if (!_resort) return;
     if (state.places.any((p) => p.state == PlaceState.running || p.retrying)) {
       return;
     }
-    _resort = null;
+    _resort = false;
     final ordered = _round(null).answered;
     if (ordered == null || ordered.containsAll(answered)) return;
     _stopClocks();

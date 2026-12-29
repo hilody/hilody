@@ -487,6 +487,53 @@ void main() {
     await w.end();
   });
 
+  for (final (turn, move) in <(String, Future<void> Function(World))>[
+    (
+      'the chip was changed',
+      (w) async {
+        w.search.select(ResultKind.songs);
+        await w.wait();
+        w.search.select(null);
+      },
+    ),
+    (
+      'the scope was changed',
+      (w) async {
+        final settings = w.container.read(settingsStoreProvider);
+        await settings.write('search.scope', 'pinned');
+        await w.wait();
+        await settings.write('search.scope', 'all');
+      },
+    ),
+    (
+      'the screen was left',
+      (w) async {
+        w.sub.close();
+        await w.wait();
+        await w.open();
+      },
+    ),
+  ]) {
+    testWidgets('sent again, no new order once $turn', (tester) async {
+      final w = World(tester, ['a', 'b'], library: [1]);
+      await w.container.read(settingsStoreProvider).write('online.sources', {
+        'used': <String, int>{},
+        'pins': ['a', 'b'],
+      });
+      await w.open();
+      await w.answer('a', failed);
+      await w.answer('b', page(songs: ['1']));
+      w.search.resubmit();
+      await w.wait();
+      await move(w);
+      await w.wait();
+      await w.answer('a', page(songs: ['1']));
+      expect(w.rows(), ['L1', 'b:1', 'a:1']);
+      expect(w.view.sorts, 0);
+      await w.end();
+    });
+  }
+
   testWidgets('one chosen account is the only place asked', (tester) async {
     final w = World(
       tester,
