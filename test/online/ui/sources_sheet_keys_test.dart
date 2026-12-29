@@ -115,4 +115,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(env.results, [SourcesSheetResult.closed]);
   });
+
+  testWidgets('Tab from the filter field does not go back into the list', (
+    tester,
+  ) async {
+    // More rows than the window holds: the hidden ones lie below the field.
+    final env = await pumpSheet(
+      tester,
+      sources: [for (var i = 0; i < 20; i++) TestSource('id-$i', 'Source $i')],
+      unlocked: true,
+      preferred: 'id-0',
+      width: 1400,
+    );
+    await env.open(tester);
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    await key(tester, LogicalKeyboardKey.tab);
+    expect(_focusedRow(), isNull);
+  });
 }
