@@ -123,8 +123,11 @@ class EverywhereSearch extends Notifier<EverywhereView> {
           (installId: installId, filter: filter),
         }) {
           final view = _sources.view(ask);
+          // A failed page is retried only where this list asks for pages.
           if (view is SearchFailed ||
-              view is SearchResults && view.paging is PagingFailed) {
+              ask.filter == filter &&
+                  view is SearchResults &&
+                  view.paging is PagingFailed) {
             _sources.retry(ask);
           }
         }

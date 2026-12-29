@@ -446,6 +446,33 @@ void main() {
     await w.end();
   });
 
+  testWidgets('a page retry asks only the page this chip shows', (
+    tester,
+  ) async {
+    final w = World(tester, ['a']);
+    await w.open();
+    await w.answer('a', page(songs: ['1'], filters: ['track'], next: 'g'));
+    // A chip without a filter pages the general search.
+    w.search.select(ResultKind.albums);
+    await w.wait();
+    w.search.loadMore(scrolled: true);
+    await w.wait();
+    await w.answer('a//g', failed);
+    w.search.select(ResultKind.songs);
+    await w.wait();
+    await w.answer('a/track', page(songs: ['1'], next: 'n'));
+    w.search.loadMore();
+    await w.wait();
+    await w.answer('a/track/n', failed);
+    w.asked.clear();
+    w.search.retry(const PluginPlace('a'));
+    await w.wait();
+    expect(w.asked, ['q/a/track/n']);
+    await w.answer('a/track/n', page(songs: ['2']));
+    expect(w.rows(), ['L1', 'a:1', 'a:2']);
+    await w.end();
+  });
+
   testWidgets('a new query cancels the old runs and takes none of them', (
     tester,
   ) async {
