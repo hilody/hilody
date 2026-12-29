@@ -77,10 +77,14 @@ void main() {
           'song.mp3': SourceError.fromStatus(403),
           'gone': SourceError.fromStatus(404),
           'bad': SourceError.fromStatus(500),
+          'down': const SourceError(
+            SourceErrorKind.unreachable,
+            statusCode: 503,
+          ),
         };
         if (cover) f.errors.addAll(errors);
         f.files['']!.addAll([
-          for (final name in ['gone', 'bad', 'good'])
+          for (final name in ['gone', 'bad', 'down', 'good'])
             RemoteEntry(locator: name, name: name),
         ]);
         await ListingRunner(f.db, f).run(uid, CancelToken());
