@@ -1,8 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/online/ui/results/ask_row.dart';
 import 'package:hilody/src/online/ui/results/search_place_button.dart';
+import 'package:hilody_source_api/testing.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../support/cloud_account_search_support.dart';
 import '../../support/icon_button_finders.dart';
 import '../settings/ai/ai_skills_host.dart' show loadAppFont;
 import 'search_source_support.dart';
@@ -90,6 +93,91 @@ void main() {
     expect(find.text('Song 1'), findsOneWidget);
     expect(runner.calls, isEmpty);
     expect(settings.read('search.place'), 'plugin:$audius');
+    await h.end();
+  });
+
+  testWidgets('with Pro the sheet lists cloud accounts, marks pins and '
+      'filters both kinds without accents', (tester) async {
+    final settings = await storedPlace('all');
+    await settings.write('online.sources', {
+      'used': <String, int>{},
+      'pins': [audius, 'cloud:subsonic'],
+    });
+    final (h, runner) = await pumpSourceSearch(
+      tester,
+      settings: settings,
+      overrides: [
+        cloudSearchUnlockedOverride(ValueNotifier(true)),
+        ...cloudSearchOverrides(
+          withRegistry: false,
+          accounts: () => Stream.value([cloudAccount('Nhà tôi')]),
+          adapter: (_) => FakeCloudBrowse(),
+        ),
+      ],
+    );
+    await h.type('song');
+    await _open(h, 'Tất cả');
+    expect(find.text('Thư viện, nguồn nhạc và đám mây'), findsOneWidget);
+    Finder pinned(String name) => find.descendant(
+      of: _row(name),
+      matching: find.byIcon(KIcons.pinFilled),
+    );
+    expect(pinned('Audius'), findsOneWidget);
+    expect(pinned('YouTube'), findsNothing);
+    expect(_row('Nhà tôi'), findsNothing);
+    await tester.tap(find.widgetWithText(KChip, 'Đám mây'));
+    await tester.pumpAndSettle();
+    expect(_row('YouTube'), findsNothing);
+    expect(pinned('Nhà tôi'), findsOneWidget);
+    expect(
+      find.descendant(of: _row('Nhà tôi'), matching: find.text('Subsonic')),
+      findsOneWidget,
+    );
+
+    final filter = find.descendant(
+      of: find.byType(KFilterField),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(filter, 'nha toi');
+    await tester.pumpAndSettle();
+    expect(find.text('Kết quả'), findsOneWidget);
+    expect(find.byType(KChip), findsNothing);
+    expect(_row('Nhà tôi'), findsOneWidget);
+    expect(_row('Audius'), findsNothing);
+    expect(_row('Tất cả'), findsOneWidget);
+    expect(_row('Thư viện'), findsOneWidget);
+    await tester.enterText(filter, 'aud');
+    await tester.pumpAndSettle();
+    expect(_row('Audius'), findsOneWidget);
+    await tester.enterText(filter, 'zzz');
+    await tester.pumpAndSettle();
+    expect(find.text('Không có nguồn nào khớp “zzz”.'), findsOneWidget);
+    expect(_row('Thư viện'), findsOneWidget);
+    expect(runner.calls, isEmpty);
+    await h.end();
+  });
+
+  testWidgets('without Pro the sheet has no field, no buttons and no cloud', (
+    tester,
+  ) async {
+    final (h, _) = await pumpSourceSearch(
+      tester,
+      place: null,
+      overrides: [
+        cloudSearchUnlockedOverride(ValueNotifier(false)),
+        ...cloudSearchOverrides(
+          withRegistry: false,
+          accounts: () => Stream.value([cloudAccount('Nhà tôi')]),
+          adapter: (_) => FakeCloudBrowse(),
+        ),
+      ],
+    );
+    await _open(h, 'Tất cả');
+    expect(find.text('Thư viện và 2 nguồn nhạc'), findsOneWidget);
+    expect(find.text('Nguồn nhạc'), findsOneWidget);
+    expect(find.byType(KChip), findsNothing);
+    expect(find.byType(KFilterField), findsNothing);
+    expect(_row('Nhà tôi'), findsNothing);
     await h.end();
   });
 

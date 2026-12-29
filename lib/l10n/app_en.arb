@@ -138,6 +138,13 @@
       }
     }
   },
+  "searchEverywhereAllKinds": "Library, music sources and cloud",
+  "searchEverywhereCloudLine": "Library and cloud",
+  "searchPlaceKinds": "Source type",
+  "searchPlaceResults": "Results",
+  "searchPlaceFilterHint": "Find a source",
+  "searchPlacePinned": "Pinned",
+  "searchScopeLabel": "Sources to search",
   "searchEverywhereAsk": "Search for “{query}” everywhere",
   "@searchEverywhereAsk": {
     "placeholders": {

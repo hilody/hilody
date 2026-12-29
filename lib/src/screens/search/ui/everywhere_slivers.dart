@@ -43,6 +43,7 @@ class EverywhereRows {
     required this.clouds,
     required this.playContext,
     required this.onPlay,
+    required this.marked,
   });
 
   final EverywhereView view;
@@ -50,6 +51,9 @@ class EverywhereRows {
 
   /// Source name of each install.
   final Map<String, String> names;
+
+  /// Several places are listed: a cloud result says its account.
+  final bool marked;
 
   /// The cloud accounts searched, by uid.
   final Map<String, SearchCloudAccount> clouds;
@@ -120,6 +124,7 @@ class EverywhereRows {
                 localCoverKey: file?.coverKey,
                 showAlbum: file == null,
                 anyAccount: true,
+                marked: marked,
                 played: view.trackOf(hit),
                 onPlay: () => onPlay(hit),
               ),
@@ -162,6 +167,7 @@ class EverywhereRows {
         account: clouds[accountUid]!.account,
         album: album,
         anyAccount: true,
+        marked: marked,
       ),
     CloudArtistHit(:final accountUid, :final artist)
         when clouds.containsKey(accountUid) =>
@@ -171,6 +177,7 @@ class EverywhereRows {
         account: clouds[accountUid]!.account,
         artist: artist,
         anyAccount: true,
+        marked: marked,
       ),
     _ => KShelfSkeletonTile(
       kind: kind == ResultKind.artists

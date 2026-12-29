@@ -42,6 +42,7 @@ class EverywherePlaces extends ConsumerStatefulWidget {
     required this.names,
     required this.clouds,
     required this.onRetry,
+    this.scope,
   });
 
   /// The sources, then the cloud accounts; none before the answers are in.
@@ -49,6 +50,9 @@ class EverywherePlaces extends ConsumerStatefulWidget {
   final Map<String, String> names;
   final Map<String, SearchCloudAccount> clouds;
   final void Function(SearchPlace place) onRetry;
+
+  /// The choice of the places asked, at the start of the line of "Có kết quả".
+  final Widget? scope;
 
   @override
   ConsumerState<EverywherePlaces> createState() => _EverywherePlacesState();
@@ -97,40 +101,48 @@ class _EverywherePlacesState extends ConsumerState<EverywherePlaces> {
       children: [
         Padding(
           padding: EdgeInsets.symmetric(horizontal: gutter),
-          child: Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: EverywhereLine(
-              child: MergeSemantics(
-                child: Semantics(
-                  checked: only,
-                  child: KPressable(
-                    radius: KRadius.sm,
-                    onTap: () => setSearchOnlyResults(ref, !only),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        minHeight: KLayout.minTarget,
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: KSpace.x2,
+          // The check goes under the scope when one line cannot hold both.
+          child: Wrap(
+            alignment: widget.scope == null
+                ? WrapAlignment.end
+                : WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: KSpace.x2,
+            children: [
+              ?widget.scope,
+              EverywhereLine(
+                child: MergeSemantics(
+                  child: Semantics(
+                    checked: only,
+                    child: KPressable(
+                      radius: KRadius.sm,
+                      onTap: () => setSearchOnlyResults(ref, !only),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: KLayout.minTarget,
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: KSpace.x3,
-                          children: [
-                            Flexible(child: Text(l10n.searchOnlyResults)),
-                            KCheckMark(
-                              state: only ? KCheckState.on : KCheckState.off,
-                              size: 22,
-                            ),
-                          ],
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: KSpace.x2,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: KSpace.x3,
+                            children: [
+                              Flexible(child: Text(l10n.searchOnlyResults)),
+                              KCheckMark(
+                                state: only ? KCheckState.on : KCheckState.off,
+                                size: 22,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
+            ],
           ),
         ),
         if (!only && listed.isNotEmpty)

@@ -10,6 +10,7 @@ import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../library/data/cloud/cloud_accounts_query.dart';
 import '../../../../library/state/cloud/browse/cloud_browse_providers.dart';
 import '../../../../library/ui/browse/library_list_scaffold.dart';
+import '../../../../library/ui/covers/source_mark.dart';
 import '../../../../library/ui/collections/album_tile.dart'
     show albumCardMaxWidth, albumCardSpacing;
 import '../../../../library/ui/selection/selection_inset.dart';
@@ -32,6 +33,7 @@ class CloudAlbumTile extends StatelessWidget {
     required this.account,
     required this.album,
     this.anyAccount = false,
+    this.marked = false,
   });
 
   final CloudKind kind;
@@ -41,6 +43,9 @@ class CloudAlbumTile extends StatelessWidget {
   /// The card is outside the page of its account (see [CloudCover.anyAccount]).
   /// It has no ⋮ then: the menu reads the songs of the viewed account only.
   final bool anyAccount;
+
+  /// See [CloudSongRow.marked].
+  final bool marked;
 
   @override
   Widget build(BuildContext context) {
@@ -79,17 +84,31 @@ class CloudAlbumTile extends StatelessWidget {
       ),
       menuLabel: anyAccount ? null : l10n.libraryMenuMore,
       onMenu: anyAccount ? null : () => openMenu(viaKeyboard: true),
-      coverBuilder: (_, side) => CloudCover(
-        kind: kind,
-        accountUid: account.uid,
-        anyAccount: anyAccount,
-        coverRef: album.coverRef,
-        placeholderSeed: album.id,
-        dimension: side,
-        radius: KGridCard.filledCoverRadius,
-        albumTitle: album.title,
-        albumArtist: album.artist,
-      ),
+      semanticsNote: marked ? l10n.libraryRowSourceNote(account.name) : null,
+      coverBuilder: (_, side) {
+        final cover = CloudCover(
+          kind: kind,
+          accountUid: account.uid,
+          anyAccount: anyAccount,
+          coverRef: album.coverRef,
+          placeholderSeed: album.id,
+          dimension: side,
+          radius: KGridCard.filledCoverRadius,
+          albumTitle: album.title,
+          albumArtist: album.artist,
+        );
+        if (!marked) return cover;
+        return Stack(
+          children: [
+            cover,
+            SourceCornerBadge(
+              size: KIconSize.md,
+              inset: KSpace.x1,
+              builder: (size) => SourceMark.cloud(account.uid, size: size),
+            ),
+          ],
+        );
+      },
     );
     if (anyAccount) return card;
     return KContextRegion(
@@ -107,6 +126,7 @@ class CloudArtistTile extends StatelessWidget {
     required this.account,
     required this.artist,
     this.anyAccount = false,
+    this.marked = false,
   });
 
   final CloudKind kind;
@@ -115,6 +135,9 @@ class CloudArtistTile extends StatelessWidget {
 
   /// See [CloudCover.anyAccount].
   final bool anyAccount;
+
+  /// Line 2 names the account first: a round photo carries no mark.
+  final bool marked;
 
   @override
   Widget build(BuildContext context) {
@@ -130,7 +153,10 @@ class CloudArtistTile extends StatelessWidget {
     return KGridCard(
       circle: true,
       title: artist.name,
-      subtitle: subtitle,
+      // The fallback line may already end with the name.
+      subtitle: marked && !subtitle.endsWith(' ${account.name}')
+          ? '${account.name} · $subtitle'
+          : subtitle,
       onTap: () => context.push<void>(
         cloudArtistPath(kind.name, account.uid, artist.id),
         extra: artist,

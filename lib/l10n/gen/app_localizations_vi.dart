@@ -203,6 +203,27 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get searchEverywhereAllKinds => 'Thư viện, nguồn nhạc và đám mây';
+
+  @override
+  String get searchEverywhereCloudLine => 'Thư viện và đám mây';
+
+  @override
+  String get searchPlaceKinds => 'Loại nguồn';
+
+  @override
+  String get searchPlaceResults => 'Kết quả';
+
+  @override
+  String get searchPlaceFilterHint => 'Tìm nguồn';
+
+  @override
+  String get searchPlacePinned => 'Đã ghim';
+
+  @override
+  String get searchScopeLabel => 'Nguồn để tìm';
+
+  @override
   String searchEverywhereAsk(String query) {
     return 'Tìm “$query” ở mọi nơi';
   }

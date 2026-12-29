@@ -73,6 +73,13 @@
       }
     }
   },
+  "searchEverywhereAllKinds": "Thư viện, nguồn nhạc và đám mây",
+  "searchEverywhereCloudLine": "Thư viện và đám mây",
+  "searchPlaceKinds": "Loại nguồn",
+  "searchPlaceResults": "Kết quả",
+  "searchPlaceFilterHint": "Tìm nguồn",
+  "searchPlacePinned": "Đã ghim",
+  "searchScopeLabel": "Nguồn để tìm",
   "searchEverywhereAsk": "Tìm “{query}” ở mọi nơi",
   "@searchEverywhereAsk": {
     "placeholders": {

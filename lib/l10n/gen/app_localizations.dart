@@ -428,6 +428,48 @@ abstract class AppLocalizations {
   /// **'Library and {count, plural, =1{1 music source} other{{count} music sources}}'**
   String searchEverywhereLine(int count);
 
+  /// No description provided for @searchEverywhereAllKinds.
+  ///
+  /// In en, this message translates to:
+  /// **'Library, music sources and cloud'**
+  String get searchEverywhereAllKinds;
+
+  /// No description provided for @searchEverywhereCloudLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Library and cloud'**
+  String get searchEverywhereCloudLine;
+
+  /// No description provided for @searchPlaceKinds.
+  ///
+  /// In en, this message translates to:
+  /// **'Source type'**
+  String get searchPlaceKinds;
+
+  /// No description provided for @searchPlaceResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Results'**
+  String get searchPlaceResults;
+
+  /// No description provided for @searchPlaceFilterHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Find a source'**
+  String get searchPlaceFilterHint;
+
+  /// No description provided for @searchPlacePinned.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned'**
+  String get searchPlacePinned;
+
+  /// No description provided for @searchScopeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Sources to search'**
+  String get searchScopeLabel;
+
   /// No description provided for @searchEverywhereAsk.
   ///
   /// In en, this message translates to:

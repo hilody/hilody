@@ -24,6 +24,8 @@ import '../../../online/state/results/everywhere_provider.dart';
 import '../../../online/state/results/play_hits.dart';
 import '../../../online/state/results/search_cloud_accounts.dart';
 import '../../../online/state/results/search_place_setting.dart';
+import '../../../online/state/results/search_scope.dart';
+import '../../../plugins/state/plugin_actions_provider.dart';
 import '../../../online/ui/cloud/cloud_kinds.dart';
 import '../../../online/ui/results/results_chips.dart' show resultKindTitle;
 import '../../../online/ui/source/tab_play_bar.dart';
@@ -184,6 +186,31 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
     );
   }
 
+  /// [Đã ghim | Tất cả]; with nothing pinned "Đã ghim" is dimmed.
+  Widget _scope(BuildContext context, {required bool pinned}) {
+    final l10n = AppLocalizations.of(context);
+    final segments = [
+      KSegment(
+        value: true,
+        label: l10n.searchPlacePinned,
+        enabled: ref.watch(searchHasPinnedPlaceProvider),
+      ),
+      KSegment(value: false, label: l10n.searchAll),
+    ];
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: KSegmented.compactWidthOf(context, segments),
+      ),
+      child: KSegmented<bool>(
+        compact: true,
+        semanticLabel: l10n.searchScopeLabel,
+        segments: segments,
+        value: pinned,
+        onChanged: (value) => setSearchPinnedOnly(ref, value),
+      ),
+    );
+  }
+
   Widget _chips(EverywhereView view, double gutter) {
     final l10n = AppLocalizations.of(context);
     final kind = view.kind;
@@ -223,6 +250,8 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
     final empty = view.parts.values.every((rows) => rows.isEmpty);
     final library = view.places.first;
     final sources = view.places.skip(1).toList();
+    final scope = ref.watch(everywhereScopeProvider);
+    final oneAccount = scope.account != null;
 
     void retryAll() {
       for (final p in view.places) {
@@ -230,13 +259,29 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
       }
     }
 
+    final clouds = <String, SearchCloudAccount>{
+      for (final account
+          in ref.watch(searchCloudAccountsProvider) ??
+              const <CloudAccountView>[])
+        if (cloudKindOf(ref.watch(extensionRegistryProvider), account.kind)
+            case final cloud?)
+          account.uid: (kind: cloud, account: account),
+    };
+
     if (kind == null && empty) {
-      if (view.places.every((p) => p.state == PlaceState.empty)) {
+      // Not with "Đã ghim": the way back to every place must stay.
+      if (!scope.pinned &&
+          view.places.every((p) => p.state == PlaceState.empty)) {
         return KEmpty(
           aboveDock: true,
           announce: true,
           icon: KIcons.search,
-          title: l10n.searchEverywhereNoResults(widget.query),
+          title: oneAccount
+              ? l10n.searchSourceNoResults(
+                  widget.query,
+                  clouds[scope.account]?.account.name ?? '',
+                )
+              : l10n.searchEverywhereNoResults(widget.query),
           message: l10n.searchSourceNoResultsHint,
         );
       }
@@ -269,20 +314,12 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
       }
     }
 
-    final clouds = <String, SearchCloudAccount>{
-      for (final account
-          in ref.watch(searchCloudAccountsProvider) ??
-              const <CloudAccountView>[])
-        if (cloudKindOf(ref.watch(extensionRegistryProvider), account.kind)
-            case final cloud?)
-          account.uid: (kind: cloud, account: account),
-    };
-
     final rows = EverywhereRows(
       view: view,
       query: widget.query,
       names: widget.names,
       clouds: clouds,
+      marked: !oneAccount,
       playContext: PlayContext(PlayContextKind.queue, label: l10n.navSearch),
       onPlay: (hit) => unawaited(
         _play(view.parts[ResultKind.songs] ?? const [], tapped: hit),
@@ -336,15 +373,21 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
           )
         : hits;
 
+    final only = ref.watch(searchOnlyResultsProvider);
     final List<Widget> content;
-    if (empty && !running) {
+    if (empty &&
+        !running &&
+        oneAccount &&
+        !only &&
+        sources.any((p) => p.state == PlaceState.failed)) {
+      // Its line above says it already.
+      content = bands;
+    } else if (empty && !running) {
       final nothing = KEmpty(
         announce: true,
         icon: KIcons.search,
         title: l10n.searchEverywhereNothing,
-        message:
-            ref.watch(searchOnlyResultsProvider) &&
-                sources.any((p) => p.state == PlaceState.failed)
+        message: only && sources.any((p) => p.state == PlaceState.failed)
             ? l10n.searchEverywhereHidden
             : null,
       );
@@ -460,6 +503,11 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
                     names: widget.names,
                     clouds: clouds,
                     onRetry: _search.retry,
+                    scope:
+                        !oneAccount &&
+                            ref.watch(pluginStreamingUnlockedProvider)
+                        ? _scope(context, pinned: scope.pinned)
+                        : null,
                   ),
                   ...content,
                   const SelectionInsetSliver(),
