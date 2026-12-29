@@ -358,15 +358,23 @@ trio). Readers always use stored columns and never recompute keys. Changing
     900-id chunks (under SQLite's 999 limit).
 - **Search screen places (`screens/search/`):** with a source that can play
   (`playingSourcesProvider`), the field ends in a button naming the place
-  searched; its sheet lists the library and those sources. Without one the
-  screen is the library search alone. The choice is `search.place`
-  (`SearchPlace`, `online/`); a stored place that cannot be used now is the
-  library and stays stored. The library is searched as the user types. A source
-  gets a text only on Enter, a tap on the "Tìm … trên …" row, a pick in the
-  sheet or a recent search; a changed text puts that row back. A pasted link
-  opens the link page instead. One source's results are the online results
+  searched; its sheet lists "Tất cả", the library and those sources. Without
+  one the screen is the library search alone. The choice is `search.place`
+  (`SearchPlace`, `online/`), "Tất cả" until one is chosen; a stored place that
+  cannot be used now is the library and stays stored. The library is searched
+  as the user types. A source gets a text only on Enter, a tap on the "Tìm …"
+  row, a pick in the sheet or a recent search; a changed text puts that row
+  back. A pasted link opens the link page of the chosen source, or of the only
+  one; it is never sent to several. One source's results are the online results
   body (`ResultsBody(onSearchScreen: true)`, same `SearchKey` as the Online
   page): every kind has a chip, dimmed when the source has none.
+- **Every place at once (`EverywhereResults`):** draws `everywhereProvider`
+  (`docs/online-sources.md`): library rows and cards as the library draws
+  them, source rows and cards with the source's picture on the cover (an artist
+  names its place in line 2). `EverywherePlaces` holds "Có kết quả"
+  (`search.onlyResults`, off) and, while it is off, one card for the sources
+  that failed or found nothing. Offline with no library result, and nothing
+  found anywhere, are one message for the page.
 - **Search history (`search_history.dart`):** `searchHistoryProvider`
   (`library.searchHistory`) keeps `maxSearchHistory` (20) trimmed entries
   (`<= maxRecordedQueryRunes`, 500 runes), deduped by folded diacritics +
