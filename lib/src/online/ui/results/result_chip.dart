@@ -27,19 +27,14 @@ String? chipFilter(ResultChip? chip, OnlineSearchView unfiltered) {
   return unfiltered is SearchResults ? unfiltered.kindFilters[kind] : null;
 }
 
-/// Whether the page draws its "Kết quả cho" heading: a kind chip with cards
-/// already seen keeps it whatever its own search does. [view] is the answer of
-/// [chipFilter].
+/// Whether the page draws its "Kết quả cho" heading and the chips: a chosen
+/// chip keeps them whatever its own search does, or nothing leads back to
+/// "Tất cả". [view] is the answer of [chipFilter].
 bool showsChipHeading(
   ResultChip? chip,
   OnlineSearchView unfiltered,
   OnlineSearchView view,
 ) {
-  final kind = chip?.kind;
-  if (kind != null &&
-      unfiltered is SearchResults &&
-      chipCards(kind, unfiltered.sections).isNotEmpty) {
-    return true;
-  }
+  if (chip != null && unfiltered is SearchResults) return true;
   return showsResultsHeading(view, chipChosen: chip != null);
 }

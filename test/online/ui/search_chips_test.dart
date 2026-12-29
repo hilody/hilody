@@ -329,6 +329,37 @@ void main() {
     });
   }
 
+  testWidgets('offline on a chip with no card yet still leads back to Tất cả', (
+    tester,
+  ) async {
+    final page = await _open(
+      tester,
+      firstResults(
+        OnlinePage(
+          sections: [
+            PageSection(layout: SectionLayout.list, cards: [song('a', 'One')]),
+          ],
+          filters: const [
+            PageFilter(
+              title: 'Artists',
+              input: 'users',
+              kind: OnlineCardKind.artist,
+            ),
+          ],
+        ),
+        oneKind: false,
+      ),
+      chips: const {
+        'users': SearchFailed(OnlineFailure(OnlineFailureKind.network)),
+      },
+    );
+    await _tap(tester, 'Nghệ sĩ');
+    expect(find.text('Thử lại'), findsOneWidget);
+    await _tap(tester, 'Tất cả');
+    expect(find.text('One'), findsOneWidget);
+    expect(page.search.retries, 0);
+  });
+
   testWidgets('a kind without a filter pages only when the user scrolls', (
     tester,
   ) async {
