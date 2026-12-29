@@ -107,12 +107,13 @@ class CloudSidecarCoverImport {
     final wanted = await db
         .customSelect(
           'SELECT 1 FROM tracks WHERE source_id = ? AND locator = ? '
-          'AND cover_key IS NULL AND cover_scan_version NOT IN (?, ?)',
+          'AND cover_key IS NULL AND cover_scan_version NOT IN (?, ?, ?)',
           variables: [
             Variable(sourceId),
             Variable(locator),
             Variable(cloudThumbnailBeforePass),
             Variable(cloudThumbnailAsked),
+            Variable(cloudCoverDeferred),
           ],
         )
         .get();
@@ -141,13 +142,14 @@ class CloudSidecarCoverImport {
     await db.customUpdate(
       'UPDATE tracks SET cover_scan_version = '
       'CASE WHEN cover_scan_version >= ? THEN ? ELSE ? END '
-      'WHERE source_id = ? AND locator = ?',
+      'WHERE source_id = ? AND locator = ? AND cover_scan_version <> ?',
       variables: [
         Variable(cloudCoverVersion),
         Variable(cloudThumbnailAsked),
         Variable(cloudThumbnailBeforePass),
         Variable(sourceId),
         Variable(locator),
+        Variable(cloudCoverDeferred),
       ],
       updates: {db.tracks},
     );
