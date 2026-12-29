@@ -117,69 +117,45 @@ void main() {
       'vi',
       'Đám mây',
       'Quét lại toàn bộ định kỳ',
-      (String kinds) =>
-          'Áp dụng cho mọi tài khoản $kinds. Thêm và sửa tài khoản ở Trực tuyến › Đám mây.',
-      (String kinds) =>
-          'Hilody đọc lại cả danh sách bài của mỗi tài khoản $kinds để thấy bài đã xoá hoặc đổi chỗ trên server. Giữa các lần đó chỉ kiểm thay đổi mới.',
+      'Áp dụng cho mọi tài khoản có thư mục trong Thư viện. Thêm và sửa tài khoản ở Trực tuyến › Đám mây.',
+      'Hilody định kỳ kiểm lại danh sách bài của các tài khoản này để thấy bài đã xoá hoặc đổi chỗ trên server. Giữa các lần đó chỉ kiểm thay đổi mới.',
     ),
     (
       'en',
       'Cloud',
       'Periodic full rescan',
-      (String kinds) =>
-          'Applies to all $kinds accounts. Add and edit accounts under Online › Cloud.',
-      (String kinds) =>
-          'Hilody checks every $kinds account for deleted or moved songs. Between full scans it only checks for changes.',
+      'Applies to every account with folders in the Library. Add and edit accounts under Online › Cloud.',
+      'From time to time Hilody checks the whole song list of these accounts for deleted or moved songs. Between full scans it only checks for changes.',
     ),
   ]) {
-    for (final (scans, kinds) in [
-      (null, 'WebDAV'),
-      (false, 'WebDAV'),
-      (true, language == 'vi' ? 'WebDAV và Third' : 'WebDAV and Third'),
-    ]) {
-      testWidgets('words name the sources that scan, $language, third $scans', (
+    testWidgets('words fit every source that scans, $language', (t) async {
+      await pumpFirstRun(
         t,
-      ) async {
-        await pumpFirstRun(
-          t,
-          settings: MemorySettingsStore()..write('app.language', language),
-          child: const Scaffold(body: CloudSettingsSection()),
-          overrides: [
-            mobileDataDeviceProvider.overrideWithValue(false),
-            extensionRegistryProvider.overrideWithValue(
-              scans == null
-                  ? testCloudRegistry
-                  : thirdCloudRegistry(scans: scans),
-            ),
-            cloudAccountsProvider.overrideWith(
-              (_) => Stream.value([
-                for (final kind in [
-                  if (scans != null) 'fake-cloud',
-                  'subsonic',
-                  'webdav',
-                ])
-                  (
-                    uid: kind,
-                    kind: kind,
-                    name: kind,
-                    account: 'u',
-                    root: '',
-                    addedAt: 1,
-                    lastScanAt: null,
-                  ),
-              ]),
-            ),
-          ],
-        );
-        expect(find.text(title), findsOneWidget);
-        expect(
-          t.widget<SetupSection>(find.byType(SetupSection)).hint,
-          hint(kinds),
-        );
-        await t.tap(find.text(row));
-        await t.pumpAndSettle();
-        expect(find.text(interval(kinds)), findsOneWidget);
-      });
-    }
+        settings: MemorySettingsStore()..write('app.language', language),
+        child: const Scaffold(body: CloudSettingsSection()),
+        overrides: [
+          mobileDataDeviceProvider.overrideWithValue(false),
+          extensionRegistryProvider.overrideWithValue(testCloudRegistry),
+          cloudAccountsProvider.overrideWith(
+            (_) => Stream.value([
+              (
+                uid: 'a',
+                kind: 'webdav',
+                name: 'a',
+                account: 'u',
+                root: '',
+                addedAt: 1,
+                lastScanAt: null,
+              ),
+            ]),
+          ),
+        ],
+      );
+      expect(find.text(title), findsOneWidget);
+      expect(t.widget<SetupSection>(find.byType(SetupSection)).hint, hint);
+      await t.tap(find.text(row));
+      await t.pumpAndSettle();
+      expect(find.text(interval), findsOneWidget);
+    });
   }
 }

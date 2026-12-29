@@ -22,21 +22,17 @@ class _SectionState extends ConsumerState<CloudSettingsSection> {
       ...?ref.watch(cloudAccountsProvider).value?.map((a) => a.kind),
     };
     // The sources these settings act on: they scan, and have an account.
-    final names = [
-      for (final entry in ref.watch(extensionRegistryProvider).cloudSources)
-        if (entry.source.traits.scansIntoLibrary &&
-            used.contains(entry.source.kind))
-          entry.shortName(context),
-    ];
-    if (names.isEmpty) return const SizedBox.shrink();
+    final any = ref
+        .watch(extensionRegistryProvider)
+        .cloudSources
+        .any(
+          (entry) =>
+              entry.source.traits.scansIntoLibrary &&
+              used.contains(entry.source.kind),
+        );
+    if (!any) return const SizedBox.shrink();
     final mobile = ref.watch(mobileDataDeviceProvider);
     final l = AppLocalizations.of(context);
-    final kinds = names.length == 1
-        ? names.single
-        : l.cloudNamesAnd(
-            names.sublist(0, names.length - 1).join(', '),
-            names.last,
-          );
     final intervals = {
       'launch': l.cloudLaunch,
       '15m': l.cloudQuarter,
@@ -48,7 +44,7 @@ class _SectionState extends ConsumerState<CloudSettingsSection> {
     final current = ref.watch(cloudFullRescanIntervalProvider);
     return SetupSection(
       title: Text(l.cloudTitle),
-      hint: l.cloudHint(kinds),
+      hint: l.cloudHint,
       hintTooltip: l.settingsSectionHintTooltip(l.cloudTitle),
       children: [
         if (mobile)
@@ -73,7 +69,7 @@ class _SectionState extends ConsumerState<CloudSettingsSection> {
               title: Text(l.cloudInterval),
               header: Text(
                 [
-                  l.cloudIntervalHint(kinds),
+                  l.cloudIntervalHint,
                   if (mobile) l.cloudIntervalWifi,
                 ].join(' '),
               ),

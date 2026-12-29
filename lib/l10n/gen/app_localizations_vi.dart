@@ -15663,9 +15663,8 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String cloudHint(String kinds) {
-    return 'Áp dụng cho mọi tài khoản $kinds. Thêm và sửa tài khoản ở Trực tuyến › Đám mây.';
-  }
+  String get cloudHint =>
+      'Áp dụng cho mọi tài khoản có thư mục trong Thư viện. Thêm và sửa tài khoản ở Trực tuyến › Đám mây.';
 
   @override
   String get cloudMobile => 'Dùng dữ liệu di động';
@@ -15678,14 +15677,8 @@ class AppLocalizationsVi extends AppLocalizations {
   String get cloudInterval => 'Quét lại toàn bộ định kỳ';
 
   @override
-  String cloudIntervalHint(String kinds) {
-    return 'Hilody đọc lại cả danh sách bài của mỗi tài khoản $kinds để thấy bài đã xoá hoặc đổi chỗ trên server. Giữa các lần đó chỉ kiểm thay đổi mới.';
-  }
-
-  @override
-  String cloudNamesAnd(String names, String last) {
-    return '$names và $last';
-  }
+  String get cloudIntervalHint =>
+      'Hilody định kỳ kiểm lại danh sách bài của các tài khoản này để thấy bài đã xoá hoặc đổi chỗ trên server. Giữa các lần đó chỉ kiểm thay đổi mới.';
 
   @override
   String get cloudIntervalWifi =>

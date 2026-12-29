@@ -16958,9 +16958,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String cloudHint(String kinds) {
-    return 'Applies to all $kinds accounts. Add and edit accounts under Online › Cloud.';
-  }
+  String get cloudHint =>
+      'Applies to every account with folders in the Library. Add and edit accounts under Online › Cloud.';
 
   @override
   String get cloudMobile => 'Use mobile data';
@@ -16973,14 +16972,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudInterval => 'Periodic full rescan';
 
   @override
-  String cloudIntervalHint(String kinds) {
-    return 'Hilody checks every $kinds account for deleted or moved songs. Between full scans it only checks for changes.';
-  }
-
-  @override
-  String cloudNamesAnd(String names, String last) {
-    return '$names and $last';
-  }
+  String get cloudIntervalHint =>
+      'From time to time Hilody checks the whole song list of these accounts for deleted or moved songs. Between full scans it only checks for changes.';
 
   @override
   String get cloudIntervalWifi =>
