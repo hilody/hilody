@@ -10,7 +10,7 @@ import '../scan/native_cover_import.dart';
 import 'cloud_cover_import.dart';
 import 'range_tags/range_tag_reader.dart' show fileScoped, serverError;
 
-final _log = Logger('library.cloud.webdav_browse_cover_import');
+final _log = Logger('library.cloud.sidecar_cover_import');
 
 /// The most songs one pass over the Library asks for a small picture.
 const maxListedCoversPerPass = 200;
@@ -66,7 +66,7 @@ class CloudSidecarCoverImport {
         db: db,
         outDir: outDir,
         importer: importer,
-        tempPrefix: 'webdav-cover-',
+        tempPrefix: 'sidecar-cover-',
         bytes: bytes,
         sourceId: sourceId,
         coverSrc: coverSrc,
@@ -74,7 +74,7 @@ class CloudSidecarCoverImport {
         onlyWhenMissing: true,
       );
     } on Exception catch (e) {
-      _log.warning('webdav browse cover import failed (${e.runtimeType})');
+      _log.warning('sidecar cover import failed (${e.runtimeType})');
     }
   }
 

@@ -149,7 +149,7 @@ Future<void> recoverEvictedCloudCovers(
       try {
         scheduleReread(uid);
       } on Exception catch (e) {
-        _log.warning('webdav cover recovery failed (${e.runtimeType})');
+        _log.warning('sidecar cover recovery failed (${e.runtimeType})');
       }
     }
   }
@@ -163,7 +163,7 @@ Future<void> recoverEvictedCloudCovers(
           (jobCancel) => fetchStoredCover(sourceId, uid, coverRef, jobCancel),
         );
       } on Exception catch (e) {
-        _log.warning('subsonic cover recovery failed (${e.runtimeType})');
+        _log.warning('server cover recovery failed (${e.runtimeType})');
       }
     }
   }

@@ -959,5 +959,5 @@ Code: `hilody-cloud/packages/hilody_source_api/lib/src/cloud/browse/`,
 |---|---|---|---|
 | `cloud.accounts` | JSON | `{}` | `cloudAccountPrefsProvider`: selected uid/kind + last-use |
 | `cloud.fullRescanInterval` | `String` | `'1d'` | `cloudFullRescanIntervalProvider`: `launch`/`15m`/`1h`/`6h`/`1d`/`7d` |
-| `cloud.useMeteredData` | `bool` | `false` | `cloudUseMeteredDataProvider`: WebDAV sync on metered networks |
+| `cloud.useMeteredData` | `bool` | `false` | `cloudUseMeteredDataProvider`: scans on metered networks |
 | `online.cloudKind` | `String?` | `null` | `cloudKindSettingProvider`: Online tab cloud kind; a kind this build has no source for stays stored and shows nothing (`activeCloudSourceProvider`) |

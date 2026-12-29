@@ -598,8 +598,8 @@ Home UI (`HomePage`, `HomeStatusSlot`, shelves, `homeSeeAllRoutes`):
 
 Settings -> Library (`lib/src/screens/settings/ui/library/library_settings_page.dart`)
 mounts overview, Android permissions, music folders (`KRevealTarget` id
-`folders`, `?section=folders`), exclusions, `CloudSettingsSection` (when a
-WebDAV account exists; `docs/cloud.md`), `ScanRulesBlock`, `OrganiseBlock`
+`folders`, `?section=folders`), exclusions, `CloudSettingsSection` (when an
+account of a source that scans exists; `docs/cloud.md`), `ScanRulesBlock`, `OrganiseBlock`
 (artist split, genre split, language source, number style, album grouping,
 compact folders), and `RemovedBlock`.
 

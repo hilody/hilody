@@ -1159,7 +1159,7 @@ void main() {
     container.dispose();
     await until(
       () async => logs.any(
-        (r) => r.message.contains('subsonic cover import failed (SourceError)'),
+        (r) => r.message.contains('server cover import failed (SourceError)'),
       ),
     );
     release.complete();

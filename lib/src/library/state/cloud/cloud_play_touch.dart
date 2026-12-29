@@ -282,7 +282,7 @@ class CloudPlayTouch {
       if (coverLocator.isEmpty) return;
       await runImport(row.read<int>('source_id'), uid, coverLocator, coverSrc);
     } on Object catch (e, st) {
-      _log.fine('webdav play cover import failed (${e.runtimeType})');
+      _log.fine('sidecar play cover import failed (${e.runtimeType})');
       if (!_disposed) onError?.call(e, st);
     }
   }
@@ -337,7 +337,7 @@ class CloudPlayTouch {
       }
       _recordRefresh(trackId, current);
     } on Object catch (e, st) {
-      _log.fine('subsonic refresh lookup failed (${e.runtimeType})');
+      _log.fine('song refresh lookup failed (${e.runtimeType})');
       if (!_disposed) onError?.call(e, st);
       return;
     } finally {
@@ -371,10 +371,10 @@ class CloudPlayTouch {
       if (_disposed) return;
       await refreshTrack(trackId);
     } on SourceError catch (e, st) {
-      _log.fine('subsonic song refresh failed (${e.kind.name})');
+      _log.fine('song refresh failed (${e.kind.name})');
       if (!_disposed) onError?.call(e, st);
     } on Object catch (e, st) {
-      _log.fine('subsonic song refresh failed (${e.runtimeType})');
+      _log.fine('song refresh failed (${e.runtimeType})');
       if (!_disposed) onError?.call(e, st);
     } finally {
       _inFlightTracks.remove(trackId);
@@ -416,8 +416,7 @@ final cloudPlayTouchProvider = Provider<CloudPlayTouch>((ref) {
     traitsOf: traitsOf,
     // Metadata 401 stays on the metadata path so active playback sessions are
     // never invalidated by a background getSong failure.
-    reportAuthFailed: (_) async =>
-        _log.fine('subsonic song refresh auth failed'),
+    reportAuthFailed: (_) async => _log.fine('song refresh auth failed'),
     covers: covers,
     readRules: () =>
         ref.mounted ? ref.read(currentReadRulesProvider) : LibraryReadRules(),
