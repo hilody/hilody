@@ -12,12 +12,20 @@ ResultKind resultKindOf(OnlineCardKind kind) => switch (kind) {
 };
 
 /// The source's filter (its input) for each kind, read from an unfiltered
-/// answer: a section that names one of the page's filters and holds one kind
-/// of card only says what that filter returns. Filter names are never guessed
-/// at. The first filter of a kind wins; the others stay the source's own.
+/// answer. A filter that declares its kind comes first. For the other kinds, a
+/// section that names one of the undeclared filters and holds one kind of card
+/// only says what that filter returns. Filter names are never guessed at. The
+/// first filter of a kind wins; the others stay the source's own.
 Map<ResultKind, String> kindFilters(OnlinePage page) {
-  final inputs = {for (final f in page.filters) f.input};
   final found = <ResultKind, String>{};
+  final declared = <String>{};
+  for (final f in page.filters) {
+    final kind = f.kind;
+    if (kind == null) continue;
+    declared.add(f.input);
+    found.putIfAbsent(resultKindOf(kind), () => f.input);
+  }
+  final inputs = {for (final f in page.filters) f.input}.difference(declared);
   for (final s in page.sections) {
     final input = s.moreFilter;
     if (input == null || !inputs.contains(input) || s.cards.isEmpty) continue;

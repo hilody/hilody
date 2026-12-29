@@ -180,6 +180,37 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('declared filters give their chips before any card of them', (
+    tester,
+  ) async {
+    final page = await _open(
+      tester,
+      firstResults(
+        OnlinePage(
+          filters: const [
+            PageFilter(
+              title: 'Sets',
+              input: 'sets',
+              kind: OnlineCardKind.playlist,
+            ),
+            PageFilter(
+              title: 'Creators',
+              input: 'users',
+              kind: OnlineCardKind.artist,
+            ),
+          ],
+          sections: [PageSection(layout: SectionLayout.list, cards: songs(3))],
+        ),
+      ),
+    );
+    final labels = tester
+        .widgetList<KChip>(find.byType(KChip))
+        .map((c) => (c.label as Text).data);
+    expect(labels, ['Tất cả', 'Bài hát', 'Nghệ sĩ', 'Playlist']);
+    await _tap(tester, 'Nghệ sĩ');
+    expect(page.fakes.keys, ['users']);
+  });
+
   testWidgets('the chip line starts at the heading edge on a wide surface', (
     tester,
   ) async {

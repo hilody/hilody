@@ -30,19 +30,17 @@ String? cleanedText(Object? value, int max) {
   return text;
 }
 
+/// The kind a plugin names, or null when [raw] names none.
+OnlineCardKind? namedKind(Object? raw) =>
+    OnlineCardKind.values.asNameMap()[raw];
+
 /// The card, or the fixed reason it is dropped. Optional fields that break a
 /// rule read as absent; they never drop the card.
 (OnlineCard?, String?) readCard(Object? raw, {CardRef? fallbackAlbum}) {
   if (raw is! Map) return (null, 'card must be an object');
-  final OnlineCardKind kind;
   final rawKind = raw['kind'];
-  if (rawKind == null) {
-    kind = OnlineCardKind.track;
-  } else {
-    final match = OnlineCardKind.values.where((k) => k.name == rawKind);
-    if (match.isEmpty) return (null, 'unknown kind');
-    kind = match.first;
-  }
+  final kind = rawKind == null ? OnlineCardKind.track : namedKind(rawKind);
+  if (kind == null) return (null, 'unknown kind');
   final id = raw['id'];
   final problem = idProblem(id);
   if (problem != null) return (null, problem);

@@ -265,11 +265,13 @@ tiles, top result, menus).
   checks `checkPastedLink`, runs `metadata.regexp` in a killed isolate
   (`matchLinkPattern`: 100 ms match, 2 s spawn), and calls `resolve`.
 - **Results by kind (`domain/results/`, `ui/results/`):** chips are the app's
-  kinds (songs, albums, artists, playlists; only those the source has), then
+  kinds (songs, albums, artists, playlists; only those the source has cards or
+  a filter for), then
   the source's filters that stand for no kind. `kindFilters` maps a filter to a
-  kind only from the unfiltered answer: a section whose `more.filter` is a
-  declared filter and whose cards are all of one kind (names are never guessed;
-  the first filter of a kind wins). "Tất cả" shows the top result (not repeated
+  kind only from the unfiltered answer: first the filters that declare `kind`,
+  then, for the undeclared ones, a section whose `more.filter` is that filter
+  and whose cards are all of one kind (names are never guessed; the first
+  filter of a kind wins). "Tất cả" shows the top result (not repeated
   below), 5 songs and one shelf per other kind, and never pages. A kind chip
   shows the cards already seen first (`chipCards`) and appends its filter's
   answer, asked through `onlineFilteredSearchProvider((SearchKey, filter))`;

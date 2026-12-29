@@ -236,6 +236,69 @@ void main() {
     expect(kindFilters(page('other', ['album'])), isEmpty);
   });
 
+  /// Filters as (input, declared kind); one part of [cards] naming [more].
+  OnlinePage declared(
+    List<(String, String?)> filters, {
+    String cards = 'track',
+    String? more,
+  }) => readSearchOutput(
+    jsonEncode({
+      'filters': [
+        for (final (input, kind) in filters)
+          {'title': input, 'input': input, 'kind': ?kind},
+      ],
+      'sections': [
+        {
+          'items': [
+            {'kind': cards, 'id': '1', 'title': 'Starboy'},
+          ],
+          if (more != null) 'more': {'filter': more},
+        },
+      ],
+    }),
+  ).page;
+
+  test('a declared kind needs no part, and gets its chip without cards', () {
+    final page = declared([('p', 'playlist'), ('u', 'artist')]);
+    expect(kindFilters(page), {_playlists: 'p', _artists: 'u'});
+    expect(resultChips(firstResults(page)), [
+      (kind: _songs, input: null),
+      (kind: _artists, input: null),
+      (kind: _playlists, input: null),
+    ]);
+  });
+
+  test('the first filter of a declared kind wins', () {
+    final page = declared([('songs', 'track'), ('videos', 'track')]);
+    expect(kindFilters(page), {_songs: 'songs'});
+    expect(resultChips(firstResults(page)).last, (kind: null, input: 'videos'));
+  });
+
+  test('a declared kind beats the filter a part names', () {
+    final page = declared(
+      [('old', null), ('new', 'album')],
+      cards: 'album',
+      more: 'old',
+    );
+    expect(kindFilters(page), {_albums: 'new'});
+  });
+
+  test('a filter declared as one kind is not read as another', () {
+    // The second filter of a kind holds no kind yet: still not the albums'.
+    final page = declared(
+      [('songs', 'track'), ('videos', 'track')],
+      cards: 'album',
+      more: 'videos',
+    );
+    expect(kindFilters(page), {_songs: 'songs'});
+  });
+
+  test('an unknown kind leaves the filter a chip of its own', () {
+    final page = declared([('r', 'radio')]);
+    expect(kindFilters(page), isEmpty);
+    expect(resultChips(firstResults(page)).last, (kind: null, input: 'r'));
+  });
+
   test('a later page keeps the filters read from the first', () {
     final first = firstResults(
       OnlinePage(

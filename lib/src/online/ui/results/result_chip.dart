@@ -7,11 +7,13 @@ import '../states/first_page_states.dart' show showsResultsHeading;
 /// input. Null stands for "Tất cả".
 typedef ResultChip = ({ResultKind? kind, String? input});
 
-/// The chips after "Tất cả": the kinds the source has, then its filters that
-/// stand for no kind.
+/// The chips after "Tất cả": the kinds the source has cards or a filter for,
+/// then its filters that stand for no kind.
 List<ResultChip> resultChips(SearchResults results) => [
   for (final kind in ResultKind.values)
-    if (chipCards(kind, results.sections).isNotEmpty) (kind: kind, input: null),
+    if (results.kindFilters.containsKey(kind) ||
+        chipCards(kind, results.sections).isNotEmpty)
+      (kind: kind, input: null),
   for (final f in results.filters)
     if (!results.kindFilters.containsValue(f.input))
       (kind: null, input: f.input),
