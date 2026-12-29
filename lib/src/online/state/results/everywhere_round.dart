@@ -39,8 +39,10 @@ class EverywhereRound {
     if (_timer == null) return;
     _timer?.cancel();
     _timer = null;
-    final left = _left - clock.now().difference(_since!);
-    _left = left.isNegative ? Duration.zero : left;
+    // A wall clock set back must not lengthen the wait.
+    final spent = clock.now().difference(_since!);
+    if (spent.isNegative) return;
+    _left = spent < _left ? _left - spent : Duration.zero;
   }
 
   void lock() {
