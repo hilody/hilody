@@ -11,6 +11,8 @@ import 'package:hilody/src/online/domain/results/search_hit.dart';
 import 'package:hilody/src/online/domain/results/search_place.dart';
 import 'package:hilody/src/online/domain/source/source_list.dart';
 import 'package:hilody/src/online/state/results/everywhere_provider.dart';
+import 'package:hilody/src/online/state/search/online_search_controller.dart';
+import 'package:hilody/src/online/state/search/online_search_state.dart';
 import 'package:hilody/src/online/state/source/playing_sources_provider.dart';
 import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 
@@ -151,10 +153,15 @@ class World {
   }
 
   Future<void> answer(String ask, RunOutcome outcome) async {
-    final gate = _gates.remove('$query/$ask') ?? Completer<RunOutcome>();
-    gate.complete(outcome);
+    complete(ask, outcome);
     await wait();
   }
+
+  /// [answer] without a frame: several of them land together.
+  void complete(String ask, RunOutcome outcome) =>
+      (_gates.remove('$query/$ask') ?? Completer<RunOutcome>()).complete(
+        outcome,
+      );
 
   List<String> rows([ResultKind kind = ResultKind.songs]) => [
     for (final hit in view.parts[kind] ?? const <SearchHit?>[])
@@ -336,6 +343,27 @@ void main() {
     await w.wait();
     expect(w.view.places.first.state, PlaceState.done);
     expect(w.rows(ResultKind.albums), ['A1']);
+    await w.end();
+  });
+
+  testWidgets('a source with a kept answer is asked its filter too', (
+    tester,
+  ) async {
+    final ids = [for (var i = 0; i < 7; i++) 's$i'];
+    final w = World(tester, ids);
+    final kept = w.container.listen(
+      onlineSourceSearchProvider((installId: 's6', query: 'q')),
+      (_, _) {},
+    );
+    await w.answer('s6', page(songs: ['1'], filters: ['track']));
+    expect(kept.read(), isA<SearchResults>());
+    await w.open();
+    w.search.select(ResultKind.songs);
+    for (final id in ids.take(everywhereMaxRuns)) {
+      w.complete(id, page(songs: ['1']));
+    }
+    await w.wait();
+    expect(w.asked, contains('q/s6/track'));
     await w.end();
   });
 

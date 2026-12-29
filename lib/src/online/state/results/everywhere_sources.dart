@@ -98,7 +98,8 @@ class EverywhereSources {
         _provider(ask),
         (_, _) => _changed(),
       );
-      if (_loading(sub.read())) running++;
+      // A kept answer sends no event, and its filters are not asked yet.
+      _loading(sub.read()) ? running++ : _changed();
     }
     for (final ask in _waiting.keys.toList()) {
       if (running >= everywhereMaxRuns) break;
