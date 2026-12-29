@@ -145,7 +145,6 @@ class World {
               adapter: _cloudBrowse,
               registry: folders ? thirdCloudRegistry(scans: true) : null,
             ),
-            cloudSearchUnlockedOverride(streaming ?? ValueNotifier(true)),
             if (locked) cloudLockOverride(ValueNotifier(true)),
           ];
     for (final id in sources) {
@@ -166,6 +165,8 @@ class World {
       runner,
       overrides: [
         ...?cloudOverrides,
+        // Also with no cloud: the pins count only past the Free limit.
+        cloudSearchUnlockedOverride(streaming ?? ValueNotifier(true)),
         _listProvider.overrideWith(
           () => _SourceList(
             list ?? AsyncData([for (final id in sources) source(id)]),
