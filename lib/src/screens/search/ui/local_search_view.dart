@@ -219,14 +219,9 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
     }
     if (query.isEmpty) return;
     recordSearch(ref, q);
+    final search = ref.read(everywhereProvider(query).notifier);
     // A search starts on "Tất cả", also one whose results are still kept.
-    final search = ref.read(everywhereProvider(query).notifier)..select(null);
-    // Sent again: what failed tries again.
-    if (query == _sent) {
-      for (final p in ref.read(everywhereProvider(query)).places) {
-        if (p.state == PlaceState.failed) search.retry(p.place);
-      }
-    }
+    query == _sent ? search.resubmit() : search.select(null);
     _apply(q);
     setState(() => _sent = query);
   }

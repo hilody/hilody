@@ -308,6 +308,41 @@ class World {
 }
 
 void main() {
+  testWidgets('sent again, the lists get a new order from the answers there '
+      'are', (tester) async {
+    final w = World(tester, ['a', 'b'], library: [1]);
+    await w.open();
+    await w.answer('a', failed);
+    await w.answer('b', page(songs: ['1', '2']));
+    expect(w.rows(), ['L1', 'b:1', 'b:2']);
+    // The retry of the line keeps what is shown where it is.
+    w.search.retry(const PluginPlace('a'));
+    await w.wait();
+    await w.answer('a', page(songs: ['1']));
+    expect(w.rows(), ['L1', 'b:1', 'b:2', 'a:1']);
+
+    w.search.resubmit();
+    await w.wait();
+    expect(w.rows(), ['L1', 'a:1', 'b:1', 'b:2']);
+    expect(w.asked, ['q/a', 'q/b', 'q/a']);
+    await w.end();
+  });
+
+  testWidgets('sent again, a source that failed is asked again', (
+    tester,
+  ) async {
+    final w = World(tester, ['a', 'b'], library: [1]);
+    await w.open();
+    await w.answer('a', failed);
+    await w.answer('b', page(songs: ['1']));
+    w.search.resubmit();
+    await w.wait();
+    expect(w.asked, ['q/a', 'q/b', 'q/a']);
+    await w.answer('a', page(songs: ['1']));
+    expect(w.rows(), ['L1', 'a:1', 'b:1']);
+    await w.end();
+  });
+
   testWidgets('cloud accounts follow the sources in the order of places', (
     tester,
   ) async {

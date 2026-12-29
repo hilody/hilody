@@ -203,6 +203,21 @@ class EverywhereSearch extends Notifier<EverywhereView> {
     _refresh();
   }
 
+  /// The same query sent again: what failed is asked again and every list gets
+  /// a new order from the answers there are, so a place retried earlier is no
+  /// longer behind the others. [retry] keeps the order.
+  void resubmit() {
+    select(null);
+    for (final p in state.places) {
+      if (p.state == PlaceState.failed) retry(p.place);
+    }
+    _stopClocks();
+    _rounds
+      ..clear()
+      ..[null] = EverywhereRound();
+    _refresh();
+  }
+
   /// Marks the source rows just played.
   void recordPlayed(Map<HitKey, TrackId> ids) {
     if (!ref.mounted) return;
