@@ -339,7 +339,7 @@ void main() {
       expect(find.text('Blinding Lights'), findsOneWidget);
       expect(
         tester.getTopLeft(find.text(title)).dy,
-        lessThan(tester.getTopLeft(find.text('Top result')).dy),
+        lessThan(tester.getTopLeft(find.text('Blinding Lights')).dy),
       );
       // At the end of the list the footer repeats the countdown (the strip
       // on top has scrolled out of the built range): same title, same end.

@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/domain/contract/online_page.dart';
@@ -8,13 +10,15 @@ import 'package:hilody/src/online/state/search/online_search_controller.dart';
 import 'package:hilody/src/online/state/search/online_search_state.dart';
 import 'package:hilody/src/online/state/search/page_merge.dart';
 import 'package:hilody/src/online/ui/rows/online_card_tile.dart';
+import 'package:hilody/src/online/ui/states/shelf_skeleton_row.dart';
 import 'package:hilody/src/online/ui/search/online_locations.dart';
-import 'package:hilody/src/online/ui/search/results_chips.dart';
+import 'package:hilody/src/online/ui/results/results_chips.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody/src/online/ui/rows/online_card_row.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../screens/plugins/support/page_fixtures.dart';
 import 'online_ui_support.dart';
 import 'results_test_support.dart';
 
@@ -24,7 +28,7 @@ const _filters = [
 ];
 
 /// Default answer shaped like YouTube's: top result, a list with its own
-/// chip (8 rows), a shelf.
+/// filter (8 rows), a shelf with its own.
 SearchResults _defaultView({List<PageFilter> filters = _filters}) =>
     firstResults(
       OnlinePage(
@@ -45,11 +49,42 @@ SearchResults _defaultView({List<PageFilter> filters = _filters}) =>
             title: 'Mixes',
             layout: SectionLayout.shelf,
             cards: [playlistCard],
+            moreFilter: 'playlists',
           ),
         ],
         next: 'n1',
       ),
     );
+
+OnlineCard _playlist(String id, String title) =>
+    OnlineCard(kind: OnlineCardKind.playlist, id: id, title: title);
+
+/// A source with an album shelf and no filter for it; its songs always have
+/// a next page.
+SearchResults _noFilterView({int rows = 3}) => firstResults(
+  OnlinePage(
+    sections: [
+      PageSection(layout: SectionLayout.list, cards: songs(rows)),
+      const PageSection(layout: SectionLayout.shelf, cards: [albumCard]),
+    ],
+    next: 'n1',
+  ),
+);
+
+/// The chip line's own [label]: a part of "Tất cả" has the same title.
+Finder _chip(String label) =>
+    find.descendant(of: find.byType(ResultsChips), matching: find.text(label));
+
+void _tall(WidgetTester tester) =>
+    tester.view.physicalSize = const Size(412, 4000);
+
+/// [_defaultView] with one filter that stands for no kind.
+SearchResults _ownView() => _defaultView(
+  filters: const [
+    ..._filters,
+    PageFilter(title: 'Radio', input: 'radio'),
+  ],
+);
 
 SearchResults _gridView() => firstResults(
   OnlinePage(
@@ -110,30 +145,70 @@ Future<_Page> _open(
 Matcher get _selected => isSemantics(isSelected: true);
 
 void _expectChip(WidgetTester tester, String label, {required bool on}) {
-  final node = tester.getSemantics(find.text(label));
+  final node = tester.getSemantics(_chip(label));
   expect(node, on ? _selected : isNot(_selected));
 }
 
 Future<void> _tap(WidgetTester tester, String text) async {
   // The test font is wide: the chip line may scroll sideways.
-  await tester.ensureVisible(find.text(text));
+  await tester.ensureVisible(_chip(text));
   await tester.pumpAndSettle();
-  await tester.tap(find.text(text));
+  await tester.tap(_chip(text));
   await tester.pumpAndSettle();
 }
 
 void main() {
-  testWidgets('chips come from the default answer, Tất cả chosen first', (
+  testWidgets('kind chips under the app names, then the source filters', (
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
-    await _open(tester, _defaultView());
-    expect(find.byType(ResultsChips), findsOneWidget);
-    expect(find.text('Songs & Videos'), findsOneWidget);
-    expect(find.text('Playlists'), findsOneWidget);
+    await _open(
+      tester,
+      _defaultView(
+        filters: const [
+          PageFilter(title: 'Rock', input: 'rock'),
+          ..._filters,
+        ],
+      ),
+    );
+    final labels = tester
+        .widgetList<KChip>(find.byType(KChip))
+        .map((c) => (c.label as Text).data);
+    expect(labels, ['Tất cả', 'Bài hát', 'Playlist', 'Rock']);
     _expectChip(tester, 'Tất cả', on: true);
-    _expectChip(tester, 'Playlists', on: false);
+    _expectChip(tester, 'Playlist', on: false);
     semantics.dispose();
+  });
+
+  testWidgets('declared filters give their chips before any card of them', (
+    tester,
+  ) async {
+    final page = await _open(
+      tester,
+      firstResults(
+        OnlinePage(
+          filters: const [
+            PageFilter(
+              title: 'Sets',
+              input: 'sets',
+              kind: OnlineCardKind.playlist,
+            ),
+            PageFilter(
+              title: 'Creators',
+              input: 'users',
+              kind: OnlineCardKind.artist,
+            ),
+          ],
+          sections: [PageSection(layout: SectionLayout.list, cards: songs(3))],
+        ),
+      ),
+    );
+    final labels = tester
+        .widgetList<KChip>(find.byType(KChip))
+        .map((c) => (c.label as Text).data);
+    expect(labels, ['Tất cả', 'Bài hát', 'Nghệ sĩ', 'Playlist']);
+    await _tap(tester, 'Nghệ sĩ');
+    expect(page.fakes.keys, ['users']);
   });
 
   testWidgets('the chip line starts at the heading edge on a wide surface', (
@@ -147,7 +222,7 @@ void main() {
       overrides: resultsOverrides(FakePlay()),
     );
     final heading = tester.getTopLeft(find.textContaining('Kết quả cho')).dx;
-    final first = tester.getTopLeft(find.text('Tất cả')).dx;
+    final first = tester.getTopLeft(_chip('Tất cả')).dx;
     // The chip has inner padding: compare the chip's own box.
     final chipBox = tester.getTopLeft(
       find.ancestor(of: find.text('Tất cả'), matching: find.byType(KChip)),
@@ -156,25 +231,244 @@ void main() {
     expect(first, greaterThan(heading));
   });
 
-  testWidgets('no chips when the answer has no filters', (tester) async {
+  testWidgets('a source without filters still gets the chips of its kinds', (
+    tester,
+  ) async {
     await _open(tester, resultsOf());
-    expect(find.byType(ResultsChips), findsNothing);
-    expect(find.text('Tất cả'), findsNothing);
+    final labels = tester
+        .widgetList<KChip>(find.byType(KChip))
+        .map((c) => (c.label as Text).data);
+    expect(labels, ['Tất cả', 'Bài hát', 'Album', 'Nghệ sĩ', 'Playlist']);
   });
 
-  testWidgets('a list without a matching chip shows every row', (tester) async {
-    await _open(tester, resultsOf(rows: 8));
-    tester.view.physicalSize = const Size(412, 4000);
-    await tester.pumpAndSettle();
-    expect(find.byType(OnlineCardRow), findsNWidgets(8));
-    // Only the Mixes shelf has a ›; the list has none.
-    expect(iconButton(KIcons.chevronRight), findsOneWidget);
-  });
-
-  testWidgets('the list of a chip shows 5 rows and a › that picks the chip', (
+  testWidgets('Tất cả cuts songs to 5 and each › picks the chip', (
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
+    final page = await _open(tester, _defaultView());
+    _tall(tester);
+    await tester.pumpAndSettle();
+    expect(find.byType(OnlineCardRow), findsNWidgets(5));
+    // The plugin's titles give way to the app's.
+    expect(find.text('Songs'), findsNothing);
+    expect(find.text('Mixes'), findsNothing);
+    expect(find.bySemanticsLabel('Chỉ bài hát'), findsOneWidget);
+    expect(find.bySemanticsLabel('Chỉ playlist'), findsOneWidget);
+    // Nothing on "Tất cả" asks for more.
+    expect(page.search.loads, 0);
+    expect(page.fakes, isEmpty);
+    await tester.tap(find.bySemanticsLabel('Chỉ bài hát'));
+    await tester.pumpAndSettle();
+    _expectChip(tester, 'Bài hát', on: true);
+    _expectChip(tester, 'Tất cả', on: false);
+    expect(page.fakes.keys, ['videos']);
+    semantics.dispose();
+  });
+
+  testWidgets('a kind chip keeps what was seen on top and adds under it', (
+    tester,
+  ) async {
+    final page = await _open(tester, _defaultView());
+    await _tap(tester, 'Playlist');
+    // At once, with the filter still loading under it.
+    expect(page.fakes['playlists']!.state, isA<SearchLoading>());
+    expect(find.text("Today's Top Hits"), findsOneWidget);
+    expect(find.byType(ShelfSkeletonRow), findsOneWidget);
+    page.fakes['playlists']!.emit(
+      firstResults(
+        OnlinePage(
+          sections: [
+            PageSection(
+              layout: SectionLayout.list,
+              cards: [_playlist('new', 'Mint'), playlistCard],
+            ),
+          ],
+        ),
+        oneKind: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(ShelfSkeletonRow), findsNothing);
+    final titles = tester
+        .widgetList<OnlineCardTile>(find.byType(OnlineCardTile))
+        .map((t) => t.card.title);
+    expect(titles, ["Today's Top Hits", 'Mint']);
+  });
+
+  testWidgets('back on Tất cả nothing changed and nothing runs again', (
+    tester,
+  ) async {
+    final page = await _open(tester, _defaultView());
+    await _tap(tester, 'Playlist');
+    await _tap(tester, 'Tất cả');
+    expect(find.text('Kết quả hàng đầu'), findsOneWidget);
+    expect(find.text('Top result'), findsNothing);
+    expect(find.byType(OnlineCardRow), findsWidgets);
+    expect((page.search.loads, page.search.retries), (0, 0));
+    final filtered = page.fakes['playlists']!;
+    expect((filtered.loads, filtered.retries), (0, 0));
+    expect((page.search.buildCount, filtered.buildCount), (1, 1));
+  });
+
+  // Offline drops the heading of a page with nothing seen; this one has cards.
+  for (final kind in [OnlineFailureKind.server, OnlineFailureKind.network]) {
+    testWidgets('a filter failed by ${kind.name} keeps what was seen and '
+        'retries that search', (tester) async {
+      final page = await _open(
+        tester,
+        _defaultView(),
+        chips: {'playlists': SearchFailed(OnlineFailure(kind))},
+      );
+      await _tap(tester, 'Playlist');
+      expect(find.text("Today's Top Hits"), findsOneWidget);
+      expect(find.textContaining('Kết quả cho'), findsOneWidget);
+      expect(find.byType(ResultsChips), findsOneWidget);
+      await tester.tap(find.text('Thử lại'));
+      expect(page.fakes['playlists']!.retries, 1);
+      expect(page.search.retries, 0);
+    });
+  }
+
+  testWidgets('offline on a chip with no card yet still leads back to Tất cả', (
+    tester,
+  ) async {
+    final page = await _open(
+      tester,
+      firstResults(
+        OnlinePage(
+          sections: [
+            PageSection(layout: SectionLayout.list, cards: [song('a', 'One')]),
+          ],
+          filters: const [
+            PageFilter(
+              title: 'Artists',
+              input: 'users',
+              kind: OnlineCardKind.artist,
+            ),
+          ],
+        ),
+        oneKind: false,
+      ),
+      chips: const {
+        'users': SearchFailed(OnlineFailure(OnlineFailureKind.network)),
+      },
+    );
+    await _tap(tester, 'Nghệ sĩ');
+    expect(find.text('Thử lại'), findsOneWidget);
+    await _tap(tester, 'Tất cả');
+    expect(find.text('One'), findsOneWidget);
+    expect(page.search.retries, 0);
+  });
+
+  testWidgets('a kind without a filter pages only when the user scrolls', (
+    tester,
+  ) async {
+    final page = await _open(tester, _noFilterView());
+    await _tap(tester, 'Album');
+    expect(find.text('After Hours'), findsOneWidget);
+    // Rebuilds, and the page it may get, ask for nothing.
+    page.search.emit(_noFilterView(rows: 4));
+    await tester.pumpAndSettle();
+    page.search.emit(_noFilterView());
+    await tester.pumpAndSettle();
+    expect(page.search.loads, 0);
+    expect(find.text('Đang tải thêm…'), findsNothing);
+    expect(page.fakes, isEmpty);
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -200));
+    await tester.pumpAndSettle();
+    expect(page.search.loads, 1);
+  });
+
+  testWidgets('a kind without a filter pages once for each scroll to the end, '
+      'however it is made', (tester) async {
+    final page = await _open(tester, _noFilterView(rows: 30));
+    await _tap(tester, 'Bài hát');
+    final list = find.byType(CustomScrollView);
+    final controller = tester.widget<CustomScrollView>(list).controller!;
+    var loads = 0;
+    // The page asked for arrives, adding nothing.
+    Future<void> arrive() async {
+      page.search.emit(_noFilterView(rows: 30));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> expectOneMore() async {
+      await tester.pumpAndSettle();
+      expect(page.search.loads, ++loads);
+    }
+
+    // One long drag from the top.
+    await tester.drag(list, const Offset(0, -5000));
+    await expectOneMore();
+    expect(find.text('Đang tải thêm…'), findsOneWidget);
+    await arrive();
+    tester.view.physicalSize = const Size(412, 900);
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(412, 800);
+    await tester.pumpAndSettle();
+    expect(page.search.loads, loads);
+
+    // A wheel, coming down from above and then turned again at the end.
+    final mouse = TestPointer(2, PointerDeviceKind.mouse)
+      ..hover(tester.getCenter(list));
+    Future<void> wheel(double dy) async {
+      await tester.sendEventToBinding(mouse.scroll(Offset(0, dy)));
+      await tester.pumpAndSettle();
+    }
+
+    await wheel(-2000);
+    expect(page.search.loads, loads);
+    await wheel(5000);
+    await expectOneMore();
+    await arrive();
+    await wheel(100);
+    await expectOneMore();
+    await arrive();
+
+    // A page key.
+    controller.jumpTo(controller.position.maxScrollExtent - 900);
+    await tester.pumpAndSettle();
+    expect(page.search.loads, loads);
+    final inRow = find.descendant(
+      of: find.byType(OnlineCardRow).last,
+      matching: find.byType(Text),
+    );
+    Focus.of(tester.element(inRow.first)).requestFocus();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+    await expectOneMore();
+  });
+
+  testWidgets('a page that lands while the finger is down starts no second '
+      'one', (tester) async {
+    final page = await _open(tester, _noFilterView(rows: 30));
+    await _tap(tester, 'Bài hát');
+    final list = find.byType(CustomScrollView);
+    final position = tester.widget<CustomScrollView>(list).controller!.position;
+    // Moving near the end asks once; that page arrives before the finger.
+    position.jumpTo(position.maxScrollExtent - 300);
+    await tester.pumpAndSettle();
+    expect(page.search.loads, 1);
+    page.search.emit(_noFilterView(rows: 30));
+    await tester.pumpAndSettle();
+    final finger = await tester.startGesture(tester.getCenter(list));
+    // The first move only wins the gesture, it scrolls nothing.
+    await finger.moveBy(const Offset(0, -30));
+    await finger.moveBy(const Offset(0, -60));
+    await tester.pump();
+    expect(page.search.loads, 2);
+    page.search.emit(_noFilterView(rows: 30));
+    await tester.pump();
+    await finger.moveBy(const Offset(0, -60));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(page.search.loads, 2);
+  });
+
+  testWidgets('a filter that answers other kinds too pages only by scroll', (
+    tester,
+  ) async {
     final page = await _open(
       tester,
       _defaultView(),
@@ -182,86 +476,141 @@ void main() {
         'videos': firstResults(
           OnlinePage(
             sections: [
-              PageSection(layout: SectionLayout.list, cards: songs(8)),
+              PageSection(
+                layout: SectionLayout.list,
+                cards: [...songs(2), playlistCard],
+              ),
             ],
+            next: 'v2',
           ),
           oneKind: true,
         ),
       },
     );
-    expect(find.byType(OnlineCardRow), findsNWidgets(5));
-    // The › that picks a chip says so, not "see all".
-    expect(find.bySemanticsLabel('Chỉ songs & videos'), findsOneWidget);
-    expect(find.bySemanticsLabel('Chỉ bài hát'), findsNothing);
-    expect(find.bySemanticsLabel('Xem tất cả: Songs'), findsNothing);
-    // The paging section is cut on screen: it does not page.
-    expect(
-      (page.harness.container.read(
-        onlineSourceSearchProvider(searchKey),
-      ) as SearchResults).next,
-      isNull,
-    );
-    await tester.tap(iconButton(KIcons.chevronRight));
+    _tall(tester);
+    await _tap(tester, 'Bài hát');
+    // Its pages may never lengthen the list: none is asked for on its own.
+    expect(page.fakes['videos']!.loads, 0);
+    expect(find.text('Đang tải thêm…'), findsNothing);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -200));
     await tester.pumpAndSettle();
-    _expectChip(tester, 'Songs & Videos', on: true);
-    _expectChip(tester, 'Tất cả', on: false);
-    expect(page.fakes.keys, ['videos']);
-    expect(find.byType(OnlineCardRow), findsNWidgets(8));
-    semantics.dispose();
+    expect(page.fakes['videos']!.loads, 1);
   });
 
-  testWidgets('a shelf with a chip filter: › picks that chip', (tester) async {
-    final semantics = tester.ensureSemantics();
-    final view = firstResults(
-      OnlinePage(
-        filters: _filters,
-        sections: [
-          PageSection(
-            title: 'Playlists',
-            layout: SectionLayout.shelf,
-            cards: [playlistCard, albumCard],
-            moreFilter: 'playlists',
-          ),
-        ],
-      ),
-    );
-    await _open(tester, view, chips: {'playlists': _gridView()});
-    expect(find.bySemanticsLabel('Chỉ playlists'), findsOneWidget);
-    expect(find.bySemanticsLabel('Xem tất cả: Playlists'), findsNothing);
-    await tester.tap(iconButton(KIcons.chevronRight));
-    await tester.pumpAndSettle();
-    _expectChip(tester, 'Playlists', on: true);
-    _expectChip(tester, 'Tất cả', on: false);
-    semantics.dispose();
-  });
-
-  testWidgets('a chip with only cards of other kinds shows a grid', (
+  testWidgets('a very long source name fits a narrow phone at 200 % text', (
     tester,
   ) async {
+    final name = 'Nguồn nhạc ' * 20;
+    await pumpOnline(
+      tester,
+      location: resultsLocation,
+      width: 320,
+      textScale: 2,
+      plugin: AsyncData(pageRow(name: name, kind: 'streaming')),
+      search: FakeSearch(_defaultView(), searchKey),
+      overrides: [
+        ...resultsOverrides(FakePlay()),
+        onlineFilteredSearchProvider.overrideWith2(
+          (k) => FakeSearch(
+            const SearchFailed(OnlineFailure(OnlineFailureKind.server)),
+            k.search,
+            k.filter,
+          ),
+        ),
+      ],
+    );
+    expect(tester.takeException(), isNull);
+    // The failure band under the seen cards names the source.
+    await _tap(tester, 'Playlist');
+    await tester.scrollUntilVisible(
+      find.text('Thử lại'),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(find.textContaining(name.trim()), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the songs chip plays the rows on screen', (tester) async {
     final page = await _open(
       tester,
       _defaultView(),
-      chips: {'playlists': _gridView()},
+      chips: {
+        'videos': firstResults(
+          OnlinePage(
+            sections: [
+              PageSection(
+                layout: SectionLayout.list,
+                cards: [song('new', 'Levitating'), ...songs(2)],
+              ),
+            ],
+            next: 'v2',
+          ),
+          oneKind: true,
+        ),
+      },
     );
-    await _tap(tester, 'Playlists');
-    expect(page.fakes.keys, ['playlists']);
+    await _tap(tester, 'Bài hát');
+    _tall(tester);
+    await tester.pumpAndSettle();
+    // The top card, the 8 seen rows, then the one new row.
+    expect(find.text('10+ bài'), findsOneWidget);
+    final shown = ['top', for (var i = 0; i < 8; i++) 's$i', 'new'];
+    await tester.tap(find.text('Levitating'));
+    await tester.pumpAndSettle();
+    expect(page.play.calls.last.cards.map((c) => c.id), shown);
+    expect(page.play.calls.last.tapped, 9);
+    await tester.tap(iconButton(KIcons.play));
+    await tester.pumpAndSettle();
+    expect(page.play.calls.last.cards.map((c) => c.id), shown);
+    expect(page.play.calls.last.tapped, isNull);
+    page.fakes['videos']!.emit(const SearchEmpty());
+    await tester.pumpAndSettle();
+    expect(find.text('9 bài'), findsOneWidget);
+  });
+
+  testWidgets('1000 songs at 200 % text build', (tester) async {
+    await pumpOnline(
+      tester,
+      location: resultsLocation,
+      textScale: 2,
+      search: FakeSearch(_noFilterView(rows: 1000), searchKey),
+      overrides: resultsOverrides(FakePlay()),
+    );
+    await _tap(tester, 'Bài hát');
+    // At the row cap the list is over: the exact count.
+    expect(find.textContaining(RegExp(r'^1.?000 bài$')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a source filter with other kinds of cards shows a grid', (
+    tester,
+  ) async {
+    final page = await _open(tester, _ownView(), chips: {'radio': _gridView()});
+    await _tap(tester, 'Radio');
+    expect(page.fakes.keys, ['radio']);
     expect(find.byType(OnlineCardTile), findsNWidgets(4));
     expect(find.byType(OnlineCardRow), findsNothing);
     // One-kind view: no section title.
     expect(find.text('Songs'), findsNothing);
-    expect(find.text('Top result'), findsNothing);
+    expect(find.text('Kết quả hàng đầu'), findsNothing);
   });
 
   testWidgets('chips stay while a chip loads, fails or has no result', (
     tester,
   ) async {
-    final page = await _open(tester, _defaultView());
-    await _tap(tester, 'Playlists');
-    expect(page.fakes['playlists']!.state, isA<SearchLoading>());
+    final page = await _open(tester, _ownView());
+    await _tap(tester, 'Radio');
+    expect(page.fakes['radio']!.state, isA<SearchLoading>());
     expect(find.byType(ResultsChips), findsOneWidget);
     expect(find.textContaining('Kết quả cho'), findsOneWidget);
 
-    page.fakes['playlists']!.emit(const SearchEmpty());
+    page.fakes['radio']!.emit(const SearchEmpty());
     await tester.pumpAndSettle();
     expect(find.byType(ResultsChips), findsOneWidget);
     expect(find.textContaining('không có kết quả'), findsOneWidget);
@@ -271,7 +620,7 @@ void main() {
       findsNothing,
     );
 
-    page.fakes['playlists']!.emit(
+    page.fakes['radio']!.emit(
       const SearchFailed(OnlineFailure(OnlineFailureKind.server)),
     );
     await tester.pumpAndSettle();
@@ -279,12 +628,8 @@ void main() {
   });
 
   testWidgets('a late answer of the old chip is never shown', (tester) async {
-    final page = await _open(
-      tester,
-      _defaultView(),
-      chips: {'playlists': _gridView()},
-    );
-    await _tap(tester, 'Songs & Videos');
+    final page = await _open(tester, _ownView(), chips: {'radio': _gridView()});
+    await _tap(tester, 'Bài hát');
     final old = page.fakes['videos']!;
     // Keeps the old chip's state alive: its answer arrives after the switch.
     final sub = page.harness.container.listen(
@@ -292,7 +637,7 @@ void main() {
       (_, _) {},
     );
     addTearDown(sub.close);
-    await _tap(tester, 'Playlists');
+    await _tap(tester, 'Radio');
     old.emit(
       firstResults(
         OnlinePage(
@@ -306,91 +651,83 @@ void main() {
     expect(find.byType(OnlineCardTile), findsNWidgets(4));
   });
 
-  testWidgets('choosing Tất cả again shows the default answer', (tester) async {
-    await _open(tester, _defaultView());
-    await _tap(tester, 'Playlists');
-    await _tap(tester, 'Tất cả');
-    expect(find.text('Top result'), findsOneWidget);
-    expect(find.byType(OnlineCardRow), findsNWidgets(5));
-  });
-
   testWidgets('Back from a pushed page keeps the chip and its rows', (
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
-    final page = await _open(
-      tester,
-      _defaultView(),
-      chips: {'playlists': _gridView()},
-    );
-    await _tap(tester, 'Playlists');
+    final page = await _open(tester, _ownView(), chips: {'radio': _gridView()});
+    await _tap(tester, 'Radio');
     unawaited(page.harness.router.push('/online/search/$sourceId'));
     await tester.pumpAndSettle();
     page.harness.router.pop();
     await tester.pumpAndSettle();
-    _expectChip(tester, 'Playlists', on: true);
+    _expectChip(tester, 'Radio', on: true);
     expect(find.byType(OnlineCardTile), findsNWidgets(4));
     semantics.dispose();
   });
 
-  testWidgets('a chip switched to a cached short chip jumps to the top '
-      'without loading a page mid-build', (tester) async {
-    final page = await _open(
-      tester,
-      _defaultView(),
-      chips: {
-        'videos': firstResults(
-          OnlinePage(
-            sections: [
-              PageSection(layout: SectionLayout.list, cards: songs(30)),
-            ],
+  // A short chip must not page while the page builds; only a long one shows
+  // that the jump to the top happens at all.
+  for (final count in [3, 40]) {
+    testWidgets('a chip switched to a cached chip of $count cards starts at '
+        'the top without loading a page mid-build', (tester) async {
+      final page = await _open(
+        tester,
+        _ownView(),
+        chips: {
+          'videos': firstResults(
+            OnlinePage(
+              sections: [
+                PageSection(layout: SectionLayout.list, cards: songs(30)),
+              ],
+            ),
+            oneKind: true,
           ),
-          oneKind: true,
-        ),
-        'playlists': firstResults(
-          OnlinePage(
-            sections: [
-              PageSection(
-                layout: SectionLayout.shelf,
-                cards: [
-                  for (var i = 0; i < 3; i++)
-                    OnlineCard(
-                      kind: OnlineCardKind.playlist,
-                      id: 'pl$i',
-                      title: 'Playlist $i',
-                    ),
-                ],
-              ),
-            ],
-            next: 'p2',
+          'radio': firstResults(
+            OnlinePage(
+              sections: [
+                PageSection(
+                  layout: SectionLayout.shelf,
+                  cards: [
+                    for (var i = 0; i < count; i++)
+                      OnlineCard(
+                        kind: OnlineCardKind.playlist,
+                        id: 'pl$i',
+                        title: 'Playlist $i',
+                      ),
+                  ],
+                ),
+              ],
+              next: 'p2',
+            ),
+            oneKind: true,
           ),
-          oneKind: true,
-        ),
-      },
-    );
-    // Seen before: its answer is kept when the chip is chosen again.
-    final keep = page.harness.container.listen(
-      onlineFilteredSearchProvider((search: searchKey, filter: 'playlists')),
-      (_, _) {},
-    );
-    addTearDown(keep.close);
-    await _tap(tester, 'Songs & Videos');
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -60));
-    await tester.pumpAndSettle();
-    await _tap(tester, 'Playlists');
-    expect(tester.takeException(), isNull);
-    final scroll = tester.widget<CustomScrollView>(
-      find.byType(CustomScrollView),
-    );
-    expect(scroll.controller!.offset, 0);
-  });
+        },
+      );
+      // Seen before: its answer is kept when the chip is chosen again.
+      final keep = page.harness.container.listen(
+        onlineFilteredSearchProvider((search: searchKey, filter: 'radio')),
+        (_, _) {},
+      );
+      addTearDown(keep.close);
+      await _tap(tester, 'Bài hát');
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -60));
+      await tester.pumpAndSettle();
+      await _tap(tester, 'Radio');
+      expect(tester.takeException(), isNull);
+      final scroll = tester.widget<CustomScrollView>(
+        find.byType(CustomScrollView),
+      );
+      expect(scroll.controller!.offset, 0);
+    });
+  }
 
   testWidgets('loadMore and config retry go to the chosen chip', (
     tester,
   ) async {
     final page = await _open(
       tester,
-      _defaultView(),
+      _ownView(),
       chips: {
         'videos': firstResults(
           OnlinePage(
@@ -403,7 +740,7 @@ void main() {
         ),
       },
     );
-    await _tap(tester, 'Songs & Videos');
+    await _tap(tester, 'Bài hát');
     final before = page.search.loads;
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -5000));
     await tester.pumpAndSettle();
@@ -442,17 +779,17 @@ void main() {
     );
     (h.container.read(
       onlineSourceSearchProvider(searchKey).notifier,
-    ) as FakeSearch).emit(_defaultView());
+    ) as FakeSearch).emit(_ownView());
     await tester.pumpAndSettle();
-    await _tap(tester, 'Playlists');
-    _expectChip(tester, 'Playlists', on: true);
+    await _tap(tester, 'Radio');
+    _expectChip(tester, 'Radio', on: true);
     unawaited(h.router.replace(OnlineLocations.results(sourceId, 'dua lipa')));
     await tester.pumpAndSettle();
-    expect(find.text('Playlists'), findsNothing);
+    expect(find.byType(ResultsChips), findsNothing);
     (h.container.read(
       onlineSourceSearchProvider((installId: sourceId, query: 'dua lipa'))
           .notifier,
-    ) as FakeSearch).emit(_defaultView());
+    ) as FakeSearch).emit(_ownView());
     await tester.pumpAndSettle();
     _expectChip(tester, 'Tất cả', on: true);
     semantics.dispose();
@@ -460,7 +797,7 @@ void main() {
 
   testWidgets('on a phone the chip line overflows, starts at the gutter and '
       'scrolls', (tester) async {
-    await _open(tester, _defaultView());
+    await _open(tester, _ownView());
     final scroll = tester.widget<SingleChildScrollView>(
       find.descendant(
         of: find.byType(ResultsChips),
@@ -473,7 +810,10 @@ void main() {
     final chipLeft = tester.getTopLeft(
       find.ancestor(of: find.text('Tất cả'), matching: find.byType(KChip)),
     );
-    expect(chipLeft.dx, tester.getTopLeft(find.textContaining('Kết quả')).dx);
+    expect(
+      chipLeft.dx,
+      tester.getTopLeft(find.textContaining('Kết quả cho')).dx,
+    );
   });
 
   testWidgets('choosing an off-screen chip reveals it and keeps the page '
@@ -483,17 +823,17 @@ void main() {
       PageFilter(title: 'Bravo', input: 'b'),
       PageFilter(title: 'Charlie', input: 'c'),
       PageFilter(title: 'Delta', input: 'd'),
-      PageFilter(title: 'Videos', input: 'videos'),
+      PageFilter(title: 'Playlists', input: 'playlists'),
     ];
     final view = firstResults(
       OnlinePage(
         filters: many,
         sections: [
-          PageSection(
-            title: 'Songs',
-            layout: SectionLayout.list,
-            cards: songs(8),
-            moreFilter: 'videos',
+          const PageSection(
+            title: 'Mixes',
+            layout: SectionLayout.shelf,
+            cards: [playlistCard],
+            moreFilter: 'playlists',
           ),
         ],
       ),
@@ -506,11 +846,11 @@ void main() {
     final row = tester.widget<SingleChildScrollView>(scrollOf).controller!;
     expect(row.offset, 0);
     final page = tester.widget<CustomScrollView>(find.byType(CustomScrollView));
-    await tester.tap(iconButton(KIcons.chevronRight));
+    await _tap(tester, 'Delta');
     await tester.pumpAndSettle();
     expect(row.offset, greaterThan(0));
     final box = tester.getRect(
-      find.ancestor(of: find.text('Videos'), matching: find.byType(KChip)),
+      find.ancestor(of: _chip('Delta'), matching: find.byType(KChip)),
     );
     expect(box.left, greaterThanOrEqualTo(0));
     expect(box.right, lessThanOrEqualTo(412));

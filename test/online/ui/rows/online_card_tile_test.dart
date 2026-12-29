@@ -7,9 +7,7 @@ import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/domain/contract/online_page.dart';
 import 'package:hilody/src/online/state/search/online_play.dart';
-import 'package:hilody/src/online/state/search/online_search_state.dart'
-    show SearchResults;
-import 'package:hilody/src/online/ui/search/one_kind_slivers.dart';
+import 'package:hilody/src/online/ui/results/card_list_slivers.dart';
 import 'package:hilody/src/online/ui/rows/online_card_lines.dart';
 import 'package:hilody/src/online/ui/rows/online_card_open.dart' show PlayCard;
 import 'package:hilody/src/online/ui/rows/online_card_tile.dart';
@@ -309,15 +307,10 @@ void main() {
               child: Builder(
                 builder: (context) => CustomScrollView(
                   slivers: [
-                    ...oneKindSlivers(
+                    ...cardListSlivers(
                       context,
-                      SearchResults(
-                        sections: [
-                          PageSection(layout: SectionLayout.list, cards: cards),
-                        ],
-                        rowsLoaded: cards.length,
-                        grid: true,
-                      ),
+                      cards,
+                      grid: true,
                       listKey: _list,
                       onPlay: (_) {},
                     ),

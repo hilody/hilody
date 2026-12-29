@@ -13,6 +13,9 @@ class FakeSearch extends OnlineSearchController {
   int retries = 0;
   int configChanged = 0;
 
+  /// How often the search started over.
+  int buildCount = 0;
+
   @override
   void retry() => retries++;
 
@@ -20,7 +23,10 @@ class FakeSearch extends OnlineSearchController {
   void onConfigChanged() => configChanged++;
 
   @override
-  OnlineSearchView build() => initial;
+  OnlineSearchView build() {
+    buildCount++;
+    return initial;
+  }
 
   @override
   void loadMore() {

@@ -4,6 +4,7 @@ import '../../domain/contract/declared_scripts.dart';
 import '../../domain/contract/online_output_exception.dart';
 import '../../domain/contract/online_page.dart';
 import '../../domain/contract/read_notes.dart';
+import 'card_reader.dart' show namedKind;
 import 'output_json.dart';
 import 'section_reader.dart';
 
@@ -165,7 +166,12 @@ List<PageFilter> _readFilters(Object? raw, ReadNotes notes) {
       notes.add('filter #${i + 1}: title or input is not valid');
       continue;
     }
-    out.add(PageFilter(title: title, input: input));
+    final rawKind = (entry as Map)['kind'];
+    final kind = namedKind(rawKind);
+    if (rawKind != null && kind == null) {
+      notes.add('filter #${i + 1}: unknown kind');
+    }
+    out.add(PageFilter(title: title, input: input, kind: kind));
   }
   return out;
 }
