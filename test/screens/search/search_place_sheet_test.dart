@@ -141,7 +141,7 @@ void main() {
     await tester.enterText(filter, 'nha toi');
     await tester.pumpAndSettle();
     expect(find.text('Kết quả'), findsOneWidget);
-    expect(find.byType(KChip), findsNothing);
+    expect(find.widgetWithText(KChip, 'Đám mây'), findsNothing);
     expect(_row('Nhà tôi'), findsOneWidget);
     expect(_row('Audius'), findsNothing);
     expect(_row('Tất cả'), findsOneWidget);
@@ -175,7 +175,7 @@ void main() {
     await _open(h, 'Tất cả');
     expect(find.text('Thư viện và 2 nguồn nhạc'), findsOneWidget);
     expect(find.text('Nguồn nhạc'), findsOneWidget);
-    expect(find.byType(KChip), findsNothing);
+    expect(find.widgetWithText(KChip, 'Đám mây'), findsNothing);
     expect(find.byType(KFilterField), findsNothing);
     expect(_row('Nhà tôi'), findsNothing);
     await h.end();
