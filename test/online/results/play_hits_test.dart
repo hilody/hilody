@@ -7,6 +7,7 @@ import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
 import 'package:hilody/src/online/domain/results/search_hit.dart';
 import 'package:hilody/src/online/state/results/play_hits.dart';
+import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
 import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
 
 import '../../database/support/test_db.dart';
@@ -28,7 +29,15 @@ void main() {
     addTearDown(db.close);
     final rows = PluginRows(db);
     await installStreaming(rows, installId: a);
-    await installStreaming(rows, installId: b);
+    // One repository entry is one plugin: b is another entry.
+    await installStreaming(
+      rows,
+      installId: b,
+      source: const PluginSource.repo(
+        'https://repo.example.com/plugins.json',
+        'other',
+      ),
+    );
     commands = FakePlaybackCommands();
     final c = ProviderContainer();
     addTearDown(c.dispose);
