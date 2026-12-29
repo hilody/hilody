@@ -136,6 +136,7 @@ void main() {
       );
     final result = await read(source);
     expect(result.failures, {'A/1.flac': RangeTagFailure.source});
+    expect(result.errors['A/1.flac']?.statusCode, 502);
     expect(source.reads.where((l) => l == 'A/1.flac'), hasLength(1));
     expect(extracted, 5);
     cleaned();

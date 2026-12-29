@@ -36,6 +36,7 @@ enum RangeTagFailure implements Exception {
 typedef RangeTags<T> = ({
   Map<String, T> tags,
   Map<String, RangeTagFailure> failures,
+  Map<String, SourceError> errors,
 });
 typedef DecodeTags<T> = Future<Map<String, T>> Function(List<String> paths);
 
@@ -224,6 +225,7 @@ final class RangeTagReader<T> {
     bool isolateSingleFailure = false,
   }) async {
     final tags = <String, T>{}, failures = <String, RangeTagFailure>{};
+    final errors = <String, SourceError>{};
     void check() {
       if (cancel.isCancelled) {
         throw const SourceError(SourceErrorKind.cancelled);
@@ -238,6 +240,7 @@ final class RangeTagReader<T> {
         final batch = entries.skip(i).take(batchSize);
         var serverFailures = 0;
         void recordFailure(String path, SourceError error) {
+          errors[path] = error;
           failures[path] = error.kind == SourceErrorKind.notFound
               ? RangeTagFailure.notFound
               : RangeTagFailure.source;
@@ -327,6 +330,6 @@ final class RangeTagReader<T> {
         await mirror.close();
       }
     }
-    return (tags: tags, failures: failures);
+    return (tags: tags, failures: failures, errors: errors);
   }
 }

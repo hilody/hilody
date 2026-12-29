@@ -459,6 +459,7 @@ class EnrichRunner {
       final keptCoverVersion = <int>[];
       final pageBaseTitles = <String>{};
       var count = 0;
+      final skipped = <String, int>{};
       for (final track in page) {
         final path = track.locator;
         final now = current[track.id];
@@ -483,6 +484,11 @@ class EnrichRunner {
             failure == RangeTagFailure.noRange ||
             failure == RangeTagFailure.notFound) {
           if (track.id > retry._lastFailure) retry._lastFailure = track.id;
+          final error = result.errors[path];
+          final why = error == null
+              ? failure!.name
+              : '${error.kind.name} ${error.statusCode ?? '-'}';
+          skipped[why] = (skipped[why] ?? 0) + 1;
           continue;
         }
         if (cloudTagsStale(now.tagsVersion, now.bitrate, now.locator)) {
@@ -522,6 +528,13 @@ class EnrichRunner {
         count++;
       }
       if (cancel.isCancelled) return 0;
+      if (skipped.isNotEmpty) {
+        // Counts, kinds and codes only: never a name or a locator.
+        _log.warning(
+          'cloud songs skipped: '
+          '${skipped.entries.map((e) => '${e.value} ${e.key}').join(', ')}',
+        );
+      }
       final out = await writeBatch(
         db,
         source.id,
