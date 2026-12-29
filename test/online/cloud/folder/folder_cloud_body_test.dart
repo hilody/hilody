@@ -682,6 +682,48 @@ void main() {
     },
   );
 
+  testWidgets('a next page the lost network broke is read when it comes back', (
+    tester,
+  ) async {
+    var reachable = false;
+    final tokens = <String?>[];
+    final browse = FakeFolderBrowse(
+      onLevel: (folderId, pageToken, cancel) async {
+        tokens.add(pageToken);
+        if (pageToken == null) {
+          return const Ok(
+            FolderBrowsePage(
+              folders: [CloudFolder(id: 'music', name: 'Music')],
+              files: [],
+              nextPageToken: 'p2',
+            ),
+          );
+        }
+        return reachable
+            ? const Ok(
+                FolderBrowsePage(
+                  folders: [CloudFolder(id: 'pop', name: 'Pop')],
+                  files: [],
+                ),
+              )
+            : const Err(SourceError(SourceErrorKind.offline));
+      },
+    );
+    final env = await pumpFolderCloudPage(tester, adapters: {'dav-1': browse});
+    expect(find.text('Thử lại'), findsOneWidget);
+
+    env.network.setLevel(NetworkCostLevel.offline);
+    await tester.pumpAndSettle();
+    reachable = true;
+    env.network.setLevel(NetworkCostLevel.unmetered);
+    await tester.pumpAndSettle();
+
+    expect(tokens, [null, 'p2', 'p2']);
+    expect(find.text('Music'), findsOneWidget);
+    expect(find.text('Pop'), findsOneWidget);
+    expect(find.text('Thử lại'), findsNothing);
+  });
+
   testWidgets('offline and needsLogin reuse shared cloud page states', (
     tester,
   ) async {
