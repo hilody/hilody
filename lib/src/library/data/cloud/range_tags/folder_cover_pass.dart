@@ -26,6 +26,28 @@ final class FolderCoverSkipped implements Exception {
   const FolderCoverSkipped();
 }
 
+/// Writes the unfetched ranges of [picture] into its mirror [file].
+Future<void> fillPictureGaps(
+  File file,
+  EmbeddedPicture picture,
+  Future<Uint8List> Function(TagRange) read,
+) async {
+  for (final gap in picture.gaps) {
+    if (gap.length <= 0) continue;
+    final bytes = await read(gap);
+    if (bytes.length != gap.length) {
+      throw const SourceError(SourceErrorKind.protocol);
+    }
+    final handle = await file.open(mode: FileMode.append);
+    try {
+      await handle.setPosition(gap.start);
+      await handle.writeFrom(bytes);
+    } finally {
+      await handle.close();
+    }
+  }
+}
+
 /// Keep one pass per account scan so folders spanning batches share a key.
 final class FolderCoverPass {
   FolderCoverPass(this.index, this.extract, {this.limit = 32 * 1024 * 1024});
@@ -42,6 +64,15 @@ final class FolderCoverPass {
   String? coverFor(String locator) => trackKeys.containsKey(locator)
       ? trackKeys[locator]
       : keys[folderKeyOf(locator)];
+
+  /// Whether [visit] is sure to fetch the gaps of [picture].
+  bool fetches(String locator, EmbeddedPicture picture) {
+    if (picture.totalLength <= 0 || picture.totalLength > limit) return false;
+    final folder = folderKeyOf(locator);
+    if (!keys.containsKey(folder)) return true;
+    return picture.signature != _folderSignatures[folder] &&
+        !(_bySignature[folder]?.containsKey(picture.signature) ?? false);
+  }
 
   Future<void> visit(
     StorageProvider source,
@@ -124,20 +155,7 @@ final class FolderCoverPass {
     Future<Uint8List> Function(TagRange) read,
     CancelToken cancel,
   ) async {
-    for (final gap in picture.gaps) {
-      if (gap.length <= 0) continue;
-      final bytes = await read(gap);
-      if (bytes.length != gap.length) {
-        throw const SourceError(SourceErrorKind.protocol);
-      }
-      final handle = await file.open(mode: FileMode.append);
-      try {
-        await handle.setPosition(gap.start);
-        await handle.writeFrom(bytes);
-      } finally {
-        await handle.close();
-      }
-    }
+    await fillPictureGaps(file, picture, read);
     if (cancel.isCancelled) throw const SourceError(SourceErrorKind.cancelled);
     return extract(file.path, sidecars: false);
   }
