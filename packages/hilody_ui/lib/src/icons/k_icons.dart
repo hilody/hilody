@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 /// Role-named icons. Maps the entire design system to Fluent System Icons
 /// (by Microsoft, MIT License), maintaining visual parity with the original app.
-/// The one brand logo comes from Phosphor Icons (MIT License).
 abstract final class KIcons {
   static const IconData home = FluentIcons.home_24_regular;
   static const IconData homeSelected = FluentIcons.home_24_filled;
@@ -253,12 +252,6 @@ abstract final class KIcons {
   /// The chats and channels of a source, and a saved message.
   static const IconData chats = FluentIcons.chat_multiple_24_regular;
 
-  /// The Telegram logo, for the Telegram source. A logo never mirrors.
-  static const IconData telegram = IconData(
-    0xe5bc,
-    fontFamily: 'PhosphorBrands',
-    fontPackage: 'hilody_ui',
-  );
   static const IconData bookmark = FluentIcons.bookmark_24_regular;
 
   static const IconData fileImport = FluentIcons.arrow_import_24_regular;
