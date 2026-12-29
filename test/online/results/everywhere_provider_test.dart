@@ -1,12 +1,17 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/domain/browse/browse_items.dart';
 import 'package:hilody/src/library/domain/search/library_search.dart';
+import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart'
+    show CloudAccountView;
 import 'package:hilody/src/library/state/library_search_provider.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/online/domain/failure/online_failure.dart';
 import 'package:hilody/src/online/domain/results/result_kind.dart';
 import 'package:hilody/src/online/domain/results/search_hit.dart';
 import 'package:hilody/src/online/domain/results/search_place.dart';
@@ -16,8 +21,14 @@ import 'package:hilody/src/online/state/search/online_search_controller.dart';
 import 'package:hilody/src/online/state/search/online_search_state.dart';
 import 'package:hilody/src/online/state/source/playing_sources_provider.dart';
 import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
+import 'package:hilody_source_api/testing.dart';
 
+import '../../database/support/test_db.dart';
 import '../../lyrics/support/fake_plugin_runner.dart';
+import '../../support/cloud_account_search_support.dart';
+import '../../support/cloud_kinds.dart';
+import '../../support/cloud_lock.dart';
 import '../search/search_test_support.dart' show containerOver;
 
 /// A `search` answer: songs, a shelf of albums, the source's own filters.
@@ -106,7 +117,30 @@ class World {
     this.albumsFail = false,
     bool artistsFail = false,
     AsyncValue<List<SourceRowData>>? list,
-  }) {
+    List<CloudAccountView> clouds = const [],
+    bool locked = false,
+    bool folders = false,
+  }) : _folders = folders {
+    final cloudOverrides = clouds.isEmpty
+        ? null
+        : [
+            appDatabaseProvider.overrideWith((ref) {
+              final db = openTestDb();
+              ref.onDispose(db.close);
+              return db;
+            }),
+            ...cloudSearchOverrides(
+              accounts: () {
+                accountReads++;
+                final changes = _accounts = StreamController();
+                changes.add(clouds);
+                return changes.stream;
+              },
+              adapter: _cloudBrowse,
+              registry: folders ? thirdCloudRegistry(scans: true) : null,
+            ),
+            if (locked) cloudLockOverride(ValueNotifier(true)),
+          ];
     for (final id in sources) {
       runner.on(id, 'search', (request, _) {
         final input = request.input as Map;
@@ -124,6 +158,7 @@ class World {
     container = containerOver(
       runner,
       overrides: [
+        ...?cloudOverrides,
         _listProvider.overrideWith(
           () => _SourceList(
             list ?? AsyncData([for (final id in sources) source(id)]),
@@ -153,6 +188,41 @@ class World {
   }
 
   final WidgetTester tester;
+  final bool _folders;
+
+  /// `uid` or `uid/token` of each search asked of a cloud account.
+  final cloudAsked = <String>[];
+  final _cloudGates =
+      <String, Completer<Result<CloudLibrarySearchResult, SourceError>>>{};
+  StreamController<List<CloudAccountView>>? _accounts;
+  int accountReads = 0;
+
+  /// A source of folders is never lent its adapter, so it stays asked.
+  Object _cloudBrowse(String uid) => _folders
+      ? Completer<Object?>().future
+      : FakeCloudBrowse(
+          onLibrarySearch: (query, token, _) {
+            final ask = token == null ? uid : '$uid/$token';
+            cloudAsked.add(ask);
+            return (_cloudGates[ask] = Completer()).future;
+          },
+        );
+
+  Future<void> answerCloud(
+    String ask,
+    Result<CloudLibrarySearchResult, SourceError> result,
+  ) async {
+    _cloudGates.remove(ask)!.complete(result);
+    await wait();
+  }
+
+  Future<void> accounts(List<CloudAccountView> list) async {
+    _accounts!.add(list);
+    await wait();
+  }
+
+  PlaceStatus cloudStatus(String uid) =>
+      view.places.firstWhere((p) => p.place == CloudPlace(uid));
   bool libraryFails;
   bool albumsFail;
 
@@ -199,6 +269,10 @@ class World {
         LibrarySongHit(:final id) => 'L${id.value}',
         LibraryAlbumHit(:final album) => 'A${album.key}',
         SourceCardHit(:final installId, :final card) => '$installId:${card.id}',
+        CloudSongHit(:final accountUid, :final song) =>
+          '$accountUid:${song.locator}',
+        CloudAlbumHit(:final accountUid, :final album) =>
+          '$accountUid:${album.id}',
         _ => '?',
       },
   ];
@@ -218,6 +292,149 @@ class World {
 }
 
 void main() {
+  testWidgets('cloud accounts follow the sources in the order of places', (
+    tester,
+  ) async {
+    final w = World(
+      tester,
+      ['a'],
+      library: [1, 2],
+      clouds: [cloudAccount('c'), cloudAccount('d')],
+    );
+    await w.open();
+    expect(w.cloudAsked, ['c', 'd']);
+    await w.answerCloud('d', libraryAnswer('d', ['1', '2']));
+    await w.answerCloud('c', libraryAnswer('c', ['1']));
+    await w.answer('a', page(songs: ['1']));
+    expect(w.rows(), ['L1', 'a:1', 'c:1', 'd:1', 'L2', 'd:2']);
+    expect(
+      [for (final p in w.view.places) p.place],
+      const [
+        LibraryPlace(),
+        PluginPlace('a'),
+        CloudPlace('c'),
+        CloudPlace('d'),
+      ],
+    );
+    expect(w.rows(ResultKind.albums), ['c:al', 'd:al']);
+    await w.end();
+  });
+
+  testWidgets('a cloud account takes no turn of a source', (tester) async {
+    final w = World(
+      tester,
+      [for (var i = 0; i < everywhereMaxRuns; i++) 's$i'],
+      clouds: [cloudAccount('c')],
+    );
+    await w.open();
+    expect(w.asked, hasLength(everywhereMaxRuns));
+    expect(w.cloudAsked, ['c']);
+    await w.end();
+  });
+
+  testWidgets('only a few cloud accounts ask their servers at once', (
+    tester,
+  ) async {
+    final w = World(
+      tester,
+      [],
+      clouds: [for (var i = 0; i < 5; i++) cloudAccount('c$i')],
+    );
+    await w.open();
+    expect(w.cloudAsked, ['c0', 'c1', 'c2']);
+    await w.answerCloud('c1', libraryAnswer('c1', ['1']));
+    expect(w.cloudAsked, ['c0', 'c1', 'c2', 'c3']);
+    await w.end();
+  });
+
+  testWidgets('one failed account keeps the others, and its retry asks it '
+      'alone', (tester) async {
+    final w = World(tester, [], clouds: [cloudAccount('c'), cloudAccount('d')]);
+    await w.open();
+    await w.answerCloud('c', const Err(SourceError(SourceErrorKind.protocol)));
+    await w.answerCloud('d', libraryAnswer('d', ['1']));
+    expect(w.cloudStatus('c').state, PlaceState.failed);
+    expect(w.cloudStatus('c').failure?.kind, OnlineFailureKind.server);
+    expect(w.rows(), ['L1', 'd:1']);
+    w.search.retry(const CloudPlace('c'));
+    await w.wait();
+    expect(w.cloudAsked, ['c', 'd', 'c']);
+    expect(w.cloudStatus('c').retrying, isTrue);
+    await w.answerCloud('c', libraryAnswer('c', ['1']));
+    expect(w.cloudStatus('c').retrying, isFalse);
+    expect(w.rows(), ['L1', 'd:1', 'c:1']);
+    await w.end();
+  });
+
+  testWidgets('a refused sign-in reads as one', (tester) async {
+    final w = World(tester, [], clouds: [cloudAccount('c')]);
+    await w.open();
+    await w.answerCloud(
+      'c',
+      const Err(SourceError(SourceErrorKind.authFailed)),
+    );
+    expect(w.cloudStatus('c').failure?.kind, OnlineFailureKind.authFailed);
+    await w.end();
+  });
+
+  testWidgets('with the source locked there is no cloud place, ask or read', (
+    tester,
+  ) async {
+    final w = World(tester, ['a'], clouds: [cloudAccount('c')], locked: true);
+    await w.open();
+    await w.answer('a', page(songs: ['1']));
+    expect(w.rows(), ['L1', 'a:1']);
+    expect(w.view.places, hasLength(2));
+    expect(w.cloudAsked, isEmpty);
+    expect(w.accountReads, 0);
+    await w.end();
+  });
+
+  testWidgets('an account deleted while asked leaves the list', (tester) async {
+    final w = World(tester, [], clouds: [cloudAccount('c'), cloudAccount('d')]);
+    await w.open();
+    await w.accounts([cloudAccount('d')]);
+    await w.answerCloud('d', libraryAnswer('d', ['1']));
+    expect(w.rows(), ['L1', 'd:1']);
+    expect(w.view.places, hasLength(2));
+    expect(tester.takeException(), isNull);
+    await w.end();
+  });
+
+  testWidgets('the songs chip pages a cloud account', (tester) async {
+    final w = World(tester, [], clouds: [cloudAccount('c')]);
+    await w.open();
+    await w.answerCloud('c', libraryAnswer('c', ['1'], next: 'n'));
+    w.search.select(ResultKind.songs);
+    await w.wait();
+    expect(w.view.canLoadMore, isTrue);
+    expect(w.view.byScroll, isFalse);
+    w.search.loadMore();
+    await w.wait();
+    expect(w.cloudAsked, ['c', 'c/n']);
+    await w.answerCloud('c/n', libraryAnswer('c', ['2']));
+    expect(w.rows(), ['L1', 'c:1', 'c:2']);
+    expect(w.view.canLoadMore, isFalse);
+    await w.end();
+  });
+
+  testWidgets('a source of folders is waited for in songs only', (
+    tester,
+  ) async {
+    final w = World(
+      tester,
+      [],
+      library: [],
+      clouds: [cloudAccount('f', 'fake-cloud')],
+      folders: true,
+    );
+    await w.open();
+    expect(w.view.kinds, contains(ResultKind.songs));
+    expect(w.view.kinds, isNot(contains(ResultKind.albums)));
+    expect(w.view.kinds, isNot(contains(ResultKind.artists)));
+    await w.end();
+  });
+
   testWidgets('both sources are asked at once and the library shows first', (
     tester,
   ) async {

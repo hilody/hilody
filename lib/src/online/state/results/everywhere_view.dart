@@ -77,7 +77,8 @@ class EverywhereView {
   /// only its own, whole (the library gives at most 200 of a kind).
   final Map<ResultKind, List<SearchHit?>> parts;
 
-  /// The library first, then the sources in their order.
+  /// The library first, then the sources, then the cloud accounts, each in
+  /// their order.
   final List<PlaceStatus> places;
 
   /// The kinds some place has or may still have: the other chips are dimmed.

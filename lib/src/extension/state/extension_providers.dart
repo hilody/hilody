@@ -65,6 +65,14 @@ final rootIsLibraryKindsProvider = Provider<Set<String>>(
   (ref) => _kindsWhere(ref, (entry) => entry.rootIsLibrary),
 );
 
+/// The cloud kinds this build has and may use now.
+final usableCloudKindsProvider = Provider.autoDispose<List<String>>(
+  (ref) => [
+    for (final kind in _kindsWhere(ref, (_) => true))
+      if (ref.watch(cloudSourceBlockProvider(kind)) == null) kind,
+  ],
+);
+
 /// Empty in a container without a registry, which has no such source.
 Set<String> _kindsWhere(Ref ref, bool Function(CloudSourceEntry entry) test) {
   try {

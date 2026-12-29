@@ -40,6 +40,21 @@ void main() {
     expect(usablePlace(const AllPlaces(), const []), const LibraryPlace());
   });
 
+  test('a cloud account holds, and every place with it, while it can be '
+      'searched', () {
+    for (final place in const [CloudPlace('acc'), AllPlaces()]) {
+      expect(
+        usablePlace(place, const [], cloudUids: const ['acc']),
+        place,
+        reason: '$place',
+      );
+    }
+    expect(
+      usablePlace(const CloudPlace('gone'), ['yt'], cloudUids: const ['acc']),
+      const LibraryPlace(),
+    );
+  });
+
   test('the setting stores the choice and survives a bad value', () async {
     final store = MemorySettingsStore();
     ProviderContainer open() {
