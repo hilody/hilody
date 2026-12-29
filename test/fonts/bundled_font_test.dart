@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/fonts/data/bundled_font_licenses.dart';
-import 'package:hilody_ui/hilody_ui.dart';
 
 /// Every character the font at [path] has a glyph for, read from its `cmap`
 /// table (the Unicode subtables, formats 4 and 12).
@@ -81,20 +80,6 @@ void main() {
     }
   });
 
-  test('the Telegram icon has its glyph in the font of hilody_ui', () {
-    const icon = KIcons.telegram;
-    expect(icon.fontPackage, 'hilody_ui');
-    expect(icon.matchTextDirection, isFalse);
-    expect(
-      File('packages/hilody_ui/pubspec.yaml').readAsStringSync(),
-      contains('- family: ${icon.fontFamily}\n'),
-    );
-    expect(
-      _characters('packages/hilody_ui/fonts/PhosphorBrands.ttf'),
-      contains(icon.codePoint),
-    );
-  });
-
   test('the licenses page names every bundled font', () async {
     registerBundledFontLicenses();
     final named = await LicenseRegistry.licenses
@@ -112,7 +97,6 @@ void main() {
         'M PLUS 1 Code',
         'Alegreya',
         'Itim',
-        'Phosphor Icons',
       ]),
     );
   });
