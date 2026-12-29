@@ -37,6 +37,8 @@ class OnlineCardRow extends ConsumerWidget {
     this.showPlays = false,
     this.showAlbum = true,
     this.onPlay,
+    this.mark,
+    this.playing,
   }) : assert(rank == null || number == null, 'a row has one number');
 
   final OnlineCard card;
@@ -63,6 +65,13 @@ class OnlineCardRow extends ConsumerWidget {
   /// Plays a track row; null = no tap. Ignored for a card that is not a track.
   final VoidCallback? onPlay;
 
+  /// As [OnlineCardCover.mark].
+  final String? mark;
+
+  /// Whether this row is the song playing, when the caller keeps that mark
+  /// itself (a list of several sources); null reads it from [listKey].
+  final bool? playing;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final play = onPlay;
@@ -76,7 +85,7 @@ class OnlineCardRow extends ConsumerWidget {
 
   Widget _row(BuildContext context, WidgetRef ref, VoidCallback? onTap) {
     final l10n = AppLocalizations.of(context);
-    final playing = watchOnlineCardPlaying(ref, listKey, card);
+    final playing = this.playing ?? watchOnlineCardPlaying(ref, listKey, card);
     final duration = card.duration;
     final track = card.kind == OnlineCardKind.track;
     final lines = onlineCardLines(
@@ -99,6 +108,7 @@ class OnlineCardRow extends ConsumerWidget {
           card: card,
           dimension: KMediaCard.coverSize,
           radius: KMediaCard.coverRadius,
+          mark: mark,
         ),
         current: playing,
         mark: stopped == null,

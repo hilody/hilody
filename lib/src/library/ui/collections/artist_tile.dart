@@ -142,10 +142,14 @@ class ArtistCard extends StatelessWidget {
     this.role = ArtistRole.artist,
     this.origin = const MenuOrigin.list(),
     this.onOpened,
+    this.placeName,
   });
 
   final ArtistSummary artist;
   final ArtistRole role;
+
+  /// Named after the song count, in a list that mixes several places.
+  final String? placeName;
 
   /// The card was tapped, before its page opens.
   final VoidCallback? onOpened;
@@ -161,8 +165,10 @@ class ArtistCard extends StatelessWidget {
       child: KGridCard(
         circle: true,
         title: artist.name,
-        subtitle: AppLocalizations.of(context)
-            .librarySongCount(artist.trackCount),
+        subtitle: [
+          AppLocalizations.of(context).librarySongCount(artist.trackCount),
+          ?placeName,
+        ].join(' · '),
         onTap: () {
           onOpened?.call();
           _open(context, artist, role);

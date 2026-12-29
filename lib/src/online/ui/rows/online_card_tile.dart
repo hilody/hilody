@@ -36,6 +36,8 @@ class OnlineCardTile extends ConsumerWidget {
     required this.listKey,
     this.onPlay,
     this.cellFooterExtent,
+    this.mark,
+    this.placeName,
   });
 
   final OnlineCard card;
@@ -50,6 +52,12 @@ class OnlineCardTile extends ConsumerWidget {
   /// the strip under it is empty: it neither taps nor opens a menu.
   final double? cellFooterExtent;
 
+  /// As [OnlineCardCover.mark]; never on the round photo of an artist.
+  final String? mark;
+
+  /// Added to line 2 of an artist, which has no mark to say where it is from.
+  final String? placeName;
+
   /// Cover corners of a plain playlist card, as the local playlist card.
   static final BorderRadius playlistCoverRadius = BorderRadius.circular(14);
 
@@ -63,11 +71,18 @@ class OnlineCardTile extends ConsumerWidget {
       playingLabel: l10n.libraryNowPlaying,
       loadingLabel: l10n.playbackRowLoading,
     );
-    final lines = onlineCardLines(
+    var lines = onlineCardLines(
       l10n,
       card,
       sourceName: watchOnlineSourceName(ref, listKey.installId, card),
     );
+    final place = placeName;
+    // The fallback line already ends with the source's name.
+    if (place != null &&
+        card.kind == OnlineCardKind.artist &&
+        !lines.line2.endsWith(place)) {
+      lines = (line2: '${lines.line2} · $place', line3: lines.line3);
+    }
     final own = onlineCardFooterExtent(MediaQuery.textScalerOf(context), [
       card,
     ]);
@@ -98,6 +113,7 @@ class OnlineCardTile extends ConsumerWidget {
       card: card,
       dimension: side,
       radius: radius,
+      mark: card.kind == OnlineCardKind.artist ? null : mark,
     );
     return switch (card.kind) {
       OnlineCardKind.track => KGridCard(

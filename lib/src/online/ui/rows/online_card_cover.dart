@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
+import '../../../library/ui/covers/source_mark.dart';
 import '../../../media/domain/cover_files.dart' show CoverSize;
 import '../../../media/domain/remote_covers.dart';
 import '../../../media/state/remote_covers_provider.dart';
@@ -48,6 +49,7 @@ class OnlineCardCover extends ConsumerWidget {
     required this.dimension,
     this.coverSize = CoverSize.thumb,
     this.radius,
+    this.mark,
   }) : coverRef = onlineCardCoverRef(installId, card),
        placeholderSeed = card.id,
        circle = card.kind == OnlineCardKind.artist;
@@ -62,7 +64,8 @@ class OnlineCardCover extends ConsumerWidget {
     required this.dimension,
     this.coverSize = CoverSize.full,
     this.radius,
-  }) : coverRef = onlineItemCoverRef(installId, kind, itemId, artworkUrl),
+  }) : mark = null,
+       coverRef = onlineItemCoverRef(installId, kind, itemId, artworkUrl),
        placeholderSeed = itemId,
        circle = kind == OnlineCardKind.artist;
 
@@ -73,6 +76,10 @@ class OnlineCardCover extends ConsumerWidget {
   final CoverSize coverSize;
   final BorderRadius? radius;
 
+  /// The name of the source, for its picture on the bottom end corner; null
+  /// marks nothing (a list of one source).
+  final String? mark;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final result = ref.watch(
@@ -82,13 +89,25 @@ class OnlineCardCover extends ConsumerWidget {
     if (result.value case RemoteCoverFiles(:final thumbPath, :final fullPath)) {
       file = File(coverSize == CoverSize.full ? fullPath : thumbPath);
     }
-    return KCover(
+    final cover = KCover(
       image: file == null ? null : FileImage(file),
       size: dimension,
       placeholderSeed: placeholderSeed,
       radius: radius,
       // Artists are round.
       circle: circle,
+    );
+    final name = mark;
+    if (name == null) return cover;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        cover,
+        SourceCornerBadge(
+          builder: (size) =>
+              SourceMark.plugin(coverRef.installId, name, size: size),
+        ),
+      ],
     );
   }
 }
