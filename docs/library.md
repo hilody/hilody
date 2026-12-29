@@ -373,7 +373,13 @@ trio). Readers always use stored columns and never recompute keys. Changing
   them, source rows and cards with the source's picture on the cover (an artist
   names its place in line 2). `EverywherePlaces` holds "Có kết quả"
   (`search.onlyResults`, off) and, while it is off, one card for the sources
-  that failed or found nothing. Offline with no library result, and nothing
+  that failed or found nothing. The card shows once the answers are in; a
+  source asked again keeps its line with a spinner, and a change of the card
+  under a scrolled list moves no row. A filter or a next page that failed is a
+  strip under the list, "Có kết quả" or not. A part with nothing yet keeps grey
+  rows while a source is still asked. A source locked meanwhile leaves the
+  list. A library kind cut at 200 says how many match. The "Tìm …" row stays
+  above the library's chips. Offline with no library result, and nothing
   found anywhere, are one message for the page.
 - **Search history (`search_history.dart`):** `searchHistoryProvider`
   (`library.searchHistory`) keeps `maxSearchHistory` (20) trimmed entries

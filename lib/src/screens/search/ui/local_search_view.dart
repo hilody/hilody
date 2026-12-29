@@ -87,9 +87,6 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
   /// The chosen chip of the source's results; null = "Tất cả".
   ResultChip? _chip;
 
-  /// The results of every place are on screen.
-  bool _everywhere = false;
-
   bool get _atSource => ref.read(activeSearchPlaceProvider) is PluginPlace;
 
   @override
@@ -221,9 +218,10 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
     }
     if (query.isEmpty) return;
     recordSearch(ref, q);
+    // A search starts on "Tất cả", also one whose results are still kept.
+    final search = ref.read(everywhereProvider(query).notifier)..select(null);
     // Sent again: what failed tries again.
     if (query == _sent) {
-      final search = ref.read(everywhereProvider(query).notifier);
       for (final p in ref.read(everywhereProvider(query)).places) {
         if (p.state == PlaceState.failed) search.retry(p.place);
       }
@@ -321,9 +319,8 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
   }
 
   bool _focusFirstRow() {
-    if (!_scroll.hasClients) return false;
     // Scrolled away: the first row may not even be built.
-    if (_scroll.offset > 0) {
+    if (_scroll.hasClients && _scroll.offset > 0) {
       _scroll.jumpTo(0);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -361,7 +358,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
     // the top. A song row of a library list also knows its place.
     final atTop =
         rows[at].rect.top <= rows.first.rect.top &&
-        (row is! SongTile || _everywhere || row.index == 0);
+        (row is! SongTile || row.index == 0);
     if (up && atTop) {
       _field.requestFocus();
       return KeyEventResult.handled;
@@ -402,7 +399,6 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
         ? null
         : (installId: source.installId, query: text);
     final everywhere = place is AllPlaces && text.isNotEmpty && text == _sent;
-    _everywhere = everywhere;
     final unfiltered = searchKey == null
         ? null
         : ref.watch(onlineSourceSearchProvider(searchKey));
@@ -428,12 +424,18 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
         ref.watch(songCountProvider(const SongScope.all())).value == 0;
 
     // Typed and not sent yet: the library answers, under the row that sends.
-    // Not for a link that no single source would get.
+    // Not for a link that no single source would get; with one, it is named.
+    final link = isPastedLinkText(text);
     final askAll =
         place is AllPlaces &&
+            !everywhere &&
             text.isNotEmpty &&
-            (!isPastedLinkText(text) || sources.length == 1)
-        ? AskRow(query: text, onTap: () => _submit(_text.text))
+            (!link || sources.length == 1)
+        ? AskRow(
+            query: text,
+            sourceName: link ? sources.single.name : null,
+            onTap: () => _submit(_text.text),
+          )
         : null;
     final Widget body;
     if (everywhere) {
@@ -445,14 +447,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
         onChipTap: _field.unfocus,
       );
     } else if (askAll != null && results == null) {
-      body = Align(
-        alignment: Alignment.topCenter,
-        child: SingleChildScrollView(
-          controller: _scroll,
-          padding: EdgeInsets.all(desktop ? gutter : KSpace.x4),
-          child: askAll,
-        ),
-      );
+      body = const SizedBox.shrink();
     } else if (source != null && searchKey != null) {
       body = ResultsBody(
         key: ValueKey(searchKey),
@@ -515,7 +510,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
         controller: _scroll,
         onKind: _choose,
         onUsed: () => recordSearch(ref, _shown),
-        top: askAll,
+        quiet: askAll != null,
       );
     }
 
@@ -557,19 +552,6 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
                       ),
               ),
             ),
-            ?results?.chips(context, onKind: _choose),
-            if (source != null && unfiltered is online.SearchResults)
-              Container(
-                alignment: AlignmentDirectional.centerStart,
-                padding: const EdgeInsets.only(top: KSpace.x2),
-                child: ResultsChips(
-                  results: unfiltered,
-                  chip: _chip,
-                  sourceName: source.name,
-                  onChip: _chooseChip,
-                  allKinds: true,
-                ),
-              ),
             Expanded(
               // Before a page or a menu opens: the route gives the focus back
               // on return, and it must not be the field (no keyboard).
@@ -578,7 +560,35 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
                 child: Focus(
                   focusNode: _rows,
                   onKeyEvent: _onRowKey,
-                  child: body,
+                  child: Column(
+                    children: [
+                      // Above the chips of the library, which come and go as
+                      // the text changes: the row must not move under a
+                      // finger.
+                      if (askAll != null)
+                        Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: desktop ? gutter : KSpace.x4,
+                            vertical: KSpace.x2,
+                          ),
+                          child: askAll,
+                        ),
+                      ?results?.chips(context, onKind: _choose),
+                      if (source != null && unfiltered is online.SearchResults)
+                        Container(
+                          alignment: AlignmentDirectional.centerStart,
+                          padding: const EdgeInsets.only(top: KSpace.x2),
+                          child: ResultsChips(
+                            results: unfiltered,
+                            chip: _chip,
+                            sourceName: source.name,
+                            onChip: _chooseChip,
+                            allKinds: true,
+                          ),
+                        ),
+                      Expanded(child: body),
+                    ],
+                  ),
                 ),
               ),
             ),
