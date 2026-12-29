@@ -123,6 +123,8 @@ class World {
     bool locked = false,
     bool folders = false,
     this._neverLend = false,
+    ValueNotifier<bool>? streaming,
+    bool accountsLate = false,
   }) {
     final cloudOverrides = clouds.isEmpty
         ? null
@@ -136,12 +138,13 @@ class World {
               accounts: () {
                 accountReads++;
                 final changes = _accounts = StreamController();
-                changes.add(clouds);
+                if (!accountsLate) changes.add(clouds);
                 return changes.stream;
               },
               adapter: _cloudBrowse,
               registry: folders ? thirdCloudRegistry(scans: true) : null,
             ),
+            cloudSearchUnlockedOverride(streaming ?? ValueNotifier(true)),
             if (locked) cloudLockOverride(ValueNotifier(true)),
           ];
     for (final id in sources) {
@@ -200,13 +203,23 @@ class World {
   StreamController<List<CloudAccountView>>? _accounts;
   int accountReads = 0;
 
+  /// The token of each search of [cloudAsked].
+  final cloudTokens = <CancelToken>[];
+
+  /// The searches of [cloudAsked] still wanted.
+  List<String> get cloudRunning => [
+    for (final (i, ask) in cloudAsked.indexed)
+      if (!cloudTokens[i].isCancelled && _cloudGates.containsKey(ask)) ask,
+  ];
+
   /// An adapter never lent keeps its account asked.
   Object _cloudBrowse(String uid) => _neverLend
       ? Completer<Object?>().future
       : FakeCloudBrowse(
-          onLibrarySearch: (query, token, _) {
+          onLibrarySearch: (query, token, cancel) {
             final ask = token == null ? uid : '$uid/$token';
             cloudAsked.add(ask);
+            cloudTokens.add(cancel);
             return (_cloudGates[ask] = Completer()).future;
           },
         );
@@ -390,6 +403,143 @@ void main() {
     expect(w.view.places, hasLength(2));
     expect(w.cloudAsked, isEmpty);
     expect(w.accountReads, 0);
+    await w.end();
+  });
+
+  testWidgets('with only the Free streaming limit there is no cloud place, '
+      'ask or read', (tester) async {
+    final w = World(
+      tester,
+      ['a'],
+      clouds: [cloudAccount('c')],
+      streaming: ValueNotifier(false),
+    );
+    await w.open();
+    await w.answer('a', page(songs: ['1']));
+    expect(w.rows(), ['L1', 'a:1']);
+    expect(w.view.places, hasLength(2));
+    expect(w.cloudAsked, isEmpty);
+    expect(w.accountReads, 0);
+    await w.end();
+  });
+
+  testWidgets('the limit lapsing while asked closes the cloud searches', (
+    tester,
+  ) async {
+    final streaming = ValueNotifier(true);
+    final w = World(
+      tester,
+      [],
+      clouds: [cloudAccount('c')],
+      streaming: streaming,
+    );
+    await w.open();
+    expect(w.cloudRunning, ['c']);
+    streaming.value = false;
+    await w.wait();
+    await w.wait();
+    expect(w.cloudRunning, isEmpty);
+    expect(w.view.places, hasLength(1));
+    await w.end();
+  });
+
+  testWidgets('off screen the cloud runs are cancelled, and asked once more '
+      'on return', (tester) async {
+    final w = World(tester, [], clouds: [cloudAccount('c')]);
+    await w.open();
+    w.sub.close();
+    await w.wait();
+    expect(w.cloudTokens.single.isCancelled, isTrue);
+    await w.open();
+    await w.wait();
+    expect(w.cloudAsked, ['c', 'c']);
+    await w.answerCloud('c', libraryAnswer('c', ['1']));
+    expect(w.rows(), ['L1', 'c:1']);
+    await w.end();
+  });
+
+  testWidgets('a next page cut off off screen is asked again', (tester) async {
+    final w = World(tester, [], clouds: [cloudAccount('c')]);
+    await w.open();
+    await w.answerCloud('c', libraryAnswer('c', ['1'], next: 'n'));
+    w.search.select(ResultKind.songs);
+    await w.wait();
+    w.search.loadMore();
+    await w.wait();
+    w.sub.close();
+    await w.wait();
+    expect(w.cloudTokens.last.isCancelled, isTrue);
+    await w.open();
+    await w.wait();
+    expect(w.cloudAsked, ['c', 'c/n', 'c/n']);
+    await w.answerCloud('c/n', libraryAnswer('c', ['2']));
+    expect(w.rows(), ['L1', 'c:1', 'c:2']);
+    await w.end();
+  });
+
+  testWidgets('a new query leaves no cloud run of the old one', (tester) async {
+    final w = World(
+      tester,
+      [],
+      clouds: [for (var i = 0; i < 5; i++) cloudAccount('c$i')],
+    );
+    await w.open('old');
+    w.sub.close();
+    await w.open('new');
+    expect(
+      w.cloudTokens.where((t) => !t.isCancelled),
+      hasLength(everywhereMaxCloudRuns),
+    );
+    await w.end();
+  });
+
+  testWidgets('accounts read after the sources answered still take their '
+      'turns', (tester) async {
+    final w = World(
+      tester,
+      ['a'],
+      library: [1, 2],
+      clouds: [cloudAccount('c')],
+      accountsLate: true,
+    );
+    await w.open();
+    await w.answer('a', page(songs: ['1']));
+    expect(w.view.locked, isFalse);
+    await w.accounts([cloudAccount('c')]);
+    await w.answerCloud('c', libraryAnswer('c', ['1']));
+    expect(w.rows(), ['L1', 'a:1', 'c:1', 'L2']);
+    await w.end();
+  });
+
+  testWidgets('a failed next page is said, and its retry asks that page', (
+    tester,
+  ) async {
+    final w = World(tester, [], clouds: [cloudAccount('c')]);
+    await w.open();
+    await w.answerCloud('c', libraryAnswer('c', ['1'], next: 'n'));
+    w.search.select(ResultKind.songs);
+    await w.wait();
+    w.search.loadMore();
+    await w.wait();
+    await w.answerCloud('c/n', const Err(SourceError(SourceErrorKind.timeout)));
+    expect(w.cloudStatus('c').pageFailure?.kind, OnlineFailureKind.timeout);
+    expect(w.view.canLoadMore, isFalse);
+    w.search.retry(const CloudPlace('c'));
+    await w.wait();
+    expect(w.cloudAsked, ['c', 'c/n', 'c/n']);
+    await w.answerCloud('c/n', libraryAnswer('c', ['2']));
+    expect(w.cloudStatus('c').pageFailure, isNull);
+    expect(w.rows(), ['L1', 'c:1', 'c:2']);
+    await w.end();
+  });
+
+  testWidgets('a cloud account that is offline reads as no network', (
+    tester,
+  ) async {
+    final w = World(tester, [], clouds: [cloudAccount('c')]);
+    await w.open();
+    await w.answerCloud('c', const Err(SourceError(SourceErrorKind.offline)));
+    expect(w.cloudStatus('c').failure?.kind, OnlineFailureKind.network);
     await w.end();
   });
 

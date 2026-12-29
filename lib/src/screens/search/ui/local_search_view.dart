@@ -17,6 +17,7 @@ import '../../../library/ui/songs/song_tile.dart';
 import '../../../online/domain/link/link_text.dart';
 import '../../../online/domain/results/search_place.dart';
 import '../../../online/state/results/everywhere_provider.dart';
+import '../../../online/state/results/search_cloud_accounts.dart';
 import '../../../online/state/results/search_place_setting.dart';
 import '../../../online/state/search/online_search_controller.dart';
 import '../../../online/state/search/online_search_state.dart' as online;
@@ -46,8 +47,8 @@ const _debounceDelay = Duration(milliseconds: 150);
 /// The search screen: field, filter chips and results. Nothing typed shows the
 /// recent searches; while a new query is read the old body stays.
 ///
-/// With a source that can play installed, the field ends in the button of the
-/// place searched: every place (the default), the library or one source. The
+/// With a source that can play or a cloud account to search, the field ends in
+/// the button of the place searched: every place (the default), the library or one source. The
 /// library is searched as the user types; a source only gets a text that was
 /// sent ([_sent]).
 class LocalSearchView extends ConsumerStatefulWidget {
@@ -417,6 +418,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
     final place = ref.watch(activeSearchPlaceProvider);
     _enter(place);
     final sources = ref.watch(playingSourcesProvider).value ?? const [];
+    final clouds = ref.watch(searchCloudAccountsProvider) ?? const [];
     final source = place is PluginPlace
         ? sources.where((s) => s.installId == place.installId).firstOrNull
         : null;
@@ -565,7 +567,7 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
                 onEditingComplete: desktop ? _text.clearComposing : null,
                 onEscapeWhenEmpty: _leave,
                 onArrowDown: _focusFirstRow,
-                trailing: sources.isEmpty
+                trailing: sources.isEmpty && clouds.isEmpty
                     ? null
                     : SearchPlaceButton(
                         place: place,

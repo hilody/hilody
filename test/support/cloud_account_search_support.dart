@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
@@ -8,6 +9,7 @@ import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart'
     show CloudAccountView;
 import 'package:hilody/src/library/state/cloud/cloud_accounts_providers.dart';
 import 'package:hilody/src/platform/state/network_cost_provider.dart';
+import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 
 import 'browse_lookup.dart';
@@ -57,17 +59,31 @@ class OnlineNetwork implements NetworkCost {
   Future<void> dispose() async {}
 }
 
+/// More than the Free limit of streaming plugins may work while [unlocked]:
+/// what the Search screen needs to ask cloud accounts.
+Override cloudSearchUnlockedOverride(ValueListenable<bool> unlocked) =>
+    pluginStreamingUnlockedProvider.overrideWith((ref) {
+      unlocked.addListener(ref.invalidateSelf);
+      ref.onDispose(() => unlocked.removeListener(ref.invalidateSelf));
+      return unlocked.value;
+    });
+
 /// What a container needs to search cloud accounts, less the database.
+/// [withRegistry] false: the host already has one.
 List<Override> cloudSearchOverrides({
   required Stream<List<CloudAccountView>> Function() accounts,
   required FutureOr<Object?> Function(String uid) adapter,
   Set<String>? needsLogin,
   List<String>? reportedAuthFailed,
   ExtensionRegistry? registry,
+  bool withRegistry = true,
 }) {
   final login = needsLogin ?? <String>{};
   return [
-    extensionRegistryProvider.overrideWithValue(registry ?? testCloudRegistry),
+    if (withRegistry)
+      extensionRegistryProvider.overrideWithValue(
+        registry ?? testCloudRegistry,
+      ),
     cloudAccountsProvider.overrideWith((ref) => accounts()),
     networkCostProvider.overrideWithValue(OnlineNetwork()),
     cloudBrowseLookupProvider.overrideWithValue(

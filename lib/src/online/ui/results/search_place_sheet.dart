@@ -100,23 +100,24 @@ class _Places extends ConsumerWidget {
                   l10n.navLibrary,
                   l10n.searchPlaceLibraryLine,
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    KSpace.x4,
-                    KSpace.x4,
-                    KSpace.x4,
-                    KSpace.x1,
-                  ),
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      l10n.onlineSourcesChipMusic,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
+                if (sources.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      KSpace.x4,
+                      KSpace.x4,
+                      KSpace.x4,
+                      KSpace.x1,
+                    ),
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        l10n.onlineSourcesChipMusic,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ),
-                ),
                 for (final source in sources)
                   row(
                     PluginPlace(source.installId),
