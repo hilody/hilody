@@ -611,6 +611,8 @@ class EnrichRunner {
         }
         if (now.coverScanVersion < cloudCoverVersion) {
           if (result.coverPending.contains(path)) {
+            const why = 'picture unanswered';
+            skipped[why] = (skipped[why] ?? 0) + 1;
             // No later pass reads a saved song without a cover again, so it
             // waits for its play.
             if (now.status == 'remote' && now.coverKey == null) {

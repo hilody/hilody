@@ -13,6 +13,7 @@ import 'package:hilody/src/library/domain/scan/tag_read.dart';
 import 'package:hilody/src/library/state/cloud/cloud_play_touch.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
+import 'package:logging/logging.dart';
 
 import '../../support/async_settle.dart';
 import 'fixture.dart';
@@ -196,7 +197,11 @@ void main() {
   test('an unanswered question keeps the tags and is asked again', () async {
     await start(_Thumbs());
     f.errors['0.flac'] = const SourceError(SourceErrorKind.timeout);
+    final warnings = <String>[];
+    final log = Logger.root.onRecord.listen((r) => warnings.add(r.message));
+    addTearDown(log.cancel);
     await scan();
+    expect(warnings, contains('cloud songs skipped: 1 picture unanswered'));
     final first = (await rows()).first;
     expect(first.tagsVersion, cloudTagsVersion);
     expect((first.coverKey, first.coverScanVersion), (null, 0));
