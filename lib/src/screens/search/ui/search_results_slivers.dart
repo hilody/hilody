@@ -368,7 +368,11 @@ class SearchResults {
 
 /// [message] and "Try again".
 class SearchFailedNote extends StatelessWidget {
-  const SearchFailedNote({super.key, required this.message, required this.onRetry});
+  const SearchFailedNote({
+    super.key,
+    required this.message,
+    required this.onRetry,
+  });
 
   final String message;
   final VoidCallback onRetry;
