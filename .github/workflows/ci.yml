@@ -1,8 +1,6 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
 
 concurrency:
@@ -12,167 +10,28 @@ concurrency:
 permissions:
   contents: read
 
+# Never merged: each job undoes one set of behaviours and runs only the tests that must go red.
 jobs:
-  # Each job runs one part of tool/check (the same script as the local gate).
-  static:
-    name: Static checks
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      # Analyze does not compile tests, so the sqlite3 hook download is not needed here.
-      - id: setup
-        uses: ./.github/actions/flutter-setup
-        with:
-          sqlite3-cache: 'false'
-
-      # The analyzer plugin snapshot lives here; cache it between runs.
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ~/.dartServer
-          key: dartserver-${{ runner.os }}-${{ hashFiles('pubspec.lock', 'tool/architecture_lint/pubspec.lock') }}
-
-      - name: Resolve architecture lint package
-        working-directory: tool/architecture_lint
-        run: dart pub get
-
-      # merge_arb, check_reuse, check_names, gen-l10n, flutter analyze, dart analyze (loads the
-      # architecture plugin), check_architecture.dart and the lint package's own tests.
-      - name: Static checks
-        run: tool/check static
-
-  app-tests:
-    name: App tests (${{ matrix.shard }}/${{ strategy.job-total }})
+  undo:
+    name: Undo ${{ matrix.set }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      # The only place that sets the shard count: strategy.job-total derives N from this list.
       matrix:
-<<<<<<< HEAD
-        shard: [1, 2, 3, 4, 5, 6]
-||||||| parent of 60c1b10ed (test: the undo sets still open (never merge))
-        set: [1, 2, 3, 4, 5, 6, 7]
-=======
         set: [1]
->>>>>>> 60c1b10ed (test: the undo sets still open (never merge))
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - id: setup
         uses: ./.github/actions/flutter-setup
 
-      # tool/check picks this shard's test files (1-based I/N); see its header comment.
-      # The JSON report keeps the name of every test that ran, so two runs can be compared.
-      - name: App tests
-        run: tool/check app-tests ${{ matrix.shard }}/${{ strategy.job-total }} -- --file-reporter "json:$GITHUB_WORKSPACE/test-names.json"
+      - run: python3 undo.py ${{ matrix.set }}
 
-      - name: Keep the test names
+      - name: Screen and provider tests
+        run: flutter test test/screens/search test/online/results
+
+      - name: Chip line test
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: test-names-app-${{ matrix.shard }}
-          path: test-names.json
-          if-no-files-found: warn
-          retention-days: 7
-
-      # Saved by shard 1 only (no six-way race), even when the tests failed, so a rerun
-      # does not download again; only when the library is there.
-      - name: Save sqlite3 hook download
-        if: always() && matrix.shard == 1 && steps.setup.outputs.sqlite3-hit != 'true' && hashFiles('.dart_tool/hooks_runner/shared/sqlite3/**/libsqlite3.so') != ''
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: .dart_tool/hooks_runner/shared/sqlite3
-          key: ${{ steps.setup.outputs.sqlite3-key }}
-
-  # hilody_ui; the static job analyzes it.
-  ui-tests:
-    name: UI package tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - id: setup
-        uses: ./.github/actions/flutter-setup
-
-      - name: UI package tests
-        run: tool/check ui-tests
-
-  # Only a commit on main of hilody-cloud is sure to stay, and without it an old version of the
-  # app cannot be built again. A temporary pin on a branch turns this red; the tests still run.
-  source-pin:
-    name: Source pin
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: The pinned commit is on main of hilody-cloud
-        run: |
-          ref=$(sed -n 's/.*ref: &cloud-ref \([0-9a-f]\{40\}\),.*/\1/p' pubspec.yaml)
-          [ -n "$ref" ] || { echo "::error::no full commit after '&cloud-ref' in pubspec.yaml"; exit 1; }
-          git clone -q --bare https://github.com/hilody/hilody-cloud.git "$RUNNER_TEMP/hilody-cloud"
-          git -C "$RUNNER_TEMP/hilody-cloud" merge-base --is-ancestor "$ref" main ||
-            { echo "::error::$ref is not on main of hilody-cloud: merge there first, then pin that commit"; exit 1; }
-
-  rust:
-    name: Rust
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      # SHA pinned; toolchain equal to the flake's rust-overlay stable
-      # (`nix develop -c rustc --version`): bump both together.
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
-        with:
-          toolchain: 1.99.1
-          components: clippy, rustfmt
-
-      # Prebuilt binaries (no compile); versions = the flake's cargo-audit / cargo-deny.
-      - uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
-        with:
-          tool: cargo-audit@0.22.2,cargo-deny@0.20.2
-          fallback: none
-
-      # PRs only restore; the cache is saved by warm-cache.yml on pushes to dev.
-      # `shared-key` is identical there (the default key includes the job name), so both
-      # read and write the same entry. Keep the two blocks in sync.
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: rust -> target
-          shared-key: rust-gate
-          cache-bin: false
-          save-if: ${{ github.ref == 'refs/heads/dev' }}
-
-      # fmt, unsafe grep, cargo audit, cargo deny, tests, clippy (no HILODY_PLUGIN_REPO: the
-      # plugin compat test skips itself).
-      - name: Rust gate
-        run: tool/check_rust
-
-  # The one check to make required. `if: always()` and not `!cancelled()` on purpose:
-  # a skipped or cancelled job counts as passing for a required status check, so with
-  # always() a cancelled or skipped upstream job turns Gate red instead of silently green.
-  # Side effect, accepted: a run superseded by a newer push (cancel-in-progress) or
-  # cancelled by hand leaves a red Gate on that commit; the newest commit carries the
-  # real result. Do not "fix" this with `!cancelled()`.
-  gate:
-    name: Gate
-    needs: [static, app-tests, ui-tests, source-pin, rust]
-    if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Every job must have succeeded
-        env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
-        run: |
-          echo "needs results: $RESULTS"
-          for r in $RESULTS; do
-            if [ "$r" != success ]; then
-              echo "::error::a required job did not succeed ($RESULTS)"
-              exit 1
-            fi
-          done
+        working-directory: packages/hilody_ui
+        run: flutter test test/k_chip_line_test.dart
