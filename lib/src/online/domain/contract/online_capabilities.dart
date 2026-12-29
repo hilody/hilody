@@ -38,4 +38,7 @@ class OnlineCapabilities {
   final bool artist;
   final bool related;
   final bool resolve;
+
+  /// A radio queues the songs like one: they must be playable.
+  bool get radio => related && plays;
 }

@@ -27,6 +27,18 @@ void main() {
     ], everyElement(isTrue));
   });
 
+  test('without stream nothing plays and there is no radio', () {
+    final view = OnlineCapabilities.fromScripts(['search', 'related']);
+    expect((view.plays, view.radio), (false, false));
+    final playing = OnlineCapabilities.fromScripts([
+      'search',
+      'stream',
+      'related',
+    ]);
+    expect((playing.plays, playing.radio), (true, true));
+    expect(const OnlineCapabilities().plays, isTrue);
+  });
+
   test('search and stream alone offer nothing more', () {
     final c = OnlineCapabilities.fromScripts(['search', 'stream']);
     expect([

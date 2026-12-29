@@ -128,6 +128,12 @@ package with the same name/author never inherits old tracks; update/repair
 preserves `installed_at`). A track belongs to the live install only when
 `sources.root == installId && sources.account == pluginSourceAccount(row)`.
 
+**View-only sources** (no `stream` script, `OnlineCapabilities.plays` false).
+`OnlineTrackWriter` refuses every write that could add a `tracks` row
+(`OnlineWriteRefused`), so a tapped song plays nothing and says so. No radio
+(`OnlineCapabilities.radio`), and the AI's source list leaves them out. Pages,
+search, covers, links and a `lyrics` script work as for any source.
+
 **Sources state and prefs (`online/domain/source/`, `online/state/source/`).**
 Setting `online.sources` stores `{used: {installId: epochMs}, pins: [installId]}`.
 `OnlineSourcePrefsNotifier.pick(from, to, now)` updates `used` and writes

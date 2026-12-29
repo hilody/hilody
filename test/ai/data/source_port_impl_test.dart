@@ -1022,6 +1022,29 @@ void main() {
       },
     );
 
+    test('sources() leaves a view-only source out', () async {
+      sourcesStream.add(
+        const OnlineSourcesView(
+          unlocked: true,
+          currentId: 'view',
+          rows: [
+            SourceRowData(
+              installId: 'view',
+              name: 'Charts',
+              capabilities: null,
+              locked: false,
+              pinned: false,
+              usedAt: null,
+              isCurrent: true,
+              broken: false,
+              playsMusic: false,
+            ),
+          ],
+        ),
+      );
+      expect(await makePort().sources(), isEmpty);
+    });
+
     test('sources() reports paused with retryAfter and needsSetup for missing required config', () async {
       final idSetup = testInstallId(3);
       await installStreaming(

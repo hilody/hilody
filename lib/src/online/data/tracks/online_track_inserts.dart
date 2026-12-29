@@ -42,6 +42,10 @@ extension _InsertMissingWrites on OnlineTrackWriter {
     if (manifest == null) {
       throw const OnlineWriteRefused('plugin manifest unreadable');
     }
+    // No `tracks` row ever belongs to a view-only source.
+    if (!manifest.playsMusic) {
+      throw const OnlineWriteRefused('source cannot play');
+    }
 
     final locators = [for (final c in unique) c.id];
     final sourceUid = sourceUidForRemote(

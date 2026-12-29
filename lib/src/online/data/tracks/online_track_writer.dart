@@ -417,6 +417,10 @@ class OnlineTrackWriter {
     if (manifest == null) {
       throw const OnlineWriteRefused('plugin manifest unreadable');
     }
+    // No `tracks` row ever belongs to a view-only source.
+    if (!manifest.playsMusic) {
+      throw const OnlineWriteRefused('source cannot play');
+    }
     final data = await _config.read(installId);
     final linkRule = linkRuleOf(
       manifest,
