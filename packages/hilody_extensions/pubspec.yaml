@@ -10,3 +10,9 @@ dependencies:
     sdk: flutter
   hilody:
     path: ../..
+
+# Only when this package is resolved on its own: the app brings `hilody_ui` by
+# path, one of its git packages asks for it by git.
+dependency_overrides:
+  hilody_ui:
+    path: ../hilody_ui

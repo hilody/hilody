@@ -56,6 +56,10 @@ void main() {
     final next = t.widget<SetupNextButton>(find.byType(SetupNextButton));
     expect(next.visible, true);
     expect(next.onPressed, isNotNull);
+    expect(
+      find.text('Subsonic / Navidrome hoặc WebDAV (Nextcloud, Synology…).'),
+      findsOneWidget,
+    );
     expect(find.text('Navidrome nhà'), findsOneWidget);
     expect(find.text('Kết nối được'), findsOneWidget);
     await t.tap(find.text('Kết nối server'));

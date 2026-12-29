@@ -256,6 +256,21 @@ void main() {
           }
         });
       }
+
+      const form = 'lib/src/online/ui/cloud/accounts/account_form_page.dart';
+
+      test('the sign-in form is open to the registration and its page', () {
+        const uri = 'package:hilody_server_ui/hilody_server_ui.dart';
+        expect(reported(uri, [registration, form, ...others]), others);
+      });
+
+      test('src/ of the sign-in form is closed', () {
+        const files = [registration, form];
+        expect(
+          reported('package:hilody_server_ui/src/form.dart', files),
+          files,
+        );
+      });
     });
 
     test('ignore comments for architecture rules fail the gate', () {

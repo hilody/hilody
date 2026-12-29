@@ -39,7 +39,7 @@ Future<void> deleteAccount(
   final entry = ref.read(extensionRegistryProvider).cloudSource(account.kind);
   final source = entry?.source;
   final leaving = source != null && !source.traits.scansIntoLibrary
-      ? l.cloudSubLeaving(n)
+      ? l.cloudSavedLeaving(n)
       : l.cloudLeaving(n);
   // An account without a usable source cannot be added again now.
   final retained = ref.read(cloudSourceBlockProvider(account.kind)) != null

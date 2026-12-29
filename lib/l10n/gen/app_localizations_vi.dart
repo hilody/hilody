@@ -15075,18 +15075,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get onlineSourcesCloudSubsonic => 'Subsonic / Navidrome';
-
-  @override
-  String get onlineSourcesCloudSubsonicDesc => 'Navidrome, Gonic, Airsonic…';
-
-  @override
-  String get onlineSourcesCloudWebdav => 'WebDAV';
-
-  @override
-  String get onlineSourcesCloudWebdavDesc => 'Nextcloud, Synology, rclone…';
-
-  @override
   String get onlineSourcesCloudDrive => 'Google Drive';
 
   @override
@@ -15513,10 +15501,6 @@ class AppLocalizationsVi extends AppLocalizations {
       'Server từ chối mật khẩu đã lưu (có thể bạn vừa đổi mật khẩu). Nhập mật khẩu mới ở dưới rồi bấm Kiểm tra và lưu.';
 
   @override
-  String get cloudRejected =>
-      'Server từ chối mật khẩu đã lưu. Nhập mật khẩu mới.';
-
-  @override
   String get cloudReconnect =>
       'Kiểm tra server đang chạy và máy này cùng mạng với nó. Bài đã thêm vào Thư viện chưa phát được tới khi kết nối lại.';
 
@@ -15588,144 +15572,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get cloudNoFolders => 'Chưa có thư mục nào trong Thư viện';
 
   @override
-  String get cloudSubIntro =>
-      'Địa chỉ và tài khoản bạn dùng để mở Navidrome (hoặc server Subsonic khác) trên trình duyệt. Hilody chỉ đọc, không sửa gì trên server.';
-
-  @override
-  String get cloudDavIntro =>
-      'Địa chỉ WebDAV và tài khoản của server. Hilody chỉ đọc, không sửa gì trên server.';
-
-  @override
-  String get cloudAddress => 'Địa chỉ server';
-
-  @override
-  String get cloudSubHelp => 'http://192.168.1.10:4533 hoặc https://…';
-
-  @override
-  String get cloudDavHelp => 'Nextcloud: https://…/remote.php/dav/files/<tên>';
-
-  @override
-  String get cloudHttp =>
-      'Kết nối không mã hoá: ngoài mạng nhà nên dùng https.';
-
-  @override
-  String get cloudUser => 'Tên đăng nhập';
-
-  @override
-  String get cloudPassword => 'Mật khẩu';
-
-  @override
-  String get cloudShow => 'Hiện mật khẩu';
-
-  @override
-  String get cloudHide => 'Ẩn mật khẩu';
-
-  @override
-  String get cloudKeep => 'Để trống để giữ mật khẩu đã lưu.';
-
-  @override
-  String get cloudOriginPassword => 'Nhập lại mật khẩu khi đổi địa chỉ server';
-
-  @override
-  String get cloudAppPassword =>
-      'Nên dùng mật khẩu ứng dụng (thu hồi được). Nextcloud: Cài đặt › Bảo mật › Tạo mật khẩu ứng dụng.';
-
-  @override
-  String get cloudName => 'Tên hiển thị';
-
-  @override
-  String get cloudAuto => 'Tự điền theo địa chỉ. Đổi được sau.';
-
-  @override
-  String get cloudCheckAdd => 'Kiểm tra và thêm';
-
-  @override
-  String get cloudCheckSave => 'Kiểm tra và lưu';
-
-  @override
   String get cloudChecking => 'Đang kiểm tra…';
-
-  @override
-  String get cloudInvalid =>
-      'Địa chỉ chưa đúng. Ví dụ: http://192.168.1.10:4533';
-
-  @override
-  String get cloudBadPassword => 'Sai tên đăng nhập hoặc mật khẩu';
-
-  @override
-  String cloudFailed(Object host) {
-    return 'Không kết nối được $host';
-  }
-
-  @override
-  String get cloudCheckNetwork =>
-      'Kiểm tra server đang chạy và máy này cùng mạng với nó (cùng Wi-Fi, hoặc Tailscale đang bật).';
-
-  @override
-  String get cloudNotSub => 'Đây không phải server Subsonic';
-
-  @override
-  String get cloudNotDav => 'Đây không phải thư mục WebDAV';
-
-  @override
-  String get cloudSubDetail =>
-      'Địa chỉ có trả lời nhưng không theo chuẩn Subsonic. Navidrome thường ở cổng 4533; app Music của Nextcloud ở …/index.php/apps/music/subsonic.';
-
-  @override
-  String get cloudDavDetail =>
-      'Nextcloud: dùng địa chỉ …/remote.php/dav/files/<tên đăng nhập>. Synology: bật WebDAV Server trong DSM.';
-
-  @override
-  String get cloudDigest => 'Server chỉ nhận đăng nhập Digest';
-
-  @override
-  String get cloudDigestDetail =>
-      'Hilody chưa hỗ trợ Digest. Bật đăng nhập Basic trên server (qua HTTPS) rồi thử lại.';
-
-  @override
-  String get cloudDifferent =>
-      'Đường này là thư mục khác, không chứa nhạc của tài khoản này.';
-
-  @override
-  String get cloudAsNew => 'Thêm thành tài khoản mới';
-
-  @override
-  String cloudAdded(Object name) {
-    return 'Đã thêm “$name”';
-  }
-
-  @override
-  String cloudAddedDav(Object name) {
-    return 'Đã thêm “$name” · chọn thư mục đưa vào Thư viện';
-  }
-
-  @override
-  String cloudSaved(Object name) {
-    return 'Đã lưu “$name”';
-  }
-
-  @override
-  String cloudDuplicate(Object name) {
-    return 'Tài khoản này đã có: $name';
-  }
-
-  @override
-  String cloudDrop(Object n) {
-    return 'Bỏ $n thư mục khỏi Thư viện?';
-  }
-
-  @override
-  String cloudDropDetail(Object folders, Object path) {
-    return 'Địa chỉ mới ($path) không chứa “$folders”. Bài trong thư mục này rời thư viện. Lịch sử giữ tên bài. Bài đã ♥ hoặc trong playlist vẫn ở lại Thư viện.';
-  }
-
-  @override
-  String cloudRebase(Object name) {
-    return 'Thư mục nằm trong địa chỉ mới được giữ, đường dẫn tính lại theo gốc mới. Tệp trên $name không bị xoá.';
-  }
-
-  @override
-  String get cloudDropSave => 'Bỏ và lưu';
 
   @override
   String get cloudRescan => 'Quét lại toàn bộ';
@@ -15762,7 +15609,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String cloudSubLeaving(Object n) {
+  String cloudSavedLeaving(Object n) {
     return '$n bài đã thêm vào Thư viện sẽ rời thư viện';
   }
 
@@ -15830,12 +15677,13 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get cloudSkipped =>
-      'Chưa thêm thư mục nào vào Thư viện · vẫn duyệt được ở trang WebDAV';
+  String cloudSkipped(String kind) {
+    return 'Chưa thêm thư mục nào vào Thư viện · vẫn duyệt được ở trang $kind';
+  }
 
   @override
   String get cloudHint =>
-      'Áp dụng cho mọi tài khoản WebDAV. Thêm và sửa tài khoản ở Trực tuyến › Đám mây.';
+      'Áp dụng cho mọi tài khoản có thư mục trong Thư viện. Thêm và sửa tài khoản ở Trực tuyến › Đám mây.';
 
   @override
   String get cloudMobile => 'Dùng dữ liệu di động';
@@ -15849,7 +15697,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get cloudIntervalHint =>
-      'Hilody đọc lại cả danh sách bài của mỗi tài khoản WebDAV để thấy bài đã xoá hoặc đổi chỗ trên server. Giữa các lần đó chỉ kiểm thay đổi mới.';
+      'Hilody định kỳ kiểm lại danh sách bài của các tài khoản này để thấy bài đã xoá hoặc đổi chỗ trên server. Giữa các lần đó chỉ kiểm thay đổi mới.';
 
   @override
   String get cloudIntervalWifi =>
@@ -15931,10 +15779,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get cloudSetupHint =>
-      'Subsonic / Navidrome hoặc WebDAV (Nextcloud, Synology…).';
-
-  @override
   String cloudAccountCount(int n) {
     return '$n tài khoản';
   }
@@ -15943,14 +15787,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String cloudSourceButton(String kind) {
     return 'Nguồn: $kind';
   }
-
-  @override
-  String get cloudEmptySubsonicDesc =>
-      'Kết nối server Navidrome, Gonic, Airsonic… của bạn để duyệt, tìm và nghe nhạc trên đó.';
-
-  @override
-  String get cloudEmptyWebdavDesc =>
-      'Kết nối Nextcloud, Synology, rclone… của bạn để duyệt thư mục và nghe nhạc trên đó.';
 
   @override
   String cloudSearchHint(String account) {

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/remote_library_folders.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/library/data/cloud/cloud_account_repository.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/online/ui/cloud/cloud_folder_picker_page.dart';
@@ -13,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../library/cloud/fixture.dart';
 import '../../../screens/first_run/support/first_run_host.dart';
+import '../../../support/cloud_kinds.dart';
 import '../../../support/memory_settings_store.dart';
 
 class _FakeRepo extends Fake implements CloudAccountRepository {
@@ -113,6 +115,26 @@ void main() {
       ],
     );
   }
+
+  testWidgets('skip after adding says where the account can be browsed', (
+    t,
+  ) async {
+    await start(
+      t,
+      {},
+      extraOverrides: [
+        extensionRegistryProvider.overrideWithValue(testCloudRegistry),
+      ],
+    );
+    await t.tap(find.text('Bỏ qua'));
+    await t.pump();
+    expect(
+      find.text(
+        'Chưa thêm thư mục nào vào Thư viện · vẫn duyệt được ở trang WebDAV',
+      ),
+      findsOneWidget,
+    );
+  });
 
   for (final mobile in [true, false]) {
     for (final key in ['', 'abc']) {

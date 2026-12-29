@@ -274,10 +274,6 @@
       }
     }
   },
-  "onlineSourcesCloudSubsonic": "Subsonic / Navidrome",
-  "onlineSourcesCloudSubsonicDesc": "Navidrome, Gonic, Airsonic…",
-  "onlineSourcesCloudWebdav": "WebDAV",
-  "onlineSourcesCloudWebdavDesc": "Nextcloud, Synology, rclone…",
   "onlineSourcesCloudDrive": "Google Drive",
   "onlineSourcesCloudDriveDesc": "Đăng nhập Google",
   "onlineSourcesCloudDropbox": "Dropbox",

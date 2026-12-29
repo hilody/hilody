@@ -57,7 +57,6 @@ export '../../data/cloud/cloud_account_repository.dart'
         NeedsFolderDecision,
         NeedsPassword;
 export '../../data/cloud/cloud_accounts_query.dart' show CloudAccountView;
-export '../../data/cloud/cloud_address.dart' show sameCloudOrigin;
 export 'cloud_accounts_providers.dart';
 export 'cloud_sync_controller.dart' show CloudSyncStatus, SyncPhase;
 

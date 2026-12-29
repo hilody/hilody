@@ -16342,18 +16342,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get onlineSourcesCloudSubsonic => 'Subsonic / Navidrome';
-
-  @override
-  String get onlineSourcesCloudSubsonicDesc => 'Navidrome, Gonic, Airsonic…';
-
-  @override
-  String get onlineSourcesCloudWebdav => 'WebDAV';
-
-  @override
-  String get onlineSourcesCloudWebdavDesc => 'Nextcloud, Synology, rclone…';
-
-  @override
   String get onlineSourcesCloudDrive => 'Google Drive';
 
   @override
@@ -16806,10 +16794,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'The server rejected the saved password. Enter your new password below and select Check and save.';
 
   @override
-  String get cloudRejected =>
-      'The server rejected the saved password. Enter a new password.';
-
-  @override
   String get cloudReconnect =>
       'Make sure the server is running and on the same network. Songs in your library will play once you reconnect.';
 
@@ -16882,146 +16866,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudNoFolders => 'No folders in the library yet';
 
   @override
-  String get cloudSubIntro =>
-      'Use the address and account you use to open Navidrome or another Subsonic server in your browser. Hilody only reads data on the server.';
-
-  @override
-  String get cloudDavIntro =>
-      'Use your WebDAV address and server account. Hilody only reads data on the server.';
-
-  @override
-  String get cloudAddress => 'Server address';
-
-  @override
-  String get cloudSubHelp => 'http://192.168.1.10:4533 or https://…';
-
-  @override
-  String get cloudDavHelp => 'Nextcloud: https://…/remote.php/dav/files/<name>';
-
-  @override
-  String get cloudHttp =>
-      'Unencrypted connection. Use HTTPS outside your home network.';
-
-  @override
-  String get cloudUser => 'Username';
-
-  @override
-  String get cloudPassword => 'Password';
-
-  @override
-  String get cloudShow => 'Show password';
-
-  @override
-  String get cloudHide => 'Hide password';
-
-  @override
-  String get cloudKeep => 'Leave blank to keep your saved password.';
-
-  @override
-  String get cloudOriginPassword =>
-      'Re-enter your password when changing the server address';
-
-  @override
-  String get cloudAppPassword =>
-      'Use a revocable app password. In Nextcloud, go to Settings › Security › Create new app password.';
-
-  @override
-  String get cloudName => 'Display name';
-
-  @override
-  String get cloudAuto =>
-      'Filled in from the address. You can change it later.';
-
-  @override
-  String get cloudCheckAdd => 'Check and add';
-
-  @override
-  String get cloudCheckSave => 'Check and save';
-
-  @override
   String get cloudChecking => 'Checking…';
-
-  @override
-  String get cloudInvalid =>
-      'Invalid address. Example: http://192.168.1.10:4533';
-
-  @override
-  String get cloudBadPassword => 'Incorrect username or password';
-
-  @override
-  String cloudFailed(Object host) {
-    return 'Can’t connect to $host';
-  }
-
-  @override
-  String get cloudCheckNetwork =>
-      'Check that the server is running and on the same network as this device (same Wi-Fi or Tailscale enabled).';
-
-  @override
-  String get cloudNotSub => 'This isn’t a Subsonic server';
-
-  @override
-  String get cloudNotDav => 'This isn’t a WebDAV folder';
-
-  @override
-  String get cloudSubDetail =>
-      'The server didn’t respond using Subsonic. Navidrome usually uses port 4533. Nextcloud Music uses …/index.php/apps/music/subsonic.';
-
-  @override
-  String get cloudDavDetail =>
-      'For Nextcloud use …/remote.php/dav/files/<username>. For Synology enable WebDAV Server in DSM.';
-
-  @override
-  String get cloudDigest => 'Server requires Digest authentication';
-
-  @override
-  String get cloudDigestDetail =>
-      'Hilody doesn’t support Digest yet. Enable Basic authentication over HTTPS on the server and try again.';
-
-  @override
-  String get cloudDifferent =>
-      'This path points to a different folder without this account’s music.';
-
-  @override
-  String get cloudAsNew => 'Add as a new account';
-
-  @override
-  String cloudAdded(Object name) {
-    return 'Added “$name”';
-  }
-
-  @override
-  String cloudAddedDav(Object name) {
-    return 'Added “$name” · choose a folder for your library';
-  }
-
-  @override
-  String cloudSaved(Object name) {
-    return 'Saved “$name”';
-  }
-
-  @override
-  String cloudDuplicate(Object name) {
-    return 'Account already added: $name';
-  }
-
-  @override
-  String cloudDrop(Object n) {
-    return 'Remove $n folders from the library?';
-  }
-
-  @override
-  String cloudDropDetail(Object folders, Object path) {
-    return 'The new address ($path) doesn’t include “$folders”. Songs leave the library. History keeps song titles. Liked songs and songs in playlists stay in the library.';
-  }
-
-  @override
-  String cloudRebase(Object name) {
-    return 'Folders under the new address keep their paths relative to the new root. Files on $name are untouched.';
-  }
-
-  @override
-  String get cloudDropSave => 'Remove and save';
 
   @override
   String get cloudRescan => 'Full rescan';
@@ -17058,7 +16903,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String cloudSubLeaving(Object n) {
+  String cloudSavedLeaving(Object n) {
     return '$n songs added to the library will be removed';
   }
 
@@ -17127,12 +16972,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get cloudSkipped =>
-      'No folders added to the library · browse them on the WebDAV page';
+  String cloudSkipped(String kind) {
+    return 'No folders added to the library · browse them on the $kind page';
+  }
 
   @override
   String get cloudHint =>
-      'Applies to all WebDAV accounts. Add and edit accounts under Online › Cloud.';
+      'Applies to every account with folders in the Library. Add and edit accounts under Online › Cloud.';
 
   @override
   String get cloudMobile => 'Use mobile data';
@@ -17146,7 +16992,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudIntervalHint =>
-      'Hilody checks every WebDAV account for deleted or moved songs. Between full scans it only checks for changes.';
+      'From time to time Hilody checks the whole song list of these accounts for deleted or moved songs. Between full scans it only checks for changes.';
 
   @override
   String get cloudIntervalWifi =>
@@ -17228,10 +17074,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get cloudSetupHint =>
-      'Subsonic / Navidrome or WebDAV (Nextcloud, Synology…).';
-
-  @override
   String cloudAccountCount(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
@@ -17246,14 +17088,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String cloudSourceButton(String kind) {
     return 'Source: $kind';
   }
-
-  @override
-  String get cloudEmptySubsonicDesc =>
-      'Connect your Navidrome, Gonic, or Airsonic server to browse, search, and play your music.';
-
-  @override
-  String get cloudEmptyWebdavDesc =>
-      'Connect your Nextcloud, Synology, or rclone server to browse folders and play your music.';
 
   @override
   String cloudSearchHint(String account) {
