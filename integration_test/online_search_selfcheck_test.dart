@@ -21,6 +21,9 @@ import 'package:hilody/src/online/state/actions/online_copy_link.dart';
 import 'package:hilody/src/online/ui/rows/online_top_result_card.dart';
 import 'package:hilody/src/online/domain/failure/online_failure.dart';
 import 'package:hilody/src/online/domain/tracks/play_window.dart';
+import 'package:hilody/src/online/domain/results/chip_cards.dart';
+import 'package:hilody/src/online/domain/results/result_kind.dart';
+import 'package:hilody/src/online/ui/results/results_chips.dart';
 import 'package:hilody/src/online/state/online_data_providers.dart';
 import 'package:hilody/src/online/state/search/online_play.dart';
 import 'package:hilody/src/online/state/search/online_search_controller.dart';
@@ -249,6 +252,17 @@ Future<void> _scroll(WidgetTester tester, double dy) async {
   await tester.pumpAndSettle();
 }
 
+/// The songs chip: the one that pages; "Tất cả" never does.
+Future<void> _songsChip(WidgetTester tester) async {
+  await tester.tap(
+    find.descendant(
+      of: find.byType(ResultsChips),
+      matching: find.text('Bài hát'),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
 Future<void> _resultsStates(
   WidgetTester tester,
   ShotShell shell,
@@ -278,11 +292,13 @@ Future<void> _resultsStates(
   await snap('results-scrolled-title-in-header');
 
   await open(resultsOf(rows: 12, next: 'p2', paging: const PagingLoading()));
+  await _songsChip(tester);
   await _scroll(tester, -3000);
   expect(find.text('Đang tải thêm…'), findsOneWidget);
   await snap('results-loading-more');
 
   await open(resultsOf(rows: 12, next: 'p2', paging: _pagingFailed()));
+  await _songsChip(tester);
   await _scroll(tester, -3000);
   await snap('results-paging-footer-failure');
 
@@ -785,7 +801,15 @@ Future<void> _livePath(WidgetTester tester) async {
   await saveShot(tester, desktopShell, Brightness.light, 'live-results');
 
   final view = c.read(onlineSourceSearchProvider(key)) as SearchResults;
-  final queue = playQueueCards(view.sections);
+  // "Tất cả" queues what it shows: the top result, then its songs.
+  final overview = resultOverview(view.sections);
+  final queue = playQueueCards([
+    ...overview.top,
+    PageSection(
+      layout: SectionLayout.list,
+      cards: overview.parts[ResultKind.songs] ?? const [],
+    ),
+  ]);
   final row = find.byType(OnlineCardRow).at(1);
   final tapped = tester.widget<OnlineCardRow>(row).card;
   final window = playWindow(queue, indexOfCard(queue, tapped));

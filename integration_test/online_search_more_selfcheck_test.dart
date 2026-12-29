@@ -16,6 +16,7 @@ import 'package:hilody/src/online/state/search/online_play.dart';
 import 'package:hilody/src/online/state/search/online_search_controller.dart';
 import 'package:hilody/src/online/state/search/online_search_state.dart';
 import 'package:hilody/src/online/state/search/page_merge.dart';
+import 'package:hilody/src/online/ui/results/results_chips.dart';
 import 'package:hilody/src/online/ui/rows/online_card_tile.dart';
 import 'package:hilody/src/online/ui/rows/online_card_row.dart';
 import 'package:hilody/src/plugins/data/run/run_cancel.dart';
@@ -28,8 +29,8 @@ import 'support/online_search_shots.dart';
 
 /// Self-check of the search chips, pasting a link and Radio on the top result
 /// (plan U3b, 2026-12-06): a YouTube-shaped scripted answer (filters, a top
-/// result, a list cut to 5 rows with `›`), the chips (rows, card grid), `›`
-/// picking its chip, a pasted link that opens a song or a playlist card, a
+/// result, songs cut to 5 rows with `›`), the chips (rows, card grid), `›`
+/// picking the Songs chip, a pasted link that opens a song or a playlist card, a
 /// link no source can open, and a catastrophic link pattern that must end as
 /// "no match" within 6 s. Mobile 412 x 915 and desktop 1280 x 800,
 /// light and dark, as `<shell>/<step>-<light|dark>.png`.
@@ -135,16 +136,20 @@ class _Radio implements OnlineRadio {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// The chip [label]; the part under it on "Tất cả" may hold the same words.
+Finder _chip(String label) =>
+    find.descendant(of: find.byType(ResultsChips), matching: find.text(label));
+
 void _expectChip(WidgetTester tester, String label, {required bool on}) {
-  final node = tester.getSemantics(find.text(label));
+  final node = tester.getSemantics(_chip(label));
   final selected = isSemantics(isSelected: true);
   expect(node, on ? selected : isNot(selected), reason: label);
 }
 
-Future<void> _tapText(WidgetTester tester, String text) async {
-  await tester.ensureVisible(find.text(text));
+Future<void> _tapChip(WidgetTester tester, String label) async {
+  await tester.ensureVisible(_chip(label));
   await tester.pumpAndSettle();
-  await tester.tap(find.text(text));
+  await tester.tap(_chip(label));
   await tester.pumpAndSettle();
 }
 
@@ -191,9 +196,11 @@ Future<void> _chipsAndRadio(
   await fitWindow(tester, shell);
 
   // Default answer: chips, top result with Radio, the list cut to 5 + ›.
-  for (final chip in ['Tất cả', 'Songs & Videos', 'Playlists', 'Channels']) {
-    expect(find.text(chip), findsOneWidget, reason: chip);
+  // The songs filter is the songs chip; the two others stay the source's own.
+  for (final chip in ['Tất cả', 'Bài hát', 'Playlists', 'Channels']) {
+    expect(_chip(chip), findsOneWidget, reason: chip);
   }
+  expect(find.text('Songs & Videos'), findsNothing);
   _expectChip(tester, 'Tất cả', on: true);
   _expectChip(tester, 'Playlists', on: false);
   expect(find.bySemanticsLabel('Radio'), findsOneWidget);
@@ -205,28 +212,28 @@ Future<void> _chipsAndRadio(
   await tester.pump();
   expect(radio.seeds, ['top']);
 
-  // › picks the chip of the section; its rows are all there.
+  // › picks the songs chip; its rows are all there.
   await tester.tap(iconButton(KIcons.chevronRight));
   await tester.pumpAndSettle();
-  _expectChip(tester, 'Songs & Videos', on: true);
+  _expectChip(tester, 'Bài hát', on: true);
   _expectChip(tester, 'Tất cả', on: false);
   expect(find.byType(OnlineCardRow), findsWidgets);
   await snap('chips-songs-rows');
 
   // One-kind chips with cards of other kinds are a grid.
-  await _tapText(tester, 'Playlists');
+  await _tapChip(tester, 'Playlists');
   _expectChip(tester, 'Playlists', on: true);
   expect(find.byType(OnlineCardTile), findsWidgets);
   expect(find.byType(OnlineCardRow), findsNothing);
   await snap('chips-playlists-grid');
 
-  await _tapText(tester, 'Channels');
+  await _tapChip(tester, 'Channels');
   _expectChip(tester, 'Channels', on: true);
   expect(find.byType(OnlineCardTile), findsWidgets);
   await snap('chips-channels-grid');
 
   // Back to Tất cả: the default answer is still there.
-  await _tapText(tester, 'Tất cả');
+  await _tapChip(tester, 'Tất cả');
   _expectChip(tester, 'Tất cả', on: true);
   expect(find.byType(OnlineCardRow), findsNWidgets(5));
   await snap('chips-back-to-all');
