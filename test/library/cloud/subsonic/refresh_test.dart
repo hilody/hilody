@@ -372,7 +372,7 @@ void main() {
     );
     expect((await track(id)).coverKey, isNull);
     expect(logs.where((r) => r.level == Level.WARNING).map((r) => r.message), [
-      'subsonic cover import failed (SourceError)',
+      'server cover import failed (SourceError)',
     ]);
   });
 

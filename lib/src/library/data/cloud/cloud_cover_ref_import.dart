@@ -6,7 +6,7 @@ import '../../../foundation/async/cancel_token.dart';
 import '../scan/native_cover_import.dart';
 import 'cloud_cover_import.dart';
 
-final _log = Logger('library.cloud.subsonic_cover_import');
+final _log = Logger('library.cloud.cover_ref_import');
 
 /// Call after committing cover_src. Concurrent adds on one account share work.
 class CloudCoverRefImport {
@@ -53,7 +53,7 @@ class CloudCoverRefImport {
         db: db,
         outDir: outDir,
         importer: importer,
-        tempPrefix: 'subsonic-',
+        tempPrefix: 'cover-ref-',
         bytes: bytes,
         sourceId: sourceId,
         coverSrc: ref,
@@ -61,7 +61,7 @@ class CloudCoverRefImport {
       );
     } on Exception catch (e) {
       // Missing artwork, offline servers and native import failures are optional.
-      _log.warning('subsonic cover import failed (${e.runtimeType})');
+      _log.warning('server cover import failed (${e.runtimeType})');
     }
   }
 }

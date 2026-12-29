@@ -722,12 +722,7 @@ class CloudAccountRepository {
             outside = outsideKeys(old, root, keys);
           } on ArgumentError {
             return DifferentRoot(
-              AccountPrefill(
-                src.kind,
-                root,
-                account,
-                webDavPrefillPassword(auth),
-              ),
+              AccountPrefill(src.kind, root, account, prefillPassword(auth)),
             );
           }
           if (!(dropFolderKeys ?? const <String>{}).containsAll(outside)) {
