@@ -1,10 +1,11 @@
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/online/ui/online_root/recent_search_list.dart';
 import 'package:hilody/src/online/ui/search/online_locations.dart';
 import 'package:hilody/src/online/ui/search/online_search_header.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'online_ui_support.dart';
 
@@ -85,6 +86,44 @@ void main() {
         expect(h.location, '/online/search/$sourceId');
         expect(h.history, isEmpty);
       });
+    });
+  }
+
+  for (final width in [412.0, 1280.0]) {
+    testWidgets('a trailing button ends the row, after × ($width)', (
+      tester,
+    ) async {
+      tester.view.physicalSize = Size(width, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final text = TextEditingController(text: 'x');
+      final focus = FocusNode();
+      addTearDown(text.dispose);
+      addTearDown(focus.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildHilodyTheme(brightness: Brightness.light),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: OnlineSearchHeader(
+              controller: text,
+              focusNode: focus,
+              placeholder: '',
+              onBack: null,
+              onSubmitted: (_) {},
+              onChanged: (_) {},
+              onEscapeWhenEmpty: (_) {},
+              onArrowDown: () => false,
+              trailing: const Icon(KIcons.online),
+            ),
+          ),
+        ),
+      );
+      final end = tester.getCenter(find.byIcon(KIcons.online));
+      final clear = tester.getCenter(find.byIcon(KIcons.close));
+      expect(end.dx, greaterThan(clear.dx));
+      expect(end.dy, closeTo(clear.dy, 1));
     });
   }
 

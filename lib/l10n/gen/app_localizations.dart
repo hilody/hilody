@@ -374,6 +374,54 @@ abstract class AppLocalizations {
   /// **'All'**
   String get searchAll;
 
+  /// No description provided for @searchPlaceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Search in'**
+  String get searchPlaceTitle;
+
+  /// No description provided for @searchPlaceButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching in: {name}'**
+  String searchPlaceButton(String name);
+
+  /// No description provided for @searchPlaceLibraryLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Music on this device and music you added'**
+  String get searchPlaceLibraryLine;
+
+  /// No description provided for @searchPlaceSourceLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Songs, albums, artists, playlists'**
+  String get searchPlaceSourceLine;
+
+  /// No description provided for @searchPlaceAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Search for “{query}” on {source}'**
+  String searchPlaceAsk(String query, String source);
+
+  /// No description provided for @searchSourceOfflineMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Library to search the music on this device.'**
+  String get searchSourceOfflineMessage;
+
+  /// No description provided for @searchSourceNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing found for “{query}” on {source}.'**
+  String searchSourceNoResults(String query, String source);
+
+  /// No description provided for @searchSourceNoResultsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Try other keywords, or choose another place.'**
+  String get searchSourceNoResultsHint;
+
   /// No description provided for @searchNoResults.
   ///
   /// In en, this message translates to:

@@ -168,6 +168,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchAll => 'All';
 
   @override
+  String get searchPlaceTitle => 'Search in';
+
+  @override
+  String searchPlaceButton(String name) {
+    return 'Searching in: $name';
+  }
+
+  @override
+  String get searchPlaceLibraryLine =>
+      'Music on this device and music you added';
+
+  @override
+  String get searchPlaceSourceLine => 'Songs, albums, artists, playlists';
+
+  @override
+  String searchPlaceAsk(String query, String source) {
+    return 'Search for “$query” on $source';
+  }
+
+  @override
+  String get searchSourceOfflineMessage =>
+      'Choose Library to search the music on this device.';
+
+  @override
+  String searchSourceNoResults(String query, String source) {
+    return 'Nothing found for “$query” on $source.';
+  }
+
+  @override
+  String get searchSourceNoResultsHint =>
+      'Try other keywords, or choose another place.';
+
+  @override
   String searchNoResults(String query) {
     return 'Nothing found for “$query”.';
   }
