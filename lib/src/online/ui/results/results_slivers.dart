@@ -84,14 +84,14 @@ List<Widget> overviewSlivers(
 
 /// One kind chip: [cards] (those already seen, then the filter's), and at the
 /// end what the chip's search is doing. [view] is that search: the filtered
-/// one, or the unfiltered answer when the source has no filter for [kind]
-/// ([filtered] false).
+/// one, or the unfiltered answer when the source has no filter for [kind].
+/// [autoPages] false: the next page waits for a scroll.
 List<Widget> kindSlivers(
   BuildContext context,
   OnlineSearchView view, {
   required ResultKind kind,
   required List<OnlineCard> cards,
-  required bool filtered,
+  required bool autoPages,
   required SearchKey searchKey,
   required String sourceName,
   required PlayCard onPlay,
@@ -170,9 +170,8 @@ List<Widget> kindSlivers(
           ),
         ),
       ],
-      // Without a filter a next page waits for a scroll: nothing is loading
-      // until then.
-      SearchResults(:final paging) when filtered || paging is! PagingIdle => [
+      // While a next page waits for a scroll nothing is loading.
+      SearchResults(:final paging) when autoPages || paging is! PagingIdle => [
         SliverToBoxAdapter(
           child: PagingFooter(
             results: view,

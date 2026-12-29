@@ -157,8 +157,15 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
     });
     final heading = showsChipHeading(chip, unfiltered, view);
     // A kind the source has no filter for pages the general search, one page
-    // for each scroll of the user: its rows may never reach the end.
-    final byScroll = kind != null && filter == null;
+    // for each scroll of the user: its rows may never reach the end. So does a
+    // filter that answers other kinds too, whose pages may add nothing here.
+    final byScroll =
+        kind != null &&
+        (filter == null ||
+            (results?.sections.any(
+                  (s) => s.cards.any((c) => resultKindOf(c.kind) != kind),
+                ) ??
+                false));
     return ConfigWatch(
       installId: widget.searchKey.installId,
       identity: (widget.searchKey, filter),
@@ -216,7 +223,7 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
                 view,
                 kind: kind!,
                 cards: cards,
-                filtered: filter != null,
+                autoPages: !byScroll,
                 searchKey: widget.searchKey,
                 sourceName: widget.sourceName,
                 onPlay: _play,

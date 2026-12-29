@@ -403,6 +403,37 @@ void main() {
     expect(page.search.loads, 2);
   });
 
+  testWidgets('a filter that answers other kinds too pages only by scroll', (
+    tester,
+  ) async {
+    final page = await _open(
+      tester,
+      _defaultView(),
+      chips: {
+        'videos': firstResults(
+          OnlinePage(
+            sections: [
+              PageSection(
+                layout: SectionLayout.list,
+                cards: [...songs(2), playlistCard],
+              ),
+            ],
+            next: 'v2',
+          ),
+          oneKind: true,
+        ),
+      },
+    );
+    _tall(tester);
+    await _tap(tester, 'Bài hát');
+    // Its pages may never lengthen the list: none is asked for on its own.
+    expect(page.fakes['videos']!.loads, 0);
+    expect(find.text('Đang tải thêm…'), findsNothing);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -200));
+    await tester.pumpAndSettle();
+    expect(page.fakes['videos']!.loads, 1);
+  });
+
   testWidgets('the songs chip plays the rows on screen', (tester) async {
     final page = await _open(
       tester,
