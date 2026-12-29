@@ -12517,11 +12517,36 @@
       }
     }
   },
-  "cloudHint": "Áp dụng cho mọi tài khoản WebDAV. Thêm và sửa tài khoản ở Trực tuyến › Đám mây.",
+  "cloudHint": "Áp dụng cho mọi tài khoản {kinds}. Thêm và sửa tài khoản ở Trực tuyến › Đám mây.",
+  "@cloudHint": {
+    "placeholders": {
+      "kinds": {
+        "type": "String"
+      }
+    }
+  },
   "cloudMobile": "Dùng dữ liệu di động",
   "cloudMobileHint": "Khi tắt, đọc tag và quét lại toàn bộ tự động chờ Wi-Fi.",
   "cloudInterval": "Quét lại toàn bộ định kỳ",
-  "cloudIntervalHint": "Hilody đọc lại cả danh sách bài của mỗi tài khoản WebDAV để thấy bài đã xoá hoặc đổi chỗ trên server. Giữa các lần đó chỉ kiểm thay đổi mới.",
+  "cloudIntervalHint": "Hilody đọc lại cả danh sách bài của mỗi tài khoản {kinds} để thấy bài đã xoá hoặc đổi chỗ trên server. Giữa các lần đó chỉ kiểm thay đổi mới.",
+  "@cloudIntervalHint": {
+    "placeholders": {
+      "kinds": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudNamesAnd": "{names} và {last}",
+  "@cloudNamesAnd": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
   "cloudIntervalWifi": "Trên dữ liệu di động chờ Wi-Fi, trừ khi bật Dùng dữ liệu di động.",
   "cloudLaunch": "Mỗi lần mở app",
   "cloudQuarter": "15 phút",

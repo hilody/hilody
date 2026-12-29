@@ -16958,8 +16958,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get cloudHint =>
-      'Applies to all WebDAV accounts. Add and edit accounts under Online › Cloud.';
+  String cloudHint(String kinds) {
+    return 'Applies to all $kinds accounts. Add and edit accounts under Online › Cloud.';
+  }
 
   @override
   String get cloudMobile => 'Use mobile data';
@@ -16972,8 +16973,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudInterval => 'Periodic full rescan';
 
   @override
-  String get cloudIntervalHint =>
-      'Hilody checks every WebDAV account for deleted or moved songs. Between full scans it only checks for changes.';
+  String cloudIntervalHint(String kinds) {
+    return 'Hilody checks every $kinds account for deleted or moved songs. Between full scans it only checks for changes.';
+  }
+
+  @override
+  String cloudNamesAnd(String names, String last) {
+    return '$names and $last';
+  }
 
   @override
   String get cloudIntervalWifi =>

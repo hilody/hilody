@@ -23539,8 +23539,8 @@ abstract class AppLocalizations {
   /// No description provided for @cloudHint.
   ///
   /// In en, this message translates to:
-  /// **'Applies to all WebDAV accounts. Add and edit accounts under Online › Cloud.'**
-  String get cloudHint;
+  /// **'Applies to all {kinds} accounts. Add and edit accounts under Online › Cloud.'**
+  String cloudHint(String kinds);
 
   /// No description provided for @cloudMobile.
   ///
@@ -23563,8 +23563,14 @@ abstract class AppLocalizations {
   /// No description provided for @cloudIntervalHint.
   ///
   /// In en, this message translates to:
-  /// **'Hilody checks every WebDAV account for deleted or moved songs. Between full scans it only checks for changes.'**
-  String get cloudIntervalHint;
+  /// **'Hilody checks every {kinds} account for deleted or moved songs. Between full scans it only checks for changes.'**
+  String cloudIntervalHint(String kinds);
+
+  /// No description provided for @cloudNamesAnd.
+  ///
+  /// In en, this message translates to:
+  /// **'{names} and {last}'**
+  String cloudNamesAnd(String names, String last);
 
   /// No description provided for @cloudIntervalWifi.
   ///

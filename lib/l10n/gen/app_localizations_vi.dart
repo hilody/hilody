@@ -15663,8 +15663,9 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get cloudHint =>
-      'Áp dụng cho mọi tài khoản WebDAV. Thêm và sửa tài khoản ở Trực tuyến › Đám mây.';
+  String cloudHint(String kinds) {
+    return 'Áp dụng cho mọi tài khoản $kinds. Thêm và sửa tài khoản ở Trực tuyến › Đám mây.';
+  }
 
   @override
   String get cloudMobile => 'Dùng dữ liệu di động';
@@ -15677,8 +15678,14 @@ class AppLocalizationsVi extends AppLocalizations {
   String get cloudInterval => 'Quét lại toàn bộ định kỳ';
 
   @override
-  String get cloudIntervalHint =>
-      'Hilody đọc lại cả danh sách bài của mỗi tài khoản WebDAV để thấy bài đã xoá hoặc đổi chỗ trên server. Giữa các lần đó chỉ kiểm thay đổi mới.';
+  String cloudIntervalHint(String kinds) {
+    return 'Hilody đọc lại cả danh sách bài của mỗi tài khoản $kinds để thấy bài đã xoá hoặc đổi chỗ trên server. Giữa các lần đó chỉ kiểm thay đổi mới.';
+  }
+
+  @override
+  String cloudNamesAnd(String names, String last) {
+    return '$names và $last';
+  }
 
   @override
   String get cloudIntervalWifi =>

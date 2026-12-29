@@ -18,24 +18,26 @@ class _SectionState extends ConsumerState<CloudSettingsSection> {
   final anchor = GlobalKey();
   @override
   Widget build(BuildContext context) {
-    if (ref
-            .watch(cloudAccountsProvider)
-            .value
-            ?.any(
-              (a) =>
-                  ref
-                      .watch(extensionRegistryProvider)
-                      .cloudSource(a.kind)
-                      ?.source
-                      .traits
-                      .scansIntoLibrary ??
-                  false,
-            ) !=
-        true) {
-      return const SizedBox.shrink();
-    }
+    final used = {
+      for (final a in ref.watch(cloudAccountsProvider).value ?? const [])
+        a.kind,
+    };
+    // The sources these settings act on: they scan, and have an account.
+    final names = [
+      for (final entry in ref.watch(extensionRegistryProvider).cloudSources)
+        if (entry.source.traits.scansIntoLibrary &&
+            used.contains(entry.source.kind))
+          entry.shortName(context),
+    ];
+    if (names.isEmpty) return const SizedBox.shrink();
     final mobile = ref.watch(mobileDataDeviceProvider);
     final l = AppLocalizations.of(context);
+    final kinds = names.length == 1
+        ? names.single
+        : l.cloudNamesAnd(
+            names.sublist(0, names.length - 1).join(', '),
+            names.last,
+          );
     final intervals = {
       'launch': l.cloudLaunch,
       '15m': l.cloudQuarter,
@@ -47,7 +49,7 @@ class _SectionState extends ConsumerState<CloudSettingsSection> {
     final current = ref.watch(cloudFullRescanIntervalProvider);
     return SetupSection(
       title: Text(l.cloudTitle),
-      hint: l.cloudHint,
+      hint: l.cloudHint(kinds),
       hintTooltip: l.settingsSectionHintTooltip(l.cloudTitle),
       children: [
         if (mobile)
@@ -72,7 +74,7 @@ class _SectionState extends ConsumerState<CloudSettingsSection> {
               title: Text(l.cloudInterval),
               header: Text(
                 [
-                  l.cloudIntervalHint,
+                  l.cloudIntervalHint(kinds),
                   if (mobile) l.cloudIntervalWifi,
                 ].join(' '),
               ),
