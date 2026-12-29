@@ -35,10 +35,6 @@ Future<SourcesSheetResult> showOnlineSourcesSheet(BuildContext context) async {
 
 /// Its own messenger and a transparent scaffold, so a toast is drawn inside
 /// the sheet, above the scrim, not on the page below.
-///
-/// A [Scaffold] answers Esc (`DismissIntent`) itself with a disabled drawer
-/// action, which would swallow the key before the sheet's own handler; the
-/// action below it sends Esc back to the sheet's route.
 class _SheetFrame extends StatelessWidget {
   const _SheetFrame();
 
@@ -46,17 +42,7 @@ class _SheetFrame extends StatelessWidget {
   Widget build(BuildContext context) => ScaffoldMessenger(
     child: Scaffold(
       backgroundColor: Colors.transparent,
-      body: Actions(
-        actions: {
-          DismissIntent: CallbackAction<DismissIntent>(
-            onInvoke: (_) {
-              Navigator.of(context).maybePop();
-              return null;
-            },
-          ),
-        },
-        child: const _SheetBody(),
-      ),
+      body: KEscForward(from: context, child: const _SheetBody()),
     ),
   );
 }

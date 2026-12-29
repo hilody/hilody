@@ -103,4 +103,16 @@ void main() {
       expect(_hidden('Cài đặt $name'), isFalse);
     }
   });
+
+  testWidgets('a dismiss asked from inside the sheet reaches the route', (
+    tester,
+  ) async {
+    final env = await _open(tester);
+    Actions.maybeInvoke(
+      tester.element(find.text('YouTube')),
+      const DismissIntent(),
+    );
+    await tester.pumpAndSettle();
+    expect(env.results, [SourcesSheetResult.closed]);
+  });
 }
