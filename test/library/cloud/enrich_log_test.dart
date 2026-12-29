@@ -49,7 +49,7 @@ class Ranged extends Fixture implements RangeReadProvider {
 }
 
 void main() {
-  test('logs the songs a source error skipped', () async {
+  test('logs each page, and the songs a source error skipped', () async {
     final cache = await Directory.systemTemp.createTemp('enrich-log-');
     addTearDown(() => cache.delete(recursive: true));
     final f = Ranged();
@@ -90,6 +90,13 @@ void main() {
           if (r.level == Level.WARNING) r.message,
       ],
       ['cloud songs skipped: 2 unreachable 502'],
+    );
+    expect(
+      [
+        for (final r in logs)
+          if (r.level == Level.INFO) r.message.split(' in ').first,
+      ],
+      ['cloud page: 1 of 3 songs'],
     );
   });
 }

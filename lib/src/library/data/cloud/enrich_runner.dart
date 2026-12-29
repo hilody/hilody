@@ -257,6 +257,7 @@ class EnrichRunner {
         after = page.last.id;
         if (ranges != null) {
           try {
+            final watch = Stopwatch()..start();
             final count = await _rangePage(
               source,
               page,
@@ -265,6 +266,11 @@ class EnrichRunner {
               position,
               activeRules,
               affectedBaseTitles,
+            );
+            // Not printed by a release build: for measuring on a device.
+            _log.info(
+              'cloud page: $count of ${page.length} songs in '
+              '${(watch.elapsedMilliseconds / 1000).toStringAsFixed(1)} s',
             );
             done += count;
             if (count > 0) progress?.call(done);
