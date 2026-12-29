@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
@@ -102,7 +103,7 @@ void main() {
         preferred: audius.id,
       );
       await env.open(tester);
-      expect(find.textContaining('· chỉ xem'), findsOneWidget);
+      expect(find.textContaining('Chỉ xem · '), findsOneWidget);
       expect(find.text('Pro'), findsNothing);
       expect(
         find.text(
@@ -111,6 +112,45 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testWidgets('the view-only source in use keeps the state first', (
+      tester,
+    ) async {
+      const charts = TestSource('id-charts', 'Charts', scripts: ['search']);
+      final env = await pumpSheet(
+        tester,
+        sources: [charts],
+        preferred: charts.id,
+      );
+      await env.open(tester);
+      expect(find.text('Đang dùng · chỉ xem'), findsOneWidget);
+    });
+
+    testWidgets('view only still shows on a narrow phone at 200 % text', (
+      tester,
+    ) async {
+      const charts = TestSource(
+        'id-charts',
+        'Charts',
+        scripts: ['search', 'home', 'genre', 'resolve'],
+      );
+      final env = await pumpSheet(
+        tester,
+        sources: [audius, charts],
+        preferred: audius.id,
+        width: 360,
+        textScale: 2,
+      );
+      await env.open(tester);
+      final line = tester.renderObject<RenderParagraph>(
+        find.textContaining('Chỉ xem · '),
+      );
+      final boxes = line.getBoxesForSelection(
+        const TextSelection(baseOffset: 0, extentOffset: 'Chỉ xem'.length),
+      );
+      expect(boxes, isNotEmpty);
+      expect(boxes.last.right, lessThanOrEqualTo(line.size.width));
     });
 
     testWidgets('Free with one source: in use, footer, no pin, N = 1', (
