@@ -63,7 +63,7 @@ dependencies:
 
   # Sources: one commit of hilody-cloud, always on its main branch.
   hilody_source_api:
-    git: {url: &cloud-url https://github.com/hilody/hilody-cloud.git, ref: &cloud-ref 0dcc92a0361a11ee8a2210a32245027c7bf2cf1f, path: packages/hilody_source_api}
+    git: {url: &cloud-url https://github.com/hilody/hilody-cloud.git, ref: &cloud-ref 331b6448ba88106775a1bd064e3e0fffe166c8bc, path: packages/hilody_source_api}
   hilody_subsonic:
     git: {url: *cloud-url, ref: *cloud-ref, path: packages/hilody_subsonic}
   hilody_webdav:

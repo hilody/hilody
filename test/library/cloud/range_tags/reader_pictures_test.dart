@@ -91,6 +91,7 @@ void main() {
   late Directory cache;
   late FolderCoverPass pass;
   var extracted = 0;
+  var now = Duration.zero;
 
   setUp(() async {
     cache = await Directory.systemTemp.createTemp('range-pictures-');
@@ -112,6 +113,7 @@ void main() {
       'uid',
       (paths) async => {for (final p in paths) p: 1},
       covers: pass,
+      clock: () => now,
     ).read(source.entries, cancel: CancelToken());
   }
 
@@ -168,6 +170,25 @@ void main() {
     expect(result.errors['A/1.flac']?.statusCode, 502);
     expect(source.reads.where((l) => l == 'A/1.flac'), hasLength(1));
     expect(extracted, 5);
+    cleaned();
+  });
+
+  test('three pictures in a row without an answer end the pass', () async {
+    final source = Pictures({for (var i = 0; i < 8; i++) 'A/$i.flac': i});
+    for (var i = 0; i < 3; i++) {
+      source.errors['A/$i.flac'] = const SourceError(SourceErrorKind.timeout);
+    }
+    final reading = read(source);
+    final failed = expectLater(reading, throwsA(isA<SourceError>()));
+    await until(() => source.waiting.length == 4);
+    for (var i = 0; i < 3; i++) {
+      now = Duration(seconds: 10 * i);
+      source.waiting.remove('A/$i.flac')!.complete();
+      await pumpEventQueue();
+    }
+    await source.answer([3]);
+    await failed;
+    expect(source.reads, hasLength(6), reason: 'none after the third');
     cleaned();
   });
 

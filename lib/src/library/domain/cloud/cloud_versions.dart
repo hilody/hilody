@@ -35,5 +35,9 @@ const cloudCoverVersion = 2;
 const cloudThumbnailBeforePass = -1;
 
 /// The same after the cover pass: not asked again for this version of the file.
-/// The next bump of [cloudCoverVersion] must skip it.
 const cloudThumbnailAsked = cloudCoverVersion + 1;
+
+/// The cover pass is done, and the picture inside the file waits until the song
+/// is played: the row holds the source's small one, or none yet. The next bump
+/// of [cloudCoverVersion] must skip this and [cloudThumbnailAsked].
+const cloudCoverDeferred = cloudCoverVersion + 2;
