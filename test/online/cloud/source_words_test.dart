@@ -276,6 +276,32 @@ void main() {
     }
   }
 
+  testWidgets('a source that has not answered is named', (tester) async {
+    const late = CloudSyncStatus(
+      SyncPhase.failed,
+      error: SourceError(SourceErrorKind.timeout),
+    );
+    final env = await _page(
+      tester,
+      _kind(),
+      down: true,
+      statuses: {'dav-1': late},
+    );
+    void expectNoAnswer() {
+      expect(find.textContaining('WebDAV chưa trả lời.'), findsOneWidget);
+      expect(find.textContaining('App sẽ tự thử lại.'), findsOneWidget);
+      expect(find.textContaining('Kiểm tra mạng'), findsNothing);
+    }
+
+    expectNoAnswer();
+    await _part(
+      tester,
+      env,
+      (account) => AccountStatusBand(account: account, status: late),
+    );
+    expectNoAnswer();
+  });
+
   testWidgets('outside the Library a described folder still says it is in it', (
     tester,
   ) async {

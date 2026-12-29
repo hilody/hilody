@@ -347,6 +347,7 @@ class _CloudPageState extends ConsumerState<CloudPage> {
         kind: kind,
         accountName: viewed.name,
         error: status.error,
+        retriesItself: true,
         onRetry: ref.watch(cloudSourceBlockProvider(kind.name)) != null
             ? null
             : () => unawaited(_retryAccount(viewed)),
