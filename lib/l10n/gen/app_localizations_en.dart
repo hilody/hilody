@@ -17254,6 +17254,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Make sure the server is running and on the same network as this device.';
 
   @override
+  String cloudNoAnswerTitle(String source) {
+    return '$source hasn\'t answered.';
+  }
+
+  @override
+  String get cloudNoAnswerMessage => 'The app will try again.';
+
+  @override
   String cloudServerBusyTitle(String account) {
     return '$account is busy';
   }

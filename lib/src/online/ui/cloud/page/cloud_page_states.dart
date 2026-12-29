@@ -113,10 +113,14 @@ class CloudUnreachableView extends StatelessWidget {
     required this.onRetry,
     this.error,
     this.onSignInAgain,
+    this.retriesItself = false,
   });
 
   final CloudKind kind;
   final String accountName;
+
+  /// The failure of a sync, which runs again by itself.
+  final bool retriesItself;
 
   /// Offered when the keyring cannot give the saved sign-in.
   final VoidCallback? onSignInAgain;
@@ -129,15 +133,20 @@ class CloudUnreachableView extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final keyring = error?.loginStoreUnavailable ?? false;
+    final noAnswer = retriesItself && error?.kind == SourceErrorKind.timeout;
     return KEmpty(
       announce: true,
       aboveDock: true,
       icon: keyring ? KIcons.lockClosed : KIcons.serverUnreachable,
       title: keyring
           ? l10n.cloudKeyringTitle
+          : noAnswer
+          ? l10n.cloudNoAnswerTitle(kind.entry.shortName(context))
           : l10n.cloudAccountUnreachableTitle(accountName),
       message: keyring
           ? l10n.cloudKeyringMessage
+          : noAnswer
+          ? l10n.cloudNoAnswerMessage
           : kind.entry.unreachableText?.call(context) ??
                 l10n.cloudAccountUnreachableMessage,
       actions: [
