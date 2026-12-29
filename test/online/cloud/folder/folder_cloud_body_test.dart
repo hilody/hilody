@@ -724,6 +724,56 @@ void main() {
     expect(find.text('Thử lại'), findsNothing);
   });
 
+  // A limited server is left to its own countdown.
+  for (final (kind, tokensAfter) in [
+    (SourceErrorKind.timeout, [null, 'p2', 'p2']),
+    (SourceErrorKind.rateLimited, [null, 'p2']),
+  ]) {
+    testWidgets(
+      'a next page broken by ${kind.name}, when the network returns',
+      (tester) async {
+        var reachable = false;
+        final tokens = <String?>[];
+        final browse = FakeFolderBrowse(
+          onLevel: (folderId, pageToken, cancel) async {
+            tokens.add(pageToken);
+            if (pageToken == null) {
+              return const Ok(
+                FolderBrowsePage(
+                  folders: [CloudFolder(id: 'music', name: 'Music')],
+                  files: [],
+                  nextPageToken: 'p2',
+                ),
+              );
+            }
+            return reachable
+                ? const Ok(
+                    FolderBrowsePage(
+                      folders: [CloudFolder(id: 'pop', name: 'Pop')],
+                      files: [],
+                    ),
+                  )
+                : Err(SourceError(kind));
+          },
+        );
+        final env = await pumpFolderCloudPage(
+          tester,
+          adapters: {'dav-1': browse},
+        );
+        expect(tokens, [null, 'p2']);
+
+        env.network.setLevel(NetworkCostLevel.offline);
+        await tester.pumpAndSettle();
+        reachable = true;
+        env.network.setLevel(NetworkCostLevel.unmetered);
+        await tester.pumpAndSettle();
+
+        expect(tokens, tokensAfter);
+        expect(find.text('Music'), findsOneWidget);
+      },
+    );
+  }
+
   testWidgets('offline and needsLogin reuse shared cloud page states', (
     tester,
   ) async {
