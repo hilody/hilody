@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/online/state/results/search_place_setting.dart';
 import 'package:hilody/src/online/ui/detail/detail_page.dart';
 import 'package:hilody/src/online/ui/results/ask_row.dart';
 import 'package:hilody/src/online/ui/rows/online_card_row.dart';
@@ -125,6 +126,8 @@ void main() {
     // Enter on the same text tries the failed search again.
     await _enter(h);
     expect(find.text('Không tìm thấy “shivers” trên YouTube.'), findsOneWidget);
+    // One message is the whole page.
+    expect(find.text('Có kết quả'), findsNothing);
     expect(
       find.text('Thử từ khoá khác, hoặc chọn nơi tìm khác.'),
       findsOneWidget,
@@ -210,13 +213,59 @@ void main() {
         ?.findAncestorWidgetOfExactType<OnlineCardRow>()
         ?.card
         .title;
+    await key(LogicalKeyboardKey.arrowDown); // "Có kết quả"
+    expect(row(), isNull);
     await key(LogicalKeyboardKey.arrowDown);
     expect(row(), 'Shivers 0');
     await key(LogicalKeyboardKey.arrowDown);
     expect(row(), 'Shivers 1');
     await key(LogicalKeyboardKey.arrowUp);
     await key(LogicalKeyboardKey.arrowUp);
+    await key(LogicalKeyboardKey.arrowUp);
     expect(h.fieldFocus.hasFocus, isTrue);
+    await h.end();
+  });
+
+  testWidgets('"Có kết quả" swaps the line of a failed source for one message, '
+      'and is the choice of every place', (tester) async {
+    final (h, runner) = await pumpSourceSearch(
+      tester,
+      answer: const RunScriptError(RunErrorKind.server, 'm'),
+    );
+    await h.type('shivers');
+    await _enter(h);
+    const hidden = 'Có nguồn không trả lời. Bỏ chọn “Có kết quả” để xem.';
+    expect(find.text('Không trả lời'), findsOneWidget);
+    expect(byIconButton('Thử lại YouTube'), findsOneWidget);
+    expect(find.text(hidden), findsNothing);
+    expect(find.text('Đã ghim'), findsNothing);
+
+    await tester.tap(find.text('Có kết quả'));
+    await tester.pumpAndSettle();
+    expect(find.text('Không trả lời'), findsNothing);
+    expect(find.text('Không có kết quả nào.'), findsOneWidget);
+    expect(find.text(hidden), findsOneWidget);
+    expect(h.container.read(searchOnlyResultsProvider), isTrue);
+    expect(runner.calls, hasLength(1));
+
+    await tester.tap(find.text('Có kết quả'));
+    await tester.pumpAndSettle();
+    runner.answer(youtube, 'search', sourceAnswer());
+    await tester.tap(byIconButton('Thử lại YouTube'));
+    await tester.pumpAndSettle();
+    expect(find.text('Không trả lời'), findsNothing);
+    expect(find.text('Shivers 0'), findsOneWidget);
+    expect(find.text('Có kết quả'), findsOneWidget);
+    expect(runner.calls, hasLength(2));
+    await h.end();
+  });
+
+  testWidgets('the library alone has no "Có kết quả"', (tester) async {
+    final (h, _) = await pumpSourceSearch(tester, place: 'library');
+    await h.type('song');
+    await _enter(h);
+    expect(find.text('Song 1'), findsOneWidget);
+    expect(find.text('Có kết quả'), findsNothing);
     await h.end();
   });
 }

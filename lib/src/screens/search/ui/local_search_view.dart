@@ -491,6 +491,15 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
         onChip: _chooseChip,
         controller: _scroll,
         onSearchScreen: true,
+        lead: _sourceLine(searchKey, source.name, unfiltered!),
+        failedBody: ref.watch(searchOnlyResultsProvider)
+            ? KEmpty(
+                announce: true,
+                icon: KIcons.search,
+                title: l10n.searchEverywhereNothing,
+                message: l10n.searchEverywhereHidden,
+              )
+            : const SizedBox.shrink(),
       );
     } else if (remoteName != null && text.isNotEmpty) {
       body = Align(
@@ -649,6 +658,27 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
           ],
         ),
       ),
+    );
+  }
+
+  /// "Có kết quả" and the line of the source when it failed, as for every
+  /// place.
+  Widget _sourceLine(SearchKey key, String name, online.OnlineSearchView view) {
+    final failed = view is online.SearchFailed ? view : null;
+    return EverywherePlaces(
+      places: [
+        PlaceStatus(
+          PluginPlace(key.installId),
+          failed == null ? PlaceState.done : PlaceState.failed,
+          failure: failed?.failure,
+          retryAt: failed?.retryAt,
+          span: failed?.span,
+        ),
+      ],
+      names: {key.installId: name},
+      clouds: const {},
+      onRetry: (_) =>
+          ref.read(onlineSourceSearchProvider(key).notifier).retry(),
     );
   }
 
