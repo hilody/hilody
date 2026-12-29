@@ -716,7 +716,8 @@ Code: `hilody-cloud/packages/hilody_source_api/lib/src/cloud/browse/`,
   callers check `is LibraryCloudBrowse` / `is FolderCloudBrowse`.
 - **`AccountBrowseRunner` (`account_browse_runner.dart`):** interactive browse
   (`SourcePriority.interactive`, 10 s `defaultTimeout`) for
-  `viewedCloudAccountUidProvider(kind)` (sole caller of `setViewedAccount`).
+  `viewedCloudAccountUidProvider(kind)`; `cloudAccountRunnerProvider(uid)` is
+  fixed to one account. Nothing else calls `setViewedAccount`.
   Monotonic account generation blocks `A -> B -> A` resurrection;
   `checkBeforeDispatch` rechecks cancel, gen, `needsLogin`, offline; 401 ->
   `reportAuthFailed`. `OneShotStorageLookup` resolves `cloudStorageProvider(uid)`
