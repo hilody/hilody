@@ -18,22 +18,19 @@ class _SectionState extends ConsumerState<CloudSettingsSection> {
   final anchor = GlobalKey();
   @override
   Widget build(BuildContext context) {
-    if (ref
-            .watch(cloudAccountsProvider)
-            .value
-            ?.any(
-              (a) =>
-                  ref
-                      .watch(extensionRegistryProvider)
-                      .cloudSource(a.kind)
-                      ?.source
-                      .traits
-                      .scansIntoLibrary ??
-                  false,
-            ) !=
-        true) {
-      return const SizedBox.shrink();
-    }
+    final used = {
+      ...?ref.watch(cloudAccountsProvider).value?.map((a) => a.kind),
+    };
+    // The sources these settings act on: they scan, and have an account.
+    final any = ref
+        .watch(extensionRegistryProvider)
+        .cloudSources
+        .any(
+          (entry) =>
+              entry.source.traits.scansIntoLibrary &&
+              used.contains(entry.source.kind),
+        );
+    if (!any) return const SizedBox.shrink();
     final mobile = ref.watch(mobileDataDeviceProvider);
     final l = AppLocalizations.of(context);
     final intervals = {

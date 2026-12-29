@@ -10,12 +10,20 @@ Related: [platform.md](platform.md), [library-scan.md](library-scan.md),
 
 ## The source packages (`hilody-cloud`)
 
-`hilody_source_api`, `hilody_subsonic` and `hilody_webdav` live in
+`hilody_source_api`, `hilody_subsonic`, `hilody_webdav` and `hilody_server_ui` (the
+sign-in form of Subsonic and WebDAV) live in
 [hilody/hilody-cloud](https://github.com/hilody/hilody-cloud); a path here that starts with
-`hilody-cloud/` is in that repository. The app takes them through git, all three from one
+`hilody-cloud/` is in that repository. The app takes them through git, all four from one
 commit: the `&cloud-ref` of `pubspec.yaml`, which must be on `main` there (CI job
-`Source pin`). Their own CI does not build the app, so a change that breaks the app must show
-up before it reaches `main`:
+`Source pin`). `CloudAccountFormPage` wires the form to the accounts and routes of the app
+through `ServerAccountApp`; the words and rules of the form are in the package.
+
+`hilody_server_ui` builds on `hilody_ui`, and in the app it gets the one of this checkout.
+So an API of `hilody_ui` that it uses changes in two steps: add the new API here, move the
+package to it in `hilody-cloud`, pin that commit, and only then remove the old API.
+
+Their own CI does not build the app, so a change that breaks the app must show up before it
+reaches `main`:
 
 1. Work on both at once: clone `hilody-cloud` beside this repository and point at it from
    `pubspec_overrides.yaml` here (git ignores the file):
@@ -28,8 +36,8 @@ up before it reaches `main`:
        path: ../hilody-cloud/packages/hilody_webdav
    ```
 
-   Overriding `hilody_subsonic` or `hilody_webdav` needs `hilody_source_api` overridden too,
-   or pub refuses; `hilody_source_api` alone is fine.
+   Overriding `hilody_subsonic`, `hilody_webdav` or `hilody_server_ui` needs
+   `hilody_source_api` overridden too, or pub refuses; `hilody_source_api` alone is fine.
 2. Open a pull request in `hilody-cloud`; its CI must pass.
 3. If it changes the `lib/` of a package the app uses, open a draft pull request here that
    pins the last commit of that branch: set `ref`, remove `pubspec_overrides.yaml`, run
@@ -930,7 +938,7 @@ Code: `hilody-cloud/packages/hilody_source_api/lib/src/cloud/browse/`,
   which opens `UnsupportedAccountPage`; `cloud/unsupported` lists those
   accounts): `cloud/:kind/accounts`
   (`CloudAccountListPage`), `.../add` (the source's `accountPage`,
-  `CloudAccountFormPage` for the built-in ones; `AccountPrefill`/
+  `CloudAccountFormPage` for the built-in ones, which wires the form of `hilody_server_ui`; `AccountPrefill`/
   `openCloudAccountReAdd`), `.../:uid/folder` (`CloudFolderPickerPage`,
   `FolderCloudPickerSource`, `afterAdd`), `.../:uid` (the source's `accountPage` to edit,
   `openCloudAccountPage`; probes use `checkingRepository`, 10 s route-cancel;

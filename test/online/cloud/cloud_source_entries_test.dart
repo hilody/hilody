@@ -41,7 +41,15 @@ void main() {
           ),
         ),
       );
-      final l = lookupAppLocalizations(Locale(locale));
+      final (subsonicEmpty, webdavEmpty) = locale == 'vi'
+          ? (
+              'Kết nối server Navidrome, Gonic, Airsonic… của bạn để duyệt, tìm và nghe nhạc trên đó.',
+              'Kết nối Nextcloud, Synology, rclone… của bạn để duyệt thư mục và nghe nhạc trên đó.',
+            )
+          : (
+              'Connect your Navidrome, Gonic, or Airsonic server to browse, search, and play your music.',
+              'Connect your Nextcloud, Synology, or rclone server to browse folders and play your music.',
+            );
       expect(
         [
           for (final e in entries)
@@ -60,7 +68,7 @@ void main() {
             'Subsonic / Navidrome',
             KIcons.musicServer,
             'Navidrome, Gonic, Airsonic…',
-            l.cloudEmptySubsonicDesc,
+            subsonicEmpty,
             CloudBrowseView.library,
           ),
           (
@@ -68,7 +76,7 @@ void main() {
             'WebDAV',
             KIcons.cloud,
             'Nextcloud, Synology, rclone…',
-            l.cloudEmptyWebdavDesc,
+            webdavEmpty,
             CloudBrowseView.folder,
           ),
         ],

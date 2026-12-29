@@ -22678,30 +22678,6 @@ abstract class AppLocalizations {
   /// **'{desc} · Coming soon'**
   String onlineSourcesSoon(String desc);
 
-  /// No description provided for @onlineSourcesCloudSubsonic.
-  ///
-  /// In en, this message translates to:
-  /// **'Subsonic / Navidrome'**
-  String get onlineSourcesCloudSubsonic;
-
-  /// No description provided for @onlineSourcesCloudSubsonicDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Navidrome, Gonic, Airsonic…'**
-  String get onlineSourcesCloudSubsonicDesc;
-
-  /// No description provided for @onlineSourcesCloudWebdav.
-  ///
-  /// In en, this message translates to:
-  /// **'WebDAV'**
-  String get onlineSourcesCloudWebdav;
-
-  /// No description provided for @onlineSourcesCloudWebdavDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Nextcloud, Synology, rclone…'**
-  String get onlineSourcesCloudWebdavDesc;
-
   /// No description provided for @onlineSourcesCloudDrive.
   ///
   /// In en, this message translates to:
@@ -23272,12 +23248,6 @@ abstract class AppLocalizations {
   /// **'The server rejected the saved password. Enter your new password below and select Check and save.'**
   String get cloudLoginHint;
 
-  /// No description provided for @cloudRejected.
-  ///
-  /// In en, this message translates to:
-  /// **'The server rejected the saved password. Enter a new password.'**
-  String get cloudRejected;
-
   /// No description provided for @cloudReconnect.
   ///
   /// In en, this message translates to:
@@ -23392,233 +23362,11 @@ abstract class AppLocalizations {
   /// **'No folders in the library yet'**
   String get cloudNoFolders;
 
-  /// No description provided for @cloudSubIntro.
-  ///
-  /// In en, this message translates to:
-  /// **'Use the address and account you use to open Navidrome or another Subsonic server in your browser. Hilody only reads data on the server.'**
-  String get cloudSubIntro;
-
-  /// No description provided for @cloudDavIntro.
-  ///
-  /// In en, this message translates to:
-  /// **'Use your WebDAV address and server account. Hilody only reads data on the server.'**
-  String get cloudDavIntro;
-
-  /// No description provided for @cloudAddress.
-  ///
-  /// In en, this message translates to:
-  /// **'Server address'**
-  String get cloudAddress;
-
-  /// No description provided for @cloudSubHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'http://192.168.1.10:4533 or https://…'**
-  String get cloudSubHelp;
-
-  /// No description provided for @cloudDavHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'Nextcloud: https://…/remote.php/dav/files/<name>'**
-  String get cloudDavHelp;
-
-  /// No description provided for @cloudHttp.
-  ///
-  /// In en, this message translates to:
-  /// **'Unencrypted connection. Use HTTPS outside your home network.'**
-  String get cloudHttp;
-
-  /// No description provided for @cloudUser.
-  ///
-  /// In en, this message translates to:
-  /// **'Username'**
-  String get cloudUser;
-
-  /// No description provided for @cloudPassword.
-  ///
-  /// In en, this message translates to:
-  /// **'Password'**
-  String get cloudPassword;
-
-  /// No description provided for @cloudShow.
-  ///
-  /// In en, this message translates to:
-  /// **'Show password'**
-  String get cloudShow;
-
-  /// No description provided for @cloudHide.
-  ///
-  /// In en, this message translates to:
-  /// **'Hide password'**
-  String get cloudHide;
-
-  /// No description provided for @cloudKeep.
-  ///
-  /// In en, this message translates to:
-  /// **'Leave blank to keep your saved password.'**
-  String get cloudKeep;
-
-  /// No description provided for @cloudOriginPassword.
-  ///
-  /// In en, this message translates to:
-  /// **'Re-enter your password when changing the server address'**
-  String get cloudOriginPassword;
-
-  /// No description provided for @cloudAppPassword.
-  ///
-  /// In en, this message translates to:
-  /// **'Use a revocable app password. In Nextcloud, go to Settings › Security › Create new app password.'**
-  String get cloudAppPassword;
-
-  /// No description provided for @cloudName.
-  ///
-  /// In en, this message translates to:
-  /// **'Display name'**
-  String get cloudName;
-
-  /// No description provided for @cloudAuto.
-  ///
-  /// In en, this message translates to:
-  /// **'Filled in from the address. You can change it later.'**
-  String get cloudAuto;
-
-  /// No description provided for @cloudCheckAdd.
-  ///
-  /// In en, this message translates to:
-  /// **'Check and add'**
-  String get cloudCheckAdd;
-
-  /// No description provided for @cloudCheckSave.
-  ///
-  /// In en, this message translates to:
-  /// **'Check and save'**
-  String get cloudCheckSave;
-
   /// No description provided for @cloudChecking.
   ///
   /// In en, this message translates to:
   /// **'Checking…'**
   String get cloudChecking;
-
-  /// No description provided for @cloudInvalid.
-  ///
-  /// In en, this message translates to:
-  /// **'Invalid address. Example: http://192.168.1.10:4533'**
-  String get cloudInvalid;
-
-  /// No description provided for @cloudBadPassword.
-  ///
-  /// In en, this message translates to:
-  /// **'Incorrect username or password'**
-  String get cloudBadPassword;
-
-  /// No description provided for @cloudFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Can’t connect to {host}'**
-  String cloudFailed(Object host);
-
-  /// No description provided for @cloudCheckNetwork.
-  ///
-  /// In en, this message translates to:
-  /// **'Check that the server is running and on the same network as this device (same Wi-Fi or Tailscale enabled).'**
-  String get cloudCheckNetwork;
-
-  /// No description provided for @cloudNotSub.
-  ///
-  /// In en, this message translates to:
-  /// **'This isn’t a Subsonic server'**
-  String get cloudNotSub;
-
-  /// No description provided for @cloudNotDav.
-  ///
-  /// In en, this message translates to:
-  /// **'This isn’t a WebDAV folder'**
-  String get cloudNotDav;
-
-  /// No description provided for @cloudSubDetail.
-  ///
-  /// In en, this message translates to:
-  /// **'The server didn’t respond using Subsonic. Navidrome usually uses port 4533. Nextcloud Music uses …/index.php/apps/music/subsonic.'**
-  String get cloudSubDetail;
-
-  /// No description provided for @cloudDavDetail.
-  ///
-  /// In en, this message translates to:
-  /// **'For Nextcloud use …/remote.php/dav/files/<username>. For Synology enable WebDAV Server in DSM.'**
-  String get cloudDavDetail;
-
-  /// No description provided for @cloudDigest.
-  ///
-  /// In en, this message translates to:
-  /// **'Server requires Digest authentication'**
-  String get cloudDigest;
-
-  /// No description provided for @cloudDigestDetail.
-  ///
-  /// In en, this message translates to:
-  /// **'Hilody doesn’t support Digest yet. Enable Basic authentication over HTTPS on the server and try again.'**
-  String get cloudDigestDetail;
-
-  /// No description provided for @cloudDifferent.
-  ///
-  /// In en, this message translates to:
-  /// **'This path points to a different folder without this account’s music.'**
-  String get cloudDifferent;
-
-  /// No description provided for @cloudAsNew.
-  ///
-  /// In en, this message translates to:
-  /// **'Add as a new account'**
-  String get cloudAsNew;
-
-  /// No description provided for @cloudAdded.
-  ///
-  /// In en, this message translates to:
-  /// **'Added “{name}”'**
-  String cloudAdded(Object name);
-
-  /// No description provided for @cloudAddedDav.
-  ///
-  /// In en, this message translates to:
-  /// **'Added “{name}” · choose a folder for your library'**
-  String cloudAddedDav(Object name);
-
-  /// No description provided for @cloudSaved.
-  ///
-  /// In en, this message translates to:
-  /// **'Saved “{name}”'**
-  String cloudSaved(Object name);
-
-  /// No description provided for @cloudDuplicate.
-  ///
-  /// In en, this message translates to:
-  /// **'Account already added: {name}'**
-  String cloudDuplicate(Object name);
-
-  /// No description provided for @cloudDrop.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove {n} folders from the library?'**
-  String cloudDrop(Object n);
-
-  /// No description provided for @cloudDropDetail.
-  ///
-  /// In en, this message translates to:
-  /// **'The new address ({path}) doesn’t include “{folders}”. Songs leave the library. History keeps song titles. Liked songs and songs in playlists stay in the library.'**
-  String cloudDropDetail(Object folders, Object path);
-
-  /// No description provided for @cloudRebase.
-  ///
-  /// In en, this message translates to:
-  /// **'Folders under the new address keep their paths relative to the new root. Files on {name} are untouched.'**
-  String cloudRebase(Object name);
-
-  /// No description provided for @cloudDropSave.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove and save'**
-  String get cloudDropSave;
 
   /// No description provided for @cloudRescan.
   ///
@@ -23674,11 +23422,11 @@ abstract class AppLocalizations {
   /// **'{n} songs leave the library'**
   String cloudLeaving(Object n);
 
-  /// No description provided for @cloudSubLeaving.
+  /// No description provided for @cloudSavedLeaving.
   ///
   /// In en, this message translates to:
   /// **'{n} songs added to the library will be removed'**
-  String cloudSubLeaving(Object n);
+  String cloudSavedLeaving(Object n);
 
   /// No description provided for @cloudRetained.
   ///
@@ -23785,13 +23533,13 @@ abstract class AppLocalizations {
   /// No description provided for @cloudSkipped.
   ///
   /// In en, this message translates to:
-  /// **'No folders added to the library · browse them on the WebDAV page'**
-  String get cloudSkipped;
+  /// **'No folders added to the library · browse them on the {kind} page'**
+  String cloudSkipped(String kind);
 
   /// No description provided for @cloudHint.
   ///
   /// In en, this message translates to:
-  /// **'Applies to all WebDAV accounts. Add and edit accounts under Online › Cloud.'**
+  /// **'Applies to every account with folders in the Library. Add and edit accounts under Online › Cloud.'**
   String get cloudHint;
 
   /// No description provided for @cloudMobile.
@@ -23815,7 +23563,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudIntervalHint.
   ///
   /// In en, this message translates to:
-  /// **'Hilody checks every WebDAV account for deleted or moved songs. Between full scans it only checks for changes.'**
+  /// **'From time to time Hilody checks the whole song list of these accounts for deleted or moved songs. Between full scans it only checks for changes.'**
   String get cloudIntervalHint;
 
   /// No description provided for @cloudIntervalWifi.
@@ -23944,12 +23692,6 @@ abstract class AppLocalizations {
   /// **'The title comes from the file name. Artist, album, cover and duration appear after Hilody reads the file tags on {name}.'**
   String cloudTagsHint(Object name);
 
-  /// No description provided for @cloudSetupHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Subsonic / Navidrome or WebDAV (Nextcloud, Synology…).'**
-  String get cloudSetupHint;
-
   /// No description provided for @cloudAccountCount.
   ///
   /// In en, this message translates to:
@@ -23961,18 +23703,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Source: {kind}'**
   String cloudSourceButton(String kind);
-
-  /// No description provided for @cloudEmptySubsonicDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Connect your Navidrome, Gonic, or Airsonic server to browse, search, and play your music.'**
-  String get cloudEmptySubsonicDesc;
-
-  /// No description provided for @cloudEmptyWebdavDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Connect your Nextcloud, Synology, or rclone server to browse folders and play your music.'**
-  String get cloudEmptyWebdavDesc;
 
   /// No description provided for @cloudSearchHint.
   ///

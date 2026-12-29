@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../extension/state/extension_providers.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/state/cloud/cloud_accounts_providers.dart';
+import '../../../online/ui/cloud/accounts/account_form_page.dart';
 import '../../../online/ui/cloud/accounts/account_row.dart';
 import '../../../online/ui/cloud/cloud_kind_sheet.dart';
 import '../../../online/ui/cloud/cloud_kinds.dart';
@@ -25,7 +26,7 @@ class _CloudSectionState extends ConsumerState<CloudSection> {
     final rows = ref.watch(cloudAccountsProvider).value;
     return SetupSection(
       title: Text(l.cloudTitle),
-      subtitle: Text(l.cloudSetupHint),
+      subtitle: Text(serverSourcesHint(context)),
       children: [
         if (rows != null)
           // An empty row would still take the rounded corners of the card.

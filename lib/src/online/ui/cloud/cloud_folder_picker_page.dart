@@ -14,6 +14,7 @@ import '../../../extension/state/extension_providers.dart';
 import '../../../library/data/cloud/cloud_account_repository.dart';
 import '../../../library/domain/cloud/library_folder_cover.dart';
 import '../../../library/state/cloud/cloud_account_states_impl.dart';
+import 'cloud_kinds.dart';
 import 'folder_cloud_picker_source.dart';
 
 final _log = Logger('cloud.folder_picker');
@@ -192,7 +193,19 @@ class _PickerState extends ConsumerState<CloudFolderPickerPage> {
               },
               onDismiss: () {
                 if (_saving) return;
-                if (widget.afterAdd) showAppSnackBar(context, l.cloudSkipped);
+                // No account while the list loads: then only close the page.
+                final kind = account == null
+                    ? null
+                    : cloudKindOf(
+                        ref.read(extensionRegistryProvider),
+                        account.kind,
+                      );
+                if (widget.afterAdd && kind != null) {
+                  showAppSnackBar(
+                    context,
+                    l.cloudSkipped(kind.shortTitle(context)),
+                  );
+                }
                 Navigator.pop(context);
               },
             ),

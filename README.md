@@ -29,7 +29,7 @@ targets, GTK 3, and libmpv for Linux) comes from `flake.nix`:
 
 ```bash
 nix develop            # or: direnv allow
-flutter pub get        # resolves app, packages/hilody_ui, rust_builder; fetches the source packages from hilody-cloud
+flutter pub get        # resolves app, packages/hilody_ui, rust_builder; fetches the source packages and hilody_server_ui from hilody-cloud
 ```
 
 Run commands inside that shell (or prefix with `nix develop -c`). Android
@@ -98,7 +98,7 @@ Built on CI only as an unsigned IPA for sideloading
 | `lib/l10n/` | Localization parts (`lib/l10n/parts/`), merged ARB files, generated `AppLocalizations` |
 | `packages/hilody_ui/` | Design system (tokens, theme, widgets); imports nothing from the app |
 | `packages/hilody_extensions/` | Bundled extension list (empty in the public repository) |
-| [hilody-cloud](https://github.com/hilody/hilody-cloud) (other repository) | `hilody_source_api`, `hilody_subsonic`, `hilody_webdav`: the source contracts and sources ([docs/cloud.md](docs/cloud.md)) |
+| [hilody-cloud](https://github.com/hilody/hilody-cloud) (other repository) | `hilody_source_api`, `hilody_subsonic`, `hilody_webdav`, `hilody_server_ui`: the source contracts, the sources and their sign-in form ([docs/cloud.md](docs/cloud.md)) |
 | `rust/` | Cargo workspace: `hilody_media`, `hilody_plugin_runtime`, `hilody_text`, `hilody_bridge` |
 | `rust_builder/` | Vendored cargokit glue building `hilody_bridge` ([rust_builder/README.md](rust_builder/README.md)) |
 | `integration_test/` | Real-app tests and fixtures ([docs/integration-tests.md](docs/integration-tests.md)) |

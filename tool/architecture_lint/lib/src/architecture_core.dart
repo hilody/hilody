@@ -29,22 +29,31 @@ Violation? packageImportsApp(ArchitectureConfig config, String uri, String packa
 const _sourceApi = 'package:hilody_source_api/';
 
 /// A directive on a source package; group 1 is the package.
-final _sourcePackage = RegExp(r'^package:(hilody_subsonic|hilody_webdav)/');
+final _sourcePackage =
+    RegExp(r'^package:(hilody_subsonic|hilody_webdav|hilody_server_ui)/');
 
 /// The one app file (relative to lib/src) that registers the sources.
 const _sourceRegistration = 'online/online_extension.dart';
 
+/// The one app file (relative to lib/src) that wires the sign-in form.
+const _serverForm = 'online/ui/cloud/accounts/account_form_page.dart';
+
 /// Violation when [uri] uses a source package from anywhere but the main door
-/// in [_sourceRegistration]; [fileRel] is null outside lib/src.
+/// in [_sourceRegistration], or, for the sign-in form, in [_serverForm];
+/// [fileRel] is null outside lib/src.
 Violation? _closedSourceDoor(String uri, String? fileRel) {
   final name = _sourcePackage.firstMatch(uri)?[1];
   if (name == null) return null;
-  if (fileRel == _sourceRegistration && uri == 'package:$name/$name.dart') {
+  final openTo = [
+    _sourceRegistration,
+    if (name == 'hilody_server_ui') _serverForm,
+  ];
+  if (openTo.contains(fileRel) && uri == 'package:$name/$name.dart') {
     return null;
   }
   return Violation('source_api_door',
       "'$uri' is closed here: the app uses only '$name.dart', and only in "
-      'lib/src/$_sourceRegistration.');
+      '${openTo.map((f) => 'lib/src/$f').join(' and ')}.');
 }
 
 /// The door rule of `hilody_source_api` for one directive of the file [fileRel]

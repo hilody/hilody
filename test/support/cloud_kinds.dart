@@ -4,6 +4,7 @@ import 'package:hilody/src/extension/state/registry_entries.dart';
 import 'package:hilody/src/online/online_extension.dart';
 import 'package:hilody/src/online/ui/cloud/accounts/account_form_page.dart';
 import 'package:hilody/src/online/ui/cloud/cloud_kinds.dart';
+import 'package:hilody_server_ui/hilody_server_ui.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
@@ -29,8 +30,11 @@ ExtensionRegistry thirdCloudRegistry({
     icon: KIcons.placeholder,
     hint: (_) => '',
     emptyText: (_) => '',
-    accountPage: (_, {uid, prefill, setupPath}) =>
-        CloudAccountFormPage(kind: CloudKind(entry), uid: uid),
+    accountPage: (_, {uid, prefill, setupPath}) => CloudAccountFormPage(
+      kind: CloudKind(entry),
+      server: scans ? ServerKind.webDav : ServerKind.subsonic,
+      uid: uid,
+    ),
     requiredFeature: requiredFeature,
   );
   return ExtensionRegistry()

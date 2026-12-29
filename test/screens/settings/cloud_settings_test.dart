@@ -6,6 +6,7 @@ import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/cloud/cloud_settings.dart';
 import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/screens/settings/ui/library/cloud_settings_section.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/cloud_kinds.dart';
@@ -107,6 +108,54 @@ void main() {
         ],
       );
       expect(find.text('Đám mây'), scans ? findsOneWidget : findsNothing);
+    });
+  }
+
+  // The words are written out, so a change of them shows here.
+  for (final (language, title, row, hint, interval) in [
+    (
+      'vi',
+      'Đám mây',
+      'Quét lại toàn bộ định kỳ',
+      'Áp dụng cho mọi tài khoản có thư mục trong Thư viện. Thêm và sửa tài khoản ở Trực tuyến › Đám mây.',
+      'Hilody định kỳ kiểm lại danh sách bài của các tài khoản này để thấy bài đã xoá hoặc đổi chỗ trên server. Giữa các lần đó chỉ kiểm thay đổi mới.',
+    ),
+    (
+      'en',
+      'Cloud',
+      'Periodic full rescan',
+      'Applies to every account with folders in the Library. Add and edit accounts under Online › Cloud.',
+      'From time to time Hilody checks the whole song list of these accounts for deleted or moved songs. Between full scans it only checks for changes.',
+    ),
+  ]) {
+    testWidgets('words fit every source that scans, $language', (t) async {
+      await pumpFirstRun(
+        t,
+        settings: MemorySettingsStore()..write('app.language', language),
+        child: const Scaffold(body: CloudSettingsSection()),
+        overrides: [
+          mobileDataDeviceProvider.overrideWithValue(false),
+          extensionRegistryProvider.overrideWithValue(testCloudRegistry),
+          cloudAccountsProvider.overrideWith(
+            (_) => Stream.value([
+              (
+                uid: 'a',
+                kind: 'webdav',
+                name: 'a',
+                account: 'u',
+                root: '',
+                addedAt: 1,
+                lastScanAt: null,
+              ),
+            ]),
+          ),
+        ],
+      );
+      expect(find.text(title), findsOneWidget);
+      expect(t.widget<SetupSection>(find.byType(SetupSection)).hint, hint);
+      await t.tap(find.text(row));
+      await t.pumpAndSettle();
+      expect(find.text(interval), findsOneWidget);
     });
   }
 }
