@@ -275,27 +275,27 @@ void main() {
     expect((page.search.loads, page.search.retries), (0, 0));
     final filtered = page.fakes['playlists']!;
     expect((filtered.loads, filtered.retries), (0, 0));
+    expect((page.search.builds, filtered.builds), (1, 1));
   });
 
-  testWidgets('a failed filter keeps what was seen and retries that search', (
-    tester,
-  ) async {
-    final page = await _open(
-      tester,
-      _defaultView(),
-      chips: {
-        'playlists': const SearchFailed(
-          OnlineFailure(OnlineFailureKind.server),
-        ),
-      },
-    );
-    await _tap(tester, 'Playlist');
-    expect(find.text("Today's Top Hits"), findsOneWidget);
-    expect(find.textContaining('Kết quả cho'), findsOneWidget);
-    await tester.tap(find.text('Thử lại'));
-    expect(page.fakes['playlists']!.retries, 1);
-    expect(page.search.retries, 0);
-  });
+  // Offline drops the heading of a page with nothing seen; this one has cards.
+  for (final kind in [OnlineFailureKind.server, OnlineFailureKind.network]) {
+    testWidgets('a filter failed by ${kind.name} keeps what was seen and '
+        'retries that search', (tester) async {
+      final page = await _open(
+        tester,
+        _defaultView(),
+        chips: {'playlists': SearchFailed(OnlineFailure(kind))},
+      );
+      await _tap(tester, 'Playlist');
+      expect(find.text("Today's Top Hits"), findsOneWidget);
+      expect(find.textContaining('Kết quả cho'), findsOneWidget);
+      expect(find.byType(ResultsChips), findsOneWidget);
+      await tester.tap(find.text('Thử lại'));
+      expect(page.fakes['playlists']!.retries, 1);
+      expect(page.search.retries, 0);
+    });
+  }
 
   testWidgets('a kind without a filter pages only when the user scrolls', (
     tester,
@@ -533,57 +533,61 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('a chip switched to a cached short chip jumps to the top '
-      'without loading a page mid-build', (tester) async {
-    final page = await _open(
-      tester,
-      _ownView(),
-      chips: {
-        'videos': firstResults(
-          OnlinePage(
-            sections: [
-              PageSection(layout: SectionLayout.list, cards: songs(30)),
-            ],
+  // A short chip must not page while the page builds; only a long one shows
+  // that the jump to the top happens at all.
+  for (final count in [3, 40]) {
+    testWidgets('a chip switched to a cached chip of $count cards starts at '
+        'the top without loading a page mid-build', (tester) async {
+      final page = await _open(
+        tester,
+        _ownView(),
+        chips: {
+          'videos': firstResults(
+            OnlinePage(
+              sections: [
+                PageSection(layout: SectionLayout.list, cards: songs(30)),
+              ],
+            ),
+            oneKind: true,
           ),
-          oneKind: true,
-        ),
-        'radio': firstResults(
-          OnlinePage(
-            sections: [
-              PageSection(
-                layout: SectionLayout.shelf,
-                cards: [
-                  for (var i = 0; i < 3; i++)
-                    OnlineCard(
-                      kind: OnlineCardKind.playlist,
-                      id: 'pl$i',
-                      title: 'Playlist $i',
-                    ),
-                ],
-              ),
-            ],
-            next: 'p2',
+          'radio': firstResults(
+            OnlinePage(
+              sections: [
+                PageSection(
+                  layout: SectionLayout.shelf,
+                  cards: [
+                    for (var i = 0; i < count; i++)
+                      OnlineCard(
+                        kind: OnlineCardKind.playlist,
+                        id: 'pl$i',
+                        title: 'Playlist $i',
+                      ),
+                  ],
+                ),
+              ],
+              next: 'p2',
+            ),
+            oneKind: true,
           ),
-          oneKind: true,
-        ),
-      },
-    );
-    // Seen before: its answer is kept when the chip is chosen again.
-    final keep = page.harness.container.listen(
-      onlineFilteredSearchProvider((search: searchKey, filter: 'radio')),
-      (_, _) {},
-    );
-    addTearDown(keep.close);
-    await _tap(tester, 'Bài hát');
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -60));
-    await tester.pumpAndSettle();
-    await _tap(tester, 'Radio');
-    expect(tester.takeException(), isNull);
-    final scroll = tester.widget<CustomScrollView>(
-      find.byType(CustomScrollView),
-    );
-    expect(scroll.controller!.offset, 0);
-  });
+        },
+      );
+      // Seen before: its answer is kept when the chip is chosen again.
+      final keep = page.harness.container.listen(
+        onlineFilteredSearchProvider((search: searchKey, filter: 'radio')),
+        (_, _) {},
+      );
+      addTearDown(keep.close);
+      await _tap(tester, 'Bài hát');
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -60));
+      await tester.pumpAndSettle();
+      await _tap(tester, 'Radio');
+      expect(tester.takeException(), isNull);
+      final scroll = tester.widget<CustomScrollView>(
+        find.byType(CustomScrollView),
+      );
+      expect(scroll.controller!.offset, 0);
+    });
+  }
 
   testWidgets('loadMore and config retry go to the chosen chip', (
     tester,
@@ -673,7 +677,10 @@ void main() {
     final chipLeft = tester.getTopLeft(
       find.ancestor(of: find.text('Tất cả'), matching: find.byType(KChip)),
     );
-    expect(chipLeft.dx, tester.getTopLeft(find.textContaining('Kết quả cho')).dx);
+    expect(
+      chipLeft.dx,
+      tester.getTopLeft(find.textContaining('Kết quả cho')).dx,
+    );
   });
 
   testWidgets('choosing an off-screen chip reveals it and keeps the page '
