@@ -6,7 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/domain/browse/browse_items.dart';
+import 'package:hilody/src/library/domain/cloud/browse/browse_result.dart';
 import 'package:hilody/src/library/domain/search/library_search.dart';
+import 'package:hilody/src/library/state/cloud/browse/folder_session_entries.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart'
     show CloudAccountView;
 import 'package:hilody/src/library/state/library_search_provider.dart';
@@ -120,7 +122,8 @@ class World {
     List<CloudAccountView> clouds = const [],
     bool locked = false,
     bool folders = false,
-  }) : _folders = folders {
+    this._neverLend = false,
+  }) {
     final cloudOverrides = clouds.isEmpty
         ? null
         : [
@@ -188,7 +191,7 @@ class World {
   }
 
   final WidgetTester tester;
-  final bool _folders;
+  final bool _neverLend;
 
   /// `uid` or `uid/token` of each search asked of a cloud account.
   final cloudAsked = <String>[];
@@ -197,8 +200,8 @@ class World {
   StreamController<List<CloudAccountView>>? _accounts;
   int accountReads = 0;
 
-  /// A source of folders is never lent its adapter, so it stays asked.
-  Object _cloudBrowse(String uid) => _folders
+  /// An adapter never lent keeps its account asked.
+  Object _cloudBrowse(String uid) => _neverLend
       ? Completer<Object?>().future
       : FakeCloudBrowse(
           onLibrarySearch: (query, token, _) {
@@ -412,9 +415,43 @@ void main() {
     w.search.loadMore();
     await w.wait();
     expect(w.cloudAsked, ['c', 'c/n']);
-    await w.answerCloud('c/n', libraryAnswer('c', ['2']));
+    // One song twice in a page is listed once.
+    await w.answerCloud('c/n', libraryAnswer('c', ['2', '2']));
     expect(w.rows(), ['L1', 'c:1', 'c:2']);
     expect(w.view.canLoadMore, isFalse);
+    await w.end();
+  });
+
+  testWidgets('a song found on the device asks no picture of the server', (
+    tester,
+  ) async {
+    final w = World(
+      tester,
+      [],
+      library: [],
+      clouds: [cloudAccount('f', 'fake-cloud')],
+      folders: true,
+    );
+    const file = CloudSongItem(
+      accountUid: 'f',
+      locator: 'Q.mp3',
+      relPath: 'Q.mp3',
+    );
+    w.container
+        .read(folderSessionEntriesProvider)
+        .appendPage(
+          'f',
+          null,
+          const FolderBrowseLevel(
+            folders: [],
+            files: [BrowsedFile(item: file, title: 'Q')],
+          ),
+        );
+    await w.open();
+    await w.wait();
+    expect(w.rows(), ['f:Q.mp3']);
+    final hit = w.view.parts[ResultKind.songs]!.single! as CloudSongHit;
+    expect(hit.remoteArt, isFalse);
     await w.end();
   });
 
@@ -427,6 +464,7 @@ void main() {
       library: [],
       clouds: [cloudAccount('f', 'fake-cloud')],
       folders: true,
+      neverLend: true,
     );
     await w.open();
     expect(w.view.kinds, contains(ResultKind.songs));
