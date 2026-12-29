@@ -94,7 +94,6 @@ class PlayHitsAction {
       }
     }
     // A newer tap (here or in the library) owns the player now.
-    if (!requests.isNewest(request)) return OnlinePlayResult.superseded;
     final ids = <TrackId>[];
     var start = 0;
     for (final hit in window.items) {
@@ -104,7 +103,6 @@ class PlayHitsAction {
       ids.add(id);
     }
     // Not `declined`: the player was not asked, so it has said nothing.
-    if (ids.isEmpty) return failure ?? OnlinePlayResult.failed;
     try {
       final started = await playIds(
         commands,

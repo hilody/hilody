@@ -48,7 +48,7 @@ const skeletonsPerPlace = 2;
   ];
   return (
     rows: [for (final key in shown) ?byKey[key], ...tail],
-    order: locked ? [...shown, for (final h in tail) ?h?.key] : shown,
+    order: locked ? [for (final k in shown) if (byKey.containsKey(k)) k, for (final h in tail) ?h?.key] : shown,
     locked: locked,
   );
 }

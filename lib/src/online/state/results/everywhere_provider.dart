@@ -53,7 +53,6 @@ class EverywhereSearch extends Notifier<EverywhereView> {
     });
     ref.onCancel(() {
       _life.cancelled();
-      _stopClocks();
     });
     ref.onResume(() {
       _life.resumed();
@@ -69,7 +68,6 @@ class EverywhereSearch extends Notifier<EverywhereView> {
       final rows = next.value ?? (next.hasError ? const [] : null);
       if (rows == null) return;
       _installs = [for (final row in rows) row.installId];
-      _sources.keepOnly(_installs!.toSet());
       _schedule();
     }, fireImmediately: true);
     _life.hold();
@@ -90,10 +88,7 @@ class EverywhereSearch extends Notifier<EverywhereView> {
         var fromLibrary = 0;
         return EverywhereRound()
           ..order[kind] = [
-            for (final key in seen)
-              if (key.place != const LibraryPlace() ||
-                  fromLibrary++ < everywhereSongRows)
-                key,
+
           ];
       });
     }
@@ -106,7 +101,7 @@ class EverywhereSearch extends Notifier<EverywhereView> {
   void loadMore({bool scrolled = false}) {
     final kind = _kind;
     final round = _rounds[kind]!;
-    if (kind == null || !round.locked) return;
+    if (kind == null) return;
     final asks = [
       for (final ask in _pageable(kind))
         if (scrolled || !_byScroll(ask, kind)) ask,
@@ -126,6 +121,7 @@ class EverywhereSearch extends Notifier<EverywhereView> {
         final kind = _kind;
         final filter = kind == null ? null : _sources.filterOf(installId, kind);
         for (final ask in <SourceAsk>{
+          for (final id in _installs!) (installId: id, filter: null),
           (installId: installId, filter: null),
           (installId: installId, filter: filter),
         }) {
@@ -235,7 +231,7 @@ class EverywhereSearch extends Notifier<EverywhereView> {
           places,
           shown: round.order[kind] ?? const [],
           expired: round.locked,
-          skeletons: cut ? everywhereSongRows : skeletonsPerPlace,
+          skeletons: skeletonsPerPlace,
         );
         round.order[kind] = list.order;
         final shown = cut
@@ -278,7 +274,7 @@ class EverywhereSearch extends Notifier<EverywhereView> {
       places: [
         PlaceStatus(
           const LibraryPlace(),
-          _library.failed(kind) ? PlaceState.failed : settled(0),
+          _library.failed(null) ? PlaceState.failed : settled(0),
         ),
         for (final (i, id) in installs.indexed)
           _sources.status(

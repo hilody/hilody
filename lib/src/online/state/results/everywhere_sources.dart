@@ -106,7 +106,7 @@ class EverywhereSources {
         (_, _) => _changed(),
       );
       // A kept answer sends no event, and its filters are not asked yet.
-      _loading(sub.read()) ? running++ : _changed();
+      if (_loading(sub.read())) running++;
     }
     for (final ask in _waiting.keys.toList()) {
       if (running >= everywhereMaxRuns) break;
