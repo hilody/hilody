@@ -43,16 +43,36 @@ typedef RangeTags<T> = ({
   Map<String, T> tags,
   Map<String, RangeTagFailure> failures,
   Map<String, SourceError> errors,
+
+  /// Read, but its small picture was not answered: asked again later.
+  Set<String> coverPending,
 });
 typedef DecodeTags<T> = Future<Map<String, T>> Function(List<String> paths);
 
+final class _CoverPending implements Exception {
+  const _CoverPending();
+}
+
 final class RangeTagReader<T> {
-  RangeTagReader(this.source, this.cache, this.uid, this.decode, {this.covers});
+  RangeTagReader(
+    this.source,
+    this.cache,
+    this.uid,
+    this.decode, {
+    this.covers,
+    bool? smallPictures,
+  }) : smallPictures = smallPictures ?? source is ThumbnailProvider;
   final StorageProvider source;
   final Directory cache;
   final String uid;
   final DecodeTags<T> decode;
   final FolderCoverPass? covers;
+
+  /// Whether the source's small picture stands for one not read with the tags.
+  final bool smallPictures;
+
+  /// Bytes received from the source so far.
+  int bytesRead = 0;
 
   static const _unansweredLimit = 3;
   int _unanswered = 0;
@@ -119,12 +139,37 @@ final class RangeTagReader<T> {
         if (data.length != range.length) {
           throw const SourceError(SourceErrorKind.protocol);
         }
+        bytesRead += data.length;
         return data.takeBytes();
       } finally {
         value.close();
       }
     }
     throw const SourceError(SourceErrorKind.protocol);
+  }
+
+  Future<Uint8List?> _fetchCover(String locator, CancelToken cancel) =>
+      _send(() async {
+        final result = await source.fetchCover(locator, cancel: cancel);
+        switch (result) {
+          case Ok(:final value):
+            bytesRead += value?.length ?? 0;
+            return value;
+          case Err(:final error):
+            throw error;
+        }
+      });
+
+  /// Null when the source has no small picture of the file.
+  Future<Uint8List?> _askSmall(String locator, CancelToken cancel) async {
+    try {
+      return await _fetchCover(locator, cancel);
+    } on SourceError catch (e) {
+      if (!_perFile(e)) rethrow;
+      // Anything else is the answer for this file.
+      if (unanswered(e) || serverError(e)) throw const _CoverPending();
+      return null;
+    }
   }
 
   Future<({File file, EmbeddedPicture? picture})> _prepare(
@@ -205,11 +250,12 @@ final class RangeTagReader<T> {
   static const _aheadLimit = 8 * 1024 * 1024;
 
   /// Fetches a few at once the pictures [FolderCoverPass.visit] would fetch one
-  /// by one. A key without a value is filled; a value is that file's failure,
-  /// for its turn. A failure of the source is thrown once every read has ended.
+  /// by one, asking [small] first when given. A key without a value is filled;
+  /// a value is that file's failure, for its turn. A failure of the source is thrown once every read has ended.
   Future<Map<String, (Object, StackTrace)?>> _fetchPictures(
     Iterable<({RemoteEntry entry, File file, EmbeddedPicture? picture})> ready,
     CancelToken cancel,
+    FetchCover? small,
   ) async {
     final pass = covers;
     if (pass == null) return const {};
@@ -219,7 +265,7 @@ final class RangeTagReader<T> {
       for (final (:entry, :file, :picture) in ready)
         if (picture != null &&
             picture.gaps.isNotEmpty &&
-            picture.totalLength <= _aheadLimit &&
+            (small != null || picture.totalLength <= _aheadLimit) &&
             pass.fetches(entry.locator, picture) &&
             seen.add((folderKeyOf(entry.locator), picture.signature)))
           (entry: entry, file: file, picture: picture),
@@ -231,8 +277,14 @@ final class RangeTagReader<T> {
       while (fatal == null && !cancel.isCancelled && next < queue.length) {
         final (:entry, :file, :picture) = queue[next++];
         try {
+          if (small != null) {
+            if (await small(entry.locator) != null) continue;
+            if (picture.totalLength > _aheadLimit) continue;
+          }
           await fillPictureGaps(file, picture, (r) => _read(entry, r, cancel));
           fetched[entry.locator] = null;
+        } on _CoverPending {
+          // [small] throws it again at this file's turn.
         } catch (e, st) {
           if (e is RangeTagFailure ||
               e is FormatException ||
@@ -260,6 +312,13 @@ final class RangeTagReader<T> {
   }) async {
     final tags = <String, T>{}, failures = <String, RangeTagFailure>{};
     final errors = <String, SourceError>{};
+    final coverPending = <String>{};
+    // Each file is asked once, ahead of its turn or at it.
+    final asked = <String, Future<Uint8List?>>{};
+    final FetchCover? small = smallPictures
+        ? (locator) =>
+              asked.putIfAbsent(locator, () => _askSmall(locator, cancel))
+        : null;
     void check() {
       if (cancel.isCancelled) {
         throw const SourceError(SourceErrorKind.cancelled);
@@ -319,7 +378,7 @@ final class RangeTagReader<T> {
           for (final item in ready) item.file.path,
         ]);
         check();
-        final fetched = await _fetchPictures(ready, cancel);
+        final fetched = await _fetchPictures(ready, cancel, small);
         check();
         for (final item in ready) {
           final key = item.entry.locator;
@@ -341,19 +400,16 @@ final class RangeTagReader<T> {
               );
             }
             await covers?.visit(
-              (locator) => _send(() async {
-                final result = await source.fetchCover(locator, cancel: cancel);
-                return switch (result) {
-                  Ok(:final value) => value,
-                  Err(:final error) => throw error,
-                };
-              }),
+              (locator) => _fetchCover(locator, cancel),
               item.entry,
               item.file,
               picture,
               (r) => _read(item.entry, r, cancel),
               cancel,
+              small: small,
             );
+          } on _CoverPending {
+            coverPending.add(key);
           } on FolderCoverSkipped {
             failures[key] = RangeTagFailure.source;
           } on SourceError catch (e) {
@@ -370,6 +426,11 @@ final class RangeTagReader<T> {
         await mirror.close();
       }
     }
-    return (tags: tags, failures: failures, errors: errors);
+    return (
+      tags: tags,
+      failures: failures,
+      errors: errors,
+      coverPending: coverPending,
+    );
   }
 }

@@ -17,9 +17,11 @@ import '../../data/cloud/cloud_cover_ref_import.dart';
 import '../../data/cloud/cloud_sidecar_cover_import.dart';
 import '../../data/cloud/cloud_sidecars.dart';
 import '../../data/cloud/cloud_song_refresh.dart';
+import '../../data/cloud/enrich_runner.dart' show fetchDeferredCover;
 import '../../data/cloud/lyrics/cloud_lyrics_impl.dart';
 import '../../data/cloud/playback/cloud_account_sessions.dart';
 import '../../data/cloud/playback/cloud_remote_playback.dart';
+import '../../domain/cloud/cloud_versions.dart';
 import '../../domain/scan/read_rules.dart';
 import '../scan/album_grouping_settings.dart';
 import '../scan/read_rules_settings.dart';
@@ -112,6 +114,7 @@ class CloudPlayTouch {
     required this.traitsOf,
     this.importSidecarCover,
     this.importListedCover,
+    this.fetchFileCover,
     this.onError,
     DateTime Function()? now,
     this.touchThrottle = const Duration(minutes: 1),
@@ -135,6 +138,10 @@ class CloudPlayTouch {
   /// Asks a `ThumbnailProvider` for the small picture of a song with no cover.
   final Future<void> Function(int sourceId, String uid, String locator)?
   importListedCover;
+
+  /// Gets the picture inside the file of a song that has only a small one.
+  final Future<void> Function(int trackId, String uid, CancelToken cancel)?
+  fetchFileCover;
   final void Function(Object error, StackTrace stackTrace)? onError;
   final DateTime Function() _now;
   final Duration touchThrottle;
@@ -147,9 +154,14 @@ class CloudPlayTouch {
   final _checkingTracks = <int>{};
   (int, int)? _lastPlayKey;
   bool _disposed = false;
+  int? _playing;
+
+  /// The file cover being fetched, for [_playing].
+  CancelToken? _coverCancel;
 
   void dispose() {
     _disposed = true;
+    _coverCancel?.cancel();
   }
 
   /// Reacts to an opened playing entry from the player (after `urlFor`, proxy
@@ -159,6 +171,11 @@ class CloudPlayTouch {
     final key = (play.entryId, play.loadId);
     if (key == _lastPlayKey) return;
     _lastPlayKey = key;
+    if (play.trackId.value != _playing) {
+      _playing = play.trackId.value;
+      _coverCancel?.cancel();
+      _coverCancel = null;
+    }
     unawaited(_onTrackStarted(play.trackId));
   }
 
@@ -182,6 +199,42 @@ class CloudPlayTouch {
     if (traitsOf(source.kind)?.hasFileNames ?? false) {
       _maybeImportSidecarCover(id.value, source.uid);
     }
+    if (traitsOf(source.kind) != null) {
+      _maybeFetchFileCover(id.value, source.uid);
+    }
+  }
+
+  void _maybeFetchFileCover(int trackId, String uid) {
+    final fetch = fetchFileCover;
+    if (_disposed ||
+        fetch == null ||
+        !isAccountReady(uid) ||
+        trackId != _playing ||
+        _coverCancel != null) {
+      return;
+    }
+    final cancel = _coverCancel = CancelToken();
+    unawaited(() async {
+      try {
+        // Most songs have nothing waiting: their source is not opened.
+        final waiting = await db
+            .customSelect(
+              'SELECT 1 FROM tracks WHERE id = ? AND cover_scan_version = ?',
+              variables: [
+                Variable.withInt(trackId),
+                Variable.withInt(cloudCoverDeferred),
+              ],
+            )
+            .get();
+        if (waiting.isEmpty || cancel.isCancelled) return;
+        await fetch(trackId, uid, cancel);
+      } on Object catch (e) {
+        // Silent: the next play asks again.
+        _log.fine('file cover fetch failed (${e.runtimeType})');
+      } finally {
+        if (identical(_coverCancel, cancel)) _coverCancel = null;
+      }
+    }());
   }
 
   void _maybeImportSidecarCover(int trackId, String uid) {
@@ -418,6 +471,20 @@ final cloudPlayTouchProvider = Provider<CloudPlayTouch>((ref) {
             CancelToken(),
           );
         }),
+    fetchFileCover: (trackId, uid, cancel) => borrowed(uid, (provider) async {
+      // Only such a source leaves a picture for later.
+      if (provider is! ThumbnailProvider || provider is! RangeReadProvider) {
+        return;
+      }
+      await fetchDeferredCover(
+        db,
+        provider as RangeReadProvider,
+        ref.read(appPathsProvider).cacheDir,
+        uid,
+        trackId,
+        cancel,
+      );
+    }),
     isAccountReady: (uid) =>
         ref.mounted && sync.status(uid).phase != SyncPhase.needsLogin,
   );

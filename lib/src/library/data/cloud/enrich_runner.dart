@@ -115,6 +115,105 @@ Future<List<Track>> pendingTracks(
       .get();
 }
 
+/// The cover of a mirrored file, its colours stored.
+ExtractFolderCover _coverExtractor(
+  AppDatabase db,
+  String cacheDir,
+  CoverMaker maker,
+) => (path, {required sidecars}) async {
+  final results = await maker.extract(
+    cacheDir: cacheDir,
+    items: [(trackId: 0, path: path)],
+    sidecars: sidecars,
+  );
+  final result = results.single;
+  if (result.cacheFailure || result.error?.transient == true) {
+    throw const SourceError(SourceErrorKind.protocol);
+  }
+  final key = result.key;
+  final colors = result.colors;
+  if (key != null &&
+      key.isNotEmpty &&
+      colors != null &&
+      colors.palette.isNotEmpty) {
+    await upsertCoverColors(
+      db,
+      coverKey: key,
+      seed: colors.seed,
+      colors: colors.palette,
+      version: media.coverColorsVersion,
+      now: DateTime.now().millisecondsSinceEpoch,
+    );
+  }
+  return key;
+};
+
+/// Gets the picture inside the file of a song left at [cloudCoverDeferred],
+/// for its first play. A source that does not answer leaves it for the next
+/// one.
+Future<void> fetchDeferredCover(
+  AppDatabase db,
+  RangeReadProvider provider,
+  Directory cache,
+  String uid,
+  int trackId,
+  CancelToken cancel, {
+  ExtractFolderCover? extract,
+}) async {
+  final track =
+      await (db.select(db.tracks)..where(
+            (t) =>
+                t.id.equals(trackId) &
+                t.coverScanVersion.equals(cloudCoverDeferred),
+          ))
+          .getSingleOrNull();
+  if (track == null || cancel.isCancelled) return;
+  final pass = FolderCoverPass(
+    CloudSidecars(),
+    extract ?? _coverExtractor(db, cache.path, const RustCoverMaker()),
+  );
+  final result =
+      await RangeTagReader<Null>(
+        provider,
+        cache,
+        uid,
+        (paths) async => {for (final path in paths) path: null},
+        covers: pass,
+        smallPictures: false,
+      ).read(
+        [
+          RemoteEntry(
+            locator: track.locator,
+            name: track.locator.split('/').last,
+            size: track.sizeBytes,
+          ),
+        ],
+        cancel: cancel,
+        isolateSingleFailure: true,
+      );
+  final failure = result.failures[track.locator];
+  if (cancel.isCancelled ||
+      failure == RangeTagFailure.source ||
+      failure == RangeTagFailure.notFound) {
+    return;
+  }
+  // Without a picture the small one stays.
+  await db.customUpdate(
+    'UPDATE tracks SET cover_key=coalesce(?,cover_key),cover_scan_version=?,'
+    'cover_error=NULL '
+    'WHERE id=? AND locator=? AND revision IS ? AND cover_scan_version=?',
+    variables: [
+      Variable<String>(pass.coverFor(track.locator)),
+      Variable(cloudCoverVersion),
+      Variable(track.id),
+      Variable(track.locator),
+      Variable<String>(track.revision),
+      Variable(cloudCoverDeferred),
+    ],
+    updates: {db.tracks},
+  );
+}
+
 /// Start beyond the last failed file, then wrap once to retry older work.
 class EnrichRetry {
   int _lastFailure = 0;
@@ -189,33 +288,7 @@ class EnrichRunner {
       final covers = FolderCoverPass(
         index,
         config.extract ??
-            (path, {required sidecars}) async {
-              final results = await config.coverMaker.extract(
-                cacheDir: config.cache.path,
-                items: [(trackId: 0, path: path)],
-                sidecars: sidecars,
-              );
-              final result = results.single;
-              if (result.cacheFailure || result.error?.transient == true) {
-                throw const SourceError(SourceErrorKind.protocol);
-              }
-              final key = result.key;
-              final colors = result.colors;
-              if (key != null &&
-                  key.isNotEmpty &&
-                  colors != null &&
-                  colors.palette.isNotEmpty) {
-                await upsertCoverColors(
-                  db,
-                  coverKey: key,
-                  seed: colors.seed,
-                  colors: colors.palette,
-                  version: media.coverColorsVersion,
-                  now: DateTime.now().millisecondsSinceEpoch,
-                );
-              }
-              return key;
-            },
+            _coverExtractor(db, config.cache.path, config.coverMaker),
       );
       ranges = RangeTagReader(
         config.provider,
@@ -258,6 +331,7 @@ class EnrichRunner {
         if (ranges != null) {
           try {
             final watch = Stopwatch()..start();
+            final bytes = ranges.bytesRead;
             final count = await _rangePage(
               source,
               page,
@@ -270,7 +344,8 @@ class EnrichRunner {
             // Not printed by a release build: for measuring on a device.
             _log.info(
               'cloud page: $count of ${page.length} songs in '
-              '${(watch.elapsedMilliseconds / 1000).toStringAsFixed(1)} s',
+              '${(watch.elapsedMilliseconds / 1000).toStringAsFixed(1)} s, '
+              '${(ranges.bytesRead - bytes) ~/ 1024} KB',
             );
             done += count;
             if (count > 0) progress?.call(done);
@@ -463,6 +538,8 @@ class EnrichRunner {
       final writes = <WriteItem>[];
       final artwork = <int, String?>{};
       final keptCoverVersion = <int>[];
+      final small = <int, String?>{};
+      final waiting = <int>[];
       final pageBaseTitles = <String>{};
       var count = 0;
       final skipped = <String, int>{};
@@ -529,7 +606,21 @@ class EnrichRunner {
           );
         }
         if (now.coverScanVersion < cloudCoverVersion) {
-          artwork[track.id] = pass.coverFor(path);
+          if (result.coverPending.contains(path)) {
+            // No later pass reads a saved song without a cover again, so it
+            // waits for its play.
+            if (now.status == 'remote' && now.coverKey == null) {
+              waiting.add(track.id);
+            }
+          } else if (!pass.isSmall(path)) {
+            artwork[track.id] = pass.coverFor(path);
+          } else if (now.coverKey != null && now.coverScanVersion > 0) {
+            // A picture stored by an earlier pass stays: it is not a small
+            // one. At 0 it is gone or of an older file.
+            keptCoverVersion.add(track.id);
+          } else {
+            small[track.id] = pass.coverFor(path);
+          }
         }
         count++;
       }
@@ -574,6 +665,19 @@ class EnrichRunner {
             ],
           );
         }
+        for (final e in small.entries) {
+          batch.customStatement(
+            'UPDATE tracks SET cover_key=?,cover_scan_version=?,'
+            'cover_error=NULL WHERE id=?',
+            [e.value, cloudCoverDeferred, e.key],
+          );
+        }
+        for (final id in waiting) {
+          batch.customStatement(
+            'UPDATE tracks SET cover_scan_version=? WHERE id=?',
+            [cloudCoverDeferred, id],
+          );
+        }
         for (final id in keptCoverVersion) {
           batch.customStatement(
             'UPDATE tracks SET cover_scan_version=?,cover_error=NULL WHERE id=?',
@@ -581,7 +685,9 @@ class EnrichRunner {
           );
         }
       });
-      if (artwork.isNotEmpty || keptCoverVersion.isNotEmpty) {
+      if (artwork.isNotEmpty ||
+          small.isNotEmpty ||
+          keptCoverVersion.isNotEmpty) {
         db.notifyUpdates({TableUpdate.onTable(db.tracks)});
       }
       return count;
