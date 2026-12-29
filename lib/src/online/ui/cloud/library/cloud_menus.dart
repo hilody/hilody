@@ -98,6 +98,7 @@ Future<void> openCloudSongMenu(
   required CloudSongItem song,
   String? ownAlbumId,
   String? ownArtistId,
+  bool anyAccount = false,
   bool viaKeyboard = false,
 }) {
   final watch = MenuFavoriteWatch();
@@ -219,6 +220,7 @@ Future<void> openCloudSongMenu(
               ? (_, side) => CloudCover(
                   kind: kind,
                   accountUid: accountUid,
+                  anyAccount: anyAccount,
                   coverRef: coverRef,
                   placeholderSeed: song.locator,
                   dimension: side,

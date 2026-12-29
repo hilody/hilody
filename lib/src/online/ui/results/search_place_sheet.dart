@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/covers/source_mark.dart';
 import '../../domain/results/search_place.dart';
+import '../../state/results/search_cloud_accounts.dart';
 import '../../state/results/search_place_setting.dart';
 import '../../state/source/playing_sources_provider.dart';
 
@@ -30,6 +31,7 @@ class _Places extends ConsumerWidget {
     final scheme = theme.colorScheme;
     final chosen = ref.watch(activeSearchPlaceProvider);
     final sources = ref.watch(playingSourcesProvider).value ?? const [];
+    final clouds = ref.watch(searchCloudAccountsProvider) ?? const [];
     Widget row(SearchPlace place, Widget mark, String name, String line) =>
         SelectionRow(
           key: ValueKey(place),
@@ -85,12 +87,12 @@ class _Places extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (sources.isNotEmpty)
+                if (sources.isNotEmpty || clouds.isNotEmpty)
                   row(
                     const AllPlaces(),
                     tile(KIcons.online),
                     l10n.searchAll,
-                    l10n.searchEverywhereLine(sources.length),
+                    l10n.searchEverywhereLine(sources.length + clouds.length),
                   ),
                 row(
                   const LibraryPlace(),

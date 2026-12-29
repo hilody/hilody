@@ -31,11 +31,16 @@ class CloudAlbumTile extends StatelessWidget {
     required this.kind,
     required this.account,
     required this.album,
+    this.anyAccount = false,
   });
 
   final CloudKind kind;
   final CloudAccountView account;
   final CloudAlbumCard album;
+
+  /// The card is outside the page of its account (see [CloudCover.anyAccount]).
+  /// It has no ⋮ then: the menu reads the songs of the viewed account only.
+  final bool anyAccount;
 
   @override
   Widget build(BuildContext context) {
@@ -58,35 +63,38 @@ class CloudAlbumTile extends StatelessWidget {
         viaKeyboard: viaKeyboard,
       ),
     );
+    final card = KGridCard(
+      filled: true,
+      title: album.title,
+      subtitle: artist.isNotEmpty
+          ? artist
+          : detailFallbackName(
+              l10n,
+              OnlineCardKind.album,
+              kind.shortTitle(context),
+            ),
+      onTap: () => context.push<void>(
+        cloudAlbumPath(kind.name, account.uid, album.id),
+        extra: album,
+      ),
+      menuLabel: anyAccount ? null : l10n.libraryMenuMore,
+      onMenu: anyAccount ? null : () => openMenu(viaKeyboard: true),
+      coverBuilder: (_, side) => CloudCover(
+        kind: kind,
+        accountUid: account.uid,
+        anyAccount: anyAccount,
+        coverRef: album.coverRef,
+        placeholderSeed: album.id,
+        dimension: side,
+        radius: KGridCard.filledCoverRadius,
+        albumTitle: album.title,
+        albumArtist: album.artist,
+      ),
+    );
+    if (anyAccount) return card;
     return KContextRegion(
       onOpen: (at) => openMenu(viaKeyboard: at == null),
-      child: KGridCard(
-        filled: true,
-        title: album.title,
-        subtitle: artist.isNotEmpty
-            ? artist
-            : detailFallbackName(
-                l10n,
-                OnlineCardKind.album,
-                kind.shortTitle(context),
-              ),
-        onTap: () => context.push<void>(
-          cloudAlbumPath(kind.name, account.uid, album.id),
-          extra: album,
-        ),
-        menuLabel: l10n.libraryMenuMore,
-        onMenu: () => openMenu(viaKeyboard: true),
-        coverBuilder: (_, side) => CloudCover(
-          kind: kind,
-          accountUid: account.uid,
-          coverRef: album.coverRef,
-          placeholderSeed: album.id,
-          dimension: side,
-          radius: KGridCard.filledCoverRadius,
-          albumTitle: album.title,
-          albumArtist: album.artist,
-        ),
-      ),
+      child: card,
     );
   }
 }
@@ -98,11 +106,15 @@ class CloudArtistTile extends StatelessWidget {
     required this.kind,
     required this.account,
     required this.artist,
+    this.anyAccount = false,
   });
 
   final CloudKind kind;
   final CloudAccountView account;
   final CloudArtistCard artist;
+
+  /// See [CloudCover.anyAccount].
+  final bool anyAccount;
 
   @override
   Widget build(BuildContext context) {
@@ -126,6 +138,7 @@ class CloudArtistTile extends StatelessWidget {
       coverBuilder: (_, side) => CloudCover(
         kind: kind,
         accountUid: account.uid,
+        anyAccount: anyAccount,
         coverRef: artist.coverRef,
         placeholderSeed: artist.id,
         dimension: side,

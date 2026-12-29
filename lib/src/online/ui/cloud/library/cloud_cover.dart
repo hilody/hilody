@@ -115,7 +115,11 @@ class CloudCover extends ConsumerWidget {
     this.albumArtist,
     this.fileLocator,
     this.trackLocators = const [],
+    this.anyAccount = false,
   });
+
+  /// True = the picture of an account that may not be the viewed one.
+  final bool anyAccount;
 
   final CloudKind kind;
   final String accountUid;
@@ -134,21 +138,22 @@ class CloudCover extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cardPx = dimension * MediaQuery.devicePixelRatioOf(context);
+    final request = CloudBrowseCoverRequest(
+      kind: kind.name,
+      uid: accountUid,
+      cardPx: cardPx,
+      coverRef: coverRef,
+      localCoverKey: localCoverKey,
+      albumTitle: albumTitle,
+      albumArtist: albumArtist,
+      fileLocator: fileLocator,
+      trackLocators: trackLocators,
+    );
     final bytes = ref
         .watch(
-          cloudBrowseCoverProvider(
-            CloudBrowseCoverRequest(
-              kind: kind.name,
-              uid: accountUid,
-              cardPx: cardPx,
-              coverRef: coverRef,
-              localCoverKey: localCoverKey,
-              albumTitle: albumTitle,
-              albumArtist: albumArtist,
-              fileLocator: fileLocator,
-              trackLocators: trackLocators,
-            ),
-          ),
+          anyAccount
+              ? cloudAccountCoverProvider(request)
+              : cloudBrowseCoverProvider(request),
         )
         .value;
     return KCover(

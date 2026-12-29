@@ -11,8 +11,10 @@ import '../../../library/ui/covers/source_mark.dart';
 import '../../../online/domain/results/search_place.dart';
 import '../../../online/state/results/everywhere_provider.dart';
 import '../../../online/state/results/search_place_setting.dart';
+import '../../../online/domain/failure/online_failure.dart';
 import '../../../online/ui/states/failure_style.dart';
 import '../../../online/ui/states/online_failure_band.dart';
+import 'everywhere_slivers.dart' show SearchCloudAccount;
 
 /// Lines of the card before "Xem thêm".
 const _shownPlaces = 3;
@@ -29,20 +31,22 @@ class EverywhereLine extends StatelessWidget {
   Widget build(BuildContext context) => child;
 }
 
-/// "Có kết quả" and, while it is off, one card for the sources that failed or
-/// found nothing. The library is never in the card. A sliver: when an answer
+/// "Có kết quả" and, while it is off, one card for the sources and cloud
+/// accounts that failed or found nothing. The library is never in the card. A sliver: when an answer
 /// changes the card's height under a scrolled list, the rows seen stay put.
 class EverywherePlaces extends ConsumerStatefulWidget {
   const EverywherePlaces({
     super.key,
     required this.places,
     required this.names,
+    required this.clouds,
     required this.onRetry,
   });
 
-  /// The sources, in their order; none before the answers are in.
+  /// The sources, then the cloud accounts; none before the answers are in.
   final List<PlaceStatus> places;
   final Map<String, String> names;
+  final Map<String, SearchCloudAccount> clouds;
   final void Function(SearchPlace place) onRetry;
 
   @override
@@ -139,15 +143,12 @@ class _EverywherePlacesState extends ConsumerState<EverywherePlaces> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   for (final (i, p) in shown.indexed)
-                    if (p.place case PluginPlace(:final installId))
+                    if (_lineOf(context, p) case final line?)
                       EverywhereLine(
-                        key: ValueKey(installId),
+                        key: ValueKey(p.place),
                         child: i == _shownPlaces
-                            ? Focus(
-                                focusNode: _revealed,
-                                child: _line(context, p, installId),
-                              )
-                            : _line(context, p, installId),
+                            ? Focus(focusNode: _revealed, child: line)
+                            : line,
                       ),
                   if (more > 0)
                     EverywhereLine(
@@ -180,10 +181,38 @@ class _EverywherePlacesState extends ConsumerState<EverywherePlaces> {
       // it opens belongs where the eye is.
       content: [
         for (final p in listed)
-          if (p.place case PluginPlace(:final installId))
-            '$installId ${p.retrying} ${p.failure?.kind}',
+          '${p.place.encode()} ${p.retrying} ${p.failure?.kind}',
       ].join('\n'),
       child: SliverToBoxAdapter(child: column),
+    );
+  }
+
+  Widget? _lineOf(BuildContext context, PlaceStatus p) => switch (p.place) {
+    PluginPlace(:final installId) => _line(context, p, installId),
+    CloudPlace(:final accountUid) => switch (widget.clouds[accountUid]) {
+      final cloud? => _cloudLine(context, p, cloud.account.name),
+      null => null,
+    },
+    AllPlaces() || LibraryPlace() => null,
+  };
+
+  /// An account that must sign in again says so and has no retry: that is
+  /// done on the Cloud page.
+  Widget _cloudLine(BuildContext context, PlaceStatus p, String name) {
+    final l10n = AppLocalizations.of(context);
+    final needsLogin = p.failure?.kind == OnlineFailureKind.authFailed;
+    final failed = p.state == PlaceState.failed || p.retrying;
+    return _row(
+      context,
+      p,
+      name: name,
+      mark: KSourceAvatar(label: name, size: _markSize),
+      line: needsLogin
+          ? l10n.cloudLogin
+          : failed
+          ? l10n.searchPlaceNoAnswer
+          : l10n.searchPlaceNothing,
+      retry: failed && !needsLogin || p.retrying,
     );
   }
 
@@ -191,8 +220,6 @@ class _EverywherePlacesState extends ConsumerState<EverywherePlaces> {
   /// the action of its own page; another failure only that it did not answer.
   Widget _line(BuildContext context, PlaceStatus p, String installId) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final name = widget.names[installId] ?? '';
     final failure = p.failure;
     final failed = p.state == PlaceState.failed || p.retrying;
@@ -200,62 +227,18 @@ class _EverywherePlacesState extends ConsumerState<EverywherePlaces> {
     final strip =
         style == OnlineFailureStyle.needsConfig ||
         style == OnlineFailureStyle.rateLimited;
-    final row = ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 56),
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(
-          KSpace.x4,
-          KSpace.x1,
-          KSpace.x2,
-          KSpace.x1,
-        ),
-        child: Row(
-          spacing: KSpace.x4,
-          children: [
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                SourceMark.plugin(installId, name, size: _markSize),
-                if (failed)
-                  PositionedDirectional(
-                    end: -KSpace.x1,
-                    bottom: -KSpace.x1,
-                    child: const _FailedMark(),
-                  ),
-              ],
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(name, style: theme.textTheme.titleSmall),
-                  if (!strip)
-                    Text(
-                      failed
-                          ? l10n.searchPlaceNoAnswer
-                          : l10n.searchPlaceNothing,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: failed ? scheme.error : scheme.onSurfaceVariant,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            // The same button spins while the source is asked again, so it
-            // keeps the focus; a strip has a retry of its own.
-            if (failed && !strip || p.retrying)
-              KIconButton(
-                icon: p.retrying ? null : KIcons.refresh,
-                tooltip: l10n.searchPlaceRetry(name),
-                semanticLabel: p.retrying
-                    ? '$name, ${l10n.searchEverywhereSearching}'
-                    : null,
-                onPressed: p.retrying ? () {} : () => widget.onRetry(p.place),
-                child: p.retrying ? const KSpinner() : null,
-              ),
-          ],
-        ),
-      ),
+    // A strip has a retry of its own.
+    final row = _row(
+      context,
+      p,
+      name: name,
+      mark: SourceMark.plugin(installId, name, size: _markSize),
+      line: strip
+          ? null
+          : failed
+          ? l10n.searchPlaceNoAnswer
+          : l10n.searchPlaceNothing,
+      retry: failed && !strip || p.retrying,
     );
     if (!strip) return row;
     return Column(
@@ -280,6 +263,75 @@ class _EverywherePlacesState extends ConsumerState<EverywherePlaces> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _row(
+    BuildContext context,
+    PlaceStatus p, {
+    required String name,
+    required Widget mark,
+    required String? line,
+    required bool retry,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final failed = p.state == PlaceState.failed || p.retrying;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 56),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          KSpace.x4,
+          KSpace.x1,
+          KSpace.x2,
+          KSpace.x1,
+        ),
+        child: Row(
+          spacing: KSpace.x4,
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                mark,
+                if (failed)
+                  PositionedDirectional(
+                    end: -KSpace.x1,
+                    bottom: -KSpace.x1,
+                    child: const _FailedMark(),
+                  ),
+              ],
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name, style: theme.textTheme.titleSmall),
+                  if (line != null)
+                    Text(
+                      line,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: failed ? scheme.error : scheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            // The same button spins while the place is asked again, so it
+            // keeps the focus.
+            if (retry)
+              KIconButton(
+                icon: p.retrying ? null : KIcons.refresh,
+                tooltip: l10n.searchPlaceRetry(name),
+                semanticLabel: p.retrying
+                    ? '$name, ${l10n.searchEverywhereSearching}'
+                    : null,
+                onPressed: p.retrying ? () {} : () => widget.onRetry(p.place),
+                child: p.retrying ? const KSpinner() : null,
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

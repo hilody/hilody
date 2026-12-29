@@ -7,6 +7,9 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../extension/state/extension_providers.dart';
+import '../../../library/state/cloud/cloud_account_states_impl.dart'
+    show CloudAccountView;
 import '../../../library/ui/browse/library_list_scaffold.dart';
 import '../../../library/domain/search/library_search.dart';
 import '../../../library/state/library_search_provider.dart';
@@ -18,7 +21,9 @@ import '../../../online/domain/results/search_hit.dart';
 import '../../../online/domain/results/search_place.dart';
 import '../../../online/state/results/everywhere_provider.dart';
 import '../../../online/state/results/play_hits.dart';
+import '../../../online/state/results/search_cloud_accounts.dart';
 import '../../../online/state/results/search_place_setting.dart';
+import '../../../online/ui/cloud/cloud_kinds.dart';
 import '../../../online/ui/results/results_chips.dart' show resultKindTitle;
 import '../../../online/ui/source/tab_play_bar.dart';
 import '../../../online/ui/states/failure_style.dart';
@@ -239,10 +244,20 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
       }
     }
 
+    final clouds = <String, SearchCloudAccount>{
+      for (final account
+          in ref.watch(searchCloudAccountsProvider) ??
+              const <CloudAccountView>[])
+        if (cloudKindOf(ref.watch(extensionRegistryProvider), account.kind)
+            case final cloud?)
+          account.uid: (kind: cloud, account: account),
+    };
+
     final rows = EverywhereRows(
       view: view,
       query: widget.query,
       names: widget.names,
+      clouds: clouds,
       playContext: PlayContext(PlayContextKind.queue, label: l10n.navSearch),
       onPlay: (hit) => unawaited(
         _play(view.parts[ResultKind.songs] ?? const [], tapped: hit),
@@ -410,6 +425,7 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
                   EverywherePlaces(
                     places: view.locked ? sources : const [],
                     names: widget.names,
+                    clouds: clouds,
                     onRetry: _search.retry,
                   ),
                   ...content,
