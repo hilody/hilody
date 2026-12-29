@@ -112,9 +112,9 @@ const _published = <String, _Case>{
   ),
 };
 
-// Built from what the result-filter change of these plugins is to answer (not
-// published yet): one part per kind filter, each naming it.
-const _planned = <String, _Case>{
+// Cut down from the answers the scripts of these plugins gave on 29/12/2026:
+// filters, section titles, layouts, card kinds and `more`.
+const _captured = <String, _Case>{
   'audius': (
     filters: [
       ('Tracks', 'tracks'),
@@ -138,6 +138,7 @@ const _planned = <String, _Case>{
       ('Artists', 'users'),
     ],
     parts: [
+      ('Top Result', 'top', 'track', null),
       ('Top Tracks', 'list', 'track', 'tracks'),
       ('Playlists & Albums', 'list', 'playlist', 'playlists'),
       ('Artists', 'shelf', 'artist', 'users'),
@@ -153,6 +154,7 @@ const _planned = <String, _Case>{
       ('Nghệ sĩ', 'artists'),
     ],
     parts: [
+      ('Kết quả hàng đầu', 'top', 'track', null),
       ('Bài hát', 'list', 'track', 'songs'),
       ('Playlist & Album', 'list', 'playlist', 'playlists'),
       ('Nghệ sĩ', 'shelf', 'artist', 'artists'),
@@ -164,6 +166,7 @@ const _planned = <String, _Case>{
   'bilibili': (
     filters: [('Videos & Music', 'videos'), ('Creators / Artists', 'users')],
     parts: [
+      ('Top Result', 'top', 'track', null),
       ('Videos & Songs', 'list', 'track', 'videos'),
       ('Creators / Artists', 'shelf', 'artist', 'users'),
     ],
@@ -201,7 +204,7 @@ const _planned = <String, _Case>{
 void main() {
   for (final MapEntry(key: slug, value: c) in {
     ..._published,
-    ..._planned,
+    ..._captured,
   }.entries) {
     test('$slug: its filters by kind and its chips', () {
       final page = _answer(c.filters, c.parts);
