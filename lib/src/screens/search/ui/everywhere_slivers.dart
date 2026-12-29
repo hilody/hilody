@@ -108,12 +108,7 @@ class EverywhereRows {
                 );
               },
             ),
-            CloudSongHit(
-              :final accountUid,
-              :final song,
-              :final file,
-              :final remoteArt,
-            )
+            CloudSongHit(:final accountUid, :final song, :final file)
                 when clouds.containsKey(accountUid) =>
               CloudSongRow(
                 key: ValueKey(hit.key),
@@ -125,7 +120,6 @@ class EverywhereRows {
                 localCoverKey: file?.coverKey,
                 showAlbum: file == null,
                 anyAccount: true,
-                remoteArt: remoteArt,
                 played: view.trackOf(hit),
                 onPlay: () => onPlay(hit),
               ),

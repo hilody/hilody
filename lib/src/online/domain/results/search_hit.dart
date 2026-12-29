@@ -67,22 +67,13 @@ final class SourceCardHit extends SearchHit {
 
 /// A song of the cloud account [accountUid].
 final class CloudSongHit extends SearchHit {
-  const CloudSongHit(
-    this.accountUid,
-    this.song, {
-    this.file,
-    this.remoteArt = true,
-  });
+  const CloudSongHit(this.accountUid, this.song, {this.file});
 
   final String accountUid;
   final CloudSongItem song;
 
   /// What a source of folders knows of the file; null for a library one.
   final BrowsedFile? file;
-
-  /// False when the song was found on the device only: its picture must not
-  /// be asked of the server either.
-  final bool remoteArt;
 
   @override
   HitKey get key =>

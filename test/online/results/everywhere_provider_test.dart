@@ -436,6 +436,7 @@ void main() {
       accountUid: 'f',
       locator: 'Q.mp3',
       relPath: 'Q.mp3',
+      listedCover: true,
     );
     w.container
         .read(folderSessionEntriesProvider)
@@ -451,7 +452,8 @@ void main() {
     await w.wait();
     expect(w.rows(), ['f:Q.mp3']);
     final hit = w.view.parts[ResultKind.songs]!.single! as CloudSongHit;
-    expect(hit.remoteArt, isFalse);
+    expect(hit.song.listedCover, isFalse);
+    expect(hit.file!.item.listedCover, isFalse);
     await w.end();
   });
 

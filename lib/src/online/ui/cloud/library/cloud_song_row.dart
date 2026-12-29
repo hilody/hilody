@@ -37,15 +37,11 @@ class CloudSongRow extends ConsumerWidget {
     this.ownArtistId,
     this.localCoverKey,
     this.anyAccount = false,
-    this.remoteArt = true,
     this.played,
   });
 
   /// The row is outside the page of its account (see [CloudCover.anyAccount]).
   final bool anyAccount;
-
-  /// False = only pictures kept on the device: nothing is asked of the server.
-  final bool remoteArt;
 
   /// The track last played from this row, when the list keeps it itself.
   final TrackId? played;
@@ -87,7 +83,7 @@ class CloudSongRow extends ConsumerWidget {
         song: song,
         ownAlbumId: ownAlbumId,
         ownArtistId: ownArtistId,
-        anyAccount: anyAccount && remoteArt,
+        anyAccount: anyAccount,
         viaKeyboard: viaKeyboard,
       ),
     );
@@ -110,12 +106,12 @@ class CloudSongRow extends ConsumerWidget {
               kind: kind,
               accountUid: accountUid,
               anyAccount: anyAccount,
-              coverRef: remoteArt ? tags?.coverRef : null,
+              coverRef: tags?.coverRef,
               placeholderSeed: song.locator,
               dimension: KMediaCard.coverSize,
               radius: KMediaCard.coverRadius,
               trackLocators: [song.locator],
-              fileLocator: remoteArt && song.listedCover ? song.locator : null,
+              fileLocator: song.listedCover ? song.locator : null,
               localCoverKey: localCoverKey,
               albumTitle: album,
               albumArtist: albumArtist,

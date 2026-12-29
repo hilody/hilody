@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../../extension/state/extension_providers.dart';
+import '../../../library/domain/cloud/browse/browse_result.dart';
 import '../../../library/state/cloud/browse/cloud_search_controller.dart';
 import '../../../library/state/cloud/cloud_account_states_impl.dart';
 import '../../domain/failure/online_failure.dart';
@@ -34,6 +35,34 @@ OnlineFailure _failureOf(SourceError? error) =>
       SourceErrorKind.protocol ||
       SourceErrorKind.cancelled => OnlineFailureKind.server,
     }, retryAfter: error?.retryAfter);
+
+BrowsedFile _unlisted(BrowsedFile file) {
+  final item = file.item;
+  if (!item.listedCover) return file;
+  return BrowsedFile(
+    item: CloudSongItem(
+      accountUid: item.accountUid,
+      locator: item.locator,
+      relPath: item.relPath,
+      revision: item.revision,
+      serverTags: item.serverTags,
+      sizeBytes: item.sizeBytes,
+      lrcLocator: item.lrcLocator,
+      lrcRevision: item.lrcRevision,
+      coverLocator: item.coverLocator,
+      coverRevision: item.coverRevision,
+      sidecarsListed: item.sidecarsListed,
+      listedTitle: item.listedTitle,
+      listedArtist: item.listedArtist,
+      listedDuration: item.listedDuration,
+    ),
+    title: file.title,
+    artist: file.artist,
+    durationMs: file.durationMs,
+    coverKey: file.coverKey,
+    hasReadTags: file.hasReadTags,
+  );
+}
 
 /// The searches of the cloud accounts as places of the search of every place,
 /// next to [EverywhereSources] and apart from its limit: a cloud account never
@@ -191,13 +220,10 @@ class EverywhereClouds {
           ResultKind.songs,
         ) =>
           [
-            for (final file in files)
-              CloudSongHit(
-                uid,
-                file.item,
-                file: file,
-                remoteArt: !isLocalFilter,
-              ),
+            // Found on the device: neither its row, its menu nor writing it
+            // may ask the server for its picture.
+            for (final file in isLocalFilter ? files.map(_unlisted) : files)
+              CloudSongHit(uid, file.item, file: file),
           ],
         _ => const <SearchHit>[],
       },
