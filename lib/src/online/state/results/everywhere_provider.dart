@@ -279,7 +279,10 @@ class EverywhereSearch extends Notifier<EverywhereView> {
     for (final id in installs) {
       yield (installId: id, filter: null);
     }
-    for (final kind in {for (final (_, kind) in _rounds.keys) ?kind}) {
+    for (final kind in {
+      for (final (scope, kind) in _rounds.keys)
+        if (scope == _scope) ?kind,
+    }) {
       for (final id in installs) {
         final filter = _sources.filterOf(id, kind);
         if (filter != null) yield (installId: id, filter: filter);

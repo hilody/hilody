@@ -430,6 +430,31 @@ void main() {
     await w.end();
   });
 
+  testWidgets('a chip opened under one scope asks nothing under another', (
+    tester,
+  ) async {
+    final w = World(tester, ['a', 'b']);
+    final settings = w.container.read(settingsStoreProvider);
+    await settings.write('online.sources', {
+      'used': <String, int>{},
+      'pins': ['b'],
+    });
+    await w.open();
+    for (final id in ['a', 'b']) {
+      await w.answer(id, page(songs: ['1'], filters: ['album']));
+    }
+    await settings.write('search.scope', 'pinned');
+    await w.wait();
+    w.search.select(ResultKind.albums);
+    await w.wait();
+    w.search.select(null);
+    await w.wait();
+    await settings.write('search.scope', 'all');
+    await w.wait();
+    expect(w.asked, ['q/a', 'q/b', 'q/b/album']);
+    await w.end();
+  });
+
   testWidgets('sent again, the lists get a new order from the answers there '
       'are', (tester) async {
     final w = World(tester, ['a', 'b'], library: [1]);
