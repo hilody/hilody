@@ -25,9 +25,17 @@ class Held implements StorageProvider {
     required CancelToken cancel,
   }) async {
     final answer = Completer<SourceError?>();
+    final read = (locator, answer);
     sent.add(locator);
-    waiting.add((locator, answer));
-    if (await answer.future case final error?) return Err(error);
+    waiting.add(read);
+    // As the real sources do: a cancelled read ends without its answer.
+    final unlisten = cancel.listen(() {
+      waiting.remove(read);
+      answer.complete(const SourceError(SourceErrorKind.cancelled));
+    });
+    final error = await answer.future;
+    unlisten();
+    if (error != null) return Err(error);
     return Ok(
       SourceStreamResponse(
         status: 206,
@@ -67,11 +75,14 @@ void main() {
     clock: () => now,
   );
 
-  Future<RangeTags<int>> read(int files, {RangeTagReader<int>? from}) =>
-      (from ?? reader()).read([
-        for (var i = 0; i < files; i++)
-          RemoteEntry(locator: '$i.wav', name: '$i.wav', size: Held.size),
-      ], cancel: CancelToken());
+  Future<RangeTags<int>> read(
+    int files, {
+    RangeTagReader<int>? from,
+    CancelToken? cancel,
+  }) => (from ?? reader()).read([
+    for (var i = 0; i < files; i++)
+      RemoteEntry(locator: '$i.wav', name: '$i.wav', size: Held.size),
+  ], cancel: cancel ?? CancelToken());
 
   /// Answers one read at a time, in the order sent, until [reading] ends:
   /// [errors] by the number of the answer.
@@ -165,6 +176,43 @@ void main() {
     await failed;
     // The five other heads were out already; none of their tails is asked.
     expect(source.sent, hasLength(8));
+  });
+
+  test('the end of the pass cancels the reads still out', () async {
+    final cancel = CancelToken();
+    var over = false;
+    final reading = read(8, cancel: cancel).whenComplete(() => over = true);
+    final failed = expectLater(reading, throwsA(same(lost)));
+    await until(() => source.waiting.length == 8);
+    for (final error in [timeout, timeout, lost]) {
+      now += gap;
+      source.waiting.removeAt(0).$2.complete(error);
+      await pumpEventQueue();
+    }
+    await until(() => over, what: 'the pass over, five reads unanswered');
+    await failed;
+    expect(cancel.isCancelled, isFalse);
+    expect(cancel.listenerCount, 0);
+  });
+
+  test('a cancel reaches the reads out', () async {
+    final cancel = CancelToken();
+    var over = false;
+    final reading = read(4, cancel: cancel).whenComplete(() => over = true);
+    final failed = expectLater(
+      reading,
+      throwsA(
+        isA<SourceError>().having(
+          (e) => e.kind,
+          'kind',
+          SourceErrorKind.cancelled,
+        ),
+      ),
+    );
+    await until(() => source.waiting.length == 4);
+    cancel.cancel();
+    await until(() => over, what: 'the read over, nothing answered');
+    await failed;
   });
 
   test('the count runs on into the next batch', () async {

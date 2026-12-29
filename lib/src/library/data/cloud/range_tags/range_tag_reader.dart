@@ -90,6 +90,10 @@ final class RangeTagReader<T> {
   /// What ended the pass: nothing more is sent after it.
   SourceError? _fatal;
 
+  /// Cancels the requests out: the caller's cancel, or the end of the pass. A
+  /// source holds some back, and would send them after it.
+  final _stop = CancelToken();
+
   Future<R> _send<R>(Future<R> Function() request) async {
     if (_fatal case final error?) throw error;
     try {
@@ -112,6 +116,7 @@ final class RangeTagReader<T> {
       } else {
         _fatal = e;
       }
+      if (_fatal != null) _stop.cancel();
       rethrow;
     }
   }
@@ -347,7 +352,7 @@ final class RangeTagReader<T> {
     final asked = <String, Future<Uint8List?>>{};
     final FetchCover? small = smallPictures
         ? (locator) =>
-              asked.putIfAbsent(locator, () => _askSmall(locator, cancel))
+              asked.putIfAbsent(locator, () => _askSmall(locator, _stop))
         : null;
     void check() {
       if (cancel.isCancelled) {
@@ -356,105 +361,114 @@ final class RangeTagReader<T> {
     }
 
     const batchSize = 16;
-    for (var i = 0; i < entries.length; i += batchSize) {
-      check();
-      final mirror = await RangeMirror.create(cache, uid);
-      try {
-        final batch = entries.skip(i).take(batchSize);
-        var serverFailures = 0;
-        void recordFailure(String path, SourceError error) {
-          errors[path] = error;
-          failures[path] = error.kind == SourceErrorKind.notFound
-              ? RangeTagFailure.notFound
-              : RangeTagFailure.source;
-          if (serverError(error)) {
-            serverFailures++;
-            // A whole batch failed. Use the controller's source backoff.
-            if (serverFailures == batchSize) {
-              throw SourceError(
-                SourceErrorKind.rateLimited,
-                statusCode: error.statusCode,
-              );
+    final unlink = cancel.listen(_stop.cancel);
+    try {
+      for (var i = 0; i < entries.length; i += batchSize) {
+        check();
+        final mirror = await RangeMirror.create(cache, uid);
+        try {
+          final batch = entries.skip(i).take(batchSize);
+          var serverFailures = 0;
+          void recordFailure(String path, SourceError error) {
+            errors[path] = error;
+            failures[path] = error.kind == SourceErrorKind.notFound
+                ? RangeTagFailure.notFound
+                : RangeTagFailure.source;
+            if (serverError(error)) {
+              serverFailures++;
+              // A whole batch failed. Use the controller's source backoff.
+              if (serverFailures == batchSize) {
+                throw SourceError(
+                  SourceErrorKind.rateLimited,
+                  statusCode: error.statusCode,
+                );
+              }
             }
           }
-        }
 
-        final prepared = await Future.wait(
-          batch.map((entry) async {
-            try {
-              final result = await _prepare(entry, mirror, cancel);
-              return (entry: entry, file: result.file, picture: result.picture);
-            } on SourceError catch (e) {
-              // Keep the strict single-file API for direct range validation.
-              if (!_perFile(e) ||
-                  (entries.length == 1 && !isolateSingleFailure)) {
-                rethrow;
+          final prepared = await Future.wait(
+            batch.map((entry) async {
+              try {
+                final result = await _prepare(entry, mirror, _stop);
+                return (
+                  entry: entry,
+                  file: result.file,
+                  picture: result.picture,
+                );
+              } on SourceError catch (e) {
+                // Keep the strict single-file API for direct range validation.
+                if (!_perFile(e) ||
+                    (entries.length == 1 && !isolateSingleFailure)) {
+                  rethrow;
+                }
+                recordFailure(entry.locator, e);
+              } on TagBudgetExceeded {
+                failures[entry.locator] = RangeTagFailure.budget;
+              } on FormatException {
+                failures[entry.locator] = RangeTagFailure.malformed;
+              } on RangeTagFailure catch (e) {
+                failures[entry.locator] = e;
               }
-              recordFailure(entry.locator, e);
-            } on TagBudgetExceeded {
-              failures[entry.locator] = RangeTagFailure.budget;
-            } on FormatException {
-              failures[entry.locator] = RangeTagFailure.malformed;
-            } on RangeTagFailure catch (e) {
-              failures[entry.locator] = e;
-            }
-            return null;
-          }),
-        );
-        check();
-        final ready = prepared.nonNulls;
-        if (ready.isEmpty) continue;
-        final decoded = await decode([
-          for (final item in ready) item.file.path,
-        ]);
-        check();
-        final fetched = await _fetchPictures(ready, cancel, small);
-        check();
-        for (final item in ready) {
-          final key = item.entry.locator;
-          if (decoded.containsKey(item.file.path)) {
-            tags[key] = decoded[item.file.path] as T;
-          } else {
-            failures[key] = RangeTagFailure.malformed;
-          }
-          try {
-            var picture = item.picture;
-            if (fetched.containsKey(key)) {
-              if (fetched[key] case (final error, final trace)?) {
-                Error.throwWithStackTrace(error, trace);
-              }
-              picture = (
-                totalLength: picture!.totalLength,
-                gaps: const [],
-                signature: picture.signature,
-              );
-            }
-            await covers?.visit(
-              (locator) => _fetchCover(locator, cancel),
-              item.entry,
-              item.file,
-              picture,
-              (r) => _read(item.entry, r, cancel),
-              cancel,
-              small: small,
-            );
-          } on _CoverPending {
-            coverPending.add(key);
-          } on FolderCoverSkipped {
-            failures[key] = RangeTagFailure.source;
-          } on SourceError catch (e) {
-            if (!_perFile(e)) rethrow;
-            recordFailure(key, e);
-          } on FormatException {
-            failures[key] = RangeTagFailure.malformed;
-          } on RangeTagFailure catch (e) {
-            failures[key] = e;
-          }
+              return null;
+            }),
+          );
           check();
+          final ready = prepared.nonNulls;
+          if (ready.isEmpty) continue;
+          final decoded = await decode([
+            for (final item in ready) item.file.path,
+          ]);
+          check();
+          final fetched = await _fetchPictures(ready, _stop, small);
+          check();
+          for (final item in ready) {
+            final key = item.entry.locator;
+            if (decoded.containsKey(item.file.path)) {
+              tags[key] = decoded[item.file.path] as T;
+            } else {
+              failures[key] = RangeTagFailure.malformed;
+            }
+            try {
+              var picture = item.picture;
+              if (fetched.containsKey(key)) {
+                if (fetched[key] case (final error, final trace)?) {
+                  Error.throwWithStackTrace(error, trace);
+                }
+                picture = (
+                  totalLength: picture!.totalLength,
+                  gaps: const [],
+                  signature: picture.signature,
+                );
+              }
+              await covers?.visit(
+                (locator) => _fetchCover(locator, _stop),
+                item.entry,
+                item.file,
+                picture,
+                (r) => _read(item.entry, r, _stop),
+                cancel,
+                small: small,
+              );
+            } on _CoverPending {
+              coverPending.add(key);
+            } on FolderCoverSkipped {
+              failures[key] = RangeTagFailure.source;
+            } on SourceError catch (e) {
+              if (!_perFile(e)) rethrow;
+              recordFailure(key, e);
+            } on FormatException {
+              failures[key] = RangeTagFailure.malformed;
+            } on RangeTagFailure catch (e) {
+              failures[key] = e;
+            }
+            check();
+          }
+        } finally {
+          await mirror.close();
         }
-      } finally {
-        await mirror.close();
       }
+    } finally {
+      unlink();
     }
     return (
       tags: tags,
