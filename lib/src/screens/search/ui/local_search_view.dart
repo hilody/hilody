@@ -501,7 +501,11 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
               )
             : const SizedBox.shrink(),
       );
-    } else if (remoteName != null && text.isNotEmpty) {
+    } else if (remoteName != null &&
+        text.isNotEmpty &&
+        // A link has its page at a source: under an account, only the single
+        // one can be named.
+        (account == null || !link || sources.length == 1)) {
       body = Align(
         alignment: Alignment.topCenter,
         child: SingleChildScrollView(
@@ -509,7 +513,9 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
           padding: EdgeInsets.all(desktop ? gutter : KSpace.x4),
           child: AskRow(
             query: text,
-            sourceName: remoteName,
+            sourceName: account != null && link
+                ? sources.single.name
+                : remoteName,
             onTap: () => _submit(_text.text),
           ),
         ),
