@@ -47,6 +47,14 @@ final class PluginPlace extends SearchPlace {
 
   @override
   String encode() => 'plugin:$installId';
+
+  // Every row of a mixed list is looked up by its place: no string built.
+  @override
+  bool operator ==(Object other) =>
+      other is PluginPlace && other.installId == installId;
+
+  @override
+  int get hashCode => installId.hashCode;
 }
 
 /// One cloud account.
@@ -57,12 +65,23 @@ final class CloudPlace extends SearchPlace {
 
   @override
   String encode() => 'cloud:$accountUid';
+
+  @override
+  bool operator ==(Object other) =>
+      other is CloudPlace && other.accountUid == accountUid;
+
+  @override
+  int get hashCode => accountUid.hashCode;
 }
 
 /// The place to use for the [stored] one: a source that can play now is
-/// itself, everything else (gone, locked, broken, not searchable yet) is the
-/// library. The stored value stays.
+/// itself, and so is "every place" while there is such a source. Everything
+/// else (gone, locked, broken, not searchable yet) is the library. The stored
+/// value stays.
 SearchPlace usablePlace(SearchPlace stored, Iterable<String> playingIds) =>
-    stored is PluginPlace && playingIds.contains(stored.installId)
-    ? stored
-    : const LibraryPlace();
+    switch (stored) {
+      PluginPlace(:final installId) when playingIds.contains(installId) =>
+        stored,
+      AllPlaces() when playingIds.isNotEmpty => stored,
+      _ => const LibraryPlace(),
+    };

@@ -19,8 +19,9 @@ class KChipLine extends StatefulWidget {
 
   final List<Widget> children;
 
-  /// Child to bring into view (centred) once, when the line first lays out and
-  /// overflows (the chosen chip). Ignored while everything fits.
+  /// The chosen chip: brought into view, centred, when the line first lays
+  /// out, and scrolled to if needed when it changes. Ignored while everything
+  /// fits.
   final int? revealIndex;
 
   /// Chips sit at the start edge while they fit (a filter row under a shelf
@@ -36,7 +37,9 @@ const double _fadeWidth = 28;
 
 class _KChipLineState extends State<KChipLine> {
   final _scroll = ScrollController();
-  final _revealKey = GlobalKey();
+  // One per child for good: a chip must keep its element, and so its focus,
+  // when another one is chosen.
+  final _chipKeys = <int, GlobalKey>{};
 
   // Keeps the scroll state when the fade mask is added or removed around it.
   final _scrollKey = GlobalKey();
@@ -45,15 +48,32 @@ class _KChipLineState extends State<KChipLine> {
   @override
   void initState() {
     super.initState();
-    if (widget.revealIndex == null) return;
+    _reveal(first: true);
+  }
+
+  @override
+  void didUpdateWidget(KChipLine old) {
+    super.didUpdateWidget(old);
+    if (old.revealIndex != widget.revealIndex) _reveal(first: false);
+  }
+
+  void _reveal({required bool first}) {
+    final index = widget.revealIndex;
+    if (index == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final chip = _revealKey.currentContext;
-      // Jump, not animate: it is the state the line opens in.
-      final box = chip?.findRenderObject();
-      // Only this row scrolls, never the page around it.
-      if (box != null && _scroll.hasClients) {
+      if (!mounted || !_scroll.hasClients) return;
+      final box = _chipKeys[index]?.currentContext?.findRenderObject();
+      if (box == null) return;
+      // Jump, not animate. Only this row scrolls, never the page around it.
+      if (first) {
         _scroll.position.ensureVisible(box, alignment: 0.5);
+        return;
+      }
+      for (final policy in [
+        ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+        ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      ]) {
+        _scroll.position.ensureVisible(box, alignmentPolicy: policy);
       }
     });
   }
@@ -117,12 +137,10 @@ class _KChipLineState extends State<KChipLine> {
                     children: [
                       for (var i = 0; i < widget.children.length; i++) ...[
                         if (i > 0) SizedBox(width: gap),
-                        i == widget.revealIndex
-                            ? KeyedSubtree(
-                                key: _revealKey,
-                                child: widget.children[i],
-                              )
-                            : widget.children[i],
+                        KeyedSubtree(
+                          key: _chipKeys[i] ??= GlobalKey(),
+                          child: widget.children[i],
+                        ),
                       ],
                     ],
                   ),

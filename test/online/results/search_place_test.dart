@@ -26,17 +26,18 @@ void main() {
       usablePlace(const PluginPlace('yt'), ['au', 'yt']),
       const PluginPlace('yt'),
     );
-    for (final place in const [
-      PluginPlace('gone'),
-      AllPlaces(),
-      CloudPlace('acc'),
-    ]) {
+    for (final place in const [PluginPlace('gone'), CloudPlace('acc')]) {
       expect(
         usablePlace(place, ['yt']),
         const LibraryPlace(),
         reason: '$place',
       );
     }
+  });
+
+  test('every place holds only while a source can play', () {
+    expect(usablePlace(const AllPlaces(), ['yt']), const AllPlaces());
+    expect(usablePlace(const AllPlaces(), const []), const LibraryPlace());
   });
 
   test('the setting stores the choice and survives a bad value', () async {
@@ -49,13 +50,16 @@ void main() {
       return c;
     }
 
-    expect(open().read(searchPlaceProvider), const LibraryPlace());
+    expect(open().read(searchPlaceProvider), const AllPlaces());
     await open()
         .read(searchPlaceProvider.notifier)
         .set(const PluginPlace('yt'));
     expect(store.read('search.place'), 'plugin:yt');
     expect(open().read(searchPlaceProvider), const PluginPlace('yt'));
     await store.write('search.place', 7);
+    expect(open().read(searchPlaceProvider), const AllPlaces());
+    // A string it does not know is read, as the library.
+    await store.write('search.place', 'nonsense');
     expect(open().read(searchPlaceProvider), const LibraryPlace());
   });
 }

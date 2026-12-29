@@ -141,4 +141,40 @@ void main() {
       greaterThan(0),
     );
   });
+
+  testWidgets('another chosen chip keeps its focus and comes into view', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(320, 400));
+    var chosen = 0;
+    late StateSetter set;
+    await tester.pumpWidget(
+      host(
+        StatefulBuilder(
+          builder: (context, setState) {
+            set = setState;
+            return KChipLine(
+              revealIndex: chosen,
+              children: [
+                // Its own node: gone if the chip is built anew.
+                for (var i = 0; i < 12; i++)
+                  Focus(child: Text('chip number $i')),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+    FocusNode first() => Focus.of(tester.element(find.text('chip number 0')));
+    first().requestFocus();
+    await tester.pump();
+    set(() => chosen = 11);
+    await tester.pumpAndSettle();
+    expect(first().hasPrimaryFocus, isTrue);
+    expect(tester.getRect(find.text('chip number 11')).right, lessThan(320.1));
+    set(() => chosen = 0);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.text('chip number 0')).left, greaterThan(-0.1));
+  });
 }

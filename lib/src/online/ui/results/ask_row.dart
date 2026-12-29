@@ -9,16 +9,20 @@ class AskRow extends StatelessWidget {
   const AskRow({
     super.key,
     required this.query,
-    required this.sourceName,
+    this.sourceName,
     required this.onTap,
   });
 
   final String query;
-  final String sourceName;
+
+  /// Null: every place is asked.
+  final String? sourceName;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final source = sourceName;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return DecoratedBox(
@@ -42,8 +46,9 @@ class AskRow extends StatelessWidget {
                 Icon(KIcons.search, color: scheme.primary),
                 Expanded(
                   child: Text(
-                    AppLocalizations.of(context)
-                        .searchPlaceAsk(query, sourceName),
+                    source == null
+                        ? l10n.searchEverywhereAsk(query)
+                        : l10n.searchPlaceAsk(query, source),
                     maxLines: 4,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyMedium,

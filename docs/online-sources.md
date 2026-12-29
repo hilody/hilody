@@ -258,11 +258,28 @@ tiles, top result, menus).
   plugin). Interim `ScaffoldMessenger` handles Free-locked taps. The filter
   field (six rows or more) sits at the foot of the sheet, above the system bar
   and the keyboard; on a low window the header and chips scroll to make room.
-- **Results outside the Online tab:** the Search screen shows one source with
+- **Results outside the Online tab:** for one source the Search screen uses
   `ResultsBody(onSearchScreen: true)`: no "Kết quả cho" heading, the owner
   draws the chips, "offline" and "nothing found" name the places instead, and a
   plugin that is gone leaves no page (the place falls back to the library).
   Album, artist and playlist cards push their `/online/source/…` page.
+- **Every place at once:** `everywhereProvider(query)` joins the
+  library's search reads and each playing source's `OnlineSearchController`,
+  at most `everywhereMaxRuns` (6) under way. `orderHits` interleaves one result
+  per place; the order locks when all answered or after 5 s of being on screen,
+  late results join the end, and the lists live as long as a kept search (a
+  page only covered, not closed, keeps them longer). `EverywhereView.locked`
+  says the answers are in. A failed general search is the place's failure (with
+  `retrying` while asked again); a failed filter or next page is its
+  `pageFailure`.
+  "Tất cả" lists `everywhereSongRows` (6) songs, a place still asked holding
+  all its turns among them; elsewhere it holds 2 grey rows. A chip starts with
+  what "Tất cả" showed of its kind, but at most 6 rows of the library, so
+  online results never sit behind a whole library shelf.
+  `PlayHitsAction` plays such a mixed list. The screen (`screens/search/`,
+  `docs/library.md`) passes each row its own playing mark (`trackOf`), since
+  two sources may use one card id, and asks a source again when its settings
+  change (`ConfigWatch`).
 - **Leave gate (`OnlineSourceGate`, `leaveOnlinePage`):** sub-pages leave
   post-frame (`OnlineLeaveAfterFrame`) if removed, Free-locked, or params
   invalid once `onlinePageCanLeave` holds (visible, top route of enclosing

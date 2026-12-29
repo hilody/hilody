@@ -422,6 +422,78 @@ abstract class AppLocalizations {
   /// **'Try other keywords, or choose another place.'**
   String get searchSourceNoResultsHint;
 
+  /// No description provided for @searchEverywhereLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Library and {count, plural, =1{1 music source} other{{count} music sources}}'**
+  String searchEverywhereLine(int count);
+
+  /// No description provided for @searchEverywhereAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Search for “{query}” everywhere'**
+  String searchEverywhereAsk(String query);
+
+  /// No description provided for @searchEverywhereNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing found for “{query}” anywhere.'**
+  String searchEverywhereNoResults(String query);
+
+  /// No description provided for @searchEverywhereSearching.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching'**
+  String get searchEverywhereSearching;
+
+  /// No description provided for @searchEverywhereNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing found.'**
+  String get searchEverywhereNothing;
+
+  /// No description provided for @searchEverywhereHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Some sources didn\'t answer. Turn off “With results” to see them.'**
+  String get searchEverywhereHidden;
+
+  /// No description provided for @searchOnlyResults.
+  ///
+  /// In en, this message translates to:
+  /// **'With results'**
+  String get searchOnlyResults;
+
+  /// No description provided for @searchPlaceNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'No answer'**
+  String get searchPlaceNoAnswer;
+
+  /// No description provided for @searchPlaceNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'No results'**
+  String get searchPlaceNothing;
+
+  /// No description provided for @searchPlaceRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry {source}'**
+  String searchPlaceRetry(String source);
+
+  /// No description provided for @searchMorePlaces.
+  ///
+  /// In en, this message translates to:
+  /// **'Show {count, plural, =1{1 more source} other{{count} more sources}}'**
+  String searchMorePlaces(int count);
+
+  /// No description provided for @searchPlacesFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 source didn\'t answer} other{{count} sources didn\'t answer}}'**
+  String searchPlacesFailed(int count);
+
   /// No description provided for @searchNoResults.
   ///
   /// In en, this message translates to:
@@ -451,6 +523,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t search artists'**
   String get searchArtistsFailed;
+
+  /// No description provided for @searchSongsCapped.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the first {shown} of {total} songs in the library. Add a word to narrow the results.'**
+  String searchSongsCapped(int shown, int total);
 
   /// No description provided for @searchAlbumsCapped.
   ///

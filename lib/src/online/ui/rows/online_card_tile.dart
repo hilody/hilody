@@ -36,6 +36,8 @@ class OnlineCardTile extends ConsumerWidget {
     required this.listKey,
     this.onPlay,
     this.cellFooterExtent,
+    this.mark,
+    this.placeName,
   });
 
   final OnlineCard card;
@@ -50,6 +52,12 @@ class OnlineCardTile extends ConsumerWidget {
   /// the strip under it is empty: it neither taps nor opens a menu.
   final double? cellFooterExtent;
 
+  /// As [OnlineCardCover.mark]; never on the round photo of an artist.
+  final String? mark;
+
+  /// Put at the start of line 2 of an artist, which has no mark to say where it is from.
+  final String? placeName;
+
   /// Cover corners of a plain playlist card, as the local playlist card.
   static final BorderRadius playlistCoverRadius = BorderRadius.circular(14);
 
@@ -63,11 +71,18 @@ class OnlineCardTile extends ConsumerWidget {
       playingLabel: l10n.libraryNowPlaying,
       loadingLabel: l10n.playbackRowLoading,
     );
-    final lines = onlineCardLines(
+    var lines = onlineCardLines(
       l10n,
       card,
       sourceName: watchOnlineSourceName(ref, listKey.installId, card),
     );
+    final place = placeName;
+    // The fallback line already ends with the source's name.
+    if (place != null &&
+        card.kind == OnlineCardKind.artist &&
+        !lines.line2.endsWith(place)) {
+      lines = (line2: '$place · ${lines.line2}', line3: lines.line3);
+    }
     final own = onlineCardFooterExtent(MediaQuery.textScalerOf(context), [
       card,
     ]);
@@ -98,7 +113,14 @@ class OnlineCardTile extends ConsumerWidget {
       card: card,
       dimension: side,
       radius: radius,
+      mark: card.kind == OnlineCardKind.artist ? null : mark,
+      onCard: true,
     );
+    // The picture on the cover says nothing to a screen reader.
+    final source = mark;
+    final note = source == null || card.kind == OnlineCardKind.artist
+        ? null
+        : l10n.libraryRowSourceNote(source);
     return switch (card.kind) {
       OnlineCardKind.track => KGridCard(
         filled: true,
@@ -111,6 +133,7 @@ class OnlineCardTile extends ConsumerWidget {
           installId: listKey.installId,
           card: card,
         ),
+        semanticsNote: note,
         onTap: onTap,
         menuLabel: menuLabel,
         onMenu: onMenu,
@@ -124,6 +147,7 @@ class OnlineCardTile extends ConsumerWidget {
         filled: true,
         title: card.title,
         subtitle: lines.line2,
+        semanticsNote: note,
         onTap: onTap,
         menuLabel: menuLabel,
         onMenu: onMenu,
@@ -133,6 +157,7 @@ class OnlineCardTile extends ConsumerWidget {
       OnlineCardKind.playlist => KGridCard(
         title: card.title,
         subtitle: lines.line2,
+        semanticsNote: note,
         onTap: onTap,
         menuLabel: menuLabel,
         onMenu: onMenu,

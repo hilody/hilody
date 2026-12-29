@@ -144,19 +144,21 @@ class SearchResults {
     );
   }
 
-  /// [onUsed]: a result was played or opened.
+  /// [onUsed]: a result was played or opened. [quiet]: a query that found
+  /// nothing shows nothing, the screen says something else there.
   Widget body(
     BuildContext context,
     WidgetRef ref, {
     required ScrollController controller,
     required ValueChanged<SearchKind> onKind,
     required VoidCallback onUsed,
+    bool quiet = false,
   }) {
     final l10n = AppLocalizations.of(context);
     final ids = _songs.value;
     if (ids == null) {
       return Center(
-        child: _Failed(
+        child: SearchFailedNote(
           message: l10n.searchFailed,
           onRetry: () {
             ref.invalidate(librarySearchSongsProvider(query));
@@ -166,6 +168,7 @@ class SearchResults {
         ),
       );
     }
+    if (ids.isEmpty && quiet) return const SizedBox.shrink();
     if (ids.isEmpty) {
       final quoted = query.characters.length > _quotedRunes
           ? '${query.characters.take(_quotedRunes)}…'
@@ -251,7 +254,7 @@ class SearchResults {
         SearchKind.albums => [
           if (_albums.failed)
             SliverToBoxAdapter(
-              child: _Failed(
+              child: SearchFailedNote(
                 message: l10n.searchAlbumsFailed,
                 onRetry: () => _retryAlbums(ref),
               ),
@@ -268,7 +271,7 @@ class SearchResults {
         SearchKind.artists => [
           if (_artists.failed)
             SliverToBoxAdapter(
-              child: _Failed(
+              child: SearchFailedNote(
                 message: l10n.searchArtistsFailed,
                 onRetry: () => _retryArtists(ref),
               ),
@@ -315,7 +318,7 @@ class SearchResults {
   }) {
     if (cards.failed) {
       return SliverToBoxAdapter(
-        child: _Failed(message: failedText, onRetry: onRetry),
+        child: SearchFailedNote(message: failedText, onRetry: onRetry),
       );
     }
     if (cards.total == 0) return const SliverToBoxAdapter();
@@ -364,8 +367,12 @@ class SearchResults {
 }
 
 /// [message] and "Try again".
-class _Failed extends StatelessWidget {
-  const _Failed({required this.message, required this.onRetry});
+class SearchFailedNote extends StatelessWidget {
+  const SearchFailedNote({
+    super.key,
+    required this.message,
+    required this.onRetry,
+  });
 
   final String message;
   final VoidCallback onRetry;
