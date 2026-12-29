@@ -371,9 +371,11 @@ void main() {
   ) async {
     final w = World(tester, ['a']);
     await w.open();
-    await w.answer('a', page(filters: ['album']));
+    // An answer with nothing in it has no filters to ask.
+    await w.answer('a', page(songs: ['1'], filters: ['album']));
     w.search.select(ResultKind.albums);
     await w.wait();
+    expect(w.asked, contains('q/a/album'));
     await w.answer('a/album', failed);
     expect(w.status('a').state, PlaceState.done);
     expect(w.status('a').pageFailure, isNotNull);
