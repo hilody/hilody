@@ -55,7 +55,7 @@ class OnlineCardTile extends ConsumerWidget {
   /// As [OnlineCardCover.mark]; never on the round photo of an artist.
   final String? mark;
 
-  /// Added to line 2 of an artist, which has no mark to say where it is from.
+  /// Put at the start of line 2 of an artist, which has no mark to say where it is from.
   final String? placeName;
 
   /// Cover corners of a plain playlist card, as the local playlist card.
@@ -81,7 +81,7 @@ class OnlineCardTile extends ConsumerWidget {
     if (place != null &&
         card.kind == OnlineCardKind.artist &&
         !lines.line2.endsWith(place)) {
-      lines = (line2: '${lines.line2} · $place', line3: lines.line3);
+      lines = (line2: '$place · ${lines.line2}', line3: lines.line3);
     }
     final own = onlineCardFooterExtent(MediaQuery.textScalerOf(context), [
       card,

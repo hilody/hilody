@@ -148,7 +148,7 @@ class ArtistCard extends StatelessWidget {
   final ArtistSummary artist;
   final ArtistRole role;
 
-  /// Named after the song count, in a list that mixes several places.
+  /// Named before the song count, in a list that mixes several places.
   final String? placeName;
 
   /// The card was tapped, before its page opens.
@@ -166,8 +166,8 @@ class ArtistCard extends StatelessWidget {
         circle: true,
         title: artist.name,
         subtitle: [
-          AppLocalizations.of(context).librarySongCount(artist.trackCount),
           ?placeName,
+          AppLocalizations.of(context).librarySongCount(artist.trackCount),
         ].join(' · '),
         onTap: () {
           onOpened?.call();
