@@ -481,7 +481,8 @@ class _LocalSearchViewState extends ConsumerState<LocalSearchView> {
             ),
             ?results?.chips(context, onKind: _choose),
             if (source != null && unfiltered is online.SearchResults)
-              Padding(
+              Container(
+                alignment: AlignmentDirectional.centerStart,
                 padding: const EdgeInsets.only(top: KSpace.x2),
                 child: ResultsChips(
                   results: unfiltered,
