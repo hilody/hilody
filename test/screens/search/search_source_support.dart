@@ -85,6 +85,7 @@ Future<(SearchHost, FakePluginRunner)> pumpSourceSearch(
   double width = 412,
   int songs = 3,
   RunOutcome? answer,
+  List<Override> overrides = const [],
 }) async {
   final runner = FakePluginRunner();
   for (final id in [youtube, audius]) {
@@ -98,7 +99,7 @@ Future<(SearchHost, FakePluginRunner)> pumpSourceSearch(
     width: width,
     songs: songs,
     settings: settings ?? (place == null ? null : await storedPlace(place)),
-    overrides: _sourceOverrides(runner),
+    overrides: [..._sourceOverrides(runner), ...overrides],
   );
   return (host, runner);
 }
@@ -112,23 +113,25 @@ Map<String, Object?> _item(String id, String title, [String? kind]) => {
 
 /// A list of [rows] songs, then a shelf of [albums]. The source has its own
 /// filter for albums.
-RunOk sourceAnswer({int rows = 3, int albums = 1}) => RunOk(
-  jsonEncode({
-    'sections': [
-      {
-        'layout': 'list',
-        'items': [for (var i = 0; i < rows; i++) _item('s$i', 'Shivers $i')],
-      },
-      {
-        'layout': 'shelf',
-        'title': 'Albums',
-        'items': [
-          for (var i = 0; i < albums; i++) _item('al$i', 'Divide $i', 'album'),
+RunOk sourceAnswer({int rows = 3, int albums = 1, String title = 'Shivers'}) =>
+    RunOk(
+      jsonEncode({
+        'sections': [
+          {
+            'layout': 'list',
+            'items': [for (var i = 0; i < rows; i++) _item('s$i', '$title $i')],
+          },
+          {
+            'layout': 'shelf',
+            'title': 'Albums',
+            'items': [
+              for (var i = 0; i < albums; i++)
+                _item('al$i', 'Divide $i', 'album'),
+            ],
+          },
         ],
-      },
-    ],
-    'filters': [
-      {'title': 'Albums', 'input': 'albums', 'kind': 'album'},
-    ],
-  }),
-);
+        'filters': [
+          {'title': 'Albums', 'input': 'albums', 'kind': 'album'},
+        ],
+      }),
+    );
