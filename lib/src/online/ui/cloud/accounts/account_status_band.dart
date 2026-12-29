@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hilody_source_api/hilody_source_api.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -40,12 +41,21 @@ class AccountStatusBand extends ConsumerWidget {
       // A retry of a source that cannot be used does nothing.
       final blocked = ref.watch(cloudSourceBlockProvider(account.kind)) != null;
       final keyring = status.error?.loginStoreUnavailable ?? false;
+      final noAnswer = status.error?.kind == SourceErrorKind.timeout;
       return KInlineNotice(
         icon: keyring ? KIcons.lockClosed : KIcons.serverUnreachable,
         tone: KInlineNoticeTone.error,
-        title: keyring ? l.cloudKeyringTitle : l.cloudOffline,
+        title: keyring
+            ? l.cloudKeyringTitle
+            : noAnswer
+            ? l.cloudNoAnswerTitle(
+                kind?.entry.shortName(context) ?? account.kind,
+              )
+            : l.cloudOffline,
         message: keyring
             ? '${l.cloudKeyringMessage} ${l.cloudKeyringBroken}'
+            : noAnswer
+            ? l.cloudNoAnswerMessage
             : kind?.entry.unreachableText?.call(context) ?? l.cloudReconnect,
         actionLabel: blocked ? null : l.scanSetupRetry,
         onAction: blocked

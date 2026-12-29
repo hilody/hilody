@@ -23788,6 +23788,18 @@ abstract class AppLocalizations {
   /// **'Make sure the server is running and on the same network as this device.'**
   String get cloudAccountUnreachableMessage;
 
+  /// No description provided for @cloudNoAnswerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} hasn\'t answered.'**
+  String cloudNoAnswerTitle(String source);
+
+  /// No description provided for @cloudNoAnswerMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The app will try again.'**
+  String get cloudNoAnswerMessage;
+
   /// No description provided for @cloudServerBusyTitle.
   ///
   /// In en, this message translates to:
