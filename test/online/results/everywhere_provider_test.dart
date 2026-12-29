@@ -378,6 +378,11 @@ void main() {
     expect(w.cloudAsked, ['d']);
     await w.answerCloud('d', libraryAnswer('d', ['1']));
     expect(w.rows(), ['d:1']);
+    // Removed while searched: nothing else is asked in its place.
+    await w.accounts([cloudAccount('c')]);
+    expect(w.rows(), isEmpty);
+    expect(w.asked, isEmpty);
+    expect(w.cloudAsked, ['d']);
     await w.end();
   });
 

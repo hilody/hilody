@@ -67,7 +67,9 @@ final searchHasPinnedPlaceProvider = Provider.autoDispose<bool>((ref) {
 typedef EverywhereScope = ({bool pinned, String? account});
 
 final everywhereScopeProvider = Provider.autoDispose<EverywhereScope>((ref) {
-  final place = ref.watch(activeSearchPlaceProvider);
+  // The chosen one, usable or not: an account removed while it is searched
+  // must not turn its search into one of every place.
+  final place = ref.watch(searchPlaceProvider);
   if (place is CloudPlace) return (pinned: false, account: place.accountUid);
   // With nothing pinned "Đã ghim" is every place.
   return (
