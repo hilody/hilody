@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
@@ -8,7 +9,9 @@ import 'package:hilody/src/library/data/cloud/range_tags/folder_cover_pass.dart'
 import 'package:hilody/src/library/data/cloud/range_tags/range_tag_reader.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
 
-/// FLAC files with one picture each, served slowly past the head.
+import '../../../support/async_settle.dart';
+
+/// FLAC files with one picture each, answered past the head by the test.
 class Pictures implements StorageProvider {
   Pictures(this.covers, {this.length = 100000});
 
@@ -20,6 +23,21 @@ class Pictures implements StorageProvider {
   /// The locator of every read of a picture, in order.
   final reads = <String>[];
   var active = 0, peak = 0;
+
+  /// The reads of a picture not answered yet.
+  final waiting = <String, Completer<void>>{};
+
+  /// Answers the reads once [together] of them are out, round by round.
+  Future<void> answer(List<int> together) async {
+    for (final count in together) {
+      await until(() => waiting.length == count, what: '$count reads at once');
+      final now = [...waiting.values];
+      waiting.clear();
+      for (final read in now) {
+        read.complete();
+      }
+    }
+  }
 
   int get size => length + 150000;
 
@@ -50,12 +68,9 @@ class Pictures implements StorageProvider {
     } else {
       reads.add(locator);
       peak = max(peak, ++active);
-      final error = errors[locator];
-      // A failure answers first, with the other reads still running.
-      await Future<void>.delayed(
-        Duration(milliseconds: error == null ? 40 : 5),
-      );
+      await (waiting[locator] = Completer<void>()).future;
       active--;
+      final error = errors[locator];
       if (error != null) return Err(error);
     }
     return Ok(
@@ -74,6 +89,7 @@ class Pictures implements StorageProvider {
 
 void main() {
   late Directory cache;
+  late FolderCoverPass pass;
   var extracted = 0;
 
   setUp(() async {
@@ -82,18 +98,22 @@ void main() {
     extracted = 0;
   });
 
-  Future<RangeTags<int>> read(Pictures source) => RangeTagReader<int>(
-    source,
-    cache,
-    'uid',
-    (paths) async => {for (final p in paths) p: 1},
-    covers: FolderCoverPass(CloudSidecars(), (path, {required sidecars}) async {
+  Future<RangeTags<int>> read(Pictures source) {
+    pass = FolderCoverPass(CloudSidecars(), (path, {required sidecars}) async {
       // The picture is whole in the mirror.
       final data = await File(path).readAsBytes();
       expect(data[source.length + 7], 7);
-      return 'key${++extracted}';
-    }),
-  ).read(source.entries, cancel: CancelToken());
+      extracted++;
+      return 'key${data[20]}';
+    });
+    return RangeTagReader<int>(
+      source,
+      cache,
+      'uid',
+      (paths) async => {for (final p in paths) p: 1},
+      covers: pass,
+    ).read(source.entries, cancel: CancelToken());
+  }
 
   void cleaned() =>
       expect(cache.listSync(recursive: true).whereType<File>(), isEmpty);
@@ -108,12 +128,17 @@ void main() {
         'A/16.flac': 0,
         'A/17.flac': 7,
       });
-      final result = await read(source);
+      final reading = read(source);
+      await source.answer([4, 4]);
+      final result = await reading;
       expect(source.peak, 4);
       expect(source.reads, [for (var i = 0; i < 8; i++) 'A/$i.flac']);
       expect(extracted, 8);
       expect(result.tags, hasLength(18));
       expect(result.failures, isEmpty);
+      for (final MapEntry(:key, :value) in source.covers.entries) {
+        expect(pass.coverFor(key), 'key$value', reason: key);
+      }
       cleaned();
     },
   );
@@ -122,7 +147,9 @@ void main() {
     final source = Pictures({
       for (var i = 0; i < 3; i++) 'A/$i.flac': i,
     }, length: 9 * 1024 * 1024);
-    await read(source);
+    final reading = read(source);
+    await source.answer([1, 1, 1]);
+    await reading;
     expect(source.peak, 1);
     expect(extracted, 3);
     cleaned();
@@ -134,7 +161,9 @@ void main() {
         SourceErrorKind.unreachable,
         statusCode: 502,
       );
-    final result = await read(source);
+    final reading = read(source);
+    await source.answer([4, 2]);
+    final result = await reading;
     expect(result.failures, {'A/1.flac': RangeTagFailure.source});
     expect(result.errors['A/1.flac']?.statusCode, 502);
     expect(source.reads.where((l) => l == 'A/1.flac'), hasLength(1));
@@ -145,8 +174,10 @@ void main() {
   test('a failure of the source ends every read before the files go', () async {
     final source = Pictures({for (var i = 0; i < 8; i++) 'A/$i.flac': i})
       ..errors['A/0.flac'] = const SourceError(SourceErrorKind.rateLimited);
-    await expectLater(
-      read(source),
+    var over = false;
+    final reading = read(source).whenComplete(() => over = true);
+    final failed = expectLater(
+      reading,
       throwsA(
         isA<SourceError>().having(
           (e) => e.kind,
@@ -155,6 +186,12 @@ void main() {
         ),
       ),
     );
+    await until(() => source.waiting.length == 4);
+    source.waiting.remove('A/0.flac')!.complete();
+    await pumpEventQueue();
+    expect(over, isFalse, reason: 'three reads still write to the files');
+    await source.answer([3]);
+    await failed;
     expect(source.active, 0);
     expect(source.reads, hasLength(4), reason: 'no read starts after it');
     cleaned();
