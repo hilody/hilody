@@ -50,7 +50,13 @@ jobs:
       fail-fast: false
       # The only place that sets the shard count: strategy.job-total derives N from this list.
       matrix:
+<<<<<<< HEAD
         shard: [1, 2, 3, 4, 5, 6]
+||||||| parent of 60c1b10ed (test: the undo sets still open (never merge))
+        set: [1, 2, 3, 4, 5, 6, 7]
+=======
+        set: [1]
+>>>>>>> 60c1b10ed (test: the undo sets still open (never merge))
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 

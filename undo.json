@@ -1,0 +1,10 @@
+{
+ "1": [
+  [
+   "lib/src/screens/search/ui/local_search_view.dart",
+   "BoxConstraints.loose(size)",
+   "BoxConstraints(maxWidth: size.width)",
+   "a low window"
+  ]
+ ]
+}
