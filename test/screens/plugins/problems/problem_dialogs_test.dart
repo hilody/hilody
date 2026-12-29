@@ -211,7 +211,7 @@ void main() {
         (
           'a change of kind',
           updateReview(kind: KindChange.refused),
-          'This package is another kind of plugin than the installed one, so it can’t be used. Remove the plugin, then install the new one.',
+          'This package is another kind of plugin than the installed one, or no longer plays music like it, so it can’t be used. Remove the plugin, then install the new one.',
         ),
       ]) {
         testWidgets('$label of an installed plugin is a problem', (
