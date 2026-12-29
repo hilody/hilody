@@ -196,6 +196,11 @@ void main() {
     );
     await h.type('shivers');
     await _enter(h);
+    // The chips start where the results do, not in the middle of the page.
+    expect(
+      tester.getTopLeft(find.widgetWithText(KChip, 'Tất cả')).dx,
+      tester.getTopLeft(find.byType(OnlineCardRow).first).dx,
+    );
     Future<void> key(LogicalKeyboardKey k) async {
       await tester.sendKeyEvent(k);
       await tester.pumpAndSettle();
