@@ -240,12 +240,6 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    ref.listen(everywhereProvider(widget.query).select((view) => view.sorts), (
-      _,
-      _,
-    ) {
-      if (widget.controller.hasClients) widget.controller.jumpTo(0);
-    });
     final view = ref.watch(everywhereProvider(widget.query));
     // The first frame, before the places are known.
     if (view.places.isEmpty) return const SizedBox.shrink();
@@ -492,8 +486,10 @@ class _EverywhereResultsState extends ConsumerState<EverywhereResults> {
               // "Tất cả" has no next page; the provider knows.
               onNearEnd: () => _search.loadMore(scrolled: view.byScroll),
               child: CustomScrollView(
-                // A new chip starts at the top.
-                key: ValueKey(kind),
+                // A new chip or a new order starts at the top. Not by a
+                // `ref.listen`: it would keep the search running while the
+                // screen is covered.
+                key: ValueKey((kind, view.sorts)),
                 controller: widget.controller,
                 physics: view.byScroll
                     ? const AlwaysScrollableScrollPhysics()

@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/library/ui/collections/album_tile.dart';
+import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody/src/online/ui/cloud/library/detail/cloud_album_page.dart';
 import 'package:hilody/src/online/state/results/search_scope.dart';
 import 'package:hilody/src/library/ui/covers/source_mark.dart';
@@ -17,6 +21,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../database/support/test_db.dart';
 import '../../lyrics/support/fake_plugin_runner.dart';
+import '../../support/bottom_bar_finders.dart';
 import '../../support/cloud_account_search_support.dart';
 import '../../support/icon_button_finders.dart';
 import '../settings/ai/ai_skills_host.dart' show loadAppFont;
@@ -46,6 +51,8 @@ Future<SearchHost> _pump(
   String place = 'all',
   Map<String, Object> stored = const {},
   Set<String> playing = const {},
+  Set<String>? needsLogin,
+  void Function(String uid, CancelToken cancel)? onAsk,
 }) async {
   final settings = await storedPlace(place);
   for (final MapEntry(:key, :value) in stored.entries) {
@@ -58,10 +65,14 @@ Future<SearchHost> _pump(
       cloudSearchUnlockedOverride(ValueNotifier(unlocked)),
       ...cloudSearchOverrides(
         withRegistry: false,
+        needsLogin: needsLogin,
         accounts: () =>
             Stream.value([for (final uid in answers.keys) cloudAccount(uid)]),
         adapter: (uid) => FakeCloudBrowse(
-          onLibrarySearch: (_, token, _) => answers[uid]!(token),
+          onLibrarySearch: (_, token, cancel) {
+            onAsk?.call(uid, cancel);
+            return answers[uid]!(token);
+          },
           onAlbum: (id, _) async => Ok(
             CloudAlbumDetail(
               album: CloudAlbumCard(accountUid: uid, id: id, title: 'Album'),
@@ -86,6 +97,13 @@ Future<SearchHost> _pump(
   _runner = runner;
   await tester.pumpAndSettle();
   return h;
+}
+
+/// Frames of a page change while a spinner keeps turning.
+Future<void> _frames(WidgetTester tester) async {
+  for (var i = 0; i < 3; i++) {
+    await tester.pump(const Duration(seconds: 1));
+  }
 }
 
 Future<void> _send(SearchHost h) async {
@@ -369,6 +387,58 @@ void main() {
       await h.end();
     },
   );
+
+  testWidgets('a page over the screen cancels the search, and going back asks '
+      'once more', (tester) async {
+    final hung = <CancelToken>[];
+    final h = await _pump(tester, {
+      'c': (_) async => libraryAnswer('c', ['1']),
+      'd': (_) =>
+          Completer<Result<CloudLibrarySearchResult, SourceError>>().future,
+    }, onAsk: (uid, cancel) => uid == 'd' ? hung.add(cancel) : null);
+    await h.type('song');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await _frames(tester);
+    expect(hung.single.isCancelled, isFalse);
+
+    await tester.tap(find.byType(AlbumCard).hitTestable().first);
+    await _frames(tester);
+    expect(hung.single.isCancelled, isTrue);
+
+    h.container.read(routerProvider).pop();
+    await _frames(tester);
+    expect(hung, hasLength(2));
+    expect(hung.last.isCancelled, isFalse);
+    await h.end();
+  });
+
+  testWidgets('an account signed in while the screen was away is asked again', (
+    tester,
+  ) async {
+    final login = <String>{};
+    var signedIn = false;
+    var asks = 0;
+    final h = await _pump(tester, {
+      'd': (_) async {
+        asks++;
+        return signedIn
+            ? libraryAnswer('d', ['1'])
+            : const Err(SourceError(SourceErrorKind.authFailed));
+      },
+    }, needsLogin: login);
+    await _send(h);
+    expect(find.text('Cần đăng nhập lại'), findsOneWidget);
+
+    await tester.tap(bottomBarButton('Trang chủ'));
+    await tester.pumpAndSettle();
+    signedIn = true;
+    login.remove('d');
+    await tester.tap(byIconButton('Tìm kiếm'));
+    await tester.pumpAndSettle();
+    expect(asks, 2);
+    expect(find.byType(CloudSongRow), findsOneWidget);
+    await h.end();
+  });
 
   testWidgets('"Đã ghim" asks the library and the pinned places, and asks '
       'nothing again on the way back', (tester) async {
