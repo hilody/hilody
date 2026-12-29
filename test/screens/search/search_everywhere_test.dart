@@ -184,6 +184,26 @@ void main() {
     await h.end();
   });
 
+  testWidgets('Enter on the same text asks only the source that failed', (
+    tester,
+  ) async {
+    final (h, runner) = await _pump(tester, au: _down);
+    await h.type('song');
+    await _enter(h);
+    runner.answer(audius, 'search', sourceAnswer(rows: 2, title: 'Galway'));
+    await _enter(h);
+    expect(runner.callsOf(audius, 'search'), 2);
+    expect(runner.callsOf(youtube, 'search'), 1);
+    expect(_songRows(tester), [
+      'Song 1',
+      'Shivers 0',
+      'Galway 0',
+      'Shivers 1',
+      'Galway 1',
+    ]);
+    await h.end();
+  });
+
   testWidgets('a late source joins the end and no shown row moves', (
     tester,
   ) async {
