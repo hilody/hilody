@@ -7,8 +7,10 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 
 import '../../../../database/state/database_providers.dart';
 import '../../../../platform/state/platform_providers.dart';
+import '../../../data/cloud/browse/account_browse_runner.dart';
 import '../../../data/cloud/browse/browse_cover_cache.dart';
 import '../../../data/cloud/browse/local_library_cover_lookup.dart';
+import '../cloud_account_states_impl.dart';
 import 'cloud_browse_lookup.dart';
 import 'cloud_browse_services.dart';
 import 'viewed_cloud_account.dart';
@@ -206,36 +208,63 @@ final browseCoverCacheProvider = Provider<BrowseCoverCache>((ref) {
   return cache;
 });
 
+/// The thumbnail of [arg] fetched on [runner]. Checks the in-memory cache
+/// first, consults account-scoped local library artwork (allowing unseen
+/// explicit keys to check local artwork even after a remote no-cover marker,
+/// and keeping local-only lookups retryable when `coverRef` is blank), and
+/// runs remote fetches (including lookup) through [runner].
+Future<Uint8List?> _browseCover(
+  Ref ref,
+  CloudBrowseCoverRequest arg,
+  AccountBrowseRunner runner,
+) {
+  final cache = ref.watch(browseCoverCacheProvider);
+  final lookup = ref.watch(cloudBrowseLookupProvider);
+  final localArtwork = ref.watch(localLibraryCoverLookupProvider);
+  final fileCover = ref.watch(cloudFileCoverProvider);
+  final file = arg.fileLocator;
+  final cancel = CancelToken();
+  ref.onDispose(cancel.cancel);
+  return cache.fetchWithRunner(
+    uid: arg.uid,
+    coverRef: file ?? arg.coverRef,
+    fetchFile: file == null ? null : (token) => fileCover(arg.uid, file, token),
+    cardPx: arg.cardPx,
+    runner: runner,
+    browseFor: (uid, token) =>
+        lendBrowseAdapter<LibraryCloudBrowse>(lookup, uid, token),
+    loadLocal: () => localArtwork(arg, cancel: cancel),
+    localMissKey: arg.localLookupKey,
+    cancel: cancel,
+  );
+}
+
 /// Auto-disposed cover thumbnail provider scoped to the viewed account of
-/// `arg.kind`. Checks the in-memory cache first, consults account-scoped local
-/// library artwork (allowing unseen explicit keys to check local artwork even
-/// after a remote no-cover marker, and keeping local-only lookups retryable
-/// when `coverRef` is blank), and runs remote fetches (including lookup)
-/// through [accountBrowseRunnerProvider].
+/// `arg.kind`, through [accountBrowseRunnerProvider].
 final cloudBrowseCoverProvider = FutureProvider.autoDispose
     .family<Uint8List?, CloudBrowseCoverRequest>((ref, arg) async {
       final viewedUid = ref.watch(viewedCloudAccountUidProvider(arg.kind));
       if (viewedUid == null || viewedUid != arg.uid) return null;
-      final runner = ref.watch(accountBrowseRunnerProvider(arg.kind));
-      final cache = ref.watch(browseCoverCacheProvider);
-      final lookup = ref.watch(cloudBrowseLookupProvider);
-      final localArtwork = ref.watch(localLibraryCoverLookupProvider);
-      final fileCover = ref.watch(cloudFileCoverProvider);
-      final file = arg.fileLocator;
-      final cancel = CancelToken();
-      ref.onDispose(cancel.cancel);
-      return cache.fetchWithRunner(
-        uid: arg.uid,
-        coverRef: file ?? arg.coverRef,
-        fetchFile: file == null
-            ? null
-            : (token) => fileCover(arg.uid, file, token),
-        cardPx: arg.cardPx,
-        runner: runner,
-        browseFor: (uid, token) =>
-            lendBrowseAdapter<LibraryCloudBrowse>(lookup, uid, token),
-        loadLocal: () => localArtwork(arg, cancel: cancel),
-        localMissKey: arg.localLookupKey,
-        cancel: cancel,
+      return _browseCover(
+        ref,
+        arg,
+        ref.watch(accountBrowseRunnerProvider(arg.kind)),
+      );
+    });
+
+/// The thumbnail of any live account, viewed or not: for the rows of a search
+/// of every place. Shares [browseCoverCacheProvider] with the Cloud page.
+final cloudAccountCoverProvider = FutureProvider.autoDispose
+    .family<Uint8List?, CloudBrowseCoverRequest>((ref, arg) async {
+      final live = ref.watch(
+        cloudAccountsProvider.select(
+          (accounts) => accounts.value?.any((a) => a.uid == arg.uid) ?? false,
+        ),
+      );
+      if (!live) return null;
+      return _browseCover(
+        ref,
+        arg,
+        ref.watch(cloudAccountRunnerProvider(arg.uid)),
       );
     });

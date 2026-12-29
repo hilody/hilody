@@ -722,6 +722,15 @@ Code: `hilody-cloud/packages/hilody_source_api/lib/src/cloud/browse/`,
   `reportAuthFailed`. `OneShotStorageLookup` resolves `cloudStorageProvider(uid)`
   without Riverpod retries (10 s cap for background callers). `touch(uid)` runs on
   content open (detail or non-root folder page 1).
+- **Search of another account:** `cloudAccountSearchProvider((kind, uid,
+  query))` (`lib/src/online/state/cloud/cloud_account_search.dart`) is
+  `CloudSearchController` on `cloudAccountRunnerProvider(uid)` and services of
+  its own, so the viewed account does not move. No debounce, kept 5 minutes. A
+  source of folders without `supportsServerSearch` is searched on the device
+  only and asked nothing; `folderListedProvider` shares the folders listed with
+  the Cloud page. Locked source or removed account: idle.
+  `cloudAccountCoverProvider` draws such a row (`CloudCover.anyAccount`), in the
+  same `browseCoverCacheProvider`.
 - **Controllers, lifetimes, caches:** page, detail (`cloudAlbumDetailProvider`,
   `cloudArtistDetailProvider`, `cloudPlaylistDetailProvider`), folder, cover
   (`cloudBrowseCoverProvider`, `cloudLocalCoverKeyProvider` via
