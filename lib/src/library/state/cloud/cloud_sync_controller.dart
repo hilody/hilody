@@ -171,9 +171,13 @@ class CloudSyncController implements AccountSync {
       case SourceErrorKind.authFailed:
         reportAuthFailed(uid);
       case SourceErrorKind.rateLimited:
-        _session(uid).retryAt = _now().add(
-          error.retryAfter ?? const Duration(minutes: 1),
+        final wait = error.retryAfter ?? const Duration(minutes: 1);
+        _log.warning(
+          'cloud sync rate limited: wait ${wait.inSeconds} s'
+          '${error.retryAfter == null ? ' (none given)' : ''}'
+          ', was ${status(uid).phase.name}',
         );
+        _session(uid).retryAt = _now().add(wait);
         _set(uid, CloudSyncStatus(SyncPhase.rateLimited, error: error));
       case SourceErrorKind.cancelled:
         _set(uid, const CloudSyncStatus(SyncPhase.idle));
