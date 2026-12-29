@@ -1,328 +1,66 @@
 {
  "1": [
   [
-   "lib/src/online/state/results/search_place_setting.dart",
-   "const AllPlaces(),",
-   "const LibraryPlace(),",
-   "sheet '\"Tất cả\" comes first…'; `search_place_test` 'the setting stores…'"
-  ]
- ],
- "2": [
-  [
-   "lib/src/screens/search/ui/everywhere_results.dart",
-   "hits.isEmpty && running && waiting",
-   "false && hits.isEmpty && running && waiting",
-   "'what no place has yet…', 'a retry with nothing on screen…'"
-  ],
-  [
-   "lib/src/screens/search/ui/everywhere_results.dart",
-   "?_capped(context, kind, view.librarySongCount),",
-   "",
-   "'a library cut at 200…'"
-  ],
-  [
-   "lib/src/screens/search/ui/everywhere_results.dart",
-   "_saidSearching = true;",
-   "",
-   "'a screen reader hears…'"
-  ],
-  [
-   "lib/src/screens/search/ui/everywhere_results.dart",
-   "tapped: hit",
-   "tapped: null",
-   "'a tap plays every shown song…'"
-  ],
-  [
-   "lib/src/screens/search/ui/everywhere_results.dart",
-   "enabled: kind == k || view.kinds.contains(k),",
-   "enabled: true,",
-   "'a chip asks its filter once…'"
-  ],
-  [
-   "lib/src/screens/search/ui/everywhere_results.dart",
-   "if (library.state == PlaceState.failed)",
-   "if (false && library.state == PlaceState.failed)",
-   "'a library that cannot be read…'"
-  ],
-  [
-   "lib/src/screens/search/ui/local_search_view.dart",
-   "// A link is never sent to every source: with one it has its page there.\n    if (isPastedLinkText(q)) {",
-   "// A link is never sent to every source: with one it has its page there.\n    if (false && isPastedLinkText(q)) {",
-   "'a pasted link…'"
-  ],
-  [
-   "lib/src/screens/search/ui/local_search_view.dart",
-   "..select(null)",
-   "",
-   "'the same words sent again…'"
-  ],
-  [
-   "lib/src/screens/search/ui/local_search_view.dart",
-   "widget is EverywhereLine ||",
-   "",
-   "'desktop: ↓ steps…'"
-  ],
-  [
-   "lib/src/screens/search/ui/everywhere_places.dart",
-   "if (mounted) _revealed.requestFocus();",
-   "",
-   "'more than 3 places…'"
-  ],
-  [
-   "lib/src/screens/search/ui/everywhere_places.dart",
-   "if (!only && listed.isNotEmpty)",
-   "if (listed.isNotEmpty)",
-   "'\"Có kết quả\" hides…', 'a stored \"Có kết quả\"…'"
-  ],
-  [
-   "lib/src/screens/search/ui/everywhere_slivers.dart",
-   "placeName: names[installId],",
-   "",
-   "'an artist says where…'"
-  ],
-  [
-   "lib/src/online/ui/rows/online_card_row.dart",
-   "mark == null ? null : l10n.libraryRowSourceNote(mark!),",
-   "null,",
-   "'typing sends nothing…'"
-  ],
-  [
-   "lib/src/online/state/results/everywhere_sources.dart",
-   "pageFailure: paging is PagingFailed ? paging.failure : null,",
-   "pageFailure: null,",
-   "'a chip pages every place…'"
-  ],
-  [
-   "packages/hilody_ui/lib/src/widgets/k_chip_line.dart",
-   "KeyedSubtree(\n",
-   "i != widget.revealIndex ? widget.children[i] : KeyedSubtree(\n",
-   "'a chip keeps the focus…', `k_chip_line_test` 'another chosen chip…'"
-  ]
- ],
- "3": [
-  [
-   "lib/src/screens/search/ui/everywhere_results.dart",
-   "places: view.locked ? sources : const [],",
-   "places: sources,",
-   "'the card waits…'"
-  ],
-  [
-   "lib/src/screens/search/ui/everywhere_results.dart",
-   "onFixed: () => _search.retry(p.place),",
-   "onFixed: () {},",
-   "'filled settings ask…'"
-  ],
-  [
-   "lib/src/screens/search/ui/everywhere_results.dart",
-   "if (view.places.every((p) => p.state == PlaceState.empty)) {",
-   "if (false && view.places.every((p) => p.state == PlaceState.empty)) {",
-   "'every place empty…'"
-  ],
-  [
-   "lib/src/screens/search/ui/everywhere_results.dart",
-   "library.state != PlaceState.failed &&",
-   "library.state == PlaceState.failed &&",
-   "'offline without library songs…' (đỏ thêm 'a retry with nothing…')"
-  ],
-  [
-   "lib/src/screens/search/ui/everywhere_results.dart",
-   "? l10n.searchEverywhereHidden",
-   "? null",
-   "'nothing found and a silent source…'"
-  ],
-  [
-   "lib/src/screens/search/ui/everywhere_places.dart",
-   "scrolled <= 0) return;",
-   "scrolled >= 0) return;",
-   "'a late failure and its retry…'"
-  ],
-  [
-   "lib/src/screens/search/ui/everywhere_places.dart",
-   "const _shownPlaces = 3;",
-   "const _shownPlaces = 99;",
-   "'more than 3 places…'"
-  ],
-  [
-   "lib/src/screens/search/ui/everywhere_places.dart",
-   "style == OnlineFailureStyle.rateLimited;",
-   "false;",
-   "'a paused source…'"
-  ],
-  [
-   "lib/src/online/state/results/everywhere_sources.dart",
-   "if (answer is SearchFailed && !queued(narrowed)) {",
-   "if (answer is SearchFailed && installId.isEmpty) {",
-   "'a failed filter is a strip…'; provider 'a failed filter goes under…'"
-  ],
-  [
-   "lib/src/screens/search/ui/local_search_view.dart",
-   "if (askAll != null)",
-   "?results?.chips(context, onKind: _choose),\n if (askAll != null)",
-   "'the row that sends…'"
-  ],
-  [
-   "lib/src/screens/search/ui/local_search_view.dart",
-   "sourceName: link ? sources.single.name : null,",
-   "sourceName: null,",
-   "'a pasted link…'"
-  ],
-  [
-   "lib/src/screens/search/ui/everywhere_slivers.dart",
-   "listKey: SearchListKey((installId: installId, query: query)),\n                  mark: names[installId],",
-   "listKey: SearchListKey((installId: installId, query: query)),",
-   "'typing sends nothing…'"
-  ],
-  [
-   "lib/src/screens/search/ui/everywhere_slivers.dart",
-   "playing: id != null && ref.watch(isCurrentTrackProvider(id)),",
-   "playing: false,",
-   "'a tap plays every shown song…'"
-  ],
-  [
-   "lib/src/screens/search/ui/everywhere_slivers.dart",
-   "placeName: l10n.navLibrary,",
-   "",
-   "'an artist says where…'"
-  ],
-  [
-   "packages/hilody_ui/lib/src/widgets/k_chip_line.dart",
-   "if (old.revealIndex != widget.revealIndex) _reveal(first: false);",
-   "",
-   "`k_chip_line_test` 'another chosen chip…'"
-  ]
- ],
- "4": [
-  [
-   "lib/src/online/state/results/everywhere_provider.dart",
-   "if (ask.filter == null && view is SearchFailed) {",
-   "if (ask.filter == null && view is SearchFailed && installId.isEmpty) {",
-   "provider 'the answers are in…'; 'a retry with nothing…'"
-  ],
-  [
-   "lib/src/screens/search/ui/everywhere_places.dart",
-   "onPressed: p.retrying ? () {} : () => widget.onRetry(p.place),",
-   "onPressed: () {},",
-   "'\"Có kết quả\" hides…'"
-  ],
-  [
-   "lib/src/online/ui/rows/online_card_tile.dart",
-   "onCard: true,",
-   "",
-   "'typing sends nothing…'"
-  ],
-  [
-   "lib/src/online/ui/results/search_place_sheet.dart",
-   "const AllPlaces(),",
-   "const LibraryPlace(),",
-   "sheet '\"Tất cả\" comes first…'"
-  ],
-  [
-   "lib/src/screens/search/ui/local_search_view.dart",
-   "quiet: askAll != null,",
-   "quiet: false,",
-   "'the row that sends…'"
-  ],
-  [
-   "lib/src/screens/search/ui/everywhere_results.dart",
-   "p.state == PlaceState.running && !p.retrying);",
-   "p.state == PlaceState.running);",
-   "'a retry adds no grey rows…'"
-  ],
-  [
-   "lib/src/screens/search/ui/everywhere_places.dart",
-   "child: const _FailedMark(),",
-   "child: const SizedBox.shrink(),",
-   "'\"Có kết quả\" hides…'"
-  ],
-  [
-   "lib/src/online/state/results/everywhere_provider.dart",
-   "if (_kind != null) _rounds[_kind]!.restart();",
-   "",
-   "'a filter retried in its chip…'"
-  ]
- ],
- "5": [
-  [
    "lib/src/online/ui/rows/online_card_tile.dart",
    ": l10n.libraryRowSourceNote(source);",
    ": null;",
-   "'typing sends nothing…'"
+   "typing sends nothing"
   ],
   [
    "lib/src/screens/search/ui/local_search_view.dart",
    "w is AskRow ||\n        w is EverywhereLine;",
    "w is AskRow;",
-   "'desktop: ↓ steps…' (chưa chắc)"
+   "desktop: ↓ steps"
   ],
   [
    "lib/src/screens/search/ui/everywhere_places.dart",
-   "if (_growsAtEnd && scrolled < last && extent > 0) return;",
+   "if (_growsAtEnd && scrolled < math.min(last, extent)) return;",
    "if (_growsAtEnd) return;",
-   "'grey parts that leave above…'"
-  ],
-  [
-   "lib/src/screens/search/ui/everywhere_places.dart",
-   "p.nothingYet ||",
-   "",
-   "'a next page asked keeps the line…'"
+   "grey parts"
   ],
   [
    "lib/src/screens/search/ui/local_search_view.dart",
    "if (!up && from?.findAncestorWidgetOfExactType<KSeeAllTitle>() != null) {",
    "if (up && from?.findAncestorWidgetOfExactType<KSeeAllTitle>() != null) {",
-   "'↓ from the › of a shelf…'"
+   "↓ from the ›"
   ],
   [
    "lib/src/screens/search/ui/local_search_view.dart",
    "BoxConstraints.loose(size)",
-   "const BoxConstraints()",
-   "'a low window…'"
+   "BoxConstraints(maxWidth: size.width)",
+   "a low window"
   ],
   [
    "lib/src/online/ui/rows/online_card_tile.dart",
    "'$place · ${lines.line2}'",
    "'${lines.line2} · $place'",
-   "'an artist says where…'"
+   "an artist says"
   ],
   [
    "lib/src/screens/search/ui/everywhere_results.dart",
    "_chips(view, libraryGutter(context)),",
    "",
-   "'offline without library songs…'"
+   "offline without"
   ],
   [
    "lib/src/screens/search/ui/everywhere_places.dart",
    "? '$name, ${l10n.searchEverywhereSearching}'",
    "? l10n.searchEverywhereSearching",
-   "'a late failure and its retry…'"
-  ]
- ],
- "6": [
-  [
-   "lib/src/screens/search/ui/everywhere_results.dart",
-   "child: KScrollInkSurface(",
-   "child: SizedBox(",
-   "'the results keep their ink inside the list'"
+   "a late failure"
   ],
-  [
-   "lib/src/screens/search/ui/everywhere_places.dart",
-   "gutter, KSpace.x2, gutter, KSpace.x3",
-   "gutter, 0, gutter, KSpace.x3",
-   "'\"Có kết quả\" hides…'"
-  ]
- ],
- "7": [
   [
    "lib/src/screens/search/ui/local_search_view.dart",
-   "child: KScrollInkSurface(child: body),",
-   "child: body,",
-   "'the results of one source keep their ink too'"
-  ],
+   "sourceName: link ? sources.single.name : null,",
+   "sourceName: null,",
+   "a pasted link"
+  ]
+ ],
+ "2": [
   [
-   "lib/src/library/ui/collections/artist_tile.dart",
-   "?placeName,\n          AppLocalizations.of(context).librarySongCount(artist.trackCount),",
-   "AppLocalizations.of(context).librarySongCount(artist.trackCount),\n          ?placeName,",
-   "'an artist says where…'"
+   "lib/src/screens/search/ui/everywhere_slivers.dart",
+   "listKey: SearchListKey((installId: installId, query: query)),\n                  mark: names[installId],",
+   "listKey: SearchListKey((installId: installId, query: query)),",
+   "typing sends nothing"
   ]
  ]
 }
