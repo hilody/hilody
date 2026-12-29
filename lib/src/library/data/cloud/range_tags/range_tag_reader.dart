@@ -24,8 +24,8 @@ bool fileScoped(SourceError error) =>
     error.statusCode == 403 ||
     serverError(error);
 
-/// A request that got no answer: one is bad luck, several in a row are the
-/// connection.
+/// A request that got no answer: one is bad luck, many in a row over a while
+/// are the connection.
 bool unanswered(SourceError error) =>
     error.kind == SourceErrorKind.timeout ||
     (error.kind == SourceErrorKind.unreachable && error.statusCode == null);
@@ -61,6 +61,7 @@ final class RangeTagReader<T> {
     this.decode, {
     this.covers,
     bool? smallPictures,
+    this.clock,
   }) : smallPictures = smallPictures ?? source is ThumbnailProvider;
   final StorageProvider source;
   final Directory cache;
@@ -71,11 +72,20 @@ final class RangeTagReader<T> {
   /// Whether the source's small picture stands for one not read with the tags.
   final bool smallPictures;
 
+  /// Time passed, from any start; a test gives its own.
+  final Duration Function()? clock;
+  final _watch = Stopwatch()..start();
+
   /// Bytes received from the source so far.
   int bytesRead = 0;
 
+  // One stall fails many reads together, so a run of them ends the pass only
+  // once it has also lasted. The cap holds when they fail at once.
   static const _unansweredLimit = 3;
+  static const _unansweredFor = Duration(seconds: 20);
+  static const _unansweredCap = 48;
   int _unanswered = 0;
+  late Duration _unansweredSince;
 
   /// What ended the pass: nothing more is sent after it.
   SourceError? _fatal;
@@ -89,8 +99,17 @@ final class RangeTagReader<T> {
     } on SourceError catch (e) {
       if (_fatal case final first?) throw first;
       if (unanswered(e)) {
-        if (++_unanswered >= _unansweredLimit) _fatal = e;
-      } else if (!fileScoped(e)) {
+        final now = clock?.call() ?? _watch.elapsed;
+        if (_unanswered++ == 0) _unansweredSince = now;
+        if (_unanswered >= _unansweredCap ||
+            (_unanswered >= _unansweredLimit &&
+                now - _unansweredSince >= _unansweredFor)) {
+          _fatal = e;
+        }
+      } else if (fileScoped(e)) {
+        // Refused, but the server did answer.
+        _unanswered = 0;
+      } else {
         _fatal = e;
       }
       rethrow;

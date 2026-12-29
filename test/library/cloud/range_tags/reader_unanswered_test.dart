@@ -48,19 +48,27 @@ const lost = SourceError(SourceErrorKind.unreachable);
 void main() {
   late Held source;
   late Directory cache;
+  // The reader's clock, moved on by [gap] before each answer that is none.
+  var now = Duration.zero;
+  var gap = const Duration(seconds: 10);
   setUp(() async {
+    now = Duration.zero;
+    gap = const Duration(seconds: 10);
     source = Held();
     cache = await Directory.systemTemp.createTemp('range-unanswered-');
     addTearDown(() => cache.delete(recursive: true));
   });
 
-  Future<RangeTags<int>> read(int files) =>
-      RangeTagReader<int>(
-        source,
-        cache,
-        'uid',
-        (paths) async => {for (final p in paths) p: 1},
-      ).read([
+  RangeTagReader<int> reader() => RangeTagReader<int>(
+    source,
+    cache,
+    'uid',
+    (paths) async => {for (final p in paths) p: 1},
+    clock: () => now,
+  );
+
+  Future<RangeTags<int>> read(int files, {RangeTagReader<int>? from}) =>
+      (from ?? reader()).read([
         for (var i = 0; i < files; i++)
           RemoteEntry(locator: '$i.wav', name: '$i.wav', size: Held.size),
       ], cancel: CancelToken());
@@ -80,6 +88,7 @@ void main() {
     for (var i = 0; ; i++) {
       await until(() => over || source.waiting.isNotEmpty);
       if (over) return;
+      if (errors[i] != null) now += gap;
       source.waiting.removeAt(0).$2.complete(errors[i]);
       await pumpEventQueue();
     }
@@ -98,6 +107,55 @@ void main() {
     final reading = read(8);
     await answer(reading, {0: timeout, 1: lost, 3: timeout, 4: lost});
     expect((await reading).failures, hasLength(4));
+  });
+
+  test('reads that fail together cost only their songs', () async {
+    gap = Duration.zero;
+    final reading = read(40);
+    await answer(reading, {for (var i = 0; i < 16; i++) i: timeout});
+    final result = await reading;
+    expect(result.failures, hasLength(16));
+    expect(result.tags, hasLength(24));
+  });
+
+  test('two in a row do not end the pass, however long they took', () async {
+    gap = const Duration(minutes: 1);
+    final reading = read(4);
+    await answer(reading, {0: timeout, 1: timeout});
+    expect((await reading).failures, hasLength(2));
+  });
+
+  test('48 in a row end the pass, however fast they failed', () async {
+    gap = Duration.zero;
+    final reading = read(64);
+    final failed = expectLater(reading, throwsA(same(lost)));
+    await answer(reading, {for (var i = 0; i < 64; i++) i: lost});
+    await failed;
+    expect(source.sent.toSet(), hasLength(48), reason: 'no fourth batch');
+  });
+
+  test('a refusal is an answer: the count starts again', () async {
+    final reading = read(8);
+    const refused = SourceError(SourceErrorKind.unreachable, statusCode: 503);
+    await answer(reading, {
+      0: timeout,
+      1: timeout,
+      2: refused,
+      3: timeout,
+      4: timeout,
+    });
+    expect((await reading).failures, hasLength(5));
+  });
+
+  test('the run goes on into the next read of the same pass', () async {
+    final pass = reader();
+    var reading = read(2, from: pass);
+    await answer(reading, {0: timeout, 1: timeout});
+    await reading;
+    reading = read(2, from: pass);
+    final failed = expectLater(reading, throwsA(same(lost)));
+    await answer(reading, {0: lost});
+    await failed;
   });
 
   test('three in a row end the pass, and nothing more is sent', () async {

@@ -91,6 +91,7 @@ void main() {
   late Directory cache;
   late FolderCoverPass pass;
   var extracted = 0;
+  var now = Duration.zero;
 
   setUp(() async {
     cache = await Directory.systemTemp.createTemp('range-pictures-');
@@ -112,6 +113,7 @@ void main() {
       'uid',
       (paths) async => {for (final p in paths) p: 1},
       covers: pass,
+      clock: () => now,
     ).read(source.entries, cancel: CancelToken());
   }
 
@@ -180,6 +182,7 @@ void main() {
     final failed = expectLater(reading, throwsA(isA<SourceError>()));
     await until(() => source.waiting.length == 4);
     for (var i = 0; i < 3; i++) {
+      now = Duration(seconds: 10 * i);
       source.waiting.remove('A/$i.flac')!.complete();
       await pumpEventQueue();
     }

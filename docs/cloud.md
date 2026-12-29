@@ -334,8 +334,10 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   the covers are made in order, and logs its count and seconds at INFO (not
   printed in release) and the songs a source error skipped at WARNING. A read
   that times out or gets no answer (`unreachable` without a status) costs only
-  its song until the next pass; 3 in a row end the pass as a lost connection and
-  nothing more is sent. For a `ThumbnailProvider` a picture not read with the
+  its song until the next pass. The pass ends as a lost connection, and nothing
+  more is sent, after at least 3 in a row over at least 20 s, or 48 in a row
+  (one stall fails many reads together); any answer, a refusal too, starts the
+  count again. For a `ThumbnailProvider` a picture not read with the
   tags is not downloaded: `fetchCover` of the song stands for it (the file is
   read when the source has none) and the row is left at `cloudCoverDeferred`,
   never over a picture it already shows. Writes verify
