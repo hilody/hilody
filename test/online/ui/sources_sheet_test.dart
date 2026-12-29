@@ -393,6 +393,63 @@ void main() {
       },
     );
 
+    testWidgets('at the foot, above the system bar and the keyboard', (
+      tester,
+    ) async {
+      final env = await pumpSheet(
+        tester,
+        sources: many,
+        unlocked: true,
+        preferred: audius.id,
+      );
+      tester.view.padding = const FakeViewPadding(bottom: 48);
+      tester.view.viewPadding = const FakeViewPadding(bottom: 48);
+      await env.open(tester);
+      final field = find.byType(KFilterField);
+      expect(
+        tester.getRect(field).top,
+        greaterThan(tester.getRect(find.text('Radio Browser')).bottom),
+      );
+      expect(tester.getRect(field).bottom, 800 - 48 - KSpace.x4);
+
+      // Android drops the padding under an open keyboard.
+      tester.view.padding = FakeViewPadding.zero;
+      tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(field).bottom, 800 - 320 - KSpace.x4);
+    });
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('a low window with the keyboard up keeps the field and a '
+          'row, text $scale', (tester) async {
+        final env = await pumpSheet(
+          tester,
+          sources: many,
+          unlocked: true,
+          preferred: audius.id,
+          width: 800,
+          height: 360,
+          textScale: scale,
+        );
+        await env.open(tester);
+        await tester.showKeyboard(find.byType(TextField));
+        tester.view.viewInsets = const FakeViewPadding(bottom: 160);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        final field = tester.getRect(find.byType(KFilterField));
+        expect(field.bottom, lessThanOrEqualTo(200));
+        // The list keeps room, and the field keeps the focus.
+        final list = find
+            .ancestor(
+              of: find.text('Audius'),
+              matching: find.byType(SingleChildScrollView),
+            )
+            .first;
+        expect(tester.getSize(list).height, greaterThanOrEqualTo(48));
+        expect(tester.testTextInput.hasAnyClients, isTrue);
+      });
+    }
+
     testWidgets('absent under six sources', (tester) async {
       final env = await pumpSheet(
         tester,
@@ -605,9 +662,21 @@ void main() {
       await tester.scrollUntilVisible(
         find.text('Source 49'),
         300,
-        scrollable: find.byType(Scrollable).last,
+        scrollable: find
+            .ancestor(
+              of: find.text('Source 0'),
+              matching: find.byType(Scrollable),
+            )
+            .first,
       );
       expect(find.text('Source 49'), findsOneWidget);
+      // The last row ends above the field, not under it.
+      await tester.drag(find.text('Source 49'), const Offset(0, -600));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(find.text('Source 49')).bottom,
+        lessThan(tester.getRect(find.byType(KFilterField)).top),
+      );
       expect(tester.takeException(), isNull);
     });
 
