@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/domain/cloud/cloud_account_prefs.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_browse_cover_providers.dart';
+import 'package:hilody/src/library/state/cloud/browse/cloud_browse_services.dart';
 import 'package:hilody/src/library/state/cloud/browse/viewed_cloud_account.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_prefs_provider.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart'
@@ -124,8 +125,43 @@ void main() {
         },
       ),
     );
+    // A search of the account keeps its runner: the picture cancels itself.
+    container.listen(cloudAccountRunnerProvider('b'), (_, _) {});
     await read(container, cloudAccountCoverProvider(_request('b')));
     expect(token!.isCancelled, isTrue);
+  });
+
+  test('an account moved to another server gets the new picture', () async {
+    final accounts = StreamController<List<CloudAccountView>>();
+    addTearDown(accounts.close);
+    var picture = _picture;
+    final container = containerOf(
+      (_) => FakeCloudBrowse(onCover: (_, _, _) async => Ok(picture)),
+      stream: accounts.stream,
+    );
+    accounts.add([cloudAccount('b')]);
+    await pumpEventQueue();
+    final sub = container.listen(
+      cloudAccountCoverProvider(_request('b')),
+      (_, _) {},
+    );
+    await pumpEventQueue();
+    expect(sub.read().value, _picture);
+
+    picture = Uint8List.fromList([0xFF, 0xD8, 0xBB]);
+    accounts.add([
+      (
+        uid: 'b',
+        kind: 'subsonic',
+        name: 'b',
+        account: 'user',
+        root: 'https://other.test',
+        addedAt: 1,
+        lastScanAt: null,
+      ),
+    ]);
+    await pumpEventQueue();
+    expect(sub.read().value, picture);
   });
 
   test('a deleted account has no picture and is not asked', () async {

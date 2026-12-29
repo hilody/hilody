@@ -100,6 +100,8 @@ final cloudAccountRunnerProvider = Provider.autoDispose
         if (accounts == null) return;
         if (_editedAccounts(previous?.value, accounts).contains(uid)) {
           ref.invalidate(cloudStorageProvider(uid));
+          runner.dispose();
+          ref.invalidateSelf();
         }
       });
       ref.onDispose(runner.dispose);
