@@ -77,16 +77,17 @@ class EverywhereSearch extends Notifier<EverywhereView> {
   }
 
   /// Shows the chip [kind] (null = "Tất cả"). A chip opened for the first
-  /// time starts with what "Tất cả" showed of that kind.
+  /// time starts with the first [everywhereSongRows] rows "Tất cả" showed of
+  /// that kind.
   void select(ResultKind? kind) {
     if (kind == _kind) return;
     _kind = kind;
     if (kind != null) {
-      _rounds.putIfAbsent(
-        kind,
-        () =>
-            EverywhereRound()..order[kind] = [...?_rounds[null]!.visible[kind]],
-      );
+      _rounds.putIfAbsent(kind, () {
+        final seen = _rounds[null]!.visible[kind] ?? const <HitKey>[];
+        return EverywhereRound()
+          ..order[kind] = seen.take(everywhereSongRows).toList();
+      });
     }
     _refresh();
   }
@@ -213,14 +214,21 @@ class EverywhereSearch extends Notifier<EverywhereView> {
           for (final id in installs)
             _sources.hits(id, kind, chip: chip != null),
         ];
+        // "Tất cả" shows few songs: a place still asked holds all its turns
+        // among them, so the rows of the others stay put when it answers.
+        final cut = chip == null && kind == ResultKind.songs;
         final list = orderHits(
           places,
           shown: round.order[kind] ?? const [],
           expired: round.locked,
+          skeletons: cut ? everywhereSongRows : skeletonsPerPlace,
         );
         round.order[kind] = list.order;
-        round.visible[kind] = [for (final hit in list.rows) ?hit?.key];
-        rows[kind] = list.rows;
+        final shown = cut
+            ? list.rows.take(everywhereSongRows).toList()
+            : list.rows;
+        round.visible[kind] = [for (final hit in shown) ?hit?.key];
+        rows[kind] = shown;
         locked = locked && list.locked;
       }
       locked ? round.lock() : round.run(_schedule);

@@ -3,7 +3,8 @@ import 'search_hit.dart';
 /// What one place has for a list; [pending] while it is still being asked.
 typedef PlaceHits = ({List<SearchHit> hits, bool pending});
 
-/// Grey rows held for a place that has not answered.
+/// Grey rows held for a place that has not answered, unless the list says
+/// otherwise.
 const skeletonsPerPlace = 2;
 
 /// The rows of one list, a null row being a grey one.
@@ -13,11 +14,13 @@ const skeletonsPerPlace = 2;
 /// place). What is not among them is interleaved, one result of each place in
 /// the order of [places]. The list locks when no place is pending or the wait
 /// is over ([expired]); until then a place with nothing to add holds grey rows
-/// at its own turns. The returned `order` is the keys locked from now on.
+/// at its own turns, [skeletons] of them. The returned `order` is the keys
+/// locked from now on.
 ({List<SearchHit?> rows, List<HitKey> order, bool locked}) orderHits(
   List<PlaceHits> places, {
   List<HitKey> shown = const [],
   bool expired = false,
+  int skeletons = skeletonsPerPlace,
 }) {
   final locked = expired || !places.any((p) => p.pending);
   final byKey = {
@@ -33,7 +36,7 @@ const skeletonsPerPlace = 2;
         if (!taken.contains(h.key)) h,
     ];
     if (column.isEmpty && p.pending && !locked) {
-      column = List.filled(skeletonsPerPlace, null);
+      column = List.filled(skeletons, null);
     }
     columns.add(column);
     if (column.length > height) height = column.length;

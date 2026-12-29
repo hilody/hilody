@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/library/domain/browse/browse_items.dart';
 import 'package:hilody/src/library/state/library_search_provider.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/domain/results/result_kind.dart';
@@ -62,6 +63,17 @@ SourceRowData source(String id) => SourceRowData(
   broken: false,
 );
 
+AlbumSummary albumSummary(String key) => AlbumSummary(
+  key: key,
+  title: key,
+  artist: null,
+  year: null,
+  trackCount: 1,
+  durationMs: 0,
+  coverKey: null,
+  addedAt: 0,
+);
+
 /// The sources answer when the test says so. An ask is `id`, `id/filter` or
 /// `id/filter/next`, after the query.
 class World {
@@ -69,7 +81,9 @@ class World {
     this.tester,
     List<String> sources, {
     List<int> library = const [1],
-    bool libraryFails = false,
+    List<String> albums = const [],
+    this.libraryFails = false,
+    this.albumsFail = false,
   }) {
     for (final id in sources) {
       runner.on(id, 'search', (request, _) {
@@ -97,7 +111,11 @@ class World {
               : Stream.value([for (final id in library) TrackId(id)]),
         ),
         librarySearchAlbumCardsProvider.overrideWith(
-          (ref, key) => Stream.value(const []),
+          (ref, key) => albumsFail
+              ? Stream.error(StateError('albums'))
+              : Stream.value([
+                  for (final id in albums.take(key.limit)) albumSummary(id),
+                ]),
         ),
         librarySearchArtistCardsProvider.overrideWith(
           (ref, key) => Stream.value(const []),
@@ -107,6 +125,8 @@ class World {
   }
 
   final WidgetTester tester;
+  bool libraryFails;
+  bool albumsFail;
   final runner = FakePluginRunner();
   final asked = <String>[];
   final _gates = <String, Completer<RunOutcome>>{};
@@ -141,6 +161,7 @@ class World {
       switch (hit) {
         null => '-',
         LibrarySongHit(:final id) => 'L${id.value}',
+        LibraryAlbumHit(:final album) => 'A${album.key}',
         SourceCardHit(:final installId, :final card) => '$installId:${card.id}',
         _ => '?',
       },
@@ -165,6 +186,69 @@ void main() {
     expect(w.runner.maxInFlight, 2);
     expect(w.rows(), ['L1', '-', '-', 'L2', '-', '-']);
     expect(w.status('a').state, PlaceState.running);
+    await w.end();
+  });
+
+  testWidgets('"Tất cả" shows 6 songs; a place still asked keeps its turns', (
+    tester,
+  ) async {
+    final w = World(tester, ['a'], library: [1, 2, 3, 4, 5]);
+    await w.open();
+    expect(w.rows(), ['L1', '-', 'L2', '-', 'L3', '-']);
+    await w.answer('a', page(songs: ['1', '2', '3', '4']));
+    expect(w.rows(), ['L1', 'a:1', 'L2', 'a:2', 'L3', 'a:3']);
+    await w.end();
+  });
+
+  testWidgets('a songs chip opened early starts with the rows seen only', (
+    tester,
+  ) async {
+    final w = World(
+      tester,
+      ['a', 'b'],
+      library: [for (var i = 1; i <= 30; i++) i],
+    );
+    await w.open();
+    w.search.select(ResultKind.songs);
+    await w.wait();
+    await w.answer('a', page(songs: ['1', '2']));
+    await w.answer('b', page(songs: ['1', '2']));
+    expect(w.rows().take(8), [
+      'L1',
+      'L2',
+      'L3',
+      'a:1',
+      'b:1',
+      'L4',
+      'a:2',
+      'b:2',
+    ]);
+    await w.end();
+  });
+
+  testWidgets('a long library shelf does not push the sources to the end', (
+    tester,
+  ) async {
+    final w = World(
+      tester,
+      ['a'],
+      albums: [for (var i = 1; i <= 20; i++) '$i'],
+    );
+    await w.open();
+    w.search.select(ResultKind.albums);
+    await w.wait();
+    await w.answer('a', page(albums: ['al']));
+    expect(w.rows(ResultKind.albums).take(9), [
+      'A1',
+      'A2',
+      'A3',
+      'A4',
+      'A5',
+      'A6',
+      'A7',
+      'a:al',
+      'A8',
+    ]);
     await w.end();
   });
 

@@ -4,6 +4,11 @@ import '../../domain/results/result_kind.dart';
 import '../../domain/results/search_hit.dart';
 import '../../domain/results/search_place.dart';
 
+/// Song rows of "Tất cả". A chip starts with at most this many of the rows
+/// "Tất cả" showed of its kind, so a long library shelf does not push every
+/// other place to the end.
+const everywhereSongRows = 6;
+
 /// Where one place stands for the list on screen.
 enum PlaceState {
   /// Being asked, or waiting for its turn.
@@ -54,8 +59,8 @@ class EverywhereView {
   final ResultKind? kind;
 
   /// Rows of each kind, a null row being a grey one. "Tất cả" has every kind
-  /// (a list may be empty), a chip only its own. Nothing is cut here but the
-  /// library songs (200): "Tất cả" shows the first rows it wants.
+  /// (a list may be empty) with at most [everywhereSongRows] songs, a chip
+  /// only its own, whole (the library gives at most 200 of a kind).
   final Map<ResultKind, List<SearchHit?>> parts;
 
   /// The library first, then the sources in their order.
