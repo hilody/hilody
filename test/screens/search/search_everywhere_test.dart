@@ -1089,7 +1089,10 @@ void main() {
   ) async {
     final (h, _) = await _pump(tester);
     await h.type('song');
-    tester.view.physicalSize = const Size(412, 270);
+    final list = tester.getRect(find.byType(CustomScrollView));
+    final below = tester.view.physicalSize.height - list.bottom;
+    // Less than the row and the chips above the list need.
+    tester.view.physicalSize = Size(412, list.top - 20 + below);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     await h.end();
