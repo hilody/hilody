@@ -127,6 +127,23 @@ void main() {
       expect(find.text('Đang dùng · chỉ xem'), findsOneWidget);
     });
 
+    testWidgets('view only leads when it was used before', (tester) async {
+      const charts = TestSource('id-charts', 'Charts', scripts: ['search']);
+      final env = await pumpSheet(
+        tester,
+        sources: [audius, charts],
+        preferred: audius.id,
+        store: {
+          'online.sources': {
+            'used': {charts.id: sheetNow.millisecondsSinceEpoch},
+            'pins': <String>[],
+          },
+        },
+      );
+      await env.open(tester);
+      expect(find.text('Chỉ xem · Dùng hôm nay'), findsOneWidget);
+    });
+
     testWidgets('view only still shows on a narrow phone at 200 % text', (
       tester,
     ) async {
@@ -147,7 +164,11 @@ void main() {
         find.textContaining('Chỉ xem · '),
       );
       final boxes = line.getBoxesForSelection(
-        const TextSelection(baseOffset: 0, extentOffset: 'Chỉ xem'.length),
+        // Its last letter: a cut line has no box for it.
+        const TextSelection(
+          baseOffset: 'Chỉ xem'.length - 1,
+          extentOffset: 'Chỉ xem'.length,
+        ),
       );
       expect(boxes, isNotEmpty);
       expect(boxes.last.right, lessThanOrEqualTo(line.size.width));

@@ -46,12 +46,11 @@ class SourceRow extends ConsumerWidget {
         : missing.first.title;
     var line = _line(l10n, needs);
     if (!row.playsMusic && !line.problem) {
-      // Before the abilities, so a long line is never cut ahead of it.
-      final first = line.text == null || line.text == _capability(l10n);
+      // First, so a cut line never loses it; only the short "in use" leads.
       line = (
-        text: first
-            ? [l10n.pluginsAbilityViewOnly, ?line.text].join(' · ')
-            : '${line.text} · ${l10n.onlineSourcesViewOnly}',
+        text: row.isCurrent
+            ? '${line.text} · ${l10n.onlineSourcesViewOnly}'
+            : [l10n.pluginsAbilityViewOnly, ?line.text].join(' · '),
         problem: false,
       );
     }
