@@ -337,7 +337,8 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   its song until the next pass. The pass ends as a lost connection, and nothing
   more is sent, after at least 3 in a row over at least 20 s, or 48 in a row
   (one stall fails many reads together); any answer, a refusal too, starts the
-  count again. For a `ThumbnailProvider` a picture not read with the
+  count again. After such an end the next pass starts at the following page and
+  wraps. For a `ThumbnailProvider` a picture not read with the
   tags is not downloaded: `fetchCover` of the song stands for it (the file is
   read when the source has none) and the row is left at `cloudCoverDeferred`,
   never over a picture it already shows. Writes verify

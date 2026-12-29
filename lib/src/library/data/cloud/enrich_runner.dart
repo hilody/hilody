@@ -349,7 +349,11 @@ class EnrichRunner {
             );
             done += count;
             if (count > 0) progress?.call(done);
-          } catch (_) {
+          } catch (e) {
+            // Songs that never answer must not hold back the ones after them.
+            if (e is SourceError && unanswered(e)) {
+              position._lastFailure = page.last.id;
+            }
             cancel.cancel();
             rethrow;
           }

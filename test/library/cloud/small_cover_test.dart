@@ -31,6 +31,7 @@ class _Songs extends Fixture implements RangeReadProvider {
   bool hasSmall = true;
   final errors = <String, SourceError>{};
   SourceError? rangeError;
+  final silent = <String>{};
 
   @override
   Future<ScanCapabilities> capabilities(
@@ -47,6 +48,9 @@ class _Songs extends Fixture implements RangeReadProvider {
     required CancelToken cancel,
   }) async {
     if (rangeError case final error?) return Err(error);
+    if (silent.contains(locator)) {
+      return const Err(SourceError(SourceErrorKind.timeout));
+    }
     final bytes = Uint8List(endInclusive! - start + 1);
     if (start == 0) {
       heads++;
@@ -118,7 +122,7 @@ void main() {
     addTearDown(() => cache.delete(recursive: true));
   });
 
-  Future<void> scan() => EnrichRunner.ranged(
+  EnrichRunner runner() => EnrichRunner.ranged(
     f.db,
     f,
     cache,
@@ -126,7 +130,9 @@ void main() {
       for (final p in paths) p: TagRead(path: p, fields: const TagFields()),
     },
     extract: _extract,
-  ).run(uid, CancelToken());
+  );
+
+  Future<void> scan() => runner().run(uid, CancelToken());
 
   Future<List<Track>> rows() => (f.db.select(
     f.db.tracks,
@@ -205,6 +211,26 @@ void main() {
     await start(_Thumbs(), songs: 1);
     f.errors['0.flac'] = const SourceError(SourceErrorKind.rateLimited);
     await expectLater(scan(), throwsA(isA<SourceError>()));
+  });
+
+  test('a page that never answers does not hold back the next', () async {
+    await start(_Songs(), songs: 70);
+    Future<List<Track>> byId() => (f.db.select(
+      f.db.tracks,
+    )..orderBy([(t) => OrderingTerm.asc(t.id)])).get();
+    f.silent.addAll([for (final t in (await byId()).take(64)) t.locator]);
+    final enrich = runner();
+    await expectLater(
+      enrich.run(uid, CancelToken()),
+      throwsA(isA<SourceError>()),
+    );
+    await expectLater(
+      enrich.run(uid, CancelToken()),
+      throwsA(isA<SourceError>()),
+    );
+    expect([
+      for (final t in (await byId()).skip(64)) t.tagsVersion,
+    ], List.filled(6, cloudTagsVersion));
   });
 
   test('a picture whole in the head is used, nothing asked', () async {
