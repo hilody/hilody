@@ -6,11 +6,14 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 
 import 'package:hilody_source_api/hilody_source_api.dart';
+import 'package:logging/logging.dart';
 
 import '../../../domain/cloud/range_tags/range_planner.dart';
 import '../../../domain/cloud/range_tags/tag_budget.dart';
 import 'folder_cover_pass.dart';
 import 'range_mirror.dart';
+
+final _log = Logger('library.cloud.range_tag_reader');
 
 /// The server failed, on one file or on all: it says nothing about the file.
 bool serverError(SourceError error) {
@@ -109,6 +112,15 @@ final class RangeTagReader<T> {
             (_unanswered >= _unansweredLimit &&
                 now - _unansweredSince >= _unansweredFor)) {
           _fatal = e;
+          // No file or account names: this log may be shared.
+          final status = e.statusCode;
+          final retry = e.retryAfter;
+          _log.warning(
+            'tag pass stopped: $_unanswered requests unanswered over '
+            '${(now - _unansweredSince).inSeconds} s, last ${e.kind.name}'
+            '${status == null ? '' : ' $status'}'
+            '${retry == null ? '' : ', retry after ${retry.inSeconds} s'}',
+          );
         }
       } else if (fileScoped(e)) {
         // Refused, but the server did answer.
