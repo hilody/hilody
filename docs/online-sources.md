@@ -275,7 +275,7 @@ tiles, top result, menus).
   answer, asked through `onlineFilteredSearchProvider((SearchKey, filter))`;
   a failed filter keeps the seen cards above a retry strip. A kind without a
   filter shows the seen cards and pages the general search one page per scroll
-  of the user (`NearEndListener.stalled`), never by itself. The play queue is
+  of the user (`NearEndListener.byScroll`), never by itself. The play queue is
   the songs on screen.
 - **Opening a link from elsewhere:** `linkTargetsProvider((url, openerId))`
   lists the installed streaming plugins that declare `resolve` and whose
