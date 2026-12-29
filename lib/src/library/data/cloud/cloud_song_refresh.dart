@@ -13,6 +13,8 @@ import 'cloud_connections.dart';
 import 'cloud_cover_ref_import.dart';
 import 'cloud_row_builder.dart';
 
+final _log = Logger('library.cloud.song_refresh');
+
 typedef _Target = ({
   int sourceId,
   String sourceUid,
@@ -147,7 +149,7 @@ final class CloudSongRefresh {
       }
       return;
     } on Exception {
-      Logger('Subsonic').fine('getSong failed');
+      _log.fine('getSong failed');
       return;
     }
     final tags = song.serverTags;
@@ -317,8 +319,7 @@ final class CloudSongRefresh {
         try {
           await run(affectedAlbums);
         } on Exception catch (e) {
-          Logger('Subsonic')
-              .fine('album grouping after refresh failed (${e.runtimeType})');
+          _log.fine('album grouping after refresh failed (${e.runtimeType})');
         }
       }
     }

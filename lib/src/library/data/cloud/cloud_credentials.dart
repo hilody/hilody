@@ -21,7 +21,7 @@ Map<String, Object?> cloudAuth(String json) {
   throw const SourceError(SourceErrorKind.authFailed);
 }
 
-String? webDavPrefillPassword(Map<String, Object?> auth) =>
+String? prefillPassword(Map<String, Object?> auth) =>
     auth['password'] as String?;
 
 String cloudConfig(String json, Map<String, Object?>? auth) =>

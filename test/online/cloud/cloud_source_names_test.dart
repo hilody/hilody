@@ -16,6 +16,11 @@ final _names = [
   RegExp('[\'"](subsonic|webdav)[\'"]'),
   RegExp(r'\b(Subsonic|WebDav)(Provider|Client|Source)\b'),
   RegExp(r'''import\s+['"]package:hilody_(subsonic|webdav)/'''),
+  // A log line or logger too: it runs for every source of that shape.
+  RegExp(
+    '''^(?!\\s*//).*(['"])[^'"]*(subsonic|webdav)''',
+    caseSensitive: false,
+  ),
 ];
 
 /// What a source written outside the app may import.

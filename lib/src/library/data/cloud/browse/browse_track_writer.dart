@@ -1573,10 +1573,10 @@ class BrowseTrackWriter {
     List<({String coverLocator, String coverSrc})> refs,
   ) => _withProvider(
     accountUid,
-    'webdav cover import provider lookup failed',
+    'sidecar cover import provider lookup failed',
     (provider) => _loadEach(
       refs,
-      'webdav cover import failed',
+      'sidecar cover import failed',
       (ref) => coverImport.load(
         sourceId,
         coverLocator: ref.coverLocator,
