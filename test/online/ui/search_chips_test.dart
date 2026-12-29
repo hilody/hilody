@@ -18,6 +18,7 @@ import 'package:hilody/src/online/ui/rows/online_card_row.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../screens/plugins/support/page_fixtures.dart';
 import 'online_ui_support.dart';
 import 'results_test_support.dart';
 
@@ -432,6 +433,45 @@ void main() {
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -200));
     await tester.pumpAndSettle();
     expect(page.fakes['videos']!.loads, 1);
+  });
+
+  testWidgets('a very long source name fits a narrow phone at 200 % text', (
+    tester,
+  ) async {
+    final name = 'Nguồn nhạc ' * 20;
+    await pumpOnline(
+      tester,
+      location: resultsLocation,
+      width: 320,
+      textScale: 2,
+      plugin: AsyncData(pageRow(name: name, kind: 'streaming')),
+      search: FakeSearch(_defaultView(), searchKey),
+      overrides: [
+        ...resultsOverrides(FakePlay()),
+        onlineFilteredSearchProvider.overrideWith2(
+          (k) => FakeSearch(
+            const SearchFailed(OnlineFailure(OnlineFailureKind.server)),
+            k.search,
+            k.filter,
+          ),
+        ),
+      ],
+    );
+    expect(tester.takeException(), isNull);
+    // The failure band under the seen cards names the source.
+    await _tap(tester, 'Playlist');
+    await tester.scrollUntilVisible(
+      find.text('Thử lại'),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(find.textContaining(name.trim()), findsWidgets);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('the songs chip plays the rows on screen', (tester) async {
