@@ -367,6 +367,25 @@ void main() {
     await w.end();
   });
 
+  testWidgets('a chip that times out out of sight keeps late ones last', (
+    tester,
+  ) async {
+    final w = World(tester, ['a', 'b'], library: []);
+    await w.open();
+    await w.answer('a', page(filters: ['track'], albums: ['al']));
+    await w.answer('b', page(filters: ['track'], albums: ['al']));
+    w.search.select(ResultKind.songs);
+    await w.wait();
+    await w.answer('b/track', page(songs: ['9']));
+    w.search.select(null);
+    await w.wait(const Duration(seconds: 6));
+    await w.answer('a/track', page(songs: ['8']));
+    w.search.select(ResultKind.songs);
+    await w.wait();
+    expect(w.rows(), ['b:9', 'a:8']);
+    await w.end();
+  });
+
   testWidgets('a new query cancels the old runs and takes none of them', (
     tester,
   ) async {

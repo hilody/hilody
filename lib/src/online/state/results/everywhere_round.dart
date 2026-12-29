@@ -18,6 +18,10 @@ class EverywhereRound {
   final visible = <ResultKind, List<HitKey>>{};
 
   bool locked = false;
+
+  /// A build has written [order] since the lock: nothing to redo while the
+  /// chip is not shown.
+  bool committed = false;
   Duration _left = everywhereWait;
   Timer? _timer;
   DateTime? _since;
@@ -48,6 +52,7 @@ class EverywhereRound {
   void restart() {
     stop();
     locked = false;
+    committed = false;
     _left = everywhereWait;
   }
 }

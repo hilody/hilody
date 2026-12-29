@@ -47,6 +47,14 @@ final class PluginPlace extends SearchPlace {
 
   @override
   String encode() => 'plugin:$installId';
+
+  // Every row of a mixed list is looked up by its place: no string built.
+  @override
+  bool operator ==(Object other) =>
+      other is PluginPlace && other.installId == installId;
+
+  @override
+  int get hashCode => installId.hashCode;
 }
 
 /// One cloud account.
@@ -57,6 +65,13 @@ final class CloudPlace extends SearchPlace {
 
   @override
   String encode() => 'cloud:$accountUid';
+
+  @override
+  bool operator ==(Object other) =>
+      other is CloudPlace && other.accountUid == accountUid;
+
+  @override
+  int get hashCode => accountUid.hashCode;
 }
 
 /// The place to use for the [stored] one: a source that can play now is

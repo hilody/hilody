@@ -203,6 +203,8 @@ class EverywhereSearch extends Notifier<EverywhereView> {
     var parts = <ResultKind, List<SearchHit?>>{};
     var answers = <ResultKind, List<PlaceHits>>{};
     for (final MapEntry(key: chip, value: round) in _rounds.entries) {
+      // "Tất cả" is always built: it says which chips are dimmed.
+      if (chip != null && chip != _kind && round.committed) continue;
       final rows = <ResultKind, List<SearchHit?>>{};
       final asked = <ResultKind, List<PlaceHits>>{};
       var locked = true;
@@ -232,6 +234,7 @@ class EverywhereSearch extends Notifier<EverywhereView> {
         locked = locked && list.locked;
       }
       locked ? round.lock() : round.run(_schedule);
+      round.committed = locked;
       if (chip == _kind) {
         parts = rows;
         answers = asked;
