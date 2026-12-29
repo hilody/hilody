@@ -332,7 +332,10 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   affected albums via `runLibraryPasses` (`albumResolvePass`). A range page
   fetches up to 4 missing embedded pictures (8 MiB or less each) at once before
   the covers are made in order, and logs its count and seconds at INFO (not
-  printed in release) and the songs a source error skipped at WARNING; writes verify
+  printed in release) and the songs a source error skipped at WARNING. A read
+  that times out or gets no answer (`unreachable` without a status) costs only
+  its song until the next pass; 3 in a row end the pass as a lost connection and
+  nothing more is sent. Writes verify
   visibility/locator/revision in tx; transient errors stay pending (wrap cursor),
   permanent record pass version; `coverMissesProvider` triggers
   `recoverEvictedCloudCovers` (asks the traits of each account's source: resets

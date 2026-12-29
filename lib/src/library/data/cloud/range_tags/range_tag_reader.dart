@@ -24,6 +24,12 @@ bool fileScoped(SourceError error) =>
     error.statusCode == 403 ||
     serverError(error);
 
+/// A request that got no answer: one is bad luck, several in a row are the
+/// connection.
+bool unanswered(SourceError error) =>
+    error.kind == SourceErrorKind.timeout ||
+    (error.kind == SourceErrorKind.unreachable && error.statusCode == null);
+
 enum RangeTagFailure implements Exception {
   budget,
   malformed,
@@ -41,20 +47,47 @@ typedef RangeTags<T> = ({
 typedef DecodeTags<T> = Future<Map<String, T>> Function(List<String> paths);
 
 final class RangeTagReader<T> {
-  const RangeTagReader(
-    this.source,
-    this.cache,
-    this.uid,
-    this.decode, {
-    this.covers,
-  });
+  RangeTagReader(this.source, this.cache, this.uid, this.decode, {this.covers});
   final StorageProvider source;
   final Directory cache;
   final String uid;
   final DecodeTags<T> decode;
   final FolderCoverPass? covers;
 
+  static const _unansweredLimit = 3;
+  int _unanswered = 0;
+
+  /// What ended the pass: nothing more is sent after it.
+  SourceError? _fatal;
+
+  Future<R> _send<R>(Future<R> Function() request) async {
+    if (_fatal case final error?) throw error;
+    try {
+      final result = await request();
+      _unanswered = 0;
+      return result;
+    } on SourceError catch (e) {
+      if (_fatal case final first?) throw first;
+      if (unanswered(e)) {
+        if (++_unanswered >= _unansweredLimit) _fatal = e;
+      } else if (!fileScoped(e)) {
+        _fatal = e;
+      }
+      rethrow;
+    }
+  }
+
+  /// Whether [error] costs one file and leaves the pass running.
+  bool _perFile(SourceError error) =>
+      _fatal == null && (fileScoped(error) || unanswered(error));
+
   Future<Uint8List> _read(
+    RemoteEntry entry,
+    TagRange range,
+    CancelToken cancel,
+  ) => _send(() => _openAndRead(entry, range, cancel));
+
+  Future<Uint8List> _openAndRead(
     RemoteEntry entry,
     TagRange range,
     CancelToken cancel,
@@ -203,7 +236,7 @@ final class RangeTagReader<T> {
         } catch (e, st) {
           if (e is RangeTagFailure ||
               e is FormatException ||
-              (e is SourceError && fileScoped(e))) {
+              (e is SourceError && _perFile(e))) {
             fetched[entry.locator] = (e, st);
           } else {
             fatal ??= (e, st);
@@ -213,6 +246,7 @@ final class RangeTagReader<T> {
     }
 
     await Future.wait(List.generate(_pictureWorkers, (_) => worker()));
+    if (_fatal case final error?) throw error;
     if (fatal case (final error, final trace)?) {
       Error.throwWithStackTrace(error, trace);
     }
@@ -263,7 +297,7 @@ final class RangeTagReader<T> {
               return (entry: entry, file: result.file, picture: result.picture);
             } on SourceError catch (e) {
               // Keep the strict single-file API for direct range validation.
-              if (!fileScoped(e) ||
+              if (!_perFile(e) ||
                   (entries.length == 1 && !isolateSingleFailure)) {
                 rethrow;
               }
@@ -307,7 +341,13 @@ final class RangeTagReader<T> {
               );
             }
             await covers?.visit(
-              source,
+              (locator) => _send(() async {
+                final result = await source.fetchCover(locator, cancel: cancel);
+                return switch (result) {
+                  Ok(:final value) => value,
+                  Err(:final error) => throw error,
+                };
+              }),
               item.entry,
               item.file,
               picture,
@@ -317,7 +357,7 @@ final class RangeTagReader<T> {
           } on FolderCoverSkipped {
             failures[key] = RangeTagFailure.source;
           } on SourceError catch (e) {
-            if (!fileScoped(e)) rethrow;
+            if (!_perFile(e)) rethrow;
             recordFailure(key, e);
           } on FormatException {
             failures[key] = RangeTagFailure.malformed;

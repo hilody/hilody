@@ -6,6 +6,9 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 import '../../../domain/cloud/range_tags/tag_budget.dart';
 import '../cloud_sidecars.dart';
 
+/// The source's picture of a file. Throws [SourceError].
+typedef FetchCover = Future<Uint8List?> Function(String locator);
+
 typedef ExtractFolderCover = Future<String?> Function(
   String path, {
   required bool sidecars,
@@ -75,7 +78,7 @@ final class FolderCoverPass {
   }
 
   Future<void> visit(
-    StorageProvider source,
+    FetchCover source,
     RemoteEntry track,
     File file,
     EmbeddedPicture? picture,
@@ -161,7 +164,7 @@ final class FolderCoverPass {
   }
 
   Future<String?> _extractSidecar(
-    StorageProvider source,
+    FetchCover source,
     RemoteEntry track,
     File file,
     CancelToken cancel,
@@ -187,7 +190,7 @@ final class FolderCoverPass {
   }
 
   Future<bool> _downloadSidecar(
-    StorageProvider source,
+    FetchCover fetch,
     RemoteEntry sidecar,
     File file,
     CancelToken cancel,
@@ -195,29 +198,28 @@ final class FolderCoverPass {
     if (_failedSidecars.contains(sidecar.locator)) {
       throw const FolderCoverSkipped();
     }
-    final result = await source.fetchCover(sidecar.locator, cancel: cancel);
-    switch (result) {
-      case Ok(:final value):
-        if (value != null && value.length <= limit) {
-          final ext = fileExtensionOf(sidecar.locator);
-          if (!const {'jpg', 'jpeg', 'png'}.contains(ext)) {
-            throw const FormatException();
-          }
-          await File('${file.parent.path}/cover.$ext').writeAsBytes(value);
-          return true;
-        }
-        return false;
-      case Err(:final error):
-        if (error.kind != SourceErrorKind.notFound) {
-          final status = error.statusCode;
-          if (error.kind == SourceErrorKind.protocol ||
-              status == 403 ||
-              (status != null && status >= 500 && status < 600)) {
-            _failedSidecars.add(sidecar.locator);
-          }
-          throw error;
-        }
-        return false;
+    final Uint8List? value;
+    try {
+      value = await fetch(sidecar.locator);
+    } on SourceError catch (e) {
+      if (e.kind == SourceErrorKind.notFound) return false;
+      final status = e.statusCode;
+      // Not asked again for the other songs of its folder in this pass.
+      if (e.kind == SourceErrorKind.protocol ||
+          e.kind == SourceErrorKind.timeout ||
+          (e.kind == SourceErrorKind.unreachable && status == null) ||
+          status == 403 ||
+          (status != null && status >= 500 && status < 600)) {
+        _failedSidecars.add(sidecar.locator);
+      }
+      rethrow;
     }
+    if (value == null || value.length > limit) return false;
+    final ext = fileExtensionOf(sidecar.locator);
+    if (!const {'jpg', 'jpeg', 'png'}.contains(ext)) {
+      throw const FormatException();
+    }
+    await File('${file.parent.path}/cover.$ext').writeAsBytes(value);
+    return true;
   }
 }

@@ -171,6 +171,24 @@ void main() {
     cleaned();
   });
 
+  test('three pictures in a row without an answer end the pass', () async {
+    final source = Pictures({for (var i = 0; i < 8; i++) 'A/$i.flac': i});
+    for (var i = 0; i < 3; i++) {
+      source.errors['A/$i.flac'] = const SourceError(SourceErrorKind.timeout);
+    }
+    final reading = read(source);
+    final failed = expectLater(reading, throwsA(isA<SourceError>()));
+    await until(() => source.waiting.length == 4);
+    for (var i = 0; i < 3; i++) {
+      source.waiting.remove('A/$i.flac')!.complete();
+      await pumpEventQueue();
+    }
+    await source.answer([3]);
+    await failed;
+    expect(source.reads, hasLength(6), reason: 'none after the third');
+    cleaned();
+  });
+
   test('a failure of the source ends every read before the files go', () async {
     final source = Pictures({for (var i = 0; i < 8; i++) 'A/$i.flac': i})
       ..errors['A/0.flac'] = const SourceError(SourceErrorKind.rateLimited);
