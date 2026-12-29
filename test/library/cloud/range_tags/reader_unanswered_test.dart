@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/data/cloud/range_tags/range_tag_reader.dart';
 import 'package:hilody_source_api/hilody_source_api.dart';
+import 'package:logging/logging.dart';
 
 import '../../../support/async_settle.dart';
 
@@ -176,6 +177,21 @@ void main() {
     await failed;
     // The five other heads were out already; none of their tails is asked.
     expect(source.sent, hasLength(8));
+  });
+
+  test('a pass stopped for want of answers says so in the log', () async {
+    final warnings = <String>[];
+    final sub = Logger.root.onRecord
+        .where((r) => r.level == Level.WARNING)
+        .listen((r) => warnings.add(r.message));
+    addTearDown(sub.cancel);
+    final reading = read(8);
+    final failed = expectLater(reading, throwsA(same(lost)));
+    await answer(reading, {0: timeout, 1: timeout, 2: lost});
+    await failed;
+    expect(warnings, [
+      'tag pass stopped: 3 requests unanswered over 20 s, last unreachable',
+    ]);
   });
 
   test('the end of the pass cancels the reads still out', () async {
