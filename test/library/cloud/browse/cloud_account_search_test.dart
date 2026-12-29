@@ -371,6 +371,8 @@ void main() {
             relPath: 'Pop/Quen.mp3',
             title: 'Quen',
             titleSearch: const Value('quen'),
+            // Outside the Library: only a listed folder shows it.
+            status: const Value(TrackStatus.hidden),
             inLibrary: const Value(0),
             addedAt: 1,
             updatedAt: 1,
