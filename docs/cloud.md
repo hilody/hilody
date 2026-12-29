@@ -340,7 +340,16 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   affected albums via `runLibraryPasses` (`albumResolvePass`). A range page
   fetches up to 4 missing embedded pictures (8 MiB or less each) at once before
   the covers are made in order, and logs its count and seconds at INFO (not
-  printed in release) and the songs a source error skipped at WARNING; writes verify
+  printed in release) and the songs a source error skipped at WARNING. A read
+  that times out or gets no answer (`unreachable` without a status) costs only
+  its song until the next pass. The pass ends as a lost connection, and nothing
+  more is sent, after at least 3 in a row over at least 20 s, or 48 in a row
+  (one stall fails many reads together); any answer, a refusal too, starts the
+  count again. After such an end the next pass starts at the following page and
+  wraps. For a `ThumbnailProvider` a picture not read with the
+  tags is not downloaded: `fetchCover` of the song stands for it (the file is
+  read when the source has none) and the row is left at `cloudCoverDeferred`,
+  never over a picture it already shows. Writes verify
   visibility/locator/revision in tx; transient errors stay pending (wrap cursor),
   permanent record pass version; `coverMissesProvider` triggers
   `recoverEvictedCloudCovers` (asks the traits of each account's source: resets
@@ -527,7 +536,10 @@ For a source with `CloudSourceTraits.loginInKeyring`; Subsonic and WebDAV keep
   stored as `cover_key` (`CloudSidecarCoverImport.loadListed`). `tracks.cover_scan_version`
   remembers the answer, "none" too: `cloudThumbnailBeforePass` while the file's
   cover pass is due (a picture in the file then replaces it),
-  `cloudThumbnailAsked` after. A source without the mark is never asked about a
+  `cloudThumbnailAsked` after, `cloudCoverDeferred` while the picture in the
+  file waits for the song to be played: `CloudPlayTouch` then fetches it once at
+  scan priority (`fetchDeferredCover`), cancels it when another song starts and
+  tries again at the next play after a failure. A source without the mark is never asked about a
   song there: a WebDAV `fetchCover` of a song reads the whole file.
   After each sync pass, Library songs that were read and have no picture are
   asked too, one at a time and at most `maxListedCoversPerPass` a pass

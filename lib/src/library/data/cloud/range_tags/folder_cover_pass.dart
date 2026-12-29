@@ -6,6 +6,9 @@ import 'package:hilody_source_api/hilody_source_api.dart';
 import '../../../domain/cloud/range_tags/tag_budget.dart';
 import '../cloud_sidecars.dart';
 
+/// The source's picture of a file. Throws [SourceError].
+typedef FetchCover = Future<Uint8List?> Function(String locator);
+
 typedef ExtractFolderCover = Future<String?> Function(
   String path, {
   required bool sidecars,
@@ -60,6 +63,11 @@ final class FolderCoverPass {
   final _bySignature = <String, Map<String, String?>>{};
   final _sidecarKeys = <String, String?>{};
   final _failedSidecars = <String>{};
+  final _smallKeys = <String>{};
+  final _smallTracks = <String>{};
+
+  /// Whether the picture inside [locator] was passed over for the small one.
+  bool isSmall(String locator) => _smallTracks.contains(locator);
 
   String? coverFor(String locator) => trackKeys.containsKey(locator)
       ? trackKeys[locator]
@@ -74,13 +82,31 @@ final class FolderCoverPass {
         !(_bySignature[folder]?.containsKey(picture.signature) ?? false);
   }
 
+  /// With [small], a picture not whole in [file] is not downloaded: the
+  /// source's small picture stands for it, when it has one.
   Future<void> visit(
-    StorageProvider source,
+    FetchCover source,
+    RemoteEntry track,
+    File file,
+    EmbeddedPicture? picture,
+    Future<Uint8List> Function(TagRange) read,
+    CancelToken cancel, {
+    FetchCover? small,
+  }) async {
+    await _visit(source, track, file, picture, read, cancel, small);
+    if (picture != null && _smallKeys.contains(coverFor(track.locator))) {
+      _smallTracks.add(track.locator);
+    }
+  }
+
+  Future<void> _visit(
+    FetchCover source,
     RemoteEntry track,
     File file,
     EmbeddedPicture? picture,
     Future<Uint8List> Function(TagRange) read,
     CancelToken cancel,
+    FetchCover? small,
   ) async {
     final folder = folderKeyOf(track.locator);
     final hasFolder = keys.containsKey(folder);
@@ -102,7 +128,8 @@ final class FolderCoverPass {
         trackKeys[track.locator] = known[sig];
         return;
       }
-      if (picture.totalLength <= 0 || picture.totalLength > limit) {
+      if (picture.totalLength <= 0 ||
+          picture.totalLength > limit && small == null) {
         if (_folderSignatures[folder] != null) {
           final sidecarKey = await _extractSidecar(source, track, file, cancel);
           if (sidecarKey != null) {
@@ -111,7 +138,14 @@ final class FolderCoverPass {
         }
         return;
       }
-      final key = await _extractEmbedded(file, picture, read, cancel);
+      final key = await _extractEmbedded(
+        track.locator,
+        file,
+        picture,
+        read,
+        cancel,
+        small,
+      );
       final resolved =
           key ??
           (_folderSignatures[folder] != null
@@ -126,8 +160,16 @@ final class FolderCoverPass {
     // Embedded picture first (matches local cover order, even when a folder
     // sidecar exists). Never extract embedded art from an unfetched gap.
     if (picture != null) {
-      if (picture.totalLength > 0 && picture.totalLength <= limit) {
-        final key = await _extractEmbedded(file, picture, read, cancel);
+      if (picture.totalLength > 0 &&
+          (picture.totalLength <= limit || small != null)) {
+        final key = await _extractEmbedded(
+          track.locator,
+          file,
+          picture,
+          read,
+          cancel,
+          small,
+        );
         if (key != null) {
           keys[folder] = key;
           _folderSignatures[folder] = sig;
@@ -150,18 +192,37 @@ final class FolderCoverPass {
   }
 
   Future<String?> _extractEmbedded(
+    String locator,
     File file,
     EmbeddedPicture picture,
     Future<Uint8List> Function(TagRange) read,
     CancelToken cancel,
+    FetchCover? small,
   ) async {
+    if (small != null && picture.gaps.isNotEmpty) {
+      final bytes = await small(locator);
+      if (cancel.isCancelled) {
+        throw const SourceError(SourceErrorKind.cancelled);
+      }
+      if (bytes != null) {
+        // Its own folder: the sidecars of the other files must not see it.
+        final dir = await file.parent.createTemp('small-');
+        await File('${dir.path}/cover.jpg').writeAsBytes(bytes);
+        final key = await _extractBeside(dir);
+        if (key != null) {
+          _smallKeys.add(key);
+          return key;
+        }
+      }
+      if (picture.totalLength > limit) return null;
+    }
     await fillPictureGaps(file, picture, read);
     if (cancel.isCancelled) throw const SourceError(SourceErrorKind.cancelled);
     return extract(file.path, sidecars: false);
   }
 
   Future<String?> _extractSidecar(
-    StorageProvider source,
+    FetchCover source,
     RemoteEntry track,
     File file,
     CancelToken cancel,
@@ -177,17 +238,22 @@ final class FolderCoverPass {
       return null;
     }
     if (cancel.isCancelled) throw const SourceError(SourceErrorKind.cancelled);
-    // An empty .dff placeholder (no tags in native cover extraction) lets
-    // sidecar extraction run without reading any zero-filled audio mirror.
-    final placeholder = await File('${file.parent.path}/__hilody_sidecar__.dff')
-        .create();
-    final key = await extract(placeholder.path, sidecars: true);
+    final key = await _extractBeside(file.parent);
     _sidecarKeys[sidecar.locator] = key;
     return key;
   }
 
+  /// The cover of the picture file in [dir].
+  Future<String?> _extractBeside(Directory dir) async {
+    // An empty .dff placeholder (no tags in native cover extraction) lets
+    // sidecar extraction run without reading any zero-filled audio mirror.
+    final placeholder = await File('${dir.path}/__hilody_sidecar__.dff')
+        .create();
+    return extract(placeholder.path, sidecars: true);
+  }
+
   Future<bool> _downloadSidecar(
-    StorageProvider source,
+    FetchCover fetch,
     RemoteEntry sidecar,
     File file,
     CancelToken cancel,
@@ -195,29 +261,28 @@ final class FolderCoverPass {
     if (_failedSidecars.contains(sidecar.locator)) {
       throw const FolderCoverSkipped();
     }
-    final result = await source.fetchCover(sidecar.locator, cancel: cancel);
-    switch (result) {
-      case Ok(:final value):
-        if (value != null && value.length <= limit) {
-          final ext = fileExtensionOf(sidecar.locator);
-          if (!const {'jpg', 'jpeg', 'png'}.contains(ext)) {
-            throw const FormatException();
-          }
-          await File('${file.parent.path}/cover.$ext').writeAsBytes(value);
-          return true;
-        }
-        return false;
-      case Err(:final error):
-        if (error.kind != SourceErrorKind.notFound) {
-          final status = error.statusCode;
-          if (error.kind == SourceErrorKind.protocol ||
-              status == 403 ||
-              (status != null && status >= 500 && status < 600)) {
-            _failedSidecars.add(sidecar.locator);
-          }
-          throw error;
-        }
-        return false;
+    final Uint8List? value;
+    try {
+      value = await fetch(sidecar.locator);
+    } on SourceError catch (e) {
+      if (e.kind == SourceErrorKind.notFound) return false;
+      final status = e.statusCode;
+      // Not asked again for the other songs of its folder in this pass.
+      if (e.kind == SourceErrorKind.protocol ||
+          e.kind == SourceErrorKind.timeout ||
+          (e.kind == SourceErrorKind.unreachable && status == null) ||
+          status == 403 ||
+          (status != null && status >= 500 && status < 600)) {
+        _failedSidecars.add(sidecar.locator);
+      }
+      rethrow;
     }
+    if (value == null || value.length > limit) return false;
+    final ext = fileExtensionOf(sidecar.locator);
+    if (!const {'jpg', 'jpeg', 'png'}.contains(ext)) {
+      throw const FormatException();
+    }
+    await File('${file.parent.path}/cover.$ext').writeAsBytes(value);
+    return true;
   }
 }

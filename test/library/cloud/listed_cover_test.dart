@@ -32,6 +32,29 @@ import 'fixture.dart';
 /// A source that holds a small picture of a file.
 class _Thumbs extends _Files implements ThumbnailProvider {}
 
+/// One whose files can be read in parts, and are never answered.
+class _Ranged extends _Thumbs implements RangeReadProvider {
+  final reads = <String>[];
+
+  @override
+  Future<ScanCapabilities> capabilities(
+    CancelToken cancel, {
+    ScanCapabilities? stored,
+  }) async => caps;
+
+  @override
+  Future<Result<SourceStreamResponse, SourceError>> openRange(
+    String locator, {
+    required int start,
+    int? endInclusive,
+    SourcePriority priority = SourcePriority.playback,
+    required CancelToken cancel,
+  }) async {
+    reads.add(locator);
+    return const Err(SourceError(SourceErrorKind.unreachable));
+  }
+}
+
 /// Records every `fetchCover`. On its own it is a source like WebDAV, whose
 /// `fetchCover` of a song reads the whole file.
 class _Files extends Fixture {
@@ -42,6 +65,7 @@ class _Files extends Fixture {
   @override
   Future<Result<Uint8List?, SourceError>> fetchCover(
     String locator, {
+    SourcePriority priority = SourcePriority.interactive,
     required CancelToken cancel,
   }) async {
     asked.add(locator);
@@ -193,6 +217,19 @@ void main() {
     expect(f.asked, hasLength(maxListedCoversPerPass));
     await coverPass();
     expect(f.asked, hasLength(maxListedCoversPerPass + 1));
+  });
+
+  test('playing a song with only the small picture reads its file', () async {
+    final ranged = _Ranged();
+    await start(ranged);
+    await readSong();
+    await f.db.customStatement(
+      'UPDATE tracks SET size_bytes=250000, cover_scan_version=?',
+      [cloudCoverDeferred],
+    );
+    await play(TrackId((await row()).id), 1);
+    await until(() => ranged.reads.isNotEmpty, what: 'a read of the file');
+    expect(ranged.reads.first, 'song.mp3');
   });
 
   test('a rate limit ends the covers of a browse', () async {
