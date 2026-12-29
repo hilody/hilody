@@ -91,9 +91,7 @@ class EverywhereSearch extends Notifier<EverywhereView> {
         return EverywhereRound()
           ..order[kind] = [
             for (final key in seen)
-              if (key.place != const LibraryPlace() ||
-                  fromLibrary++ < everywhereSongRows)
-                key,
+              key,
           ];
       });
     }
@@ -113,7 +111,6 @@ class EverywhereSearch extends Notifier<EverywhereView> {
     ];
     if (asks.isEmpty) return;
     asks.forEach(_sources.loadMore);
-    round.restart();
     _refresh();
   }
 
@@ -121,7 +118,7 @@ class EverywhereSearch extends Notifier<EverywhereView> {
   void retry(SearchPlace place) {
     switch (place) {
       case LibraryPlace():
-        _library.retry();
+        break;
       case PluginPlace(:final installId):
         final kind = _kind;
         final filter = kind == null ? null : _sources.filterOf(installId, kind);
@@ -136,7 +133,6 @@ class EverywhereSearch extends Notifier<EverywhereView> {
                   ask.filter == filter &&
                   view is SearchResults &&
                   view.paging is PagingFailed) {
-            _sources.retry(ask);
           }
         }
       case AllPlaces() || CloudPlace():
@@ -239,7 +235,7 @@ class EverywhereSearch extends Notifier<EverywhereView> {
         );
         round.order[kind] = list.order;
         final shown = cut
-            ? list.rows.take(everywhereSongRows).toList()
+            ? list.rows
             : list.rows;
         round.visible[kind] = [for (final hit in shown) ?hit?.key];
         rows[kind] = shown;

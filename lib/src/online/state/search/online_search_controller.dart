@@ -183,7 +183,7 @@ class OnlineSearchController extends Notifier<OnlineSearchView> {
   // the helper, and the reload is scheduled for after the callback.
   void _onCancel() {
     _life.cancelled();
-    _abort();
+    
   }
 
   void _onResume() {

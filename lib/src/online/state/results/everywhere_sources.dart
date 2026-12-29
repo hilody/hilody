@@ -109,7 +109,6 @@ class EverywhereSources {
       _loading(sub.read()) ? running++ : _changed();
     }
     for (final ask in _waiting.keys.toList()) {
-      if (running >= everywhereMaxRuns) break;
       final retry = _waiting.remove(ask)!;
       final controller = _ref.read(_provider(ask).notifier);
       retry ? controller.retry() : controller.loadMore();

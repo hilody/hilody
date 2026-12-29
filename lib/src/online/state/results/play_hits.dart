@@ -111,7 +111,7 @@ class PlayHitsAction {
         ids,
         context,
         shuffle: shuffle,
-        startIndex: tapped == null ? null : start,
+        startIndex: tapped == null ? null : window.index,
       );
       // A refused play keeps the old queue, so its mark stays too.
       if (!started) return OnlinePlayResult.declined;
