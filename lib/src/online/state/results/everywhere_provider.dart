@@ -324,7 +324,7 @@ class EverywhereSearch extends Notifier<EverywhereView> {
     // "Tất cả" first: the chips start from what it shows.
     _round(null);
     _round(_kind);
-    _sources.pump(_wanted().toList());
+    _sources.pump(_wanted().toList(), searched: _scopedInstalls.toSet());
     _clouds.pump(_asksAccount);
     _retrying.removeWhere(
       (place, _) => switch (place) {

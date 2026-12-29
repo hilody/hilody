@@ -387,6 +387,49 @@ void main() {
     await w.end();
   });
 
+  testWidgets('an account chosen while others hang is asked at once', (
+    tester,
+  ) async {
+    final w = World(
+      tester,
+      [],
+      clouds: [for (var i = 0; i < 4; i++) cloudAccount('c$i')],
+    );
+    await w.open();
+    expect(w.cloudAsked, ['c0', 'c1', 'c2']);
+    await w.answerCloud('c0', libraryAnswer('c0', ['1']));
+    expect(w.cloudAsked, ['c0', 'c1', 'c2', 'c3']);
+    final settings = w.container.read(settingsStoreProvider);
+    await settings.write('search.place', 'cloud:c3');
+    await w.wait();
+    expect(w.cloudRunning, ['c3']);
+    // The answer that was there is kept.
+    await settings.write('search.place', 'cloud:c0');
+    await w.wait();
+    expect(w.rows(), ['c0:1']);
+    expect(w.cloudAsked, hasLength(4));
+    await w.end();
+  });
+
+  testWidgets('a pinned source does not wait behind unpinned ones', (
+    tester,
+  ) async {
+    final ids = [for (var i = 0; i <= everywhereMaxRuns; i++) 's$i'];
+    final w = World(tester, ids);
+    final settings = w.container.read(settingsStoreProvider);
+    await settings.write('online.sources', {
+      'used': <String, int>{},
+      'pins': [ids.last],
+    });
+    await w.open();
+    expect(w.asked, isNot(contains('q/${ids.last}')));
+    await settings.write('search.scope', 'pinned');
+    await w.wait();
+    expect(w.asked.last, 'q/${ids.last}');
+    expect(w.runner.cancelled, hasLength(everywhereMaxRuns));
+    await w.end();
+  });
+
   testWidgets('sent again, the lists get a new order from the answers there '
       'are', (tester) async {
     final w = World(tester, ['a', 'b'], library: [1]);

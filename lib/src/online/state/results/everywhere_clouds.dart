@@ -173,8 +173,15 @@ class EverywhereClouds {
   void ask(String uid) => _waiting.add(uid);
 
   /// Starts what may start: first the [wanted] accounts not yet asked, then
-  /// the waiting pages and retries.
+  /// the waiting pages and retries. A run of an account no longer wanted is
+  /// cancelled and frees its turn; what was answered stays.
   void pump(bool Function(String uid) wanted) {
+    _waiting.removeWhere((uid) => !wanted(uid));
+    _open.removeWhere((uid, sub) {
+      if (wanted(uid) || !_loading(sub.read())) return false;
+      sub.close();
+      return true;
+    });
     var running = _open.keys
         .where((uid) => _isLibrary(uid) && _loading(_view(uid)))
         .length;
