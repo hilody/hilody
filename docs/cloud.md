@@ -731,7 +731,12 @@ Code: `hilody-cloud/packages/hilody_source_api/lib/src/cloud/browse/`,
   only and asked nothing; `folderListedProvider` shares the folders listed with
   the Cloud page. Locked source or removed account: idle.
   `cloudAccountCoverProvider` draws such a row (`CloudCover.anyAccount`), in the
-  same `browseCoverCacheProvider`.
+  same `browseCoverCacheProvider`. Off screen the run under way is cancelled and
+  asked again on return, as is a refused sign-in renewed meanwhile. An edited
+  account gets a new `cloudAccountRunnerProvider`, so its results and pictures
+  are read again. Before a song is played from the search,
+  `keepViewedCloudAccount` saves the viewed account when none was chosen, or the
+  Cloud page would move to the account used last.
 - **Controllers, lifetimes, caches:** page, detail (`cloudAlbumDetailProvider`,
   `cloudArtistDetailProvider`, `cloudPlaylistDetailProvider`), folder, cover
   (`cloudBrowseCoverProvider`, `cloudLocalCoverKeyProvider` via

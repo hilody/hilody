@@ -357,9 +357,10 @@ trio). Readers always use stored columns and never recompute keys. Changing
   - `TrackLookupQuery` (`trackLookupProvider`): `visibleOf`/`playableOf` in
     900-id chunks (under SQLite's 999 limit).
 - **Search screen places (`screens/search/`):** with a source that can play
-  (`playingSourcesProvider`), the field ends in a button naming the place
+  (`playingSourcesProvider`) or a cloud account to search
+  (`searchCloudAccountsProvider`), the field ends in a button naming the place
   searched; its sheet lists "Tất cả", the library and those sources. Without
-  one the screen is the library search alone. The choice is `search.place`
+  either the screen is the library search alone. The choice is `search.place`
   (`SearchPlace`, `online/`), "Tất cả" until one is chosen; a stored place that
   cannot be used now is the library and stays stored. The library is searched
   as the user types. A source gets a text only on Enter, a tap on the "Tìm …"
@@ -376,7 +377,8 @@ trio). Readers always use stored columns and never recompute keys. Changing
   that failed or found nothing. The card shows once the answers are in; a
   source asked again keeps its line with a spinner, and a change of the card
   under a scrolled list moves no row. A filter or a next page that failed is a
-  strip under the list, "Có kết quả" or not. A part with nothing yet keeps grey
+  strip under the list, "Có kết quả" or not (a cloud account that must sign in
+  again has no retry there). A part with nothing yet keeps grey
   rows while a source is still asked. A source locked meanwhile leaves the
   list. A library kind cut at 200 says how many match. The "Tìm …" row stays
   above the library's chips. Offline with no library result, and nothing

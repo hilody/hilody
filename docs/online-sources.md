@@ -282,11 +282,14 @@ tiles, top result, menus).
   change (`ConfigWatch`).
   Cloud accounts follow the sources, one place each (`CloudPlace(uid)`), only
   for a source that is registered and not locked
+  and only while `pluginStreamingUnlockedProvider` holds
   (`searchCloudAccountsProvider`); see `docs/cloud.md`. They take no turn of a
   source: of the library accounts at most `everywhereMaxCloudRuns` (3) ask their
   servers at once, folder accounts start at once. Only songs have next pages. A
-  source of folders gives songs only, and a song found on the device asks no
-  picture of the server. The ⋮ of an album card is absent there.
+  source of folders gives songs only. A song found on the device has
+  `listedCover` off, so neither its row, its menu nor writing it asks the server
+  for a picture; playing it does what playing it on the Cloud page does. A failed
+  next page is a strip under the list. The ⋮ of an album card is absent there.
 - **Leave gate (`OnlineSourceGate`, `leaveOnlinePage`):** sub-pages leave
   post-frame (`OnlineLeaveAfterFrame`) if removed, Free-locked, or params
   invalid once `onlinePageCanLeave` holds (visible, top route of enclosing
