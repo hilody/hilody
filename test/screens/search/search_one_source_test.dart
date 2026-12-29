@@ -313,7 +313,9 @@ void main() {
     });
   }
 
-  testWidgets('sent again, a new order starts at the top', (tester) async {
+  testWidgets('sent again, a list scrolled away stays where it is', (
+    tester,
+  ) async {
     final (h, runner) = await pumpSourceSearch(tester, place: 'all');
     runner.answer(
       youtube,
@@ -327,11 +329,12 @@ void main() {
     final position = tester.widget<CustomScrollView>(list).controller!;
     await tester.drag(list, const Offset(0, -200));
     await tester.pumpAndSettle();
-    expect(position.offset, greaterThan(0));
+    final offset = position.offset;
+    expect(offset, greaterThan(0));
 
     runner.answer(youtube, 'search', sourceAnswer());
     await _enter(h);
-    expect(position.offset, 0);
+    expect(position.offset, offset);
     await h.end();
   });
 

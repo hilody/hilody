@@ -190,7 +190,9 @@ class EverywhereRows {
   double _footer(BuildContext context, ResultKind kind, List<SearchHit?> hits) {
     final scaler = MediaQuery.textScalerOf(context);
     return math.max(
-      KGridCard.footerExtent(scaler, filled: kind == ResultKind.albums),
+      // A grey playlist is a filled card too, and the height must not change
+      // when the grey cards leave.
+      KGridCard.footerExtent(scaler, filled: kind != ResultKind.artists),
       // One card stands for all: a list of cards holds one kind.
       onlineCardFooterExtent(scaler, [
         for (final hit in hits.whereType<SourceCardHit>().take(1)) hit.card,
