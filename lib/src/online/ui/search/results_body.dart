@@ -4,42 +4,46 @@ import 'package:material_ui/material_ui.dart';
 import '../../../library/ui/selection/selection_inset.dart';
 import '../../domain/contract/online_card.dart';
 import '../../domain/contract/online_page.dart';
+import '../../domain/results/chip_cards.dart';
+import '../../domain/results/result_kind.dart';
 import '../../state/search/online_search_controller.dart';
 import '../../state/search/online_search_state.dart';
 import '../../state/search/online_play.dart'
     show SearchListKey, playedIdsProvider;
 import '../../state/search/play_queue_cards.dart';
+import '../results/result_chip.dart';
+import '../results/results_chips.dart';
+import '../results/results_slivers.dart';
 import '../states/failure_style.dart';
 import '../states/first_page_states.dart';
 import '../states/near_end_listener.dart';
+import '../states/paged_play.dart';
 import 'config_watch.dart';
 import 'online_leave.dart';
 import 'play_feedback.dart';
 import 'results_heading.dart';
-import 'results_slivers.dart';
-import 'results_chips.dart';
 
-/// Scrolling body of the results page: the "Kết quả cho" heading, then the
-/// sections in the plugin's order, then the paging footer. Reaching the end
-/// of the rows asks for the next page.
+/// Scrolling body of the results page: the "Kết quả cho" heading, the chips,
+/// then the parts of "Tất cả" or the cards of the chosen chip. Reaching the
+/// end of a chip's cards asks for the next page.
 class ResultsBody extends ConsumerStatefulWidget {
   const ResultsBody({
     super.key,
     required this.searchKey,
     required this.sourceName,
     this.chip,
-    this.onChip,
+    required this.onChip,
   });
 
   final SearchKey searchKey;
   final String sourceName;
 
-  /// The chosen filter input; null = the unfiltered answer.
-  final String? chip;
+  /// The chosen chip; null = "Tất cả".
+  final ResultChip? chip;
 
-  /// Called with the input of a chip chosen here (a `›` of a cut list); the
-  /// owner of the chip state applies it. Null = chips are not offered.
-  final ValueChanged<String?>? onChip;
+  /// Called with a chip chosen here (the line of chips or a `›`); the owner
+  /// of the chip state applies it.
+  final ValueChanged<ResultChip?> onChip;
 
   @override
   ConsumerState<ResultsBody> createState() => _ResultsBodyState();
@@ -48,6 +52,9 @@ class ResultsBody extends ConsumerStatefulWidget {
 class _ResultsBodyState extends ConsumerState<ResultsBody> {
   List<OnlineCard> _queue = const [];
   final _scroll = ScrollController();
+
+  /// The filter of the chosen chip, as the last build read it.
+  String? _filter;
 
   @override
   void didUpdateWidget(ResultsBody old) {
@@ -70,7 +77,7 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
 
   /// The search of the chosen chip.
   NotifierProvider<OnlineSearchController, OnlineSearchView> get _provider =>
-      searchProviderFor(widget.searchKey, widget.chip);
+      searchProviderFor(widget.searchKey, _filter);
 
   void _play(OnlineCard card) {
     final index = indexOfCard(_queue, card);
@@ -87,6 +94,29 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
     );
   }
 
+  void _playAll() => playPagedAt(
+    context,
+    ref,
+    installId: widget.searchKey.installId,
+    listKey: SearchListKey(widget.searchKey),
+    page: null,
+    sourceName: widget.sourceName,
+    queue: _queue,
+    index: null,
+    mounted: () => mounted,
+  );
+
+  void _shuffle() => playPagedShuffle(
+    context,
+    ref,
+    installId: widget.searchKey.installId,
+    listKey: SearchListKey(widget.searchKey),
+    page: null,
+    sourceName: widget.sourceName,
+    queue: _queue,
+    mounted: () => mounted,
+  );
+
   void _retry() => ref.read(_provider.notifier).retry();
 
   bool _isGone(OnlineSearchView view) {
@@ -101,71 +131,118 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
 
   @override
   Widget build(BuildContext context) {
+    final chip = widget.chip;
+    final kind = chip?.kind;
+    // Watched whatever the chip is: the chips and the cards already seen come
+    // from the unfiltered answer, and stay while a chip loads or fails.
+    final unfiltered = ref.watch(onlineSourceSearchProvider(widget.searchKey));
+    final filter = _filter = chipFilter(chip, unfiltered);
     final view = ref.watch(_provider);
     // A plugin that is gone leaves the page, once it is the one on screen.
     if (_isGone(view)) return const OnlineLeaveAfterFrame();
-    // Chips come from the unfiltered answer, watched whatever the chip is so
-    // the row stays while a chip loads or fails.
-    final filters = ref.watch(
-      onlineSourceSearchProvider(widget.searchKey)
-          .select((v) => v is SearchResults ? v.filters : const <PageFilter>[]),
-    );
-    final chipInputs = {for (final f in filters) f.input};
-    final chipTitles = {for (final f in filters) f.input: f.title};
     // Keeps the "playing" mark alive for every row-less page too (a top
-    // card or a shelf plays without any song row listening).
+    // card plays without any song row listening).
     ref.watch(playedIdsProvider(SearchListKey(widget.searchKey)));
+    final seen = unfiltered is SearchResults ? unfiltered : null;
     final results = view is SearchResults ? view : null;
-    _queue = results == null
-        ? const []
-        : playQueueCards(searchShownSections(results.sections, chipInputs));
-    final heading = showsResultsHeading(view, chipChosen: widget.chip != null);
+    final cards = kind == null
+        ? const <OnlineCard>[]
+        : chipCards(kind, seen?.sections ?? const [], [
+            if (filter != null) ...?results?.sections,
+          ]);
+    _queue = playQueueCards(switch (chip) {
+      null => _overviewQueue(results),
+      (kind: null, input: _) => results?.sections ?? const [],
+      _ => [PageSection(layout: SectionLayout.list, cards: cards)],
+    });
+    final heading = showsChipHeading(chip, unfiltered, view);
+    // A kind the source has no filter for pages the general search, one page
+    // for each scroll of the user: its rows may never reach the end.
+    final byScroll = kind != null && filter == null;
     return ConfigWatch(
       installId: widget.searchKey.installId,
-      identity: (widget.searchKey, widget.chip),
+      identity: (widget.searchKey, filter),
       onFixed: () => ref.read(_provider.notifier).onConfigChanged(),
       // Ignored while a page loads or failed; pages that stop adding rows end
       // the paging.
       child: NearEndListener(
-        onNearEnd: () => ref.read(_provider.notifier).loadMore(),
+        stalled: byScroll,
+        onNearEnd: () {
+          // "Tất cả" shows a fixed cut of each kind: nothing to page.
+          if (chip != null) ref.read(_provider.notifier).loadMore();
+        },
         child: CustomScrollView(
           controller: _scroll,
+          // A short list must still take the scroll that asks for more.
+          physics: byScroll ? const AlwaysScrollableScrollPhysics() : null,
           slivers: [
             if (heading) resultsHeadingSliver(context, widget.searchKey.query),
-            if (heading && filters.isNotEmpty && widget.onChip != null)
+            if (heading && seen != null && resultChips(seen).isNotEmpty)
               SliverToBoxAdapter(
                 child: ResultsChips(
-                  filters: filters,
-                  chip: widget.chip,
+                  results: seen,
+                  chip: chip,
                   sourceName: widget.sourceName,
-                  onChip: widget.onChip!,
+                  onChip: widget.onChip,
                 ),
               ),
-            ...firstPageSlivers(
-              context,
-              view,
-              searchKey: widget.searchKey,
-              sourceName: widget.sourceName,
-              onRetry: _retry,
-              chipChosen: widget.chip != null,
-            ),
-            if (results != null) ...[
-              ...resultsSlivers(
+            ...switch (chip) {
+              null when results != null => [
+                ...overviewSlivers(
+                  context,
+                  results,
+                  searchKey: widget.searchKey,
+                  onPlay: _play,
+                  onKind: (k) => widget.onChip((kind: k, input: null)),
+                ),
+              ],
+              null => firstPageSlivers(
                 context,
-                results,
+                view,
                 searchKey: widget.searchKey,
                 sourceName: widget.sourceName,
-                chipInputs: chipInputs,
-                chipTitles: chipTitles,
-                onChip: widget.onChip,
+                onRetry: _retry,
+              ),
+              (kind: null, input: _) => ownFilterSlivers(
+                context,
+                view,
+                searchKey: widget.searchKey,
+                sourceName: widget.sourceName,
                 onPlay: _play,
                 onRetry: _retry,
               ),
+              _ => kindSlivers(
+                context,
+                view,
+                kind: kind!,
+                cards: cards,
+                filtered: filter != null,
+                searchKey: widget.searchKey,
+                sourceName: widget.sourceName,
+                onPlay: _play,
+                onPlayAll: _playAll,
+                onShuffle: _shuffle,
+                onRetry: _retry,
+              ),
+            },
+            if (results != null || cards.isNotEmpty)
               const SelectionInsetSliver(),
-            ],
           ],
         ),
       ),
     );
+  }
+
+  /// The queue of "Tất cả": the top result, then the songs listed under it.
+  List<PageSection> _overviewQueue(SearchResults? results) {
+    if (results == null) return const [];
+    final overview = resultOverview(results.sections);
+    return [
+      ...overview.top,
+      PageSection(
+        layout: SectionLayout.list,
+        cards: overview.parts[ResultKind.songs] ?? const [],
+      ),
+    ];
   }
 }

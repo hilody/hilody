@@ -23,13 +23,18 @@ double _y(WidgetTester tester, String text) =>
     tester.getTopLeft(find.text(text)).dy;
 
 void main() {
-  testWidgets('sections follow the plugin order', (tester) async {
+  testWidgets('parts follow the app order under the top result', (
+    tester,
+  ) async {
     await openResults(tester, resultsOf());
-    final top = _y(tester, 'Top result');
-    final list = _y(tester, 'Tracks');
-    final shelf = _y(tester, 'Playlists');
-    expect(top, lessThan(list));
-    expect(list, lessThan(shelf));
+    tester.view.physicalSize = const Size(412, 4000);
+    await tester.pumpAndSettle();
+    final order = [
+      for (final t in ['Top result', 'Bài hát', 'Album', 'Nghệ sĩ', 'Playlist'])
+        // The chip of the same name comes first in the tree.
+        tester.getTopLeft(find.text(t).last).dy,
+    ];
+    expect(order, [...order]..sort());
     expect(find.text('Blinding Lights'), findsOneWidget);
   });
 
@@ -47,16 +52,22 @@ void main() {
     expect(_headerTitle, findsNothing);
   });
 
-  testWidgets('every row of the list shows', (tester) async {
+  testWidgets('Tất cả lists five songs, their chip every row', (tester) async {
     await openResults(tester, resultsOf(rows: 19));
     tester.view.physicalSize = const Size(412, 4000);
     await tester.pumpAndSettle();
-    expect(find.byType(OnlineCardRow), findsNWidgets(19));
+    expect(find.byType(OnlineCardRow), findsNWidgets(5));
+    await tester.tap(find.text('Bài hát').first);
+    await tester.pumpAndSettle();
+    // The top result's song, then the 19 of the list.
+    expect(find.byType(OnlineCardRow), findsNWidgets(20));
   });
 
   testWidgets('shelf cards do nothing on tap', (tester) async {
     final semantics = tester.ensureSemantics();
     final (_, _, play) = await openResults(tester, resultsOf());
+    tester.view.physicalSize = const Size(412, 4000);
+    await tester.pumpAndSettle();
     expect(
       tester.getSemantics(find.text('After Hours')),
       isNot(isSemantics(hasTapAction: true)),
@@ -71,11 +82,11 @@ void main() {
   testWidgets('footer shows while a next page exists, not at the end', (
     tester,
   ) async {
-    final (_, search, _) = await openResults(tester, resultsOf(next: 'p2'));
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -2000));
+    final filtered = await openOwnFilter(tester, filterPage(30, 'p2'));
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -3000));
     await tester.pumpAndSettle();
     expect(find.text(_more), findsOneWidget);
-    search.emit(resultsOf());
+    filtered.emit(resultsOf());
     await tester.pumpAndSettle();
     expect(find.text(_more), findsNothing);
   });
@@ -83,62 +94,53 @@ void main() {
   testWidgets('scrolling to the end asks for the next page once', (
     tester,
   ) async {
+    final filtered = await openOwnFilter(tester, filterPage(30, 'p2'));
+    expect(filtered.loads, 0);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -3000));
+    await tester.pumpAndSettle();
+    expect(filtered.loads, 1);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(filtered.loads, 1);
+  });
+
+  testWidgets('Tất cả never pages', (tester) async {
     final (_, search, _) = await openResults(
       tester,
       resultsOf(rows: 30, next: 'p2'),
     );
-    expect(search.loads, 0);
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -3000));
     await tester.pumpAndSettle();
-    expect(search.loads, 1);
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
-    await tester.pumpAndSettle();
-    expect(search.loads, 1);
+    expect(search.loads, 0);
+    expect(find.text(_more), findsNothing);
   });
 
   testWidgets('a short first page with a next token loads more', (
     tester,
   ) async {
-    final (_, search, _) = await openResults(tester, resultsOf(next: 'p2'));
-    expect(search.loads, 1);
+    final filtered = await openOwnFilter(tester, filterPage(1, 'p2'));
+    expect(filtered.loads, 1);
   });
 
   testWidgets('a short next page reads on, a failed one does not', (
     tester,
   ) async {
     // One list and nothing else: the page stays shorter than the window.
-    SearchResults pages(
-      int rows,
-      String next, [
-      PagingState paging = const PagingIdle(),
-    ]) => SearchResults(
-      sections: [
-        PageSection(
-          title: 'Tracks',
-          layout: SectionLayout.list,
-          cards: songs(rows),
-        ),
-      ],
-      pagingSection: 0,
-      next: next,
-      rowsLoaded: rows,
-      paging: paging,
-    );
-    final (_, search, _) = await openResults(tester, pages(1, 'p2'));
-    expect(search.loads, 1);
-    search.emit(pages(2, 'p3'));
+    final filtered = await openOwnFilter(tester, filterPage(1, 'p2'));
+    expect(filtered.loads, 1);
+    filtered.emit(filterPage(2, 'p3'));
     await tester.pumpAndSettle();
-    expect(search.loads, 2);
+    expect(filtered.loads, 2);
 
-    search.emit(
-      pages(
+    filtered.emit(
+      filterPage(
         2,
         'p3',
         const PagingFailed(OnlineFailure(OnlineFailureKind.internal)),
       ),
     );
     await tester.pumpAndSettle();
-    expect(search.loads, 2);
+    expect(filtered.loads, 2);
   });
 
   testWidgets('loading shows the heading and no rows', (tester) async {

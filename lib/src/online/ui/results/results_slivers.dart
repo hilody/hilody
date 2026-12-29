@@ -1,0 +1,252 @@
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../l10n/gen/app_localizations.dart';
+import '../../../library/ui/browse/library_list_scaffold.dart';
+import '../../domain/contract/online_card.dart';
+import '../../domain/contract/online_page.dart';
+import '../../domain/results/chip_cards.dart';
+import '../../domain/results/result_kind.dart';
+import '../../state/search/online_play.dart' show SearchListKey;
+import '../../state/search/online_search_controller.dart' show SearchKey;
+import '../../state/search/online_search_state.dart';
+import '../rows/online_section.dart';
+import '../search/paging_footer.dart';
+import '../source/tab_play_bar.dart';
+import '../states/first_page_states.dart';
+import '../states/no_results_view.dart';
+import '../states/online_failure_band.dart';
+import '../states/shelf_skeleton_row.dart';
+import 'card_list_slivers.dart';
+import 'results_chips.dart' show resultKindTitle;
+
+/// Rows of the grey frame under seen songs while their filter loads.
+const _waitingRows = 3;
+
+/// "Tất cả": the source's top result, then one part per kind. A part's `›`
+/// picks its chip ([onKind]). Nothing here pages.
+List<Widget> overviewSlivers(
+  BuildContext context,
+  SearchResults results, {
+  required SearchKey searchKey,
+  required PlayCard onPlay,
+  required ValueChanged<ResultKind> onKind,
+}) {
+  final l10n = AppLocalizations.of(context);
+  final listKey = SearchListKey(searchKey);
+  final overview = resultOverview(results.sections);
+  List<Widget> section(
+    PageSection section, {
+    VoidCallback? onSeeAll,
+    String? only,
+  }) => onlineSectionSlivers(
+    context,
+    section,
+    listKey: listKey,
+    page: null,
+    onPlay: onPlay,
+    onSeeAll: onSeeAll,
+    seeAllOnly: only,
+  );
+  return [
+    for (final top in overview.top) ...section(top),
+    for (final MapEntry(key: kind, value: cards) in overview.parts.entries)
+      ...() {
+        final title = resultKindTitle(l10n, kind);
+        final only = l10n.onlineSeeOnlyKind(title.toLowerCase());
+        void pick() => onKind(kind);
+        if (kind != ResultKind.songs) {
+          return section(
+            PageSection(
+              title: title,
+              layout: SectionLayout.shelf,
+              cards: cards,
+            ),
+            onSeeAll: pick,
+            only: only,
+          );
+        }
+        // Its own title row: a short list of songs keeps the `›` too.
+        return [
+          sectionTitleSliver(
+            title,
+            libraryGutter(context),
+            onSeeAll: pick,
+            onlyLabel: only,
+          ),
+          ...section(PageSection(layout: SectionLayout.list, cards: cards)),
+        ];
+      }(),
+  ];
+}
+
+/// One kind chip: [cards] (those already seen, then the filter's), and at the
+/// end what the chip's search is doing. [view] is that search: the filtered
+/// one, or the unfiltered answer when the source has no filter for [kind]
+/// ([filtered] false).
+List<Widget> kindSlivers(
+  BuildContext context,
+  OnlineSearchView view, {
+  required ResultKind kind,
+  required List<OnlineCard> cards,
+  required bool filtered,
+  required SearchKey searchKey,
+  required String sourceName,
+  required PlayCard onPlay,
+  required VoidCallback onPlayAll,
+  required VoidCallback onShuffle,
+  required VoidCallback onRetry,
+}) {
+  if (cards.isEmpty) {
+    // An answer with cards of other kinds only is no result for this one.
+    if (view is SearchResults) {
+      return [
+        fillSliver(
+          context,
+          NoResultsView(
+            sourceName: sourceName,
+            query: searchKey.query,
+            withHint: false,
+          ),
+        ),
+      ];
+    }
+    return firstPageSlivers(
+      context,
+      view,
+      searchKey: searchKey,
+      sourceName: sourceName,
+      onRetry: onRetry,
+      chipChosen: true,
+    );
+  }
+  final songs = kind == ResultKind.songs;
+  return [
+    if (view is SearchResults && pagingBandOnTop(view))
+      pagingBandSliver(
+        context,
+        view,
+        searchKey: searchKey,
+        sourceName: sourceName,
+        onRetry: onRetry,
+      ),
+    if (songs)
+      SliverToBoxAdapter(
+        child: TabPlayBar(
+          count: cards.length,
+          more: switch (view) {
+            SearchEmpty() => false,
+            SearchResults(:final next) => next != null,
+            _ => true,
+          },
+          onPlay: onPlayAll,
+          onShuffle: onShuffle,
+        ),
+      ),
+    ...cardListSlivers(
+      context,
+      cards,
+      grid: !songs,
+      listKey: SearchListKey(searchKey),
+      onPlay: onPlay,
+    ),
+    ...switch (view) {
+      SearchLoading() => [SliverToBoxAdapter(child: _Waiting(rows: songs))],
+      SearchFailed(:final failure, :final retryAt, :final span) => [
+        SliverPadding(
+          padding: const EdgeInsets.all(KSpace.x4),
+          sliver: SliverToBoxAdapter(
+            child: OnlineFailureBand(
+              compact: true,
+              failure: failure,
+              retryAt: retryAt,
+              span: span,
+              installId: searchKey.installId,
+              sourceName: sourceName,
+              onRetry: onRetry,
+            ),
+          ),
+        ),
+      ],
+      // Without a filter a next page waits for a scroll: nothing is loading
+      // until then.
+      SearchResults(:final paging) when filtered || paging is! PagingIdle => [
+        SliverToBoxAdapter(
+          child: PagingFooter(
+            results: view,
+            searchKey: searchKey,
+            sourceName: sourceName,
+            onRetry: onRetry,
+          ),
+        ),
+      ],
+      _ => const <Widget>[],
+    },
+  ];
+}
+
+/// One of the source's own filters: its answer as it is, rows or a grid.
+List<Widget> ownFilterSlivers(
+  BuildContext context,
+  OnlineSearchView view, {
+  required SearchKey searchKey,
+  required String sourceName,
+  required PlayCard onPlay,
+  required VoidCallback onRetry,
+}) {
+  if (view is! SearchResults) {
+    return firstPageSlivers(
+      context,
+      view,
+      searchKey: searchKey,
+      sourceName: sourceName,
+      onRetry: onRetry,
+      chipChosen: true,
+    );
+  }
+  return [
+    if (pagingBandOnTop(view))
+      pagingBandSliver(
+        context,
+        view,
+        searchKey: searchKey,
+        sourceName: sourceName,
+        onRetry: onRetry,
+      ),
+    ...cardListSlivers(
+      context,
+      view.sections.firstOrNull?.cards ?? const [],
+      grid: view.grid,
+      listKey: SearchListKey(searchKey),
+      onPlay: onPlay,
+    ),
+    SliverToBoxAdapter(
+      child: PagingFooter(
+        results: view,
+        searchKey: searchKey,
+        sourceName: sourceName,
+        onRetry: onRetry,
+      ),
+    ),
+  ];
+}
+
+class _Waiting extends StatelessWidget {
+  const _Waiting({required this.rows});
+
+  final bool rows;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    label: AppLocalizations.of(context).onlineLoading,
+    child: ExcludeSemantics(
+      child: rows
+          ? KMediaCardSkeletonList(
+              rowCount: _waitingRows,
+              horizontalPadding: libraryRowGutter(context),
+            )
+          : const ShelfSkeletonRow(),
+    ),
+  );
+}

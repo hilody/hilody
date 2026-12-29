@@ -7,14 +7,13 @@ import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/domain/contract/online_page.dart';
 import 'package:hilody/src/online/state/online_data_providers.dart';
 import 'package:hilody/src/online/state/search/online_play.dart';
-import 'package:hilody/src/online/state/search/online_search_state.dart';
 import 'package:hilody/src/online/ui/detail/detail_hint.dart';
 import 'package:hilody/src/online/ui/rows/online_card_open.dart';
 import 'package:hilody/src/online/ui/rows/online_card_tile.dart';
 import 'package:hilody/src/online/ui/rows/online_card_row.dart';
 import 'package:hilody/src/online/ui/rows/online_section.dart';
 import 'package:hilody/src/online/ui/rows/online_top_result_card.dart';
-import 'package:hilody/src/online/ui/search/one_kind_slivers.dart';
+import 'package:hilody/src/online/ui/results/card_list_slivers.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -270,9 +269,10 @@ void main() {
         page: null,
         onPlay: (_) {},
       ),
-      (context) => oneKindSlivers(
+      (context) => cardListSlivers(
         context,
-        const SearchResults(sections: [section], rowsLoaded: 2, oneKind: true),
+        section.cards,
+        grid: false,
         listKey: _listKey,
         onPlay: (_) {},
       ),

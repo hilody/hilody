@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/online/domain/failure/online_failure.dart';
+import 'package:hilody/src/online/ui/rows/online_card_row.dart';
 import 'package:hilody/src/online/ui/rows/online_top_result_card.dart';
 import 'package:hilody/src/online/ui/states/online_failure_band.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -16,7 +17,8 @@ String? _area() {
   if (ctx.findAncestorWidgetOfExactType<OnlineFailureBand>() != null) {
     return 'band';
   }
-  if (ctx.findAncestorWidgetOfExactType<OnlineTopResultCard>() != null) {
+  if (ctx.findAncestorWidgetOfExactType<OnlineTopResultCard>() != null ||
+      ctx.findAncestorWidgetOfExactType<OnlineCardRow>() != null) {
     return 'content';
   }
   return null;

@@ -43,7 +43,8 @@ void main() {
       expect(r.filters.first.input, 'i0');
     });
 
-    test('a list that a chip shows in full does not page', () {
+    test('a list with its own filter still pages: a kind without one '
+        'reads on from the general search', () {
       final r = firstResults(
         OnlinePage(
           sections: [
@@ -59,7 +60,7 @@ void main() {
         ),
       );
       expect(r.pagingSection, 0);
-      expect(r.next, isNull);
+      expect(r.next, 'n1');
     });
 
     test('a list with another moreFilter still pages', () {
