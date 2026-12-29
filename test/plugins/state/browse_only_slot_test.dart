@@ -222,5 +222,50 @@ void main() {
         );
       },
     );
+
+    test('an update cannot drop stream from a playing source, but it can '
+        'replace an unreadable one', () async {
+      h = InstallHarness();
+      final repo = await h.addRepo(
+        {
+          'a': {'type': 'streaming', 'version': 1},
+        },
+        zip: validZip(
+          manifest: streamingManifest(),
+          extra: {'src/stream.js': 'x'},
+        ),
+      );
+      final id = await h.installFromRepo(repo, 'a');
+      final json = streamingManifest(script: _viewOnly);
+      (json['metadata']! as Map<String, Object?>)['version'] = 2;
+      await h.setCatalog(repo, {
+        'a': {'type': 'streaming', 'version': 2},
+      });
+      h.zips['https://cdn.example.com/a/plugin.zip'] = validZip(manifest: json);
+
+      expect(
+        await h.actions.updater.update(id),
+        isA<InstallRefused>().having(
+          (r) => r.failure,
+          'failure',
+          InstallFailure.kindChange,
+        ),
+      );
+      final kept = (await h.rows.byId(id))!;
+      expect(kept.version, 1);
+      expect(kept.takesMusicSlot, isTrue);
+
+      await h.db
+          .update(h.db.plugins)
+          .write(
+            // The parsed manifest is cached by `updatedAt`.
+            PluginsCompanion(
+              manifestJson: const Value('not json'),
+              updatedAt: Value(kept.updatedAt + 1),
+            ),
+          );
+      expect(await h.actions.updater.update(id), isA<Installed>());
+      expect((await h.rows.byId(id))!.isViewOnly, isTrue);
+    });
   });
 }

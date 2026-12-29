@@ -8000,7 +8000,7 @@
   "pluginsReasonCheckUnavailable": "Hilody chưa kiểm tra được script lúc này (thành phần chạy plugin không tải được) nên chưa biết gói có hợp lệ không",
   "pluginsReasonSameVersion": "Gói này cùng phiên bản với bản đã cài.",
   "pluginsReasonOlderVersion": "Gói này cũ hơn bản đã cài nên không được dùng.",
-  "pluginsReasonKindChange": "Gói này thuộc loại plugin khác với bản đã cài nên không được dùng. Hãy gỡ plugin rồi cài bản mới.",
+  "pluginsReasonKindChange": "Gói này thuộc loại plugin khác với bản đã cài, hoặc không còn phát nhạc như bản đó, nên không được dùng. Hãy gỡ plugin rồi cài bản mới.",
   "pluginsReasonOtherOrigin": "Plugin này đã được cài từ {source}. Gói từ nơi khác không thay được nó: hãy gỡ plugin đã cài rồi cài lại.",
   "@pluginsReasonOtherOrigin": {
     "placeholders": {
@@ -8074,6 +8074,7 @@
     }
   },
   "pluginsUpdateReasonProblems": "gói mới không hợp lệ",
+  "pluginsUpdateReasonKind": "bản mới khác loại hoặc không còn phát nhạc, hãy gỡ rồi cài lại",
   "pluginsUpdateReasonGone": "plugin hoặc repository không còn",
   "pluginsUpdateReasonNoNewer": "chưa có bản mới hơn",
   "pluginsUpdateReasonStorage": "không ghi được vào máy",

@@ -392,6 +392,10 @@ the rule filters with the plugin row getter `takesMusicSlot`
 (`watchStreaming` answers the same in SQL, the sources list through
 `SourceEntry.playsMusic`); a stored manifest that cannot be read still counts.
 The store knows an entry is view only from its `browse-only` feature.
+An update that drops `stream` from a playing source is refused
+(`InstallFailure.kindChange`), so its saved songs keep playing; the user removes
+the plugin to install the new package. A row whose manifest cannot be read can
+still be replaced.
 
 Screens for a view-only source: the sources sheet adds "view only" to its row
 and to the Free line; the plugin page says "View only" instead of "Search

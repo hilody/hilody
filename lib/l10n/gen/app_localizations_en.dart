@@ -11649,7 +11649,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsReasonKindChange =>
-      'This package is another kind of plugin than the installed one, so it can’t be used. Remove the plugin, then install the new one.';
+      'This package is another kind of plugin than the installed one, or no longer plays music like it, so it can’t be used. Remove the plugin, then install the new one.';
 
   @override
   String pluginsReasonOtherOrigin(String source) {
@@ -11744,6 +11744,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsUpdateReasonProblems => 'the new package is not valid';
+
+  @override
+  String get pluginsUpdateReasonKind =>
+      'the new version is another kind or no longer plays music; remove the plugin, then install it';
 
   @override
   String get pluginsUpdateReasonGone => 'the plugin or its repository is gone';

@@ -10764,7 +10764,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsReasonKindChange =>
-      'Gói này thuộc loại plugin khác với bản đã cài nên không được dùng. Hãy gỡ plugin rồi cài bản mới.';
+      'Gói này thuộc loại plugin khác với bản đã cài, hoặc không còn phát nhạc như bản đó, nên không được dùng. Hãy gỡ plugin rồi cài bản mới.';
 
   @override
   String pluginsReasonOtherOrigin(String source) {
@@ -10855,6 +10855,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsUpdateReasonProblems => 'gói mới không hợp lệ';
+
+  @override
+  String get pluginsUpdateReasonKind =>
+      'bản mới khác loại hoặc không còn phát nhạc, hãy gỡ rồi cài lại';
 
   @override
   String get pluginsUpdateReasonGone => 'plugin hoặc repository không còn';

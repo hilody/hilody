@@ -8334,7 +8334,7 @@
   "pluginsReasonCheckUnavailable": "Hilody can’t check scripts right now (the plugin runtime did not load), so it can’t tell whether the package is valid",
   "pluginsReasonSameVersion": "This package is the same version as the installed one.",
   "pluginsReasonOlderVersion": "This package is older than the installed version, so it can’t be used.",
-  "pluginsReasonKindChange": "This package is another kind of plugin than the installed one, so it can’t be used. Remove the plugin, then install the new one.",
+  "pluginsReasonKindChange": "This package is another kind of plugin than the installed one, or no longer plays music like it, so it can’t be used. Remove the plugin, then install the new one.",
   "pluginsReasonOtherOrigin": "This plugin is already installed from {source}. A package from another place can’t replace it: remove the installed plugin, then install again.",
   "@pluginsReasonOtherOrigin": {
     "placeholders": {
@@ -8408,6 +8408,7 @@
     }
   },
   "pluginsUpdateReasonProblems": "the new package is not valid",
+  "pluginsUpdateReasonKind": "the new version is another kind or no longer plays music; remove the plugin, then install it",
   "pluginsUpdateReasonGone": "the plugin or its repository is gone",
   "pluginsUpdateReasonNoNewer": "no newer version",
   "pluginsUpdateReasonStorage": "it could not be saved on this device",

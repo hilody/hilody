@@ -114,6 +114,13 @@ class PluginInstaller {
     );
     final mode = decision.mode;
     if (mode == null) return InstallRefused(decision.failure!);
+    // Dropping `stream` would leave the saved songs of a playing source dead.
+    // A row whose manifest cannot be read can still be replaced.
+    if (live != null &&
+        (_rows.manifestOf(live)?.playsMusic ?? false) &&
+        !held.package.manifest.playsMusic) {
+      return const InstallRefused(InstallFailure.kindChange);
+    }
     // An update that adds `stream` passes the gate like a new install.
     if (held.package.manifest.playsMusic &&
         !await _gate.streamingInstallAllowed(held.installId)) {

@@ -16022,7 +16022,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsReasonKindChange.
   ///
   /// In en, this message translates to:
-  /// **'This package is another kind of plugin than the installed one, so it can’t be used. Remove the plugin, then install the new one.'**
+  /// **'This package is another kind of plugin than the installed one, or no longer plays music like it, so it can’t be used. Remove the plugin, then install the new one.'**
   String get pluginsReasonKindChange;
 
   /// No description provided for @pluginsReasonOtherOrigin.
@@ -16174,6 +16174,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'the new package is not valid'**
   String get pluginsUpdateReasonProblems;
+
+  /// No description provided for @pluginsUpdateReasonKind.
+  ///
+  /// In en, this message translates to:
+  /// **'the new version is another kind or no longer plays music; remove the plugin, then install it'**
+  String get pluginsUpdateReasonKind;
 
   /// No description provided for @pluginsUpdateReasonGone.
   ///
