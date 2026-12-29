@@ -1,0 +1,116 @@
+{
+ "1": [
+  [
+   "lib/src/online/state/results/everywhere_clouds.dart",
+   "if (wanted(uid) || !_loading(sub.read())) return false;",
+   "return false;",
+   "\"an account chosen while others hang…\""
+  ],
+  [
+   "lib/src/online/state/results/everywhere_sources.dart",
+   "if (searched.contains(ask.installId) || !_loading(sub.read())) {",
+   "if (true) {",
+   "\"a pinned source does not wait behind…\""
+  ],
+  [
+   "lib/src/online/state/results/everywhere_provider.dart",
+   "if (scope == _scope) ?kind,",
+   "?kind,",
+   "\"a chip opened under one scope…\""
+  ],
+  [
+   "lib/src/screens/search/ui/everywhere_places.dart",
+   "OnlineFailureStyle.busy => l10n.onlineBusyTitle(name),",
+   "",
+   "\"says why: busy\""
+  ],
+  [
+   "lib/src/screens/search/ui/everywhere_places.dart",
+   "OnlineFailureStyle.insecure => l10n.onlineInsecureTitle(name),",
+   "",
+   "\"says why: insecure\""
+  ],
+  [
+   "lib/src/screens/search/ui/everywhere_places.dart",
+   "style == OnlineFailureStyle.invalid;",
+   "style == OnlineFailureStyle.rateLimited;",
+   "\"says why: unreadable data\""
+  ],
+  [
+   "lib/src/screens/search/ui/everywhere_places.dart",
+   "mark: SourceMark.cloud(uid, size: _markSize),",
+   "mark: KSourceAvatar(label: name, size: _markSize),",
+   "\"cloud accounts alone give…\""
+  ],
+  [
+   "lib/src/screens/search/ui/everywhere_results.dart",
+   "!sources.any((p) => p.state == PlaceState.failed || p.retrying);",
+   "true;",
+   "\"one account failed by …\""
+  ],
+  [
+   "lib/src/online/ui/results/search_place_sheet.dart",
+   "final kinds = pro && clouds.isNotEmpty;",
+   "final kinds = pro;",
+   "\"with Pro and no cloud account…\""
+  ]
+ ],
+ "2": [
+  [
+   "lib/src/online/state/results/search_scope.dart",
+   "return sources == null || clouds == null ? null : false;",
+   "return false;",
+   "\"a pinned cloud kind…\", \"while the pinned source is not listed yet…\""
+  ],
+  [
+   "lib/src/online/state/results/everywhere_provider.dart",
+   "if (ordered == null || ordered.containsAll(answered)) return;",
+   "if (ordered == null) return;",
+   "\"sent again with nothing new…\""
+  ],
+  [
+   "lib/src/screens/search/ui/everywhere_results.dart",
+   "if (widget.controller.hasClients) widget.controller.jumpTo(0);",
+   "widget.controller.hasClients;",
+   "\"sent again, a new order starts at the top\""
+  ],
+  [
+   "lib/src/online/state/results/everywhere_clouds.dart",
+   "SourceErrorKind.protocol => OnlineFailureKind.invalidOutput,",
+   "SourceErrorKind.protocol => OnlineFailureKind.server,",
+   "\"one account failed by protocol…\""
+  ],
+  [
+   "lib/src/screens/search/ui/everywhere_places.dart",
+   "line: refused",
+   "line: false",
+   "\"says why: refused sign-in\""
+  ]
+ ],
+ "3": [
+  [
+   "lib/src/online/state/results/search_scope.dart",
+   "(ref.watch(searchHasPinnedPlaceProvider) ?? true),",
+   "(ref.watch(searchHasPinnedPlaceProvider) ?? false),",
+   "\"while the pinned source is not listed yet…\""
+  ],
+  [
+   "lib/src/online/state/results/everywhere_provider.dart",
+   "_sorts++;",
+   "",
+   "\"sent again, a source that failed is asked again\""
+  ],
+  [
+   "lib/src/screens/search/ui/everywhere_places.dart",
+   "OnlineFailureKind.rateLimited => l10n.onlineRateLimitedNoTime,",
+   "",
+   "\"one account failed by rateLimited…\""
+  ],
+  [
+   "lib/src/screens/search/ui/everywhere_places.dart",
+   "liveRegion: widget.announceFailure && failed,",
+   "liveRegion: false,",
+   "\"a failed source says why: …\""
+  ]
+ ]
+}
