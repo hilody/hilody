@@ -12,6 +12,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../support/icon_button_finders.dart';
 import '../../support/hilody_ui_finders.dart';
+import '../../screens/settings/ai/ai_skills_host.dart' show loadAppFont;
 import 'sources_sheet_support.dart';
 
 import 'package:hilody/src/online/ui/sheet/source_row.dart';
@@ -143,36 +144,6 @@ void main() {
       await env.open(tester);
       expect(find.text('Chỉ xem · Dùng hôm nay'), findsOneWidget);
     });
-
-    for (final inUse in [false, true]) {
-      testWidgets('view only still shows on a narrow phone at 200 % text, '
-          'in use: $inUse', (tester) async {
-        const charts = TestSource(
-          'id-charts',
-          'Charts',
-          scripts: ['search', 'home', 'genre', 'resolve'],
-        );
-        final env = await pumpSheet(
-          tester,
-          sources: [audius, charts],
-          preferred: inUse ? charts.id : audius.id,
-          width: 360,
-          textScale: 2,
-        );
-        await env.open(tester);
-        final text = inUse ? 'Đang dùng · chỉ xem' : 'Chỉ xem';
-        final line = tester.renderObject<RenderParagraph>(
-          find.textContaining(text),
-        );
-        // Its last letter: a cut line has no box for it.
-        final boxes = line.getBoxesForSelection(
-          TextSelection(baseOffset: text.length - 1, extentOffset: text.length),
-        );
-        expect(boxes, isNotEmpty);
-        expect(boxes.last.right, lessThanOrEqualTo(line.size.width));
-        expect(boxes.last.bottom, lessThanOrEqualTo(line.size.height));
-      });
-    }
 
     testWidgets('Free with one source: in use, footer, no pin, N = 1', (
       tester,
@@ -755,5 +726,41 @@ void main() {
     await env.open(tester);
     await key(tester, LogicalKeyboardKey.escape);
     expect(env.results, [SourcesSheetResult.closed]);
+  });
+
+  // Last in the file: the font stays loaded, and the other tests measure with
+  // the wide test font.
+  group('real font', () {
+    setUpAll(loadAppFont);
+
+    for (final inUse in [false, true]) {
+      testWidgets('view only still shows on a narrow phone at 200 % text, '
+          'in use: $inUse', (tester) async {
+        const charts = TestSource(
+          'id-charts',
+          'Charts',
+          scripts: ['search', 'home', 'genre', 'resolve'],
+        );
+        final env = await pumpSheet(
+          tester,
+          sources: [audius, charts],
+          preferred: inUse ? charts.id : audius.id,
+          width: 360,
+          textScale: 2,
+        );
+        await env.open(tester);
+        final text = inUse ? 'Đang dùng · chỉ xem' : 'Chỉ xem';
+        final line = tester.renderObject<RenderParagraph>(
+          find.textContaining(text),
+        );
+        // Its last letter: a cut line has no box for it.
+        final boxes = line.getBoxesForSelection(
+          TextSelection(baseOffset: text.length - 1, extentOffset: text.length),
+        );
+        expect(boxes, isNotEmpty);
+        expect(boxes.last.right, lessThanOrEqualTo(line.size.width));
+        expect(boxes.last.bottom, lessThanOrEqualTo(line.size.height));
+      });
+    }
   });
 }
