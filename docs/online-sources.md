@@ -271,8 +271,8 @@ tiles, top result, menus).
   page only covered, not closed, keeps them longer).
   "Tất cả" lists `everywhereSongRows` (6) songs, a place still asked holding
   all its turns among them; elsewhere it holds 2 grey rows. A chip starts with
-  at most 6 of the rows "Tất cả" showed of its kind, so online results never
-  sit behind a whole library shelf.
+  what "Tất cả" showed of its kind, but at most 6 rows of the library, so
+  online results never sit behind a whole library shelf.
   `PlayHitsAction` plays such a mixed list.
 - **Leave gate (`OnlineSourceGate`, `leaveOnlinePage`):** sub-pages leave
   post-frame (`OnlineLeaveAfterFrame`) if removed, Free-locked, or params

@@ -63,7 +63,12 @@ class EverywhereSources {
   }
 
   /// [settled] unless the general search or the [filter] one failed.
-  PlaceStatus status(String installId, String? filter, PlaceState settled) {
+  PlaceStatus status(
+    String installId,
+    String? filter,
+    PlaceState settled, {
+    required bool pages,
+  }) {
     final place = PluginPlace(installId);
     final narrowed = (installId: installId, filter: filter);
     for (final ask in [(installId: installId, filter: null), narrowed]) {
@@ -79,7 +84,7 @@ class EverywhereSources {
       }
     }
     final paged = view(narrowed);
-    final paging = paged is SearchResults ? paged.paging : null;
+    final paging = pages && paged is SearchResults ? paged.paging : null;
     return PlaceStatus(
       place,
       settled,

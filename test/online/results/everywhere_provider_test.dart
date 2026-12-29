@@ -293,6 +293,22 @@ void main() {
     await w.end();
   });
 
+  testWidgets('every card seen of a source stays first in its chip', (
+    tester,
+  ) async {
+    final w = World(tester, ['a', 'b']);
+    await w.open();
+    await w.answer('a', page(albums: ['1'], filters: ['album']));
+    await w.answer('b', page(albums: [for (var i = 1; i <= 8; i++) '$i']));
+    final seen = w.rows(ResultKind.albums);
+    expect(seen, hasLength(9));
+    w.search.select(ResultKind.albums);
+    await w.wait();
+    await w.answer('a/album', page(albums: ['1', '2', '3', '4']));
+    expect(w.rows(ResultKind.albums), [...seen, 'a:2', 'a:3', 'a:4']);
+    await w.end();
+  });
+
   testWidgets('a source after 5 seconds joins the end and moves nothing', (
     tester,
   ) async {
@@ -466,6 +482,15 @@ void main() {
     w.search.loadMore(scrolled: true);
     await w.wait();
     await w.answer('a//g', failed);
+    // "Tất cả" has no next pages: it neither shows nor retries that one.
+    expect(w.status('a').pageFailure, isNotNull);
+    w.search.select(null);
+    await w.wait();
+    expect(w.status('a').pageFailure, isNull);
+    w.asked.clear();
+    w.search.retry(const PluginPlace('a'));
+    await w.wait();
+    expect(w.asked, isEmpty);
     w.search.select(ResultKind.songs);
     await w.wait();
     await w.answer('a/track', page(songs: ['1'], next: 'n'));

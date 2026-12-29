@@ -78,16 +78,23 @@ class EverywhereSearch extends Notifier<EverywhereView> {
   }
 
   /// Shows the chip [kind] (null = "Tất cả"). A chip opened for the first
-  /// time starts with the first [everywhereSongRows] rows "Tất cả" showed of
-  /// that kind.
+  /// time starts with what "Tất cả" showed of that kind, but no more than
+  /// [everywhereSongRows] rows of the library: its shelf is long, and results
+  /// of the sources must not end up below all of it.
   void select(ResultKind? kind) {
     if (kind == _kind) return;
     _kind = kind;
     if (kind != null) {
       _rounds.putIfAbsent(kind, () {
         final seen = _rounds[null]!.visible[kind] ?? const <HitKey>[];
+        var fromLibrary = 0;
         return EverywhereRound()
-          ..order[kind] = seen.take(everywhereSongRows).toList();
+          ..order[kind] = [
+            for (final key in seen)
+              if (key.place != const LibraryPlace() ||
+                  fromLibrary++ < everywhereSongRows)
+                key,
+          ];
       });
     }
     _refresh();
@@ -125,7 +132,8 @@ class EverywhereSearch extends Notifier<EverywhereView> {
           final view = _sources.view(ask);
           // A failed page is retried only where this list asks for pages.
           if (view is SearchFailed ||
-              ask.filter == filter &&
+              kind != null &&
+                  ask.filter == filter &&
                   view is SearchResults &&
                   view.paging is PagingFailed) {
             _sources.retry(ask);
@@ -277,6 +285,8 @@ class EverywhereSearch extends Notifier<EverywhereView> {
             id,
             kind == null ? null : _sources.filterOf(id, kind),
             settled(i + 1),
+            // "Tất cả" has no next pages, so none of its own can fail.
+            pages: kind != null,
           ),
       ],
       kinds: _kinds(installs),
