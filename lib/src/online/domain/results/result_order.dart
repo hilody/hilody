@@ -22,7 +22,7 @@ const skeletonsPerPlace = 2;
   bool expired = false,
   int skeletons = skeletonsPerPlace,
 }) {
-  final locked = expired || !places.any((p) => p.pending);
+  final locked = !places.any((p) => p.pending);
   final byKey = {
     for (final p in places)
       for (final h in p.hits) h.key: h,
@@ -35,9 +35,6 @@ const skeletonsPerPlace = 2;
       for (final h in p.hits)
         if (!taken.contains(h.key)) h,
     ];
-    if (column.isEmpty && p.pending && !locked) {
-      column = List.filled(skeletons, null);
-    }
     columns.add(column);
     if (column.length > height) height = column.length;
   }

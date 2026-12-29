@@ -59,7 +59,7 @@ class EverywhereLibrary {
   bool _failedOf(ResultKind kind, {required bool chip}) => switch (kind) {
     ResultKind.songs => _failed(_songs.read()),
     ResultKind.albums => _cardsFailed(_albumCards, chip: chip),
-    ResultKind.artists => _cardsFailed(_artistCards, chip: chip),
+    ResultKind.artists => false,
     ResultKind.playlists => false,
   };
 

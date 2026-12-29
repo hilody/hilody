@@ -84,7 +84,7 @@ class EverywhereSources {
       }
     }
     final paged = view(narrowed);
-    final paging = pages && paged is SearchResults ? paged.paging : null;
+    final paging = paged is SearchResults ? paged.paging : null;
     return PlaceStatus(
       place,
       settled,
@@ -100,7 +100,6 @@ class EverywhereSources {
     var running = _open.values.where((s) => _loading(s.read())).length;
     for (final ask in wanted) {
       if (_open.containsKey(ask)) continue;
-      if (running >= everywhereMaxRuns) break;
       final sub = _open[ask] = _ref.listen(
         _provider(ask),
         (_, _) => _changed(),

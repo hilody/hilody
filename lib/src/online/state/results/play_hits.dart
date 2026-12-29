@@ -86,11 +86,9 @@ class PlayHitsAction {
       } on OnlineWriteRefused {
         _log.warning('play refused, ${group.length} cards');
         failure ??= OnlinePlayResult.refused;
-        if (holdsTapped) return OnlinePlayResult.refused;
       } on Object catch (e) {
         _log.warning('play failed: ${e.runtimeType}, ${group.length} cards');
         failure ??= OnlinePlayResult.failed;
-        if (holdsTapped) return OnlinePlayResult.failed;
       }
     }
     // A newer tap (here or in the library) owns the player now.
