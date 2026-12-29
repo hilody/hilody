@@ -89,8 +89,6 @@ class PackageBody extends StatelessWidget {
           [
             if (manifest.kind == PluginKind.metadata)
               l10n.pluginsPkgMetadataSends,
-            if (manifest.kind == PluginKind.streaming && !manifest.playsMusic)
-              l10n.pluginsPkgViewOnlySends,
             l10n.pluginsPkgConsentInstall,
           ].join(' '),
           style: Theme.of(context).textTheme.bodyMedium,

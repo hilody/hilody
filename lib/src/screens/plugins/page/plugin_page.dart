@@ -173,7 +173,6 @@ class _PluginPageState extends ConsumerState<PluginPage> {
         installId: widget.installId,
         kind: data.kind,
         webPage: data.manifest?.webPage,
-        viewOnly: data.viewOnly,
       ),
     ];
   }

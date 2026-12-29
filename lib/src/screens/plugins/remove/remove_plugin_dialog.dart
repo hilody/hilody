@@ -63,8 +63,7 @@ class RemovePluginDetails extends StatelessWidget {
             ],
           ),
         // A view-only source has no song to keep, only maybe saved lyrics.
-        if (preview.kind == PluginKind.streaming &&
-            (!preview.viewOnly || keepsLyrics))
+        if (preview.kind == PluginKind.streaming)
           ReasonBox(
             error: false,
             title: l10n.pluginsRemoveKeep,

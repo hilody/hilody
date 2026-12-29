@@ -47,7 +47,7 @@ class SourceRow extends ConsumerWidget {
     var line = _line(l10n, needs);
     if (!row.playsMusic && !line.problem) {
       // Before the abilities, so a long line is never cut ahead of it.
-      final first = line.text == null || line.text == _capability(l10n);
+      final first = line.text != null && line.text != _capability(l10n);
       line = (
         text: first
             ? [l10n.pluginsAbilityViewOnly, ?line.text].join(' · ')

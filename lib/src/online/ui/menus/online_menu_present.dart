@@ -206,7 +206,7 @@ Future<void> openOnlineSongMenu(
         ),
         source: [
           // A live station (no duration) has no songs like it.
-          if (capabilities.radio && card.duration != null)
+          if (capabilities.related && card.duration != null)
             MenuItemSpec(
               MenuItemId.radio,
               icon: KIcons.startRadio,

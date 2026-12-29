@@ -165,7 +165,7 @@ List<SourceRowData> playingSourceRows(
   int used(SourceRowData r) => r.usedAt?.millisecondsSinceEpoch ?? -1;
   return [
     for (final r in rows)
-      if (r.playsMusic && !r.locked && !r.broken) r,
+      if (!r.locked && !r.broken) r,
   ]..sort((a, b) {
     var by = rank(a.installId).compareTo(rank(b.installId));
     if (by == 0) by = used(b).compareTo(used(a));

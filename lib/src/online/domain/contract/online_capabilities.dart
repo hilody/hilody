@@ -16,7 +16,7 @@ class OnlineCapabilities {
   factory OnlineCapabilities.fromScripts(Iterable<String> scriptKeys) {
     final keys = scriptKeys.toSet();
     return OnlineCapabilities(
-      plays: keys.contains('stream'),
+      plays: true,
       autocomplete: keys.contains('autocomplete'),
       home: keys.contains('home'),
       genre: keys.contains('genre'),

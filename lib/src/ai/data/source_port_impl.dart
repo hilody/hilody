@@ -94,7 +94,6 @@ class SourcePortImpl implements SourcePort {
     final out = <SourceInfo>[];
     for (final row in view.rows) {
       // A view-only source has no song the AI could play.
-      if (!row.playsMusic) continue;
       final (:state, :retryAfter) = await _stateOf(
         row,
         pauses: pauses,
