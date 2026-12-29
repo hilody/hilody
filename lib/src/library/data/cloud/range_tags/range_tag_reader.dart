@@ -165,6 +165,59 @@ final class RangeTagReader<T> {
     );
   }
 
+  static const _pictureWorkers = 4;
+
+  /// Bigger pictures are fetched one at a time, to bound the memory held.
+  static const _aheadLimit = 8 * 1024 * 1024;
+
+  /// Fetches a few at once the pictures [FolderCoverPass.visit] would fetch one
+  /// by one. A key without a value is filled; a value is that file's failure,
+  /// for its turn. A failure of the source is thrown once every read has ended.
+  Future<Map<String, (Object, StackTrace)?>> _fetchPictures(
+    Iterable<({RemoteEntry entry, File file, EmbeddedPicture? picture})> ready,
+    CancelToken cancel,
+  ) async {
+    final pass = covers;
+    if (pass == null) return const {};
+    // One of each picture in a folder: the others reuse its cover.
+    final seen = <(String, String)>{};
+    final queue = [
+      for (final (:entry, :file, :picture) in ready)
+        if (picture != null &&
+            picture.gaps.isNotEmpty &&
+            picture.totalLength <= _aheadLimit &&
+            pass.fetches(entry.locator, picture) &&
+            seen.add((folderKeyOf(entry.locator), picture.signature)))
+          (entry: entry, file: file, picture: picture),
+    ];
+    final fetched = <String, (Object, StackTrace)?>{};
+    (Object, StackTrace)? fatal;
+    var next = 0;
+    Future<void> worker() async {
+      while (fatal == null && !cancel.isCancelled && next < queue.length) {
+        final (:entry, :file, :picture) = queue[next++];
+        try {
+          await fillPictureGaps(file, picture, (r) => _read(entry, r, cancel));
+          fetched[entry.locator] = null;
+        } catch (e, st) {
+          if (e is RangeTagFailure ||
+              e is FormatException ||
+              (e is SourceError && fileScoped(e))) {
+            fetched[entry.locator] = (e, st);
+          } else {
+            fatal ??= (e, st);
+          }
+        }
+      }
+    }
+
+    await Future.wait(List.generate(_pictureWorkers, (_) => worker()));
+    if (fatal case (final error, final trace)?) {
+      Error.throwWithStackTrace(error, trace);
+    }
+    return fetched;
+  }
+
   Future<RangeTags<T>> read(
     List<RemoteEntry> entries, {
     required CancelToken cancel,
@@ -229,6 +282,8 @@ final class RangeTagReader<T> {
           for (final item in ready) item.file.path,
         ]);
         check();
+        final fetched = await _fetchPictures(ready, cancel);
+        check();
         for (final item in ready) {
           final key = item.entry.locator;
           if (decoded.containsKey(item.file.path)) {
@@ -237,11 +292,22 @@ final class RangeTagReader<T> {
             failures[key] = RangeTagFailure.malformed;
           }
           try {
+            var picture = item.picture;
+            if (fetched.containsKey(key)) {
+              if (fetched[key] case (final error, final trace)?) {
+                Error.throwWithStackTrace(error, trace);
+              }
+              picture = (
+                totalLength: picture!.totalLength,
+                gaps: const [],
+                signature: picture.signature,
+              );
+            }
             await covers?.visit(
               source,
               item.entry,
               item.file,
-              item.picture,
+              picture,
               (r) => _read(item.entry, r, cancel),
               cancel,
             );
